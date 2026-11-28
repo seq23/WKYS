@@ -1,0 +1,243 @@
+{
+  "schema": "search-loop-pages-v1",
+  "pages": [],
+  "dropped": [
+    {
+      "query": "ai implementation for small businesses",
+      "at": "2026-11-28",
+      "gate": 2,
+      "reason": [
+        "b2 meta description is 89 chars (aim 120-160)",
+        "b4 direct answer under the H1 is 25 words (aim 40-60)",
+        "b5 FAQ answer is 18 words (aim 40-60): \"Is there a retainer after the install ends?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "invented: unsourced price \"The 90-day engagement starts at $25,000 and adds two more months of scoped builds, tests and trainin\" (drop the amount, or move it into \"facts\" with a dated source that states it)"
+      ]
+    },
+    {
+      "query": "ai for hvac companies",
+      "at": "2026-11-28",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 22 words (aim 40-60)",
+        "b5 FAQ answer is 24 words (aim 40-60): \"Will AI replace my technicians?\"",
+        "b5 FAQ answer is 28 words (aim 40-60): \"Is the work guaranteed to increase my jobs?\"",
+        "b5 FAQ answer is 21 words (aim 40-60): \"Do I need to change my software accounts?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.hud.gov/fair_housing (HTTP 404); https://www.fcc.gov/consumers/guides/robocalls-texts (HTTP 403: this site refuses automated checks, so cite a different publisher)"
+      ]
+    },
+    {
+      "query": "is there an ombudsman for property management companies",
+      "at": "2026-11-28",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "ai consultant cost",
+      "at": "2026-11-28",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 26 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "invented: unsourced price \"An AI consultant costs between   for a workflow review and $25,000+ for a 90-day engagement, with fe\" (drop the amount, or move it into \"facts\" with a dated source that states it)"
+      ]
+    },
+    {
+      "query": "ai implementation services for small business",
+      "at": "2026-11-28",
+      "gate": 2,
+      "reason": [
+        "b2 meta description is 78 chars (aim 120-160)",
+        "b4 direct answer under the H1 is 21 words (aim 40-60)",
+        "b5 FAQ answer is 26 words (aim 40-60): \"Do I need to hire staff to use the AI tools after \"",
+        "b5 FAQ answer is 18 words (aim 40-60): \"Is there a contract or retainer after the install \"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)"
+      ]
+    },
+    {
+      "query": "how to implement ai for small businesses",
+      "at": "2026-11-28",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 29 words (aim 40-60)",
+        "b5 FAQ answer is 28 words (aim 40-60): \"Is there a contract after the work is done?\"",
+        "b5 FAQ answer is 28 words (aim 40-60): \"Can I see case studies or client names?\"",
+        "b5 FAQ answer is 26 words (aim 40-60): \"How long does the 30-day install take?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)"
+      ]
+    },
+    {
+      "query": "ai automation for hvac companies",
+      "at": "2026-11-28",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 24 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "a claim this site never makes: \"compliant\"",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "ai receptionist for hvac companies",
+      "at": "2026-11-28",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    }
+  ],
+  "redirected": [
+    {
+      "query": "ai implementation for small business",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "route": "/what-is-an-ai-agent-for-a-small-business",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "what is an ai agent for a small business",
+      "stage": "search"
+    },
+    {
+      "query": "ai policy for small business",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "route": "/what-is-an-ai-agent-for-a-small-business",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "what is an ai agent for a small business",
+      "stage": "search"
+    },
+    {
+      "query": "how to use ai in a small business",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "route": "/should-a-small-business-use-an-ai-receptionist",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.80 >= 0.6)",
+      "matched_text": "should a small business use an ai receptionist",
+      "stage": "search"
+    },
+    {
+      "query": "what is implementation consultant",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "route": "/what-does-an-ai-implementation-consultant-do",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "matched_text": "what does an ai implementation consultant do",
+      "stage": "search"
+    },
+    {
+      "query": "ai for property management companies",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/ai-for-property-management",
+      "route": "/ai-for-property-management",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for property management",
+      "stage": "search"
+    },
+    {
+      "query": "ai implementation consultant",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "route": "/what-does-an-ai-implementation-consultant-do",
+      "kind": "sitemap",
+      "matched_by": "same wording",
+      "matched_text": "what does an ai implementation consultant do",
+      "stage": "search"
+    },
+    {
+      "query": "ai implementation ideas",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "route": "/what-does-an-ai-implementation-consultant-do",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "matched_text": "what does an ai implementation consultant do",
+      "stage": "search"
+    },
+    {
+      "query": "how to use ai in a small business perplexity",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "route": "/should-a-small-business-use-an-ai-receptionist",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "matched_text": "should a small business use an ai receptionist",
+      "stage": "search"
+    },
+    {
+      "query": "how to apply ai in small business",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "route": "/what-is-an-ai-agent-for-a-small-business",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "what is an ai agent for a small business",
+      "stage": "search"
+    },
+    {
+      "query": "how to use ai as a small business owner",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "route": "/should-a-small-business-use-an-ai-receptionist",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "matched_text": "should a small business use an ai receptionist",
+      "stage": "search"
+    },
+    {
+      "query": "how to use ai to run a small business",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "route": "/should-a-small-business-use-an-ai-receptionist",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "matched_text": "should a small business use an ai receptionist",
+      "stage": "search"
+    },
+    {
+      "query": "ai implementation consultant for small business",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "route": "/what-does-an-ai-implementation-consultant-do",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "what does an ai implementation consultant do",
+      "stage": "search"
+    },
+    {
+      "query": "how can ai help a small business",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "route": "/what-is-an-ai-agent-for-a-small-business",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "what is an ai agent for a small business",
+      "stage": "search"
+    },
+    {
+      "query": "ai for search funds",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/ai-for-search-funds",
+      "route": "/ai-for-search-funds",
+      "kind": "sitemap",
+      "matched_by": "same wording",
+      "matched_text": "ai for search funds",
+      "stage": "search"
+    },
+    {
+      "query": "ai native property management company",
+      "at": "2026-11-28",
+      "url": "https://wekeepyouspry.com/ai-for-property-management",
+      "route": "/ai-for-property-management",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "ai for property management",
+      "stage": "search"
+    }
+  ]
+}

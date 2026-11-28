@@ -1,0 +1,23 @@
+{
+  "schema": "search-loop-cap-v1",
+  "max_live_pages": 15,
+  "config_value": 15,
+  "reason": "held at 15: no Search Console numbers to judge results (Search Console returned no daily impression rows for the last 56 days); the cap never grows without data",
+  "last_eval_week": "2026-W48",
+  "history": [
+    {
+      "at": "2026-11-28T18:17:05.025Z",
+      "from": null,
+      "to": 15,
+      "reason": "set from the site config (cap.max_live_pages 15)"
+    },
+    {
+      "at": "2026-11-28T17:50:17.057Z",
+      "week": "2026-W48",
+      "from": 15,
+      "to": 15,
+      "reason": "held at 15: no Search Console numbers to judge results (Search Console returned no daily impression rows for the last 56 days); the cap never grows without data"
+    }
+  ],
+  "held": {}
+}

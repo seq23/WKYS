@@ -1,0 +1,165 @@
+{
+  "schema": "search-loop-week-v1",
+  "week": "2026-W48",
+  "site": "wekeepyouspry.com",
+  "generated_at": "2026-11-28T17:50:17.057Z",
+  "state": "running",
+  "published": 0,
+  "indexed": 0,
+  "pace": 3,
+  "ai_visitors": "not read: no free analytics source configured for this site (analytics.ai_referrals)",
+  "ai_bot_hits": "not read: no free analytics source configured for this site (analytics.ai_referrals)",
+  "conversions": "not read: no conversion source configured for this site (form fills / checkouts)",
+  "wins": 0,
+  "undone": 0,
+  "merged": 0,
+  "held_by_cap": 0,
+  "redirected": [
+    {
+      "query": "ai implementation for small business",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "ai policy for small business",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "how to use ai in a small business",
+      "strengthen": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "matched_by": "high token overlap (0.80 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "what is implementation consultant",
+      "strengthen": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "ai for property management companies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-property-management",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "ai implementation consultant",
+      "strengthen": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "matched_by": "same wording",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "ai implementation ideas",
+      "strengthen": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "how to use ai in a small business perplexity",
+      "strengthen": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "how to apply ai in small business",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "how to use ai as a small business owner",
+      "strengthen": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "how to use ai to run a small business",
+      "strengthen": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "ai implementation consultant for small business",
+      "strengthen": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "how can ai help a small business",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "ai for search funds",
+      "strengthen": "https://wekeepyouspry.com/ai-for-search-funds",
+      "matched_by": "same wording",
+      "at": "2026-11-28"
+    },
+    {
+      "query": "ai native property management company",
+      "strengthen": "https://wekeepyouspry.com/ai-for-property-management",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-28"
+    }
+  ],
+  "cap": {
+    "max_live_pages": 15,
+    "live": 0,
+    "room": 15,
+    "why": "held at 15: no Search Console numbers to judge results (Search Console returned no daily impression rows for the last 56 days); the cap never grows without data"
+  },
+  "notes": [
+    "not read: AI answer misses (Boss OS does not know wekeepyouspry.com (HTTP 404)); could not tell this run",
+    "NAMED NOTE [CAP_HELD_NO_DATA] cap held at 15: no Search Console numbers to judge results (Search Console returned no daily impression rows for the last 56 days); the cap never grows without data",
+    "BUILD distinct gate: 15 search(es) had the same intent as an existing page and became strengthen briefs, not new pages (pages.json \"redirected\")",
+    "BUILD published 0 of quota 3: 8 draft(s) failed the gate and were dropped; 0 got no answer from the free model and stay queued"
+  ],
+  "lanes": {
+    "ratio": {
+      "can_be_one": 2,
+      "striking": 1
+    },
+    "can_be_one": {
+      "pages": 0,
+      "measured": 0,
+      "top3": 0,
+      "hit_rate": "not read: no page in this lane has reached its 2-week check yet"
+    },
+    "striking": {
+      "pages": 0,
+      "measured": 0,
+      "top3": 0,
+      "hit_rate": "not read: no page in this lane has reached its 2-week check yet"
+    },
+    "weights": {
+      "neighbour": 35,
+      "unanswered": 30,
+      "weak_top10": 40,
+      "demand": 10
+    },
+    "weight_changes": [],
+    "competition": "ok: 15 top-10 read(s) via brave"
+  },
+  "ai_misses": {
+    "read": "not read: Boss OS does not know wekeepyouspry.com (HTTP 404)",
+    "week": null,
+    "misses": 0,
+    "strengthened": [],
+    "new_candidates": [],
+    "skipped": [],
+    "rejected": [],
+    "could_not_tell": 1
+  },
+  "comparison": {
+    "pulled": "ok: 0 row(s)",
+    "candidates": 0,
+    "confirmed": 0,
+    "queued": []
+  },
+  "seeds": "not read: this site has no seeds in its config",
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/46172587222"
+}
