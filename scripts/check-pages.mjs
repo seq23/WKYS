@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { SITE, OFFERS, PAGES } from '../site/data.mjs';
+import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
 import { LANDING } from '../site/pages/index.mjs';
 
 const dir = process.argv[2] || 'public';
@@ -122,13 +122,17 @@ for (const loc of locs) {
 const llms = await read('llms.txt');
 for (const o of OFFERS) check(llms.includes(`${o.name} ${o.display}`), `llms.txt: missing ${o.name} ${o.display}`);
 
-// Every landing page, whatever its kind, is listed in llms.txt and linked from the site footer
-// (a new kind once dropped out of both silently, because each grouped kinds by name).
+// Every landing page, whatever its kind, is listed in llms.txt (a new kind once dropped out silently,
+// because each grouped kinds by name). The footer links exactly the kinds in FOOTER_GROUPS: her ruling
+// 28 Nov 2026 took 'Who it is for' and 'Compare' out of the footer, so those links must NOT be there.
 const homeFooter = home.match(/<footer>[\s\S]*<\/footer>/)?.[0] || '';
+const footerKinds = new Set(FOOTER_GROUPS.map(g => g.kind));
 for (const p of LANDING) {
   check(llms.includes(`](${SITE.url}/${p.slug})`), `llms.txt: missing /${p.slug}`);
-  check(homeFooter.includes(`<a href="/${p.slug}">`), `footer: missing /${p.slug}`);
+  if (footerKinds.has(p.kind)) check(homeFooter.includes(`<a href="/${p.slug}">`), `footer: missing /${p.slug}`);
+  else check(!homeFooter.includes(`<a href="/${p.slug}">`), `footer: /${p.slug} is a ${p.kind} page and must not be in the footer`);
 }
+for (const gone of ['Who it is for', 'Compare']) check(!homeFooter.includes(`<h2>${gone}</h2>`), `footer: '${gone}' column is back`);
 
 // Page shape. The answer under the H1 aims for 40-60 words; it fails only outside 30-75 (a ~25% margin).
 // A page with under 300 words of its own body is thin and belongs as a section of its hub page.
