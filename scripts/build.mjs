@@ -74,7 +74,7 @@ Contact: send an inquiry with the form at ${SITE.url}/#inquire (email ${SITE.ema
 ${OFFERS.map(o => `- [${o.name}: ${o.display}](${abs(o.page)}): ${o.note} ${o.summary}`).join('\n')}
 - [Pricing](${abs('/pricing')}): all three prices on one page, with what each includes.
 
-## ${FOOTER_GROUPS[0].name}
+## Use cases
 ${group('niche')}
 
 ## Questions

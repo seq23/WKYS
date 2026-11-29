@@ -77,10 +77,9 @@ export const PAGES = [
   { file: '404.html', path: null, title: 'Page Not Found | We Keep You Spry', description: 'This page does not exist on the We Keep You Spry site. Go back to the home page to see the offers and send an inquiry.', updated: '2026-11-28', noindex: true },
 ];
 
-// Order of the footer link columns; every landing page appears in exactly one.
+// Order of the footer link columns. Her ruling 28 Nov 2026: no 'Who it is for' or 'Compare' columns
+// ("we need to be more broad and not pigeon hole"); those pages stay live, in the sitemap and llms.txt.
 export const FOOTER_GROUPS = [
-  { name: 'Who it is for', kind: 'niche' },
   { name: 'Offers', kind: 'offer' },
   { name: 'Questions', kind: 'question' },
-  { name: 'Compare', kind: 'comparison' },
 ];
