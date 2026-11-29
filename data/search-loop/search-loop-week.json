@@ -2,7 +2,7 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W48",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-11-28T17:50:17.057Z",
+  "generated_at": "2026-11-29T18:21:14.103Z",
   "state": "running",
   "published": 0,
   "indexed": 0,
@@ -104,6 +104,36 @@
       "strengthen": "https://wekeepyouspry.com/ai-for-property-management",
       "matched_by": "high token overlap (0.60 >= 0.6)",
       "at": "2026-11-28"
+    },
+    {
+      "query": "ai implementation consultant cost",
+      "strengthen": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
+      "query": "ai applications for small business",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
+      "query": "ai integration for small business",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
+      "query": "ai financial technology holding company",
+      "strengthen": "https://wekeepyouspry.com/ai-for-holding-companies",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
+      "query": "what is ai insurance",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-29"
     }
   ],
   "cap": {
@@ -114,9 +144,8 @@
   },
   "notes": [
     "not read: AI answer misses (Boss OS does not know wekeepyouspry.com (HTTP 404)); could not tell this run",
-    "NAMED NOTE [CAP_HELD_NO_DATA] cap held at 15: no Search Console numbers to judge results (Search Console returned no daily impression rows for the last 56 days); the cap never grows without data",
-    "BUILD distinct gate: 15 search(es) had the same intent as an existing page and became strengthen briefs, not new pages (pages.json \"redirected\")",
-    "BUILD published 0 of quota 3: 8 draft(s) failed the gate and were dropped; 0 got no answer from the free model and stay queued"
+    "BUILD distinct gate: 5 search(es) had the same intent as an existing page and became strengthen briefs, not new pages (pages.json \"redirected\")",
+    "BUILD published 0 of quota 3: 7 draft(s) failed the gate and were dropped; 0 got no answer from the free model and stay queued"
   ],
   "lanes": {
     "ratio": {
@@ -152,7 +181,7 @@
     "new_candidates": [],
     "skipped": [],
     "rejected": [],
-    "could_not_tell": 1
+    "could_not_tell": 2
   },
   "comparison": {
     "pulled": "ok: 0 row(s)",
@@ -161,5 +190,5 @@
     "queued": []
   },
   "seeds": "not read: this site has no seeds in its config",
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/46172587222"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/46294730975"
 }

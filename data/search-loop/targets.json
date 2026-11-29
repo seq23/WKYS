@@ -2227,6 +2227,51 @@
   ],
   "strengthen": [
     {
+      "query": "what is ai insurance",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 45,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
+      "query": "ai financial technology holding company",
+      "page": "/ai-for-holding-companies",
+      "url": "https://wekeepyouspry.com/ai-for-holding-companies",
+      "score": 20,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
+      "query": "ai integration for small business",
+      "page": "/what-is-an-ai-agent-for-a-small-business",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "score": 20,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
+      "query": "ai applications for small business",
+      "page": "/what-is-an-ai-agent-for-a-small-business",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "score": 20,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
+      "query": "ai implementation consultant cost",
+      "page": "/what-does-an-ai-implementation-consultant-do",
+      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "score": 25,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-29"
+    },
+    {
       "query": "ai native property management company",
       "page": "/ai-for-property-management",
       "url": "https://wekeepyouspry.com/ai-for-property-management",

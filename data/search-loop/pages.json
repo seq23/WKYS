@@ -86,6 +86,78 @@
       "reason": [
         "the answer was not the JSON object asked for, with every key filled"
       ]
+    },
+    {
+      "query": "ai seo for hvac companies",
+      "at": "2026-11-29",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 23 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.leg.state.us/statutesAndRules/statutes/uscourts.html (no answer); https://support.google.com/business/answer/7013316?hl=en (HTTP 404)"
+      ]
+    },
+    {
+      "query": "ai answering service for hvac companies",
+      "at": "2026-11-29",
+      "gate": 2,
+      "reason": [
+        "b2 meta description is 77 chars (aim 120-160)",
+        "b5 FAQ answer is 19 words (aim 40-60): \"Can an AI answering service schedule HVAC service \"",
+        "b5 FAQ answer is 24 words (aim 40-60): \"Will the AI answer calls after business hours?\"",
+        "b5 FAQ answer is 17 words (aim 40-60): \"Does the AI service work with my current phone sys\"",
+        "b5 FAQ answer is 25 words (aim 40-60): \"What happens if the AI cannot answer the caller's \""
+      ]
+    },
+    {
+      "query": "how are companies implementing ai",
+      "at": "2026-11-29",
+      "gate": 2,
+      "reason": [
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "a claim this site never makes: \"guaranteed\"",
+        "a claim this site never makes: \"compliant\"",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "ai based insurance companies",
+      "at": "2026-11-29",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 22 words (aim 40-60)",
+        "b5 FAQ answer is 28 words (aim 40-60): \"Does AI reduce the need for human underwriters?\"",
+        "b5 FAQ answer is 29 words (aim 40-60): \"What should I ask before buying AI software for my\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.ftc.gov/news-events/press-releases/2023/03/ftc-charges-company-allegedly-failing-protect-consumers-artificial-intelligence (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.doi.ca.gov/news/press-releases/2023/ai-and-insurance (no answer)"
+      ]
+    },
+    {
+      "query": "ai implementation in business",
+      "at": "2026-11-29",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 27 words (aim 40-60)",
+        "b5 FAQ answer is 28 words (aim 40-60): \"Is there a contract after the engagement ends?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "a claim this site never makes: \"guarantee\"",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "how can ai help small businesses",
+      "at": "2026-11-29",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "what is month end close",
+      "at": "2026-11-29",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 24 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://www.sec.gov/divisions/corpfin/fastforms/ff31q.htm (HTTP 403: this site refuses automated checks, so cite a different publisher)"
+      ]
     }
   ],
   "redirected": [
@@ -237,6 +309,56 @@
       "kind": "sitemap",
       "matched_by": "high token overlap (0.60 >= 0.6)",
       "matched_text": "ai for property management",
+      "stage": "search"
+    },
+    {
+      "query": "ai implementation consultant cost",
+      "at": "2026-11-29",
+      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "route": "/what-does-an-ai-implementation-consultant-do",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "what does an ai implementation consultant do",
+      "stage": "search"
+    },
+    {
+      "query": "ai applications for small business",
+      "at": "2026-11-29",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "route": "/what-is-an-ai-agent-for-a-small-business",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "what is an ai agent for a small business",
+      "stage": "search"
+    },
+    {
+      "query": "ai integration for small business",
+      "at": "2026-11-29",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "route": "/what-is-an-ai-agent-for-a-small-business",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "what is an ai agent for a small business",
+      "stage": "search"
+    },
+    {
+      "query": "ai financial technology holding company",
+      "at": "2026-11-29",
+      "url": "https://wekeepyouspry.com/ai-for-holding-companies",
+      "route": "/ai-for-holding-companies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "ai for holding companies",
+      "stage": "draft"
+    },
+    {
+      "query": "what is ai insurance",
+      "at": "2026-11-29",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "matched_text": "ai for insurance agencies",
       "stage": "search"
     }
   ]

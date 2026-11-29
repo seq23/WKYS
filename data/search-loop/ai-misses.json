@@ -6,6 +6,11 @@
       "at": "2026-11-28T17:50:17.057Z",
       "status": "could_not_tell",
       "reason": "Boss OS does not know wekeepyouspry.com (HTTP 404)"
+    },
+    {
+      "at": "2026-11-29T18:21:14.103Z",
+      "status": "could_not_tell",
+      "reason": "Boss OS does not know wekeepyouspry.com (HTTP 404)"
     }
   ]
 }
