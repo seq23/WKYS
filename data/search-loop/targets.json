@@ -1,8 +1,8 @@
 {
   "schema": "search-loop-targets-v1",
   "site": "wekeepyouspry.com",
-  "week": "2026-W48",
-  "generated_at": "2026-11-28T17:50:17.057Z",
+  "week": "2026-W49",
+  "generated_at": "2026-11-30T22:57:52.763Z",
   "sources": {
     "search_console": "ok: 0 rows",
     "comparison_pull": "ok: 0 row(s)",
@@ -10,7 +10,7 @@
     "easy_wins": "ok: 0 easy win(s) in Search Console",
     "suggestqueries.google.com": "ok",
     "api.bing.com": "ok",
-    "relevance_screen": "ok: kept 92 of 150 (free model)",
+    "relevance_screen": "ok: kept 104 of 150 (free model)",
     "top10": "ok: 15 top-10 read(s) via brave"
   },
   "targets": [
@@ -76,10 +76,10 @@
             "forums": 0,
             "off_target_national": 0,
             "thin_or_old": 0,
-            "exact_answer": 3
+            "exact_answer": 5
           },
           "reasons": [
-            "top 10: 0 directories, 0 forums, 0 off-target national, 0 thin or old, 3 answer the exact question"
+            "top 10: 0 directories, 0 forums, 0 off-target national, 0 thin or old, 5 answer the exact question"
           ]
         }
       },
@@ -116,10 +116,10 @@
             "forums": 1,
             "off_target_national": 0,
             "thin_or_old": 0,
-            "exact_answer": 8
+            "exact_answer": 6
           },
           "reasons": [
-            "top 10: 0 directories, 1 forums, 0 off-target national, 0 thin or old, 8 answer the exact question"
+            "top 10: 0 directories, 1 forums, 0 off-target national, 0 thin or old, 6 answer the exact question"
           ]
         }
       },
@@ -133,7 +133,7 @@
       "lane": "can_be_one",
       "reasons": [
         "priority topic \"ai implementation for small business\" (find.priority_topics): built before other searches",
-        "weak top 10 (0.15): 0 directories, 1 forums, 0 off-target national, 0 thin or old, 8 answer the exact question",
+        "weak top 10 (0.15): 0 directories, 1 forums, 0 off-target national, 0 thin or old, 6 answer the exact question",
         "people search it (autocomplete or impressions)"
       ]
     },
@@ -257,44 +257,6 @@
       ]
     },
     {
-      "query": "ai for hvac companies",
-      "variants": [],
-      "signals": {
-        "words": 4,
-        "question": false,
-        "google_suggest": true,
-        "bing_suggest": true,
-        "top10": {
-          "provider": "brave",
-          "weakness": 0.08,
-          "counts": {
-            "results": 10,
-            "directories": 0,
-            "forums": 1,
-            "off_target_national": 0,
-            "thin_or_old": 0,
-            "exact_answer": 5
-          },
-          "reasons": [
-            "top 10: 0 directories, 1 forums, 0 off-target national, 0 thin or old, 5 answer the exact question"
-          ]
-        }
-      },
-      "priority": "ai for holding companies",
-      "scores": {
-        "striking": 40,
-        "can_be_one": 13.2
-      },
-      "score": 40,
-      "kind": "new",
-      "lane": "striking",
-      "reasons": [
-        "priority topic \"ai for holding companies\" (find.priority_topics): built before other searches",
-        "autocomplete demand (google/bing)",
-        "can-be-#1 evidence too thin (13.2 < 15)"
-      ]
-    },
-    {
       "query": "ai implementation consultant",
       "variants": [
         "what is ai implementation consultant"
@@ -341,6 +303,28 @@
       "lane": "striking",
       "reasons": [
         "priority topic \"ai implementation consultant\" (find.priority_topics): built before other searches",
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "how to implement ai in a small business",
+      "variants": [],
+      "signals": {
+        "words": 8,
+        "question": true,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "priority": "ai implementation for small business",
+      "scores": {
+        "striking": 30,
+        "can_be_one": 0
+      },
+      "score": 30,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "priority topic \"ai implementation for small business\" (find.priority_topics): built before other searches",
         "autocomplete demand (google/bing)"
       ]
     },
@@ -433,6 +417,28 @@
       ]
     },
     {
+      "query": "how to use ai to build a small business",
+      "variants": [],
+      "signals": {
+        "words": 9,
+        "question": true,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "priority": "ai implementation for small business",
+      "scores": {
+        "striking": 30,
+        "can_be_one": 0
+      },
+      "score": 30,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "priority topic \"ai implementation for small business\" (find.priority_topics): built before other searches",
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
       "query": "is there an ombudsman for property management companies",
       "variants": [],
       "signals": {
@@ -482,6 +488,28 @@
       "variants": [],
       "signals": {
         "words": 6,
+        "question": false,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "priority": "ai implementation consultant",
+      "scores": {
+        "striking": 25,
+        "can_be_one": 0
+      },
+      "score": 25,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "priority topic \"ai implementation consultant\" (find.priority_topics): built before other searches",
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "ai implementation consultant training",
+      "variants": [],
+      "signals": {
+        "words": 4,
         "question": false,
         "google_suggest": true,
         "top10": "not read: outside this run's top-10 budget"
@@ -764,70 +792,24 @@
       ]
     },
     {
-      "query": "ai implementation in business",
-      "variants": [
-        "implementation of ai in business"
-      ],
+      "query": "ai consultant hourly rate",
+      "variants": [],
       "signals": {
         "words": 4,
         "question": false,
-        "bing_suggest": true,
+        "google_suggest": true,
         "top10": "not read: outside this run's top-10 budget"
       },
       "priority": "ai implementation consultant",
       "scores": {
-        "striking": 20,
+        "striking": 25,
         "can_be_one": 0
       },
-      "score": 20,
+      "score": 25,
       "kind": "new",
       "lane": "striking",
       "reasons": [
         "priority topic \"ai implementation consultant\" (find.priority_topics): built before other searches",
-        "autocomplete demand (google/bing)"
-      ]
-    },
-    {
-      "query": "ai applications for small business",
-      "variants": [],
-      "signals": {
-        "words": 5,
-        "question": false,
-        "bing_suggest": true,
-        "top10": "not read: outside this run's top-10 budget"
-      },
-      "priority": "ai implementation for small business",
-      "scores": {
-        "striking": 20,
-        "can_be_one": 0
-      },
-      "score": 20,
-      "kind": "new",
-      "lane": "striking",
-      "reasons": [
-        "priority topic \"ai implementation for small business\" (find.priority_topics): built before other searches",
-        "autocomplete demand (google/bing)"
-      ]
-    },
-    {
-      "query": "ai integration for small business",
-      "variants": [],
-      "signals": {
-        "words": 5,
-        "question": false,
-        "bing_suggest": true,
-        "top10": "not read: outside this run's top-10 budget"
-      },
-      "priority": "ai implementation for small business",
-      "scores": {
-        "striking": 20,
-        "can_be_one": 0
-      },
-      "score": 20,
-      "kind": "new",
-      "lane": "striking",
-      "reasons": [
-        "priority topic \"ai implementation for small business\" (find.priority_topics): built before other searches",
         "autocomplete demand (google/bing)"
       ]
     },
@@ -865,7 +847,7 @@
         "bing_suggest": true,
         "top10": {
           "provider": "brave",
-          "weakness": 0.15,
+          "weakness": 0.08,
           "counts": {
             "results": 10,
             "directories": 0,
@@ -881,14 +863,14 @@
       },
       "scores": {
         "striking": 45,
-        "can_be_one": 16
+        "can_be_one": 13.2
       },
-      "score": 16,
+      "score": 45,
       "kind": "new",
-      "lane": "can_be_one",
+      "lane": "striking",
       "reasons": [
-        "weak top 10 (0.15): 0 directories, 0 forums, 0 off-target national, 1 thin or old, 2 answer the exact question",
-        "people search it (autocomplete or impressions)"
+        "autocomplete demand (google/bing)",
+        "can-be-#1 evidence too thin (13.2 < 15)"
       ]
     },
     {
@@ -901,45 +883,6 @@
         "question": true,
         "bing_suggest": true,
         "google_suggest": true,
-        "top10": {
-          "provider": "brave",
-          "weakness": 0,
-          "counts": {
-            "results": 10,
-            "directories": 0,
-            "forums": 0,
-            "off_target_national": 0,
-            "thin_or_old": 0,
-            "exact_answer": 9
-          },
-          "reasons": [
-            "top 10: 0 directories, 0 forums, 0 off-target national, 0 thin or old, 9 answer the exact question"
-          ]
-        }
-      },
-      "scores": {
-        "striking": 45,
-        "can_be_one": 0
-      },
-      "score": 45,
-      "kind": "new",
-      "lane": "striking",
-      "reasons": [
-        "autocomplete demand (google/bing)",
-        "can-be-#1 evidence too thin (0 < 15)"
-      ]
-    },
-    {
-      "query": "what is month end close",
-      "variants": [
-        "how to close month end",
-        "how to do a month end close"
-      ],
-      "signals": {
-        "words": 5,
-        "question": true,
-        "google_suggest": true,
-        "bing_suggest": true,
         "top10": {
           "provider": "brave",
           "weakness": 0,
@@ -1166,7 +1109,21 @@
         "question": false,
         "google_suggest": true,
         "bing_suggest": true,
-        "top10": "not read: outside this run's top-10 budget"
+        "top10": {
+          "provider": "brave",
+          "weakness": 0,
+          "counts": {
+            "results": 10,
+            "directories": 0,
+            "forums": 0,
+            "off_target_national": 0,
+            "thin_or_old": 0,
+            "exact_answer": 9
+          },
+          "reasons": [
+            "top 10: 0 directories, 0 forums, 0 off-target national, 0 thin or old, 9 answer the exact question"
+          ]
+        }
       },
       "scores": {
         "striking": 40,
@@ -1176,7 +1133,8 @@
       "kind": "new",
       "lane": "striking",
       "reasons": [
-        "autocomplete demand (google/bing)"
+        "autocomplete demand (google/bing)",
+        "can-be-#1 evidence too thin (0 < 15)"
       ]
     },
     {
@@ -1189,7 +1147,21 @@
         "question": false,
         "google_suggest": true,
         "bing_suggest": true,
-        "top10": "not read: outside this run's top-10 budget"
+        "top10": {
+          "provider": "brave",
+          "weakness": 0,
+          "counts": {
+            "results": 10,
+            "directories": 0,
+            "forums": 0,
+            "off_target_national": 0,
+            "thin_or_old": 0,
+            "exact_answer": 2
+          },
+          "reasons": [
+            "top 10: 0 directories, 0 forums, 0 off-target national, 0 thin or old, 2 answer the exact question"
+          ]
+        }
       },
       "scores": {
         "striking": 40,
@@ -1199,7 +1171,8 @@
       "kind": "new",
       "lane": "striking",
       "reasons": [
-        "autocomplete demand (google/bing)"
+        "autocomplete demand (google/bing)",
+        "can-be-#1 evidence too thin (0 < 15)"
       ]
     },
     {
@@ -1400,6 +1373,47 @@
       ]
     },
     {
+      "query": "ai readiness assessment",
+      "variants": [],
+      "signals": {
+        "words": 3,
+        "question": false,
+        "google_suggest": true,
+        "bing_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 30,
+        "can_be_one": 0
+      },
+      "score": 30,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "what is a readiness assessment",
+      "variants": [],
+      "signals": {
+        "words": 5,
+        "question": true,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 30,
+        "can_be_one": 0
+      },
+      "score": 30,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
       "query": "ai automation agency",
       "variants": [
         "how to ai automation agency"
@@ -1483,6 +1497,86 @@
       ]
     },
     {
+      "query": "how to build ai automation agency",
+      "variants": [],
+      "signals": {
+        "words": 6,
+        "question": true,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 30,
+        "can_be_one": 0
+      },
+      "score": 30,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "how to make ai automation agency",
+      "variants": [],
+      "signals": {
+        "words": 6,
+        "question": true,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 30,
+        "can_be_one": 0
+      },
+      "score": 30,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "how to learn ai automation agency",
+      "variants": [],
+      "signals": {
+        "words": 6,
+        "question": true,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 30,
+        "can_be_one": 0
+      },
+      "score": 30,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "how to open ai automation agency",
+      "variants": [],
+      "signals": {
+        "words": 6,
+        "question": true,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 30,
+        "can_be_one": 0
+      },
+      "score": 30,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
       "query": "how to month end closing process",
       "variants": [],
       "signals": {
@@ -1523,12 +1617,74 @@
       ]
     },
     {
+      "query": "small business ideas for artificial intelligence",
+      "variants": [],
+      "signals": {
+        "words": 6,
+        "question": false,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 25,
+        "can_be_one": 0
+      },
+      "score": 25,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "how to use ai for a business",
+      "variants": [
+        "how to use ai for your business"
+      ],
+      "signals": {
+        "words": 7,
+        "question": true,
+        "bing_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 25,
+        "can_be_one": 0
+      },
+      "score": 25,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
       "query": "how to use ai in business development",
       "variants": [
         "how to use ai for business development"
       ],
       "signals": {
         "words": 7,
+        "question": true,
+        "bing_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 25,
+        "can_be_one": 0
+      },
+      "score": 25,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "how can small businesses use ai",
+      "variants": [],
+      "signals": {
+        "words": 6,
         "question": true,
         "bing_suggest": true,
         "top10": "not read: outside this run's top-10 budget"
@@ -1705,10 +1861,70 @@
       ]
     },
     {
+      "query": "what is an ai agency",
+      "variants": [],
+      "signals": {
+        "words": 5,
+        "question": true,
+        "bing_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 25,
+        "can_be_one": 0
+      },
+      "score": 25,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
       "query": "ai speedy bail bonds",
       "variants": [],
       "signals": {
         "words": 4,
+        "question": false,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 25,
+        "can_be_one": 0
+      },
+      "score": 25,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "aa bail bonds near me",
+      "variants": [],
+      "signals": {
+        "words": 5,
+        "question": false,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 25,
+        "can_be_one": 0
+      },
+      "score": 25,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "a1 bail bonds near me",
+      "variants": [],
+      "signals": {
+        "words": 5,
         "question": false,
         "google_suggest": true,
         "top10": "not read: outside this run's top-10 budget"
@@ -1805,10 +2021,30 @@
       ]
     },
     {
-      "query": "ai readiness assessment methodology unesco",
+      "query": "ai readiness assessment singapore",
       "variants": [],
       "signals": {
-        "words": 5,
+        "words": 4,
+        "question": false,
+        "google_suggest": true,
+        "top10": "not read: outside this run's top-10 budget"
+      },
+      "scores": {
+        "striking": 25,
+        "can_be_one": 0
+      },
+      "score": 25,
+      "kind": "new",
+      "lane": "striking",
+      "reasons": [
+        "autocomplete demand (google/bing)"
+      ]
+    },
+    {
+      "query": "ai adoption employee resistance",
+      "variants": [],
+      "signals": {
+        "words": 4,
         "question": false,
         "google_suggest": true,
         "top10": "not read: outside this run's top-10 budget"
@@ -1945,10 +2181,10 @@
       ]
     },
     {
-      "query": "ai automation agency aaa",
+      "query": "ai automation agency in usa",
       "variants": [],
       "signals": {
-        "words": 4,
+        "words": 5,
         "question": false,
         "google_suggest": true,
         "top10": "not read: outside this run's top-10 budget"
@@ -2227,184 +2463,148 @@
   ],
   "strengthen": [
     {
-      "query": "what is ai insurance",
-      "page": "/ai-for-insurance-agencies",
-      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
-      "score": 45,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.67 >= 0.6)",
-      "at": "2026-11-29"
-    },
-    {
-      "query": "ai financial technology holding company",
-      "page": "/ai-for-holding-companies",
-      "url": "https://wekeepyouspry.com/ai-for-holding-companies",
-      "score": 20,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-29"
-    },
-    {
-      "query": "ai integration for small business",
-      "page": "/what-is-an-ai-agent-for-a-small-business",
-      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
-      "score": 20,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-29"
-    },
-    {
-      "query": "ai applications for small business",
-      "page": "/what-is-an-ai-agent-for-a-small-business",
-      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
-      "score": 20,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-29"
-    },
-    {
-      "query": "ai implementation consultant cost",
-      "page": "/what-does-an-ai-implementation-consultant-do",
-      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
-      "score": 25,
+      "query": "ai automation agency",
+      "page": "/is-an-ai-automation-agency-worth-it",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "score": 30,
       "from": "distinct-gate",
       "matched_by": "high token overlap (0.75 >= 0.6)",
-      "at": "2026-11-29"
+      "at": "2026-11-30"
     },
     {
-      "query": "ai native property management company",
-      "page": "/ai-for-property-management",
-      "url": "https://wekeepyouspry.com/ai-for-property-management",
-      "score": 25,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "ai for search funds",
-      "page": "/ai-for-search-funds",
-      "url": "https://wekeepyouspry.com/ai-for-search-funds",
-      "score": 25,
-      "from": "distinct-gate",
-      "matched_by": "same wording",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "how can ai help a small business",
-      "page": "/what-is-an-ai-agent-for-a-small-business",
-      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
-      "score": 25,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "ai implementation consultant for small business",
-      "page": "/what-does-an-ai-implementation-consultant-do",
-      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
-      "score": 25,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "how to use ai to run a small business",
-      "page": "/should-a-small-business-use-an-ai-receptionist",
-      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "query": "what is a readiness assessment",
+      "page": "/what-is-an-ai-readiness-assessment",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
       "score": 30,
       "from": "distinct-gate",
       "matched_by": "high token overlap (0.67 >= 0.6)",
-      "at": "2026-11-28"
+      "at": "2026-11-30"
     },
     {
-      "query": "how to use ai as a small business owner",
-      "page": "/should-a-small-business-use-an-ai-receptionist",
-      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
-      "score": 30,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.67 >= 0.6)",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "how to apply ai in small business",
-      "page": "/what-is-an-ai-agent-for-a-small-business",
-      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
-      "score": 30,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "how to use ai in a small business perplexity",
-      "page": "/should-a-small-business-use-an-ai-receptionist",
-      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
-      "score": 30,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.67 >= 0.6)",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "ai implementation ideas",
-      "page": "/what-does-an-ai-implementation-consultant-do",
-      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
-      "score": 30,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.67 >= 0.6)",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "ai implementation consultant",
-      "page": "/what-does-an-ai-implementation-consultant-do",
-      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "query": "ai readiness assessment",
+      "page": "/what-is-an-ai-readiness-assessment",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
       "score": 30,
       "from": "distinct-gate",
       "matched_by": "same wording",
-      "at": "2026-11-28"
+      "at": "2026-11-30"
     },
     {
-      "query": "ai for property management companies",
-      "page": "/ai-for-property-management",
-      "url": "https://wekeepyouspry.com/ai-for-property-management",
+      "query": "ai readiness assessment pdf",
+      "page": "/what-is-an-ai-readiness-assessment",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
       "score": 40,
       "from": "distinct-gate",
       "matched_by": "high token overlap (0.75 >= 0.6)",
-      "at": "2026-11-28"
+      "at": "2026-11-30"
     },
     {
-      "query": "what is implementation consultant",
+      "query": "ai readiness assessment methodology",
+      "page": "/what-is-an-ai-readiness-assessment",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment microsoft",
+      "page": "/what-is-an-ai-readiness-assessment",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment tool",
+      "page": "/what-is-an-ai-readiness-assessment",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment framework",
+      "page": "/what-is-an-ai-readiness-assessment",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment servicenow",
+      "page": "/what-is-an-ai-readiness-assessment",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai for bail bonds",
+      "page": "/ai-for-bail-bond-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-bail-bond-agencies",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "cara ai for insurance agencies",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai tools for insurance agencies",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai for insurance agencies",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 40,
+      "from": "distinct-gate",
+      "matched_by": "same wording",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai implementation consultant training",
       "page": "/what-does-an-ai-implementation-consultant-do",
       "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
-      "score": 45,
+      "score": 25,
       "from": "distinct-gate",
-      "matched_by": "high token overlap (0.67 >= 0.6)",
-      "at": "2026-11-28"
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
     },
     {
-      "query": "how to use ai in a small business",
+      "query": "how to use ai to build a small business",
       "page": "/should-a-small-business-use-an-ai-receptionist",
       "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
-      "score": 45,
+      "score": 30,
       "from": "distinct-gate",
-      "matched_by": "high token overlap (0.80 >= 0.6)",
-      "at": "2026-11-28"
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-30"
     },
     {
-      "query": "ai policy for small business",
+      "query": "how to implement ai in a small business",
       "page": "/what-is-an-ai-agent-for-a-small-business",
       "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
-      "score": 16,
+      "score": 30,
       "from": "distinct-gate",
       "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-28"
-    },
-    {
-      "query": "ai implementation for small business",
-      "page": "/what-is-an-ai-agent-for-a-small-business",
-      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
-      "score": 16,
-      "from": "distinct-gate",
-      "matched_by": "high token overlap (0.60 >= 0.6)",
-      "at": "2026-11-28"
+      "at": "2026-11-30"
     }
   ]
 }
