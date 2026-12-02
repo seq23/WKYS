@@ -1,6 +1,6 @@
 {
   "property": "sc-domain:wekeepyouspry.com",
-  "collected_at": "2026-12-02T05:02:08.200Z",
+  "collected_at": "2026-12-02T05:10:22.379Z",
   "startDate": "2026-11-02",
   "endDate": "2026-11-29",
   "queries": [
@@ -205,6 +205,42 @@
       "position": 23
     }
   ],
+  "days": [
+    {
+      "keys": [
+        "2026-11-27"
+      ],
+      "clicks": 0,
+      "impressions": 0,
+      "ctr": 0,
+      "position": 0
+    },
+    {
+      "keys": [
+        "2026-11-28"
+      ],
+      "clicks": 0,
+      "impressions": 21,
+      "ctr": 0,
+      "position": 30.904761904761905
+    },
+    {
+      "keys": [
+        "2026-11-29"
+      ],
+      "clicks": 0,
+      "impressions": 128,
+      "ctr": 0,
+      "position": 69.03125
+    }
+  ],
+  "sitemap_status": {
+    "url": "https://wekeepyouspry.com/sitemap.xml",
+    "status": "submitted",
+    "lastDownloaded": "2026-12-01T22:37:31.579Z",
+    "errors": "0",
+    "warnings": "0"
+  },
   "query_history": [
     {
       "query": "ai implementation consultant",

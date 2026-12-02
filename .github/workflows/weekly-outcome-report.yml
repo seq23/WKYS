@@ -1,0 +1,55 @@
+name: Weekly outcome report
+
+# Boss OS handles the single portfolio digest. This workflow owns the WKYS issue.
+on:
+  schedule:
+    - cron: "40 13 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: weekly-outcome-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare the two latest Search Console weeks
+        env:
+          REPORT: ${{ runner.temp }}/weekly-outcome-report.json
+        run: node scripts/weekly-outcome-report.mjs "$REPORT" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weekly-outcome-report
+          path: ${{ runner.temp }}/weekly-outcome-report.json
+          if-no-files-found: error
+      - name: Synchronize the weekly outcome issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ runner.temp }}/weekly-outcome-report.json
+        run: |
+          title='Weekly outcome: wekeepyouspry.com is red'
+          open=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" |
+            jq -r --arg title "$title" '[.[][] | select(.title == $title and .user.login == "github-actions[bot]" and (has("pull_request") | not))][0].number // empty')
+          verdict=$(jq -r .verdict "$REPORT")
+          if [ "$verdict" = red ]; then
+            jq -r .summary "$REPORT" > "$RUNNER_TEMP/weekly-outcome.md"
+            if [ -n "$open" ]; then
+              gh issue edit "$open" --body-file "$RUNNER_TEMP/weekly-outcome.md"
+            else
+              gh issue create --title "$title" --body-file "$RUNNER_TEMP/weekly-outcome.md"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --comment "Search Console recovered in the latest weekly report."
+          fi

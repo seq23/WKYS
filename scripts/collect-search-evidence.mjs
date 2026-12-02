@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // The reusable workflow also runs setup in credential-free PR validation.
-if (!process.env.GSC_SERVICE_ACCOUNT_JSON && process.env.GITHUB_EVENT_NAME === 'pull_request') process.exit(0);
+if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
+  console.log('Search Console collection runs on the default branch.');
+  process.exit(0);
+}
 
 const [engine = '.search-loop-engine/src/gsc.mjs', directory = 'data/search-loop', sitemap = 'public/sitemap.xml'] = process.argv.slice(2);
 const { dateDaysAgo, gscToken, inspectUrl, searchAnalytics } = await import(pathToFileURL(engine));
@@ -39,13 +42,27 @@ async function collectTruth() {
   // This repository is public. Publish metrics only for queries already listed as public targets.
   const config = JSON.parse(await readFile('search-loop.config.json', 'utf8'));
   const tracked = new Set(config.topics.map(topic => topic.toLowerCase()));
-  const [queries, pages] = await Promise.all([
+  const sitemapUrl = origin + '/sitemap.xml';
+  const { ok, token, reason } = await gscToken();
+  if (!ok) throw Error(reason);
+  const sitemapStatus = fetch(
+    `https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(property)}/sitemaps/${encodeURIComponent(sitemapUrl)}`,
+    { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000) },
+  ).then(async response => {
+    if (response.status === 404) return { url: sitemapUrl, status: 'not submitted' };
+    if (!response.ok) throw Error(`Search Console sitemap returned HTTP ${response.status}`);
+    const { isPending, lastDownloaded, errors, warnings } = await response.json();
+    return { url: sitemapUrl, status: isPending ? 'pending' : 'submitted', lastDownloaded, errors, warnings };
+  });
+  const [queries, pages, days, sitemap_status] = await Promise.all([
     query('query', value => tracked.has(value.toLowerCase())),
     query('page', value => publicUrls.has(value)),
+    query('date', () => true),
+    sitemapStatus,
   ]);
   const query_history = new Map((previous.query_history || []).map(row => [row.query, row]));
   for (const row of queries) query_history.set(row.keys[0], { query: row.keys[0], last_observed_window_end: endDate, clicks: row.clicks, impressions: row.impressions });
-  await save(name, { property, collected_at, startDate, endDate, queries, pages, query_history: [...query_history.values()] });
+  await save(name, { property, collected_at, startDate, endDate, queries, pages, days, sitemap_status, query_history: [...query_history.values()] });
   console.log(`Search Console export: ${queries.length} tracked queries and ${pages.length} public pages`);
 }
 
@@ -78,7 +95,6 @@ async function collectCoverage() {
 }
 
 await mkdir(directory, { recursive: true });
-await gscToken();
 const results = await Promise.allSettled([collectTruth(), collectCoverage()]);
 for (const [index, result] of results.entries()) {
   if (result.status !== 'rejected') continue;
