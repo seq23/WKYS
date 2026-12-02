@@ -39,7 +39,10 @@ for (const path of ['/founder', '/client', '/portal']) {
 check(/noindex/.test((await get(base + '/portal')).headers.get('x-robots-tag') || ''), '/portal has no X-Robots-Tag noindex');
 const priv = await get(base + '/private');
 check(priv.status === 302 && /\/#private$/.test(priv.headers.get('location') || ''), `/private answered ${priv.status} to ${priv.headers.get('location')}`);
-for (const path of ['/robots.txt', '/llms.txt', '/BingSiteAuth.xml', '/assets/og.png', '/assets/clarity.js']) check((await get(base + path)).status === 200, `${path} not served`);
+for (const path of ['/robots.txt', '/llms.txt', '/BingSiteAuth.xml', '/assets/og.png', '/assets/clarity.js', '/favicon.ico', '/apple-touch-icon.png', '/site.webmanifest']) {
+  check((await get(base + path)).status === 200, `${path} not served`);
+}
+check((await get(base + '/wkys-check-missing-page')).status === 404, 'unknown path did not return 404');
 
 // The API, without writing anything: method, origin and empty-body refusals.
 const api = base + '/api/inquiry';

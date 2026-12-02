@@ -1,0 +1,136 @@
+{
+  "property": "sc-domain:wekeepyouspry.com",
+  "collected_at": "2026-12-02T05:02:08.200Z",
+  "inspected": 32,
+  "failed": 0,
+  "pages": {
+    "https://wekeepyouspry.com/": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/discover": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/privacy": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-for-holding-companies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-for-search-funds": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-for-independent-sponsors": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-for-home-service-companies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-for-insurance-agencies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-for-bail-bond-agencies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-for-property-management": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/pricing": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-assessment": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/30-day-ai-implementation": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/90-day-ai-engagement": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-roadmap": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-consultant-vs-hiring-in-house": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/how-long-does-an-ai-implementation-take": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/is-it-safe-to-put-client-data-into-ai-tools": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/will-ai-replace-my-staff": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/why-do-ai-implementations-fail": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/how-much-do-ai-tools-cost-per-month": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/who-owns-the-ai-systems-after-a-consultant-leaves": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/what-should-an-ai-install-leave-running-at-a-home-service-company": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/how-to-get-staff-to-keep-using-ai-tools": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-partners-for-bail-bond-agencies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-partners-for-property-management": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-partners-for-holding-companies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-02T05:02:08.200Z"
+    }
+  }
+}
