@@ -1,7 +1,7 @@
 # We Keep You Spry (WKYS)
 The world moves fast. We keep you Spry.
 
-Repository target: `seq23/WKYS`. Domain: `wekeepyouspry.com` (owner reports purchased). This repo is a dependency-free static public site, its Pages Functions and SQL. No credentials are included.
+Source for [We Keep You Spry](https://wekeepyouspry.com/). This repo is a dependency-free static public site, its Pages Functions and SQL. No credentials are included.
 
 ## Deploy
 The Pages project `wkys` is Direct Upload, so a push alone deploys nothing. `.github/workflows/deploy.yml` builds `public/` and uploads it with `functions/`: a pull request gets a branch preview (`https://<branch>.wkys-ejt.pages.dev`, read back by `scripts/check-live.mjs`), and main deploys production only after the build and every test pass. A finished Search Loop run on main also deploys. Rollback: re-promote an earlier deployment in Cloudflare Pages. Inquiries still go through `/api/inquiry` to the Google Apps Script ([configuration guide](docs/CLOUDFLARE-GOOGLE.md)).

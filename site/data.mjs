@@ -1,9 +1,9 @@
 // One source for the facts every page repeats: the name, the three offers and their prices,
 // and each hand-written page's search metadata. build.mjs renders heads, the offers block,
 // JSON-LD, llms.txt and the sitemap from this file, so a price can only change here.
-import entity from './entity.json' with { type: 'json' };
+import entitySource from './entity.json' with { type: 'json' };
 
-export { entity };
+export const { profiles_pending: pendingProfiles, ...entity } = entitySource;
 export const SITE = {
   name: entity.name,
   short: entity.alternateName,
