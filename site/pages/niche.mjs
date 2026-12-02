@@ -100,7 +100,7 @@ export default [
   },
   {
     slug: 'ai-for-home-service-companies', kind: 'niche', nav: 'Home-service companies', published: D, updated: D,
-    title: 'AI for Home-Service Companies and HVAC Roll-Ups | We Keep You Spry',
+    title: 'AI for Home Services and HVAC Roll-Ups | We Keep You Spry',
     description: 'AI installed across HVAC, plumbing and electrical companies: calls, estimate follow-up, renewals and add-on back offices, in 30 days per company.',
     eyebrow: 'FOR HVAC, PLUMBING AND ELECTRICAL PLATFORMS',
     h1: 'AI for home-service companies and roll-ups',
@@ -127,7 +127,7 @@ export default [
   },
   {
     slug: 'ai-for-insurance-agencies', kind: 'niche', nav: 'Insurance agencies', published: D, updated: D,
-    title: 'AI Implementation for Independent Insurance Agencies | We Keep You Spry',
+    title: 'AI for Independent Insurance Agencies | We Keep You Spry',
     description: 'AI installed in an independent insurance agency: carrier re-keying, policy comparison, renewals and the service desk, with a written AI-use policy.',
     eyebrow: 'FOR INDEPENDENT INSURANCE AGENCIES',
     h1: 'AI implementation for independent insurance agencies',
@@ -160,7 +160,7 @@ export default [
   },
   {
     slug: 'ai-for-bail-bond-agencies', kind: 'niche', nav: 'Bail bond agencies', published: D, updated: D,
-    title: 'AI for Bail Bond Agencies: Calls, Court Dates, Paperwork | We Keep You Spry',
+    title: 'AI for Bail Bond Agencies | We Keep You Spry',
     description: 'AI installed in a licensed bail bond agency: night calls, court-date reminders, indemnitor paperwork and collections, set up around your state\'s rules.',
     eyebrow: 'FOR LICENSED BAIL BOND AGENCIES',
     h1: 'AI for bail bond agencies',
@@ -192,7 +192,7 @@ export default [
   },
   {
     slug: 'ai-for-property-management', kind: 'niche', nav: 'Property management', published: D, updated: D,
-    title: 'AI for Property Management: Wire Up the Tools You Pay For | We Keep You Spry',
+    title: 'AI for Property Management Teams | We Keep You Spry',
     description: 'AI for property managers without another vendor: we connect the leasing, maintenance and reporting tools you already pay for, in 30 days.',
     eyebrow: 'FOR PROPERTY MANAGEMENT FIRMS',
     h1: 'AI for property management, using the tools you already pay for',

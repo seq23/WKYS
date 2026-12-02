@@ -8,6 +8,7 @@ export const SITE = {
   email: 'hello@wekeepyouspry.com',
   ogImage: 'https://wekeepyouspry.com/assets/og.png',
   logo: 'https://wekeepyouspry.com/assets/mark.svg',
+  source: 'https://github.com/seq23/WKYS',
   slogan: 'The world moves fast. We keep you Spry.',
 };
 
@@ -72,6 +73,7 @@ export const PAGES = [
   { file: 'index.html', path: '/', title: 'AI Implementation for Your Business in 30 Days | We Keep You Spry', description: 'We Keep You Spry installs AI across your business in 30 days, trains your team and hands it over. Assessment $1,500, 30-day install $10,000.', updated: '2026-11-28', home: true, clarity: true, offers: true },
   { file: 'discover.html', path: '/discover', title: 'Find Your AI Starting Point in Two Minutes | We Keep You Spry', description: 'Answer three questions and see which We Keep You Spry track fits: what to build first, how fast, and which offer it points to. Nothing is sent.', updated: '2026-11-28' },
   { file: 'privacy.html', path: '/privacy', title: 'Privacy Notice | We Keep You Spry', description: 'How We Keep You Spry handles what you send through the inquiry form, which analytics the site uses, and how to ask for your information to be deleted.', updated: '2026-11-28' },
+  { file: 'about.html', path: '/about', title: 'About We Keep You Spry | AI Implementation', description: 'Meet We Keep You Spry, an AI implementation business founded by Sequoia Taylor. We build in accounts you own and train your team to run what we hand over.', updated: '2026-12-01' },
   { file: 'portal.html', path: '/portal', title: 'Illustrative Client Portal Demo | We Keep You Spry', description: 'An illustrative demo of the We Keep You Spry client portal: installed systems, guides and next steps. No login, client data or live features.', updated: '2026-11-28', noindex: true },
   { file: 'thanks.html', path: '/thanks', title: 'Thank You | We Keep You Spry', description: 'Your inquiry to We Keep You Spry has been received. We will reply by email about whether the Assessment is the right first step for you.', updated: '2026-11-28', noindex: true },
   { file: '404.html', path: null, title: 'Page Not Found | We Keep You Spry', description: 'This page does not exist on the We Keep You Spry site. Go back to the home page to see the offers and send an inquiry.', updated: '2026-11-28', noindex: true },

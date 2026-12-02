@@ -12,8 +12,8 @@ const wkys = facts => ({ name: 'We Keep You Spry', us: true, kind: 'Install part
 export default [
   {
     slug: 'ai-implementation-partners-for-bail-bond-agencies', kind: 'comparison', nav: 'AI help for bail bond agencies', published: D, updated: D,
-    title: 'AI Implementation Partners for Bail Bond Agencies, Compared | We Keep You Spry',
-    description: 'The kinds of AI help a bail bond agency can get, from bail phone agents to install partners, with each firm described from its own website and the questions to ask.',
+    title: 'AI Install Partners for Bail Bond Agencies | We Keep You Spry',
+    description: 'Compare AI phone agents and implementation partners for bail bond agencies, with details from each firm and questions to ask before choosing.',
     eyebrow: 'COMPARE',
     h1: 'AI implementation partners for bail bond agencies',
     answer: 'A bail bond agency can get AI help in four forms: phone agents built for bail, AI platforms it sets up itself, custom software developers and install partners. This page is written by We Keep You Spry, one of the firms listed. Every firm, us included, is described only from its own website.',
@@ -66,8 +66,8 @@ export default [
   },
   {
     slug: 'ai-implementation-partners-for-property-management', kind: 'comparison', nav: 'AI help for property management', published: D, updated: D,
-    title: 'AI Implementation Partners for Property Management, Compared | We Keep You Spry',
-    description: 'The kinds of AI help a property management company can get, from AI built into its software to consulting and install firms, each described from its own website.',
+    title: 'AI Install Partners for Property Managers | We Keep You Spry',
+    description: 'Compare built-in AI, consultants and implementation firms for property management teams, with details sourced from each provider.',
     eyebrow: 'COMPARE',
     h1: 'AI implementation partners for property management companies',
     answer: 'A property management company can get AI from its property software, from AI products for leasing and residents, or from firms that build or install AI for it. This page is written by We Keep You Spry, one of the firms listed. Every company, us included, is described only from its own website.',
@@ -125,8 +125,8 @@ export default [
   },
   {
     slug: 'ai-implementation-partners-for-holding-companies', kind: 'comparison', nav: 'AI help for holding companies', published: D, updated: D,
-    title: 'AI Implementation Partners for Holding Companies and Search Funds | We Keep You Spry',
-    description: 'Firms that help holding companies, search funds and PE owners put AI into the companies they own, each described from its own website, plus the questions to ask.',
+    title: 'AI Install Partners for Holding Companies | We Keep You Spry',
+    description: 'Compare firms that install AI for holding companies, search funds and private equity teams, with sourced details and questions to ask.',
     eyebrow: 'COMPARE',
     h1: 'AI implementation partners for holding companies and search funds',
     answer: 'Holding companies, search funds and private equity owners can get AI into the companies they own through consultancies, engineering firms, a university programme or an install partner. This page is written by We Keep You Spry, one of the firms listed. Every firm, us included, is described only from its own website.',

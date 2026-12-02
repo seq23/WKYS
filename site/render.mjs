@@ -21,7 +21,7 @@ export function head({ title, description, path, noindex, clarity, jsonld, type 
     url ? `<meta property="og:url" content="${url}">` : '',
     `<meta property="og:image" content="${SITE.ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="We Keep You Spry: AI installed across your business in 30 days">`,
     `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${SITE.ogImage}">`,
-    '<link rel="icon" href="/assets/mark.svg"><link rel="stylesheet" href="/assets/style.css"><script src="/assets/site.js" defer></script>',
+    '<link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/style.css"><script src="/assets/site.js" defer></script>',
     clarity ? '<script src="/assets/clarity.js" defer></script>' : '',
     jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : '',
   ].join('');
@@ -34,7 +34,7 @@ export const header = ({ hasForm }) => `<a class="skip" href="#main">Skip to con
 
 export function footer(landing) {
   const cols = FOOTER_GROUPS.map(g => `<div><h2>${g.name}</h2><ul>${landing.filter(p => p.kind === g.kind).map(p => `<li><a href="/${p.slug}">${esc(p.nav)}</a></li>`).join('')}</ul></div>`).join('');
-  return `<footer><div class="foot-top">${logo(false)}<p>Stay curious. Stay capable. Stay Spry.</p></div><nav class="foot-links" aria-label="Site">${cols}</nav><div class="foot-base"><a href="/privacy">Privacy</a><a href="mailto:${SITE.email}">Contact</a><span>© <span id="year">2026</span> We Keep You Spry</span></div></footer>`;
+  return `<footer><div class="foot-top">${logo(false)}<p>Stay curious. Stay capable. Stay Spry.</p></div><nav class="foot-links" aria-label="Site">${cols}</nav><div class="foot-base"><a href="/about">About</a><a href="/privacy">Privacy</a><a href="mailto:${SITE.email}">Contact</a><span>© <span id="year">2026</span> We Keep You Spry</span></div></footer>`;
 }
 
 const offerCard = (o, { links }) => `<article><span class="num">${o.tag}</span><h3>${esc(o.name)}.</h3><div class="price">${esc(o.display)}</div><p class="offer-note">${esc(o.note)}</p><p>${esc(o.summary)}</p><ul class="ticks">${o.includes.map(i => `<li>${esc(i)}</li>`).join('')}</ul><a class="button${o.id === 'assessment' ? ' lime' : ' ghost'}" href="#inquire" data-offer="${esc(o.formValue)}">${esc(o.cta)} ↗</a>${links ? `<a class="more" href="${o.page}">What the ${esc(o.name.replace(/^\d+-day /, ''))} covers</a>` : ''}</article>`;
@@ -86,7 +86,7 @@ export function visibleFaq(html) {
 }
 const strip = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").trim();
 
-const ORG = { '@type': 'Organization', '@id': SITE.url + '/#org', name: SITE.name, alternateName: SITE.short, url: SITE.url + '/', logo: SITE.logo, email: SITE.email, slogan: SITE.slogan };
+const ORG = { '@type': 'Organization', '@id': SITE.url + '/#org', name: SITE.name, alternateName: SITE.short, url: SITE.url + '/', logo: SITE.logo, sameAs: [SITE.source], email: SITE.email, slogan: SITE.slogan };
 
 export const service = () => ({
   '@type': 'Service', '@id': SITE.url + '/#service', name: 'AI implementation', serviceType: 'AI implementation consulting', provider: { '@id': ORG['@id'] }, areaServed: { '@type': 'Country', name: 'United States' },

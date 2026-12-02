@@ -35,6 +35,10 @@ const all = [...(await readdir(dir)).filter(f => f.endsWith('.html')), ...questi
 const apps = ['client.html', 'founder.html'];
 
 const home = await read('index.html');
+check(home.includes('href="/about"'), 'index.html: About link missing');
+for (const asset of ['favicon.ico', 'apple-touch-icon.png', 'site.webmanifest']) {
+  check(existsSync(`${dir}/${asset}`), `missing public asset ${asset}`);
+}
 const frozen = frozenRegion(home);
 check(frozen && createHash('sha256').update(frozen).digest('hex') === FROZEN_SHA256, 'index.html: sections 02-04 (#approach to #experiences) changed; they are frozen');
 const homeForm = home.match(/<form id="spry-inquiry"[\s\S]*?<\/form>/)?.[0];
@@ -82,6 +86,15 @@ for (const file of all.filter(f => !apps.includes(f))) {
 for (const { file, path } of indexable) {
   const html = await read(file);
   const url = SITE.url + (path === '/' ? '/' : path);
+  const title = html.match(/<title>([^<]*)<\/title>/)?.[1];
+  const descriptions = [...html.matchAll(/<meta name="description" content="([^"]*)">/g)];
+  check(title?.length >= 30 && title.length <= 65, `${file}: title must be 30–65 characters`);
+  check(descriptions.length === 1 && descriptions[0][1].length >= 120 && descriptions[0][1].length <= 160,
+    `${file}: needs one description of 120–160 characters`);
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || '{}')['@graph'];
+  const publisher = graph?.find(node => node['@type'] === 'Organization');
+  check(publisher?.name && publisher.url && publisher.logo && publisher.sameAs?.includes(SITE.source),
+    `${file}: incomplete publisher identity`);
   check(html.includes(`<link rel="canonical" href="${url}">`), `${file}: canonical is not ${url}`);
   check(!/name="robots" content="[^"]*noindex/.test(html), `${file}: indexable page carries noindex`);
 }

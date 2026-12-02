@@ -6,7 +6,8 @@
   "publisher": {
     "name": "We Keep You Spry",
     "url": "https://wekeepyouspry.com",
-    "logo": "https://wekeepyouspry.com/assets/mark.svg"
+    "logo": "https://wekeepyouspry.com/assets/mark.svg",
+    "sameAs": ["https://github.com/seq23/WKYS"]
   },
   "audience": "owners and operators in the United States who want AI working in their business without hiring for it: holding companies, search funds and independent sponsors and the companies they buy, home-service roll-ups, independent insurance agencies, licensed bail bond agencies and property management firms; busy, practical, reading on a phone between other work",
   "voice": "calm, plain and editorial; short sentences; second person; answer first. Never call the business SPRY on its own: it is We Keep You Spry, or WKYS. Never promise sales, revenue, growth, savings figures or results; never say guaranteed, compliant or best; never imply past clients, case studies, logos or results (there are none to cite). Never ask the reader for a call or a meeting: the one next step is the Assessment through the site's form. Where a law or rule applies (Fair Housing, TCPA texting consent, state bail or insurance licensing, GLBA), state it as a sourced fact and say the reader's own counsel checks it; never give legal advice. Name other firms or products only with a source and fairly. Prices, when used, are exactly: Assessment $1,500 (credited to the install), 30-day install $10,000, 90-day engagement from $25,000. No robot imagery or exaggerated technology claims.",
@@ -65,6 +66,7 @@
     "index.html",
     "discover.html",
     "privacy.html",
+    "about.html",
     "portal.html",
     "thanks.html",
     "404.html",
