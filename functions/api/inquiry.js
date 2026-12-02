@@ -15,6 +15,9 @@ export async function onRequestPost({request,env}) {
     fields[key]=data[key].trim(); if(fields[key].length>max || (required&&!fields[key])) return reply(400,'Please check the inquiry fields.');
   }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)||!budgets.includes(fields.budget)||data.consent!==true) return reply(400,'Please provide a valid email, budget and consent.');
+  const domain = fields.email.split('@')[1].toLowerCase();
+  const blockedDomains = (env.BLOCKED_LEAD_DOMAINS || '').split(',').map(value => value.trim().toLowerCase());
+  if (blockedDomains.includes(domain)) return reply(400, 'Please provide another email address.');
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(env.GOOGLE_SCRIPT_URL||'') || !env.SPRY_FORM_SECRET || env.SPRY_FORM_SECRET.length<32) return reply(503,'Inquiry service is not configured. Please try again later.');
   if(typeof data.id!=='string'||! /^[a-f0-9-]{36}$/i.test(data.id)) return reply(400,'Invalid inquiry reference.');
   try {

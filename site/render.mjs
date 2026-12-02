@@ -1,4 +1,4 @@
-import { SITE, OFFERS, FOOTER_GROUPS, fillPrices } from './data.mjs';
+import { SITE, OFFERS, FOOTER_GROUPS, fillPrices, entity } from './data.mjs';
 
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -86,7 +86,7 @@ export function visibleFaq(html) {
 }
 const strip = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").trim();
 
-const ORG = { '@type': 'Organization', '@id': SITE.url + '/#org', name: SITE.name, alternateName: SITE.short, url: SITE.url + '/', logo: SITE.logo, sameAs: [SITE.source], email: SITE.email, slogan: SITE.slogan };
+const ORG = { ...entity, email: SITE.email, slogan: SITE.slogan };
 
 export const service = () => ({
   '@type': 'Service', '@id': SITE.url + '/#service', name: 'AI implementation', serviceType: 'AI implementation consulting', provider: { '@id': ORG['@id'] }, areaServed: { '@type': 'Country', name: 'United States' },

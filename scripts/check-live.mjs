@@ -3,6 +3,9 @@
 // before with their strict CSP, the inquiry API refuses bad requests, and the search files are served.
 // It never sends a valid inquiry, so it never writes a row to the inquiry sheet.
 // usage: node scripts/check-live.mjs <base url> [--compare <base url>]
+import { entity } from '../site/data.mjs';
+import searchLoop from '../search-loop.config.json' with { type: 'json' };
+
 const [base, flag, compareBase] = process.argv.slice(2).map(s => s && s.replace(/\/$/, ''));
 if (!/^(https:\/\/|http:\/\/localhost:)/.test(base || '')) { console.error('usage: node scripts/check-live.mjs https://<host> [--compare https://<host>]'); process.exit(2); }
 const fail = [];
@@ -20,7 +23,9 @@ async function publishedRoute(url, init) {
   }
 }
 
-const sitemap = await (await publishedRoute(base + '/sitemap.xml')).text();
+const sitemapResponse = await publishedRoute(base + '/sitemap.xml');
+check(sitemapResponse.status === 200, `sitemap.xml answered ${sitemapResponse.status}`);
+const sitemap = await sitemapResponse.text();
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 check(locs.length >= 32, `sitemap lists ${locs.length} URLs; expected at least 32`);
 for (const loc of locs) {
@@ -28,6 +33,15 @@ for (const loc of locs) {
   const res = await publishedRoute(url);
   check(res.status === 200, `${url} answered ${res.status}, not 200`);
 }
+const home = await (await publishedRoute(base + '/')).text();
+const graph = JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || '{}')['@graph'] || [];
+const org = graph.find(node => node['@id'] === entity['@id']);
+check(graph.some(node => node['@type'] === 'WebSite'), 'home JSON-LD is missing WebSite');
+check(org?.sameAs?.includes(entity.sameAs[0]) && org?.parentOrganization?.['@id'] === entity.parentOrganization['@id'],
+  'home JSON-LD is missing its external profile or parent organization');
+const keyPath = new URL(searchLoop.indexnow.key_location).pathname;
+const key = await publishedRoute(base + keyPath);
+check(key.status === 200 && (await key.text()).trim() === searchLoop.indexnow.key, 'IndexNow key does not match config');
 
 const csp = async path => (await get(base + path)).headers.get('content-security-policy') || '';
 const homeCsp = await csp('/');

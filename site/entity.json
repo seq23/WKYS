@@ -1,0 +1,15 @@
+{
+  "@type": "Organization",
+  "@id": "https://wekeepyouspry.com/#org",
+  "name": "We Keep You Spry",
+  "alternateName": "WKYS",
+  "url": "https://wekeepyouspry.com/",
+  "logo": "https://wekeepyouspry.com/assets/mark.svg",
+  "description": "We Keep You Spry installs AI across businesses, trains their teams and hands over the systems.",
+  "sameAs": ["https://github.com/seq23/WKYS"],
+  "parentOrganization": {
+    "@type": "Organization",
+    "@id": "https://billionairehighperformancecoach.com/spry-labs#organization",
+    "name": "Spry Labs"
+  }
+}

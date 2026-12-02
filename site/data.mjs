@@ -1,14 +1,16 @@
 // One source for the facts every page repeats: the name, the three offers and their prices,
 // and each hand-written page's search metadata. build.mjs renders heads, the offers block,
 // JSON-LD, llms.txt and the sitemap from this file, so a price can only change here.
+import entity from './entity.json' with { type: 'json' };
+
+export { entity };
 export const SITE = {
-  name: 'We Keep You Spry',
-  short: 'WKYS',
-  url: 'https://wekeepyouspry.com',
+  name: entity.name,
+  short: entity.alternateName,
+  url: new URL(entity.url).origin,
   email: 'hello@wekeepyouspry.com',
   ogImage: 'https://wekeepyouspry.com/assets/og.png',
-  logo: 'https://wekeepyouspry.com/assets/mark.svg',
-  source: 'https://github.com/seq23/WKYS',
+  logo: entity.logo,
   slogan: 'The world moves fast. We keep you Spry.',
 };
 

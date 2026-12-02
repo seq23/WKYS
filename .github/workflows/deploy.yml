@@ -104,5 +104,5 @@ jobs:
             --commit-dirty=true | tee "$RUNNER_TEMP/deploy.log"
           grep -q "Deployment complete" "$RUNNER_TEMP/deploy.log"
           echo "OUTPUT deployed $(git rev-parse --short HEAD) to wkys production" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Read production back
+      - name: Post-deploy live check
         run: sleep 20 && node scripts/check-live.mjs https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY"

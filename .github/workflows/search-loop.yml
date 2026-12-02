@@ -12,6 +12,8 @@ on:
   pull_request:
     paths:
       - search-loop.config.json
+      - config/llm_routing.json
+      - scripts/collect-search-evidence.mjs
       - .github/workflows/search-loop.yml
   workflow_dispatch:
     inputs:

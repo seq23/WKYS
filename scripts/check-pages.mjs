@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
+import { SITE, OFFERS, PAGES, FOOTER_GROUPS, entity } from '../site/data.mjs';
+import searchLoop from '../search-loop.config.json' with { type: 'json' };
+import routing from '../config/llm_routing.json' with { type: 'json' };
 import { LANDING } from '../site/pages/index.mjs';
 
 const dir = process.argv[2] || 'public';
@@ -93,11 +95,19 @@ for (const { file, path } of indexable) {
     `${file}: needs one description of 120–160 characters`);
   const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || '{}')['@graph'];
   const publisher = graph?.find(node => node['@type'] === 'Organization');
-  check(publisher?.name && publisher.url && publisher.logo && publisher.sameAs?.includes(SITE.source),
-    `${file}: incomplete publisher identity`);
+  check(Object.entries(entity).every(([key, value]) => JSON.stringify(publisher?.[key]) === JSON.stringify(value)),
+    `${file}: publisher identity differs from entity.json`);
   check(html.includes(`<link rel="canonical" href="${url}">`), `${file}: canonical is not ${url}`);
   check(!/name="robots" content="[^"]*noindex/.test(html), `${file}: indexable page carries noindex`);
 }
+assert.deepEqual(searchLoop.publisher, { name: entity.name, url: entity.url, logo: entity.logo, sameAs: entity.sameAs });
+assert.equal(searchLoop.llm.routing_file, 'config/llm_routing.json');
+assert.equal(routing.policy.max_cost_usd, 0);
+assert.equal(routing.policy.fallback_to_paid, false);
+assert.ok(routing.free_models.length && routing.free_models.every(model => model.id.endsWith(':free') &&
+  model.pricing.prompt === '0' && model.pricing.completion === '0'));
+assert.match(await readFile('CLAUDE.md', 'utf8'), /nothing paid.*docs\/cost\/zero-paid-llm\.md/i);
+assert.match(await readFile('docs/cost/zero-paid-llm.md', 'utf8'), /config\/llm_routing\.json/);
 for (const p of PAGES.filter(p => p.noindex)) check(/<meta name="robots" content="noindex">/.test(await read(p.file)), `${p.file}: should be noindex`);
 
 for (const file of formPages) {

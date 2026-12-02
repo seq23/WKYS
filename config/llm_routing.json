@@ -1,0 +1,15 @@
+{
+  "policy": {
+    "max_cost_usd": 0,
+    "fallback_to_paid": false
+  },
+  "pricing_snapshot": {
+    "date": "2026-12-02",
+    "source": "https://openrouter.ai/api/v1/models"
+  },
+  "free_models": [
+    { "id": "google/gemma-4-31b-it:free", "pricing": { "prompt": "0", "completion": "0" } },
+    { "id": "google/gemma-4-26b-a4b-it:free", "pricing": { "prompt": "0", "completion": "0" } },
+    { "id": "nvidia/nemotron-3.5-lightning:free", "pricing": { "prompt": "0", "completion": "0" } }
+  ]
+}
