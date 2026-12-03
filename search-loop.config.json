@@ -126,6 +126,11 @@
   "conversions": {
     "source": "none"
   },
+  "analytics": {
+    "ai_referrals": "cloudflare",
+    "ai_bot_hits": "cloudflare",
+    "zone": "wekeepyouspry.com"
+  },
   "shares_audience_with": [],
   "ledger_dir": "data/search-loop",
   "gate": {
