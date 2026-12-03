@@ -33,9 +33,9 @@ export default [
       ] } },
       { firms: true },
       { h2: 'Which kind fits which agency?', p: ['If missed calls are the whole problem, a phone product may be all you need, and you can test it on your own line before committing. If you want your own answers on your website and phone and have someone to maintain them, a platform fits. If nothing on the market does what you need, a developer builds it, at a developer\'s price and timeline. If you need answering, reminders, paperwork and follow-up connected to the bail software you already run, and your office trained to run it, that is install work. [AI for bail bond agencies](/ai-for-bail-bond-agencies) lists those workflows and the state rules that shape them.'] },
-      { h2: 'What this page does not do', p: ['It does not rank anyone. Firms are listed alphabetically, we have not tested their products, and nothing here is a claim about their quality, price or results beyond what each says on its own site. Search results for bail AI also include bail management software; those products hold bonds and records and are not compared here. If a description is out of date, email hello@wekeepyouspry.com and we will correct it.'] },
+      { h2: 'What does this page not do?', p: ['It does not rank anyone. Firms are listed alphabetically, we have not tested their products, and nothing here is a claim about their quality, price or results beyond what each says on its own site. Search results for bail AI also include bail management software; those products hold bonds and records and are not compared here. If a description is out of date, email hello@wekeepyouspry.com and we will correct it.'] },
     ],
-    firmsHeading: 'Who offers it, in their own words',
+    firmsHeading: 'Who offers it, and what do they say about themselves?',
     firmsIntro: 'Listed alphabetically. Each description comes from the company\'s own website, read on 28 November 2026, and links to the page it came from.',
     firms: [
       { name: 'BondCall.AI', kind: 'Bail-specific AI phone agent', url: 'https://www.bondcall.ai/', checked: D, facts: [
@@ -87,9 +87,9 @@ export default [
       ] } },
       { firms: true },
       { h2: 'Which kind fits which firm?', p: ['Start with what your property software already includes; it may be most of what you need, switched off. Add a leasing or resident product when call and message volume outgrows your team. Bring in a consulting or engineering firm when the work crosses several systems and needs something built. An install partner fits the firm that already pays for the tools and needs them set up, connected and taught. [AI for property management](/ai-for-property-management) covers which workflows to start with and where fair housing rules apply.'] },
-      { h2: 'What this page does not do', p: ['It does not rank anyone. Companies are listed alphabetically, we have not tested their products, and nothing here is a claim about their quality, price or results beyond what each says on its own site. The list is not complete: many more property software vendors and AI products exist. If a description is out of date, email hello@wekeepyouspry.com and we will correct it.'] },
+      { h2: 'What does this page not do?', p: ['It does not rank anyone. Companies are listed alphabetically, we have not tested their products, and nothing here is a claim about their quality, price or results beyond what each says on its own site. The list is not complete: many more property software vendors and AI products exist. If a description is out of date, email hello@wekeepyouspry.com and we will correct it.'] },
     ],
-    firmsHeading: 'Who offers it, in their own words',
+    firmsHeading: 'Who offers it, and what do they say about themselves?',
     firmsIntro: 'Listed alphabetically. Each description comes from the company\'s own website, read on 28 November 2026, and links to the page it came from.',
     firms: [
       { name: 'AppFolio', kind: 'Property management software', url: 'https://www.appfolio.com/', checked: D, facts: [
@@ -146,9 +146,9 @@ export default [
       ] } },
       { firms: true },
       { h2: 'Which kind fits which owner?', p: ['A fund with many portfolio companies and a value creation team can use a consultancy or engineering firm across the portfolio. A searcher who has just closed on one company needs something smaller: the departing owner\'s knowledge written down, the month-end close sped up and the phones answered, in the company\'s own accounts. A holding company buying several small businesses wants the same install repeated from a written playbook. [AI for holding companies](/ai-for-holding-companies) and [AI for search funds](/ai-for-search-funds) cover those workflows.'] },
-      { h2: 'What this page does not do', p: ['It does not rank anyone. Firms are listed alphabetically, we have not worked with any of them, and nothing here is a claim about their quality, price or results beyond what each says on its own site. The list is not complete. If a description is out of date, email hello@wekeepyouspry.com and we will correct it.'] },
+      { h2: 'What does this page not do?', p: ['It does not rank anyone. Firms are listed alphabetically, we have not worked with any of them, and nothing here is a claim about their quality, price or results beyond what each says on its own site. The list is not complete. If a description is out of date, email hello@wekeepyouspry.com and we will correct it.'] },
     ],
-    firmsHeading: 'Who offers it, in their own words',
+    firmsHeading: 'Who offers it, and what do they say about themselves?',
     firmsIntro: 'Listed alphabetically. Each description comes from the firm\'s own website, read on 28 November 2026, and links to the page it came from.',
     firms: [
       { name: 'Accordion', kind: 'Private equity consultancy', url: 'https://www.accordion.com/', checked: D, facts: [

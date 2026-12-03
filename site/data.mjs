@@ -14,6 +14,9 @@ export const SITE = {
   slogan: 'The world moves fast. We keep you Spry.',
 };
 
+// The person who writes and stands behind the landing and question pages (about.html names her as founder).
+export const AUTHOR = { '@type': 'Person', '@id': SITE.url + '/about#founder', name: 'Sequoia Taylor', jobTitle: 'Founder', url: SITE.url + '/about', worksFor: { '@id': entity['@id'] } };
+
 // formValue is the <option> value the inquiry form sends. functions/api/inquiry.js and
 // google-apps-script/Code.gs accept exactly these three strings, so they never change here;
 // only the visible label does (scripts/form-values-test.mjs pins both sides).

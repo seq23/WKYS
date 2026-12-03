@@ -167,6 +167,16 @@ for (const p of LANDING) {
   check(n >= 30 && n <= 75, `${p.slug}: answer under the H1 is ${n} words (aim 40-60, fails outside 30-75)`);
   const body = (html.match(/<article class="lp-body">([\s\S]*?)<\/article>/)?.[1] || '').replace(/<section class="lp-offers"[\s\S]*?<\/section>/, '').replace(/<section class="related"[\s\S]*?<\/section>/, '').replace(/<p class="byline">[\s\S]*?<\/p>/, '');
   check(words(body) >= 300, `${p.slug}: only ${words(body)} words of its own body (under 300 is thin; fold it into its hub page)`);
+  // Page shape q1 (c6): a named person signs the page, linked to /about, and the Article's author is that Person.
+  check(/<p class="byline">By <a href="\/about" rel="author">[^<]+<\/a>/.test(html), `${p.slug}: byline does not name its author linked to /about`);
+  const ldGraph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || '{}')['@graph'] || [];
+  const art = ldGraph.find(n => n['@type'] === 'Article');
+  if (p.kind !== 'offer') check(art?.author?.['@type'] === 'Person' && art.author.name, `${p.slug}: Article author is not a named Person`);
+  // Page shape q1 (b3): every H2 in the page body is a question.
+  for (const m of (html.match(/<article class="lp-body">([\s\S]*?)<\/article>/)?.[1] || '').matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)) {
+    const h = m[1].replace(/<[^>]+>/g, '').trim();
+    check(h.endsWith('?'), `${p.slug}: body heading "${h}" is not a question`);
+  }
 }
 
 // Comparison pages: every fact about a firm is sourced on that firm's own site, shown with its link;
