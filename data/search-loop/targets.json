@@ -2463,6 +2463,51 @@
   ],
   "strengthen": [
     {
+      "query": "how to use ai for a business",
+      "page": "/should-a-small-business-use-an-ai-receptionist",
+      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "score": 25,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to open ai automation agency",
+      "page": "/is-an-ai-automation-agency-worth-it",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "score": 30,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to learn ai automation agency",
+      "page": "/is-an-ai-automation-agency-worth-it",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "score": 30,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to make ai automation agency",
+      "page": "/is-an-ai-automation-agency-worth-it",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "score": 30,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to build ai automation agency",
+      "page": "/is-an-ai-automation-agency-worth-it",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "score": 30,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
       "query": "ai automation agency",
       "page": "/is-an-ai-automation-agency-worth-it",
       "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",

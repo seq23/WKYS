@@ -310,6 +310,88 @@
         "invented: unsourced price \"We Keep You Spry › How much does AI consulting cost How much does AI consulting cost AI consulting c\" (drop the amount, or move it into \"facts\" with a dated source that states it)",
         "a claim this site never makes: \"guaranteed\""
       ]
+    },
+    {
+      "query": "ai consultant hourly rate",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 28 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.bls.gov/ooh/computer-and-information-technology/computer-and-information-research-scientists.htm (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.payscale.com/research/US/Job=Artificial_Consultant/Hourly_Rate (HTTP 410)",
+        "invented: unsourced statistic \"Data science and machine learning engineering roles often sit in the middle, ref\"",
+        "invented: unsourced price \"An AI consultant hourly rate in the United States is typically between $150 and $300 per hour for ex\" (drop the amount, or move it into \"facts\" with a dated source that states it)",
+        "a claim this site never makes: \"guarantee\""
+      ]
+    },
+    {
+      "query": "ai and insurance agents",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 25 words (aim 40-60)",
+        "b5 FAQ answer is 18 words (aim 40-60): \"Is there a monthly fee after the install finishes?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.ftc.gov/news-events/press-releases/2023/04/ftc-action-against-ai-deceptive-practices (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.naic.org/model-laws-regulations/model-regulation-of-insurance-agents-and-brokers (HTTP 403: this site refuses automated checks, so cite a different publisher)",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "ai for back office",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b2 meta description is 79 chars (aim 120-160)",
+        "b4 direct answer under the H1 is 27 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "a claim this site never makes: \"guarantee\"",
+        "a claim this site never makes: \"compliant\""
+      ]
+    },
+    {
+      "query": "ai back office automation",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 27 words (aim 40-60)",
+        "b5 FAQ answer is 24 words (aim 40-60): \"How long does it take to set up?\"",
+        "b5 FAQ answer is 21 words (aim 40-60): \"Do I own the work the AI does?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://wekeepyouspry.com/assessment (HTTP 404); https://wekeepyouspry.com/30-day-install (HTTP 404)"
+      ]
+    },
+    {
+      "query": "how to month end closing process",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b2 meta description is 81 chars (aim 120-160)",
+        "b4 direct answer under the H1 is 18 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://www.consumerfinance.gov/fair-lending/glossary/bank-reconciliation/ (HTTP 404)"
+      ]
+    },
+    {
+      "query": "how to automate month end closing process",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 20 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.consumerfinance.gov/policy-compliance/rule-implementations/glba/ (HTTP 404); https://www.intuit.com/quickbooks-online/bank-feeds/ (HTTP 403: this site refuses automated checks, so cite a different publisher)"
+      ]
+    },
+    {
+      "query": "small business ideas for artificial intelligence",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "how to use ai in business development",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 22 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)"
+      ]
     }
   ],
   "redirected": [
@@ -671,6 +753,56 @@
       "kind": "sitemap",
       "matched_by": "high token overlap (0.75 >= 0.6)",
       "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to build ai automation agency",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to make ai automation agency",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to learn ai automation agency",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to open ai automation agency",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to use ai for a business",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "route": "/should-a-small-business-use-an-ai-receptionist",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "should a small business use an ai receptionist",
       "stage": "search"
     }
   ]

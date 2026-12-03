@@ -2,7 +2,7 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W49",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-02T07:20:13.462Z",
+  "generated_at": "2026-12-03T12:06:02.805Z",
   "state": "running",
   "published": 0,
   "indexed": 0,
@@ -230,6 +230,36 @@
       "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
       "matched_by": "high token overlap (0.75 >= 0.6)",
       "at": "2026-11-30"
+    },
+    {
+      "query": "how to build ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to make ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to learn ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to open ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to use ai for a business",
+      "strengthen": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
     }
   ],
   "cap": {
@@ -240,6 +270,7 @@
   },
   "notes": [
     "not read: AI answer misses (Boss OS does not know wekeepyouspry.com (HTTP 404)); could not tell this run",
+    "BUILD distinct gate: 5 search(es) had the same intent as an existing page and became strengthen briefs, not new pages (pages.json \"redirected\")",
     "BUILD published 0 of quota 3: 8 draft(s) failed the gate and were dropped; 0 got no answer from the free model and stay queued"
   ],
   "lanes": {
@@ -276,7 +307,7 @@
     "new_candidates": [],
     "skipped": [],
     "rejected": [],
-    "could_not_tell": 4
+    "could_not_tell": 5
   },
   "comparison": {
     "pulled": "ok: 0 row(s)",
@@ -285,5 +316,5 @@
     "queued": []
   },
   "seeds": "not read: this site has no seeds in its config",
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/46831791158"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/47102251442"
 }
