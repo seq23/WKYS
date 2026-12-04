@@ -9,7 +9,7 @@ export function isolatedPaymentSQL(runId){
  if(!/^[a-f0-9]{24}$/.test(runId))throw Error('Invalid isolated run id');
  const live='spry_apply_checkout_event',guard='spry_apply_p0_checkout_event',test='spry_acceptance_apply_checkout_event',testGuard='spry_acceptance_apply_p0_checkout_event';
  const marker=" if not found then raise exception 'unknown order'; end if;";
- const testScope="\n if o.kind<>'assessment' or o.amount<>150000 or not exists(select 1 from public.spry_contacts where id=o.contact_id and email='buyer-"+runId+"@example.invalid') then raise exception 'isolated Blueprint scope mismatch'; end if;";
+ const testScope="\n if not ((o.kind='assessment' and o.amount=150000) or (o.kind='implementation' and o.amount in (850000,1000000))) or not exists(select 1 from public.spry_contacts where id=o.contact_id and email='buyer-"+runId+"@example.invalid') then raise exception 'isolated payment scope mismatch'; end if;";
  let core=definition('lean-provider-cancellation.sql',live);
  core=once(core,'public.'+live+'(','public.'+test+'(');core=once(core,'^cs_live_','^cs_test_');core=once(core,marker,marker+testScope);
  let entry=definition('p0-blueprint-activation.sql',guard);

@@ -8,6 +8,11 @@ const loopback=value=>{
 export const isLocalAcceptance=env=>localEnvironments.has(env);
 export const checkoutLiveMode=env=>!isLocalAcceptance(env);
 export const stripeKeyReady=env=>isLocalAcceptance(env)?/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(env.SPRY_STRIPE_SECRET||''):/^(sk|rk)_live_/.test(env.SPRY_STRIPE_SECRET||'');
+// Upgrade/direct purchase opens with a live key in production, or a test key ONLY inside the in-process
+// local acceptance capability. A copied or hand-built env object is production: test keys are refused.
+export const implementationCheckoutOpen=env=>env.SPRY_CHECKOUT_ENABLED==='true'&&stripeKeyReady(env);
+// Amounts a TEST-mode payment may carry on the disposable stack: Blueprint, credited upgrade ($10,000 - $1,500), direct install.
+export const ACCEPTANCE_TEST_AMOUNTS=Object.freeze([150000,850000,1000000]);
 export const checkoutReady=env=>env.SPRY_FUNNEL_ENABLED==='true'&&env.SPRY_CHECKOUT_ENABLED==='true'&&env.SPRY_AUTOMATION_ENABLED==='true'&&env.SPRY_COMMERCIAL_ENABLED==='true'&&stripeKeyReady(env)&&typeof env.SPRY_STRIPE_WEBHOOK_SECRET==='string'&&env.SPRY_STRIPE_WEBHOOK_SECRET.length>0;
 export const sessionIdMatches=(id,live=true)=>typeof id==='string'&&(live?/^cs_live_[A-Za-z0-9]+$/:/^cs_test_[A-Za-z0-9]+$/).test(id);
 export const backendAllowed=(env,base)=>isLocalAcceptance(env)?loopback(base):/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(base||'');

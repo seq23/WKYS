@@ -6,7 +6,7 @@ import {experimentAdmin,maintainExperiment} from '../../../server/conversion-exp
 import {ownerDigest,recordOwnerDigest,conversionEnabled} from '../../../server/conversion-operations.mjs';
 import {sampleEngagementEnabled,cleanSampleRequest,cleanAcquisitionContext} from '../../../server/acquisition-engagement.mjs';
 import {acquisitionObservations} from '../../../server/acquisition-observations.mjs';
-import {isLocalAcceptance,checkoutLiveMode,stripeKeyReady,checkoutReady,sessionIdMatches,returnURLAllowed,acceptanceEmail,acceptanceRoute} from '../../../server/checkout-mode.mjs';
+import {isLocalAcceptance,checkoutLiveMode,stripeKeyReady,checkoutReady,implementationCheckoutOpen,ACCEPTANCE_TEST_AMOUNTS,sessionIdMatches,returnURLAllowed,acceptanceEmail,acceptanceRoute} from '../../../server/checkout-mode.mjs';
 import {directEnabled,directCustomer,directFounder,directOrderEnabled,directOrder} from '../../../server/direct-transformation.mjs';
 import {calLink} from '../../../server/cal-booking.mjs';
 import {conciergeAnalytics} from '../../../server/concierge-analytics.mjs';
@@ -84,7 +84,7 @@ async function orderFor(call,c,kind,recoveryHash,eventId=null){
  catch(e){o=await one(call,'spry_orders',{contact_id:'eq.'+c.id,kind:'eq.'+kind,status:'in.(pending,paid)'});if(!o)throw e;}
  return verifyGuestOrder(o,recoveryHash);
 }
-async function checkout(env,call,c,kind,origin,order=null,acceptance=null,guestToken=null,discountCode=null){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const live=checkoutLiveMode(env);need(live||kind==='assessment'&&acceptanceEmail(env,c.email),403,'Isolated checkout scope mismatch.');if(kind==='assessment')need(acceptance&&(await config(call))?.checkout_terms_required===true,503,'Approved purchase agreement required.');let o=order||await orderFor(call,c,kind,await checkoutRecoveryHash(c,guestToken),env.SPRY_ACQUISITION_ATTRIBUTION_ENABLED==='true'&&uuid.test(acceptance?.body?.id||'')?acceptance.body.id:null);if(kind==='implementation'){o=await rpc(call,'spry_prepare_signed_checkout',{p_order:o.id});need(o?.id&&o.kind===kind&&o.contact_id===c.id&&(o.amount===850000||(o.amount===1000000&&env.SPRY_DIRECT_TRANSFORMATION_CHECKOUT_ENABLED==='true')||(o.p4_partnership_request_id&&o.amount>=2500000&&partnershipCheckoutEnabled(env))),409,'Verified implementation signature required.');}else{need(o.kind==='assessment'&&o.amount===150000&&o.contact_id===c.id,409,'Assessment order mismatch.');}if(acceptance)await acceptAgreement(call,o,c,acceptance.body,acceptance.actor,acceptance.proposal);const code=normalizeBlueprintCode(discountCode);need(!code||kind==='assessment'&&code===TEST_BLUEPRINT_CODE,400,'Discount code is valid only for the Blueprint.');if(code){need(!o.stripe_session,409,'A checkout already exists. Recover or resolve it before using a code.');const promoId=await fetchBlueprintPromotion(env);need(!o.blueprint_test_promotion_id||o.blueprint_test_promotion_id===promoId,409,'Discount already assigned.');await rpc(call,'spry_bind_blueprint_test_promotion',{p_order:o.id,p_promotion:promoId,p_recovery_hash:o.checkout_recovery_hash});o=await one(call,'spry_orders',q(o.id));need(o?.blueprint_test_promotion_id===promoId,409,'Discount could not be reserved.');}if(env.SPRY_AUTOMATION_ENABLED==='true')need(!await one(call,'spry_payment_exceptions',{order_id:'eq.'+o.id,event_type:'eq.checkout.rotation_paid_hold'}),409,'Payment requires reconciliation. Contact your concierge.');let s;if(o.stripe_session){s=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});const state=checkoutSessionState(s,o,c,o.stripe_session,live);
+async function checkout(env,call,c,kind,origin,order=null,acceptance=null,guestToken=null,discountCode=null){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const live=checkoutLiveMode(env);need(live||['assessment','implementation'].includes(kind)&&acceptanceEmail(env,c.email),403,'Isolated checkout scope mismatch.');if(kind==='assessment')need(acceptance&&(await config(call))?.checkout_terms_required===true,503,'Approved purchase agreement required.');let o=order||await orderFor(call,c,kind,await checkoutRecoveryHash(c,guestToken),env.SPRY_ACQUISITION_ATTRIBUTION_ENABLED==='true'&&uuid.test(acceptance?.body?.id||'')?acceptance.body.id:null);if(kind==='implementation'){o=await rpc(call,'spry_prepare_signed_checkout',{p_order:o.id});need(o?.id&&o.kind===kind&&o.contact_id===c.id&&(o.amount===850000||(o.amount===1000000&&env.SPRY_DIRECT_TRANSFORMATION_CHECKOUT_ENABLED==='true')||(o.p4_partnership_request_id&&o.amount>=2500000&&partnershipCheckoutEnabled(env))),409,'Verified implementation signature required.');}else{need(o.kind==='assessment'&&o.amount===150000&&o.contact_id===c.id,409,'Assessment order mismatch.');}if(acceptance)await acceptAgreement(call,o,c,acceptance.body,acceptance.actor,acceptance.proposal);const code=normalizeBlueprintCode(discountCode);need(!code||kind==='assessment'&&code===TEST_BLUEPRINT_CODE,400,'Discount code is valid only for the Blueprint.');if(code){need(!o.stripe_session,409,'A checkout already exists. Recover or resolve it before using a code.');const promoId=await fetchBlueprintPromotion(env);need(!o.blueprint_test_promotion_id||o.blueprint_test_promotion_id===promoId,409,'Discount already assigned.');await rpc(call,'spry_bind_blueprint_test_promotion',{p_order:o.id,p_promotion:promoId,p_recovery_hash:o.checkout_recovery_hash});o=await one(call,'spry_orders',q(o.id));need(o?.blueprint_test_promotion_id===promoId,409,'Discount could not be reserved.');}if(env.SPRY_AUTOMATION_ENABLED==='true')need(!await one(call,'spry_payment_exceptions',{order_id:'eq.'+o.id,event_type:'eq.checkout.rotation_paid_hold'}),409,'Payment requires reconciliation. Contact your concierge.');let s;if(o.stripe_session){s=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});const state=checkoutSessionState(s,o,c,o.stripe_session,live);
  if(live&&state==='expired_reconcile'&&s.payment_intent===null&&kind==='assessment'&&env.SPRY_CHECKOUT_ROTATION_ENABLED==='true'&&env.SPRY_AUTOMATION_ENABLED==='true'){
   const attempt=await rpc(call,'spry_reserve_checkout_rotation',{p_order:o.id,p_previous:s.id});
   need(uuid.test(attempt?.attempt_id||''),409,'Checkout recovery requires reconciliation.');
@@ -96,7 +96,7 @@ async function checkout(env,call,c,kind,origin,order=null,acceptance=null,guestT
  if(!bound?.length){const current=await one(call,'spry_orders',q(o.id));need(current?.status==='pending'&&current.stripe_session===s.id,409,'Checkout changed. Contact your concierge for reconciliation.');}
  return checkedCheckoutReply(call,env,o,c,s);}
 export async function expireHeldCheckout(env,order,contact,sessionId,request=remote){
- need(/^(sk|rk)_live_/.test(env.SPRY_STRIPE_SECRET||'')&&/^cs_live_[A-Za-z0-9]+$/.test(sessionId||''),409,'Checkout needs reconciliation.');
+ need(stripeKeyReady(env)&&sessionIdMatches(sessionId,checkoutLiveMode(env)),409,'Checkout needs reconciliation.');
  const url='https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(sessionId),headers={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};
  const read=async()=>checkoutSessionState(await request(url,{headers}),order,contact,sessionId);
  const state=await read();
@@ -144,7 +144,7 @@ export async function finalizeImplementationCancellation(env,call,body,actor,req
  need(signature?.id===body.signature_id&&['completed','expired','canceled'].includes(signature.state)&&signature.verified_at&&!signature.signing_url,409,'Verified terminal signature evidence required.');
  let providerState='never_attempted';
  if(order.stripe_session){
-  need(order.signed_checkout_attempt_at&&/^(sk|rk)_live_/.test(env.SPRY_STRIPE_SECRET||''),409,'Checkout requires reconciliation.');
+  need(order.signed_checkout_attempt_at&&stripeKeyReady(env),409,'Checkout requires reconciliation.');
   const contact=await one(call,'spry_contacts',q(order.contact_id));need(contact,409,'Checkout contact unavailable.');
   const session=await request('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(order.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
   need(checkoutSessionState(session,order,contact,order.stripe_session)==='expired_reconcile'&&session.payment_intent===null,409,'Exact checkout must be expired, unpaid and have no PaymentIntent.');
@@ -254,7 +254,8 @@ async function paymentWebhook(env,call,raw,signature){
  }
  if(e.type==='checkout.session.completed'&&s?.payment_status==='unpaid')return reply({ok:true});
  need(s?.livemode===live&&s?.payment_status==='paid'&&s.currency==='usd'&&uuid.test(s.metadata?.order_id||'')&&s.client_reference_id===s.metadata.order_id&&emailOK(s.customer_details?.email)&&sessionIdMatches(s.id,live)&&Number.isSafeInteger(s.amount_total)&&s.amount_total>0&&/^pi_[A-Za-z0-9]+$/.test(s.payment_intent||'')&&/^evt_[A-Za-z0-9]+$/.test(e.id||''),400,'Unverified payment.');
- if(!live)need(s.amount_total===150000&&acceptanceEmail(env,s.customer_details.email),400,'Isolated Blueprint payment mismatch.');
+ // Disposable stack only (live===false needs the in-process acceptance capability): Blueprint $1,500, credited upgrade $8,500, direct $10,000.
+ if(!live)need(ACCEPTANCE_TEST_AMOUNTS.includes(s.amount_total)&&acceptanceEmail(env,s.customer_details.email),400,'Isolated payment amount mismatch.');
  if(s.amount_total>=2500000){
   const o=await one(call,'spry_orders',q(s.metadata.order_id));
   need(o?.p4_partnership_request_id&&o.amount===s.amount_total&&o.stripe_session===s.id,409,'Partnership payment requires exact bound order.');
@@ -428,7 +429,7 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
  if(path==='upgrade'&&method==='POST'){
   need(c.service_tier==='assessment',409,'Assessment workspace required.');
   if(b.action==='cancel'){need(env.SPRY_COMMERCIAL_ENABLED==='true',503,'Order management unavailable.');return reply(await cancelUpgrade(call,id,user,b));}
-  if(b.action==='start'){need(env.SPRY_CHECKOUT_ENABLED==='true'&&/^(sk|rk)_live_/.test(env.SPRY_STRIPE_SECRET||''),503,'Online implementation purchase is not open.');return reply(await beginUpgrade(env,call,id,user,b));}
+  if(b.action==='start'){need(implementationCheckoutOpen(env),503,'Online implementation purchase is not open.');return reply(await beginUpgrade(env,call,id,user,b));}
   need(b.action==='continue',409,'Complete verified signature before payment.');
   const result=await continueUpgrade(env,call,id,user,b);if(result.result)return reply(result.result);
   return await checkout(env,call,result.contact,'implementation',u.origin,result.order);
