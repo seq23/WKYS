@@ -50,9 +50,14 @@ cfg=supabase/config.jsonc; [ -f "$cfg" ] || cfg=supabase/config.toml
 if [ "${cfg##*.}" = "jsonc" ]; then
   sed -i '' -E 's#"site_url": "[^"]*"#"site_url": "http://127.0.0.1:8788"#; s#"additional_redirect_urls": \[[^]]*\]#"additional_redirect_urls": ["http://127.0.0.1:8788/client"]#' "$cfg"
   grep -q '"site_url": "http://127.0.0.1:8788"' "$cfg" || { echo "auth site_url not set" >&2; exit 1; }
+  # The owner releases a Blueprint only from an authenticator (aal2) session; the CLI ships TOTP switched off.
+  node -e 'const fs=require("fs"),f=process.argv[1];const c=JSON.parse(fs.readFileSync(f,"utf8").replace(/^\s*\/\/.*$/gm,"").replace(/,(\s*[}\]])/g,"$1"));c.auth.mfa.totp={...c.auth.mfa.totp,enroll_enabled:true,verify_enabled:true};fs.writeFileSync(f,JSON.stringify(c,null,2))' "$cfg" || { echo "auth TOTP not enabled" >&2; exit 1; }
 else
   sed -i '' -E 's#^site_url = .*#site_url = "http://127.0.0.1:8788"#; s#^additional_redirect_urls = .*#additional_redirect_urls = ["http://127.0.0.1:8788/client"]#' "$cfg"
   grep -q '^site_url = "http://127.0.0.1:8788"' "$cfg" || { echo "auth site_url not set" >&2; exit 1; }
+  # The owner releases a Blueprint only from an authenticator (aal2) session; the CLI ships TOTP switched off.
+  sed -i '' -E '/^\[auth\.mfa\.totp\]/,/^\[/{s/^enroll_enabled = false/enroll_enabled = true/;s/^verify_enabled = false/verify_enabled = true/;}' "$cfg"
+  [ "$(sed -n '/^\[auth\.mfa\.totp\]/,/^\[/p' "$cfg" | grep -c '_enabled = true')" = 2 ] || { echo "auth TOTP not enabled" >&2; exit 1; }
 fi
 supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor >/dev/null
 env_lines=$(supabase status -o env | node "$repo/scripts/e2e/supabase-env.mjs") || { echo "supabase status unreadable" >&2; exit 1; }
