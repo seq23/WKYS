@@ -24,9 +24,13 @@ for a in "$@"; do if [ "$a" = "--fulfillment" ]; then
   # All three pass one gate: 10 calls and $3 per run (scripts/e2e/paid-ai-gate.mjs).
   [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_10_USD_3" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_USD_3 on the command to run paid AI calls" >&2; exit 3; }
   case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
-  case "${GEMINI_API_KEY:-}" in AIza*|AQ.*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run (GEMINI_API_KEY)" >&2; exit 2;; esac
+  # Gemini key chosen by its vault NAME only (her yes 4 Dec 2026: the Peace Be Still paid-tier key may run the WKYS check).
+  gemini_name="${WKYS_GEMINI_KEY_NAME:-GEMINI_API_KEY}"
+  case "$gemini_name" in GEMINI_API_KEY|PBS_GEMINI_API_KEY) ;; *) echo "NAMED STOP GEMINI_KEY_NAME_NOT_ALLOWED: $gemini_name" >&2; exit 2;; esac
+  gemini_key="${!gemini_name:-}"
+  case "$gemini_key" in AIza*|AQ.*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run ($gemini_name)" >&2; exit 2;; esac
   case "${OPENAI_API_KEY:-}" in sk-*) ;; *) echo "NAMED STOP OPENAI_KEY_MISSING: run under vault:run (OPENAI_API_KEY, comparison only)" >&2; exit 2;; esac
-  export WKYS_ACCEPTANCE_ANTHROPIC_KEY="$ANTHROPIC_API_KEY" WKYS_ACCEPTANCE_GEMINI_KEY="$GEMINI_API_KEY"
+  export WKYS_ACCEPTANCE_ANTHROPIC_KEY="$ANTHROPIC_API_KEY" WKYS_ACCEPTANCE_GEMINI_KEY="$gemini_key"
   export WKYS_ACCEPTANCE_CLAUDE_MODEL=claude-opus-5-5 WKYS_ACCEPTANCE_GEMINI_MODEL=gemini-3.1-pro-preview
   export WKYS_ACCEPTANCE_AI_KEY="$OPENAI_API_KEY" WKYS_ACCEPTANCE_AI_APPROVAL=DEDICATED_TEST_PROJECT_BOUNDED_SYNTHETIC_ONLY
   export WKYS_ACCEPTANCE_AI_MODEL=gpt-4.1-mini                                         # comparison writer (the old production default)
