@@ -1,16 +1,11 @@
 // P1.4A: deterministic, read-only proposal composition from a VERIFIED structured publication.
 // This does not authorize contracting, account connections, pricing, charges or implementation.
 import {need} from './funnel.mjs';
-const APPROACHES=Object.freeze(['BUY','CONFIGURE','BUILD','HYBRID']);
+import {APPROACHES,recommendedApproach} from './assessment-structure.mjs';
 const CUSTOMER_FIELDS=Object.freeze(['approach','deliverables','exclusions','dependencies','account_permissions','responsibilities','effort_assumptions','security','acceptance_tests','rollback','deployment_handover','training_support','commercial_route','approval_required']);
 const clean=v=>typeof v==='string'&&v.trim().length>0?v.trim():'Not established; confirm before implementation';
 const row=(data,section,id)=>data.sections[section]?.find(x=>x.workflow_id===id)||{};
 const linked=(r,keys)=>keys.map(k=>clean(r[k])).join(' | ');
-const fallbackApproach=(r)=>{
- const text=[r.approach,r.tradeoff,r.scope].filter(Boolean).join(' ');
- const token=text.match(/\b(?:BUY|CONFIGURE|BUILD|HYBRID)\b/i)?.[0].toUpperCase();
- return APPROACHES.includes(token)?token:'UNDETERMINED';
-};
 export function solutionConcepts(publication){
  need(publication?.format==='structured'&&publication?.sections&&publication?.report_sha256,409,'Verified structured publication required.');
  const workflows=publication.sections['Workflow inventory'];need(Array.isArray(workflows)&&workflows.length>0,409,'Canonical workflow inventory required.');
@@ -24,7 +19,7 @@ export function solutionConcepts(publication){
 export function implementationProposal(publication){
  const concepts=solutionConcepts(publication),options=[];
  for(const c of concepts){const id=c.workflow_id,option=row(publication,'Implementation options',id),alternative=row(publication,'Technology alternatives',id),safety=row(publication,'Security and permissions',id),build=row(publication,'Build specifications',id),accept=row(publication,'Acceptance and rollback',id),ownership=(publication.sections['Ownership transfer']||[])[0]||{},cost=row(publication,'Cost assumptions',id),arch=row(publication,'Architecture',id),auto=row(publication,'Automation inventory',id);
-  options.push(Object.freeze({workflow_id:id,approach:fallbackApproach(option),alternatives:clean(alternative.alternative),tradeoffs:clean(option.tradeoff),verification_required:clean(alternative.verification),deliverables:linked(build,['system','steps']),exclusions:clean(option.exclusion),dependencies:linked(build,['dependency','failure_path']),account_permissions:clean(safety.permission)+' | '+clean(arch.access_boundary),responsibilities:clean(build.owner),effort_assumptions:clean(cost.verification)+' | '+clean(build.steps),security:linked(safety,['data_classification','retention','escalation']),acceptance_tests:linked(accept,['test','expected']),rollback:linked(accept,['failure_action','rollback']),deployment_handover:linked(ownership,['asset','owner','transfer','verification','revocation']),training_support:'Training, support duration and third-party costs must be defined in an approved statement of work.',commercial_route:'PENDING_ELIGIBILITY_SCREEN',approval_required:'Separate authorized statement of work and customer/owner acceptance required before any implementation.',cost_assumptions_verified:false}));
+  options.push(Object.freeze({workflow_id:id,approach:recommendedApproach(option.approach)||'UNDETERMINED',alternatives:clean(alternative.alternative),tradeoffs:clean(option.tradeoff),verification_required:clean(alternative.verification),deliverables:linked(build,['system','steps']),exclusions:clean(option.exclusion),dependencies:linked(build,['dependency','failure_path']),account_permissions:clean(safety.permission)+' | '+clean(arch.access_boundary),responsibilities:clean(build.owner),effort_assumptions:clean(cost.verification)+' | '+clean(build.steps),security:linked(safety,['data_classification','retention','escalation']),acceptance_tests:linked(accept,['test','expected']),rollback:linked(accept,['failure_action','rollback']),deployment_handover:linked(ownership,['asset','owner','transfer','verification','revocation']),training_support:'Training, support duration and third-party costs must be defined in an approved statement of work.',commercial_route:'PENDING_ELIGIBILITY_SCREEN',approval_required:'Separate authorized statement of work and customer/owner acceptance required before any implementation.',cost_assumptions_verified:false}));
  }
  return Object.freeze({version:'wkys-proposal-v1',source_sha256:publication.report_sha256,source:'verified_private_blueprint',status:'ADVISORY_ONLY',requires_explicit_approval:true,external_actions_authorized:false,concepts,options,private_cost_model_included:false});
 }

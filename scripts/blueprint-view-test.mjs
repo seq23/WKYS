@@ -21,7 +21,7 @@ const {parseBlueprint,renderBlueprint,splitApproach,fieldLabel}=await import('..
 const ready={...answersFixture,finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
 const doc=structureFixture(ready);
 // Version 2 Blueprints state the four approaches in one field (server/blueprint-founder.mjs checks 'BUY:' and 'HYBRID:').
-for(const r of doc.sections['Implementation options'])r.approach='BUY: No product evaluated; CONFIGURE: Filter view in existing Sheets; BUILD: A scheduled script; HYBRID: Configure now, script after the 90-day gate.';
+for(const r of doc.sections['Implementation options'])r.approach='BUY: No product evaluated; CONFIGURE: Filter view in existing Sheets; BUILD: A scheduled script; HYBRID: Configure now, script after the 90-day gate. RECOMMENDED: CONFIGURE';
 const evidence=[{id:'E1',product:'Example Sheets add-on',source_url:'https://example.com/pricing',checked_at:'2026-12-01T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['$12 per user per month'],capability_lines:['Creates Gmail drafts']}];
 const variants={
  ready:attachFinancialModel(renderStructure(doc),ready,{draft:true}),
@@ -54,6 +54,10 @@ const opts=renderBlueprint(variants.ready).all(n=>n.className==='bp-option-label
 assert.ok(['Buy','Configure','Build','Hybrid'].every(l=>opts.includes(l)),'approach split into Buy / Configure / Build / Hybrid');
 assert.deepEqual(splitApproach('BUY: a; CONFIGURE: b; BUILD: c; HYBRID: d').map(o=>o.label+'='+o.text),['Buy=a','Configure=b','Build=c','Hybrid=d']);
 assert.equal(splitApproach('Use the BUY: option later'),null,'only the canonical shape is split');
+// The writer's closing RECOMMENDED label marks one option and is not shown as part of the Hybrid text.
+{const s=splitApproach('BUY: Not needed; no tool was evaluated. CONFIGURE: Filter view in the existing sheet. BUILD: A script, only if allowed. HYBRID: A filter view plus a manual checklist. RECOMMENDED: CONFIGURE');
+ assert.deepEqual(s.map(o=>o.label+'='+o.recommended+'='+o.text),['Buy=false=Not needed; no tool was evaluated','Configure=true=Filter view in the existing sheet','Build=false=A script, only if allowed','Hybrid=false=A filter view plus a manual checklist']);
+ const tags=renderBlueprint(variants.ready).all(n=>n.className==='bp-option-tag');assert.ok(tags.length>0&&tags.every(n=>n.textContent==='Recommended'),'recommended option is marked');}
 assert.equal(fieldLabel('failure path'),'If it fails');assert.equal(fieldLabel('data flow'),'Data flow');
 // Financial: ready model shows its scenarios as headings, missing model lists the inputs.
 const fin=renderBlueprint(variants.ready).all(n=>n.className==='bp-scenario').map(n=>n.textContent);

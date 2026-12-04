@@ -44,7 +44,7 @@ assert.equal(screenFixedPrice({...base,creditEligible:true,verifiedBlueprintPaym
 const external=customerRouteProjection(routed);assert.equal(external.starting_price_usd,25000);
 for(const leaked of ['internalMinimum','Cents','contribution','margin','allAttributable','policyVersion'])assert.equal(JSON.stringify(external).includes(leaked),false);
 const fixture=structureFixture(answersFixture);fixture.version=2;
-fixture.sections['Implementation options'][0].approach='BUY: Existing software fits basic workflow; CONFIGURE: Adapt approved settings in current software; BUILD: Bespoke private generator requires owner controls; HYBRID: Combine existing spreadsheet with custom review queue';
+fixture.sections['Implementation options'][0].approach='BUY: Existing software fits basic workflow; CONFIGURE: Adapt approved settings in current software; BUILD: Bespoke private generator requires owner controls; HYBRID: Combine existing spreadsheet with custom review queue. RECOMMENDED: HYBRID';
 fixture.sections['Implementation options'][0].tradeoff='Compare setup and recurring cost, maintenance effort, reliability and integration with approved workflow and owner security policy';
 fixture.sections['Implementation options'][0].scope='Owner evaluates feature fit and authorization feasibility, total support cost and deployment responsibility';
 fixture.sections['Implementation options'][0].exclusion='No unsecured integration, data privacy exception or guaranteed cost saving';

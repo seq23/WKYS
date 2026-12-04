@@ -24,7 +24,7 @@ fill('Build specifications',[{workflow_id:'W1',system:'Review queue dashboard',s
 fill('Automation inventory',[{workflow_id:'W1',human_gate:'Owner confirms external booking'}]);
 fill('Acceptance and rollback',[{workflow_id:'W1',test:'Unauthorized booking blocked',expected:'No external write',rollback:'Revoke connector',failure_action:'Manual processing'}]);
 fill('Ownership transfer',[{asset:'Dashboard specification',owner:'Customer',transfer:'Export settings',verification:'Review access',revocation:'Remove credentials'}]);
-fill('Implementation options',[{workflow_id:'W1',approach:'HYBRID',tradeoff:'Existing calendar plus custom approvals',exclusion:'Live booking excluded'}]);
+fill('Implementation options',[{workflow_id:'W1',approach:'BUY: Scheduling software, fit and cost unverified; CONFIGURE: Existing calendar settings, no approval step; BUILD: Custom approval queue on the calendar API; HYBRID: Existing calendar plus a custom approval queue. RECOMMENDED: HYBRID',tradeoff:'Existing calendar plus custom approvals',exclusion:'Live booking excluded'}]);
 fill('Technology alternatives',[{workflow_id:'W1',alternative:'BUY scheduling software or CONFIGURE existing vendor',verification:'Validate license and permission controls'}]);
 fill('Cost assumptions',[{workflow_id:'W1',verification:'Actual quote missing; no invented delivery cost'}]);
 const concept=solutionConcepts(doc);assert.equal(concept[0].implemented,false);assert.match(concept[0].disclosure,/No customer application/);

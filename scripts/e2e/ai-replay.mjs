@@ -1,7 +1,8 @@
 // $0 replay of a saved paid run: answers Claude and Gemini requests from a fixture folder, with no network at all.
 // Used to reach a late stage (owner QA, release, the $8,500 upgrade) without paying again, and by CI so that stage
 // is guarded on every push. The folder holds the visible answers a real run saved (claude-blueprint.txt from run 35,
-// gemini-pass.json the reviewer's verdict); usage numbers are run 35's real ones, so the database budget is exercised.
+// gemini-pass.json the reviewer's verdict; each Implementation options approach was given its closing
+// 'RECOMMENDED: CONFIGURE' label by hand when that label became required, matching run 35's own Technology alternatives); usage numbers are run 35's real ones, so the database budget is exercised.
 // Anything that is not a Claude or Gemini request is refused: a replay can never reach a real provider.
 import {readFileSync} from 'node:fs';
 import {isAbsolute,join} from 'node:path';

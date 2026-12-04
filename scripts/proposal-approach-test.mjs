@@ -1,0 +1,58 @@
+// The derived implementation proposal names each workflow's approach from the Blueprint's own recommendation.
+// Run 38 (paid, synthetic TEST intake): every Implementation options approach lists BUY first, the proposal took the
+// first option token, so all three workflows were offered as BUY while the Blueprint recommended configuring the
+// existing Sheets; the independent proposal QA failed it. The writer now closes each approach with
+// 'RECOMMENDED: <one of BUY, CONFIGURE, BUILD, HYBRID>' and code reads only that label, never a token in the prose.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parseStructure,structurePrompt,recommendedApproach} from '../server/assessment-structure.mjs';
+import {implementationProposal} from '../server/implementation-proposal.mjs';
+import {ownerProposalText} from './e2e/owner-proposal.mjs';
+import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
+const fixtures=new URL('./e2e/fixtures/',import.meta.url);
+const run38=readFileSync(new URL('run38/claude-blueprint.txt',fixtures),'utf8');
+const answers=JSON.parse(readFileSync(new URL('ai-replay/intake-answers.json',fixtures),'utf8'));
+const publication=doc=>({format:'structured',report_sha256:'a'.repeat(64),sections:doc.sections});
+const approaches=doc=>Object.fromEntries(implementationProposal(publication(doc)).options.map(o=>[o.workflow_id,o.approach]));
+const refusal=fn=>{try{fn();return 'ADMITTED';}catch(e){return e.message;}};
+
+// R1: run 38's real Blueprint as Claude wrote it. Every approach starts with BUY and ends with HYBRID, so a
+// first-token or last-token reader labels it; with no stated recommendation the proposal must say UNDETERMINED.
+const real=JSON.parse(run38);
+for(const r of real.sections['Implementation options'])assert.ok(r.approach.startsWith('BUY:')&&/HYBRID:/.test(r.approach),'run 38 shape: BUY first, HYBRID last');
+assert.deepEqual(approaches(real),{W1:'UNDETERMINED',W2:'UNDETERMINED',W3:'UNDETERMINED'},'R1: no recommendation stated, none invented');
+// ...and that Blueprint is no longer admitted: the writer must state its pick.
+assert.match(refusal(()=>parseStructure(run38,answers)),/must end with RECOMMENDED: and exactly one of BUY, CONFIGURE, BUILD or HYBRID/,'R1: unlabelled four-way refused at admission');
+
+// R2: the same real Blueprint with the label the writer now adds (CONFIGURE, as run 38's own Technology alternatives
+// and the proposal QA read it). Admitted, and the proposal says CONFIGURE, not BUY (first) or HYBRID (last option).
+const labelled=JSON.parse(run38);
+for(const r of labelled.sections['Implementation options'])r.approach+=' RECOMMENDED: CONFIGURE';
+const admitted=parseStructure(JSON.stringify(labelled),answers);
+assert.equal(admitted.version,2,'R2: four-way Blueprint admitted');
+assert.deepEqual(approaches(admitted),{W1:'CONFIGURE',W2:'CONFIGURE',W3:'CONFIGURE'},'R2: proposal follows the Blueprint recommendation');
+
+// R3: mixed picks per workflow, each different from the first and the last option token in the text.
+const mixed=JSON.parse(JSON.stringify(labelled));
+const picks={W1:'CONFIGURE',W2:'BUILD',W3:'HYBRID'};
+for(const r of mixed.sections['Implementation options'])r.approach=r.approach.replace(/RECOMMENDED: CONFIGURE$/,'RECOMMENDED: '+picks[r.workflow_id]);
+mixed.sections['Implementation options'].find(r=>r.workflow_id==='W3').scope+=' A later BUY review is out of scope.';
+assert.deepEqual(approaches(parseStructure(JSON.stringify(mixed),answers)),picks,'R3: each workflow keeps its own pick');
+
+// R4: the owner proposal text (what run 38's proposal QA read and failed) carries the recommended approaches.
+const ownerText=ownerProposalText(implementationProposal(publication(mixed)),{customerOwner:'Synthetic buyer'});
+for(const [id,pick] of Object.entries(picks))assert.ok(ownerText.includes(`Workflow ${id} (${pick})`),'R4: owner proposal offers '+id+' as '+pick);
+assert.doesNotMatch(ownerText,/\((?:BUY|UNDETERMINED)\)/,'R4: never the first option, never undetermined');
+
+// R5: the label is structure with one exact value; anything else is no recommendation and is refused at admission.
+const four='BUY: a purchased tool is unverified for fit and cost. CONFIGURE: a filter view in the current sheet. BUILD: a small script with owner approval. HYBRID: configured view plus a manual fallback.';
+for(const [tail,expect] of [[' RECOMMENDED: CONFIGURE','CONFIGURE'],[' RECOMMENDED: HYBRID.','HYBRID'],[' RECOMMENDED: configure',null],[' RECOMMENDED: CONFIGURE or BUILD',null],[' RECOMMENDED: CONFIGURE. RECOMMENDED: BUILD',null],[' RECOMMENDED: CONFIGURE. Owner confirms.',null],['',null],[' RECOMMENDED:BUY',null]])
+ assert.equal(recommendedApproach(four+tail),expect,'R5: '+JSON.stringify(tail));
+assert.equal(recommendedApproach(undefined),null);assert.equal(recommendedApproach('RECOMMENDED: BUILD'),'BUILD','a lone label is still exact');
+const withTail=tail=>{const d=structureFixture();d.version=2;for(const o of d.sections['Implementation options']){o.approach=four+tail;o.tradeoff='Compare setup and recurring cost, maintenance effort and integration with the existing workflow';o.scope='Owner checks feature fit, data permissions and delivery time';o.exclusion='No ownership change or lock-in without owner approval';}return JSON.stringify(d);};
+assert.equal(refusal(()=>parseStructure(withTail(' RECOMMENDED: BUILD'),answersFixture)),'ADMITTED','R5: exact label admitted');
+for(const tail of [' RECOMMENDED: Build',' RECOMMENDED: BUILD or HYBRID','']) assert.match(refusal(()=>parseStructure(withTail(tail),answersFixture)),/RECOMMENDED/,'R5: refused '+JSON.stringify(tail));
+
+// R6: the writer is told to state it.
+assert.match(structurePrompt(),/RECOMMENDED: \[exactly one of BUY, CONFIGURE, BUILD or HYBRID, the single option this Blueprint recommends/,'R6: writer prompt asks for the pick');
+console.log('Proposal approach checks passed: R1-R6 (run 38 real Blueprint).');

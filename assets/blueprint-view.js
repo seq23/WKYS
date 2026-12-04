@@ -15,7 +15,8 @@ const UNKNOWNS=/^Unknowns \/ assumptions: (.*)$/;
 const FIN_BEGIN=/^--- SPRY FINANCIAL MODEL v\d+ ---$/;
 const FIN_END=/^--- END SPRY FINANCIAL MODEL ---$/;
 const APPENDIX=/^Research evidence \((.+)\)$/;
-const OPTION=/(?:^|;\s*)(BUY|CONFIGURE|BUILD|HYBRID): /g;
+const OPTION=/(?:^|(?<=[.;])\s*)(BUY|CONFIGURE|BUILD|HYBRID): /g;
+const PICK=/(?:^|(?<=[.;])\s+)RECOMMENDED: (BUY|CONFIGURE|BUILD|HYBRID)\.?$/;
 
 // Field names a reader should never see raw get a plain label; any other is shown with a capital first letter.
 const LABELS={'failure path':'If it fails','failure action':'If the test fails','human gate':'Human approval gate','exit gate':'Exit gate','input boundary':'What it may see','output format':'Output','prohibited actions':'Never allowed','data classification':'Data class','setup cost':'Setup cost','recurring cost':'Recurring cost','access boundary':'Access boundary','data flow':'Data flow','unknowns':'Still unknown'};
@@ -26,11 +27,13 @@ const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybri
 export const fieldLabel=key=>LABELS[key]||key.charAt(0).toUpperCase()+key.slice(1);
 const slug=s=>'bp-'+s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
-// Splits "BUY: x; CONFIGURE: y; BUILD: z; HYBRID: w" into labelled options, or null if it is not that shape.
+// Splits "BUY: x; CONFIGURE: y; BUILD: z; HYBRID: w. RECOMMENDED: CONFIGURE" into labelled options (the closing
+// RECOMMENDED label marks the writer's pick), or null if it is not that shape.
 export function splitApproach(value){
- const marks=[...value.matchAll(OPTION)];
+ const pick=PICK.exec(value),body=pick?value.slice(0,pick.index):value;
+ const marks=[...body.matchAll(OPTION)];
  if(marks.length<2||marks[0].index!==0)return null;
- return marks.map((m,i)=>({label:OPTION_LABELS[m[1]],text:value.slice(m.index+m[0].length,i+1<marks.length?marks[i+1].index:value.length).trim()}));
+ return marks.map((m,i)=>({label:OPTION_LABELS[m[1]],recommended:pick?.[1]===m[1],text:body.slice(m.index+m[0].length,i+1<marks.length?marks[i+1].index:body.length).trim().replace(/[.;]$/,'').trim()}));
 }
 
 // Financial lines: version tags are internal ("spry-financial-v1"), scenario headings arrive in capitals.
@@ -94,7 +97,7 @@ function card(record,section,names){
  const list=el('dl','bp-fields');
  for(const f of fields){
   const options=f.key==='approach'?splitApproach(f.value):null;
-  if(options){const wrap=el('div','bp-options');for(const o of options){const opt=el('div','bp-option');opt.append(el('p','bp-option-label',o.label),el('p','bp-option-text',o.text));wrap.append(opt);}const row=el('div','bp-row bp-row-wide');row.append(el('dt',null,'Options considered'));const dd=el('dd');dd.append(wrap);row.append(dd);list.append(row);continue;}
+  if(options){const wrap=el('div','bp-options');for(const o of options){const opt=el('div',o.recommended?'bp-option bp-option-pick':'bp-option');if(o.recommended)opt.append(el('p','bp-option-tag','Recommended'));opt.append(el('p','bp-option-label',o.label),el('p','bp-option-text',o.text));wrap.append(opt);}const row=el('div','bp-row bp-row-wide');row.append(el('dt',null,'Options considered'));const dd=el('dd');dd.append(wrap);row.append(dd);list.append(row);continue;}
   const row=el('div','bp-row');row.append(el('dt',null,fieldLabel(f.key)),el('dd',f.key==='prompt'?'bp-prompt':null,f.value));list.append(row);
  }
  box.append(list);
