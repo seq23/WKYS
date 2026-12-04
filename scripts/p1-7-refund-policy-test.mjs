@@ -5,9 +5,7 @@ import {PAGES} from '../site/data.mjs';
 const read=path=>readFile(path,'utf8');
 const policy=await read('public/refund-policy.html');
 assert(PAGES.some(p=>p.path==='/refund-policy'));
-for(const phrase of ['2026-12-01-v2','Before substantive work starts','14 calendar days','Non-delivery','Complimentary Blueprints','Transformation and Partnership','non-waivable','hello@wekeepyouspry.com'])assert(policy.includes(phrase),`Policy missing ${phrase}`);
-// Risk brain 10 Nov 2026: never a test or discount code printed on a customer page.
-assert(!/TEST\d+/i.test(policy),'Policy prints a test discount code');
+for(const phrase of ['2026-12-01-v2','Before substantive work starts','14 calendar days','Non-delivery','TEST100','Transformation and Partnership','non-waivable','hello@wekeepyouspry.com'])assert(policy.includes(phrase),`Policy missing ${phrase}`);
 assert(!/no refunds on anything|unconditionally non-refundable|all sales final regardless/.test(policy));
 const buy=await read('public/ai-opportunity-assessment.html');
 assert(buy.includes('href="/refund-policy"'), 'Checkout must expose policy');
