@@ -59,8 +59,8 @@ jobs:
           for f in $(node -e "import('./scripts/activation/acceptance-inventory.mjs').then(m=>console.log(m.smokeFixtures.join(' ')))"); do
             out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "supabase/$f" 2>&1 >/dev/null) && echo "PASS $f" || { echo "FAIL $f"; echo "$out" | grep -E -A3 'ERROR|CONTEXT' | head -12 | cut -c1-300; }
           done
-      - name: Additive migrations are replay-safe (each applied a second time)
-        run: node scripts/db-replay-check.mjs
+      - name: Every migration reads true on its production probe (none would be re-applied)
+        run: node scripts/db-probe-gate.mjs
 
   e2e:
     # Real Stripe TEST hosted checkout (decline, then success) through the real signed webhook
