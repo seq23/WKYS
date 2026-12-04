@@ -21,6 +21,7 @@ import {onRequest as portal} from '../functions/api/portal/[[path]].js';
 import {onRequest as scheduling} from '../functions/api/scheduling.js';
 import {localMailTransport,signedEmailEvent,signedBookingEvent,localSchedulerTick} from './activation/p0-local-delivery.mjs';
 import {candidate as verifyCandidate} from './activation/p0-evidence.mjs';
+import {failureSite} from './e2e/failure-site.mjs';
 import {isolatedPaymentSQL} from './activation/local-payment-schema.mjs';
 import {paidAIGate,ALLOW_VALUE as PAID_AI_ALLOW_VALUE} from './e2e/paid-ai-gate.mjs';
 import {encryptProviderKey,CLAUDE_WRITER_MAX_OUTPUT} from '../server/ai-providers.mjs';
@@ -268,7 +269,7 @@ try{
 
  }
  receipt.state='passed';finished=true;
-}catch(e){receipt.state='failed';receipt.failure={phase,type:e?.name||'Error',message:e?.name==='AssertionError'&&e.generatedMessage===false?'Check failed: '+String(e.message).split('\n')[0].slice(0,200):typeof e?.message==='string'&&/^(Missing WKYS_[A-Z_]+|Timed out waiting for [a-zA-Z ]+|Browser checkout failed: [^\n]{1,200}|Local SQL failed during [a-z_]+ \([A-Z0-9]+\)[^\n]{0,210}|Unexpected application status for [^\n]{1,200})$/.test(e.message)?e.message:'Acceptance failed; review stage and safe local configuration. No credentials or raw provider objects recorded.'};console.error('FAILED '+phase+': '+receipt.failure.message);process.exitCode=1;}
+}catch(e){receipt.state='failed';receipt.failure={phase,type:e?.name||'Error',at:failureSite(e),operator:e?.name==='AssertionError'&&/^[a-zA-Z]{2,24}$/.test(String(e.operator))?e.operator:undefined,message:e?.name==='AssertionError'&&e.generatedMessage===false?'Check failed: '+String(e.message).split('\n')[0].slice(0,200):typeof e?.message==='string'&&/^(Missing WKYS_[A-Z_]+|Timed out waiting for [a-zA-Z ]+|Browser checkout failed: [^\n]{1,200}|Local SQL failed during [a-z_]+ \([A-Z0-9]+\)[^\n]{0,210}|Unexpected application status for [^\n]{1,200})$/.test(e.message)?e.message:'Acceptance failed; review stage and safe local configuration. No credentials or raw provider objects recorded.'};console.error('FAILED '+phase+(receipt.failure.at?' at '+receipt.failure.at+(receipt.failure.operator?' ('+receipt.failure.operator+')':''):'')+': '+receipt.failure.message);process.exitCode=1;}
 finally{
  phase='cleanup';for(const id of [unpaidSession,paidSession])if(id&&env){try{const s=await stripe('/checkout/sessions/'+safeSession(id));if(s.status==='open'&&s.payment_status==='unpaid'){const expired=await stripe('/checkout/sessions/'+id+'/expire','POST');assert.equal(expired.status,'expired');receipt.steps.push({name:'test checkout cleanup',status:'passed',session:id,result:'expired_unpaid'});}else receipt.steps.push({name:'test checkout cleanup',status:'not_required',session:id,result:s.status});}catch{receipt.steps.push({name:'test checkout cleanup',status:'failed',session:id});receipt.state='failed';process.exitCode=1;}}
  if(server)await new Promise(ok=>{server.close(ok);server.closeAllConnections();});globalThis.fetch=oldFetch;receipt.finishedAt=new Date().toISOString();receipt.release='not_authorized';receipt.externalAcceptanceComplete=false;if(receipt.generation==='running')receipt.generation='failed';if(receipt.delivery?.state==='running')receipt.delivery.state='failed';save();console.log('Receipt: '+receiptPath);if(!finished)process.exitCode=1;
