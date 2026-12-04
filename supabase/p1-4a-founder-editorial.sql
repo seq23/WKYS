@@ -699,7 +699,7 @@ end $$;
 -- Append a distinct publication-revision event to existing lifecycle eligibility without replacing its other pathways.
 -- The existing sender still handles provider payload binding, signed webhook receipts, suppression and idempotency.
 do $$ declare original_definition text;begin
- original_definition:=pg_get_viewdef('public.spry_lifecycle_eligible'::regclass,true);
+ original_definition:=regexp_replace(pg_get_viewdef('public.spry_lifecycle_eligible'::regclass,true),';[[:space:]]*$','');
  if original_definition is null then raise exception 'existing lifecycle eligibility view required';end if;
  execute 'create or replace view public.spry_lifecycle_eligible with (security_invoker=true) as '||
  'select * from ('||original_definition||') as existing_eligible union all '
