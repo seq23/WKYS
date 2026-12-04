@@ -92,7 +92,7 @@ async function serve(req,res){
   if(req.method!=='GET'){replyHTTP(res,405,'Method not allowed');return;}
   const path=u.pathname==='/'?'ai-opportunity-assessment.html':u.pathname.slice(1);const candidate=extname(path)?path:path+'.html';const base=resolve(root,'public'),file=resolve(base,candidate);if(!file.startsWith(base+'/')||!existsSync(file)||!mime[extname(file)]){replyHTTP(res,404,'Not found');return;}
   replyHTTP(res,200,readFileSync(file),{'Content-Type':mime[extname(file)],'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"});
- }catch{if(!res.headersSent)replyHTTP(res,500,'Isolated request failed');else res.end();}
+ }catch(e){console.error('ISOLATED_REQUEST_ERROR '+String(req.url).split('?')[0].slice(0,80)+' '+(e?.name||'Error')+': '+String(e?.message||'').split('\n')[0].replace(/(sk|rk)_(test|live)_[A-Za-z0-9]+|whsec_[A-Za-z0-9+/=]+|eyJ[A-Za-z0-9_.-]+|sb_secret_[A-Za-z0-9_-]+/g,'<redacted>').slice(0,200));if(!res.headersSent)replyHTTP(res,500,'Isolated request failed');else res.end();}
 }
 async function inviteToken(address){
  const message=await until(async()=>{const r=await jsonRequest(mailpit+'/api/v1/messages?limit=100');assert.equal(r.status,200,'Local Mailpit unavailable');const rows=r.body?.messages||r.body?.Messages;assert.ok(Array.isArray(rows),'Mailpit response unsupported');return rows.find(m=>(m.To||[]).some(t=>t.Address===address));},'local invitation message',90000);
