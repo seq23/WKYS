@@ -104,6 +104,8 @@ jobs:
           cfg=supabase/config.jsonc; [ -f "$cfg" ] || { echo "::error::supabase init wrote no $cfg"; ls -R supabase; exit 1; }
           sed -i -E 's#"site_url": "[^"]*"#"site_url": "http://127.0.0.1:8788"#; s#"additional_redirect_urls": \[[^]]*\]#"additional_redirect_urls": ["http://127.0.0.1:8788/client"]#' "$cfg"
           grep -q '"site_url": "http://127.0.0.1:8788"' "$cfg" && grep -q '"additional_redirect_urls": \["http://127.0.0.1:8788/client"\]' "$cfg" || { echo "::error::auth site_url/redirect not set in $cfg"; exit 1; }
+          # The owner releases a Blueprint only from an authenticator (aal2) session; the CLI ships TOTP switched off.
+          node -e 'const fs=require("fs"),f=process.argv[1];const c=JSON.parse(fs.readFileSync(f,"utf8").replace(/^\s*\/\/.*$/gm,"").replace(/,(\s*[}\]])/g,"$1"));c.auth.mfa.totp={...c.auth.mfa.totp,enroll_enabled:true,verify_enabled:true};fs.writeFileSync(f,JSON.stringify(c,null,2))' "$cfg" || { echo "::error::auth TOTP not enabled in $cfg"; exit 1; }
           # Root cause of "failed to bind host port 0.0.0.0:54322 (or 54324): address already in use" (503db22, run 47434865990):
           # the runner's ephemeral range is 32768-60999, so an outbound socket (the parallel image pulls) can hold 5432x.
           # Keep outbound sockets below the Supabase ports; on a bind failure print who holds them.
