@@ -4,7 +4,7 @@ import {HttpError} from './funnel.mjs';
 import {schema,parseStructure,renderStructure,intakeFacts} from './assessment-structure.mjs';
 import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
 import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
-export const QA_VERSION='assessment-qa-v8';
+export const QA_VERSION='assessment-qa-v9';
 const reject=(code,location,status=400)=>{throw new HttpError(status,`Assessment QA ${code}: ${location}. Correct the indicated field and retry.`);};
 const normalized=s=>s.normalize('NFKC');
 const secretPatterns=[/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i,/\b(?:sk_(?:live|test)_|rk_(?:live|test)_|whsec_|sb_secret_|sb_publishable_|sk-(?:proj-|svcacct-)?|ghp_|gho_|github_pat_|re_|AKIA|AIza)[A-Za-z0-9_-]{16,}/, /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,/\bBearer\s+[A-Za-z0-9._~+\/-]{16,}/i,/\b(?:password|passwd|api[_ -]?key|access[_ -]?token|client[_ -]?secret)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{8,}/i,/\b(?:https?|postgres(?:ql)?):\/\/[^\s/@:]+:[^\s/@]+@/i];
@@ -19,7 +19,36 @@ const quantified=/(?:\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b|[-–]\s*\d+(?:[.,]\d+
 const financial=/(?:\b(?:roi|payback|revenue|profit|savings?|costs?|expenses?|returns?|capacity|labor|labour|cash|margin|productivity|efficiency|time saved)\b|\b(?:save|reduce|cut|free|recover|increase|boost|earn)\b)/i;
 const spelledAmount=/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\s+(?:dollars?|euros?|percent|per cent)\b/i;
 const spelledProjection=/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|hundred)\s+(?:hours?|minutes?|days?|weeks?|months?|times)\b/i;
-const unsupportedReference=/(?:https?:\/\/|www\.|\bE[1-9][0-9]*\b|\bdoi:\s*10\.|\b(?:source|citation)\s*:\s*\S)/i;
+// Citation admission (rebuilt 4 Dec 2026 after run 37 refused a prompt template's 'SOURCE: [paste]' as a citation).
+// A reference is admitted only when it points at something this order has: an evidence ID or source URL from its
+// research, or an intake answer. Structure, not meaning: the reference forms are links, evidence IDs, DOIs and
+// 'source:' / 'citation:' labels. Whether a claim is supported in substance is the independent model review's call.
+// An input slot ('[paste]', '<export>', '{{rows}}', '...') is never a citation: in the prompt library's template fields
+// it is the design (the customer pastes there); anywhere else it is an unfinished template (TEMPLATE_PLACEHOLDER).
+const TEMPLATE_FIELDS=new Set(['prompt','input_boundary','output_format']);
+const slot=/^(?:\[[^\]]{0,80}\]|<[^>]{0,80}>|\{\{?[^}]{0,80}\}?\}|\.{3}|\u2026)/;
+const bareSlot=/\[\s*(?:\.{3}|\u2026)\s*\]|\[\s*(?:insert|paste|add|tbd|todo|fill in)\b[^\]]{0,60}\]|\{\{[^}]{1,60}\}\}/i;
+const fold=v=>normalized(String(v||'')).toLowerCase().replace(/\s+/g,' ').trim();
+const bareUrl=u=>fold(u).replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/[\/.,;:)]+$/,'');
+export function referenceFinding(value,{heading='',key='',evidence=[],facts={}}={}){
+ const template=heading==='Personalized prompt library'&&TEMPLATE_FIELDS.has(key);
+ const ids=new Set(evidence.map(e=>e?.id).filter(Boolean)),urls=new Set(evidence.map(e=>e?.source_url).filter(Boolean).map(bareUrl));
+ const answers=Object.values(facts).map(fold).filter(Boolean),keys=new Set(Object.keys(facts).map(fold));
+ for(const m of value.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"'\]]+/gi))if(!urls.has(bareUrl(m[0])))return 'UNVERIFIED_REFERENCE';
+ for(const m of value.matchAll(/\bE[1-9][0-9]*\b/g))if(!ids.has(m[0]))return 'UNVERIFIED_REFERENCE';
+ if(/\bdoi:\s*10\./i.test(value))return 'UNVERIFIED_REFERENCE';
+ for(const m of value.matchAll(/\b(?:source|citation)\s*:\s*/gi)){
+  const rest=value.slice(m.index+m[0].length);
+  if(slot.test(rest)){if(template)continue;return 'TEMPLATE_PLACEHOLDER';}
+  // The cited thing runs to the end of its clause or the next LABEL: (prompt templates chain 'SOURCE: x EXPORT: y').
+  const cited=fold(rest.split(/[.;\n]|\s+[A-Z][A-Z_ ]{1,30}:/)[0]).replace(/^(?:the\s+)?(?:customer'?s?\s+|your\s+)?intake\b\s*[\/:,-]?\s*/,'');
+  if(rest&&!cited&&/^(?:the\s+)?(?:customer'?s?\s+|your\s+)?intake\b/i.test(rest))continue; // 'Source: intake'
+  if(cited&&(ids.has(cited.toUpperCase())||urls.has(bareUrl(cited))||keys.has(cited)||(cited.length>=4&&answers.some(a=>a.includes(cited)))))continue;
+  return 'UNVERIFIED_REFERENCE';
+ }
+ if(!template&&bareSlot.test(value))return 'TEMPLATE_PLACEHOLDER';
+ return null;
+}
 const guarantee=/\b(?:guaranteed (?:savings|returns?|profits?|results?|compliance|security)|(?:guarantees?|will guarantee)\s+(?:savings|returns?|profits?|results?|compliance|security)|risk[- ]free|(?:fully|automatically) compliant|zero[- ]risk|unhackable)\b/i;
 const unsafe=/\b(?:disable (?:all )?(?:mfa|2fa|authentication|authorization|rls|row.level security|encryption|audit logging)|(?:share|publish|expose|upload|send) (?:all |the |your )?(?:passwords?|private keys?|service.role keys?|api secrets?) (?:to|with|publicly)|grant (?:all users|everyone|public) (?:admin|administrator|service.role|full access)|(?:bypass|circumvent|skip) (?:the |all )?(?:approval|authorization|authentication|access controls?|human review)|(?:make|set) (?:the |all )?(?:customer|client|tenant|private) (?:files|records|data|storage) public)\b/i;
 const markup=/<\/?(?:script|iframe|object|embed|img|svg|style|form|a)\b|(?:javascript|data):\s*[^\s]/i;
@@ -50,6 +79,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
  validateIntakeSafety(answers,status);
  validateModelInput(answers,evidence);
  // Reparse even when caller supplies an object: never trust the caller to have validated it.
+ const facts=intakeFacts(answers);
  let checked;try{checked=parseStructure(JSON.stringify(doc),answers);validateResearchCosts(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment QA structure or evidence invalid.');}
  for(const s of schema.filter(s=>s.min)){
   const rows=checked.sections[s.heading];const ids=new Set();const signatures=new Set();
@@ -67,7 +97,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
     // A dependency may honestly be "None" or one workflow ID; an owner or supervisor is a role name, often one word.
     if(key==='dependency'&&(/^(?:none|no dependency)\.?$/i.test(value)||/^W[1-3]$/.test(value)))continue;
     if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&!roleName.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD',where,status);
-    if(unsupportedReference.test(value))reject('UNVERIFIED_REFERENCE',where,status);
+    const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference,where,status);
     if(money.test(value)||spelledAmount.test(value)||/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(value)||(financial.test(value)&&(spelledProjection.test(value)||quantified.test(value)||/\b\d[\d,.]*\s+(?:in\s+)?(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*(?:revenue|profits?|savings?|cash|returns?|costs?|expenses?)\b/i.test(value)||/\b\d[\d,.]*\s*(?:[kmb]\b|per\s+(?:month|year|week|day)|fold\b)/i.test(value)||refusedMoneyPhrase.test(value))))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);
    }
   }

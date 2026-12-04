@@ -1,0 +1,26 @@
+{
+ "automation_scope": "business",
+ "buyer_family": "owner",
+ "scope_boundary": "Draft invoice preparation for one synthetic design studio only",
+ "approval_boundary": "Owner approves outgoing invoices, payments and any external actions",
+ "business_scope": "One synthetic design studio; draft invoice preparation only",
+ "business_authority": "Studio owner controls accounts and approvals",
+ "tracks": [
+  "business"
+ ],
+ "profile": "Operations manager at a synthetic design studio",
+ "goals": "Reduce delays preparing draft invoices",
+ "tools": "Google Sheets and Gmail",
+ "data": "Authorized project rows in restricted spreadsheet",
+ "friction": "Manual copy and reconciliation of completed project rows",
+ "skills": "Staff can use spreadsheets and review draft invoices",
+ "budget": "Synthetic setup and monthly estimates only",
+ "security": "Owner approves all outgoing invoices; read-only spreadsheet access",
+ "success": "Owner compares each draft against approved project rows",
+ "workflows": "Weekly approved export of completed project rows; validate identifiers and prepare draft invoices for owner review",
+ "team": "Studio owner approves invoices; coordinator checks project records",
+ "economics": "Measure freed staff time separately from cash savings",
+ "constraints": "No automatic invoice sending or payment; manual fallback if records are missing",
+ "ownership": "Studio owner retains all accounts and operating instructions",
+ "business": "Coordinator prepares drafts and owner reviews each invoice"
+}
