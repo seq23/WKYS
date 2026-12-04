@@ -45,7 +45,7 @@ jobs:
           node-version: '22'
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0  # pinned: 'latest' asks the GitHub API and hit its rate limit (eeac3bd)
       - name: Start disposable Supabase
         run: |
           mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
@@ -57,7 +57,7 @@ jobs:
         if: failure()
         run: |
           for f in $(node -e "import('./scripts/activation/acceptance-inventory.mjs').then(m=>console.log(m.smokeFixtures.join(' ')))"); do
-            out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "supabase/$f" 2>&1 >/dev/null) && echo "PASS $f" || echo "FAIL $f :: $(echo "$out" | grep -m1 ERROR)"
+            out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "supabase/$f" 2>&1 >/dev/null) && echo "PASS $f" || { echo "FAIL $f"; echo "$out" | grep -E -A3 'ERROR|CONTEXT' | head -12 | cut -c1-300; }
           done
       - name: Additive migrations are replay-safe (each applied a second time)
         run: node scripts/db-replay-check.mjs
@@ -88,7 +88,7 @@ jobs:
           npx playwright install --with-deps chromium
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.5.0  # pinned: 'latest' asks the GitHub API and hit its rate limit (eeac3bd)
       - name: Start disposable Supabase (auth redirects to the local app origin)
         run: |
           mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
