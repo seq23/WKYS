@@ -104,7 +104,7 @@ export default [
   },
   {
     slug: '90-day-ai-engagement', kind: 'offer', offer: 'engagement', nav: '90-day engagement', published: D, updated: D,
-    title: '90-Day AI Engagement: Build, Train and Hand Over | We Keep You Spry',
+    title: '90-Day AI Engagement and Handover | We Keep You Spry',
     description: 'The 90-day AI engagement, from $25,000: the 30-day install, then two months of scoped builds, tests, training and a full handover.',
     eyebrow: 'THE 90-DAY ENGAGEMENT · FROM $25,000',
     h1: 'The 90-day AI engagement',

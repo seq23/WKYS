@@ -12,6 +12,8 @@ on:
   pull_request:
     paths:
       - search-loop.config.json
+      - config/llm_routing.json
+      - scripts/collect-search-evidence.mjs
       - .github/workflows/search-loop.yml
   workflow_dispatch:
     inputs:
@@ -35,7 +37,7 @@ jobs:
     with:
       engine_ref: v1
       stage: ${{ github.event_name == 'pull_request' && 'validate' || inputs.stage || 'auto' }}
-      setup_command: npm run build
+      setup_command: npm run build && node scripts/collect-search-evidence.mjs
       post_build_command: npm run build && node scripts/check-pages.mjs
       open_loops_business: wkys
     secrets:
@@ -46,5 +48,6 @@ jobs:
       BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
       BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
       GEMINI_API_KEY: ${{ secrets.SEARCH_LOOP_GEMINI_API_KEY }}  # no-billing AI Studio project only
+      CLOUDFLARE_API_TOKEN: ${{ secrets.SEARCH_LOOP_CF_USAGE_TOKEN }}  # Account + Zone Analytics:Read: AI-referral visits and AI-bot reads (f11)
       CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.SEARCH_LOOP_CF_WORKERS_AI_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SEARCH_LOOP_CF_ACCOUNT_ID }}

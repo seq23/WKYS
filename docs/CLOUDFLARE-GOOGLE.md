@@ -20,3 +20,7 @@ Under Custom domains add wekeepyouspry.com and www.wekeepyouspry.com. For the ap
 Open the actual public website, submit a uniquely identifiable test inquiry, verify it lands in the private spreadsheet exactly once, and verify that the thank-you page appears only after Google confirms receipt. Delete the test row afterward. Test failure by using a preview without secrets (it must not show success), and check mobile and desktop layouts. Enable Cloudflare rate limiting for POST /api/inquiry if available (e.g. 5 requests per IP per minute); honeypot and same-origin validation are not complete bot protection. Consider Turnstile before paid traffic. No emails are sent by this integration. Google Apps Script quotas apply. Do not log form bodies or secrets. Keep a retention policy and restrict access to staff who need inquiry data.
 
 Local endpoint tests use mocked upstream responses, not a live Google account. A successful connector session in ChatGPT does not grant a deployed website permission to write to Google Drive; the owner authorization steps above are necessary.
+
+## Inquiry domain filter
+
+Set the optional Cloudflare Pages variable `BLOCKED_LEAD_DOMAINS` to a comma-separated list of exact email domains. The inquiry endpoint checks it before forwarding a submission to Google. Entries are case-insensitive. Keep the list in the deployment settings.

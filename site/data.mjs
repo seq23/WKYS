@@ -1,15 +1,21 @@
 // One source for the facts every page repeats: the name, the three offers and their prices,
 // and each hand-written page's search metadata. build.mjs renders heads, the offers block,
 // JSON-LD, llms.txt and the sitemap from this file, so a price can only change here.
+import entitySource from './entity.json' with { type: 'json' };
+
+export const { profiles_pending: pendingProfiles, ...entity } = entitySource;
 export const SITE = {
-  name: 'We Keep You Spry',
-  short: 'WKYS',
-  url: 'https://wekeepyouspry.com',
+  name: entity.name,
+  short: entity.alternateName,
+  url: new URL(entity.url).origin,
   email: 'hello@wekeepyouspry.com',
   ogImage: 'https://wekeepyouspry.com/assets/og.png',
-  logo: 'https://wekeepyouspry.com/assets/mark.svg',
+  logo: entity.logo,
   slogan: 'The world moves fast. We keep you Spry.',
 };
+
+// The person who writes and stands behind the landing and question pages (about.html names her as founder).
+export const AUTHOR = { '@type': 'Person', '@id': SITE.url + '/about#founder', name: 'Sequoia Taylor', jobTitle: 'Founder', url: SITE.url + '/about', worksFor: { '@id': entity['@id'] } };
 
 // formValue is the <option> value the inquiry form sends. functions/api/inquiry.js and
 // google-apps-script/Code.gs accept exactly these three strings, so they never change here;
@@ -72,6 +78,7 @@ export const PAGES = [
   { file: 'index.html', path: '/', title: 'AI Implementation for Your Business in 30 Days | We Keep You Spry', description: 'We Keep You Spry installs AI across your business in 30 days, trains your team and hands it over. Assessment $1,500, 30-day install $10,000.', updated: '2026-11-28', home: true, clarity: true, offers: true },
   { file: 'discover.html', path: '/discover', title: 'Find Your AI Starting Point in Two Minutes | We Keep You Spry', description: 'Answer three questions and see which We Keep You Spry track fits: what to build first, how fast, and which offer it points to. Nothing is sent.', updated: '2026-11-28' },
   { file: 'privacy.html', path: '/privacy', title: 'Privacy Notice | We Keep You Spry', description: 'How We Keep You Spry handles what you send through the inquiry form, which analytics the site uses, and how to ask for your information to be deleted.', updated: '2026-11-28' },
+  { file: 'about.html', path: '/about', title: 'About We Keep You Spry | AI Implementation', description: 'Meet We Keep You Spry, an AI implementation business founded by Sequoia Taylor. We build in accounts you own and train your team to run what we hand over.', updated: '2026-12-01' },
   { file: 'portal.html', path: '/portal', title: 'Illustrative Client Portal Demo | We Keep You Spry', description: 'An illustrative demo of the We Keep You Spry client portal: installed systems, guides and next steps. No login, client data or live features.', updated: '2026-11-28', noindex: true },
   { file: 'thanks.html', path: '/thanks', title: 'Thank You | We Keep You Spry', description: 'Your inquiry to We Keep You Spry has been received. We will reply by email about whether the Assessment is the right first step for you.', updated: '2026-11-28', noindex: true },
   { file: '404.html', path: null, title: 'Page Not Found | We Keep You Spry', description: 'This page does not exist on the We Keep You Spry site. Go back to the home page to see the offers and send an inquiry.', updated: '2026-11-28', noindex: true },

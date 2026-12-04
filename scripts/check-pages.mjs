@@ -9,7 +9,9 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
+import { SITE, OFFERS, PAGES, FOOTER_GROUPS, entity } from '../site/data.mjs';
+import searchLoop from '../search-loop.config.json' with { type: 'json' };
+import routing from '../config/llm_routing.json' with { type: 'json' };
 import { LANDING } from '../site/pages/index.mjs';
 
 const dir = process.argv[2] || 'public';
@@ -35,6 +37,10 @@ const all = [...(await readdir(dir)).filter(f => f.endsWith('.html')), ...questi
 const apps = ['client.html', 'founder.html'];
 
 const home = await read('index.html');
+check(home.includes('href="/about"'), 'index.html: About link missing');
+for (const asset of ['favicon.ico', 'apple-touch-icon.png', 'site.webmanifest']) {
+  check(existsSync(`${dir}/${asset}`), `missing public asset ${asset}`);
+}
 const frozen = frozenRegion(home);
 check(frozen && createHash('sha256').update(frozen).digest('hex') === FROZEN_SHA256, 'index.html: sections 02-04 (#approach to #experiences) changed; they are frozen');
 const homeForm = home.match(/<form id="spry-inquiry"[\s\S]*?<\/form>/)?.[0];
@@ -82,9 +88,26 @@ for (const file of all.filter(f => !apps.includes(f))) {
 for (const { file, path } of indexable) {
   const html = await read(file);
   const url = SITE.url + (path === '/' ? '/' : path);
+  const title = html.match(/<title>([^<]*)<\/title>/)?.[1];
+  const descriptions = [...html.matchAll(/<meta name="description" content="([^"]*)">/g)];
+  check(title?.length >= 30 && title.length <= 65, `${file}: title must be 30–65 characters`);
+  check(descriptions.length === 1 && descriptions[0][1].length >= 120 && descriptions[0][1].length <= 160,
+    `${file}: needs one description of 120–160 characters`);
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || '{}')['@graph'];
+  const publisher = graph?.find(node => node['@type'] === 'Organization');
+  check(Object.entries(entity).every(([key, value]) => JSON.stringify(publisher?.[key]) === JSON.stringify(value)),
+    `${file}: publisher identity differs from entity.json`);
   check(html.includes(`<link rel="canonical" href="${url}">`), `${file}: canonical is not ${url}`);
   check(!/name="robots" content="[^"]*noindex/.test(html), `${file}: indexable page carries noindex`);
 }
+assert.deepEqual(searchLoop.publisher, { name: entity.name, url: entity.url, logo: entity.logo, sameAs: entity.sameAs });
+assert.equal(searchLoop.llm.routing_file, 'config/llm_routing.json');
+assert.equal(routing.policy.max_cost_usd, 0);
+assert.equal(routing.policy.fallback_to_paid, false);
+assert.ok(routing.free_models.length && routing.free_models.every(model => model.id.endsWith(':free') &&
+  model.pricing.prompt === '0' && model.pricing.completion === '0'));
+assert.match(await readFile('CLAUDE.md', 'utf8'), /nothing paid.*docs\/cost\/zero-paid-llm\.md/i);
+assert.match(await readFile('docs/cost/zero-paid-llm.md', 'utf8'), /config\/llm_routing\.json/);
 for (const p of PAGES.filter(p => p.noindex)) check(/<meta name="robots" content="noindex">/.test(await read(p.file)), `${p.file}: should be noindex`);
 
 for (const file of formPages) {
@@ -144,6 +167,16 @@ for (const p of LANDING) {
   check(n >= 30 && n <= 75, `${p.slug}: answer under the H1 is ${n} words (aim 40-60, fails outside 30-75)`);
   const body = (html.match(/<article class="lp-body">([\s\S]*?)<\/article>/)?.[1] || '').replace(/<section class="lp-offers"[\s\S]*?<\/section>/, '').replace(/<section class="related"[\s\S]*?<\/section>/, '').replace(/<p class="byline">[\s\S]*?<\/p>/, '');
   check(words(body) >= 300, `${p.slug}: only ${words(body)} words of its own body (under 300 is thin; fold it into its hub page)`);
+  // Page shape q1 (c6): a named person signs the page, linked to /about, and the Article's author is that Person.
+  check(/<p class="byline">By <a href="\/about" rel="author">[^<]+<\/a>/.test(html), `${p.slug}: byline does not name its author linked to /about`);
+  const ldGraph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || '{}')['@graph'] || [];
+  const art = ldGraph.find(n => n['@type'] === 'Article');
+  if (p.kind !== 'offer') check(art?.author?.['@type'] === 'Person' && art.author.name, `${p.slug}: Article author is not a named Person`);
+  // Page shape q1 (b3): every H2 in the page body is a question.
+  for (const m of (html.match(/<article class="lp-body">([\s\S]*?)<\/article>/)?.[1] || '').matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/g)) {
+    const h = m[1].replace(/<[^>]+>/g, '').trim();
+    check(h.endsWith('?'), `${p.slug}: body heading "${h}" is not a question`);
+  }
 }
 
 // Comparison pages: every fact about a firm is sourced on that firm's own site, shown with its link;

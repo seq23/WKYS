@@ -43,7 +43,7 @@ export default [
   },
   {
     slug: 'is-an-ai-automation-agency-worth-it', kind: 'question', nav: 'Is an AI automation agency worth it?', published: D, updated: D,
-    title: 'Is an AI Automation Agency Worth It? An Honest Answer | We Keep You Spry',
+    title: 'Is an AI Automation Agency Worth It? | We Keep You Spry',
     description: 'When an AI automation agency is worth the money, when it is not, the questions to ask first and the free options worth trying before you pay.',
     eyebrow: 'QUESTIONS',
     h1: 'Is an AI automation agency worth it?',
@@ -81,7 +81,7 @@ export default [
   },
   {
     slug: 'ai-implementation-roadmap', kind: 'question', nav: 'AI implementation roadmap', published: D, updated: D,
-    title: 'AI Implementation Roadmap: A Plain Step-by-Step Plan | We Keep You Spry',
+    title: 'AI Implementation Roadmap in Eight Steps | We Keep You Spry',
     description: 'How to write an AI implementation roadmap for a small or mid-sized business: eight steps, a one-page template, and what to measure at 30 and 90 days.',
     eyebrow: 'QUESTIONS',
     h1: 'How to write an AI implementation roadmap',
@@ -120,7 +120,7 @@ export default [
   },
   {
     slug: 'ai-consultant-vs-hiring-in-house', kind: 'question', nav: 'AI consultant vs hiring in-house', published: D, updated: D,
-    title: 'AI Consultant vs Hiring In-House: Which Is Right? | We Keep You Spry',
+    title: 'AI Consultant vs. In-House Hire | We Keep You Spry',
     description: 'AI consultant or an in-house hire: what each costs, how fast each starts, who keeps the knowledge, and when a business needs both.',
     eyebrow: 'QUESTIONS',
     h1: 'AI consultant vs hiring in-house',
@@ -150,7 +150,7 @@ export default [
   // engines and autocomplete showed for buyer prompts that no page above answered.
   {
     slug: 'how-long-does-an-ai-implementation-take', kind: 'question', nav: 'How long an AI implementation takes', published: D, updated: D,
-    title: 'How Long Does an AI Implementation Take? Real Timelines | We Keep You Spry',
+    title: 'How Long Does AI Implementation Take? | We Keep You Spry',
     description: 'How long an AI implementation takes in a small or mid-sized business: days for one tool, about 30 days for a scoped install, months for company-wide change.',
     eyebrow: 'QUESTIONS',
     h1: 'How long does an AI implementation take?',
@@ -190,7 +190,7 @@ export default [
   {
     slug: 'is-it-safe-to-put-client-data-into-ai-tools', kind: 'question', nav: 'Client data and AI tools', published: D, updated: D,
     title: 'Is It Safe to Put Client Data Into AI Tools? | We Keep You Spry',
-    description: 'Whether client, tenant or policyholder data is safe in ChatGPT, Claude or Gemini depends on the plan, the settings and who owns the account. What to check first.',
+    description: 'Before putting client, tenant or policyholder data into ChatGPT, Claude or Gemini, check your plan, your settings and who owns the account.',
     eyebrow: 'QUESTIONS',
     h1: 'Is it safe to put client data into AI tools?',
     answer: 'It depends on the plan more than the brand. Individual ChatGPT and Claude accounts can use chats for model training unless the setting is off, while their business plans do not by default. The safer setup is a business plan, in an account the company owns, with written rules on what staff may paste in.',
@@ -224,7 +224,7 @@ export default [
   },
   {
     slug: 'will-ai-replace-my-staff', kind: 'question', nav: 'Will AI replace my staff?', published: D, updated: D,
-    title: 'Will AI Replace My Staff? What the Evidence Says | We Keep You Spry',
+    title: 'Will AI Replace My Staff? | We Keep You Spry',
     description: 'Will AI replace your staff? What 2025 and 2026 research shows about jobs, why early-career roles are most exposed, and how owners can plan work around AI.',
     eyebrow: 'QUESTIONS',
     h1: 'Will AI replace my staff?',
@@ -262,7 +262,7 @@ export default [
   },
   {
     slug: 'should-a-small-business-use-an-ai-receptionist', kind: 'question', nav: 'AI receptionists', published: D, updated: D,
-    title: 'Should a Small Business Use an AI Receptionist? | We Keep You Spry',
+    title: 'Does Your Business Need an AI Receptionist? | We Keep You Spry',
     description: 'What an AI receptionist or AI answering service does, when it is worth it for HVAC, insurance, property management or bail offices, and what to check first.',
     eyebrow: 'QUESTIONS',
     h1: 'Should a small business use an AI receptionist?',
@@ -305,8 +305,8 @@ export default [
   },
   {
     slug: 'why-do-ai-implementations-fail', kind: 'question', nav: 'Why AI implementations fail', published: D, updated: D,
-    title: 'Why Do AI Implementations Fail? The Common Causes | We Keep You Spry',
-    description: 'Why most AI projects fail to deliver: the causes RAND and MIT researchers found, the warning signs in a small business, and how to set up a first project to work.',
+    title: 'Why Do AI Implementations Fail? | We Keep You Spry',
+    description: 'See what RAND and MIT found about why AI projects fail, which warning signs to watch for, and how to scope a first project.',
     eyebrow: 'QUESTIONS',
     h1: 'Why do AI implementations fail?',
     answer: 'Most fail for ordinary reasons: the problem was never defined, the data was not ready, nobody owned the system, or staff never changed how they work. RAND estimates more than 80% of AI projects fail, about twice the rate of other IT projects. The technology is rarely the cause; scope and people usually are.',
@@ -351,7 +351,7 @@ export default [
   },
   {
     slug: 'what-is-an-ai-agent-for-a-small-business', kind: 'question', nav: 'AI agents for a small business', published: D, updated: D,
-    title: 'What Is an AI Agent, and Does a Small Business Need One? | We Keep You Spry',
+    title: 'What Is an AI Agent for a Small Business? | We Keep You Spry',
     description: 'What an AI agent is, how it differs from an automation or a chatbot, where agents help a small business, and why the simplest working option usually wins.',
     eyebrow: 'QUESTIONS',
     h1: 'What is an AI agent, and does a small business need one?',
@@ -390,8 +390,8 @@ export default [
   },
   {
     slug: 'how-much-do-ai-tools-cost-per-month', kind: 'question', nav: 'AI tool costs per month', published: D, updated: D,
-    title: 'How Much Do AI Tools Cost Per Month for a Small Business? | We Keep You Spry',
-    description: 'What AI software costs each month for a small business: seat prices for Claude, Google Workspace with Gemini and Zapier from vendor pages, plus the costs people miss.',
+    title: 'How Much Do AI Tools Cost per Month? | We Keep You Spry',
+    description: 'See monthly seat prices for Claude, Google Workspace with Gemini and Zapier, plus the software costs small businesses often miss.',
     eyebrow: 'QUESTIONS',
     h1: 'How much do AI tools cost per month for a small business?',
     answer: 'Most AI tools charge per person per month. On the vendors\' own pages, read 28 November 2026, a standard Claude Team seat costs $20 to $25, Google Workspace Business Standard with Gemini $14 a user and Zapier\'s paid plans start at $19.99. Setup, connections and training are separate, one-time costs.',
@@ -430,7 +430,7 @@ export default [
   },
   {
     slug: 'what-is-an-ai-readiness-assessment', kind: 'question', nav: 'AI readiness assessment', published: D, updated: D,
-    title: 'What Is an AI Readiness Assessment? A Checklist for Owners | We Keep You Spry',
+    title: 'What Is an AI Readiness Assessment? | We Keep You Spry',
     description: 'What an AI readiness assessment checks in a small or mid-sized business: work, tools, data, people and rules, with a checklist an owner can run first.',
     eyebrow: 'QUESTIONS',
     h1: 'What is an AI readiness assessment?',
@@ -471,7 +471,7 @@ export default [
   // (in a Temporary Chat, read from its own answer stream) for WKYS buyer questions, none answered by a page above.
   {
     slug: 'who-owns-the-ai-systems-after-a-consultant-leaves', kind: 'question', nav: 'Who owns the AI systems afterwards', published: D, updated: D,
-    title: 'Who Owns the AI Systems, Logins and Data After a Consultant Leaves? | We Keep You Spry',
+    title: 'Who Owns AI Systems After Handover? | We Keep You Spry',
     description: 'Who owns the AI systems, admin logins, code and data once an AI implementation ends: the questions to ask before signing, and what the handover should include.',
     eyebrow: 'QUESTIONS',
     h1: 'Who owns the AI systems, logins and data after a consultant leaves?',
@@ -507,8 +507,8 @@ export default [
   },
   {
     slug: 'what-should-an-ai-install-leave-running-at-a-home-service-company', kind: 'question', nav: 'What an AI install should leave running', published: D, updated: D,
-    title: 'What Should a 30-Day AI Install Leave Running at a Home-Service Company? | We Keep You Spry',
-    description: 'What a home-service company should have working after a 30-day AI install: call answering and booking, estimate follow-up, call summaries, and the numbers to judge it.',
+    title: '30-Day AI Install for Home Services | We Keep You Spry',
+    description: 'See what a home-service company can have running after a 30-day AI install, including call answering, estimate follow-up and call summaries.',
     eyebrow: 'QUESTIONS',
     h1: 'What should a 30-day AI install leave running at a home-service company?',
     answer: 'By day 30, a home-service company should have AI answering and booking calls into its field-service software, follow-up on unsold estimates running, a written summary of every call reaching the office and staff trained to change the rules. Judge it by missed calls, booked jobs and office hours, counted before and after.',
@@ -549,8 +549,8 @@ export default [
   },
   {
     slug: 'how-to-get-staff-to-keep-using-ai-tools', kind: 'question', nav: 'Keeping staff using AI tools', published: D, updated: D,
-    title: 'How Do You Get Staff to Keep Using AI Tools After the Consultant Leaves? | We Keep You Spry',
-    description: 'How to keep office staff using AI tools after an install instead of drifting back to the old way: training on real work, an owner in the office, and 30- and 90-day checks.',
+    title: 'How to Help Your Staff Keep Using AI | We Keep You Spry',
+    description: 'Keep staff using AI tools after handover by training on real work, assigning an owner in the office and checking progress at 30 and 90 days.',
     eyebrow: 'QUESTIONS',
     h1: 'How do you get staff to keep using AI tools after the consultant leaves?',
     answer: 'Make the new way the easier way, then keep it that way. Train people on their own work, not demos; name one person in the office who owns each tool and answers questions; check usage at 30 and 90 days; and fix or remove whatever people avoid. Use fades when nobody owns it after handover.',

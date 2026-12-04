@@ -1,4 +1,4 @@
-import { SITE, OFFERS, FOOTER_GROUPS, fillPrices } from './data.mjs';
+import { SITE, OFFERS, FOOTER_GROUPS, fillPrices, entity, AUTHOR } from './data.mjs';
 
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -21,7 +21,7 @@ export function head({ title, description, path, noindex, clarity, jsonld, type 
     url ? `<meta property="og:url" content="${url}">` : '',
     `<meta property="og:image" content="${SITE.ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="We Keep You Spry: AI installed across your business in 30 days">`,
     `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${SITE.ogImage}">`,
-    '<link rel="icon" href="/assets/mark.svg"><link rel="stylesheet" href="/assets/style.css"><script src="/assets/site.js" defer></script>',
+    '<link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/style.css"><script src="/assets/site.js" defer></script>',
     clarity ? '<script src="/assets/clarity.js" defer></script>' : '',
     jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : '',
   ].join('');
@@ -34,7 +34,7 @@ export const header = ({ hasForm }) => `<a class="skip" href="#main">Skip to con
 
 export function footer(landing) {
   const cols = FOOTER_GROUPS.map(g => `<div><h2>${g.name}</h2><ul>${landing.filter(p => p.kind === g.kind).map(p => `<li><a href="/${p.slug}">${esc(p.nav)}</a></li>`).join('')}</ul></div>`).join('');
-  return `<footer><div class="foot-top">${logo(false)}<p>Stay curious. Stay capable. Stay Spry.</p></div><nav class="foot-links" aria-label="Site">${cols}</nav><div class="foot-base"><a href="/privacy">Privacy</a><a href="mailto:${SITE.email}">Contact</a><span>© <span id="year">2026</span> We Keep You Spry</span></div></footer>`;
+  return `<footer><div class="foot-top">${logo(false)}<p>Stay curious. Stay capable. Stay Spry.</p></div><nav class="foot-links" aria-label="Site">${cols}</nav><div class="foot-base"><a href="/about">About</a><a href="/privacy">Privacy</a><a href="mailto:${SITE.email}">Contact</a><span>© <span id="year">2026</span> We Keep You Spry</span></div></footer>`;
 }
 
 const offerCard = (o, { links }) => `<article><span class="num">${o.tag}</span><h3>${esc(o.name)}.</h3><div class="price">${esc(o.display)}</div><p class="offer-note">${esc(o.note)}</p><p>${esc(o.summary)}</p><ul class="ticks">${o.includes.map(i => `<li>${esc(i)}</li>`).join('')}</ul><a class="button${o.id === 'assessment' ? ' lime' : ' ghost'}" href="#inquire" data-offer="${esc(o.formValue)}">${esc(o.cta)} ↗</a>${links ? `<a class="more" href="${o.page}">What the ${esc(o.name.replace(/^\d+-day /, ''))} covers</a>` : ''}</article>`;
@@ -74,7 +74,7 @@ function block(s, page) {
 export function landing(page, all) {
   const related = (page.related || []).map(slug => all.find(p => p.slug === slug)).filter(Boolean);
   const offer = page.offer ? OFFERS.find(o => o.id === page.offer) : OFFERS[0];
-  const body = `<main id="main"><section class="lp-hero dark"><div class="lp-hero-in"><p class="eyebrow">${esc(page.eyebrow)}</p><h1>${esc(page.h1)}</h1><p class="answer">${text(page.answer)}</p><a class="button lime" href="#inquire" data-offer="${esc(offer.formValue)}">${esc(offer.cta)} ↗</a><p class="micro">${OFFERS.map(o => `${esc(o.name)} ${esc(o.display)}`).join(' · ')}</p></div></section><article class="lp-body">${page.sections.map(s => block(s, page)).join('')}${page.slug === 'pricing' ? '' : offersTable()}<section id="faq"><h2>Frequently asked questions</h2>${page.faq.map(f => `<details><summary>${esc(f.q)}</summary><p>${text(f.a)}</p></details>`).join('')}</section>${related.length ? `<section class="related"><h2>Related pages</h2><ul>${related.map(r => `<li><a href="/${r.slug}">${esc(r.h1)}</a></li>`).join('')}</ul></section>` : ''}<p class="byline">By We Keep You Spry · Published <time datetime="${page.published}">${longDate(page.published)}</time> · Updated <time datetime="${page.updated}">${longDate(page.updated)}</time></p></article>${inquiry({ eyebrow: 'START HERE', heading: esc(page.formHeading || 'Start with the Assessment.'), intro: page.formIntro || 'Tell us what you would like to build. We\'ll reply by email about whether the Assessment is the right first step.' })}</main>`;
+  const body = `<main id="main"><section class="lp-hero dark"><div class="lp-hero-in"><p class="eyebrow">${esc(page.eyebrow)}</p><h1>${esc(page.h1)}</h1><p class="answer">${text(page.answer)}</p><a class="button lime" href="#inquire" data-offer="${esc(offer.formValue)}">${esc(offer.cta)} ↗</a><p class="micro">${OFFERS.map(o => `${esc(o.name)} ${esc(o.display)}`).join(' · ')}</p></div></section><article class="lp-body">${page.sections.map(s => block(s, page)).join('')}${page.slug === 'pricing' ? '' : offersTable()}<section id="faq"><h2>What else do people ask?</h2>${page.faq.map(f => `<details><summary>${esc(f.q)}</summary><p>${text(f.a)}</p></details>`).join('')}</section>${related.length ? `<section class="related"><h2>What should you read next?</h2><ul>${related.map(r => `<li><a href="/${r.slug}">${esc(r.h1)}</a></li>`).join('')}</ul></section>` : ''}<p class="byline">By <a href="/about" rel="author">${esc(AUTHOR.name)}</a>, ${esc(AUTHOR.jobTitle.toLowerCase())} of We Keep You Spry · Published <time datetime="${page.published}">${longDate(page.published)}</time> · Updated <time datetime="${page.updated}">${longDate(page.updated)}</time></p></article>${inquiry({ eyebrow: 'START HERE', heading: esc(page.formHeading || 'Start with the Assessment.'), intro: page.formIntro || 'Tell us what you would like to build. We\'ll reply by email about whether the Assessment is the right first step.' })}</main>`;
   return { body, faq: page.faq.map(f => ({ q: f.q, a: plain(f.a) })) };
 }
 
@@ -86,7 +86,7 @@ export function visibleFaq(html) {
 }
 const strip = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").trim();
 
-const ORG = { '@type': 'Organization', '@id': SITE.url + '/#org', name: SITE.name, alternateName: SITE.short, url: SITE.url + '/', logo: SITE.logo, email: SITE.email, slogan: SITE.slogan };
+const ORG = { ...entity, email: SITE.email, slogan: SITE.slogan };
 
 export const service = () => ({
   '@type': 'Service', '@id': SITE.url + '/#service', name: 'AI implementation', serviceType: 'AI implementation consulting', provider: { '@id': ORG['@id'] }, areaServed: { '@type': 'Country', name: 'United States' },
@@ -98,7 +98,7 @@ export function jsonld({ path, title, description, faq, home, offers, article, p
   const url = abs(path);
   const graph = [ORG];
   if (home) graph.push({ '@type': 'WebSite', '@id': SITE.url + '/#website', url: SITE.url + '/', name: SITE.name, alternateName: SITE.short, publisher: { '@id': ORG['@id'] } });
-  graph.push({ '@type': article ? 'Article' : 'WebPage', '@id': url + '#page', url, name: title, ...(article ? { headline: crumb, author: { '@id': ORG['@id'] }, publisher: { '@id': ORG['@id'] }, datePublished: published, dateModified: updated, mainEntityOfPage: url } : { isPartOf: { '@id': SITE.url + '/#website' }, dateModified: updated }), description, ...(speakable ? { speakable: { '@type': 'SpeakableSpecification', cssSelector: ['.answer'] } } : {}) });
+  graph.push({ '@type': article ? 'Article' : 'WebPage', '@id': url + '#page', url, name: title, ...(article ? { headline: crumb, author: AUTHOR, publisher: { '@id': ORG['@id'] }, datePublished: published, dateModified: updated, mainEntityOfPage: url } : { isPartOf: { '@id': SITE.url + '/#website' }, dateModified: updated }), description, ...(speakable ? { speakable: { '@type': 'SpeakableSpecification', cssSelector: ['.answer'] } } : {}) });
   if (!home && crumb) graph.push({ '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: SITE.name, item: SITE.url + '/' }, { '@type': 'ListItem', position: 2, name: crumb, item: url }] });
   if (offers) graph.push(service());
   if (faq && faq.length) graph.push({ '@type': 'FAQPage', '@id': url + '#faq', mainEntity: faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
