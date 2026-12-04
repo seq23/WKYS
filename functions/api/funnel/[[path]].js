@@ -14,7 +14,7 @@ import {diagnosticReuseEnabled,prepareDiagnosticReuse,importDiagnosticReuse,revo
 import {financialInputSnapshot} from '../../../server/assessment-financial.mjs';
 import {assessmentExceptions} from '../../../server/assessment-exceptions.mjs';
 import {hash} from '../../../server/commercial.mjs';
-import {normalizeBlueprintCode,TEST_BLUEPRINT_CODE,fetchBlueprintPromotion,verifiedComplimentaryBlueprintSession,blueprintPromotionEnabled} from '../../../server/blueprint-test-discount.mjs';
+import {normalizeBlueprintCode,TEST_BLUEPRINT_CODE,fetchBlueprintPromotion,verifiedComplimentaryBlueprintSession,blueprintPromotionEnabled,complimentaryPaymentStatus} from '../../../server/blueprint-test-discount.mjs';
 import {procurementEnabled,validateProcurement,validateProcurementDecision,partnershipIntakeEnabled,partnershipObjective,partnershipReview} from '../../../server/corporate-procurement.mjs';
 import {calculateFinancialModel} from '../../../assets/assessment-financial.js';
 import {exportResponse} from '../../../server/assessment-exports.mjs';
@@ -53,7 +53,7 @@ export function checkoutSessionState(s,order,contact,expectedId=null,live=true){
   need(s.amount_total===order.amount&&s.metadata?.blueprint_test_promotion_id===undefined,
    409,'Checkout amount or discount requires reconciliation.');
  }
- if(s.status==='complete'&&s.payment_status==='no_payment_required'&&order.kind==='assessment'&&order.blueprint_test_promotion_id)return 'complimentary_reconcile';
+ if(s.status==='complete'&&s.amount_total===0&&complimentaryPaymentStatus(s)&&order.kind==='assessment'&&order.blueprint_test_promotion_id)return 'complimentary_reconcile';
  if(s.status==='complete'&&s.payment_status==='paid'&&!order.blueprint_test_promotion_id)return 'paid_reconcile';
  if(s.status==='complete'&&s.payment_status==='unpaid')return 'payment_pending';
  if(s.status==='expired'&&s.payment_status==='unpaid')return 'expired_reconcile';
@@ -241,7 +241,7 @@ async function paymentWebhook(env,call,raw,signature){
   need(typeof e.id==='string'&&/^evt_[A-Za-z0-9]+$/.test(e.id)&&typeof s?.id==='string',400,'Invalid event.');await rpc(call,'spry_record_payment_exception',{p_event:e.id,p_type:e.type,p_object:s.id,p_intent:typeof s.payment_intent==='string'?s.payment_intent:null,p_order:uuid.test(s.metadata?.order_id||'')?s.metadata.order_id:null});return reply({ok:true});
  }
  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type))return reply({ok:true});
- if(e.type==='checkout.session.completed'&&s?.amount_total===0&&s?.payment_status==='no_payment_required'){
+ if(e.type==='checkout.session.completed'&&s?.amount_total===0&&complimentaryPaymentStatus(s)){
   need(uuid.test(s.metadata?.order_id||'')&&s.client_reference_id===s.metadata.order_id&&sessionIdMatches(s.id,live)&&/^evt_[A-Za-z0-9]+$/.test(e.id||''),400,'Invalid complimentary Checkout.');
   const order=await one(call,'spry_orders',q(s.metadata.order_id));
   const contact=order?await one(call,'spry_contacts',q(order.contact_id)):null;
