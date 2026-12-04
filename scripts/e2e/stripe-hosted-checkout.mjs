@@ -12,32 +12,68 @@ function assertTestCheckout(url){
  const u=new URL(url);
  if(u.origin!=='https://checkout.stripe.com'||!/\/cs_test_[A-Za-z0-9]+/.test(u.pathname))throw Error('Refusing: not a Stripe TEST Checkout URL');
 }
-async function findFrame(page,selector,ms=30000){
+// Every wait below is on page state (a field visible, a value kept, a box unchecked, Stripe's own record), never a sleep.
+const STEP_MS=45000;
+async function poll(what,fn,ms=STEP_MS){
  const end=Date.now()+ms;
- while(Date.now()<end){
-  for(const f of page.frames()){if(await f.locator(selector).count().catch(()=>0))return f;}
-  await page.waitForTimeout(500);
- }
- throw Error('Stripe Checkout field not found: '+selector);
+ while(Date.now()<end){const v=await fn().catch(()=>null);if(v)return v;await new Promise(r=>setTimeout(r,250));}
+ throw Error('Stripe Checkout never reached: '+what);
+}
+async function visibleFrame(page,selector){
+ for(const f of page.frames()){if(await f.locator(selector).filter({visible:true}).count().catch(()=>0))return f;}
+ return null;
 }
 async function payButton(page){
  // The submit button lives on the Checkout page itself (or the Elements frame on newer layouts).
  for(const f of [page.mainFrame(),...page.frames()]){const b=f.locator('button[type=submit]:visible',{hasText:/^(Pay|Complete order|Subscribe)/});if(await b.count().catch(()=>0))return b.first();}
- throw Error('Stripe Checkout submit button not found');
+ return null;
 }
-async function chooseCard(page){
- for(const f of [page.mainFrame(),...page.frames()]){const r=f.getByText('Card',{exact:true});if(await r.count().catch(()=>0)){await r.first().click();return;}}
+// Hydrated = the submit button is on screen and enabled (a half-loaded page shows neither).
+export async function checkoutReady(page){
+ await page.waitForLoadState('load');
+ return poll('a visible, enabled Pay button',async()=>{const b=await payButton(page);return b&&await b.isEnabled()?b:null;});
 }
-async function fillCard(page,number){
- await chooseCard(page);
- const f=await findFrame(page,'#payment-numberInput');
- await f.locator('#payment-numberInput').fill('');await f.locator('#payment-numberInput').pressSequentially(number,{delay:15});
- await f.locator('#payment-expiryInput').fill('');await f.locator('#payment-expiryInput').pressSequentially('12'+String((new Date().getUTCFullYear()+3)%100),{delay:15});
- await f.locator('#payment-cvcInput').fill('123');
- if(await f.locator('#payment-nameInput').count())await f.locator('#payment-nameInput').fill('TEST Synthetic Buyer');
- if(await f.locator('#payment-countryInput').count())await f.locator('#payment-countryInput').selectOption('US');
- if(await f.locator('#payment-postalCodeInput').count())await f.locator('#payment-postalCodeInput').fill('10001');
- const optIn=f.locator('#payment-linkOptInInput');if(await optIn.count()&&await optIn.isChecked().catch(()=>false))await optIn.uncheck().catch(()=>{});
+// The card fields only exist once "Card" is chosen in the payment-method accordion.
+async function cardFrame(page){
+ return poll('visible card fields',async()=>{
+  const f=await visibleFrame(page,'#payment-numberInput');if(f)return f;
+  for(const fr of page.frames()){const r=fr.getByText('Card',{exact:true}).filter({visible:true});if(await r.count().catch(()=>0)){await r.first().click();break;}}
+  return null;
+ });
+}
+async function typeInto(f,selector,text){
+ const el=f.locator(selector);
+ await el.click();await el.fill('');await el.pressSequentially(text,{delay:15});
+ // Stripe re-renders fields while it loads: prove the value stuck, or name the field.
+ await poll('a kept value in '+selector,async()=>(await el.inputValue()).replace(/\D/g,'')===text.replace(/\D/g,'')||null,5000);
+}
+// Stripe Link's "save my info" box is CHECKED by default and then demands a phone number:
+// left checked, Pay silently refuses the form and no attempt ever reaches Stripe.
+async function linkOptOut(f){
+ const box=f.locator('#payment-linkOptInInput');
+ await poll('Link opt-in unchecked',async()=>{
+  if(!await box.count())return true;
+  if(!await box.isChecked())return true;
+  await box.uncheck({force:true}).catch(()=>box.click({force:true}));
+  return null;
+ },10000);
+}
+export async function fillCard(page,number){
+ const f=await cardFrame(page);
+ await typeInto(f,'#payment-numberInput',number);
+ await typeInto(f,'#payment-expiryInput','12'+String((new Date().getUTCFullYear()+3)%100));
+ await typeInto(f,'#payment-cvcInput','123');
+ if(await f.locator('#payment-nameInput').filter({visible:true}).count())await f.locator('#payment-nameInput').fill('TEST Synthetic Buyer');
+ if(await f.locator('#payment-countryInput').filter({visible:true}).count())await f.locator('#payment-countryInput').selectOption('US');
+ if(await f.locator('#payment-postalCodeInput').filter({visible:true}).count())await f.locator('#payment-postalCodeInput').fill('10001');
+ await linkOptOut(f);
+ return f;
+}
+// Fields Stripe marked invalid after Pay: the form was refused before any attempt reached Stripe.
+async function refusedFields(page){
+ const out=[];
+ for(const f of page.frames()){const ids=await f.locator('input[aria-invalid=true]').filter({visible:true}).evaluateAll(els=>els.map(e=>e.id||e.name)).catch(()=>[]);out.push(...ids);}
+ return out;
 }
 async function threeDS(page,outcome){
  // Stripe's test 3DS page: nested frames with "Complete" / "Fail" buttons.
@@ -63,11 +99,14 @@ function stripeReader(key,sessionId,fetcher=globalThis.fetch){
  };
 }
 async function attemptOutcome(page,read,before,ms=90000){
- const end=Date.now()+ms;
+ const end=Date.now()+ms;let refusedSince=0;
  while(Date.now()<end){
   const now=await read();
   if(now.paid)return {outcome:'paid',...now};
   if(now.failures>before.failures)return {outcome:'declined',...now};
+  const bad=await refusedFields(page);
+  if(!bad.length)refusedSince=0;else if(!refusedSince)refusedSince=Date.now();
+  else if(Date.now()-refusedSince>10000)throw Error('Stripe Checkout refused the form before any attempt: '+bad.join(','));
   await page.waitForTimeout(1500);
  }
  throw Error('Stripe Checkout gave no outcome');
@@ -82,17 +121,17 @@ export async function payTestCheckout(url,attempts,{key,screenshot,fetcher}={}){
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto(url,{waitUntil:'domcontentloaded'});
-  if(screenshot)await (await findFrame(page,'#payment-numberInput').catch(()=>null),page.screenshot({path:screenshot,fullPage:true}));
+  await checkoutReady(page);
+  if(screenshot)await page.screenshot({path:screenshot,fullPage:true});
   for(const a of attempts){
    await fillCard(page,TEST_CARDS[a.card]);
    const before=await read();
-   await (await payButton(page)).click();
+   await (await checkoutReady(page)).click();
    if(a.card==='threeDS')await threeDS(page,a.auth||'complete');
    const r=await attemptOutcome(page,read,before);const out=r.outcome;
    outcomes.push({card:a.card,auth:a.auth||null,outcome:out,intent:r.intent});
    if(screenshot)await page.screenshot({path:screenshot.replace(/\.png$/,`-${outcomes.length}-${a.card}.png`),fullPage:true});
    if(out==='paid')break;
-   await page.waitForTimeout(1500);
   }
   return {outcomes,finalUrl:page.url()};
  }catch(e){if(screenshot)await browser.contexts()[0]?.pages()[0]?.screenshot({path:screenshot.replace(/\.png$/,'-failed.png'),fullPage:true}).catch(()=>{});throw e;}
@@ -107,10 +146,10 @@ export async function completeFreeCheckout(url,{key,screenshot,fetcher}={}){
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.goto(url,{waitUntil:'domcontentloaded'});
-  await page.waitForTimeout(3000);
+  const pay=await checkoutReady(page);
   if(screenshot)await page.screenshot({path:screenshot,fullPage:true});
   const before=await read();
-  await (await payButton(page)).click();
+  await pay.click();
   return {...await attemptOutcome(page,read,before),finalUrl:page.url()};
  }finally{await browser.close();}
 }
