@@ -1,0 +1,6 @@
+{
+  "baseline": "https://497f15ee.wkys-ejt.pages.dev",
+  "why": "497f15ee is the owner's last Direct Upload (3 Dec 2026 00:26 UTC): the 2 Dec remediation zip plus the Ask Alex hotfix. The search-loop bot's deploy of old main (cceb01e6) replaced it 12 h later; it is the design and copy target.",
+  "allowChanged": [],
+  "allowNew": []
+}

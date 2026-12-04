@@ -91,6 +91,8 @@ jobs:
         env:
           SPRY_STAGE_A_ACCEPTANCE_ATTESTATION: ${{ secrets.SPRY_STAGE_A_ACCEPTANCE_ATTESTATION }}
         run: node scripts/stage-a-release-gate.mjs
+      - name: Live parity (no unasked change to any live page)
+        run: node scripts/live-parity.mjs
       - name: Direct upload to production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

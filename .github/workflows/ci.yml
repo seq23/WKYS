@@ -28,3 +28,30 @@ jobs:
         run: npm run build
       - name: All repository tests
         run: npm test
+      - name: Live parity (every built file equals the owner's live upload; no live page lost)
+        run: node scripts/live-parity.mjs
+
+  database:
+    # Disposable local Supabase (Postgres + auth + storage) on the runner; never a hosted project.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable Supabase
+        run: |
+          mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
+          supabase init --force > /dev/null
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+      - name: All migrations then all rollback fixtures on a clean database
+        run: node scripts/stage-a-db-acceptance.mjs --clean
+      - name: Additive migrations are replay-safe (each applied a second time)
+        run: node scripts/db-replay-check.mjs
