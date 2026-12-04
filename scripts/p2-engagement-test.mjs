@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {onRequest} from '../functions/api/funnel/[[path]].js';
+import {cleanAcquisitionContext,cleanSampleRequest} from '../server/acquisition-engagement.mjs';
+import {acquisitionAdvice} from '../server/growth-marketing.mjs';
+const id='11111111-1111-4111-8111-111111111111',origin='https://wekeepyouspry.com',env={SPRY_FUNNEL_ENABLED:'true',SPRY_COMMERCIAL_ENABLED:'true',SPRY_ACQUISITION_ENGAGEMENT_ENABLED:'true',SPRY_AUTOMATION_TOKEN:'fixture-only-secret-abcdefghijklmnopqrstuvwxyz',SPRY_SUPABASE_URL:'https://fixture.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
+const body={id,name:'Synthetic fixture',email:'synthetic@example.invalid',sample_case:'solo-consultant',consent:true,marketing:true,acquisition_context:{scope:'business',buyer:'solo',secret:'not stored'},freehand:'not stored',attribution:{landing:'/sample-blueprint-solo-consultant',email:'not stored'}};
+const run=(path,b,config=env,requestOrigin=origin)=>onRequest({request:new Request(origin+'/api/funnel/'+path,{method:b===undefined?'GET':'POST',...(b===undefined?{}:{headers:{Origin:requestOrigin,'Content-Type':'application/json'},body:JSON.stringify(b)})}),env:config,params:{path:path.split('/')}});
+assert.deepEqual(cleanAcquisitionContext(body.acquisition_context),{scope:'business',buyer:'solo'});assert.throws(()=>cleanAcquisitionContext({scope:'__proto__',buyer:'solo'}));assert.throws(()=>cleanSampleRequest({...body,marketing:false}));assert.match(acquisitionAdvice({diagnostic:{segment:'roi'},acquisition_context:{scope:'multi_venture',buyer:'pe'},freehand:'private'}),/Keep venture accounts/);assert(!acquisitionAdvice({acquisition_context:{scope:'personal',buyer:'unknown'},freehand:'private'}).includes('private'));
+const original=globalThis.fetch;let payload,preferenceWrites=0,captures=0,stale=false;
+try{globalThis.fetch=async(url,opts)=>{const path=new URL(url).pathname;if(path.endsWith('/spry_public_rate'))return Response.json(true);if(path.endsWith('/spry_capture')){captures++;payload=JSON.parse(opts.body);return Response.json(id);}if(path.endsWith('/spry_contact_events'))return Response.json([{payload:stale?{sample_engagement:{kind:'requested_preview_followup',case:'overview'}}:payload.p_payload}]);if(path.endsWith('/spry_contacts'))return Response.json([{id,email:body.email}]);if(path.endsWith('/spry_marketing_optin')){preferenceWrites++;return Response.json(true);}throw Error('Unexpected fixture call '+path);};
+ assert.deepEqual(await (await run('sample-followup/availability',undefined,{...env,SPRY_ACQUISITION_ENGAGEMENT_ENABLED:'false'})).json(),{enabled:false});
+ assert.equal((await run('sample-followup',body,{...env,SPRY_ACQUISITION_ENGAGEMENT_ENABLED:'false'})).status,503);
+ assert.equal((await run('sample-followup',{...body,marketing:false})).status,400);
+ assert.equal((await run('sample-followup',{...body,sample_case:'arbitrary'})).status,400);
+ assert.equal((await run('sample-followup',body,env,'https://other.example')).status,403);assert.equal(captures,0);
+ assert.equal((await run('sample-followup',body)).status,200);assert.equal(captures,1);assert.equal(preferenceWrites,1);assert.deepEqual(payload.p_payload,{marketing:true,acquisition_context:{scope:'business',buyer:'solo'},sample_engagement:{kind:'requested_preview_followup',case:'solo-consultant'},attribution:{landing:'/sample-blueprint-solo-consultant'}});assert.equal(payload.p_kind,'profile');
+ stale=true;assert.equal((await run('sample-followup',body)).status,409);assert.equal(preferenceWrites,1);
+}finally{globalThis.fetch=original;}
+const html=await readFile('public/sample-blueprint-solo-consultant.html','utf8');assert.match(html,/id="sample-followup" hidden/);assert.match(html,/name="sample_case"/);assert.match(html,/name="marketing" required/);
+const sql=await readFile('supabase/p2-acquisition-engagement.sql','utf8');assert.match(sql,/requested_preview_followup/);assert.match(sql,/profile_results/);assert.match(sql,/revoke all on function public.spry_p2_engagement_summary\(\) from public,anon,authenticated/);
+console.log('P2 sample engagement fixtures PASS: explicit opt-in, feature gate, origin, allowlisted context, idempotent reference check, no private data, no anonymous tracking, safe segmentation. SQL checked statically only.');

@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import {AssessmentJobError,executeAssessmentJob,enqueueAssessment,classifyModelFailure} from '../server/assessment-jobs.mjs';
+import {advancedDraft,model,tick} from '../server/automation.mjs';
+import {HttpError} from '../server/funnel.mjs';
+import {launchAdmin} from '../server/launch.mjs';
+import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
+const job={id:'11111111-1111-4111-8111-111111111111',lease_id:'22222222-2222-4222-8222-222222222222',kind:'assessment_draft',dedupe_key:'draft-v2:workspace'};
+const env={SPRY_AI_KEY:'fixture-long-token',SPRY_AI_MODEL:'fixture',SPRY_REVIEW_MODEL:'fixture-review'};
+let receipts=[],begin=true,resultState='done',reserve=true,providerCalls=0,reservations=0;
+const call=async(path,method,b)=>{
+ if(path.startsWith('/rest/v1/spry_ai_model_roles?'))return []; // No dashboard role: retain legacy OpenAI fixture.
+ if(path.endsWith('/spry_scan_jobs'))return null;
+ if(path.endsWith('/spry_claim_job'))return [job];
+ if(path.endsWith('/spry_begin_assessment_job')){assert.deepEqual(b,{p_job:job.id,p_lease:job.lease_id});return begin?{answers:answersFixture}:null;}
+ if(path.endsWith('/spry_finish_and_publish_assessment')){assert.equal(b.p_lease,job.lease_id);receipts.push({...b,p_outcome:'done'});return resultState;}
+ if(path.endsWith('/spry_finish_assessment_job')){assert.equal(b.p_lease,job.lease_id);receipts.push(b);return resultState;}
+ if(path.endsWith('/spry_save_assessment_research'))return '55555555-5555-4555-8555-555555555555';
+ if(path.endsWith('/spry_record_assessment_usage'))return true;
+ if(path.endsWith('/spry_record_bound_publication_review'))return b.p_id;
+ if(path.endsWith('/spry_reserve_assessment_provider')){assert.equal(b.p_job,job.id);assert.equal(b.p_lease,job.lease_id);assert.equal(b.p_output,6000);reservations++;return reserve?'44444444-4444-4444-8444-444444444444':null;}
+ throw Error(path);
+};
+const original=globalThis.fetch;
+try{
+ const pass={version:1,verdict:'pass',findings:[]};const doc=structureFixture();
+ globalThis.fetch=async()=>Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content:JSON.stringify(++providerCalls===1?doc:pass)}}]});
+ assert.equal((await tick(env,call)).state,'done');assert.equal(providerCalls,2);assert.equal(reservations,2);assert.equal(receipts.at(-1).p_outcome,'done');assert.equal(JSON.parse(receipts.at(-1).p_review).verdict,'pass');
+ resultState='queued';globalThis.fetch=async()=>{providerCalls++;return Response.json({}, {status:429});};
+ assert.equal((await tick(env,call)).state,'queued');assert.equal(receipts.at(-1).p_outcome,'retry');assert.equal(receipts.at(-1).p_code,'MODEL_TRANSIENT');
+ resultState='failed';globalThis.fetch=async()=>Response.json({}, {status:401});await tick(env,call);assert.equal(receipts.at(-1).p_code,'MODEL_PROVIDER_REJECTED');assert.equal(receipts.at(-1).p_outcome,'failed');
+ reserve=false;const before=providerCalls;await tick(env,call);assert.equal(providerCalls,before);assert.equal(receipts.at(-1).p_code,'BUDGET_OR_LEASE_BLOCKED');
+ reserve=true;providerCalls=0;const finding={section:'Global',issue:'Material claims require independent verification'};globalThis.fetch=async()=>Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content:JSON.stringify(++providerCalls===1?doc:{version:1,verdict:'fail',findings:[finding]})}}]});
+ await tick(env,call);assert.equal(providerCalls,2);assert.equal(receipts.at(-1).p_code,'REPAIR_REJECTED');assert.deepEqual(receipts.at(-1).p_findings,[finding]);
+ begin=false;resultState='skipped';await tick(env,call);assert.equal(receipts.at(-1).p_outcome,'skipped');assert.equal(providerCalls,2);
+ begin=true;resultState='lease_lost';await assert.rejects(executeAssessmentJob(env,call,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/lease lost/);assert.equal(receipts.at(-1).p_outcome,'done');
+ let finishes=0;const ambiguous=async(path,method,b)=>{if(path.endsWith('/spry_finish_and_publish_assessment')){finishes++;throw Error('ambiguous completion');}return call(path,method,b);};await assert.rejects(executeAssessmentJob(env,ambiguous,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/ambiguous completion/);assert.equal(finishes,1);
+ await assert.rejects(model(env,[],null,job),/database reservation/);
+ assert.equal(classifyModelFailure(new HttpError(502,'Provider request failed (503).')).retryable,true);assert.equal(classifyModelFailure(new HttpError(502,'Provider request failed (400).')).retryable,false);
+ assert.deepEqual(await enqueueAssessment(async(p,m,b)=>{assert.equal(b.p_contact,'contact');assert.equal(b.p_actor,'founder');return 'queued';},'contact','founder'),{ok:true,state:'queued'});
+ await assert.rejects(enqueueAssessment(async()=> 'limit_reached','contact','founder'),/limit reached/);
+ const settings={model:'fixture',daily_microusd:1000000,input_microusd_per_token:1,output_microusd_per_token:2,assessment_microusd:250000};let savedBudget;
+ const budgetCall=async(p,m,b)=>{if(p.includes('spry_ai_budget?')){savedBudget=b;return [b];}if(p.includes('spry_funnel_audit?'))return [b];throw Error(p);};
+ await assert.rejects(launchAdmin(env,budgetCall,'admin/commercial/launch/budget','POST',{...settings,assessment_microusd:-1},{id:'founder'}),/Invalid lifetime/);
+ assert.equal((await launchAdmin(env,budgetCall,'admin/commercial/launch/budget','POST',settings,{id:'founder'})).status,200);assert.equal(savedBudget.assessment_microusd,250000);
+}finally{globalThis.fetch=original;}
+console.log('A6 job API tests passed: durable reservation routing, transient retry, permanent failure, findings, stale intake, lost lease and ambiguous completion. Database state-machine SQL smoke not executed by this suite.');

@@ -53,7 +53,7 @@ export default [
       wkys([
         { text: 'Says it sets up AI tools in accounts the agency owns, connected to the software it already uses, then trains staff and hands everything over in a 30-day install at {install}.', source: US + '/30-day-ai-implementation' },
         { text: 'Says it is not bail software: it sets up answering, reminders, paperwork and follow-up around the bail software the agency chooses.', source: US + '/ai-for-bail-bond-agencies' },
-        { text: 'Publishes its prices; the Assessment is {assessment}, credited to the install.', source: US + '/pricing' },
+        { text: 'Publishes its prices; the Assessment is {assessment}, eligible for credit toward Transformation under the agreement.', source: US + '/pricing' },
       ]),
     ],
     faq: [
@@ -110,9 +110,9 @@ export default [
         { text: 'Lists real estate and construction among the industries it serves.', source: 'https://rtslabs.com/' },
       ] },
       wkys([
-        { text: 'Says it wires up the property management tools a firm already pays for, connects them to each other and trains staff in 30 days, instead of selling another vendor.', source: US + '/ai-for-property-management' },
+        { text: 'Describes assessing existing property-management tools and their integration limits before proposing a separately scoped installation.', source: US + '/ai-for-property-management' },
         { text: 'Says screening, approvals and pricing stay with the firm\'s staff in anything it builds.', source: US + '/ai-for-property-management' },
-        { text: 'Publishes its prices: the 30-day install is {install}, and the Assessment is {assessment}, credited to the install.', source: US + '/pricing' },
+        { text: 'Publishes its prices: the 30-day install is {install}, and the Assessment is {assessment}, eligible for credit toward Transformation under the agreement.', source: US + '/pricing' },
       ]),
     ],
     faq: [
@@ -167,7 +167,7 @@ export default [
         { text: 'Lists AI maturity assessments and implementation roadmaps among its services, and offers one accountable technical partner across a portfolio.', source: 'https://www.stxnext.com/industries/private-equity' },
       ] },
       wkys([
-        { text: 'Says it does the first install in 30 days, writes the playbook down and quotes each later company from that same playbook.', source: US + '/ai-for-holding-companies' },
+        { text: 'Describes a bounded initial Blueprint with separate scopes, access and terms for each later portfolio-company installation.', source: US + '/ai-for-holding-companies' },
         { text: 'Says it installs in accounts each company owns, then trains the team and hands it over.', source: US + '/ai-for-search-funds' },
         { text: 'Publishes its prices: the 30-day install is {install}, and the 90-day engagement for larger work is {engagement}.', source: US + '/pricing' },
       ]),

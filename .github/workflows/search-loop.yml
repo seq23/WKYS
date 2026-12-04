@@ -1,11 +1,7 @@
 name: Search Loop
 
-# The shared search growth engine (seq23/search-loop) on wekeepyouspry.com, her yes 28 Nov 2026
-# (plan item T6): find easy buyer searches, publish one gated question page per search under
-# /questions/ (questions/<slug>/index.html, copied into public/ by scripts/build.mjs), check each page
-# at 2/4/8 weeks. The finishing step rebuilds the site and runs the page checks, so a page that says
-# "SPRY" alone or a wrong price is never committed. A finished run on main fires the Deploy workflow
-# (workflow_run), which is what puts new pages live. SEARCH_LOOP_MODE on seq23/search-loop throttles it.
+# P2: shared engine is a discovery/candidate producer. Local accepted-content registry
+# is the publication authority; content workflows cannot authorize production deployment.
 on:
   schedule:
     - cron: "53 9 * * *"  # 09:53 UTC: its own minute (no other caller uses :53)
@@ -13,38 +9,218 @@ on:
     paths:
       - search-loop.config.json
       - .github/workflows/search-loop.yml
+      - scripts/p2-*.mjs
+      - scripts/p2-checkpoint-fetch.sh
+      - data/acquisition/**
   workflow_dispatch:
     inputs:
       stage:
-        description: "auto | find | build | check"
+        description: "validate | find | report (build/check disabled pending candidate adapter acceptance)"
         required: false
-        default: auto
+        default: validate
         type: string
 
 permissions:
-  contents: write
-  actions: write
+  contents: read
+  actions: read
 
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('search-loop-pr-{0}', github.ref) || 'search-loop' }}
   cancel-in-progress: false
 
 jobs:
-  search-loop:
-    uses: seq23/search-loop/.github/workflows/search-loop.yml@ccddf601b85517f275b83f7a7160ffa6d32309bb  # v1.17.2
+  validate:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.stage == 'validate')
+    permissions:
+      contents: read
+      actions: read
+    uses: seq23/search-loop/.github/workflows/search-loop.yml@ccddf601b85517f275b83f7a7160ffa6d32309bb
     with:
-      engine_ref: v1
-      stage: ${{ github.event_name == 'pull_request' && 'validate' || inputs.stage || 'auto' }}
-      setup_command: npm run build
-      post_build_command: npm run build && node scripts/check-pages.mjs
-      open_loops_business: wkys
-    secrets:
-      BOSS_OPEN_LOOPS_TOKEN: ${{ secrets.BOSS_OPEN_LOOPS_TOKEN }}
-      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-      GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
-      GSC_SITE_URL: ${{ secrets.GSC_SITE_URL }}
-      BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
-      BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
-      GEMINI_API_KEY: ${{ secrets.SEARCH_LOOP_GEMINI_API_KEY }}  # no-billing AI Studio project only
-      CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.SEARCH_LOOP_CF_WORKERS_AI_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SEARCH_LOOP_CF_ACCOUNT_ID }}
+      engine_ref: ccddf601b85517f275b83f7a7160ffa6d32309bb
+      stage: validate
+      setup_command: npm run build && npm run acquisition:check
+  search-loop:
+    if: github.ref == 'refs/heads/main' && vars.SPRY_ACQUISITION_UPSTREAM_ACCEPTED == 'true' && vars.SPRY_ACQUISITION_APPROVED == 'true' && ((github.event_name == 'workflow_dispatch' && (inputs.stage == 'find' || inputs.stage == 'report')) || (github.event_name == 'schedule' && vars.SPRY_ACQUISITION_SCHEDULE_APPROVED == 'true'))
+    runs-on: ubuntu-latest
+    environment: reviewed-main
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: seq23/search-loop
+          ref: ccddf601b85517f275b83f7a7160ffa6d32309bb
+          path: .search-loop-engine
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node .search-loop-engine/bin/search-loop.mjs validate-config --config search-loop.config.json
+      - name: Restore last authorized acquisition checkpoint
+        if: vars.SPRY_ACQUISITION_CHECKPOINT_APPROVED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/p2-checkpoint-fetch.sh
+          node scripts/p2-checkpoint.mjs restore
+      - name: Discover only (no build, repair, indexing or push)
+        env:
+          PUBLISH: 'false'
+          STAGE: ${{ github.event_name == 'schedule' && 'find' || inputs.stage }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          GSC_SITE_URL: ${{ secrets.GSC_SITE_URL }}
+          BING_WEBMASTER_API_KEY: ${{ secrets.BING_WEBMASTER_API_KEY }}
+          BRAVE_SEARCH_API_KEY: ${{ secrets.BRAVE_SEARCH_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.SEARCH_LOOP_GEMINI_API_KEY }}
+          CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.SEARCH_LOOP_CF_WORKERS_AI_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SEARCH_LOOP_CF_ACCOUNT_ID }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          case "$STAGE" in find|report) ;; *) exit 1;; esac
+          node .search-loop-engine/bin/search-loop.mjs run --config search-loop.config.json --stage "$STAGE"
+          if [ "$STAGE" = find ] && [ -f data/search-loop/targets.json ]; then
+            node scripts/p2-discovery-import.mjs data/search-loop/targets.json /tmp/wkys-discovery.json
+          fi
+      - name: Generate and independently review bounded acquisition candidates
+        if: success() && vars.SPRY_ACQUISITION_CONTENT_APPROVED == 'true' && (github.event_name == 'schedule' || inputs.stage == 'find')
+        env:
+          SPRY_ACQUISITION_CONTENT_APPROVED: ${{ vars.SPRY_ACQUISITION_CONTENT_APPROVED }}
+          SPRY_ACQUISITION_AUTO_ACCEPT_APPROVED: ${{ vars.SPRY_ACQUISITION_AUTO_ACCEPT_APPROVED }}
+          GEMINI_API_KEY: ${{ secrets.SEARCH_LOOP_GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          CLOUDFLARE_WORKERS_AI_TOKEN: ${{ secrets.SEARCH_LOOP_CF_WORKERS_AI_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.SEARCH_LOOP_CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.SEARCH_LOOP_CF_USAGE_TOKEN }}
+        run: |
+          if [ -f data/search-loop/targets.json ]; then
+            node scripts/p2-content-pipeline.mjs .search-loop-engine data/search-loop/targets.json
+          else
+            node scripts/p2-content-pipeline.mjs .search-loop-engine
+          fi
+          node scripts/p2-observations.mjs refresh
+          npm run build
+          npm run acquisition:check
+      - name: Read-only search observations
+        if: success() && vars.SPRY_ACQUISITION_OBSERVATION_APPROVED == 'true' && (github.event_name == 'schedule' || inputs.stage == 'report')
+        env:
+          SPRY_ACQUISITION_OBSERVATION_APPROVED: ${{ vars.SPRY_ACQUISITION_OBSERVATION_APPROVED }}
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          GSC_SITE_URL: ${{ secrets.GSC_SITE_URL }}
+        run: node scripts/p2-observations.mjs observe .search-loop-engine
+      - name: Submit only exact deployed, previously unsubmitted accepted URLs
+        if: success() && vars.SPRY_ACQUISITION_OBSERVATION_APPROVED == 'true' && vars.SPRY_ACQUISITION_INDEX_SUBMIT_APPROVED == 'true' && vars.SPRY_ACQUISITION_CHECKPOINT_APPROVED == 'true' && (github.event_name == 'schedule' || inputs.stage == 'report')
+        env:
+          SPRY_ACQUISITION_OBSERVATION_APPROVED: ${{ vars.SPRY_ACQUISITION_OBSERVATION_APPROVED }}
+          SPRY_ACQUISITION_INDEX_SUBMIT_APPROVED: ${{ vars.SPRY_ACQUISITION_INDEX_SUBMIT_APPROVED }}
+          INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
+        run: node scripts/p2-observations.mjs submit .search-loop-engine
+      - name: Prepare verified data-only checkpoint bundle
+        if: success() && vars.SPRY_ACQUISITION_CHECKPOINT_APPROVED == 'true'
+        run: |
+          node scripts/p2-observations.mjs refresh
+          node scripts/p2-checkpoint.mjs capture /tmp/wkys-checkpoint.json
+      - name: Upload verified checkpoint for separate persistence job
+        if: success() && vars.SPRY_ACQUISITION_CHECKPOINT_APPROVED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wkys-acquisition-checkpoint
+          path: /tmp/wkys-checkpoint.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve gated content candidate and observation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wkys-acquisition-content-candidate
+          retention-days: 7
+          path: |
+            data/acquisition/pilot-assets.json
+            data/acquisition/staged-manifest.json
+            data/acquisition/staged/**
+            data/acquisition/pending-reviews/**
+            data/acquisition/reviews/**
+            data/acquisition/accepted.json
+            data/acquisition/pipeline-receipt.json
+            data/acquisition/pipeline-state.json
+            data/acquisition/observation-ledger.json
+            server/acquisition-observations.mjs
+            questions/**
+          if-no-files-found: warn
+      - name: Preserve discovery evidence without repository mutation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wkys-acquisition-discovery
+          path: |
+            /tmp/wkys-discovery.json
+            data/search-loop/search-loop-week.json
+            data/search-loop/receipt.json
+          if-no-files-found: warn
+
+  persist-checkpoint:
+    # No model/provider credentials in this job. No direct main writes or deploy.
+    needs: search-loop
+    if: github.ref == 'refs/heads/main' && vars.SPRY_ACQUISITION_CHECKPOINT_APPROVED == 'true' && vars.SPRY_ACQUISITION_APPROVED == 'true' && vars.SPRY_ACQUISITION_UPSTREAM_ACCEPTED == 'true'
+    runs-on: ubuntu-latest
+    environment: reviewed-main
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: wkys-acquisition-checkpoint
+          path: ${{ runner.temp }}/wkys-checkpoint
+      - name: Check checkpoint identity and revalidate data without executing artifact code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/p2-checkpoint-fetch.sh
+          node scripts/p2-checkpoint.mjs import "$RUNNER_TEMP/wkys-checkpoint/wkys-checkpoint.json"
+          npm run build
+          node scripts/check-pages.mjs
+          npm run acquisition:check
+      - name: Persist checkpoint using exact branch lease (never main)
+        id: persist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SPRY_ACQUISITION_CHECKPOINT_APPROVED: ${{ vars.SPRY_ACQUISITION_CHECKPOINT_APPROVED }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          result=$(node scripts/p2-checkpoint.mjs commit "$RUNNER_TEMP/wkys-checkpoint/wkys-checkpoint.json")
+          if [ "$result" = 'No checkpoint changes' ]; then exit 0; fi
+          commit=$(jq -er '.commit | select(test("^[a-f0-9]{40}$"))' <<< "$result")
+          previous=$(jq -r '.previous // ""' <<< "$result")
+          base=$(jq -er '.base' <<< "$result")
+          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          current=$(git -c "http.extraheader=$header" ls-remote --exit-code --refs origin refs/heads/main | cut -f1)
+          [ "$current" = "$base" ] || { echo 'Canonical main advanced; retry next run'; exit 1; }
+          git -c "http.extraheader=$header" push --force-with-lease="refs/heads/work/wkys-acquisition-checkpoint:$previous" origin "$commit:refs/heads/work/wkys-acquisition-checkpoint"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "new_accepted=$(jq -er '.newAccepted' <<< "$result")" >> "$GITHUB_OUTPUT"
+          echo "Persisted acquisition checkpoint $commit; no production deployment or merge" >> "$GITHUB_STEP_SUMMARY"
+      - name: Open controlled canonical promotion PR (human merge and exact-SHA checks required)
+        if: steps.persist.outputs.commit != '' && steps.persist.outputs.new_accepted != '0' && vars.SPRY_ACQUISITION_PROMOTION_PR_APPROVED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          existing=$(gh pr list --head work/wkys-acquisition-checkpoint --base main --state open --json number --jq '.[0].number // empty')
+          if [ -z "$existing" ]; then
+            gh pr create --head work/wkys-acquisition-checkpoint --base main --title 'WKYS reviewed acquisition checkpoint' --body 'Data-only accepted acquisition checkpoint. Validate the exact head SHA and existing release gates before human merge. No deployment authorization.'
+          fi
+          echo 'GITHUB_TOKEN PR events may not trigger CI. Run CI manually on the exact checkpoint branch SHA; do not merge until checks are green.' >> "$GITHUB_STEP_SUMMARY"

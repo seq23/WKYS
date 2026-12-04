@@ -1,0 +1,99 @@
+import {calculateFinancialModel,financialFields,FINANCIAL_MODEL_VERSION,inspectFinancialInputs,inspectScopedFinancialInputs,scopedFinancialFieldRegistry,scopedFinancialFields} from '../assets/assessment-financial.js';
+import {HttpError} from './funnel.mjs';
+
+export const FINANCIAL_PLACEHOLDER='[SPRY SERVER FINANCIAL MODEL]';
+const BEGIN='--- SPRY FINANCIAL MODEL v1 ---';
+const END='--- END SPRY FINANCIAL MODEL ---';
+const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
+const money=cents=>usd.format(cents/100);
+const decimal=n=>(n/100).toFixed(2);
+const label=key=>[...financialFields,...scopedFinancialFieldRegistry].find(f=>f.key===key)?.label||key;
+const scopedActive=(a,key)=>scopedFinancialFields(a).some(f=>f.key===key);
+
+// Capture only normalized numeric values and invalid markers. No free-form
+// intake, credentials or unrelated PII enter the export snapshot.
+export function financialInputSnapshot(answers={}){
+  const {values,missing}=inspectFinancialInputs(answers);
+  const snapshot=Object.fromEntries(financialFields.filter(f=>!missing.includes(f.key)).map(f=>[f.key,Object.hasOwn(values,f.key)?(values[f.key]/100).toFixed(2):'invalid']));
+  const model=calculateFinancialModel(answers);
+  if(model.scope_economics){snapshot.automation_scope=answers.automation_scope;const inspected=inspectScopedFinancialInputs(answers);for(const f of scopedFinancialFieldRegistry){if(Object.hasOwn(inspected.values,f.key))snapshot[f.key]=(inspected.values[f.key]/100).toFixed(2);else if(Object.hasOwn(answers,f.key)&&(!scopedActive(answers,f.key)||typeof answers[f.key]!=='string'||answers[f.key].trim()))snapshot[f.key]='invalid';}}
+  return snapshot;
+}
+
+function renderBusinessModel(answers){
+  const m=calculateFinancialModel(answers);
+  const lines=['Financial scenarios',BEGIN,`Method: ${FINANCIAL_MODEL_VERSION}; server-calculated using customer-entered estimates only. No assumptions were extracted from free text or invented by AI.`];
+  if(m.status!=='ready'){
+    lines.push('Status: quantitative financial scenarios unavailable. No missing value is treated as zero. No financial return or payback can be inferred.');
+    if(m.missing.length)lines.push('Missing inputs: '+m.missing.map(label).join('; ')+'.');
+    if(m.errors.length)lines.push('Inputs requiring correction: '+m.errors.map(e=>label(e.field)).join('; ')+'.');
+    lines.push('Confirm these inputs with SPRY during review; enter an explicit zero only when the relevant cost or value is actually zero.',END);
+    return lines.join('\n');
+  }
+  const i=m.inputs;
+  lines.push('Status: illustrative estimate; the underlying workload, costs and feasibility have not been independently verified.',
+    `Total scoped workload: ${decimal(i.finance_total_hours_week)} hours/week. Eligible non-overlapping workload: ${decimal(i.finance_eligible_hours_week)} hours/week. Capacity value: ${money(i.finance_hourly_value_usd)}/hour.`,
+    `Potential avoidable cash spending: ${money(i.finance_avoidable_cash_month_usd)}/month. Total one-time investment: ${money(i.finance_setup_usd)}. Incremental recurring cost: ${money(i.finance_recurring_usd)}/month.`,
+    'Assumed realization of eligible hours and avoidable cash spend: conservative 25%, base 50%, optimistic 75%. These are sensitivity assumptions, not empirical predictions. Uses 52 weeks and 12 months per year; assumes immediate steady state. Excludes ramp-up, tax, financing, inflation and any unmodeled costs. No guaranteed outcomes.');
+  for(const s of m.scenarios){
+    lines.push('',`${s.name.toUpperCase()} (${s.realization_percent}% assumed realization)`,
+      `Annual freed capacity: ${decimal(s.annual_freed_hours_hundredths)} hours; gross annual capacity value: ${money(s.annual_capacity_value_cents)} (not cash).`,
+      `Monthly avoidable cash: ${money(s.monthly_avoidable_cash_cents)}; incremental recurring cost: ${money(s.monthly_incremental_cost_cents)}; monthly net cash: ${money(s.monthly_net_cash_cents)}.`,
+      `Annual avoidable cash: ${money(s.annual_avoidable_cash_cents)}; year-one total investment including recurring costs: ${money(s.year_one_total_cost_cents)}; year-one net cash: ${money(s.year_one_net_cash_cents)}.`,
+      `Year-one cash ROI: ${s.year_one_cash_roi_basis_points===null?'not defined (zero modeled cost)':decimal(s.year_one_cash_roi_basis_points)+'%'}. Cash payback: ${s.cash_payback_months_hundredths===null?'not reached at modeled monthly net cash':decimal(s.cash_payback_months_hundredths)+' months at steady state'}.`);
+  }
+  lines.push('','Cash ROI = (annual avoidable cash − upfront investment − 12 × incremental monthly cost) / (upfront investment + 12 × incremental monthly cost). Cash payback = upfront investment / positive monthly net cash. Capacity value is never added to cash ROI. Validate non-overlap, realized savings, actual quotations and adoption before committing funds.',END);
+  return lines.join('\n');
+}
+
+// Canonical scope-specific text is part of the immutable financial block and
+// therefore covered by publication hash, independent review and export verification.
+const scopeLabels={personal:'Personal life',business:'One business',multi_venture:'Multiple ventures',department:'One department',division:'One division',initiative:'One AI initiative',portfolio_company:'One portfolio company',combined:'Combined personal and business'};
+export function renderFinancialModel(answers){
+ const m=calculateFinancialModel(answers),c=m.scope_economics;
+ const base=renderBusinessModel(answers);
+ if(!c)return base;
+ const lines=[`Scope economics (${c.version}): ${scopeLabels[c.scope]}.`, 'All figures are customer estimates, not verified outcomes. Do not add personal time to business capacity, or combine estimates across ventures.'];
+ if(c.status==='invalid')lines.push('Scoped estimates invalid; correct the input before relying on any scoped estimate.');
+ if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${decimal(time.inputs.personal_total_hours_week)} hours/week; eligible personal time: ${decimal(time.inputs.personal_eligible_hours_week)} hours/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${decimal(s.annual_recovered_hours_hundredths)} hours/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
+ if(c.ventures){lines.push(m.status==='ready'?'The business scenario above is a single bounded workflow-set estimate, not a portfolio-wide return. Separate venture scenarios are unavailable in this mode.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.');for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}
+ if(c.scope==='personal')return ['Financial scenarios',BEGIN,...lines,END].join('\n');
+ return base.slice(0,-END.length)+lines.join('\n')+'\n'+END;
+}
+
+// Replace only a clearly delimited section. The draft requires an exact empty
+// placeholder; publication recomputes from persisted intake rather than trusting
+// model output or founder/browser edits to this block.
+function heading(line){return line.trim().replace(/^#{1,6}\s+/,'').replace(/^\*\*(.*?)\*\*$/,'$1').replace(/:$/,'').trim().toLowerCase();}
+const positions=(lines,predicate)=>lines.flatMap((line,index)=>predicate(line)?[index]:[]);
+const nextHeadings=new Set(['build specifications','personalized prompt library','learning curriculum','ownership transfer','acceptance and rollback']);
+export function attachFinancialModel(report,answers,{draft=false}={}){
+  const fail=message=>{throw new HttpError(draft?502:400,message);};
+  if(typeof report!=='string')fail('Assessment report must be text.');
+  const lines=report.replace(/\r\n?/g,'\n').split('\n');
+  const hs=positions(lines,l=>heading(l)==='financial scenarios');
+  const bs=positions(lines,l=>l.trim()===BEGIN),es=positions(lines,l=>l.trim()===END);
+  const placeholders=positions(lines,l=>l.trim()===FINANCIAL_PLACEHOLDER);
+  const replacement=renderFinancialModel(answers);
+  let result;
+  if(hs.length>1||bs.length>1||es.length>1)fail('Multiple financial sections detected; keep exactly one financial section.');
+  if(draft){
+    if(hs.length!==1||bs.length||es.length||placeholders.length!==1)fail('Draft must contain exactly one server financial model placeholder.');
+    const start=hs[0],next=lines.findIndex((l,i)=>i>start&&heading(l)==='build specifications');
+    if(next<0||lines.slice(start+1,next).join('\n').trim()!==FINANCIAL_PLACEHOLDER)fail('Draft financial section must contain only the server placeholder followed by Build specifications.');
+    result=[...lines.slice(0,start),replacement,'',...lines.slice(next)].join('\n');
+  }else if(bs.length||es.length){
+    if(hs.length!==1||bs.length!==1||es.length!==1||bs[0]!==hs[0]+1||es[0]<=bs[0]||placeholders.length)fail('Malformed financial model boundaries. Restore the original financial model block or remove the entire section.');
+    result=[...lines.slice(0,hs[0]),replacement,...lines.slice(es[0]+1)].join('\n');
+  }else if(hs.length===1){
+    const start=hs[0],next=lines.findIndex((l,i)=>i>start&&nextHeadings.has(heading(l)));
+    if(next<0)fail('Unbounded legacy financial section. Remove it or place it before a recognized following assessment heading.');
+    if(placeholders.some(p=>p<=start||p>=next))fail('Financial model placeholder outside its section.');
+    result=[...lines.slice(0,start),replacement,'',...lines.slice(next)].join('\n');
+  }else{
+    if(placeholders.length)fail('Financial model placeholder outside its section.');
+    result=report.trimEnd()+'\n\n'+replacement;
+  }
+  if(result.length>45000)fail('Report is too long after adding the financial model. Shorten other sections before retrying.');
+  return result;
+}

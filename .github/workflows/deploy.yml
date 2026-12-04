@@ -5,11 +5,10 @@ name: Deploy
 # with functions/ (wrangler runs from the repo root, where functions/ lives).
 # - A pull request from this repo gets a branch preview (https://<branch>.wkys-ejt.pages.dev),
 #   checked by scripts/check-live.mjs against production. Fork PRs get nothing: no secrets, no deploy.
-# - main deploys production only after the build and every test pass in the same job, then reads
+# - production requires manual dispatch and an explicitly accepted commit SHA, then reads
 #   the live site back. Rollback: re-promote an earlier deployment in Cloudflare Pages
 #   (the last hand upload before this workflow was fa2c24b9).
-# - Bot commits pushed with GITHUB_TOKEN (the search loop) do not fire `push`, so a finished
-#   Search Loop run on main also triggers a production deploy.
+# - Push and Search Loop events cannot deploy production.
 # Spends nothing: Pages direct upload is free.
 on:
   pull_request:
@@ -69,9 +68,11 @@ jobs:
 
   production:
     if: >-
-      github.ref == 'refs/heads/main' && (
-        github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      vars.SPRY_FUNNEL_RELEASE_APPROVED == 'true' &&
+      vars.SPRY_ACCEPTED_RELEASE_SHA == github.sha
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -80,12 +81,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Build and test (production deploys only on green)
         run: npm run build && npm test
+      - name: Stage A acceptance attestation
+        env:
+          SPRY_STAGE_A_ACCEPTANCE_ATTESTATION: ${{ secrets.SPRY_STAGE_A_ACCEPTANCE_ATTESTATION }}
+        run: node scripts/stage-a-release-gate.mjs
       - name: Direct upload to production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

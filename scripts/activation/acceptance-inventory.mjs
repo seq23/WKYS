@@ -1,0 +1,316 @@
+// Shared source migration order; no provider calls. Existing activation order unchanged.
+export const baseMigrations=["schema.sql", "portal-mvp.sql", "portal-founder.sql"];
+export const additiveMigrations=[
+  [
+    "funnel",
+    "funnel.sql"
+  ],
+  [
+    "automation",
+    "funnel-automation.sql"
+  ],
+  [
+    "commercial",
+    "commercial-operations.sql"
+  ],
+  [
+    "launch",
+    "launch-completion.sql"
+  ],
+  [
+    "hardening",
+    "hostile-hardening.sql"
+  ],
+  [
+    "fulfillment",
+    "white-label-fulfillment.sql"
+  ],
+  [
+    "growth",
+    "growth-revenue.sql"
+  ],
+  [
+    "concierge_attribution",
+    "concierge-attribution.sql"
+  ],
+  [
+    "concierge_attribution_v2",
+    "concierge-attribution-v2.sql"
+  ],
+  [
+    "concierge_workload",
+    "concierge-workload.sql"
+  ],
+  [
+    "signwell",
+    "commercial-autonomy-signwell.sql"
+  ],
+  [
+    "signed_checkout",
+    "implementation-signing.sql"
+  ],
+  [
+    "assessment_recovery",
+    "assessment-job-recovery.sql"
+  ],
+  [
+    "assessment_fulfillment",
+    "assessment-fulfillment.sql"
+  ],
+  [
+    "assessment_notice_payload",
+    "assessment-notification-payload.sql"
+  ],
+  [
+    "assessment_reconciliation",
+    "assessment-reconciliation.sql"
+  ],
+  [
+    "assessment_review_integrity",
+    "assessment-review-integrity.sql"
+  ],
+  [
+    "assessment_publication_binding",
+    "assessment-publication-binding.sql"
+  ],
+  [
+    "assessment_cost_comparison",
+    "assessment-cost-comparison.sql"
+  ],
+  [
+    "assessment_notice_recovery",
+    "assessment-notice-recovery.sql"
+  ],
+  [
+    "diagnostic_reuse",
+    "diagnostic-reuse.sql"
+  ],
+  [
+    "diagnostic_withdrawal",
+    "diagnostic-withdrawal.sql"
+  ],
+  [
+    "diagnostic_revocation",
+    "diagnostic-revocation.sql"
+  ],
+  [
+    "diagnostic_privacy_request",
+    "diagnostic-privacy-request.sql"
+  ],
+  [
+    "diagnostic_privacy_disposition",
+    "diagnostic-privacy-disposition.sql"
+  ],
+  [
+    "diagnostic_privacy_hold",
+    "diagnostic-privacy-hold.sql"
+  ],
+  [
+    "diagnostic_privacy_resolution",
+    "diagnostic-privacy-resolution.sql"
+  ],
+  [
+    "checkout_recovery",
+    "checkout-recovery.sql"
+  ],
+  [
+    "checkout_event_reconciliation",
+    "checkout-event-reconciliation.sql"
+  ],
+  [
+    "checkout_event_receipts",
+    "checkout-event-receipts.sql"
+  ],
+  [
+    "checkout_exception_receipts",
+    "checkout-exception-receipts.sql"
+  ],
+  [
+    "checkout_hold_reviews",
+    "checkout-hold-reviews.sql"
+  ],
+  [
+    "lifecycle_payload",
+    "lifecycle-payload.sql"
+  ],
+  [
+    "strategy_booking_receipts",
+    "strategy-booking-receipts.sql"
+  ],
+  [
+    "strategy_calendar_verifications",
+    "strategy-calendar-verification.sql"
+  ],
+  [
+    "invitation_recovery",
+    "invitation-recovery.sql"
+  ],
+  [
+    "lifecycle_delivery_receipts",
+    "lifecycle-delivery-receipts.sql"
+  ],
+  [
+    "lifecycle_exception_alerts",
+    "lifecycle-exception-alerts.sql"
+  ],
+  [
+    "unified_service_delivery",
+    "unified-service-delivery.sql"
+  ],
+  [
+    "blueprint_ready_notice",
+    "blueprint-ready-notification.sql"
+  ],
+  [
+    "unified_service_alerts",
+    "unified-service-alerts.sql"
+  ],
+  [
+    "invitation_access_evidence",
+    "invitation-access-evidence.sql"
+  ],
+  [
+    "cal_bookings",
+    "cal-booking.sql"
+  ],
+  [
+    "cal_lifecycle",
+    "cal-lifecycle.sql"
+  ],
+  [
+    "cal_ownership",
+    "cal-ownership.sql"
+  ],
+  [
+    "cal_reconciliation",
+    "cal-reconciliation.sql"
+  ],
+  [
+    "assessment_auto_publication",
+    "assessment-auto-publication.sql"
+  ],
+  [
+    "lean_customer_recovery",
+    "lean-customer-recovery.sql"
+  ],
+  [
+    "lean_cal_reschedule",
+    "lean-cal-reschedule.sql"
+  ],
+  [
+    "lean_implementation_credit",
+    "lean-implementation-credit.sql"
+  ],
+  [
+    "lean_contract_library",
+    "lean-contract-library.sql"
+  ],
+  [
+    "lean_credit_cancellation",
+    "lean-credit-cancellation.sql"
+  ],
+  [
+    "lean_payment_observation",
+    "lean-payment-observation.sql"
+  ],
+  [
+    "lean_payment_event_guard",
+    "lean-payment-event-guard.sql"
+  ],
+  [
+    "lean_direct_transformation",
+    "lean-direct-transformation.sql"
+  ],
+  [
+    "lean_direct_order",
+    "lean-direct-order.sql"
+  ],
+  [
+    "lean_direct_signing",
+    "lean-direct-signing.sql"
+  ],
+  [
+    "lean_direct_payment",
+    "lean-direct-payment.sql"
+  ],
+  [
+    "lean_direct_kickoff",
+    "lean-direct-kickoff.sql"
+  ],
+  [
+    "lean_kickoff_booking",
+    "lean-kickoff-booking.sql"
+  ],
+  [
+    "lean_provider_cancellation",
+    "lean-provider-cancellation.sql"
+  ],
+  ["p0_blueprint_activation", "p0-blueprint-activation.sql"],
+  ["p0_fulfillment", "p0-fulfillment.sql"],
+  ["blueprint_editorial", "p1-4a-founder-editorial.sql"],
+  ["blueprint_human_review", "p1-8-human-review-and-batch.sql"],
+  ["optional_consultation", "p1-8-optional-consultation.sql"],
+  ["p2_acquisition_attribution", "p2-acquisition-attribution.sql"],
+  ["p2_acquisition_lifecycle", "p2-acquisition-lifecycle.sql"],
+  ["p2_acquisition_engagement", "p2-acquisition-engagement.sql"],
+  ["p3_conversion_operations", "p3-conversion-operations.sql"],
+  ["p3_conversion_experiments", "p3-conversion-experiments.sql"],
+  ["p3_measurement", "p3-measurement.sql"],
+  ["p3_observed_economics", "p3-observed-economics.sql"],
+  ["p3_lean_finance", "p3-lean-finance.sql"],
+  ["p3_provider_digest", "p3-provider-digest.sql"],
+  ["p3_final_closure", "p3-final-closure.sql"],
+  ["p4_partner_commercial", "p4-partner-commercial.sql"],
+  ["p4_private_code_auth", "p4-private-code-auth.sql"],
+  ["p4_private_relay", "p4-private-relay.sql"],
+  ["p4_structured_packet", "p4-structured-packet.sql"],
+  ["p4_delivery_closeout", "p4-delivery-closeout.sql"],
+  ["p4_commercial_amendments", "p4-commercial-amendments.sql"],
+  ["p4_partnership_proposals", "p4-partnership-proposals.sql"],
+  ["p4_partnership_signing", "p4-partnership-signing.sql"],
+  ["p4_partnership_payment", "p4-partnership-payment.sql"],
+  ["p4_negotiated_amendments", "p4-negotiated-amendments.sql"],
+  ["pre_release_fulfillment_hardening", "pre-release-fulfillment-hardening.sql"]
+];
+// All rollback-only fixtures, ordered with the repaired launch journey first.
+export const smokeFixtures=[
+  "launch-smoke.sql",
+  "commercial-smoke.sql",
+  "lean-credit-cancellation-smoke.sql",
+  "hostile-smoke.sql",
+  "white-label-smoke.sql",
+  "assessment-job-recovery-smoke.sql",
+  "assessment-notification-payload-smoke.sql",
+  "assessment-reconciliation-smoke.sql",
+  "diagnostic-reuse-smoke.sql",
+  "assessment-cost-comparison-smoke.sql",
+  "lean-direct-order-smoke.sql",
+  "lean-direct-payment-smoke.sql",
+  "lean-implementation-activation-smoke.sql",
+  "lean-provider-cancellation-smoke.sql",
+  "blueprint-ready-notification-smoke.sql",
+  "diagnostic-privacy-disposition-smoke.sql",
+  "diagnostic-withdrawal-smoke.sql",
+  "lifecycle-delivery-receipts-smoke.sql",
+  "p0-blueprint-activation-smoke.sql",
+  "p0-fulfillment-smoke.sql",
+  "p2-acquisition-lifecycle-smoke.sql",
+  "p2-acquisition-engagement-smoke.sql",
+  "p3-conversion-operations-smoke.sql",
+  "p3-conversion-experiments-smoke.sql",
+  "p3-measurement-smoke.sql",
+  "p3-observed-economics-smoke.sql",
+  "p3-lean-finance-smoke.sql",
+  "p3-provider-digest-smoke.sql",
+  "p3-final-closure-smoke.sql",
+  "p4-partner-commercial-smoke.sql",
+  "p4-private-access-smoke.sql",
+  "p4-structured-packet-smoke.sql",
+  "p4-delivery-closeout-smoke.sql",
+  "p4-commercial-amendments-smoke.sql",
+  "p4-partnership-proposals-smoke.sql",
+  "p4-partnership-signing-smoke.sql",
+  "p4-partnership-payment-smoke.sql",
+  "p4-negotiated-amendments-smoke.sql",
+  "pre-release-fulfillment-hardening-smoke.sql"
+];

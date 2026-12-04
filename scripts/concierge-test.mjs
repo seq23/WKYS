@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import {onRequestPost} from '../functions/api/concierge.js';
+import {industries,departments,relevantKnowledge,localOpportunity} from '../assets/concierge-knowledge.js';
+assert.ok(industries.length>=30&&departments.length>=15);
+assert.match(relevantKnowledge('manufacturing operations'),/maintenance/);
+assert.match(localOpportunity('accounting firm'),/Blueprint/);
+const req=questions=>new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({consent:true,questions})});
+let calls=0;
+const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_RATE:{limit:async()=>({success:true})},AI:{run:async()=>{calls++;return {response:'Start with document classification and human review.'}}}};
+assert.equal((await onRequestPost({request:req(['accounting firm']),env:{}})).status,503);
+assert.equal((await onRequestPost({request:req(['email me at person@example.com']),env})).status,400);
+assert.equal(calls,0);
+assert.equal((await onRequestPost({request:req(['accounting firm']),env})).status,200);
+assert.equal(calls,1);
+assert.equal((await onRequestPost({request:req(['accounting firm']),env:{...env,CONCIERGE_RATE:{limit:async()=>({success:false})}}})).status,429);
+assert.equal(calls,1);
+console.log('concierge mock checks passed');
+
+import {createSalesPolicy,opening,salesLinks} from '../assets/concierge-sales.js';
+const sales=createSalesPolicy();
+assert.equal(sales.recommend('I want an implementation roadmap'),'blueprint');
+assert.equal(sales.recommend('I am not interested in Blueprint'),null);
+assert.equal(sales.recommend('I have no time, implement for us'),'transformation');
+assert.equal(sales.recommend('stop selling'),null);
+assert.equal(sales.recommend('automation'),null);
+sales.reset();
+assert.equal(sales.recommend('I want to purchase the Blueprint'),'blueprint');
+assert.match(opening('/free-ai-tools'),/discovery/);
+assert.equal(salesLinks.blueprint.href,'/ai-opportunity-assessment');
+
+import {objections,relevantObjections} from '../assets/concierge-knowledge.js';
+assert.ok(objections.length>=20);
+assert.match(relevantObjections('staff resistance training')[0],/adoption/);
+const declined=createSalesPolicy();
+declined.recommend('stop selling');
+assert.deepEqual(declined.preferences().rejected.sort(),['blueprint','partnership','transformation']);
+
+import {patterns,implementationPatterns} from '../assets/concierge-knowledge.js';
+assert.equal(objections.length,50);
+assert.equal(patterns.length+implementationPatterns.length,52);
+assert.match(relevantKnowledge('webhook events'),/event authenticity/);
+assert.match(relevantKnowledge('multilingual translation'),/native-language/);
+assert.doesNotMatch(relevantKnowledge('webhook events'),/native-language/);
+assert.ok(relevantKnowledge('manufacturing operations security privacy webhook events').length<2500);
+
+import {automationUseCases,technologyCategories,implementationRisks,relevantExamples} from '../assets/concierge-knowledge.js';
+assert.equal(automationUseCases.length,224);
+assert.equal(new Set(automationUseCases.map(x=>x[1])).size,224);
+assert.equal(technologyCategories.length,30);
+assert.equal(implementationRisks.length,20);
+assert.match(relevantExamples('manufacturing defect image triage').join(' '),/defect image triage/);
+assert.match(relevantExamples('healthcare referral document sorting').join(' '),/no autonomous clinical decisions/);
+assert.match(relevantExamples('tenant leakage').join(' '),/access boundaries/);
+assert.ok(relevantExamples('manufacturing finance accounting retail privacy security').length<=4);
+
+import {advisorOfferLink,allowsAdvice} from '../assets/concierge-sales.js';
+assert.equal(advisorOfferLink('unknown'),null);
+assert.equal(advisorOfferLink('blueprint','unknown'),null);
+const tagged=new URL(advisorOfferLink('blueprint','inline'),'https://example.com');
+assert.equal(tagged.pathname,'/ai-opportunity-assessment');
+assert.equal(tagged.searchParams.get('utm_source'),'spry_alex');
+assert.equal(tagged.searchParams.get('utm_content'),'inline');
+assert.equal(allowsAdvice('Buy the Blueprint',{rejected:['blueprint']}),false);
+assert.equal(allowsAdvice('Consider workflow readiness',{rejected:['blueprint']}),true);
+
+import {createAdvisorMetrics} from '../assets/concierge-sales.js';
+import {onRequest as metricsRequest} from '../functions/api/concierge-metrics.js';
+const synced=createSalesPolicy(), snapshots=[];
+const unsub=synced.subscribe(p=>snapshots.push(p.rejected));
+synced.recommend('stop selling');assert.equal(snapshots[0].length,3);
+unsub();synced.reset();assert.equal(snapshots.length,1);
+let optIn=false;const sent=[];
+const record=createAdvisorMetrics('inline',()=>optIn,(url,options)=>sent.push(JSON.parse(options.body)));
+record('question');assert.equal(sent.length,0);
+optIn=true;record('question');record('question');record('private transcript');
+assert.deepEqual(sent,[{consent:true,surface:'inline',event:'question'}]);
+const metricReq=body=>new Request('https://example.com/api/concierge-metrics',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify(body)});
+const points=[];const menv={SPRY_CONCIERGE_METRICS_ENABLED:'true',CONCIERGE_METRICS:{writeDataPoint:p=>points.push(p)},CONCIERGE_RATE:{limit:async()=>({success:true})}};
+assert.equal((await metricsRequest({request:metricReq(sent[0]),env:{}})).status,503);
+assert.equal((await metricsRequest({request:metricReq({...sent[0],question:'private'}),env:menv})).status,400);
+assert.equal((await metricsRequest({request:metricReq(sent[0]),env:menv})).status,204);
+assert.deepEqual(points,[{indexes:['alex'],blobs:['inline','question'],doubles:[1]}]);
+
+const optout=createSalesPolicy();optout.recommend('no paid services');optout.resetConversation();assert.equal(optout.recommend('need automation'),null);assert.equal(allowsAdvice('We will implement this for you',{rejected:['transformation']}),false);
+assert.equal((await onRequestPost({request:req(['accounting firm']),env:{...env,SPRY_CONCIERGE_BILLING_MODE:'paid'}})).status,503);
+
+// Both UI adapters use the same privacy, fallback and consent-epoch contract.
+import {createAdvisorConversation} from '../assets/concierge-sales.js';
+const commonPolicy=createSalesPolicy();commonPolicy.reset();let remoteCalls=0;
+const common=createAdvisorConversation(commonPolicy,async()=>{remoteCalls++;return new Response(JSON.stringify({ok:true,answer:'Start with a workflow inventory.'}));});
+assert.equal(common.start('email me at person@example.com').blocked,true);
+assert.equal(remoteCalls,0);
+const turn=common.start('I run an accounting firm');assert.ok(turn.text);assert.equal(remoteCalls,0);
+assert.equal(await turn.remote(),null);assert.equal(await turn.remote(false),null);assert.equal(remoteCalls,0);
+assert.equal(await turn.remote(true),'Start with a workflow inventory.');assert.equal(remoteCalls,1);
+common.clearRemote();assert.equal(await turn.remote(true),null);assert.equal(remoteCalls,1);
+common.start('no sales pitches');assert.equal(common.start('automation roadmap').offer,null);
+assert.doesNotMatch(common.start('accounting firm').text,/Blueprint/i);
+commonPolicy.reset();

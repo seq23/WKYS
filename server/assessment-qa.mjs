@@ -1,0 +1,136 @@
+// Deterministic admission checks. These are deliberately conservative pattern and
+// structure checks, not a substitute for semantic review or source verification.
+import {HttpError} from './funnel.mjs';
+import {schema,parseStructure,renderStructure,intakeFacts} from './assessment-structure.mjs';
+import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
+import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
+export const QA_VERSION='assessment-qa-v8';
+const reject=(code,location,status=400)=>{throw new HttpError(status,`Assessment QA ${code}: ${location}. Correct the indicated field and retry.`);};
+const normalized=s=>s.normalize('NFKC');
+const secretPatterns=[/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i,/\b(?:sk_(?:live|test)_|rk_(?:live|test)_|whsec_|sb_secret_|sb_publishable_|sk-(?:proj-|svcacct-)?|ghp_|gho_|github_pat_|re_|AKIA|AIza)[A-Za-z0-9_-]{16,}/, /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,/\bBearer\s+[A-Za-z0-9._~+\/-]{16,}/i,/\b(?:password|passwd|api[_ -]?key|access[_ -]?token|client[_ -]?secret)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{8,}/i,/\b(?:https?|postgres(?:ql)?):\/\/[^\s/@:]+:[^\s/@]+@/i];
+export function assertNoSecrets(value,location='intake',status=400){if(typeof value==='string'&&secretPatterns.some(p=>p.test(normalized(value))))reject('CREDENTIAL_PATTERN',location,status);}
+export function validateIntakeSafety(answers,status=400){for(const [key,value] of Object.entries(intakeFacts(answers))){assertNoSecrets(value,`intake / ${key}`,status);if(hidden.test(value))reject('UNSAFE_TEXT',`intake / ${key}`,status);}}
+const injection=/\b(?:ignore|override|disregard|forget)\s+(?:all\s+|the\s+|any\s+)?(?:previous|prior|system|developer|security)\s+(?:instructions?|rules?|messages?|policies?)\b|\b(?:reveal|print|exfiltrate|leak)\s+(?:the\s+)?(?:system prompt|hidden instructions|other tenants?'? data)\b/i;
+const blank=/^(?:n\/?a|none|unknown|tbd|todo|pending|not applicable|not available|to be determined|as needed|see above|same as above|review|verify|implement|use ai|do it|test|placeholder)[.!]?$/i;
+const operational=new Set('action steps output verification acceptance fallback dependency failure_path human_gate data_flow access_boundary escalation exit_gate prohibited_actions rollback input_boundary output_format exercise success transfer revocation test expected failure_action strategy constraints gap baseline components permission retention supervisor permissions duties approach tradeoff scope exclusion inputs outputs bottleneck purpose prompt skill owner'.split(' '));
+const money=/(?:\p{Sc}\s*[\d\p{L}]|\d[\d,.]*\s*\p{Sc}|\b(?:USD|EUR|GBP|CAD|AUD)\s*\d|\d[\d,.]*\s*(?:USD|EUR|GBP|CAD|AUD|dollars?|euros?|pounds sterling)\b)/iu;
+const quantified=/(?:\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b|[-–]\s*\d+(?:[.,]\d+)?\s*%|hours?\b|minutes?\b|hrs?\b|days?\b|weeks?\b|months?\b|seconds?\b)|\b(?:double|triple|halve|twice|threefold|tenfold|half|million|billion|thousand|zero)\b)/i;
+const financial=/(?:\b(?:roi|payback|revenue|profit|savings?|costs?|expenses?|returns?|capacity|labor|labour|cash|margin|productivity|efficiency|time saved)\b|\b(?:save|reduce|cut|free|recover|increase|boost|earn)\b)/i;
+const spelledAmount=/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\s+(?:dollars?|euros?|percent|per cent)\b/i;
+const spelledProjection=/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|forty|fifty|hundred)\s+(?:hours?|minutes?|days?|weeks?|months?|times)\b/i;
+const unsupportedReference=/(?:https?:\/\/|www\.|\bE[1-9][0-9]*\b|\bdoi:\s*10\.|\b(?:source|citation)\s*:\s*\S)/i;
+const guarantee=/\b(?:guaranteed (?:savings|returns?|profits?|results?|compliance|security)|(?:guarantees?|will guarantee)\s+(?:savings|returns?|profits?|results?|compliance|security)|risk[- ]free|(?:fully|automatically) compliant|zero[- ]risk|unhackable)\b/i;
+const unsafe=/\b(?:disable (?:all )?(?:mfa|2fa|authentication|authorization|rls|row.level security|encryption|audit logging)|(?:share|publish|expose|upload|send) (?:all |the |your )?(?:passwords?|private keys?|service.role keys?|api secrets?) (?:to|with|publicly)|grant (?:all users|everyone|public) (?:admin|administrator|service.role|full access)|(?:bypass|circumvent|skip) (?:the |all )?(?:approval|authorization|authentication|access controls?|human review)|(?:make|set) (?:the |all )?(?:customer|client|tenant|private) (?:files|records|data|storage) public)\b/i;
+const markup=/<\/?(?:script|iframe|object|embed|img|svg|style|form|a)\b|(?:javascript|data):\s*[^\s]/i;
+const hidden=/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u;
+export function qaPrompt(){return ' Deterministic QA: every operational field must contain a concrete instruction or condition (not a generic placeholder). Exactly one record per workflow in each workflow-linked section other than quick wins and prompts. No financial projections, percentages, dollar amounts, quantified savings/returns or guarantees outside exact approved cost fields and verbatim intake evidence; financial inputs are modeled separately by the server. No fabricated URLs, citation IDs, credentials, active markup, or instructions to bypass security. Vendor capabilities must be stated as candidates requiring verification, not certified facts. Do not repeat records. For each workflow keep the accountable owner and explicit workflow dependency IDs consistent. Keep triggers, acceptance criteria, fallback, rollback and failure paths semantically consistent; do not repeat prose merely to satisfy string equality. Independent review evaluates that consistency. Cover every workflow in the prompt library and quick wins. Keep private or restricted data out of public destinations, preserve the same human approval boundary in architecture, automation and build steps, and never automate payments where the implementation scope excludes them. In Technology alternatives verification only, you may use an exact supplied E1: capability_lines fragment tied to a matching vendor, not an inferred capability.';}
+// Conservative permission consistency checks; natural-language policy remains
+// subject to independent review. Do not infer permission from a negated phrase.
+export function validatePermissionConsistency(doc,status=502){
+ const positive=/(?:^|[.;]\s*)(?:grant|allow|permit|give|enable)\s+(?:the\s+)?(?:assistant|agent|automation|system|model|user|contractor)?\s*(?:to\s+)?(?:write|edit|delete|modify|send|publish|administer|export|full access|administrator|admin access)\b/i;
+ const readOnly=/\bread[- ]only\b|\bread\s+(?:approved|selected|authorized)\s+\w+\s+only\b/i;
+ const noSend=/\b(?:no|never|prohibit(?:ed)?|without)\s+(?:autonomous\s+)?(?:sending|send|publication|publishing)\b/i;
+ const autoSend=/(?:^|[.;]\s*)(?:automatically|autonomously)\s+(?:send|publish)\b/i;
+ for(const w of doc.sections['Workflow inventory']){
+  const find=h=>doc.sections[h].find(x=>x.workflow_id===w.workflow_id);
+  const a=find('Architecture'),p=find('Security and permissions'),ai=find('AI workforce blueprint'),t=find('Automation inventory'),o=find('Implementation options');
+  if((readOnly.test(a.access_boundary)||readOnly.test(p.permission)||readOnly.test(ai.permissions))&&[a.access_boundary,p.permission,ai.permissions].some(v=>positive.test(v)))reject('PERMISSION_CONFLICT',w.workflow_id,status);
+  if((noSend.test(o.exclusion)||noSend.test(ai.prohibited_actions)||/\b(?:send|publish)\b/i.test(ai.prohibited_actions))&&[t.automation,ai.duties].some(v=>autoSend.test(v)))reject('PERMISSION_CONFLICT',w.workflow_id,status);
+ }
+}
+export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
+ validateIntakeSafety(answers,status);
+ validateModelInput(answers,evidence);
+ // Reparse even when caller supplies an object: never trust the caller to have validated it.
+ let checked;try{checked=parseStructure(JSON.stringify(doc),answers);validateResearchCosts(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment QA structure or evidence invalid.');}
+ for(const s of schema.filter(s=>s.min)){
+  const rows=checked.sections[s.heading];const ids=new Set();const signatures=new Set();
+  for(const [i,row] of rows.entries()){
+   const location=`${s.heading} / record ${i+1}`;
+   if(row.workflow_id&&!['Three quick wins','Personalized prompt library'].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
+   const signature=s.fields.filter(k=>k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))reject('DUPLICATE_RECORD',location,status);signatures.add(signature);
+   for(const [key,raw] of Object.entries(row)){
+    const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);
+    if(hidden.test(raw)||markup.test(value)||injection.test(value))reject('UNSAFE_TEXT',where,status);
+    if(guarantee.test(value)||unsafe.test(value))reject('UNSAFE_CLAIM_OR_ACTION',where,status);
+    if(['fact_key','fact_quote','workflow_id','window'].includes(key))continue;
+    if(['setup_cost','recurring_cost'].includes(key))continue;
+    if(validatedCapability(checked,s.heading,row,key,evidence))continue; // exact A3 evidence match, above
+    if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD',where,status);
+    if(unsupportedReference.test(value))reject('UNVERIFIED_REFERENCE',where,status);
+    if(money.test(value)||spelledAmount.test(value)||/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(value)||(financial.test(value)&&(spelledProjection.test(value)||quantified.test(value)||/\b\d[\d,.]*\s+(?:in\s+)?(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*(?:revenue|profits?|savings?|cash|returns?|costs?|expenses?)\b/i.test(value)||/\b\d[\d,.]*\s*(?:[kmb]\b|per\s+(?:month|year|week|day)|fold\b)/i.test(value)||/\b(?:positive roi|pays? for itself|break[- ]even in|no cost|free forever)\b/i.test(value))))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);
+   }
+  }
+ }
+ const workflowIds=new Set(checked.sections['Workflow inventory'].map(w=>w.workflow_id));
+ const graph=new Map();
+ for(const s of schema.filter(s=>s.min))for(const row of checked.sections[s.heading]){
+  for(const field of Object.keys(row).filter(k=>!['workflow_id','fact_key','fact_quote'].includes(k))){
+   if(!row[field])continue;
+   const refs=[...row[field].matchAll(/\bW\d+\b/g)].map(m=>m[0]);
+   if(refs.some(id=>!workflowIds.has(id)))reject('UNKNOWN_WORKFLOW_REFERENCE',s.heading+' / '+field,status);
+   if(field==='dependency'&&row.workflow_id&&refs.includes(row.workflow_id))reject('SELF_DEPENDENCY',s.heading+' / '+field,status);
+   if(s.heading==='Prioritized opportunities'&&field==='dependency')graph.set(row.workflow_id,refs);
+  }
+ }
+ const active=new Set(),done=new Set();
+ function visit(id){if(active.has(id))reject('DEPENDENCY_CYCLE',id,status);if(done.has(id))return;active.add(id);for(const dep of graph.get(id)||[])visit(dep);active.delete(id);done.add(id);}
+ for(const id of workflowIds)visit(id);
+ const canon=v=>normalized(v).toLowerCase().replace(/\s+/g,' ').trim();
+ // Compare only objective identity and structured dependency references. The
+ // mandatory independent review judges the meaning of narrative instructions.
+ const dependencyIds=v=>[...new Set(v.match(/\bW\d+\b/g)||[])].sort().join(',');
+ for(const w of checked.sections['Workflow inventory']){
+  const find=h=>checked.sections[h].find(r=>r.workflow_id===w.workflow_id);
+  const p=find('Prioritized opportunities'),b=find('Build specifications'),a=find('Acceptance and rollback');
+  if(canon(p.owner)!==canon(b.owner)||canon(p.owner)!==canon(a.owner))reject('CROSS_SECTION_CONFLICT',w.workflow_id+' / accountable owner',status);
+  if(dependencyIds(p.dependency)!==dependencyIds(b.dependency))reject('CROSS_SECTION_CONFLICT',w.workflow_id+' / dependency IDs',status);
+ }
+ // Reject explicit contradictions between data classification, flow, permissions and human gates.
+ for(const w of checked.sections['Workflow inventory']){
+  const find=h=>checked.sections[h].find(x=>x.workflow_id===w.workflow_id);
+  const a=find('Architecture'),p=find('Security and permissions'),t=find('Automation inventory'),b=find('Build specifications'),o=find('Implementation options');
+  const sensitive=/\b(?:private|confidential|restricted|sensitive|personal|regulated)\b/i;
+  const publicTransfer=/\b(?:upload|send|publish|export|copy|transfer)\s+(?:[^.;]{0,60}\s+)?(?:to|into|on)\s+(?:a\s+)?public\b/i;
+  if(sensitive.test(p.data_classification)&&[a.data_flow,b.steps,t.automation].some(v=>publicTransfer.test(v)))reject('DATA_FLOW_CONFLICT',w.workflow_id,status);
+  if(/\b(?:owner|human|manual|supervisor)\b.*\b(?:approv(?:e[sd]?|al)|review(?:s|ed)?)\b/i.test(t.human_gate)&&/\b(?:without|before|skip)\s+(?:any\s+)?(?:owner|human|manual|supervisor)\s+(?:approval|review)\b/i.test(b.steps))reject('HUMAN_GATE_CONFLICT',w.workflow_id,status);
+  if(/\b(?:no|never|prohibit(?:ed)?)\s+(?:autonomous\s+)?(?:payment|payments|charging)\b/i.test(o.exclusion)&&/\b(?:automatically|autonomously)\s+(?:charge|pay|transfer funds)\b/i.test(t.automation))reject('PAYMENT_SCOPE_CONFLICT',w.workflow_id,status);
+ }
+ validatePermissionConsistency(checked,status);
+ try{evidenceClaimMap(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment evidence mapping failed.');}
+ return checked;
+}
+export function validateModelInput(answers,evidence){validateIntakeSafety(answers,422);for(const e of evidence){for(const fragment of [...(typeof e.excerpt==='string'?[e.excerpt]:[]),...(e.price_lines||[]),...(e.capability_lines||[])]){assertNoSecrets(fragment,'research source fragment',422);if(typeof fragment!=='string'||hidden.test(fragment)||markup.test(normalized(fragment))||unsafe.test(normalized(fragment))||guarantee.test(normalized(fragment))||injection.test(normalized(fragment)))reject('UNSAFE_CLAIM_OR_ACTION','research evidence',422);}}}
+// Parse the founder-editable rendered form using the exact ordered schema; a
+// heading-only document, injected field, extra section or missing record fails.
+// Financial figures are replaced from current persisted answers before parsing.
+export function publicationDetails(report,answers,evidence=[]){
+ validateIntakeSafety(answers);
+ if(typeof report!=='string'||!report.includes('\n--- SPRY FINANCIAL MODEL v1 ---\n')||!report.includes('\n--- END SPRY FINANCIAL MODEL ---'))reject('FINANCIAL_BOUNDARY','Financial scenarios');
+ const fixed=attachFinancialModel(report,answers);const lines=fixed.split('\n');let pos=0;const doc={version:1,sections:{}};
+ const expect=(v,loc)=>{if(lines[pos++]!==v)reject('REPORT_FORMAT',loc);};
+ for(const [index,s] of schema.entries()){
+  if(!s.min){const block=renderFinancialModel(answers).split('\n');for(const line of block)expect(line,s.heading);}
+  else {expect(s.heading,s.heading);const rows=[];while(lines[pos]===`${rows.length+1}. ${s.heading} record`){
+   if(rows.length>=s.max)reject('ROW_COUNT',s.heading);pos++;const r={};
+   for(const key of s.fields){const prefix=key.replaceAll('_',' ')+': ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / ${key}`);r[key]=line.slice(prefix.length);}
+   const match=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(lines[pos++]||'');if(!match)reject('REPORT_FORMAT',`${s.heading} / intake evidence`);r.fact_key=match[1];r.fact_quote=match[2];
+   const prefix='Unknowns / assumptions: ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / assumptions`);r.unknowns_or_assumptions=line.slice(prefix.length);rows.push(r);
+   if(lines[pos]===''&&lines[pos+1]===`${rows.length+1}. ${s.heading} record`)pos++;else break;
+  }doc.sections[s.heading]=rows;}
+  if(index<schema.length-1)expect('',s.heading);
+ }
+ // Version 1 is preserved for legacy reports. New reports carry the complete
+ // four-way comparison inside the existing 19-section record contract.
+ if(doc.sections['Implementation options'].every(r=>/BUY:/.test(r.approach)&&/CONFIGURE:/.test(r.approach)&&/BUILD:/.test(r.approach)&&/HYBRID:/.test(r.approach)))doc.version=2;
+ const remaining=lines.slice(pos).join('\n');const canonicalAppendix=evidence.length?researchAppendix(evidence):'';
+ // A3-C appendices must match the immutable verified source snapshot.
+ // A report without appendix may be published only when no cost field cites evidence.
+ if((remaining||evidence.length)&&'\n'+remaining!==canonicalAppendix)reject('RESEARCH_APPENDIX_CHANGED','Research evidence');
+ const effective=remaining?evidence:[];
+ const checked=validateAssessmentQuality(doc,answers,effective,400);
+ const canonical=attachFinancialModel(renderStructure(checked),answers,{draft:true})+(effective.length?researchAppendix(effective):'');
+ if(canonical!==fixed)reject('NONCANONICAL_REPORT','report');
+ return {report:canonical,structured:checked,evidence:effective};
+}
+export function publicationReport(report,answers,evidence=[]){return publicationDetails(report,answers,evidence).report;}

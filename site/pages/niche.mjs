@@ -6,10 +6,10 @@ export default [
   {
     slug: 'ai-for-holding-companies', kind: 'niche', nav: 'Holding companies', published: D, updated: D,
     title: 'AI Implementation for Holding Companies | We Keep You Spry',
-    description: 'One AI playbook installed in every company a holding company owns: reporting, invoices, calls and owner handoffs. Fixed prices, handed over in 30 days.',
+    description: 'AI Blueprint planning for holding companies: compare portfolio workflows, preserve company boundaries and evaluate custom implementation scopes.',
     eyebrow: 'FOR HOLDING COMPANIES AND SERIAL ACQUIRERS',
     h1: 'AI implementation for holding companies',
-    answer: 'AI implementation for a holding company is installing one set of AI tools and working habits across the businesses it owns, then handing them to each team. We Keep You Spry does the first install in 30 days, writes the playbook down, and quotes each later company from that same playbook, with no new hire and no retainer.',
+    answer: 'AI implementation for a holding company is installing one set of AI tools and working habits across the businesses it owns, then handing them to each team. We Keep You Spry first creates a bounded decision Blueprint. An approved installation has its own feasibility, timetable and accounts, and each later company requires a separately agreed scope.',
     sections: [
       { h2: 'Why does a holding company need one repeatable AI install?', p: ['Because the same manual work turns up in nearly every company you buy, and solving it once for the portfolio is cheaper than solving it company by company.', 'Few owners have the in-house skill yet. In L.E.K.\'s 2026 survey only 21% of buyout professionals rated their own AI expertise as advanced ([L.E.K. PE Pulse 2026](https://www.lek.com/insights/private-equity/pe-pulse-2026)). Accenture found only 25% of portfolio companies have a responsible-AI policy ([Accenture](https://www.accenture.com/en/blogs/private-equity/unlock-mid-market-value-through-ai)).'] },
       { h2: 'Which workflows do we install first?', p: ['The ones that cost the most hours in every company, measured in the Assessment before anything is built.'], table: { head: ['Workflow', 'What it costs today', 'Source'], rows: [
@@ -28,9 +28,9 @@ export default [
       { h2: 'What stays with the companies you own?', p: ['Everything we build. Systems are set up in accounts in each company\'s name, the data stays where it already lives, and our access ends at handover.'] },
     ],
     faq: [
-      { q: 'How much does AI implementation cost for a holding company?', a: 'The Assessment is {assessment}, credited to the first install. Each 30-day install is {install}, and the 90-day engagement starts {engagement}. Software you choose is billed to your own accounts at its own price, and every cost is agreed in writing before work begins.' },
+      { q: 'How much does AI implementation cost for a holding company?', a: 'The Assessment is {assessment}, eligible for credit toward Transformation under the agreement. Each 30-day install is {install}, and the 90-day engagement starts {engagement}. Software you choose is billed to your own accounts at its own price, and every cost is agreed in writing before work begins.' },
       { q: 'Do you need access to every portfolio company at once?', a: 'No. The Assessment can start with the holding company and one company. We work only in the accounts you open for us, in your name, and our access is removed at handover. Each later company is quoted from the same written playbook before any work starts.' },
-      { q: 'Will you run the AI for us after the install?', a: 'No. We build, teach and hand over, and your teams run the systems after day 30 or day 90. If you want more built later, that is a separately scoped project. There is no retainer and no ongoing fee from us once a system is handed over.' },
+      { q: 'Will you run the AI for us after the install?', a: 'No. For accepted implementation projects, the handover schedule and owner responsibilities are written into the agreed scope. If you want more built later, that is a separately scoped project. There is no retainer and no ongoing fee from us once a system is handed over.' },
       { q: 'Do you also work with search funds and independent sponsors?', a: 'Yes. A search fund usually starts with the one company it has just bought, and an independent sponsor often installs during the first months after close. The pages on [AI for search funds](/ai-for-search-funds) and [AI for independent sponsors](/ai-for-independent-sponsors) explain how the work differs.' },
     ],
     related: ['ai-for-search-funds', 'ai-for-independent-sponsors', 'ai-for-home-service-companies', 'ai-implementation-partners-for-holding-companies'],
@@ -39,10 +39,10 @@ export default [
   {
     slug: 'ai-for-search-funds', kind: 'niche', nav: 'Search funds', published: D, updated: D,
     title: 'AI for Search Funds: Install AI After Close | We Keep You Spry',
-    description: 'AI for search funds after the acquisition: owner knowledge, month-end close and inbound work, installed in 30 days in accounts the company owns.',
+    description: 'AI Blueprint for search funds after acquisition: evaluate owner knowledge, month-end reporting and inbound workflows before an approved build.',
     eyebrow: 'FOR SEARCHERS AND NEW CEOS',
     h1: 'AI for search funds, installed after close',
-    answer: 'AI for search funds is putting working AI tools into the company a searcher has just bought, so the new CEO spends less time on manual reporting, the departing owner\'s know-how and inbound work. We Keep You Spry installs it in 30 days, in accounts the company owns, then trains the team and hands it over.',
+    answer: 'AI for search funds is putting working AI tools into the company a searcher has just bought, so the new CEO spends less time on manual reporting, the departing owner\'s know-how and inbound work. We Keep You Spry maps the workflows first. A separately accepted implementation can then define accounts, safe access, milestones, training and handover.',
     sections: [
       { h2: 'How big is the search fund world?', p: ['Big enough that searchers now compare notes on AI in public forums, and small enough that most acquired companies still run on the previous owner\'s habits.'], list: { items: [
         'Stanford counts more than 850 core search funds in the US and Canada since 1996, with a 58% aggregate acquisition rate and a median purchase price of $16M in 2024–25 ([Stanford GSB](https://gsb.stanford.edu/insights/search-funds-keep-offering-proven-path-ownership)).',
@@ -66,7 +66,7 @@ export default [
       { q: 'When should a searcher start the AI install?', a: 'After close, once you have access to the company\'s accounts. The Assessment takes the first weeks and the 30-day install follows, so working systems are in place inside your first 100 days. Starting earlier mostly produces plans for systems you cannot yet open.' },
       { q: 'Will our investors see what was installed?', a: 'They can. Every install ends with written manuals, an account list and recorded walkthroughs that belong to the company. You decide what to share in your board pack. Nothing we build sits in our own accounts, so nothing leaves with us at handover.' },
       { q: 'Can the installed systems handle the departing owner\'s knowledge?', a: 'They can hold it in a form your team can search: written procedures, answers to common questions and the files that explain them. The owner\'s time is the limit, so we plan those conversations early in the transition period while the owner is still available to you.' },
-      { q: 'What does it cost a search fund?', a: 'The Assessment is {assessment}, credited to the install. The 30-day install is {install}, and the 90-day engagement starts {engagement}. Software is billed to the company\'s own accounts at its own price, and every cost is agreed in writing before work begins.' },
+      { q: 'What does it cost a search fund?', a: 'The Assessment is {assessment}, eligible for credit toward Transformation under the agreement. The 30-day install is {install}, and the 90-day engagement starts {engagement}. Software is billed to the company\'s own accounts at its own price, and every cost is agreed in writing before work begins.' },
     ],
     related: ['ai-for-holding-companies', 'ai-for-independent-sponsors', 'ai-implementation-roadmap', 'ai-implementation-partners-for-holding-companies'],
     formHeading: 'Tell us about the company you bought.',
@@ -74,10 +74,10 @@ export default [
   {
     slug: 'ai-for-independent-sponsors', kind: 'niche', nav: 'Independent sponsors', published: D, updated: D,
     title: 'AI Implementation for Independent Sponsors | We Keep You Spry',
-    description: 'An AI install for each deal an independent sponsor closes: written into the 100-day plan, finished in 30 days, owned by the company. Fixed prices.',
+    description: 'AI Blueprint and separately scoped implementation for an independent sponsor: post-close priorities, control boundaries and a realistic handover plan.',
     eyebrow: 'FOR INDEPENDENT SPONSORS',
     h1: 'AI implementation for independent sponsors',
-    answer: 'AI implementation for an independent sponsor is a scoped install of AI tools in each company the sponsor closes on, written into the 100-day plan and finished without adding staff. We Keep You Spry does the install in 30 days, in the company\'s own accounts, and hands it over so nothing depends on us afterwards.',
+    answer: 'AI implementation for an independent sponsor is a scoped install of AI tools in each company the sponsor closes on, written into the 100-day plan and finished without adding staff. We Keep You Spry starts with a bounded Blueprint; any installation requires written scope, company-owned accounts, an approved schedule and handover criteria.',
     sections: [
       { h2: 'Why is AI different for an independent sponsor?', p: ['Because there is no standing operations team to carry it: each deal needs its own install, done fast and left in the company\'s hands.', 'The market is growing but uncounted. Estimates of US independent sponsors range from about 1,500 to 3,000 or more ([HIG](https://hig.com/news/a-lenders-lens-on-the-independent-sponsor-market/), [Lippes Mathias](https://www.lippes.com/insights/by-the-numbers-what-the-latest-independent-sponsor-report-reveals-about-the-market-3080)). The McGuireWoods Independent Sponsor Conference drew more than 1,600 attendees in 2025, against 270 in 2017 ([McGuireWoods](https://mcguirewoods.com/client-resources/alerts/2025/12/key-takeaways-from-mcguirewoods-2025-independent-sponsor-conference/)).'] },
       { h2: 'Where does AI fit in a 100-day plan?', p: ['As one line with a price and a finish date, after the finance basics and before the growth projects.'], list: { type: 'ol', items: [
@@ -90,7 +90,7 @@ export default [
       { h2: 'What do capital partners ask about AI?', p: ['Mostly what was installed, who owns it and what it costs to run. Every install ends with an account list, written manuals and the running cost of each tool, which answers all three.'] },
     ],
     faq: [
-      { q: 'Can the AI install be priced into the deal model?', a: 'Yes. The prices are fixed and published: {assessment} for the Assessment, credited to the install; {install} for the 30-day install; {engagement} for the 90-day engagement. Software runs on the company\'s accounts at its own price, which we list in the Assessment so it can go into the model.' },
+      { q: 'Can the AI install be priced into the deal model?', a: 'Yes. The prices are fixed and published: {assessment} for the Assessment, eligible for credit toward Transformation under the agreement; {install} for the 30-day install; {engagement} for the 90-day engagement. Software runs on the company\'s accounts at its own price, which we list in the Assessment so it can go into the model.' },
       { q: 'Who signs the agreement, the sponsor or the company?', a: 'Whichever entity will own the systems, usually the company. The accounts, data and deliverables belong to that entity under the agreement. The sponsor can start the Assessment before close and assign it once the deal is done, if the paperwork allows.' },
       { q: 'What if the deal does not close?', a: 'Then nothing is built. We only start the install once you have the company\'s accounts. An Assessment done before close covers the mapping and the plan; whether its fee carries over to a different company is agreed in writing at the start.' },
       { q: 'Do you work with the management team or only the sponsor?', a: 'With both. The sponsor sets the scope; the management team and the people who do the work each day are who we build for and train. Handover is to the management team, because they run the systems after we leave.' },
@@ -101,10 +101,10 @@ export default [
   {
     slug: 'ai-for-home-service-companies', kind: 'niche', nav: 'Home-service companies', published: D, updated: D,
     title: 'AI for Home-Service Companies and HVAC Roll-Ups | We Keep You Spry',
-    description: 'AI installed across HVAC, plumbing and electrical companies: calls, estimate follow-up, renewals and add-on back offices, in 30 days per company.',
+    description: 'AI Blueprint for home-service companies: review call handling, estimates, renewals and back-office workflows before considering a scoped installation.',
     eyebrow: 'FOR HVAC, PLUMBING AND ELECTRICAL PLATFORMS',
     h1: 'AI for home-service companies and roll-ups',
-    answer: 'AI for home-service companies is software that answers and books calls, chases unsold estimates, renews memberships and handles back-office work in HVAC, plumbing and electrical businesses. We Keep You Spry installs it in 30 days per company, using the field-service tools you already run, and trains each team to keep it going.',
+    answer: 'AI for home-service companies is software that answers and books calls, chases unsold estimates, renews memberships and handles back-office work in HVAC, plumbing and electrical businesses. We Keep You Spry first compares suitable tools and safeguards. Any company implementation needs authorized integrations, supported scope and written milestones.',
     sections: [
       { h2: 'Why do home-service platforms need the same AI in every company?', p: ['Because they buy many small companies, and each one arrives with its own phones, spreadsheets and habits.', 'Add-ons are four times more common than standalone platform deals in HVAC ([Carta](https://carta.com/data/pe-home-services-add-ons/)). PrivSource tracked 78 US HVAC and mechanical deals in 2025, against 105 at the 2022 peak ([PrivSource](https://www.privsource.com/acquisitions/activity/add-on/hvac-mechanical/2025)), and 2025 was the second-highest year on record for residential services M&A ([Capstone Partners](https://capstonepartners.com/insights/report-residential-services-ma-update)). More than 80% of the 100,000-plus potential HVAC targets are still founder-led ([Houlihan Lokey](https://hl.com/media/lurah1x1/pe_hub-casey-schwartz.pdf), [West Monroe](https://www.westmonroe.com/insights/private-equity-investment-in-residential-services)).'] },
       { h2: 'Which workflows come first?', p: ['The phones, because a missed call is a missed job, then the follow-up work nobody has time for.'], table: { head: ['Workflow', 'Evidence', 'What we install'], rows: [
@@ -119,7 +119,7 @@ export default [
     faq: [
       { q: 'How long does an install take per company?', a: '30 days for the scoped install, after a short Assessment. The first company takes the longest because it sets the playbook. Each later add-on is quoted from that playbook before work starts, so the platform knows the price and the date before the deal closes.' },
       { q: 'Will the AI book jobs straight onto our board?', a: 'It can, if your field-service software allows it and you want it to. Many platforms start with the AI taking details and a human confirming the booking. We set the rule you choose, test it on real call types, and write it into the CSR manual.' },
-      { q: 'What does it cost for a home-service platform?', a: 'The Assessment is {assessment}, credited to the install. A 30-day install is {install}, and the 90-day engagement starts {engagement}. Voice and software tools are billed to your accounts at their own prices, which we list in the Assessment before you decide.' },
+      { q: 'What does it cost for a home-service platform?', a: 'The Assessment is {assessment}, eligible for credit toward Transformation under the agreement. A 30-day install is {install}, and the 90-day engagement starts {engagement}. Voice and software tools are billed to your accounts at their own prices, which we list in the Assessment before you decide.' },
       { q: 'Do technicians have to change how they work?', a: 'As little as possible. Most of the work sits with the office: calls, follow-ups, renewals and invoices. Where a technician step changes, such as notes after a job, we train it on the tools they already carry and keep it short enough to do in the truck.' },
     ],
     related: ['ai-for-holding-companies', 'ai-for-independent-sponsors', '30-day-ai-implementation', 'should-a-small-business-use-an-ai-receptionist', 'what-should-an-ai-install-leave-running-at-a-home-service-company'],
@@ -131,7 +131,7 @@ export default [
     description: 'AI installed in an independent insurance agency: carrier re-keying, policy comparison, renewals and the service desk, with a written AI-use policy.',
     eyebrow: 'FOR INDEPENDENT INSURANCE AGENCIES',
     h1: 'AI implementation for independent insurance agencies',
-    answer: 'AI implementation for an insurance agency is setting up AI tools so producers and account managers spend less time re-keying, comparing policies and answering routine service requests. We Keep You Spry installs it in 30 days alongside your agency management system, trains the team, and writes a plain AI-use policy with you.',
+    answer: 'AI implementation for an insurance agency is setting up AI tools so producers and account managers spend less time re-keying, comparing policies and answering routine service requests. We Keep You Spry starts with an advisory Blueprint of approved workflow options and relevant controls; any agency-system work requires separate authorization and implementation terms.',
     sections: [
       { h2: 'How many agencies use AI today?', p: ['Nearly half say they use it; fewer than one in ten use it well.'], list: { items: [
         'Agencies using AI rose from 15% in 2024 to 46% in 2026; the average agency has 9.9 staff ([Insurance Business](https://www.insurancebusinessmag.com/us/news/technology/independent-agency-revenue-rose-at-three-in-four-firms-as-ai-adoption-tripled-big-i-study-finds-590958.aspx)).',
@@ -150,7 +150,7 @@ export default [
       { h2: 'What about client data and E&O?', p: ['Agencies hold client financial data, so the rules on it shape what we build. The Gramm-Leach-Bliley Act privacy and safeguards provisions apply to agents ([Big "I"](https://www.independentagent.com/resource/privacy-provisions-of-the-gramm-leach-bliley-act-their-impact-on-independent-agents/)), and many states adopted the NAIC Insurance Data Security Model Law, which covers oversight of third-party service providers ([NAIC](https://content.naic.org/sites/default/files/naic_archive/topics_consumer_data_security.pdf)).', 'We write down which tool sees which data, keep coverage advice with your licensed staff, and draft an AI-use policy for your own counsel and carrier to review. We do not give legal advice.'] },
     ],
     faq: [
-      { q: 'How much does AI implementation cost for an insurance agency?', a: 'The Assessment is {assessment}, credited to the install. The 30-day install is {install}, and the 90-day engagement starts {engagement}. Any software, including AI add-ons from your management system vendor, is billed to the agency at its own price and listed in the Assessment.' },
+      { q: 'How much does AI implementation cost for an insurance agency?', a: 'The Assessment is {assessment}, eligible for credit toward Transformation under the agreement. The 30-day install is {install}, and the 90-day engagement starts {engagement}. Any software, including AI add-ons from your management system vendor, is billed to the agency at its own price and listed in the Assessment.' },
       { q: 'Will AI give coverage advice to our clients?', a: 'Not in anything we build. Coverage advice stays with your licensed staff. AI drafts comparisons, summaries and service replies for a person at the agency to check and send. That line is written into the AI-use policy we draft with you, so the whole team knows it.' },
       { q: 'Does the install work with Applied, Vertafore or EZLynx?', a: 'We work with the system you already have and start with its own AI features where they fit. Where it cannot reach a carrier portal or a spreadsheet, we connect what we can and write down what still needs a person. The Assessment tells you which before you pay for the install.' },
       { q: 'How big does an agency need to be?', a: 'There is no minimum, but the install pays back fastest where several people do the same service work every day. An agency with a full service desk and a renewal book usually has enough repeated work to fill a 30-day install. A two-person office may need only the Assessment.' },
@@ -164,7 +164,7 @@ export default [
     description: 'AI installed in a licensed bail bond agency: night calls, court-date reminders, indemnitor paperwork and collections, set up around your state\'s rules.',
     eyebrow: 'FOR LICENSED BAIL BOND AGENCIES',
     h1: 'AI for bail bond agencies',
-    answer: 'AI for a bail bond agency is a set of tools that answers the 2 a.m. call, takes intake details, sends court-date reminders, prepares indemnitor paperwork and tracks payments and forfeitures. We Keep You Spry installs it in 30 days in a licensed agency\'s own accounts, alongside its bail software, and trains the office to run it.',
+    answer: 'AI for a bail bond agency is a set of tools that answers the 2 a.m. call, takes intake details, sends court-date reminders, prepares indemnitor paperwork and tracks payments and forfeitures. We Keep You Spry first evaluates the options and legal/approval boundaries. Sensitive agency integrations, notices and deployments require an independently accepted scope and human controls.',
     sections: [
       { h2: 'Which bail workflows come first?', p: ['The ones that cost money when they slip: missed calls and missed court dates.'], table: { head: ['Workflow', 'What it costs today', 'Source'], rows: [
         ['24/7 calls and intake', 'A live answering service runs about $1,500 to $2,940 or more a month per 100 calls (vendor table)', '[My AI Front Desk](https://www.myaifrontdesk.com/other-industries/bail-bonds-agency)'],
@@ -184,7 +184,7 @@ export default [
     faq: [
       { q: 'Can AI answer bail calls at night?', a: 'Yes. An AI line can answer, take the defendant\'s name, booking details and the caller\'s contact information, and pass the call to the agent on duty when it needs a person. We set the hand-off rules with you, test them on real call types, and record them in the office manual.' },
       { q: 'Will automated reminders contact defendants and families?', a: 'Only people who agreed to receive them, in the way your counsel approves. Court-date reminders go to the defendant and indemnitors on the bond. We do not build anything that reaches out to arrestees or families who have not contacted you, because several states ban that kind of solicitation.' },
-      { q: 'What does it cost for a bail bond agency?', a: 'The Assessment is {assessment}, credited to the install. The 30-day install is {install}, and the 90-day engagement starts {engagement}. Phone, texting and bail software are billed to your agency at their own prices, which we list in the Assessment before you decide.' },
+      { q: 'What does it cost for a bail bond agency?', a: 'The Assessment is {assessment}, eligible for credit toward Transformation under the agreement. The 30-day install is {install}, and the 90-day engagement starts {engagement}. Phone, texting and bail software are billed to your agency at their own prices, which we list in the Assessment before you decide.' },
       { q: 'Does it work with our current bail software?', a: 'We start from the software you already use and connect to it where it allows. Where it has no way in, we set up the AI work beside it and write down what still has to be entered by hand. The Assessment tells you which before you pay for the install.' },
     ],
     related: ['ai-for-insurance-agencies', 'ai-assessment', 'is-an-ai-automation-agency-worth-it', 'ai-implementation-partners-for-bail-bond-agencies'],
@@ -193,10 +193,10 @@ export default [
   {
     slug: 'ai-for-property-management', kind: 'niche', nav: 'Property management', published: D, updated: D,
     title: 'AI for Property Management: Wire Up the Tools You Pay For | We Keep You Spry',
-    description: 'AI for property managers without another vendor: we connect the leasing, maintenance and reporting tools you already pay for, in 30 days.',
+    description: 'AI Blueprint for property managers: evaluate existing leasing, maintenance and reporting software before paying for a new integration.',
     eyebrow: 'FOR PROPERTY MANAGEMENT FIRMS',
     h1: 'AI for property management, using the tools you already pay for',
-    answer: 'AI for property management is software that handles maintenance requests, leasing questions, rent follow-up and owner reports. Most firms already pay for some of it inside their property software. We Keep You Spry wires up the tools you already have, connects them to each other, and trains your staff in 30 days, instead of selling you another vendor.',
+    answer: 'AI for property management is software that handles maintenance requests, leasing questions, rent follow-up and owner reports. Most firms already pay for some of it inside their property software. We Keep You Spry first evaluates those existing tools and integration limits. An approved implementation would have a written scope, access controls, training and handover schedule.',
     sections: [
       { h2: 'Why wire up existing tools instead of buying another?', p: ['Because most firms already own more AI than they use. AppFolio sells AI agents to its 22,096 property-manager customers ([AppFolio](https://www.appfolio.com/newsroom/appfolio-ai-agents), [Nasdaq](https://www.nasdaq.com/press-release/appfolio-inc-announces-fourth-quarter-and-fiscal-year-2025-financial-results-2026-01)), and EliseAI raised $350M at a $4B valuation in September 2026 ([Fortune](https://fortune.com/2026/09/29/elise-ai-4-billion-valuation-funding-round-housing-unicorn-andreessen-bessemer/)). The gap is rarely another product. It is setup, connections between tools, and staff who trust them.'] },
       { h2: 'Which property management workflows come first?', p: ['Maintenance, because it is what owners and residents judge you on.'], table: { head: ['Workflow', 'What the data says', 'Source'], rows: [
@@ -211,7 +211,7 @@ export default [
     faq: [
       { q: 'Do we have to switch property management software?', a: 'No. We start from the software you run, such as AppFolio, Buildium or Yardi, and turn on and connect what it already offers before adding anything. If a gap needs a separate tool, the Assessment names it, its price and what it would replace, so you decide before anything is bought.' },
       { q: 'Can AI answer residents\' maintenance requests?', a: 'It can take the request, ask the right follow-up questions, sort urgent from routine and put a work order in front of your team. Emergencies still go to a person. We set those rules with you, test them on real requests, and write them into the maintenance manual.' },
-      { q: 'What does it cost a property management firm?', a: 'The Assessment is {assessment}, credited to the install. The 30-day install is {install}, and the 90-day engagement starts {engagement}. Software stays billed to your firm at its own price; we list every tool and its cost in the Assessment before you decide.' },
+      { q: 'What does it cost a property management firm?', a: 'The Assessment is {assessment}, eligible for credit toward Transformation under the agreement. The 30-day install is {install}, and the 90-day engagement starts {engagement}. Software stays billed to your firm at its own price; we list every tool and its cost in the Assessment before you decide.' },
       { q: 'Will AI make screening or rent decisions?', a: 'Not in anything we build. Screening, approvals and pricing stay with your staff. AI can gather documents, answer questions about the process and draft messages for a person to send. Resident-facing steps are written out for your counsel to review before they go live.' },
     ],
     related: ['ai-implementation-roadmap', 'is-an-ai-automation-agency-worth-it', '30-day-ai-implementation', 'ai-implementation-partners-for-property-management', 'should-a-small-business-use-an-ai-receptionist', 'who-owns-the-ai-systems-after-a-consultant-leaves'],

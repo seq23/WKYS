@@ -4,19 +4,27 @@
 // llms.txt are rendered here from site/data.mjs, so every page states the same name and prices.
 import { mkdir, cp, rm, readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import {acceptedQuestions} from './p2-publication.mjs';
 import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
-import { head, header, footer, homeOffers, inquiry, landing, visibleFaq, jsonld, abs } from '../site/render.mjs';
+import { head, header, footer, homeOffers, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, abs } from '../site/render.mjs';
 import { LANDING } from '../site/pages/index.mjs';
+import { scopeCards, buyerCards } from '../site/paths.mjs';
+import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody} from '../site/sample-preview.mjs';
 
 await rm('public', { recursive: true, force: true });
 await mkdir('public');
 
+const accepted = await acceptedQuestions();
 const foot = footer(LANDING);
+const acceptedLibrary = accepted.length ? `<section class="growth-panel" aria-labelledby="acquisition-library-title"><h2 id="acquisition-library-title">Practical AI worksheets</h2><ul>${accepted.map(p=>`<li><a href="/questions/${p.slug}/">${esc(p.title)}</a></li>`).join('')}</ul></section>` : ''; 
 const fill = (html, hasForm) => html
   .replace('<!--@header-->', header({ hasForm }))
   .replace('<!--@footer-->', foot)
   .replace('<!--@offers-->', homeOffers())
   .replace('<!--@inquiry-->', inquiry())
+  .replace('<!--@scope-cards-->', scopeCards())
+  .replace('<!--@buyer-cards-->', buyerCards())
+  .replace('<!--@resources-library-->', resourcesLibrary(LANDING)+acceptedLibrary)
   .replace(/<!--@price:(assessment|install|engagement)-->/g, (_, id) => OFFERS.find(o => o.id === id).display);
 
 const sitemap = [];
@@ -25,6 +33,8 @@ for (const page of PAGES) {
   if (!/<head><!--@head--><\/head>/.test(src)) throw Error(`${page.file}: missing <head><!--@head--></head>`);
   const hasForm = src.includes('<!--@inquiry-->');
   let html = fill(src, hasForm);
+  if (page.file === 'index.html') html=html.replace('</main>', sampleHomeSpotlight()+'</main>');
+  if (page.file === 'ai-opportunity-assessment.html') html=html.replace('</main>', sampleHomeSpotlight()+'</main>');
   const leftover = html.replace('<!--@head-->', '').match(/<!--@[a-z:]+-->/);
   if (leftover) throw Error(`${page.file}: unknown marker ${leftover[0]}`);
   const faq = visibleFaq(html);
@@ -43,22 +53,31 @@ for (const page of LANDING) {
   sitemap.push({ loc: abs(path), lastmod: page.updated });
 }
 
+// Public P1.8 previews are curated from local, fictional fixture data at BUILD time.
+// Never expose complete sample exports, private reports or any fixture directory.
+const publicSamples=new Map();
+for(const c of sampleCases){
+ const data=JSON.parse(await readFile(`site/sample-fixtures/${c.id}/blueprint.json`,'utf8'));
+ if(data.format!=='structured'||!data.sections||!data.financial_model||!data.report_sha256)throw Error(`Synthetic sample ${c.id} lacks verified structured data`);
+ publicSamples.set(c.id,data);
+}
+const samplePages=[{path:'/sample-blueprint',body:sampleIndexBody(publicSamples),title:'Preview All 19 SPRY AI Blueprint Sections | We Keep You Spry',description:'A short fictional preview of every section of the $1,500 SPRY AI Blueprint, its human approval gate and Bring Your Own AI handoff.'},...sampleCases.map(c=>({path:'/sample-blueprint-'+c.id,body:sampleDetailBody(c,publicSamples.get(c.id)),title:`${c.title} · 19-Section Blueprint Preview | We Keep You Spry`,description:`Short fictional section-by-section $1,500 AI Blueprint preview for ${c.title.toLowerCase()}; no complete public report.`}))];
+for(const page of samplePages){
+ const metadata={...page,clarity:false,jsonld:jsonld({path:page.path,title:page.title,description:page.description,crumb:'Blueprint preview',speakable:true})};
+ await writeFile(`public/${page.path.slice(1)}.html`,`<!doctype html><html lang="en"><head>${head(metadata)}</head><body>${header({hasForm:false})}${page.body}${foot}</body></html>`);
+ sitemap.push({loc:abs(page.path),lastmod:'2026-12-01'});
+}
+
 // Copied as they are. client.html and founder.html are the signed-in apps: never re-rendered.
 const indexNowKey = (await readdir('.')).filter(f => /^[a-f0-9]{32}\.txt$/.test(f));
 if (indexNowKey.length !== 1) throw Error(`expected one IndexNow key file at the root, found ${indexNowKey.length}`);
-for (const file of ['client.html', 'founder.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
+for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-start.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
 
 // Search loop question pages (questions/<slug>/index.html), when the engine has written any.
-if (existsSync('questions')) {
-  await cp('questions', 'public/questions', { recursive: true });
-  for (const slug of (await readdir('questions')).sort()) {
-    const file = `questions/${slug}/index.html`;
-    if (!existsSync(file) || !(await stat(file)).isFile()) continue;
-    const html = await readFile(file, 'utf8');
-    if (/<meta name="robots" content="[^"]*noindex/.test(html)) continue;
-    const modified = html.match(/"dateModified":"(\d{4}-\d{2}-\d{2})/);
-    sitemap.push({ loc: `${SITE.url}/questions/${slug}/`, lastmod: modified?.[1] });
-  }
+for (const page of accepted) {
+  await mkdir(`public/questions/${page.slug}`,{recursive:true});
+  await writeFile(`public/questions/${page.slug}/index.html`,page.html);
+  if (!/<meta name="robots" content="[^"]*noindex/.test(page.html)) sitemap.push({loc:`${SITE.url}/questions/${page.slug}/`,lastmod:page.modified});
 }
 
 await writeFile('public/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap.map(u => `<url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`);
@@ -66,7 +85,7 @@ await writeFile('public/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<
 const group = kind => LANDING.filter(p => p.kind === kind).map(p => `- [${p.h1}](${abs('/' + p.slug)}): ${p.description}`).join('\n');
 await writeFile('public/llms.txt', `# ${SITE.name}
 
-> ${SITE.name} (${SITE.short}) installs AI across a business in 30 days, trains the team to run it and hands every system over, so the owner keeps the accounts, data and deliverables. Fixed prices in US dollars: ${OFFERS.map(o => `${o.name} ${o.display}`).join('; ')}. The Assessment fee is credited to the install. No sales, audience growth or revenue guarantees.
+> ${SITE.name} (${SITE.short}) leads with build-and-handover value and features the standalone $1,500 AI Blueprint as its hero offer: a professional implementation plan for self-service use. Customers can inquire directly about an eligible $10,000 Transformation, which builds, tests, trains and hands over the agreed system, targeting 30 days with signed dependencies. Partnership starts at $25,000 and is custom-scoped. Neither build path requires buying a Blueprint first. ${OFFERS.map(o => `${o.name} ${o.display}`).join('; ')}. Transformation requires separate eligibility and a written scope; Partnership is custom-scoped from $25,000. Eligible verified Blueprint payments may be credited toward Transformation only under the agreement. No live systems audit, automatically generated custom quote, app build under a Blueprint, or outcome guarantee.
 
 Contact: send an inquiry with the form at ${SITE.url}/#inquire (email ${SITE.email}).
 
@@ -80,13 +99,25 @@ ${group('niche')}
 ## Questions
 ${group('question')}
 
+## Practical AI worksheets
+${accepted.map(p=>`- [${p.title}](${abs('/questions/'+p.slug+'/')}): ${p.description}`).join('\n')}
+
 ## Comparisons
 ${group('comparison')}
 
 ## Site
 - [Home](${SITE.url}/)
+- [Choose a scope or responsibility](${abs('/solutions')})
+- [Free AI Discovery Center](${abs('/free-ai-tools')})
+- [All articles and landing pages](${abs('/resources')})
+- [Our approach](${abs('/approach')})
+- [Who we help](${abs('/experiences')})
+- [FAQ](${abs('/faq')})
 - [Discover your starting point](${abs('/discover')})
+- [Preview all 19 Blueprint sections](${abs('/sample-blueprint')})
+- [Website terms](${abs('/terms')})
 - [Privacy notice](${abs('/privacy')})
+- [Refund & cancellation policy](${abs('/refund-policy')})
 `);
 
 console.log(`We Keep You Spry site built: ${PAGES.length} hand-written pages, ${LANDING.length} landing pages, ${sitemap.length} sitemap URLs. Internal docs and SQL excluded.`);

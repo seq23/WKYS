@@ -1,0 +1,438 @@
+import {partnershipSigningEnabled,partnershipSigning,partnershipCheckoutEnabled} from '../../../server/p4-partnership-signing.mjs';
+import {partnershipQuoteEnabled,quoteCustomerView,issuePartnershipQuote,respondPartnershipQuote,withdrawPartnershipQuote} from '../../../server/p4-partnership-quote.mjs';
+import {routeExceptions} from '../../../server/conversion-routing.mjs';
+import {measurementAdmin,customerFeedback} from '../../../server/conversion-measurement.mjs';
+import {experimentAdmin,maintainExperiment} from '../../../server/conversion-experiments.mjs';
+import {ownerDigest,recordOwnerDigest,conversionEnabled} from '../../../server/conversion-operations.mjs';
+import {sampleEngagementEnabled,cleanSampleRequest,cleanAcquisitionContext} from '../../../server/acquisition-engagement.mjs';
+import {acquisitionObservations} from '../../../server/acquisition-observations.mjs';
+import {isLocalAcceptance,checkoutLiveMode,stripeKeyReady,checkoutReady,sessionIdMatches,returnURLAllowed,acceptanceEmail,acceptanceRoute} from '../../../server/checkout-mode.mjs';
+import {directEnabled,directCustomer,directFounder,directOrderEnabled,directOrder} from '../../../server/direct-transformation.mjs';
+import {calLink} from '../../../server/cal-booking.mjs';
+import {conciergeAnalytics} from '../../../server/concierge-analytics.mjs';
+import {diagnosticReuseEnabled,prepareDiagnosticReuse,importDiagnosticReuse,revokeDiagnosticCode} from '../../../server/diagnostic-reuse.mjs';
+import {financialInputSnapshot} from '../../../server/assessment-financial.mjs';
+import {assessmentExceptions} from '../../../server/assessment-exceptions.mjs';
+import {hash} from '../../../server/commercial.mjs';
+import {normalizeBlueprintCode,TEST_BLUEPRINT_CODE,fetchBlueprintPromotion,verifiedComplimentaryBlueprintSession,blueprintPromotionEnabled} from '../../../server/blueprint-test-discount.mjs';
+import {procurementEnabled,validateProcurement,validateProcurementDecision,partnershipIntakeEnabled,partnershipObjective,partnershipReview} from '../../../server/corporate-procurement.mjs';
+import {calculateFinancialModel} from '../../../assets/assessment-financial.js';
+import {exportResponse} from '../../../server/assessment-exports.mjs';
+import {durableReview} from '../../../server/assessment-review.mjs';
+import {blueprintFounder} from '../../../server/blueprint-founder.mjs';
+import {modelProviderAdmin} from '../../../server/ai-providers.mjs';
+import {publicationResearch} from '../../../server/assessment-research.mjs';
+import {beginUpgrade,continueUpgrade,upgradeStatus,verifyImplementation,cancelUpgrade,implementationPrice,directSigning} from '../../../server/implementation-signing.mjs';
+import {signwellAdmin,customerSigning,customerSignedArchive} from '../../../server/signwell.mjs';
+import {notificationTick} from '../../../server/fulfillment.mjs';
+import {adminCommercial,publicCommercial,optin,commercialTick,config,latestAgreement,acceptAgreement} from '../../../server/commercial.mjs';
+import {tick,model} from '../../../server/automation.mjs';
+import {enqueueAssessment} from '../../../server/assessment-jobs.mjs';
+import {publicationDetails,validateIntakeSafety,assertNoSecrets} from '../../../server/assessment-qa.mjs';
+import {isFinancialField,inspectFinancialInputs,isScopedFinancialField,scopedFinancialFields,inspectScopedFinancialInputs} from '../../../assets/assessment-financial.js';
+import {stages,uuid,emailOK,HttpError,need,reply,enabled,remote,db,rest,rpc,capture,verifyStripe,boundedText,publicRate} from '../../../server/funnel.mjs';
+import {missingIntake,missingScopeSelection,allowedIntakeKeys,validScopeSelection,usesBusinessFinancialModel,modules} from '../../../assets/assessment-questions.js';
+const first=a=>Array.isArray(a)?a[0]:null;
+const q=(id)=>({id:'eq.'+id});
+const one=async(call,table,query)=>first(await rest(call,table,{...query,limit:'1'}));
+const patch=(call,table,query,body)=>rest(call,table,query,'PATCH',body);
+const post=(call,table,body)=>rest(call,table,{},'POST',body);
+const audit=(call,action,target,actor=null)=>post(call,'spry_funnel_audit',{action,target,actor});
+const text=(v,max)=>typeof v==='string'&&v.length<=max;
+export function approvedBookingURL(value){return typeof value==='string'&&/^https:\/\/(calendar\.google\.com\/calendar\/appointments\/schedules\/|calendar\.app\.google\/)[A-Za-z0-9_/?=&%-]+$/.test(value)?value:'';}
+export function checkoutSessionState(s,order,contact,expectedId=null,live=true){
+ need(s?.livemode===live&&sessionIdMatches(s?.id,live)&&(!expectedId||s.id===expectedId)&&
+  s.client_reference_id===order.id&&s.metadata?.order_id===order.id&&s.currency==='usd'&&
+  typeof s.customer_email==='string'&&s.customer_email.toLowerCase()===contact.email.toLowerCase(),
+  409,'Checkout could not be verified. Contact your concierge.');
+ if(order.kind==='assessment'&&order.blueprint_test_promotion_id){
+  need(s.metadata?.blueprint_test_promotion_id===order.blueprint_test_promotion_id&&
+   s.amount_total===0&&s.amount_subtotal===150000&&s.total_details?.amount_discount===150000&&
+   s.payment_intent===null,409,'Complimentary checkout requires reconciliation.');
+ }else{
+  need(s.amount_total===order.amount&&s.metadata?.blueprint_test_promotion_id===undefined,
+   409,'Checkout amount or discount requires reconciliation.');
+ }
+ if(s.status==='complete'&&s.payment_status==='no_payment_required'&&order.kind==='assessment'&&order.blueprint_test_promotion_id)return 'complimentary_reconcile';
+ if(s.status==='complete'&&s.payment_status==='paid'&&!order.blueprint_test_promotion_id)return 'paid_reconcile';
+ if(s.status==='complete'&&s.payment_status==='unpaid')return 'payment_pending';
+ if(s.status==='expired'&&s.payment_status==='unpaid')return 'expired_reconcile';
+ if(s.status==='open'&&s.payment_status==='unpaid')return 'open';
+ return 'unknown_reconcile';
+}
+export function verifyCheckoutSession(s,order,contact,expectedId=null,live=true){
+ const state=checkoutSessionState(s,order,contact,expectedId,live);
+ let url;try{url=new URL(s?.url);}catch{}
+ need(state==='open',409,'Checkout requires reconciliation. Contact your concierge.');
+ need(url?.origin==='https://checkout.stripe.com'&&!url.username&&!url.password,409,'Checkout could not be verified. Contact your concierge.');
+ return s;
+}
+async function stripe(env,order,contact,origin,idempotencyKey=order.id){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const live=checkoutLiveMode(env);need(live||order.kind==='assessment'&&acceptanceEmail(env,contact.email)&&origin===env.WKYS_ACCEPTANCE_ORIGIN,403,'Isolated checkout scope mismatch.');const f=new URLSearchParams({mode:'payment',customer_email:contact.email,'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(order.amount),'line_items[0][price_data][product_data][name]':order.kind==='assessment'?'SPRY AI Blueprint':order.p4_partnership_request_id?'SPRY Partnership':implementationPrice(order).label,'line_items[0][quantity]':'1',success_url:origin+'/assessment-return',cancel_url:origin+(order.kind==='implementation'?'/client':'/ai-opportunity-assessment'),client_reference_id:order.id,'metadata[order_id]':order.id});if(order.kind==='assessment'&&order.blueprint_test_promotion_id){need(blueprintPromotionEnabled(env)&&order.blueprint_test_promotion_id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID,409,'Discount requires owner review.');f.set('discounts[0][promotion_code]',order.blueprint_test_promotion_id);f.set('metadata[blueprint_test_promotion_id]',order.blueprint_test_promotion_id);}if(!live){f.set('metadata[wkys_acceptance_run]',env.WKYS_ACCEPTANCE_RUN);f.set('payment_method_types[0]','card');f.set('payment_intent_data[metadata][wkys_acceptance_run]',env.WKYS_ACCEPTANCE_RUN);f.set('payment_intent_data[metadata][order_id]',order.id);}const s=await remote('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':idempotencyKey},body:f});checkoutSessionState(s,order,contact,null,live);const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});return verifyCheckoutSession(fresh,order,contact,s.id,live);}
+export async function checkoutRecoveryHash(contact,token){
+ need(typeof token==='string'&&/^[0-9a-f]{64}$/.test(token),400,'Checkout recovery is unavailable. Enable browser storage and try again.');
+ return hash('spry-checkout-v1:'+contact.id+':'+token);
+}
+export function verifyGuestOrder(o,recoveryHash){
+ need(o?.status==='pending'&&typeof recoveryHash==='string'&&o.checkout_recovery_hash===recoveryHash,409,'This checkout cannot be resumed in this tab. Use the original tab or verify your email from the client sign-in page.');
+ return o;
+}
+async function orderFor(call,c,kind,recoveryHash,eventId=null){
+ need(kind==='assessment',409,'Implementation orders require approved scope and signing.');
+ let o=await one(call,'spry_orders',{contact_id:'eq.'+c.id,kind:'eq.'+kind,status:'in.(pending,paid)'});
+ if(o)return verifyGuestOrder(o,recoveryHash);
+ try{o=first(await post(call,'spry_orders',{contact_id:c.id,kind,amount:150000,checkout_recovery_hash:recoveryHash,...(eventId?{acquisition_event_id:eventId}:{})}));}
+ catch(e){o=await one(call,'spry_orders',{contact_id:'eq.'+c.id,kind:'eq.'+kind,status:'in.(pending,paid)'});if(!o)throw e;}
+ return verifyGuestOrder(o,recoveryHash);
+}
+async function checkout(env,call,c,kind,origin,order=null,acceptance=null,guestToken=null,discountCode=null){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const live=checkoutLiveMode(env);need(live||kind==='assessment'&&acceptanceEmail(env,c.email),403,'Isolated checkout scope mismatch.');if(kind==='assessment')need(acceptance&&(await config(call))?.checkout_terms_required===true,503,'Approved purchase agreement required.');let o=order||await orderFor(call,c,kind,await checkoutRecoveryHash(c,guestToken),env.SPRY_ACQUISITION_ATTRIBUTION_ENABLED==='true'&&uuid.test(acceptance?.body?.id||'')?acceptance.body.id:null);if(kind==='implementation'){o=await rpc(call,'spry_prepare_signed_checkout',{p_order:o.id});need(o?.id&&o.kind===kind&&o.contact_id===c.id&&(o.amount===850000||(o.amount===1000000&&env.SPRY_DIRECT_TRANSFORMATION_CHECKOUT_ENABLED==='true')||(o.p4_partnership_request_id&&o.amount>=2500000&&partnershipCheckoutEnabled(env))),409,'Verified implementation signature required.');}else{need(o.kind==='assessment'&&o.amount===150000&&o.contact_id===c.id,409,'Assessment order mismatch.');}if(acceptance)await acceptAgreement(call,o,c,acceptance.body,acceptance.actor,acceptance.proposal);const code=normalizeBlueprintCode(discountCode);need(!code||kind==='assessment'&&code===TEST_BLUEPRINT_CODE,400,'Discount code is valid only for the Blueprint.');if(code){need(!o.stripe_session,409,'A checkout already exists. Recover or resolve it before using a code.');const promoId=await fetchBlueprintPromotion(env);need(!o.blueprint_test_promotion_id||o.blueprint_test_promotion_id===promoId,409,'Discount already assigned.');await rpc(call,'spry_bind_blueprint_test_promotion',{p_order:o.id,p_promotion:promoId,p_recovery_hash:o.checkout_recovery_hash});o=await one(call,'spry_orders',q(o.id));need(o?.blueprint_test_promotion_id===promoId,409,'Discount could not be reserved.');}if(env.SPRY_AUTOMATION_ENABLED==='true')need(!await one(call,'spry_payment_exceptions',{order_id:'eq.'+o.id,event_type:'eq.checkout.rotation_paid_hold'}),409,'Payment requires reconciliation. Contact your concierge.');let s;if(o.stripe_session){s=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});const state=checkoutSessionState(s,o,c,o.stripe_session,live);
+ if(live&&state==='expired_reconcile'&&s.payment_intent===null&&kind==='assessment'&&env.SPRY_CHECKOUT_ROTATION_ENABLED==='true'&&env.SPRY_AUTOMATION_ENABLED==='true'){
+  const attempt=await rpc(call,'spry_reserve_checkout_rotation',{p_order:o.id,p_previous:s.id});
+  need(uuid.test(attempt?.attempt_id||''),409,'Checkout recovery requires reconciliation.');
+  const replacement=await stripe(env,o,c,origin,attempt.attempt_id);
+  try{need(await rpc(call,'spry_bind_checkout_rotation',{p_order:o.id,p_attempt:attempt.attempt_id,p_session:replacement.id})===true,409,'Checkout recovery requires reconciliation.');}catch(err){if(await heldCheckout(call,o.id))await expireHeldCheckout(env,o,c,replacement.id);throw err;}
+  return checkedCheckoutReply(call,env,o,c,replacement);
+ }
+ verifyCheckoutSession(s,o,c,o.stripe_session,live);}else{need(Date.now()-Date.parse(kind==='implementation'?o.signed_checkout_attempt_at:o.created_at)<23*3600000,409,'Checkout requires reconciliation. Contact your concierge.');s=await stripe(env,o,c,origin);}const bound=await patch(call,'spry_orders',{...q(o.id),status:'eq.pending',stripe_session:o.stripe_session?'eq.'+o.stripe_session:'is.null'},{stripe_session:s.id});
+ if(!bound?.length){const current=await one(call,'spry_orders',q(o.id));need(current?.status==='pending'&&current.stripe_session===s.id,409,'Checkout changed. Contact your concierge for reconciliation.');}
+ return checkedCheckoutReply(call,env,o,c,s);}
+export async function expireHeldCheckout(env,order,contact,sessionId,request=remote){
+ need(/^(sk|rk)_live_/.test(env.SPRY_STRIPE_SECRET||'')&&/^cs_live_[A-Za-z0-9]+$/.test(sessionId||''),409,'Checkout needs reconciliation.');
+ const url='https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(sessionId),headers={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};
+ const read=async()=>checkoutSessionState(await request(url,{headers}),order,contact,sessionId);
+ const state=await read();
+ need(state!=='unknown_reconcile',409,'Checkout state needs reconciliation.');
+ if(state!=='open')return state;
+ try{await request(url+'/expire',{method:'POST',headers:{...headers,'Idempotency-Key':'spry-hold-expire-'+sessionId}});}catch{/* read back even when provider response was ambiguous */}
+ const after=await read();
+ need(after!=='open'&&after!=='unknown_reconcile',502,'Checkout expiry could not be confirmed. Retry reconciliation.');
+ return after;
+}
+// Founder-only callers must enforce MFA before invoking either action. These
+// actions do not cancel a local order, release a credit or change entitlement.
+export async function implementationReconciliation(call,orderId){
+ need(uuid.test(orderId||''),400,'Invalid implementation order.');
+ const order=await one(call,'spry_orders',q(orderId));
+ need(order?.kind==='implementation',404,'Implementation order unavailable.');
+ const candidates=await rest(call,'spry_orders',{contact_id:'eq.'+order.contact_id,kind:'eq.assessment',amount:'eq.150000',select:'id,status,amount,paid_at,stripe_payment_intent',order:'id.asc',limit:'101'});
+ const linked=order.blueprint_credit_order_id||null;
+ const ids=[order.id,...candidates.slice(0,100).map(c=>c.id)];
+ const observations=await rest(call,'spry_financial_observations',{order_id:'in.('+ids.join(',')+')',select:'order_id,intent_id,collected_cents,refunded_cents,dispute_state,observed_at',limit:'101'});
+ const signature=await one(call,'spry_external_signatures',{order_id:'eq.'+order.id,select:'id,state,provider_document_id,verified_at,provider_snapshot'});
+ const cancellation=order.provider_canceled_at?await one(call,'spry_implementation_cancellations',{order_id:'eq.'+order.id}):null;
+ return {cancellation,order:{id:order.id,status:order.status,amount:order.amount,stripe_session:order.stripe_session,blueprint_credit_order_id:linked,paid_at:order.paid_at,signed_checkout_attempt_at:order.signed_checkout_attempt_at},candidates:candidates.slice(0,100),observations:observations.slice(0,100),signature:signature?{id:signature.id,state:signature.state,provider_document_id:signature.provider_document_id,verified_at:signature.verified_at,provider_status:signature.provider_snapshot?.status||null}:null,truncated:candidates.length>100||observations.length>100,credit_state:order.amount===1000000&&!linked?'not_applicable':linked?'historical_binding_present':'unbound_requires_review',live_provider_verified:false,credit_released:false};
+}
+export async function expireImplementationCheckout(env,call,body,actor,request=remote){
+ need(uuid.test(body.order_id||'')&&uuid.test(actor||'')&&body.confirm===true&&/^cs_live_[A-Za-z0-9]+$/.test(body.session_id||''),400,'Confirm the exact order and checkout session.');
+ const order=await one(call,'spry_orders',q(body.order_id));
+ need(order?.kind==='implementation'&&order.status==='pending'&&order.stripe_session===body.session_id&&!order.paid_at&&!order.stripe_payment_intent,409,'Order changed or requires payment reconciliation.');
+ const contact=await one(call,'spry_contacts',q(order.contact_id));need(contact,409,'Checkout contact unavailable.');
+ // Audit the intent before the external request. The existing expiry helper
+ // reads provider identity/state before mutation and after uncertain responses.
+ await audit(call,'implementation_checkout_expire_requested',order.id,actor);
+ const state=await expireHeldCheckout(env,order,contact,body.session_id,request);
+ await audit(call,'implementation_checkout_expire_'+state,order.id,actor);
+ return {state,order_canceled:false,credit_released:false};
+}
+// Read-only provider verification before the atomic cancellation transaction.
+// Contract disposition is explicitly attested by the founder, not inferred from Stripe.
+export async function finalizeImplementationCancellation(env,call,body,actor,request=remote){
+ need(env.SPRY_IMPLEMENTATION_CANCELLATION_ENABLED==='true',503,'Final cancellation is not enabled.');
+ need(uuid.test(body.order_id||'')&&uuid.test(body.signature_id||'')&&uuid.test(actor||'')&&body.confirm===true&&typeof body.contract_reference==='string'&&body.contract_reference.trim().length>=20&&body.contract_reference.trim().length<=500&&(body.session_id===null||/^cs_live_[A-Za-z0-9]+$/.test(body.session_id||'')),400,'Confirm exact order, signature, checkout and approved contract disposition reference.');
+ const order=await one(call,'spry_orders',q(body.order_id));
+ need(order?.kind==='implementation'&&[850000,1000000].includes(order.amount)&&['pending','canceled'].includes(order.status)&&!order.paid_at&&!order.stripe_payment_intent&&(order.stripe_session??null)===body.session_id&&Number.isSafeInteger(order.payment_event_version)&&order.payment_event_version>=0,409,'Order changed or payment requires reconciliation.');
+ const signature=await one(call,'spry_external_signatures',{order_id:'eq.'+order.id});
+ need(signature?.id===body.signature_id&&['completed','expired','canceled'].includes(signature.state)&&signature.verified_at&&!signature.signing_url,409,'Verified terminal signature evidence required.');
+ let providerState='never_attempted';
+ if(order.stripe_session){
+  need(order.signed_checkout_attempt_at&&/^(sk|rk)_live_/.test(env.SPRY_STRIPE_SECRET||''),409,'Checkout requires reconciliation.');
+  const contact=await one(call,'spry_contacts',q(order.contact_id));need(contact,409,'Checkout contact unavailable.');
+  const session=await request('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(order.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+  need(checkoutSessionState(session,order,contact,order.stripe_session)==='expired_reconcile'&&session.payment_intent===null,409,'Exact checkout must be expired, unpaid and have no PaymentIntent.');
+  providerState='expired_unpaid_no_intent';
+ }else need(!order.signed_checkout_attempt_at,409,'Unbound checkout attempt requires manual provider reconciliation.');
+ const result=await rpc(call,'spry_finalize_implementation_cancellation',{p_order:order.id,p_actor:actor,p_signature:signature.id,p_signature_state:signature.state,p_session:body.session_id,p_event_version:order.payment_event_version,p_reference:body.contract_reference.trim(),p_provider_state:providerState});
+ need(result?.state==='canceled'&&result.order_canceled===true&&result.credit_released===false,409,'Cancellation requires reconciliation.');
+ return result;
+}
+async function heldCheckout(call,orderId){return one(call,'spry_payment_exceptions',{order_id:'eq.'+orderId,event_type:'eq.checkout.rotation_paid_hold'});}
+async function expireKnownHeldCheckout(call,env,orderId,paidSession){
+ const order=await one(call,'spry_orders',q(orderId));
+ if(!order?.stripe_session||order.stripe_session===paidSession)return;
+ const contact=await one(call,'spry_contacts',q(order.contact_id));
+ need(contact,409,'Checkout contact unavailable.');
+ await expireHeldCheckout(env,order,contact,order.stripe_session);
+}
+async function checkedCheckoutReply(call,env,order,contact,session){
+ const current=await one(call,'spry_orders',q(order.id));
+ need(current?.status==='pending'&&current.stripe_session===session.id&&(order.kind!=='assessment'||current.checkout_recovery_hash===order.checkout_recovery_hash),409,'Checkout changed. Sign in if you already paid, or contact SPRY.');
+ if(await heldCheckout(call,order.id)){if(checkoutLiveMode(env))await expireHeldCheckout(env,order,contact,session.id);throw new HttpError(409,'Payment requires reconciliation. Contact SPRY.');}
+ return reply({url:session.url});
+}
+export async function pendingGuestCheckout(call,email){
+ const contact=await one(call,'spry_contacts',{email:'eq.'+email,select:'id,stage,email'});
+ if(!contact||contact.email!==email||contact.stage==='closed')return null;
+ const order=await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.pending',select:'id,contact_id,kind,status,amount,checkout_recovery_hash'});
+ return order?.amount===150000?{contact,order}:null;
+}
+export async function rebindGuestCheckout(call,user,token){
+ need(user?.email_confirmed_at&&user.is_anonymous!==true&&emailOK(user.email),403,'Verify your email before recovering checkout.');
+ const found=await pendingGuestCheckout(call,user.email.trim().toLowerCase());
+ need(found,404,'No pending Blueprint checkout to recover.');
+ const {contact,order}=found;
+ const next=await checkoutRecoveryHash(contact,token);
+ const changed=await patch(call,'spry_orders',{...q(order.id),contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.pending',checkout_recovery_hash:order.checkout_recovery_hash?'eq.'+order.checkout_recovery_hash:'is.null'},{checkout_recovery_hash:next});
+ need(changed?.length===1,409,'Checkout changed. Sign in again or contact SPRY.');
+ return {ok:true};
+}
+// Account recovery may create an Auth identity for an eligible paid customer or an existing pending Blueprint order. No workspace access follows from a pending order.
+
+// Supabase still verifies mailbox ownership; claim and workspace authorization remain separate.
+export async function paidRecoveryEligible(call,email){
+ const contact=await one(call,'spry_contacts',{email:'eq.'+email,select:'id,client_id,stage'});
+ if(!contact?.client_id||contact.stage==='closed')return false;
+ const order=await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'in.(paid,comped)',select:'id'});
+ if(!order)return false;
+ const client=await one(call,'spry_clients',{...q(contact.client_id),select:'id,service_tier'});
+ return !!client&&client.service_tier!=='suspended';
+}
+async function invite(env,call,c,force=false){
+ if(!c?.client_id)return 'ineligible';
+ if(force&&c.invite_status==='sending'&&Date.now()-Date.parse(c.invite_updated_at)>300000){await patch(call,'spry_contacts',{...q(c.id),invite_status:'eq.sending',invite_updated_at:'eq.'+c.invite_updated_at},{invite_status:'needs_review',invite_updated_at:new Date().toISOString()});return 'needs_review';}
+ const eligible='eq.not_sent';
+ if(env.SPRY_COMMERCIAL_ENABLED==='true'&&await one(call,'spry_invitation_access_evidence',{contact_id:'eq.'+c.id}))return 'already_activated';
+ if(c.invite_status==='needs_review')return 'needs_review';
+ if(!await one(call,'spry_orders',{contact_id:'eq.'+c.id,kind:'eq.assessment',status:'in.(paid,comped)'}))return 'ineligible';
+ const workspace=await one(call,'spry_clients',q(c.client_id));if(!workspace||workspace.service_tier==='suspended'||c.stage==='closed')return 'ineligible';
+ const redirect=env.SPRY_CLIENT_RETURN_URL; if(!returnURLAllowed(env,redirect)||!env.SPRY_FUNNEL_SERVICE_KEY||!acceptanceEmail(env,c.email))return 'not_configured';
+ const claimed=await patch(call,'spry_contacts',{id:'eq.'+c.id,invite_status:eligible},{invite_status:'sending',invite_updated_at:new Date().toISOString()});
+ if(!claimed?.length)return 'not_claimed';
+ const base=env.SPRY_SUPABASE_URL.replace(/\/$/,'');const key=env.SPRY_FUNNEL_SERVICE_KEY;
+ let status='sent';try{await remote(base+'/auth/v1/invite?'+new URLSearchParams({redirect_to:redirect}),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({email:c.email})});}catch{status='needs_review';}
+ await patch(call,'spry_contacts',{...q(c.id),invite_status:'eq.sending',invite_updated_at:'eq.'+claimed[0].invite_updated_at},{invite_status:status,invite_updated_at:new Date().toISOString()});return status;
+}
+async function account(env,request,call){const h=request.headers.get('Authorization')||'';need(/^Bearer [A-Za-z0-9._-]+$/.test(h),401,'Sign in required.');const token=h.slice(7);const userCall=db(env,token);let user;try{user=await userCall('/auth/v1/user')}catch{throw new HttpError(401,'Sign in again.');}need(user?.id,401,'Sign in again.');need(acceptanceEmail(env,user.email),403,'Isolated account scope mismatch.');const founder=!!await one(userCall,'spry_founders',{user_id:'eq.'+user.id});return {user,founder,userCall};}
+async function workspace(call,userCall,user,id){need(uuid.test(id||''),400,'Invalid workspace.');const membership=await one(userCall,'spry_memberships',{client_id:'eq.'+id,user_id:'eq.'+user.id});need(membership,404,'Workspace unavailable.');const c=await one(userCall,'spry_clients',q(id));need(c&&c.service_tier!=='suspended',404,'Workspace unavailable.');return c;}
+async function assessment(call,id){const a=await one(call,'spry_assessments',{client_id:'eq.'+id});need(a,404,'No assessment assigned.');return a;}
+// A signed paid event is necessary but a fresh Checkout Session must also match the
+// $1,500 transaction before the atomic assessment activation RPC runs. The success URL
+// itself never grants access. Implementation reconciliation is left on its existing path.
+export function paidBlueprintEvidence(s,event,live,run=null){
+ const email=event?.customer_details?.email;
+ need(s?.livemode===live&&sessionIdMatches(s?.id,live)&&s.id===event.id&&s.mode==='payment'&&s.status==='complete'&&s.payment_status==='paid'&&s.currency==='usd'&&s.amount_total===150000&&event.amount_total===150000&&s.client_reference_id===event.client_reference_id&&s.metadata?.order_id===event.metadata?.order_id&&s.payment_intent===event.payment_intent&&emailOK(email)&&typeof s.customer_details?.email==='string'&&s.customer_details.email.toLowerCase()===email.toLowerCase()&&(live||run&&event.metadata?.wkys_acceptance_run===run&&s.metadata?.wkys_acceptance_run===run),409,'Verified Blueprint payment evidence does not match.');
+ return true;
+}
+export function paidPartnershipEvidence(fresh,event,o,c){
+ need(o?.p4_partnership_request_id&&o.amount>=2500000&&o.stripe_session===event.id&&checkoutSessionState(fresh,o,c,event.id,true)==='paid_reconcile'&&fresh.mode==='payment'&&event.mode==='payment'&&event.amount_total===o.amount&&event.client_reference_id===o.id&&event.metadata?.order_id===o.id&&fresh.payment_intent===event.payment_intent&&/^pi_[A-Za-z0-9]+$/.test(fresh.payment_intent||'')&&emailOK(fresh.customer_details?.email)&&fresh.customer_details.email.toLowerCase()===c.email.toLowerCase()&&event.customer_details?.email?.toLowerCase()===c.email.toLowerCase(),409,'Partnership payment evidence mismatch.');return true;
+}
+async function paymentWebhook(env,call,raw,signature){
+ const e=await verifyStripe(raw,signature,env.SPRY_STRIPE_WEBHOOK_SECRET),live=checkoutLiveMode(env);
+ if(e.livemode!==live){if(!live||env.SPRY_CHECKOUT_ENABLED==='true')throw new HttpError(400,live?'Live payment events only.':'Test payment events only.');return reply({ok:true});}
+ need(stripeKeyReady(env),503,'Payment processing disabled.');
+ const s=e.data?.object;
+ if(live&&(s?.livemode===false||/^cs_test_/.test(s?.id||'')))throw new HttpError(400,'Live payment objects only.');
+ if(!live){
+  need(s?.livemode===false,400,'Test payment objects only.');
+  // A Stripe CLI listener can forward unrelated test-account activity. Never associate
+  // another checkout with this isolated run or process refunds/upgrades in this harness.
+  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)||s.metadata?.wkys_acceptance_run!==env.WKYS_ACCEPTANCE_RUN)return reply({ok:true});
+ }
+ if(['charge.refunded','charge.dispute.created','charge.dispute.closed','checkout.session.expired','checkout.session.async_payment_failed'].includes(e.type)){
+  need(typeof e.id==='string'&&/^evt_[A-Za-z0-9]+$/.test(e.id)&&typeof s?.id==='string',400,'Invalid event.');await rpc(call,'spry_record_payment_exception',{p_event:e.id,p_type:e.type,p_object:s.id,p_intent:typeof s.payment_intent==='string'?s.payment_intent:null,p_order:uuid.test(s.metadata?.order_id||'')?s.metadata.order_id:null});return reply({ok:true});
+ }
+ if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type))return reply({ok:true});
+ if(e.type==='checkout.session.completed'&&s?.amount_total===0&&s?.payment_status==='no_payment_required'){
+  need(uuid.test(s.metadata?.order_id||'')&&s.client_reference_id===s.metadata.order_id&&sessionIdMatches(s.id,live)&&/^evt_[A-Za-z0-9]+$/.test(e.id||''),400,'Invalid complimentary Checkout.');
+  const order=await one(call,'spry_orders',q(s.metadata.order_id));
+  const contact=order?await one(call,'spry_contacts',q(order.contact_id)):null;
+  const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+  verifiedComplimentaryBlueprintSession(fresh,order,contact,live);
+  need(fresh.id===s.id&&fresh.metadata?.blueprint_test_promotion_id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID&&order.blueprint_test_promotion_id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID&&blueprintPromotionEnabled(env),409,'Complimentary redemption requires reconciliation.');
+  const outcome=await rpc(call,'spry_apply_blueprint_test_promotion',{p_order:order.id,p_session:s.id,p_email:contact.email,p_promotion:order.blueprint_test_promotion_id,p_event:e.id});
+  need(outcome?.state==='applied'&&uuid.test(outcome.workspace||''),409,'Complimentary redemption requires reconciliation.');
+  const current=await one(call,'spry_contacts',{client_id:'eq.'+outcome.workspace});if(current)await invite(env,call,current);
+  return reply({ok:true});
+ }
+ if(e.type==='checkout.session.completed'&&s?.payment_status==='unpaid')return reply({ok:true});
+ need(s?.livemode===live&&s?.payment_status==='paid'&&s.currency==='usd'&&uuid.test(s.metadata?.order_id||'')&&s.client_reference_id===s.metadata.order_id&&emailOK(s.customer_details?.email)&&sessionIdMatches(s.id,live)&&Number.isSafeInteger(s.amount_total)&&s.amount_total>0&&/^pi_[A-Za-z0-9]+$/.test(s.payment_intent||'')&&/^evt_[A-Za-z0-9]+$/.test(e.id||''),400,'Unverified payment.');
+ if(!live)need(s.amount_total===150000&&acceptanceEmail(env,s.customer_details.email),400,'Isolated Blueprint payment mismatch.');
+ if(s.amount_total>=2500000){
+  const o=await one(call,'spry_orders',q(s.metadata.order_id));
+  need(o?.p4_partnership_request_id&&o.amount===s.amount_total&&o.stripe_session===s.id,409,'Partnership payment requires exact bound order.');
+  const c=await one(call,'spry_contacts',q(o.contact_id));need(c,409,'Partnership contact missing.');
+  const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+  paidPartnershipEvidence(fresh,s,o,c);
+ }
+ if(s.amount_total===150000){
+  const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+  paidBlueprintEvidence(fresh,s,live,live?null:env.WKYS_ACCEPTANCE_RUN);
+ }
+ const outcome=await rpc(call,live?'spry_apply_p0_checkout_event':'spry_acceptance_apply_p0_checkout_event',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_email:s.customer_details.email,p_intent:s.payment_intent,p_event:e.id});
+ if(outcome?.state==='held'){if(live&&outcome.reason!=='canceled_order')await expireKnownHeldCheckout(call,env,s.metadata.order_id,s.id);return reply({ok:true});}
+ need(outcome?.state==='applied'&&uuid.test(outcome.workspace||''),409,'Payment requires reconciliation.');
+ const contact=await one(call,'spry_contacts',{client_id:'eq.'+outcome.workspace});if(contact)await invite(env,call,contact);return reply({ok:true});
+}
+export async function onRequest({request,env,params,waitUntil}){try{need(enabled(env),503,'Online assessment is not open yet. Please use the general inquiry form.');const path=Array.isArray(params.path)?params.path.join('/'):params.path;const method=request.method;const u=new URL(request.url);need(acceptanceRoute(env,path,method,u.origin),404,'Unavailable in isolated checkout acceptance.');const call=db(env);need(['GET','POST'].includes(method),405,'Method not allowed.');if(['automation/tick','automation/notifications'].includes(path)&&method==='POST'){need(env.SPRY_AUTOMATION_ENABLED==='true'&&typeof env.SPRY_AUTOMATION_TOKEN==='string'&&env.SPRY_AUTOMATION_TOKEN.length>=32,503,'Automation disabled.');need(request.headers.get('Authorization')==='Bearer '+env.SPRY_AUTOMATION_TOKEN,403,'Automation access denied.');const notices=()=>notificationTick(env,call,{assessmentOnly:env.SPRY_FULFILLMENT_ENABLED!=='true'});if(path==='automation/notifications')return reply(await notices());let notificationState;if(u.searchParams.get('lane')!=='business'){try{const n=await notices();notificationState=n.state||'idle';}catch{notificationState='failed';}}let routingState;if(conversionEnabled(env)){try{routingState=(await routeExceptions(env,call)).state;}catch{routingState='failed';console.error('P3_AUTO_ROUTING_FAILED');}}let digestState;if(conversionEnabled(env)){try{const d=await recordOwnerDigest(env,call);digestState=d.saved?'saved':'unchanged_or_paused';await maintainExperiment(env,call);}catch{digestState='failed';console.error('P3_OWNER_DIGEST_FAILED');}}const respond=r=>reply({...r,...(routingState===undefined?{}:{routing_state:routingState}),...(digestState===undefined?{}:{digest_state:digestState}),...(notificationState===undefined?{}:{notification_state:notificationState})});const ops=env.SPRY_COMMERCIAL_ENABLED==='true'?await one(call,'spry_automation_settings',{id:'eq.true'}):null;if(ops&&!ops.paused&&ops.email_enabled){
+ const stale=await one(call,'spry_contacts',{invite_status:'eq.sending',invite_updated_at:'lt.'+new Date(Date.now()-300000).toISOString(),order:'invite_updated_at.asc,id.asc'});
+ if(stale)await invite(env,call,stale,true);
+ const pending=await rpc(call,'spry_next_paid_invitation',{});
+ if(pending?.id){const result=await invite(env,call,pending);if(['sent','needs_review'].includes(result))return respond({processed:true,state:result==='sent'?'done':'needs_review'});}
+ }const r=await tick(env,call);return respond(!r.processed&&env.SPRY_COMMERCIAL_ENABLED==='true'?await commercialTick(env,call):r);}if(env.SPRY_COMMERCIAL_ENABLED==='true'){const result=await publicCommercial(env,call,request,path);if(result)return result;}if(method==='POST'&&path!=='webhook')need(request.headers.get('Origin')===u.origin,403,'Invalid origin.');let b={};if(method==='POST'){const raw=await boundedText(request,120000);if(path==='webhook')return await paymentWebhook(env,call,raw,request.headers.get('Stripe-Signature'));try{b=JSON.parse(raw)}catch{throw new HttpError(400,'Invalid JSON.');}need(b&&typeof b==='object'&&!Array.isArray(b),400,'Invalid body.');}
+ if(path==='email-login'&&method==='POST'){need(emailOK(b.email),400,'Enter a valid email.');await publicRate(env,request,'email_login',call);const base=env.SPRY_SUPABASE_URL.replace(/\/$/,'');const key=env.SPRY_SUPABASE_PUBLISHABLE_KEY;const redirect=env.SPRY_CLIENT_RETURN_URL;need(key&&returnURLAllowed(env,redirect),503,'Email login is not configured.');need(acceptanceEmail(env,b.email),403,'Isolated email scope mismatch.');const email=b.email.trim().toLowerCase();let createUser=false;try{createUser=directEnabled(env)&&b.direct_transformation===true; if(!createUser&&procurementEnabled(env)&&b.corporate_request===true)createUser=true; if(!createUser)createUser=await paidRecoveryEligible(call,email);if(!createUser&&env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_CHECKOUT_ENABLED==='true')createUser=!!await pendingGuestCheckout(call,email);}catch{/* fail closed on eligibility lookup; existing accounts may still sign in */}try{await remote(base+'/auth/v1/otp?'+new URLSearchParams({redirect_to:redirect}),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email,create_user:createUser})});}catch{/* uniform response avoids disclosing account or payment status */}return reply({ok:true});}
+ if(path==='corporate-request/availability'&&method==='GET')return reply({enabled:procurementEnabled(env),orders_issued_automatically:false,...(partnershipIntakeEnabled(env)?{partnership_intake:true}:{}),...(partnershipQuoteEnabled(env)?{partnership_quote:true}:{}),...(partnershipSigningEnabled(env)?{partnership_signing:true}:{})});
+ if(path==='diagnostic-reuse-availability'&&method==='GET')return reply({enabled:diagnosticReuseEnabled(env),revocation_enabled:diagnosticReuseEnabled(env)&&env.SPRY_DIAGNOSTIC_REVOCATION_ENABLED==='true'});
+ if(path==='diagnostic-revoke'&&method==='POST'){await publicRate(env,request,'capture',call);return reply(await revokeDiagnosticCode(env,call,b));}
+ if(path==='sample-followup/availability'&&method==='GET')return reply({enabled:sampleEngagementEnabled(env)});
+ if(path==='sample-followup'&&method==='POST'){
+  need(sampleEngagementEnabled(env),503,'Sample follow-up is not open.');const sample=cleanSampleRequest(b);const context=cleanAcquisitionContext(b.acquisition_context);await publicRate(env,request,'capture',call);
+  const cid=await capture(env,{id:b.id,email:b.email,name:b.name,company:'',consent:b.consent,marketing:b.marketing,'bot-field':b['bot-field'],acquisition_context:context,attribution:b.attribution},'profile',null,sample);
+  const event=await one(call,'spry_contact_events',{id:'eq.'+b.id,contact_id:'eq.'+cid,kind:'eq.profile'});need(event?.payload?.sample_engagement?.kind===sample.kind&&event.payload.sample_engagement.case===sample.case,409,'Sample reference changed. Request a fresh follow-up.');
+  const contact=await one(call,'spry_contacts',q(cid));if(contact){try{await optin(env,call,contact);}catch{/* no confirmation means no promotion */}}return reply({ok:true});
+ }
+ if(path==='profile'&&method==='POST'){need(Array.isArray(b.goals)&&b.goals.length>0&&b.goals.length<=8&&b.goals.every(v=>text(v,120))&&(['beginner','intermediate','advanced'].includes(b.level)||(b.diagnostic?.tool==='discover'&&b.level==='unknown'))&&['30','90'].includes(b.duration),400,'Complete your readiness profile.');await publicRate(env,request,'capture',call);const reuse=await prepareDiagnosticReuse(env,b);const cid=await capture(env,b,'profile',reuse);if(reuse){const event=await one(call,'spry_contact_events',{id:'eq.'+b.id,contact_id:'eq.'+cid,kind:'eq.profile'});need(event?.payload?.diagnostic_reuse?.proof_hash===reuse.proof_hash,409,'Diagnostic reference changed. Generate fresh results.');}if(env.SPRY_COMMERCIAL_ENABLED==='true'&&b.marketing===true){const c=await one(call,'spry_contacts',q(cid));if(c){try{await optin(env,call,c);}catch{/* consent invitation recorded but not confirmed; do not interrupt capture */}}}return reply({ok:true,...(reuse?{diagnostic_reuse_saved:true}:{})});}
+ if(path==='direct-checkout'&&method==='POST'){
+  need(checkoutReady(env),503,'Online purchase is not open.');need(acceptanceEmail(env,b.email)&&(!isLocalAcceptance(env)||b.marketing!==true),403,'Isolated checkout scope mismatch.');
+  const cfg=await config(call);need(cfg?.checkout_terms_required===true,503,'Approved purchase agreement required.');
+  const terms=await latestAgreement(call,'assessment');need(terms&&b.terms_accept===true&&b.terms_id===terms.id,409,'Review and accept the current agreement.');
+  await publicRate(env,request,'checkout',call);
+  need(typeof b.checkout_recovery_token==='string'&&/^[0-9a-f]{64}$/.test(b.checkout_recovery_token),400,'Enable browser storage and reload to start checkout.');
+  const id=await capture(env,{...b,goals:[],level:null,duration:null},'profile');
+  const c=await one(call,'spry_contacts',q(id));need(c,502,'Contact not recorded.');
+  if(b.marketing===true){try{await optin(env,call,c);}catch{}}
+  return checkout(env,call,{...c,name:b.name.trim()},'assessment',u.origin,null,{body:b,actor:null,proposal:''},b.checkout_recovery_token,b.discount_code);
+ }
+ if(path==='checkout'&&method==='POST'){need(checkoutReady(env),503,'Online purchase is not open.');need(Array.isArray(b.goals)&&b.goals.length>0&&b.goals.length<=8&&b.goals.every(v=>text(v,120))&&(['beginner','intermediate','advanced'].includes(b.level)||(b.diagnostic?.tool==='discover'&&b.level==='unknown'))&&['30','90'].includes(b.duration),400,'Complete your readiness profile.');await publicRate(env,request,'checkout',call);need(typeof b.checkout_recovery_token==='string'&&/^[0-9a-f]{64}$/.test(b.checkout_recovery_token),400,'Enable browser storage and reload to start checkout.');const id=await capture(env,b,'profile');const c=await one(call,'spry_contacts',q(id));need(c,502,'Contact not recorded.');if(env.SPRY_COMMERCIAL_ENABLED==='true'&&b.marketing===true){try{await optin(env,call,c);}catch{/* capture remains durable; no marketing until confirmed */}}return checkout(env,call,c,'assessment',u.origin,null,env.SPRY_COMMERCIAL_ENABLED==='true'?{body:b,actor:null,proposal:''}:null,b.checkout_recovery_token,b.discount_code);}
+ if(path==='terms'&&method==='GET'&&env.SPRY_COMMERCIAL_ENABLED==='true'){const cfg=await config(call);const kind=u.searchParams.get('kind');need(['assessment','implementation'].includes(kind),400,'Invalid agreement kind.');const t=cfg?.checkout_terms_required?await latestAgreement(call,kind):null;return reply({required:!!cfg?.checkout_terms_required,terms:t?{id:t.id,version:t.version,body:t.body}:null,checkout_enabled:!!t&&checkoutReady(env)});}
+ if(path==='direct-transformation/availability'&&method==='GET')return reply({enabled:directEnabled(env),order_enabled:directOrderEnabled(env),signing_enabled:directOrderEnabled(env)&&env.SPRY_DIRECT_TRANSFORMATION_SIGNING_ENABLED==='true',checkout_enabled:directOrderEnabled(env)&&env.SPRY_DIRECT_TRANSFORMATION_SIGNING_ENABLED==='true'&&env.SPRY_DIRECT_TRANSFORMATION_CHECKOUT_ENABLED==='true'&&env.SPRY_CHECKOUT_ENABLED==='true'});
+ const {user,founder,userCall}=await account(env,request,call);
+ if(path==='partnership-signing'&&(method==='GET'||method==='POST')){if(method==='POST')await publicRate(env,request,'checkout',call);const result=await partnershipSigning(env,call,user,method,method==='GET'?{id:u.searchParams.get('id'),hash:u.searchParams.get('hash')}:b);if(result.order&&result.contact)return checkout(env,call,result.contact,'implementation',u.origin,result.order);return result instanceof Response?result:reply(result);}
+ if(path==='corporate-request'&&(method==='GET'||method==='POST')){
+  need(procurementEnabled(env),404,'Corporate purchasing request unavailable.');
+  need(user?.email_confirmed_at&&user.is_anonymous!==true&&emailOK(user.email),403,'Verify your business email first.');
+  if(method==='GET'){const base='id,company,offer,scope,status,revision,created_at,decision_note';const enabled=partnershipQuoteEnabled(env);const rows=await rest(call,'spry_corporate_requests',{user_id:'eq.'+user.id,order:'created_at.desc',select:base+(enabled?',p4_quote,p4_quote_hash,p4_quote_state,p4_quote_response_at':''),limit:'50'});return reply({requests:rows.map(r=>{const {p4_quote,p4_quote_hash,p4_quote_state,p4_quote_response_at,...safe}=r;return {...safe,...(enabled?{quote:quoteCustomerView(r)}:{})};})});}
+  if(b.action==='partnership_quote_response'){need(partnershipQuoteEnabled(env),404,'Partnership proposals unavailable.');await publicRate(env,request,'capture',call);return reply(await respondPartnershipQuote(call,user,b));}
+  await publicRate(env,request,'capture',call);
+  const v=validateProcurement(partnershipIntakeEnabled(env)&&b.offer==='partnership'?{...b,objective:partnershipObjective(b)}:b,user);
+  const existing=await one(call,'spry_corporate_requests',{id:'eq.'+v.id});
+  if(existing){need(existing.user_id===user.id&&existing.email===v.email&&existing.company===v.company&&existing.offer===v.offer&&existing.scope===v.scope&&existing.purchase_role===v.purchase_role&&existing.objective===v.objective,409,'Request identity conflict.');return reply({id:existing.id,status:existing.status,submitted:true,invoice_issued:false});}
+  const added=await rest(call,'spry_corporate_requests',{},'POST',{...v,status:'pending'});
+  need(added?.length===1&&added[0].id===v.id,409,'Request not confirmed; check your existing request before retrying.');
+  return reply({id:v.id,status:'pending',submitted:true,invoice_issued:false});
+ }
+ if(path==='admin/corporate-requests'&&(method==='GET'||method==='POST')){
+  need(procurementEnabled(env)&&founder&&(await config(call))?.founder_mfa_required===true&&await rpc(userCall,'spry_founder_session_allowed',{}),403,'Founder MFA required for procurement decisions.');
+  if(method==='GET')return reply({requests:await rest(call,'spry_corporate_requests',{order:'created_at.desc',select:'id,email,company,offer,scope,purchase_role,objective,status,revision,created_at,reviewed_at,decision_note'+(partnershipQuoteEnabled(env)?',p4_quote,p4_quote_hash,p4_quote_state,p4_quote_response_at':''),limit:'100'}),no_invoices_issued:true});
+  if(b.action==='partnership_quote_issue'||b.action==='partnership_quote_withdraw'){need(partnershipQuoteEnabled(env),404,'Partnership proposals unavailable.');return reply(await (b.action==='partnership_quote_issue'?issuePartnershipQuote(call,user,b):withdrawPartnershipQuote(call,user,b)));}
+  let decision=validateProcurementDecision(b);
+  if(partnershipIntakeEnabled(env)){const requestRow=await one(call,'spry_corporate_requests',{id:'eq.'+decision.p_id});need(requestRow,404,'Request not found.');decision=partnershipReview(b,requestRow);}
+  need(await rpc(call,'spry_review_corporate_request',{...decision,p_actor:user.id})===true,409,'Review changed; refresh before deciding.');
+  return reply({ok:true,invoice_issued:false});
+ }
+ if(path==='direct-transformation/signing'){need(directOrderEnabled(env),404,'Direct signing unavailable.');if(method==='POST')await publicRate(env,request,'checkout',call);const result=await directSigning(env,call,user,method,b);if(result instanceof Response)return result;if(result.order)return checkout(env,call,result.contact,'implementation',u.origin,result.order);return reply(result);}
+ if(path==='direct-transformation/order'){need(directOrderEnabled(env),404,'Direct order authorization unavailable.');if(method==='POST')await publicRate(env,request,'checkout',call);return await directOrder(call,user,method,b);}
+ if(path==='direct-transformation'){need(directEnabled(env),404,'Direct intake unavailable.');if(method==='POST')await publicRate(env,request,'capture',call);return await directCustomer(call,user,method,b);}
+ if(path==='admin/direct-transformation'){need(directEnabled(env),404,'Direct intake unavailable.');need(founder&&(await config(call))?.founder_mfa_required===true&&await rpc(userCall,'spry_founder_session_allowed',{}),403,'Founder MFA required.');return await directFounder(call,user,method,b.id||u.searchParams.get('id'),b);}
+ if(path==='checkout-recovery'&&method==='POST'){need(checkoutReady(env),503,'Online checkout is not open.');need(acceptanceEmail(env,user.email),403,'Isolated account scope mismatch.');await publicRate(env,request,'checkout',call);return reply(await rebindGuestCheckout(call,user,b.checkout_recovery_token));}
+ if(path==='claim'&&method==='POST'){need(user.email_confirmed_at&&user.is_anonymous!==true&&emailOK(user.email)&&acceptanceEmail(env,user.email),403,'Verify your email before claiming a workspace.');await rpc(call,'spry_claim_workspace',{p_user:user.id});return reply({ok:true});}
+ if(path.startsWith('admin/')){need(founder,403,'Founder access required.');if(env.SPRY_COMMERCIAL_ENABLED==='true'){need(await rpc(userCall,'spry_founder_session_allowed',{}),403,'Founder MFA required.');if(path.startsWith('admin/signwell')||['admin/commercial/contracts','admin/commercial/agreement','admin/commercial/agreement-preview'].includes(path))need((await config(call))?.founder_mfa_required===true,403,'Enable founder MFA before using Contracts Center.');if(path==='admin/signwell/verify'&&method==='POST'){need(uuid.test(b.id||''),400,'Invalid signature request.');const row=await one(call,'spry_external_signatures',q(b.id));if(row?.acceptance_id){const result=await verifyImplementation(env,call,row);return reply({id:row.id,state:result.state,verified:result.state==='completed'});}}if(path.startsWith('admin/signwell'))return signwellAdmin(env,call,path,method,b,user);if(path==='admin/concierge-workload'&&method==='POST'){
+ need(env.SPRY_CONCIERGE_WORKLOAD_ENABLED==='true',503,'Workload logging disabled.');
+ need(uuid.test(b.id||'')&&typeof b.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(b.day)&&['presales_call','presales_followup','strategy_consultation','exception'].includes(b.category)&&Number.isInteger(b.minutes)&&b.minutes>=1&&b.minutes<=720,400,'Invalid workload entry.');
+ return reply(await rpc(call,'spry_log_concierge_workload',{p_id:b.id,p_actor:user.id,p_day:b.day,p_category:b.category,p_minutes:b.minutes}));
+ }if(path==='admin/conversion/measurement'){need((await config(call))?.founder_mfa_required===true,403,'Enable founder MFA before accessing measurement.');return reply(await measurementAdmin(env,call,userCall,user,method,b));}if(path==='admin/conversion/experiment'){need((await config(call))?.founder_mfa_required===true,403,'Enable founder MFA before accessing experiment controls.');return reply(await experimentAdmin(env,call,user,method,b));}if(path==='admin/conversion'&&method==='GET'){need((await config(call))?.founder_mfa_required===true,403,'Enable founder MFA before accessing private conversion metrics.');return reply(await ownerDigest(env,call));}if(path==='admin/growth'&&method==='GET'){const summary=await rpc(call,'spry_growth_summary',{});let acquisition=null;if(env.SPRY_ACQUISITION_ATTRIBUTION_ENABLED==='true'){try{acquisition=await rpc(call,'spry_acquisition_summary',{});}catch{}}let engagement=null;if(sampleEngagementEnabled(env)){try{engagement=await rpc(call,'spry_p2_engagement_summary',{});}catch{}}let concierge=null;try{concierge=await rpc(call,'spry_concierge_summary',{});}catch{}const concierge_metrics=await conciergeAnalytics(env);let concierge_workload=null; if(env.SPRY_CONCIERGE_WORKLOAD_ENABLED==='true'){try{concierge_workload=await rpc(call,'spry_concierge_workload_summary',{});}catch{}} let scheduled_appointments=null;if(env.SPRY_CAL_ENABLED==='true'){try{scheduled_appointments=await rpc(call,'spry_cal_scheduled_summary',{});}catch{}}return reply({...summary,acquisition,acquisition_observations:acquisitionObservations,acquisition_engagement:engagement,concierge,concierge_metrics,concierge_workload,scheduled_appointments});}if(path.startsWith('admin/ai-providers')){const r=await modelProviderAdmin({path,method,body:b,ownerRpc:(name,args)=>rpc(userCall,name,args),serviceRpc:call,env,user});return reply(r);}if(path.startsWith('admin/blueprints')){const r=await blueprintFounder({path,method,body:b,query:u.searchParams,ownerRpc:(name,args)=>rpc(userCall,name,args),serviceRpc:call,env,user});return r instanceof Response?r:reply(r);}if(path.startsWith('admin/assessment-exceptions'))return await assessmentExceptions(call,path,method,b,user,userCall,env,u.searchParams);if(path==='admin/commercial/implementation-reconciliation'){need((await config(call))?.founder_mfa_required===true,403,'Enable founder MFA before reconciling implementation orders.');if(method==='GET')return reply({...await implementationReconciliation(call,u.searchParams.get('order_id')),final_cancellation_available:env.SPRY_IMPLEMENTATION_CANCELLATION_ENABLED==='true'});if(method==='POST'){if(b.action==='finalize_cancellation')return reply(await finalizeImplementationCancellation(env,call,b,user.id));need(b.action===undefined||b.action==='expire_checkout',400,'Unknown reconciliation action.');return reply(await expireImplementationCheckout(env,call,b,user.id));}throw new HttpError(405,'Unsupported method.');}if(path.startsWith('admin/commercial')){const result=await adminCommercial(env,call,path,method,b,user);if(result)return result;throw new HttpError(404,'Unknown commercial action.');}}
+ if(path.startsWith('admin/automation')){need(env.SPRY_AUTOMATION_ENABLED==='true',503,'Automation disabled.');
+ if(path==='admin/automation/payment-holds'){
+ need(await rpc(userCall,'spry_assessment_reconciliation_allowed',{}),403,'Founder MFA required.');
+ if(method==='GET'){
+ const offset=Number(u.searchParams.get('offset')||0);
+ need(Number.isSafeInteger(offset)&&offset>=0&&offset<=100000,400,'Invalid offset.');
+ const holds=await rest(call,'spry_payment_exceptions',{event_type:'in.(checkout.rotation_paid_hold,checkout.canceled_paid_hold)',order:'created_at.desc,event_id.asc',limit:'21',offset:String(offset)});
+ const items=await Promise.all(holds.slice(0,20).map(async h=>{const history=await rest(call,'spry_payment_hold_reviews',{event_id:'eq.'+h.event_id,order:'created_at.asc,request_id.asc',limit:'1000'});return {...h,history,history_truncated:history.length===1000};}));
+ return reply({items,previous_offset:offset>=20?offset-20:null,next_offset:holds.length>20?offset+20:null});
+ }
+ if(method==='POST'){
+ need(uuid.test(b.request_id||'')&&/^evt_[A-Za-z0-9]+$/.test(b.event_id||'')&&Number.isSafeInteger(b.expected)&&b.expected>=0&&b.expected<1000&&['reviewed','escalated','provider_evidence_recorded'].includes(b.outcome)&&text(b.note,1000)&&b.note.trim().length>=20,400,'Invalid hold review.');
+ await rpc(userCall,'spry_record_payment_hold_review',{p_request:b.request_id,p_event:b.event_id,p_expected:b.expected,p_outcome:b.outcome,p_note:b.note.trim()});
+ return reply({ok:true,hold_released:false});
+ }
+ }
+ if(path==='admin/automation'&&method==='GET')return reply({settings:await one(call,'spry_automation_settings',{id:'eq.true'}),jobs:await rest(call,'spry_automation_jobs',{order:'created_at.desc',limit:'100'}),payment_exceptions:await rest(call,'spry_payment_exceptions',{state:'eq.open',order:'created_at.desc',limit:'100'}),payment_holds:await rest(call,'spry_payment_exceptions',{event_type:'in.(checkout.rotation_paid_hold,checkout.canceled_paid_hold)',order:'created_at.desc',limit:'100'})});
+ if(path==='admin/automation'&&method==='POST'){need(typeof b.paused==='boolean'&&typeof b.email_enabled==='boolean',400,'Invalid settings.');await patch(call,'spry_automation_settings',{id:'eq.true'},{paused:b.paused,email_enabled:b.email_enabled});await audit(call,'automation_settings',null,user.id);return reply({ok:true});}
+ if(path==='admin/automation/payment-review'&&method==='POST'){need(text(b.event_id,255)&&['reviewed','suspended'].includes(b.action)&&text(b.note,2000)&&b.note.trim().length>=5,400,'Provide a reconciliation note.');await rpc(call,'spry_review_payment_exception',{p_event:b.event_id,p_action:b.action,p_note:b.note,p_actor:user.id});return reply({ok:true});}
+ if(path==='admin/automation/run'&&method==='POST')return reply(await tick(env,call));
+ throw new HttpError(404,'Unknown automation action.');}
+if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100000,Number(u.searchParams.get('offset'))||0));return reply({contacts:env.SPRY_AUTOMATION_ENABLED==='true'?await rpc(call,'spry_search_contacts',{p_search:(u.searchParams.get('search')||'').slice(0,160),p_stage:stages.includes(u.searchParams.get('stage'))?u.searchParams.get('stage'):'all',p_offset:Math.floor(offset)}):await rest(call,'spry_contacts',{select:'*',order:'created_at.desc,id.asc',limit:'100',offset:String(offset)}),metrics:await rpc(call,'spry_funnel_metrics',{})});}
+ const id=b.id||u.searchParams.get('id');need(uuid.test(id||''),400,'Invalid contact.');const c=await one(call,'spry_contacts',q(id));need(c,404,'Contact unavailable.');if(path==='admin/contact'&&method==='GET')return reply({contact:c,events:await rest(call,'spry_contact_events',{contact_id:'eq.'+id,order:'created_at.desc',limit:'100'}),orders:await rest(call,'spry_orders',{contact_id:'eq.'+id}),assessment:c.client_id?await one(call,'spry_assessments',{client_id:'eq.'+c.client_id}):null});
+ if(path==='admin/email-preference'&&method==='POST'){need(env.SPRY_AUTOMATION_ENABLED==='true'&&typeof b.opt_out==='boolean',400,'Invalid preference.');await patch(call,'spry_contacts',q(id),{service_email_opt_out:b.opt_out});await audit(call,'service_email_preference',id,user.id);return reply({ok:true});}
+ if(path==='admin/contact'&&method==='POST'){need(stages.includes(b.stage)&&text(b.notes,10000),400,'Invalid changes.');await patch(call,'spry_contacts',q(id),{stage:b.stage,notes:b.notes,updated_at:new Date().toISOString()});await audit(call,'contact_edit',id,user.id);return reply({ok:true});}
+ need(c.client_id,409,'No paid workspace yet.');const a=await assessment(call,c.client_id);if(path==='admin/invite'&&method==='POST'){const status=await invite(env,call,c,true);need(status==='sent',409,status==='needs_review'?'Invitation outcome is uncertain. Verify Auth delivery and use approved account recovery; automatic resend is blocked.':'No eligible invitation was claimed.');return reply({ok:true,status});}
+ if(path==='admin/draft'&&method==='POST'){need(a.status==='submitted'||a.status==='review',409,'Intake not submitted.');need(env.SPRY_AUTOMATION_ENABLED==='true',503,'Durable assessment automation is disabled.');return reply(await enqueueAssessment(call,c.id,user.id));}
+ if(path==='admin/publish'&&method==='POST')throw new HttpError(409,'Founder editorial release required. Use Blueprint Review Center; direct publication disabled.');
+ throw new HttpError(404,'Unknown founder action.');}
+ const id=b.client_id||u.searchParams.get('client');const c=await workspace(call,userCall,user,id);if(path==='signwell/archive'&&method==='GET')return customerSignedArchive(env,call,id,user,u.searchParams.get('id'));if(path==='signwell'&&method==='GET')return customerSigning(env,call,id,user.email);if(path==='implementation/kickoff'&&(method==='GET'||method==='POST')){
+  const url=calLink(env.SPRY_CAL_KICKOFF_URL);
+  need(env.SPRY_CAL_ENABLED==='true'&&env.SPRY_CAL_KICKOFF_ENABLED==='true'&&env.SPRY_COMMERCIAL_ENABLED==='true'&&c.service_tier==='implementation'&&url&&url!==calLink(env.SPRY_CAL_STRATEGY_URL)&&url!==calLink(env.SPRY_CAL_PRESALES_URL),404,'Kickoff scheduling unavailable.');
+  if(method==='POST'){need(typeof b.booking_uid==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(b.booking_uid),400,'Check your booking reference.');await publicRate(env,request,'capture',call);}
+  const result=await rpc(call,'spry_kickoff_booking',{p_client:id,p_user:user.id,p_uid:method==='POST'?b.booking_uid:null});
+  need(result,method==='POST'?409:404,'Kickoff booking unavailable or not verified.');
+  return reply({...result,booking_url:url});
+ }const a=await assessment(call,id);
+ if(path==='assessment/feedback'){if(method==='POST')await publicRate(env,request,'capture',call);return reply(await customerFeedback(env,call,user,id,method,b));}
+ if(path==='assessment/cal-confirm'&&method==='POST'){
+  need(env.SPRY_CAL_ENABLED==='true'&&a.status==='published',404,'Booking unavailable.');
+  need(typeof b.booking_uid==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(b.booking_uid),400,'Check your booking reference.');
+  await publicRate(env,request,'capture',call);
+  need(await rpc(call,'spry_bind_cal_booking',{p_client:id,p_user:user.id,p_uid:b.booking_uid})===true,409,'Booking could not be confirmed. Check your confirmation and try again.');
+  return reply({ok:true});
+ }
+ if(path==='assessment/cal-status'&&method==='GET'){
+  need(env.SPRY_CAL_ENABLED==='true'&&a.status==='published',404,'Booking unavailable.');
+  const contact=await one(call,'spry_contacts',{client_id:'eq.'+id});
+  need(contact?.email===user.email?.toLowerCase()&&await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid'}),404,'Booking unavailable.');
+  const pub=await one(userCall,'spry_assessment_publications',{client_id:'eq.'+id});
+  const ownership=pub?await rest(call,'spry_cal_ownership',{contact_id:'eq.'+contact.id,user_id:'eq.'+user.id,publication_at:'eq.'+pub.published_at,select:'uid',limit:'100'}):[];
+  const rows=ownership.length?await rest(call,'spry_cal_bookings',{contact_id:'eq.'+contact.id,publication_at:'eq.'+pub.published_at,kind:'eq.strategy',uid:'in.('+ownership.map(o=>o.uid).filter(x=>/^[A-Za-z0-9_-]{1,200}$/.test(x)).join(',')+')',select:'state,starts_at,ends_at,observed_at',order:'observed_at.desc',limit:'20'}):[];
+  return reply({bookings:rows});
+ }
+ if(['assessment/booking-verify','assessment/booking-receipt'].includes(path))throw new HttpError(410,'Legacy scheduling retired. Use Cal.com from your Blueprint.');
+ if(path==='assessment/diagnostic-privacy-request'&&method==='POST'){
+  need(env.SPRY_DIAGNOSTIC_PRIVACY_REQUEST_ENABLED==='true',404,'Diagnostic privacy requests unavailable.');
+  need(a.status!=='intake'&&b.confirm===true,409,'Confirm your request.');
+  try{return reply(await rpc(call,'spry_request_diagnostic_privacy',{p_client:id,p_user:user.id}));}
+  catch{throw new HttpError(409,'Request unavailable. Contact concierge for privacy assistance.');}
+ }
+ if(path==='assessment/diagnostic-withdrawal'&&method==='POST'){
+  need(env.SPRY_DIAGNOSTIC_WITHDRAWAL_ENABLED==='true',404,'Diagnostic withdrawal unavailable.');
+  need(c.service_tier==='assessment'&&a.status==='intake'&&b.confirm===true&&b.revision===a.revision,409,'Confirm withdrawal and reload your intake.');
+  let result;try{result=await rpc(call,'spry_withdraw_diagnostic',{p_client:id,p_user:user.id,p_revision:b.revision});}catch{throw new HttpError(409,'Withdrawal unavailable or intake changed. Reload and contact support if needed.');}
+  return reply(result);
+ }
+ if(path==='assessment/diagnostic-reuse'&&method==='POST'){need(c.service_tier==='assessment'&&a.status==='intake',409,'Assessment intake unavailable.');need(b.revision===a.revision,409,'Reload before importing.');return reply(await importDiagnosticReuse(env,call,user,id,b));}
+ if(path==='assessment/agreement'&&method==='GET'){
+  need(env.SPRY_COMMERCIAL_ENABLED==='true',404,'Agreement receipt unavailable.');
+  const contact=await one(call,'spry_contacts',{client_id:'eq.'+id});
+  need(contact&&contact.email===user.email?.toLowerCase(),404,'Agreement receipt unavailable.');
+  const order=await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid'});
+  need(order,404,'Agreement receipt unavailable.');
+  const receipt=await one(call,'spry_agreement_acceptances',{order_id:'eq.'+order.id,contact_id:'eq.'+contact.id});
+  need(receipt&&receipt.signer_email===contact.email&&uuid.test(receipt.template_id||''),404,'Agreement receipt unavailable.');
+  const template=await one(call,'spry_agreement_templates',{...q(receipt.template_id),kind:'eq.assessment'});
+  need(template&&typeof template.body==='string'&&await hash(template.body)===template.body_hash,409,'Agreement integrity requires review.');
+  return reply({receipt_id:receipt.id,order_id:order.id,version:template.version,accepted_at:receipt.accepted_at,signer_name:receipt.signer_name,signer_email:receipt.signer_email,body:template.body,sha256:template.body_hash});
+ }
+ if(path==='email-preference'&&method==='POST'){need(env.SPRY_AUTOMATION_ENABLED==='true'&&typeof b.opt_out==='boolean',400,'Invalid preference.');const contact=await one(call,'spry_contacts',{client_id:'eq.'+id});need(contact&&contact.email===user.email?.toLowerCase(),403,'Account owner required.');await patch(call,'spry_contacts',q(contact.id),{service_email_opt_out:b.opt_out});return reply({ok:true});}
+ if(path==='signwell'&&method==='GET')return customerSigning(env,call,id,user.email);
+ if(path==='signwell/archive'&&method==='GET')return customerSignedArchive(env,call,id,user,u.searchParams.get('id'));
+ if(path==='assessment/export'&&method==='GET'){need(a.status==='published',404,'Published assessment unavailable.');const pub=await one(userCall,'spry_assessment_publications',{client_id:'eq.'+id});return await exportResponse(pub,a.answers,u.searchParams.get('format'));}
+ if(path==='assessment'&&method==='GET'){const pub=await one(userCall,'spry_assessment_publications',{client_id:'eq.'+id});const preference=env.SPRY_AUTOMATION_ENABLED==='true'?await one(call,'spry_contacts',{client_id:'eq.'+id}):null;const reuseActive=a.status==='intake'&&env.SPRY_DIAGNOSTIC_WITHDRAWAL_ENABLED==='true'?await rpc(call,'spry_diagnostic_active',{p_client:id,p_user:user.id}):false;return reply({diagnostic_privacy_request_enabled:a.status!=='intake'&&env.SPRY_DIAGNOSTIC_PRIVACY_REQUEST_ENABLED==='true',diagnostic_reuse_active:reuseActive===true,diagnostic_reuse_enabled:diagnosticReuseEnabled(env),...(preference&&preference.email===user.email?.toLowerCase()?{service_email_opt_out:preference.service_email_opt_out}:{}),answers:a.answers,status:a.status,revision:a.revision,report:pub?.report||'',proposal:pub?.proposal||'',decision_packet_available:a.status==='published'&&!!pub?.export_json,cal_enabled:env.SPRY_CAL_ENABLED==='true',booking_receipts_enabled:false,calendar_verify_enabled:false,booking_url:pub?.report&&a.status==='published'&&env.SPRY_COMMERCIAL_ENABLED==='true'?(env.SPRY_CAL_ENABLED==='true'?(preference?.id&&preference.email===user.email?.toLowerCase()&&await one(call,'spry_orders',{contact_id:'eq.'+preference.id,kind:'eq.assessment',status:'eq.paid'})?calLink(env.SPRY_CAL_STRATEGY_URL):''):''):'',can_upgrade:c.service_tier==='assessment'&&a.proposal_approved&&!!pub?.proposal});}
+ if(path==='assessment'&&method==='POST'){need(a.status==='intake',409,'Intake already submitted.');need(b.revision===a.revision,409,'Reload before saving.');need(b.answers&&typeof b.answers==='object'&&!Array.isArray(b.answers),400,'Invalid answers.');need(validScopeSelection(b.answers),400,'Invalid automation scope or role.');need(!a.answers?.automation_scope||Object.hasOwn(b.answers,'automation_scope'),400,'Select an automation scope.');const allowed=allowedIntakeKeys(b.answers);const answers={};for(const [k,v] of Object.entries(b.answers)){if(k==='tracks'){need(Array.isArray(v)&&v.length<=4&&new Set(v).size===v.length&&v.every(t=>Object.hasOwn(modules,t)),400,'Invalid tracks.');answers[k]=v;}else{need((allowed.has(k)&&text(v,4000))||(usesBusinessFinancialModel(b.answers)&&isFinancialField(k)&&text(v,24))||(isScopedFinancialField(k)&&scopedFinancialFields(b.answers).some(f=>f.key===k)&&text(v,24)),400,'Invalid answer.');answers[k]=v;}}validateIntakeSafety(answers);const financial=inspectFinancialInputs(answers);need(financial.status!=='invalid',400,financial.errors.map(e=>e.message).join(' '));const scopedFinancial=inspectScopedFinancialInputs(answers);need(scopedFinancial.status!=='invalid',400,scopedFinancial.errors.map(e=>e.message).join(' '));need(b.submit===undefined||typeof b.submit==='boolean',400,'Invalid submit flag.');if(b.submit){const missing=[...missingScopeSelection(answers),...missingIntake(answers)];need(!missing.length,400,'Complete: '+missing.map(([,q])=>q).join(' • '));need(b.ai_consent===true,400,'Consent to AI processing before submitting.');}const saved=await rpc(call,'spry_save_p0_intake',{p_client:id,p_user:user.id,p_revision:a.revision,p_answers:answers,p_submit:b.submit===true});need(saved&&saved.revision===a.revision+1&&saved.status===(b.submit===true?'submitted':'intake'),409,'Intake changed or access unavailable. Reload and retry.');/* The durable scanner reconciles submitted assessments. */return reply({ok:true,revision:saved.revision,status:saved.status});}
+ if(path==='upgrade-status'&&method==='GET'){need(c.service_tier==='assessment',409,'Assessment workspace required.');return reply(await upgradeStatus(call,id,user));}
+ if(path==='upgrade'&&method==='POST'){
+  need(c.service_tier==='assessment',409,'Assessment workspace required.');
+  if(b.action==='cancel'){need(env.SPRY_COMMERCIAL_ENABLED==='true',503,'Order management unavailable.');return reply(await cancelUpgrade(call,id,user,b));}
+  if(b.action==='start'){need(env.SPRY_CHECKOUT_ENABLED==='true'&&/^(sk|rk)_live_/.test(env.SPRY_STRIPE_SECRET||''),503,'Online implementation purchase is not open.');return reply(await beginUpgrade(env,call,id,user,b));}
+  need(b.action==='continue',409,'Complete verified signature before payment.');
+  const result=await continueUpgrade(env,call,id,user,b);if(result.result)return reply(result.result);
+  return checkout(env,call,result.contact,'implementation',u.origin,result.order);
+ }
+
+ throw new HttpError(404,'Not found.');
+ }catch(e){return reply({error:e instanceof HttpError?e.message:'Unable to complete this request. Contact your concierge.'},e instanceof HttpError?e.status:502);}}

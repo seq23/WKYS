@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {estimate,readiness,team,ecosystem,tools} from '../assets/growth-engine.js';
+import {cleanDiagnostic} from '../server/funnel.mjs';
+import {segmentAdvice} from '../server/growth-marketing.mjs';
+assert.equal(tools.length,7);
+const r=estimate([{id:'inbox',minutes:60,frequency:10}],{available:5,overlap:20,rate:100,weeks:48,cost:0,investment:1000});
+assert.equal(r.total,10);assert.equal(r.scenarios[1].recovered,2);assert.equal(r.scenarios[1].annual,9600);assert(r.scenarios[0].recovered<r.scenarios[1].recovered);assert(r.scenarios[2].recovered<=5);
+assert.throws(()=>estimate([{id:'inbox',minutes:-1,frequency:1}]));assert.throws(()=>estimate([{id:'inbox',minutes:1,frequency:1},{id:'inbox',minutes:1,frequency:1}]));
+assert.equal(readiness({}).score,0);assert.equal(team(estimate([{id:'custom-1',label:'Special task',minutes:30,frequency:2}]).rows).length,1);
+assert.throws(()=>ecosystem(['unknown']));assert.equal(ecosystem(['Email & calendar','CRM']).connections.length,1);
+assert.deepEqual(cleanDiagnostic({tool:'ai-roi-calculator',segment:'roi',secret:'ignored'}),{tool:'ai-roi-calculator',segment:'roi'});assert.throws(()=>cleanDiagnostic({tool:'unknown',segment:'roi'}));assert.throws(()=>cleanDiagnostic({tool:'discover',segment:'__proto__'}));
+assert.match(segmentAdvice({diagnostic:{segment:'roi'}},0),/high-frequency/);assert.equal(segmentAdvice({diagnostic:{segment:'__proto__'}},0),'');
+console.log('Growth tests passed: diagnostic math, workload cap, overlap, custom tasks, input boundaries, data minimization and segmented advice.');

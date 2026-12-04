@@ -1,0 +1,39 @@
+// Durable assessment generation. All authoritative state transitions and cost
+// reservations are made by service-only database RPCs, never browser input.
+import {HttpError,need,rpc} from './funnel.mjs';
+export class AssessmentJobError extends HttpError {
+ constructor(code,message,{retryable=false,findings=[]}={}){super(502,message);this.code=code;this.retryable=retryable;this.findings=findings;}
+}
+export function classifyModelFailure(error){
+ const status=error instanceof HttpError&&/^Provider request failed \((\d+)\)\.$/.exec(error.message);
+ const transient=!!status&&(Number(status[1])===429||Number(status[1])>=500)||error?.name==='AbortError'||error?.name==='TimeoutError'||error instanceof TypeError;
+ return new AssessmentJobError(transient?'MODEL_TRANSIENT':'MODEL_PROVIDER_REJECTED',transient?'Temporary AI provider failure.':'AI provider rejected request.',{retryable:transient});
+}
+export async function reserveJobAI(call,job,model,input,output){
+ const ok=await rpc(call,'spry_reserve_assessment_ai',{p_job:job.id,p_lease:job.lease_id,p_model:model,p_input:input,p_output:output});
+ if(ok!==true)throw new AssessmentJobError('BUDGET_OR_LEASE_BLOCKED','Assessment AI budget unavailable, eligibility changed or lease lost.');
+}
+export async function enqueueAssessment(call,contact,actor){
+ const result=await rpc(call,'spry_queue_assessment_draft',{p_contact:contact,p_actor:actor});
+ need(['queued','already_queued'].includes(result),409,result==='limit_reached'?'Assessment generation limit reached; resolve through the exception workflow.':'Assessment is not eligible for generation.');
+ return {ok:true,state:result};
+}
+export async function executeAssessmentJob(env,call,job,generate){
+ // A lost response is not treated as failure: the database lease will recover it.
+ const a=await rpc(call,'spry_begin_assessment_job',{p_job:job.id,p_lease:job.lease_id});
+ const finish=async(outcome,code='',report='',review='',findings=[])=>{
+  const state=await rpc(call,'spry_finish_assessment_job',{p_job:job.id,p_lease:job.lease_id,p_outcome:outcome,p_code:code,p_report:report,p_review:review,p_findings:findings});
+  need(['queued','done','failed','skipped'].includes(state),409,'Assessment job lease lost.');
+  return {processed:true,id:job.id,state};
+ };
+ if(!a)return finish('skipped','INTAKE_OR_ELIGIBILITY_CHANGED');
+ let result;
+ try{result=await generate(env,call,a,job);}
+ catch(e){const known=e instanceof AssessmentJobError;return finish(known&&e.retryable?'retry':'failed',known?e.code:'QUALITY_OR_PROCESSING_FAILURE','','',known?e.findings:[]);}
+ // Keep completion outside the generation catch. If its response is lost,
+ // do not overwrite an already committed result or replay a provider call.
+ if(!result.publication||!result.receipt)return finish('failed','PUBLICATION_BINDING_MISSING');
+ const state=await rpc(call,'spry_finish_and_publish_assessment',{p_job:job.id,p_lease:job.lease_id,p_report:result.report,p_review:result.review,p_receipt:result.receipt,p_snapshot:result.publication.snapshot_id,p_export:result.publication.export});
+ need(['done','skipped','failed'].includes(state),409,'Assessment publication lease lost.');
+ return {processed:true,id:job.id,state};
+}

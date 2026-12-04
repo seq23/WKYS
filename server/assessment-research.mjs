@@ -1,0 +1,218 @@
+// Bounded public-vendor research. Customer free text is never used as a URL
+// or sent to a search/scrape provider; only approved intent phrases leave.
+import {rest,need,rpc,uuid,HttpError} from './funnel.mjs';
+import {catalog,hash,researchOne,config} from './commercial.mjs';
+import {intakeFacts} from './assessment-structure.mjs';
+import {meteredRemote} from './assessment-metering.mjs';
+import {AssessmentJobError} from './assessment-jobs.mjs';
+export const limits=Object.freeze({vendors:3,rows:10,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
+const aliases={'OpenAI':/\b(openai|chatgpt)\b/i,'Anthropic':/\b(anthropic|claude)\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'HubSpot':/\bhubspot\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i};
+const intents=[
+ {rx:/\b(invoice|spreadsheet|rows?|reconcil|bookkeep|accounting)/i,query:'business spreadsheet and accounting workflow automation official pricing',vendors:['Google Workspace','QuickBooks','Airtable','Zapier','Make','Microsoft Power Automate']},
+ {rx:/\b(crm|sales pipeline|sales lead|customer relationship|sales operations|lead qualification)\b/i,query:'business CRM sales workflow automation official pricing',vendors:['HubSpot','Airtable','Zapier','Microsoft Power Automate']},
+ {rx:/\b(customer support|customer service|help desk|helpdesk|support tickets?)\b/i,query:'business customer support ticket workflow automation official pricing',vendors:['Zendesk','HubSpot','Resend','Zapier']},
+ {rx:/\b(ecommerce|e-commerce|online store|inventory|fulfillment|order management)\b/i,query:'business ecommerce order inventory workflow official pricing',vendors:['Shopify','QuickBooks','Airtable','Zapier']},
+ {rx:/\b(project management|task management|project planning|resource planning|team collaboration|milestones)\b/i,query:'business project management workflow automation official pricing',vendors:['Asana','Airtable','Notion','Microsoft Power Automate']},
+ {rx:/\b(email|newsletter|outreach|mail|campaign)/i,query:'business transactional email automation official pricing',vendors:['Resend','HubSpot','Zapier','Make']},
+ {rx:/\b(software|application|database|deploy|hosting|app|web development)\b/i,query:'managed business application database hosting official pricing',vendors:['Supabase','Cloudflare','OpenAI']},
+ {rx:/\b(content|document|knowledge|writing|research|summari)/i,query:'AI business document assistant knowledge management official pricing',vendors:['OpenAI','Anthropic','Notion','Google Workspace']},
+ {rx:/\b(automation|workflow|integration|process)\b/i,query:'business workflow automation integration official pricing',vendors:['Zapier','Make','n8n','Microsoft Power Automate']}
+];
+const factsText=answers=>{const f=intakeFacts(answers);return [f.tools,f.workflows,f.goals,f.friction,f.constraints].filter(Boolean).join('\n');};
+export function selectedVendors(answers){const f=intakeFacts(answers);const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');return Object.keys(aliases).filter(k=>aliases[k].test(text)).slice(0,limits.vendors);}
+export function discoveryPlan(answers){const text=factsText(answers),explicit=selectedVendors(answers),matched=intents.filter(x=>x.rx.test(text));const pool=[...new Set([...explicit,...matched.flatMap(x=>x.vendors)])];return {explicit,query:matched[0]?.query||null,queries:[...new Set(matched.map(x=>x.query))],candidates:pool.slice(0,limits.vendors),pool};}
+const lines=text=>text.split(/\r?\n/).map(s=>s.trim()).filter(s=>s.length>=3&&s.length<=240&&!/[<>\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(s));
+// Search results are discovery hints only; no customer text or unapproved URL is fetched.
+export function discoveryHints(results){
+ if(!Array.isArray(results))return [];
+ const seen=new Set(),out=[];
+ for(const result of results.slice(0,10)){
+  if(typeof result?.url!=='string')continue;
+  const raw=result.url;
+  if(raw.length>2048||/[\\\\\s\u0000-\u001f]/u.test(raw)||!/^https:\/\//i.test(raw))continue;
+  const authority=raw.slice(8).split(/[/?#]/,1)[0];
+  if(!/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i.test(authority)||authority.split('.').some(x=>x.length>63||/^xn--/i.test(x)))continue;
+  if(/(?:^|\.)(?:localhost|local|internal|test|invalid|example|onion|lan|home|arpa)$/i.test(authority))continue;
+  let u;try{u=new URL(raw);}catch{continue;}
+  if(u.hostname!==authority.toLowerCase()||u.username||u.password||u.port)continue;
+  if(seen.has(u.origin))continue;seen.add(u.origin);
+  out.push({origin:u.origin,product:candidateFromURL(raw),verification:candidateFromURL(raw)?'catalog_seed':'approval_required'});
+ }
+ return out;
+}
+const recurringBasis=/\b(?:per\s+(?:month|year|seat|user|request|transaction|(?:1M|million)\s+tokens)|monthly|annually|annual billing|monthly billing)\b/i;
+const setupBasis=/\b(?:one[- ]time|setup fee|onboarding fee|implementation fee)\b/i;
+export function priceBasis(line){const recurring=recurringBasis.test(line),setup=setupBasis.test(line);return recurring===setup?null:setup?'setup':'recurring';}
+// Admit only a single unambiguous USD amount and billing basis. Ranges,
+ // discounts, conversions and conditional quotes require human verification.
+export function explicitPriceLines(text){return [...new Set(lines(text).filter(s=>{
+ const amounts=[...s.matchAll(/\b(?:USD\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*USD)\b/gi)];
+ const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
+ const month=periods.some(p=>/month/.test(p)),year=periods.some(p=>/year|annual/.test(p));
+ return amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|starting at|up to|discount|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless)\b|(?:\d\s*[-–—]\s*\d)|\d,\d/iu.test(s);
+} ))].slice(0,limits.priceLines);}
+export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/[\p{Sc}\d]|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)))].slice(0,limits.capabilityLines);}
+// Owner-approved, offline source registry. No network request is authorized by
+// registry membership. Source text must be supplied from two distinct official
+// pages; the approval reference records human verification, not provider proof.
+export function officialURL(raw){
+ if(typeof raw!=='string'||raw.length>2048||/[\\\\\s\u0000-\u001f]/u.test(raw)||!/^https:\/\//.test(raw))return null;
+ try{const u=new URL(raw);const a=raw.slice(8).split(/[/?#]/,1)[0];if(u.href!==raw||u.hostname!==a||u.username||u.password||u.port||u.search||u.hash||!discoveryHints([{url:raw}]).length)return null;return u;}catch{return null;}
+}
+function vendorName(product){return typeof product==='string'&&/^[A-Za-z][A-Za-z0-9 .&+-]{2,79}$/.test(product)&&product===product.trim()&&!/[\r\n]/.test(product);}
+function nameMatches(product,text){if(!vendorName(product)||typeof text!=='string')return false;const p=product.toLowerCase(),t=text.toLowerCase();let i=-1;while((i=t.indexOf(p,i+1))!==-1){if(!/[a-z0-9]/.test(t[i-1]||'')&&!/[a-z0-9]/.test(t[i+p.length]||''))return true;}return false;}
+function provenanceIdentity(row){
+ const p=row?.provenance;
+ if(p?.version===3&&p.source_type==='public_vendor_observation'){
+  const u=officialURL(row.source_url);
+  return !!u&&vendorName(row.product)&&!Object.keys(catalog).some(k=>k.toLowerCase()===row.product.toLowerCase())&&brandDomain(row.product,u)&&p.origin===u.origin&&p.retrieval_provider==='firecrawl'&&Number.isFinite(Date.parse(row.checked_at));
+ }
+ if(!p||p.version!==2||p.source_type!=='owner_approved_official'||!vendorName(row.product)||Object.hasOwn(catalog,row.product)||Object.keys(catalog).some(k=>k.toLowerCase()===row.product.toLowerCase()))return false;
+ const u=officialURL(row.source_url),v=officialURL(p.corroboration_url);
+ return !!u&&!!v&&u.origin===v.origin&&u.pathname!==v.pathname&&!Object.values(catalog).some(x=>new URL(x).origin===u.origin)&&p.origin===u.origin&&typeof p.approval_ref==='string'&&/^[A-Za-z0-9._-]{3,100}$/.test(p.approval_ref)&&/^[a-f0-9]{64}$/.test(p.corroboration_hash||'')&&Number.isFinite(Date.parse(p.corroborated_at))&&Number.isFinite(Date.parse(row.checked_at));
+}
+// Narrow brand-domain matching is a heuristic, not proof of corporate ownership.
+function brandDomain(product,u){
+ const labels=u.hostname.replace(/^www\./,'').split('.');
+ return labels.length===2&&['com','io','ai','net','co'].includes(labels[1])&&
+ product.toLowerCase().replace(/[^a-z0-9]/g,'')===labels[0].replace(/-/g,'')&&
+ !Object.values(catalog).some(x=>new URL(x).hostname.replace(/^www\./,'')===u.hostname.replace(/^www\./,''));
+}
+export function discoveredVendor(result){
+ const u=officialURL(result?.url);
+ if(!u||typeof result.title!=='string'||!/^\/(?:pricing|plans|product|features|solutions|docs)(?:\/|$)/i.test(u.pathname))return null;
+ const parts=result.title.split(/\s+[|–—-]\s+|\s*:\s*/).map(x=>x.trim());
+ const product=parts.find(x=>vendorName(x)&&brandDomain(x,u));
+ return product?{product,source_url:u.href}:null;
+}
+export async function observedVendor(candidate,data,now=Date.now()){
+ const u=officialURL(candidate?.source_url),m=data?.data?.metadata,md=data?.data?.markdown;
+ if(!u||!vendorName(candidate.product)||!brandDomain(candidate.product,u)||!data?.success||m?.sourceURL!==u.href||
+ (m.url&&m.url!==u.href)||(m.statusCode&&m.statusCode!==200)||typeof m.title!=='string'||!nameMatches(candidate.product,m.title)||
+ typeof md!=='string'||md.length<101||!nameMatches(candidate.product,md.slice(0,24000)))return null;
+ const evidence=md.slice(0,24000),row={...candidate,evidence,evidence_hash:await hash(evidence),checked_at:new Date(now).toISOString(),provenance:{version:3,source_type:'public_vendor_observation',origin:u.origin,retrieval_provider:'firecrawl'}};
+ return await validRow(row,row.product,now)?row:null;
+}
+export function evidenceIdentity(row){return row?.provenance?provenanceIdentity(row):Object.hasOwn(catalog,row?.product)&&row.source_url===catalog[row.product];}
+async function approvedRow(row,now,requireFresh=true){
+ if(row?.provenance?.version===3)return provenanceIdentity(row)&&nameMatches(row.product,row.evidence);
+ if(!provenanceIdentity(row)||typeof row.corroboration!=='string'||row.corroboration.length<101||row.corroboration.length>6000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(row.corroboration)||typeof row.evidence!=='string'||!nameMatches(row.product,row.evidence)||!nameMatches(row.product,row.corroboration))return false;
+ const t=Date.parse(row.provenance.corroborated_at);
+ return t<=now&&(!requireFresh||t>now-limits.ageMs)&&await hash(row.corroboration)===row.provenance.corroboration_hash;
+}
+// Validate two independently retrieved source documents against a previously approved
+// origin. This corroborates source contents, not legal domain ownership or redirects.
+export async function corroborateApprovedSource({product,source_url,corroboration_url,evidence,corroboration,checked_at,corroborated_at,approval_ref},now=Date.now()){
+ const u=officialURL(source_url),v=officialURL(corroboration_url);
+ if(!u||!v||u.origin!==v.origin||u.pathname===v.pathname||typeof evidence!=='string'||typeof corroboration!=='string')return null;
+ const row={product,source_url,evidence,checked_at,evidence_hash:await hash(evidence),corroboration,provenance:{version:2,source_type:'owner_approved_official',origin:u.origin,approval_ref,corroboration_url,corroboration_hash:await hash(corroboration),corroborated_at}};
+ return await validRow(row,product,now)?row:null;
+}
+export async function approvedRegistry(raw,now=Date.now()){
+ if(typeof raw!=='string'||raw.length>180000)return [];
+ let records;try{records=JSON.parse(raw);}catch{return [];}
+ if(!Array.isArray(records)||records.length>20)return [];
+ const out=[],names=new Set(),origins=new Set();
+ for(const row of records){if(!await validRow(row,row?.product,now)||row.provenance?.version!==2)continue;
+  const name=row.product.toLowerCase(),origin=row.provenance.origin;
+  if(names.has(name)||origins.has(origin))return [];names.add(name);origins.add(origin);
+  // Copy only the canonical fields; never persist arbitrary configuration keys.
+  out.push({product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence:row.evidence,evidence_hash:row.evidence_hash,corroboration:row.corroboration,provenance:publicProvenance(row.provenance)});
+ }
+ return out;
+}
+// Discovery may surface an already independently approved vendor even when
+// the customer has never heard of it. Search snippets never become evidence.
+// Explicitly named vendors rank first; verified registry origins rank next.
+export function selectApprovedVendors(registry,named,hints=[]){
+ const origins=new Set(hints.filter(h=>h.verification==='approval_required').map(h=>h.origin));
+ return registry.filter(row=>nameMatches(row.product,named)||origins.has(row.provenance.origin))
+  .sort((a,b)=>Number(nameMatches(b.product,named))-Number(nameMatches(a.product,named))||
+   a.product.localeCompare(b.product,'en')).slice(0,limits.vendors);
+}
+export function publicProvenance(p){if(p.version===3)return {version:3,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};return {version:p.version,source_type:p.source_type,origin:p.origin,approval_ref:p.approval_ref,corroboration_url:p.corroboration_url,corroboration_hash:p.corroboration_hash,corroborated_at:p.corroborated_at};}
+async function validRow(row,product,now,requireFresh=true){return row&&row.product===product&&evidenceIdentity(row)&&(!row.provenance||await approvedRow(row,now,requireFresh))&&typeof row.evidence==='string'&&row.evidence.length>=101&&row.evidence.length<=24000&&Number.isFinite(Date.parse(row.checked_at))&&Date.parse(row.checked_at)<=now&&(!requireFresh||Date.parse(row.checked_at)>now-limits.ageMs)&&await hash(row.evidence)===row.evidence_hash;}
+function project(rows){return rows.map((row,i)=>({id:'E'+(i+1),product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence_hash:row.evidence_hash,excerpt:row.evidence.slice(0,limits.excerptChars),price_lines:explicitPriceLines(row.evidence),capability_lines:explicitCapabilityLines(row.evidence),...(row.provenance?{provenance:publicProvenance(row.provenance)}:{})}));}
+async function readCache(call,selected,now){if(!selected.length)return [];const rows=await rest(call,'spry_technology_evidence',{status:'eq.retrieved',checked_at:'gt.'+new Date(now-limits.ageMs).toISOString(),select:'product,source_url,evidence,evidence_hash,checked_at',product:'in.('+selected.map(x=>'"'+x+'"').join(',')+')',order:'checked_at.desc',limit:String(limits.rows)});need(Array.isArray(rows),502,'Assessment research cache unavailable.');const out=[];for(const product of selected){const candidates=rows.filter(r=>r.product===product).sort((a,b)=>Date.parse(b.checked_at)-Date.parse(a.checked_at));for(const row of candidates){if(await validRow(row,product,now)){out.push(row);break;}}}return out;}
+// Read-only compatibility helper; generation uses the durable path below.
+export async function assessmentResearch(call,answers,now=Date.now()){return project(await readCache(call,selectedVendors(answers),now));}
+// Search hints never authorize a fetch. Unknown domains remain unverified.
+export function candidateFromURL(raw){
+ if(typeof raw!=='string'||raw.length>2048||/[\\\\\s\u0000-\u001f]/u.test(raw)||!/^https:\/\//i.test(raw))return null;
+ const authority=raw.slice(8).split(/[/?#]/,1)[0];
+ if(!/^[a-z0-9.-]+$/i.test(authority)||authority.endsWith('.')||authority.includes('..'))return null;
+ let u;try{u=new URL(raw);}catch{return null;}
+ if(u.protocol!=='https:'||u.username||u.password||u.port||u.hostname!==authority.toLowerCase())return null;
+ return Object.keys(catalog).find(p=>u.origin===new URL(catalog[p]).origin)||null;
+}
+// Candidate discovery is intentionally separate from the verified evidence contract.
+export function unverifiedCandidates(hints){return hints.filter(h=>!h.product).slice(0,limits.vendors).map(h=>({origin:h.origin,status:"unverified_candidate"}));}
+export async function durableAssessmentResearch(env,call,a,job,now=Date.now()){
+ const plan=discoveryPlan(a.answers);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
+ if(settings?.research_enabled&&env.SPRY_BRAVE_KEY&&plan.query){try{const {data}=await meteredRemote(call,{provider:'brave',purpose:'assessment_research',job},'https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({q:plan.query,count:'10',safesearch:'moderate'}),{headers:{'X-Subscription-Token':env.SPRY_BRAVE_KEY,Accept:'application/json'}});need(Array.isArray(data?.web?.results),502,'Research discovery unavailable.');discoveredResults=data.web.results;discoveredHints=discoveryHints(discoveredResults);const discovered=discoveredHints.map(x=>x.product).filter(Boolean);selected=[...new Set([...plan.explicit,...discovered.filter(p=>plan.pool.includes(p)),...plan.candidates])].slice(0,limits.vendors);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;/* Optional discovery fails closed to approved candidates. */}}
+ let rows=env.SPRY_COMMERCIAL_ENABLED==='true'?await readCache(call,selected,now):[];
+ // Reuse the existing three-call budget. At most one noncatalog observation
+ // competes with catalog refreshes; no arbitrary customer URL is submitted.
+ let observation=null;
+ if(settings?.research_enabled&&env.SPRY_FIRECRAWL_KEY){
+  const candidate=discoveredResults.map(discoveredVendor).find(Boolean);
+  let remaining=limits.liveScrapeCalls;
+  // Enable dynamic destinations only after provider public-network and redirect controls are accepted.
+  if(env.SPRY_DYNAMIC_VENDOR_RETRIEVAL_ENABLED==='true'&&candidate&&rows.length<limits.vendors&&plan.explicit.length<limits.vendors){
+   remaining--;
+   try{
+    const {data}=await meteredRemote(call,{provider:'firecrawl',purpose:'assessment_research',job},'https://api.firecrawl.dev/v2/scrape',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_FIRECRAWL_KEY,'Content-Type':'application/json'},body:JSON.stringify({url:candidate.source_url,formats:['markdown'],onlyMainContent:true})});
+    observation=await observedVendor(candidate,data);
+   }catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;}
+  }
+  if(observation)selected=selected.slice(0,limits.vendors-1);
+  for(const product of selected.filter(p=>!rows.some(r=>r.product===p)).slice(0,remaining)){
+   try{await researchOne(env,call,product,job);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;}
+  }
+  rows=await readCache(call,selected,Date.now());
+  if(observation&&rows.length<limits.vendors)rows.push(observation);
+ }
+ const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
+ const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates};
+}
+// Publication reuses the exact immutable source snapshot. A cache refresh cannot
+// silently change a drafted claim. Expired cited evidence requires regeneration.
+export async function publicationResearch(call,a,now=Date.now()){
+ let row;if(a.status==='published'){const pub=(await rest(call,'spry_assessment_publications',{client_id:'eq.'+a.client_id,select:'research_snapshot_id',limit:'1'}))?.[0];if(pub?.research_snapshot_id)row=(await rest(call,'spry_assessment_research_snapshots',{id:'eq.'+pub.research_snapshot_id,client_id:'eq.'+a.client_id,limit:'1'}))?.[0];}
+ else if(a.revision>0)row=(await rest(call,'spry_assessment_research_snapshots',{client_id:'eq.'+a.client_id,draft_revision:'eq.'+(a.revision-1),order:'attempt.desc',limit:'1'}))?.[0];
+ if(!row)return {id:null,evidence:[]};
+ need(uuid.test(row.id||'')&&row.client_id===a.client_id&&Array.isArray(row.source_records)&&row.source_records.length<=limits.vendors,409,'Research snapshot integrity failure.');
+ const seen=new Set(),origins=new Set();for(const r of row.source_records){need(await validRow(r,r.product,now,a.status!=='published'),409,'Research source is stale or altered. Regenerate before publishing.');const name=r.product.toLowerCase(),origin=new URL(r.source_url).origin;need(!seen.has(name)&&!origins.has(origin),409,'Duplicate research vendor identity.');seen.add(name);origins.add(origin);}
+ return {id:row.id,evidence:project(row.source_records)};
+}
+// Evidence identifiers are unique within a snapshot and cannot be reassigned.
+export function validateEvidenceIndex(evidence){
+ need(Array.isArray(evidence)&&evidence.length<=limits.vendors,502,'Invalid research evidence index.');
+ const ids=new Set(),products=new Set();
+ for(const e of evidence){
+  need(e&&/^E[1-3]$/.test(e.id||'')&&!ids.has(e.id)&&evidenceIdentity(e)&&!products.has(e.product)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid or duplicate research source identity.');
+  for(const [field,extract,max] of [['price_lines',explicitPriceLines,limits.priceLines],['capability_lines',explicitCapabilityLines,limits.capabilityLines]]){
+   const fragments=e[field];need(Array.isArray(fragments)&&fragments.length<=max&&new Set(fragments).size===fragments.length&&fragments.every(v=>typeof v==='string'&&extract(v).includes(v)),502,'Invalid research evidence fragments.');
+  }
+  ids.add(e.id);products.add(e.product);
+ }
+}
+function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].find(x=>x.workflow_id===row.workflow_id),alt=doc.sections['Technology alternatives'].find(x=>x.workflow_id===row.workflow_id),arch=doc.sections.Architecture.find(x=>x.workflow_id===row.workflow_id);const text=[inv?.tools,alt?.option,alt?.alternative,arch?.components].filter(Boolean).join(' ');return e.provenance?nameMatches(e.product,text):aliases[e.product]?.test(text)===true;}
+export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
+export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E[1-3]): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&(e.provenance?nameMatches(e.product,[row.option,row.alternative].join(' ')):aliases[e.product]?.test([row.option,row.alternative].join(' '))===true));}
+// A derived claim index maps each exact cited field to its source. No model can
+// invent additional metadata, and the source fragment must be the admitted one.
+export function evidenceClaimMap(doc,evidence,{strictBasis=true}={}){
+ validateEvidenceIndex(evidence);
+ validateResearchCosts(doc,evidence,{strictBasis});
+ const claims=[];
+ for(const heading of ['Cost assumptions','Technology alternatives'])for(const row of doc.sections[heading])for(const field of heading==='Cost assumptions'?['setup_cost','recurring_cost']:['verification']){
+  const match=/^(E[1-3]): (.+)$/.exec(row[field]);if(!match)continue;
+  const e=evidence.find(x=>x.id===match[1]);
+  need(e&&typeof e.source_url==='string'&&evidenceIdentity(e)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid claim source identity.');
+  if(heading==='Technology alternatives')need(validatedCapability(doc,heading,row,field,evidence),502,'Unsupported capability evidence.');
+  claims.push({section:heading,workflow_id:row.workflow_id,field,evidence_id:e.id,product:e.product,fragment:match[2],source_url:e.source_url,evidence_hash:e.evidence_hash,checked_at:e.checked_at,basis:heading==='Cost assumptions'?priceBasis(match[2]):'capability',basis_matches_field:heading!=='Cost assumptions'||priceBasis(match[2])===(field==='setup_cost'?'setup':'recurring')});
+ }
+ return claims;
+}
+export function researchAppendix(evidence){return '\n\nResearch evidence (cached public vendor observations; not a customer quote)\n'+(evidence.length?evidence.map(e=>`${e.id} — ${e.product}\nSource: ${e.source_url}\nRetrieved: ${e.checked_at}\nSHA-256: ${e.evidence_hash}${e.provenance?.version===3?'\nSource type: public vendor observation; brand-domain match is heuristic, not verified corporate ownership. Confirm before purchasing.':e.provenance?`\nSource type: owner-approved official source\nApproval: ${e.provenance.approval_ref}\nCorroboration: ${e.provenance.corroboration_url}\nCorroborated: ${e.provenance.corroborated_at}\nCorroboration SHA-256: ${e.provenance.corroboration_hash}`:''}\n${e.price_lines.length?'Explicit USD pricing fragments (verify plan, billing and eligibility):\n'+e.price_lines.join('\n'):'No explicit USD/unit pricing verified; cost unknown.'}${e.capability_lines?.length?'\nObserved capability fragments (scope/eligibility require verification):\n'+e.capability_lines.join('\n'):''}`).join('\n\n'):'No matching fresh, integrity-checked public source available. Vendor costs and capabilities require verification.');}

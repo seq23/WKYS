@@ -1,0 +1,2 @@
+// A random tab-scoped checkout recovery capability; never an Auth access token.
+export function checkoutRecoveryToken(){try{const key='spry-checkout-recovery-v1';let value=sessionStorage.getItem(key);if(!/^[0-9a-f]{64}$/.test(value||'')){value=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');sessionStorage.setItem(key,value);}return value;}catch{throw Error('Enable browser session storage to start or resume checkout.');}}

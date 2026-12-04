@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {conversionEnabled,digestActions,ownerDigest,recordOwnerDigest} from '../server/conversion-operations.mjs';
+const env={SPRY_COMMERCIAL_ENABLED:'true',SPRY_P3_CONVERSION_ENABLED:'true'};
+const summary={version:1,queues:{payment_holds:2,human_approvals:3,upcoming_bookings:1,failed_jobs:0},ai:{overruns:1},cohort:{checkout_orders:0},revenue:{blueprint_gross_cents:0}};
+const calls=[];const db=async(path,method,body)=>{calls.push({path,method,body});if(path.endsWith('/spry_p3_conversion_summary'))return summary;if(path.includes('/spry_p3_daily_digest?'))return [];if(path.endsWith('/spry_p3_save_digest'))return true;throw Error('Unexpected request');};
+assert.equal(conversionEnabled({}),false);assert.equal(conversionEnabled({SPRY_P3_CONVERSION_ENABLED:'true'}),false);
+await assert.rejects(ownerDigest({},db),e=>e.status===404);assert.deepEqual(await recordOwnerDigest({},db),{enabled:false,saved:false});assert.equal(calls.length,0);
+const result=await ownerDigest(env,db);assert.equal(result.summary,summary);assert.equal(result.history.length,0);assert.equal(result.actions.filter(x=>x.priority==='exception').length,2);assert.equal(result.actions.filter(x=>x.priority==='human_service').length,2);assert.ok(result.actions.every(x=>x.count>0));assert.equal(result.actions.find(x=>x.key==='human_approvals').count,3);
+assert.deepEqual(await recordOwnerDigest(env,db),{enabled:true,saved:true});assert.equal(calls.length,3);await assert.rejects(recordOwnerDigest(env,async()=>null),e=>e.status===502);await assert.rejects(ownerDigest(env,async()=>null),e=>e.status===502);
+assert.deepEqual(digestActions({queues:{human_approvals:0,payment_holds:'2'},ai:{overruns:null}}),[]);
+const router=await readFile('functions/api/funnel/[[path]].js','utf8');assert.match(router,/if\(path==='admin\/conversion'&&method==='GET'\).*founder_mfa_required===true.*ownerDigest/);assert.match(router,/digestState='failed'/);
+const sql=await readFile('supabase/p3-conversion-operations.sql','utf8');assert.match(sql,/left\(o.stripe_session,8\)='cs_live_'/);assert.match(sql,/blueprint_test_promotion_id is null/);assert.match(sql,/on conflict do nothing/);assert.match(sql,/verified_delivery/);assert.match(sql,/visitor_conversion_rate',null/);
+console.log('P3 conversion metrics, gated digest, action classification and private integration fixtures passed.');

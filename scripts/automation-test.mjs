@@ -1,0 +1,24 @@
+import {structureFixture} from './assessment-structure-fixture.mjs';
+import assert from 'node:assert/strict';
+import {sections,validateReport,tick,advancedDraft} from '../server/automation.mjs';
+import {onRequest} from '../functions/api/funnel/[[path]].js';
+import {FINANCIAL_PLACEHOLDER} from '../server/assessment-financial.mjs';
+const report=sections.map(s=>s+'\n'+(s==='Financial scenarios'?FINANCIAL_PLACEHOLDER:'Example documented recommendation with assumptions.')).join('\n');assert(!validateReport(report));assert(!validateReport('short'));assert(!validateReport(report.replace('Architecture','Other')));
+const env={SPRY_FUNNEL_ENABLED:'true',SPRY_AUTOMATION_ENABLED:'true',SPRY_AUTOMATION_TOKEN:'a'.repeat(32),SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fake'};
+const run=token=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/automation/tick',{method:'POST',headers:{Authorization:'Bearer '+token}}),env,params:{path:['automation','tick']}});
+assert.equal((await run('wrong')).status,403);
+let finished,generated=0;
+const job={id:'j',lease_id:'l',contact_id:'c',kind:'assessment_draft',dedupe_key:'draft-v2:w'};
+const call=async(path,method,body)=>{if(path.endsWith('spry_scan_jobs'))return null;if(path.endsWith('spry_claim_job'))return [job];if(path.endsWith('spry_begin_assessment_job'))return {status:'submitted',ai_consent_at:'yes'};if(path.endsWith('spry_finish_and_publish_assessment')){assert.equal(body.p_lease,'l');finished={...body,p_outcome:'done'};return 'done';}if(path.endsWith('spry_finish_assessment_job')){assert.equal(body.p_lease,'l');finished=body;return body.p_outcome;}throw Error(path);};
+assert.equal((await tick(env,call,async()=>{generated++;return {report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}};})).state,'done');assert.equal(generated,1);assert.equal(finished.p_outcome,'done');assert.equal((await tick(env,call,async()=>{throw Error('provider failed')})).state,'failed');
+let requests=0;globalThis.fetch=async()=>Response.json({choices:[{message:{content:++requests===1?JSON.stringify(structureFixture({goals:'Example'})):'{"version":1,"verdict":"pass","findings":[]}'}}]});const result=await advancedDraft({...env,SPRY_AI_KEY:'fake',SPRY_AI_MODEL:'fake'},{answers:{goals:'Example'}});assert(validateReport(result.report,{goals:"Example"}));assert.match(result.report,/quantitative financial scenarios unavailable/);assert(!result.report.includes(FINANCIAL_PLACEHOLDER));assert.equal(JSON.parse(result.review).verdict,'pass');assert.equal(requests,2);
+console.log('Automation mock tests passed: authorization, report completeness, two-pass review, leased job completion/failure. Live SQL/provider behavior unproven.');
+// Signed payment exceptions are recorded; unknown or unauthenticated callers cannot mutate them.
+const {createHmac}=await import('node:crypto');
+const webhookEnv={...env,SPRY_STRIPE_WEBHOOK_SECRET:'test-secret',SPRY_CHECKOUT_ENABLED:'true',SPRY_STRIPE_SECRET:'sk_live_mock'};
+const event={livemode:true,id:'evt_example123',type:'charge.refunded',data:{object:{id:'ch_example',payment_intent:'pi_example'}}};
+const raw=JSON.stringify(event),ts=Math.floor(Date.now()/1000),signature=createHmac('sha256',webhookEnv.SPRY_STRIPE_WEBHOOK_SECRET).update(ts+'.'+raw).digest('hex');
+let eventCall;globalThis.fetch=async(url,opts)=>{assert(new URL(url).pathname.endsWith('/spry_record_payment_exception'));eventCall=JSON.parse(opts.body);return Response.json(null);};
+const webhook=header=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/webhook',{method:'POST',headers:{'Stripe-Signature':header},body:raw}),env:webhookEnv,params:{path:['webhook']}});
+assert.equal((await webhook('invalid')).status,400);assert.equal((await webhook(`t=${ts},v1=${signature}`)).status,200);assert.equal(eventCall.p_intent,'pi_example');assert.equal(eventCall.p_event,event.id);
+console.log('Payment exception mock test passed.');
