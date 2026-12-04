@@ -5,7 +5,7 @@ import {LANDING} from '../site/pages/index.mjs';
 const read = path => readFile(path, 'utf8');
 const CHECK = ['index','pricing','ai-assessment','30-day-ai-implementation','90-day-ai-engagement',
   'ai-opportunity-assessment','approach','experiences','resources','faq','solutions','discover','free-ai-tools'];
-const opening = html => html.match(/<section\b[^>]*class="[^"]*\b(?:hero|lp-hero|editorial-hero|growth-hero)\b[^>]*>[\s\S]*?<\/section>/)?.[0];
+const opening = html => html.match(/<section\b[^>]*class="[^"]*\b(?:hero|lp-hero|editorial-hero|growth-hero|tools-intro)\b[^>]*>[\s\S]*?<\/section>/)?.[0];
 function text(html){return html.replace(/<[^>]+>/g,' ').replace(/&[^;]+;/g,' ').replace(/\s+/g,' ');}
 for (const slug of CHECK){
   const html = await read(`public/${slug}.html`);
