@@ -19,6 +19,9 @@ export const backendAllowed=(env,base)=>isLocalAcceptance(env)?loopback(base):/^
 export const publicKeyAllowed=(env,key)=>typeof key==='string'&&(key.startsWith('sb_publishable_')||(isLocalAcceptance(env)&&/^eyJ[A-Za-z0-9_.-]+$/.test(key)));
 export const returnURLAllowed=(env,url)=>isLocalAcceptance(env)?url===env.WKYS_ACCEPTANCE_ORIGIN+'/client':typeof url==='string'&&/^https:\/\/(wekeepyouspry\.com|[a-z0-9-]+\.wkys-ejt\.pages\.dev)\/client$/.test(url);
 export const acceptanceEmail=(env,email)=>!isLocalAcceptance(env)||typeof email==='string'&&new RegExp('^(buyer|other|unpaid)-'+env.WKYS_ACCEPTANCE_RUN+'@example\\.invalid$').test(email.toLowerCase());
+// The synthetic owner (founder) of one isolated run. Only account() accepts it, so the owner can release a
+// Blueprint; it is never a buyer, checkout or booking address. Production: never matches.
+export const acceptanceOwnerEmail=(env,email)=>isLocalAcceptance(env)&&/^[a-f0-9]{24}$/.test(env.WKYS_ACCEPTANCE_RUN||'')&&typeof email==='string'&&email.toLowerCase()==='owner-'+env.WKYS_ACCEPTANCE_RUN+'@example.invalid';
 export const acceptanceRoute=(env,path,method,origin)=>!isLocalAcceptance(env)||origin===env.WKYS_ACCEPTANCE_ORIGIN&&(
  (method==='POST'&&['direct-checkout','webhook','claim','email-login','checkout-recovery','assessment'].includes(path))||
  (typeof env.SPRY_AI_KEY==='string'&&method==='POST'&&path==='admin/blueprints/action')||

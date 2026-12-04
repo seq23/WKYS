@@ -6,7 +6,7 @@ import {experimentAdmin,maintainExperiment} from '../../../server/conversion-exp
 import {ownerDigest,recordOwnerDigest,conversionEnabled} from '../../../server/conversion-operations.mjs';
 import {sampleEngagementEnabled,cleanSampleRequest,cleanAcquisitionContext} from '../../../server/acquisition-engagement.mjs';
 import {acquisitionObservations} from '../../../server/acquisition-observations.mjs';
-import {isLocalAcceptance,checkoutLiveMode,stripeKeyReady,checkoutReady,implementationCheckoutOpen,ACCEPTANCE_TEST_AMOUNTS,sessionIdMatches,returnURLAllowed,acceptanceEmail,acceptanceRoute} from '../../../server/checkout-mode.mjs';
+import {isLocalAcceptance,checkoutLiveMode,stripeKeyReady,checkoutReady,implementationCheckoutOpen,ACCEPTANCE_TEST_AMOUNTS,sessionIdMatches,returnURLAllowed,acceptanceEmail,acceptanceOwnerEmail,acceptanceRoute} from '../../../server/checkout-mode.mjs';
 import {directEnabled,directCustomer,directFounder,directOrderEnabled,directOrder} from '../../../server/direct-transformation.mjs';
 import {calLink} from '../../../server/cal-booking.mjs';
 import {conciergeAnalytics} from '../../../server/concierge-analytics.mjs';
@@ -210,7 +210,7 @@ async function invite(env,call,c,force=false){
  let status='sent';try{await remote(base+'/auth/v1/invite?'+new URLSearchParams({redirect_to:redirect}),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({email:c.email})});}catch{status='needs_review';}
  await patch(call,'spry_contacts',{...q(c.id),invite_status:'eq.sending',invite_updated_at:'eq.'+claimed[0].invite_updated_at},{invite_status:status,invite_updated_at:new Date().toISOString()});return status;
 }
-async function account(env,request,call){const h=request.headers.get('Authorization')||'';need(/^Bearer [A-Za-z0-9._-]+$/.test(h),401,'Sign in required.');const token=h.slice(7);const userCall=db(env,token);let user;try{user=await userCall('/auth/v1/user')}catch{throw new HttpError(401,'Sign in again.');}need(user?.id,401,'Sign in again.');need(acceptanceEmail(env,user.email),403,'Isolated account scope mismatch.');const founder=!!await one(userCall,'spry_founders',{user_id:'eq.'+user.id});return {user,founder,userCall};}
+async function account(env,request,call){const h=request.headers.get('Authorization')||'';need(/^Bearer [A-Za-z0-9._-]+$/.test(h),401,'Sign in required.');const token=h.slice(7);const userCall=db(env,token);let user;try{user=await userCall('/auth/v1/user')}catch{throw new HttpError(401,'Sign in again.');}need(user?.id,401,'Sign in again.');need(acceptanceEmail(env,user.email)||acceptanceOwnerEmail(env,user.email),403,'Isolated account scope mismatch.');const founder=!!await one(userCall,'spry_founders',{user_id:'eq.'+user.id});return {user,founder,userCall};}
 async function workspace(call,userCall,user,id){need(uuid.test(id||''),400,'Invalid workspace.');const membership=await one(userCall,'spry_memberships',{client_id:'eq.'+id,user_id:'eq.'+user.id});need(membership,404,'Workspace unavailable.');const c=await one(userCall,'spry_clients',q(id));need(c&&c.service_tier!=='suspended',404,'Workspace unavailable.');return c;}
 async function assessment(call,id){const a=await one(call,'spry_assessments',{client_id:'eq.'+id});need(a,404,'No assessment assigned.');return a;}
 // A signed paid event is necessary but a fresh Checkout Session must also match the
