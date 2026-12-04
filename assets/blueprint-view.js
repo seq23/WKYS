@@ -1,0 +1,146 @@
+// Display only: reads the stored, published Blueprint text (canonical, hash-bound) and lays it out as a
+// readable deliverable. The stored text, the .txt download and every export stay byte-for-byte unchanged.
+// The text is machine-written in one fixed shape (server/assessment-qa.mjs publicationDetails):
+//   <Section heading>
+//   <n>. <Section heading> record
+//   <field name>: <value>
+//   Intake evidence (<key>): <value>
+//   Unknowns / assumptions: <value>
+// plus one financial block between "--- SPRY FINANCIAL MODEL v1 ---" and "--- END SPRY FINANCIAL MODEL ---".
+// Anything that does not fit that shape makes parseBlueprint return null, and the caller shows the plain text.
+const RECORD=/^(\d+)\. (.+) record$/;
+const FIELD=/^([a-z][a-z /()-]{0,40}): (.*)$/;
+const EVIDENCE=/^Intake evidence \(([a-z_]{1,40})\): (.*)$/;
+const UNKNOWNS=/^Unknowns \/ assumptions: (.*)$/;
+const FIN_BEGIN=/^--- SPRY FINANCIAL MODEL v\d+ ---$/;
+const FIN_END=/^--- END SPRY FINANCIAL MODEL ---$/;
+const APPENDIX=/^Research evidence \((.+)\)$/;
+const OPTION=/(?:^|;\s*)(BUY|CONFIGURE|BUILD|HYBRID): /g;
+
+// Field names a reader should never see raw get a plain label; any other is shown with a capital first letter.
+const LABELS={'failure path':'If it fails','failure action':'If the test fails','human gate':'Human approval gate','exit gate':'Exit gate','input boundary':'What it may see','output format':'Output','prohibited actions':'Never allowed','data classification':'Data class','setup cost':'Setup cost','recurring cost':'Recurring cost','access boundary':'Access boundary','data flow':'Data flow','unknowns':'Still unknown'};
+// The field that names a record, when it has one; it becomes the card title instead of a row.
+const TITLE_FIELDS=['name','role','skill','asset','tool','option','system','purpose','alternative','action'];
+const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'};
+
+export const fieldLabel=key=>LABELS[key]||key.charAt(0).toUpperCase()+key.slice(1);
+const slug=s=>'bp-'+s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+// Splits "BUY: x; CONFIGURE: y; BUILD: z; HYBRID: w" into labelled options, or null if it is not that shape.
+export function splitApproach(value){
+ const marks=[...value.matchAll(OPTION)];
+ if(marks.length<2||marks[0].index!==0)return null;
+ return marks.map((m,i)=>({label:OPTION_LABELS[m[1]],text:value.slice(m.index+m[0].length,i+1<marks.length?marks[i+1].index:value.length).trim()}));
+}
+
+// Financial lines: version tags are internal ("spry-financial-v1"), scenario headings arrive in capitals.
+function financialLine(line){
+ const clean=line.replace(/\s*\(spry-[a-z0-9-]+-v\d+\)/g,'').replace(/^(Method: )spry-[a-z0-9-]+-v\d+;\s*/,(m,p)=>p);
+ const scenario=clean.match(/^([A-Z][A-Z -]{2,30}) \((.+)\)$/);
+ if(scenario)return {kind:'scenario',text:scenario[1].charAt(0)+scenario[1].slice(1).toLowerCase()+' ('+scenario[2]+')'};
+ const pair=clean.match(/^([A-Z][A-Za-z /-]{2,40}): (.+)$/);
+ if(pair)return {kind:'pair',label:pair[1].replace(/^Method$/,'How it was calculated'),text:pair[2].replace(/^[a-z]/,c=>c.toUpperCase())};
+ return {kind:'text',text:clean};
+}
+
+export function parseBlueprint(text){
+ if(typeof text!=='string'||!text.trim())return null;
+ const lines=text.replace(/\r\n/g,'\n').split('\n');
+ const sections=[];let section=null,record=null,financial=null,appendix=null;
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i].trim();
+  // Research appendix: entries split by blank lines; first line names the source, then labelled lines and notes.
+  if(appendix){if(!line){appendix=null;continue;}const entry=section.appendix[section.appendix.length-1];const pair=line.match(/^([A-Z][A-Za-z0-9 -]{1,30}): (.+)$/);if(pair&&/SHA-256$/.test(pair[1]))continue;if(pair)entry.pairs.push({label:pair[1],text:pair[2]});else entry.lines.push(line);continue;}
+  if(section?.appendix&&line){appendix=true;section.appendix.push({title:line,pairs:[],lines:[]});continue;}
+  if(financial){if(FIN_END.test(line)){financial=null;continue;}if(line)section.financial.push(financialLine(line));else section.financial.push({kind:'gap'});continue;}
+  if(!line){record=null;continue;}
+  const app=line.match(APPENDIX);if(app){section={heading:'Research evidence',note:app[1].charAt(0).toUpperCase()+app[1].slice(1)+'.',records:[],financial:null,appendix:[]};sections.push(section);record=null;continue;}
+  if(FIN_BEGIN.test(line)){if(!section)return null;financial=section.financial=[];record=null;continue;}
+  const rec=line.match(RECORD);
+  if(rec){if(!section||rec[2]!==section.heading)return null;record={n:Number(rec[1]),fields:[],evidence:[],unknowns:[]};section.records.push(record);continue;}
+  if(record){
+   const ev=line.match(EVIDENCE);if(ev){record.evidence.push(ev[2]);continue;}
+   const un=line.match(UNKNOWNS);if(un){record.unknowns.push(un[1]);continue;}
+   const f=line.match(FIELD);if(f){record.fields.push({key:f[1],value:f[2]});continue;}
+   return null;
+  }
+  // A heading is a line on its own, outside a record, followed by its first record, the financial block or a blank.
+  const next=(lines[i+1]||'').trim();
+  if(!FIELD.test(line)&&line.length<=80&&(RECORD.test(next)||FIN_BEGIN.test(next)||next==='')){section={heading:line,records:[],financial:null};sections.push(section);continue;}
+  return null;
+ }
+ if(financial||!sections.length||!sections.some(s=>s.records.length))return null;
+ // Workflow names (from the workflow inventory) title every card that refers to that workflow.
+ const names={};
+ for(const s of sections)for(const r of s.records){const id=r.fields.find(f=>f.key==='workflow id')?.value,name=r.fields.find(f=>f.key==='name')?.value;if(id&&name&&!names[id])names[id]=name;}
+ return {sections,workflowNames:names};
+}
+
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
+
+function card(record,section,names){
+ const fields=[...record.fields];
+ const take=key=>{const i=fields.findIndex(f=>f.key===key);return i<0?null:fields.splice(i,1)[0].value;};
+ const workflow=take('workflow id'),priority=take('priority');
+ let title=null;for(const k of TITLE_FIELDS){const v=fields.find(f=>f.key===k)?.value;if(v&&v.length<=90){title=take(k);break;}}
+ if(!title&&workflow&&names[workflow])title=names[workflow];
+ if(!title)title=section.heading+' '+record.n;
+ const box=el('article','bp-card');const head=el('div','bp-card-head');
+ const tags=el('div','bp-tags');
+ if(workflow)tags.append(el('span','bp-tag','Workflow '+workflow.replace(/^W/,'')));
+ if(priority)tags.append(el('span','bp-tag bp-tag-strong','Priority '+priority));
+ if(tags.childNodes.length)head.append(tags);
+ head.append(el('h5','bp-card-title',title));box.append(head);
+ const list=el('dl','bp-fields');
+ for(const f of fields){
+  const options=f.key==='approach'?splitApproach(f.value):null;
+  if(options){const wrap=el('div','bp-options');for(const o of options){const opt=el('div','bp-option');opt.append(el('p','bp-option-label',o.label),el('p','bp-option-text',o.text));wrap.append(opt);}const row=el('div','bp-row bp-row-wide');row.append(el('dt',null,'Options considered'));const dd=el('dd');dd.append(wrap);row.append(dd);list.append(row);continue;}
+  const row=el('div','bp-row');row.append(el('dt',null,fieldLabel(f.key)),el('dd',f.key==='prompt'?'bp-prompt':null,f.value));list.append(row);
+ }
+ box.append(list);
+ const notes=record.unknowns.filter(u=>!/^none\.?$/i.test(u.trim()));
+ if(record.evidence.length||notes.length){const foot=el('div','bp-card-foot');
+  if(record.evidence.length){const p=el('p','bp-note');p.append(el('strong',null,'From your intake: '),document.createTextNode(record.evidence.join(' · ')));foot.append(p);}
+  if(notes.length){const p=el('p','bp-note bp-note-confirm');p.append(el('strong',null,'To confirm: '),document.createTextNode(notes.join(' ')));foot.append(p);}
+  box.append(foot);}
+ return box;
+}
+
+function summary(record){
+ const box=el('div','bp-summary');
+ for(const f of record.fields){const p=el('div','bp-summary-row');p.append(el('h5',null,fieldLabel(f.key)),el('p',null,f.value));box.append(p);}
+ const notes=record.unknowns.filter(u=>!/^none\.?$/i.test(u.trim()));
+ if(record.evidence.length){const p=el('p','bp-note');p.append(el('strong',null,'From your intake: '),document.createTextNode(record.evidence.join(' · ')));box.append(p);}
+ if(notes.length){const p=el('p','bp-note bp-note-confirm');p.append(el('strong',null,'To confirm: '),document.createTextNode(notes.join(' ')));box.append(p);}
+ return box;
+}
+
+function financialBlock(items){
+ const box=el('div','bp-financial');let list=null;
+ for(const it of items){
+  if(it.kind==='gap'){list=null;continue;}
+  if(it.kind==='scenario'){box.append(el('h5','bp-scenario',it.text));list=null;continue;}
+  if(it.kind==='pair'){if(!list){list=el('dl','bp-fields');box.append(list);}const row=el('div','bp-row');const parts=it.text.replace(/\.$/,'').split('; ');let dd;if(parts.length>=3){dd=el('dd');const ul=el('ul','bp-list');for(const x of parts)ul.append(el('li',null,x));dd.append(ul);}else dd=el('dd',null,it.text);row.append(el('dt',null,it.label),dd);list.append(row);continue;}
+  list=null;box.append(el('p','bp-fin-text',it.text));
+ }
+ return box;
+}
+
+// Returns the laid-out Blueprint, or null when the text is not in the known shape (the caller then shows it plain).
+export function renderBlueprint(text){
+ const parsed=parseBlueprint(text);if(!parsed)return null;
+ const root=el('div','bp');
+ const toc=el('nav','bp-toc');toc.setAttribute('aria-label','Blueprint contents');toc.append(el('p','bp-toc-title','Contents'));
+ const ol=el('ol');for(const s of parsed.sections){const li=el('li');const a=el('a',null,s.heading);a.href='#'+slug(s.heading);li.append(a);ol.append(li);}
+ toc.append(ol);root.append(toc);
+ for(const s of parsed.sections){
+  const sec=el('section','bp-section');sec.id=slug(s.heading);sec.append(el('h4','bp-section-title',s.heading));
+  if(s.heading==='Executive summary'&&s.records.length===1)sec.append(summary(s.records[0]));
+  else{const grid=el('div','bp-cards');for(const r of s.records)grid.append(card(r,s,parsed.workflowNames));if(s.records.length)sec.append(grid);}
+  if(s.financial)sec.append(financialBlock(s.financial));
+  if(s.appendix){sec.append(el('p','bp-fin-text',s.note));const grid=el('div','bp-cards');for(const e of s.appendix){const box=el('article','bp-card');box.append(el('h5','bp-card-title',e.title));const dl=el('dl','bp-fields');for(const p of e.pairs){const row=el('div','bp-row');row.append(el('dt',null,p.label),el('dd',null,p.text));dl.append(row);}box.append(dl);for(const t of e.lines)box.append(el('p','bp-fin-text',t));grid.append(box);}sec.append(grid);}
+  if(!s.records.length&&!s.financial&&!s.appendix)sec.append(el('p','bp-empty','Nothing recorded for this section.'));
+  root.append(sec);
+ }
+ return root;
+}

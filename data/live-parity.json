@@ -1,6 +1,20 @@
 {
   "baseline": "https://ae898325.wkys-ejt.pages.dev",
   "why": "ae898325 (4 Dec 2026) is the owner's 497f15ee Direct Upload source (34a3d7c: 2 Dec remediation zip + Ask Alex hotfix) with one change she approved that day: the refund policy heading no longer names the test code (\"yes and yes\"). 497f15ee before that was her last Direct Upload; it is the design and copy target.",
-  "allowChanged": [],
-  "allowNew": []
+  "allowChanged": [
+    {
+      "path": "/assets/funnel-client.js",
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+    },
+    {
+      "path": "/assets/client.css",
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+    }
+  ],
+  "allowNew": [
+    {
+      "path": "/assets/blueprint-view.js",
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+    }
+  ]
 }

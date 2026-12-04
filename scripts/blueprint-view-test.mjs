@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+// The released Blueprint is laid out from the stored canonical text, display only. Built from the SAME server
+// renderers that write the published text (structure + financial model + research appendix), so a change in the
+// canonical shape fails here instead of silently falling back on a customer's screen.
+import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
+import {renderStructure} from '../server/assessment-structure.mjs';
+import {attachFinancialModel} from '../server/assessment-financial.mjs';
+import {researchAppendix} from '../server/assessment-research.mjs';
+
+// Minimal DOM: enough for createElement/append/textContent/className/id/href/setAttribute.
+class Node_{constructor(tag){this.tag=tag;this.childNodes=[];this.className='';this.attrs={};this._text=null;}
+ append(...xs){for(const x of xs)this.childNodes.push(typeof x==='string'?new Text_(x):x);}
+ setAttribute(k,v){this.attrs[k]=String(v);}
+ set textContent(v){this._text=String(v);this.childNodes=[];}
+ get textContent(){return this._text??this.childNodes.map(c=>c.textContent).join('');}
+ all(pred,out=[]){if(pred(this))out.push(this);for(const c of this.childNodes)if(c instanceof Node_)c.all(pred,out);return out;}}
+class Text_{constructor(t){this.textContent=t;}}
+globalThis.document={createElement:t=>new Node_(t),createTextNode:t=>new Text_(t)};
+const {parseBlueprint,renderBlueprint,splitApproach,fieldLabel}=await import('../assets/blueprint-view.js');
+
+const ready={...answersFixture,finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
+const doc=structureFixture(ready);
+// Version 2 Blueprints state the four approaches in one field (server/blueprint-founder.mjs checks 'BUY:' and 'HYBRID:').
+for(const r of doc.sections['Implementation options'])r.approach='BUY: No product evaluated; CONFIGURE: Filter view in existing Sheets; BUILD: A scheduled script; HYBRID: Configure now, script after the 90-day gate.';
+const evidence=[{id:'E1',product:'Example Sheets add-on',source_url:'https://example.com/pricing',checked_at:'2026-12-01T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['$12 per user per month'],capability_lines:['Creates Gmail drafts']}];
+const variants={
+ ready:attachFinancialModel(renderStructure(doc),ready,{draft:true}),
+ missing:attachFinancialModel(renderStructure(structureFixture()),answersFixture,{draft:true}),
+ scoped:attachFinancialModel(renderStructure(structureFixture({...answersFixture,automation_scope:'business'})),{...answersFixture,automation_scope:'business'},{draft:true}),
+ research:attachFinancialModel(renderStructure(doc),ready,{draft:true})+researchAppendix(evidence),
+};
+for(const [name,text] of Object.entries(variants)){
+ const before=text;
+ const parsed=parseBlueprint(text);
+ assert.ok(parsed,name+': canonical Blueprint text must parse (else the customer sees the raw text)');
+ const headings=text.split('\n').filter((l,i,a)=>/^1\. .+ record$/.test(a[i+1]||'')).map(l=>l.trim());
+ for(const h of headings)assert.ok(parsed.sections.some(s=>s.heading===h),name+': section kept: '+h);
+ const view=renderBlueprint(text);assert.ok(view,name+': rendered');
+ const shown=view.textContent;
+ // No raw machine keys reach the reader.
+ for(const raw of ['workflow id:','approach: BUY','BUY:','HYBRID:',' record\n','--- SPRY FINANCIAL MODEL','--- END SPRY','Intake evidence (','spry-financial-v','spry-scope-economics-v','SHA-256'])assert.ok(!shown.includes(raw),name+': raw text shown: '+raw);
+ assert.ok(!/\b\d+\. [A-Z][a-z].+ record\b/.test(shown),name+': record counters shown');
+ // Every field VALUE still reaches the reader (display only: nothing is dropped except ids and blank "None.").
+ for(const s of parsed.sections)for(const r of s.records)for(const f of r.fields){
+  if(f.key==='approach'&&splitApproach(f.value)){for(const o of splitApproach(f.value))assert.ok(shown.includes(o.text),name+': option text missing');continue;}
+  const v=f.key==='workflow id'?'Workflow '+f.value.replace(/^W/,''):f.key==='priority'?'Priority '+f.value:f.value;
+  assert.ok(shown.includes(v),name+': value missing for '+s.heading+' / '+f.key);
+ }
+ assert.ok(view.all(n=>n.tag==='h4').length===parsed.sections.length,name+': one heading per section');
+ assert.equal(text,before,name+': display changed the stored text');
+}
+// Implementation options show the four approaches as labelled options.
+const opts=renderBlueprint(variants.ready).all(n=>n.className==='bp-option-label').map(n=>n.textContent);
+assert.ok(['Buy','Configure','Build','Hybrid'].every(l=>opts.includes(l)),'approach split into Buy / Configure / Build / Hybrid');
+assert.deepEqual(splitApproach('BUY: a; CONFIGURE: b; BUILD: c; HYBRID: d').map(o=>o.label+'='+o.text),['Buy=a','Configure=b','Build=c','Hybrid=d']);
+assert.equal(splitApproach('Use the BUY: option later'),null,'only the canonical shape is split');
+assert.equal(fieldLabel('failure path'),'If it fails');assert.equal(fieldLabel('data flow'),'Data flow');
+// Financial: ready model shows its scenarios as headings, missing model lists the inputs.
+const fin=renderBlueprint(variants.ready).all(n=>n.className==='bp-scenario').map(n=>n.textContent);
+assert.ok(fin.some(t=>/^Conservative \(25% assumed realization\)$/.test(t)),'scenario heading readable: '+fin.join('|'));
+assert.ok(renderBlueprint(variants.missing).all(n=>n.className==='bp-list').length>=1,'missing inputs listed');
+// Unknown shape: no guessing, the caller shows the plain stored text.
+for(const odd of ['','Just a paragraph of text.','Executive summary\n1. Executive summary record\noutcome: x\nsome stray line',
+ 'Executive summary\n2. Other heading record\noutcome: x','Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\nMethod: x'])assert.equal(parseBlueprint(odd),null,'unknown shape refused: '+JSON.stringify(odd.slice(0,30)));
+assert.equal(renderBlueprint('Just text'),null);
+console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical variants');
