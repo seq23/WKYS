@@ -126,4 +126,5 @@ jobs:
         with:
           name: e2e-receipt
           path: .wkys-acceptance/
+          include-hidden-files: true  # v4 skips dot-directories by default; the receipt dir is one
           retention-days: 14
