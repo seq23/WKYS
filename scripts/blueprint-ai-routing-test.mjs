@@ -79,7 +79,7 @@ try{
   assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'low');assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,16000);assert.equal(MODEL_MAX_OUTPUT,6000);
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'independent_review'}).max_tokens,6000,'Claude outside the writer role keeps 6000');
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY}).max_tokens,6000,'no role means the 6000 cap, never the writer cap');
-  const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);
+  const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);assert.equal(g.generationConfig.responseMimeType,'application/json','Gemini must be asked for JSON (every assessment call expects JSON)');
   const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
   assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',16000],['gemini',6000]],'each call reserves exactly its own cap');
   assert.deepEqual(h.sent.map(x=>x.vendor==='anthropic'?x.body.max_tokens:x.body.generationConfig.maxOutputTokens),h.reservations.map(x=>x.output),'max tokens sent equal the reservation');

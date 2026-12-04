@@ -8,6 +8,7 @@ export class AssessmentJobError extends HttpError {
 // founder and the run receipt see why instead of one catch-all. Anything else stays QUALITY_OR_PROCESSING_FAILURE.
 export function admissionCode(error){
  if(!(error instanceof HttpError))return 'QUALITY_OR_PROCESSING_FAILURE';
+ const review={'Assessment review returned invalid JSON.':'REVIEW_INVALID_JSON','Invalid assessment review contract.':'REVIEW_INVALID_CONTRACT','Invalid assessment review finding.':'REVIEW_INVALID_FINDING','Inconsistent assessment review verdict.':'REVIEW_INCONSISTENT_VERDICT','Duplicate assessment review finding.':'REVIEW_DUPLICATE_FINDING','Invalid assessment review size.':'REVIEW_INVALID_SIZE'}[error.message];if(review)return review;
  const qa=/^Assessment QA ([A-Z_]{1,40}):/.exec(error.message);if(qa)return 'QA_'+qa[1];
  const st=/^Structured assessment: ([A-Za-z][A-Za-z /-]{0,90}?)(?:[:.]|$)/.exec(error.message);
  return st?('STRUCTURE_'+st[1].trim().toUpperCase().replace(/[^A-Z]+/g,'_')).slice(0,64):'QUALITY_OR_PROCESSING_FAILURE';
