@@ -63,8 +63,12 @@ jobs:
         run: node scripts/db-probe-gate.mjs
 
   e2e:
-    # Real Stripe TEST hosted checkout (decline, then success) through the real signed webhook
-    # into a disposable local Supabase + Mailpit. Never a hosted project, never a live key.
+    # The app's real cs_test session paid in Stripe TEST (decline, then success) through Stripe's
+    # payment_pages API (the Stripe CLI fixture path), real signed webhooks via stripe listen, tampered
+    # webhooks refused, production refusing the genuine TEST event, into a disposable local Supabase + Mailpit.
+    # No browser here: Stripe's bot layer never starts confirm for a typed card on runners (5 of 6 red,
+    # 4 Dec 2026); the hosted page with a typed card is the Mac recorded proof (docs/E2E.md).
+    # Never a hosted project, never a live key.
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -82,10 +86,8 @@ jobs:
           case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) echo "Stripe TEST key present";; *) echo "::error::WKYS_STRIPE_TEST_SECRET missing or not a TEST key"; exit 1;; esac
           acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})") || { echo "::error::Stripe TEST API unreachable or refused"; exit 1; }
           echo "WKYS_STRIPE_TEST_ACCOUNT_ID=$acct" >> "$GITHUB_ENV"
-      - name: Install dependencies and Chromium
-        run: |
-          npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0  # pinned: 'latest' asks the GitHub API and hit its rate limit (eeac3bd)
@@ -116,8 +118,8 @@ jobs:
         run: python3 scripts/e2e/build-candidate.py "$RUNNER_TEMP/candidate" >> "$GITHUB_ENV"
       - name: Build public/
         run: npm run build
-      - name: Stripe TEST hosted checkout, decline then success, real signed webhook, account and intake
-        run: node scripts/p0-local-payment-acceptance.mjs --run --browser
+      - name: Stripe TEST session paid by API (decline then success), real signed webhook, tamper and production refusals, account and intake
+        run: node scripts/p0-local-payment-acceptance.mjs --run --api-pay
       - name: Webhook forwarding log (event types and statuses only)
         if: always()
         run: grep -oE '(-->|<--) .*' "$RUNNER_TEMP/stripe-listen.log" | cut -c1-160 | tail -40 || true
