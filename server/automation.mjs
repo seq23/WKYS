@@ -32,7 +32,9 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   // Never forward malformed model text, secrets, or untrusted error details to another call.
   // The fixed allowlist selects only recoverable structure and content failures.
   if(!(e instanceof HttpError)||!(/^(Structured assessment:|Assessment QA (?:DUPLICATE_WORKFLOW|DUPLICATE_RECORD|INCOMPLETE_FIELD|UNVERIFIED_REFERENCE|UNSUPPORTED_FINANCIAL_CLAIM|UNKNOWN_WORKFLOW_REFERENCE|SELF_DEPENDENCY|DEPENDENCY_CYCLE|CROSS_SECTION_CONFLICT):)/.test(e.message)))throw e;
-  const correction=await run([...generationMessages,{role:'system',content:'The first output failed deterministic structure or content admission. Regenerate the complete document from the original intake and evidence. Ensure exact fields, valid intake quotes, workflow coverage and dependencies, distinct records, and no unsupported financial or source claims. Return only the complete JSON.'}],'repair');
+  // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
+  const rule=e.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule)?' Admission refused it for: '+rule+'.':'';
+  const correction=await run([...generationMessages,{role:'system',content:'The first output failed deterministic structure or content admission.'+named+' Regenerate the complete document from the original intake and evidence. Ensure exact fields, valid intake quotes, workflow coverage and dependencies, distinct records, and no unsupported financial or source claims. Return only the complete JSON.'}],'repair');
   repairs++;structured=validateAssessmentQuality(parseStructure(correction,a.answers),a.answers,evidence);
  }
  const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};

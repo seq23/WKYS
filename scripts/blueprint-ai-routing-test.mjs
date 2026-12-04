@@ -49,6 +49,10 @@ try{
   // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[1].p_input,h.receipts[1].p_output],[1200,980]);}
 
+ // R1b a draft our admission refuses: the one repair call is told the exact rule (our own message), never the draft's text.
+ {const bad=structureFixture(answersFixture);delete bad.sections['Workflow inventory'][0].unknowns_or_assumptions;bad.sections['Executive summary'][0].outcome='MODEL-TEXT-MARKER '+bad.sections['Executive summary'][0].outcome;
+  const h=harness([['anthropic',claude(JSON.stringify(bad))],['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
+  const repair=JSON.stringify(h.sent[1].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.doesNotMatch(repair,/MODEL-TEXT-MARKER/);}
  // R2 the checker flags an invented fact: exactly one Claude revision, then one more Gemini check.
  {const h=harness([['anthropic',claude(good)],['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(pass)]]);
   const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','gemini:draft_review','anthropic:repair','gemini:repair_review']);

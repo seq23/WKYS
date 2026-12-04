@@ -58,3 +58,16 @@ for(const [heading,field,value,code] of [
  if(code==='PAYMENT_SCOPE_CONFLICT')d.sections['Automation inventory'][0].automation='Automatically charge customers';
  assert.throws(()=>verify(d),new RegExp(code));
 }
+// Paid run 11 (4 Dec 2026): role names ("Coordinator", "Studio owner"), a bare workflow reference ("W1") and "None" for a
+// dependency are complete answers a consultant would write; the 2-word rule refused 25 of them across two Claude drafts.
+{const set=(heading,field,value,i=0)=>{const d=structureFixture();if(field==='owner'&&heading==='Prioritized opportunities')for(const h of ['Prioritized opportunities','Build specifications','Acceptance and rollback'])d.sections[h][i][field]=value;else d.sections[heading][i][field]=value;return d;};
+ for(const [h,f,v] of [['Prioritized opportunities','owner','Coordinator'],['AI workforce blueprint','supervisor','Coordinator'],['Learning curriculum','owner','Bookkeeper'],['Prioritized opportunities','dependency','None'],['Prioritized opportunities','dependency','None.'],['Build specifications','dependency','No dependency'],['30/60/90 roadmap','dependency','None']])
+  assert.doesNotThrow(()=>verify(set(h,f,v)),`complete answer refused: ${h} / ${f} = ${v}`);
+ assert.doesNotThrow(()=>verify(set('30/60/90 roadmap','dependency','W1',1)),'bare workflow reference refused');
+ // Still refused: placeholders, an empty-ish owner, "None" where an instruction is required, one-word operational steps.
+ for(const [h,f,v] of [['Prioritized opportunities','owner','TBD'],['Prioritized opportunities','owner','none'],['AI workforce blueprint','supervisor','n/a'],['Three quick wins','action','None'],['Three quick wins','steps','Configure'],['Build specifications','failure_path','None'],['Prioritized opportunities','dependency','TBD']])
+  assert.throws(()=>verify(set(h,f,v)),/INCOMPLETE_FIELD/,`placeholder admitted: ${h} / ${f} = ${v}`);}
+// "returns zero rows" is a query result, not a financial claim; real zero-cost and doubled-returns claims stay refused.
+{const at=v=>{const d=structureFixture();d.sections['Architecture'][0].failure_path=v;return d;};
+ assert.doesNotThrow(()=>verify(at('If the import errors or returns zero rows, the coordinator stops and uses the manual copy fallback')));
+ for(const v of ['Zero cost to run after setup','This doubles returns for the studio','Cuts labor to zero hours'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial claim admitted: '+v);}
