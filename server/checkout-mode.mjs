@@ -21,6 +21,7 @@ export const returnURLAllowed=(env,url)=>isLocalAcceptance(env)?url===env.WKYS_A
 export const acceptanceEmail=(env,email)=>!isLocalAcceptance(env)||typeof email==='string'&&new RegExp('^(buyer|other|unpaid)-'+env.WKYS_ACCEPTANCE_RUN+'@example\\.invalid$').test(email.toLowerCase());
 export const acceptanceRoute=(env,path,method,origin)=>!isLocalAcceptance(env)||origin===env.WKYS_ACCEPTANCE_ORIGIN&&(
  (method==='POST'&&['direct-checkout','webhook','claim','email-login','checkout-recovery','assessment'].includes(path))||
+ (typeof env.SPRY_AI_KEY==='string'&&method==='POST'&&path==='admin/blueprints/action')||
  (env.WKYS_ACCEPTANCE_DELIVERY===true&&((method==='POST'&&['automation/tick','automation/notifications','email/webhook','assessment/cal-confirm'].includes(path))||(method==='GET'&&path==='assessment/cal-status')))||
  (method==='GET'&&['terms','direct-transformation/availability','diagnostic-reuse-availability','assessment','assessment/agreement','assessment/export'].includes(path))
 );
