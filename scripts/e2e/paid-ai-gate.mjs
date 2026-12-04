@@ -9,8 +9,8 @@
 //   Usage the provider did not report is logged as null, counted in `unknownUsage`, and charged at its worst case.
 // - A Gemini 429 naming the free tier stops the run (GEMINI_FREE_TIER): free-tier traffic may be used for training.
 // - Keys, prompts and replies are never logged.
-import {appendFileSync,mkdirSync} from 'node:fs';
-import {dirname,isAbsolute} from 'node:path';
+import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {dirname,isAbsolute,join} from 'node:path';
 export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_10_USD_3';
 export const MAX_CALLS=10;
 export const MAX_USD=3;
@@ -41,6 +41,8 @@ export function usageOf(vendor,data){
  return n(p)&&n(c)?{prompt_tokens:p,completion_tokens:c}:null;
 }
 const usd=(price,inTok,outTok,inFactor=1)=>(inTok*price.in*inFactor+outTok*price.out)/1e6;
+export function answerShape(text){const t=String(text||''),trim=t.trim();let json_ok=false,error_at=null;try{const v=JSON.parse(t);json_ok=!!v&&typeof v==='object'&&!Array.isArray(v);}catch(e){const m=/position (\d+)/.exec(String(e?.message));error_at=m?+m[1]:null;}
+ const kind=c=>c===undefined?'empty':c==='{'||c==='}'?c:c==='`'?'fence':/[A-Za-z]/.test(c)?'letter':'other';return {json_ok,starts:kind(trim[0]),ends:kind(trim[trim.length-1]),error_at,chars:t.length};}
 export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX_USD,clock=()=>new Date().toISOString()}){
  if(allow!==ALLOW_VALUE)throw new GateStop('PAID_AI_SWITCH_OFF','paid AI calls are off (set WKYS_ACCEPTANCE_PAID_AI_ALLOW to run them)');
  if(typeof logPath!=='string'||!isAbsolute(logPath))throw new GateStop('PAID_AI_LOG_MISSING','an absolute call-log path is required');
@@ -75,7 +77,12 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
   // text_chars: size of the visible answer only (never its content), so thinking vs answer tokens can be told apart.
   const textChars=vendor==='anthropic'?(data?.content||[]).filter(b=>b?.type==='text').reduce((a,b)=>a+String(b.text||'').length,0):vendor==='gemini'?(data?.candidates?.[0]?.content?.parts||[]).filter(p=>p?.thought!==true).reduce((a,p)=>a+String(p.text||'').length,0):String(data?.choices?.[0]?.message?.content||'').length;
   const extra=vendor==='anthropic'?{stop_reason:data?.stop_reason??null,text_chars:textChars}:vendor==='gemini'?{finish:data?.candidates?.[0]?.finishReason??null,thoughts_tokens:data?.usageMetadata?.thoughtsTokenCount??null,text_chars:textChars}:{finish:data?.choices?.[0]?.finish_reason??null,text_chars:textChars};
-  log({n,vendor,model,status:response.status,prompt_tokens:usage?.prompt_tokens??null,completion_tokens:usage?.completion_tokens??null,usd:cost===null?null:+cost.toFixed(4),...(usage||!(response.ok||response.status>=500)?{}:{charged_worst_usd:+worst.toFixed(4)}),...extra,ms:Date.now()-started});
+  // Shape of the visible answer (never its content in the log): is it one JSON object, and how it starts and ends.
+  // The intake is synthetic TEST data, so a non-JSON answer is kept beside the log (0600) for a human to read.
+  const text=vendor==='anthropic'?(data?.content||[]).filter(b=>b?.type==='text').map(b=>String(b.text||'')).join(''):vendor==='gemini'?(data?.candidates?.[0]?.content?.parts||[]).filter(p=>p?.thought!==true).map(p=>String(p.text||'')).join(''):String(data?.choices?.[0]?.message?.content||'');
+  const shape=response.ok?answerShape(text):null;
+  if(shape&&!shape.json_ok)try{writeFileSync(join(dirname(logPath),'ai-reply-'+runId+'-'+n+'.txt'),text,{mode:0o600});}catch{}
+  log({n,vendor,model,status:response.status,...(shape?{shape}:{}),prompt_tokens:usage?.prompt_tokens??null,completion_tokens:usage?.completion_tokens??null,usd:cost===null?null:+cost.toFixed(4),...(usage||!(response.ok||response.status>=500)?{}:{charged_worst_usd:+worst.toFixed(4)}),...extra,ms:Date.now()-started});
   if(vendor==='gemini'&&response.status===429&&/free_tier/i.test(JSON.stringify(data)||'')){log({n,vendor,model,refused:true,reason:'GEMINI_FREE_TIER'});throw new GateStop('GEMINI_FREE_TIER','the Gemini key is on the free tier (no billing); client intake must not go there');}
   return response;
  }

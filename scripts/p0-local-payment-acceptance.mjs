@@ -36,8 +36,10 @@ const deliveryEnabled=process.argv.includes('--delivery');
 const browserPay=process.argv.includes('--browser');
 // --api-pay (CI): pays the app's real cs_test session through Stripe's payment_pages API, as the Stripe CLI fixture does; no browser.
 const apiPay=process.argv.includes('--api-pay');
+// --screens: the buyer's real /client workspace at 390 and 1280 px, light and dark (needs Playwright Chromium).
+const screensOn=process.argv.includes('--screens');
 if(browserPay&&apiPay)throw Error('Use --browser (Mac recorded proof) or --api-pay (CI), not both');
-const runArgs=process.argv.slice(2).filter(v=>v!=='--delivery'&&v!=='--browser'&&v!=='--api-pay');
+const runArgs=process.argv.slice(2).filter(v=>v!=='--delivery'&&v!=='--browser'&&v!=='--api-pay'&&v!=='--screens');
 import {profiles,profileById,profileAnswers} from './activation/p0-quality-profiles.mjs';
 const profileFlag=process.argv.indexOf('--profile');
 const qualityProfile=profileFlag<0?null:profileById(process.argv[profileFlag+1]);
@@ -58,7 +60,7 @@ const save=()=>writeFileSync(receiptPath,JSON.stringify(receipt,null,2)+'\n',{mo
 const step=(name,evidence={})=>{receipt.steps.push({name,status:'passed',...evidence});save();console.log('PASS '+name);};
 let delivery=null,mailTransport=null,browserRun=null,paidAI=null,evidenceDir=null;
 let ai=null,budget=0,inputRate=0,outputRate=0,research=null,researchBudget=0,researchRate=0,researchCalls=0;
-let phase='configuration',server=null,env=null,backend,mailpit,dbURL,accountId,paidSession=null,unpaidSession=null,captured=null,declined=null,finished=false;
+let phase='configuration',server=null,env=null,backend,mailpit,dbURL,accountId,paidSession=null,unpaidSession=null,captured=null,declined=null,refunded=null,finished=false;
 const oldFetch=globalThis.fetch;
 const requireValue=k=>{const value=process.env[k];assert.ok(value,`Missing ${k}`);return value;};
 const isLoopbackOrigin=v=>{try{const u=new URL(v);return u.protocol==='http:'&&u.hostname==='127.0.0.1'&&u.port&&u.origin===v&&!u.username&&!u.password;}catch{return false;}};
@@ -71,7 +73,7 @@ const safeId=v=>{assert.match(v,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 const safeSession=v=>{assert.match(v,/^cs_test_[A-Za-z0-9]+$/);return v;};
 const safeEvent=v=>{assert.match(v,/^evt_[A-Za-z0-9]+$/);return v;};
 async function jsonRequest(url,{headers={},...options}={}){const r=await fetch(url,{...options,headers,redirect:'manual',signal:AbortSignal.timeout(30000)});const body=await r.json().catch(()=>null);return {status:r.status,body};}
-async function stripe(path,method='GET'){assert.match(path,/^\/(account|checkout\/sessions\/cs_test_[A-Za-z0-9]+(?:\/expire)?|events\/evt_[A-Za-z0-9]+)$/);const r=await jsonRequest('https://api.stripe.com/v1'+path,{method,headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});assert.equal(r.status,200,'Stripe test API rejected request');return r.body;}
+async function stripe(path,method='GET',form=null){assert.match(path,/^\/(account|checkout\/sessions\/cs_test_[A-Za-z0-9]+(?:\/expire)?|events\/evt_[A-Za-z0-9]+|refunds)$/);assert.ok(path!=='/refunds'||method==='POST'&&/^(sk|rk)_test_/.test(env.SPRY_STRIPE_SECRET||''),'Refunds only with a Stripe TEST key');const r=await jsonRequest('https://api.stripe.com/v1'+path,{method,headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET,...(form?{'Content-Type':'application/x-www-form-urlencoded'}:{})},...(form?{body:new URLSearchParams(form).toString()}:{})});assert.equal(r.status,200,'Stripe test API rejected request');return r.body;}
 async function sb(path,{method='GET',body,token}={}){assert.ok(path.startsWith('/'));const key=token?env.SPRY_SUPABASE_PUBLISHABLE_KEY:env.SPRY_FUNNEL_SERVICE_KEY;const r=await jsonRequest(backend+path,{method,headers:{apikey:key,Authorization:'Bearer '+(token||key),'Content-Type':'application/json',Prefer:'return=representation'},...(body===undefined?{}:{body:JSON.stringify(body)})});return r;}
 async function app(path,{body,token,expected=200,headers={}}={}){const r=await jsonRequest(origin+path,{method:body===undefined?'GET':'POST',headers:{Origin:origin,...headers,...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});if(r.status!==expected)throw Error('Unexpected application status for '+path.split('?')[0]+': '+r.status+' not '+expected+(typeof r.body?.error==='string'?' ('+r.body.error.replace(/[^A-Za-z0-9 .,:_'-]/g,'').slice(0,120)+')':''));return r.body;}
 async function until(fn,label,ms=60000){const end=Date.now()+ms;let value;while(Date.now()<end){value=await fn();if(value)return value;await delay(1000);}throw Error('Timed out waiting for '+label);}
@@ -104,7 +106,7 @@ async function serve(req,res){
     let event;try{event=await verifyStripe(bytes.toString(),req.headers['stripe-signature'],env.SPRY_STRIPE_WEBHOOK_SECRET);}catch{}
     if(event?.livemode===false&&event.data?.object?.metadata?.wkys_acceptance_run===runId&&event.data.object.payment_status==='paid'&&['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)&&event.data.object.customer_details?.email===email('buyer')){
      const results=await Promise.all([invoke(),invoke()]);response=results.find(x=>!x.ok)||results[0];if(results.every(x=>x.ok)&&!captured)captured={id:event.id,session:event.data.object.id,eventType:event.type,rawHash:sha(bytes),concurrentStatuses:results.map(x=>x.status),raw:bytes.toString(),signature:String(req.headers['stripe-signature']||'')};
-    }else {response=await invoke();if(response.ok&&event?.livemode===false&&event.type==='payment_intent.payment_failed'&&event.data?.object?.livemode===false&&event.data.object.metadata?.wkys_acceptance_run===runId&&!declined)declined={id:event.id,orderId:event.data.object.metadata.order_id,rawHash:sha(bytes)};}
+    }else {response=await invoke();if(response.ok&&event?.livemode===false&&event.type==='charge.refunded'&&event.data?.object?.livemode===false&&event.data.object.metadata?.wkys_acceptance_run===runId&&!refunded)refunded={id:event.id,charge:event.data.object.id,intent:event.data.object.payment_intent,rawHash:sha(bytes),raw:bytes.toString(),signature:String(req.headers['stripe-signature']||'')};if(response.ok&&event?.livemode===false&&event.type==='payment_intent.payment_failed'&&event.data?.object?.livemode===false&&event.data.object.metadata?.wkys_acceptance_run===runId&&!declined)declined={id:event.id,orderId:event.data.object.metadata.order_id,rawHash:sha(bytes)};}
    }else response=await invoke();
    replyHTTP(res,response.status,Buffer.from(await response.arrayBuffer()),Object.fromEntries(response.headers));return;
   }
@@ -194,6 +196,7 @@ try{
  const saved=await app('/api/funnel/assessment?client='+active.client,{token});assert.equal(saved.status,'submitted');assert.equal(saved.revision,assessment.revision+1);assert.equal(facts(email('buyer')).stage,'intake_complete');
  sql('select public.spry_scan_jobs(); select public.spry_scan_jobs();');assert.equal(sql(`select count(*) from public.spry_automation_jobs where dedupe_key='draft-v2:${active.client}';`),'1');
  step('concurrent authenticated intake: exactly one revision, consent and CRM transition; duplicate durable scan suppressed',{workspace:active.client,statuses:outcomes.map(r=>r.status),revision:saved.revision});
+ if(screensOn){const {clientScreens}=await import('./e2e/client-screens.mjs');receipt.screens={intake:await clientScreens({origin,token,dir:receiptDir,label:'intake',expectText:'Your intake is submitted'})};step('buyer workspace after intake at 390 and 1280 px, light and dark: no sideways scroll, no script error',{screens:receipt.screens.intake.length});}
  if(fulfillment){
   phase='actual_fulfillment';receipt.generation='running';save();
   // Dedicated, fresh local database only. No email or marketing worker is enabled.
@@ -239,6 +242,7 @@ try{
   sql("begin; update public.spry_campaign_templates set enabled=(kind='blueprint_ready'); update public.spry_automation_settings set email_enabled=true where id; select public.spry_scan_jobs(); update public.spry_automation_settings set email_enabled=false where id; commit;");
   assert.equal(sql(`select count(*) from public.spry_automation_jobs where kind='report_ready' and contact_id='${active.contact}';`),'0');assert.equal(sql(`select count(*) from public.spry_lifecycle_eligible where kind='blueprint_ready' and contact_id='${active.contact}';`),'1');
   if(qualityDir){const usage=JSON.parse(sql("select coalesce(json_agg(to_jsonb(r) - 'client_id' - 'actor_id'),'[]'::json) from public.spry_ai_reservations r;")); const safeUsage=usage.map(r=>Object.fromEntries(Object.entries(r).filter(([k])=>['id','provider','purpose','model','receipt_state','reserved_microusd','original_reserved_microusd','input_reserved','output_reserved','input_rate','output_rate','input_reported','output_reported','reported_microusd','created_at'].includes(k))));writeFileSync(resolve(qualityDir,'usage.json'),JSON.stringify(safeUsage,null,2)+'\n',{mode:0o600});const evidence=JSON.parse(sql(`select s.source_records from public.spry_assessment_publications p join public.spry_assessment_research_snapshots s on s.id=p.research_snapshot_id where p.client_id='${active.client}';`));const reviews=JSON.parse(sql(`select coalesce(json_agg(json_build_object('id',r.id,'purpose',r.purpose,'model',r.model,'report_sha256',r.report_sha256,'verdict',r.verdict)),'[]'::json) from public.spry_assessment_reviews r where r.client_id='${active.client}';`));assert.ok(researchCalls>=1&&researchCalls<=3&&evidence.length>=1&&evidence.length<=researchCalls,'Actual catalog research evidence required');writeFileSync(resolve(qualityDir,'research.json'),JSON.stringify(evidence,null,2)+'\n',{mode:0o600});writeFileSync(resolve(qualityDir,'reviews.json'),JSON.stringify(reviews,null,2)+'\n',{mode:0o600});receipt.qualityArtifacts={researchSha256:sha(readFileSync(resolve(qualityDir,'research.json'))),reviewsSha256:sha(readFileSync(resolve(qualityDir,'reviews.json'))),intakeSha256:sha(readFileSync(resolve(qualityDir,'intake.json'))),usageSha256:sha(readFileSync(resolve(qualityDir,'usage.json'))),exports};}
+  if(screensOn){const {clientScreens}=await import('./e2e/client-screens.mjs');receipt.screens.blueprint=await clientScreens({origin,token,dir:receiptDir,label:'blueprint',expectText:'Your approved blueprint'});step('buyer sees the released Blueprint at 390 and 1280 px, light and dark',{screens:receipt.screens.blueprint.length});}
   receipt.generation='passed';step('actual AI generation, independent review, concurrent worker claim, single publication, tenant-private exports and single notice eligibility',{...proof,exports,decisionArtifacts,model:ai.model,externalResearch:!!research,researchCalls,emailSent:false});
   if(deliveryEnabled){
    phase='local_delivery_scheduler';save();
@@ -265,6 +269,7 @@ try{
    assert.equal(sql(`select count(*) from public.spry_email_events where event_id='${deliver.eventId}' and provider_id='${message.messageId}' and event_type='email.delivered';`),'1');
    receipt.delivery.mail={mailpitId:message.messageId,invitationMailpitId:receipt.invitationMailpitId,jobId,payloadSha256:message.digest,syntheticEventId:deliver.eventId,syntheticEventSha256:sha(deliver.raw),sendCount:mailTransport.calls,schedulerReceipts};
    step('local scheduler private lanes, pause/authorization, single Mailpit capture and signed synthetic email replay',receipt.delivery.mail);
+   if(process.env.WKYS_ACCEPTANCE_RESEND_TEST_KEY){const {sendTestCopies}=await import('./e2e/resend-test-copy.mjs');receipt.delivery.resendTestCopy=await sendTestCopies({key:process.env.WKYS_ACCEPTANCE_RESEND_TEST_KEY,captured:{subject:mailDetail.body.Subject,text:mailDetail.body.Text},inbox:process.env.WKYS_ACCEPTANCE_RESEND_TEST_INBOX,runId});step('marked TEST copy of the captured Blueprint-ready email sent through real Resend from wekeepyouspry.com; Resend reports it delivered',receipt.delivery.resendTestCopy);}
    phase='local_consultation_booking';
    const u1='test_'+runId+'_a',u2='test_'+runId+'_b';const at=Date.now()-5000,start=Date.now()+86400000;
    const booking=(type,uid,previous,offset=0,who=email('buyer'))=>signedBookingEvent({secret:delivery.calSecret,buyer:who,slug:env.SPRY_CAL_STRATEGY_SLUG,uid,previous,type,at:at+offset,start:start+(previous?3600000:0)});
@@ -286,6 +291,17 @@ try{
   }
 
  }
+ phase='refund';
+ // A real Stripe TEST refund of this run's paid Blueprint: the genuine signed charge.refunded event is recorded once
+ // against the order for human review (no automatic access change), and a replay of the same signed event changes nothing.
+ {const before=facts(email('buyer'));const re=await stripe('/refunds','POST',{payment_intent:active.intent,'metadata[wkys_acceptance_run]':runId});assert.equal(re.object,'refund');assert.equal(re.amount,150000);assert.equal(re.status,'succeeded');assert.equal(re.payment_intent,active.intent);
+  await until(()=>refunded,'genuine signed Stripe refund webhook',3*60*1000);assert.equal(refunded.intent,active.intent);safeEvent(refunded.id);
+  const ev=await stripe('/events/'+refunded.id);assert.equal(ev.livemode,false);assert.equal(ev.type,'charge.refunded');assert.equal(ev.data?.object?.payment_intent,active.intent);assert.equal(ev.data.object.amount_refunded,150000);assert.equal(ev.data.object.metadata?.order_id,active.order_id);
+  const exceptions=()=>JSON.parse(sql(`select coalesce(json_agg(json_build_object('type',event_type,'object',provider_object,'intent',payment_intent,'order',order_id)),'[]'::json) from public.spry_payment_exceptions where event_id='${refunded.id}';`));
+  assert.deepEqual(exceptions(),[{type:'charge.refunded',object:refunded.charge,intent:active.intent,order:active.order_id}],'refund recorded once against the order');
+  const replays=[];for(let i=0;i<2;i++)replays.push((await hook(refunded.raw,refunded.signature)).status);assert.deepEqual(replays,[200,200]);
+  assert.equal(exceptions().length,1,'replayed refund recorded twice');const after=facts(email('buyer'));assert.equal(after.status,before.status,'refund changed the order automatically');assert.equal(after.receipts,before.receipts);
+  step('actual Stripe TEST refund: signed charge.refunded recorded once against the order; replay idempotent; no automatic order change',{refund:re.id,eventId:refunded.id,eventBodySha256:refunded.rawHash,replays});}
  receipt.state='passed';finished=true;
 }catch(e){receipt.state='failed';receipt.failure={phase,type:e?.name||'Error',at:failureSite(e),operator:e?.name==='AssertionError'&&/^[a-zA-Z]{2,24}$/.test(String(e.operator))?e.operator:undefined,message:e?.name==='AssertionError'&&e.generatedMessage===false?'Check failed: '+String(e.message).split('\n')[0].slice(0,200):typeof e?.message==='string'&&/^(Missing WKYS_[A-Z_]+|Timed out waiting for [a-zA-Z ]+|Browser checkout failed: [^\n]{1,200}|Local SQL failed during [a-z_]+ \([A-Z0-9]+\)[^\n]{0,210}|Unexpected application status for [^\n]{1,200})$/.test(e.message)?e.message:'Acceptance failed; review stage and safe local configuration. No credentials or raw provider objects recorded.'};console.error('FAILED '+phase+(receipt.failure.at?' at '+receipt.failure.at+(receipt.failure.operator?' ('+receipt.failure.operator+')':''):'')+': '+receipt.failure.message);process.exitCode=1;}
 finally{

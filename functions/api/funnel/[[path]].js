@@ -232,9 +232,10 @@ async function paymentWebhook(env,call,raw,signature){
  if(live&&(s?.livemode===false||/^cs_test_/.test(s?.id||'')))throw new HttpError(400,'Live payment objects only.');
  if(!live){
   need(s?.livemode===false,400,'Test payment objects only.');
-  // A Stripe CLI listener can forward unrelated test-account activity. Never associate
-  // another checkout with this isolated run or process refunds/upgrades in this harness.
-  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)||s.metadata?.wkys_acceptance_run!==env.WKYS_ACCEPTANCE_RUN)return reply({ok:true});
+  // A Stripe CLI listener can forward unrelated test-account activity. Only this run's own objects
+  // count: its paid checkout, and a refund of its own charge (Stripe copies the run's PaymentIntent
+  // metadata onto the charge), which is recorded like a live refund for human review.
+  if(!['checkout.session.completed','checkout.session.async_payment_succeeded','charge.refunded'].includes(e.type)||s.metadata?.wkys_acceptance_run!==env.WKYS_ACCEPTANCE_RUN)return reply({ok:true});
  }
  if(['charge.refunded','charge.dispute.created','charge.dispute.closed','checkout.session.expired','checkout.session.async_payment_failed'].includes(e.type)){
   need(typeof e.id==='string'&&/^evt_[A-Za-z0-9]+$/.test(e.id)&&typeof s?.id==='string',400,'Invalid event.');await rpc(call,'spry_record_payment_exception',{p_event:e.id,p_type:e.type,p_object:s.id,p_intent:typeof s.payment_intent==='string'?s.payment_intent:null,p_order:uuid.test(s.metadata?.order_id||'')?s.metadata.order_id:null});return reply({ok:true});

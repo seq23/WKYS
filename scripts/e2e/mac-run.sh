@@ -19,6 +19,12 @@ for tool in supabase stripe docker; do command -v "$tool" >/dev/null || { echo "
 docker info >/dev/null 2>&1 || { echo "NAMED STOP DOCKER_DOWN: start Docker (colima start)" >&2; exit 2; }
 export WKYS_STRIPE_TEST_SECRET="${STRIPE_WKYS_TEST_SECRET_KEY:-}"
 case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) ;; *) echo "NAMED STOP STRIPE_TEST_KEY_MISSING: run under vault:run (STRIPE_WKYS_TEST_SECRET_KEY)" >&2; exit 2;; esac
+for a in "$@"; do if [ "$a" = "--delivery" ]; then
+  # Local Mailpit sink for the scheduler lane; then one marked TEST copy of the captured email through real Resend
+  # (wekeepyouspry.com sender) to delivered@resend.dev and, if WKYS_ACCEPTANCE_RESEND_TEST_INBOX is set, that one inbox.
+  export WKYS_ACCEPTANCE_DELIVERY_APPROVAL=LOCAL_SINK_NO_RELAY_NO_BOOKINGS
+  case "${RESEND_WKYS_API_KEY:-}" in re_*) export WKYS_ACCEPTANCE_RESEND_TEST_KEY="$RESEND_WKYS_API_KEY";; *) echo "NAMED STOP RESEND_KEY_MISSING: run under vault:run (RESEND_WKYS_API_KEY)" >&2; exit 2;; esac
+fi; done
 for a in "$@"; do if [ "$a" = "--fulfillment" ]; then
   # Claude writes the Blueprint, Gemini (a different company) checks it, gpt-4.1-mini writes one more for comparison.
   # All three pass one gate: 10 calls and $3 per run (scripts/e2e/paid-ai-gate.mjs).
