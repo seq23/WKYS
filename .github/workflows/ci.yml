@@ -128,8 +128,12 @@ jobs:
         run: python3 scripts/e2e/build-candidate.py "$RUNNER_TEMP/candidate" >> "$GITHUB_ENV"
       - name: Build public/
         run: npm run build
-      - name: Stripe TEST session paid by API (decline then success), real signed webhook, tamper and production refusals, account and intake
-        run: node scripts/p0-local-payment-acceptance.mjs --run --api-pay
+      - name: Stripe TEST session paid by API (decline then success), real signed webhook, tamper and production refusals, account, intake, Blueprint (saved AI answers, $0) through owner QA and release, upgrade, refund, TEST100
+        # The AI answers are replayed from a saved paid run (scripts/e2e/ai-replay.mjs): no model network, no real key.
+        env:
+          WKYS_ACCEPTANCE_AI_REPLAY_DIR: ${{ github.workspace }}/scripts/e2e/fixtures/ai-replay
+          WKYS_ACCEPTANCE_EVIDENCE_DIR: ${{ runner.temp }}/ai-evidence
+        run: node scripts/p0-local-payment-acceptance.mjs --run --api-pay --fulfillment
       - name: Webhook forwarding log (event types and statuses only)
         if: always()
         run: grep -oE '(-->|<--) .*' "$RUNNER_TEMP/stripe-listen.log" | cut -c1-160 | tail -40 || true

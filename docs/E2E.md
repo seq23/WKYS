@@ -47,10 +47,25 @@ cd ~/GitHub/boss-os && WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_U
   bash ~/GitHub/.wt-wkys-remediation/scripts/e2e/mac-run.sh ~/Work/tasks/wkys-remediation/blueprint-run --api-pay --fulfillment
 ```
 
-Output, outside the repo: `blueprint-<run>.md` (Claude), `blueprint-<run>-gpt-4.1-mini.md` (comparison),
+Output, outside the repo: `blueprint-<run>.md` (Claude; the gpt-4.1-mini comparison is retired),
 `ai-calls-<run>.jsonl`, and the run receipt. Without the switch the runner stops (`PAID_AI_SWITCH_OFF`, exit 3);
 without a key it names the missing one (exit 2). The Gemini model has no free tier, so a key without billing is
 refused (429 naming the free tier) and the run stops as `GEMINI_FREE_TIER`; no intake reaches an unpaid tier.
+
+**$0 replay (CI runs this on every push).** `WKYS_ACCEPTANCE_AI_REPLAY_DIR=<absolute folder>` answers Claude and
+Gemini from a saved paid run (`scripts/e2e/fixtures/ai-replay/`: run 35's Blueprint and Gemini's pass verdict) with no
+model network: any other origin is refused, real keys are replaced by throwaway ones, and the receipt says
+`aiMode: replay_no_network`. It drives the whole paid path after the writer (owner edit, owner QA, release, the
+$8,500 upgrade, refund, TEST100) for free; it proves the pipeline, never the model's quality (that needs a paid run).
+
+```
+cd ~/GitHub/boss-os && WKYS_ACCEPTANCE_AI_REPLAY_DIR=~/GitHub/.wt-wkys-remediation/scripts/e2e/fixtures/ai-replay npm run -s vault:run -- \
+  bash ~/GitHub/.wt-wkys-remediation/scripts/e2e/mac-run.sh ~/Work/tasks/wkys-remediation/replay-run --api-pay --fulfillment
+```
+
+Before owner QA the receipt records every refusal condition of `spry_reserve_assessment_provider` for
+`publication_review` (`ownerQaPreconditions`: AI pause, owner rows, revision, status, running job, consent, paid
+order, reviewer role, QA count, budget left), so a refused QA names its cause.
 
 ## Production AI routing (owner action, not a deploy)
 

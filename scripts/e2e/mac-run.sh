@@ -25,7 +25,12 @@ for a in "$@"; do if [ "$a" = "--delivery" ]; then
   export WKYS_ACCEPTANCE_DELIVERY_APPROVAL=LOCAL_SINK_NO_RELAY_NO_BOOKINGS
   case "${RESEND_WKYS_API_KEY:-}" in re_*) export WKYS_ACCEPTANCE_RESEND_TEST_KEY="$RESEND_WKYS_API_KEY";; *) echo "NAMED STOP RESEND_KEY_MISSING: run under vault:run (RESEND_WKYS_API_KEY)" >&2; exit 2;; esac
 fi; done
-for a in "$@"; do if [ "$a" = "--fulfillment" ]; then
+for a in "$@"; do if [ "$a" = "--fulfillment" ] && [ -n "${WKYS_ACCEPTANCE_AI_REPLAY_DIR:-}" ]; then
+  # $0 replay (scripts/e2e/ai-replay.mjs): saved answers, no model network, no real key reaches the harness.
+  case "$WKYS_ACCEPTANCE_AI_REPLAY_DIR" in /*) ;; *) echo "WKYS_ACCEPTANCE_AI_REPLAY_DIR must be absolute" >&2; exit 2;; esac
+  unset ANTHROPIC_API_KEY GEMINI_API_KEY PBS_GEMINI_API_KEY OPENAI_API_KEY WKYS_ACCEPTANCE_PAID_AI_ALLOW
+  export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
+elif [ "$a" = "--fulfillment" ]; then
   # Claude writes the Blueprint, Gemini (a different company) checks it, gpt-4.1-mini writes one more for comparison.
   # All three pass one gate: 10 calls and $3 per run (scripts/e2e/paid-ai-gate.mjs).
   [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_10_USD_3" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_USD_3 on the command to run paid AI calls" >&2; exit 3; }
