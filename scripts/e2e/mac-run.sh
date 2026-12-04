@@ -12,6 +12,11 @@ evidence=${1:?evidence dir (absolute, outside the repo) required}; shift
 case "$evidence" in /*) ;; *) echo "evidence dir must be absolute" >&2; exit 2;; esac
 case "$evidence/" in "$repo"/*) echo "evidence dir must be outside the repo" >&2; exit 2;; esac
 mkdir -p "$evidence"; chmod 700 "$evidence"
+# psql comes from Homebrew libpq (keg-only), which is not on PATH by default.
+[ -x /opt/homebrew/opt/libpq/bin/psql ] && export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+command -v psql >/dev/null || { echo "NAMED STOP PSQL_MISSING: brew install libpq" >&2; exit 2; }
+for tool in supabase stripe docker; do command -v "$tool" >/dev/null || { echo "NAMED STOP TOOL_MISSING: $tool" >&2; exit 2; }; done
+docker info >/dev/null 2>&1 || { echo "NAMED STOP DOCKER_DOWN: start Docker (colima start)" >&2; exit 2; }
 export WKYS_STRIPE_TEST_SECRET="${STRIPE_WKYS_TEST_SECRET_KEY:-}"
 case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) ;; *) echo "NAMED STOP STRIPE_TEST_KEY_MISSING: run under vault:run (STRIPE_WKYS_TEST_SECRET_KEY)" >&2; exit 2;; esac
 for a in "$@"; do if [ "$a" = "--fulfillment" ]; then
@@ -19,7 +24,7 @@ for a in "$@"; do if [ "$a" = "--fulfillment" ]; then
   # All three pass one gate: 10 calls and $3 per run (scripts/e2e/paid-ai-gate.mjs).
   [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_10_USD_3" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_USD_3 on the command to run paid AI calls" >&2; exit 3; }
   case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
-  case "${GEMINI_API_KEY:-}" in AIza*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run (GEMINI_API_KEY)" >&2; exit 2;; esac
+  case "${GEMINI_API_KEY:-}" in AIza*|AQ.*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run (GEMINI_API_KEY)" >&2; exit 2;; esac
   case "${OPENAI_API_KEY:-}" in sk-*) ;; *) echo "NAMED STOP OPENAI_KEY_MISSING: run under vault:run (OPENAI_API_KEY, comparison only)" >&2; exit 2;; esac
   export WKYS_ACCEPTANCE_ANTHROPIC_KEY="$ANTHROPIC_API_KEY" WKYS_ACCEPTANCE_GEMINI_KEY="$GEMINI_API_KEY"
   export WKYS_ACCEPTANCE_CLAUDE_MODEL=claude-opus-5-5 WKYS_ACCEPTANCE_GEMINI_MODEL=gemini-3.1-pro-preview
@@ -46,7 +51,8 @@ else
   grep -q '^site_url = "http://127.0.0.1:8788"' "$cfg" || { echo "auth site_url not set" >&2; exit 1; }
 fi
 supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor >/dev/null
-eval "$(supabase status -o env | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const v=Object.fromEntries(d.split('\n').map(l=>l.match(/^([A-Z_]+)=\"?([^\"]*)\"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));const mail=v.MAILPIT_URL||v.INBUCKET_URL;for(const x of [v.API_URL,v.ANON_KEY,v.SERVICE_ROLE_KEY,mail,v.DB_URL])if(!x)process.exit(1);const q=s=>\"'\"+s.replace(/'/g,\"'\\\\''\")+\"'\";console.log('export WKYS_ACCEPTANCE_API_URL='+q(v.API_URL.replace('localhost','127.0.0.1'))+' WKYS_ACCEPTANCE_PUBLISHABLE_KEY='+q(v.ANON_KEY)+' WKYS_ACCEPTANCE_SERVICE_KEY='+q(v.SERVICE_ROLE_KEY)+' WKYS_ACCEPTANCE_MAILPIT_URL='+q(mail.replace('localhost','127.0.0.1')));})")"
+env_lines=$(supabase status -o env | node "$repo/scripts/e2e/supabase-env.mjs") || { echo "supabase status unreadable" >&2; exit 1; }
+eval "$env_lines"
 export WKYS_ACCEPTANCE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres WKYS_ACCEPTANCE_DB_CONFIRM=DISPOSABLE:127.0.0.1:54322/postgres WKYS_ACCEPTANCE_LOCAL_STACK=DISPOSABLE_LOCAL_SUPABASE_MAILPIT
 cd "$repo"
 node scripts/stage-a-db-acceptance.mjs --clean

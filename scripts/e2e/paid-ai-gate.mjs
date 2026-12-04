@@ -72,7 +72,9 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
   else if(response.ok){totals.unknownUsage++;charge(worst);}
   // A refused request (4xx) is not billed; a 5xx may have been, so it is charged at its worst case.
   else if(response.status>=500){totals.unknownUsage++;charge(worst);}
-  const extra=vendor==='anthropic'?{stop_reason:data?.stop_reason??null}:vendor==='gemini'?{finish:data?.candidates?.[0]?.finishReason??null,thoughts_tokens:data?.usageMetadata?.thoughtsTokenCount??null}:{finish:data?.choices?.[0]?.finish_reason??null};
+  // text_chars: size of the visible answer only (never its content), so thinking vs answer tokens can be told apart.
+  const textChars=vendor==='anthropic'?(data?.content||[]).filter(b=>b?.type==='text').reduce((a,b)=>a+String(b.text||'').length,0):vendor==='gemini'?(data?.candidates?.[0]?.content?.parts||[]).filter(p=>p?.thought!==true).reduce((a,p)=>a+String(p.text||'').length,0):String(data?.choices?.[0]?.message?.content||'').length;
+  const extra=vendor==='anthropic'?{stop_reason:data?.stop_reason??null,text_chars:textChars}:vendor==='gemini'?{finish:data?.candidates?.[0]?.finishReason??null,thoughts_tokens:data?.usageMetadata?.thoughtsTokenCount??null,text_chars:textChars}:{finish:data?.choices?.[0]?.finish_reason??null,text_chars:textChars};
   log({n,vendor,model,status:response.status,prompt_tokens:usage?.prompt_tokens??null,completion_tokens:usage?.completion_tokens??null,usd:cost===null?null:+cost.toFixed(4),...(usage||!(response.ok||response.status>=500)?{}:{charged_worst_usd:+worst.toFixed(4)}),...extra,ms:Date.now()-started});
   if(vendor==='gemini'&&response.status===429&&/free_tier/i.test(JSON.stringify(data)||'')){log({n,vendor,model,refused:true,reason:'GEMINI_FREE_TIER'});throw new GateStop('GEMINI_FREE_TIER','the Gemini key is on the free tier (no billing); client intake must not go there');}
   return response;
