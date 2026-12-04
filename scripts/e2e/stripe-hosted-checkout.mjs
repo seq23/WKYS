@@ -99,13 +99,25 @@ function stripeReader(key,sessionId,fetcher=globalThis.fetch){
   return {paid:s.payment_status==='paid'||s.payment_status==='no_payment_required'&&s.status==='complete',failures,intent:pi?.id||null,status:s.status};
  };
 }
-// What the page asked Stripe for (path shape + status only, never bodies) and whether a bot challenge is on screen:
-// when no attempt reaches Stripe, this says why instead of a bare timeout.
+// What the page asked Stripe for (method, host, path shape + status only, never bodies), on every run, green or red,
+// so a no-outcome Pay can be diffed against a paid one. Covers every Stripe host (api., m., r., merchant-ui-api., js.) and hCaptcha.
+const WATCHED=/(^|\.)(stripe\.com|stripe\.network|hcaptcha\.com)$/;
+const shape=p=>p.replace(/(cs|pi|pm|seti|src|ppage|pk)_(test|live)?_?[A-Za-z0-9]+/g,'$1_*').slice(0,90);
 function recordStripeCalls(page){
  const calls=[];
- page.on('response',r=>{try{const u=new URL(r.url());if(u.hostname==='api.stripe.com'||u.hostname.endsWith('hcaptcha.com'))calls.push({at:Date.now(),host:u.hostname,path:u.pathname.replace(/(cs|pi|pm|seti|src)_(test|live)?_?[A-Za-z0-9]+/g,'$1_*'),status:r.status()});}catch{}});
- page.on('requestfailed',q=>{try{const u=new URL(q.url());if(u.hostname==='api.stripe.com')calls.push({at:Date.now(),host:u.hostname,path:u.pathname.replace(/(cs|pi|pm)_(test|live)?_?[A-Za-z0-9]+/g,'$1_*'),status:'failed:'+(q.failure()?.errorText||'')});}catch{}});
+ page.on('request',q=>{try{const u=new URL(q.url());if(WATCHED.test(u.hostname)&&q.resourceType()!=='image'&&q.resourceType()!=='font'&&q.resourceType()!=='stylesheet')calls.push({at:Date.now(),ev:'req',method:q.method(),host:u.hostname,path:shape(u.pathname)});}catch{}});
+ page.on('response',r=>{try{const u=new URL(r.url());if(WATCHED.test(u.hostname)&&r.request().resourceType()!=='image')calls.push({at:Date.now(),ev:'res',host:u.hostname,path:shape(u.pathname),status:r.status()});}catch{}});
+ page.on('requestfailed',q=>{try{const u=new URL(q.url());if(WATCHED.test(u.hostname))calls.push({at:Date.now(),ev:'failed',host:u.hostname,path:shape(u.pathname),status:q.failure()?.errorText||''});}catch{}});
  return calls;
+}
+// Card-field state, never the values: digit counts, the Link box, invalid flags. Taken just before Pay and when Pay gives nothing.
+async function fieldState(page){
+ const out={};
+ for(const f of page.frames()){
+  const st=await f.evaluate(()=>{const o={};for(const id of ['payment-numberInput','payment-expiryInput','payment-cvcInput','payment-postalCodeInput','email']){const e=document.getElementById(id);if(e)o[id]={digits:(e.value||'').replace(/\D/g,'').length,len:(e.value||'').length,invalid:e.getAttribute('aria-invalid')};}const l=document.getElementById('payment-linkOptInInput');if(l)o.linkOptIn=l.checked;o.events=(window.__e2eEvents||[]).slice(-6);return Object.keys(o).length>1||o.events.length?o:null;}).catch(()=>null);
+  if(st)Object.assign(out,st);
+ }
+ return out;
 }
 // A challenge counts only when its frame is really shown: Stripe keeps a hidden 300x150 hCaptcha frame far off-page.
 export async function challengeVisible(page){
@@ -123,9 +135,9 @@ async function pageState(page){
  out.errors=[...new Set(out.errors)].slice(0,5);return out;
 }
 async function noOutcomeWhy(page,calls,since){
- const after=calls.filter(c=>c.at>=since);
- const confirms=after.filter(c=>/\/confirm$/.test(c.path)).map(c=>c.status);
- const st=await pageState(page);calls.push({at:Date.now(),state:st,payClickedAt:new Date(since).toISOString()});
+ const after=calls.filter(c=>c.at>=since&&c.host);
+ const confirms=after.filter(c=>c.ev==='res'&&/\/confirm$/.test(c.path||'')).map(c=>c.status);
+ const st=await pageState(page);calls.push({at:Date.now(),ev:'no-outcome',state:st,fields:await fieldState(page),payClickedAt:new Date(since).toISOString()});
  return `confirm calls after Pay: ${confirms.join(',')||'none'}; Stripe/hCaptcha calls after Pay: ${after.length}; challenge shown: ${await challengeVisible(page)?'yes':'no'}; focus: ${st.focus.join('>')||'none'}; error: ${st.errors[0]||'none'}`;
 }
 async function attemptOutcome(page,read,before,ms=90000,calls=[]){
@@ -152,22 +164,28 @@ export async function payTestCheckout(url,attempts,{key,screenshot,fetcher}={}){
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   calls=recordStripeCalls(page);
+  await page.addInitScript(()=>{window.__e2eEvents=[];for(const t of ['click','submit'])document.addEventListener(t,e=>{const el=e.target;window.__e2eEvents.push({t,trusted:e.isTrusted,on:(el.tagName||'')+(el.type?':'+el.type:''),prevented:e.defaultPrevented,at:Date.now()});},true);});
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await checkoutReady(page);
   if(screenshot)await page.screenshot({path:screenshot,fullPage:true});
   for(const a of attempts){
    await fillCard(page,TEST_CARDS[a.card]);
    const before=await read();
+   calls.push({at:Date.now(),ev:'pay',card:a.card,fields:await fieldState(page)});
    await (await checkoutReady(page)).click();
    if(a.card==='threeDS')await threeDS(page,a.auth||'complete');
    const r=await attemptOutcome(page,read,before,90000,calls);const out=r.outcome;
-   outcomes.push({card:a.card,auth:a.auth||null,outcome:out,intent:r.intent});
+   outcomes.push({card:a.card,auth:a.auth||null,outcome:out,intent:r.intent});calls.push({at:Date.now(),ev:'outcome',card:a.card,outcome:out});
    if(screenshot)await page.screenshot({path:screenshot.replace(/\.png$/,`-${outcomes.length}-${a.card}.png`),fullPage:true});
    if(out==='paid')break;
   }
   return {outcomes,finalUrl:page.url()};
- }catch(e){if(screenshot){await browser.contexts()[0]?.pages()[0]?.screenshot({path:screenshot.replace(/\.png$/,'-failed.png')}).catch(()=>{});writeFileSync(screenshot.replace(/\.png$/,'-stripe-calls.json'),JSON.stringify(calls.map(c=>({...c,at:new Date(c.at).toISOString()})),null,1));}throw e;}
- finally{await browser.close();}
+ }catch(e){if(screenshot)await browser.contexts()[0]?.pages()[0]?.screenshot({path:screenshot.replace(/\.png$/,'-failed.png')}).catch(()=>{});throw e;}
+ finally{
+  // Written on green AND red runs: the after-Pay sequence of a paid run is the baseline a red one is diffed against.
+  if(screenshot)writeFileSync(screenshot.replace(/\.png$/,'-stripe-calls.json'),JSON.stringify(calls.map(c=>({...c,at:new Date(c.at).toISOString()})),null,1));
+  await browser.close();
+ }
 }
 
 // A 100%-off session asks for no card: the customer only confirms.
