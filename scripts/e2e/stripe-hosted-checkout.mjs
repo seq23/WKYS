@@ -107,13 +107,26 @@ function recordStripeCalls(page){
  page.on('requestfailed',q=>{try{const u=new URL(q.url());if(u.hostname==='api.stripe.com')calls.push({at:Date.now(),host:u.hostname,path:u.pathname.replace(/(cs|pi|pm)_(test|live)?_?[A-Za-z0-9]+/g,'$1_*'),status:'failed:'+(q.failure()?.errorText||'')});}catch{}});
  return calls;
 }
-async function challengeVisible(page){
- for(const f of page.frames()){if(!/hcaptcha\.com/.test(f.url()))continue;const el=await f.frameElement().catch(()=>null);const box=el&&await el.boundingBox().catch(()=>null);if(box&&box.width>100&&box.height>100)return true;}
+// A challenge counts only when its frame is really shown: Stripe keeps a hidden 300x150 hCaptcha frame far off-page.
+export async function challengeVisible(page){
+ for(const f of page.frames()){if(!/hcaptcha\.com/.test(f.url()))continue;const el=await f.frameElement().catch(()=>null);if(!el||!await el.isVisible().catch(()=>false))continue;const box=await el.boundingBox().catch(()=>null);const shown=box&&box.width>100&&box.height>100&&box.y+box.height>0&&await el.evaluate(e=>{for(let n=e;n;n=n.parentElement){const c=getComputedStyle(n);if(c.visibility==='hidden'||c.display==='none'||Number(c.opacity)===0)return false;}return true;}).catch(()=>false);if(shown)return true;}
  return false;
 }
+// The page's own state when Pay produced nothing: focus, error text, button state.
+async function pageState(page){
+ const out={focus:[],errors:[],button:null};
+ for(const f of page.frames()){
+  const st=await f.evaluate(()=>{const a=document.activeElement;const errs=[...document.querySelectorAll('[role=alert],.p-FieldError,.Error,[class*=rror]')].filter(e=>e.offsetParent!==null&&e.innerText.trim()).map(e=>e.innerText.trim().replace(/\s+/g,' ').slice(0,80));return {focus:a&&a!==document.body?(a.id||a.tagName):null,errs};}).catch(()=>null);
+  if(st?.focus)out.focus.push(st.focus);if(st?.errs?.length)out.errors.push(...st.errs);
+ }
+ const b=await payButton(page);if(b)out.button=await b.evaluate(e=>({disabled:e.disabled,busy:e.getAttribute('aria-busy'),text:e.innerText.trim().slice(0,30),cls:e.className.slice(0,80)})).catch(()=>null);
+ out.errors=[...new Set(out.errors)].slice(0,5);return out;
+}
 async function noOutcomeWhy(page,calls,since){
- const confirms=calls.filter(c=>c.at>=since&&/\/confirm$/.test(c.path)).map(c=>c.status);
- return `confirm calls after Pay: ${confirms.join(',')||'none'}; bot challenge on screen: ${await challengeVisible(page)?'yes':'no'}`;
+ const after=calls.filter(c=>c.at>=since);
+ const confirms=after.filter(c=>/\/confirm$/.test(c.path)).map(c=>c.status);
+ const st=await pageState(page);calls.push({at:Date.now(),state:st,payClickedAt:new Date(since).toISOString()});
+ return `confirm calls after Pay: ${confirms.join(',')||'none'}; Stripe/hCaptcha calls after Pay: ${after.length}; challenge shown: ${await challengeVisible(page)?'yes':'no'}; focus: ${st.focus.join('>')||'none'}; error: ${st.errors[0]||'none'}`;
 }
 async function attemptOutcome(page,read,before,ms=90000,calls=[]){
  const clickedAt=Date.now();
