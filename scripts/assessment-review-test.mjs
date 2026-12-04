@@ -64,3 +64,27 @@ await assert.rejects(durableReview(env,neverCall,answersFixture,report,[],contex
 // The independent semantic gate receives the actual report and explicit criteria.
 const semanticFailure={version:1,verdict:'fail',findings:[{section:'Build specifications',issue:'Failure path contradicts architecture quarantine instructions'}]};
 assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].content,/fallbacks, rollback or failure paths/);assert.match(messages[0].content,/compare meaning, not identical wording/);assert.match(messages[0].content,/weighs cost, maintenance, privacy and security, fit with existing systems, ownership or lock-in, and effort/);assert.equal(JSON.parse(messages[1].content).report,'Exact report with contradictory failure handling');return JSON.stringify(semanticFailure);},answersFixture,'Exact report with contradictory failure handling'),semanticFailure);
+
+// Honest "unavailable" financial block (run 33): the checker is told it is not
+// a finding, while every other financial finding still goes to the owner.
+{
+ const honest='quantitative scenarios are unavailable and lists the missing inputs, that is the correct, honest output: it is not a finding';
+ const stillEscalates=/Every other financial problem is still a finding that escalates: a return, saving, payback or cost figure the block does not support, a figure that contradicts the block, an unavailable block that names no missing inputs, or any section that implies a return the block calls unavailable/;
+ const moneyFinding={version:1,verdict:'fail',findings:[{section:'Financial scenarios',issue:'Roadmap promises a 6 month payback that the server model marks unavailable'}]};
+ let seen=0;const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async(url,opts)=>{seen++;const m=JSON.parse(opts.body).messages;
+   if(seen===1)return Response.json({choices:[{message:{content:JSON.stringify(doc)}}]});
+   assert(seen===2,'no repair call may follow a Financial scenarios finding');
+   assert(m[0].content.includes(honest),'checker is told the honest unavailable block is not a finding');
+   assert.match(m[0].content,stillEscalates);
+   assert.match(m[0].content,/Financial scenarios and Global findings require escalation, not AI edits\./);
+   assert.match(m[0].content,/misleading financial claims/);
+   const sent=JSON.parse(m[1].content).report;assert.match(sent,/Status: quantitative financial scenarios unavailable\./);assert.match(sent,/Missing inputs: /);
+   return Response.json({choices:[{message:{content:JSON.stringify(moneyFinding)}}]});};
+  const noFinance=Object.fromEntries(Object.entries(answersFixture).filter(([k])=>!k.startsWith('finance_')));
+  await assert.rejects(advancedDraft(env,{answers:noFinance},[],call),/founder resolution/);
+  assert.equal(seen,2);
+ }finally{globalThis.fetch=original;}
+ console.log('F1 honest unavailable financial block is not a finding; F2 a real Financial scenarios finding still escalates to the owner with no AI repair.');
+}
