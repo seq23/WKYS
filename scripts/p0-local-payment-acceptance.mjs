@@ -28,6 +28,7 @@ import {candidate as verifyCandidate} from './activation/p0-evidence.mjs';
 import {failureSite} from './e2e/failure-site.mjs';
 import {totp} from './e2e/totp.mjs';
 import {isolatedPaymentSQL} from './activation/local-payment-schema.mjs';
+import {ownerProposalText} from './e2e/owner-proposal.mjs';
 import {paidAIGate,ALLOW_VALUE as PAID_AI_ALLOW_VALUE} from './e2e/paid-ai-gate.mjs';
 import {encryptProviderKey,CLAUDE_WRITER_MAX_OUTPUT} from '../server/ai-providers.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -228,11 +229,11 @@ try{
   const owner=await founderSession('owner');
   await app('/api/funnel/admin/blueprints/action',{body:{client_id:active.client,revision:1,action:'approve_and_release'},token,expected:403});
   // The owner issues the implementation proposal before release, exactly as the Review Center does: open the
-  // candidate, save it with the derived proposal (sections unchanged), run QA (Gemini reviews the report and the
+  // candidate, write the offer from the derived options (sections unchanged), run QA (Gemini reviews the report and the
   // proposal separately), then approve and release. Release then issues the proposal, so the $8,500 upgrade is buyable.
   const detail=await app('/api/funnel/admin/blueprints/detail?client='+active.client+'&revision=1',{token:owner});
-  assert.ok(typeof detail.derived?.proposal==='string'&&detail.derived.proposal.trim().length>=30,'Review Center derived no proposal');
-  const edited=await app('/api/funnel/admin/blueprints/edit',{body:{client_id:active.client,revision:1,sections:detail.candidate.export_json.sections,proposal:detail.derived.proposal,note:'Owner issues the implementation proposal with this Blueprint'},token:owner});
+  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner:sql(`select name from public.spry_contacts where id='${active.contact}';`)});
+  const edited=await app('/api/funnel/admin/blueprints/edit',{body:{client_id:active.client,revision:1,sections:detail.candidate.export_json.sections,proposal:ownerProposal,note:'Owner issues the implementation proposal with this Blueprint'},token:owner});
   const rev=Number(edited.revision?.revision??edited.revision);assert.ok(Number.isInteger(rev)&&rev===2,'owner proposal revision');
   const qa=await app('/api/funnel/admin/blueprints/qa',{body:{client_id:active.client,revision:rev},token:owner});
   assert.equal(qa.ok,true,'owner QA refused the proposal revision: '+JSON.stringify(qa.findings||[]).replace(/[^ -~]/g,'').slice(0,300));
