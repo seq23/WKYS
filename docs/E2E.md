@@ -27,3 +27,30 @@ TEST-mode payment of the $8,500 credited upgrade and the $10,000 direct order is
 local acceptance capability (`server/checkout-mode.mjs`), never by an environment variable. Any other env object,
 including a copy of the acceptance env or one with a switch missing, is production and refuses TEST events and TEST
 keys. Proven by `scripts/upgrade-test-mode-test.mjs` (part of `npm test`).
+
+## Paid Blueprint run (Mac, on a deliberate command-line switch)
+
+Claude Opus 5.5 writes the Blueprint and Gemini 3.1 Pro (a different company) checks it against the intake; a failed
+check gets exactly one Claude revision and one more check, and anything still failing stops as `REVIEW_UNRESOLVED`
+for the founder. The run uses the owner-dashboard routing the production app uses (`spry_ai_model_roles`, keys sealed
+with AES-GCM), seeded on the throwaway database. gpt-4.1-mini then writes one Blueprint from the same stored intake for
+comparison. Every call passes `scripts/e2e/paid-ai-gate.mjs`: at most 10 calls and $3 estimated per run across all
+three vendors, each call's worst case checked before it is sent, one JSON line per call (vendor, model, tokens, USD).
+
+```
+cd ~/GitHub/boss-os && WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_USD_3 npm run -s vault:run -- \
+  bash ~/GitHub/.wt-wkys-remediation/scripts/e2e/mac-run.sh ~/Work/tasks/wkys-remediation/blueprint-run --api-pay --fulfillment
+```
+
+Output, outside the repo: `blueprint-<run>.md` (Claude), `blueprint-<run>-gpt-4.1-mini.md` (comparison),
+`ai-calls-<run>.jsonl`, and the run receipt. Without the switch the runner stops (`PAID_AI_SWITCH_OFF`, exit 3);
+without a key it names the missing one (exit 2). The Gemini model has no free tier, so a key without billing is
+refused (429 naming the free tier) and the run stops as `GEMINI_FREE_TIER`; no intake reaches an unpaid tier.
+
+## Production AI routing (owner action, not a deploy)
+
+Production picks models in the founder dashboard (AI provider & model routing, MFA): save the Anthropic and Gemini keys,
+set `blueprint_generation` = anthropic / `claude-opus-5-5` (rates 5 in / 20 out microUSD per token) and
+`independent_review` = gemini / `gemini-3.1-pro-preview` (4 / 18), then lift the AI emergency pause. Until then the
+app keeps the legacy OpenAI environment route. The database meters Claude and Gemini only through these dashboard
+routes, so they are not read from environment secrets.

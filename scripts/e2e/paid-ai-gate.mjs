@@ -1,0 +1,81 @@
+// Every paid model call in the acceptance runner (Claude, Gemini, OpenAI) passes through this gate, or not at all.
+// - OFF unless the allow switch holds exactly ALLOW_VALUE, set on the command line after the owner's yes;
+//   off = a named stop before any call, never a skip that reads as a pass.
+// - Per run: at most MAX_CALLS calls across all vendors and at most MAX_USD estimated spend. Before each call the
+//   gate adds that call's WORST case (every request byte counted as an input token, the request's own output cap
+//   fully used, Claude cache writes at 1.25x) to what is already spent; over the cap = refused before it leaves
+//   the machine. A call with no output cap, or a model with no price below, is refused (it cannot be bounded).
+// - Every call and refusal is one JSON line in the run's log: vendor, model, status, tokens, estimated USD.
+//   Usage the provider did not report is logged as null, counted in `unknownUsage`, and charged at its worst case.
+// - A Gemini 429 naming the free tier stops the run (GEMINI_FREE_TIER): free-tier traffic may be used for training.
+// - Keys, prompts and replies are never logged.
+import {appendFileSync,mkdirSync} from 'node:fs';
+import {dirname,isAbsolute} from 'node:path';
+export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_10_USD_3';
+export const MAX_CALLS=10;
+export const MAX_USD=3;
+// USD per million tokens. Conservative: Gemini at its >200K-prompt tier; checked 4 Dec 2026 (Anthropic model table,
+// Google AI Studio pricing page, OpenAI pricing).
+export const PRICES=Object.freeze({
+ 'claude-opus-5-5':{in:4,out:20},
+ 'gemini-3.1-pro-preview':{in:4,out:18},
+ 'gpt-4.1-mini':{in:0.4,out:1.6}
+});
+const VENDORS=Object.freeze({'https://api.anthropic.com':'anthropic','https://generativelanguage.googleapis.com':'gemini','https://api.openai.com':'openai'});
+export class GateStop extends Error{constructor(code,message){super(code+': '+message);this.code=code;}}
+export function describeRequest(input,options={}){
+ const u=new URL(typeof input==='string'||input instanceof URL?input:input.url);
+ const vendor=VENDORS[u.origin]||null;let body=null;try{body=JSON.parse(options.body);}catch{}
+ const bytes=Buffer.byteLength(typeof options.body==='string'?options.body:'');
+ let model=null,maxOut=null;
+ if(vendor==='anthropic'){model=body?.model??null;maxOut=body?.max_tokens??null;}
+ else if(vendor==='openai'){model=body?.model??null;maxOut=body?.max_completion_tokens??body?.max_tokens??null;}
+ else if(vendor==='gemini'){model=/\/models\/([^/:]+):generateContent$/.exec(u.pathname)?.[1]??null;maxOut=body?.generationConfig?.maxOutputTokens??null;}
+ return {vendor,model,bytes,maxOut};
+}
+export function usageOf(vendor,data){
+ const n=v=>Number.isSafeInteger(v)&&v>=0;let p,c;
+ if(vendor==='anthropic'){const u=data?.usage;p=n(u?.input_tokens)?u.input_tokens+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0):undefined;c=u?.output_tokens;}
+ else if(vendor==='gemini'){const u=data?.usageMetadata;p=u?.promptTokenCount;c=n(u?.candidatesTokenCount)?u.candidatesTokenCount+(n(u.thoughtsTokenCount)?u.thoughtsTokenCount:0):undefined;}
+ else if(vendor==='openai'){p=data?.usage?.prompt_tokens;c=data?.usage?.completion_tokens;}
+ return n(p)&&n(c)?{prompt_tokens:p,completion_tokens:c}:null;
+}
+const usd=(price,inTok,outTok,inFactor=1)=>(inTok*price.in*inFactor+outTok*price.out)/1e6;
+export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX_USD,clock=()=>new Date().toISOString()}){
+ if(allow!==ALLOW_VALUE)throw new GateStop('PAID_AI_SWITCH_OFF','paid AI calls are off (set WKYS_ACCEPTANCE_PAID_AI_ALLOW to run them)');
+ if(typeof logPath!=='string'||!isAbsolute(logPath))throw new GateStop('PAID_AI_LOG_MISSING','an absolute call-log path is required');
+ if(!Number.isSafeInteger(max)||max<1||max>MAX_CALLS)throw new GateStop('PAID_AI_CAP_INVALID','call cap must be 1..'+MAX_CALLS);
+ if(typeof maxUsd!=='number'||!(maxUsd>0)||maxUsd>MAX_USD)throw new GateStop('PAID_AI_CAP_INVALID','dollar cap must be above 0 and at most '+MAX_USD);
+ if(typeof fetcher!=='function')throw new GateStop('PAID_AI_FETCH_MISSING','no network function');
+ mkdirSync(dirname(logPath),{recursive:true,mode:0o700});
+ const totals={calls:0,refused:0,failed:0,prompt_tokens:0,completion_tokens:0,unknownUsage:0,usd:0,byVendor:{}};
+ const log=row=>appendFileSync(logPath,JSON.stringify({run:runId,at:clock(),...row})+'\n',{mode:0o600});
+ const refuse=(row,code,message)=>{totals.refused++;log({...row,refused:true,reason:code});throw new GateStop(code,message);};
+ async function gatedFetch(input,options={}){
+  const {vendor,model,bytes,maxOut}=describeRequest(input,options);const base={n:totals.calls+1,vendor,model};
+  if(!vendor)refuse(base,'PAID_AI_VENDOR_UNKNOWN','not a gated model vendor');
+  const price=PRICES[model];
+  if(!price)refuse(base,'PAID_AI_MODEL_UNPRICED','model '+model+' has no price in the gate');
+  if(!Number.isSafeInteger(maxOut)||maxOut<1)refuse(base,'PAID_AI_UNBOUNDED','request has no output cap');
+  if(totals.calls>=max)refuse(base,'PAID_AI_CALL_CAP','call '+(totals.calls+1)+' refused (max '+max+' per run)');
+  const worst=usd(price,bytes,maxOut,vendor==='anthropic'?1.25:1);
+  if(totals.usd+worst>maxUsd)refuse({...base,worst_usd:+worst.toFixed(4)},'PAID_AI_USD_CAP','call would pass $'+maxUsd+' (spent $'+totals.usd.toFixed(4)+', worst case $'+worst.toFixed(4)+')');
+  const n=++totals.calls;const v=totals.byVendor[vendor]||(totals.byVendor[vendor]={calls:0,usd:0});v.calls++;
+  const charge=x=>{totals.usd+=x;v.usd+=x;};
+  let response;const started=Date.now();
+  try{response=await fetcher(input,options);}catch(e){totals.failed++;charge(worst);totals.unknownUsage++;log({n,vendor,model,status:null,error:String(e?.name||'Error'),prompt_tokens:null,completion_tokens:null,usd:null,charged_worst_usd:+worst.toFixed(4),ms:Date.now()-started});throw e;}
+  let data=null;try{data=await response.clone().json();}catch{}
+  const usage=response.ok?usageOf(vendor,data):null;
+  if(!response.ok)totals.failed++;
+  let cost=null;
+  if(usage){cost=usd(price,usage.prompt_tokens,usage.completion_tokens);totals.prompt_tokens+=usage.prompt_tokens;totals.completion_tokens+=usage.completion_tokens;charge(cost);}
+  else if(response.ok){totals.unknownUsage++;charge(worst);}
+  // A refused request (4xx) is not billed; a 5xx may have been, so it is charged at its worst case.
+  else if(response.status>=500){totals.unknownUsage++;charge(worst);}
+  const extra=vendor==='anthropic'?{stop_reason:data?.stop_reason??null}:vendor==='gemini'?{finish:data?.candidates?.[0]?.finishReason??null,thoughts_tokens:data?.usageMetadata?.thoughtsTokenCount??null}:{finish:data?.choices?.[0]?.finish_reason??null};
+  log({n,vendor,model,status:response.status,prompt_tokens:usage?.prompt_tokens??null,completion_tokens:usage?.completion_tokens??null,usd:cost===null?null:+cost.toFixed(4),...(usage||!(response.ok||response.status>=500)?{}:{charged_worst_usd:+worst.toFixed(4)}),...extra,ms:Date.now()-started});
+  if(vendor==='gemini'&&response.status===429&&/free_tier/i.test(JSON.stringify(data)||'')){log({n,vendor,model,refused:true,reason:'GEMINI_FREE_TIER'});throw new GateStop('GEMINI_FREE_TIER','the Gemini key is on the free tier (no billing); client intake must not go there');}
+  return response;
+ }
+ return {fetch:gatedFetch,summary:()=>({...totals,usd:+totals.usd.toFixed(4),byVendor:Object.fromEntries(Object.entries(totals.byVendor).map(([k,x])=>[k,{calls:x.calls,usd:+x.usd.toFixed(4)}])),max,maxUsd})};
+}

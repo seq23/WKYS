@@ -2,8 +2,9 @@
 # Mac run of the acceptance harness on a throwaway local stack (the CI e2e job, step for step).
 # Run under the Boss OS vault so keys arrive unseen:
 #   cd ~/GitHub/boss-os && npm run -s vault:run -- bash <repo>/scripts/e2e/mac-run.sh <evidence-dir> [harness flags...]
-# Flags: --browser (hosted page, typed TEST card: the recorded proof) | --api-pay | --fulfillment ... (paid OpenAI:
-# needs WKYS_ACCEPTANCE_OPENAI_ALLOW, see scripts/e2e/openai-gate.mjs; without it the harness stops by name).
+# Flags: --browser (hosted page, typed TEST card: the recorded proof) | --api-pay | --fulfillment ... (paid AI: Claude
+# writes, Gemini checks, gpt-4.1-mini comparison; needs WKYS_ACCEPTANCE_PAID_AI_ALLOW on the command, see
+# scripts/e2e/paid-ai-gate.mjs; without it the runner stops by name).
 # Stripe TEST key only; local Supabase + Mailpit only; everything is torn down on exit.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -14,13 +15,19 @@ mkdir -p "$evidence"; chmod 700 "$evidence"
 export WKYS_STRIPE_TEST_SECRET="${STRIPE_WKYS_TEST_SECRET_KEY:-}"
 case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) ;; *) echo "NAMED STOP STRIPE_TEST_KEY_MISSING: run under vault:run (STRIPE_WKYS_TEST_SECRET_KEY)" >&2; exit 2;; esac
 for a in "$@"; do if [ "$a" = "--fulfillment" ]; then
-  [ "${WKYS_ACCEPTANCE_OPENAI_ALLOW:-}" = "PAID_OPENAI_TEST_CALLS_MAX_10" ] || { echo "NAMED STOP OPENAI_SWITCH_OFF: set WKYS_ACCEPTANCE_OPENAI_ALLOW to run paid OpenAI calls" >&2; exit 3; }
-  case "${OPENAI_API_KEY:-}" in sk-*) ;; *) echo "NAMED STOP OPENAI_KEY_MISSING: run under vault:run (OPENAI_API_KEY)" >&2; exit 2;; esac
+  # Claude writes the Blueprint, Gemini (a different company) checks it, gpt-4.1-mini writes one more for comparison.
+  # All three pass one gate: 10 calls and $3 per run (scripts/e2e/paid-ai-gate.mjs).
+  [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_10_USD_3" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_USD_3 on the command to run paid AI calls" >&2; exit 3; }
+  case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
+  case "${GEMINI_API_KEY:-}" in AIza*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run (GEMINI_API_KEY)" >&2; exit 2;; esac
+  case "${OPENAI_API_KEY:-}" in sk-*) ;; *) echo "NAMED STOP OPENAI_KEY_MISSING: run under vault:run (OPENAI_API_KEY, comparison only)" >&2; exit 2;; esac
+  export WKYS_ACCEPTANCE_ANTHROPIC_KEY="$ANTHROPIC_API_KEY" WKYS_ACCEPTANCE_GEMINI_KEY="$GEMINI_API_KEY"
+  export WKYS_ACCEPTANCE_CLAUDE_MODEL=claude-opus-5-5 WKYS_ACCEPTANCE_GEMINI_MODEL=gemini-3.1-pro-preview
   export WKYS_ACCEPTANCE_AI_KEY="$OPENAI_API_KEY" WKYS_ACCEPTANCE_AI_APPROVAL=DEDICATED_TEST_PROJECT_BOUNDED_SYNTHETIC_ONLY
-  export WKYS_ACCEPTANCE_AI_MODEL="${WKYS_ACCEPTANCE_AI_MODEL:-gpt-4.1-mini}"          # production default (supabase/hostile-hardening.sql)
+  export WKYS_ACCEPTANCE_AI_MODEL=gpt-4.1-mini                                         # comparison writer (the old production default)
   export WKYS_ACCEPTANCE_AI_INPUT_RATE="${WKYS_ACCEPTANCE_AI_INPUT_RATE:-1}"             # gpt-4.1-mini $0.40/M in, rounded up to 1 microUSD/token
   export WKYS_ACCEPTANCE_AI_OUTPUT_RATE="${WKYS_ACCEPTANCE_AI_OUTPUT_RATE:-2}"           # $1.60/M out, rounded up to 2
-  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-2000000}"  # $2.00 hard reservation cap per run
+  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-3000000}"  # $3.00 database reservation cap per Blueprint
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 fi; done
 acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})")

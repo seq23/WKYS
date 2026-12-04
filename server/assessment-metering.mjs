@@ -2,24 +2,25 @@
 // come from the database; no customer or AI can choose a monetary amount.
 import {need,rpc,remote,uuid,HttpError} from './funnel.mjs';
 import {AssessmentJobError,classifyModelFailure} from './assessment-jobs.mjs';
-import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose} from './ai-providers.mjs';
+import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,MODEL_MAX_OUTPUT} from './ai-providers.mjs';
 export async function reserveProvider(call,{provider,purpose,model=provider,input=0,output=0,job=null,client=null,revision=null,actor=null}){
  need(typeof call==='function',503,'Provider database reservation required.');
  const id=await rpc(call,'spry_reserve_assessment_provider',{p_provider:provider,p_purpose:purpose,p_model:model,p_input:input,p_output:output,p_job:job?.id??null,p_lease:job?.lease_id??null,p_client:client,p_revision:revision,p_actor:actor});
  if(!uuid.test(id||'')){if(job)throw new AssessmentJobError('BUDGET_OR_LEASE_BLOCKED','Assessment provider budget unavailable, eligibility changed or lease lost.');throw new HttpError(503,'Approved provider budget unavailable or exhausted.');}return id;
 }
 export async function recordUsage(call,id,state,usage=null){const n=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000000;const has=usage&&n(usage.prompt_tokens)&&n(usage.completion_tokens);const ok=await rpc(call,'spry_record_assessment_usage',{p_id:id,p_state:state,p_input:has?usage.prompt_tokens:null,p_output:has?usage.completion_tokens:null});need(ok===true,502,'Provider usage receipt requires reconciliation.');}
-export async function meteredRemote(call,context,url,options){const id=await reserveProvider(call,context);let data;try{data=await remote(url,options);}catch(error){const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}if(['openai','anthropic','gemini','cloudflare'].includes(context.provider))throw Object.assign(context.job?classifyModelFailure(error):error,{upstream_transient:transientProviderError(error),reservation_id:id});throw error;}
+const MODEL_PROVIDERS=['openai','anthropic','gemini','cloudflare'];
+export async function meteredRemote(call,context,url,options){const id=await reserveProvider(call,context);let data;try{data=await remote(url,options,MODEL_PROVIDERS.includes(context.provider)?MODEL_TIMEOUT_MS:undefined);}catch(error){const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}if(MODEL_PROVIDERS.includes(context.provider))throw Object.assign(context.job?classifyModelFailure(error):error,{upstream_transient:transientProviderError(error),reservation_id:id});throw error;}
  // Never release reservations. Receipt loss prevents publication/generation
  // completion and cannot be mistaken for a successful recorded call.
- try{await recordUsage(call,id,'received',context.provider==='openai'?data?.usage:context.provider==='anthropic'?data?.usage&&{prompt_tokens:(data.usage.input_tokens||0)+(data.usage.cache_creation_input_tokens||0)+(data.usage.cache_read_input_tokens||0),completion_tokens:data.usage.output_tokens}:context.provider==='gemini'?data?.usageMetadata&&{prompt_tokens:data.usageMetadata.promptTokenCount,completion_tokens:data.usageMetadata.candidatesTokenCount}:context.provider==='cloudflare'?data?.result?.usage&&{prompt_tokens:data.result.usage.prompt_tokens??data.result.usage.input_tokens,completion_tokens:data.result.usage.completion_tokens??data.result.usage.output_tokens}:null);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}return {data,id};}
+ try{await recordUsage(call,id,'received',MODEL_PROVIDERS.includes(context.provider)?providerUsage(context.provider,data):null);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}return {data,id};}
 export async function assessmentModel(env,call,messages,context){
  const route=await resolveModelRoute(env,call,context.purpose);
  await ensureIndependentReviewer(env,call,route);
  const input=new TextEncoder().encode(JSON.stringify(messages)).byteLength+1024;
  async function invoke(selected,primaryId=null){
   const request=modelRequest(selected,messages);
-  const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:6000};
+  const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:MODEL_MAX_OUTPUT};
   const {data,id}=primaryId
    ?await meteredFallbackRemote(call,primaryId,reservationContext,request.url,request.options)
    :await meteredRemote(call,reservationContext,request.url,request.options);
@@ -43,13 +44,13 @@ export async function meteredFallbackRemote(call,primaryId,context,url,options){
  const id=await rpc(call,'spry_reserve_ai_cloudflare_fallback',{p_primary:primaryId,p_model:context.model,p_input:context.input,p_output:context.output,p_lease:context.job?.lease_id??null});
  need(uuid.test(id||''),503,'Cloudflare fallback budget, permissions, or role unavailable.');
  let data;
- try{data=await remote(url,options);}catch(error){
+ try{data=await remote(url,options,MODEL_TIMEOUT_MS);}catch(error){
   const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';
   try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Fallback provider receipt requires reconciliation.');}
   if(context.job)throw classifyModelFailure(error);
   throw error;
  }
- const usage=data?.result?.usage&&{prompt_tokens:data.result.usage.prompt_tokens??data.result.usage.input_tokens,completion_tokens:data.result.usage.completion_tokens??data.result.usage.output_tokens};
+ const usage=providerUsage('cloudflare',data);
  try{await recordUsage(call,id,'received',usage);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Fallback provider receipt requires reconciliation.');}
  return {data,id};
 }

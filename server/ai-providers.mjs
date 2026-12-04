@@ -10,6 +10,11 @@ export const MODEL_ROLES=Object.freeze({
  research_analysis:'Optional evidence-grounded research analysis (not web retrieval or verified source evidence)'
 });
 const roles=Object.keys(MODEL_ROLES);
+// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider); every request
+// is capped to exactly that, thinking included, so a call can never cost more than its reservation.
+export const MODEL_MAX_OUTPUT=6000;
+// Model calls may take minutes; database calls keep remote()'s 25 s default. The job lease is 5 minutes.
+export const MODEL_TIMEOUT_MS=180000;
 const cloudflareModel=s=>typeof s==='string'&&/^@cf\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(s)&&s.length<=120;
 export const transientProviderError=error=>{const match=/^Provider request failed \((\d{3})\)\.$/.exec(error?.message||'');if(match)return Number(match[1])===429||Number(match[1])>=500;return error instanceof TypeError||error?.name==='AbortError'||error?.name==='TimeoutError';};
 const validModel=s=>typeof s==='string'&&s.length>=2&&s.length<=120&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/.test(s);
@@ -68,22 +73,33 @@ export async function ensureIndependentReviewer(env,call,route){if(route.role!==
 function normalizedMessages(messages){need(Array.isArray(messages)&&messages.length>=1&&messages.length<=30,400,'Invalid AI message sequence.');return messages.map(m=>{need(['system','user','assistant'].includes(m?.role)&&typeof m.content==='string'&&m.content.length<=250000,400,'Invalid AI message content.');return {role:m.role,content:m.content};});}
 export function modelRequest(route,messages){const list=normalizedMessages(messages);const system=list.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');const conversation=list.filter(m=>m.role!=='system');need(conversation.length>0,400,'AI user content missing.');
  if(route.provider==='openai')return {url:'https://api.openai.com/v1/chat/completions',options:{method:'POST',headers:{Authorization:'Bearer '+route.key,'Content-Type':'application/json'},body:JSON.stringify({model:route.model,messages:list,max_completion_tokens:6000})}};
- if(route.provider==='anthropic')return {url:'https://api.anthropic.com/v1/messages',options:{method:'POST',headers:{'x-api-key':route.key,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model:route.model,max_tokens:6000,...(system?{system:system.length>=1024?[{type:'text',text:system,cache_control:{type:'ephemeral'}}]:system}:{}),messages:conversation})}};
- if(route.provider==='gemini')return {url:'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',options:{method:'POST',headers:{'x-goog-api-key':route.key,'Content-Type':'application/json'},body:JSON.stringify({...(system?{systemInstruction:{parts:[{text:system}]}}:{}),contents:conversation.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:6000}})}};
+ // Claude: adaptive thinking at low effort. max_tokens bounds thinking AND text together, and equals the
+ // 6000-token output the database reserves, so thinking can never bill past the reservation.
+ if(route.provider==='anthropic')return {url:'https://api.anthropic.com/v1/messages',options:{method:'POST',headers:{'x-api-key':route.key,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model:route.model,max_tokens:MODEL_MAX_OUTPUT,thinking:{type:'adaptive'},output_config:{effort:'low'},...(system?{system:system.length>=1024?[{type:'text',text:system,cache_control:{type:'ephemeral'}}]:system}:{}),messages:conversation})}};
+ if(route.provider==='gemini')return {url:'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',options:{method:'POST',headers:{'x-goog-api-key':route.key,'Content-Type':'application/json'},body:JSON.stringify({...(system?{systemInstruction:{parts:[{text:system}]}}:{}),contents:conversation.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:MODEL_MAX_OUTPUT}})}};
  if(route.provider==='cloudflare'){
   need(cloudflareModel(route.model)&&/^[a-f0-9]{32}$/i.test(route.account_id||''),503,'Cloudflare Workers AI route unavailable.');
   return {url:'https://api.cloudflare.com/client/v4/accounts/'+route.account_id+'/ai/run/'+route.model,options:{method:'POST',headers:{Authorization:'Bearer '+route.key,'Content-Type':'application/json'},body:JSON.stringify({messages:list,max_tokens:6000,stream:false})}};
  }
  need(false,503,'Unsupported AI provider.');
 }
-export function readModelResponse(provider,data){let value,finish,usage;
- if(provider==='openai'){value=data?.choices?.[0]?.message?.content;finish=data?.choices?.[0]?.finish_reason;usage=data?.usage&&{prompt_tokens:data.usage.prompt_tokens,completion_tokens:data.usage.completion_tokens};need(finish==='stop',502,'AI reply incomplete or truncated.');}
- else if(provider==='anthropic'){value=data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('');finish=data?.stop_reason;usage=data?.usage&&{prompt_tokens:data.usage.input_tokens,completion_tokens:data.usage.output_tokens};need(finish==='end_turn',502,'Claude reply incomplete or truncated.');}
- else if(provider==='gemini'){const c=data?.candidates?.[0];value=c?.content?.parts?.filter(x=>typeof x.text==='string').map(x=>x.text).join('');finish=c?.finishReason;usage=data?.usageMetadata&&{prompt_tokens:data.usageMetadata.promptTokenCount,completion_tokens:data.usageMetadata.candidatesTokenCount};need(finish==='STOP',502,'Gemini reply incomplete or blocked.');}
- else if(provider==='cloudflare'){need(data?.success===true&&Array.isArray(data?.errors)&&data.errors.length===0,502,'Cloudflare Workers AI response rejected.');value=data?.result?.response;usage=data?.result?.usage&&{prompt_tokens:data.result.usage.prompt_tokens??data.result.usage.input_tokens,completion_tokens:data.result.usage.completion_tokens??data.result.usage.output_tokens};}
+// Billed tokens as the provider reports them. Claude input includes cache writes and reads; Gemini output
+// includes thinking tokens (billed as output). Anything not reported is null, never 0.
+export function providerUsage(provider,data){const n=v=>Number.isSafeInteger(v)&&v>=0;let p,c;
+ if(provider==='openai'){p=data?.usage?.prompt_tokens;c=data?.usage?.completion_tokens;}
+ else if(provider==='anthropic'){const u=data?.usage;p=n(u?.input_tokens)?u.input_tokens+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0):undefined;c=u?.output_tokens;}
+ else if(provider==='gemini'){const u=data?.usageMetadata;p=u?.promptTokenCount;c=n(u?.candidatesTokenCount)?u.candidatesTokenCount+(n(u.thoughtsTokenCount)?u.thoughtsTokenCount:0):undefined;}
+ else if(provider==='cloudflare'){const u=data?.result?.usage;p=u?.prompt_tokens??u?.input_tokens;c=u?.completion_tokens??u?.output_tokens;}
+ return n(p)&&n(c)?{prompt_tokens:p,completion_tokens:c}:null;
+}
+export function readModelResponse(provider,data){let value,finish;
+ if(provider==='openai'){value=data?.choices?.[0]?.message?.content;finish=data?.choices?.[0]?.finish_reason;need(finish==='stop',502,'AI reply incomplete or truncated.');}
+ else if(provider==='anthropic'){value=data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('');finish=data?.stop_reason;need(finish==='end_turn',502,finish==='refusal'?'Claude declined the request.':'Claude reply incomplete or truncated.');}
+ else if(provider==='gemini'){const c=data?.candidates?.[0];value=c?.content?.parts?.filter(x=>typeof x.text==='string'&&x.thought!==true).map(x=>x.text).join('');finish=c?.finishReason;need(finish==='STOP',502,'Gemini reply incomplete or blocked.');}
+ else if(provider==='cloudflare'){need(data?.success===true&&Array.isArray(data?.errors)&&data.errors.length===0,502,'Cloudflare Workers AI response rejected.');value=data?.result?.response;}
  else need(false,503,'Unsupported AI provider.');
  need(typeof value==='string'&&value.trim().length>0&&value.length<=45000,502,'Invalid AI response.');
- return {value,usage:usage&&Number.isSafeInteger(usage.prompt_tokens)&&Number.isSafeInteger(usage.completion_tokens)?usage:null};
+ return {value,usage:providerUsage(provider,data)};
 }
 export async function modelProviderAdmin({path,method,body,ownerRpc,serviceRpc,env}){
  need(await ownerRpc('spry_blueprint_owner_allowed',{})===true,403,'Owner MFA is required to manage AI providers.');
