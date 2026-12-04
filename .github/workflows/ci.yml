@@ -93,7 +93,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
           supabase init --force > /dev/null
-          sed -i 's#^site_url = .*#site_url = "http://127.0.0.1:8788"#; s#^additional_redirect_urls = .*#additional_redirect_urls = ["http://127.0.0.1:8788/client"]#' supabase/config.toml
+          # CLI 3.x writes supabase/config.jsonc (2.x wrote config.toml); a missing file or an unset redirect is red.
+          cfg=supabase/config.jsonc; [ -f "$cfg" ] || { echo "::error::supabase init wrote no $cfg"; ls -R supabase; exit 1; }
+          sed -i -E 's#"site_url": "[^"]*"#"site_url": "http://127.0.0.1:8788"#; s#"additional_redirect_urls": \[[^]]*\]#"additional_redirect_urls": ["http://127.0.0.1:8788/client"]#' "$cfg"
+          grep -q '"site_url": "http://127.0.0.1:8788"' "$cfg" && grep -q '"additional_redirect_urls": \["http://127.0.0.1:8788/client"\]' "$cfg" || { echo "::error::auth site_url/redirect not set in $cfg"; exit 1; }
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
           supabase status -o env | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const v=Object.fromEntries(d.split('\n').map(l=>l.match(/^([A-Z_]+)=\"?([^\"]*)\"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));const mail=v.MAILPIT_URL||v.INBUCKET_URL;for(const [k,x] of [['API_URL',v.API_URL],['ANON_KEY',v.ANON_KEY],['SERVICE_ROLE_KEY',v.SERVICE_ROLE_KEY],['MAIL',mail]])if(!x){console.error('missing '+k);process.exit(1);}console.log('::add-mask::'+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_API_URL='+v.API_URL.replace('localhost','127.0.0.1'));console.log('WKYS_ACCEPTANCE_PUBLISHABLE_KEY='+v.ANON_KEY);console.log('WKYS_ACCEPTANCE_SERVICE_KEY='+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_MAILPIT_URL='+mail.replace('localhost','127.0.0.1'));})" > "$RUNNER_TEMP/sb.env"
           grep -v '^::' "$RUNNER_TEMP/sb.env" >> "$GITHUB_ENV"; grep '^::' "$RUNNER_TEMP/sb.env" || true

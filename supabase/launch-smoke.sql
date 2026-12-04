@@ -3,7 +3,7 @@
 -- Verify role claims and all temporary auth/workspace records roll back.
 begin;
 do $$
-declare c uuid; w uuid; e uuid:=gen_random_uuid(); em text:=gen_random_uuid()::text||'@example.invalid'; o uuid; upgrade uuid; u uuid:=gen_random_uuid(); other_u uuid:=gen_random_uuid(); other_w uuid; t uuid; seq integer; founder_u uuid:=gen_random_uuid(); rid uuid; fixture_answers jsonb; fixture_report text; fixture_export jsonb; fixture_proposal text:='Synthetic implementation scope only'; report_hash text; proposal_hash text; used bigint; fixture_body text:=repeat('Synthetic nonbinding agreement fixture. ',3); session_id text; intent_id text; event_id text; result jsonb; begin
+declare c uuid; w uuid; e uuid:=gen_random_uuid(); em text:=gen_random_uuid()::text||'@example.invalid'; o uuid; upgrade uuid; u uuid:=gen_random_uuid(); other_u uuid:=gen_random_uuid(); other_w uuid; t uuid; seq integer; founder_u uuid:=gen_random_uuid(); rid uuid; prid uuid; fixture_answers jsonb; fixture_report text; fixture_export jsonb; fixture_proposal text:='Synthetic implementation scope only'; report_hash text; proposal_hash text; used bigint; fixture_body text:=repeat('Synthetic nonbinding agreement fixture. ',3); session_id text; intent_id text; event_id text; result jsonb; begin
  if not coalesce((select paused from public.spry_automation_settings where id for update),false) or exists(select 1 from public.spry_automation_jobs where state='running') then raise exception 'pause and drain before launch smoke'; end if;
  -- BEGIN GENERATED CANONICAL PAYLOAD
  fixture_answers:=$wkysfixture${"tracks":["business"],"profile":"Operations lead at a synthetic Manufacturing company","goals":"Summarize quality inspection exceptions","tools":"Quality register","data":"approved inspection records stored in restricted workspace","friction":"Manual reconciliation of approved inspection records","skills":"Staff can edit records and review draft outputs","budget":"Illustrative setup USD 8000; incremental monthly USD 400","security":"Never alter machine settings or release product autonomously","success":"Reviewer reconciles private exception review queue against source records","workflows":"Weekly review of approved inspection records to prepare private exception review queue","team":"The quality manager reviews outputs","economics":"Capacity is valued separately from avoidable cash spending","constraints":"Never alter machine settings or release product autonomously","ownership":"The quality manager owns accounts and operating documentation","business":"The quality manager assigns a reviewer and resolves exceptions","finance_total_hours_week":"480","finance_eligible_hours_week":"120","finance_hourly_value_usd":"60","finance_avoidable_cash_month_usd":"2000","finance_setup_usd":"8000","finance_recurring_usd":"400"}$wkysfixture$::jsonb;
@@ -334,17 +334,37 @@ Unknowns / assumptions: Synthetic intake; confirm actual access, provider capabi
  update public.spry_ai_budget set daily_microusd=used+1000,assessment_microusd=1000,review_model='synthetic-launch-review',review_input_microusd_per_token=1,review_output_microusd_per_token=1 where id;
  -- AI operations start paused (fail closed); unpause only inside this rolled-back transaction.
  update public.spry_ai_operations set paused=false where id;
- rid:=public.spry_reserve_assessment_provider('openai','publication_review','synthetic-launch-review',100,100,null,null,w,0,founder_u);
- if rid is null or not coalesce(public.spry_record_assessment_usage(rid,'received',50,50),false) then raise exception 'synthetic review reservation or usage rejected'; end if;
+ -- P1.4A + P1.8: owner release is the ONLY publication route. Stand in for the finished draft job
+ -- (revision 1 from assessment revision 0, assessment revision bumped), then the MFA owner binds two
+ -- separate bound reviews, approves and releases through the real RPCs.
  report_hash:=encode(sha256(convert_to(fixture_report,'UTF8')),'hex'); proposal_hash:=encode(sha256(convert_to(fixture_proposal,'UTF8')),'hex');
  if fixture_export->>'report_sha256' is distinct from report_hash then raise exception 'fixture digest mismatch'; end if;
- if public.spry_record_bound_publication_review(rid,report_hash,proposal_hash,true,'{"version":1,"verdict":"pass","findings":[]}'::jsonb,null,fixture_export) is distinct from rid then raise exception 'bound review rejected'; end if;
+ update public.spry_assessments set revision=1 where client_id=w;
+ insert into public.spry_blueprint_revisions(client_id,revision,assessment_revision,report,report_sha256,export_json,export_sha256,proposal,proposal_sha256,state,change_note)
+  values(w,1,0,fixture_report,report_hash,fixture_export,encode(sha256(convert_to(fixture_export::text,'UTF8')),'hex'),fixture_proposal,proposal_hash,'needs_qa','Synthetic launch fixture revision');
+ insert into public.spry_blueprint_current(client_id,revision) values(w,1);
+ rid:=public.spry_reserve_assessment_provider('openai','publication_review','synthetic-launch-review',100,100,null,null,w,1,founder_u);
+ if rid is null or not coalesce(public.spry_record_assessment_usage(rid,'received',50,50),false) then raise exception 'synthetic review reservation or usage rejected'; end if;
+ prid:=public.spry_reserve_assessment_provider('openai','publication_review','synthetic-launch-review',100,100,null,null,w,1,founder_u);
+ if prid is null or prid=rid or not coalesce(public.spry_record_assessment_usage(prid,'received',50,50),false) then raise exception 'synthetic proposal review reservation or usage rejected'; end if;
+ if public.spry_record_bound_publication_review(rid,report_hash,proposal_hash,false,'{"version":1,"verdict":"pass","findings":[]}'::jsonb,null,fixture_export) is distinct from rid then raise exception 'bound review rejected'; end if;
+ if public.spry_record_bound_publication_review(prid,report_hash,proposal_hash,false,'{"version":1,"verdict":"pass","findings":[]}'::jsonb,null,fixture_export) is distinct from prid then raise exception 'bound proposal review rejected'; end if;
  begin
-  perform public.spry_publish_assessment_v2(w,0,fixture_report||' altered',fixture_proposal,true,founder_u,rid,null,fixture_export);
+  perform public.spry_publish_assessment_v2(w,1,fixture_report||' altered',fixture_proposal,false,founder_u,rid,null,fixture_export);
   raise exception 'altered report accepted';
  exception when raise_exception then if sqlerrm<>'matching independent review required' then raise; end if; end;
- perform public.spry_publish_assessment_v2(w,0,fixture_report,fixture_proposal,true,founder_u,rid,null,fixture_export);
+ -- The old direct route with a matching review must now be refused: only an owner release may publish.
+ begin
+  perform public.spry_publish_assessment_v2(w,1,fixture_report,fixture_proposal,false,founder_u,rid,null,fixture_export);
+  raise exception 'direct publication without owner release accepted';
+ exception when raise_exception then if sqlerrm<>'P1.4A exact owner-approved publication required' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub',founder_u::text,true),set_config('request.jwt.claims',jsonb_build_object('sub',founder_u,'role','authenticated','aal','aal2')::text,true);
+ if not public.spry_blueprint_bind_review(w,1,rid,prid) then raise exception 'owner review binding rejected'; end if;
+ if not public.spry_blueprint_approve(w,1) then raise exception 'owner approval rejected'; end if;
+ if not public.spry_blueprint_release(w,1) then raise exception 'owner release rejected'; end if;
+ perform set_config('request.jwt.claim.sub','',true),set_config('request.jwt.claims','',true);
  if not exists(select 1 from public.spry_assessment_publications where client_id=w and review_id=rid and report_sha256=report_hash and export_json=fixture_export) then raise exception 'bound publication absent'; end if;
+ if (select state from public.spry_blueprint_revisions where client_id=w and revision=1) is distinct from 'published' then raise exception 'released revision not marked published'; end if;
  -- P0.3: actual publication selects one notice lane, never an automatic resend of ambiguous legacy attempts.
  update public.spry_contacts set invite_status='sent' where id=c;
  update public.spry_campaign_templates set enabled=true where kind='blueprint_ready';

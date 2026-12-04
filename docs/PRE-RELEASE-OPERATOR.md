@@ -50,7 +50,7 @@ Keep all new gates disabled in production. Inspect actual setting values in isol
 ## Six acceptance gates (all outstanding for this exact candidate)
 
 1. Local source: exact candidate SHA, clean build, complete `npm test`; targeted tests are not a substitute. Current full suite stopped at `scripts/p0-quality-test.mjs:16` with child status null; child timeout is 20 seconds. Investigate on local runtime without weakening assertions.
-2. Database: fresh disposable Supabase-compatible PostgreSQL, 90 ordered migrations and 39 rollback fixtures, concurrent transactions, direct RPC with gate off/on, cross-tenant read/write/financial actions, deposit/reassignment/hold/recovery and file version state. No production DB.
+2. Database: fresh disposable Supabase-compatible PostgreSQL, 95 ordered migrations and 39 rollback fixtures, concurrent transactions, direct RPC with gate off/on, cross-tenant read/write/financial actions, deposit/reassignment/hold/recovery and file version state. No production DB.
 3. Browser: two unrelated customer identities, agency admin and employee, unrelated partner, sole founder; test all journey normal/error paths and cross-account denial, nav and responsive controls.
 4. Providers: separately authorized isolated Stripe, SignWell, OTP and notification delivery, booking, upload/recovery receipts and reconciliation. No real payment or outgoing email without authority.
 5. Legal/security: attorney-approved active versions, privacy adversarial tests across text, filenames, documents and metadata, access revocation and handover evidence. Hold unsafe packets. Partner never receives customer contact data. Confirm remaining scope limitations and actual vendor terms.

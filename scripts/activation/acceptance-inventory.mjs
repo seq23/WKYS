@@ -274,7 +274,8 @@ export const additiveMigrations=[
   ["p4_partnership_signing", "p4-partnership-signing.sql"],
   ["p4_partnership_payment", "p4-partnership-payment.sql"],
   ["p4_negotiated_amendments", "p4-negotiated-amendments.sql"],
-  ["pre_release_fulfillment_hardening", "pre-release-fulfillment-hardening.sql"]
+  ["pre_release_fulfillment_hardening", "pre-release-fulfillment-hardening.sql"],
+  ["acceptance_function_repairs", "acceptance-function-repairs.sql"]
 ];
 // All rollback-only fixtures, ordered with the repaired launch journey first.
 export const smokeFixtures=[
