@@ -163,10 +163,12 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   const snapshot={snapshot_id:d.research_snapshot_id,export:d.export_json};
   const canonicalProposal=implementationProposal({format:'structured',report_sha256:d.export_json.report_sha256,sections:d.export_json.sections});
   const context={purpose:'publication_review',client,revision:d.assessment_revision+1,actor:user.id};
-  const outcome=await durableReview(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'report'},d.proposal,false,snapshot);
+  // A revision that carries a proposal is reviewed AS the offer the customer will be able to buy; release then issues it.
+  const issue=typeof d.proposal==='string'&&d.proposal.trim()!=='';
+  const outcome=await durableReview(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'report'},d.proposal,issue,snapshot);
   if(outcome.verdict.verdict!=='pass')return {ok:false,findings:outcome.verdict.findings,review_id:outcome.receipt,proposal_review_id:null};
   // Independent second metered provider reservation. A successful report review cannot substitute for proposal QA.
-  const proposalReview=await durableReview(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'proposal',canonical_proposal:canonicalProposal},d.proposal,false,snapshot);
+  const proposalReview=await durableReview(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'proposal',canonical_proposal:canonicalProposal},d.proposal,issue,snapshot);
   if(proposalReview.verdict.verdict!=='pass')return {ok:false,findings:proposalReview.verdict.findings,review_id:outcome.receipt,proposal_review_id:proposalReview.receipt};
   need(outcome.receipt!==proposalReview.receipt,409,'Independent proposal and report reviews must have distinct receipts.');
   return {ok:await ownerRpc('spry_blueprint_bind_review',{p_client:client,p_revision:rev,p_review:outcome.receipt,p_proposal_review:proposalReview.receipt}),review_id:outcome.receipt,proposal_review_id:proposalReview.receipt};

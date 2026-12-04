@@ -347,15 +347,15 @@ Unknowns / assumptions: Synthetic intake; confirm actual access, provider capabi
  if rid is null or not coalesce(public.spry_record_assessment_usage(rid,'received',50,50),false) then raise exception 'synthetic review reservation or usage rejected'; end if;
  prid:=public.spry_reserve_assessment_provider('openai','publication_review','synthetic-launch-review',100,100,null,null,w,1,founder_u);
  if prid is null or prid=rid or not coalesce(public.spry_record_assessment_usage(prid,'received',50,50),false) then raise exception 'synthetic proposal review reservation or usage rejected'; end if;
- if public.spry_record_bound_publication_review(rid,report_hash,proposal_hash,false,'{"version":1,"verdict":"pass","findings":[]}'::jsonb,null,fixture_export) is distinct from rid then raise exception 'bound review rejected'; end if;
- if public.spry_record_bound_publication_review(prid,report_hash,proposal_hash,false,'{"version":1,"verdict":"pass","findings":[]}'::jsonb,null,fixture_export) is distinct from prid then raise exception 'bound proposal review rejected'; end if;
+ if public.spry_record_bound_publication_review(rid,report_hash,proposal_hash,true,'{"version":1,"verdict":"pass","findings":[]}'::jsonb,null,fixture_export) is distinct from rid then raise exception 'bound review rejected'; end if;
+ if public.spry_record_bound_publication_review(prid,report_hash,proposal_hash,true,'{"version":1,"verdict":"pass","findings":[]}'::jsonb,null,fixture_export) is distinct from prid then raise exception 'bound proposal review rejected'; end if;
  begin
-  perform public.spry_publish_assessment_v2(w,1,fixture_report||' altered',fixture_proposal,false,founder_u,rid,null,fixture_export);
+  perform public.spry_publish_assessment_v2(w,1,fixture_report||' altered',fixture_proposal,true,founder_u,rid,null,fixture_export);
   raise exception 'altered report accepted';
  exception when raise_exception then if sqlerrm<>'matching independent review required' then raise; end if; end;
  -- The old direct route with a matching review must now be refused: only an owner release may publish.
  begin
-  perform public.spry_publish_assessment_v2(w,1,fixture_report,fixture_proposal,false,founder_u,rid,null,fixture_export);
+  perform public.spry_publish_assessment_v2(w,1,fixture_report,fixture_proposal,true,founder_u,rid,null,fixture_export);
   raise exception 'direct publication without owner release accepted';
  exception when raise_exception then if sqlerrm<>'P1.4A exact owner-approved publication required' then raise; end if; end;
  perform set_config('request.jwt.claim.sub',founder_u::text,true),set_config('request.jwt.claims',jsonb_build_object('sub',founder_u,'role','authenticated','aal','aal2')::text,true);
@@ -377,16 +377,19 @@ Unknowns / assumptions: Synthetic intake; confirm actual access, provider capabi
  update public.spry_automation_settings set email_enabled=false where id;
 
 
- -- P1.4A release always publishes with the proposal unapproved, so the legacy proposal upgrade is refused.
- begin
-  perform public.spry_upgrade_order(c,2,u);
-  raise exception 'legacy proposal upgrade accepted after owner release';
- exception when raise_exception then if sqlerrm<>'proposal changed' then raise; end if; end;
- -- The checks below exercise agreement acceptance and tenant isolation on an implementation order. The
- -- legacy proposal flag is set directly ONLY to create that order; live orders use the direct-transformation path.
- update public.spry_assessments set proposal_approved=true where client_id=w;
+ -- Owner release ISSUES the independently reviewed proposal: the credited upgrade must then be buyable
+ -- with no flag set by hand (upgrade-after-release.sql; before it, release left proposal_approved false).
+ if not exists(select 1 from public.spry_assessments where client_id=w and proposal_approved and proposal=fixture_proposal and status='published' and revision=2) then raise exception 'release did not issue the reviewed proposal'; end if;
+ if not exists(select 1 from public.spry_assessment_publications where client_id=w and proposal=fixture_proposal) then raise exception 'published proposal missing'; end if;
  upgrade:=public.spry_upgrade_order(c,2,u);
  if (select amount from public.spry_orders where id=upgrade)<>850000 then raise exception 'assessment credit mismatch'; end if;
+ -- The $1,500 Blueprint order is the credit, exactly once: a repeat upgrade reuses the same pending order.
+ if not exists(select 1 from public.spry_orders o join public.spry_orders b on b.id=o.blueprint_credit_order_id where o.id=upgrade and o.kind='implementation' and o.status='pending' and o.proposal_revision=2 and b.contact_id=c and b.kind='assessment' and b.status='paid' and b.amount=150000) then raise exception 'blueprint credit not attached'; end if;
+ if public.spry_upgrade_order(c,2,u)<>upgrade or (select count(*) from public.spry_orders where contact_id=c and kind='implementation')<>1 then raise exception 'credit applied twice'; end if;
+ begin
+  perform public.spry_upgrade_order(c,1,u);
+  raise exception 'stale proposal revision accepted';
+ exception when raise_exception then if sqlerrm<>'proposal changed' then raise; end if; end;
  select coalesce(max(version),0)+1 into seq from public.spry_agreement_templates where kind='implementation';
  insert into public.spry_agreement_templates(kind,version,body,body_hash,published_by,counsel_reference) values('implementation',seq,fixture_body,encode(sha256(convert_to(fixture_body,'UTF8')),'hex'),founder_u,'SYNTHETIC ROLLBACK ONLY') returning id into t;
  if not public.spry_accept_agreement(upgrade,t,u,'Synthetic launch fixture',em,'Synthetic implementation scope only') then raise exception 'agreement acceptance'; end if;
