@@ -2463,6 +2463,60 @@
   ],
   "strengthen": [
     {
+      "query": "ai speedy bail bonds",
+      "page": "/ai-for-bail-bond-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-bail-bond-agencies",
+      "score": 25,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "claude ai for insurance agencies",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 25,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "ai receptionist for insurance agencies",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 25,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "ai software for insurance agencies",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 25,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "ai solutions for insurance agencies",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 25,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "ai agents for insurance agencies",
+      "page": "/ai-for-insurance-agencies",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "score": 25,
+      "from": "distinct-gate",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
       "query": "how to use ai for a business",
       "page": "/should-a-small-business-use-an-ai-receptionist",
       "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",

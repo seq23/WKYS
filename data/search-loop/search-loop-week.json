@@ -2,7 +2,7 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W49",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-03T12:06:02.805Z",
+  "generated_at": "2026-12-04T18:28:55.236Z",
   "state": "running",
   "published": 0,
   "indexed": 0,
@@ -260,6 +260,42 @@
       "strengthen": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
       "matched_by": "high token overlap (0.60 >= 0.6)",
       "at": "2026-12-03"
+    },
+    {
+      "query": "ai agents for insurance agencies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "ai solutions for insurance agencies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "ai software for insurance agencies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "ai receptionist for insurance agencies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "claude ai for insurance agencies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-12-04"
+    },
+    {
+      "query": "ai speedy bail bonds",
+      "strengthen": "https://wekeepyouspry.com/ai-for-bail-bond-agencies",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-04"
     }
   ],
   "cap": {
@@ -270,7 +306,7 @@
   },
   "notes": [
     "not read: AI answer misses (Boss OS does not know wekeepyouspry.com (HTTP 404)); could not tell this run",
-    "BUILD distinct gate: 5 search(es) had the same intent as an existing page and became strengthen briefs, not new pages (pages.json \"redirected\")",
+    "BUILD distinct gate: 6 search(es) had the same intent as an existing page and became strengthen briefs, not new pages (pages.json \"redirected\")",
     "BUILD published 0 of quota 3: 8 draft(s) failed the gate and were dropped; 0 got no answer from the free model and stay queued"
   ],
   "lanes": {
@@ -307,7 +343,7 @@
     "new_candidates": [],
     "skipped": [],
     "rejected": [],
-    "could_not_tell": 5
+    "could_not_tell": 6
   },
   "comparison": {
     "pulled": "ok: 0 row(s)",
@@ -316,5 +352,5 @@
     "queued": []
   },
   "seeds": "not read: this site has no seeds in its config",
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/47102251442"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/47398129027"
 }

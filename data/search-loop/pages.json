@@ -392,6 +392,92 @@
         "b4 direct answer under the H1 is 22 words (aim 40-60)",
         "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)"
       ]
+    },
+    {
+      "query": "how can small businesses use ai",
+      "at": "2026-12-04",
+      "gate": 2,
+      "reason": [
+        "b5 FAQ answer is 23 words (aim 40-60): \"Do I need a developer to set up these automations?\"",
+        "b5 FAQ answer is 28 words (aim 40-60): \"Can AI handle customer conversations without risk?\"",
+        "b5 FAQ answer is 28 words (aim 40-60): \"What data should I never put into a public AI tool\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.fcc.gov/consumers/guides/telephone-consumer-protection-act (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.ftc.gov/legal-library/browse/rules/safeguards-rule (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.hud.gov/sites/dfiles/FHEO/documents/HUDGuidanceOnAlgorithmicScreening.pdf (HTTP 404); https://content.naic.org/cipr-topics/artificial-intelligence (HTTP 403: this site refuses automated checks, so cite a different publisher)",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "management companies for airbnb",
+      "at": "2026-12-04",
+      "gate": 2,
+      "reason": [
+        "b5 FAQ answer is 28 words (aim 40-60): \"What taxes does the manager handle?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://www.ftc.gov/business-guidance/resources/disclosures-101-social-media-influencers (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.nlc.org/article/2022/07/14/short-term-rental-regulations-a-guide-for-local-leaders/ (HTTP 404); https://www.arello.org/resources/license-law-summaries/ (HTTP 404)",
+        "invented: unsourced price \"A 90-day engagement starts at $25,000.\" (drop the amount, or move it into \"facts\" with a dated source that states it)",
+        "a claim this site never makes: \"guarantee\""
+      ]
+    },
+    {
+      "query": "ai automation for insurance agents",
+      "at": "2026-12-04",
+      "gate": 2,
+      "reason": [
+        "b5 FAQ answer is 24 words (aim 40-60): \"Can AI bind policies on behalf of my agency?\"",
+        "b5 FAQ answer is 20 words (aim 40-60): \"Does WKYS sell an agency management system or CRM?\"",
+        "b5 FAQ answer is 20 words (aim 40-60): \"Who is responsible for TCPA consent when AI sends \"",
+        "b5 FAQ answer is 22 words (aim 40-60): \"What happens after the 30-day install is complete?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.fcc.gov/consumers/guides/telephone-consumer-protection-act (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.ftc.gov/legal-library/browse/rules/can-spam-act-compliance-guide-business (HTTP 403: this site refuses automated checks, so cite a different publisher); https://content.naic.org/sites/default/files/inline-files/MDL-668.pdf (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.naic.org/state-insurance-regulators (HTTP 403: this site refuses automated checks, so cite a different publisher)"
+      ]
+    },
+    {
+      "query": "how can ai help my insurance agency",
+      "at": "2026-12-04",
+      "gate": 2,
+      "reason": [
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "what is an ai agency",
+      "at": "2026-12-04",
+      "gate": 2,
+      "reason": [
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://www.fcc.gov/consumers/guides/telephone-consumer-protection-act (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.ftc.gov/legal-library/browse/rules/standards-safeguarding-customer-information (HTTP 403: this site refuses automated checks, so cite a different publisher); https://content.naic.org/cipr_topics/topic_insurance_regulation.htm (HTTP 403: this site refuses automated checks, so cite a different publisher)",
+        "invented: unsourced price \"The 90-day engagement starts at $25,000.\" (drop the amount, or move it into \"facts\" with a dated source that states it)",
+        "a claim this site never makes: \"guarantee\"",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "aa bail bonds near me",
+      "at": "2026-12-04",
+      "gate": 2,
+      "reason": [
+        "b5 FAQ answer is 23 words (aim 40-60): \"Does \"AA\" mean the agency is approved by the state\"",
+        "b5 FAQ answer is 27 words (aim 40-60): \"What happens if the defendant misses court?\"",
+        "b5 FAQ answer is 22 words (aim 40-60): \"Does We Keep You Spry help me find a bail agent?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://www.usa.gov/government-agencies (HTTP 404); https://www.ncsl.org/civil-and-criminal-justice/pretrial-release (HTTP 404); https://content.naic.org/state-insurance-departments (HTTP 403: this site refuses automated checks, so cite a different publisher)"
+      ]
+    },
+    {
+      "query": "a1 bail bonds near me",
+      "at": "2026-12-04",
+      "gate": 2,
+      "reason": [
+        "b5 FAQ answer is 28 words (aim 40-60): \"Is A1 Bail Bonds a national company I can call fro\"",
+        "b5 FAQ answer is 25 words (aim 40-60): \"Can a bail agent charge more than the state maximu\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.naic.org/state-insurance-departments.htm (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.ncsl.org/civil-and-criminal-justice/bail-bond-regulation (HTTP 404); https://www.uscourts.gov/services-forms/bail (HTTP 404)",
+        "invented: unsourced price \"The 90-day engagement starts at $25,000 and adds two months of scoped builds and full handover.\" (drop the amount, or move it into \"facts\" with a dated source that states it)"
+      ]
+    },
+    {
+      "query": "ai for hvac contractors",
+      "at": "2026-12-04",
+      "gate": 2,
+      "reason": [
+        "b5 FAQ answer is 29 words (aim 40-60): \"Can the agent handle emergency after-hours calls?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.fcc.gov/consumers/guides/telephone-consumer-protection-act (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.epa.gov/section608/technician-certification-programs (HTTP 404); https://www.nascla.org/licensing-resources (HTTP 404)",
+        "a claim this site never makes: \"case studies\""
+      ]
     }
   ],
   "redirected": [
@@ -803,6 +889,66 @@
       "kind": "sitemap",
       "matched_by": "high token overlap (0.60 >= 0.6)",
       "matched_text": "should a small business use an ai receptionist",
+      "stage": "search"
+    },
+    {
+      "query": "ai agents for insurance agencies",
+      "at": "2026-12-04",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "ai solutions for insurance agencies",
+      "at": "2026-12-04",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "ai software for insurance agencies",
+      "at": "2026-12-04",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "ai receptionist for insurance agencies",
+      "at": "2026-12-04",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "claude ai for insurance agencies",
+      "at": "2026-12-04",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "ai speedy bail bonds",
+      "at": "2026-12-04",
+      "url": "https://wekeepyouspry.com/ai-for-bail-bond-agencies",
+      "route": "/ai-for-bail-bond-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "ai for bail bond agencies",
       "stage": "search"
     }
   ]
