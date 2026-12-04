@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {AssessmentJobError,executeAssessmentJob,enqueueAssessment,classifyModelFailure} from '../server/assessment-jobs.mjs';
+import {AssessmentJobError,executeAssessmentJob,enqueueAssessment,classifyModelFailure,admissionCode} from '../server/assessment-jobs.mjs';
 import {advancedDraft,model,tick} from '../server/automation.mjs';
 import {HttpError} from '../server/funnel.mjs';
 import {launchAdmin} from '../server/launch.mjs';
@@ -32,6 +32,9 @@ try{
  reserve=true;providerCalls=0;const finding={section:'Global',issue:'Material claims require independent verification'};globalThis.fetch=async()=>Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content:JSON.stringify(++providerCalls===1?doc:{version:1,verdict:'fail',findings:[finding]})}}]});
  await tick(env,call);assert.equal(providerCalls,2);assert.equal(receipts.at(-1).p_code,'REPAIR_REJECTED');assert.deepEqual(receipts.at(-1).p_findings,[finding]);
  begin=false;resultState='skipped';await tick(env,call);assert.equal(receipts.at(-1).p_outcome,'skipped');assert.equal(providerCalls,2);
+ // A draft our own admission rules refuse names the rule (fixed code, no model text), never a catch-all.
+ begin=true;resultState='failed';await executeAssessmentJob(env,call,job,async()=>{throw new HttpError(502,'Structured assessment: Invalid text: Executive summary / unknowns_or_assumptions');});assert.equal(receipts.at(-1).p_code,'STRUCTURE_INVALID_TEXT');assert.equal(receipts.at(-1).p_outcome,'failed');
+ assert.equal(admissionCode(new HttpError(502,'Assessment QA DEPENDENCY_CYCLE: W1')),'QA_DEPENDENCY_CYCLE');assert.equal(admissionCode(new HttpError(502,'Structured assessment: Four-way BUY / CONFIGURE / BUILD / HYBRID analysis required.')),'STRUCTURE_FOUR_WAY_BUY_CONFIGURE_BUILD_HYBRID_ANALYSIS_REQUIRED');assert.equal(admissionCode(new TypeError('x')),'QUALITY_OR_PROCESSING_FAILURE');assert.equal(admissionCode(new HttpError(502,'secret model text')),'QUALITY_OR_PROCESSING_FAILURE');
  begin=true;resultState='lease_lost';await assert.rejects(executeAssessmentJob(env,call,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/lease lost/);assert.equal(receipts.at(-1).p_outcome,'done');
  let finishes=0;const ambiguous=async(path,method,b)=>{if(path.endsWith('/spry_finish_and_publish_assessment')){finishes++;throw Error('ambiguous completion');}return call(path,method,b);};await assert.rejects(executeAssessmentJob(env,ambiguous,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/ambiguous completion/);assert.equal(finishes,1);
  await assert.rejects(model(env,[],null,job),/database reservation/);

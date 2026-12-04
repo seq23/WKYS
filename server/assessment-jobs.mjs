@@ -4,6 +4,14 @@ import {HttpError,need,rpc} from './funnel.mjs';
 export class AssessmentJobError extends HttpError {
  constructor(code,message,{retryable=false,findings=[]}={}){super(502,message);this.code=code;this.retryable=retryable;this.findings=findings;}
 }
+// Which of our own admission rules refused the draft, as a fixed code (no model text, no field values), so the
+// founder and the run receipt see why instead of one catch-all. Anything else stays QUALITY_OR_PROCESSING_FAILURE.
+export function admissionCode(error){
+ if(!(error instanceof HttpError))return 'QUALITY_OR_PROCESSING_FAILURE';
+ const qa=/^Assessment QA ([A-Z_]{1,40}):/.exec(error.message);if(qa)return 'QA_'+qa[1];
+ const st=/^Structured assessment: ([A-Za-z][A-Za-z /-]{0,90}?)(?:[:.]|$)/.exec(error.message);
+ return st?('STRUCTURE_'+st[1].trim().toUpperCase().replace(/[^A-Z]+/g,'_')).slice(0,64):'QUALITY_OR_PROCESSING_FAILURE';
+}
 export function classifyModelFailure(error){
  const status=error instanceof HttpError&&/^Provider request failed \((\d+)\)\.$/.exec(error.message);
  const transient=!!status&&(Number(status[1])===429||Number(status[1])>=500)||error?.name==='AbortError'||error?.name==='TimeoutError'||error instanceof TypeError;
@@ -29,7 +37,7 @@ export async function executeAssessmentJob(env,call,job,generate){
  if(!a)return finish('skipped','INTAKE_OR_ELIGIBILITY_CHANGED');
  let result;
  try{result=await generate(env,call,a,job);}
- catch(e){const known=e instanceof AssessmentJobError;return finish(known&&e.retryable?'retry':'failed',known?e.code:'QUALITY_OR_PROCESSING_FAILURE','','',known?e.findings:[]);}
+ catch(e){const known=e instanceof AssessmentJobError;return finish(known&&e.retryable?'retry':'failed',known?e.code:admissionCode(e),'','',known?e.findings:[]);}
  // Keep completion outside the generation catch. If its response is lost,
  // do not overwrite an already committed result or replay a provider call.
  if(!result.publication||!result.receipt)return finish('failed','PUBLICATION_BINDING_MISSING');
