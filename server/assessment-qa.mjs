@@ -39,6 +39,9 @@ export function validatePermissionConsistency(doc,status=502){
   if((noSend.test(o.exclusion)||noSend.test(ai.prohibited_actions)||/\b(?:send|publish)\b/i.test(ai.prohibited_actions))&&[t.automation,ai.duties].some(v=>autoSend.test(v)))reject('PERMISSION_CONFLICT',w.workflow_id,status);
  }
 }
+// Workflow IDs a dependency field names as prerequisites. A value that opens with 'None' has none; IDs after it
+// describe what the row feeds (run 16: 'None. W1 is the source for W2 and W3.').
+export const prerequisites=v=>/^\s*none\b/i.test(v||'')?[]:(String(v||'').match(/\bW\d+\b/g)||[]);
 export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
  validateIntakeSafety(answers,status);
  validateModelInput(answers,evidence);
@@ -72,8 +75,10 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
    if(!row[field])continue;
    const refs=[...row[field].matchAll(/\bW\d+\b/g)].map(m=>m[0]);
    if(refs.some(id=>!workflowIds.has(id)))reject('UNKNOWN_WORKFLOW_REFERENCE',s.heading+' / '+field,status);
-   if(field==='dependency'&&row.workflow_id&&refs.includes(row.workflow_id))reject('SELF_DEPENDENCY',s.heading+' / '+field,status);
-   if(s.heading==='Prioritized opportunities'&&field==='dependency')graph.set(row.workflow_id,refs);
+   // A dependency that opens with 'None' has no prerequisite; IDs after it describe what the row feeds (run 16: 'None. W1 is the source for W2 and W3.').
+    const deps=field==='dependency'?prerequisites(row[field]):refs;
+    if(field==='dependency'&&row.workflow_id&&deps.includes(row.workflow_id))reject('SELF_DEPENDENCY',s.heading+' / '+field,status);
+   if(s.heading==='Prioritized opportunities'&&field==='dependency')graph.set(row.workflow_id,deps);
   }
  }
  const active=new Set(),done=new Set();
@@ -82,7 +87,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
  const canon=v=>normalized(v).toLowerCase().replace(/\s+/g,' ').trim();
  // Compare only objective identity and structured dependency references. The
  // mandatory independent review judges the meaning of narrative instructions.
- const dependencyIds=v=>[...new Set(v.match(/\bW\d+\b/g)||[])].sort().join(',');
+ const dependencyIds=v=>[...new Set(prerequisites(v))].sort().join(',');
  for(const w of checked.sections['Workflow inventory']){
   const find=h=>checked.sections[h].find(r=>r.workflow_id===w.workflow_id);
   const p=find('Prioritized opportunities'),b=find('Build specifications'),a=find('Acceptance and rollback');

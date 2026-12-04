@@ -64,6 +64,9 @@ for(const [heading,field,value,code] of [
  for(const [h,f,v] of [['Prioritized opportunities','owner','Coordinator'],['AI workforce blueprint','supervisor','Coordinator'],['Learning curriculum','owner','Bookkeeper'],['Prioritized opportunities','dependency','None'],['Prioritized opportunities','dependency','None.'],['Build specifications','dependency','No dependency'],['30/60/90 roadmap','dependency','None']])
   assert.doesNotThrow(()=>verify(set(h,f,v)),`complete answer refused: ${h} / ${f} = ${v}`);
  assert.doesNotThrow(()=>verify(set('30/60/90 roadmap','dependency','W1',1)),'bare workflow reference refused');
+ // Run 16 (Claude): W1's dependency 'None. W1 is the source for W2 and W3.' names no prerequisite; it was refused as SELF_DEPENDENCY, then as a cross-section conflict with Build specifications' 'None'.
+ {const d=structureFixture();const ids=d.sections['Workflow inventory'].map(r=>r.workflow_id);const v='None. '+ids[0]+' is the source for '+ids.slice(1).join(' and ')+'.';d.sections['Prioritized opportunities'][0].dependency=v;assert.doesNotThrow(()=>verify(d),'None-led dependency refused');
+  const e=structureFixture();e.sections['Prioritized opportunities'][0].dependency='After '+ids[0]+' is live';assert.throws(()=>verify(e),/SELF_DEPENDENCY/,'a real self-dependency must still be refused');}
  // Still refused: placeholders, an empty-ish owner, "None" where an instruction is required, one-word operational steps.
  for(const [h,f,v] of [['Prioritized opportunities','owner','TBD'],['Prioritized opportunities','owner','none'],['AI workforce blueprint','supervisor','n/a'],['Three quick wins','action','None'],['Three quick wins','steps','Configure'],['Build specifications','failure_path','None'],['Prioritized opportunities','dependency','TBD']])
   assert.throws(()=>verify(set(h,f,v)),/INCOMPLETE_FIELD/,`placeholder admitted: ${h} / ${f} = ${v}`);}
