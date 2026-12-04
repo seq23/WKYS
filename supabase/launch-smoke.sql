@@ -377,7 +377,15 @@ Unknowns / assumptions: Synthetic intake; confirm actual access, provider capabi
  update public.spry_automation_settings set email_enabled=false where id;
 
 
- upgrade:=public.spry_upgrade_order(c,1,u);
+ -- P1.4A release always publishes with the proposal unapproved, so the legacy proposal upgrade is refused.
+ begin
+  perform public.spry_upgrade_order(c,2,u);
+  raise exception 'legacy proposal upgrade accepted after owner release';
+ exception when raise_exception then if sqlerrm<>'proposal changed' then raise; end if; end;
+ -- The checks below exercise agreement acceptance and tenant isolation on an implementation order. The
+ -- legacy proposal flag is set directly ONLY to create that order; live orders use the direct-transformation path.
+ update public.spry_assessments set proposal_approved=true where client_id=w;
+ upgrade:=public.spry_upgrade_order(c,2,u);
  if (select amount from public.spry_orders where id=upgrade)<>850000 then raise exception 'assessment credit mismatch'; end if;
  select coalesce(max(version),0)+1 into seq from public.spry_agreement_templates where kind='implementation';
  insert into public.spry_agreement_templates(kind,version,body,body_hash,published_by,counsel_reference) values('implementation',seq,fixture_body,encode(sha256(convert_to(fixture_body,'UTF8')),'hex'),founder_u,'SYNTHETIC ROLLBACK ONLY') returning id into t;
