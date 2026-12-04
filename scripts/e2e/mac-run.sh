@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Mac run of the acceptance harness on a throwaway local stack (the CI e2e job, step for step).
+# Run under the Boss OS vault so keys arrive unseen:
+#   cd ~/GitHub/boss-os && npm run -s vault:run -- bash <repo>/scripts/e2e/mac-run.sh <evidence-dir> [harness flags...]
+# Flags: --browser (hosted page, typed TEST card: the recorded proof) | --api-pay | --fulfillment ... (paid OpenAI:
+# needs WKYS_ACCEPTANCE_OPENAI_ALLOW, see scripts/e2e/openai-gate.mjs; without it the harness stops by name).
+# Stripe TEST key only; local Supabase + Mailpit only; everything is torn down on exit.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+evidence=${1:?evidence dir (absolute, outside the repo) required}; shift
+case "$evidence" in /*) ;; *) echo "evidence dir must be absolute" >&2; exit 2;; esac
+case "$evidence/" in "$repo"/*) echo "evidence dir must be outside the repo" >&2; exit 2;; esac
+mkdir -p "$evidence"; chmod 700 "$evidence"
+export WKYS_STRIPE_TEST_SECRET="${STRIPE_WKYS_TEST_SECRET_KEY:-}"
+case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) ;; *) echo "NAMED STOP STRIPE_TEST_KEY_MISSING: run under vault:run (STRIPE_WKYS_TEST_SECRET_KEY)" >&2; exit 2;; esac
+for a in "$@"; do if [ "$a" = "--fulfillment" ]; then
+  [ "${WKYS_ACCEPTANCE_OPENAI_ALLOW:-}" = "PAID_OPENAI_TEST_CALLS_MAX_10" ] || { echo "NAMED STOP OPENAI_SWITCH_OFF: set WKYS_ACCEPTANCE_OPENAI_ALLOW to run paid OpenAI calls" >&2; exit 3; }
+  case "${OPENAI_API_KEY:-}" in sk-*) ;; *) echo "NAMED STOP OPENAI_KEY_MISSING: run under vault:run (OPENAI_API_KEY)" >&2; exit 2;; esac
+  export WKYS_ACCEPTANCE_AI_KEY="$OPENAI_API_KEY" WKYS_ACCEPTANCE_AI_APPROVAL=DEDICATED_TEST_PROJECT_BOUNDED_SYNTHETIC_ONLY
+  export WKYS_ACCEPTANCE_AI_MODEL="${WKYS_ACCEPTANCE_AI_MODEL:-gpt-4.1-mini}"          # production default (supabase/hostile-hardening.sql)
+  export WKYS_ACCEPTANCE_AI_INPUT_RATE="${WKYS_ACCEPTANCE_AI_INPUT_RATE:-1}"             # gpt-4.1-mini $0.40/M in, rounded up to 1 microUSD/token
+  export WKYS_ACCEPTANCE_AI_OUTPUT_RATE="${WKYS_ACCEPTANCE_AI_OUTPUT_RATE:-2}"           # $1.60/M out, rounded up to 2
+  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-2000000}"  # $2.00 hard reservation cap per run
+  export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
+fi; done
+acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})")
+export WKYS_STRIPE_TEST_ACCOUNT_ID="$acct"
+work=$(mktemp -d); listen_pid=""
+cleanup(){ [ -n "$listen_pid" ] && kill "$listen_pid" 2>/dev/null || true; (cd "$work/sb" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1) || true; rm -rf "$work"; }
+trap cleanup EXIT
+mkdir -p "$work/sb" && cd "$work/sb"
+supabase init --force >/dev/null
+cfg=supabase/config.jsonc; [ -f "$cfg" ] || cfg=supabase/config.toml
+if [ "${cfg##*.}" = "jsonc" ]; then
+  sed -i '' -E 's#"site_url": "[^"]*"#"site_url": "http://127.0.0.1:8788"#; s#"additional_redirect_urls": \[[^]]*\]#"additional_redirect_urls": ["http://127.0.0.1:8788/client"]#' "$cfg"
+  grep -q '"site_url": "http://127.0.0.1:8788"' "$cfg" || { echo "auth site_url not set" >&2; exit 1; }
+else
+  sed -i '' -E 's#^site_url = .*#site_url = "http://127.0.0.1:8788"#; s#^additional_redirect_urls = .*#additional_redirect_urls = ["http://127.0.0.1:8788/client"]#' "$cfg"
+  grep -q '^site_url = "http://127.0.0.1:8788"' "$cfg" || { echo "auth site_url not set" >&2; exit 1; }
+fi
+supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor >/dev/null
+eval "$(supabase status -o env | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const v=Object.fromEntries(d.split('\n').map(l=>l.match(/^([A-Z_]+)=\"?([^\"]*)\"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));const mail=v.MAILPIT_URL||v.INBUCKET_URL;for(const x of [v.API_URL,v.ANON_KEY,v.SERVICE_ROLE_KEY,mail,v.DB_URL])if(!x)process.exit(1);const q=s=>\"'\"+s.replace(/'/g,\"'\\\\''\")+\"'\";console.log('export WKYS_ACCEPTANCE_API_URL='+q(v.API_URL.replace('localhost','127.0.0.1'))+' WKYS_ACCEPTANCE_PUBLISHABLE_KEY='+q(v.ANON_KEY)+' WKYS_ACCEPTANCE_SERVICE_KEY='+q(v.SERVICE_ROLE_KEY)+' WKYS_ACCEPTANCE_MAILPIT_URL='+q(mail.replace('localhost','127.0.0.1')));})")"
+export WKYS_ACCEPTANCE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres WKYS_ACCEPTANCE_DB_CONFIRM=DISPOSABLE:127.0.0.1:54322/postgres WKYS_ACCEPTANCE_LOCAL_STACK=DISPOSABLE_LOCAL_SUPABASE_MAILPIT
+cd "$repo"
+node scripts/stage-a-db-acceptance.mjs --clean
+secret=$(stripe listen --api-key "$WKYS_STRIPE_TEST_SECRET" --print-secret)
+case "$secret" in whsec_*) export WKYS_STRIPE_TEST_WEBHOOK_SECRET="$secret";; *) echo "Stripe CLI gave no webhook secret" >&2; exit 1;; esac
+stripe listen --api-key "$WKYS_STRIPE_TEST_SECRET" --events payment_intent.payment_failed,checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,charge.refunded,charge.dispute.created,charge.dispute.closed --forward-to http://127.0.0.1:8788/api/funnel/webhook > "$work/listen.log" 2>&1 &
+listen_pid=$!
+for _ in $(seq 1 90); do grep -q "Ready!" "$work/listen.log" && break; sleep 1; done
+grep -q "Ready!" "$work/listen.log" || { echo "stripe listen not ready in 90 s" >&2; exit 1; }
+while IFS= read -r line; do case "$line" in WKYS_*=*) export "$line";; esac; done < <(python3 scripts/e2e/build-candidate.py "$work/candidate")
+npm run -s build >/dev/null
+node scripts/p0-local-payment-acceptance.mjs --run "$@"
+cp .wkys-acceptance/*.json "$evidence/" 2>/dev/null || true
