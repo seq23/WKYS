@@ -30,7 +30,7 @@ do $$ declare c uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); p uuid:=gen_
  r:=public.spry_p4_notice_recipient(n.id,lease_id);
  if r->>'email' is distinct from buyer||'@example.invalid' or r->>'audience' is distinct from 'customer' then raise exception 'Wrong relay recipient';end if;
  perform set_config('request.jwt.claim.sub',outsider::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',outsider,'role','authenticated')::text,true);
- begin perform public.spry_wl_action('handover_close',jsonb_build_object('project_id',p));raise exception using errcode='Z0001',message='Unauthorized closure';exception when insufficient_privilege then null;end;
+ begin perform public.spry_wl_action('handover_close',jsonb_build_object('project_id',p,'evidence_reference','Synthetic handover receipt'));raise exception using errcode='Z0001',message='Unauthorized closure';exception when insufficient_privilege then null;end;
  update public.spry_wl_projects set state='revoked' where id=p;
  if public.spry_p4_notice_recipient(n.id,lease_id) is not null then raise exception 'Revoked project received notice';end if;
 end $$;
