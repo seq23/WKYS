@@ -9,7 +9,7 @@ let url; try { url = new URL(connection); } catch { throw Error('WKYS_ACCEPTANCE
 const db = decodeURIComponent(url.pathname.slice(1));
 if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || connection.includes('lbjpyzdeialdzookrcyy')) throw Error('Unsafe DB target: localhost disposable only');
 if (process.env.WKYS_ACCEPTANCE_DB_CONFIRM !== `DISPOSABLE:${url.host}/${db}`) throw Error('Explicit DISPOSABLE:<host:port>/<db> confirmation required');
-const env = {PATH: process.env.PATH, HOME: process.env.HOME || '', PGDATABASE: connection, PGCONNECT_TIMEOUT: '10', PGOPTIONS: '-c statement_timeout=120000 -c lock_timeout=10000', LC_ALL: 'C'};
+const env = {PATH: process.env.PATH, HOME: process.env.HOME || '', PGHOST:url.hostname.replace(/^\[|\]$/g,''),PGPORT:url.port||'5432',PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGDATABASE:db,PGSSLMODE:url.searchParams.get('sslmode')||'prefer', PGCONNECT_TIMEOUT: '10', PGOPTIONS: '-c statement_timeout=120000 -c lock_timeout=10000', LC_ALL: 'C'};
 const failed = [];
 for (const [, file] of additiveMigrations) {
   const r = spawnSync('psql', ['-X', '--no-password', '-q', '-v', 'ON_ERROR_STOP=1', '-f', 'supabase/' + file], {env, encoding: 'utf8', timeout: 180000});

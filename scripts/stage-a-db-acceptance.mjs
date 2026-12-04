@@ -15,8 +15,9 @@ const host=url.hostname;const db=decodeURIComponent(url.pathname.slice(1));
 if(!['postgres:','postgresql:'].includes(url.protocol)||!url.username||!db||!['localhost','127.0.0.1','[::1]'].includes(host)&&!/^db\.[a-z0-9]+\.supabase\.co$/.test(host)||host.includes('lbjpyzdeialdzookrcyy')||url.href.includes('lbjpyzdeialdzookrcyy')||url.hash||[...url.searchParams.keys()].some(k=>k!=='sslmode'))throw Error('Unsafe DB target: use direct disposable Supabase or localhost connection; no pooler or production');
 if(!['localhost','127.0.0.1','[::1]'].includes(host)&&!['require','verify-ca','verify-full'].includes(url.searchParams.get('sslmode')))throw Error('Remote disposable target requires explicit TLS sslmode');
 if(confirmation!==`DISPOSABLE:${url.host}/${db}`)throw Error('Explicit isolated target confirmation required: DISPOSABLE:<host[:port]>/<database>');
-// Pass connection through libpq environment, not command-line or printed receipt.
-const env={PATH:process.env.PATH,HOME:process.env.HOME||'',PGDATABASE:connection,PGCONNECT_TIMEOUT:'10',PGAPPNAME:'wkys-isolated-acceptance',PGOPTIONS:'-c statement_timeout=120000 -c lock_timeout=10000',LC_ALL:'C'};
+// Pass connection through libpq environment, not command-line or printed receipt. libpq never expands
+// a URI in PGDATABASE (it is taken as a literal database name), so the parts go in separate variables.
+const env={PATH:process.env.PATH,HOME:process.env.HOME||'',PGHOST:url.hostname.replace(/^\[|\]$/g,''),PGPORT:url.port||'5432',PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGDATABASE:db,PGSSLMODE:url.searchParams.get('sslmode')||'prefer',PGCONNECT_TIMEOUT:'10',PGAPPNAME:'wkys-isolated-acceptance',PGOPTIONS:'-c statement_timeout=120000 -c lock_timeout=10000',LC_ALL:'C'};
 const run=(args)=>spawnSync('psql',['-X','--no-password','-v','ON_ERROR_STOP=1',...args],{env,encoding:'utf8',timeout:180000,maxBuffer:4*1024*1024});
 const query=(sql)=>{const r=run(['-At','-c',sql]);if(r.status!==0||r.error)throw Error(`Database preflight failed: ${r.error?.code||r.status}; verify isolated configuration`);return r.stdout.trim();};
 if(query('select current_database()')!==db)throw Error('Database identity mismatch');
