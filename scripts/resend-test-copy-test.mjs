@@ -11,6 +11,7 @@ function fake({sendStatus=200,events=['delivered']}={}){const calls=[];let n=0;c
 const ok=fake();const r=await sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run,fetcher:ok.f,wait:async()=>{}});
 assert.deepEqual(r.sent,[{to:SIMULATOR,id:id(1),lastEvent:'delivered'}]);assert.deepEqual(ok.calls[0].body.to,[SIMULATOR]);assert.ok(ok.calls[0].body.subject.startsWith('TEST'));
 await assert.rejects(sendTestCopies({key:'',captured,runId:run,fetcher:ok.f}),/RESEND_TEST_KEY_MISSING/);
+await assert.rejects(sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run}),/RESEND_FETCHER_REQUIRED/);
 await assert.rejects(sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run,fetcher:fake({sendStatus:403}).f,wait:async()=>{}}),/RESEND_SEND_REFUSED_403/);
 await assert.rejects(sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run,fetcher:fake({events:['bounced']}).f,wait:async()=>{}}),/RESEND_SIMULATOR_NOT_DELIVERED/);
 await assert.rejects(sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run,fetcher:async()=>{throw new TypeError('fetch failed');},wait:async()=>{}}),/fetch failed/);

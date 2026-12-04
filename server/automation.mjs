@@ -5,7 +5,7 @@ import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,pu
 import {researchAppendix,durableAssessmentResearch} from './assessment-research.mjs';
 import {remote,rest,rpc,need,HttpError} from './funnel.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
-import {researchAnalysisEnabled} from './ai-providers.mjs';
+import {researchAnalysisEnabled,MODEL_TIMEOUT_MS} from './ai-providers.mjs';
 import {hash} from './commercial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {attachFinancialModel,financialInputSnapshot} from './assessment-financial.mjs';
@@ -18,7 +18,7 @@ export const VOICE=' Voice: write as a senior operator advising this owner direc
 export async function model(env,messages,call=null,job=null){need(env.SPRY_AI_KEY&&env.SPRY_AI_MODEL,503,'AI provider not configured.');// Production callers must supply the WKYS database. A conservative byte upper bound plus message overhead reserves before any call.
  need(!job||typeof call==='function',503,'Durable generation requires database reservation.');
  if(call){const input=new TextEncoder().encode(JSON.stringify(messages)).byteLength+1024;if(job)await reserveJobAI(call,job,env.SPRY_AI_MODEL,input,6000);else need(await rpc(call,'spry_reserve_ai',{p_model:env.SPRY_AI_MODEL,p_input:input,p_output:6000})===true,503,'AI budget unavailable or exhausted.');}
- let r;try{r=await remote('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_AI_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:env.SPRY_AI_MODEL,messages,max_completion_tokens:6000})});}catch(e){if(job)throw classifyModelFailure(e);throw e;}const v=r?.choices?.[0]?.message?.content;need(r?.choices?.[0]?.finish_reason!=='length'&&typeof v==='string'&&v.trim().length>0&&v.length<=45000,502,'Invalid AI response.');return v;}
+ let r;try{r=await remote('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_AI_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:env.SPRY_AI_MODEL,messages,max_completion_tokens:6000})},MODEL_TIMEOUT_MS);}catch(e){if(job)throw classifyModelFailure(e);throw e;}const v=r?.choices?.[0]?.message?.content;need(r?.choices?.[0]?.finish_reason!=='length'&&typeof v==='string'&&v.trim().length>0&&v.length<=45000,502,'Invalid AI response.');return v;}
 export function validateReport(report,answers,evidence=[]){try{publicationReport(report,answers,evidence);return true;}catch{return false;}}
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null){
  validateModelInput(a.answers,evidence);const run=(messages,purpose='generation')=>job?assessmentModel(env,call,messages,{purpose,job}).then(r=>r.value):model(env,messages,call);

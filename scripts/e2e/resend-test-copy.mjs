@@ -1,6 +1,6 @@
 // A marked TEST copy of an email the product really produced (captured in local Mailpit), sent through the
 // real Resend account from the production sender domain, to Resend's delivery simulator and, optionally,
-// one named test inbox. Subject and body say TEST. Never a customer address. Reads Resend's own record back.
+// one named test inbox. The caller passes the real network fetch (an acceptance run's mail sink replaces the global one). Subject and body say TEST. Never a customer address. Reads Resend's own record back.
 import assert from 'node:assert/strict';
 
 export const SIMULATOR='delivered@resend.dev';
@@ -18,8 +18,8 @@ export function testMessage({subject,text}){
  return {from:FROM,subject:'TEST — '+subject,text:MARK+'\n\n'+text};
 }
 
-export async function sendTestCopies({key,captured,inbox,runId,fetcher=fetch,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
- assert.match(key||'',/^re_[A-Za-z0-9_-]{10,}$/,'RESEND_TEST_KEY_MISSING');assert.match(runId,/^[a-f0-9]{24}$/);
+export async function sendTestCopies({key,captured,inbox,runId,fetcher,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+ assert.equal(typeof fetcher,'function','RESEND_FETCHER_REQUIRED'); assert.match(key||'',/^re_[A-Za-z0-9_-]{10,}$/,'RESEND_TEST_KEY_MISSING');assert.match(runId,/^[a-f0-9]{24}$/);
  const msg=testMessage(captured),api=(path,init={})=>fetcher('https://api.resend.com'+path,{...init,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',...init.headers},redirect:'manual',signal:AbortSignal.timeout(15000)});
  const sent=[];
  for(const to of testRecipients(inbox)){
