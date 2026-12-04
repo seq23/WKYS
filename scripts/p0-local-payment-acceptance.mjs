@@ -52,8 +52,8 @@ const oldFetch=globalThis.fetch;
 const requireValue=k=>{const value=process.env[k];assert.ok(value,`Missing ${k}`);return value;};
 const isLoopbackOrigin=v=>{try{const u=new URL(v);return u.protocol==='http:'&&u.hostname==='127.0.0.1'&&u.port&&u.origin===v&&!u.username&&!u.password;}catch{return false;}};
 function sql(query){
- const r=spawnSync('psql',['-X','--no-password','-v','ON_ERROR_STOP=1','-At','-q'],{input:query,encoding:'utf8',env:{PATH:process.env.PATH,HOME:process.env.HOME||'',PGDATABASE:dbURL,PGCONNECT_TIMEOUT:'10',PGAPPNAME:'wkys-local-payment-acceptance',PGOPTIONS:'-c statement_timeout=30000 -c lock_timeout=10000',LC_ALL:'C'},timeout:60000,maxBuffer:1024*1024});
- if(r.status!==0||r.error)throw Error('Local SQL failed during '+phase+' ('+(r.error?.code||r.status)+')');
+ const r=spawnSync('psql',['-X','--no-password','-d',dbURL,'-v','ON_ERROR_STOP=1','-At','-q'],{input:query,encoding:'utf8',env:{PATH:process.env.PATH,HOME:process.env.HOME||'',PGCONNECT_TIMEOUT:'10',PGAPPNAME:'wkys-local-payment-acceptance',PGOPTIONS:'-c statement_timeout=30000 -c lock_timeout=10000',LC_ALL:'C'},timeout:60000,maxBuffer:1024*1024});
+ if(r.status!==0||r.error)throw Error('Local SQL failed during '+phase+' ('+(r.error?.code||r.status)+') '+String(r.stderr||'').split('\n').find(l=>/ERROR|FATAL|could not/.test(l))?.replace(/postgres(ql)?:\/\/[^\s]+/g,'<db>').slice(0,200));
  return r.stdout.trim();
 }
 const safeId=v=>{assert.match(v,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);return v;};
