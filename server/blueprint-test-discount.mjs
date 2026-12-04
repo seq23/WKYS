@@ -8,10 +8,11 @@ export function normalizeBlueprintCode(value){
  need(!v||/^[A-Z0-9_-]{1,32}$/.test(v),400,'Invalid discount code.');
  return v;
 }
-export function blueprintPromotionEnabled(env){return env.SPRY_BLUEPRINT_TEST100_ENABLED==='true'&&/^promo_[A-Za-z0-9]+$/.test(env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID||'');}
+// Stripe TEST mode only (risk brain 10 Nov 2026: never a 100%-off code in live Stripe): a live, missing or unknown key refuses it.
+export function blueprintPromotionEnabled(env){return env.SPRY_BLUEPRINT_TEST100_ENABLED==='true'&&/^promo_[A-Za-z0-9]+$/.test(env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID||'')&&/^(sk|rk)_test_/.test(env.SPRY_STRIPE_SECRET||'');}
 export function validateBlueprintPromotion(p,env,now=Math.floor(Date.now()/1000)){
  need(blueprintPromotionEnabled(env),409,'This discount is not currently available.');
- need(p?.id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID&&p?.code?.toUpperCase()===TEST_BLUEPRINT_CODE&&p.active===true&&p.livemode===(env.SPRY_STRIPE_SECRET?.startsWith('sk_live_')||env.SPRY_STRIPE_SECRET?.startsWith('rk_live_')),409,'Discount is unavailable.');
+ need(p?.id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID&&p?.code?.toUpperCase()===TEST_BLUEPRINT_CODE&&p.active===true&&p.livemode===false,409,'Discount is unavailable.');
  need(p.coupon?.percent_off===100&&p.coupon?.duration==='once'&&p.coupon?.valid===true&&p.coupon?.amount_off==null&&p.coupon?.livemode===p.livemode,409,'Discount configuration requires owner review.');
  need(Number.isInteger(p.max_redemptions)&&p.max_redemptions>=1&&p.max_redemptions<=25&&Number.isInteger(p.times_redeemed)&&p.times_redeemed<p.max_redemptions&&Number.isInteger(p.expires_at)&&p.expires_at>now,409,'Discount is expired or fully redeemed.');
  // Avoid unexpectedly reusing a coupon constrained to a different customer.

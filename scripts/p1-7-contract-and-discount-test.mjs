@@ -23,6 +23,10 @@ assert.throws(()=>normalizeBlueprintCode('TEST100<script>'));
 const env={SPRY_BLUEPRINT_TEST100_ENABLED:'true',SPRY_BLUEPRINT_TEST100_PROMOTION_ID:'promo_123',SPRY_STRIPE_SECRET:'sk_test_example'};
 assert(blueprintPromotionEnabled(env));
 assert(!blueprintPromotionEnabled({...env,SPRY_BLUEPRINT_TEST100_ENABLED:'false'}));
+// Risk brain 10 Nov 2026: never a 100%-off code in live Stripe. A live (or missing/unknown) key refuses TEST100 even when switched on.
+for(const key of ['sk_live_x','rk_live_x','',undefined,'sk_x'])assert(!blueprintPromotionEnabled({...env,SPRY_STRIPE_SECRET:key}),'TEST100 enabled with key '+key);
+{const livePromo={id:'promo_123',code:'TEST100',active:true,livemode:true,max_redemptions:10,times_redeemed:0,expires_at:1800086400,customer:null,restrictions:{},coupon:{percent_off:100,duration:'once',valid:true,amount_off:null,livemode:true}};
+ assert.throws(()=>validateBlueprintPromotion(livePromo,{...env,SPRY_STRIPE_SECRET:'sk_live_x'},1800000000),/not currently available/);}
 const now=1800000000;
 const promo={id:'promo_123',code:'TEST100',active:true,livemode:false,max_redemptions:10,times_redeemed:0,expires_at:now+86400,customer:null,restrictions:{},coupon:{percent_off:100,duration:'once',valid:true,amount_off:null,livemode:false}};
 assert.equal(validateBlueprintPromotion(promo,env,now),'promo_123');
