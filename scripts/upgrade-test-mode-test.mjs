@@ -51,3 +51,38 @@ try{
  assert.equal(stranger.status,400,'TEST payment for an address outside the run is refused');assert.equal(applied.length,0);
 }finally{globalThis.fetch=original;}
 console.log('Upgrade/direct TEST mode: disposable stack accepts $8,500 and $10,000 TEST payments once via the test RPC; production refuses TEST events, TEST keys, copied envs and missing switches; other amounts and outside addresses refused.');
+
+// Test-only allowances for the $8,500 upgrade run (seeded SignWell signature, signed copy read from the loopback stack,
+// implementation TEST checkout) exist ONLY inside the in-process capability built with {upgrade}. With live config -
+// a plain env, a copy of the acceptance env, or a production env carrying a forged WKYS_ACCEPTANCE_UPGRADE - every one is refused.
+{
+ const {acceptanceSeededSignature,acceptanceRoute}=await import('../server/checkout-mode.mjs');
+ const {continueUpgrade}=await import('../server/implementation-signing.mjs');
+ const {signedArchiveResponse}=await import('../server/signwell.mjs');
+ const realFetch=globalThis.fetch;globalThis.fetch=async url=>{calls.push(String(url));return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});};
+ const bucket='wkys-acceptance-'+run;
+ const upgradeEnv=createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:54321',origin,publishableKey:'sb_publishable_fixture',serviceKey:'local-service',stripeSecret:'sk_test_fixture',webhookSecret:'whsec_fixture',runId:run,rateToken:'a'.repeat(64),upgrade:{bucket}});
+ const liveSigning={...live,SIGNWELL_WKYS_ENABLED:'true',SIGNWELL_WKYS_TEST_MODE:'false',SIGNWELL_WKYS_IMPLEMENTATION_APPROVED:'true',SIGNWELL_WKYS_API_KEY:'fixture-only-not-a-real-secret',SPRY_SIGNATURE_ARCHIVE_BUCKET:bucket};
+ const forgedLive={...live,WKYS_ACCEPTANCE_UPGRADE:true,SPRY_SIGNATURE_ARCHIVE_BUCKET:bucket,SPRY_SUPABASE_URL:'http://127.0.0.1:54321'};
+ assert.throws(()=>createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:54321',origin,publishableKey:'sb_publishable_fixture',serviceKey:'local-service',stripeSecret:'sk_test_fixture',webhookSecret:'whsec_fixture',runId:run,rateToken:'a'.repeat(64),upgrade:{bucket:'production-archive'}}),/Unsafe isolated upgrade/,'only a run-named local bucket');
+ assert.equal(acceptanceSeededSignature(upgradeEnv),true);
+ for(const [name,env] of [['plain live',live],['live with SignWell',liveSigning],['copy of the acceptance env',{...upgradeEnv}],['forged flag on live',forgedLive],['acceptance without {upgrade}',isolated]])assert.equal(acceptanceSeededSignature(env),false,name+': seeded-signature allowance reachable');
+ // Routes: the disposable stack opens /upgrade only with {upgrade}; production routing is unchanged (no allowance needed there).
+ assert.equal(acceptanceRoute(upgradeEnv,'upgrade','POST',origin),true);assert.equal(acceptanceRoute(isolated,'upgrade','POST',origin),false,'upgrade route without the upgrade capability');
+ assert.equal(acceptanceRoute(upgradeEnv,'upgrade','POST','https://wekeepyouspry.com'),false,'upgrade route from another origin');
+ // continueUpgrade: live config always passes the real SignWell switch first - refused 503 before any network call.
+ const user={id:wid,email:buyer,email_confirmed_at:'2026-12-04T00:00:00Z'};
+ for(const [name,env] of [['plain live',live],['copy of the acceptance env',{...upgradeEnv}],['forged flag on live',forgedLive]]){
+  calls=[];await assert.rejects(continueUpgrade(env,{},wid,user,{revision:2}),e=>e.status===503&&/Implementation signing is not open/.test(e.message),name+': continueUpgrade skipped the SignWell switch');
+  assert.equal(calls.length,0,name+': network touched before refusal');
+ }
+ // Signed copy: live config never reads a non-Supabase host, even with the forged flag; the capability reads only its loopback stack.
+ const row={id:'33333333-3333-4333-8333-333333333333',provider_document_id:'44444444-4444-4444-8444-444444444444',state:'completed',verified_at:'2026-12-04T00:00:00Z',archive_sha256:'a'.repeat(64),archive_bytes:200};row.archive_path='signwell/'+row.id+'/'+row.provider_document_id+'.pdf';
+ for(const [name,env] of [['forged flag on live',forgedLive],['live with SignWell, loopback storage',{...liveSigning,SPRY_SUPABASE_URL:'http://127.0.0.1:54321'}],['copy of the acceptance env',{...upgradeEnv}]]){
+  calls=[];await assert.rejects(signedArchiveResponse(env,row),e=>e.status===503&&/Private storage unavailable/.test(e.message),name+': signed copy read from a non-Supabase host');assert.equal(calls.length,0,name+': storage fetched');
+ }
+ globalThis.fetch=realFetch;
+ const prevFetch=globalThis.fetch;const seen=[];globalThis.fetch=async url=>{seen.push(new URL(url).origin);return new Response('nope',{status:404});};
+ try{await assert.rejects(signedArchiveResponse(upgradeEnv,row),e=>e.status===502);assert.deepEqual(seen,['http://127.0.0.1:54321'],'capability reads its own loopback stack only');}finally{globalThis.fetch=prevFetch;}
+ console.log('Upgrade allowances: seeded signature, loopback signed copy and upgrade route exist only in the in-process {upgrade} capability; live config, copies and forged flags refused before any call');
+}

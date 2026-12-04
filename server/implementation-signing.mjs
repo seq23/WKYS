@@ -1,6 +1,7 @@
 import {need,rest,rpc,uuid,emailOK} from './funnel.mjs';
 import {config,latestAgreement,acceptAgreement,hash} from './commercial.mjs';
 import {provider,archiveCompleted,evidence,signedArchiveResponse} from './signwell.mjs';
+import {acceptanceSeededSignature} from './checkout-mode.mjs';
 const eq=x=>'eq.'+x;
 const one=async(c,t,q)=>(await rest(c,t,{...q,limit:'1'}))?.[0];
 const update=(c,id,b,q={})=>rest(c,'spry_external_signatures',{id:eq(id),...q},'PATCH',b);
@@ -56,7 +57,7 @@ export async function verifyImplementation(env,call,row){allowed(env);need(row?.
  }
  const archive=await archiveCompleted(env,doc.id,row.id);const snapshot={id:doc.id,status:proof.status,test_mode:false,metadata:doc.metadata,recipients:doc.recipients.map(r=>({email:r.email,status:r.status}))};const saved=await update(call,row.id,{state:'completed',signing_url:null,verified_at:new Date().toISOString(),provider_snapshot:snapshot,archive_path:archive.path,archive_sha256:archive.sha256,archive_bytes:archive.bytes},{state:'eq.sent'});need(saved?.length===1,409,'Signature changed; reload.');return saved[0];
 }
-export async function continueUpgrade(env,call,client,user,b){allowed(env);const {contact,a}=await context(call,client,user);need(b.revision===a.revision,409,'Proposal changed; reload.');const order=await one(call,'spry_orders',{contact_id:eq(contact.id),kind:'eq.implementation',status:'eq.pending'});need(order,409,'Start signing first.');const {acceptance,template}=await accepted(call,order,contact,a);let row=await one(call,'spry_external_signatures',{order_id:eq(order.id)});need(row?.acceptance_id===acceptance.id&&row.source_sha256===await hash(agreementHTML(order,acceptance,template)),409,'Signature binding requires reconciliation.');if(row.state==='sent')row=await verifyImplementation(env,call,row);if(row.state!=='completed')return {result:publicState(row)};
+export async function continueUpgrade(env,call,client,user,b){if(!acceptanceSeededSignature(env))allowed(env);const {contact,a}=await context(call,client,user);need(b.revision===a.revision,409,'Proposal changed; reload.');const order=await one(call,'spry_orders',{contact_id:eq(contact.id),kind:'eq.implementation',status:'eq.pending'});need(order,409,'Start signing first.');const {acceptance,template}=await accepted(call,order,contact,a);let row=await one(call,'spry_external_signatures',{order_id:eq(order.id)});need(row?.acceptance_id===acceptance.id&&row.source_sha256===await hash(agreementHTML(order,acceptance,template)),409,'Signature binding requires reconciliation.');if(row.state==='sent')row=await verifyImplementation(env,call,row);if(row.state!=='completed')return {result:publicState(row)};
  need(await rpc(call,'spry_implementation_signature_ready',{p_order:order.id})===true,409,'Archived signature not verified.');await signedArchiveResponse(env,row);return {order,contact};}
 
 // Direct signing shares the original reservation budget and provider evidence checks.
