@@ -74,3 +74,8 @@ for(const [heading,field,value,code] of [
 {const at=v=>{const d=structureFixture();d.sections['Architecture'][0].failure_path=v;return d;};
  assert.doesNotThrow(()=>verify(at('If the import errors or returns zero rows, the coordinator stops and uses the manual copy fallback')));
  for(const v of ['Zero cost to run after setup','This doubles returns for the studio','Cuts labor to zero hours'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial claim admitted: '+v);}
+// The writer is told every phrase the money check refuses, from the same list, and the check still refuses each one
+// (run 21: "with no cost uncertainty" in a trade-off failed a paid Blueprint; the check is kept, the writer is told).
+{const {REFUSED_MONEY_PHRASES,qaPrompt}=await import('../server/assessment-qa.mjs');assert.ok(REFUSED_MONEY_PHRASES.length>=5);
+ for(const phrase of [...REFUSED_MONEY_PHRASES,'no cost uncertainty','pay for itself','break even in']){const d=structureFixture();d.sections['Three quick wins'][0].action='Keep the studio sheet at its current cost; it '+phrase+' for the owner';assert.throws(()=>verify(d),/UNSUPPORTED_FINANCIAL_CLAIM/,phrase);}
+ for(const phrase of REFUSED_MONEY_PHRASES)assert.ok(qaPrompt().includes('"'+phrase+'"'),'writer not told: '+phrase);}
