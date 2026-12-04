@@ -306,7 +306,7 @@ Unknowns / assumptions: Synthetic intake; confirm actual access, provider capabi
  insert into public.spry_founders(user_id) values(founder_u);
  update public.spry_launch_settings set started_at=now()-interval '1 minute' where id;
  c:=public.spry_capture(e,em,'Synthetic launch fixture','','inquiry',jsonb_build_object('goals','Fixture','budget','Exploring options','sheet_snapshot',jsonb_build_object('name','Synthetic launch fixture','email',em,'company','','goals','Fixture','budget','Exploring options','consent',true)));
- if c is distinct from public.spry_capture(e,em,'Synthetic launch fixture','','inquiry','{}'::jsonb) or (select count(*) from public.spry_sheet_backup where event_id=e)<>1 then raise exception 'CRM outbox replay failed'; end if;
+ if c is distinct from public.spry_capture(e,em,'Synthetic launch fixture','','inquiry','{}'::jsonb) or (select count(*) from public.spry_sheet_backup b where b.event_id=e)<>1 then raise exception 'CRM outbox replay failed'; end if;
  update public.spry_campaign_templates set enabled=true where kind in ('inquiry_ack','long_term');
  if not exists(select 1 from public.spry_lifecycle_eligible where contact_id=c and kind='inquiry_ack') then raise exception 'inquiry lifecycle eligibility'; end if;
  if exists(select 1 from public.spry_lifecycle_eligible where contact_id=c and kind='long_term') then raise exception 'marketing without consent'; end if;
