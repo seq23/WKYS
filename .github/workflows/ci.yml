@@ -53,5 +53,73 @@ jobs:
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
       - name: All migrations then all rollback fixtures on a clean database
         run: node scripts/stage-a-db-acceptance.mjs --clean
+      - name: On red, list every failing rollback fixture in one pass (diagnostic only)
+        if: failure()
+        run: |
+          for f in $(node -e "import('./scripts/activation/acceptance-inventory.mjs').then(m=>console.log(m.smokeFixtures.join(' ')))"); do
+            out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "supabase/$f" 2>&1 >/dev/null) && echo "PASS $f" || echo "FAIL $f :: $(echo "$out" | grep -m1 ERROR)"
+          done
       - name: Additive migrations are replay-safe (each applied a second time)
         run: node scripts/db-replay-check.mjs
+
+  e2e:
+    # Real Stripe TEST hosted checkout (decline, then success) through the real signed webhook
+    # into a disposable local Supabase + Mailpit. Never a hosted project, never a live key.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:54322/postgres
+      WKYS_ACCEPTANCE_LOCAL_STACK: DISPOSABLE_LOCAL_SUPABASE_MAILPIT
+      WKYS_STRIPE_TEST_SECRET: ${{ secrets.WKYS_STRIPE_TEST_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refuse anything but a Stripe TEST key (a missing secret is a red, never a skip)
+        run: |
+          case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) echo "Stripe TEST key present";; *) echo "::error::WKYS_STRIPE_TEST_SECRET missing or not a TEST key"; exit 1;; esac
+          acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})") || { echo "::error::Stripe TEST API unreachable or refused"; exit 1; }
+          echo "WKYS_STRIPE_TEST_ACCOUNT_ID=$acct" >> "$GITHUB_ENV"
+      - name: Install dependencies and Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start disposable Supabase (auth redirects to the local app origin)
+        run: |
+          mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
+          supabase init --force > /dev/null
+          sed -i 's#^site_url = .*#site_url = "http://127.0.0.1:8788"#; s#^additional_redirect_urls = .*#additional_redirect_urls = ["http://127.0.0.1:8788/client"]#' supabase/config.toml
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+          supabase status -o env | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const v=Object.fromEntries(d.split('\n').map(l=>l.match(/^([A-Z_]+)=\"?([^\"]*)\"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));const mail=v.MAILPIT_URL||v.INBUCKET_URL;for(const [k,x] of [['API_URL',v.API_URL],['ANON_KEY',v.ANON_KEY],['SERVICE_ROLE_KEY',v.SERVICE_ROLE_KEY],['MAIL',mail]])if(!x){console.error('missing '+k);process.exit(1);}console.log('::add-mask::'+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_API_URL='+v.API_URL.replace('localhost','127.0.0.1'));console.log('WKYS_ACCEPTANCE_PUBLISHABLE_KEY='+v.ANON_KEY);console.log('WKYS_ACCEPTANCE_SERVICE_KEY='+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_MAILPIT_URL='+mail.replace('localhost','127.0.0.1'));})" > "$RUNNER_TEMP/sb.env"
+          grep -v '^::' "$RUNNER_TEMP/sb.env" >> "$GITHUB_ENV"; grep '^::' "$RUNNER_TEMP/sb.env" || true
+      - name: Every migration on the clean database
+        run: node scripts/stage-a-db-acceptance.mjs --clean
+      - name: Stripe CLI forwards TEST webhooks to the local app
+        run: |
+          curl -sfL --max-time 60 https://github.com/stripe/stripe-cli/releases/download/v1.55.20/stripe_1.55.20_linux_x86_64.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          secret=$("$RUNNER_TEMP/stripe" listen --api-key "$WKYS_STRIPE_TEST_SECRET" --print-secret)
+          case "$secret" in whsec_*) echo "::add-mask::$secret"; echo "WKYS_STRIPE_TEST_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV";; *) echo "::error::Stripe CLI gave no webhook secret"; exit 1;; esac
+          nohup "$RUNNER_TEMP/stripe" listen --api-key "$WKYS_STRIPE_TEST_SECRET" --forward-to http://127.0.0.1:8788/api/funnel/webhook > "$RUNNER_TEMP/stripe-listen.log" 2>&1 &
+          for i in $(seq 1 30); do grep -q "Ready!" "$RUNNER_TEMP/stripe-listen.log" && break; sleep 1; done
+          grep -q "Ready!" "$RUNNER_TEMP/stripe-listen.log" || { echo "::error::stripe listen not ready"; exit 1; }
+      - name: Exact candidate (ZIP of every tracked file + manifest)
+        run: python3 scripts/e2e/build-candidate.py "$RUNNER_TEMP/candidate" >> "$GITHUB_ENV"
+      - name: Build public/
+        run: npm run build
+      - name: Stripe TEST hosted checkout, decline then success, real signed webhook, account and intake
+        run: node scripts/p0-local-payment-acceptance.mjs --run --browser
+      - name: Webhook forwarding log (event types and statuses only)
+        if: always()
+        run: grep -oE '(-->|<--) .*' "$RUNNER_TEMP/stripe-listen.log" | cut -c1-160 | tail -40 || true
+      - name: Keep receipt and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-receipt
+          path: .wkys-acceptance/
+          retention-days: 14

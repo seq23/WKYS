@@ -49,9 +49,9 @@ async function threeDS(page,outcome){
  throw Error('Stripe 3D Secure test challenge did not appear');
 }
 // The outcome of each attempt is read from Stripe itself (TEST API), never from page wording.
-function stripeReader(key,sessionId){
+function stripeReader(key,sessionId,fetcher=globalThis.fetch){
  if(!/^(sk|rk)_test_[A-Za-z0-9_]+$/.test(key||''))throw Error('Refusing: a Stripe TEST key is required');
- const get=async path=>{const r=await fetch('https://api.stripe.com/v1'+path,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(20000)});const j=await r.json();if(!r.ok)throw Error('Stripe TEST read failed: '+(j.error?.type||r.status));return j;};
+ const get=async path=>{const r=await fetcher('https://api.stripe.com/v1'+path,{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(20000)});const j=await r.json();if(!r.ok)throw Error('Stripe TEST read failed: '+(j.error?.type||r.status));return j;};
  const intents=new Set(),since=Math.floor(Date.now()/1000)-60;
  return async()=>{
   const s=await get('/checkout/sessions/'+sessionId+'?expand[]=payment_intent');
@@ -74,9 +74,9 @@ async function attemptOutcome(page,read,before,ms=90000){
 }
 
 // attempts: [{card:'decline'},{card:'threeDS',auth:'fail'},{card:'visa'}]; the last must succeed.
-export async function payTestCheckout(url,attempts,{key,screenshot}={}){
+export async function payTestCheckout(url,attempts,{key,screenshot,fetcher}={}){
  assertTestCheckout(url);
- const read=stripeReader(key,new URL(url).pathname.match(/cs_test_[A-Za-z0-9]+/)[0]);
+ const read=stripeReader(key,new URL(url).pathname.match(/cs_test_[A-Za-z0-9]+/)[0],fetcher);
  const browser=await chromium.launch();
  const outcomes=[];
  try{
@@ -100,9 +100,9 @@ export async function payTestCheckout(url,attempts,{key,screenshot}={}){
 }
 
 // A 100%-off session asks for no card: the customer only confirms.
-export async function completeFreeCheckout(url,{key,screenshot}={}){
+export async function completeFreeCheckout(url,{key,screenshot,fetcher}={}){
  assertTestCheckout(url);
- const read=stripeReader(key,new URL(url).pathname.match(/cs_test_[A-Za-z0-9]+/)[0]);
+ const read=stripeReader(key,new URL(url).pathname.match(/cs_test_[A-Za-z0-9]+/)[0],fetcher);
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
