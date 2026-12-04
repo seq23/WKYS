@@ -108,8 +108,8 @@ jobs:
           secret=$("$RUNNER_TEMP/stripe" listen --api-key "$WKYS_STRIPE_TEST_SECRET" --print-secret)
           case "$secret" in whsec_*) echo "::add-mask::$secret"; echo "WKYS_STRIPE_TEST_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV";; *) echo "::error::Stripe CLI gave no webhook secret"; exit 1;; esac
           nohup "$RUNNER_TEMP/stripe" listen --api-key "$WKYS_STRIPE_TEST_SECRET" --forward-to http://127.0.0.1:8788/api/funnel/webhook > "$RUNNER_TEMP/stripe-listen.log" 2>&1 &
-          for i in $(seq 1 30); do grep -q "Ready!" "$RUNNER_TEMP/stripe-listen.log" && break; sleep 1; done
-          grep -q "Ready!" "$RUNNER_TEMP/stripe-listen.log" || { echo "::error::stripe listen not ready"; exit 1; }
+          for i in $(seq 1 90); do grep -q "Ready!" "$RUNNER_TEMP/stripe-listen.log" && break; sleep 1; done
+          grep -q "Ready!" "$RUNNER_TEMP/stripe-listen.log" || { echo "::error::stripe listen not ready in 90 s"; sed -E 's/whsec_[A-Za-z0-9]+/whsec_REDACTED/g' "$RUNNER_TEMP/stripe-listen.log" | tail -15 | cut -c1-200; exit 1; }
       - name: Exact candidate (ZIP of every tracked file + manifest)
         run: python3 scripts/e2e/build-candidate.py "$RUNNER_TEMP/candidate" >> "$GITHUB_ENV"
       - name: Build public/
