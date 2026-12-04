@@ -50,7 +50,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
           supabase init --force > /dev/null
-          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+          # Root cause of "failed to bind host port 0.0.0.0:54322 (or 54324): address already in use" (503db22, run 47434865990):
+          # the runner's ephemeral range is 32768-60999, so an outbound socket (the parallel image pulls) can hold 5432x.
+          # Keep outbound sockets below the Supabase ports; on a bind failure print who holds them.
+          sudo sysctl -q -w net.ipv4.ip_local_port_range="10000 49999"
+          [ "$(sysctl -n net.ipv4.ip_local_port_range | tr -s '\t ' ' ')" = "10000 49999" ] || { echo "::error::ephemeral port range not moved"; exit 1; }
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor || { sudo ss -tanp '( sport >= :54320 and sport <= :54329 )' | head -20; exit 1; }
       - name: All migrations then all rollback fixtures on a clean database
         run: node scripts/stage-a-db-acceptance.mjs --clean
       - name: On red, list every failing rollback fixture in one pass (diagnostic only)
@@ -99,7 +104,12 @@ jobs:
           cfg=supabase/config.jsonc; [ -f "$cfg" ] || { echo "::error::supabase init wrote no $cfg"; ls -R supabase; exit 1; }
           sed -i -E 's#"site_url": "[^"]*"#"site_url": "http://127.0.0.1:8788"#; s#"additional_redirect_urls": \[[^]]*\]#"additional_redirect_urls": ["http://127.0.0.1:8788/client"]#' "$cfg"
           grep -q '"site_url": "http://127.0.0.1:8788"' "$cfg" && grep -q '"additional_redirect_urls": \["http://127.0.0.1:8788/client"\]' "$cfg" || { echo "::error::auth site_url/redirect not set in $cfg"; exit 1; }
-          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+          # Root cause of "failed to bind host port 0.0.0.0:54322 (or 54324): address already in use" (503db22, run 47434865990):
+          # the runner's ephemeral range is 32768-60999, so an outbound socket (the parallel image pulls) can hold 5432x.
+          # Keep outbound sockets below the Supabase ports; on a bind failure print who holds them.
+          sudo sysctl -q -w net.ipv4.ip_local_port_range="10000 49999"
+          [ "$(sysctl -n net.ipv4.ip_local_port_range | tr -s '\t ' ' ')" = "10000 49999" ] || { echo "::error::ephemeral port range not moved"; exit 1; }
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor || { sudo ss -tanp '( sport >= :54320 and sport <= :54329 )' | head -20; exit 1; }
           supabase status -o env | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const v=Object.fromEntries(d.split('\n').map(l=>l.match(/^([A-Z_]+)=\"?([^\"]*)\"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));const mail=v.MAILPIT_URL||v.INBUCKET_URL;for(const [k,x] of [['API_URL',v.API_URL],['ANON_KEY',v.ANON_KEY],['SERVICE_ROLE_KEY',v.SERVICE_ROLE_KEY],['MAIL',mail]])if(!x){console.error('missing '+k);process.exit(1);}console.log('::add-mask::'+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_API_URL='+v.API_URL.replace('localhost','127.0.0.1'));console.log('WKYS_ACCEPTANCE_PUBLISHABLE_KEY='+v.ANON_KEY);console.log('WKYS_ACCEPTANCE_SERVICE_KEY='+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_MAILPIT_URL='+mail.replace('localhost','127.0.0.1'));})" > "$RUNNER_TEMP/sb.env"
           grep -v '^::' "$RUNNER_TEMP/sb.env" >> "$GITHUB_ENV"; grep '^::' "$RUNNER_TEMP/sb.env" || true
       - name: Every migration on the clean database
