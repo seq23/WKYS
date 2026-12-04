@@ -10,9 +10,13 @@ export const MODEL_ROLES=Object.freeze({
  research_analysis:'Optional evidence-grounded research analysis (not web retrieval or verified source evidence)'
 });
 const roles=Object.keys(MODEL_ROLES);
-// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider); every request
-// is capped to exactly that, thinking included, so a call can never cost more than its reservation.
+// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider), and 16000 for
+// Claude writing a Blueprint (claude-writer-output-reservation.sql): adaptive thinking and the whole Blueprint share
+// max_tokens. Every request is capped to exactly its reservation, thinking included, so a call can never cost more
+// than it reserved.
 export const MODEL_MAX_OUTPUT=6000;
+export const CLAUDE_WRITER_MAX_OUTPUT=16000;
+export const maxOutputFor=route=>route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_MAX_OUTPUT:MODEL_MAX_OUTPUT;
 // Model calls may take minutes; database calls keep remote()'s 25 s default. The job lease is 5 minutes.
 export const MODEL_TIMEOUT_MS=180000;
 const cloudflareModel=s=>typeof s==='string'&&/^@cf\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(s)&&s.length<=120;
@@ -73,9 +77,9 @@ export async function ensureIndependentReviewer(env,call,route){if(route.role!==
 function normalizedMessages(messages){need(Array.isArray(messages)&&messages.length>=1&&messages.length<=30,400,'Invalid AI message sequence.');return messages.map(m=>{need(['system','user','assistant'].includes(m?.role)&&typeof m.content==='string'&&m.content.length<=250000,400,'Invalid AI message content.');return {role:m.role,content:m.content};});}
 export function modelRequest(route,messages){const list=normalizedMessages(messages);const system=list.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');const conversation=list.filter(m=>m.role!=='system');need(conversation.length>0,400,'AI user content missing.');
  if(route.provider==='openai')return {url:'https://api.openai.com/v1/chat/completions',options:{method:'POST',headers:{Authorization:'Bearer '+route.key,'Content-Type':'application/json'},body:JSON.stringify({model:route.model,messages:list,max_completion_tokens:6000})}};
- // Claude: adaptive thinking at low effort. max_tokens bounds thinking AND text together, and equals the
- // 6000-token output the database reserves, so thinking can never bill past the reservation.
- if(route.provider==='anthropic')return {url:'https://api.anthropic.com/v1/messages',options:{method:'POST',headers:{'x-api-key':route.key,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model:route.model,max_tokens:MODEL_MAX_OUTPUT,thinking:{type:'adaptive'},output_config:{effort:'low'},...(system?{system:system.length>=1024?[{type:'text',text:system,cache_control:{type:'ephemeral'}}]:system}:{}),messages:conversation})}};
+ // Claude: adaptive thinking at low effort (Opus 5.5 rejects a thinking budget; effort is the control). max_tokens
+ // bounds thinking AND text together, and equals the output the database reserves, so thinking can never bill past it.
+ if(route.provider==='anthropic')return {url:'https://api.anthropic.com/v1/messages',options:{method:'POST',headers:{'x-api-key':route.key,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model:route.model,max_tokens:maxOutputFor(route),thinking:{type:'adaptive'},output_config:{effort:'low'},...(system?{system:system.length>=1024?[{type:'text',text:system,cache_control:{type:'ephemeral'}}]:system}:{}),messages:conversation})}};
  if(route.provider==='gemini')return {url:'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',options:{method:'POST',headers:{'x-goog-api-key':route.key,'Content-Type':'application/json'},body:JSON.stringify({...(system?{systemInstruction:{parts:[{text:system}]}}:{}),contents:conversation.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:MODEL_MAX_OUTPUT}})}};
  if(route.provider==='cloudflare'){
   need(cloudflareModel(route.model)&&/^[a-f0-9]{32}$/i.test(route.account_id||''),503,'Cloudflare Workers AI route unavailable.');

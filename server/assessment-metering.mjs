@@ -2,7 +2,7 @@
 // come from the database; no customer or AI can choose a monetary amount.
 import {need,rpc,remote,uuid,HttpError} from './funnel.mjs';
 import {AssessmentJobError,classifyModelFailure} from './assessment-jobs.mjs';
-import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,MODEL_MAX_OUTPUT} from './ai-providers.mjs';
+import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,maxOutputFor} from './ai-providers.mjs';
 export async function reserveProvider(call,{provider,purpose,model=provider,input=0,output=0,job=null,client=null,revision=null,actor=null}){
  need(typeof call==='function',503,'Provider database reservation required.');
  const id=await rpc(call,'spry_reserve_assessment_provider',{p_provider:provider,p_purpose:purpose,p_model:model,p_input:input,p_output:output,p_job:job?.id??null,p_lease:job?.lease_id??null,p_client:client,p_revision:revision,p_actor:actor});
@@ -20,7 +20,7 @@ export async function assessmentModel(env,call,messages,context){
  const input=new TextEncoder().encode(JSON.stringify(messages)).byteLength+1024;
  async function invoke(selected,primaryId=null){
   const request=modelRequest(selected,messages);
-  const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:MODEL_MAX_OUTPUT};
+  const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:maxOutputFor(selected)};
   const {data,id}=primaryId
    ?await meteredFallbackRemote(call,primaryId,reservationContext,request.url,request.options)
    :await meteredRemote(call,reservationContext,request.url,request.options);

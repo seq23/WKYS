@@ -2,7 +2,7 @@
 // reservations). Vendors are mocked; nothing leaves the machine.
 import assert from 'node:assert/strict';
 import {advancedDraft} from '../server/automation.mjs';
-import {encryptProviderKey,modelRequest,readModelResponse,providerUsage,MODEL_MAX_OUTPUT,MODEL_TIMEOUT_MS} from '../server/ai-providers.mjs';
+import {encryptProviderKey,modelRequest,readModelResponse,providerUsage,MODEL_MAX_OUTPUT,CLAUDE_WRITER_MAX_OUTPUT,MODEL_TIMEOUT_MS} from '../server/ai-providers.mjs';
 import {remote} from '../server/funnel.mjs';
 import {classifyModelFailure} from '../server/assessment-jobs.mjs';
 import {answersFixture,structureFixture} from './assessment-structure-fixture.mjs';
@@ -68,11 +68,17 @@ try{
  {const h=harness([['anthropic',{type:'error',error:{type:'overloaded_error'}},529]]);await assert.rejects(h.run(),e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true);
   assert.deepEqual(h.sent.map(s=>s.vendor),['anthropic'],'no fallback to another vendor on Claude error');assert.equal(h.receipts[0].p_state,'uncertain');}
 
- // R6 request shape: thinking is adaptive and bounded by the same 6000 tokens the database reserves.
- {const req=modelRequest({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY},[{role:'system',content:'s'},{role:'user',content:'u'}]);const b=JSON.parse(req.options.body);
-  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'low');assert.equal(b.max_tokens,MODEL_MAX_OUTPUT);assert.equal(MODEL_MAX_OUTPUT,6000);
-  const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);
-  const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();assert.ok(h.reservations.every(x=>x.output===MODEL_MAX_OUTPUT),'reservation covers the full output cap');
+ // R6 request shape: thinking is adaptive and bounded by the same output the database reserves: 16000 for Claude
+ // writing the Blueprint (thinking + the whole Blueprint), 6000 for every other call.
+ {const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];const body=route=>JSON.parse(modelRequest(route,msgs).options.body);
+  const b=body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'blueprint_generation'});
+  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'low');assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,16000);assert.equal(MODEL_MAX_OUTPUT,6000);
+  assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'independent_review'}).max_tokens,6000,'Claude outside the writer role keeps 6000');
+  assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY}).max_tokens,6000,'no role means the 6000 cap, never the writer cap');
+  const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);
+  const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
+  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',16000],['gemini',6000]],'each call reserves exactly its own cap');
+  assert.deepEqual(h.sent.map(x=>x.vendor==='anthropic'?x.body.max_tokens:x.body.generationConfig.maxOutputTokens),h.reservations.map(x=>x.output),'max tokens sent equal the reservation');
   // Gemini thought parts are never read as the answer.
   assert.equal(readModelResponse('gemini',{candidates:[{content:{parts:[{text:'thinking aloud',thought:true},{text:pass}]},finishReason:'STOP'}]}).value,pass);
   assert.equal(providerUsage('gemini',{usageMetadata:{promptTokenCount:5}}),null,'unknown usage stays null, never 0');}
@@ -89,4 +95,4 @@ try{
   try{const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();}finally{globalThis.setTimeout=realSetTimeout;}
   assert.ok(seen.filter(ms=>ms===MODEL_TIMEOUT_MS).length===2,'both model calls use the model timeout');assert.equal(MODEL_TIMEOUT_MS,180000);}
 }finally{globalThis.fetch=original;}
-console.log('Blueprint AI routing: Claude writes and Gemini checks on the durable path; a flag gets exactly one revision; the checker fails closed on invalid, truncated, contradictory or missing replies; refusal/truncation fail closed; 529 is a retry with no vendor switch; thinking bounded by the 6000-token reservation; Gemini thinking billed; free-tier Gemini refused.');
+console.log('Blueprint AI routing: Claude writes and Gemini checks on the durable path; a flag gets exactly one revision; the checker fails closed on invalid, truncated, contradictory or missing replies; refusal/truncation fail closed; 529 is a retry with no vendor switch; thinking bounded by its reservation (16000 Claude writer, 6000 otherwise); Gemini thinking billed; free-tier Gemini refused.');
