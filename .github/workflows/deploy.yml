@@ -64,7 +64,16 @@ jobs:
           echo "PREVIEW_URL=$url" >> "$GITHUB_ENV"
           echo "OUTPUT preview: $url" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Read the preview back
-        run: node scripts/check-live.mjs "$PREVIEW_URL" --compare https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY"
+        # A fresh upload's Functions can answer 404 for a few seconds after "Deployment complete"
+        # (PR #6 failed twice on GET /api/inquiry 404, then served 405). Wait for the Functions
+        # route to be live (bounded, 120 s), then run the full read-back.
+        run: |
+          for i in $(seq 1 24); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "$PREVIEW_URL/api/inquiry" || true)"
+            [ "$code" = 405 ] && break
+            sleep 5
+          done
+          node scripts/check-live.mjs "$PREVIEW_URL" --compare https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY"
 
   production:
     if: >-
