@@ -158,6 +158,240 @@
         "b4 direct answer under the H1 is 24 words (aim 40-60)",
         "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://www.sec.gov/divisions/corpfin/fastforms/ff31q.htm (HTTP 403: this site refuses automated checks, so cite a different publisher)"
       ]
+    },
+    {
+      "query": "ai consultant hourly rate",
+      "at": "2026-11-30",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "how to use ai for insurance agency",
+      "at": "2026-11-30",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 22 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.fcc.gov/consumers/guides/robocalls-texts (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.ftc.gov/legal-resources/statutes/glba-federal-trade-commission (HTTP 403: this site refuses automated checks, so cite a different publisher)",
+        "a claim this site never makes: \"compliant\""
+      ]
+    },
+    {
+      "query": "ai and insurance agents",
+      "at": "2026-11-30",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "ai for hvac business",
+      "at": "2026-11-30",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 28 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://wekeepyouspry.com/assessment (HTTP 404)",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "ai for back office",
+      "at": "2026-11-30",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 26 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)"
+      ]
+    },
+    {
+      "query": "ai back office pro",
+      "at": "2026-11-30",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 25 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "a claim this site never makes: \"guaranteed\"",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "ai back office automation",
+      "at": "2026-11-30",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "how to use ai for month end close",
+      "at": "2026-11-30",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 27 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://www.ftc.gov/news-events/press-releases/2022/05/ftc-issues-final-rule-implementing-financial-institutions Safeguards-rule (HTTP 403: this site refuses automated checks, so cite a different publisher)",
+        "a claim this site never makes: \"compliant\""
+      ]
+    },
+    {
+      "query": "is there an ombudsman for property management companies",
+      "at": "2026-12-02",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "how to implement ai for small businesses",
+      "at": "2026-12-02",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "ai receptionist for hvac companies",
+      "at": "2026-12-02",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 25 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "ai seo for hvac companies",
+      "at": "2026-12-02",
+      "gate": 2,
+      "reason": [
+        "b2 meta description is 64 chars (aim 120-160)",
+        "b4 direct answer under the H1 is 26 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://developers.google.com/search/docs/spam-policy (HTTP 404); https://www.bing.com/webmasters/help/ai-generated-content-7c2f61e4-5d1e-4b3a-8a6c-5d1e3b8c7a5f (HTTP 404)",
+        "a claim this site never makes: \"guarantee\""
+      ]
+    },
+    {
+      "query": "ai based insurance companies",
+      "at": "2026-12-02",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 24 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.reuters.com/legal/ftc-charges-company-allegedly-failing-protect-consumers-artificial-intelligence-2023-03-02/ (HTTP 401: this site refuses automated checks, so cite a different publisher); https://www.doi.ca.gov/news/press-release/ai-and-insurance-guidance (no answer)",
+        "a claim this site never makes: \"compliant\""
+      ]
+    },
+    {
+      "query": "how can ai help small businesses",
+      "at": "2026-12-02",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "how to use ai for hvac business",
+      "at": "2026-12-02",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 23 words (aim 40-60)",
+        "b5 FAQ answer is 29 words (aim 40-60): \"Will AI replace my dispatchers?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.ftc.gov/news-events/media/ftc-announcements/2023/06/ftc-actions-stop-robocalls-and-texts-illegal (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.hud.gov/fair_housing (HTTP 404)",
+        "a claim this site never makes: \"guarantee\"",
+        "a claim this site never makes: \"compliant\""
+      ]
+    },
+    {
+      "query": "how much does ai consulting cost",
+      "at": "2026-12-02",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 25 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "invented: unsourced price \"We Keep You Spry › How much does AI consulting cost How much does AI consulting cost AI consulting c\" (drop the amount, or move it into \"facts\" with a dated source that states it)",
+        "a claim this site never makes: \"guaranteed\""
+      ]
+    },
+    {
+      "query": "ai consultant hourly rate",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 28 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.bls.gov/ooh/computer-and-information-technology/computer-and-information-research-scientists.htm (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.payscale.com/research/US/Job=Artificial_Consultant/Hourly_Rate (HTTP 410)",
+        "invented: unsourced statistic \"Data science and machine learning engineering roles often sit in the middle, ref\"",
+        "invented: unsourced price \"An AI consultant hourly rate in the United States is typically between $150 and $300 per hour for ex\" (drop the amount, or move it into \"facts\" with a dated source that states it)",
+        "a claim this site never makes: \"guarantee\""
+      ]
+    },
+    {
+      "query": "ai and insurance agents",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 25 words (aim 40-60)",
+        "b5 FAQ answer is 18 words (aim 40-60): \"Is there a monthly fee after the install finishes?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.ftc.gov/news-events/press-releases/2023/04/ftc-action-against-ai-deceptive-practices (HTTP 403: this site refuses automated checks, so cite a different publisher); https://www.naic.org/model-laws-regulations/model-regulation-of-insurance-agents-and-brokers (HTTP 403: this site refuses automated checks, so cite a different publisher)",
+        "a claim this site never makes: \"case studies\""
+      ]
+    },
+    {
+      "query": "ai for back office",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b2 meta description is 79 chars (aim 120-160)",
+        "b4 direct answer under the H1 is 27 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)",
+        "a claim this site never makes: \"guarantee\"",
+        "a claim this site never makes: \"compliant\""
+      ]
+    },
+    {
+      "query": "ai back office automation",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 27 words (aim 40-60)",
+        "b5 FAQ answer is 24 words (aim 40-60): \"How long does it take to set up?\"",
+        "b5 FAQ answer is 21 words (aim 40-60): \"Do I own the work the AI does?\"",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://wekeepyouspry.com/assessment (HTTP 404); https://wekeepyouspry.com/30-day-install (HTTP 404)"
+      ]
+    },
+    {
+      "query": "how to month end closing process",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b2 meta description is 81 chars (aim 120-160)",
+        "b4 direct answer under the H1 is 18 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1); these failed the check, replace each with a page that exists: https://www.consumerfinance.gov/fair-lending/glossary/bank-reconciliation/ (HTTP 404)"
+      ]
+    },
+    {
+      "query": "how to automate month end closing process",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 20 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 0); these failed the check, replace each with a page that exists: https://www.consumerfinance.gov/policy-compliance/rule-implementations/glba/ (HTTP 404); https://www.intuit.com/quickbooks-online/bank-feeds/ (HTTP 403: this site refuses automated checks, so cite a different publisher)"
+      ]
+    },
+    {
+      "query": "small business ideas for artificial intelligence",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "the answer was not the JSON object asked for, with every key filled"
+      ]
+    },
+    {
+      "query": "how to use ai in business development",
+      "at": "2026-12-03",
+      "gate": 2,
+      "reason": [
+        "b4 direct answer under the H1 is 22 words (aim 40-60)",
+        "facts: needs at least 2 distinct sources whose URLs answered 200 (found 1)"
+      ]
     }
   ],
   "redirected": [
@@ -359,6 +593,216 @@
       "kind": "sitemap",
       "matched_by": "high token overlap (0.67 >= 0.6)",
       "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "how to implement ai in a small business",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "route": "/what-is-an-ai-agent-for-a-small-business",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "what is an ai agent for a small business",
+      "stage": "search"
+    },
+    {
+      "query": "how to use ai to build a small business",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "route": "/should-a-small-business-use-an-ai-receptionist",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "matched_text": "should a small business use an ai receptionist",
+      "stage": "search"
+    },
+    {
+      "query": "ai implementation consultant training",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "route": "/what-does-an-ai-implementation-consultant-do",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "what does an ai implementation consultant do",
+      "stage": "search"
+    },
+    {
+      "query": "ai for insurance agencies",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "same wording",
+      "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "ai tools for insurance agencies",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "cara ai for insurance agencies",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "route": "/ai-for-insurance-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for insurance agencies",
+      "stage": "search"
+    },
+    {
+      "query": "ai for bail bonds",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/ai-for-bail-bond-agencies",
+      "route": "/ai-for-bail-bond-agencies",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "ai for bail bond agencies",
+      "stage": "search"
+    },
+    {
+      "query": "ai readiness assessment servicenow",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "route": "/what-is-an-ai-readiness-assessment",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "what is an ai readiness assessment",
+      "stage": "search"
+    },
+    {
+      "query": "ai readiness assessment framework",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "route": "/what-is-an-ai-readiness-assessment",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "what is an ai readiness assessment",
+      "stage": "search"
+    },
+    {
+      "query": "ai readiness assessment tool",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "route": "/what-is-an-ai-readiness-assessment",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "what is an ai readiness assessment",
+      "stage": "search"
+    },
+    {
+      "query": "ai readiness assessment microsoft",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "route": "/what-is-an-ai-readiness-assessment",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "what is an ai readiness assessment",
+      "stage": "search"
+    },
+    {
+      "query": "ai readiness assessment methodology",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "route": "/what-is-an-ai-readiness-assessment",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "what is an ai readiness assessment",
+      "stage": "search"
+    },
+    {
+      "query": "ai readiness assessment pdf",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "route": "/what-is-an-ai-readiness-assessment",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "what is an ai readiness assessment",
+      "stage": "search"
+    },
+    {
+      "query": "ai readiness assessment",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "route": "/what-is-an-ai-readiness-assessment",
+      "kind": "sitemap",
+      "matched_by": "same wording",
+      "matched_text": "what is an ai readiness assessment",
+      "stage": "search"
+    },
+    {
+      "query": "what is a readiness assessment",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "route": "/what-is-an-ai-readiness-assessment",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "matched_text": "what is an ai readiness assessment",
+      "stage": "search"
+    },
+    {
+      "query": "ai automation agency",
+      "at": "2026-11-30",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to build ai automation agency",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to make ai automation agency",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to learn ai automation agency",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to open ai automation agency",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "route": "/is-an-ai-automation-agency-worth-it",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "is an ai automation agency worth it",
+      "stage": "search"
+    },
+    {
+      "query": "how to use ai for a business",
+      "at": "2026-12-03",
+      "url": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "route": "/should-a-small-business-use-an-ai-receptionist",
+      "kind": "sitemap",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "matched_text": "should a small business use an ai receptionist",
       "stage": "search"
     }
   ]

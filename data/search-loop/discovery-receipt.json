@@ -1,8 +1,8 @@
 {
   "schema": "search-loop-discovery-v1",
   "site": "wekeepyouspry.com",
-  "week": "2026-W48",
-  "generated_at": "2026-11-28T17:50:17.057Z",
+  "week": "2026-W49",
+  "generated_at": "2026-11-30T22:57:52.763Z",
   "paid_calls": 0,
   "cost_usd": 0,
   "hosts": {
@@ -44,7 +44,7 @@
     "easy_wins": "ok: 0 easy win(s) in Search Console",
     "suggestqueries.google.com": "ok",
     "api.bing.com": "ok",
-    "relevance_screen": "ok: kept 92 of 150 (free model)",
+    "relevance_screen": "ok: kept 104 of 150 (free model)",
     "top10": "ok: 15 top-10 read(s) via brave"
   },
   "seeds": {
@@ -70,8 +70,8 @@
       "can_be_one": 2,
       "striking": 1
     },
-    "can_be_one": 3,
-    "striking": 89,
+    "can_be_one": 2,
+    "striking": 102,
     "weights": {
       "neighbour": 35,
       "unanswered": 30,
@@ -81,7 +81,7 @@
   },
   "counts": {
     "candidates": 301,
-    "targets": 92,
+    "targets": 104,
     "strengthen_candidates": 0,
     "dropped_shared_audience": 0
   }

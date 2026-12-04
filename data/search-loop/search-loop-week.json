@@ -1,8 +1,8 @@
 {
   "schema": "search-loop-week-v1",
-  "week": "2026-W48",
+  "week": "2026-W49",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-11-29T18:21:14.103Z",
+  "generated_at": "2026-12-03T12:06:02.805Z",
   "state": "running",
   "published": 0,
   "indexed": 0,
@@ -134,18 +134,144 @@
       "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
       "matched_by": "high token overlap (0.67 >= 0.6)",
       "at": "2026-11-29"
+    },
+    {
+      "query": "how to implement ai in a small business",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "how to use ai to build a small business",
+      "strengthen": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai implementation consultant training",
+      "strengthen": "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai for insurance agencies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "same wording",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai tools for insurance agencies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "cara ai for insurance agencies",
+      "strengthen": "https://wekeepyouspry.com/ai-for-insurance-agencies",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai for bail bonds",
+      "strengthen": "https://wekeepyouspry.com/ai-for-bail-bond-agencies",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment servicenow",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment framework",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment tool",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment microsoft",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment methodology",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment pdf",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai readiness assessment",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "matched_by": "same wording",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "what is a readiness assessment",
+      "strengthen": "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment",
+      "matched_by": "high token overlap (0.67 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.75 >= 0.6)",
+      "at": "2026-11-30"
+    },
+    {
+      "query": "how to build ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to make ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to learn ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to open ai automation agency",
+      "strengthen": "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
+    },
+    {
+      "query": "how to use ai for a business",
+      "strengthen": "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist",
+      "matched_by": "high token overlap (0.60 >= 0.6)",
+      "at": "2026-12-03"
     }
   ],
   "cap": {
     "max_live_pages": 15,
     "live": 0,
     "room": 15,
-    "why": "held at 15: no Search Console numbers to judge results (Search Console returned no daily impression rows for the last 56 days); the cap never grows without data"
+    "why": "held at 15: no Search Console numbers to judge results (Search Console has no rows for 2026-10-03..2026-10-30, so there is nothing to compare the last 28 days with); the cap never grows without data"
   },
   "notes": [
     "not read: AI answer misses (Boss OS does not know wekeepyouspry.com (HTTP 404)); could not tell this run",
     "BUILD distinct gate: 5 search(es) had the same intent as an existing page and became strengthen briefs, not new pages (pages.json \"redirected\")",
-    "BUILD published 0 of quota 3: 7 draft(s) failed the gate and were dropped; 0 got no answer from the free model and stay queued"
+    "BUILD published 0 of quota 3: 8 draft(s) failed the gate and were dropped; 0 got no answer from the free model and stay queued"
   ],
   "lanes": {
     "ratio": {
@@ -181,7 +307,7 @@
     "new_candidates": [],
     "skipped": [],
     "rejected": [],
-    "could_not_tell": 2
+    "could_not_tell": 5
   },
   "comparison": {
     "pulled": "ok: 0 row(s)",
@@ -190,5 +316,5 @@
     "queued": []
   },
   "seeds": "not read: this site has no seeds in its config",
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/46294730975"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/47102251442"
 }
