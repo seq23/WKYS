@@ -68,5 +68,11 @@ for _ in $(seq 1 90); do grep -q "Ready!" "$work/listen.log" && break; sleep 1; 
 grep -q "Ready!" "$work/listen.log" || { echo "stripe listen not ready in 90 s" >&2; exit 1; }
 while IFS= read -r line; do case "$line" in WKYS_*=*) export "$line";; esac; done < <(python3 scripts/e2e/build-candidate.py "$work/candidate")
 npm run -s build >/dev/null
-node scripts/p0-local-payment-acceptance.mjs --run "$@"
+rc=0; node scripts/p0-local-payment-acceptance.mjs --run "$@" || rc=$?
+if [ "$rc" -ne 0 ]; then
+  # The database's own refusal (RAISE text and failing statement name only, synthetic run) so a failed stage is read, not re-run blind.
+  db=$(docker ps --format '{{.Names}}' | grep -E '^supabase_db_' | head -1)
+  [ -n "$db" ] && docker logs "$db" 2>&1 | grep -E 'ERROR:|EXCEPTION|STATEMENT:  select \* from "public"\."spry_' | grep -oE 'ERROR: .{0,160}|"spry_[a-z_]+"' | tail -40 > "$evidence/db-errors.log" || true
+fi
 cp .wkys-acceptance/*.json "$evidence/" 2>/dev/null || true
+exit "$rc"

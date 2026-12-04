@@ -7,8 +7,12 @@ export class AssessmentJobError extends HttpError {
 // Which of our own admission rules refused the draft, as a fixed code (no model text, no field values), so the
 // founder and the run receipt see why instead of one catch-all. Anything else stays QUALITY_OR_PROCESSING_FAILURE.
 export function admissionCode(error){
- if(!(error instanceof HttpError))return 'QUALITY_OR_PROCESSING_FAILURE';
+ // A JavaScript fault is named by its class only (TypeError, RangeError ...), never its text.
+ if(!(error instanceof HttpError))return /^[A-Z][A-Za-z]{2,30}Error$/.test(error?.name||'')?'PROCESSING_'+error.name.toUpperCase():'QUALITY_OR_PROCESSING_FAILURE';
  const review={'Assessment review returned invalid JSON.':'REVIEW_INVALID_JSON','Invalid assessment review contract.':'REVIEW_INVALID_CONTRACT','Invalid assessment review finding.':'REVIEW_INVALID_FINDING','Inconsistent assessment review verdict.':'REVIEW_INCONSISTENT_VERDICT','Duplicate assessment review finding.':'REVIEW_DUPLICATE_FINDING','Invalid assessment review size.':'REVIEW_INVALID_SIZE'}[error.message];if(review)return review;
+ const own={'Independent review receipt could not be recorded.':'REVIEW_RECEIPT_REJECTED','Noncanonical draft':'PUBLICATION_NONCANONICAL_DRAFT','Assessment report failed deterministic publication checks.':'PUBLICATION_CHECKS_FAILED','Assessment AI budget unavailable, eligibility changed or lease lost.':'BUDGET_OR_LEASE_BLOCKED'}[error.message];if(own)return own;
+ // Model calls are classified before this point, so a bare remote refusal here is our own database or storage (status only).
+ const remote=/^Provider request failed \((\d{3})\)\.$/.exec(error.message);if(remote)return 'BACKEND_REJECTED_'+remote[1];
  const qa=/^Assessment QA ([A-Z_]{1,40}):/.exec(error.message);if(qa)return 'QA_'+qa[1];
  const st=/^Structured assessment: ([A-Za-z][A-Za-z /-]{0,90}?)(?:[:.]|$)/.exec(error.message);
  return st?('STRUCTURE_'+st[1].trim().toUpperCase().replace(/[^A-Z]+/g,'_')).slice(0,64):'QUALITY_OR_PROCESSING_FAILURE';
