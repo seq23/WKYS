@@ -1,6 +1,7 @@
 // Drives a real Stripe TEST-mode hosted Checkout page the way a customer does: no Stripe mocks.
 // Only Stripe's published test cards are ever typed, and only on a cs_test_ session.
 import {chromium} from 'playwright';
+import {writeFileSync} from 'node:fs';
 
 export const TEST_CARDS=Object.freeze({
  decline:'4000000000000002',       // generic decline
@@ -98,7 +99,24 @@ function stripeReader(key,sessionId,fetcher=globalThis.fetch){
   return {paid:s.payment_status==='paid'||s.payment_status==='no_payment_required'&&s.status==='complete',failures,intent:pi?.id||null,status:s.status};
  };
 }
-async function attemptOutcome(page,read,before,ms=90000){
+// What the page asked Stripe for (path shape + status only, never bodies) and whether a bot challenge is on screen:
+// when no attempt reaches Stripe, this says why instead of a bare timeout.
+function recordStripeCalls(page){
+ const calls=[];
+ page.on('response',r=>{try{const u=new URL(r.url());if(u.hostname==='api.stripe.com'||u.hostname.endsWith('hcaptcha.com'))calls.push({at:Date.now(),host:u.hostname,path:u.pathname.replace(/(cs|pi|pm|seti|src)_(test|live)?_?[A-Za-z0-9]+/g,'$1_*'),status:r.status()});}catch{}});
+ page.on('requestfailed',q=>{try{const u=new URL(q.url());if(u.hostname==='api.stripe.com')calls.push({at:Date.now(),host:u.hostname,path:u.pathname.replace(/(cs|pi|pm)_(test|live)?_?[A-Za-z0-9]+/g,'$1_*'),status:'failed:'+(q.failure()?.errorText||'')});}catch{}});
+ return calls;
+}
+async function challengeVisible(page){
+ for(const f of page.frames()){if(!/hcaptcha\.com/.test(f.url()))continue;const el=await f.frameElement().catch(()=>null);const box=el&&await el.boundingBox().catch(()=>null);if(box&&box.width>100&&box.height>100)return true;}
+ return false;
+}
+async function noOutcomeWhy(page,calls,since){
+ const confirms=calls.filter(c=>c.at>=since&&/\/confirm$/.test(c.path)).map(c=>c.status);
+ return `confirm calls after Pay: ${confirms.join(',')||'none'}; bot challenge on screen: ${await challengeVisible(page)?'yes':'no'}`;
+}
+async function attemptOutcome(page,read,before,ms=90000,calls=[]){
+ const clickedAt=Date.now();
  const end=Date.now()+ms;let refusedSince=0;
  while(Date.now()<end){
   const now=await read();
@@ -109,7 +127,7 @@ async function attemptOutcome(page,read,before,ms=90000){
   else if(Date.now()-refusedSince>10000)throw Error('Stripe Checkout refused the form before any attempt: '+bad.join(','));
   await page.waitForTimeout(1500);
  }
- throw Error('Stripe Checkout gave no outcome');
+ throw Error('Stripe Checkout gave no outcome ('+await noOutcomeWhy(page,calls,clickedAt)+')');
 }
 
 // attempts: [{card:'decline'},{card:'threeDS',auth:'fail'},{card:'visa'}]; the last must succeed.
@@ -117,9 +135,10 @@ export async function payTestCheckout(url,attempts,{key,screenshot,fetcher}={}){
  assertTestCheckout(url);
  const read=stripeReader(key,new URL(url).pathname.match(/cs_test_[A-Za-z0-9]+/)[0],fetcher);
  const browser=await chromium.launch();
- const outcomes=[];
+ const outcomes=[];let calls=[];
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
+  calls=recordStripeCalls(page);
   await page.goto(url,{waitUntil:'domcontentloaded'});
   await checkoutReady(page);
   if(screenshot)await page.screenshot({path:screenshot,fullPage:true});
@@ -128,13 +147,13 @@ export async function payTestCheckout(url,attempts,{key,screenshot,fetcher}={}){
    const before=await read();
    await (await checkoutReady(page)).click();
    if(a.card==='threeDS')await threeDS(page,a.auth||'complete');
-   const r=await attemptOutcome(page,read,before);const out=r.outcome;
+   const r=await attemptOutcome(page,read,before,90000,calls);const out=r.outcome;
    outcomes.push({card:a.card,auth:a.auth||null,outcome:out,intent:r.intent});
    if(screenshot)await page.screenshot({path:screenshot.replace(/\.png$/,`-${outcomes.length}-${a.card}.png`),fullPage:true});
    if(out==='paid')break;
   }
   return {outcomes,finalUrl:page.url()};
- }catch(e){if(screenshot)await browser.contexts()[0]?.pages()[0]?.screenshot({path:screenshot.replace(/\.png$/,'-failed.png'),fullPage:true}).catch(()=>{});throw e;}
+ }catch(e){if(screenshot){await browser.contexts()[0]?.pages()[0]?.screenshot({path:screenshot.replace(/\.png$/,'-failed.png')}).catch(()=>{});writeFileSync(screenshot.replace(/\.png$/,'-stripe-calls.json'),JSON.stringify(calls.map(c=>({...c,at:new Date(c.at).toISOString()})),null,1));}throw e;}
  finally{await browser.close();}
 }
 
