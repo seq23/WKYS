@@ -54,6 +54,10 @@ try{
   assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','gemini:draft_review']);
   assert.equal(h.sent[0].headers.get('x-api-key'),CLAUDE_KEY);assert.equal(h.sent[1].headers.get('x-goog-api-key'),GEMINI_KEY);
   assert.equal(h.sent[0].body.model,'claude-opus-5-5');assert.equal(JSON.parse(r.review).repairs,0);
+  // Paid TEST p1 (5 Dec 2026), twice: Gemini failed 'Unknown' vendor costs as contradicting the customer budget in Financial
+  // scenarios. The checker is told Unknown there is not a finding; the writer says where the budget figures live.
+  assert.match(JSON.stringify(h.sent[1].body),/Unknown there means no vendor price was verified; it does not contradict the customer-entered setup or monthly figures in Financial scenarios/);
+  assert.match(JSON.stringify(h.sent[0].body),/says those figures are the customer budget modeled in Financial scenarios, not a vendor price, without repeating any number/);
   // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[1].p_input,h.receipts[1].p_output],[1200,980]);}
 
