@@ -15,11 +15,11 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
  for(const a of ok)assert.equal(parse(withApproach(a)).version,2,'good four-way refused: '+a.slice(0,60));
  // Generous writer (paid TEST run 1, 5 Dec 2026: 689-783 characters): an approach up to APPROACH_MAX (1200) is accepted,
  // one character more is refused, and every other field still stops at 600.
- {
-  const fitted=ok[0].replace('feasible.','feasible '+'x'.repeat(APPROACH_MAX-ok[0].length-'. RECOMMENDED: CONFIGURE'.length)+'.');
-  assert.equal(withApproach(fitted).sections['Implementation options'][0].approach.length,APPROACH_MAX);
+ {assert.equal(APPROACH_MAX,1200,'approach cap is 1200');const CAP=1200;
+  const fitted=ok[0].replace('feasible.','feasible '+'x'.repeat(CAP-ok[0].length-'. RECOMMENDED: CONFIGURE'.length)+'.');
+  assert.equal(withApproach(fitted).sections['Implementation options'][0].approach.length,CAP);
   assert.equal(parse(withApproach(fitted)).version,2,'a 1200-character approach must be accepted');
-  const over=ok[0].replace('feasible.','feasible '+'x'.repeat(APPROACH_MAX-ok[0].length-'. RECOMMENDED: CONFIGURE'.length+1)+'.');
+  const over=ok[0].replace('feasible.','feasible '+'x'.repeat(CAP-ok[0].length-'. RECOMMENDED: CONFIGURE'.length+1)+'.');
   assert.throws(()=>parse(withApproach(over)),/Invalid text: Implementation options \/ approach/,'1201 characters must be refused');
   const d=withApproach(ok[0]);d.sections['Implementation options'][0].tradeoff='t'.repeat(601);assert.throws(()=>parse(d),/Invalid text: Implementation options \/ tradeoff/,'other fields keep 600');}
  const bad=[ok[0].replace('HYBRID:','ALTERNATIVE:'),ok[0].replace('BUILD:','Build:'),
