@@ -8,10 +8,11 @@ if (process.env.GITHUB_EVENT_NAME === 'pull_request') {
   process.exit(0);
 }
 
-const [engine = '.search-loop-engine/src/gsc.mjs', directory = 'data/search-loop', sitemap = 'public/sitemap.xml'] = process.argv.slice(2);
+const [engine = '.search-loop-engine/src/gsc.mjs', directory = 'data/search-loop', sitemap] = process.argv.slice(2);
 const { dateDaysAgo, gscToken, inspectUrl, searchAnalytics } = await import(pathToFileURL(engine));
-const property = 'sc-domain:wekeepyouspry.com';
-const origin = 'https://wekeepyouspry.com';
+const config = JSON.parse(await readFile('search-loop.config.json', 'utf8'));
+const property = config.gsc.site_url;
+const origin = new URL(config.publisher.url).origin;
 const now = new Date();
 const collected_at = now.toISOString();
 const startDate = dateDaysAgo(30, now);
@@ -22,7 +23,21 @@ const readPrevious = async name => {
 };
 const save = (name, evidence) => writeFile(join(directory, name), JSON.stringify(evidence, null, 2) + '\n');
 const publicPage = value => value.startsWith(origin + '/') && !/[?#]/.test(value);
-const urls = [...new Set([...(await readFile(sitemap, 'utf8')).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]).filter(publicPage))];
+async function readSitemap() {
+  if (sitemap) return readFile(sitemap, 'utf8');
+  const response = await fetch(origin + '/sitemap.xml?search-evidence=' + now.getTime(),
+    { signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw Error(`Live sitemap returned HTTP ${response.status}`);
+  return response.text();
+}
+let urls;
+try {
+  urls = [...new Set([...(await readSitemap()).matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]).filter(publicPage))];
+  if (!urls.length) throw Error('no public URLs in the sitemap');
+} catch (error) {
+  console.error(`::warning::GSC_SITEMAP_FAILED: ${error.message}`);
+  process.exit(process.env.GITHUB_ACTIONS ? 0 : 1);
+}
 const publicUrls = new Set(urls);
 
 async function query(dimension, keep) {
@@ -40,7 +55,6 @@ async function collectTruth() {
   const name = 'gsc_truth.json';
   const previous = await readPrevious(name);
   // This repository is public. Publish metrics only for queries already listed as public targets.
-  const config = JSON.parse(await readFile('search-loop.config.json', 'utf8'));
   const tracked = new Set(config.topics.map(topic => topic.toLowerCase()));
   const sitemapUrl = origin + '/sitemap.xml';
   const { ok, token, reason } = await gscToken();
@@ -76,7 +90,6 @@ function status(result) {
 async function collectCoverage() {
   const name = 'index_coverage.json';
   const previous = await readPrevious(name);
-  if (!urls.length) throw Error('no public URLs in the sitemap');
   const rows = new Map(urls.map(url => [url, previous.pages?.[url] || { status: 'unknown' }]));
   const batch = [...urls].sort((a, b) => (rows.get(a).inspected_at || '').localeCompare(rows.get(b).inspected_at || '')).slice(0, 150);
   let successful = 0;

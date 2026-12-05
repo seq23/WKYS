@@ -117,7 +117,7 @@
     "skip_dirs": []
   },
   "gsc": {
-    "site_url_env": "GSC_SITE_URL"
+    "site_url": "sc-domain:wekeepyouspry.com"
   },
   "indexnow": {
     "key": "663fc2b636bdef7e16dc67ec7208c68f",
