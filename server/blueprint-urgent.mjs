@@ -12,6 +12,7 @@ const REASONS=[
  [/^BUDGET_OR_LEASE_BLOCKED$/,'The AI budget refused the call (budget used up or AI paused), or the work ran out of time.'],
  [/^MODEL_PROVIDER_REJECTED$/,'The AI provider refused the request (check the API key and the workspace spend limit).'],
  [/^PROVIDER_RECEIPT_UNCERTAIN$/,'A provider call could not be recorded, so it stopped rather than risk a double charge.'],
+ [/EVIDENCE/,'The quality checks refused how the draft cited vendor research (a cited line must match the saved source exactly).'],
  [/^(QA|STRUCTURE|REVIEW|PUBLICATION)_/,'The quality checks refused the draft.'],
  [/^INTAKE_OR_ELIGIBILITY_CHANGED$/,'The order or intake changed while it was being written.']
 ];

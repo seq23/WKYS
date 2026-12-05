@@ -15,7 +15,12 @@ export function admissionCode(error){
  const remote=/^Provider request failed \((\d{3})\)\.$/.exec(error.message);if(remote)return 'BACKEND_REJECTED_'+remote[1];
  const qa=/^Assessment QA ([A-Z_]{1,40}):/.exec(error.message);if(qa)return 'QA_'+qa[1];
  const st=/^Structured assessment: ([A-Za-z][A-Za-z /-]{0,90}?)(?:[:.]|$)/.exec(error.message);
- return st?('STRUCTURE_'+st[1].trim().toUpperCase().replace(/[^A-Z]+/g,'_')).slice(0,64):'QUALITY_OR_PROCESSING_FAILURE';
+ if(st)return ('STRUCTURE_'+st[1].trim().toUpperCase().replace(/[^A-Z]+/g,'_')).slice(0,64);
+ // Paid TEST attempt 2 (5 Dec 2026): 'Unsupported capability evidence.' reached the founder as the catch-all. Every other
+ // refusal of ours is one fixed sentence of letters and spaces (no digits, quotes or colons, so no model text or value
+ // can ride in), and its words are the code: UNSUPPORTED_CAPABILITY_EVIDENCE.
+ const sentence=/^([A-Z][A-Za-z]*(?: [A-Za-z]+){1,9})\.?$/.exec(error.message);
+ return sentence?sentence[1].toUpperCase().replace(/ /g,'_').slice(0,64):'QUALITY_OR_PROCESSING_FAILURE';
 }
 export function classifyModelFailure(error){
  const status=error instanceof HttpError&&/^Provider request failed \((\d+)\)\.$/.exec(error.message);

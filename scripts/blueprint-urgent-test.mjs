@@ -59,6 +59,7 @@ try{
 
  // U5 stalls and the not-started case say what is wrong in plain words.
  assert.match(plainReason({event:'stalled'}),/Automation is paused or the scheduler is not running/);
+ assert.match(plainReason({error_code:'UNSUPPORTED_CAPABILITY_EVIDENCE'}),/cited vendor research/);assert.match(plainReason({error_code:'QA_DEPENDENCY_CYCLE'}),/quality checks refused the draft\./);
  assert.match(plainReason({event:'not-started'}),/no Blueprint has started/);
  assert.match(plainReason({event:'failed',error_code:'QA_SECTION_MISSING'}),/quality checks refused/);
  assert.match(plainReason({event:'failed',error_code:'SOMETHING_NEW'}),/code SOMETHING_NEW/);

@@ -6,6 +6,8 @@ import {encryptProviderKey,modelRequest,readModelResponse,providerUsage,MODEL_MA
 import {remote} from '../server/funnel.mjs';
 import {classifyModelFailure} from '../server/assessment-jobs.mjs';
 import {answersFixture,structureFixture} from './assessment-structure-fixture.mjs';
+import {structurePrompt} from '../server/assessment-structure.mjs';
+import {catalog} from '../server/commercial.mjs';
 
 const env={SPRY_PROVIDER_KEY_ENCRYPTION_SECRET:'ab'.repeat(32),SPRY_AI_KEY:'sk-legacy-openai-fixture-key',SPRY_AI_MODEL:'gpt-4.1-mini'};
 const CLAUDE_KEY='sk-ant-fixture-'+'c'.repeat(30),GEMINI_KEY='AIza'+'g'.repeat(35);
@@ -43,7 +45,7 @@ function harness(script){
  globalThis.fetch=async(url,opt)=>{const u=new URL(url);const vendor=u.origin==='https://api.anthropic.com'?'anthropic':u.origin==='https://generativelanguage.googleapis.com'?'gemini':u.origin;
   sent.push({vendor,body:JSON.parse(opt.body),headers:new Headers(opt.headers)});const next=script.shift();assert.ok(next,'unexpected extra provider call to '+vendor);assert.equal(next[0],vendor,'wrong vendor for this step');
   return typeof next[1]==='function'?next[1]():Response.json(next[1],{status:next[2]||200});};
- return {call,reservations,receipts,sent,run:()=>advancedDraft(env,{answers:answersFixture},[],call,job,[],null)};
+ return {call,reservations,receipts,sent,run:(evidence=[])=>advancedDraft(env,{answers:answersFixture},evidence,call,job,[],null)};
 }
 const original=globalThis.fetch;
 try{
@@ -59,6 +61,14 @@ try{
  {const bad=structureFixture(answersFixture);delete bad.sections['Workflow inventory'][0].unknowns_or_assumptions;bad.sections['Executive summary'][0].outcome='MODEL-TEXT-MARKER '+bad.sections['Executive summary'][0].outcome;
   const h=harness([['anthropic',claude(JSON.stringify(bad))],['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
   const repair=JSON.stringify(h.sent[1].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.doesNotMatch(repair,/MODEL-TEXT-MARKER/);}
+ // R1c paid TEST attempt 2 (5 Dec 2026): the writer cited a capability and added advice after the exact line. That refusal
+ // now gets the one repair (told the rule by name), and a repair that cites the line exactly, with nothing after it, is admitted.
+ {const line='Shared drives include access controls',evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:[line]}];
+  const cite=v=>{const d=structureFixture(answersFixture);Object.assign(d.sections['Technology alternatives'][0],{alternative:'Google Sheets protected range',verification:v});return JSON.stringify(d);};
+  const h=harness([['anthropic',claude(cite('E1: '+line+'. Test it with synthetic rows first.'))],['anthropic',claude(cite('E1: '+line))],['gemini',gemini(pass)]]);const r=await h.run(evidence);
+  assert.match(JSON.stringify(h.sent[1].body),/Admission refused it for: Unsupported capability evidence\./);assert.equal(JSON.parse(r.review).repairs,1);
+  assert.equal(r.structured.sections['Technology alternatives'][0].verification,'E1: '+line);assert.equal(r.publication.export.evidence[0].id,'E1');
+  assert.match(structurePrompt(),/OR exactly E1:, E2: or E3: plus one space plus one supplied capability_lines fragment of that evidence copied character for character, with nothing before or after it/,'writer is told the exact cite form');}
  // R2 the checker flags an invented fact: exactly one Claude revision, then one more Gemini check.
  {const h=harness([['anthropic',claude(good)],['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(pass)]]);
   const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','gemini:draft_review','anthropic:repair','gemini:repair_review']);
