@@ -34,9 +34,9 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: seq23/search-loop/.github/workflows/search-loop.yml@f52b09cd316e0c74ae4a4cd8fa78fb4623eabb55
+    uses: seq23/search-loop/.github/workflows/search-loop.yml@a105b0feb2b2f0a8ea33a1c4775cf7308c84bd73
     with:
-      engine_ref: f52b09cd316e0c74ae4a4cd8fa78fb4623eabb55
+      engine_ref: a105b0feb2b2f0a8ea33a1c4775cf7308c84bd73
       stage: validate
       setup_command: npm run build && npm run acquisition:check
   search-loop:
@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: seq23/search-loop
-          ref: f52b09cd316e0c74ae4a4cd8fa78fb4623eabb55
+          ref: a105b0feb2b2f0a8ea33a1c4775cf7308c84bd73
           path: .search-loop-engine
           persist-credentials: false
       - uses: actions/setup-node@v4

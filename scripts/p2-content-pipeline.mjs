@@ -9,7 +9,7 @@ import {acceptedQuestions} from './p2-publication.mjs';
 import {importDiscovery,mergeDiscovery} from './p2-discovery-import.mjs';
 import {LANDING} from '../site/pages/index.mjs';
 import {taxonomy} from '../server/targeting-taxonomy.mjs';
-const pin='f52b09cd316e0c74ae4a4cd8fa78fb4623eabb55';
+const pin='a105b0feb2b2f0a8ea33a1c4775cf7308c84bd73';
 const criteria=['scope','distinctness','source_support','financial_consistency','privacy','safety','commercial_accuracy','usefulness'];
 const fields=['title','role','intent','tool','canonical_parent','topic_key','answer','example','inputs','owner','output','dependencies','acceptance','rollback','worksheet','source_ids'];
 const clean=s=>typeof s==='string'&&s.length<=1500&&!/[<>\u0000-\u001f]/.test(s);
