@@ -21,6 +21,8 @@ assert.match(text,/\nReceipt\nAmount paid: \$10,000\nDate: December 4, 2026\nRef
 assert.match(text,/\nYour private workspace: https:\/\/wekeepyouspry\.com\/client\nQuestions: concierge@wekeepyouspry\.com\n\nWe Keep You Spry$/);
 order={...order,amount:850000,paid_at:'2026-12-05T03:30:00Z'};text=await sent();assert.match(text,/Amount paid: \$8,500\nDate: December 4, 2026\n/,'Central date or credited amount wrong');
 job.kind='assessment_welcome';order={...order,amount:150000};text=await sent();assert.match(orderQuery,/kind=eq\.assessment/);assert.match(text,/Amount paid: \$1,500\n/);
+const twoPart=async()=>{const c2=async(p,m,b)=>p.includes('spry_campaign_templates?')?[{enabled:true,marketing:false,subject:'S',body:'Thank you.\n\nWhat happens next\n1. Sign in.'}]:paidCall(p,m,b);assert.equal((await lifecycleTick(env,c2)).state,'done');return JSON.parse(bound).text;};
+assert.match(await twoPart(),/^Thank you\.\n\nReceipt\nAmount paid: \$1,500\n[^]*\n\nWhat happens next\n1\. Sign in\.\n\nYour private workspace:/,'receipt is not right after the thank-you line');
 order={...order,amount:150050};text=await sent();assert.match(text,/Amount paid: \$1,500\.50\n/);
 order={...order,amount:150000,blueprint_test_promotion_id:'promo_x'};text=await sent();assert.match(text,/Amount paid: \$0 \(test promotion\)\n/);
 const before=send;for(const bad of [null,{...order,blueprint_test_promotion_id:null,amount:0},{...order,amount:'150000'},{...order,paid_at:null},{...order,id:'not-a-uuid'}]){order=bad;assert.equal((await lifecycleTick(env,paidCall)).state,'failed');}assert.equal(send,before,'a welcome went out with missing receipt facts');

@@ -48,8 +48,8 @@ export async function lifecycleTick(env,c){
   if(['p2_diagnostic','p2_sample'].includes(job.kind)){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',...(job.kind==='p2_sample'?{'payload->sample_engagement->>kind':'eq.requested_preview_followup'}:{'payload->diagnostic->>tool':'not.is.null'}),order:'created_at.desc,id.desc'});const advice=acquisitionAdvice(profile?.payload);if(advice)personalized='\n\n'+advice;}
   // Welcome emails carry the receipt facts from the paid order itself; no paid order means no welcome (fail closed).
   const paidKind={assessment_welcome:'assessment',implementation_welcome:'implementation'}[job.kind];
-  if(paidKind){const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:eq(paidKind),status:'eq.paid',order:'paid_at.desc,id.desc'});personalized='\n\n'+receiptLines(o);}
-  const text=t.body+personalized+'\n\n'+(link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: concierge@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:'');
+  let body=t.body;if(paidKind){const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:eq(paidKind),status:'eq.paid',order:'paid_at.desc,id.desc'});const [first,...rest]=body.split('\n\n');body=[first,receiptLines(o),...rest].join('\n\n');}
+  const text=body+personalized+'\n\n'+(link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: concierge@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:'');
   const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+p.unsubscribe_token+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[contact.email],subject:t.subject,text,...(headers?{headers}:{})});
   // Fail closed if migration is missing, lease expired, eligibility changed, or a payload was previously bound.
