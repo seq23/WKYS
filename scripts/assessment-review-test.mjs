@@ -88,3 +88,8 @@ assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].co
  }finally{globalThis.fetch=original;}
  console.log('F1 honest unavailable financial block is not a finding; F2 a real Financial scenarios finding still escalates to the owner with no AI repair.');
 }
+// Paid TEST p2 (5 Dec 2026): the proposal review named its finding 'Implementation proposal' and owner QA got a 502.
+// A proposal review may use that section (and is told to); a report review still may not.
+{const onProposal={version:1,verdict:'fail',findings:[{section:'Implementation proposal',issue:'The named customer owner is a placeholder, not the sponsor.'}]};
+ assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].content,/A finding about the proposal itself uses the section "Implementation proposal"/);return JSON.stringify(onProposal);},answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'proposal'),onProposal);
+ await assert.rejects(reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],null,'report'),/Invalid assessment review finding/);}
