@@ -99,6 +99,8 @@ jobs:
       - name: Stage A acceptance attestation
         env:
           SPRY_STAGE_A_ACCEPTANCE_ATTESTATION: ${{ secrets.SPRY_STAGE_A_ACCEPTANCE_ATTESTATION }}
+          SPRY_RELEASE_SCOPE: ${{ vars.SPRY_RELEASE_SCOPE }}
+          SPRY_ACCEPTED_RELEASE_SHA: ${{ vars.SPRY_ACCEPTED_RELEASE_SHA }}
         run: node scripts/stage-a-release-gate.mjs
       - name: Live parity (no unasked change to any live page)
         run: node scripts/live-parity.mjs
