@@ -51,7 +51,9 @@ export function explicitPriceLines(text){return [...new Set(lines(text).filter(s
  const month=periods.some(p=>/month/.test(p)),year=periods.some(p=>/year|annual/.test(p));
  return amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|starting at|up to|discount|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless)\b|(?:\d\s*[-–—]\s*\d)|\d,\d/iu.test(s);
 } ))].slice(0,limits.priceLines);}
-export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/[\p{Sc}\d]|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)))].slice(0,limits.capabilityLines);}
+// 5 Dec 2026: a heading ("Starter includes:"), page markdown ("**Free** includes:") or a fragment under three words is not a
+// capability; it reached a TEST Blueprint's appendix and read as scraped junk.
+export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/[\p{Sc}\d]|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$/.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
 // Owner-approved, offline source registry. No network request is authorized by
 // registry membership. Source text must be supplied from two distinct official
 // pages; the approval reference records human verification, not provider proof.

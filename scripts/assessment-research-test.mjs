@@ -77,3 +77,6 @@ const observation=await observedVendor(candidate,observationResponse,now);
 assert.equal(observation.provenance.source_type,'public_vendor_observation');
 assert.equal(evidenceIdentity(observation),true);
 assert.equal(await observedVendor(candidate,{...observationResponse,data:{...observationResponse.data,metadata:{...observationResponse.data.metadata,sourceURL:'https://other.net/pricing'}}},now),null);
+{ const {explicitCapabilityLines}=await import('../server/assessment-research.mjs');
+  const got=explicitCapabilityLines('Starter includes:\n**Free** includes:\nAll features mentioned, and:\nStandard sync integrations\nIncludes audit logs for every workspace admin');
+  if(JSON.stringify(got)!==JSON.stringify(['Standard sync integrations','Includes audit logs for every workspace admin']))throw new Error('capability lines: '+JSON.stringify(got)); }

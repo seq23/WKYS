@@ -39,3 +39,13 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 // 5 Dec 2026 (paid TEST run 13): the tradeoff weighs four options on six factors, so it gets the approach field's 1200; prompts follow the data flow.
 {const m=await import('../server/assessment-structure.mjs');const t=m.structurePrompt();
  if(!/and its tradeoff, which weighs all four, at most 1000 each/.test(t)||!/at most 500 characters/.test(t)||!/A prompt never contradicts how Architecture and Automation inventory say data moves/.test(t))throw new Error('tradeoff room or prompt data-flow rule missing');}
+{ // 5 Dec 2026: the writer is shown the figures the customer typed, so it never calls them unknown.
+  const {customerFigures,structurePrompt}=await import('../server/assessment-structure.mjs');
+  const f=customerFigures({finance_total_hours_week:'12',finance_eligible_hours_week:'6.5',finance_setup_usd:'',finance_recurring_usd:'abc',goals:'x'});
+  if(JSON.stringify(f)!==JSON.stringify({'total scoped hours per week':'12','eligible hours per week':'6.5'}))throw new Error('customerFigures: '+JSON.stringify(f));
+  if(!/customer_figures holds the ones they typed/.test(structurePrompt()))throw new Error('writer prompt must name customer_figures');
+  const auto=(await import('node:fs')).readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
+  if(!/customer_figures:customerFigures\(a\.answers\)/.test(auto))throw new Error('the writer input must carry customer_figures');
+  const rev=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
+  if(!/calls a figure the customer entered/.test(rev))throw new Error('the reviewer must flag entered figures called unknown');
+}
