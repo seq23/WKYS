@@ -4,7 +4,8 @@
 #   cd ~/GitHub/boss-os && npm run -s vault:run -- bash <repo>/scripts/e2e/mac-run.sh <evidence-dir> [harness flags...]
 # Flags: --browser (hosted page, typed TEST card: the recorded proof) | --api-pay | --fulfillment ... (paid AI: Claude
 # writes, Gemini checks, gpt-4.1-mini comparison; needs WKYS_ACCEPTANCE_PAID_AI_ALLOW on the command, see
-# scripts/e2e/paid-ai-gate.mjs; without it the runner stops by name).
+# scripts/e2e/paid-ai-gate.mjs; without it the runner stops by name). WKYS_ACCEPTANCE_PAID_AI_MAX_USD=<n> lowers the
+# per-run dollar cap below $3 (never raises it; a bad value is refused as PAID_AI_CAP_INVALID).
 # Stripe TEST key only; local Supabase + Mailpit only; everything is torn down on exit.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
