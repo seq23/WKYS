@@ -49,3 +49,21 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   const rev=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
   if(!/calls a figure the customer entered/.test(rev))throw new Error('the reviewer must flag entered figures called unknown');
 }
+{ // 5 Dec 2026 full read: all 4 TEST Blueprints showed year one losing cash and no section said so.
+  const {financialVerdict}=await import('../server/assessment-financial.mjs');
+  const M=await import('./activation/p0-quality-profiles.mjs');
+  const v=financialVerdict(M.profileAnswers(M.profileById('midmarket-finance')));
+  if(!/year one loses cash/.test(v)||!/payback is not reached/.test(v)||/\$|\d/.test(v))throw new Error('financialVerdict must say the loss in words, no figures: '+v);
+  if(!/financial_result/.test((await import('../server/assessment-structure.mjs')).structurePrompt()))throw new Error('writer prompt must use financial_result');
+  const auto=(await import('node:fs')).readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
+  if(!/financial_result:financialVerdict\(a\.answers\)/.test(auto))throw new Error('the writer input must carry financial_result');
+}
+{ // What the customer reads in the PDF: no money-block delimiters or hashes; citations say where they were seen.
+  const fs=await import('node:fs');const src=fs.readFileSync(new URL('../server/assessment-exports.mjs',import.meta.url),'utf8');
+  const {readableCitation}=await import('../server/assessment-exports.mjs');
+  if(readableCitation('verification: E3: Standard sync integrations')!=='verification: seen on the public vendor page listed as E3 under Research evidence: "Standard sync integrations"')throw new Error('citation wording');
+  if(readableCitation('verification: IT confirms access')!=='verification: IT confirms access')throw new Error('plain verification must stay unchanged');
+  if(!/if\(PDF_HIDDEN\.test\(raw\)\)continue;const l=readableCitation\(raw\);/.test(src))throw new Error('the PDF loop must hide audit lines and reword citations');
+  const re=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
+  for(const l of ['--- SPRY FINANCIAL MODEL v1 ---','--- END SPRY FINANCIAL MODEL ---','SHA-256: abc'])if(!re.test(l))throw new Error('hidden: '+l);
+}

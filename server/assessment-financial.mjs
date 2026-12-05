@@ -97,3 +97,15 @@ export function attachFinancialModel(report,answers,{draft=false}={}){
   if(result.length>45000)fail('Report is too long after adding the financial model. Shorten other sections before retrying.');
   return result;
 }
+
+// For the writer, in words only (5 Dec 2026: all 4 TEST Blueprints recommended a plan while their own Financial scenarios
+// showed year one losing cash, and no section said so). No figures: the numbers stay in the server-owned block.
+export function financialVerdict(answers={}){
+ const m=calculateFinancialModel(answers);
+ if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Financial scenarios shows no return';
+ const base=m.scenarios.find(s=>s.name==='base');
+ const cash=base.year_one_net_cash_cents<0?'year one loses cash at the budget entered':'year one recovers its cash cost';
+ const pay=base.cash_payback_months_hundredths===null?'cash payback is not reached':'cash payback is reached';
+ const cap=base.annual_capacity_value_cents>0?'the case rests on freed staff time (capacity value, which is not cash)':'there is no capacity value';
+ return `base case: ${cash}; ${pay}; ${cap}`;
+}
