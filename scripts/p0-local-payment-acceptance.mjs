@@ -10,7 +10,7 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync,lstatSync} from 'node:fs
 import {resolve,dirname,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {createTest100,payFreeSession,promotionState,retireTest100} from './e2e/stripe-test100.mjs';
+import {activateTest100,createTest100,payFreeSession,promotionState,retireTest100} from './e2e/stripe-test100.mjs';
 import {createLocalAcceptanceEnvironment} from '../server/checkout-mode.mjs';
 import {agreementHTML} from '../server/implementation-signing.mjs';
 import {hash as sha256Text} from '../server/commercial.mjs';
@@ -413,7 +413,7 @@ try{
  phase='test100';
  // TEST100 ($0 Blueprint) against real Stripe TEST: the app's own discounted Checkout Session, completed through Stripe,
  // the genuine signed webhook applied once (order comped, one workspace), replay idempotent, the 1-use code then refused.
- {const key=env.SPRY_STRIPE_SECRET;const comp=makeBody('comp');
+ {const key=env.SPRY_STRIPE_SECRET;const comp=makeBody('comp');receipt.test100.activation=await activateTest100(test100,{key,fetcher:oldFetch});
   const r=await app('/api/funnel/direct-checkout',{body:{...comp,discount_code:'test100'}});const f=facts(email('comp'));
   assert.equal(f.amount,150000);assert.equal(f.status,'pending');const sid=safeSession(f.session);assert.ok(new URL(r.url).pathname.includes(sid),'TEST100 checkout URL is not the order session');
   const open=await stripe('/checkout/sessions/'+sid);assert.equal(open.livemode,false);assert.equal(open.amount_subtotal,150000);assert.equal(open.amount_total,0,'TEST100 session still charges');assert.equal(open.total_details?.amount_discount,150000);assert.equal(open.metadata?.blueprint_test_promotion_id,test100.promo);

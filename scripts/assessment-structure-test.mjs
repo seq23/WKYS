@@ -78,17 +78,35 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 { // The money section opens with the plain verdict: staff time first, then cash, never "loss" (5 Dec 2026).
   const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
   const l=F.renderFinancialModel(M.profileAnswers(M.profileById('midmarket-finance'))).split('\n')[3];
-  if(l!=='In short (base case): this frees 2,080 hours of staff time a year, worth $156,000.00 at your hourly value (not cash); it removes no cash spending, so its cost is paid back in staff time, not cash.')throw new Error('headline: '+l);
+  if(l!=='In short (base case): this frees 2,080 hours of staff time a year, worth $156,000.00 at your hourly value (not cash); it removes no cash spending, so its year-one cost of $7,000.00 is not recovered in cash and the case rests on the staff time it frees.')throw new Error('headline: '+l);
+}
+{ // Paid TEST batch on 76d8e89 (FTC lens): no payback claim the numbers do not make, and hours read as a person writes them.
+  const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
+  const base=M.profileAnswers(M.profileById('midmarket-finance'));const head=a=>F.renderFinancialModel(a).split('\n')[3];
+  const small=head({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'});
+  assert.match(small,/worth \$1,040\.00 .*year-one cost of \$7,000\.00 is not recovered in cash/);assert.doesNotMatch(small,/paid back/,'time worth $1,040 never "pays back" a $7,000 cost');
+  const loss=head({...base,finance_avoidable_cash_month_usd:'100'});
+  assert.match(loss,/which does not cover the year-one cost/);assert.doesNotMatch(loss,/not yet/,'negative monthly net cash never covers the cost later');
+  const model=F.renderFinancialModel(M.profileAnswers(M.profileById('manufacturing-operations')));
+  assert.match(model,/Annual freed capacity: 3,120 hours;/);assert.match(model,/Total scoped workload: 480 hours\/week/);assert.doesNotMatch(model,/\d\.00 hours/);
 }
 // 5 Dec 2026 batch on 69f4258: a filled-in library prompt grew to 695 characters on repair and failed the 600 cap.
 assert.equal(longField('Personalized prompt library','prompt'),true,'library prompts get the long-field limit');
 assert.equal(longField('Personalized prompt library','purpose'),false,'other library fields keep 600');
 // Paid TEST batch on 19415e7 (5 Dec 2026): the research appendix printed raw pricing-table rows and "cost unknown".
-{const {researchAppendix}=await import('../server/assessment-research.mjs');const a=researchAppendix([{id:'E1',product:'X',source_url:'https://x.test',checked_at:'t',evidence_hash:'h',price_lines:[],capability_lines:['Compare all Workspace features','| ### Custom email | _check_ |','Standard sync integrations']}]);
- assert.doesNotMatch(a,/_check_|\| ###|Compare all|cost unknown/,'appendix shows no table junk and never says cost unknown');assert.match(a,/Standard sync integrations/,'readable capability kept');assert.match(a,/No vendor price verified/);}
+{const {researchAppendix}=await import('../server/assessment-research.mjs');const a=researchAppendix([{id:'E1',product:'X',source_url:'https://x.test',checked_at:'t',evidence_hash:'h',price_lines:[],capability_lines:['Compare all Workspace features','| ### Custom email | _check_ |','Standard sync integrations']}],{t:[{verification:'E1: Standard sync integrations'}]});
+ assert.doesNotMatch(a,/_check_|\| ###|Compare all|cost unknown/,'appendix shows no table junk and never says cost unknown');assert.match(a,/Standard sync integrations/,'readable capability kept');assert.match(a,/No vendor price verified/);
+ // Paid TEST batch on 76d8e89: only evidence the Blueprint cites is printed; an uncited vendor page never appears.
+ const two=[{id:'E1',product:'QuickBooks',source_url:'https://q.test',checked_at:'t',evidence_hash:'h',price_lines:[],capability_lines:[]},{id:'E2',product:'Airtable',source_url:'https://a.test',checked_at:'t',evidence_hash:'h',price_lines:[],capability_lines:['Standard sync integrations']}];
+ const cited=researchAppendix(two,{'Technology alternatives':[{verification:'E2: Standard sync integrations'}]});assert.match(cited,/E2 — Airtable/);assert.doesNotMatch(cited,/QuickBooks/,'an uncited vendor is not printed');
+ assert.doesNotMatch(researchAppendix(two,{'Cost assumptions':[{setup_cost:'Unknown'}]}),/QuickBooks|Airtable/,'nothing cited, nothing listed');}
 // Paid TEST batch on 909de29 (5 Dec 2026): p1's proposal said "The reviewer creates Week view": SPRY builds in the proposal.
 {const {BUILD_DOER}=await import('../server/assessment-structure.mjs');
  for(const t of ['1. The reviewer creates Week view','2. The business owner saves the five prompts','3) Quality manager creates workbook Exception Queue Pilot'])assert.ok(BUILD_DOER.test(t),'a build step naming a person as builder is refused: '+t);
  for(const t of ['1. IT grants edit access','1. Create the Week view tab','1. The quality manager requests, and IT grants, access','2) IT creates a restricted pilot folder','4) Add Flags formulas for Duplicate invoice ID','1) Controller files an IT access request'])assert.ok(!BUILD_DOER.test(t),'a doer-free step or an access grant is allowed: '+t);
  const d=structureFixture();d.sections['Build specifications'][0].steps='1. The reviewer creates the template tab with the columns listed';assert.throws(()=>parse(d),/name a person as the builder/,'parseStructure refuses it before any paid review');}
-
+// Paid TEST batch on 76d8e89: p3 handed ownership over from an unnamed "builder"; p2's 60-day row went live on approved
+// records while quoting "synthetic summaries only". The writer is told both rules in words (a model reads meaning).
+{const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
+ assert.match(p,/Ownership transfer moves each asset from the intake role that set it up to the owner the intake names; it never introduces a builder, consultant, vendor or anyone the intake does not name\./);
+ assert.match(p,/fact_quote \(exact contiguous substring of that answer, 3–240 characters, that supports the record and never says the opposite of it/);}

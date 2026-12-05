@@ -61,10 +61,29 @@ try{
   // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[1].p_input,h.receipts[1].p_output],[1200,980]);}
 
- // R1b a draft our admission refuses: the one repair call is told the exact rule (our own message), never the draft's text.
+ // R1b a draft our admission refuses for one named section: the one repair call is told the exact rule (our own message)
+ // and rewrites ONLY that section; every section that passed is kept as written (the marker survives).
  {const bad=structureFixture(answersFixture);delete bad.sections['Workflow inventory'][0].unknowns_or_assumptions;bad.sections['Executive summary'][0].outcome='MODEL-TEXT-MARKER '+bad.sections['Executive summary'][0].outcome;
-  const h=harness([['anthropic',claude(JSON.stringify(bad))],['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
-  const repair=JSON.stringify(h.sent[1].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.doesNotMatch(repair,/MODEL-TEXT-MARKER/);}
+  const only=JSON.stringify({version:1,sections:{'Workflow inventory':structureFixture(answersFixture).sections['Workflow inventory']}});
+  const h=harness([['anthropic',claude(JSON.stringify(bad))],['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
+  const repair=JSON.stringify(h.sent[1].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.match(repair,/REPAIR MODE/);
+  assert.match(r.structured.sections['Executive summary'][0].outcome,/^MODEL-TEXT-MARKER /,'a section that passed is kept, not regenerated');assert.equal(JSON.parse(r.review).repairs,1);}
+ // R1b2 paid TEST batches on 401c50e and 76d8e89: one refused Cost assumptions field sent the whole document back, and the
+ // regenerated roadmap came back with 1 of its 3 rows. Now the roadmap is never resent: it keeps its three rows.
+ {const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].unknowns_or_assumptions='The supplied evidence E7 had no price lines.';
+  const only=JSON.stringify({version:1,sections:{'Cost assumptions':structureFixture(answersFixture).sections['Cost assumptions']}});
+  const h=harness([['anthropic',claude(JSON.stringify(bad))],['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
+  assert.match(JSON.stringify(h.sent[1].body),/Admission refused it for: Assessment QA UNVERIFIED_REFERENCE: Cost assumptions/);
+  assert.deepEqual(r.structured.sections['30/60/90 roadmap'].map(x=>x.window),['30','60','90']);
+  // A section repair that drops roadmap rows is refused by the same structure admission as a first draft.
+  const noOwner=structureFixture(answersFixture);noOwner.sections['30/60/90 roadmap'][1].owner='';const short=structureFixture(answersFixture).sections['30/60/90 roadmap'].slice(0,1);
+  const h2=harness([['anthropic',claude(JSON.stringify(noOwner))],['anthropic',claude(JSON.stringify({version:1,sections:{'30/60/90 roadmap':short}}))]]);
+  await assert.rejects(h2.run(),/Invalid row count: 30\/60\/90 roadmap/);
+  // Parsing stops at the first refusal, so a second defect in a kept section (an intake quote the customer never wrote)
+  // is still refused after the named section is fixed: the whole document is admitted again before review.
+  const two=structureFixture(answersFixture);delete two.sections['Executive summary'][0].constraints;two.sections['Acceptance and rollback'][0].fact_quote='words the customer never wrote';
+  const h3=harness([['anthropic',claude(JSON.stringify(two))],['anthropic',claude(JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}))]]);
+  await assert.rejects(h3.run());assert.match(JSON.stringify(h3.sent[1].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[1].body),/REPAIR MODE/);}
  // R1c paid TEST attempt 2 (5 Dec 2026): the writer cited a capability and added advice after the exact line. That refusal
  // now gets the one repair (told the rule by name), and a repair that cites the line exactly, with nothing after it, is admitted.
  {const line='Shared drives include access controls',evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:[line]}];

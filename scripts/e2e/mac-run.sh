@@ -66,7 +66,9 @@ fi; done
 acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})")
 export WKYS_STRIPE_TEST_ACCOUNT_ID="$acct"
 work=$(mktemp -d); listen_pid=""
-cleanup(){ [ -n "$listen_pid" ] && kill "$listen_pid" 2>/dev/null || true; (cd "$work/sb" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1) || true; rm -rf "$work"; }
+# A failed run always says so in its log (Rule 0), so the read gate lists it even when a plain error ended it
+# (paid batch on 76d8e89: p1 died on a Node stack trace with no FAILED line).
+cleanup(){ st=$?; [ -n "$listen_pid" ] && kill "$listen_pid" 2>/dev/null || true; (cd "$work/sb" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1) || true; rm -rf "$work"; [ "$st" -eq 0 ] || echo "FAILED mac-run exit $st" >&2; }
 trap cleanup EXIT
 mkdir -p "$work/sb" && cd "$work/sb"
 supabase init --force >/dev/null
@@ -83,6 +85,9 @@ else
   sed -i '' -E '/^\[auth\.mfa\.totp\]/,/^\[/{s/^enroll_enabled = false/enroll_enabled = true/;s/^verify_enabled = false/verify_enabled = true/;}' "$cfg"
   [ "$(sed -n '/^\[auth\.mfa\.totp\]/,/^\[/p' "$cfg" | grep -c '_enabled = true')" = 2 ] || { echo "auth TOTP not enabled" >&2; exit 1; }
 fi
+# Every run starts from an empty disposable database. A killed run never reaches its exit trap, and its stack (same
+# project id) stays up with its data: paid batch on 76d8e89, p1 was refused "already contains WKYS objects".
+supabase stop --no-backup >/dev/null 2>&1 || true
 supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor >/dev/null
 env_lines=$(supabase status -o env | node "$repo/scripts/e2e/supabase-env.mjs") || { echo "supabase status unreadable" >&2; exit 1; }
 eval "$env_lines"

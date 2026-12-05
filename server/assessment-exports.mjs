@@ -61,7 +61,7 @@ export async function publicationExport(pub,answers={}){
    if(x.evidence.length>3)fail();
    publicEvidence=x.evidence.map((e,i)=>{if(!e||e.id!=='E'+(i+1)||!evidenceIdentity(e)||!Number.isFinite(Date.parse(e.checked_at))||!/^[0-9a-f]{64}$/.test(e.evidence_hash||''))fail();const fragments=v=>Array.isArray(v)&&v.length<=3&&v.every(t=>typeof t==='string'&&t.length>=3&&t.length<=240&&!/[\r\n]/.test(t));if(!fragments(e.price_lines)||!fragments(e.capability_lines??[]))fail();return {id:e.id,product:e.product,source_url:e.source_url,checked_at:e.checked_at,evidence_hash:e.evidence_hash,price_lines:e.price_lines,capability_lines:e.capability_lines??[],...(e.provenance?{provenance:publicProvenance(e.provenance)}:{})};});
    if(new Set(publicEvidence.map(e=>e.product)).size!==publicEvidence.length)fail();
-   const rendered=renderStructure({version:1,sections:x.sections}).replace('Financial scenarios\n'+FINANCIAL_PLACEHOLDER,block)+(publicEvidence.length?researchAppendix(publicEvidence):'');
+   const rendered=renderStructure({version:1,sections:x.sections}).replace('Financial scenarios\n'+FINANCIAL_PLACEHOLDER,block)+(publicEvidence.length?researchAppendix(publicEvidence,x.sections):'');
    if(rendered!==report)fail();
    // Reject unexpected fields that would otherwise appear only in the workbook/JSON.
    const expected=schema.filter(s=>s.min);

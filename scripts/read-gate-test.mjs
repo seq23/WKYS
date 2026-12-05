@@ -21,4 +21,14 @@ assert.equal(readGate({root,current:cur,isAncestor:yes}),null);
 assert.equal(readGate({root:join(root,'none'),current:cur,isAncestor:yes}),null,'no earlier batch: first run may go');
 const sh=readFileSync(new URL('./e2e/mac-run.sh',import.meta.url),'utf8');
 const call=sh.indexOf('node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2');assert.ok(call>0&&call<sh.indexOf('PAID_AI_TEST_CALLS_MAX_10_USD_3" ] ||'),'the gate runs before any paid call');
-console.log('read gate PASS');
+// Paid batch on 76d8e89: a run that died on a plain error left no FAILED line, so the gate could not list it. The
+// real cleanup trap from mac-run.sh, run in bash with a forced failure, must name it; a clean exit stays silent.
+import('node:child_process').then(({spawnSync})=>{
+ const fn=sh.split('\n').find(l=>l.startsWith('cleanup(){'));assert.ok(fn,'mac-run.sh has no cleanup trap');
+ const run=code=>spawnSync('bash',['-c',`work=$(mktemp -d); listen_pid=""; ${fn}\ntrap cleanup EXIT; exit ${code}`],{encoding:'utf8'});
+ const bad=run(3);assert.equal(bad.status,3);assert.match(bad.stderr,/^FAILED mac-run exit 3$/m,'a failed run must print FAILED for the read gate');
+ const good=run(0);assert.equal(good.status,0);assert.doesNotMatch(good.stderr,/FAILED/);
+ // Each run starts from an empty database: any leftover stack of the same project is stopped and wiped first.
+ const wipe=sh.indexOf('\nsupabase stop --no-backup >/dev/null 2>&1 || true\nsupabase start');assert.ok(wipe>0,'a leftover stack must be wiped before supabase start');
+ console.log('read gate PASS');
+});

@@ -1,6 +1,6 @@
 import {scopePolicy} from './assessment-scope.mjs';
 import {AssessmentJobError,classifyModelFailure,reserveJobAI,executeAssessmentJob} from './assessment-jobs.mjs';
-import {reviewReport,repairSections,durableReview} from './assessment-review.mjs';
+import {reviewReport,repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationReport,publicationDetails} from './assessment-qa.mjs';
 import {researchAppendix,durableAssessmentResearch} from './assessment-research.mjs';
 import {remote,rest,rpc,need,HttpError} from './funnel.mjs';
@@ -35,10 +35,21 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   if(!(e instanceof HttpError)||!(/^(Structured assessment:|Assessment QA (?:DUPLICATE_WORKFLOW|DUPLICATE_RECORD|INCOMPLETE_FIELD|UNVERIFIED_REFERENCE|TEMPLATE_PLACEHOLDER|UNSUPPORTED_FINANCIAL_CLAIM|UNKNOWN_WORKFLOW_REFERENCE|SELF_DEPENDENCY|DEPENDENCY_CYCLE|CROSS_SECTION_CONFLICT):|(?:Unsupported capability evidence|Assessment QA structure or evidence invalid|Unsupported assessment cost evidence or vendor mismatch)\.$)/.test(e.message)))throw e;
   // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
   const rule=e.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule)?' Admission refused it for: '+rule+'.':'';
-  const correction=await run([...generationMessages,{role:'system',content:'The first output failed deterministic structure or content admission.'+named+' Regenerate the complete document from the original intake and evidence. Ensure exact fields, valid intake quotes, the record count of every section (30/60/90 roadmap exactly three records: 30, 60 and 90; Personalized prompt library exactly five), workflow coverage and dependencies, distinct records, and no unsupported financial or source claims. Return only the complete JSON.'}],'repair');
-  repairs++;structured=validateAssessmentQuality(parseStructure(correction,a.answers),a.answers,evidence);
+  // A refusal that names sections rewrites only those sections; every section that passed is kept as written. Paid TEST
+  // batches on 401c50e and 76d8e89 (enterprise persona): one refused Cost assumptions field sent the whole 33,000-character
+  // document back for regeneration, and both times it returned the 30/60/90 roadmap with one of its three rows.
+  // Only a refusal that names no section (invalid JSON, wrong section set) regenerates the complete document.
+  const targets=sections.filter(h=>h!=='Financial scenarios'&&rule.includes(h));let first=null;try{first=JSON.parse(raw);}catch{}
+  if(targets.length&&first?.sections&&typeof first.sections==='object'){
+   assertNoSecrets(JSON.stringify(first.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
+   structured=await repairSections(messages=>run(messages,'repair'),first,{version:REVIEW_VERSION,verdict:'fail',findings:targets.map(section=>({section,issue:named?('Admission refused it for: '+rule+'.').slice(0,500):'Admission refused this section; rewrite it to the schema.'}))},a.answers,evidence);
+  }else{
+   const correction=await run([...generationMessages,{role:'system',content:'The first output failed deterministic structure or content admission.'+named+' Regenerate the complete document from the original intake and evidence. Ensure exact fields, valid intake quotes, the record count of every section (30/60/90 roadmap exactly three records: 30, 60 and 90; Personalized prompt library exactly five), workflow coverage and dependencies, distinct records, and no unsupported financial or source claims. Return only the complete JSON.'}],'repair');
+   structured=validateAssessmentQuality(parseStructure(correction,a.answers),a.answers,evidence);
+  }
+  repairs++;
  }
- const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
+ const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,structured.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
  let report=render(),review=await runReview(report,repairs?'repair_review':'draft_review');
  if(review.verdict==='fail'&&!repairs){try{structured=await repairSections(messages=>run(messages,'repair'),structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');}catch(e){if(job&&!(e instanceof AssessmentJobError))throw new AssessmentJobError('REPAIR_REJECTED','Assessment repair requires founder resolution.',{findings:review.findings});throw e;}}
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings});

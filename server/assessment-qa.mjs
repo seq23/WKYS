@@ -174,13 +174,13 @@ export function publicationDetails(report,answers,evidence=[]){
  // Version 1 is preserved for legacy reports. New reports carry the complete
  // four-way comparison inside the existing 19-section record contract.
  if(doc.sections['Implementation options'].every(r=>/BUY:/.test(r.approach)&&/CONFIGURE:/.test(r.approach)&&/BUILD:/.test(r.approach)&&/HYBRID:/.test(r.approach)))doc.version=2;
- const remaining=lines.slice(pos).join('\n');const canonicalAppendix=evidence.length?researchAppendix(evidence):'';
+ const remaining=lines.slice(pos).join('\n');const canonicalAppendix=evidence.length?researchAppendix(evidence,doc.sections):'';
  // A3-C appendices must match the immutable verified source snapshot.
  // A report without appendix may be published only when no cost field cites evidence.
  if((remaining||evidence.length)&&'\n'+remaining!==canonicalAppendix)reject('RESEARCH_APPENDIX_CHANGED','Research evidence');
  const effective=remaining?evidence:[];
  const checked=validateAssessmentQuality(doc,answers,effective,400);
- const canonical=attachFinancialModel(renderStructure(checked),answers,{draft:true})+(effective.length?researchAppendix(effective):'');
+ const canonical=attachFinancialModel(renderStructure(checked),answers,{draft:true})+(effective.length?researchAppendix(effective,checked.sections):'');
  if(canonical!==fixed)reject('NONCANONICAL_REPORT','report');
  return {report:canonical,structured:checked,evidence:effective};
 }
