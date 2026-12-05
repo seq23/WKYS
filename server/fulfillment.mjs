@@ -3,6 +3,9 @@ import {contractLibrary} from './contract-library.mjs';
 import {db,rest,rpc,need,reply,HttpError,boundedText,uuid,emailOK,remote} from './funnel.mjs';
 const bucket='spry-fulfillment', max=20*1024*1024;
 const eq=id=>'eq.'+id;
+// The private-workspace update notice (no client detail in the email; the update itself stays in the workspace).
+export const NOTICE_SUBJECT='An update in your We Keep You Spry workspace';
+export const noticeText=route=>'There is an update in your private We Keep You Spry workspace.\n\nSign in to see it: https://wekeepyouspry.com'+route+'\n\nQuestions: concierge@wekeepyouspry.com\n\nWe Keep You Spry';
 export const PRIVATE_WORKSPACE_ROUTES=Object.freeze({customer:'/client',partner:'/fulfillment',founder:'/founder'});
 // Remove only an uncommitted registration after storage cleanup is confirmed.
 async function reconcileUpload(env,svc,r){
@@ -49,7 +52,7 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
    if(!recipient){state='suppressed';}else{
    need(emailOK(recipient.email)&&['customer','partner'].includes(recipient.audience),503,'Invalid private notice recipient.');
    const route=PRIVATE_WORKSPACE_ROUTES[recipient.audience];
-   const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-notice-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[recipient.email],subject:'SPRY: private workspace update',text:'An update is available in your private SPRY workspace. Sign in to view it: https://wekeepyouspry.com'+route+'\nNo reply is required by email.'})});
+   const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-notice-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[recipient.email],subject:NOTICE_SUBJECT,text:noticeText(route)})});
    need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');receipt=result.id;state='sent';}
   }catch{state='failed';}
   return finish(state,receipt);

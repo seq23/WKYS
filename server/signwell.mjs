@@ -1,7 +1,7 @@
 // SignWell is an optional server-only implementation of the external signature boundary.
 // No caller is authorized to infer a signed contract from an embed redirect or a webhook body.
 import {HttpError,need,reply,rest,uuid,emailOK} from './funnel.mjs';
-import {acceptanceSeededSignature,backendAllowed} from './checkout-mode.mjs';
+import {acceptanceSignwellTestMode,backendAllowed} from './checkout-mode.mjs';
 const eq=value=>'eq.'+value;
 const first=rows=>Array.isArray(rows)?rows[0]:null;
 const API='https://www.signwell.com/api/v1';
@@ -11,7 +11,7 @@ export async function archiveCompleted(env,docId,signatureId){
  configured(env);need(uuid.test(docId)&&uuid.test(signatureId),400,'Invalid signature archive target.');
  const bucket=env.SPRY_SIGNATURE_ARCHIVE_BUCKET;
  need(typeof bucket==='string'&&/^[a-z0-9][a-z0-9-]{2,62}$/.test(bucket),503,'Private signature archive bucket missing.');
- need(/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SPRY_SUPABASE_URL||'')&&env.SPRY_FUNNEL_SERVICE_KEY,503,'Private storage unavailable.');
+ need((acceptanceSignwellTestMode(env)?backendAllowed(env,env.SPRY_SUPABASE_URL):/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SPRY_SUPABASE_URL||''))&&env.SPRY_FUNNEL_SERVICE_KEY,503,'Private storage unavailable.');
  const r=await fetch(API+'/documents/'+docId+'/completed_pdf?audit_page=true&file_format=pdf',{headers:{'X-Api-Key':env.SIGNWELL_WKYS_API_KEY,Accept:'application/pdf'},redirect:'manual',signal:AbortSignal.timeout(20000)});
  need(r.ok&&r.status===200,502,'Signed PDF not ready; retry verification.');
  const bytes=new Uint8Array(await r.arrayBuffer());need(bytes.length>=100&&bytes.length<=20_000_000&&String.fromCharCode(...bytes.slice(0,5))==='%PDF-',502,'Invalid signed PDF.');
@@ -32,7 +32,7 @@ export async function signedArchiveResponse(env,row){
  need(row?.state==='completed'&&uuid.test(row.id||'')&&uuid.test(row.provider_document_id||'')&&row.verified_at,404,'Signed agreement unavailable.');
  const path='signwell/'+row.id+'/'+row.provider_document_id+'.pdf',bucket=env.SPRY_SIGNATURE_ARCHIVE_BUCKET;
  need(row.archive_path===path&&/^[a-f0-9]{64}$/.test(row.archive_sha256||'')&&Number.isSafeInteger(row.archive_bytes)&&row.archive_bytes>=100&&row.archive_bytes<=20000000,409,'Archive requires reconciliation.');
- need(typeof bucket==='string'&&/^[a-z0-9][a-z0-9-]{2,62}$/.test(bucket)&&(acceptanceSeededSignature(env)?backendAllowed(env,env.SPRY_SUPABASE_URL):/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SPRY_SUPABASE_URL||''))&&env.SPRY_FUNNEL_SERVICE_KEY,503,'Private storage unavailable.');
+ need(typeof bucket==='string'&&/^[a-z0-9][a-z0-9-]{2,62}$/.test(bucket)&&(acceptanceSignwellTestMode(env)?backendAllowed(env,env.SPRY_SUPABASE_URL):/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SPRY_SUPABASE_URL||''))&&env.SPRY_FUNNEL_SERVICE_KEY,503,'Private storage unavailable.');
  const r=await fetch(env.SPRY_SUPABASE_URL+'/storage/v1/object/authenticated/'+bucket+'/'+path,{headers:{apikey:env.SPRY_FUNNEL_SERVICE_KEY,Authorization:'Bearer '+env.SPRY_FUNNEL_SERVICE_KEY},redirect:'manual',signal:AbortSignal.timeout(20000)});
  need(r.ok,502,'Private archive unavailable.');
  const bytes=new Uint8Array(await r.arrayBuffer());

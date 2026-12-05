@@ -9,6 +9,13 @@ const eq=v=>'eq.'+v;
 const origin='https://wekeepyouspry.com';
 const readinessActions=Object.freeze({'Automate business workflows':'Choose one recurring process. Record its inputs, outputs, owner and current time cost.','Build applications':'Write a one-page specification and test the smallest end-to-end user journey.','Create media infrastructure':'Document one content format, its source assets and review steps before automating.','Organize personal and professional life':'Select one recurring planning or administrative task and define what information may be shared.','Become proficient with AI':'Practice one task with a clear example and evaluate the result against a checklist.'});
 const readinessLevels=Object.freeze({beginner:'Start with a manual example before introducing automation.',intermediate:'Connect only the tools needed for one workflow and measure the result.',advanced:'Prioritize integration tests, access control and failure recovery.'});
+// Receipt block for a paid order: amount, date (Central) and a short reference. Throws on anything missing or odd.
+export function receiptLines(o){
+ need(o&&uuid.test(o.id||'')&&Number.isSafeInteger(o.amount)&&o.amount>0&&!Number.isNaN(Date.parse(o.paid_at||'')),409,'Receipt facts missing.');
+ const cents=o.blueprint_test_promotion_id?0:o.amount;
+ const money='$'+(cents/100).toLocaleString('en-US',{minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2})+(o.blueprint_test_promotion_id?' (test promotion)':'');
+ return 'Receipt\nAmount paid: '+money+'\nDate: '+new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'America/Chicago'}).format(new Date(o.paid_at))+'\nReference: WKYS-'+o.id.slice(0,8).toUpperCase();
+}
 export async function lifecycleTick(env,c){
  if(!env.SPRY_RESEND_WEBHOOK_SECRET||!env.SPRY_RESEND_KEY||!env.SPRY_EMAIL_FROM)return {processed:false};
  const job=(await rpc(c,'spry_lifecycle_claim',{}))?.[0];if(!job)return {processed:false};
@@ -39,8 +46,10 @@ export async function lifecycleTick(env,c){
   const unsub=t.marketing?origin+'/marketing-preferences?unsubscribe='+p.unsubscribe_token:null;
   let personalized='';if(job.kind==='profile_results'){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',order:'created_at.desc,id.desc'});const x=profile?.payload;const goals=(Array.isArray(x?.goals)?x.goals:[]).filter(v=>typeof v==='string'&&Object.hasOwn(readinessActions,v));if(goals.length){personalized='\n\nBased on your selected priorities:\n'+goals.map(v=>'- '+readinessActions[v]).join('\n');const level=Object.hasOwn(readinessLevels,x.level)?readinessLevels[x.level]:null;if(level)personalized+='\n'+level;}}
   if(['p2_diagnostic','p2_sample'].includes(job.kind)){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',...(job.kind==='p2_sample'?{'payload->sample_engagement->>kind':'eq.requested_preview_followup'}:{'payload->diagnostic->>tool':'not.is.null'}),order:'created_at.desc,id.desc'});const advice=acquisitionAdvice(profile?.payload);if(advice)personalized='\n\n'+advice;}
-  if(job.kind==='implementation_welcome')personalized='\n\nTo start your project, sign in to your private workspace and contact your SPRY concierge to arrange kickoff. No meeting is booked until confirmed.';
-  const text=t.body+personalized+'\n\n'+link+'\nConcierge: concierge@wekeepyouspry.com'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:'');
+  // Welcome emails carry the receipt facts from the paid order itself; no paid order means no welcome (fail closed).
+  const paidKind={assessment_welcome:'assessment',implementation_welcome:'implementation'}[job.kind];
+  let body=t.body;if(paidKind){const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:eq(paidKind),status:'eq.paid',order:'paid_at.desc,id.desc'});const [first,...rest]=body.split('\n\n');body=[first,receiptLines(o),...rest].join('\n\n');}
+  const text=body+personalized+'\n\n'+(link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: concierge@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:'');
   const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+p.unsubscribe_token+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[contact.email],subject:t.subject,text,...(headers?{headers}:{})});
   // Fail closed if migration is missing, lease expired, eligibility changed, or a payload was previously bound.

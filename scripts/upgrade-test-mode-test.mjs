@@ -52,21 +52,47 @@ try{
 }finally{globalThis.fetch=original;}
 console.log('Upgrade/direct TEST mode: disposable stack accepts $8,500 and $10,000 TEST payments once via the test RPC; production refuses TEST events, TEST keys, copied envs and missing switches; other amounts and outside addresses refused.');
 
-// Test-only allowances for the $8,500 upgrade run (seeded SignWell signature, signed copy read from the loopback stack,
+// Test-only allowances for the $8,500 upgrade run (SignWell TEST MODE, signed copy read from the loopback stack,
 // implementation TEST checkout) exist ONLY inside the in-process capability built with {upgrade}. With live config -
 // a plain env, a copy of the acceptance env, or a production env carrying a forged WKYS_ACCEPTANCE_UPGRADE - every one is refused.
 {
- const {acceptanceSeededSignature,acceptanceRoute}=await import('../server/checkout-mode.mjs');
- const {continueUpgrade}=await import('../server/implementation-signing.mjs');
- const {signedArchiveResponse}=await import('../server/signwell.mjs');
+ const {acceptanceSignwellTestMode,acceptanceRoute}=await import('../server/checkout-mode.mjs');
+ const {continueUpgrade,allowed,reserveAndSend,verifyImplementation}=await import('../server/implementation-signing.mjs');
+ const {signedArchiveResponse,archiveCompleted}=await import('../server/signwell.mjs');
  const realFetch=globalThis.fetch;globalThis.fetch=async url=>{calls.push(String(url));return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});};
  const bucket='wkys-acceptance-'+run;
- const upgradeEnv=createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:54321',origin,publishableKey:'sb_publishable_fixture',serviceKey:'local-service',stripeSecret:'sk_test_fixture',webhookSecret:'whsec_fixture',runId:run,rateToken:'a'.repeat(64),upgrade:{bucket}});
+ const upgradeEnv=createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:54321',origin,publishableKey:'sb_publishable_fixture',serviceKey:'local-service',stripeSecret:'sk_test_fixture',webhookSecret:'whsec_fixture',runId:run,rateToken:'a'.repeat(64),upgrade:{bucket,signwellKey:'fixture_signwell_key_0001'}});
  const liveSigning={...live,SIGNWELL_WKYS_ENABLED:'true',SIGNWELL_WKYS_TEST_MODE:'false',SIGNWELL_WKYS_IMPLEMENTATION_APPROVED:'true',SIGNWELL_WKYS_API_KEY:'fixture-only-not-a-real-secret',SPRY_SIGNATURE_ARCHIVE_BUCKET:bucket};
  const forgedLive={...live,WKYS_ACCEPTANCE_UPGRADE:true,SPRY_SIGNATURE_ARCHIVE_BUCKET:bucket,SPRY_SUPABASE_URL:'http://127.0.0.1:54321'};
- assert.throws(()=>createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:54321',origin,publishableKey:'sb_publishable_fixture',serviceKey:'local-service',stripeSecret:'sk_test_fixture',webhookSecret:'whsec_fixture',runId:run,rateToken:'a'.repeat(64),upgrade:{bucket:'production-archive'}}),/Unsafe isolated upgrade/,'only a run-named local bucket');
- assert.equal(acceptanceSeededSignature(upgradeEnv),true);
- for(const [name,env] of [['plain live',live],['live with SignWell',liveSigning],['copy of the acceptance env',{...upgradeEnv}],['forged flag on live',forgedLive],['acceptance without {upgrade}',isolated]])assert.equal(acceptanceSeededSignature(env),false,name+': seeded-signature allowance reachable');
+ assert.throws(()=>createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:54321',origin,publishableKey:'sb_publishable_fixture',serviceKey:'local-service',stripeSecret:'sk_test_fixture',webhookSecret:'whsec_fixture',runId:run,rateToken:'a'.repeat(64),upgrade:{bucket:'production-archive',signwellKey:'fixture_signwell_key_0001'}}),/Unsafe isolated upgrade/,'only a run-named local bucket');
+ for(const signwellKey of [undefined,'',42,'short','has space in it 0001'])assert.throws(()=>createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:54321',origin,publishableKey:'sb_publishable_fixture',serviceKey:'local-service',stripeSecret:'sk_test_fixture',webhookSecret:'whsec_fixture',runId:run,rateToken:'a'.repeat(64),upgrade:{bucket,signwellKey}}),/Unsafe isolated upgrade/,'upgrade without a SignWell key: '+signwellKey);
+ assert.equal(acceptanceSignwellTestMode(upgradeEnv),true);
+ for(const [name,env] of [['plain live',live],['live with SignWell',liveSigning],['copy of the acceptance env',{...upgradeEnv}],['forged flag on live',forgedLive],['acceptance without {upgrade}',isolated]])assert.equal(acceptanceSignwellTestMode(env),false,name+': SignWell test mode reachable');
+ // allowed(): the capability opens SignWell in test mode; every hosted copy refuses test mode (503), whatever flags it carries.
+ allowed(upgradeEnv);allowed(liveSigning);
+ for(const [name,env] of [['hosted copy asking for test mode',{...liveSigning,SIGNWELL_WKYS_TEST_MODE:'true'}],['copy of the acceptance env',{...upgradeEnv}],['forged flags on hosted',{...liveSigning,...forgedLive,SIGNWELL_WKYS_ENABLED:'true',SIGNWELL_WKYS_TEST_MODE:'true',SIGNWELL_WKYS_IMPLEMENTATION_APPROVED:'true',SIGNWELL_WKYS_API_KEY:'fixture-only-not-a-real-secret'}]])
+  assert.throws(()=>allowed(env),e=>e.status===503&&/Implementation signing is not open/.test(e.message),name+': SignWell test mode open on a hosted copy');
+ // reserveAndSend: the capability creates a test_mode document and refuses a live one back; a hosted copy creates live and refuses a test one back.
+ {const sent=[];const call=async(path,method,body)=>{const t=new URL(path,'https://db.local').pathname.split('/').pop();if(t==='spry_reserve_implementation_signature')return {id:'55555555-5555-4555-8555-555555555555',claimed:true};if(method==='PATCH')return [{id:'55555555-5555-4555-8555-555555555555',acceptance_id:'66666666-6666-4666-8666-666666666666',...body}];return [];};
+  const ord={id:order,kind:'implementation',amount:850000,proposal_revision:2},contact={email:buyer},acc={id:'66666666-6666-4666-8666-666666666666',signer_name:'Buyer',signer_email:buyer,proposal_snapshot:'scope'},tpl={version:1,body_hash:'b'.repeat(64),body:'terms'};
+  for(const [name,env,want] of [['capability',upgradeEnv,true],['hosted',{...liveSigning,SPRY_SUPABASE_URL:'https://fixture.supabase.co'},false]])for(const back of [want,!want]){
+   globalThis.fetch=async(url,o)=>{if(String(url).endsWith('/documents')){const b=JSON.parse(o.body);sent.push({name,test_mode:b.test_mode,title:b.name});return Response.json({id:'77777777-7777-4777-8777-777777777777',test_mode:back,metadata:b.metadata,recipients:[{email:buyer,embedded_signing_url:'https://www.signwell.com/docs/fixture/'}]});}return Response.json([]);};
+   const run=reserveAndSend(env,call,ord,contact,{id:wid},acc,tpl,5);
+   if(back===want)assert.equal((await run).state,'sent',name+': matching document refused');else await assert.rejects(run,e=>e.status===502,name+': a '+(back?'test_mode':'live')+' document accepted');
+  }
+  assert.deepEqual(sent.map(x=>[x.name,x.test_mode]),[['capability',true],['capability',true],['hosted',false],['hosted',false]],'test_mode sent to SignWell');
+  assert.ok(sent.every(x=>x.title===(x.test_mode?'TEST — ':'')+'SPRY implementation agreement'),'document title');
+  // verifyImplementation: a completed document whose test_mode does not match the caller is evidence mismatch (502), never signed.
+  const vrow={id:'55555555-5555-4555-8555-555555555555',order_id:order,acceptance_id:acc.id,provider_document_id:'77777777-7777-4777-8777-777777777777',source_sha256:'d'.repeat(64),kind:'implementation',state:'sent',signer_email:buyer};
+  for(const [name,env,docMode] of [['hosted given a test document',{...liveSigning,SPRY_SUPABASE_URL:'https://fixture.supabase.co'},true],['capability given a live document',upgradeEnv,false]]){
+   globalThis.fetch=async()=>Response.json({id:vrow.provider_document_id,test_mode:docMode,status:'Completed',metadata:{wkys_order:order,wkys_acceptance:acc.id,wkys_source_sha256:vrow.source_sha256},recipients:[{email:buyer,status:'completed'}]});
+   await assert.rejects(verifyImplementation(env,call,vrow),e=>e.status===502&&/evidence mismatch/.test(e.message),name+': recorded as signed');
+  }
+  // archiveCompleted: only the capability may write the signed PDF to a loopback stack; a hosted copy pointed there is refused before any call.
+  for(const [name,env] of [['hosted copy, loopback storage',{...liveSigning,SPRY_SUPABASE_URL:'http://127.0.0.1:54321',SPRY_FUNNEL_SERVICE_KEY:'x'}],['copy of the acceptance env',{...upgradeEnv}]]){
+   const hits=[];globalThis.fetch=async u=>{hits.push(String(u));return new Response('',{status:500});};
+   await assert.rejects(archiveCompleted(env,vrow.provider_document_id,vrow.id),e=>e.status===503&&/Private storage unavailable/.test(e.message),name+': archive written outside Supabase');assert.equal(hits.length,0,name+': network touched');
+  }globalThis.fetch=async url=>{calls.push(String(url));return new Response('[]',{status:200,headers:{'Content-Type':'application/json'}});};}
  // Routes: the disposable stack opens /upgrade only with {upgrade}; production routing is unchanged (no allowance needed there).
  assert.equal(acceptanceRoute(upgradeEnv,'upgrade','POST',origin),true);assert.equal(acceptanceRoute(isolated,'upgrade','POST',origin),false,'upgrade route without the upgrade capability');
  assert.equal(acceptanceRoute(upgradeEnv,'upgrade','POST','https://wekeepyouspry.com'),false,'upgrade route from another origin');
@@ -84,5 +110,5 @@ console.log('Upgrade/direct TEST mode: disposable stack accepts $8,500 and $10,0
  globalThis.fetch=realFetch;
  const prevFetch=globalThis.fetch;const seen=[];globalThis.fetch=async url=>{seen.push(new URL(url).origin);return new Response('nope',{status:404});};
  try{await assert.rejects(signedArchiveResponse(upgradeEnv,row),e=>e.status===502);assert.deepEqual(seen,['http://127.0.0.1:54321'],'capability reads its own loopback stack only');}finally{globalThis.fetch=prevFetch;}
- console.log('Upgrade allowances: seeded signature, loopback signed copy and upgrade route exist only in the in-process {upgrade} capability; live config, copies and forged flags refused before any call');
+ console.log('Upgrade allowances: SignWell test mode, loopback signed copy and upgrade route exist only in the in-process {upgrade} capability; live config, copies and forged flags refused before any call');
 }

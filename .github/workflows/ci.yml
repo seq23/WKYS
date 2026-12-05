@@ -64,10 +64,22 @@ jobs:
           for f in $(node -e "import('./scripts/activation/acceptance-inventory.mjs').then(m=>console.log(m.smokeFixtures.join(' ')))"); do
             out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "supabase/$f" 2>&1 >/dev/null) && echo "PASS $f" || { echo "FAIL $f"; echo "$out" | grep -E -A3 'ERROR|CONTEXT' | head -12 | cut -c1-300; }
           done
+      - name: The harness-only SignWell test-mode override refuses a database without the disposable marker
+        run: |
+          out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/e2e/signwell-test-mode-override.sql 2>&1) && { echo "override ran on a database without the marker"; exit 1; }
+          echo "$out" | grep -q E2E_OVERRIDE_REFUSED || { echo "$out" | head -5; exit 1; }
+          n=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (strpos(p.prosrc,\$q\$s.provider_snapshot->'test_mode'='false'::jsonb\$q\$)>0 or strpos(p.prosrc,\$q\$s.provider_snapshot->'test_mode' is distinct from 'false'::jsonb\$q\$)>0)")
+          [ "$n" -ge 3 ] && echo "refused; $n live test_mode=false checks intact" || { echo "live checks: $n"; exit 1; }
       - name: Every migration reads true on its production probe (none would be re-applied)
         run: node scripts/db-probe-gate.mjs
 
   e2e:
+    # One e2e at a time across all branches: every run shares the Stripe TEST account and SignWell, and a run's
+    # TEST100 setup retires any other active acceptance TEST100 (eba19df's run failed 'Discount is unavailable'
+    # while e754801's overlapped it, 4 Dec 2026). Queue, never cancel: a cancelled run proves nothing.
+    concurrency:
+      group: wkys-e2e-shared-stripe-test
+      cancel-in-progress: false
     # The app's real cs_test session paid in Stripe TEST (decline, then success) through Stripe's
     # payment_pages API (the Stripe CLI fixture path), real signed webhooks via stripe listen, tampered
     # webhooks refused, production refusing the genuine TEST event, into a disposable local Supabase + Mailpit.
@@ -81,6 +93,8 @@ jobs:
       WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:54322/postgres
       WKYS_ACCEPTANCE_LOCAL_STACK: DISPOSABLE_LOCAL_SUPABASE_MAILPIT
       WKYS_STRIPE_TEST_SECRET: ${{ secrets.WKYS_STRIPE_TEST_SECRET }}
+      # SignWell account key; the run's in-process capability sends test_mode:true only (server/checkout-mode.mjs).
+      WKYS_ACCEPTANCE_SIGNWELL_KEY: ${{ secrets.WKYS_SIGNWELL_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -91,8 +105,14 @@ jobs:
           case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) echo "Stripe TEST key present";; *) echo "::error::WKYS_STRIPE_TEST_SECRET missing or not a TEST key"; exit 1;; esac
           acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})") || { echo "::error::Stripe TEST API unreachable or refused"; exit 1; }
           echo "WKYS_STRIPE_TEST_ACCOUNT_ID=$acct" >> "$GITHUB_ENV"
+      - name: Refuse a run without the SignWell key (the $8,500 agreement is really signed in SignWell TEST MODE)
+        run: |
+          [ "${#WKYS_ACCEPTANCE_SIGNWELL_KEY}" -ge 16 ] || { echo "::error::WKYS_SIGNWELL_API_KEY secret missing"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H "X-Api-Key: $WKYS_ACCEPTANCE_SIGNWELL_KEY" https://www.signwell.com/api/v1/me) ; [ "$code" = 200 ] || { echo "::error::SignWell API refused the key ($code)"; exit 1; }
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Chromium for the SignWell test signer
+        run: npx playwright install --with-deps chromium
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0  # pinned: 'latest' asks the GitHub API and hit its rate limit (eeac3bd)
