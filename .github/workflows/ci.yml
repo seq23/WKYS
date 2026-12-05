@@ -81,6 +81,8 @@ jobs:
       WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:54322/postgres
       WKYS_ACCEPTANCE_LOCAL_STACK: DISPOSABLE_LOCAL_SUPABASE_MAILPIT
       WKYS_STRIPE_TEST_SECRET: ${{ secrets.WKYS_STRIPE_TEST_SECRET }}
+      # SignWell account key; the run's in-process capability sends test_mode:true only (server/checkout-mode.mjs).
+      WKYS_ACCEPTANCE_SIGNWELL_KEY: ${{ secrets.WKYS_SIGNWELL_API_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -91,8 +93,14 @@ jobs:
           case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) echo "Stripe TEST key present";; *) echo "::error::WKYS_STRIPE_TEST_SECRET missing or not a TEST key"; exit 1;; esac
           acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})") || { echo "::error::Stripe TEST API unreachable or refused"; exit 1; }
           echo "WKYS_STRIPE_TEST_ACCOUNT_ID=$acct" >> "$GITHUB_ENV"
+      - name: Refuse a run without the SignWell key (the $8,500 agreement is really signed in SignWell TEST MODE)
+        run: |
+          [ "${#WKYS_ACCEPTANCE_SIGNWELL_KEY}" -ge 16 ] || { echo "::error::WKYS_SIGNWELL_API_KEY secret missing"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -H "X-Api-Key: $WKYS_ACCEPTANCE_SIGNWELL_KEY" https://www.signwell.com/api/v1/me) ; [ "$code" = 200 ] || { echo "::error::SignWell API refused the key ($code)"; exit 1; }
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Chromium for the SignWell test signer
+        run: npx playwright install --with-deps chromium
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0  # pinned: 'latest' asks the GitHub API and hit its rate limit (eeac3bd)

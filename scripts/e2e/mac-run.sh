@@ -19,6 +19,9 @@ command -v psql >/dev/null || { echo "NAMED STOP PSQL_MISSING: brew install libp
 for tool in supabase stripe docker; do command -v "$tool" >/dev/null || { echo "NAMED STOP TOOL_MISSING: $tool" >&2; exit 2; }; done
 docker info >/dev/null 2>&1 || { echo "NAMED STOP DOCKER_DOWN: start Docker (colima start)" >&2; exit 2; }
 export WKYS_STRIPE_TEST_SECRET="${STRIPE_WKYS_TEST_SECRET_KEY:-}"
+# SignWell: the $8,500 agreement is created and signed in TEST MODE only (the capability sends test_mode:true).
+export WKYS_ACCEPTANCE_SIGNWELL_KEY="${SIGNWELL_WKYS_API_KEY:-}"
+[ "${#WKYS_ACCEPTANCE_SIGNWELL_KEY}" -ge 16 ] || { echo "NAMED STOP SIGNWELL_KEY_MISSING: run under vault:run (SIGNWELL_WKYS_API_KEY)" >&2; exit 2; }
 case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) ;; *) echo "NAMED STOP STRIPE_TEST_KEY_MISSING: run under vault:run (STRIPE_WKYS_TEST_SECRET_KEY)" >&2; exit 2;; esac
 for a in "$@"; do if [ "$a" = "--delivery" ]; then
   # Local Mailpit sink for the scheduler lane; then one marked TEST copy of the captured email through real Resend
