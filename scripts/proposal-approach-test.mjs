@@ -59,3 +59,7 @@ for(const tail of [' RECOMMENDED: Build',' RECOMMENDED: BUILD or HYBRID','']) as
 assert.match(structurePrompt(),/Every prompt asks the AI only for work the Executive summary, Architecture and Implementation options allow it to do/,'R7: prompts match the AI role');
 assert.match(structurePrompt(),/RECOMMENDED: \[exactly one of BUY, CONFIGURE, BUILD or HYBRID, the single option this Blueprint recommends/,'R6: writer prompt asks for the pick');
 console.log('Proposal approach checks passed: R1-R6 (run 38 real Blueprint).');
+// Paid TEST batch on 909de29 (5 Dec 2026): the done-for-you proposal must say SPRY builds the steps, never the customer team.
+{const o=implementationProposal(publication(admitted)).options[0];
+ assert.match(o.deliverables,/^SPRY builds, configures and hands over: /,'deliverables say SPRY builds');
+ assert.match(o.effort_assumptions,/ \| SPRY performs these build steps: /,'effort assumptions say SPRY performs the steps');}
