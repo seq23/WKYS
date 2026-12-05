@@ -1,0 +1,35 @@
+// The Supabase Auth emails a paying customer gets (first sign-in invite, sign-in link), and the welcome that points at them.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {NOTICE_SUBJECT,noticeText} from '../server/fulfillment.mjs';
+import {desiredAuthConfig,renderAuthEmail,compare,INVITE_SUBJECT,LINK_SECONDS} from './activation/auth-emails.mjs';
+
+const c=desiredAuthConfig();
+// Only these fields are ever written: never SMTP credentials, never sign-up or MFA settings (who can get in is unchanged).
+assert.deepEqual(Object.keys(c).sort(),['mailer_subjects_invite','mailer_subjects_magic_link','mailer_templates_invite_content','mailer_templates_magic_link_content','site_url','smtp_sender_name','uri_allow_list']);
+assert.equal(c.site_url,'https://wekeepyouspry.com');assert.equal(c.uri_allow_list,'https://wekeepyouspry.com/**');
+for(const k of ['mailer_templates_invite_content','mailer_templates_magic_link_content']){
+ const h=c[k];
+ assert.equal(h.split('{{ .ConfirmationURL }}').length,2,k+': exactly one link to the sign-in URL');
+ assert.match(h,/href="\{\{ \.ConfirmationURL \}\}"/,k+': the button carries the sign-in URL');
+ assert.doesNotMatch(h,/You've been invited|localhost|\{\{ \.SiteURL \}\}|\{\{ \.Token/i,k);
+ assert.doesNotMatch(h.replace(/We Keep You Spry|we keep you spry\./g,''),/\bSPRY\b/i,k+': the business is "We Keep You Spry", never SPRY alone');
+ assert.doesNotMatch(h,/<script|<style|background:#fff|color:#000/i,k+': inline, dark-mode safe');
+}
+for(const s of [c.mailer_subjects_invite,c.mailer_subjects_magic_link])assert.match(s,/We Keep You Spry/);
+assert.match(c.mailer_templates_magic_link_content,/expires in 1 hour/);assert.equal(LINK_SECONDS,3600);
+// compare() refuses a project whose link expiry differs from what the email claims.
+const live={...c,mailer_otp_exp:3600};assert.ok(compare(live).every(([,v])=>v==='MATCH'));
+assert.equal(compare({...live,mailer_otp_exp:86400}).find(([k])=>k==='mailer_otp_exp')[1],'DIFF');
+assert.equal(compare({...live,site_url:'http://localhost:3000'}).find(([k])=>k==='site_url')[1],'DIFF');
+assert.equal(compare(null).filter(([,v])=>v==='MATCH').length,0,'an unread config is never a match');
+const r=renderAuthEmail('invite',{email:'buyer@example.invalid',url:'https://example.invalid/verify?t=1'});
+assert.equal(r.subject,INVITE_SUBJECT);assert.match(r.html,/buyer@example\.invalid/);assert.doesNotMatch(r.html,/\{\{/);
+assert.throws(()=>renderAuthEmail('recovery',{email:'x',url:'y'}),/UNKNOWN_AUTH_EMAIL/);
+// The $1,500 welcome tells the buyer which email holds the first sign-in link: it must name the invite's real subject.
+const welcome=readFileSync(new URL('../supabase/customer-welcome-emails.sql',import.meta.url),'utf8');
+assert.ok(welcome.includes('"'+INVITE_SUBJECT+'"'),'welcome names an invite subject that does not exist');
+// The private-workspace update notice: WKYS name, the audience's own sign-in route, no 'SPRY' alone.
+for(const x of [NOTICE_SUBJECT,noticeText('/client')])assert.doesNotMatch(x.replace(/We Keep You Spry/g,''),/\bSPRY\b/,x);
+assert.match(noticeText('/partner'),/Sign in to see it: https:\/\/wekeepyouspry\.com\/partner\n/);
+console.log('auth email tests: templates, fields written, expiry claim, welcome-to-invite link ok');

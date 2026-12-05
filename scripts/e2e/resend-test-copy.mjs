@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 
 export const SIMULATOR='delivered@resend.dev';
-export const FROM='SPRY Concierge <concierge@wekeepyouspry.com>'; // production sender (scripts/activation/shared-wkys.mjs)
+export const FROM='We Keep You Spry <concierge@wekeepyouspry.com>'; // production sender (scripts/activation/shared-wkys.mjs)
 export const MARK='TEST COPY from a WKYS acceptance run. Not a real customer message; nothing to do.';
 
 // Only the simulator or the one inbox the operator named for this run; never an address taken from the run's data.

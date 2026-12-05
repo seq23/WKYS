@@ -1,3 +1,4 @@
+process.env.TZ='UTC'; // the receipt date must be Central whatever the runner's zone
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {lifecycleTick,sheetTick,qualificationTick,launchAdmin} from '../server/launch.mjs';
@@ -8,11 +9,22 @@ const job={id,contact_id:id,lease_id:id,kind:'proposal_followup_1',dedupe_key:'k
 const call=async(p,m,b)=>{if(p.endsWith('spry_lifecycle_claim'))return [job];if(p.endsWith('spry_bind_lifecycle_payload')){bound=b.p_payload;assert.equal(b.p_lease,id);return bind;}if(p.includes('spry_lifecycle_eligible?'))return paid?[]:[{}];if(p.includes('spry_campaign_templates?'))return [{enabled:true,marketing,subject:'Proposal',body:'Body'}];if(p.includes('spry_marketing_preferences?'))return [{confirmed_at:confirmed?'yes':null,unsubscribe_token:id,suppressed_at:suppressed?'yes':null}];if(p.includes('spry_contacts?'))return [{email:'example@example.invalid'}];if(p.includes('spry_launch_settings?'))return [{campaigns_enabled:true}];if(p.includes('spry_commercial_settings?'))return [{marketing_enabled:true,mailing_address:'Approved business address'}];if(p.includes('spry_automation_settings?'))return [{paused:false,email_enabled:true}];if(p.includes('spry_lifecycle_jobs?')){assert(p.includes('lease_id=eq.'+id));finished=b;return [b];}throw Error(p);};
 globalThis.fetch=async(u,o)=>{send++;assert.equal(u,'https://api.resend.com/emails');assert.equal(o.body,bound);const b=JSON.parse(o.body);assert.equal(o.headers['Idempotency-Key'],id);if(marketing){assert(b.headers['List-Unsubscribe']);assert.match(b.text,/Unsubscribe:/);}else assert(!b.headers);return Response.json({id:'provider-receipt'});};
 assert.equal((await lifecycleTick(env,call)).state,'done');assert.equal(finished.provider_id,'provider-receipt');confirmed=false;assert.equal((await lifecycleTick(env,call)).state,'skipped');confirmed=true;paid=true;assert.equal((await lifecycleTick(env,call)).state,'skipped');paid=false;suppressed=true;assert.equal((await lifecycleTick(env,call)).state,'skipped');assert.equal(send,1);suppressed=false;marketing=false;confirmed=false;assert.equal((await lifecycleTick(env,call)).state,'done');assert.equal(send,2);bind=false;assert.equal((await lifecycleTick(env,call)).state,'failed');assert.equal(send,2);bind=true;job.attempts=2;assert.equal((await lifecycleTick(env,call)).state,'failed');assert.equal(send,2);job.attempts=1;
+// Paying-customer welcomes carry receipt facts from the paid order; no readable paid order means no email at all.
 job.kind='implementation_welcome';
-assert.equal((await lifecycleTick(env,call)).state,'done');
-assert.match(JSON.parse(bound).text,/arrange kickoff/);
-assert.match(JSON.parse(bound).text,/No meeting is booked until confirmed/);
-assert.equal(send,3);
+assert.equal((await lifecycleTick(env,call)).state,'failed','welcome sent without a paid order');assert.equal(send,2);
+let order={id:'abcdef12-3456-4789-8abc-def012345678',amount:1000000,paid_at:'2026-12-04T18:00:00Z'},orderQuery='';
+const paidCall=async(p,m,b)=>{if(p.includes('spry_orders?')){orderQuery=p;return order?[order]:[];}return call(p,m,b);};
+const sent=async()=>{assert.equal((await lifecycleTick(env,paidCall)).state,'done');return JSON.parse(bound).text;};
+let text=await sent();assert.equal(send,3);
+assert.match(orderQuery,/kind=eq\.implementation/);assert.match(orderQuery,/status=eq\.paid/);assert.match(orderQuery,/contact_id=eq\./);
+assert.match(text,/\nReceipt\nAmount paid: \$10,000\nDate: December 4, 2026\nReference: WKYS-ABCDEF12\n/);
+assert.match(text,/\nYour private workspace: https:\/\/wekeepyouspry\.com\/client\nQuestions: concierge@wekeepyouspry\.com\n\nWe Keep You Spry$/);
+order={...order,amount:850000,paid_at:'2026-12-05T03:30:00Z'};text=await sent();assert.match(text,/Amount paid: \$8,500\nDate: December 4, 2026\n/,'Central date or credited amount wrong');
+job.kind='assessment_welcome';order={...order,amount:150000};text=await sent();assert.match(orderQuery,/kind=eq\.assessment/);assert.match(text,/Amount paid: \$1,500\n/);
+order={...order,amount:150050};text=await sent();assert.match(text,/Amount paid: \$1,500\.50\n/);
+order={...order,amount:150000,blueprint_test_promotion_id:'promo_x'};text=await sent();assert.match(text,/Amount paid: \$0 \(test promotion\)\n/);
+const before=send;for(const bad of [null,{...order,blueprint_test_promotion_id:null,amount:0},{...order,amount:'150000'},{...order,paid_at:null},{...order,id:'not-a-uuid'}]){order=bad;assert.equal((await lifecycleTick(env,paidCall)).state,'failed');}assert.equal(send,before,'a welcome went out with missing receipt facts');
+send=3;
 job.kind='proposal_followup_1';
 let snapshot={name:'Example',email:'example@example.invalid',company:'',goals:'Test',budget:'Exploring options',consent:true},attempt=1;
 const backup=async(p,m,b)=>{if(p.endsWith('spry_sheet_claim'))return [{event_id:id,lease_id:id,attempts:attempt}];if(p.includes('spry_contact_events?'))return [{kind:'inquiry',payload:{sheet_snapshot:snapshot}}];if(p.includes('spry_sheet_backup?')){finished=b;return [b];}throw Error(p);};
