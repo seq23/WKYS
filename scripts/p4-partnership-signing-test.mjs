@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {hash} from '../server/commercial.mjs';
+import {partnershipSigningEnabled,partnershipCheckoutEnabled,partnershipSigning,partnershipAgreementHTML} from '../server/p4-partnership-signing.mjs';
+import {implementationPrice} from '../server/implementation-signing.mjs';
+const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+const user={id:id(1),email:'buyer@example.invalid',email_confirmed_at:'2026-01-01'}, qhash='a'.repeat(64), scope=Object.fromEntries(['deliverables','dependencies','milestones','acceptance','exclusions','handover'].map(k=>[k,`Synthetic requirements for ${k} <example>.`]));
+const quote={id:id(2),user_id:user.id,email:user.email,offer:'partnership',purchase_role:'authorized_signer',p4_quote_state:'agreement_requested',p4_quote_hash:qhash,revision:2,p4_quote:{amount_cents:3000000,forecast_cost_cents:900000,scope,valid_until:new Date(Date.now()+86400000*2).toISOString().slice(0,10)}};
+const t=async(kind,n)=>{const body=`Synthetic counsel-approved terms for ${kind} with no actual legal effect.`;return {id:id(n),kind,body,version:1,body_hash:await hash(body),counsel_reference:'Synthetic fixture only'};};
+const m=await t('customer-msa',3),s=await t('private-engagement-sow',4),contact={id:id(5),email:user.email,client_id:null};
+const o={id:id(6),contact_id:contact.id,p4_partnership_request_id:quote.id,kind:'implementation',status:'pending',amount:3000000,proposal_revision:2};
+const a={id:id(7),template_id:s.id,contact_id:contact.id,actor:user.id,signer_name:'Buyer <example>',signer_email:user.email,proposal_snapshot:JSON.stringify({request_id:quote.id,quote_hash:qhash,company:'Synthetic Co',amount_cents:o.amount,currency:'USD',scope,msa_id:m.id,msa_version:m.version,msa_hash:m.body_hash,msa_body:m.body})};
+const env={SPRY_COMMERCIAL_ENABLED:'true',SPRY_CORPORATE_REQUESTS_ENABLED:'true',SPRY_P4_PARTNERSHIP_INTAKE_ENABLED:'true',SPRY_P4_PARTNERSHIP_QUOTE_ENABLED:'true',SPRY_P4_PARTNERSHIP_SIGNING_ENABLED:'true',SIGNWELL_WKYS_ENABLED:'true',SIGNWELL_WKYS_TEST_MODE:'false',SIGNWELL_WKYS_IMPLEMENTATION_APPROVED:'true',SIGNWELL_WKYS_API_KEY:'fixture-not-real-secret',SIGNWELL_WKYS_DAILY_DOCUMENT_LIMIT:'2',SPRY_SIGNATURE_ARCHIVE_BUCKET:'synthetic',SPRY_SUPABASE_URL:'https://example.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fixture'};
+let order=null,row=null,doc=null,authorizations=0,creates=0,providerFails=false,checkoutGate=false,signatureReady=true;
+const db=async(path,method,body)=>{const u=new URL(path,'https://db.invalid');switch(u.pathname.split('/').pop()){
+ case 'spry_corporate_requests':return u.searchParams.get('user_id')==='eq.'+user.id&&u.searchParams.get('email')==='eq.'+user.email?[quote]:[];
+ case 'spry_orders':return order?[order]:[];
+ case 'spry_commercial_settings':return [{checkout_terms_required:true,p4_partnership_checkout_enabled:checkoutGate}];
+ case 'spry_p4_partnership_signature_ready':assert.equal(body.p_order,o.id);return signatureReady;
+ case 'spry_agreement_templates':return [u.searchParams.get('kind')==='eq.customer-msa'?m:s];
+ case 'spry_p4_authorize_partnership_order':assert.equal(body.p_hash,qhash);assert.equal(body.p_msa,m.id);assert.equal(body.p_sow,s.id);authorizations++;order=o;return o.id;
+ case 'spry_contacts':return [contact];
+ case 'spry_agreement_acceptances':return [a];
+ case 'spry_external_signatures':if(method==='PATCH'){row={...row,...body};return [row];}return row?[row]:[];
+ case 'spry_p4_reserve_partnership_signature':if(row)return {...row,claimed:false};row={id:id(8),kind:'implementation',order_id:o.id,contact_id:contact.id,acceptance_id:a.id,signer_email:user.email,source_sha256:body.p_hash,state:'creating'};return {...row,claimed:true};
+ case 'spry_claim_signature_verification':return true;
+ default:throw Error('unexpected RPC '+path);}};
+const b={id:quote.id,hash:qhash};const request=(method,data={})=>partnershipSigning(env,db,user,method,{...b,...data});
+assert.equal(partnershipSigningEnabled({}),false);assert.equal(partnershipSigningEnabled(env),true);
+await assert.rejects(partnershipSigning({},db,user,'GET',b));await assert.rejects(partnershipSigning(env,db,{...user,id:id(99)},'GET',b));await assert.rejects(partnershipSigning(env,db,user,'GET',{...b,hash:'b'.repeat(64)}));
+const ready=await request('GET');assert.equal(ready.state,'ready');assert.equal(ready.amount_cents,3000000);assert.equal(ready.forecast_cost_cents,undefined);assert.equal(ready.checkout_enabled,false);
+const authorization={action:'authorize',reviewed:true,authority:true,msa_id:m.id,sow_id:s.id,signer:a.signer_name};await assert.rejects(request('POST',{...authorization,authority:false}));await assert.rejects(request('POST',{...authorization,msa_id:id(99)}));assert.equal(authorizations,0);
+assert.equal((await request('POST',authorization)).order_id,o.id);assert.equal(authorizations,1);assert.equal((await request('GET')).state,'authorized');
+const html=partnershipAgreementHTML(o,a,s);assert.match(html,/30000\.00/);assert.match(html,/&lt;example&gt;/);assert.ok(!html.includes('forecast_cost'));assert.throws(()=>implementationPrice(o));
+const original=globalThis.fetch,pdf=new Uint8Array([...new TextEncoder().encode('%PDF-1.7\n'),...new Uint8Array(120)]);
+globalThis.fetch=async(url,opts)=>{if(url.endsWith('/documents')&&opts.method==='POST'){creates++;if(providerFails)return new Response('{}',{status:503});const body=JSON.parse(opts.body);assert.equal(body.test_mode,false);assert.equal(body.recipients[0].email,user.email);assert.match(atob(body.files[0].file_base64),/30000\.00/);doc={id:id(9),test_mode:false,status:'sent',metadata:body.metadata,recipients:[{email:user.email,status:'pending',embedded_signing_url:'https://www.signwell.com/docs/synthetic/'}]};return Response.json(doc);}if(url.includes('/completed_pdf')||url.includes('/storage/v1/object/authenticated/'))return new Response(pdf);if(url.includes('/storage/v1/object/'))return new Response('{}');if(url.endsWith('/documents/'+id(9)))return Response.json(doc);throw Error('Unexpected provider call');};
+try{
+ const start={action:'start',order_id:o.id};assert.equal((await request('POST',start)).state,'sent');assert.equal((await request('POST',start)).state,'sent');assert.equal(creates,1);
+ await assert.rejects(request('POST',{action:'checkout',order_id:o.id}));doc.status='completed';doc.recipients[0].status='signed';doc.metadata.wkys_order=id(99);await assert.rejects(request('POST',{action:'verify',order_id:o.id}),/evidence mismatch/);doc.metadata.wkys_order=o.id;
+ assert.equal((await request('POST',{action:'verify',order_id:o.id})).state,'completed');const archive=await request('POST',{action:'archive',order_id:o.id});assert.equal(archive.headers.get('Cache-Control'),'private, no-store');assert.deepEqual(new Uint8Array(await archive.arrayBuffer()),pdf);
+ assert.equal((await request('GET')).checkout_enabled,false);assert.equal((await request('GET')).order_id,o.id);
+ const enabled={...env,SPRY_P4_PARTNERSHIP_CHECKOUT_ENABLED:'true',SPRY_FUNNEL_ENABLED:'true',SPRY_CHECKOUT_ENABLED:'true',SPRY_AUTOMATION_ENABLED:'true',SPRY_STRIPE_SECRET:'sk_live_fixture',SPRY_STRIPE_WEBHOOK_SECRET:'whsec_fixture'};
+ const pay={...b,action:'checkout',order_id:o.id};assert.equal(partnershipCheckoutEnabled(enabled),true);
+ await assert.rejects(partnershipSigning(enabled,db,user,'POST',pay));checkoutGate=true;
+ assert.equal((await partnershipSigning(enabled,db,user,'GET',b)).checkout_enabled,true);
+ signatureReady=false;await assert.rejects(partnershipSigning(enabled,db,user,'POST',pay));signatureReady=true;
+ const internal=await partnershipSigning(enabled,db,user,'POST',pay);assert.deepEqual(internal,{order:o,contact});
+ await assert.rejects(partnershipSigning({...enabled,SPRY_STRIPE_SECRET:'sk_test_fixture'},db,user,'POST',pay));
+ await assert.rejects(partnershipSigning(enabled,db,user,'POST',{...pay,order_id:id(99)}));
+ order={...o,status:'paid',stripe_session:'cs_live_synthetic'};contact.client_id=id(11);assert.equal((await partnershipSigning(enabled,db,user,'GET',b)).paid,true);await assert.rejects(partnershipSigning(enabled,db,user,'POST',pay));order=o;contact.client_id=null;
+
+ row=null;providerFails=true;await assert.rejects(request('POST',start));assert.equal(row.state,'needs_review');assert.equal((await request('POST',start)).state,'needs_review');assert.equal(creates,2);
+}finally{globalThis.fetch=original;}
+const sql=readFileSync('supabase/p4-partnership-signing.sql','utf8');for(const marker of ['Partnership checkout remains closed','Current counsel-reviewed templates required','Preserve exact Partnership acceptance','pg_advisory_xact_lock(73945161)','revoke all on function','p4_partnership_request_id uuid unique'])assert.ok(sql.includes(marker));
+console.log('Custom Partnership exact agreement, owner authorization, shared signature reservation, duplicate suppression, provider evidence, PDF archive and closed checkout fixtures PASS. No actual provider requests or SQL execution.');

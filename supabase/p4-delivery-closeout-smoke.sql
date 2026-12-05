@@ -1,0 +1,37 @@
+-- Disposable rollback-only fixture. No actual provider requests.
+begin;
+update public.spry_commercial_settings set fulfillment_access_enabled=true where id;
+do $$ declare c uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); buyer uuid:=gen_random_uuid(); partner uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); msg uuid:=gen_random_uuid(); n public.spry_wl_notifications; lease_id uuid:=gen_random_uuid(); r jsonb; begin
+ if has_function_privilege('authenticated','public.spry_p4_notice_recipient(uuid,uuid)','EXECUTE') or has_function_privilege('anon','public.spry_wl_action(text,jsonb)','EXECUTE') or has_function_privilege('authenticated','spry_private.wl_action_before_delivery_closeout(text,jsonb)','EXECUTE') then raise exception 'Private delivery bypass'; end if;
+ insert into auth.users(id,email,email_confirmed_at) values(buyer,buyer||'@example.invalid',now()),(partner,partner||'@example.invalid',now()),(outsider,outsider||'@example.invalid',now());
+ insert into public.spry_clients(id,name,service_tier) values(c,'Synthetic client','implementation');
+ insert into public.spry_memberships(client_id,user_id) values(c,buyer);
+ insert into public.spry_wl_agencies(id,name) values(a,'Synthetic agency');
+ insert into public.spry_wl_members(agency_id,user_id,role) values(a,partner,'admin');
+ insert into public.spry_wl_projects(id,client_id,agency_id,alias,brief,wholesale_cents,due) values(p,c,a,'Masked scope','Build synthetic routing workflow.',100,current_date);
+ update public.spry_commercial_settings set p4_delivery_closeout_enabled=true where id;
+ update public.spry_wl_projects set state='offered' where id=p;
+ select * into n from public.spry_wl_notifications where category='p4_partner_offer' and target=p;
+ if n.id is null or (select count(*) from public.spry_wl_notifications where category='p4_partner_offer' and target=p)<>1 then raise exception 'Expected one partner-specific offer';end if;
+ update public.spry_wl_notifications set state='running',attempts=1,lease=lease_id,next_at=now()+interval '5 minutes' where id=n.id;
+ r:=public.spry_p4_notice_recipient(n.id,lease_id);
+ if r->>'email' is distinct from partner||'@example.invalid' or r->>'audience' is distinct from 'partner' then raise exception 'Wrong offer recipient';end if;
+ if public.spry_p4_notice_recipient(n.id,gen_random_uuid()) is not null then raise exception 'Wrong lease resolved recipient';end if;
+ update public.spry_wl_members set active=false where agency_id=a and user_id=partner;
+ if public.spry_p4_notice_recipient(n.id,lease_id) is not null then raise exception 'Revoked member received notice';end if;
+ update public.spry_wl_members set active=true where agency_id=a and user_id=partner;
+ update public.spry_wl_projects set state='accepted' where id=p;
+ insert into public.spry_wl_items(id,project_id,kind,title,body,actor,p4_relay_direction) values(msg,p,'message','Q&A','Synthetic private original',partner,'agency_to_customer');
+ if exists(select 1 from public.spry_wl_notifications where target=msg and category='p4_relay_release') then raise exception 'Unapproved relay notified recipient';end if;
+ update public.spry_wl_items set state='approved',p4_relay_text='Approved question',p4_relay_reviewed_at=now(),p4_relay_reviewed_by=outsider where id=msg;
+ select * into n from public.spry_wl_notifications where category='p4_relay_release' and target=msg;
+ if n.id is null then raise exception 'Approved relay missing notice';end if;
+ update public.spry_wl_notifications set state='running',attempts=1,lease=lease_id,next_at=now()+interval '5 minutes' where id=n.id;
+ r:=public.spry_p4_notice_recipient(n.id,lease_id);
+ if r->>'email' is distinct from buyer||'@example.invalid' or r->>'audience' is distinct from 'customer' then raise exception 'Wrong relay recipient';end if;
+ perform set_config('request.jwt.claim.sub',outsider::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',outsider,'role','authenticated')::text,true);
+ begin perform public.spry_wl_action('handover_close',jsonb_build_object('project_id',p,'evidence_reference','Synthetic handover receipt'));raise exception using errcode='Z0001',message='Unauthorized closure';exception when insufficient_privilege then null;end;
+ update public.spry_wl_projects set state='revoked' where id=p;
+ if public.spry_p4_notice_recipient(n.id,lease_id) is not null then raise exception 'Revoked project received notice';end if;
+end $$;
+rollback;

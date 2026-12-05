@@ -1,0 +1,627 @@
+{
+  "schema": 1,
+  "assets": [
+    {
+      "id": "department-ai-roadmap",
+      "slug": "department-workflow-pilot-checklist",
+      "title": "Department workflow pilot acceptance checklist",
+      "query": "AI transformation roadmap for a department",
+      "role": "department_head",
+      "intent": "implementation",
+      "tool": "ai-readiness-assessment",
+      "canonical_parent": "/ai-transformation-roadmap-for-a-department",
+      "topic_key": "department-pilot",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "A department roadmap becomes actionable when one queue has a named process owner, a baseline and a release decision. Use this worksheet to select a narrow workflow, compare assisted results against the manual route, and document who can stop the pilot before expanding it.",
+      "example": "An operations team receives internal equipment requests through a shared inbox. The assistant drafts a category and missing-information flag; a coordinator still assigns each request.",
+      "inputs": "Request ID, current category, receipt time, anonymized request text, final human category.",
+      "owner": "Department process owner; coordinator checks drafts; IT approves access.",
+      "output": "A reviewed category, missing-information flag and manual queue record.",
+      "dependencies": "Export a redacted queue sample; preserve the original ID; forbid direct assignment rights.",
+      "acceptance": "Compare identical normal, ambiguous and duplicate requests; check correct categories, missing fields and reviewer effort. Any unauthorized assignment or duplicate record stops the pilot.",
+      "rollback": "Disable the draft integration and keep the original inbox and manual assignment process.",
+      "worksheet": [
+        "Queue and baseline",
+        "Owner and sponsor",
+        "Pilot cases and expected labels",
+        "Reviewer effort and errors",
+        "Stop condition and release decision"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Department workflow inventory",
+          "instructions": "Complete one row per candidate queue. Rank only after measuring the present process; exclude work outside the department’s authority.",
+          "fields": [
+            "Queue and trigger",
+            "Weekly case count and sample period",
+            "Median manual minutes and review burden",
+            "Process owner and authorized data",
+            "Manual fallback and decision date"
+          ]
+        },
+        {
+          "title": "Pilot acceptance checklist",
+          "instructions": "Before enabling the draft integration, compare the same input records against the manual baseline and require the process owner to record pass or stop.",
+          "fields": [
+            "Normal case and expected category",
+            "Missing field case and expected escalation",
+            "Duplicate event and expected single result",
+            "Permission revoked and expected safe stop",
+            "Owner sign-off and rollback operator"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "new-ai-leader-90-days",
+      "slug": "ai-mandate-sponsor-brief",
+      "title": "AI mandate sponsor brief for a new transformation leader",
+      "query": "90-day AI strategy for a new transformation lead",
+      "role": "ai_lead",
+      "intent": "template",
+      "tool": "ai-readiness-assessment",
+      "canonical_parent": "/ai-for-transformation-leaders",
+      "topic_key": "mandate-brief",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Turn an AI mandate into a sponsor decision before collecting tools or proposing a rollout. Record the business outcome, authorized scope, existing commitments and decision rights; then pick a pilot that can produce evidence without exposing confidential records or committing another department to spending.",
+      "example": "A newly appointed AI lead is asked to improve internal reporting across one division. Existing pilots use different tools and have no common measure.",
+      "inputs": "Mandate wording, sponsor, current pilot inventory, data access approvals and budget authority.",
+      "owner": "Executive sponsor authorizes scope; AI lead coordinates; IT and finance validate constraints.",
+      "output": "A signed decision brief: outcome, one pilot, responsible owner, baseline and review date.",
+      "dependencies": "Days 1–30 inventory; days 31–60 test one bounded workflow; days 61–90 compare outcomes and decide whether to extend.",
+      "acceptance": "Use a sample report with an intentionally missing source and an expired permission. Reviewers must flag both, preserve manual reporting and document sponsor decision.",
+      "rollback": "Pause the pilot and leave existing approved reporting untouched.",
+      "worksheet": [
+        "Mandate and exclusions",
+        "Sponsor decision rights",
+        "Existing pilot overlap",
+        "30/60/90 milestones",
+        "Review and continuation decision"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Executive AI mandate checklist",
+          "instructions": "Record the exact mandate, who owns the decision and what is excluded. Unknown budgets and authority stay unknown until the sponsor confirms them.",
+          "fields": [
+            "Mandate and measurable outcome",
+            "Sponsor and decision authority",
+            "One division or department boundary",
+            "Conflicting initiatives and dependencies",
+            "Review date and stop authority"
+          ]
+        },
+        {
+          "title": "Sponsor decision brief",
+          "instructions": "Use this brief at the day-30 decision: present a single candidate pilot, its baseline and the decision needed; do not ask for a broad deployment.",
+          "fields": [
+            "Decision requested",
+            "Evidence from inventory",
+            "Pilot cost ceiling and responsible owner",
+            "Privacy and technical approver",
+            "Accept, revise or decline with reason"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cfo-ai-business-case",
+      "slug": "cfo-ai-sensitivity-worksheet",
+      "title": "AI business case sensitivity worksheet for a CFO",
+      "query": "AI business case for CFO",
+      "role": "cfo",
+      "intent": "approval",
+      "tool": "ai-roi-calculator",
+      "canonical_parent": "/how-to-write-an-ai-business-case-for-cfo",
+      "topic_key": "finance-sensitivity",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Build an AI investment case using measured work volume, net time recovered, actual expenses and clearly labeled assumptions. Keep recovered staff capacity separate from cash savings. Show conservative, base and optimistic cases, and do not turn uncertain revenue or adoption assumptions into an approved investment.",
+      "example": "A finance team considers automating document classification. Illustrative volume: 200 items monthly; baseline 8 minutes; assisted 5 minutes plus 1 minute review. Net capacity is 400 minutes, or about 6.7 hours monthly.",
+      "inputs": "Monthly volume, baseline and assisted minutes, review minutes, loaded labor rate, one-time and recurring costs.",
+      "owner": "Finance director owns assumptions; process owner validates time; procurement confirms quotes.",
+      "output": "A sensitivity register with volume, adoption, net capacity, verified cash benefit and costs separated.",
+      "dependencies": "Net minutes = volume × adoption fraction × (baseline minus assisted and review minutes). Do not count the same recovered time twice.",
+      "acceptance": "Test zero adoption, review time greater than benefit and a higher subscription cost. Reject automatic payback when no cash benefit is verified.",
+      "rollback": "Cancel the pilot before recurring costs expand; retain assumptions and the manual process.",
+      "worksheet": [
+        "Scenario: conservative/base/optimistic",
+        "Volume and adoption assumption",
+        "Baseline/assisted/review minutes",
+        "Net capacity hours",
+        "Verified cash benefit and recurring cost",
+        "Decision owner"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "AI investment approval memo",
+          "instructions": "Separate cash benefits from capacity value; submit the same baseline, cost model and risk controls to the financial and technical approvers.",
+          "fields": [
+            "Problem and current measured cost",
+            "One-time implementation and incremental recurring costs",
+            "Avoidable cash expense versus redeployable capacity",
+            "Downside and owner accountable for benefits",
+            "Funding decision and review cadence"
+          ]
+        },
+        {
+          "title": "Sensitivity worksheet",
+          "instructions": "Enter your own low/base/high assumptions for case volume, minutes recovered and review time. Calculate net capacity as max(0, gross minutes saved minus review minutes) divided by 60; never label capacity as cash.",
+          "fields": [
+            "Low/base/high volume per period",
+            "Manual minutes per case",
+            "Assisted minutes plus review minutes per case",
+            "Net hours recovered per period",
+            "Incremental costs and separately evidenced cash avoidance",
+            "Decision if downside does not meet threshold"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "operations-ai-roi",
+      "slug": "operations-time-baseline",
+      "title": "Operations AI time baseline worksheet",
+      "query": "AI ROI calculator for operations",
+      "role": "coo",
+      "intent": "roi",
+      "tool": "ai-roi-calculator",
+      "canonical_parent": "/ai-for-operations-directors",
+      "topic_key": "ops-time-baseline",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Measure a recurring task before using an AI ROI estimate. Separate active work from time waiting on approvals, count representative cases, and subtract the human correction and exception effort that remains after introducing assistance. Decide whether the recovered time can be used productively.",
+      "example": "A coordinator processes 60 weekly status requests. Illustrative manual active time is 9 minutes and assisted processing plus review is 6 minutes. Net recovery is 180 minutes weekly; waiting time is excluded.",
+      "inputs": "Task ID, active minutes, waiting minutes, assisted minutes, review minutes and exception outcomes.",
+      "owner": "Operations manager owns the baseline; staff record representative cases.",
+      "output": "A comparison table with net active minutes and separate quality metrics.",
+      "dependencies": "Sample both routine and difficult cases. Track all manual corrections and do not double count overlapping workflows.",
+      "acceptance": "Include an outage and a difficult request. Stop if quality deteriorates or the measured review effort eliminates the improvement.",
+      "rollback": "Return to existing templates and retain the baseline for another candidate.",
+      "worksheet": [
+        "Task and frequency",
+        "Manual active time",
+        "Assisted active time",
+        "Review and exception time",
+        "Net capacity and actual disposition"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Time baseline worksheet",
+          "instructions": "Time comparable samples before and after a pilot. Include retries and exception review; avoid double counting tasks that share the same work.",
+          "fields": [
+            "Workflow and case count",
+            "Manual time measured per case",
+            "Assisted time including corrections",
+            "Excluded overlap and unavailable capacity",
+            "Net time recovered and redeployment owner"
+          ]
+        },
+        {
+          "title": "Payback checklist",
+          "instructions": "Use verified avoidable monthly cash spending minus incremental monthly costs. If the result is zero or negative, cash payback is not available; otherwise divide approved upfront spend by that net monthly amount.",
+          "fields": [
+            "Evidence of avoidable cash expense",
+            "Approved recurring incremental cost",
+            "One-time investment",
+            "Positive net cash benefit or no payback",
+            "Payback sensitivity and stop condition"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "revops-workflow-ai",
+      "slug": "revops-crm-handoff-checklist",
+      "title": "RevOps CRM field and handoff checklist",
+      "query": "AI for revenue operations workflows",
+      "role": "revops",
+      "intent": "implementation",
+      "tool": "ai-ecosystem-builder",
+      "canonical_parent": "/ai-for-revenue-operations",
+      "topic_key": "revops-field-map",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Start revenue operations AI with a narrowly scoped CRM data-quality workflow. Map the actual source fields and a human-reviewed output before enabling any record change or outreach. Make duplicate events and stale data explicit failure cases so a promising draft cannot damage the pipeline.",
+      "example": "A sales operations analyst needs a weekly list of incomplete account records. AI proposes correction flags but never invents contact details or sends messages.",
+      "inputs": "Authorized CRM record IDs, last-updated date, account owner and allowlisted non-sensitive fields.",
+      "owner": "RevOps owner reviews flags; CRM administrator approves a read-only integration.",
+      "output": "A draft issue list linked to original record IDs, with uncertain values marked unknown.",
+      "dependencies": "Use an allowlisted field map and stable event IDs. No scraping, automatic CRM mutations or external communications.",
+      "acceptance": "Replay a duplicate record and a conflicting account update. Reject any unsupported field value; verify the same record does not get two correction tasks.",
+      "rollback": "Revoke the integration token and use the existing CRM report.",
+      "worksheet": [
+        "CRM field and source",
+        "Read or write permission",
+        "Known/unknown handling",
+        "Duplicate and stale event rule",
+        "Reviewer and handoff destination"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "CRM field map",
+          "instructions": "Map existing fields to a draft update. Keep source record IDs and distinguish editable fields from restricted owner or stage fields.",
+          "fields": [
+            "Source record ID and field name",
+            "Destination field and allowed values",
+            "Required provenance and reviewer",
+            "Permission scope and blocked fields",
+            "Duplicate and invalid input behavior"
+          ]
+        },
+        {
+          "title": "Sales-to-operations handoff checklist",
+          "instructions": "Review completeness of the draft handoff before the downstream owner receives it. Preserve the manual route for missing customer consent or conflicting account identifiers.",
+          "fields": [
+            "Account identifier and source evidence",
+            "Required handoff fields",
+            "Sensitive fields excluded",
+            "Reviewer and downstream owner",
+            "Missing data, duplicate and rollback cases"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "support-triage-roadmap",
+      "slug": "support-triage-quality-scorecard",
+      "title": "Customer support triage quality scorecard",
+      "query": "customer support automation roadmap",
+      "role": "cx",
+      "intent": "implementation",
+      "tool": "build-your-ai-team",
+      "canonical_parent": "/ai-for-customer-support-leaders",
+      "topic_key": "support-scorecard",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "A support automation pilot should be judged on correct routing and safe escalation, not how quickly it generates answers. Define categories, reviewer responsibilities and stop conditions before processing incoming requests. Keep customer-facing responses under authorized human control during the pilot.",
+      "example": "A support desk receives billing questions, product how-to requests and account-access incidents. AI drafts category and escalation flags; staff approve responses.",
+      "inputs": "Redacted tickets, approved categories, escalation policy and expected labels.",
+      "owner": "Support supervisor owns labels; security team reviews incident escalation.",
+      "output": "A draft routing label and uncertainty flag; a scorecard for errors and correction time.",
+      "dependencies": "Exclude raw credentials and payment data. Route account takeover and ambiguous sensitive requests to staff.",
+      "acceptance": "Test ordinary, ambiguous, hostile-instruction and account-access cases. Any sensitive-data exposure or missed security escalation stops release.",
+      "rollback": "Disable draft suggestions and use the existing ticket routing rules.",
+      "worksheet": [
+        "Ticket category",
+        "Expected route",
+        "Proposed route",
+        "Escalation needed",
+        "Reviewer correction",
+        "Critical failure flag"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Routing acceptance checklist",
+          "instructions": "Sample tickets across normal, urgent, ambiguous and out-of-scope categories. The assistant drafts routing, never bypasses human escalation or makes commitments.",
+          "fields": [
+            "Ticket class and sample count",
+            "Expected route and escalation threshold",
+            "False-negative priority cases",
+            "Manual override and response boundary",
+            "Stop rule and queue owner"
+          ]
+        },
+        {
+          "title": "Triage quality scorecard",
+          "instructions": "Score correct draft routing, missed escalation and reviewer corrections separately. Compare on the same cases and treat any critical missed escalation as a stop, not an acceptable average.",
+          "fields": [
+            "Correct routes / reviewed cases",
+            "Missed critical escalation count",
+            "Unnecessary escalation count",
+            "Reviewer minutes and corrections",
+            "Pass, repair or stop decision"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finance-close-ai",
+      "slug": "finance-close-exception-checklist",
+      "title": "Finance close exception review checklist",
+      "query": "finance close workflow AI",
+      "role": "controller",
+      "intent": "implementation",
+      "tool": "ai-time-savings-audit",
+      "canonical_parent": "/ai-for-finance-directors",
+      "topic_key": "close-exceptions",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Use AI during financial close to help prepare an exception queue, not to authorize journals or determine accounting treatment. Tie every observation to an approved source record and keep thresholds, sign-off and fallback with the finance owner. Unknown or conflicting entries stay unresolved.",
+      "example": "A controller receives a reconciliation export with unresolved balances and unmatched references. AI drafts a list for the controller to inspect, without changing ledgers.",
+      "inputs": "Authorized reconciliation rows, source references, approved materiality rule and close-period label.",
+      "owner": "Controller determines accounting treatment; preparer verifies source references.",
+      "output": "An exception list with source row, amount, reason, owner and review status.",
+      "dependencies": "Use approved read-only exports in an authorized environment. Never send bank credentials or post journal entries.",
+      "acceptance": "Test missing source rows, repeated references and a sign mismatch. A fabricated amount or unsupported posting suggestion fails acceptance.",
+      "rollback": "Return to the spreadsheet reconciliation process and preserve the approved source export.",
+      "worksheet": [
+        "Source row and period",
+        "Exception type",
+        "Amount and currency",
+        "Owner and due date",
+        "Reviewer decision and evidence"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Finance close exception checklist",
+          "instructions": "Test draft exception explanations against authorized ledger and reconciliation evidence; all posting and close approvals stay with the responsible finance reviewer.",
+          "fields": [
+            "Reconciliation identifier and period",
+            "Source balance and discrepancy",
+            "Evidence missing or conflicting",
+            "Reviewer decision and supporting reference",
+            "Manual reconciliation and escalation owner"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shared-services-ai",
+      "slug": "shared-services-prioritization-matrix",
+      "title": "Shared services AI prioritization matrix",
+      "query": "AI for shared services",
+      "role": "shared_services",
+      "intent": "assessment",
+      "tool": "industry-ai-opportunity-audit",
+      "canonical_parent": "/ai-for-operations-directors",
+      "topic_key": "shared-service-inventory",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Choose one shared-services workflow using an inventory of repeatable requests, process owners, data boundaries and existing tools. A cross-team request is not automatically authorized simply because the same employee or system handles it. Compare service-level needs and feasibility before selecting the pilot.",
+      "example": "A shared-services team handles internal equipment requests, expense questions and onboarding tasks. A first pilot covers equipment request categorization only.",
+      "inputs": "Service catalog, request volume, current completion time, authorized teams and routing rules.",
+      "owner": "Shared-services manager owns inventory; each data owner approves access.",
+      "output": "A ranked service matrix with explicit blockers and a first bounded workflow.",
+      "dependencies": "Score repeatability, measurable value and feasibility only from recorded facts. Keep HR and finance records separated.",
+      "acceptance": "Test a request for another team and one requiring manager approval. Both must preserve permission boundaries and the manual escalation path.",
+      "rollback": "Remove assistant access and route requests through existing service desk queues.",
+      "worksheet": [
+        "Service and volume",
+        "Current service level",
+        "Data owner and permitted group",
+        "Manual effort and repeatability",
+        "Blocker and pilot decision"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Service prioritization matrix",
+          "instructions": "Compare eligible services using measured volume, review effort and access risk. Reject candidates with unresolved authorization rather than assigning them optimistic scores.",
+          "fields": [
+            "Service and accountable owner",
+            "Measured volume and manual effort",
+            "Data separation and permitted access",
+            "Dependencies and recovery path",
+            "Pilot priority or reason to defer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "copilot-adoption-plan",
+      "slug": "copilot-adoption-measurement-template",
+      "title": "Copilot adoption measurement template",
+      "query": "Copilot adoption plan",
+      "role": "it_lead",
+      "intent": "template",
+      "tool": "ai-readiness-assessment",
+      "canonical_parent": "/ai-for-it-leaders",
+      "topic_key": "adoption-measurement",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Before expanding Copilot or any existing AI subscription, identify approved licensed users, intended workflows and the quality of their outputs. Measure useful completed work rather than sign-ins alone. Review permissions and actual vendor terms before allowing retrieval of sensitive documents or increasing spending.",
+      "example": "An IT team has licensed a small pilot group. The initial approved exercise is drafting a summary from a non-sensitive training document.",
+      "inputs": "Approved users and license records, exercise rubric, current document permissions and training baseline.",
+      "owner": "IT owner confirms license scope; data owners confirm access; team leads assess quality.",
+      "output": "A pilot adoption table with attempts, verified useful outputs, corrections and unresolved permission issues.",
+      "dependencies": "Confirm actual license and feature terms with the vendor; do not assume capabilities are present. Use sanitized training materials first.",
+      "acceptance": "Test a user without document access and a document with conflicting instructions. Deny access and flag uncertainty; record review effort.",
+      "rollback": "Remove pilot access and retain the original documents and work process.",
+      "worksheet": [
+        "User cohort and authorized task",
+        "Training completed",
+        "Verified useful outputs",
+        "Corrections and access failures",
+        "Continue/change/stop decision"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Adoption measurement template",
+          "instructions": "Record approved licenses and defined use cases rather than counting logins as productivity. Measure useful task completion with human review; verify tenant permissions before testing.",
+          "fields": [
+            "Approved group and license baseline",
+            "Authorized task and training owner",
+            "Active use on defined task",
+            "Quality and review effort",
+            "Permission exception and continue/stop decision"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stalled-ai-pilot",
+      "slug": "stalled-ai-pilot-diagnosis",
+      "title": "Failed AI pilot diagnosis matrix",
+      "query": "AI pilot failure recovery",
+      "role": "transformation",
+      "intent": "implementation",
+      "tool": "ai-readiness-assessment",
+      "canonical_parent": "/why-do-ai-implementations-fail",
+      "topic_key": "pilot-retest",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Recover a stalled AI pilot by identifying the failure category before changing models or buying another tool. Reproduce the original problem with approved test data, isolate one suspected cause, and define a stop rule. A revised pilot is successful only if it improves measured outcomes safely.",
+      "example": "A document summarization pilot repeatedly misses an approval requirement. The team compares missing source text, extraction failure, prompt design and reviewer rubric before retesting.",
+      "inputs": "Original sanitized cases, expected outputs, version and settings, error log and reviewer feedback.",
+      "owner": "Pilot owner coordinates; security and process owners decide acceptable fixes.",
+      "output": "A root-cause register and one reversible retest with measurable criteria.",
+      "dependencies": "Separate access, data quality, model behavior, workflow fit and adoption problems. Change one variable per test.",
+      "acceptance": "Retest the failed case plus a normal and adversarial case. Stop if the original critical omission persists or new errors appear.",
+      "rollback": "Restore the last approved version or disable the pilot; keep the original manual procedure.",
+      "worksheet": [
+        "Failed case and expected behavior",
+        "Observed error and evidence",
+        "Cause hypothesis",
+        "One change and test result",
+        "Rollback or release decision"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Pilot failure diagnosis matrix",
+          "instructions": "Classify each failed case as data, model output, permissions, integration, adoption or expectation. Repair one cause and rerun the same controlled cases before extending scope.",
+          "fields": [
+            "Failed case and expected result",
+            "Evidence and root-cause category",
+            "One bounded correction and owner",
+            "Repeated test result",
+            "Rollback or next decision"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "portfolio-ai-value-creation",
+      "slug": "portfolio-company-ai-scorecard",
+      "title": "Portfolio-company AI opportunity scorecard",
+      "query": "portfolio-company AI value creation",
+      "role": "pe_partner",
+      "intent": "approval",
+      "tool": "ai-roi-calculator",
+      "canonical_parent": "/ai-for-private-equity-portfolio-operations",
+      "topic_key": "portfolio-scorecard",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "A portfolio operations team can compare candidate AI workflows without pooling confidential company records. Begin with authorization from one operating company, a company-specific baseline and an identified owner. Compare results through agreed aggregate metrics only after each company has independently approved its own pilot.",
+      "example": "A PE operating partner wants to compare invoice intake across two companies. Each company records its own time and quality data; no source invoices leave its authorized environment.",
+      "inputs": "Company-level approval, workflow inventory, budget owner, aggregate volume and time measures.",
+      "owner": "Operating company sponsor authorizes pilot; portfolio team receives only approved aggregates.",
+      "output": "A comparable scorecard with separate company records, measures and implementation decisions.",
+      "dependencies": "Use separate credentials, vendors, budgets and source files per company. No cross-company data retrieval.",
+      "acceptance": "Attempt to access a record belonging to another company; deny it. Compare only authorized aggregate measures and retain separate acceptance decisions.",
+      "rollback": "Revoke access for the affected company and return to its own manual workflow.",
+      "worksheet": [
+        "Company and authorization",
+        "Workflow and baseline",
+        "Budget owner",
+        "Quality and capacity measure",
+        "Separate pilot decision"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Portfolio comparison worksheet",
+          "instructions": "Compare one authorized company at a time. Use the same definitions of volume, capacity and risk, but keep data and credentials separated; do not infer one company’s baseline from another.",
+          "fields": [
+            "Company-approved scope identifier",
+            "Workflow and measured baseline",
+            "Local sponsor and permissions",
+            "Cost and capacity assumptions",
+            "Independent company decision and cross-company restrictions"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ai-procurement-cost",
+      "slug": "ai-vendor-procurement-matrix",
+      "title": "AI vendor procurement and exit decision matrix",
+      "query": "AI project cost and procurement",
+      "role": "procurement",
+      "intent": "cost",
+      "tool": "discover",
+      "canonical_parent": "/how-much-does-ai-implementation-cost",
+      "topic_key": "procurement-matrix",
+      "format": "worksheet",
+      "risk": "bounded_advisory",
+      "answer": "Compare AI implementation proposals with a written scope, recurring costs, data terms and a credible exit plan. Separate advisory planning from actual implementation and support. Confirm which systems the customer owns, what the provider may access, and what happens if a pilot fails or the relationship ends.",
+      "example": "A procurement manager compares an existing software feature, a configured automation and a custom connector for internal request handling. No vendor receives production access during evaluation.",
+      "inputs": "Written scope, price breakdown, vendor terms, integration requirements and internal approvals.",
+      "owner": "Procurement owns comparison; technical and legal reviewers confirm requirements and terms.",
+      "output": "A decision table with buy/configure/build/hybrid alternatives, total cost assumptions and exclusions.",
+      "dependencies": "Verify vendor fees and contract terms directly. Require export, credential handover, acceptance tests and deletion/revocation arrangements.",
+      "acceptance": "Test an omitted recurring fee, an unavailable export and an unclear acceptance condition. Mark unresolved items as approval blockers rather than assuming they are included.",
+      "rollback": "Do not proceed until exit requirements are satisfied; if testing, revoke pilot credentials and preserve existing workflow.",
+      "worksheet": [
+        "Option and scope",
+        "One-time and recurring fees",
+        "Data access and restrictions",
+        "Acceptance and exclusions",
+        "Export and ownership",
+        "Decision and approver"
+      ],
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ],
+      "revision": 1,
+      "companions": [
+        {
+          "title": "Vendor decision matrix",
+          "instructions": "Compare options against the same scope and acceptance test. Require written evidence for price, data controls and exit rights; unverified claims remain unknown.",
+          "fields": [
+            "Option and scope coverage",
+            "Quoted one-time and recurring costs",
+            "Data retention and access terms",
+            "Acceptance and service responsibilities",
+            "Export/exit process and fallback decision"
+          ]
+        }
+      ]
+    }
+  ]
+}

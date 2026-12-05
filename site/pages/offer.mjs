@@ -1,131 +1,82 @@
-// Offer pages: what each of the three fixed prices buys. Prices come from site/data.mjs.
-const D = '2026-11-28';
-
+// P1.5 public offer positioning. Prices come exclusively from site/data.mjs.
+// Prior route slugs are retained for historical links. No checkout/routing mutations.
+const P='2026-11-28', U='2026-12-01';
 export default [
-  {
-    slug: 'pricing', kind: 'offer', nav: 'Pricing', published: D, updated: D,
-    title: 'AI Implementation Consultant Cost and Pricing | We Keep You Spry',
-    description: 'What an AI implementation consultant costs at We Keep You Spry: Assessment $1,500 (credited), 30-day install $10,000, 90-day engagement from $25,000.',
-    eyebrow: 'PRICING',
-    h1: 'How much does an AI implementation consultant cost?',
-    answer: 'An AI implementation consultant at We Keep You Spry costs {assessment} for the Assessment, which is credited to the install, {install} for a 30-day install, and {engagement} for a 90-day engagement. The prices are fixed and published. Software you choose is billed to your own accounts at its own price.',
-    sections: [
-      { h2: 'What does each price include?', p: ['Each step includes the one before it, so nobody pays twice for the same work.'], table: { head: ['Offer', 'Price', 'Includes'], rows: [
-        ['[Assessment](/ai-assessment)', '{assessment}', 'A review of your workflows, tools, accounts and data; a written roadmap; a fixed quote for the install. Credited to the install if you go ahead.'],
-        ['[30-day install](/30-day-ai-implementation)', '{install}', 'The agreed systems set up in accounts you own, tested, documented, and handed over with training.'],
-        ['[90-day engagement](/90-day-ai-engagement)', '{engagement}', 'The 30-day install, then two more months of scoped builds, tests and practice until your team runs everything alone.'],
-      ] } },
-      { h2: 'How do these prices compare with the market?', p: ['They sit at the low end of published ranges for a first project. One small-business guide puts initial AI projects at $10,000 to $50,000 (a vendor\'s own figures: [Bushe](https://bushe.co/answers/how-much-does-ai-consulting-cost-for-a-small-business/)). Several private-equity boutiques we read in November 2026 published no prices at all ([RTS Labs](https://rtslabs.com/ai-consulting-for-private-equity), [Middle Market Growth](https://middlemarketgrowth.org/conversations-ai-operating-partners-value-creation/)).'] },
-      { h2: 'What sets the price of the 90-day engagement?', p: ['The scope fixed in the Assessment: how many systems, how many teams and how many companies are in it. The 90-day engagement starts {engagement}; the exact figure is written into your quote before any work starts, and it does not change unless you change the scope.'] },
-      { h2: 'What is not included?', p: ['Anything that would make you depend on us, and anything we cannot promise.'], list: { items: [
-        'Software and usage fees: billed to your accounts at the vendor\'s price, listed in the Assessment.',
-        'Running your business, sales or marketing for you.',
-        'Sales, audience growth or revenue guarantees.',
-        'Legal advice: where rules apply, we write the steps out for your own counsel to review.',
-      ] } },
-    ],
-    faq: [
-      { q: 'Is the Assessment fee credited to the install?', a: 'Yes. If you go ahead with the 30-day install or the 90-day engagement, the {assessment} Assessment fee comes off the price. If you do not, you keep the written roadmap and can use it with your own team or anyone else. Either way the Assessment ends with a fixed quote.' },
-      { q: 'Why publish fixed prices?', a: 'So you can decide before anyone asks for your time. A fixed price also keeps both sides honest about scope: the Assessment sets what is in the install, the quote is written down, and the price only moves if you add something. There are no hourly bills and no surprise invoices.' },
-      { q: 'Is there a monthly fee after the install?', a: 'Not from us. After handover your team runs the systems, and the only running costs are the software subscriptions in your own accounts, which we list in the Assessment. If you want more built later, that is a new, separately scoped project with its own quote.' },
-      { q: 'Can a small business afford an AI implementation consultant?', a: 'At these prices, a business with several people doing the same work every day usually can. The Assessment at {assessment} is the cheapest way to find out, because it tells you what an install would change and cost before you commit to the {install} install.' },
-    ],
-    related: ['ai-assessment', '30-day-ai-implementation', '90-day-ai-engagement', 'how-much-do-ai-tools-cost-per-month'],
-    formHeading: 'Start with the Assessment.',
-  },
-  {
-    slug: 'ai-assessment', kind: 'offer', offer: 'assessment', nav: 'Assessment', published: D, updated: D,
-    title: 'AI Readiness Assessment for Your Business | We Keep You Spry',
-    description: 'A fixed-price $1,500 AI Assessment: we map your workflows, tools and data and hand you a written roadmap and quote, credited to the install.',
-    eyebrow: 'THE ASSESSMENT · $1,500',
-    h1: 'The AI Assessment: where to start, and what it costs',
-    answer: 'The We Keep You Spry AI Assessment is a fixed-price {assessment} review of how your business runs, which tools you already pay for and where your data lives. It ends in a written roadmap and a fixed quote for the install. If you go ahead with the install, the fee is credited to it.',
-    sections: [
-      { h2: 'What happens in the Assessment?', p: ['Five steps, all in writing, starting from the form on this page.'], list: { type: 'ol', items: [
-        'You send the inquiry form, picking the Assessment.',
-        'We reply by email with a short list of written questions about your business, your team and your tools.',
-        'You give us view access to the tools you want looked at, in your own accounts.',
-        'We talk with you and the people who do the work each day, and map where the hours go.',
-        'You get the written roadmap and a fixed quote for the install.',
-      ] } },
-      { h2: 'What do you get at the end?', p: ['A document you can act on with or without us.'], list: { items: [
-        'The workflows worth automating first, ranked by the hours they cost you.',
-        'The tools you already pay for that can do more, and the gaps that need something new, with prices.',
-        'Where your data lives and who should own each account.',
-        'A fixed quote and a 30-day plan for the install.',
-      ] } },
-      { h2: 'Who is the Assessment for?', p: ['Owners and operators who know AI should be saving their team time and want a straight answer on where, before spending {install}.'], table: { head: ['Good fit', 'Probably not yet'], rows: [
-        ['Several people doing the same work every day', 'A one-person business with no repeated work'],
-        ['Tools already paid for and half used', 'No software in place at all'],
-        ['An owner who will make the call on scope', 'Nobody with authority to decide'],
-      ] } },
-      { h2: 'Aren\'t there free AI assessments?', p: ['Yes, and some are good. On Searchfunder, operators offer free AI assessments to other searchers ([Searchfunder](https://searchfunder.com/post/eta-ers-using-ai-in-their-acquired-business)), and the Big "I" runs free Agency AI Labs for insurance agencies ([Big "I"](https://www.independentagent.com/wp-content/uploads/2026/05/Agency-AI-Lab-flyer.pdf)). Ours costs {assessment} because it ends in a fixed quote for a real install, and the fee comes back to you if you go ahead.'] },
-    ],
-    faq: [
-      { q: 'How much does the AI Assessment cost?', a: 'The Assessment is a fixed {assessment}. If you go ahead with the 30-day install at {install} or the 90-day engagement ({engagement}), the Assessment fee is credited to it. If you do not, you keep the written roadmap and can use it however you like.' },
-      { q: 'Do we have to buy the install afterwards?', a: 'No. The roadmap is yours either way. Some owners use it with their own staff, some take it to another firm, and some go ahead with the install. The quote stays open for the period written on it, so you can decide without being chased.' },
-      { q: 'What access do you need for the Assessment?', a: 'View access to the tools you want looked at, in your own accounts, and time with the people who do the work. We never ask for passwords by email or in the form. Access is set up in your accounts and removed when the Assessment ends.' },
-      { q: 'Is our information kept private?', a: 'What you share is used only for your Assessment. Your data stays in your own systems; we look at it there rather than copying it out. Please do not send passwords, keys or confidential records through the inquiry form; we arrange access properly once we start.' },
-    ],
-    related: ['pricing', '30-day-ai-implementation', 'ai-implementation-roadmap', 'what-is-an-ai-readiness-assessment'],
-    formHeading: 'Start the Assessment.',
-    formIntro: 'Pick the Assessment in the form and tell us about the business. We\'ll reply by email with the written questions and next steps.',
-  },
-  {
-    slug: '30-day-ai-implementation', kind: 'offer', offer: 'install', nav: '30-day install', published: D, updated: D,
-    title: '30-Day AI Implementation for Your Business | We Keep You Spry',
-    description: 'A 30-day AI implementation for $10,000: agreed systems set up in accounts you own, tested, documented and handed over with training.',
-    eyebrow: 'THE 30-DAY INSTALL · $10,000',
-    h1: 'A 30-day AI implementation, installed and handed over',
-    answer: 'A 30-day AI implementation from We Keep You Spry is a fixed-price {install} install of the systems agreed in the Assessment: tools set up in accounts you own, connected to the software you already use, tested, documented and handed to your team with training. On day 30 you run it, not us.',
-    sections: [
-      { h2: 'What happens in the 30 days?', p: ['A plan agreed in the Assessment, worked through in four stages.'], table: { head: ['When', 'What happens'], rows: [
-        ['Week 1', 'Confirm the scope, set up access in your accounts, install the foundational tools'],
-        ['Weeks 2–3', 'Build and connect the agreed assistants and automations, and test them on real work'],
-        ['Week 4', 'Train your team, record walkthroughs, hand over every account and manual'],
-        ['Day 30', 'Handover review: your team runs each system while we watch, and we close our access'],
-      ] } },
-      { h2: 'What do you need to give us?', p: ['Access, an owner and a little of your team\'s time.'], list: { items: [
-        'Accounts in your company\'s name for every tool in the scope.',
-        'One person who owns the install on your side and can approve changes.',
-        'Time each week with the people who will use the systems.',
-      ] } },
-      { h2: 'What does day 30 look like?', p: ['Your team runs the systems without us. Every account is in your name, the manuals and recordings are in your files, and our access is closed.'] },
-      { h2: 'What if 30 days is not enough?', p: ['Then the scope is too big for one install, and the Assessment says so before you pay. Larger work goes into the [90-day engagement](/90-day-ai-engagement), which starts with the same 30-day install and adds two months.'] },
-    ],
-    faq: [
-      { q: 'How much does the 30-day install cost?', a: 'The 30-day install is {install}, fixed, and the {assessment} Assessment fee is credited to it. Software and usage fees are billed to your own accounts at the vendor\'s price; we list each one in the Assessment so the full running cost is known before you decide.' },
-      { q: 'Can we skip the Assessment and go straight to the install?', a: 'The Assessment is how the install gets its scope and its fixed price, so it comes first. Its fee is credited to the install, so going through it costs you nothing extra if you go ahead. Without it, the 30 days would be spent finding out what to build.' },
-      { q: 'What happens if something breaks after handover?', a: 'Your team has the manuals and recordings to fix the common problems, and every system is set up in your accounts with the vendor\'s own support. If you want us back, further work is a separately scoped project with its own quote, not an open-ended support contract.' },
-      { q: 'Do we own what you build?', a: 'Yes. Everything is built in accounts in your name, and you keep your accounts, data and commissioned deliverables under the agreement. Third-party software stays under its own licence terms. Nothing we build lives in our accounts, so nothing leaves with us.' },
-    ],
-    related: ['ai-assessment', '90-day-ai-engagement', 'pricing', 'how-long-does-an-ai-implementation-take'],
-    formHeading: 'Ask about the 30-day install.',
-  },
-  {
-    slug: '90-day-ai-engagement', kind: 'offer', offer: 'engagement', nav: '90-day engagement', published: D, updated: D,
-    title: '90-Day AI Engagement: Build, Train and Hand Over | We Keep You Spry',
-    description: 'The 90-day AI engagement, from $25,000: the 30-day install, then two months of scoped builds, tests, training and a full handover.',
-    eyebrow: 'THE 90-DAY ENGAGEMENT · FROM $25,000',
-    h1: 'The 90-day AI engagement',
-    answer: 'The We Keep You Spry 90-day engagement is the 30-day install followed by two more months of scoped builds, tests, training and practice, priced {engagement}. It suits a business with more than one team or company to bring along, and it ends with a full handover and a review of how your team runs each system alone.',
-    sections: [
-      { h2: 'What happens in each month?', p: ['Month one is the install; months two and three build on it and hand it over.'], table: { head: ['Month', 'Focus', 'What happens'], rows: [
-        ['Month 1', 'Foundation', 'The 30-day install: priorities agreed, accounts mapped, foundational tools and first systems in place'],
-        ['Month 2', 'Build', 'More scoped builds and workflow tests, shown to your team as they are finished'],
-        ['Month 3', 'Independence', 'Training, manuals, a security and ownership review, and handover'],
-      ] } },
-      { h2: 'Who is the 90-day engagement for?', p: ['Owners with more than one team, site or company to bring along, or with more workflows than one install can cover. If the Assessment shows one install is enough, it will say so and quote the [30-day install](/30-day-ai-implementation) instead.'] },
-      { h2: 'What sets the price?', p: ['The scope written in the Assessment: how many systems, teams and companies are in it. The engagement starts {engagement}, and the exact figure is fixed in your quote before work starts.'] },
-      { h2: 'What does handover mean at day 90?', p: ['Your team operates every system on its own while we watch, every account is confirmed in your name, and you get a written review of what was built, what it costs to run and what to consider next.'] },
-    ],
-    faq: [
-      { q: 'How much does the 90-day engagement cost?', a: 'The 90-day engagement starts {engagement}. The exact price depends on the scope set in the {assessment} Assessment, whose fee is credited to it. The figure is fixed in writing before work begins, and software is billed to your own accounts at its own price.' },
-      { q: 'What happens after the 90 days?', a: 'You own and run what was built. You can stop there, which is the point, or ask for a separately scoped expansion with its own quote. An optional learning membership may follow when it is available. There is no retainer that continues by default.' },
-      { q: 'Can we start with the 30-day install and extend later?', a: 'Yes. The 90-day engagement starts with the same install, so a business can begin with 30 days and ask for more once it sees the result. Work after that is quoted from the scope you add, in writing, before it starts.' },
-      { q: 'Do we own what you build in 90 days?', a: 'Yes. Everything is built in accounts in your name, and you keep control of your accounts, data and commissioned deliverables under the agreement. Third-party software stays under its own licence. The day-90 review confirms every account is yours before we close our access.' },
-    ],
-    related: ['30-day-ai-implementation', 'ai-assessment', 'ai-for-holding-companies', 'how-long-does-an-ai-implementation-take'],
-    formHeading: 'Ask about the 90-day engagement.',
-  },
+{
+slug:'pricing',kind:'offer',nav:'Pricing',published:P,updated:U,
+title:'AI Blueprint, Done-for-You Transformation & Partnership | We Keep You Spry',
+description:'Compare the $1,500 standalone SPRY AI Blueprint, eligible $10,000 scoped Transformation and owner-quoted Partnership starting from $25,000.',
+eyebrow:'PRICING / BLUEPRINT → TRANSFORMATION → PARTNERSHIP',h1:'Three ways to make AI useful—with or without a Blueprint first.',
+answer:'Choose a professional Blueprint you can implement independently, a separately scoped done-for-you Transformation, or a custom Partnership for more complex work. All three are independent starting paths: no Blueprint purchase is required before you inquire about implementation.',
+sections:[
+{h2:'Compare three independent ways to work with us',p:['Our hero offer is the standalone $1,500 Blueprint, your professional self-service implementation plan. Eligible $10,000 Transformation means we build, test, train and hand over the keys. Custom Partnership starting at $25,000 addresses bigger work. Customers can inquire about either build package directly; a Blueprint is not required.'],table:{head:['Offer','Public price','Decision boundary'],rows:[['[SPRY AI Blueprint](/ai-assessment)','{assessment}','Independent advisory product: scoped research, options, model assumptions, technical concepts, decision packet, roadmap.'],['[SPRY AI Transformation](/30-day-ai-implementation)','{install}','A separately accepted bounded implementation if scope, access, costs and feasibility qualify. Not automatic for every Blueprint.'],['[SPRY AI Partnership](/90-day-ai-engagement)','{engagement}','Customized multi-system or higher-complexity engagement; written SOW, dependencies, schedule and owner-approved final price required.']] }},
+{h2:'How to decide without buying the wrong thing',p:['If you have a competent internal team or existing vendor, the $1,500 Blueprint can be enough: an implementation roadmap with defined assumptions, alternative approaches, role boundaries and a useful basis for prioritizing work. Buying advisory work does not authorize or obligate you to purchase implementation.','If you have one bounded workflow, suitable permissions, reliable inputs and a realistic acceptance plan—but do not want to build it yourself—a directly requested $10,000 Transformation may be a fit. That fit is determined by evidence and a separate agreement, not by the price shown on a website or a free quiz.','If the work spans many workflows, entities, integrations, sensitive environments or uncertain dependencies, the Partnership lane gives the owner room to design a custom solution and agree the actual price. Its $25,000 starting point is not an automated quote. Avoid treating complexity as permission to skip authorization, security review or detailed scope.']},
+{h2:'How the eligible Blueprint credit works',p:['For a verified eligible $1,500 Blueprint purchase followed by a separately approved $10,000 Transformation, the Blueprint payment is part of that $10,000 total—not an additional charge on top of it. Subject to the actual payment and agreement, that leaves an $8,500 balance. A purchase flag, draft report or recommendation alone never confirms credit.', 'Partnership does not automatically inherit a Blueprint credit. Any different arrangement needs its own written agreement; the public starting price is not a personalized quotation.']},
+{h2:'Why a project might not qualify for fixed-price implementation',p:['A Blueprint may identify an attractive idea that needs approvals, unsupported integration, unresolved data ownership or greater delivery effort than the bounded package supports. In that case, the assessment remains useful without selling an unsafe fixed-price build.', 'Missing authorization, dependencies or supported cost evidence means implementation eligibility is pending. Supported work that exceeds the bounded cost ceiling is considered for a separately reviewed Partnership; no computer-generated figure is a customer quote.']},
+{h2:'What is outside these fees',list:{items:['Third-party subscriptions, vendor usage and provider accounts unless a written scope explicitly includes them.','Legal or regulatory determinations, security certification, enterprise-wide inspection or guaranteed AI performance.','Unlimited workflow coverage, cross-company data access or implementation merely because a Blueprint was delivered.','Any custom Partnership scope, implementation spending or account access before separate owner/customer approvals.']},p:['The Blueprint can show cost scenarios and assumptions, not verified vendor pricing where no evidence exists. We do not publish our internal profitability assumptions or automatically calculated custom prices.']},
+{h2:'How to move forward',p:['Start with the [paid Blueprint](/ai-opportunity-assessment) without a mandatory diagnostic or discovery call. Complete an authorized, non-sensitive intake in your private workspace. Receive a checked, approved and published report.', 'You can use that advice independently, seek external proposals or ask whether a bounded implementation might qualify. To understand [eight possible scopes](/solutions), see our navigation guide. Nothing here constitutes a contract, automatic purchase authorization or promise to build every opportunity identified.']}
+],faq:[
+{q:'Is the Blueprint useful if I never hire you?',a:'Yes. The {assessment} Blueprint is a standalone advisory product with its own practical roadmap and decision materials. No Transformation or Partnership purchase is required.'},
+{q:'Is the $10,000 Transformation available to everyone?',a:'No. The {install} Transformation requires a feasible and financially supported bounded scope, authorization and separately accepted terms.'},
+{q:'Does the $1,500 credit make Transformation $8,500 in total?',a:'No. Eligible credited Transformation still totals {install}; the verified Blueprint payment may reduce the remaining balance to $8,500 under the agreement.'},
+{q:'Is the Partnership price automatically calculated and sent to me?',a:'No. Partnership begins {engagement}. The final amount and schedule require a customized written statement of work and express owner and customer approval.'}
+],related:['ai-assessment','30-day-ai-implementation','90-day-ai-engagement'],formHeading:'Ask about the right starting point.',formIntro:'The Blueprint is available without a call. Use this inquiry only to clarify scope or a possible separately reviewed implementation.'
+},
+{
+slug:'ai-assessment',kind:'offer',offer:'assessment',nav:'AI Blueprint',published:P,updated:U,
+title:'What Is Included in a $1,500 SPRY AI Blueprint? | We Keep You Spry',
+description:'See the SPRY AI Blueprint deliverables: a bounded workflow review, four-way technology comparison, ROI assumptions, concepts, roadmap.',
+eyebrow:'DO IT YOURSELF / THE BLUEPRINT',h1:'We tell you exactly what you need. You implement it.',
+answer:'Get a professional, actionable AI Blueprint for a bounded workflow set: what to buy, configure, build or combine, plus assumptions, cost scenarios and implementation steps. Use it yourself or hand it to the team of your choice. No build is included in the Blueprint.',
+sections:[
+{h2:'What is delivered',p:['Your paid and authenticated intake provides context for a structured analysis—not an automatic login to your existing systems. The deliverable is designed to help a buyer, technical reviewer or implementer act on a bounded scope.', 'Deliverables are derived from the same reviewed Blueprint revision to keep the executive narrative, financial cases, technical concepts, implementation plan and exports consistent.'],list:{items:['An executive decision memo and prioritized workflow inventory, including what to avoid.','Four-way buy, configure, build or hybrid comparison, with explicit reasons for inapplicable choices.','Documented vendor observations, assumptions, unknowns, cost scenarios and limitations; time savings are not automatically cash savings.','Conceptual layouts and implementation specifications covering roles, data, permissions, integration, testing and failure recovery, where a custom build is appropriate.','A 30/60/90-day roadmap, training and handover considerations, leadership decision materials and a procurement/access checklist.','Private delivery in the authenticated workspace.']}},
+{h2:'Choose one bounded scope',p:['The same Blueprint engine supports eight distinct starting points: [personal, business, multiple ventures, combined personal/business, department, division, initiative and one portfolio company](/solutions). A scope is not an unlimited enterprise-wide audit.', 'For multiple ventures, personal and commercial workflows, privacy and accounting boundaries remain explicit. We do not pool personal hours into financial ROI, transfer data between companies or assume authority from a title. You can still explore a complex environment by selecting one priority workflow set and listing important exclusions.']},
+{h2:'What the analysis does not do',p:['It does not inspect your systems live, verify every vendor fact without evidence, connect accounts, purchase software, provide a compliance certification or build a functioning application. A layout mockup is a concept, not working software.', 'Critical unsupported claims or numerical inconsistencies must be resolved before publication. Not every question will have a known answer; the Blueprint should name important unknowns instead of inventing certainty. Research is as current and complete as the cited evidence, not a guaranteed vendor audit.']},
+{h2:'Purchase and delivery',p:['The [purchase flow](/ai-opportunity-assessment) displays the current agreement before any payment. A successful verified order is followed by authenticated workspace activation, an intake, independent quality review, owner publication controls and private delivery. No free quiz or presales call is mandatory.', 'You may implement your plan yourself, use another qualified provider, defer an idea or separately consider the {install} Transformation if eligible. The independently useful Blueprint remains yours under the applicable terms. A verified eligible Blueprint payment can be credited toward Transformation under the agreement. Partnership is separate and custom-scoped.']},
+{h2:'How to prepare useful answers',p:['Describe the workflow in plain language: who starts it, which systems are involved, where approvals happen, what fails today and what would count as improvement. Use estimates with labels and confidence rather than confident guesses. Do not paste account credentials, raw customer records or sensitive regulated information into public forms.', 'For a leadership buyer, name the champion, economic owner and technical approver separately where known. Those are roles to confirm, not automatically assigned permissions.']}
+],faq:[
+{q:'Can I purchase directly without a consultation first?',a:'Yes. You can purchase the {assessment} Blueprint directly.'},
+{q:'Does the $1,500 include installation?',a:'No. The Blueprint is a decision-ready advisory product, not a completed app or done-for-you build.'},
+{q:'Does this work for personal or multi-venture planning?',a:'Yes, with one bounded priority workflow set and explicit personal, company and venture boundaries.'},
+{q:'What if the answer is to use software I already own?',a:'That can be the right recommendation. The Blueprint considers buying, configuring, building or combining tools and documents why.'}
+],related:['pricing','30-day-ai-implementation','90-day-ai-engagement'],formHeading:'Ask about the AI Blueprint.',formIntro:'You can buy directly without an inquiry. Ask here if you have a specific question about scope or privacy.'
+},
+{
+slug:'30-day-ai-implementation',kind:'offer',offer:'install',nav:'AI Transformation',published:P,updated:U,
+title:'Done-for-You AI Systems, 30-Day Transformation | We Keep You Spry',
+description:'We build, test, document and hand over an eligible working AI system, targeting 30 days for a separately accepted $10,000 bounded scope.',
+eyebrow:'DONE FOR YOU / BUILD & HANDOVER',h1:'We build the AI system. We hand you the keys.',
+answer:'You do not need to become an AI developer. For an eligible, agreed scope, our team builds and tests the system, trains your operators, and hands over the keys, documentation and operating knowledge. We target a 30-day implementation plan when dependencies and approvals are ready.',
+sections:[
+{h2:'Start with a supported implementation decision',p:['The SPRY AI Blueprint is a standalone product, not a guaranteed ticket to a build. The implementation path considers the scope, existing software, technical feasibility, data sensitivity, authority and available cost evidence before a fixed-price recommendation can be considered.', 'Work with unresolved permissions, uncertain costs, sensitive use cases or unsupported dependencies remains pending or unsuitable. A larger otherwise supported project may belong in a custom [SPRY AI Partnership](/90-day-ai-engagement), which starts {engagement}. Reducing scope is a new, separately assessed decision, not a silent downgrade.']},
+{h2:'What we build, test and hand over',table:{head:['Stage','Expected work','Acceptance boundary'],rows:[['Scoping','Confirm written deliverables, exclusions, account owners, permitted systems and dependencies.','No work until scope and payment/contract are separately accepted.'],['Set up','Configure the agreed tools in authorized customer-controlled accounts.','Consent, least privilege and access verification.'],['Build and test','Implement agreed workflows, handle failures and test ordinary and negative cases.','Documented evidence for acceptance criteria.'],['Handover','Provide manuals, training and transition of access.','Customer review, open issues and responsible ownership.']]},p:['The standard delivery target is 30 days for a properly bounded, approved scope. The timetable is documented in the accepted statement of work; third-party access, integrations and delayed customer approvals can require an agreed adjustment. This is a commitment to the defined work—not a claim that every imagined AI system can be built in 30 days.']},
+{h2:'Who owns what',list:{items:['You retain control of your accounts, data and agreed commissioned deliverables under the signed terms.','Third-party subscriptions, licenses and model charges follow the relevant vendor terms and agreed cost allocation.','Your named sponsor approves scope changes, integrations and access.','We implement only the accepted tasks and hand over documented operation and failure paths.']},p:['We do not independently manage customer revenue, operate sales pipelines, guarantee staff savings, replace legal or security reviewers or assume responsibility for unrelated systems. An assessment does not consent to real provider mutations or live data processing.']},
+{h2:'How the Blueprint credit works',p:['When the payment records and agreement establish an eligible credited path, a prior {assessment} Blueprint payment counts toward the {install} total Transformation amount, leaving an $8,500 balance. It is not an additional $1,500 charge and does not make the full engagement cost $8,500.', 'A direct {install} contract does not assume an earlier Blueprint payment. Partnership credit and any different financial terms require express written treatment. Quotes, contract state, eligibility and provider readiness are verified by the authorized system, not a marketing link or a browser flag.']},
+{h2:'What happens if the fit is not there',p:['You keep the useful standalone Blueprint and can implement it elsewhere, defer the work or request a new assessment of a narrower scope. If a Partnership might be appropriate, its final scope, timing and price need individualized approval. Neither this page nor an AI recommendation authorizes checkout activation, development or spending.', 'Explore [your scope](/solutions) or the [public pricing boundaries](/pricing), then use the inquiry below to discuss a potential implementation after the Blueprint.']}
+],faq:[
+{q:'Does every $1,500 Blueprint become a $10,000 installation?',a:'No. Feasibility, evidence, authorization and bounded scope determine whether a separate {install} Transformation can be offered.'},
+{q:'How fast can you build and hand over my AI system?',a:'A qualifying, bounded Transformation targets a 30-day build-and-handover schedule. The specific deadline, dependencies, acceptance tests and customer responsibilities are in the signed scope.'},
+{q:'Can I buy Transformation without a Blueprint?',a:'The separate direct {install} pathway remains subject to existing checkout safeguards, eligibility and written terms. This page does not activate a purchase.'},
+{q:'Will I own the implemented systems?',a:'You retain agreed accounts and commissioned deliverables under the contract, subject to third-party licenses and pre-existing intellectual property.'}
+],related:['ai-assessment','pricing','90-day-ai-engagement'],formHeading:'Discuss a bounded implementation.',formIntro:'Share the priority workflow and where approvals sit. A quote or development commitment follows only after an individual assessment.'
+},
+{
+slug:'90-day-ai-engagement',kind:'offer',offer:'engagement',nav:'AI Partnership',published:P,updated:U,
+title:'Custom AI Partnership Starting $25,000 | We Keep You Spry',
+description:'SPRY AI Partnership starts at $25,000 for complex, multi-system or over-ceiling implementations. Scope, price, approvals and timetable are customized.',
+eyebrow:'SPRY AI PARTNERSHIP / CUSTOM',h1:'For the work that cannot responsibly fit a fixed package.',
+answer:'For larger or more complex implementations, Partnership provides an individually assessed scope, sequencing, integration, governance and team coordination. The final statement of work and price are determined through owner review; no automatic custom quote is issued.',
+sections:[
+{h2:'When Partnership is worth considering',p:['A complex implementation can involve multiple workflows, business units, dependencies and approvals that do not fit a single fixed-price installation. Partnership is an owner-reviewed commercial option, not a default upsell and not an automatic guarantee of suitability.', 'Examples include a portfolio company with integration obligations, an AI mandate spanning several teams, specialized change management or an otherwise supported build whose properly evidenced implementation costs exceed the Transformation eligibility ceiling. Missing costs, authorization or safety evidence is a hold—not proof that a higher-priced engagement is ready to sell.']},
+{h2:'What the custom scope must specify',list:{items:['Business and technical objectives, named owner and exact systems included/excluded.','Detailed architecture, required accounts, integrations, privacy and security constraints.','Milestones, testing, delivery acceptance and fallback or rollback responsibilities.','Who provides access, approves changes, trains operators and maintains systems.','A written total price, dependencies, payment terms and separately authorized change process.']},p:['No one should assume that a 90-day reference schedule automatically covers every proposed build. Any suggested duration must be assessed and agreed for the particular engagement. A portfolio or multi-venture scope never grants access across corporate boundaries without specific permission.']},
+{h2:'Where the price comes from',p:['The public entry point is {engagement}; that is a starting price, not a published fixed quote. Internal delivery economics are assessed privately from documented assumptions and actual evidence. WKYS does not disclose its calculated minimum price, cost ceiling or contribution margin as a customer quotation.', 'A specific Partnership price becomes meaningful only after a responsible owner reviews supported costs, remaining uncertainty, contract terms and scope. If the economics or dependency evidence is insufficient, the customer receives a pending recommendation rather than an invented price. No automated model output authorizes a contract or charge.']},
+{h2:'Your Blueprint still stands alone',p:['You do not need Partnership to receive a useful decision-ready SPRY AI Blueprint. For {assessment}, the Blueprint can identify a feasible self-service path, a small bounded implementation, a larger project to scope or a recommendation not to proceed.', 'The reported options and roadmap are advisory. Customers may use the Blueprint independently or with other qualified partners. Any Partnership engagement comes through a separately negotiated and accepted statement of work, not hidden in the Blueprint purchase. Blueprint credit is not assumed for Partnership.']},
+{h2:'What happens next',p:['Explore [eight possible starting scopes](/solutions) and [all three offers](/pricing). If you have a complex initiative, share a non-sensitive description of the goals, stakeholders and dependencies through the inquiry below.', 'A Partnership requires a preliminary organizational intake and a discovery call before custom scope and commercial review. Use the [private customer portal](/client) to complete the Partnership procurement intake when available; the public inquiry is only an initial contact. Do not send passwords, customer records, unredacted regulated data or internal secrets through a public inquiry. No provider accounts or implementation spending are created by this request.']}
+],faq:[
+{q:'Is $25,000 the fixed Partnership price?',a:'No. SPRY AI Partnership starts {engagement}, but final scope and price require an individually approved written agreement.'},
+{q:'Will AI automatically generate or send me a custom quote?',a:'No. Private implementation costing is separate from customer-facing pages and never automatically constitutes a quote or contract.'},
+{q:'What if authorization or implementation costs are unknown?',a:'The recommendation stays pending until the evidence and approval requirements are satisfied. A higher starting price does not override those gates.'},
+{q:'Does my $1,500 Blueprint credit automatically transfer to Partnership?',a:'No. Only verified eligible Transformation credits are described as such. Partnership terms are customized and must be documented separately.'}
+],related:['pricing','ai-assessment','30-day-ai-implementation'],formHeading:'Discuss a custom scope.',formIntro:'Start with a bounded description of your project. A proposal and final commercial terms require human review and written approval.'
+}
 ];

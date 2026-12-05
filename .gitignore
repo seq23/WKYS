@@ -17,3 +17,9 @@ credentials.json
 node_modules/
 .search-loop-engine/
 .search-loop-run.log
+
+# Local acceptance evidence (private handoff only)
+stage-a-receipt.json
+
+# Local disposable test acceptance evidence (never public/deployed)
+.wkys-acceptance/

@@ -1,6 +1,6 @@
 // Checks the built site in public/ (run `npm run build` first). Fails on: a page missing its own
 // title, description, canonical, social tags or parsing JSON-LD; a duplicate title or description;
-// "SPRY" used alone outside home sections 02-04; sections 02-04 changed at all; a wrong or old
+// "SPRY" used alone outside protected home sections 02-03; protected homepage sections 02-03 changed at all; a wrong or old
 // price; a page whose inquiry form differs from the home page's; Clarity on a signed-in page;
 // a sitemap URL with no page behind it; an internal link to nothing; a landing page missing from
 // llms.txt or the footer; an answer under the H1 outside 30-75 words or a body under 300; a
@@ -17,26 +17,26 @@ const read = f => readFile(`${dir}/${f}`, 'utf8');
 const fail = [];
 const check = (ok, msg) => { if (!ok) fail.push(msg); };
 
-// Sections 02-04 (#approach through #experiences) are frozen by her ruling, 28 Nov 2026:
-// "page 02-04 are fine as is". This hash is of that markup on main at eab2093.
-const FROZEN_SHA256 = 'e065f8a974359d7cc153e6d4aa345eff16bcfafc05c632e85a6bfbc3e1dcb692';
+// Homepage sections 02-03 retain their prior approved content. Section 04 was
+// explicitly replaced by the owner with an actionable Who This Is For section.
 export function frozenRegion(html) {
   const a = html.indexOf('<section class="section intro" id="approach">');
   const e = html.indexOf('<section class="section" id="experiences">');
-  if (a < 0 || e < 0) return null;
-  const end = html.indexOf('</section>', e) + '</section>'.length;
-  return html.slice(a, end);
+  const next = html.indexOf('<section class="section who-home" id="audiences">');
+  const until = e >= 0 ? e : next;
+  return a >= 0 && until > a ? html.slice(a, until) : null;
 }
+const FROZEN_SHA256 = '9e51b7ce0daeccfc8b04c95f5b2bbb8371d459397d8e2cfc5d36c8c8ef08c680';
 
 const indexable = [...PAGES.filter(p => p.path && !p.noindex).map(p => ({ file: p.file, path: p.path })), ...LANDING.map(p => ({ file: p.slug + '.html', path: '/' + p.slug }))];
 const formPages = ['index.html', ...LANDING.map(p => p.slug + '.html')];
 const questions = existsSync(`${dir}/questions`) ? (await readdir(`${dir}/questions`)).map(d => `questions/${d}/index.html`).filter(f => existsSync(`${dir}/${f}`)) : [];
 const all = [...(await readdir(dir)).filter(f => f.endsWith('.html')), ...questions];
-const apps = ['client.html', 'founder.html'];
+const apps = ['client.html', 'founder.html', 'fulfillment.html'];
 
 const home = await read('index.html');
 const frozen = frozenRegion(home);
-check(frozen && createHash('sha256').update(frozen).digest('hex') === FROZEN_SHA256, 'index.html: sections 02-04 (#approach to #experiences) changed; they are frozen');
+check(frozen && createHash('sha256').update(frozen).digest('hex') === FROZEN_SHA256, 'index.html: protected sections 02–03 changed');
 const homeForm = home.match(/<form id="spry-inquiry"[\s\S]*?<\/form>/)?.[0];
 check(homeForm, 'index.html: no inquiry form');
 
@@ -55,9 +55,9 @@ for (const file of all.filter(f => !apps.includes(f))) {
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     try { JSON.parse(m[1]); } catch { fail.push(`${file}: JSON-LD does not parse`); }
   }
-  // The name: "SPRY" alone is never the business name outside the frozen sections.
+  // The name: "SPRY" alone is never the business name outside the protected 02–03 text.
   const outside = (file === 'index.html' && frozen ? html.replace(frozen, '') : html).replace(/<[^>]+>/g, ' ');
-  const alone = outside.match(/.{0,30}\bSPRY\b.{0,30}/g);
+  const alone = outside.replace(/\bSPRY\s+AI\s+(?:Blueprint|Transformation|Partnership|Discovery Tools)\b/gi, "[approved offer]").replace(/\bSPRY\s+Labs\b/gi, "[team brand]").match(/.{0,30}\bSPRY\b.{0,30}/g);
   check(!alone, `${file}: "SPRY" used alone: ${alone?.join(' | ')}`);
   // Old prices and old offer wording, outside the form's fixed option values.
   const visible = html.replace(/value="[^"]*"/g, '');
@@ -94,7 +94,7 @@ for (const file of formPages) {
   check(html.includes('src="/assets/clarity.js"'), `${file}: Clarity loader missing on a form page`);
   for (const o of OFFERS) check(html.includes(o.display), `${file}: does not show ${o.name} ${o.display}`);
 }
-for (const file of [...apps, 'portal.html']) check(!(await read(file)).includes('clarity'), `${file}: Clarity must never load here`);
+for (const file of [...apps, 'portal.html']) check(!(await read(file)).match(/<script\b[^>]*(?:clarity\.js|clarity\.ms)[^>]*>/i), `${file}: Clarity must never load here`);
 
 // JSON-LD offers carry the same three prices.
 for (const file of ['index.html', 'pricing.html']) {
@@ -122,17 +122,16 @@ for (const loc of locs) {
 const llms = await read('llms.txt');
 for (const o of OFFERS) check(llms.includes(`${o.name} ${o.display}`), `llms.txt: missing ${o.name} ${o.display}`);
 
-// Every landing page, whatever its kind, is listed in llms.txt (a new kind once dropped out silently,
-// because each grouped kinds by name). The footer links exactly the kinds in FOOTER_GROUPS: her ruling
-// 28 Nov 2026 took 'Who it is for' and 'Compare' out of the footer, so those links must NOT be there.
+// Every indexed landing page is discoverable in the actual Resources library and in
+// llms.txt. The global footer links to the library, not an unbounded dump of pages.
 const homeFooter = home.match(/<footer>[\s\S]*<\/footer>/)?.[0] || '';
-const footerKinds = new Set(FOOTER_GROUPS.map(g => g.kind));
+const resources = await read('resources.html');
+check(homeFooter.includes('<a href="/resources">'), 'footer: resources library navigation missing');
+check(resources.includes('id="resource-grid"'), 'resources: filterable page registry missing');
 for (const p of LANDING) {
   check(llms.includes(`](${SITE.url}/${p.slug})`), `llms.txt: missing /${p.slug}`);
-  if (footerKinds.has(p.kind)) check(homeFooter.includes(`<a href="/${p.slug}">`), `footer: missing /${p.slug}`);
-  else check(!homeFooter.includes(`<a href="/${p.slug}">`), `footer: /${p.slug} is a ${p.kind} page and must not be in the footer`);
+  check(resources.includes(`href="/${p.slug}"`), `resources: missing /${p.slug}`);
 }
-for (const gone of ['Who it is for', 'Compare']) check(!homeFooter.includes(`<h2>${gone}</h2>`), `footer: '${gone}' column is back`);
 
 // Page shape. The answer under the H1 aims for 40-60 words; it fails only outside 30-75 (a ~25% margin).
 // A page with under 300 words of its own body is thin and belongs as a section of its hub page.
@@ -143,7 +142,10 @@ for (const p of LANDING) {
   const n = words(answer);
   check(n >= 30 && n <= 75, `${p.slug}: answer under the H1 is ${n} words (aim 40-60, fails outside 30-75)`);
   const body = (html.match(/<article class="lp-body">([\s\S]*?)<\/article>/)?.[1] || '').replace(/<section class="lp-offers"[\s\S]*?<\/section>/, '').replace(/<section class="related"[\s\S]*?<\/section>/, '').replace(/<p class="byline">[\s\S]*?<\/p>/, '');
-  check(words(body) >= 300, `${p.slug}: only ${words(body)} words of its own body (under 300 is thin; fold it into its hub page)`);
+  // On Pricing, the unique comparison and deliverables are rendered in the standalone
+  // pricing card region rather than the conventional article section.
+  const pricingContent = p.slug === 'pricing' ? (html.match(/<section class="pricing-cards"[\s\S]*?<\/section>/)?.[0] || '') : '';
+  check(words(body + pricingContent) >= 300, `${p.slug}: only ${words(body + pricingContent)} words of its own body (under 300 is thin; fold it into its hub page)`);
 }
 
 // Comparison pages: every fact about a firm is sourced on that firm's own site, shown with its link;
@@ -181,7 +183,7 @@ check(existsSync(`${dir}/BingSiteAuth.xml`), 'BingSiteAuth.xml not shipped');
 const js = await read('assets/site.js');
 check(!/\$\d/.test(js), 'assets/site.js: a hard-coded price (the quiz must read prices from discover.html)');
 check(!/\bSPRY\b/.test(js), 'assets/site.js: "SPRY" used alone');
-for (const id of ['install', 'engagement', 'assessment']) check((await read('discover.html')).includes(`data-${id}="`), `discover.html: quiz price data-${id} missing`);
+for (const slug of ['discover','ai-readiness-assessment','ai-roi-calculator','build-your-ai-team','ai-ecosystem-builder','ai-time-savings-audit','industry-ai-opportunity-audit']) { const page=await read(slug+'.html'); check(page.includes('growth-ui.js') && page.includes('diagnostic-form'), `${slug}: diagnostic engine/form missing`); check(page.includes('href="/ai-opportunity-assessment"'),`${slug}: paid assessment CTA missing`); }
 
 if (fail.length) { console.error(`check-pages: ${fail.length} problem(s)\n- ` + fail.join('\n- ')); process.exit(1); }
-console.log(`check-pages: ${all.length} pages, ${locs.length} sitemap URLs, ${formPages.length} identical forms, frozen sections 02-04 unchanged: pass`);
+console.log(`check-pages: ${all.length} pages, ${locs.length} sitemap URLs, ${formPages.length} identical forms, protected sections 02–03 unchanged: pass`);

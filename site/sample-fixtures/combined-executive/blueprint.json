@@ -1,0 +1,469 @@
+{
+  "version": 1,
+  "title": "SPRY AI Blueprint",
+  "published_at": "2026-12-01T00:00:00Z",
+  "report_sha256": "8c75eca480ef30a6fea60a7e6974fa0b8fc09785686d6ab0512a290d70bab9aa",
+  "report": "Executive summary\n1. Executive summary record\noutcome: Prepare separate private personal reminders and business operations summaries\nstrategy: Create two access-isolated draft checklists from independent redacted personal and business to-do exports; pilot in a restricted workspace\nconstraints: Never commingle personal and company data or automatically message, pay, book or publish\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nCurrent technology\n1. Current technology record\ntool: Two separate read-only checklists\nuse: Maintain independent redacted personal and business to-do exports\ngap: Manual preparation and review of independent redacted personal and business to-do exports\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nPrioritized opportunities\n1. Prioritized opportunities record\nworkflow id: W1\npriority: First pilot\noutcome: Prepare separate private personal reminders and business operations summaries\nbaseline: Record manual processing duration and error counts for a representative batch\nowner: individual and business account owner\ndependency: Approved independent redacted personal and business to-do exports with stable record identifiers\nacceptance: Compare two access-isolated draft checklists against each source record; reviewer signs off\nfallback: Pause automation and use manual Two separate read-only checklists review\neffort: Measure pilot setup and staff review effort before committing\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nArchitecture\n1. Architecture record\nworkflow id: W1\ncomponents: Restricted export from Two separate read-only checklists, local validation script and private draft folder\ndata flow: independent redacted personal and business to-do exports to validation script to two access-isolated draft checklists\naccess boundary: Read-only source export; individual and business account owner controls draft release\nfailure path: Quarantine records with wrong-account destination or missing authorization for manual correction\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nCost assumptions\n1. Cost assumptions record\nworkflow id: W1\nsetup cost: Unknown pending provider verification\nrecurring cost: Unknown pending provider verification\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nAutomation inventory\n1. Automation inventory record\nworkflow id: W1\ntrigger: Weekly reviewer-approved batch\nautomation: Validate identifiers and prepare two access-isolated draft checklists from independent redacted personal and business to-do exports\nhuman gate: The individual and business account owner reviews each draft before release\nfallback: Pause automation and use manual Two separate read-only checklists review\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nSecurity and permissions\n1. Security and permissions record\nworkflow id: W1\ndata classification: Confidential business records\npermission: Read approved source records only\nretention: Use existing approved retention policy; delete temporary pilot copies after review\nescalation: Flag wrong-account destination or missing authorization to individual and business account owner\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n30/60/90 roadmap\n1. 30/60/90 roadmap record\nwindow: 30\naction: Measure current Two separate read-only checklists review process\nowner: individual and business account owner\ndependency: Approved independent redacted personal and business to-do exports with stable record identifiers\nexit gate: Compare two access-isolated draft checklists against each source record; reviewer signs off\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n2. 30/60/90 roadmap record\nwindow: 60\naction: Pilot two access-isolated draft checklists with approved records\nowner: individual and business account owner\ndependency: Approved independent redacted personal and business to-do exports with stable record identifiers\nexit gate: Compare two access-isolated draft checklists against each source record; reviewer signs off\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n3. 30/60/90 roadmap record\nwindow: 90\naction: Transfer the operating guide to individual and business account owner\nowner: individual and business account owner\ndependency: Approved independent redacted personal and business to-do exports with stable record identifiers\nexit gate: Compare two access-isolated draft checklists against each source record; reviewer signs off\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nThree quick wins\n1. Three quick wins record\nworkflow id: W1\naction: Time a manual Two separate read-only checklists batch\nsteps: Select a completed batch; log start and finish; record errors\noutput: two access-isolated draft checklists\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n2. Three quick wins record\nworkflow id: W1\naction: Create a checklist for wrong-account destination or missing authorization\nsteps: List required fields; mark missing values; ask reviewer to resolve exceptions\noutput: two access-isolated draft checklists\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n3. Three quick wins record\nworkflow id: W1\naction: Compare a sample two access-isolated draft checklists against source records\nsteps: Select approved records; compare draft fields; record reviewer findings\noutput: two access-isolated draft checklists\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nImplementation options\n1. Implementation options record\nworkflow id: W1\napproach: Start with a restricted manual export from Two separate read-only checklists and a draft-only pilot\ntradeoff: Manual export limits integration risk but requires reviewer preparation\nscope: Draft-only preparation of two access-isolated draft checklists\nexclusion: Never commingle personal and company data or automatically message, pay, book or publish\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nWorkflow inventory\n1. Workflow inventory record\nworkflow id: W1\nname: Prepare separate private personal reminders and business operations summaries\ntrigger: Weekly reviewer-approved batch\ninputs: independent redacted personal and business to-do exports\noutputs: two access-isolated draft checklists\ntools: Two separate read-only checklists\nbottleneck: Manual preparation and review of independent redacted personal and business to-do exports\nfrequency: Weekly batch\nunknowns: Actual record volumes and integration capabilities need confirmation\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nAI workforce blueprint\n1. AI workforce blueprint record\nworkflow id: W1\nrole: Draft assistant for Separated personal and professional workflows\nduties: Prepare two access-isolated draft checklists and flag exceptions\npermissions: Read selected source records only\nprohibited actions: Never commingle personal and company data or automatically message, pay, book or publish\nsupervisor: individual and business account owner\nescalation: Flag wrong-account destination or missing authorization to individual and business account owner\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nTechnology alternatives\n1. Technology alternatives record\nworkflow id: W1\noption: Existing Two separate read-only checklists with controlled export\nalternative: Manual review checklist in restricted workspace\ntradeoff: Manual export limits integration risk but requires reviewer preparation\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nFinancial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\nMethod: spry-financial-v1; server-calculated using customer-entered estimates only. No assumptions were extracted from free text or invented by AI.\nStatus: illustrative estimate; the underlying workload, costs and feasibility have not been independently verified.\nTotal scoped workload: 32.00 hours/week. Eligible non-overlapping workload: 6.00 hours/week. Capacity value: $80.00/hour.\nPotential avoidable cash spending: $0.00/month. Total one-time investment: $750.00. Incremental recurring cost: $45.00/month.\nAssumed realization of eligible hours and avoidable cash spend: conservative 25%, base 50%, optimistic 75%. These are sensitivity assumptions, not empirical predictions. Uses 52 weeks and 12 months per year; assumes immediate steady state. Excludes ramp-up, tax, financing, inflation and any unmodeled costs. No guaranteed outcomes.\n\nCONSERVATIVE (25% assumed realization)\nAnnual freed capacity: 78.00 hours; gross annual capacity value: $6,240.00 (not cash).\nMonthly avoidable cash: $0.00; incremental recurring cost: $45.00; monthly net cash: -$45.00.\nAnnual avoidable cash: $0.00; year-one total investment including recurring costs: $1,290.00; year-one net cash: -$1,290.00.\nYear-one cash ROI: -100.00%. Cash payback: not reached at modeled monthly net cash.\n\nBASE (50% assumed realization)\nAnnual freed capacity: 156.00 hours; gross annual capacity value: $12,480.00 (not cash).\nMonthly avoidable cash: $0.00; incremental recurring cost: $45.00; monthly net cash: -$45.00.\nAnnual avoidable cash: $0.00; year-one total investment including recurring costs: $1,290.00; year-one net cash: -$1,290.00.\nYear-one cash ROI: -100.00%. Cash payback: not reached at modeled monthly net cash.\n\nOPTIMISTIC (75% assumed realization)\nAnnual freed capacity: 234.00 hours; gross annual capacity value: $18,720.00 (not cash).\nMonthly avoidable cash: $0.00; incremental recurring cost: $45.00; monthly net cash: -$45.00.\nAnnual avoidable cash: $0.00; year-one total investment including recurring costs: $1,290.00; year-one net cash: -$1,290.00.\nYear-one cash ROI: -100.00%. Cash payback: not reached at modeled monthly net cash.\n\nCash ROI = (annual avoidable cash − upfront investment − 12 × incremental monthly cost) / (upfront investment + 12 × incremental monthly cost). Cash payback = upfront investment / positive monthly net cash. Capacity value is never added to cash ROI. Validate non-overlap, realized savings, actual quotations and adoption before committing funds.\nScope economics (spry-scope-economics-v1): Combined personal and business.\nAll figures are customer estimates, not verified outcomes. Do not add personal time to business capacity, or combine estimates across ventures.\nPersonal time recovery (not money):\nScoped personal time: 8.00 hours/week; eligible personal time: 3.00 hours/week.\nconservative: 39.00 hours/year at 25% assumed realization.\nbase: 78.00 hours/year at 50% assumed realization.\noptimistic: 117.00 hours/year at 75% assumed realization.\nPersonal cash costs only (no valuation of time):\nAvoidable personal cash: $0.00/month; one-time personal investment: $150.00; incremental cost: $10.00/month.\nconservative (25%): monthly net cash -$10.00; year-one net cash -$270.00; cash payback not reached.\nbase (50%): monthly net cash -$10.00; year-one net cash -$270.00; cash payback not reached.\noptimistic (75%): monthly net cash -$10.00; year-one net cash -$270.00; cash payback not reached.\n--- END SPRY FINANCIAL MODEL ---\n\nBuild specifications\n1. Build specifications record\nworkflow id: W1\nsystem: Draft-only Separated personal and professional workflows workflow\nsteps: Export approved records from Two separate read-only checklists; validate identifiers; quarantine wrong-account destination or missing authorization; prepare two access-isolated draft checklists; compare with source and obtain reviewer sign-off\ndependency: Approved independent redacted personal and business to-do exports with stable record identifiers\nowner: individual and business account owner\nacceptance: Compare two access-isolated draft checklists against each source record; reviewer signs off\nfailure path: Quarantine records with wrong-account destination or missing authorization for manual correction\nrollback: Disable the draft job, revoke its access and restore manual Two separate read-only checklists review\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nPersonalized prompt library\n1. Personalized prompt library record\nworkflow id: W1\npurpose: Prepare separate private personal reminders and business operations summaries\nprompt: List missing fields in independent redacted personal and business to-do exports; return record IDs and missing fields only.\ninput boundary: Use only approved independent redacted personal and business to-do exports; omit secrets\noutput format: Private checklist with record ID, finding and exception\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n2. Personalized prompt library record\nworkflow id: W1\npurpose: Prepare separate private personal reminders and business operations summaries\nprompt: Check two access-isolated draft checklists against supplied source records; identify unsupported statements.\ninput boundary: Use only approved independent redacted personal and business to-do exports; omit secrets\noutput format: Private checklist with record ID, finding and exception\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n3. Personalized prompt library record\nworkflow id: W1\npurpose: Prepare separate private personal reminders and business operations summaries\nprompt: Identify records with wrong-account destination or missing authorization; return an exception checklist.\ninput boundary: Use only approved independent redacted personal and business to-do exports; omit secrets\noutput format: Private checklist with record ID, finding and exception\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n4. Personalized prompt library record\nworkflow id: W1\npurpose: Prepare separate private personal reminders and business operations summaries\nprompt: Draft a reviewer checklist for two access-isolated draft checklists; do not release or send anything.\ninput boundary: Use only approved independent redacted personal and business to-do exports; omit secrets\noutput format: Private checklist with record ID, finding and exception\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\n5. Personalized prompt library record\nworkflow id: W1\npurpose: Prepare separate private personal reminders and business operations summaries\nprompt: Summarize reviewer corrections to two access-isolated draft checklists; distinguish facts from assumptions.\ninput boundary: Use only approved independent redacted personal and business to-do exports; omit secrets\noutput format: Private checklist with record ID, finding and exception\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nLearning curriculum\n1. Learning curriculum record\nskill: Review two access-isolated draft checklists\nexercise: Compare a sample draft against independent redacted personal and business to-do exports\nsuccess: Compare two access-isolated draft checklists against each source record; reviewer signs off\nowner: individual and business account owner\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nOwnership transfer\n1. Ownership transfer record\nasset: Draft job, configuration and operating guide\nowner: individual and business account owner\ntransfer: Give individual and business account owner source files, configuration and operating instructions\nverification: Check official documentation and test access in a sandbox before connecting Two separate read-only checklists\nrevocation: Remove temporary implementer access after sign-off\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.\n\nAcceptance and rollback\n1. Acceptance and rollback record\nworkflow id: W1\ntest: Record with wrong-account destination or missing authorization\nexpected: Record quarantined; no external action taken\nfailure action: Pause affected record and notify individual and business account owner\nrollback: Disable the draft job, revoke its access and restore manual Two separate read-only checklists review\nowner: individual and business account owner\nIntake evidence (goals): Prepare separate private personal reminders and business operations summaries\nUnknowns / assumptions: Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+  "proposal": "",
+  "format": "structured",
+  "sections": {
+    "Executive summary": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "outcome": "Prepare separate private personal reminders and business operations summaries",
+        "strategy": "Create two access-isolated draft checklists from independent redacted personal and business to-do exports; pilot in a restricted workspace",
+        "constraints": "Never commingle personal and company data or automatically message, pay, book or publish"
+      }
+    ],
+    "Current technology": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "tool": "Two separate read-only checklists",
+        "use": "Maintain independent redacted personal and business to-do exports",
+        "gap": "Manual preparation and review of independent redacted personal and business to-do exports"
+      }
+    ],
+    "Prioritized opportunities": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "priority": "First pilot",
+        "outcome": "Prepare separate private personal reminders and business operations summaries",
+        "baseline": "Record manual processing duration and error counts for a representative batch",
+        "owner": "individual and business account owner",
+        "dependency": "Approved independent redacted personal and business to-do exports with stable record identifiers",
+        "acceptance": "Compare two access-isolated draft checklists against each source record; reviewer signs off",
+        "fallback": "Pause automation and use manual Two separate read-only checklists review",
+        "effort": "Measure pilot setup and staff review effort before committing"
+      }
+    ],
+    "Architecture": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "components": "Restricted export from Two separate read-only checklists, local validation script and private draft folder",
+        "data_flow": "independent redacted personal and business to-do exports to validation script to two access-isolated draft checklists",
+        "access_boundary": "Read-only source export; individual and business account owner controls draft release",
+        "failure_path": "Quarantine records with wrong-account destination or missing authorization for manual correction"
+      }
+    ],
+    "Cost assumptions": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "setup_cost": "Unknown pending provider verification",
+        "recurring_cost": "Unknown pending provider verification",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      }
+    ],
+    "Automation inventory": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "trigger": "Weekly reviewer-approved batch",
+        "automation": "Validate identifiers and prepare two access-isolated draft checklists from independent redacted personal and business to-do exports",
+        "human_gate": "The individual and business account owner reviews each draft before release",
+        "fallback": "Pause automation and use manual Two separate read-only checklists review"
+      }
+    ],
+    "Security and permissions": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "data_classification": "Confidential business records",
+        "permission": "Read approved source records only",
+        "retention": "Use existing approved retention policy; delete temporary pilot copies after review",
+        "escalation": "Flag wrong-account destination or missing authorization to individual and business account owner"
+      }
+    ],
+    "30/60/90 roadmap": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "window": "30",
+        "action": "Measure current Two separate read-only checklists review process",
+        "owner": "individual and business account owner",
+        "dependency": "Approved independent redacted personal and business to-do exports with stable record identifiers",
+        "exit_gate": "Compare two access-isolated draft checklists against each source record; reviewer signs off"
+      },
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "window": "60",
+        "action": "Pilot two access-isolated draft checklists with approved records",
+        "owner": "individual and business account owner",
+        "dependency": "Approved independent redacted personal and business to-do exports with stable record identifiers",
+        "exit_gate": "Compare two access-isolated draft checklists against each source record; reviewer signs off"
+      },
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "window": "90",
+        "action": "Transfer the operating guide to individual and business account owner",
+        "owner": "individual and business account owner",
+        "dependency": "Approved independent redacted personal and business to-do exports with stable record identifiers",
+        "exit_gate": "Compare two access-isolated draft checklists against each source record; reviewer signs off"
+      }
+    ],
+    "Three quick wins": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "action": "Time a manual Two separate read-only checklists batch",
+        "steps": "Select a completed batch; log start and finish; record errors",
+        "output": "two access-isolated draft checklists",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      },
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "action": "Create a checklist for wrong-account destination or missing authorization",
+        "steps": "List required fields; mark missing values; ask reviewer to resolve exceptions",
+        "output": "two access-isolated draft checklists",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      },
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "action": "Compare a sample two access-isolated draft checklists against source records",
+        "steps": "Select approved records; compare draft fields; record reviewer findings",
+        "output": "two access-isolated draft checklists",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      }
+    ],
+    "Implementation options": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "approach": "Start with a restricted manual export from Two separate read-only checklists and a draft-only pilot",
+        "tradeoff": "Manual export limits integration risk but requires reviewer preparation",
+        "scope": "Draft-only preparation of two access-isolated draft checklists",
+        "exclusion": "Never commingle personal and company data or automatically message, pay, book or publish"
+      }
+    ],
+    "Workflow inventory": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "name": "Prepare separate private personal reminders and business operations summaries",
+        "trigger": "Weekly reviewer-approved batch",
+        "inputs": "independent redacted personal and business to-do exports",
+        "outputs": "two access-isolated draft checklists",
+        "tools": "Two separate read-only checklists",
+        "bottleneck": "Manual preparation and review of independent redacted personal and business to-do exports",
+        "frequency": "Weekly batch",
+        "unknowns": "Actual record volumes and integration capabilities need confirmation"
+      }
+    ],
+    "AI workforce blueprint": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "role": "Draft assistant for Separated personal and professional workflows",
+        "duties": "Prepare two access-isolated draft checklists and flag exceptions",
+        "permissions": "Read selected source records only",
+        "prohibited_actions": "Never commingle personal and company data or automatically message, pay, book or publish",
+        "supervisor": "individual and business account owner",
+        "escalation": "Flag wrong-account destination or missing authorization to individual and business account owner"
+      }
+    ],
+    "Technology alternatives": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "option": "Existing Two separate read-only checklists with controlled export",
+        "alternative": "Manual review checklist in restricted workspace",
+        "tradeoff": "Manual export limits integration risk but requires reviewer preparation",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      }
+    ],
+    "Build specifications": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "system": "Draft-only Separated personal and professional workflows workflow",
+        "steps": "Export approved records from Two separate read-only checklists; validate identifiers; quarantine wrong-account destination or missing authorization; prepare two access-isolated draft checklists; compare with source and obtain reviewer sign-off",
+        "dependency": "Approved independent redacted personal and business to-do exports with stable record identifiers",
+        "owner": "individual and business account owner",
+        "acceptance": "Compare two access-isolated draft checklists against each source record; reviewer signs off",
+        "failure_path": "Quarantine records with wrong-account destination or missing authorization for manual correction",
+        "rollback": "Disable the draft job, revoke its access and restore manual Two separate read-only checklists review"
+      }
+    ],
+    "Personalized prompt library": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "purpose": "Prepare separate private personal reminders and business operations summaries",
+        "prompt": "List missing fields in independent redacted personal and business to-do exports; return record IDs and missing fields only.",
+        "input_boundary": "Use only approved independent redacted personal and business to-do exports; omit secrets",
+        "output_format": "Private checklist with record ID, finding and exception",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      },
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "purpose": "Prepare separate private personal reminders and business operations summaries",
+        "prompt": "Check two access-isolated draft checklists against supplied source records; identify unsupported statements.",
+        "input_boundary": "Use only approved independent redacted personal and business to-do exports; omit secrets",
+        "output_format": "Private checklist with record ID, finding and exception",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      },
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "purpose": "Prepare separate private personal reminders and business operations summaries",
+        "prompt": "Identify records with wrong-account destination or missing authorization; return an exception checklist.",
+        "input_boundary": "Use only approved independent redacted personal and business to-do exports; omit secrets",
+        "output_format": "Private checklist with record ID, finding and exception",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      },
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "purpose": "Prepare separate private personal reminders and business operations summaries",
+        "prompt": "Draft a reviewer checklist for two access-isolated draft checklists; do not release or send anything.",
+        "input_boundary": "Use only approved independent redacted personal and business to-do exports; omit secrets",
+        "output_format": "Private checklist with record ID, finding and exception",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      },
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "purpose": "Prepare separate private personal reminders and business operations summaries",
+        "prompt": "Summarize reviewer corrections to two access-isolated draft checklists; distinguish facts from assumptions.",
+        "input_boundary": "Use only approved independent redacted personal and business to-do exports; omit secrets",
+        "output_format": "Private checklist with record ID, finding and exception",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists"
+      }
+    ],
+    "Learning curriculum": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "skill": "Review two access-isolated draft checklists",
+        "exercise": "Compare a sample draft against independent redacted personal and business to-do exports",
+        "success": "Compare two access-isolated draft checklists against each source record; reviewer signs off",
+        "owner": "individual and business account owner"
+      }
+    ],
+    "Ownership transfer": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "asset": "Draft job, configuration and operating guide",
+        "owner": "individual and business account owner",
+        "transfer": "Give individual and business account owner source files, configuration and operating instructions",
+        "verification": "Check official documentation and test access in a sandbox before connecting Two separate read-only checklists",
+        "revocation": "Remove temporary implementer access after sign-off"
+      }
+    ],
+    "Acceptance and rollback": [
+      {
+        "fact_key": "goals",
+        "fact_quote": "Prepare separate private personal reminders and business operations summaries",
+        "unknowns_or_assumptions": "Synthetic intake; confirm actual access, provider capabilities and process details before installation.",
+        "workflow_id": "W1",
+        "test": "Record with wrong-account destination or missing authorization",
+        "expected": "Record quarantined; no external action taken",
+        "failure_action": "Pause affected record and notify individual and business account owner",
+        "rollback": "Disable the draft job, revoke its access and restore manual Two separate read-only checklists review",
+        "owner": "individual and business account owner"
+      }
+    ]
+  },
+  "financial_model": {
+    "version": "spry-financial-v1",
+    "currency": "USD",
+    "weeks_per_year": 52,
+    "months_per_year": 12,
+    "source": "customer_entered_estimates",
+    "rates_are_assumptions": true,
+    "status": "ready",
+    "inputs": {
+      "finance_total_hours_week": 3200,
+      "finance_eligible_hours_week": 600,
+      "finance_hourly_value_usd": 8000,
+      "finance_avoidable_cash_month_usd": 0,
+      "finance_setup_usd": 75000,
+      "finance_recurring_usd": 4500
+    },
+    "scenarios": [
+      {
+        "name": "conservative",
+        "realization_percent": 25,
+        "annual_freed_hours_hundredths": 7800,
+        "annual_capacity_value_cents": 624000,
+        "monthly_avoidable_cash_cents": 0,
+        "annual_avoidable_cash_cents": 0,
+        "monthly_incremental_cost_cents": 4500,
+        "monthly_net_cash_cents": -4500,
+        "upfront_cost_cents": 75000,
+        "year_one_total_cost_cents": 129000,
+        "year_one_net_cash_cents": -129000,
+        "year_one_cash_roi_basis_points": -10000,
+        "cash_payback_months_hundredths": null
+      },
+      {
+        "name": "base",
+        "realization_percent": 50,
+        "annual_freed_hours_hundredths": 15600,
+        "annual_capacity_value_cents": 1248000,
+        "monthly_avoidable_cash_cents": 0,
+        "annual_avoidable_cash_cents": 0,
+        "monthly_incremental_cost_cents": 4500,
+        "monthly_net_cash_cents": -4500,
+        "upfront_cost_cents": 75000,
+        "year_one_total_cost_cents": 129000,
+        "year_one_net_cash_cents": -129000,
+        "year_one_cash_roi_basis_points": -10000,
+        "cash_payback_months_hundredths": null
+      },
+      {
+        "name": "optimistic",
+        "realization_percent": 75,
+        "annual_freed_hours_hundredths": 23400,
+        "annual_capacity_value_cents": 1872000,
+        "monthly_avoidable_cash_cents": 0,
+        "annual_avoidable_cash_cents": 0,
+        "monthly_incremental_cost_cents": 4500,
+        "monthly_net_cash_cents": -4500,
+        "upfront_cost_cents": 75000,
+        "year_one_total_cost_cents": 129000,
+        "year_one_net_cash_cents": -129000,
+        "year_one_cash_roi_basis_points": -10000,
+        "cash_payback_months_hundredths": null
+      }
+    ],
+    "scope_economics": {
+      "version": "spry-scope-economics-v1",
+      "scope": "combined",
+      "status": "valid",
+      "errors": [],
+      "personal": {
+        "time": {
+          "status": "ready",
+          "missing": [],
+          "scenarios": [
+            {
+              "name": "conservative",
+              "realization_percent": 25,
+              "annual_recovered_hours_hundredths": 3900
+            },
+            {
+              "name": "base",
+              "realization_percent": 50,
+              "annual_recovered_hours_hundredths": 7800
+            },
+            {
+              "name": "optimistic",
+              "realization_percent": 75,
+              "annual_recovered_hours_hundredths": 11700
+            }
+          ],
+          "inputs": {
+            "personal_total_hours_week": 800,
+            "personal_eligible_hours_week": 300
+          }
+        },
+        "cash": {
+          "status": "ready",
+          "missing": [],
+          "scenarios": [
+            {
+              "name": "conservative",
+              "realization_percent": 25,
+              "monthly_avoidable_cash_cents": 0,
+              "annual_avoidable_cash_cents": 0,
+              "monthly_incremental_cost_cents": 1000,
+              "monthly_net_cash_cents": -1000,
+              "upfront_cost_cents": 15000,
+              "year_one_total_cost_cents": 27000,
+              "year_one_net_cash_cents": -27000,
+              "year_one_cash_roi_basis_points": -10000,
+              "cash_payback_months_hundredths": null
+            },
+            {
+              "name": "base",
+              "realization_percent": 50,
+              "monthly_avoidable_cash_cents": 0,
+              "annual_avoidable_cash_cents": 0,
+              "monthly_incremental_cost_cents": 1000,
+              "monthly_net_cash_cents": -1000,
+              "upfront_cost_cents": 15000,
+              "year_one_total_cost_cents": 27000,
+              "year_one_net_cash_cents": -27000,
+              "year_one_cash_roi_basis_points": -10000,
+              "cash_payback_months_hundredths": null
+            },
+            {
+              "name": "optimistic",
+              "realization_percent": 75,
+              "monthly_avoidable_cash_cents": 0,
+              "annual_avoidable_cash_cents": 0,
+              "monthly_incremental_cost_cents": 1000,
+              "monthly_net_cash_cents": -1000,
+              "upfront_cost_cents": 15000,
+              "year_one_total_cost_cents": 27000,
+              "year_one_net_cash_cents": -27000,
+              "year_one_cash_roi_basis_points": -10000,
+              "cash_payback_months_hundredths": null
+            }
+          ],
+          "inputs": {
+            "personal_avoidable_cash_month_usd": 0,
+            "personal_setup_usd": 15000,
+            "personal_recurring_usd": 1000
+          }
+        }
+      }
+    }
+  },
+  "evidence": [],
+  "evidence_claims": []
+}

@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {procurementEnabled,procurementOffers,procurementScopes,procurementRoles,validateProcurement,validateProcurementDecision} from '../server/corporate-procurement.mjs';
+import {onRequest} from '../functions/api/funnel/[[path]].js';
+const env={SPRY_FUNNEL_ENABLED:'true',SPRY_COMMERCIAL_ENABLED:'true',SPRY_CORPORATE_REQUESTS_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'service-test',SPRY_SUPABASE_PUBLISHABLE_KEY:'public-test'};
+assert.equal(procurementEnabled(env),true);
+assert.equal(procurementEnabled({...env,SPRY_CORPORATE_REQUESTS_ENABLED:'false'}),false);
+assert.equal(procurementScopes.length,8);assert.equal(procurementOffers.length,3);assert.equal(procurementRoles.length,3);
+const user={id:'11111111-1111-4111-8111-111111111111',email:'buyer@example.com',email_confirmed_at:'2026-12-01T18:00:00Z',is_anonymous:false};
+const b={id:'22222222-2222-4222-8222-222222222222',company:'Acme Operations',offer:'assessment',scope:'business',purchase_role:'finance_procurement',objective:'Request a Blueprint for a bounded finance workflow for a team.',no_purchase_ack:true,privacy_ack:true};
+for(const scope of procurementScopes)for(const offer of procurementOffers){const result=validateProcurement({...b,scope,offer},user);assert.equal(result.user_id,user.id);assert.equal(result.scope,scope);assert.equal(result.offer,offer);assert.equal(result.status,undefined);assert.equal(result.price,undefined);}
+for(const input of [{...b,scope:'enterprise'},{...b,offer:'unlimited'},{...b,objective:'tiny'},{...b,no_purchase_ack:false},{...b,objective:'api_key: a_secret_key'}])assert.throws(()=>validateProcurement(input,user));
+for(const actor of [{...user,email_confirmed_at:null},{...user,is_anonymous:true},{}])assert.throws(()=>validateProcurement(b,actor));
+const goodDecision={id:b.id,revision:1,status:'approved_for_discussion',note:'Arrange an approved scope review before discussing a purchase.'};
+assert.deepEqual(validateProcurementDecision(goodDecision),{p_id:b.id,p_revision:1,p_status:'approved_for_discussion',p_note:goodDecision.note});
+for(const decision of [{...goodDecision,revision:0},{...goodDecision,status:'paid'},{...goodDecision,note:'approved'}])assert.throws(()=>validateProcurementDecision(decision));
+const response=await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/corporate-request/availability'),env,params:{path:['corporate-request','availability']}});
+assert.equal(response.status,200);assert.deepEqual(await response.json(),{enabled:true,orders_issued_automatically:false});
+const denial=await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/corporate-request',{method:'POST',headers:{Origin:'https://wekeepyouspry.com','Content-Type':'application/json'},body:JSON.stringify(b)}),env,params:{path:['corporate-request']}});
+assert.equal(denial.status,401,'Must require authenticated buyer before writing procurement request');
+const sql=readFileSync('supabase/p1-7-corporate-procurement.sql','utf8');
+for(const pattern of [/enable row level security/g,/revoke all on public\.spry_corporate_requests/g,/spry_review_corporate_request/g,/for update/g,/insert into public\.spry_corporate_request_reviews/g,/grant execute.*service_role/g])assert.match(sql,pattern);
+const app=readFileSync('assets/client.js','utf8');assert.match(app,/renderCorporateProcurement/);assert.match(app,/corporate_request:true/);
+const founder=readFileSync('assets/founder.js','utf8');assert.match(founder,/renderCorporateFounder/);
+console.log('P1.7 corporate procurement: 8 scopes, 3 offers, verified-buyer gate, founder review, no invoice, RLS source contracts PASS (offline)');

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const read=p=>readFile(p,'utf8');
+const hub=await read('public/free-ai-tools.html');
+assert.equal((hub.match(/class="tool-row"/g)||[]).length,7);
+assert(!hub.includes('class="growth-card"'));
+for(const slug of ['ai-readiness-assessment','ai-roi-calculator','ai-time-savings-audit','build-your-ai-team','ai-ecosystem-builder','industry-ai-opportunity-audit','discover']) assert(hub.includes(`href="/${slug}"`));
+assert(hub.includes('No email required for results'));
+const offer=await read('public/ai-opportunity-assessment.html');
+assert.equal((offer.match(/45-minute/g)||[]).length,1);
+assert.match(offer,/class="optional-consult-note">Optional after delivery: request a 45-minute human consultation at no additional charge through the private Cal.com scheduler/);
+for(const f of ['public/assessment-start.html','public/pricing.html','public/faq.html','public/ai-opportunity-assessment.html','assets/concierge-sales.js','functions/api/concierge.js']) assert(!/included strategy consultation|included strategy review|includes a private human strategy consultation/i.test(await read(f)),f);
+const client=await read('assets/funnel-client.js');assert(client.includes("bookingPanel=el('details')")&&client.includes('link.href=a.booking_url')&&client.includes('assessment/cal-confirm'));
+const migration=await read('supabase/p1-8-optional-consultation.sql');assert(migration.includes("set enabled=false where kind='consultation'"));assert(migration.includes("state='queued' and attempts=0"));
+const api=await read('functions/api/funnel/[[path]].js');assert(api.includes('calLink(env.SPRY_CAL_STRATEGY_URL)'));
+console.log('P1.8 follow-up: seven tools, optional disclosure, private Cal booking and migration wiring PASS');

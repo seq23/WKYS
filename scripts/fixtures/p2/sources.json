@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "id": "nist-rmf-core",
+      "url": "https://airc.nist.gov/airmf-resources/airmf/5-sec-core/",
+      "publisher": "NIST",
+      "title": "AI RMF Core",
+      "checked_at": "2026-12-01",
+      "claim": "The framework organizes AI risk management around governance, mapping, measurement and management.",
+      "evidence": "Functions organize AI risk management activities at their highest level to govern, map, measure, and manage AI risks.",
+      "review": "Source text inspected in this implementation; supports general risk-management methodology only."
+    },
+    {
+      "id": "nist-rmf-map",
+      "url": "https://airc.nist.gov/airmf-resources/playbook/map/",
+      "publisher": "NIST",
+      "title": "AI RMF Playbook: Map",
+      "checked_at": "2026-12-01",
+      "claim": "AI teams can define the bounds of acceptable deployment and consider alternatives.",
+      "evidence": "AI actors can work collaboratively, and with external parties such as community groups, to delineate the bounds of acceptable deployment, consider preferable alternatives, and identify principles and strategies to manage likely risks.",
+      "review": "Source text inspected; supports scope and alternatives, not vendor capabilities, financial outcomes or compliance."
+    }
+  ]
+}

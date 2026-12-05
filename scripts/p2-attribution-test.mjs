@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readAttribution,forwardAttribution} from '../assets/acquisition-attribution.js';
+import {importDiscovery} from './p2-discovery-import.mjs';
+let start='https://example.com/sample-blueprint?utm_source=google&utm_campaign=pilot';
+let tools=forwardAttribution('/free-ai-tools',start,'https://search.example/query?q=private');
+let calc=forwardAttribution('/ai-roi-calculator',tools);
+let checkout=forwardAttribution('/ai-opportunity-assessment',calc);
+assert.deepEqual(readAttribution(checkout),{landing:'/sample-blueprint',utm_source:'google',utm_campaign:'pilot',referrer_host:'search.example'});
+assert.equal(forwardAttribution('https://other.example/',start),null);
+assert.equal(forwardAttribution('/client',start),null);
+assert.deepEqual(readAttribution('https://example.com/?utm_source=a%40b.com&utm_campaign=123456789'),{landing:'/'});
+const raw={schema:'search-loop-targets-v1',site:'wkys',targets:[{query:'How can a controller test close exceptions?'},{query:'How can a controller test close exceptions?'},{query:'my password 12345678'},{query:'AI business case for CFO'}],strengthen:[]};
+const imported=importDiscovery(raw,'wkys',['AI business case for CFO']);assert.equal(imported.discovered,1);assert.equal(imported.rejected,3);assert.equal(imported.items[0].fit_score,null);assert.throws(()=>importDiscovery(raw,'wrong'));
+console.log('P2 attribution and pinned FIND import fixtures PASS');

@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Mac run of the acceptance harness on a throwaway local stack (the CI e2e job, step for step).
+# Run under the Boss OS vault so keys arrive unseen:
+#   cd ~/GitHub/boss-os && npm run -s vault:run -- bash <repo>/scripts/e2e/mac-run.sh <evidence-dir> [harness flags...]
+# Flags: --browser (hosted page, typed TEST card: the recorded proof) | --api-pay | --fulfillment ... (paid AI: Claude
+# writes, Gemini checks, gpt-4.1-mini comparison; needs WKYS_ACCEPTANCE_PAID_AI_ALLOW on the command, see
+# scripts/e2e/paid-ai-gate.mjs; without it the runner stops by name). WKYS_ACCEPTANCE_PAID_AI_MAX_USD=<n> lowers the
+# per-run dollar cap below $3 (never raises it; a bad value is refused as PAID_AI_CAP_INVALID).
+# Stripe TEST key only; local Supabase + Mailpit only; everything is torn down on exit.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+evidence=${1:?evidence dir (absolute, outside the repo) required}; shift
+case "$evidence" in /*) ;; *) echo "evidence dir must be absolute" >&2; exit 2;; esac
+case "$evidence/" in "$repo"/*) echo "evidence dir must be outside the repo" >&2; exit 2;; esac
+mkdir -p "$evidence"; chmod 700 "$evidence"
+# psql comes from Homebrew libpq (keg-only), which is not on PATH by default.
+[ -x /opt/homebrew/opt/libpq/bin/psql ] && export PATH="/opt/homebrew/opt/libpq/bin:$PATH"
+command -v psql >/dev/null || { echo "NAMED STOP PSQL_MISSING: brew install libpq" >&2; exit 2; }
+for tool in supabase stripe docker; do command -v "$tool" >/dev/null || { echo "NAMED STOP TOOL_MISSING: $tool" >&2; exit 2; }; done
+docker info >/dev/null 2>&1 || { echo "NAMED STOP DOCKER_DOWN: start Docker (colima start)" >&2; exit 2; }
+export WKYS_STRIPE_TEST_SECRET="${STRIPE_WKYS_TEST_SECRET_KEY:-}"
+case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) ;; *) echo "NAMED STOP STRIPE_TEST_KEY_MISSING: run under vault:run (STRIPE_WKYS_TEST_SECRET_KEY)" >&2; exit 2;; esac
+for a in "$@"; do if [ "$a" = "--delivery" ]; then
+  # Local Mailpit sink for the scheduler lane; then one marked TEST copy of the captured email through real Resend
+  # (wekeepyouspry.com sender) to delivered@resend.dev and, if WKYS_ACCEPTANCE_RESEND_TEST_INBOX is set, that one inbox.
+  export WKYS_ACCEPTANCE_DELIVERY_APPROVAL=LOCAL_SINK_NO_RELAY_NO_BOOKINGS
+  case "${RESEND_WKYS_API_KEY:-}" in re_*) export WKYS_ACCEPTANCE_RESEND_TEST_KEY="$RESEND_WKYS_API_KEY";; *) echo "NAMED STOP RESEND_KEY_MISSING: run under vault:run (RESEND_WKYS_API_KEY)" >&2; exit 2;; esac
+fi; done
+for a in "$@"; do if [ "$a" = "--fulfillment" ] && [ -n "${WKYS_ACCEPTANCE_AI_REPLAY_DIR:-}" ]; then
+  # $0 replay (scripts/e2e/ai-replay.mjs): saved answers, no model network, no real key reaches the harness.
+  case "$WKYS_ACCEPTANCE_AI_REPLAY_DIR" in /*) ;; *) echo "WKYS_ACCEPTANCE_AI_REPLAY_DIR must be absolute" >&2; exit 2;; esac
+  unset ANTHROPIC_API_KEY GEMINI_API_KEY PBS_GEMINI_API_KEY OPENAI_API_KEY WKYS_ACCEPTANCE_PAID_AI_ALLOW
+  export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
+elif [ "$a" = "--fulfillment" ]; then
+  # Claude writes the Blueprint, Gemini (a different company) checks it, gpt-4.1-mini writes one more for comparison.
+  # All three pass one gate: 10 calls and $3 per run (scripts/e2e/paid-ai-gate.mjs).
+  [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_10_USD_3" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_USD_3 on the command to run paid AI calls" >&2; exit 3; }
+  case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
+  # Gemini key chosen by its vault NAME only (her yes 4 Dec 2026: the Peace Be Still paid-tier key may run the WKYS check).
+  gemini_name="${WKYS_GEMINI_KEY_NAME:-GEMINI_API_KEY}"
+  case "$gemini_name" in GEMINI_API_KEY|PBS_GEMINI_API_KEY) ;; *) echo "NAMED STOP GEMINI_KEY_NAME_NOT_ALLOWED: $gemini_name" >&2; exit 2;; esac
+  gemini_key="${!gemini_name:-}"
+  case "$gemini_key" in AIza*|AQ.*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run ($gemini_name)" >&2; exit 2;; esac
+  case "${OPENAI_API_KEY:-}" in sk-*) ;; *) echo "NAMED STOP OPENAI_KEY_MISSING: run under vault:run (OPENAI_API_KEY, comparison only)" >&2; exit 2;; esac
+  export WKYS_ACCEPTANCE_ANTHROPIC_KEY="$ANTHROPIC_API_KEY" WKYS_ACCEPTANCE_GEMINI_KEY="$gemini_key"
+  export WKYS_ACCEPTANCE_CLAUDE_MODEL=claude-opus-5-5 WKYS_ACCEPTANCE_GEMINI_MODEL=gemini-3.1-pro-preview
+  export WKYS_ACCEPTANCE_AI_KEY="$OPENAI_API_KEY" WKYS_ACCEPTANCE_AI_APPROVAL=DEDICATED_TEST_PROJECT_BOUNDED_SYNTHETIC_ONLY
+  export WKYS_ACCEPTANCE_AI_MODEL=gpt-4.1-mini                                         # comparison writer (the old production default)
+  export WKYS_ACCEPTANCE_AI_INPUT_RATE="${WKYS_ACCEPTANCE_AI_INPUT_RATE:-1}"             # gpt-4.1-mini $0.40/M in, rounded up to 1 microUSD/token
+  export WKYS_ACCEPTANCE_AI_OUTPUT_RATE="${WKYS_ACCEPTANCE_AI_OUTPUT_RATE:-2}"           # $1.60/M out, rounded up to 2
+  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-3000000}"  # $3.00 database reservation cap per Blueprint
+  export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
+fi; done
+acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})")
+export WKYS_STRIPE_TEST_ACCOUNT_ID="$acct"
+work=$(mktemp -d); listen_pid=""
+cleanup(){ [ -n "$listen_pid" ] && kill "$listen_pid" 2>/dev/null || true; (cd "$work/sb" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1) || true; rm -rf "$work"; }
+trap cleanup EXIT
+mkdir -p "$work/sb" && cd "$work/sb"
+supabase init --force >/dev/null
+cfg=supabase/config.jsonc; [ -f "$cfg" ] || cfg=supabase/config.toml
+if [ "${cfg##*.}" = "jsonc" ]; then
+  sed -i '' -E 's#"site_url": "[^"]*"#"site_url": "http://127.0.0.1:8788"#; s#"additional_redirect_urls": \[[^]]*\]#"additional_redirect_urls": ["http://127.0.0.1:8788/client"]#' "$cfg"
+  grep -q '"site_url": "http://127.0.0.1:8788"' "$cfg" || { echo "auth site_url not set" >&2; exit 1; }
+  # The owner releases a Blueprint only from an authenticator (aal2) session; the CLI ships TOTP switched off.
+  node -e 'const fs=require("fs"),f=process.argv[1];const c=JSON.parse(fs.readFileSync(f,"utf8").replace(/^\s*\/\/.*$/gm,"").replace(/,(\s*[}\]])/g,"$1"));c.auth.mfa.totp={...c.auth.mfa.totp,enroll_enabled:true,verify_enabled:true};fs.writeFileSync(f,JSON.stringify(c,null,2))' "$cfg" || { echo "auth TOTP not enabled" >&2; exit 1; }
+else
+  sed -i '' -E 's#^site_url = .*#site_url = "http://127.0.0.1:8788"#; s#^additional_redirect_urls = .*#additional_redirect_urls = ["http://127.0.0.1:8788/client"]#' "$cfg"
+  grep -q '^site_url = "http://127.0.0.1:8788"' "$cfg" || { echo "auth site_url not set" >&2; exit 1; }
+  # The owner releases a Blueprint only from an authenticator (aal2) session; the CLI ships TOTP switched off.
+  sed -i '' -E '/^\[auth\.mfa\.totp\]/,/^\[/{s/^enroll_enabled = false/enroll_enabled = true/;s/^verify_enabled = false/verify_enabled = true/;}' "$cfg"
+  [ "$(sed -n '/^\[auth\.mfa\.totp\]/,/^\[/p' "$cfg" | grep -c '_enabled = true')" = 2 ] || { echo "auth TOTP not enabled" >&2; exit 1; }
+fi
+supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor >/dev/null
+env_lines=$(supabase status -o env | node "$repo/scripts/e2e/supabase-env.mjs") || { echo "supabase status unreadable" >&2; exit 1; }
+eval "$env_lines"
+export WKYS_ACCEPTANCE_DB_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres WKYS_ACCEPTANCE_DB_CONFIRM=DISPOSABLE:127.0.0.1:54322/postgres WKYS_ACCEPTANCE_LOCAL_STACK=DISPOSABLE_LOCAL_SUPABASE_MAILPIT
+cd "$repo"
+node scripts/stage-a-db-acceptance.mjs --clean
+secret=$(stripe listen --api-key "$WKYS_STRIPE_TEST_SECRET" --print-secret)
+case "$secret" in whsec_*) export WKYS_STRIPE_TEST_WEBHOOK_SECRET="$secret";; *) echo "Stripe CLI gave no webhook secret" >&2; exit 1;; esac
+stripe listen --api-key "$WKYS_STRIPE_TEST_SECRET" --events payment_intent.payment_failed,checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,charge.refunded,charge.dispute.created,charge.dispute.closed --forward-to http://127.0.0.1:8788/api/funnel/webhook > "$work/listen.log" 2>&1 &
+listen_pid=$!
+for _ in $(seq 1 90); do grep -q "Ready!" "$work/listen.log" && break; sleep 1; done
+grep -q "Ready!" "$work/listen.log" || { echo "stripe listen not ready in 90 s" >&2; exit 1; }
+while IFS= read -r line; do case "$line" in WKYS_*=*) export "$line";; esac; done < <(python3 scripts/e2e/build-candidate.py "$work/candidate")
+npm run -s build >/dev/null
+rc=0; node scripts/p0-local-payment-acceptance.mjs --run "$@" || rc=$?
+if [ "$rc" -ne 0 ]; then
+  # The database's own refusal (RAISE text and failing statement name only, synthetic run) so a failed stage is read, not re-run blind.
+  db=$(docker ps --format '{{.Names}}' | grep -E '^supabase_db_' | head -1)
+  [ -n "$db" ] && docker logs "$db" 2>&1 | grep -E 'ERROR:|EXCEPTION|STATEMENT:  select \* from "public"\."spry_' | grep -oE 'ERROR: .{0,160}|"spry_[a-z_]+"' | tail -40 > "$evidence/db-errors.log" || true
+fi
+cp .wkys-acceptance/*.json "$evidence/" 2>/dev/null || true
+exit "$rc"

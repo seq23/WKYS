@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,cp,readFile,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {stage,accept,supersede,sourceRecords,digest,policy} from './p2-admission.mjs';
+import {acceptedQuestions} from './p2-publication.mjs';
+const root=await mkdtemp(join(tmpdir(),'wkys-p2-revision-'));
+try{
+ const dir=join(root,'data/acquisition');await mkdir(dir,{recursive:true});
+ for(const f of ['pilot-assets.json','sources.json'])await cp(['pilot-assets.json','sources.json'].includes(f)?'scripts/fixtures/p2/'+f:'data/acquisition/'+f,join(dir,f));
+ await writeFile(join(dir,'accepted.json'),JSON.stringify({schema:1,pages:[]}));
+ const candidates=JSON.parse(await readFile(join(dir,'pilot-assets.json'),'utf8'));
+ assert.equal(candidates.assets.length,12);assert.equal(candidates.assets.reduce((n,a)=>n+a.companions.length,0),18);
+ const sources=await sourceRecords(root);
+ const receipt=e=>({schema:1,policy,slug:e.slug,candidate_hash:e.candidate_hash,content_hash:e.content_hash,revision:e.revision,reviewed_at:'2026-12-01',reviewer:'SYNTHETIC FIXTURE ONLY',reviewer_type:'independent_human',outcome:'pass',criteria:Object.fromEntries(['scope','distinctness','source_support','financial_consistency','privacy','safety','commercial_accuracy','usefulness'].map(k=>[k,'pass'])),source_checks:e.source_ids.map(id=>({id,outcome:'supported',evidence_hash:digest(JSON.stringify(sources.get(id))),reason:'Synthetic fixture tests hash binding only.'}))});
+ const m=await stage(root);assert.equal(m.admitted,12);const old=await accept(root,receipt(m.entries[0]));
+ const original=(await acceptedQuestions(root))[0].html;assert(original.includes(candidates.assets[0].companions[0].title));
+ candidates.assets[0].revision=2;candidates.assets[0].answer+=' Confirm the stop decision with the queue owner before expanding.';
+ await writeFile(join(dir,'pilot-assets.json'),JSON.stringify(candidates));const m2=await stage(root);const r2=receipt(m2.entries[0]);
+ assert.equal((await acceptedQuestions(root))[0].html,original);
+ await assert.rejects(supersede(root,r2,'0'.repeat(64),'Scoped revision fixture'),/Stale/);
+ await assert.rejects(supersede(root,{...r2,outcome:'fail'},old.sha256,'Scoped revision fixture'),/Independent review/);
+ const next=await supersede(root,r2,old.sha256,'Scoped revision fixture');assert.equal(next.revision,2);assert.equal((await acceptedQuestions(root))[0].html.includes('Confirm the stop decision'),true);
+ assert.equal(await readFile(join(root,'questions',old.slug,'index.html'),'utf8'),original);
+ await assert.rejects(supersede(root,r2,old.sha256,'Scoped revision fixture'),/Stale/);
+ const history=join(root,next.previous_record),historyBytes=await readFile(history);await writeFile(history,Buffer.concat([historyBytes,Buffer.from(' ')]));await assert.rejects(acceptedQuestions(root),/history changed/);await writeFile(history,historyBytes);
+ const revision=join(root,next.content_path),revisionBytes=await readFile(revision);await writeFile(revision,Buffer.concat([revisionBytes,Buffer.from(' ')]));await assert.rejects(acceptedQuestions(root),/Frozen question changed/);await writeFile(revision,revisionBytes);
+ assert.equal((await acceptedQuestions(root)).length,1);
+}finally{await rm(root,{recursive:true,force:true});}
+console.log('P2 revision and embedded companion fixtures PASS: exact hash thaw, fresh QA, atomic pointer, unchanged previous bytes, history and current content tamper rejection.');

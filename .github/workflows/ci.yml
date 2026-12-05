@@ -3,6 +3,7 @@ name: CI
 # Builds public/ and runs every check on each PR and on main. One step per test file, so a new
 # test without a step here guards nothing (and is easy to spot).
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main]
@@ -25,19 +26,124 @@ jobs:
           node-version: '22'
       - name: Build public/
         run: npm run build
-      - name: Static pages and links
-        run: node scripts/test.mjs
-      - name: Page checks (name, prices, canonical, forms, frozen sections 02-04, sitemap)
-        run: node scripts/check-pages.mjs
-      - name: Form values pinned to inquiry.js and Code.gs
-        run: node scripts/form-values-test.mjs
-      - name: Clarity loader
-        run: node scripts/clarity-test.mjs
-      - name: Offer buttons pick the form option
-        run: node scripts/offer-select-test.mjs
-      - name: Inquiry endpoint
-        run: node scripts/inquiry-test.mjs
-      - name: Portal gateway
-        run: node scripts/portal-test.mjs
-      - name: Founder gateway
-        run: node scripts/founder-test.mjs
+      - name: All repository tests
+        run: npm test
+      - name: Live parity (every built file equals the owner's live upload; no live page lost)
+        run: node scripts/live-parity.mjs
+
+  database:
+    # Disposable local Supabase (Postgres + auth + storage) on the runner; never a hosted project.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:54322/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0  # pinned: 'latest' asks the GitHub API and hit its rate limit (eeac3bd)
+      - name: Start disposable Supabase
+        run: |
+          mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
+          supabase init --force > /dev/null
+          # Root cause of "failed to bind host port 0.0.0.0:54322 (or 54324): address already in use" (503db22, run 47434865990):
+          # the runner's ephemeral range is 32768-60999, so an outbound socket (the parallel image pulls) can hold 5432x.
+          # Keep outbound sockets below the Supabase ports; on a bind failure print who holds them.
+          sudo sysctl -q -w net.ipv4.ip_local_port_range="10000 49999"
+          [ "$(sysctl -n net.ipv4.ip_local_port_range | tr -s '\t ' ' ')" = "10000 49999" ] || { echo "::error::ephemeral port range not moved"; exit 1; }
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor || { sudo ss -tanp '( sport >= :54320 and sport <= :54329 )' | head -20; exit 1; }
+      - name: All migrations then all rollback fixtures on a clean database
+        run: node scripts/stage-a-db-acceptance.mjs --clean
+      - name: On red, list every failing rollback fixture in one pass (diagnostic only)
+        if: failure()
+        run: |
+          for f in $(node -e "import('./scripts/activation/acceptance-inventory.mjs').then(m=>console.log(m.smokeFixtures.join(' ')))"); do
+            out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "supabase/$f" 2>&1 >/dev/null) && echo "PASS $f" || { echo "FAIL $f"; echo "$out" | grep -E -A3 'ERROR|CONTEXT' | head -12 | cut -c1-300; }
+          done
+      - name: Every migration reads true on its production probe (none would be re-applied)
+        run: node scripts/db-probe-gate.mjs
+
+  e2e:
+    # The app's real cs_test session paid in Stripe TEST (decline, then success) through Stripe's
+    # payment_pages API (the Stripe CLI fixture path), real signed webhooks via stripe listen, tampered
+    # webhooks refused, production refusing the genuine TEST event, into a disposable local Supabase + Mailpit.
+    # No browser here: Stripe's bot layer never starts confirm for a typed card on runners (5 of 6 red,
+    # 4 Dec 2026); the hosted page with a typed card is the Mac recorded proof (docs/E2E.md).
+    # Never a hosted project, never a live key.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:54322/postgres
+      WKYS_ACCEPTANCE_LOCAL_STACK: DISPOSABLE_LOCAL_SUPABASE_MAILPIT
+      WKYS_STRIPE_TEST_SECRET: ${{ secrets.WKYS_STRIPE_TEST_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refuse anything but a Stripe TEST key (a missing secret is a red, never a skip)
+        run: |
+          case "$WKYS_STRIPE_TEST_SECRET" in sk_test_*|rk_test_*) echo "Stripe TEST key present";; *) echo "::error::WKYS_STRIPE_TEST_SECRET missing or not a TEST key"; exit 1;; esac
+          acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})") || { echo "::error::Stripe TEST API unreachable or refused"; exit 1; }
+          echo "WKYS_STRIPE_TEST_ACCOUNT_ID=$acct" >> "$GITHUB_ENV"
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0  # pinned: 'latest' asks the GitHub API and hit its rate limit (eeac3bd)
+      - name: Start disposable Supabase (auth redirects to the local app origin)
+        run: |
+          mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
+          supabase init --force > /dev/null
+          # CLI 3.x writes supabase/config.jsonc (2.x wrote config.toml); a missing file or an unset redirect is red.
+          cfg=supabase/config.jsonc; [ -f "$cfg" ] || { echo "::error::supabase init wrote no $cfg"; ls -R supabase; exit 1; }
+          sed -i -E 's#"site_url": "[^"]*"#"site_url": "http://127.0.0.1:8788"#; s#"additional_redirect_urls": \[[^]]*\]#"additional_redirect_urls": ["http://127.0.0.1:8788/client"]#' "$cfg"
+          grep -q '"site_url": "http://127.0.0.1:8788"' "$cfg" && grep -q '"additional_redirect_urls": \["http://127.0.0.1:8788/client"\]' "$cfg" || { echo "::error::auth site_url/redirect not set in $cfg"; exit 1; }
+          # The owner releases a Blueprint only from an authenticator (aal2) session; the CLI ships TOTP switched off.
+          node -e 'const fs=require("fs"),f=process.argv[1];const c=JSON.parse(fs.readFileSync(f,"utf8").replace(/^\s*\/\/.*$/gm,"").replace(/,(\s*[}\]])/g,"$1"));c.auth.mfa.totp={...c.auth.mfa.totp,enroll_enabled:true,verify_enabled:true};fs.writeFileSync(f,JSON.stringify(c,null,2))' "$cfg" || { echo "::error::auth TOTP not enabled in $cfg"; exit 1; }
+          # Root cause of "failed to bind host port 0.0.0.0:54322 (or 54324): address already in use" (503db22, run 47434865990):
+          # the runner's ephemeral range is 32768-60999, so an outbound socket (the parallel image pulls) can hold 5432x.
+          # Keep outbound sockets below the Supabase ports; on a bind failure print who holds them.
+          sudo sysctl -q -w net.ipv4.ip_local_port_range="10000 49999"
+          [ "$(sysctl -n net.ipv4.ip_local_port_range | tr -s '\t ' ' ')" = "10000 49999" ] || { echo "::error::ephemeral port range not moved"; exit 1; }
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor || { sudo ss -tanp '( sport >= :54320 and sport <= :54329 )' | head -20; exit 1; }
+          supabase status -o env | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const v=Object.fromEntries(d.split('\n').map(l=>l.match(/^([A-Z_]+)=\"?([^\"]*)\"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));const mail=v.MAILPIT_URL||v.INBUCKET_URL;for(const [k,x] of [['API_URL',v.API_URL],['ANON_KEY',v.ANON_KEY],['SERVICE_ROLE_KEY',v.SERVICE_ROLE_KEY],['MAIL',mail]])if(!x){console.error('missing '+k);process.exit(1);}console.log('::add-mask::'+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_API_URL='+v.API_URL.replace('localhost','127.0.0.1'));console.log('WKYS_ACCEPTANCE_PUBLISHABLE_KEY='+v.ANON_KEY);console.log('WKYS_ACCEPTANCE_SERVICE_KEY='+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_MAILPIT_URL='+mail.replace('localhost','127.0.0.1'));})" > "$RUNNER_TEMP/sb.env"
+          grep -v '^::' "$RUNNER_TEMP/sb.env" >> "$GITHUB_ENV"; grep '^::' "$RUNNER_TEMP/sb.env" || true
+      - name: Every migration on the clean database
+        run: node scripts/stage-a-db-acceptance.mjs --clean
+      - name: Stripe CLI forwards TEST webhooks to the local app
+        run: |
+          curl -sfL --max-time 60 https://github.com/stripe/stripe-cli/releases/download/v1.55.20/stripe_1.55.20_linux_x86_64.tar.gz | tar -xz -C "$RUNNER_TEMP"
+          secret=$("$RUNNER_TEMP/stripe" listen --api-key "$WKYS_STRIPE_TEST_SECRET" --print-secret)
+          case "$secret" in whsec_*) echo "::add-mask::$secret"; echo "WKYS_STRIPE_TEST_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV";; *) echo "::error::Stripe CLI gave no webhook secret"; exit 1;; esac
+          # Stripe CLI 1.55 requires --events: the live endpoint's list (scripts/activation/shared-wkys.mjs) plus
+          # payment_intent.payment_failed, which the harness reads as proof of the declined test card.
+          nohup "$RUNNER_TEMP/stripe" listen --api-key "$WKYS_STRIPE_TEST_SECRET" --events payment_intent.payment_failed,checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,charge.refunded,charge.dispute.created,charge.dispute.closed --forward-to http://127.0.0.1:8788/api/funnel/webhook > "$RUNNER_TEMP/stripe-listen.log" 2>&1 &
+          for i in $(seq 1 90); do grep -q "Ready!" "$RUNNER_TEMP/stripe-listen.log" && break; sleep 1; done
+          grep -q "Ready!" "$RUNNER_TEMP/stripe-listen.log" || { echo "::error::stripe listen not ready in 90 s"; sed -E 's/whsec_[A-Za-z0-9]+/whsec_REDACTED/g' "$RUNNER_TEMP/stripe-listen.log" | tail -15 | cut -c1-200; exit 1; }
+      - name: Exact candidate (ZIP of every tracked file + manifest)
+        run: python3 scripts/e2e/build-candidate.py "$RUNNER_TEMP/candidate" >> "$GITHUB_ENV"
+      - name: Build public/
+        run: npm run build
+      - name: Stripe TEST session paid by API (decline then success), real signed webhook, tamper and production refusals, account, intake, Blueprint (saved AI answers, $0) through owner QA and release, upgrade, refund, TEST100
+        # The AI answers are replayed from a saved paid run (scripts/e2e/ai-replay.mjs): no model network, no real key.
+        env:
+          WKYS_ACCEPTANCE_AI_REPLAY_DIR: ${{ github.workspace }}/scripts/e2e/fixtures/ai-replay
+          WKYS_ACCEPTANCE_EVIDENCE_DIR: ${{ runner.temp }}/ai-evidence
+        run: node scripts/p0-local-payment-acceptance.mjs --run --api-pay --fulfillment
+      - name: Webhook forwarding log (event types and statuses only)
+        if: always()
+        run: grep -oE '(-->|<--) .*' "$RUNNER_TEMP/stripe-listen.log" | cut -c1-160 | tail -40 || true
+      - name: Keep receipt and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-receipt
+          path: .wkys-acceptance/
+          include-hidden-files: true  # v4 skips dot-directories by default; the receipt dir is one
+          retention-days: 14

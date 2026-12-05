@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {customizationDiscovery,allowedIntakeKeys,missingIntake,intakeQuestions} from '../assets/assessment-questions.js';
+import {solutionConcepts,implementationProposal,screenFixedPrice,requiredCosts} from '../server/implementation-proposal.mjs';
+import {decisionDocuments} from '../server/assessment-decision.mjs';
+import {validateIntakeSafety} from '../server/assessment-qa.mjs';
+const scopes={personal:'individual',business:'solo',multi_venture:'multi_venture',combined:'combined',department:'functional',division:'division',initiative:'ai_leader',portfolio_company:'pe'};
+for(const [scope,buyer] of Object.entries(scopes)){
+ const answers={tracks:['personal'],automation_scope:scope,buyer_family:buyer};
+ for(const [k] of intakeQuestions(answers))if(!answers[k])answers[k]='Synthetic redacted workflow and owner approvals';
+ for(const [k] of customizationDiscovery){assert(allowedIntakeKeys(answers).has(k));answers[k]='Requested dashboard concept, existing system, separate access approval and bounded cost';}
+ assert.deepEqual(missingIntake(answers),[]);validateIntakeSafety(answers);
+}
+assert.equal(customizationDiscovery.length,7);
+assert.throws(()=>validateIntakeSafety({automation_scope:'personal',desired_interfaces:'api_key = ghp_123456789012345678901234567890'}),/CREDENTIAL_PATTERN/);
+const doc={format:'structured',report_sha256:'f'.repeat(64),sections:{}};
+const fill=(s,rows)=>doc.sections[s]=rows;
+const workflow={workflow_id:'W1',name:'Scheduling triage',inputs:'Calendar metadata',trigger:'New request'};
+fill('Workflow inventory',[workflow]);
+fill('Architecture',[{workflow_id:'W1',components:'Calendar API / existing tool',access_boundary:'Read-only owner consent'}]);
+fill('Security and permissions',[{workflow_id:'W1',permission:'Read-only per account',data_classification:'Private personal data',retention:'Minimum necessary',escalation:'Ask owner'}]);
+fill('AI workforce blueprint',[{workflow_id:'W1',role:'User',duties:'Prepare drafts'}]);
+fill('Build specifications',[{workflow_id:'W1',system:'Review queue dashboard',steps:'Create review queue with owner approval',dependency:'Owner confirmation',owner:'Account owner',failure_path:'Manual calendar review',rollback:'Remove integration'}]);
+fill('Automation inventory',[{workflow_id:'W1',human_gate:'Owner confirms external booking'}]);
+fill('Acceptance and rollback',[{workflow_id:'W1',test:'Unauthorized booking blocked',expected:'No external write',rollback:'Revoke connector',failure_action:'Manual processing'}]);
+fill('Ownership transfer',[{asset:'Dashboard specification',owner:'Customer',transfer:'Export settings',verification:'Review access',revocation:'Remove credentials'}]);
+fill('Implementation options',[{workflow_id:'W1',approach:'BUY: Scheduling software, fit and cost unverified; CONFIGURE: Existing calendar settings, no approval step; BUILD: Custom approval queue on the calendar API; HYBRID: Existing calendar plus a custom approval queue. RECOMMENDED: HYBRID',tradeoff:'Existing calendar plus custom approvals',exclusion:'Live booking excluded'}]);
+fill('Technology alternatives',[{workflow_id:'W1',alternative:'BUY scheduling software or CONFIGURE existing vendor',verification:'Validate license and permission controls'}]);
+fill('Cost assumptions',[{workflow_id:'W1',verification:'Actual quote missing; no invented delivery cost'}]);
+const concept=solutionConcepts(doc);assert.equal(concept[0].implemented,false);assert.match(concept[0].disclosure,/No customer application/);
+const proposal=implementationProposal(doc);assert.equal(proposal.options[0].approach,'HYBRID');assert.equal(proposal.external_actions_authorized,false);assert.equal(proposal.private_cost_model_included,false);assert.equal(proposal.options[0].cost_assumptions_verified,false);
+assert.throws(()=>implementationProposal({sections:doc.sections}),/Verified structured publication/);
+const data={...doc,financial_model:{scope_economics:{scope:'personal'}},report:'Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\nTest\n--- END SPRY FINANCIAL MODEL ---'};
+for(const k of ['Executive summary','Prioritized opportunities','30/60/90 roadmap','Current technology','Three quick wins','Personalized prompt library','Learning curriculum'])if(!doc.sections[k])fill(k,[]);
+const decision=decisionDocuments(data);
+assert.equal(decision.documents.length,4);const text=decision.documents[2].groups.flatMap(g=>g.lines).join('\n');assert.match(text,/Commercial route:|Proposed deliverables:/);assert.doesNotMatch(text,/contributionMarginBasisPoints/);
+const clientId='11111111-1111-4111-8111-111111111111';
+const good=requiredCosts.map((category,i)=>({category,attribution_id:'evidence-'+i,client_id:clientId,proposal_revision:1,quantity:1,unit_rate_cents:10000,total_cents:10000,upper_bound_cents:10000,currency:'USD',source:'Documented attributed cost estimate',evidence_date:'2026-12-01',evidence_status:'documented_estimate',confidence:'medium',responsible_party:'WKYS finance',applicable:true}));
+const base={scope:{bounded:true},dependenciesResolved:true,risks:[],costEvidence:good,clientId,proposalRevision:1,creditEligible:true,verifiedBlueprintPayment:true,marginBasisPoints:6500,policyVersion:1};
+const result=screenFixedPrice(base);assert.equal(result.eligible,true);assert.equal(result.remainingUpgradeBalanceCents,850_000);assert.equal(result.grossTotalCents,1_000_000);assert.equal(result.allAttributableCostCents,90_000);assert.equal(result.automaticPurchaseAuthorized,false);
+assert.equal(screenFixedPrice({...base,verifiedBlueprintPayment:false}).route,'CREDIT_EVIDENCE_MISSING');
+assert.equal(screenFixedPrice({...base,costEvidence:good.slice(1)}).route,'COST_EVIDENCE_MISSING');
+assert.equal(screenFixedPrice({...base,costEvidence:good.map((i,j)=>j?i:{...i,unit_rate_cents:400000,total_cents:400000,upper_bound_cents:400000})}).eligible,false);
+assert.equal(screenFixedPrice({...base,scope:{substantial:true}}).route,'ASSESSMENT_REQUIRED'); // unresolved scope first: never imply priced Partnership before authorization
+assert.equal(screenFixedPrice({...base,scope:{bounded:true,substantial:true}}).route,'PARTNERSHIP_REVIEW');
+assert.equal(screenFixedPrice({...base,scope:{unsafe:true}}).route,'UNSUPPORTED_OR_UNSAFE');
+assert.equal(screenFixedPrice({...base,scope:{selfService:true}}).route,'SELF_SERVICE');
+assert.equal(screenFixedPrice({...base,risks:['unverified API permission']}).eligible,false);
+assert.equal(screenFixedPrice({...base,dependenciesResolved:false}).eligible,false);
+assert.equal(screenFixedPrice({...base,costEvidence:good.map((i,j)=>j?i:{...i,upper_bound_cents:-1})}).eligible,false);
+console.log('P1.4A customization intake, concepts, verified derivative integration and hostile screening passed.');

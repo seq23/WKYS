@@ -1,0 +1,330 @@
+// Shared source migration order; no provider calls. Existing activation order unchanged.
+export const baseMigrations=["schema.sql", "portal-mvp.sql", "portal-founder.sql"];
+export const additiveMigrations=[
+  [
+    "funnel",
+    "funnel.sql"
+  ],
+  [
+    "automation",
+    "funnel-automation.sql"
+  ],
+  [
+    "commercial",
+    "commercial-operations.sql"
+  ],
+  [
+    "launch",
+    "launch-completion.sql"
+  ],
+  [
+    "hardening",
+    "hostile-hardening.sql"
+  ],
+  [
+    "fulfillment",
+    "white-label-fulfillment.sql"
+  ],
+  [
+    "growth",
+    "growth-revenue.sql"
+  ],
+  [
+    "concierge_attribution",
+    "concierge-attribution.sql"
+  ],
+  [
+    "concierge_attribution_v2",
+    "concierge-attribution-v2.sql"
+  ],
+  [
+    "concierge_workload",
+    "concierge-workload.sql"
+  ],
+  [
+    "signwell",
+    "commercial-autonomy-signwell.sql"
+  ],
+  [
+    "signed_checkout",
+    "implementation-signing.sql"
+  ],
+  [
+    "assessment_recovery",
+    "assessment-job-recovery.sql"
+  ],
+  [
+    "assessment_fulfillment",
+    "assessment-fulfillment.sql"
+  ],
+  [
+    "assessment_notice_payload",
+    "assessment-notification-payload.sql"
+  ],
+  [
+    "assessment_reconciliation",
+    "assessment-reconciliation.sql"
+  ],
+  [
+    "assessment_review_integrity",
+    "assessment-review-integrity.sql"
+  ],
+  [
+    "assessment_publication_binding",
+    "assessment-publication-binding.sql"
+  ],
+  [
+    "assessment_cost_comparison",
+    "assessment-cost-comparison.sql"
+  ],
+  [
+    "assessment_notice_recovery",
+    "assessment-notice-recovery.sql"
+  ],
+  [
+    "diagnostic_reuse",
+    "diagnostic-reuse.sql"
+  ],
+  [
+    "diagnostic_withdrawal",
+    "diagnostic-withdrawal.sql"
+  ],
+  [
+    "diagnostic_revocation",
+    "diagnostic-revocation.sql"
+  ],
+  [
+    "diagnostic_privacy_request",
+    "diagnostic-privacy-request.sql"
+  ],
+  [
+    "diagnostic_privacy_disposition",
+    "diagnostic-privacy-disposition.sql"
+  ],
+  [
+    "diagnostic_privacy_hold",
+    "diagnostic-privacy-hold.sql"
+  ],
+  [
+    "diagnostic_privacy_resolution",
+    "diagnostic-privacy-resolution.sql"
+  ],
+  [
+    "checkout_recovery",
+    "checkout-recovery.sql"
+  ],
+  [
+    "checkout_event_reconciliation",
+    "checkout-event-reconciliation.sql"
+  ],
+  [
+    "checkout_event_receipts",
+    "checkout-event-receipts.sql"
+  ],
+  [
+    "checkout_exception_receipts",
+    "checkout-exception-receipts.sql"
+  ],
+  [
+    "checkout_hold_reviews",
+    "checkout-hold-reviews.sql"
+  ],
+  [
+    "lifecycle_payload",
+    "lifecycle-payload.sql"
+  ],
+  [
+    "strategy_booking_receipts",
+    "strategy-booking-receipts.sql"
+  ],
+  [
+    "strategy_calendar_verifications",
+    "strategy-calendar-verification.sql"
+  ],
+  [
+    "invitation_recovery",
+    "invitation-recovery.sql"
+  ],
+  [
+    "lifecycle_delivery_receipts",
+    "lifecycle-delivery-receipts.sql"
+  ],
+  [
+    "lifecycle_exception_alerts",
+    "lifecycle-exception-alerts.sql"
+  ],
+  [
+    "unified_service_delivery",
+    "unified-service-delivery.sql"
+  ],
+  [
+    "blueprint_ready_notice",
+    "blueprint-ready-notification.sql"
+  ],
+  [
+    "unified_service_alerts",
+    "unified-service-alerts.sql"
+  ],
+  [
+    "invitation_access_evidence",
+    "invitation-access-evidence.sql"
+  ],
+  [
+    "cal_bookings",
+    "cal-booking.sql"
+  ],
+  [
+    "cal_lifecycle",
+    "cal-lifecycle.sql"
+  ],
+  [
+    "cal_ownership",
+    "cal-ownership.sql"
+  ],
+  [
+    "cal_reconciliation",
+    "cal-reconciliation.sql"
+  ],
+  [
+    "assessment_auto_publication",
+    "assessment-auto-publication.sql"
+  ],
+  [
+    "lean_customer_recovery",
+    "lean-customer-recovery.sql"
+  ],
+  [
+    "lean_cal_reschedule",
+    "lean-cal-reschedule.sql"
+  ],
+  [
+    "lean_implementation_credit",
+    "lean-implementation-credit.sql"
+  ],
+  [
+    "lean_contract_library",
+    "lean-contract-library.sql"
+  ],
+  [
+    "lean_credit_cancellation",
+    "lean-credit-cancellation.sql"
+  ],
+  [
+    "lean_payment_observation",
+    "lean-payment-observation.sql"
+  ],
+  [
+    "lean_payment_event_guard",
+    "lean-payment-event-guard.sql"
+  ],
+  [
+    "lean_direct_transformation",
+    "lean-direct-transformation.sql"
+  ],
+  [
+    "lean_direct_order",
+    "lean-direct-order.sql"
+  ],
+  [
+    "lean_direct_signing",
+    "lean-direct-signing.sql"
+  ],
+  [
+    "lean_direct_payment",
+    "lean-direct-payment.sql"
+  ],
+  [
+    "lean_direct_kickoff",
+    "lean-direct-kickoff.sql"
+  ],
+  [
+    "lean_kickoff_booking",
+    "lean-kickoff-booking.sql"
+  ],
+  [
+    "lean_provider_cancellation",
+    "lean-provider-cancellation.sql"
+  ],
+  ["p0_blueprint_activation", "p0-blueprint-activation.sql"],
+  ["p0_fulfillment", "p0-fulfillment.sql"],
+  ["blueprint_editorial", "p1-4a-founder-editorial.sql"],
+  ["ai_provider_routing", "p1-4a-model-provider-routing.sql"],
+  ["ai_budget_fallback", "p1-4a-ai-cloudflare-fallback-and-budget.sql"],
+  ["blueprint_test100", "p1-7-blueprint-test100.sql"],
+  ["corporate_procurement", "p1-7-corporate-procurement.sql"],
+  ["blueprint_human_review", "p1-8-human-review-and-batch.sql"],
+  ["optional_consultation", "p1-8-optional-consultation.sql"],
+  ["p2_acquisition_attribution", "p2-acquisition-attribution.sql"],
+  ["p2_acquisition_lifecycle", "p2-acquisition-lifecycle.sql"],
+  ["p2_acquisition_engagement", "p2-acquisition-engagement.sql"],
+  ["p3_conversion_operations", "p3-conversion-operations.sql"],
+  ["p3_conversion_experiments", "p3-conversion-experiments.sql"],
+  ["p3_measurement", "p3-measurement.sql"],
+  ["p3_observed_economics", "p3-observed-economics.sql"],
+  ["p3_lean_finance", "p3-lean-finance.sql"],
+  ["p3_provider_digest", "p3-provider-digest.sql"],
+  ["p3_final_closure", "p3-final-closure.sql"],
+  ["p4_partner_commercial", "p4-partner-commercial.sql"],
+  ["p4_private_code_auth", "p4-private-code-auth.sql"],
+  ["p4_private_relay", "p4-private-relay.sql"],
+  ["p4_structured_packet", "p4-structured-packet.sql"],
+  ["p4_delivery_closeout", "p4-delivery-closeout.sql"],
+  ["p4_commercial_amendments", "p4-commercial-amendments.sql"],
+  ["p4_partnership_proposals", "p4-partnership-proposals.sql"],
+  ["p4_partnership_signing", "p4-partnership-signing.sql"],
+  ["p4_partnership_payment", "p4-partnership-payment.sql"],
+  ["p4_negotiated_amendments", "p4-negotiated-amendments.sql"],
+  ["pre_release_fulfillment_hardening", "pre-release-fulfillment-hardening.sql"],
+  ["acceptance_function_repairs", "acceptance-function-repairs.sql"],
+  ["upgrade_after_release", "upgrade-after-release.sql"],
+  ["claude_writer_output", "claude-writer-output-reservation.sql"],
+  ["review_receipt_providers", "review-receipt-providers.sql"]
+];
+// All rollback-only fixtures, ordered with the repaired launch journey first.
+export const smokeFixtures=[
+  "launch-smoke.sql",
+  "commercial-smoke.sql",
+  "lean-credit-cancellation-smoke.sql",
+  "hostile-smoke.sql",
+  "white-label-smoke.sql",
+  "assessment-job-recovery-smoke.sql",
+  "claude-writer-output-smoke.sql",
+  "review-receipt-providers-smoke.sql",
+  "assessment-notification-payload-smoke.sql",
+  "assessment-reconciliation-smoke.sql",
+  "diagnostic-reuse-smoke.sql",
+  "assessment-cost-comparison-smoke.sql",
+  "lean-direct-order-smoke.sql",
+  "lean-direct-payment-smoke.sql",
+  "lean-implementation-activation-smoke.sql",
+  "lean-provider-cancellation-smoke.sql",
+  "blueprint-ready-notification-smoke.sql",
+  "diagnostic-privacy-disposition-smoke.sql",
+  "diagnostic-withdrawal-smoke.sql",
+  "lifecycle-delivery-receipts-smoke.sql",
+  "p0-blueprint-activation-smoke.sql",
+  "p0-fulfillment-smoke.sql",
+  "p2-acquisition-lifecycle-smoke.sql",
+  "p2-acquisition-engagement-smoke.sql",
+  "p3-conversion-operations-smoke.sql",
+  "p3-conversion-experiments-smoke.sql",
+  "p3-measurement-smoke.sql",
+  "p3-observed-economics-smoke.sql",
+  "p3-lean-finance-smoke.sql",
+  "p3-provider-digest-smoke.sql",
+  "p3-final-closure-smoke.sql",
+  "p4-partner-commercial-smoke.sql",
+  "p4-private-access-smoke.sql",
+  "p4-structured-packet-smoke.sql",
+  "p4-delivery-closeout-smoke.sql",
+  "p4-commercial-amendments-smoke.sql",
+  "p4-partnership-proposals-smoke.sql",
+  "p4-partnership-signing-smoke.sql",
+  "p4-partnership-payment-smoke.sql",
+  "p4-negotiated-amendments-smoke.sql",
+  "pre-release-fulfillment-hardening-smoke.sql"
+];
+
+// One row of booleans, one per additiveMigrations probe field. shared-wkys applies a migration only while
+// its field is false, so after a migration runs its field must read true or it would be applied again.
+export const schemaProbeSQL="select to_regclass('public.spry_ai_provider_keys') is not null and to_regclass('public.spry_ai_model_roles') is not null as ai_provider_routing,exists(select 1 from information_schema.columns where table_schema='public' and table_name='spry_ai_provider_keys' and column_name='account_id') as ai_budget_fallback,exists(select 1 from pg_constraint where conrelid=to_regclass('public.spry_orders') and conname='spry_orders_comped_evidence_check') as blueprint_test100,to_regclass('public.spry_corporate_request_reviews') is not null as corporate_procurement,position('#variable_conflict use_column' in coalesce(pg_get_functiondef(to_regprocedure('spry_private.wl_action_before_relay(text,jsonb)')),''))>0 and position(':'',1)' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_p4_notice_recipient(uuid,uuid)')),''))>0 and position('xr.event_id' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_finalize_implementation_cancellation(uuid,uuid,uuid,text,text,bigint,text,text)')),''))>0 as acceptance_function_repairs,position('r.proposal,v.approved_proposal,auth.uid()' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_blueprint_release(uuid,integer)')),''))>0 as upgrade_after_release,position('p_output>6000 and not (p_provider=''anthropic'' and role_name=''blueprint_generation'')' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_reserve_assessment_provider(text,text,text,bigint,bigint,uuid,uuid,uuid,integer,uuid)')),''))>0 as claude_writer_output,position('r.provider not in (''openai'',''anthropic'',''gemini'',''cloudflare'')' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_validate_review_receipt()')),''))>0 as review_receipt_providers,to_regprocedure('spry_private.wl_entitled(uuid)') is not null and exists(select 1 from information_schema.columns where table_schema='public' and table_name='spry_commercial_settings' and column_name='fulfillment_access_enabled') as pre_release_fulfillment_hardening,to_regprocedure('spry_private.p4_work_amendment_capacity(public.spry_wl_projects,bigint)') is not null as p4_negotiated_amendments,to_regprocedure('public.spry_p4_partnership_signature_ready(uuid)') is not null and exists(select 1 from information_schema.columns where table_schema='public' and table_name='spry_commercial_settings' and column_name='p4_partnership_checkout_enabled') as p4_partnership_payment,to_regprocedure('public.spry_p4_authorize_partnership_order(uuid,text,uuid,text,text,uuid,uuid)') is not null and to_regprocedure('public.spry_p4_reserve_partnership_signature(uuid,uuid,text,uuid,integer)') is not null and exists(select 1 from information_schema.columns where table_schema='public' and table_name='spry_orders' and column_name='p4_partnership_request_id') as p4_partnership_signing,to_regprocedure('public.spry_p4_issue_partnership_quote(uuid,integer,bigint,bigint,jsonb,date,uuid)') is not null and to_regprocedure('public.spry_p4_save_daily_digest(date,jsonb,jsonb)') is not null as p4_partnership_proposals,to_regprocedure('spry_private.p4_expense_capacity(public.spry_wl_projects,bigint)') is not null as p4_commercial_amendments,to_regprocedure('public.spry_p4_notice_recipient(uuid,uuid)') is not null as p4_delivery_closeout,to_regprocedure('spry_private.p4_packet_candidate(text,text[])') is not null as p4_structured_packet,to_regprocedure('public.spry_p4_code_email_allowed(text,text)') is not null as p4_private_code_auth,to_regprocedure('spry_private.wl_action_before_relay(text,jsonb)') is not null as p4_private_relay,to_regprocedure('spry_private.wl_p4_paid(uuid,uuid)') is not null and exists(select 1 from pg_indexes where schemaname='public' and indexname='spry_wl_p4_active_invoice_stage') as p4_partner_commercial,to_regprocedure('public.spry_p3_closeout_summary()') is not null and to_regprocedure('public.spry_p3_enqueue_escalation()') is not null as p3_final_closure,to_regprocedure('public.spry_p3_save_provider_digest(date,jsonb)') is not null as p3_provider_digest,position('qualified_contacts_30d' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_p3_measurement_summary()')),''))>0 as p3_lean_finance,to_regprocedure('public.spry_p3_record_order_cost(uuid,uuid,uuid,bigint,text,uuid)') is not null as p3_observed_economics,to_regprocedure('public.spry_p3_measurement_summary()') is not null as p3_measurement,to_regprocedure('public.spry_p3_experiment_summary()') is not null as p3_conversion_experiments,to_regprocedure('public.spry_p3_conversion_summary()') is not null as p3_conversion_operations,to_regprocedure('public.spry_p2_engagement_summary()') is not null as p2_acquisition_engagement,to_regprocedure('public.spry_p2_lifecycle_version()') is not null as p2_acquisition_lifecycle,to_regprocedure('public.spry_acquisition_summary()') is not null as p2_acquisition_attribution,to_regprocedure('public.spry_optional_consultation_version()') is not null as optional_consultation,to_regprocedure('public.spry_save_p0_intake(uuid,uuid,integer,jsonb,boolean)') is not null as p0_fulfillment,to_regprocedure('public.spry_apply_p0_checkout_event(uuid,text,integer,text,text,text)') is not null as p0_blueprint_activation,to_regprocedure('public.spry_finalize_implementation_cancellation(uuid,uuid,uuid,text,text,bigint,text,text)') is not null as lean_provider_cancellation,to_regprocedure('public.spry_kickoff_booking(uuid,uuid,text)') is not null as lean_kickoff_booking,position('implementation_ever_paid' in coalesce(pg_get_viewdef(to_regclass('public.spry_lifecycle_eligible')),''))>0 as lean_direct_kickoff,position('direct payment mismatch' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_apply_payment(uuid,text,integer,text)')),''))>0 as lean_direct_payment,position('direct scope or owner mismatch' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_reserve_implementation_signature(uuid,uuid,text,uuid,integer)')),''))>0 as lean_direct_signing,to_regprocedure('public.spry_authorize_direct_order(uuid,text,integer,uuid)') is not null as lean_direct_order,to_regclass('public.spry_direct_transformations') is not null and to_regprocedure('public.spry_direct_intake(uuid,text,text,text,jsonb,integer)') is not null and to_regprocedure('public.spry_approve_direct_scope(uuid,uuid,integer,jsonb)') is not null as lean_direct_transformation,to_regprocedure('public.spry_observe_payment_versioned(uuid,text,bigint,bigint,bigint,text,timestamptz,bigint)') is not null and to_regprocedure('public.spry_defer_payment_reconciliation(uuid,timestamptz,bigint)') is not null and exists(select 1 from pg_trigger where tgrelid=to_regclass('public.spry_payment_exceptions') and tgname='spry_invalidate_payment_observation' and tgenabled='O') as lean_payment_event_guard,to_regprocedure('public.spry_observe_payment_if_current(uuid,text,bigint,bigint,bigint,text,timestamptz)') is not null as lean_payment_observation,to_regprocedure('public.spry_cancel_unattempted_implementation(uuid,uuid,uuid,text)') is not null and exists(select 1 from pg_indexes where schemaname='public' and indexname='spry_one_blueprint_credit' and indexdef like '%canceled%') as lean_credit_cancellation,exists(select 1 from pg_trigger where tgrelid=to_regclass('public.spry_agreement_templates') and tgname='spry_validate_agreement_version' and tgenabled='O') as lean_contract_library,coalesce((select pg_get_functiondef(to_regprocedure('public.spry_record_cal_booking(text,text,text,text,text,text,timestamptz,timestamptz,timestamptz)')) like '%Transfer only a previously verified receipt%'),false) as lean_cal_reschedule,exists(select 1 from pg_trigger where tgrelid=to_regclass('public.spry_orders') and tgname='spry_bind_blueprint_credit' and tgenabled='O') as lean_implementation_credit,exists(select 1 from information_schema.columns where table_schema='public' and table_name='spry_orders' and column_name='checkout_recovery_hash') and coalesce((select pg_get_functiondef(to_regprocedure('public.spry_reuse_diagnostic(uuid,uuid,uuid,text,jsonb,text,integer)')) like '%ai-time-savings-audit%'),false) as lean_customer_recovery,to_regprocedure('public.spry_finish_and_publish_assessment(uuid,uuid,text,text,uuid,uuid,jsonb)') is not null as assessment_auto_publication,to_regclass('public.spry_blueprint_policy_versions') is not null as blueprint_editorial,to_regprocedure('public.spry_blueprint_approve_batch(jsonb,boolean)') is not null and to_regclass('public.spry_blueprint_owner_notes') is not null as blueprint_human_review,to_regclass('public.spry_cal_reconcile_state') is not null as cal_reconciliation,to_regclass('public.spry_cal_ownership') is not null as cal_ownership,to_regprocedure('public.spry_cal_scheduled_summary()') is not null as cal_lifecycle,to_regclass('public.spry_cal_bookings') is not null as cal_bookings,to_regclass('public.spry_strategy_calendar_verifications') is not null as strategy_calendar_verifications,to_regclass('public.spry_invitation_access_evidence') is not null as invitation_access_evidence,to_regclass('public.spry_blueprint_notice_config') is not null as blueprint_ready_notice,to_regprocedure('public.spry_unified_service_alerts_version()') is not null as unified_service_alerts,to_regclass('public.spry_service_delivery_overview') is not null as unified_service_delivery,to_regclass('public.spry_lifecycle_delivery_receipts') is not null as lifecycle_delivery_receipts,to_regprocedure('public.spry_enqueue_lifecycle_alerts()') is not null as lifecycle_exception_alerts,to_regprocedure('public.spry_next_paid_invitation()') is not null as invitation_recovery,to_regprocedure('public.spry_strategy_booking_receipt(uuid,uuid,timestamptz)') is not null as strategy_booking_receipts,to_regprocedure('public.spry_log_concierge_workload(uuid,uuid,date,text,integer)') is not null as concierge_workload,to_regprocedure('public.spry_bind_lifecycle_payload(uuid,uuid,text)') is not null as lifecycle_payload,to_regprocedure('public.spry_record_payment_hold_review(uuid,text,integer,text,text)') is not null as checkout_hold_reviews,to_regclass('public.spry_checkout_exception_receipts') is not null as checkout_exception_receipts,to_regclass('public.spry_checkout_event_receipts') is not null as checkout_event_receipts,to_regclass('public.spry_checkout_rotations') is not null as checkout_recovery,to_regprocedure('public.spry_apply_checkout_event(uuid,text,integer,text,text,text)') is not null as checkout_event_reconciliation,to_regclass('public.spry_founders') is not null as portal,to_regclass('public.spry_contacts') is not null as funnel,to_regclass('public.spry_automation_jobs') is not null as automation,to_regclass('public.spry_commercial_settings') is not null as commercial,to_regclass('public.spry_launch_settings') is not null as launch,to_regclass('public.spry_ai_budget') is not null as hardening,to_regclass('public.spry_wl_projects') is not null as fulfillment,to_regprocedure('public.spry_growth_summary()') is not null as growth,to_regprocedure('public.spry_concierge_summary()') is not null as concierge_attribution,to_regprocedure('public.spry_concierge_attribution_version()') is not null as concierge_attribution_v2,to_regclass('public.spry_external_signatures') is not null as signwell,to_regprocedure('public.spry_prepare_signed_checkout(uuid)') is not null as signed_checkout,to_regprocedure('public.spry_reserve_assessment_ai(uuid,uuid,text,bigint,bigint)') is not null as assessment_recovery,to_regclass('public.spry_assessment_reviews') is not null as assessment_fulfillment,to_regprocedure('public.spry_bind_assessment_notice_payload(uuid,uuid,text)') is not null as assessment_notice_payload,to_regprocedure('public.spry_assessment_reconciliation_allowed()') is not null as assessment_reconciliation,to_regprocedure('public.spry_validate_review_receipt()') is not null as assessment_review_integrity,to_regclass('public.spry_publication_review_bindings') is not null as assessment_publication_binding,to_regclass('public.spry_assessment_notice_replacements') is not null as assessment_notice_recovery,to_regclass('public.spry_assessment_cost_comparisons') is not null as assessment_cost_comparison,to_regprocedure('public.spry_reuse_diagnostic(uuid,uuid,uuid,text,jsonb,text,integer)') is not null as diagnostic_reuse,to_regclass('public.spry_diagnostic_withdrawals') is not null as diagnostic_withdrawal,to_regprocedure('public.spry_revoke_diagnostic_code(uuid,text)') is not null as diagnostic_revocation,to_regprocedure('public.spry_request_diagnostic_privacy(uuid,uuid)') is not null as diagnostic_privacy_request,to_regprocedure('public.spry_record_privacy_disposition(uuid,uuid,uuid,integer,text,text)') is not null as diagnostic_privacy_disposition,exists(select 1 from pg_trigger where tgrelid=to_regclass('public.spry_assessments') and tgname='spry_diagnostic_privacy_hold' and tgenabled='O') and exists(select 1 from pg_trigger where tgrelid=to_regclass('public.spry_diagnostic_privacy_requests') and tgname='spry_apply_diagnostic_privacy_hold' and tgenabled='O') as diagnostic_privacy_hold,exists(select 1 from pg_constraint where conrelid=to_regclass('public.spry_diagnostic_privacy_dispositions') and conname='spry_diagnostic_privacy_dispositions_outcome_check' and pg_get_constraintdef(oid) like '%provider_reconciled%') as diagnostic_privacy_resolution";

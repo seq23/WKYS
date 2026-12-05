@@ -1,0 +1,102 @@
+// Claude writes, Gemini checks, on the production durable path (owner-dashboard routes, sealed keys, metered
+// reservations). Vendors are mocked; nothing leaves the machine.
+import assert from 'node:assert/strict';
+import {advancedDraft} from '../server/automation.mjs';
+import {encryptProviderKey,modelRequest,readModelResponse,providerUsage,MODEL_MAX_OUTPUT,CLAUDE_WRITER_MAX_OUTPUT,MODEL_TIMEOUT_MS} from '../server/ai-providers.mjs';
+import {remote} from '../server/funnel.mjs';
+import {classifyModelFailure} from '../server/assessment-jobs.mjs';
+import {answersFixture,structureFixture} from './assessment-structure-fixture.mjs';
+
+const env={SPRY_PROVIDER_KEY_ENCRYPTION_SECRET:'ab'.repeat(32),SPRY_AI_KEY:'sk-legacy-openai-fixture-key',SPRY_AI_MODEL:'gpt-4.1-mini'};
+const CLAUDE_KEY='sk-ant-fixture-'+'c'.repeat(30),GEMINI_KEY='AIza'+'g'.repeat(35);
+const sealed={anthropic:await encryptProviderKey(env,CLAUDE_KEY),gemini:await encryptProviderKey(env,GEMINI_KEY)};
+const roles={blueprint_generation:{role:'blueprint_generation',provider:'anthropic',model:'claude-opus-5-5',enabled:true,input_rate:5,output_rate:20,version:1},
+ independent_review:{role:'independent_review',provider:'gemini',model:'gemini-3.1-pro-preview',enabled:true,input_rate:4,output_rate:18,version:1}};
+const job={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'};
+const good=JSON.stringify(structureFixture(answersFixture));
+const pass='{"version":1,"verdict":"pass","findings":[]}';
+const fix=JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}});
+const flag='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"States a monthly invoice volume the intake never gave"}]}';
+const claude=text=>({content:[{type:'thinking',thinking:'',signature:'sig'},{type:'text',text}],stop_reason:'end_turn',usage:{input_tokens:900,output_tokens:1400,cache_creation_input_tokens:100,cache_read_input_tokens:0}});
+const gemini=text=>({candidates:[{content:{parts:[{text}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:1200,candidatesTokenCount:80,thoughtsTokenCount:900}});
+
+function harness(script){
+ const reservations=[],receipts=[],sent=[];
+ const call=async(path,method,body)=>{
+  const table=/^\/rest\/v1\/([a-z_]+)\?/.exec(path)?.[1];
+  if(table==='spry_ai_model_roles'){const role=new URLSearchParams(path.split('?')[1]).get('role').slice(3);return roles[role]?[roles[role]]:[];}
+  if(table==='spry_ai_operations')return [{paused:false}];
+  if(table==='spry_ai_fallback_roles')return [];
+  if(table==='spry_ai_provider_keys'){const p=new URLSearchParams(path.split('?')[1]).get('provider').slice(3);return [{...sealed[p],account_id:null}];}
+  assert.equal(method,'POST');
+  if(path.endsWith('/spry_reserve_assessment_provider')){reservations.push({provider:body.p_provider,purpose:body.p_purpose,model:body.p_model,output:body.p_output});return 'dddddddd-dddd-4ddd-8ddd-'+String(reservations.length).padStart(12,'0');}
+  if(path.endsWith('/spry_record_assessment_usage')){receipts.push(body);return true;}
+  if(path.endsWith('/spry_record_bound_publication_review'))return body.p_id;
+  throw Error('Unexpected RPC '+path);
+ };
+ globalThis.fetch=async(url,opt)=>{const u=new URL(url);const vendor=u.origin==='https://api.anthropic.com'?'anthropic':u.origin==='https://generativelanguage.googleapis.com'?'gemini':u.origin;
+  sent.push({vendor,body:JSON.parse(opt.body),headers:new Headers(opt.headers)});const next=script.shift();assert.ok(next,'unexpected extra provider call to '+vendor);assert.equal(next[0],vendor,'wrong vendor for this step');
+  return typeof next[1]==='function'?next[1]():Response.json(next[1],{status:next[2]||200});};
+ return {call,reservations,receipts,sent,run:()=>advancedDraft(env,{answers:answersFixture},[],call,job,[],null)};
+}
+const original=globalThis.fetch;
+try{
+ // R1 Claude writes, Gemini checks it and passes: two calls, each to its own vendor with its own key.
+ {const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);const r=await h.run();
+  assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','gemini:draft_review']);
+  assert.equal(h.sent[0].headers.get('x-api-key'),CLAUDE_KEY);assert.equal(h.sent[1].headers.get('x-goog-api-key'),GEMINI_KEY);
+  assert.equal(h.sent[0].body.model,'claude-opus-5-5');assert.equal(JSON.parse(r.review).repairs,0);
+  // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
+  assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[1].p_input,h.receipts[1].p_output],[1200,980]);}
+
+ // R1b a draft our admission refuses: the one repair call is told the exact rule (our own message), never the draft's text.
+ {const bad=structureFixture(answersFixture);delete bad.sections['Workflow inventory'][0].unknowns_or_assumptions;bad.sections['Executive summary'][0].outcome='MODEL-TEXT-MARKER '+bad.sections['Executive summary'][0].outcome;
+  const h=harness([['anthropic',claude(JSON.stringify(bad))],['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
+  const repair=JSON.stringify(h.sent[1].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.doesNotMatch(repair,/MODEL-TEXT-MARKER/);}
+ // R2 the checker flags an invented fact: exactly one Claude revision, then one more Gemini check.
+ {const h=harness([['anthropic',claude(good)],['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(pass)]]);
+  const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','gemini:draft_review','anthropic:repair','gemini:repair_review']);
+  assert.equal(JSON.parse(r.review).repairs,1);assert.ok(JSON.stringify(h.sent[2].body).includes('monthly invoice volume'),'revision is told what the checker found');}
+
+ // R3 flagged twice: still exactly one revision, then it stops for the founder (never published as passed).
+ {const h=harness([['anthropic',claude(good)],['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)]]);
+  await assert.rejects(h.run(),e=>e.code==='REVIEW_UNRESOLVED');assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,1);}
+
+ // R4 the checker cannot silently pass: invalid JSON, a truncated reply, or an outage all fail closed.
+ for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with findings',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here"}]}')]]]){
+  const h=harness([['anthropic',claude(good)],step]);await assert.rejects(h.run(),undefined,label+' must not pass');assert.equal(h.reservations.length,2,label);}
+
+ // R5 Claude refusal or truncation fails closed; an overloaded Claude (529) is a retryable job failure, not a switch to another vendor.
+ assert.throws(()=>readModelResponse('anthropic',{content:[{type:'text',text:'x'}],stop_reason:'refusal'}),/declined/);
+ assert.throws(()=>readModelResponse('anthropic',{content:[{type:'text',text:'{"a"'}],stop_reason:'max_tokens'}),/truncated/);
+ {const h=harness([['anthropic',{type:'error',error:{type:'overloaded_error'}},529]]);await assert.rejects(h.run(),e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true);
+  assert.deepEqual(h.sent.map(s=>s.vendor),['anthropic'],'no fallback to another vendor on Claude error');assert.equal(h.receipts[0].p_state,'uncertain');}
+
+ // R6 request shape: thinking is adaptive and bounded by the same output the database reserves: 16000 for Claude
+ // writing the Blueprint (thinking + the whole Blueprint), 6000 for every other call.
+ {const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];const body=route=>JSON.parse(modelRequest(route,msgs).options.body);
+  const b=body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'blueprint_generation'});
+  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'low');assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,16000);assert.equal(MODEL_MAX_OUTPUT,6000);
+  assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'independent_review'}).max_tokens,6000,'Claude outside the writer role keeps 6000');
+  assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY}).max_tokens,6000,'no role means the 6000 cap, never the writer cap');
+  const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);assert.equal(g.generationConfig.responseMimeType,'application/json','Gemini must be asked for JSON (every assessment call expects JSON)');
+  const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
+  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',16000],['gemini',6000]],'each call reserves exactly its own cap');
+  assert.deepEqual(h.sent.map(x=>x.vendor==='anthropic'?x.body.max_tokens:x.body.generationConfig.maxOutputTokens),h.reservations.map(x=>x.output),'max tokens sent equal the reservation');
+  // Gemini thought parts are never read as the answer.
+  assert.equal(readModelResponse('gemini',{candidates:[{content:{parts:[{text:'thinking aloud',thought:true},{text:pass}]},finishReason:'STOP'}]}).value,pass);
+  assert.equal(providerUsage('gemini',{usageMetadata:{promptTokenCount:5}}),null,'unknown usage stays null, never 0');}
+
+ // R7 a Gemini key without billing (429 naming the free tier) is refused and not retried.
+ {globalThis.fetch=async()=>Response.json({error:{code:429,message:'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0'}},{status:429});
+  const e=await remote('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro-preview:generateContent',{method:'POST',body:'{}'}).catch(x=>x);
+  assert.match(e.message,/free-tier key refused/);const c=classifyModelFailure(e);assert.equal(c.code,'MODEL_PROVIDER_REJECTED');assert.equal(c.retryable,false);
+  globalThis.fetch=async()=>Response.json({error:{code:429,message:'Resource exhausted'}},{status:429});
+  const t=await remote('https://generativelanguage.googleapis.com/v1beta/models/x:generateContent',{method:'POST',body:'{}'}).catch(x=>x);assert.equal(classifyModelFailure(t).retryable,true,'an ordinary 429 stays retryable');}
+
+ // R8 model calls get the long timeout; database calls keep 25 s.
+ {let seen=[];const realSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>{seen.push(ms);return realSetTimeout(()=>{},0);};
+  try{const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();}finally{globalThis.setTimeout=realSetTimeout;}
+  assert.ok(seen.filter(ms=>ms===MODEL_TIMEOUT_MS).length===2,'both model calls use the model timeout');assert.equal(MODEL_TIMEOUT_MS,180000);}
+}finally{globalThis.fetch=original;}
+console.log('Blueprint AI routing: Claude writes and Gemini checks on the durable path; a flag gets exactly one revision; the checker fails closed on invalid, truncated, contradictory or missing replies; refusal/truncation fail closed; 529 is a retry with no vendor switch; thinking bounded by its reservation (16000 Claude writer, 6000 otherwise); Gemini thinking billed; free-tier Gemini refused.');

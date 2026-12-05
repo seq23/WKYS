@@ -8,25 +8,26 @@
     "url": "https://wekeepyouspry.com",
     "logo": "https://wekeepyouspry.com/assets/mark.svg"
   },
-  "audience": "owners and operators in the United States who want AI working in their business without hiring for it: holding companies, search funds and independent sponsors and the companies they buy, home-service roll-ups, independent insurance agencies, licensed bail bond agencies and property management firms; busy, practical, reading on a phone between other work",
-  "voice": "calm, plain and editorial; short sentences; second person; answer first. Never call the business SPRY on its own: it is We Keep You Spry, or WKYS. Never promise sales, revenue, growth, savings figures or results; never say guaranteed, compliant or best; never imply past clients, case studies, logos or results (there are none to cite). Never ask the reader for a call or a meeting: the one next step is the Assessment through the site's form. Where a law or rule applies (Fair Housing, TCPA texting consent, state bail or insurance licensing, GLBA), state it as a sourced fact and say the reader's own counsel checks it; never give legal advice. Name other firms or products only with a source and fairly. Prices, when used, are exactly: Assessment $1,500 (credited to the install), 30-day install $10,000, 90-day engagement from $25,000. No robot imagery or exaggerated technology claims.",
+  "audience": "US individuals, solopreneurs, multi-venture operators, owners, division executives, department leaders, AI mandate owners, technology approvers and portfolio operations leaders seeking bounded AI planning or implementation. Distinguish buyer, champion and approver; never infer budget or authority.",
+  "voice": "calm, plain and editorial; short sentences; second person; answer first. Never call the business SPRY on its own: it is We Keep You Spry, or WKYS. Never promise sales, revenue, growth, savings figures or results; never say guaranteed, compliant or best; never imply past clients, case studies, logos or results (there are none to cite). Never ask the reader for a call or a meeting: the first purchase CTA is the $1,500 Blueprint at /ai-opportunity-assessment; include seven free tools through /free-ai-tools. Where a law or rule applies (Fair Housing, TCPA texting consent, state bail or insurance licensing, GLBA), state it as a sourced fact and say the reader's own counsel checks it; never give legal advice. Name other firms or products only with a source and fairly. Prices, when used, are exactly: Blueprint $1,500 (eligible credit only toward separately accepted Transformation), bounded Transformation $10,000, Partnership starting at $25,000 with individually approved price and scope. No robot imagery or exaggerated technology claims.",
   "topics": [
-    "ai implementation consultant",
-    "ai implementation for small business",
-    "how to implement ai in a small business",
-    "ai for holding companies",
-    "ai for search funds",
-    "ai for property management companies",
-    "ai for insurance agencies",
-    "ai for bail bonds",
-    "ai for hvac companies",
-    "ai consultant cost",
-    "ai readiness assessment",
-    "ai adoption for employees",
-    "ai automation agency",
-    "ai policy for small business",
-    "ai for back office",
-    "ai for month end close"
+    "AI transformation roadmap for a department",
+    "90-day AI strategy for a new transformation lead",
+    "AI business case for CFO",
+    "AI ROI calculator for operations",
+    "AI for revenue operations workflows",
+    "customer support automation roadmap",
+    "finance close workflow AI",
+    "AI for shared services",
+    "Copilot adoption plan",
+    "AI pilot failure recovery",
+    "portfolio-company AI value creation",
+    "AI project cost and procurement",
+    "AI workflow prioritization for solopreneurs",
+    "personal AI administration plan",
+    "AI coordination across multiple ventures",
+    "AI implementation consultant",
+    "AI for bail bonds administrative workflows"
   ],
   "find": {
     "priority_topics": 6,
@@ -42,7 +43,6 @@
       "training program",
       "degree",
       "internship",
-      "free template",
       "reddit",
       "india",
       "uk",
@@ -52,8 +52,8 @@
     ]
   },
   "action": {
-    "label": "Start with the Assessment",
-    "url": "https://wekeepyouspry.com/ai-assessment#inquire"
+    "label": "Start the $1,500 Blueprint",
+    "url": "https://wekeepyouspry.com/ai-opportunity-assessment"
   },
   "allowed_link_targets": [
     "https://wekeepyouspry.com"
@@ -62,27 +62,56 @@
   "menu_pages_need_approval": false,
   "health_gate": "none",
   "protected_paths": [
-    "index.html",
-    "discover.html",
-    "privacy.html",
-    "portal.html",
-    "thanks.html",
+    ".github",
     "404.html",
-    "client.html",
-    "founder.html",
-    "site",
-    "scripts",
-    "functions",
-    "assets",
-    "google-apps-script",
-    "supabase",
+    "663fc2b636bdef7e16dc67ec7208c68f.txt",
+    "BingSiteAuth.xml",
+    "CLAUDE.md",
+    "README.md",
     "_headers",
     "_redirects",
     "_routes.json",
+    "ai-ecosystem-builder.html",
+    "ai-opportunity-assessment.html",
+    "ai-readiness-assessment.html",
+    "ai-roi-calculator.html",
+    "ai-time-savings-audit.html",
+    "approach.html",
+    "assessment-return.html",
+    "assessment-start.html",
+    "assets",
+    "build-your-ai-team.html",
+    "client.html",
+    "data/acquisition",
+    "discover.html",
+    "docs",
+    "experiences.html",
+    "faq.html",
+    "founder.html",
+    "free-ai-tools.html",
+    "fulfillment.html",
+    "functions",
+    "google-apps-script",
+    "index.html",
+    "industry-ai-opportunity-audit.html",
+    "marketing-preferences.html",
+    "package-lock.json",
+    "package.json",
+    "portal.html",
+    "privacy.html",
+    "public",
+    "refund-policy.html",
+    "resources.html",
     "robots.txt",
-    "BingSiteAuth.xml",
-    "663fc2b636bdef7e16dc67ec7208c68f.txt",
-    ".github"
+    "scheduler",
+    "scripts",
+    "search-loop.config.json",
+    "server",
+    "site",
+    "solutions.html",
+    "supabase",
+    "terms.html",
+    "thanks.html"
   ],
   "output": {
     "dir": "questions",
@@ -103,8 +132,8 @@
       "width": 1200,
       "height": 630
     },
-    "header_html": "<header class=\"nav\"><a class=\"logo\" href=\"/\" aria-label=\"We Keep You Spry home\"><span class=\"wky\">we keep you</span>spry<span>.</span></a><a href=\"/ai-assessment#inquire\">Start with the Assessment ↗</a></header>",
-    "footer_html": "<footer><div class=\"foot-top\"><a class=\"logo\" href=\"/\"><span class=\"wky\">we keep you</span>spry<span>.</span></a><p>We Keep You Spry installs AI across a business in 30 days, trains the team and hands it over. Assessment $1,500, credited to the install; 30-day install $10,000; 90-day engagement from $25,000.</p></div><div class=\"foot-base\"><a href=\"/pricing\">Pricing</a><a href=\"/privacy\">Privacy</a><span>© 2026 We Keep You Spry</span></div></footer>"
+    "header_html": "<header class=\"nav\"><a class=\"logo\" href=\"/\" aria-label=\"We Keep You Spry home\"><span class=\"wky\">we keep you</span>spry<span>.</span></a><a href=\"/ai-opportunity-assessment\">Start with the Blueprint \u2197</a></header>",
+    "footer_html": "<footer><div class=\"foot-top\"><a class=\"logo\" href=\"/\">We Keep You Spry</a><p>Start with a $1,500 Blueprint. Eligible Transformation $10,000; custom Partnership from $25,000. We build and hand over agreed systems, or you implement your Blueprint yourself.</p></div><div class=\"foot-base\"><a href=\"/pricing\">Pricing</a><a href=\"/sample-blueprint\">Blueprint preview</a><a href=\"/free-ai-tools\">Free tools</a><a href=\"/privacy\">Privacy</a></div></footer>"
   },
   "related": {
     "max_pages_per_new_page": 2,
@@ -127,12 +156,10 @@
   "ledger_dir": "data/search-loop",
   "gate": {
     "own_prices": [
-      "Assessment $1,500",
-      "30-day install $10,000",
-      "90-day engagement from $25,000",
       "$1,500",
       "$10,000",
-      "from $25,000"
+      "from $25,000",
+      "$25,000+"
     ],
     "banned_patterns": [
       "\\bguaranteed?\\b",
@@ -142,33 +169,34 @@
       "\\b(?:book|schedule) a call\\b",
       "\\bour clients\\b"
     ],
-    "why": "28 Nov 2026 brief (wkys-search): no implied track record (no clients yet), no compliance or results promises, no call asks; the Assessment through the form is the one next step."
+    "why": "Current P1.8 commercial contract; no promises or invented results; no automatic quotes."
   },
-  "seeds_from": "Starter searches chosen 28 Nov 2026 for the buyer questions the landing pages do not already answer; the nightly chatgpt-searches job adds ChatGPT's own searches here by PR",
+  "seeds_from": "P2 canonical targeting taxonomy and approved revenue-first plan; hypotheses, not observed demand.",
   "seeds": [],
   "product": {
-    "checked_at": "2026-11-28 from site/data.mjs and the home page",
+    "checked_at": "2026-12-01 from current P1.8 commercial contract",
     "facts": [
-      "We Keep You Spry (WKYS) installs AI tools across a business, trains the team to run them and hands every system over to the owner.",
-      "The Assessment costs $1,500: a review of the business's workflows, tools, accounts and data that ends in a written roadmap and a fixed quote; its fee is credited to the install if the owner goes ahead.",
-      "The 30-day install costs $10,000: the agreed systems are set up in accounts the business owns, tested, documented and handed over with training within 30 days.",
-      "The 90-day engagement costs from $25,000: the 30-day install followed by two more months of scoped builds, tests, training and a full handover; the exact price is fixed in writing after the Assessment.",
-      "Everything is built in accounts in the client's name; the client keeps its accounts, data and commissioned deliverables under the agreement.",
-      "Software the client chooses is billed to the client's own accounts at the vendor's price.",
-      "There is no retainer after handover; further work is a separately scoped project with its own quote.",
-      "The way to start is the inquiry form on wekeepyouspry.com, choosing the Assessment."
+      "The $1,500 SPRY AI Blueprint is a bounded personalized advisory plan with 19 core sections, independent AI QA, mandatory human approval before delivery and private Bring Your Own AI implementation handoff.",
+      "Preview short fictional excerpts of every section at /sample-blueprint. Seven anonymous diagnostics are available at /free-ai-tools.",
+      "An eligible $10,000 Transformation targets 30 days subject to written scope and dependencies: build, test, train and hand over. Direct application is available without buying the Blueprint first.",
+      "Partnership starts at $25,000 with separately approved customized scope and price. No automated custom quote.",
+      "Eligible verified paid Blueprint purchases may receive credit toward separately accepted Transformation under the agreement.",
+      "The customer owns their accounts and commissioned deliverables under the agreement."
     ],
     "lacks": [
-      "We Keep You Spry does not run a client's business, sales pipeline or marketing, and does not promise sales, growth or revenue.",
-      "We Keep You Spry does not sell its own software product or app.",
-      "We Keep You Spry does not give legal advice; where rules apply, steps are written out for the client's own counsel to review.",
-      "We Keep You Spry does not publish client names, case studies or results.",
-      "We Keep You Spry does not offer calls as a first step; the first step is the Assessment through the form."
+      "No live systems audit or implementation included in Blueprint.",
+      "No guaranteed outcomes or compliance certification.",
+      "No invented client results or automatically calculated custom prices.",
+      "No automated unsolicited outreach, or mandatory consultation."
     ]
   },
   "cap": {
     "max_live_pages": 15,
     "max_per_day": 3
   },
-  "distinct": { "sitemap_files": ["public/sitemap.xml"] }
+  "distinct": {
+    "sitemap_files": [
+      "public/sitemap.xml"
+    ]
+  }
 }

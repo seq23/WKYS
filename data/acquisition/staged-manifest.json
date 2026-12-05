@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "policy": "p2-admission-v1",
+  "candidates": 12,
+  "admitted": 12,
+  "rejected": 0,
+  "entries": [
+    {
+      "id": "department-ai-roadmap",
+      "slug": "department-workflow-pilot-checklist",
+      "topic_key": "department-pilot",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-transformation-roadmap-for-a-department",
+      "candidate_hash": "b7feed1cfdd0c7be5581cfc96d7514fca0fa75ef0dc6270f0f158e13ff5286c2",
+      "content_hash": "71846e7d8696ed388ec7b7dab3745256554b7c6896de73e296f21e871f1be3c6",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "new-ai-leader-90-days",
+      "slug": "ai-mandate-sponsor-brief",
+      "topic_key": "mandate-brief",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-for-transformation-leaders",
+      "candidate_hash": "1cd99d51387e101300bb82282d36ecc7d234c88b2bb791e83fda4338ac816a5f",
+      "content_hash": "3187aa86270358c3637a44d79e66e31af9c71595a6ba7ae1022eea87d2c47d1b",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "cfo-ai-business-case",
+      "slug": "cfo-ai-sensitivity-worksheet",
+      "topic_key": "finance-sensitivity",
+      "state": "generated_pending_independent_review",
+      "canonical": "/how-to-write-an-ai-business-case-for-cfo",
+      "candidate_hash": "62a2bd4c366cf33decbb9fc1ffb28433ea34399e371b005c48eab4db7a209b2a",
+      "content_hash": "13483bf0dd18fa7e6d602c97ed037985384574ff77ad1cb00d5a1a0fc227dd30",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "operations-ai-roi",
+      "slug": "operations-time-baseline",
+      "topic_key": "ops-time-baseline",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-for-operations-directors",
+      "candidate_hash": "356a3319ee358ff293c85c8b7945a83475edcfe8ac2672ddbaddb88c4fd9464f",
+      "content_hash": "ad48449e0bd5fd34216571abc0d5e1c1b82dd7f548ebcee321d119bd76fd9cb1",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "revops-workflow-ai",
+      "slug": "revops-crm-handoff-checklist",
+      "topic_key": "revops-field-map",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-for-revenue-operations",
+      "candidate_hash": "6b25cb9136460f84e98353559d5110ce21a45b3102aa4cb1686a736b8abdad1d",
+      "content_hash": "b23c29036f6fdcedf71e6bdc37ed16d9ff0c1d7732d059e1a55bd651e95b4b7a",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "support-triage-roadmap",
+      "slug": "support-triage-quality-scorecard",
+      "topic_key": "support-scorecard",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-for-customer-support-leaders",
+      "candidate_hash": "450be5c7c3145023b38b992de3e44c335f79d6b1e26e638dc03c0c6b4baeb718",
+      "content_hash": "da0809c510bcebf99d6be29588e1f877d58c52847c8c277e59e2f365b2cdb0e3",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "finance-close-ai",
+      "slug": "finance-close-exception-checklist",
+      "topic_key": "close-exceptions",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-for-finance-directors",
+      "candidate_hash": "df165eff8430a91e57f6e37c4994b70615b34eb779cda358099aaf320b0be085",
+      "content_hash": "fa3831fd25dea863cdfceeee61ba11e0e41ecda4dc58993678bbb508c359c7ce",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "shared-services-ai",
+      "slug": "shared-services-prioritization-matrix",
+      "topic_key": "shared-service-inventory",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-for-operations-directors",
+      "candidate_hash": "b4497db4edb0ef37036dcd66a9db887e9db83daf3058cb8c191a750c117e7b88",
+      "content_hash": "8858b30383f9eec4f14a686a5d62bd4ffb05810e533e83f9f586821babdd4147",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "copilot-adoption-plan",
+      "slug": "copilot-adoption-measurement-template",
+      "topic_key": "adoption-measurement",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-for-it-leaders",
+      "candidate_hash": "3d3a3707ca7eb340c993090943c97b90da0b33376fffc6a1fa1e33ce9d81ee35",
+      "content_hash": "6a35a3311ddfc4d0f4471927bb8a89f345879f60fa15d535d7c64852239239af",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "stalled-ai-pilot",
+      "slug": "stalled-ai-pilot-diagnosis",
+      "topic_key": "pilot-retest",
+      "state": "generated_pending_independent_review",
+      "canonical": "/why-do-ai-implementations-fail",
+      "candidate_hash": "538f5711cc42e163f179fca1f99146928c6a6d0716d5ecd1c18c95bdfcb6e7be",
+      "content_hash": "c49185a01663d07a2e57276450d1c682fbdc3be3a9054e90a6ff4929b7a20746",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "portfolio-ai-value-creation",
+      "slug": "portfolio-company-ai-scorecard",
+      "topic_key": "portfolio-scorecard",
+      "state": "generated_pending_independent_review",
+      "canonical": "/ai-for-private-equity-portfolio-operations",
+      "candidate_hash": "9ce4673ee286beedcd7a82ed8b6a6bc1e04f04d8c96dbe03aed2931a3131e595",
+      "content_hash": "8e352137dd8b9bffe3febe067bb8f39ddd39f610504aa783ab0ca0da867457d3",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    },
+    {
+      "id": "ai-procurement-cost",
+      "slug": "ai-vendor-procurement-matrix",
+      "topic_key": "procurement-matrix",
+      "state": "generated_pending_independent_review",
+      "canonical": "/how-much-does-ai-implementation-cost",
+      "candidate_hash": "d36dc4bba9acd4aaa882720c465d8e94c4ee31a8981edc98ed090003645536a3",
+      "content_hash": "7d438cb90db8b3c3ef6cec7ae7e256e4752bf11e7798549b93cf63671773d724",
+      "revision": 1,
+      "source_ids": [
+        "nist-rmf-core",
+        "nist-rmf-map"
+      ]
+    }
+  ]
+}

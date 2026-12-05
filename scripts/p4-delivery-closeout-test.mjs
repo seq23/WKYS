@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {notificationTick} from '../server/fulfillment.mjs';
+const id='11111111-1111-4111-8111-111111111111',lease='22222222-2222-4222-8222-222222222222';
+const env={SPRY_FULFILLMENT_ENABLED:'true',SPRY_RESEND_KEY:'test',SPRY_EMAIL_FROM:'SPRY <test@example.invalid>',SPRY_P4_DELIVERY_NOTICES_ENABLED:'true'};
+let receipt,requests=[],sent=[],category='p4_relay_release',attempts=1,paused=false,recipient={email:'recipient@example.invalid',audience:'customer'},enabled=true,providerFails=false;
+const call=async(path,method,body)=>{requests.push(path);if(path.includes('spry_wl_digest'))return null;if(path.includes('spry_wl_claim'))return [{id,lease,category,attempts,target:'private-target'}];if(path.includes('spry_automation_settings'))return [{paused,email_enabled:true}];if(path.includes('spry_wl_notify_settings'))return [{enabled,categories:['*'],recipients:['owner@example.invalid']}];if(path.includes('spry_p4_notice_recipient')){assert.deepEqual(body,{p_id:id,p_lease:lease});return recipient;}if(path.includes('spry_wl_notifications')){receipt=body;return [{id}];}throw Error(path);};
+const old=globalThis.fetch;try{globalThis.fetch=async(url,o)=>{assert.equal(new URL(url).hostname,'api.resend.com');assert.equal(o.headers['Idempotency-Key'],'wkys-notice-'+id);sent.push(JSON.parse(o.body));if(providerFails)throw Error('ambiguous send');return Response.json({id:'receipt'});};
+assert.equal((await notificationTick(env,call)).state,'done');assert.equal(receipt.state,'sent');assert.deepEqual(sent[0].to,['recipient@example.invalid']);assert.match(sent[0].text,/\/client\n/);assert.doesNotMatch(sent[0].text,/\/portal/);assert.doesNotMatch(JSON.stringify(sent[0]),/owner@example|private-target|relay_release/);
+recipient={email:'partner@example.invalid',audience:'partner'};category='p4_partner_offer';await notificationTick(env,call);assert.match(sent[1].text,/\/fulfillment/);assert.deepEqual(sent[1].to,['partner@example.invalid']);
+for(const f of [()=>{paused=true;},()=>{paused=false;recipient=null;},()=>{recipient={email:'bad',audience:'customer'};},()=>{recipient={email:'recipient@example.invalid',audience:'customer'};enabled=false;},()=>{enabled=true;attempts=2;}]){f();await notificationTick(env,call);assert.equal(sent.length,2);assert.ok(['suppressed','failed'].includes(receipt.state));}
+attempts=1;await notificationTick({...env,SPRY_P4_DELIVERY_NOTICES_ENABLED:'false'},call);assert.equal(sent.length,2);assert.equal(receipt.state,'suppressed');
+providerFails=true;await notificationTick(env,call);assert.equal(receipt.state,'failed');assert.equal(sent.length,3);
+}finally{globalThis.fetch=old;}
+const sql=readFileSync('supabase/p4-delivery-closeout.sql','utf8');for(const marker of ['p4_notice_people','p_lease','attempts=1','p4_handover_closed_at','p4_final_approved_at','Customer acceptance of current approved versions required','paid is distinct from p.wholesale_cents','set active=false','p4_delivery_closeout_enabled boolean not null default false','revoke all on function public.spry_p4_notice_recipient','eligible_orders'])assert.ok(sql.includes(marker),marker);
+assert.match(readFileSync('assets/fulfillment.js','utf8'),/Complete verified customer handover/);
+console.log('P4 recipient notice fixtures passed: recipient privacy, pause, stale eligibility, retry and error suppression. Handover and selector SQL checks structural only; disposable DB acceptance required.');

@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {fulfillment,PRIVATE_WORKSPACE_ROUTES} from '../server/fulfillment.mjs';
+import {fulfillmentOwnerEvidence} from '../server/fulfillment-owner-evidence.mjs';
+const id='11111111-1111-4111-8111-111111111111',agency='22222222-2222-4222-8222-222222222222',file='33333333-3333-4333-8333-333333333333',project='44444444-4444-4444-8444-444444444444';
+const env={SPRY_FULFILLMENT_ENABLED:'true',SPRY_SUPABASE_URL:'https://mock.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'pub',SPRY_FUNNEL_SERVICE_KEY:'service',SPRY_P4_OWNER_EVIDENCE_ENABLED:'true'};
+const req=(path,body,token='Bearer mock.jwt')=>new Request('https://wekeepyouspry.com/api/fulfillment/'+path,{method:'POST',headers:{Origin:'https://wekeepyouspry.com',Authorization:token,'Content-Type':'application/json'},body:JSON.stringify(body)});
+assert.deepEqual(PRIVATE_WORKSPACE_ROUTES,{customer:'/client',partner:'/fulfillment',founder:'/founder'});
+const old=globalThis.fetch;let mode='abandoned',calls=[];
+try{globalThis.fetch=async(url,o)=>{const p=new URL(url);const body=o.body?JSON.parse(o.body):null;calls.push({path:p.pathname,method:o.method,body});if(p.pathname==='/auth/v1/user')return Response.json({id});
+ if(p.pathname.endsWith('/spry_wl_action')){assert.equal(o.headers.Authorization,'Bearer mock.jwt');if(body.p_action==='upload_recovery'){assert.equal(body.p_data.id,file);if(mode==='denied')return Response.json({message:'denied'},{status:403});return Response.json({id:file,object_path:project+'/'+file,actor:id});}if(body.p_action==='list')return Response.json({settings:{},agencies:[{id:agency,active:true}]});if(body.p_action==='partner_invite_lookup')return Response.json({user_id:id});if(body.p_action==='member_set'){assert.equal(body.p_data.user_id,id);return Response.json({ok:true});}if(body.p_action==='work_final_approve')return Response.json({message:'unpaid deposit'},{status:400});}
+ if(p.pathname==='/rest/v1/spry_wl_files'){assert.equal(o.headers.Authorization,'Bearer service');if(o.method==='GET')return Response.json([{id:file,object_path:project+'/'+file,state:mode==='committed'?'quarantine':'uploading',actor:id,p4_upload_recovery_started_at:'2026-12-02T10:00:00Z'}]);if(o.method==='DELETE'){assert.equal(p.searchParams.get('state'),'eq.uploading');return Response.json([{id:file}]);}}
+ if(p.pathname==='/storage/v1/object/spry-fulfillment'){assert.equal(o.method,'DELETE');assert.deepEqual(body,{prefixes:[project+'/'+file]});return Response.json([]);}
+ throw Error('Unexpected '+p.pathname);};
+ assert.equal((await fulfillment(req('recover-upload',{id:file}),env,'recover-upload')).status,200);assert.equal(calls.filter(c=>c.method==='DELETE').length,2);
+ mode='committed';calls=[];assert.equal((await fulfillment(req('recover-upload',{id:file}),env,'recover-upload')).status,409);assert.equal(calls.filter(c=>c.method==='DELETE').length,0);
+ mode='denied';calls=[];assert.notEqual((await fulfillment(req('recover-upload',{id:file}),env,'recover-upload')).status,200);assert.equal(calls.filter(c=>c.method==='DELETE').length,0);
+ calls=[];const invited=await fulfillment(req('invite',{agency_id:agency,email:'partner@example.invalid',role:'admin'}),env,'invite');assert.equal(invited.status,200);assert.equal((await invited.json()).resumed,true);assert.ok(!calls.some(c=>c.path==='/auth/v1/invite'));
+ const blocked=await fulfillment(req('action',{action:'work_final_approve',data:{project_id:project,quality_reviewed:true}}),env,'action');assert.equal(blocked.status,409);assert.match((await blocked.json()).error,/deposit/);
+}finally{globalThis.fetch=old;}
+const projects=Array.from({length:1001},(_,n)=>({id:'project-'+n,state:'accepted',wholesale_cents:100}));const result=await fulfillmentOwnerEvidence(env,async path=>{const u=new URL(path,'https://mock.supabase.co');return path.includes('spry_wl_projects')?projects.slice(Number(u.searchParams.get('offset')),Number(u.searchParams.get('offset'))+1000):[];});assert.equal(result.active,1001);assert.equal(result.committed_cents,100100);
+const sql=readFileSync('supabase/pre-release-fulfillment-hardening.sql','utf8');for(const x of ['fulfillment_access_enabled boolean not null default false','wl_entitled','retired_implementation_order_id','Record the agreed deposit payment','release_unstarted_order','publication_superseded_by_reviewed_version','revoke all on function spry_private.wl_action_before_release_hardening','upload_recovery'])assert.ok(sql.includes(x),x);
+console.log('Pre-release gateway, recovery receipt, committed-file protection, invitation resume, canonical routes and 1001-record financial coverage PASS; SQL runtime fixture not executed.');

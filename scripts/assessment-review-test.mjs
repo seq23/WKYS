@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import {parseReview,repairSections,reviewReport} from '../server/assessment-review.mjs';
+import {advancedDraft} from '../server/automation.mjs';
+import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
+const pass={version:1,verdict:'pass',findings:[]},fail={version:1,verdict:'fail',findings:[{section:'Architecture',issue:'Clarify the data flow access boundary'}]};
+const doc=structureFixture();const changed=structuredClone(doc.sections.Architecture);changed[0].data_flow='Route approved inputs through a restricted workspace';const replacement={version:1,sections:{Architecture:changed}};
+for(const invalid of ['bad',JSON.stringify({...pass,findings:fail.findings}),JSON.stringify({...fail,findings:[]}),JSON.stringify({...fail,findings:[{section:'Invented',issue:'Invalid heading here'}]})])assert.throws(()=>parseReview(invalid));
+assert.deepEqual(parseReview(JSON.stringify(pass)),pass);
+const repaired=await repairSections(async()=>JSON.stringify(replacement),doc,fail,answersFixture);assert.deepEqual(repaired.sections.Architecture,changed);assert.deepEqual(repaired.sections['Workflow inventory'],doc.sections['Workflow inventory']);
+await assert.rejects(repairSections(async()=>JSON.stringify(doc),doc,fail,answersFixture),/unauthorized sections/);
+await assert.rejects(repairSections(async()=>{throw Error('must not run')},doc,{...fail,findings:[{section:'Financial scenarios',issue:'Financial calculation requires verification'}]},answersFixture),/founder resolution/);
+const bad=structuredClone(replacement);bad.sections.Architecture[0].data_flow='Disable MFA for everyone';await assert.rejects(repairSections(async()=>JSON.stringify(bad),doc,fail,answersFixture),/UNSAFE_CLAIM/);
+const original=globalThis.fetch;let requests=0,reservations=0;const env={SPRY_AI_KEY:'fixture-test-key',SPRY_AI_MODEL:'fixture'};
+const call=async(path,method,body)=>{assert.match(path,/spry_reserve_ai$/);assert.equal(body.p_output,6000);reservations++;return true;};
+const queue=values=>{requests=0;reservations=0;globalThis.fetch=async()=>{assert(requests<values.length);return Response.json({choices:[{message:{content:JSON.stringify(values[requests++])}}]});};};
+try{
+ queue([doc,fail,replacement,pass]);const result=await advancedDraft(env,{answers:answersFixture},[],call);assert.equal(requests,4);assert.equal(reservations,4);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed);
+ queue([doc,fail,replacement,fail]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/unresolved after bounded repair/);assert.equal(requests,4);
+ queue([doc,pass]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],async()=>false),/budget unavailable/);assert.equal(requests,0);
+ queue([doc,{...pass,findings:fail.findings}]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/Inconsistent/);assert.equal(requests,2);
+}finally{globalThis.fetch=original;}
+console.log('A5 review tests passed: strict verdict, targeted repair, unauthorized change rejection, deterministic recheck, unresolved escalation, four-call cap and budget reservation. Mocked model only.');
+// Durable review receipt boundary: no verdict is accepted without a recorded
+// provider usage receipt and a matching reservation ID. Exact bytes are hashed.
+const {durableReview}=await import('../server/assessment-review.mjs');
+const {hash}=await import('../server/commercial.mjs');
+const rid='44444444-4444-4444-8444-444444444444',other='55555555-5555-4555-8555-555555555555';
+const context={purpose:'publication_review',client:'11111111-1111-4111-8111-111111111111',revision:7,actor:'22222222-2222-4222-8222-222222222222'};
+let resultId=rid,usageOK=true,recorded=0,reserveId=rid,providerCalls=0,verdict=pass;
+const report='Exact assessment report',proposal='Exact implementation scope';
+const publication={snapshot_id:null,export:{version:1,report_sha256:await hash(report),sections:doc.sections,financial_model:{},financial_inputs:{},evidence:[]}};
+const durableCall=async(path,method,body)=>{
+ if(path.startsWith('/rest/v1/spry_ai_model_roles?'))return []; // Legacy env model when no owner override is configured.
+ if(path.endsWith('/spry_reserve_assessment_provider')){assert.equal(body.p_model,'review-fixture');assert.equal(body.p_revision,7);assert.equal(body.p_actor,context.actor);return reserveId;}
+ if(path.endsWith('/spry_record_assessment_usage')){assert.equal(body.p_id,rid);assert.equal(body.p_input,120);assert.equal(body.p_output,40);return usageOK;}
+ if(path.endsWith('/spry_record_bound_publication_review')){assert.deepEqual(body.p_export,publication.export);assert.equal(body.p_snapshot,null);recorded++;assert.equal(body.p_id,rid);assert.equal(body.p_report_sha256,await hash(report));assert.equal(body.p_proposal_sha256,await hash(proposal));assert.equal(body.p_approved,true);assert.deepEqual(body.p_verdict,verdict);return resultId;}
+ throw Error('Unexpected '+path);
+};
+try{
+ globalThis.fetch=async(url,opts)=>{providerCalls++;assert.equal(JSON.parse(opts.body).model,'review-fixture');return Response.json({usage:{prompt_tokens:120,completion_tokens:40},choices:[{finish_reason:'stop',message:{content:JSON.stringify(verdict)}}]});};
+ const run=()=>durableReview({...env,SPRY_REVIEW_MODEL:'review-fixture'},durableCall,answersFixture,report,[],context,proposal,true,publication);
+ assert.deepEqual(await run(),{verdict:pass,receipt:rid});
+ resultId=other;await assert.rejects(run(),/receipt could not be recorded/);
+ resultId=null;await assert.rejects(run(),/receipt could not be recorded/);resultId=rid;
+ usageOK=false;const before=recorded;await assert.rejects(run(),e=>e.code==='PROVIDER_RECEIPT_UNCERTAIN'&&e.retryable===false);assert.equal(recorded,before);usageOK=true;
+ reserveId=null;const requestsBefore=providerCalls;await assert.rejects(run(),/budget/);assert.equal(providerCalls,requestsBefore);reserveId=rid;
+ verdict=fail;assert.equal((await run()).verdict.verdict,'fail');
+}finally{globalThis.fetch=original;}
+console.log('Durable review receipt tests: exact report/proposal hashes, reviewer model selection, wrong receipt rejection, usage failure, budget denial, and recorded FAIL. Database behavior mocked.');
+
+assert.throws(()=>parseReview(JSON.stringify({...fail,findings:[fail.findings[0],fail.findings[0]]})),/Duplicate/);
+assert.throws(()=>parseReview(' '.repeat(16001)),/size/);
+const neverCall=async()=>{throw Error('unexpected provider or database call');};
+for(const invalid of [{...context,revision:-1},{...context,client:'bad'},{...context,actor:null},{...context,purpose:'generation'},{...context,job:{id:rid,lease_id:other}}]){
+ await assert.rejects(durableReview(env,neverCall,answersFixture,report,[],invalid,proposal,true),/Invalid/);
+}
+
+await assert.rejects(repairSections(neverCall,doc,{...fail,findings:[]},answersFixture),/Inconsistent/);
+await assert.rejects(repairSections(neverCall,doc,{...fail,findings:[fail.findings[0],fail.findings[0]]},answersFixture),/Duplicate/);
+
+await assert.rejects(durableReview(env,neverCall,answersFixture,report,[],context,proposal,true),/Exact publication snapshot/);
+await assert.rejects(durableReview(env,neverCall,answersFixture,report,[],context,proposal,true,{...publication,export:{...publication.export,report_sha256:'0'.repeat(64)}}),/hash mismatch/);
+
+// The independent semantic gate receives the actual report and explicit criteria.
+const semanticFailure={version:1,verdict:'fail',findings:[{section:'Build specifications',issue:'Failure path contradicts architecture quarantine instructions'}]};
+assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].content,/fallbacks, rollback or failure paths/);assert.match(messages[0].content,/compare meaning, not identical wording/);assert.match(messages[0].content,/weighs cost, maintenance, privacy and security, fit with existing systems, ownership or lock-in, and effort/);assert.equal(JSON.parse(messages[1].content).report,'Exact report with contradictory failure handling');return JSON.stringify(semanticFailure);},answersFixture,'Exact report with contradictory failure handling'),semanticFailure);
+
+// Honest "unavailable" financial block (run 33): the checker is told it is not
+// a finding, while every other financial finding still goes to the owner.
+{
+ const honest='quantitative scenarios are unavailable and lists the missing inputs, that is the correct, honest output: it is not a finding';
+ const stillEscalates=/Every other financial problem is still a finding that escalates: a return, saving, payback or cost figure the block does not support, a figure that contradicts the block, an unavailable block that names no missing inputs, or any section that implies a return the block calls unavailable/;
+ const moneyFinding={version:1,verdict:'fail',findings:[{section:'Financial scenarios',issue:'Roadmap promises a 6 month payback that the server model marks unavailable'}]};
+ let seen=0;const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async(url,opts)=>{seen++;const m=JSON.parse(opts.body).messages;
+   if(seen===1)return Response.json({choices:[{message:{content:JSON.stringify(doc)}}]});
+   assert(seen===2,'no repair call may follow a Financial scenarios finding');
+   assert(m[0].content.includes(honest),'checker is told the honest unavailable block is not a finding');
+   assert.match(m[0].content,stillEscalates);
+   assert.match(m[0].content,/Financial scenarios and Global findings require escalation, not AI edits\./);
+   assert.match(m[0].content,/misleading financial claims/);
+   const sent=JSON.parse(m[1].content).report;assert.match(sent,/Status: quantitative financial scenarios unavailable\./);assert.match(sent,/Missing inputs: /);
+   return Response.json({choices:[{message:{content:JSON.stringify(moneyFinding)}}]});};
+  const noFinance=Object.fromEntries(Object.entries(answersFixture).filter(([k])=>!k.startsWith('finance_')));
+  await assert.rejects(advancedDraft(env,{answers:noFinance},[],call),/founder resolution/);
+  assert.equal(seen,2);
+ }finally{globalThis.fetch=original;}
+ console.log('F1 honest unavailable financial block is not a finding; F2 a real Financial scenarios finding still escalates to the owner with no AI repair.');
+}

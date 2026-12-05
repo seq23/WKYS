@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {summarizeCostObservations,compareAttestedUsdCosts} from '../server/assessment-metering.mjs';
+const a={provider:'openai',project_ref:'fixture',model:'fixture',period_start:'2026-01-01',period_end:'2026-02-01',currency:'USD',amount_minor:125,source_ref:'invoice',source_sha256:'a'.repeat(64),line_ref:'1'};
+assert.equal(summarizeCostObservations([a,a])[0].documents[0].amount_minor,125);
+assert.equal(summarizeCostObservations([a,{...a,line_ref:'2',amount_minor:-25}])[0].documents[0].amount_minor,100);
+assert.equal(summarizeCostObservations([a,{...a,source_sha256:'b'.repeat(64)}])[0].status,'overlapping_documents_require_resolution');
+assert.equal(summarizeCostObservations([a,{...a,currency:'EUR'}]).length,2);
+assert.throws(()=>summarizeCostObservations([a,{...a,amount_minor:99}]),/Conflicting/);
+const c={currency:'USD',amount_minor:125,reported_microusd:1000000,reserved_microusd:1500000,scope_confirmed:true,unreported_count:0};
+assert.equal(compareAttestedUsdCosts(c).actual_minus_reported_microusd,'250000');
+assert.equal(compareAttestedUsdCosts({...c,unreported_count:1}).actual_minus_reported_microusd,null);
+assert.throws(()=>compareAttestedUsdCosts({...c,currency:'EUR'}));
+assert.throws(()=>compareAttestedUsdCosts({...c,scope_confirmed:false}));

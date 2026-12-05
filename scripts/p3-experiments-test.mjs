@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {bindLifecyclePayload,experimentAdmin,experimentsEnabled,maintainExperiment} from '../server/conversion-experiments.mjs';
+const id='11111111-1111-4111-8111-111111111111',job={id,lease_id:id,kind:'p2_sample'},env={SPRY_COMMERCIAL_ENABLED:'true',SPRY_P3_CONVERSION_ENABLED:'true',SPRY_P3_EXPERIMENTS_ENABLED:'true'};
+const p=JSON.stringify({subject:'Control',text:'Approved text',to:['fixture@example.invalid'],headers:{'List-Unsubscribe':'fixture'}}),v={...JSON.parse(p),subject:'Preview the 19 sections of your AI Blueprint'};
+assert(!experimentsEnabled({SPRY_P3_EXPERIMENTS_ENABLED:'true'}));assert(experimentsEnabled(env));
+assert.equal(await bindLifecyclePayload({},async(path)=>{assert(path.endsWith('/spry_bind_lifecycle_payload'));return true;},job,p),p);
+assert.equal(await bindLifecyclePayload(env,async(path)=>{assert(path.endsWith('/spry_bind_lifecycle_payload'));return true;},{...job,kind:'blueprint_ready'},p),p);
+const actual=JSON.stringify(v);assert.equal(await bindLifecyclePayload(env,async(path,method,body)=>{assert(path.endsWith('/spry_p3_bind_sample_payload'));assert.equal(body.p_payload,p);return actual;},job,p),actual);
+for(const bad of [null,JSON.stringify({...v,to:['other@example.invalid']}),JSON.stringify({...v,text:'altered'}),JSON.stringify({...v,subject:'unexpected'}),JSON.stringify({...v,headers:{}})])await assert.rejects(bindLifecyclePayload(env,async()=>bad,job,p));
+assert.deepEqual(await experimentAdmin({...env,SPRY_P3_EXPERIMENTS_ENABLED:'false'},async()=>{throw Error('no call')},{id},'GET',{}),{enabled:false});
+await assert.rejects(experimentAdmin(env,async()=>true,{id:'bad'},'POST',{action:'start'}),e=>e.status===403);
+assert.deepEqual(await experimentAdmin(env,async(path,method,b)=>{assert(path.endsWith('/spry_p3_experiment_start'));assert.equal(b.p_actor,id);return {started:false,reason:'insufficient_baseline'};},{id},'POST',{action:'start'}),{started:false,reason:'insufficient_baseline'});
+assert.deepEqual(await experimentAdmin(env,async(path,method,b)=>{assert(path.endsWith('/spry_p3_experiment_stop'));assert.equal(b.p_id,id);return true;},{id},'POST',{action:'stop',id}),{stopped:true});
+assert.equal(await maintainExperiment(env,async()=> 'complaint'),'complaint');assert.equal(await maintainExperiment({},async()=>{throw Error('no call')}),null);
+const sql=await readFile('supabase/p3-conversion-experiments.sql','utf8');for(const x of ["delivered_contacts>=100 and observed_days>=14","n>=200","interval '14 days'","complaints>0","n>=20 and b::numeric/n>0.05","spry_bind_lifecycle_payload(p_id,p_lease,actual)","unique(experiment_id,contact_id)","'automatic_winner',false"])assert(sql.includes(x),x);
+console.log('P3 experiment fixtures passed: gate, exact bound payload, subject-only mutation, owner controls, guard and static SQL contracts.');
