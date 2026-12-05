@@ -64,6 +64,12 @@ jobs:
           for f in $(node -e "import('./scripts/activation/acceptance-inventory.mjs').then(m=>console.log(m.smokeFixtures.join(' ')))"); do
             out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "supabase/$f" 2>&1 >/dev/null) && echo "PASS $f" || { echo "FAIL $f"; echo "$out" | grep -E -A3 'ERROR|CONTEXT' | head -12 | cut -c1-300; }
           done
+      - name: The harness-only SignWell test-mode override refuses a database without the disposable marker
+        run: |
+          out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/e2e/signwell-test-mode-override.sql 2>&1) && { echo "override ran on a database without the marker"; exit 1; }
+          echo "$out" | grep -q E2E_OVERRIDE_REFUSED || { echo "$out" | head -5; exit 1; }
+          n=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (strpos(p.prosrc,\$q\$s.provider_snapshot->'test_mode'='false'::jsonb\$q\$)>0 or strpos(p.prosrc,\$q\$s.provider_snapshot->'test_mode' is distinct from 'false'::jsonb\$q\$)>0)")
+          [ "$n" -ge 3 ] && echo "refused; $n live test_mode=false checks intact" || { echo "live checks: $n"; exit 1; }
       - name: Every migration reads true on its production probe (none would be re-applied)
         run: node scripts/db-probe-gate.mjs
 
