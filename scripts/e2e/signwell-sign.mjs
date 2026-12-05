@@ -13,7 +13,7 @@ export async function signEmbedded(page,url,{log=()=>{}}={}){
   const agree=page.locator('a:visible, button:visible',{hasText:'AGREE & FINISH'});if(await vis(agree)){await agree.first().click();log('agree');continue;}
   const save=page.locator('a:visible',{hasText:/^Save$/});if(await vis(save)){await save.first().click();log('save');continue;}
   const field=page.getByText('Click or Enter to SIGN');if(await vis(field)){await field.first().click();log('field');continue;}
-  const start=page.locator('a:visible',{hasText:/START|NEXT FIELD/});if(await vis(start)){await start.first().click();log('start');continue;}
+  const start=page.locator('a:visible',{hasText:/click to start|next field/i});if(await vis(start)){await start.first().click();log('start');continue;}
   log('waiting');
  }
  throw Error('SIGNWELL_SIGN_STUCK');

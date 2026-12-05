@@ -364,7 +364,7 @@ try{
   assert.equal((await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'continue',revision:a.revision},token})).state,'sent','continue before signing did not wait for the signature');
   assert.equal((await rows('spry_orders','id=eq.'+oid))[0].stripe_session,null,'checkout opened before signing');
   const {chromium}=await import('playwright');const browser=await chromium.launch();
-  try{const signLog=[];await signEmbedded(await browser.newPage(),started.signing_url,{log:x=>signLog.push(x)});receipt.signwellSteps=signLog;}finally{await browser.close();}
+  try{const signLog=[];receipt.signwellSteps=signLog;await signEmbedded(await browser.newPage(),started.signing_url,{log:x=>signLog.push(x)});}finally{await browser.close();}
   const signed=await until(async()=>{const d=await signwell('/documents/'+sig.provider_document_id);return String(d.status).toLowerCase()==='completed'&&d;},'SignWell reports the test document completed',90000);
   assert.equal(signed.test_mode,true);assert.ok(signed.recipients.every(r=>String(r.status).toLowerCase()==='completed'),'every signer completed');
   // Buyer continues to payment through the real route: signature + archive checked, $8,500 TEST checkout created.
