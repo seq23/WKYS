@@ -94,3 +94,9 @@ assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].co
  assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].content,/a finding about the proposal itself uses the section "Implementation proposal"/);return JSON.stringify(onProposal);},answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'proposal'),onProposal);
  assert.deepEqual(await reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'report'),onProposal);
  await assert.rejects(reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],null,'report'),/Invalid assessment review finding/);}
+// Paid TEST p2 (5 Dec 2026): five flagged sections still get the one rewrite (the old cap of 4 refused it unrepaired).
+{const five=['Architecture','Three quick wins','Workflow inventory','Personalized prompt library','AI workforce blueprint'];
+ const review={version:1,verdict:'fail',findings:five.map(section=>({section,issue:'Names data fields the intake never gave'}))};
+ let calls=0;const back={version:1,sections:Object.fromEntries(five.map(h=>[h,doc.sections[h]]))};
+ const fixed=await repairSections(async()=>{calls++;return JSON.stringify(back);},doc,review,answersFixture);
+ assert.equal(calls,1);assert.deepEqual(Object.keys(fixed.sections).sort(),Object.keys(doc.sections).sort());}
