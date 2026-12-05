@@ -18,6 +18,9 @@ mkdir -p "$evidence"; chmod 700 "$evidence"
 command -v psql >/dev/null || { echo "NAMED STOP PSQL_MISSING: brew install libpq" >&2; exit 2; }
 for tool in supabase stripe docker; do command -v "$tool" >/dev/null || { echo "NAMED STOP TOOL_MISSING: $tool" >&2; exit 2; }; done
 docker info >/dev/null 2>&1 || { echo "NAMED STOP DOCKER_DOWN: start Docker (colima start)" >&2; exit 2; }
+# Local Supabase will not start under ~4 GiB (5 Dec 2026: two runs died at 2.8 GiB before any AI call).
+mem=$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)
+[ "${mem:-0}" -ge 4000000000 ] || { echo "NAMED STOP DOCKER_MEMORY_LOW: Docker has $((mem/1048576)) MiB; run: colima stop && colima start --memory 6 --cpu 4" >&2; exit 2; }
 export WKYS_STRIPE_TEST_SECRET="${STRIPE_WKYS_TEST_SECRET_KEY:-}"
 # SignWell: the $8,500 agreement is created and signed in TEST MODE only (the capability sends test_mode:true).
 export WKYS_ACCEPTANCE_SIGNWELL_KEY="${SIGNWELL_WKYS_API_KEY:-}"
@@ -42,7 +45,8 @@ elif [ "$a" = "--fulfillment" ]; then
   [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_10_USD_3" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_USD_3 on the command to run paid AI calls" >&2; exit 3; }
   case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
   # Gemini key chosen by its vault NAME only (her yes 4 Dec 2026: the Peace Be Still paid-tier key may run the WKYS check).
-  gemini_name="${WKYS_GEMINI_KEY_NAME:-GEMINI_API_KEY}"
+  # Default is the PBS paid key: GEMINI_API_KEY fell to the free tier (429 free_tier, 5 Dec 2026 batch on 69f4258).
+  gemini_name="${WKYS_GEMINI_KEY_NAME:-PBS_GEMINI_API_KEY}"
   case "$gemini_name" in GEMINI_API_KEY|PBS_GEMINI_API_KEY) ;; *) echo "NAMED STOP GEMINI_KEY_NAME_NOT_ALLOWED: $gemini_name" >&2; exit 2;; esac
   gemini_key="${!gemini_name:-}"
   case "$gemini_key" in AIza*|AQ.*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run ($gemini_name)" >&2; exit 2;; esac

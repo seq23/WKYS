@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {parseStructure,renderStructure,schema,APPROACH_MAX} from '../server/assessment-structure.mjs';
+import {parseStructure,renderStructure,schema,APPROACH_MAX,longField} from '../server/assessment-structure.mjs';
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 const doc=structureFixture();const parse=d=>parseStructure(JSON.stringify(d),answersFixture);
@@ -38,7 +38,7 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 {const {structurePrompt:sp}=await import('../server/assessment-structure.mjs');if(!/Never list as unknown, missing or not supplied any figure the customer entered in the intake/.test(sp()))throw new Error('writer rule for customer-entered figures missing');}
 // 5 Dec 2026 (paid TEST run 13): the tradeoff weighs four options on six factors, so it gets the approach field's 1200; prompts follow the data flow.
 {const m=await import('../server/assessment-structure.mjs');const t=m.structurePrompt();
- if(!/and its tradeoff, which weighs all four, and a Build specifications steps field, at most 1000 each/.test(t)||!/at most 500 characters/.test(t)||!/A prompt never contradicts how Architecture and Automation inventory say data moves/.test(t))throw new Error('tradeoff room or prompt data-flow rule missing');}
+ if(!/and its tradeoff, which weighs all four, a Build specifications steps field and a Personalized prompt library prompt field, at most 1000 each/.test(t)||!/at most 500 characters/.test(t)||!/A prompt never contradicts how Architecture and Automation inventory say data moves/.test(t))throw new Error('tradeoff room or prompt data-flow rule missing');}
 { // 5 Dec 2026: the writer is shown the figures the customer typed, so it never calls them unknown.
   const {customerFigures,structurePrompt}=await import('../server/assessment-structure.mjs');
   const f=customerFigures({finance_total_hours_week:'12',finance_eligible_hours_week:'6.5',finance_setup_usd:'',finance_recurring_usd:'abc',goals:'x'});
@@ -73,3 +73,6 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   const l=F.renderFinancialModel(M.profileAnswers(M.profileById('midmarket-finance'))).split('\n')[3];
   if(l!=='In short (base case): this frees 2,080 hours of staff time a year, worth $156,000.00 at your hourly value (not cash); it removes no cash spending, so its cost is paid back in staff time, not cash.')throw new Error('headline: '+l);
 }
+// 5 Dec 2026 batch on 69f4258: a filled-in library prompt grew to 695 characters on repair and failed the 600 cap.
+assert.equal(longField('Personalized prompt library','prompt'),true,'library prompts get the long-field limit');
+assert.equal(longField('Personalized prompt library','purpose'),false,'other library fields keep 600');
