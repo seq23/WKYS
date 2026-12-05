@@ -14,8 +14,10 @@ export function admissionCode(error){
  // Model calls are classified before this point, so a bare remote refusal here is our own database or storage (status only).
  const remote=/^Provider request failed \((\d{3})\)\.$/.exec(error.message);if(remote)return 'BACKEND_REJECTED_'+remote[1];
  const qa=/^Assessment QA ([A-Z_]{1,40}):/.exec(error.message);if(qa)return 'QA_'+qa[1];
- const st=/^Structured assessment: ([A-Za-z][A-Za-z /-]{0,90}?)(?:[:.]|$)/.exec(error.message);
- if(st)return ('STRUCTURE_'+st[1].trim().toUpperCase().replace(/[^A-Z]+/g,'_')).slice(0,64);
+ // The schema heading and field after the rule (fixed schema words, never model text) stay in the code: 5 Dec 2026 two
+ // paid runs read only STRUCTURE_INVALID_TEXT and the field had to be dug out by hand.
+ const st=/^Structured assessment: ([A-Za-z][A-Za-z /-]{0,90}?)(?:: ([A-Za-z0-9_ /]{1,80})(?=\.?$)|[:.]|$)/.exec(error.message);
+ if(st)return ('STRUCTURE_'+[st[1],st[2]||''].join(' ').trim().toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/_$/,'')).slice(0,64);
  // Paid TEST attempt 2 (5 Dec 2026): 'Unsupported capability evidence.' reached the founder as the catch-all. Every other
  // refusal of ours is one fixed sentence of letters and spaces (no digits, quotes or colons, so no model text or value
  // can ride in), and its words are the code: UNSUPPORTED_CAPABILITY_EVIDENCE.

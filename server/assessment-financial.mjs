@@ -111,6 +111,6 @@ export function financialVerdict(answers={}){
  if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Financial scenarios shows no return';
  const base=m.scenarios.find(s=>s.name==='base');
  const time=base.annual_capacity_value_cents>0?'the main return is freed staff time (capacity value, not cash)':'no freed staff time is modeled';
- const cash=base.annual_avoidable_cash_cents===0?'no cash spending is removed, so the cost is not recovered in cash':base.year_one_net_cash_cents<0?'cash savings do not cover the cost in year one':'cash savings cover the cost in year one';
+ const cash=base.annual_avoidable_cash_cents===0?'no cash spending is removed, so the cost is not recovered in cash':base.year_one_net_cash_cents<0?'some cash spending is removed, but those cash savings do not cover the cost in year one':'cash savings cover the cost in year one';
  return `base case: ${time}; ${cash}`;
 }
