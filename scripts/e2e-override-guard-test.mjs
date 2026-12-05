@@ -32,7 +32,8 @@ assert.ok(marker>0&&applied>marker,'harness must apply the override after creati
 
 // The override refuses any database without the disposable marker, and refuses to change nothing.
 const sql=readFileSync(resolve(root,file),'utf8');
-assert.match(sql,/if to_regclass\('public\.spry_acceptance_boundary'\) is null or not exists\(select 1 from public\.spry_acceptance_boundary\) then\s+raise exception 'E2E_OVERRIDE_REFUSED/);
+assert.match(sql,/if to_regclass\('public\.spry_acceptance_boundary'\) is null then\s+raise exception 'E2E_OVERRIDE_REFUSED/);
+assert.match(sql,/if not exists\(select 1 from public\.spry_acceptance_boundary\) then\s+raise exception 'E2E_OVERRIDE_REFUSED/);
 assert.match(sql,/E2E_OVERRIDE_NOOP/);
 assert.match(sql,/E2E_OVERRIDE_INCOMPLETE/);
 

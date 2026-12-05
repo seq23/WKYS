@@ -17,8 +17,12 @@ declare
   live_ne constant text := $q$s.provider_snapshot->'test_mode' is distinct from 'false'::jsonb$q$;
   test_ne constant text := $q$s.provider_snapshot->'test_mode' is distinct from 'true'::jsonb$q$;
 begin
-  if to_regclass('public.spry_acceptance_boundary') is null or not exists(select 1 from public.spry_acceptance_boundary) then
+  -- Two statements: PL/pgSQL plans each one when it runs, so the marker table is never read where it does not exist.
+  if to_regclass('public.spry_acceptance_boundary') is null then
     raise exception 'E2E_OVERRIDE_REFUSED: not the disposable acceptance database';
+  end if;
+  if not exists(select 1 from public.spry_acceptance_boundary) then
+    raise exception 'E2E_OVERRIDE_REFUSED: the disposable acceptance marker is empty';
   end if;
   for r in
     select p.oid, p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
