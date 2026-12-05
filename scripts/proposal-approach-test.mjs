@@ -5,7 +5,7 @@
 // 'RECOMMENDED: <one of BUY, CONFIGURE, BUILD, HYBRID>' and code reads only that label, never a token in the prose.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {parseStructure,structurePrompt,recommendedApproach} from '../server/assessment-structure.mjs';
+import {parseStructure,structurePrompt,recommendedApproach} from '../server/assessment-structure.mjs';import {COST_UNKNOWN} from '../server/assessment-structure.mjs';
 import {implementationProposal} from '../server/implementation-proposal.mjs';
 import {ownerProposalText} from './e2e/owner-proposal.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
@@ -27,7 +27,7 @@ assert.match(refusal(()=>parseStructure(run38,answers)),/must end with RECOMMEND
 // R2: the same real Blueprint with the label the writer now adds (CONFIGURE, as run 38's own Technology alternatives
 // and the proposal QA read it). Admitted, and the proposal says CONFIGURE, not BUY (first) or HYBRID (last option).
 const labelled=JSON.parse(run38);
-for(const r of labelled.sections['Implementation options'])r.approach+=' RECOMMENDED: CONFIGURE';
+for(const r of labelled.sections['Implementation options']){r.approach+=' RECOMMENDED: CONFIGURE';r.tradeoff='BUY: cost is a recurring subscription; maintenance by the vendor; privacy and security depend on its data terms; fit with existing systems is unproven; lock-in is high; effort is low. CONFIGURE: cost is staff time; maintenance by the owner; privacy and security stay in the sheet; fit with existing systems is direct; lock-in is low; effort is moderate. BUILD: cost is build time; maintenance by the team; privacy and security need review; fit with existing systems is custom; lock-in is low; effort is high. HYBRID: cost is mixed; maintenance is shared; privacy and security need both reviews; fit with existing systems is partial; lock-in is medium; effort is moderate.';}for(const rows of Object.values(labelled.sections))for(const r of rows)for(const k of Object.keys(r))if(!['setup_cost','recurring_cost','fact_quote'].includes(k))r[k]=r[k].replace(new RegExp(COST_UNKNOWN.source,'gi'),'vendor price is not yet verified');// writer format since 19415e7
 const admitted=parseStructure(JSON.stringify(labelled),answers);
 assert.equal(admitted.version,2,'R2: four-way Blueprint admitted');
 assert.deepEqual(approaches(admitted),{W1:'CONFIGURE',W2:'CONFIGURE',W3:'CONFIGURE'},'R2: proposal follows the Blueprint recommendation');
@@ -49,7 +49,7 @@ const four='BUY: a purchased tool is unverified for fit and cost. CONFIGURE: a f
 for(const [tail,expect] of [[' RECOMMENDED: CONFIGURE','CONFIGURE'],[' RECOMMENDED: HYBRID.','HYBRID'],[' RECOMMENDED: configure',null],[' RECOMMENDED: CONFIGURE or BUILD',null],[' RECOMMENDED: CONFIGURE. RECOMMENDED: BUILD',null],[' RECOMMENDED: CONFIGURE. Owner confirms.',null],['',null],[' RECOMMENDED:BUY',null]])
  assert.equal(recommendedApproach(four+tail),expect,'R5: '+JSON.stringify(tail));
 assert.equal(recommendedApproach(undefined),null);assert.equal(recommendedApproach('RECOMMENDED: BUILD'),'BUILD','a lone label is still exact');
-const withTail=tail=>{const d=structureFixture();d.version=2;for(const o of d.sections['Implementation options']){o.approach=four+tail;o.tradeoff='Compare setup and recurring cost, maintenance effort and integration with the existing workflow';o.scope='Owner checks feature fit, data permissions and delivery time';o.exclusion='No ownership change or lock-in without owner approval';}return JSON.stringify(d);};
+const withTail=tail=>{const d=structureFixture();d.version=2;for(const o of d.sections['Implementation options']){o.approach=four+tail;o.tradeoff='BUY: cost is a recurring subscription; maintenance by the vendor; privacy and security depend on its data terms; fit with existing systems is unproven; lock-in is high; effort is low. CONFIGURE: cost is staff time; maintenance by the owner; privacy and security stay in the sheet; fit with existing systems is direct; lock-in is low; effort is moderate. BUILD: cost is build time; maintenance by the team; privacy and security need review; fit with existing systems is custom; lock-in is low; effort is high. HYBRID: cost is mixed; maintenance is shared; privacy and security need both reviews; fit with existing systems is partial; lock-in is medium; effort is moderate.';o.scope='Owner checks feature fit, data permissions and delivery time';o.exclusion='No ownership change or lock-in without owner approval';}return JSON.stringify(d);};
 assert.equal(refusal(()=>parseStructure(withTail(' RECOMMENDED: BUILD'),answersFixture)),'ADMITTED','R5: exact label admitted');
 for(const tail of [' RECOMMENDED: Build',' RECOMMENDED: BUILD or HYBRID','']) assert.match(refusal(()=>parseStructure(withTail(tail),answersFixture)),/RECOMMENDED/,'R5: refused '+JSON.stringify(tail));
 
