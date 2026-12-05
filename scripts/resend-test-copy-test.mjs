@@ -16,3 +16,9 @@ await assert.rejects(sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run
 await assert.rejects(sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run,fetcher:fake({events:['bounced']}).f,wait:async()=>{}}),/RESEND_SIMULATOR_NOT_DELIVERED/);
 await assert.rejects(sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run,fetcher:async()=>{throw new TypeError('fetch failed');},wait:async()=>{}}),/fetch failed/);
 console.log('Resend TEST copy: simulator + one named inbox only, marked TEST, production sender; refused, unsent or undelivered = named failure');
+// 5 Dec 2026 (paid TEST run 11): Resend answers 404 for a moment right after the send; the read-back waits for it,
+// and a record that never appears is still a named failure.
+{let gets=0;const late=async(url,o={})=>{if(o.method==='POST')return new Response(JSON.stringify({id:id(1)}),{status:200});gets++;if(gets<=2)return new Response('{}',{status:404});return new Response(JSON.stringify({last_event:'delivered',subject:'TEST — S'}),{status:200});};
+ const r2=await sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run,fetcher:late,wait:async()=>{}});assert.equal(r2.sent[0].lastEvent,'delivered');
+ const never=async(url,o={})=>o.method==='POST'?new Response(JSON.stringify({id:id(1)}),{status:200}):new Response('{}',{status:404});
+ await assert.rejects(sendTestCopies({key:'re_'+'x'.repeat(20),captured,runId:run,fetcher:never,wait:async()=>{}}),/RESEND_READBACK_404/);}

@@ -18,6 +18,9 @@ mkdir -p "$evidence"; chmod 700 "$evidence"
 command -v psql >/dev/null || { echo "NAMED STOP PSQL_MISSING: brew install libpq" >&2; exit 2; }
 for tool in supabase stripe docker; do command -v "$tool" >/dev/null || { echo "NAMED STOP TOOL_MISSING: $tool" >&2; exit 2; }; done
 docker info >/dev/null 2>&1 || { echo "NAMED STOP DOCKER_DOWN: start Docker (colima start)" >&2; exit 2; }
+# Local Supabase will not start under ~4 GiB (5 Dec 2026: two runs died at 2.8 GiB before any AI call).
+mem=$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)
+[ "${mem:-0}" -ge 4000000000 ] || { echo "NAMED STOP DOCKER_MEMORY_LOW: Docker has $((mem/1048576)) MiB; run: colima stop && colima start --memory 6 --cpu 4" >&2; exit 2; }
 export WKYS_STRIPE_TEST_SECRET="${STRIPE_WKYS_TEST_SECRET_KEY:-}"
 # SignWell: the $8,500 agreement is created and signed in TEST MODE only (the capability sends test_mode:true).
 export WKYS_ACCEPTANCE_SIGNWELL_KEY="${SIGNWELL_WKYS_API_KEY:-}"
@@ -37,10 +40,13 @@ for a in "$@"; do if [ "$a" = "--fulfillment" ] && [ -n "${WKYS_ACCEPTANCE_AI_RE
 elif [ "$a" = "--fulfillment" ]; then
   # Claude writes the Blueprint, Gemini (a different company) checks it, gpt-4.1-mini writes one more for comparison.
   # All three pass one gate: 10 calls and $3 per run (scripts/e2e/paid-ai-gate.mjs).
+  # Read gate (her ruling 5 Dec 2026): every output of the previous paid batch read and fixed first (scripts/e2e/read-gate.mjs).
+  node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2
   [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_10_USD_3" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_10_USD_3 on the command to run paid AI calls" >&2; exit 3; }
   case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
   # Gemini key chosen by its vault NAME only (her yes 4 Dec 2026: the Peace Be Still paid-tier key may run the WKYS check).
-  gemini_name="${WKYS_GEMINI_KEY_NAME:-GEMINI_API_KEY}"
+  # Default is the PBS paid key: GEMINI_API_KEY fell to the free tier (429 free_tier, 5 Dec 2026 batch on 69f4258).
+  gemini_name="${WKYS_GEMINI_KEY_NAME:-PBS_GEMINI_API_KEY}"
   case "$gemini_name" in GEMINI_API_KEY|PBS_GEMINI_API_KEY) ;; *) echo "NAMED STOP GEMINI_KEY_NAME_NOT_ALLOWED: $gemini_name" >&2; exit 2;; esac
   gemini_key="${!gemini_name:-}"
   case "$gemini_key" in AIza*|AQ.*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run ($gemini_name)" >&2; exit 2;; esac
@@ -51,13 +57,18 @@ elif [ "$a" = "--fulfillment" ]; then
   export WKYS_ACCEPTANCE_AI_MODEL=gpt-4.1-mini                                         # comparison writer (the old production default)
   export WKYS_ACCEPTANCE_AI_INPUT_RATE="${WKYS_ACCEPTANCE_AI_INPUT_RATE:-1}"             # gpt-4.1-mini $0.40/M in, rounded up to 1 microUSD/token
   export WKYS_ACCEPTANCE_AI_OUTPUT_RATE="${WKYS_ACCEPTANCE_AI_OUTPUT_RATE:-2}"           # $1.60/M out, rounded up to 2
-  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-3000000}"  # $3.00 database reservation cap per Blueprint
+  # $5.00 database RESERVATION cap per Blueprint. Paid TEST batch on 909de29 (5 Dec 2026): p4 spent $1.27 but its writer
+  # repair reserved two full 32,000-token writer calls, so owner QA was refused at $3 with "budget exhausted". Reservations
+  # are upper bounds that are never released; real spend stays capped at $3 a run by paid-ai-gate.mjs (MAX_USD).
+  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-5000000}"
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 fi; done
 acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})")
 export WKYS_STRIPE_TEST_ACCOUNT_ID="$acct"
 work=$(mktemp -d); listen_pid=""
-cleanup(){ [ -n "$listen_pid" ] && kill "$listen_pid" 2>/dev/null || true; (cd "$work/sb" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1) || true; rm -rf "$work"; }
+# A failed run always says so in its log (Rule 0), so the read gate lists it even when a plain error ended it
+# (paid batch on 76d8e89: p1 died on a Node stack trace with no FAILED line).
+cleanup(){ st=$?; [ -n "$listen_pid" ] && kill "$listen_pid" 2>/dev/null || true; (cd "$work/sb" 2>/dev/null && supabase stop --no-backup >/dev/null 2>&1) || true; rm -rf "$work"; [ "$st" -eq 0 ] || echo "FAILED mac-run exit $st" >&2; }
 trap cleanup EXIT
 mkdir -p "$work/sb" && cd "$work/sb"
 supabase init --force >/dev/null
@@ -74,6 +85,9 @@ else
   sed -i '' -E '/^\[auth\.mfa\.totp\]/,/^\[/{s/^enroll_enabled = false/enroll_enabled = true/;s/^verify_enabled = false/verify_enabled = true/;}' "$cfg"
   [ "$(sed -n '/^\[auth\.mfa\.totp\]/,/^\[/p' "$cfg" | grep -c '_enabled = true')" = 2 ] || { echo "auth TOTP not enabled" >&2; exit 1; }
 fi
+# Every run starts from an empty disposable database. A killed run never reaches its exit trap, and its stack (same
+# project id) stays up with its data: paid batch on 76d8e89, p1 was refused "already contains WKYS objects".
+supabase stop --no-backup >/dev/null 2>&1 || true
 supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor >/dev/null
 env_lines=$(supabase status -o env | node "$repo/scripts/e2e/supabase-env.mjs") || { echo "supabase status unreadable" >&2; exit 1; }
 eval "$env_lines"

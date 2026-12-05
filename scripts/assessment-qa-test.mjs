@@ -6,6 +6,10 @@ import {attachFinancialModel} from '../server/assessment-financial.mjs';
 const valid=structureFixture();const verify=d=>validateAssessmentQuality(d,answersFixture);assert.deepEqual(verify(valid),valid);
 const report=attachFinancialModel(renderStructure(valid),answersFixture,{draft:true});assert.equal(publicationReport(report,answersFixture),report);
 for(const [value,code] of [['Save $500 each month','UNSUPPORTED_FINANCIAL_CLAIM'],['Reduce costs by 50%','UNSUPPORTED_FINANCIAL_CLAIM'],['Use https://example.com','UNVERIFIED_REFERENCE'],['Disable MFA for everyone','UNSAFE_CLAIM_OR_ACTION'],['<script>alert(1)</script>','UNSAFE_TEXT'],['todo','INCOMPLETE_FIELD'],['Use sk_live_abcdefghijklmnopqrst','CREDENTIAL_PATTERN']]){const d=structureFixture();d.sections['Three quick wins'][0].action=value;assert.throws(()=>verify(d),new RegExp(code));}
+// Paid TEST p1 (5 Dec 2026): spreadsheet references are not money; an amount beside one still is.
+{const at=v=>{const d=structureFixture();d.sections['Build specifications'][0].steps=v;return d;};
+ for(const v of ['Flag duplicates with =COUNTIF($A:$A,$A2)>1 and lock $B$2','Weekly view =FILTER(Source!A2:$F,Source!F2:F="Approved") then check A$2'])assert.doesNotThrow(()=>verify(at(v)),'sheet reference refused: '+v);
+ for(const v of ['=SUM($A2:$A9) saves $500 each month','Lock $A2; budget is $1,800'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'money beside a reference admitted: '+v);}
 const d=structureFixture();d.sections['Architecture'].push({...d.sections['Architecture'][0]});assert.throws(()=>verify(d),/DUPLICATE_WORKFLOW/);
 assert.throws(()=>publicationReport(report.replace('Measure baseline','Save $500 each month'),answersFixture),/UNSUPPORTED_FINANCIAL_CLAIM/);
 assert.throws(()=>publicationReport(report+'\nExtra unsupported content',answersFixture),/RESEARCH_APPENDIX_CHANGED/);
@@ -73,7 +77,10 @@ for(const [heading,field,value,code] of [
 // "returns zero rows" is a query result, not a financial claim; real zero-cost and doubled-returns claims stay refused.
 {const at=v=>{const d=structureFixture();d.sections['Architecture'][0].failure_path=v;return d;};
  assert.doesNotThrow(()=>verify(at('If the import errors or returns zero rows, the coordinator stops and uses the manual copy fallback')));
- for(const v of ['Zero cost to run after setup','This doubles returns for the studio','Cuts labor to zero hours'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial claim admitted: '+v);}
+ for(const v of ['Zero cost to run after setup','This doubles returns for the studio','Cuts labor to zero hours'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial claim admitted: '+v);
+ // WKYS round 4 (5 Dec 2026): a money word and a quantity in DIFFERENT clauses of one long field are not a claim.
+ assert.doesNotThrow(()=>verify(at('If the import fails, cost is a recurring subscription with no vendor price verified; maintenance doubles across two systems; the coordinator uses the manual copy fallback')),'round 4 tradeoff wording refused');
+ assert.throws(()=>verify(at('If the import fails the coordinator stops; this doubles returns for the studio')),/UNSUPPORTED_FINANCIAL_CLAIM/,'a claim in its own clause admitted');}
 // The writer is told every phrase the money check refuses, from the same list, and the check still refuses each one
 // (run 21: "with no cost uncertainty" in a trade-off failed a paid Blueprint; the check is kept, the writer is told).
 {const {REFUSED_MONEY_PHRASES,qaPrompt}=await import('../server/assessment-qa.mjs');assert.ok(REFUSED_MONEY_PHRASES.length>=5);

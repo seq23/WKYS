@@ -14,6 +14,10 @@ const injection=/\b(?:ignore|override|disregard|forget)\s+(?:all\s+|the\s+|any\s
 const roleName=new Set(['owner','supervisor']);
 const blank=/^(?:n\/?a|none|unknown|tbd|todo|pending|not applicable|not available|to be determined|as needed|see above|same as above|review|verify|implement|use ai|do it|test|placeholder)[.!]?$/i;
 const operational=new Set('action steps output verification acceptance fallback dependency failure_path human_gate data_flow access_boundary escalation exit_gate prohibited_actions rollback input_boundary output_format exercise success transfer revocation test expected failure_action strategy constraints gap baseline components permission retention supervisor permissions duties approach tradeoff scope exclusion inputs outputs bottleneck purpose prompt skill owner'.split(' '));
+// Paid TEST p1 (5 Dec 2026): a repair gave the formulas the checker asked for, =COUNTIF($A:$A,$A2)>1, and '$A' read as money.
+// A spreadsheet reference ($A2, A$2, $B$2, $A:$A, A2:$F) is replaced by a plain cell name before the money test, so a real
+// amount beside it ('saves $500') is still refused.
+const sheetRef=/\$?[A-Z]{1,3}\$?\d*:\$?[A-Z]{1,3}\$?\d*|\$[A-Z]{1,3}\$?\d+|[A-Z]{1,3}\$\d+/g;
 const money=/(?:\p{Sc}\s*[\d\p{L}]|\d[\d,.]*\s*\p{Sc}|\b(?:USD|EUR|GBP|CAD|AUD)\s*\d|\d[\d,.]*\s*(?:USD|EUR|GBP|CAD|AUD|dollars?|euros?|pounds sterling)\b)/iu;
 const quantified=/(?:\d+(?:[.,]\d+)?\s*(?:%|percent\b|x\b|[-–]\s*\d+(?:[.,]\d+)?\s*%|hours?\b|minutes?\b|hrs?\b|days?\b|weeks?\b|months?\b|seconds?\b)|\b(?:doubl(?:e|es|ed|ing)|tripl(?:e|es|ed|ing)|halve[sd]?|twice|threefold|tenfold|half|million|billion|thousand)\b|\bzero\s+(?:cost|costs|expenses?|labou?r|hours?|minutes?|days?|time|downtime|effort|risk|spend)\b)/i; // "returns zero rows" is a query result
 const financial=/(?:\b(?:roi|payback|revenue|profit|savings?|costs?|expenses?|returns?|capacity|labor|labour|cash|margin|productivity|efficiency|time saved)\b|\b(?:save|reduce|cut|free|recover|increase|boost|earn)\b)/i;
@@ -101,7 +105,9 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
     if(key==='dependency'&&(/^(?:none|no dependency)\.?$/i.test(value)||/^W[1-3]$/.test(value)))continue;
     if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&!roleName.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD',where,status);
     const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference,where,status);
-    if(money.test(value)||spelledAmount.test(value)||/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(value)||(financial.test(value)&&(spelledProjection.test(value)||quantified.test(value)||/\b\d[\d,.]*\s+(?:in\s+)?(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*(?:revenue|profits?|savings?|cash|returns?|costs?|expenses?)\b/i.test(value)||/\b\d[\d,.]*\s*(?:[kmb]\b|per\s+(?:month|year|week|day)|fold\b)/i.test(value)||refusedMoneyPhrase.test(value))))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);
+    // A money word and a quantity count as a claim only inside ONE sentence or clause: a long field (a four-option tradeoff
+    // always names cost) read whole failed "maintenance doubles across two systems" (WKYS round 4, 5 Dec 2026).
+    if(money.test(value.replace(sheetRef,'A1'))||spelledAmount.test(value)||/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(value)||refusedMoneyPhrase.test(value)||value.split(/[.;:!?]\s+|\n/).some(clause=>financial.test(clause)&&(spelledProjection.test(clause)||quantified.test(clause)||/\b\d[\d,.]*\s+(?:in\s+)?(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*(?:revenue|profits?|savings?|cash|returns?|costs?|expenses?)\b/i.test(clause)||/\b\d[\d,.]*\s*(?:[kmb]\b|per\s+(?:month|year|week|day)|fold\b)/i.test(clause))))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);
    }
   }
  }
@@ -168,13 +174,13 @@ export function publicationDetails(report,answers,evidence=[]){
  // Version 1 is preserved for legacy reports. New reports carry the complete
  // four-way comparison inside the existing 19-section record contract.
  if(doc.sections['Implementation options'].every(r=>/BUY:/.test(r.approach)&&/CONFIGURE:/.test(r.approach)&&/BUILD:/.test(r.approach)&&/HYBRID:/.test(r.approach)))doc.version=2;
- const remaining=lines.slice(pos).join('\n');const canonicalAppendix=evidence.length?researchAppendix(evidence):'';
+ const remaining=lines.slice(pos).join('\n');const canonicalAppendix=evidence.length?researchAppendix(evidence,doc.sections):'';
  // A3-C appendices must match the immutable verified source snapshot.
  // A report without appendix may be published only when no cost field cites evidence.
  if((remaining||evidence.length)&&'\n'+remaining!==canonicalAppendix)reject('RESEARCH_APPENDIX_CHANGED','Research evidence');
  const effective=remaining?evidence:[];
  const checked=validateAssessmentQuality(doc,answers,effective,400);
- const canonical=attachFinancialModel(renderStructure(checked),answers,{draft:true})+(effective.length?researchAppendix(effective):'');
+ const canonical=attachFinancialModel(renderStructure(checked),answers,{draft:true})+(effective.length?researchAppendix(effective,checked.sections):'');
  if(canonical!==fixed)reject('NONCANONICAL_REPORT','report');
  return {report:canonical,structured:checked,evidence:effective};
 }

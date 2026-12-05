@@ -4,6 +4,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {paidAIGate,ALLOW_VALUE,MAX_CALLS,MAX_USD} from './e2e/paid-ai-gate.mjs';
+import {replayFetcher} from './e2e/ai-replay.mjs';
+import {anthropicMessageFromStream} from '../server/ai-providers.mjs';
 
 // No network: fake vendors count what would have been sent.
 const dir=mkdtempSync(join(tmpdir(),'wkys-paid-ai-gate-'));
@@ -52,6 +54,19 @@ try{
   const down=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'down.jsonl'),runId:'d',fetcher:async()=>{throw new TypeError('fetch failed');}});
   await assert.rejects(down.fetch(CLAUDE,{method:'POST',body:claudeBody()}));assert.equal(down.summary().failed,1);assert.ok(down.summary().usd>0);}
 
+ // G3b a streamed Claude reply (text/event-stream, as the writer streams) is read for its real usage and text,
+ // never charged at worst case as if usage were unknown; and the replay fixture answers a streamed request the same way.
+ {const events=[{type:'message_start',message:{usage:{input_tokens:1000,output_tokens:1}}},{type:'content_block_start',index:0,content_block:{type:'text',text:''}},{type:'content_block_delta',index:0,delta:{type:'text_delta',text:'{"ok":true}'}},{type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:2000}},{type:'message_stop'}];
+  const sse=async()=>new Response(events.map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join(''),{status:200,headers:{'Content-Type':'text/event-stream'}});
+  const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'sse.jsonl'),runId:'s',fetcher:sse});
+  const r=await g.fetch(CLAUDE,{method:'POST',body:claudeBody({stream:true,max_tokens:32000})});assert.match(await r.text(),/text_delta/,'caller still gets the stream');
+  const s=g.summary();assert.equal(s.unknownUsage,0,'streamed usage read, not unknown');assert.equal(s.prompt_tokens,1000);assert.equal(s.completion_tokens,2000);assert.equal(s.usd,+((1000*4+2000*20)/1e6).toFixed(4));
+  const row=JSON.parse(readFileSync(join(dir,'sse.jsonl'),'utf8'));assert.equal(row.stop_reason,'end_turn');assert.equal(row.text_chars,11);assert.equal(row.shape.json_ok,true);
+  const fixtures=join(process.cwd(),'scripts/e2e/fixtures/ai-replay');const replay=replayFetcher(fixtures);
+  const rs=await replay(CLAUDE,{method:'POST',body:claudeBody({stream:true})});assert.match(rs.headers.get('content-type'),/event-stream/);
+  const m=anthropicMessageFromStream(await rs.text());assert.equal(m.content[0].text,readFileSync(join(fixtures,'claude-blueprint.txt'),'utf8'));assert.equal(m.usage.output_tokens,9226);assert.equal(m.stop_reason,'end_turn');
+  const rj=await replay(CLAUDE,{method:'POST',body:claudeBody()});assert.equal((await rj.json()).usage.input_tokens,3431,'unstreamed request still answered as JSON');}
+
  // G4 unbounded or unpriced requests are refused unsent.
  {sent=0;const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'bound.jsonl'),runId:'b',fetcher:vendor(claudeOK)});
   await assert.rejects(g.fetch(CLAUDE,{method:'POST',body:JSON.stringify({model:'claude-opus-5-5',messages:[]})}),e=>e.code==='PAID_AI_UNBOUNDED');
@@ -68,4 +83,4 @@ try{
  const r=spawnSync(process.execPath,['scripts/p0-local-payment-acceptance.mjs','--run','--fulfillment'],{encoding:'utf8',env});
  assert.notEqual(r.status,0);assert.match(r.stdout+r.stderr,/PAID_AI_SWITCH_OFF/,'runner names the stop');
 }finally{rmSync(dir,{recursive:true,force:true});}
-console.log('Paid AI gate: switch off = named stop, nothing sent; 10 calls and $3 per run across Claude, Gemini and OpenAI (refused unsent); worst-case charge for unknown usage; Gemini thinking billed; free-tier Gemini stops the run; no keys or prompts logged.');
+console.log('Paid AI gate: switch off = named stop, nothing sent; 10 calls and $3 per run across Claude, Gemini and OpenAI (refused unsent); worst-case charge for unknown usage; streamed Claude usage read (replay streams too); Gemini thinking billed; free-tier Gemini stops the run; no keys or prompts logged.');

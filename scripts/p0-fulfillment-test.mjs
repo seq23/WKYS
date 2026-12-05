@@ -16,7 +16,7 @@ try{
  await assert.rejects(run(['not JSON','still invalid']));assert.equal(calls.length,2);
  await assert.rejects(run([JSON.stringify(bad)]));assert.equal(calls.length,1);
  await assert.rejects(run(['not JSON',good,'{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Material unresolved deficiency"}]}']));assert.equal(calls.length,3);
- const invalid=structureFixture(answersFixture);invalid.sections['Executive summary'][0].outcome='Improve ROI by 50%';r=await run([JSON.stringify(invalid),good,pass]);assert.equal(JSON.parse(r.review).repairs,1);
+ const invalid=structureFixture(answersFixture);invalid.sections['Executive summary'][0].outcome='Improve ROI by 50%';r=await run([JSON.stringify(invalid),JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}),pass]);assert.equal(JSON.parse(r.review).repairs,1);
  // Exercise the authenticated intake endpoint: a single transactional RPC replaces two writes.
  const id='11111111-1111-4111-8111-111111111111',uid='22222222-2222-4222-8222-222222222222';let member=true,reply={revision:1,status:'submitted'},writes=[];
  const config={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'test-service-key'};

@@ -23,7 +23,7 @@ export function buildEditedBlueprint(sections,answers,evidence,previous){
  const parsed=parseStructure(JSON.stringify({version:previous?.sections?.['Implementation options']?.every(r=>r.approach?.includes('BUY:')&&r.approach?.includes('HYBRID:'))?2:1,sections}),answers);
  validateModelInput(answers,evidence);
  validateAssessmentQuality(parsed,answers,evidence);
- const report=attachFinancialModel(renderStructure(parsed),answers,{draft:true})+(evidence.length?researchAppendix(evidence):'');
+ const report=attachFinancialModel(renderStructure(parsed),answers,{draft:true})+(evidence.length?researchAppendix(evidence,parsed.sections):'');
  const canonical=publicationDetails(report,answers,evidence);
  need(canonical.report===report,409,'Edited Blueprint did not preserve canonical financial or research evidence.');
  return {report,sections:canonical.structured.sections};

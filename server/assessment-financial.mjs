@@ -7,6 +7,8 @@ const END='--- END SPRY FINANCIAL MODEL ---';
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=cents=>usd.format(cents/100);
 const decimal=n=>(n/100).toFixed(2);
+// Hours read as a person writes them (paid TEST batch on 76d8e89: "1560.00 hours" sat under "3,120 hours").
+const hours=n=>(n/100).toLocaleString('en-US',{maximumFractionDigits:2});
 const label=key=>[...financialFields,...scopedFinancialFieldRegistry].find(f=>f.key===key)?.label||key;
 const scopedActive=(a,key)=>scopedFinancialFields(a).some(f=>f.key===key);
 
@@ -31,13 +33,20 @@ function renderBusinessModel(answers){
     return lines.join('\n');
   }
   const i=m.inputs;
+  // The headline first (5 Dec 2026): a CFO reads the first line as the verdict, and the cash-only ROI lines below leave
+  // freed staff time out on purpose, so with no cash removed they read -100% while the plan frees real time.
+  const b=m.scenarios.find(s=>s.name==='base');
+  // No payback claim the numbers do not make (FTC lens, paid TEST batch on 76d8e89): "paid back in staff time" was printed
+  // even when the freed time is worth less than the cost, and "does not yet cover" promised cover when monthly net is negative.
+  const cashLine=b.annual_avoidable_cash_cents===0?`it removes no cash spending, so its year-one cost of ${money(b.year_one_total_cost_cents)} is not recovered in cash${b.annual_capacity_value_cents>0?' and the case rests on the staff time it frees':''}`:b.year_one_net_cash_cents<0?`it also removes ${money(b.annual_avoidable_cash_cents)} of cash spending a year, which does not cover the year-one cost of ${money(b.year_one_total_cost_cents)}`:`it also removes ${money(b.annual_avoidable_cash_cents)} of cash spending a year, which covers the year-one cost of ${money(b.year_one_total_cost_cents)}`;
+  lines.push(`In short (base case): this frees ${Math.round(b.annual_freed_hours_hundredths/100).toLocaleString('en-US')} hours of staff time a year, worth ${money(b.annual_capacity_value_cents)} at your hourly value (not cash); ${cashLine}.`);
   lines.push('Status: illustrative estimate; the underlying workload, costs and feasibility have not been independently verified.',
-    `Total scoped workload: ${decimal(i.finance_total_hours_week)} hours/week. Eligible non-overlapping workload: ${decimal(i.finance_eligible_hours_week)} hours/week. Capacity value: ${money(i.finance_hourly_value_usd)}/hour.`,
+    `Total scoped workload: ${hours(i.finance_total_hours_week)} hours/week. Eligible non-overlapping workload: ${hours(i.finance_eligible_hours_week)} hours/week. Capacity value: ${money(i.finance_hourly_value_usd)}/hour.`,
     `Potential avoidable cash spending: ${money(i.finance_avoidable_cash_month_usd)}/month. Total one-time investment: ${money(i.finance_setup_usd)}. Incremental recurring cost: ${money(i.finance_recurring_usd)}/month.`,
     'Assumed realization of eligible hours and avoidable cash spend: conservative 25%, base 50%, optimistic 75%. These are sensitivity assumptions, not empirical predictions. Uses 52 weeks and 12 months per year; assumes immediate steady state. Excludes ramp-up, tax, financing, inflation and any unmodeled costs. No guaranteed outcomes.');
   for(const s of m.scenarios){
     lines.push('',`${s.name.toUpperCase()} (${s.realization_percent}% assumed realization)`,
-      `Annual freed capacity: ${decimal(s.annual_freed_hours_hundredths)} hours; gross annual capacity value: ${money(s.annual_capacity_value_cents)} (not cash).`,
+      `Annual freed capacity: ${hours(s.annual_freed_hours_hundredths)} hours; gross annual capacity value: ${money(s.annual_capacity_value_cents)} (not cash).`,
       `Monthly avoidable cash: ${money(s.monthly_avoidable_cash_cents)}; incremental recurring cost: ${money(s.monthly_incremental_cost_cents)}; monthly net cash: ${money(s.monthly_net_cash_cents)}.`,
       `Annual avoidable cash: ${money(s.annual_avoidable_cash_cents)}; year-one total investment including recurring costs: ${money(s.year_one_total_cost_cents)}; year-one net cash: ${money(s.year_one_net_cash_cents)}.`,
       `Year-one cash ROI: ${s.year_one_cash_roi_basis_points===null?'not defined (zero modeled cost)':decimal(s.year_one_cash_roi_basis_points)+'%'}. Cash payback: ${s.cash_payback_months_hundredths===null?'not reached at modeled monthly net cash':decimal(s.cash_payback_months_hundredths)+' months at steady state'}.`);
@@ -55,7 +64,7 @@ export function renderFinancialModel(answers){
  if(!c)return base;
  const lines=[`Scope economics (${c.version}): ${scopeLabels[c.scope]}.`, 'All figures are customer estimates, not verified outcomes. Do not add personal time to business capacity, or combine estimates across ventures.'];
  if(c.status==='invalid')lines.push('Scoped estimates invalid; correct the input before relying on any scoped estimate.');
- if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${decimal(time.inputs.personal_total_hours_week)} hours/week; eligible personal time: ${decimal(time.inputs.personal_eligible_hours_week)} hours/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${decimal(s.annual_recovered_hours_hundredths)} hours/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
+ if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${hours(time.inputs.personal_total_hours_week)} hours/week; eligible personal time: ${hours(time.inputs.personal_eligible_hours_week)} hours/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${hours(s.annual_recovered_hours_hundredths)} hours/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
  if(c.ventures){lines.push(m.status==='ready'?'The business scenario above is a single bounded workflow-set estimate, not a portfolio-wide return. Separate venture scenarios are unavailable in this mode.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.');for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}
  if(c.scope==='personal')return ['Financial scenarios',BEGIN,...lines,END].join('\n');
  return base.slice(0,-END.length)+lines.join('\n')+'\n'+END;
@@ -96,4 +105,16 @@ export function attachFinancialModel(report,answers,{draft=false}={}){
   }
   if(result.length>45000)fail('Report is too long after adding the financial model. Shorten other sections before retrying.');
   return result;
+}
+
+// For the writer, in words only. The return is usually freed staff time (capacity value), which the cash ROI line
+// leaves out on purpose; a summary must say which kind of return this is, never call a time return a loss, and never
+// claim cash savings or payback the model does not show (5 Dec 2026). No figures: the numbers stay in the money block.
+export function financialVerdict(answers={}){
+ const m=calculateFinancialModel(answers);
+ if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Financial scenarios shows no return';
+ const base=m.scenarios.find(s=>s.name==='base');
+ const time=base.annual_capacity_value_cents>0?'the main return is freed staff time (capacity value, not cash)':'no freed staff time is modeled';
+ const cash=base.annual_avoidable_cash_cents===0?'no cash spending is removed, so the cost is not recovered in cash':base.year_one_net_cash_cents<0?'some cash spending is removed, but those cash savings do not cover the cost in year one':'cash savings cover the cost in year one';
+ return `base case: ${time}; ${cash}`;
 }

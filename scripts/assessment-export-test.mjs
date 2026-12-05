@@ -70,10 +70,10 @@ const {researchAppendix}=await import('../server/assessment-research.mjs');
 const {catalog}=await import('../server/commercial.mjs');
 const citedDoc=structureFixture(answers);citedDoc.sections['Cost assumptions'][0].recurring_cost='E1: Plan USD 20 per month';
 const evidenceRow={id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:pub.published_at,evidence_hash:await hash('fixture source'),excerpt:'Unprinted source excerpt',price_lines:['Plan USD 20 per month'],capability_lines:[]};
-const citedReport=attachFinancialModel(renderStructure(citedDoc),answers,{draft:true})+researchAppendix([evidenceRow]);const citedHash=await hash(citedReport);
+const citedReport=attachFinancialModel(renderStructure(citedDoc),answers,{draft:true})+researchAppendix([evidenceRow],citedDoc.sections);const citedHash=await hash(citedReport);
 const citedPublication={...structured,report:citedReport,report_sha256:citedHash,export_json:{...structured.export_json,report_sha256:citedHash,sections:citedDoc.sections,evidence:[{...evidenceRow,hidden:'Not approved'}]}};
 const citedExport=await publicationExport(citedPublication,answers);assert.equal(citedExport.evidence_claims.length,1);assert.equal(citedExport.evidence_claims[0].basis,'recurring');assert.equal(citedExport.evidence[0].excerpt,undefined);assert.equal(citedExport.evidence[0].hidden,undefined);
-const historicalDoc=structuredClone(citedDoc);historicalDoc.sections['Cost assumptions'][0].setup_cost='E1: Plan USD 20 per month';historicalDoc.sections['Cost assumptions'][0].recurring_cost='Unknown';const historicalReport=attachFinancialModel(renderStructure(historicalDoc),answers,{draft:true})+researchAppendix([evidenceRow]);const historicalHash=await hash(historicalReport);
+const historicalDoc=structuredClone(citedDoc);historicalDoc.sections['Cost assumptions'][0].setup_cost='E1: Plan USD 20 per month';historicalDoc.sections['Cost assumptions'][0].recurring_cost='Unknown';const historicalReport=attachFinancialModel(renderStructure(historicalDoc),answers,{draft:true})+researchAppendix([evidenceRow],historicalDoc.sections);const historicalHash=await hash(historicalReport);
 const historical={...citedPublication,report:historicalReport,report_sha256:historicalHash,export_json:{...citedPublication.export_json,report_sha256:historicalHash,sections:historicalDoc.sections}};assert.equal((await publicationExport(historical,answers)).evidence_claims[0].basis_matches_field,false);
 console.log('Approved evidence-only export and historical pricing-basis compatibility passed.');
 

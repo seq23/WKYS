@@ -9,6 +9,18 @@
     {
       "path": "/assets/client.css",
       "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+    },
+    {
+      "path": "/ai-opportunity-assessment",
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
+    },
+    {
+      "path": "/assessment-start",
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
+    },
+    {
+      "path": "/assessment-return",
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
     }
   ],
   "allowNew": [

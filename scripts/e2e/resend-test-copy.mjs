@@ -28,7 +28,7 @@ export async function sendTestCopies({key,captured,inbox,runId,fetcher,wait=ms=>
   sent.push({to:to===SIMULATOR?SIMULATOR:'test-inbox',id:body.id});
  }
  // Resend's own record of each: the simulator must reach "delivered"; the inbox copy at least "sent".
- for(const s of sent){let last=null;for(let i=0;i<20&&!['delivered','bounced','complained'].includes(last);i++){const r=await api('/emails/'+s.id);const b=await r.json().catch(()=>null);assert.ok(r.ok,'RESEND_READBACK_'+r.status);last=b?.last_event??null;assert.equal(b.subject,msg.subject);if(last!=='delivered')await wait(3000);}s.lastEvent=last;}
+ for(const s of sent){let last=null;for(let i=0;i<20&&!['delivered','bounced','complained'].includes(last);i++){const r=await api('/emails/'+s.id);if(r.status===404&&i<19){await wait(3000);continue;}const b=await r.json().catch(()=>null);assert.ok(r.ok,'RESEND_READBACK_'+r.status);last=b?.last_event??null;assert.equal(b.subject,msg.subject);if(last!=='delivered')await wait(3000);}s.lastEvent=last;}
  assert.equal(sent[0].lastEvent,'delivered','RESEND_SIMULATOR_NOT_DELIVERED');
  for(const s of sent.slice(1))assert.ok(['sent','delivered'].includes(s.lastEvent),'RESEND_INBOX_COPY_'+s.lastEvent);
  return {from:FROM,subject:msg.subject,sent};
