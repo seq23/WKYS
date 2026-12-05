@@ -54,5 +54,8 @@ assert.equal(refusal(()=>parseStructure(withTail(' RECOMMENDED: BUILD'),answersF
 for(const tail of [' RECOMMENDED: Build',' RECOMMENDED: BUILD or HYBRID','']) assert.match(refusal(()=>parseStructure(withTail(tail),answersFixture)),/RECOMMENDED/,'R5: refused '+JSON.stringify(tail));
 
 // R6: the writer is told to state it.
+// Paid TEST p3 (5 Dec 2026): owner QA failed a Blueprint whose prompts asked the AI to classify and compare while every other
+// section limited it to drafting summary wording. The writer is told the prompts stay inside the AI role the plan gives it.
+assert.match(structurePrompt(),/Every prompt asks the AI only for work the Executive summary, Architecture and Implementation options allow it to do/,'R7: prompts match the AI role');
 assert.match(structurePrompt(),/RECOMMENDED: \[exactly one of BUY, CONFIGURE, BUILD or HYBRID, the single option this Blueprint recommends/,'R6: writer prompt asks for the pick');
 console.log('Proposal approach checks passed: R1-R6 (run 38 real Blueprint).');

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {parseStructure,renderStructure,schema} from '../server/assessment-structure.mjs';
+import {parseStructure,renderStructure,schema,APPROACH_MAX} from '../server/assessment-structure.mjs';
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 const doc=structureFixture();const parse=d=>parseStructure(JSON.stringify(d),answersFixture);
@@ -13,6 +13,15 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   'BUY: a dedicated tool could import rows but needs vendor verification; not recommended now. CONFIGURE: validation formulas inside the existing workspace. BUILD: a timed script that adds maintenance. HYBRID: formulas now and a read-only script later.',
   'BUY: Existing software fits the basic workflow; CONFIGURE: Adapt approved settings in current software; BUILD: Bespoke private generator requires owner controls; HYBRID: Combine existing spreadsheet with custom review queue'];
  for(const a of ok)assert.equal(parse(withApproach(a)).version,2,'good four-way refused: '+a.slice(0,60));
+ // Generous writer (paid TEST run 1, 5 Dec 2026: 689-783 characters): an approach up to APPROACH_MAX (1200) is accepted,
+ // one character more is refused, and every other field still stops at 600.
+ {assert.equal(APPROACH_MAX,1200,'approach cap is 1200');const CAP=1200;
+  const fitted=ok[0].replace('feasible.','feasible '+'x'.repeat(CAP-ok[0].length-'. RECOMMENDED: CONFIGURE'.length)+'.');
+  assert.equal(withApproach(fitted).sections['Implementation options'][0].approach.length,CAP);
+  assert.equal(parse(withApproach(fitted)).version,2,'a 1200-character approach must be accepted');
+  const over=ok[0].replace('feasible.','feasible '+'x'.repeat(CAP-ok[0].length-'. RECOMMENDED: CONFIGURE'.length+1)+'.');
+  assert.throws(()=>parse(withApproach(over)),/Invalid text: Implementation options \/ approach/,'1201 characters must be refused');
+  const d=withApproach(ok[0]);d.sections['Implementation options'][0].tradeoff='t'.repeat(601);assert.throws(()=>parse(d),/Invalid text: Implementation options \/ tradeoff/,'other fields keep 600');}
  const bad=[ok[0].replace('HYBRID:','ALTERNATIVE:'),ok[0].replace('BUILD:','Build:'),
   'CONFIGURE: a filter view in the existing sheet is feasible. BUY: no verified product exists, so fit is unknown. BUILD: a script is possible but adds upkeep. HYBRID: configured export plus a manual fallback.',
   ok[0].replace(/BUILD: [^.]*\./,'BUILD: maybe.'),ok[0]+' BUY: a second buy option repeated here.',
@@ -22,3 +31,6 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 // paid run 11's second draft named "pricing" and "current skills" and was refused for missing /price/ and /integration/.
 {const d=structureFixture();d.version=2;for(const o of d.sections['Implementation options']){o.approach='BUY: an accounting tool might fit, but pricing and requirements are unverified. CONFIGURE: a template tab with lookups is feasible with current skills. BUILD: a PDF script is feasible but needs testing. HYBRID: use the template now, add the script after approval. RECOMMENDED: HYBRID';o.tradeoff='The template is low-upkeep and stays with the owner; the script saves effort.';o.scope='Template tab and approval column.';o.exclusion='No automatic sending.';}
  assert.equal(parse(d).version,2,'reasoned four-way refused by a keyword list');}
+// 5 Dec 2026 (paid TEST run 10): build steps are one-time setup (they become the proposal deliverables); every option is weighed.
+{const {structurePrompt:sp}=await import('../server/assessment-structure.mjs');const t=sp();
+ if(!/one-time setup and configuration actions only/.test(t)||!/recurring operating work .* is never a build step/.test(t)||!/weighs every one of BUY, CONFIGURE, BUILD and HYBRID/.test(t))throw new Error('writer rules for build steps and option tradeoffs missing');}

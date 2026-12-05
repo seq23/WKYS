@@ -64,6 +64,8 @@ await assert.rejects(durableReview(env,neverCall,answersFixture,report,[],contex
 // The independent semantic gate receives the actual report and explicit criteria.
 const semanticFailure={version:1,verdict:'fail',findings:[{section:'Build specifications',issue:'Failure path contradicts architecture quarantine instructions'}]};
 assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].content,/fallbacks, rollback or failure paths/);assert.match(messages[0].content,/compare meaning, not identical wording/);assert.match(messages[0].content,/weighs cost, maintenance, privacy and security, fit with existing systems, ownership or lock-in, and effort/);assert.equal(JSON.parse(messages[1].content).report,'Exact report with contradictory failure handling');return JSON.stringify(semanticFailure);},answersFixture,'Exact report with contradictory failure handling'),semanticFailure);
+// 5 Dec 2026 (paid TEST run 9): the DIY report and SPRY's done-for-you proposal differ on who builds; that is the offer, not a contradiction.
+await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds \(the customer team in the report, SPRY in the proposal\) is the difference between the two offers, never a contradiction/);return JSON.stringify({version:1,verdict:"pass",findings:[]});},{},"# report",[],"proposal text");
 
 // Honest "unavailable" financial block (run 33): the checker is told it is not
 // a finding, while every other financial finding still goes to the owner.
@@ -88,3 +90,15 @@ assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].co
  }finally{globalThis.fetch=original;}
  console.log('F1 honest unavailable financial block is not a finding; F2 a real Financial scenarios finding still escalates to the owner with no AI repair.');
 }
+// Paid TEST p2 (5 Dec 2026): the proposal review named its finding 'Implementation proposal' and owner QA got a 502.
+// Any review given a proposal may use that section (and is told to); a review without a proposal still may not.
+{const onProposal={version:1,verdict:'fail',findings:[{section:'Implementation proposal',issue:'The named customer owner is a placeholder, not the sponsor.'}]};
+ assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].content,/a finding about the proposal itself uses the section "Implementation proposal"/);return JSON.stringify(onProposal);},answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'proposal'),onProposal);
+ assert.deepEqual(await reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'report'),onProposal);
+ await assert.rejects(reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],null,'report'),/Invalid assessment review finding/);}
+// Paid TEST p2 (5 Dec 2026): five flagged sections still get the one rewrite (the old cap of 4 refused it unrepaired).
+{const five=['Architecture','Three quick wins','Workflow inventory','Personalized prompt library','AI workforce blueprint'];
+ const review={version:1,verdict:'fail',findings:five.map(section=>({section,issue:'Names data fields the intake never gave'}))};
+ let calls=0;const back={version:1,sections:Object.fromEntries(five.map(h=>[h,doc.sections[h]]))};
+ const fixed=await repairSections(async()=>{calls++;return JSON.stringify(back);},doc,review,answersFixture);
+ assert.equal(calls,1);assert.deepEqual(Object.keys(fixed.sections).sort(),Object.keys(doc.sections).sort());}

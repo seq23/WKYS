@@ -6,6 +6,10 @@ import {attachFinancialModel} from '../server/assessment-financial.mjs';
 const valid=structureFixture();const verify=d=>validateAssessmentQuality(d,answersFixture);assert.deepEqual(verify(valid),valid);
 const report=attachFinancialModel(renderStructure(valid),answersFixture,{draft:true});assert.equal(publicationReport(report,answersFixture),report);
 for(const [value,code] of [['Save $500 each month','UNSUPPORTED_FINANCIAL_CLAIM'],['Reduce costs by 50%','UNSUPPORTED_FINANCIAL_CLAIM'],['Use https://example.com','UNVERIFIED_REFERENCE'],['Disable MFA for everyone','UNSAFE_CLAIM_OR_ACTION'],['<script>alert(1)</script>','UNSAFE_TEXT'],['todo','INCOMPLETE_FIELD'],['Use sk_live_abcdefghijklmnopqrst','CREDENTIAL_PATTERN']]){const d=structureFixture();d.sections['Three quick wins'][0].action=value;assert.throws(()=>verify(d),new RegExp(code));}
+// Paid TEST p1 (5 Dec 2026): spreadsheet references are not money; an amount beside one still is.
+{const at=v=>{const d=structureFixture();d.sections['Build specifications'][0].steps=v;return d;};
+ for(const v of ['Flag duplicates with =COUNTIF($A:$A,$A2)>1 and lock $B$2','Weekly view =FILTER(Source!A2:$F,Source!F2:F="Approved") then check A$2'])assert.doesNotThrow(()=>verify(at(v)),'sheet reference refused: '+v);
+ for(const v of ['=SUM($A2:$A9) saves $500 each month','Lock $A2; budget is $1,800'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'money beside a reference admitted: '+v);}
 const d=structureFixture();d.sections['Architecture'].push({...d.sections['Architecture'][0]});assert.throws(()=>verify(d),/DUPLICATE_WORKFLOW/);
 assert.throws(()=>publicationReport(report.replace('Measure baseline','Save $500 each month'),answersFixture),/UNSUPPORTED_FINANCIAL_CLAIM/);
 assert.throws(()=>publicationReport(report+'\nExtra unsupported content',answersFixture),/RESEARCH_APPENDIX_CHANGED/);

@@ -1,7 +1,7 @@
 // WKYS private owner-selected AI routing. Credentials are AES-256-GCM encrypted
 // before entering the database; API responses and customer projections never
 // include keys, ciphertext, prompts, or private provider economics.
-import {need,rest,remote} from './funnel.mjs';
+import {need,rest,remote,HttpError} from './funnel.mjs';
 
 export const PROVIDERS=Object.freeze(['openai','anthropic','gemini','cloudflare']);
 export const MODEL_ROLES=Object.freeze({
@@ -10,15 +10,40 @@ export const MODEL_ROLES=Object.freeze({
  research_analysis:'Optional evidence-grounded research analysis (not web retrieval or verified source evidence)'
 });
 const roles=Object.keys(MODEL_ROLES);
-// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider), and 16000 for
-// Claude writing a Blueprint (claude-writer-output-reservation.sql): adaptive thinking and the whole Blueprint share
-// max_tokens. Every request is capped to exactly its reservation, thinking included, so a call can never cost more
-// than it reserved.
+// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider), 32000 for Claude
+// writing a Blueprint and 16000 for the independent check (blueprint-generous-urgent.sql; her ruling 5 Dec 2026:
+// writing is generous). Thinking shares max_tokens, and every request is capped to exactly its reservation, so a
+// call can never cost more than it reserved.
 export const MODEL_MAX_OUTPUT=6000;
-export const CLAUDE_WRITER_MAX_OUTPUT=16000;
-export const maxOutputFor=route=>route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_MAX_OUTPUT:MODEL_MAX_OUTPUT;
-// Model calls may take minutes; database calls keep remote()'s 25 s default. The job lease is 5 minutes.
-export const MODEL_TIMEOUT_MS=180000;
+export const CLAUDE_WRITER_MAX_OUTPUT=32000;
+export const REVIEW_MAX_OUTPUT=16000;
+export const CLAUDE_WRITER_EFFORT='high';
+export const maxOutputFor=route=>route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_MAX_OUTPUT:route?.provider==='gemini'&&route?.role==='independent_review'?REVIEW_MAX_OUTPUT:MODEL_MAX_OUTPUT;
+// A generous Claude write takes minutes (streamed); other model calls get 5. Inside a draft job a call never
+// outlives the job's lease (14 minutes), so a slow call ends as a retryable timeout, never as a lost lease.
+export const MODEL_TIMEOUT_MS=300000;
+export const CLAUDE_WRITER_TIMEOUT_MS=600000;
+export function modelTimeout(route,job=null,now=Date.now()){
+ const base=route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_TIMEOUT_MS:MODEL_TIMEOUT_MS;
+ const until=Date.parse(job?.lease_until||'');
+ return Number.isFinite(until)?Math.max(1000,Math.min(base,until-now-30000)):base;
+}
+// Claude replies are streamed (long writes must not sit on an idle connection). remote() hands back the raw
+// event stream; this rebuilds the one message the non-streaming API would have returned.
+export function anthropicMessageFromStream(raw){
+ const msg={content:[],stop_reason:null,usage:{}};
+ for(const block of String(raw).split(/\r?\n\r?\n/)){
+  const line=block.split(/\r?\n/).find(l=>l.startsWith('data:'));if(!line)continue;
+  let e;try{e=JSON.parse(line.slice(5).trim());}catch{continue;}
+  if(e.type==='error')throw new HttpError(502,'Provider request failed ('+(e.error?.type==='overloaded_error'?529:500)+').');
+  if(e.type==='message_start')Object.assign(msg.usage,e.message?.usage||{});
+  else if(e.type==='content_block_start')msg.content[e.index]={...e.content_block,text:e.content_block?.type==='text'?(e.content_block.text||''):undefined};
+  else if(e.type==='content_block_delta'&&e.delta?.type==='text_delta'&&msg.content[e.index])msg.content[e.index].text+=e.delta.text;
+  else if(e.type==='message_delta'){if(e.delta?.stop_reason)msg.stop_reason=e.delta.stop_reason;Object.assign(msg.usage,e.usage||{});}
+ }
+ msg.content=msg.content.filter(Boolean);return msg;
+}
+export const unstream=(provider,data)=>provider==='anthropic'&&typeof data?.event_stream==='string'?anthropicMessageFromStream(data.event_stream):data;
 const cloudflareModel=s=>typeof s==='string'&&/^@cf\/[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(s)&&s.length<=120;
 export const transientProviderError=error=>{const match=/^Provider request failed \((\d{3})\)\.$/.exec(error?.message||'');if(match)return Number(match[1])===429||Number(match[1])>=500;return error instanceof TypeError||error?.name==='AbortError'||error?.name==='TimeoutError';};
 const validModel=s=>typeof s==='string'&&s.length>=2&&s.length<=120&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]*$/.test(s);
@@ -77,10 +102,10 @@ export async function ensureIndependentReviewer(env,call,route){if(route.role!==
 function normalizedMessages(messages){need(Array.isArray(messages)&&messages.length>=1&&messages.length<=30,400,'Invalid AI message sequence.');return messages.map(m=>{need(['system','user','assistant'].includes(m?.role)&&typeof m.content==='string'&&m.content.length<=250000,400,'Invalid AI message content.');return {role:m.role,content:m.content};});}
 export function modelRequest(route,messages){const list=normalizedMessages(messages);const system=list.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');const conversation=list.filter(m=>m.role!=='system');need(conversation.length>0,400,'AI user content missing.');
  if(route.provider==='openai')return {url:'https://api.openai.com/v1/chat/completions',options:{method:'POST',headers:{Authorization:'Bearer '+route.key,'Content-Type':'application/json'},body:JSON.stringify({model:route.model,messages:list,max_completion_tokens:6000})}};
- // Claude: adaptive thinking at low effort (Opus 5.5 rejects a thinking budget; effort is the control). max_tokens
- // bounds thinking AND text together, and equals the output the database reserves, so thinking can never bill past it.
- if(route.provider==='anthropic')return {url:'https://api.anthropic.com/v1/messages',options:{method:'POST',headers:{'x-api-key':route.key,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model:route.model,max_tokens:maxOutputFor(route),thinking:{type:'adaptive'},output_config:{effort:'low'},...(system?{system:system.length>=1024?[{type:'text',text:system,cache_control:{type:'ephemeral'}}]:system}:{}),messages:conversation})}};
- if(route.provider==='gemini')return {url:'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',options:{method:'POST',headers:{'x-goog-api-key':route.key,'Content-Type':'application/json'},body:JSON.stringify({...(system?{systemInstruction:{parts:[{text:system}]}}:{}),contents:conversation.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:MODEL_MAX_OUTPUT,responseMimeType:'application/json'}})}}; // every assessment call expects JSON
+ // Claude: adaptive thinking at high effort for the writer (Opus 5.5 rejects a thinking budget; effort is the control),
+ // streamed. max_tokens bounds thinking AND text together and equals the output the database reserves.
+ if(route.provider==='anthropic')return {url:'https://api.anthropic.com/v1/messages',options:{method:'POST',headers:{'x-api-key':route.key,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model:route.model,max_tokens:maxOutputFor(route),stream:true,thinking:{type:'adaptive'},output_config:{effort:route.role==='blueprint_generation'?CLAUDE_WRITER_EFFORT:'medium'},...(system?{system:system.length>=1024?[{type:'text',text:system,cache_control:{type:'ephemeral'}}]:system}:{}),messages:conversation})}};
+ if(route.provider==='gemini')return {url:'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',options:{method:'POST',headers:{'x-goog-api-key':route.key,'Content-Type':'application/json'},body:JSON.stringify({...(system?{systemInstruction:{parts:[{text:system}]}}:{}),contents:conversation.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:maxOutputFor(route),responseMimeType:'application/json'}})}}; // every assessment call expects JSON
  if(route.provider==='cloudflare'){
   need(cloudflareModel(route.model)&&/^[a-f0-9]{32}$/i.test(route.account_id||''),503,'Cloudflare Workers AI route unavailable.');
   return {url:'https://api.cloudflare.com/client/v4/accounts/'+route.account_id+'/ai/run/'+route.model,options:{method:'POST',headers:{Authorization:'Bearer '+route.key,'Content-Type':'application/json'},body:JSON.stringify({messages:list,max_tokens:6000,stream:false})}};
@@ -89,14 +114,14 @@ export function modelRequest(route,messages){const list=normalizedMessages(messa
 }
 // Billed tokens as the provider reports them. Claude input includes cache writes and reads; Gemini output
 // includes thinking tokens (billed as output). Anything not reported is null, never 0.
-export function providerUsage(provider,data){const n=v=>Number.isSafeInteger(v)&&v>=0;let p,c;
+export function providerUsage(provider,data){const n=v=>Number.isSafeInteger(v)&&v>=0;let p,c;data=unstream(provider,data);
  if(provider==='openai'){p=data?.usage?.prompt_tokens;c=data?.usage?.completion_tokens;}
  else if(provider==='anthropic'){const u=data?.usage;p=n(u?.input_tokens)?u.input_tokens+(u.cache_creation_input_tokens||0)+(u.cache_read_input_tokens||0):undefined;c=u?.output_tokens;}
  else if(provider==='gemini'){const u=data?.usageMetadata;p=u?.promptTokenCount;c=n(u?.candidatesTokenCount)?u.candidatesTokenCount+(n(u.thoughtsTokenCount)?u.thoughtsTokenCount:0):undefined;}
  else if(provider==='cloudflare'){const u=data?.result?.usage;p=u?.prompt_tokens??u?.input_tokens;c=u?.completion_tokens??u?.output_tokens;}
  return n(p)&&n(c)?{prompt_tokens:p,completion_tokens:c}:null;
 }
-export function readModelResponse(provider,data){let value,finish;
+export function readModelResponse(provider,data){let value,finish;data=unstream(provider,data);
  if(provider==='openai'){value=data?.choices?.[0]?.message?.content;finish=data?.choices?.[0]?.finish_reason;need(finish==='stop',502,'AI reply incomplete or truncated.');}
  else if(provider==='anthropic'){value=data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('');finish=data?.stop_reason;need(finish==='end_turn',502,finish==='refusal'?'Claude declined the request.':'Claude reply incomplete or truncated.');}
  else if(provider==='gemini'){const c=data?.candidates?.[0];value=c?.content?.parts?.filter(x=>typeof x.text==='string'&&x.thought!==true).map(x=>x.text).join('');finish=c?.finishReason;need(finish==='STOP',502,'Gemini reply incomplete or blocked.');}
