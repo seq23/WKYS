@@ -40,4 +40,12 @@ assert.equal(code(()=>admit(parseStructure(raw+'\n}]\n```',answers))),'ADMITTED'
 assert.equal(code(()=>parseStructure(raw+' Hope this helps!',answers)),'Invalid JSON.','prose after the document');
 assert.equal(code(()=>parseStructure(raw+raw,answers)),'Invalid JSON.','a second document');
 assert.equal(code(()=>parseStructure(raw.slice(0,-2),answers)),'Invalid JSON.','a cut-off document');
-console.log('Admission references: run 37 prompt slot admitted, slot outside a template refused as TEMPLATE_PLACEHOLDER, unknown source/link/evidence/DOI refused, own intake and evidence admitted; run 36 stray brace tolerated, prose or cut-off still invalid.');
+// Run 40 (paid): Claude's repaired Blueprint was held as UNSAFE_TEXT because a prompt's input slot 'Data: [identifier, flag]'
+// read as a data: URL. Real data: and javascript: URLs are still refused anywhere in a field.
+{const run40=readFileSync(new URL('../run40/claude-repair.txt',dir),'utf8');
+ assert.equal(code(()=>admit(parseStructure(run40,answers))),'ADMITTED','run 40: prompt input slot "Data: [...]" is not a data: URL');
+ const withPrompt=p=>{const d=JSON.parse(run40);d.sections['Personalized prompt library'][1].prompt=p;return JSON.stringify(d);};
+ for(const p of ['Use DATA:text/html;base64,PHNjcmlwdD4= in the reply.','Open data:text/html,<b>x</b> now.','Open data:,hello now.','Click javascript: alert(1) now.'])
+  assert.equal(code(()=>admit(parseStructure(withPrompt(p),answers))),'UNSAFE_TEXT','still refused: '+p);
+ assert.equal(code(()=>admit(parseStructure(withPrompt('Metadata: [row] and data: [rows].'),answers))),'ADMITTED','labels named data are text');}
+console.log('Admission references: run 40 "Data: [...]" input slot admitted, data:/javascript: URLs refused; run 37 prompt slot admitted, slot outside a template refused as TEMPLATE_PLACEHOLDER, unknown source/link/evidence/DOI refused, own intake and evidence admitted; run 36 stray brace tolerated, prose or cut-off still invalid.');

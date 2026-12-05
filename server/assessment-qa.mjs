@@ -51,7 +51,9 @@ export function referenceFinding(value,{heading='',key='',evidence=[],facts={}}=
 }
 const guarantee=/\b(?:guaranteed (?:savings|returns?|profits?|results?|compliance|security)|(?:guarantees?|will guarantee)\s+(?:savings|returns?|profits?|results?|compliance|security)|risk[- ]free|(?:fully|automatically) compliant|zero[- ]risk|unhackable)\b/i;
 const unsafe=/\b(?:disable (?:all )?(?:mfa|2fa|authentication|authorization|rls|row.level security|encryption|audit logging)|(?:share|publish|expose|upload|send) (?:all |the |your )?(?:passwords?|private keys?|service.role keys?|api secrets?) (?:to|with|publicly)|grant (?:all users|everyone|public) (?:admin|administrator|service.role|full access)|(?:bypass|circumvent|skip) (?:the |all )?(?:approval|authorization|authentication|access controls?|human review)|(?:make|set) (?:the |all )?(?:customer|client|tenant|private) (?:files|records|data|storage) public)\b/i;
-const markup=/<\/?(?:script|iframe|object|embed|img|svg|style|form|a)\b|(?:javascript|data):\s*[^\s]/i;
+// A data: URL is 'data:' + optional media type + optional ';params' + ','. Run 40: a prompt's input slot 'Data: [identifier, flag]'
+// was refused as a data: URL; label text is not a URL. javascript: stays refused with any spacing.
+const markup=/<\/?(?:script|iframe|object|embed|img|svg|style|form|a)\b|javascript:\s*[^\s]|\bdata:(?:[a-z0-9.+-]+\/[a-z0-9.+-]+)?(?:;[^,\s]*)*,/i;
 const hidden=/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u;
 // Phrases the money check refuses in any field, even in a neutral sentence ("no cost uncertainty").
 // One list feeds both the check and the writer's instructions, so the writer is told exactly what is refused.
