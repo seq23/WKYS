@@ -371,7 +371,7 @@ try{
   await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'continue',revision:a.revision-1},token,expected:409});
   const go=await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'continue',revision:a.revision},token});
   const [recorded]=await rows('spry_external_signatures','id=eq.'+sig.id);
-  assert.deepEqual([recorded.state,recorded.provider_snapshot?.test_mode,recorded.provider_snapshot?.status,recorded.archive_path],['completed',true,'completed','signwell/'+sig.id+'/'+sig.provider_document_id+'.pdf'],'app did not record the signed test document');
+  assert.deepEqual([recorded.state,recorded.provider_snapshot?.test_mode,recorded.provider_snapshot?.status,recorded.archive_path],['completed',true,'completed','signwell/'+sig.id+'/'+sig.provider_document_id+'.pdf'],'app did not record the signed test document: '+JSON.stringify([recorded.state,recorded.provider_snapshot?.test_mode,recorded.provider_snapshot?.status,recorded.archive_path===('signwell/'+sig.id+'/'+sig.provider_document_id+'.pdf')]));
   const archived=await storage('object/authenticated/'+bucket+'/'+recorded.archive_path,{method:'GET'});const pdfBytes=Buffer.from(await archived.arrayBuffer());
   assert.equal(archived.status,200);assert.equal(pdfBytes.subarray(0,5).toString(),'%PDF-');assert.equal(createHash('sha256').update(pdfBytes).digest('hex'),recorded.archive_sha256,'archived PDF differs from the recorded hash');
   receipt.signwell={document:sig.provider_document_id,testMode:true,status:'completed',recordedState:recorded.state,verifiedAt:recorded.verified_at,archiveSha256:recorded.archive_sha256,archiveBytes:recorded.archive_bytes};
