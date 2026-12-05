@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {parseStructure,renderStructure,schema} from '../server/assessment-structure.mjs';
+import {parseStructure,renderStructure,schema,APPROACH_MAX} from '../server/assessment-structure.mjs';
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 const doc=structureFixture();const parse=d=>parseStructure(JSON.stringify(d),answersFixture);
@@ -13,6 +13,15 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   'BUY: a dedicated tool could import rows but needs vendor verification; not recommended now. CONFIGURE: validation formulas inside the existing workspace. BUILD: a timed script that adds maintenance. HYBRID: formulas now and a read-only script later.',
   'BUY: Existing software fits the basic workflow; CONFIGURE: Adapt approved settings in current software; BUILD: Bespoke private generator requires owner controls; HYBRID: Combine existing spreadsheet with custom review queue'];
  for(const a of ok)assert.equal(parse(withApproach(a)).version,2,'good four-way refused: '+a.slice(0,60));
+ // Generous writer (paid TEST run 1, 5 Dec 2026: 689-783 characters): an approach up to APPROACH_MAX (1200) is accepted,
+ // one character more is refused, and every other field still stops at 600.
+ {
+  const fitted=ok[0].replace('feasible.','feasible '+'x'.repeat(APPROACH_MAX-ok[0].length-'. RECOMMENDED: CONFIGURE'.length)+'.');
+  assert.equal(withApproach(fitted).sections['Implementation options'][0].approach.length,APPROACH_MAX);
+  assert.equal(parse(withApproach(fitted)).version,2,'a 1200-character approach must be accepted');
+  const over=ok[0].replace('feasible.','feasible '+'x'.repeat(APPROACH_MAX-ok[0].length-'. RECOMMENDED: CONFIGURE'.length+1)+'.');
+  assert.throws(()=>parse(withApproach(over)),/Invalid text: Implementation options \/ approach/,'1201 characters must be refused');
+  const d=withApproach(ok[0]);d.sections['Implementation options'][0].tradeoff='t'.repeat(601);assert.throws(()=>parse(d),/Invalid text: Implementation options \/ tradeoff/,'other fields keep 600');}
  const bad=[ok[0].replace('HYBRID:','ALTERNATIVE:'),ok[0].replace('BUILD:','Build:'),
   'CONFIGURE: a filter view in the existing sheet is feasible. BUY: no verified product exists, so fit is unknown. BUILD: a script is possible but adds upkeep. HYBRID: configured export plus a manual fallback.',
   ok[0].replace(/BUILD: [^.]*\./,'BUILD: maybe.'),ok[0]+' BUY: a second buy option repeated here.',
