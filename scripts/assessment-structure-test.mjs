@@ -38,4 +38,4 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 {const {structurePrompt:sp}=await import('../server/assessment-structure.mjs');if(!/Never list as unknown, missing or not supplied any figure the customer entered in the intake/.test(sp()))throw new Error('writer rule for customer-entered figures missing');}
 // 5 Dec 2026 (paid TEST run 13): the tradeoff weighs four options on six factors, so it gets the approach field's 1200; prompts follow the data flow.
 {const m=await import('../server/assessment-structure.mjs');const t=m.structurePrompt();
- if(!/and its tradeoff, which weighs all four, at most 1200 each/.test(t)||!/A prompt never contradicts how Architecture and Automation inventory say data moves/.test(t))throw new Error('tradeoff room or prompt data-flow rule missing');}
+ if(!/and its tradeoff, which weighs all four, at most 1000 each/.test(t)||!/at most 500 characters/.test(t)||!/A prompt never contradicts how Architecture and Automation inventory say data moves/.test(t))throw new Error('tradeoff room or prompt data-flow rule missing');}
