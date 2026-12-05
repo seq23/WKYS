@@ -64,7 +64,7 @@ declare j public.spry_automation_jobs%rowtype;c public.spry_contacts%rowtype;a p
    when p_purpose='research_analysis' then 'research_analysis' else 'blueprint_generation' end;
   -- Claude writing a Blueprint (generation, repair, editorial regeneration) may reserve up to 32,000 output
   -- tokens and the independent check up to 16,000 (thinking shares the cap). Every other call stays at 6,000.
-  if p_input not between 1 and 1000000 or p_output not between 1 and 32000 or (p_output>6000 and not (p_provider='anthropic' and role_name='blueprint_generation') and not (role_name='independent_review' and p_output<=16000)) then return null;end if;
+  if p_input not between 1 and 1000000 or p_output not between 1 and 32000 or (p_output>6000 and not (p_provider='anthropic' and role_name='blueprint_generation') and not (p_provider='gemini' and role_name='independent_review' and p_output<=16000)) then return null;end if;
   select * into role_cfg from public.spry_ai_model_roles where role=role_name;
   if found then
    if not role_cfg.enabled or p_provider<>role_cfg.provider or p_model<>role_cfg.model then return null;end if;

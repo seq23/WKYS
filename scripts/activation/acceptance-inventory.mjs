@@ -291,6 +291,7 @@ export const smokeFixtures=[
   "white-label-smoke.sql",
   "assessment-job-recovery-smoke.sql",
   "claude-writer-output-smoke.sql",
+  "blueprint-urgent-smoke.sql",
   "review-receipt-providers-smoke.sql",
   "customer-welcome-emails-smoke.sql",
   "assessment-notification-payload-smoke.sql",
