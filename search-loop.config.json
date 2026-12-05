@@ -132,7 +132,7 @@
       "width": 1200,
       "height": 630
     },
-    "header_html": "<header class=\"nav\"><a class=\"logo\" href=\"/\" aria-label=\"We Keep You Spry home\"><span class=\"wky\">we keep you</span>spry<span>.</span></a><a href=\"/ai-opportunity-assessment\">Start with the Blueprint \u2197</a></header>",
+    "header_html": "<header class=\"nav\"><a class=\"logo\" href=\"/\" aria-label=\"We Keep You Spry home\"><span class=\"wky\">we keep you</span>spry<span>.</span></a><a href=\"/ai-opportunity-assessment\">Start with the Blueprint ↗</a></header>",
     "footer_html": "<footer><div class=\"foot-top\"><a class=\"logo\" href=\"/\">We Keep You Spry</a><p>Start with a $1,500 Blueprint. Eligible Transformation $10,000; custom Partnership from $25,000. We build and hand over agreed systems, or you implement your Blueprint yourself.</p></div><div class=\"foot-base\"><a href=\"/pricing\">Pricing</a><a href=\"/sample-blueprint\">Blueprint preview</a><a href=\"/free-ai-tools\">Free tools</a><a href=\"/privacy\">Privacy</a></div></footer>"
   },
   "related": {
@@ -188,6 +188,36 @@
       "No guaranteed outcomes or compliance certification.",
       "No invented client results or automatically calculated custom prices.",
       "No automated unsolicited outreach, or mandatory consultation."
+    ],
+    "sources": [
+      {
+        "url": "https://wekeepyouspry.com/approach",
+        "name": "Our approach"
+      },
+      {
+        "url": "https://wekeepyouspry.com/solutions",
+        "name": "Solutions and what each includes"
+      },
+      {
+        "url": "https://wekeepyouspry.com/faq",
+        "name": "Questions and answers"
+      },
+      {
+        "url": "https://wekeepyouspry.com/experiences",
+        "name": "Experiences: what working with us looks like"
+      },
+      {
+        "url": "https://wekeepyouspry.com/ai-opportunity-assessment",
+        "name": "The AI Opportunity Assessment"
+      },
+      {
+        "url": "https://wekeepyouspry.com/refund-policy",
+        "name": "Refund policy"
+      },
+      {
+        "url": "https://wekeepyouspry.com/privacy",
+        "name": "Privacy"
+      }
     ]
   },
   "cap": {

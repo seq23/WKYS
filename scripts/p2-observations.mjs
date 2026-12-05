@@ -5,7 +5,7 @@ import {resolve,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {acceptedQuestions,digest} from './p2-publication.mjs';
-const pin='ccddf601b85517f275b83f7a7160ffa6d32309bb',base='https://wekeepyouspry.com';
+const pin='bd9a00839afb2bfe62ee3b7c360208e5d5433446',base='https://wekeepyouspry.com';
 const path='data/acquisition/observation-ledger.json',modulePath='server/acquisition-observations.mjs';
 const readJson=async p=>JSON.parse(await readFile(p,'utf8'));
 const dateOk=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s;
