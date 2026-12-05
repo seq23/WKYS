@@ -64,6 +64,8 @@ await assert.rejects(durableReview(env,neverCall,answersFixture,report,[],contex
 // The independent semantic gate receives the actual report and explicit criteria.
 const semanticFailure={version:1,verdict:'fail',findings:[{section:'Build specifications',issue:'Failure path contradicts architecture quarantine instructions'}]};
 assert.deepEqual(await reviewReport(async messages=>{assert.match(messages[0].content,/fallbacks, rollback or failure paths/);assert.match(messages[0].content,/compare meaning, not identical wording/);assert.match(messages[0].content,/weighs cost, maintenance, privacy and security, fit with existing systems, ownership or lock-in, and effort/);assert.equal(JSON.parse(messages[1].content).report,'Exact report with contradictory failure handling');return JSON.stringify(semanticFailure);},answersFixture,'Exact report with contradictory failure handling'),semanticFailure);
+// 5 Dec 2026 (paid TEST run 9): the DIY report and SPRY's done-for-you proposal differ on who builds; that is the offer, not a contradiction.
+await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds \(the customer team in the report, SPRY in the proposal\) is the difference between the two offers, never a contradiction/);return JSON.stringify({version:1,verdict:"pass",findings:[]});},{},"# report",[],"proposal text");
 
 // Honest "unavailable" financial block (run 33): the checker is told it is not
 // a finding, while every other financial finding still goes to the owner.

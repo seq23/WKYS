@@ -8,10 +8,11 @@ export function ownerProposalText(derived,{customerOwner}){
  if(!derived||typeof derived!=='object'||!Array.isArray(derived.options)||derived.options.length===0)throw new Error('Review Center derived no proposal options');
  if(typeof customerOwner!=='string'||customerOwner.trim().length<3)throw new Error('customer owner name required');
  const lines=['Implementation proposal (TEST acceptance run, synthetic studio)',
+  'This is the optional done-for-you offer: the Blueprint is a plan your own team can follow, and here SPRY builds that same plan for you instead.',
   `Customer owner: ${customerOwner.trim()}, who approves each stage, provides access and signs acceptance. Delivery owner: the SPRY founder, who leads the build and handover.`,
   'Price: the standard Transformation price is $10,000 USD. The paid Blueprint credit of $1,500 applies once, so $8,500 USD is due on acceptance through the secure checkout. Third-party subscriptions are not included and are paid by the customer directly. The signed implementation agreement governs; nothing here is binding until both parties sign it.',
   'Schedule: week 1 kickoff, access and permissions; weeks 2 and 3 build; week 4 acceptance tests run with the customer owner; week 5 handover and training. Dates are confirmed at kickoff.',
-  'Training and handover: two 60-minute recorded sessions for the customer owner and the coordinator, plus the run instructions named under each workflow. The customer owns every file and account; any access SPRY was given is removed at handover.',
+  `Training and handover: two 60-minute recorded sessions for ${customerOwner.trim()} and anyone they name, plus the run instructions named under each workflow. The customer owns every file and account; any access SPRY was given is removed at handover.`,
   'Defect correction: for 30 days after acceptance, SPRY corrects any defect against the acceptance tests below at no extra charge. New scope needs a written change.',''];
  for(const o of derived.options){
   lines.push(`Workflow ${one(o.workflow_id)} (${one(o.approach)})`,
