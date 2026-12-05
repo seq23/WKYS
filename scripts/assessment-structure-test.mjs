@@ -34,3 +34,5 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 // 5 Dec 2026 (paid TEST run 10): build steps are one-time setup (they become the proposal deliverables); every option is weighed.
 {const {structurePrompt:sp}=await import('../server/assessment-structure.mjs');const t=sp();
  if(!/one-time setup and configuration actions only/.test(t)||!/recurring operating work .* is never a build step/.test(t)||!/weighs every one of BUY, CONFIGURE, BUILD and HYBRID/.test(t))throw new Error('writer rules for build steps and option tradeoffs missing');}
+// 5 Dec 2026 (paid TEST run 12): the writer listed "current hours spent" as unknown though the intake gave 120 hours a week.
+{const {structurePrompt:sp}=await import('../server/assessment-structure.mjs');if(!/Never list as unknown, missing or not supplied any figure the customer entered in the intake/.test(sp()))throw new Error('writer rule for customer-entered figures missing');}
