@@ -31,3 +31,6 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 // paid run 11's second draft named "pricing" and "current skills" and was refused for missing /price/ and /integration/.
 {const d=structureFixture();d.version=2;for(const o of d.sections['Implementation options']){o.approach='BUY: an accounting tool might fit, but pricing and requirements are unverified. CONFIGURE: a template tab with lookups is feasible with current skills. BUILD: a PDF script is feasible but needs testing. HYBRID: use the template now, add the script after approval. RECOMMENDED: HYBRID';o.tradeoff='The template is low-upkeep and stays with the owner; the script saves effort.';o.scope='Template tab and approval column.';o.exclusion='No automatic sending.';}
  assert.equal(parse(d).version,2,'reasoned four-way refused by a keyword list');}
+// 5 Dec 2026 (paid TEST run 10): build steps are one-time setup (they become the proposal deliverables); every option is weighed.
+{const {structurePrompt:sp}=await import('../server/assessment-structure.mjs');const t=sp();
+ if(!/one-time setup and configuration actions only/.test(t)||!/recurring operating work .* is never a build step/.test(t)||!/weighs every one of BUY, CONFIGURE, BUILD and HYBRID/.test(t))throw new Error('writer rules for build steps and option tradeoffs missing');}
