@@ -77,7 +77,10 @@ for(const [heading,field,value,code] of [
 // "returns zero rows" is a query result, not a financial claim; real zero-cost and doubled-returns claims stay refused.
 {const at=v=>{const d=structureFixture();d.sections['Architecture'][0].failure_path=v;return d;};
  assert.doesNotThrow(()=>verify(at('If the import errors or returns zero rows, the coordinator stops and uses the manual copy fallback')));
- for(const v of ['Zero cost to run after setup','This doubles returns for the studio','Cuts labor to zero hours'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial claim admitted: '+v);}
+ for(const v of ['Zero cost to run after setup','This doubles returns for the studio','Cuts labor to zero hours'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial claim admitted: '+v);
+ // WKYS round 4 (5 Dec 2026): a money word and a quantity in DIFFERENT clauses of one long field are not a claim.
+ assert.doesNotThrow(()=>verify(at('If the import fails, cost is a recurring subscription with no vendor price verified; maintenance doubles across two systems; the coordinator uses the manual copy fallback')),'round 4 tradeoff wording refused');
+ assert.throws(()=>verify(at('If the import fails the coordinator stops; this doubles returns for the studio')),/UNSUPPORTED_FINANCIAL_CLAIM/,'a claim in its own clause admitted');}
 // The writer is told every phrase the money check refuses, from the same list, and the check still refuses each one
 // (run 21: "with no cost uncertainty" in a trade-off failed a paid Blueprint; the check is kept, the writer is told).
 {const {REFUSED_MONEY_PHRASES,qaPrompt}=await import('../server/assessment-qa.mjs');assert.ok(REFUSED_MONEY_PHRASES.length>=5);

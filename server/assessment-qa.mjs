@@ -105,7 +105,9 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
     if(key==='dependency'&&(/^(?:none|no dependency)\.?$/i.test(value)||/^W[1-3]$/.test(value)))continue;
     if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&!roleName.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD',where,status);
     const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference,where,status);
-    if(money.test(value.replace(sheetRef,'A1'))||spelledAmount.test(value)||/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(value)||(financial.test(value)&&(spelledProjection.test(value)||quantified.test(value)||/\b\d[\d,.]*\s+(?:in\s+)?(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*(?:revenue|profits?|savings?|cash|returns?|costs?|expenses?)\b/i.test(value)||/\b\d[\d,.]*\s*(?:[kmb]\b|per\s+(?:month|year|week|day)|fold\b)/i.test(value)||refusedMoneyPhrase.test(value))))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);
+    // A money word and a quantity count as a claim only inside ONE sentence or clause: a long field (a four-option tradeoff
+    // always names cost) read whole failed "maintenance doubles across two systems" (WKYS round 4, 5 Dec 2026).
+    if(money.test(value.replace(sheetRef,'A1'))||spelledAmount.test(value)||/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(value)||refusedMoneyPhrase.test(value)||value.split(/[.;:!?]\s+|\n/).some(clause=>financial.test(clause)&&(spelledProjection.test(clause)||quantified.test(clause)||/\b\d[\d,.]*\s+(?:in\s+)?(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*(?:revenue|profits?|savings?|cash|returns?|costs?|expenses?)\b/i.test(clause)||/\b\d[\d,.]*\s*(?:[kmb]\b|per\s+(?:month|year|week|day)|fold\b)/i.test(clause))))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);
    }
   }
  }
