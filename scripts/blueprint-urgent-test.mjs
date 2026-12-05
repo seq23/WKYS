@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {urgentTick,urgentEmail,plainReason,URGENT_MAX_SENDS} from '../server/blueprint-urgent.mjs';
-import {execute} from '../scheduler/worker.mjs';
+import {execute,BUSINESS_LANE_TIMEOUT_MS} from '../scheduler/worker.mjs';
+import {GENEROUS_BUDGET,generousBudgetSQL,generousBudgetReadback} from './activation/acceptance-inventory.mjs';
 
 const ALERT_TO='owner-private@example.test';
 const env={SPRY_URGENT_ALERT_TO:ALERT_TO,SPRY_RESEND_KEY:'re_fixture_key_long_enough',SPRY_EMAIL_FROM:'We Keep You Spry <concierge@wekeepyouspry.com>'};
@@ -70,6 +71,16 @@ try{
   const fetcher=body=>async(url,opt)=>{seen.push([url,opt.signal]);return Response.json(body);};
   await assert.rejects(execute(sched,fetcher({processed:false,urgent_state:'failed'}),'notifications'),/SCHEDULER_JOB_FAILED/);
   assert.equal((await execute(sched,fetcher({processed:true,urgent_state:'done'}),'notifications')).processed,true);}
+ // The draft lanes wait out a 14-minute lease inside the 15-minute Cron limit; the alarm lane keeps 2 minutes.
+ {const sched={SPRY_AUTOMATION_ORIGIN:'https://wekeepyouspry.com',SPRY_AUTOMATION_TOKEN:'t'.repeat(40)};const real=AbortSignal.timeout,ms=[];AbortSignal.timeout=t=>{ms.push(t);return real.call(AbortSignal,t);};
+  try{for(const lane of ['business','legacy','notifications'])await execute(sched,async()=>Response.json({processed:false}),lane);}finally{AbortSignal.timeout=real;}
+  assert.deepEqual(ms,[870000,870000,120000]);assert.equal(BUSINESS_LANE_TIMEOUT_MS,870000);assert.ok(BUSINESS_LANE_TIMEOUT_MS>14*60000&&BUSINESS_LANE_TIMEOUT_MS<15*60000);}
+
+ // U8 generous database ceilings: raised to $100 a day and $60 a Blueprint, never lowered; a short readback is refused.
+ assert.deepEqual(GENEROUS_BUDGET,{daily:100000000,blueprint:60000000});
+ assert.equal(generousBudgetSQL(),'update public.spry_ai_budget set daily_microusd=greatest(daily_microusd,100000000),assessment_microusd=greatest(assessment_microusd,60000000) where id');
+ assert.equal(generousBudgetReadback({daily_microusd:'100000000',assessment_microusd:'60000000'}),true);
+ assert.equal(generousBudgetReadback({daily_microusd:'99999999',assessment_microusd:'60000000'}),false);assert.equal(generousBudgetReadback(null),false);
 
  // U7 the database side (supabase/blueprint-generous-urgent.sql), checked in the shipped SQL.
  {const sql=readFileSync(new URL('../supabase/blueprint-generous-urgent.sql',import.meta.url),'utf8');

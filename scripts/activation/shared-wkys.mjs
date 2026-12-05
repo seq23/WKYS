@@ -6,7 +6,7 @@ import {homedir} from 'node:os';
 import {readFileSync,existsSync} from 'node:fs';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {requireActivationEvidence} from '../p0-consolidated-acceptance.mjs';
-import {additiveMigrations,schemaProbeSQL} from './acceptance-inventory.mjs';
+import {additiveMigrations,schemaProbeSQL,generousBudgetSQL,generousBudgetReadback} from './acceptance-inventory.mjs';
 import {ACTION_FLAGS,classify,verifyLaunchAuthorization,localCheckout,acceptAndDeploy,redeployAccepted,GateError} from './release-gates.mjs';
 import {encryptProviderKey} from '../../server/ai-providers.mjs';
 import {commercialContractLibrary} from '../../server/contract-library.mjs';
@@ -14,9 +14,6 @@ const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../..'),bo
 const args=process.argv.slice(2),apply=args.includes('--apply'),check=args.includes('--check');
 // Blueprints (WKYS brain, 4 Dec 2026): Claude Opus 5.5 writes, Gemini Pro (paid) checks. gpt-4.1-mini is retired.
 // Rates are conservative micro-USD-per-token ceilings: they reserve budget before a call, so too high only spends less.
-// Microdollars. Per Blueprint lifetime $60 and a rolling day $100: above anything one generous Blueprint (3 tries, checks,
-// revisions) reserves, so only the provider's $100/month workspace limit stops a runaway loop.
-const GENEROUS_BUDGET=Object.freeze({daily:100000000,blueprint:60000000});
 const URGENT_ALERT_VAULT='BOSS_NOTIFY_TO';
 const WRITER={provider:'anthropic',model:'claude-opus-5-5',input_rate:15,output_rate:75,vault:'ANTHROPIC_WKYS_API_KEY'},CHECKER={provider:'gemini',model:'gemini-3.1-pro-preview',input_rate:4,output_rate:18,vault:'GEMINI_WKYS_API_KEY'};
 if(apply&&!args.some(x=>ACTION_FLAGS.includes(x)||x.startsWith('--sandbox-receipt='))){console.error('APPLY_REQUIRES_ACTION_FLAGS');process.exit(2);}
@@ -90,8 +87,8 @@ if(args.includes('--configure-blueprint-models'))await step('Configure Blueprint
  const rows=await sql("select role,provider,model,enabled from public.spry_ai_model_roles where role in ('blueprint_generation','independent_review') order by role");if(rows?.length!==2||rows[0].model!==WRITER.model||rows[1].model!==CHECKER.model||!rows.every(x=>x.enabled===true))throw Error('ROUTE_READBACK_FAILED');
  // Her ruling 5 Dec 2026: writing is generous; the provider's monthly workspace limit ($100) is the only stop for a runaway loop.
  // Raise (never lower) the database ceilings so they never cut a Blueprint short before that limit would.
- await sql(`update public.spry_ai_budget set daily_microusd=greatest(daily_microusd,${GENEROUS_BUDGET.daily}),assessment_microusd=greatest(assessment_microusd,${GENEROUS_BUDGET.blueprint}) where id`);
- const b=(await sql('select daily_microusd,assessment_microusd from public.spry_ai_budget where id'))?.[0];if(!(Number(b?.daily_microusd)>=GENEROUS_BUDGET.daily&&Number(b?.assessment_microusd)>=GENEROUS_BUDGET.blueprint))throw Error('BUDGET_READBACK_FAILED');
+ await sql(generousBudgetSQL());
+ const b=(await sql('select daily_microusd,assessment_microusd from public.spry_ai_budget where id'))?.[0];if(!generousBudgetReadback(b))throw Error('BUDGET_READBACK_FAILED');
  // The red URGENT alarm goes to her private inbox only (server/blueprint-urgent.mjs).
  await patchEnv({SPRY_URGENT_ALERT_TO:alertTo},['SPRY_URGENT_ALERT_TO']);
  changes++;return 'ROUTED_WRITER_'+WRITER.model+'_CHECKER_'+CHECKER.model+'_BUDGET_GENEROUS_URGENT_ALERT_SET';});
