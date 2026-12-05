@@ -74,6 +74,12 @@ jobs:
         run: node scripts/db-probe-gate.mjs
 
   e2e:
+    # One e2e at a time across all branches: every run shares the Stripe TEST account and SignWell, and a run's
+    # TEST100 setup retires any other active acceptance TEST100 (eba19df's run failed 'Discount is unavailable'
+    # while e754801's overlapped it, 4 Dec 2026). Queue, never cancel: a cancelled run proves nothing.
+    concurrency:
+      group: wkys-e2e-shared-stripe-test
+      cancel-in-progress: false
     # The app's real cs_test session paid in Stripe TEST (decline, then success) through Stripe's
     # payment_pages API (the Stripe CLI fixture path), real signed webhooks via stripe listen, tampered
     # webhooks refused, production refusing the genuine TEST event, into a disposable local Supabase + Mailpit.
