@@ -21,7 +21,7 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   assert.equal(parse(withApproach(fitted)).version,2,'a 1200-character approach must be accepted');
   const over=ok[0].replace('feasible.','feasible '+'x'.repeat(CAP-ok[0].length-'. RECOMMENDED: CONFIGURE'.length+1)+'.');
   assert.throws(()=>parse(withApproach(over)),/Invalid text: Implementation options \/ approach/,'1201 characters must be refused');
-  const d=withApproach(ok[0]);d.sections['Implementation options'][0].tradeoff='t'.repeat(601);assert.throws(()=>parse(d),/Invalid text: Implementation options \/ tradeoff/,'other fields keep 600');}
+  const d=withApproach(ok[0]);d.sections['Implementation options'][0].tradeoff='t'.repeat(1201);assert.throws(()=>parse(d),/Invalid text: Implementation options \/ tradeoff/,'the tradeoff keeps the approach field 1200 (5 Dec 2026)');const e=withApproach(ok[0]);e.sections['Implementation options'][0].scope='s'.repeat(601);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ scope/,'other fields keep 600');}
  const bad=[ok[0].replace('HYBRID:','ALTERNATIVE:'),ok[0].replace('BUILD:','Build:'),
   'CONFIGURE: a filter view in the existing sheet is feasible. BUY: no verified product exists, so fit is unknown. BUILD: a script is possible but adds upkeep. HYBRID: configured export plus a manual fallback.',
   ok[0].replace(/BUILD: [^.]*\./,'BUILD: maybe.'),ok[0]+' BUY: a second buy option repeated here.',
@@ -36,3 +36,6 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
  if(!/one-time setup and configuration actions only/.test(t)||!/recurring operating work .* is never a build step/.test(t)||!/weighs every one of BUY, CONFIGURE, BUILD and HYBRID/.test(t))throw new Error('writer rules for build steps and option tradeoffs missing');}
 // 5 Dec 2026 (paid TEST run 12): the writer listed "current hours spent" as unknown though the intake gave 120 hours a week.
 {const {structurePrompt:sp}=await import('../server/assessment-structure.mjs');if(!/Never list as unknown, missing or not supplied any figure the customer entered in the intake/.test(sp()))throw new Error('writer rule for customer-entered figures missing');}
+// 5 Dec 2026 (paid TEST run 13): the tradeoff weighs four options on six factors, so it gets the approach field's 1200; prompts follow the data flow.
+{const m=await import('../server/assessment-structure.mjs');const t=m.structurePrompt();
+ if(!/and its tradeoff, which weighs all four, at most 1200 each/.test(t)||!/A prompt never contradicts how Architecture and Automation inventory say data moves/.test(t))throw new Error('tradeoff room or prompt data-flow rule missing');}
