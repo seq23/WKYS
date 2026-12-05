@@ -78,15 +78,25 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 { // The money section opens with the plain verdict: staff time first, then cash, never "loss" (5 Dec 2026).
   const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
   const l=F.renderFinancialModel(M.profileAnswers(M.profileById('midmarket-finance'))).split('\n')[3];
-  if(l!=='In short (base case): this frees 2,080 hours of staff time a year, worth $156,000.00 at your hourly value (not cash); it removes no cash spending, so its year-one cost of $7,000.00 is not recovered in cash and the case rests on the staff time it frees.')throw new Error('headline: '+l);
+  if(l!=='In short (base case): this would free an estimated 2,080 hours of staff time a year, worth an estimated $156,000.00 at your hourly value (not cash); it would remove no cash spending, so its year-one cost of $7,000.00 would not be recovered in cash and the case rests on the staff time it would free.')throw new Error('headline: '+l);
 }
 { // Paid TEST batch on 76d8e89 (FTC lens): no payback claim the numbers do not make, and hours read as a person writes them.
   const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
   const base=M.profileAnswers(M.profileById('midmarket-finance'));const head=a=>F.renderFinancialModel(a).split('\n')[3];
   const small=head({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'});
-  assert.match(small,/worth \$1,040\.00 .*year-one cost of \$7,000\.00 is not recovered in cash/);assert.doesNotMatch(small,/paid back/,'time worth $1,040 never "pays back" a $7,000 cost');
+  assert.match(small,/worth an estimated \$1,040\.00 .*year-one cost of \$7,000\.00 would not be recovered in cash\.$/);assert.doesNotMatch(small,/paid back/,'time worth $1,040 never "pays back" a $7,000 cost');
+  // Review note (5 Dec 2026): time worth less than the cost states both plainly and recommends nothing.
+  assert.doesNotMatch(small,/case rests|carries the case/,'time worth $1,040 never "carries the case" for a $7,000 cost');
+  assert.match(F.financialVerdict({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/the staff time is worth less than the cost/);
+  // Every figure is the customer's estimate: the headline never states savings as fact.
+  for(const l of [small,head(base)])assert.match(l,/^In short \(base case\): this would free an estimated [\d,]+ hours of staff time a year, worth an estimated \$/);
+  // A $0 cost is never "not recovered" (review note, 5 Dec 2026).
+  const free=head({...base,finance_setup_usd:'0',finance_recurring_usd:'0'});
+  assert.match(free,/it would remove no cash spending, and no year-one cost was entered\.$/);assert.doesNotMatch(free,/\$0\.00|not recovered/);
+  assert.match(head({...base,finance_setup_usd:'0',finance_recurring_usd:'0',finance_avoidable_cash_month_usd:'100'}),/remove an estimated \$600\.00 of cash spending a year, and no year-one cost was entered\.$/);
+  assert.equal(F.financialVerdict({...base,finance_setup_usd:'0',finance_recurring_usd:'0'}),'base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed and no cost was entered');
   const loss=head({...base,finance_avoidable_cash_month_usd:'100'});
-  assert.match(loss,/which does not cover the year-one cost/);assert.doesNotMatch(loss,/not yet/,'negative monthly net cash never covers the cost later');
+  assert.match(loss,/which would not cover the year-one cost/);assert.doesNotMatch(loss,/not yet/,'negative monthly net cash never covers the cost later');
   const model=F.renderFinancialModel(M.profileAnswers(M.profileById('manufacturing-operations')));
   assert.match(model,/Annual freed capacity: 3,120 hours;/);assert.match(model,/Total scoped workload: 480 hours\/week/);assert.doesNotMatch(model,/\d\.00 hours/);
 }

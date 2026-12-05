@@ -10,7 +10,8 @@
 -- 3. A draft job that ends 'failed' (after at most 2 automatic retries, or at once when a retry cannot
 --    help) queues one 'blueprint_urgent' alarm. A paid, submitted Blueprint that has not started, or a
 --    queued draft that has waited 20 minutes past its start time (paused automation, dead scheduler
---    lane), queues one too. The alarm does not depend on the founder notification settings: it is
+--    lane), queues one too, and so does a finished draft still waiting on her review 48 hours after payment
+--    (once per Blueprint). The alarm does not depend on the founder notification settings: it is
 --    claimed by spry_claim_blueprint_urgent and sent to SPRY_URGENT_ALERT_TO only.
 -- 4. The paid-order welcome email carries the 72-hour promise (see the end of this file).
 begin;
@@ -140,6 +141,14 @@ declare n integer:=0;m integer;begin
  where a.status='submitted' and a.draft_status='idle' and a.updated_at<clock_timestamp()-interval '30 minutes' and w.service_tier<>'suspended' and c.stage<>'closed'
  and exists(select 1 from public.spry_orders o where o.contact_id=c.id and o.kind='assessment' and o.status='paid')
  and not exists(select 1 from public.spry_automation_jobs j where j.kind='assessment_draft' and j.contact_id=c.id and j.state in ('queued','running'))
+ on conflict(event_key) do nothing;get diagnostics m=row_count;n:=n+m;
+ -- Review reminder: a finished draft has waited on her review and the client paid over 48 hours ago, so the 72-hour
+ -- promise (counted from the intake answers, which come after payment) has 24 hours or less left at most. One per
+ -- Blueprint, ever: the key carries no revision, so a regenerated draft never alarms twice.
+ insert into public.spry_wl_notifications(event_key,category,target)
+ select 'blueprint-urgent:review-waiting:'||a.client_id::text,'blueprint_urgent',a.client_id from public.spry_assessments a join public.spry_contacts c on c.client_id=a.client_id join public.spry_clients w on w.id=a.client_id
+ where a.status='review' and a.draft_status='ready' and w.service_tier<>'suspended' and c.stage<>'closed'
+ and exists(select 1 from public.spry_orders o where o.contact_id=c.id and o.kind='assessment' and o.status='paid' and o.paid_at<clock_timestamp()-interval '48 hours')
  on conflict(event_key) do nothing;get diagnostics m=row_count;n:=n+m;
  return n;
 end $$;

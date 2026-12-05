@@ -30,8 +30,11 @@ export function modelTimeout(route,job=null,now=Date.now()){
 }
 // Claude replies are streamed (long writes must not sit on an idle connection). remote() hands back the raw
 // event stream; this rebuilds the one message the non-streaming API would have returned.
+// Billing comes only from the final message_delta: message_start reports a placeholder output count (often 1).
+// A stream that closes without that final count reports no output tokens, so providerUsage is null and the
+// call keeps its full budget reservation (review note, 5 Dec 2026), never the tiny starting figure.
 export function anthropicMessageFromStream(raw){
- const msg={content:[],stop_reason:null,usage:{}};
+ const msg={content:[],stop_reason:null,usage:{}};let finalOutput=false;
  for(const block of String(raw).split(/\r?\n\r?\n/)){
   const line=block.split(/\r?\n/).find(l=>l.startsWith('data:'));if(!line)continue;
   let e;try{e=JSON.parse(line.slice(5).trim());}catch{continue;}
@@ -39,8 +42,9 @@ export function anthropicMessageFromStream(raw){
   if(e.type==='message_start')Object.assign(msg.usage,e.message?.usage||{});
   else if(e.type==='content_block_start')msg.content[e.index]={...e.content_block,text:e.content_block?.type==='text'?(e.content_block.text||''):undefined};
   else if(e.type==='content_block_delta'&&e.delta?.type==='text_delta'&&msg.content[e.index])msg.content[e.index].text+=e.delta.text;
-  else if(e.type==='message_delta'){if(e.delta?.stop_reason)msg.stop_reason=e.delta.stop_reason;Object.assign(msg.usage,e.usage||{});}
+  else if(e.type==='message_delta'){if(e.delta?.stop_reason)msg.stop_reason=e.delta.stop_reason;Object.assign(msg.usage,e.usage||{});if(Number.isSafeInteger(e.usage?.output_tokens))finalOutput=true;}
  }
+ if(!finalOutput)delete msg.usage.output_tokens;
  msg.content=msg.content.filter(Boolean);return msg;
 }
 export const unstream=(provider,data)=>provider==='anthropic'&&typeof data?.event_stream==='string'?anthropicMessageFromStream(data.event_stream):data;

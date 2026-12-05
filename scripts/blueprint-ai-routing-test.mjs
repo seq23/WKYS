@@ -117,6 +117,16 @@ try{
  {const m=anthropicMessageFromStream(claudeEvents(good,'max_tokens').map(e=>'data: '+JSON.stringify(e)).join('\n\n'));
   assert.throws(()=>readModelResponse('anthropic',m),/truncated/);}
 
+ // R5d a stream that closes without its final usage event (connection cut after the text) keeps the full budget
+ // reservation: no usage is reported, never message_start's placeholder output count of 1.
+ {const cut=claudeEvents(good).filter(e=>e.type!=='message_delta'&&e.type!=='message_stop');
+  assert.equal(providerUsage('anthropic',{event_stream:cut.map(e=>'data: '+JSON.stringify(e)).join('\n\n')}),null);
+  const noUsage=claudeEvents(good).map(e=>e.type==='message_delta'?{type:'message_delta',delta:{stop_reason:'end_turn'}}:e);
+  assert.equal(providerUsage('anthropic',{event_stream:noUsage.map(e=>'data: '+JSON.stringify(e)).join('\n\n')}),null,'a final event without its output count is no usage');
+  assert.deepEqual(providerUsage('anthropic',{event_stream:claudeEvents(good).map(e=>'data: '+JSON.stringify(e)).join('\n\n')}),{prompt_tokens:1000,completion_tokens:1400});
+  const h=harness([['anthropic',sse(cut)]]);await assert.rejects(h.run());
+  assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[null,null],'the receipt reports nothing, so the full reservation stays');}
+
  // R6 request shape: thinking is adaptive and bounded by the same output the database reserves: 32000 for Claude
  // writing the Blueprint (thinking + the whole Blueprint), 16000 for the Gemini check, 6000 for every other call.
  {const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];const body=route=>JSON.parse(modelRequest(route,msgs).options.body);
