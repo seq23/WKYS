@@ -38,8 +38,15 @@ function renderBusinessModel(answers){
   const b=m.scenarios.find(s=>s.name==='base');
   // No payback claim the numbers do not make (FTC lens, paid TEST batch on 76d8e89): "paid back in staff time" was printed
   // even when the freed time is worth less than the cost, and "does not yet cover" promised cover when monthly net is negative.
-  const cashLine=b.annual_avoidable_cash_cents===0?`it removes no cash spending, so its year-one cost of ${money(b.year_one_total_cost_cents)} is not recovered in cash${b.annual_capacity_value_cents>0?' and the case rests on the staff time it frees':''}`:b.year_one_net_cash_cents<0?`it also removes ${money(b.annual_avoidable_cash_cents)} of cash spending a year, which does not cover the year-one cost of ${money(b.year_one_total_cost_cents)}`:`it also removes ${money(b.annual_avoidable_cash_cents)} of cash spending a year, which covers the year-one cost of ${money(b.year_one_total_cost_cents)}`;
-  lines.push(`In short (base case): this frees ${Math.round(b.annual_freed_hours_hundredths/100).toLocaleString('en-US')} hours of staff time a year, worth ${money(b.annual_capacity_value_cents)} at your hourly value (not cash); ${cashLine}.`);
+  // Review note (5 Dec 2026): every figure here is the customer's own estimate, so the headline says "would" and
+  // "an estimated", never states savings as fact. When the staff time is worth less than the cost it states both and
+  // recommends nothing; a $0 cost is never "not recovered".
+  const cost=b.year_one_total_cost_cents,cash=b.annual_avoidable_cash_cents,time=b.annual_capacity_value_cents;
+  const cashLine=cost===0?(cash===0?'it would remove no cash spending, and no year-one cost was entered':`it would also remove an estimated ${money(cash)} of cash spending a year, and no year-one cost was entered`)
+   :cash===0?`it would remove no cash spending, so its year-one cost of ${money(cost)} would not be recovered in cash${time>=cost?' and the case rests on the staff time it would free':''}`
+   :b.year_one_net_cash_cents<0?`it would also remove an estimated ${money(cash)} of cash spending a year, which would not cover the year-one cost of ${money(cost)}`
+   :`it would also remove an estimated ${money(cash)} of cash spending a year, which would cover the year-one cost of ${money(cost)}`;
+  lines.push(`In short (base case): this would free an estimated ${Math.round(b.annual_freed_hours_hundredths/100).toLocaleString('en-US')} hours of staff time a year, worth an estimated ${money(time)} at your hourly value (not cash); ${cashLine}.`);
   lines.push('Status: illustrative estimate; the underlying workload, costs and feasibility have not been independently verified.',
     `Total scoped workload: ${hours(i.finance_total_hours_week)} hours/week. Eligible non-overlapping workload: ${hours(i.finance_eligible_hours_week)} hours/week. Capacity value: ${money(i.finance_hourly_value_usd)}/hour.`,
     `Potential avoidable cash spending: ${money(i.finance_avoidable_cash_month_usd)}/month. Total one-time investment: ${money(i.finance_setup_usd)}. Incremental recurring cost: ${money(i.finance_recurring_usd)}/month.`,
@@ -114,7 +121,7 @@ export function financialVerdict(answers={}){
  const m=calculateFinancialModel(answers);
  if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Financial scenarios shows no return';
  const base=m.scenarios.find(s=>s.name==='base');
- const time=base.annual_capacity_value_cents>0?'the main return is freed staff time (capacity value, not cash)':'no freed staff time is modeled';
- const cash=base.annual_avoidable_cash_cents===0?'no cash spending is removed, so the cost is not recovered in cash':base.year_one_net_cash_cents<0?'some cash spending is removed, but those cash savings do not cover the cost in year one':'cash savings cover the cost in year one';
+ const time=base.annual_capacity_value_cents<=0?'no freed staff time is modeled':base.annual_capacity_value_cents<base.year_one_total_cost_cents?'freed staff time is modeled (capacity value, not cash), but the staff time is worth less than the cost':'the main return is freed staff time (capacity value, not cash)';
+ const cash=base.year_one_total_cost_cents===0?(base.annual_avoidable_cash_cents===0?'no cash spending is removed and no cost was entered':'some cash spending is removed and no cost was entered'):base.annual_avoidable_cash_cents===0?'no cash spending is removed, so the cost is not recovered in cash':base.year_one_net_cash_cents<0?'some cash spending is removed, but those cash savings do not cover the cost in year one':'cash savings cover the cost in year one';
  return `base case: ${time}; ${cash}`;
 }

@@ -67,6 +67,24 @@ try{
  assert.match(urgentEmail({...failed,submitted_at:hoursAgo(80)}).text,/Time left on the 72-hour promise: 0 hours/);
  assert.doesNotMatch(urgentEmail(failed).html,/<script/i);
 
+ // U9 review reminder (5 Dec 2026): a finished draft waiting on her review 48 hours after payment goes out on the same
+ // URGENT path, from the same sender to her private inbox only, says what is waiting and counts the promise from payment.
+ {const review={event:'review-waiting',event_key:'blueprint-urgent:review-waiting:c1',client_id:'c1c1c1c1-0000-4000-8000-000000000001',order_id:ORDER,paid_at:hoursAgo(49.5),
+   job_id:null,job_state:null,attempts:null,error_code:'',codes:[],assessment_status:'review',draft_status:'ready',submitted_at:hoursAgo(0.5)};
+  const w=world({details:review});assert.deepEqual(await urgentTick(env,w.call),{processed:true,state:'done'});
+  const m=w.sent[0].body;assert.deepEqual(m.to,[ALERT_TO]);assert.equal(m.from,env.SPRY_EMAIL_FROM);
+  assert.equal(m.subject,'🔴 URGENT: Blueprint for order 0f1e2d3c is waiting on your review — needs you now');
+  assert.match(m.text,/What is waiting: The Blueprint draft is finished and waiting on your review\. The client paid over 48 hours ago/);
+  assert.match(m.text,/Time left on the 72-hour promise: at least 23 hours \(paid about 49 hours ago/,'counted from payment, never from the draft time');
+  assert.match(m.text,/2\. Read the draft, change anything that needs it, and send it to the client\./);
+  assert.doesNotMatch(m.text,/Tries:|Every try:|Code:|generate the Blueprint again|API key/,'a waiting draft is not a failure');
+  assert.equal(w.sent[0].headers.get('Idempotency-Key'),'wkys-urgent-n1n1n1n1-0000-4000-8000-000000000001');
+  assert.match(urgentEmail({...review,paid_at:hoursAgo(80)}).text,/at least 0 hours/);assert.match(urgentEmail({...review,paid_at:null}).text,/promise: unknown/);}
+ {const sql=readFileSync(new URL('../supabase/blueprint-generous-urgent.sql',import.meta.url),'utf8');const s=sql.indexOf('function public.spry_enqueue_blueprint_stalls(');const fn=sql.slice(s,sql.indexOf('end $$;',s));
+  assert.match(fn,/'blueprint-urgent:review-waiting:'\|\|a\.client_id::text,'blueprint_urgent',a\.client_id/,'one reminder per Blueprint: the key carries no revision');
+  assert.match(fn,/a\.status='review' and a\.draft_status='ready'/);assert.match(fn,/o\.status='paid' and o\.paid_at<clock_timestamp\(\)-interval '48 hours'/);
+  assert.match(readFileSync(new URL('./activation/acceptance-inventory.mjs',import.meta.url),'utf8'),/position\('blueprint-urgent:review-waiting:' in coalesce\(pg_get_functiondef\(to_regprocedure\('public\.spry_enqueue_blueprint_stalls\(\)'\)\),''\)\)>0 as blueprint_generous_urgent/,'the probe re-applies a database without the reminder');}
+
  // U6 the scheduler reads the alarm lane: a failed or unconfigured alarm makes the cron run fail loudly.
  {const sched={SPRY_AUTOMATION_ORIGIN:'https://wekeepyouspry.com',SPRY_AUTOMATION_TOKEN:'t'.repeat(40)};const seen=[];
   const fetcher=body=>async(url,opt)=>{seen.push([url,opt.signal]);return Response.json(body);};
@@ -97,5 +115,5 @@ try{
   assert.match(recovery,/if j\.attempts<3 and j\.ai_calls<12 then v:='queued';else v:='failed';code:='RETRY_LIMIT_'\|\|code;end if;/);
   assert.match(fn('spry_claim_job'),/attempts<3 and ai_calls<12/);
   assert.doesNotMatch(sql,/function public\.spry_finish_assessment_job/,'this migration does not loosen the retry cap');}
- console.log('Blueprint URGENT alarm: red email to her inbox only on failure or stall; never marked sent without a receipt; unconfigured or undeliverable alarms turn the lane red; 3 tries max; 14-minute lease');
+ console.log('Blueprint URGENT alarm: red email to her inbox only on failure, stall or a draft waiting on review 48 h after payment; never marked sent without a receipt; unconfigured or undeliverable alarms turn the lane red; 3 tries max; 14-minute lease');
 }finally{globalThis.fetch=original;}

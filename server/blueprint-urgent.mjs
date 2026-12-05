@@ -1,4 +1,4 @@
-// The red URGENT alarm for a Blueprint that failed or stalled (her ruling 5 Dec 2026: at most 2 retries,
+// The red URGENT alarm for a Blueprint that failed, stalled, or has waited on her review 48 hours after payment (her ruling 5 Dec 2026: at most 2 retries,
 // then "alerted by email its urgent and red and needs my attn asap"). The database queues the alarm in the
 // same transaction as the failure (supabase/blueprint-generous-urgent.sql); this sends it to her private
 // inbox only (SPRY_URGENT_ALERT_TO), through the site's existing Resend sender. Rule 0: an alarm that
@@ -18,6 +18,7 @@ const REASONS=[
 ];
 export function plainReason(details){
  if(details?.event==='stalled')return 'The Blueprint has been waiting to start for over 20 minutes. Automation is paused or the scheduler is not running.';
+ if(details?.event==='review-waiting')return 'The Blueprint draft is finished and waiting on your review. The client paid over 48 hours ago and has not received it yet.';
  if(details?.event==='not-started')return 'The client submitted their answers over 30 minutes ago and no Blueprint has started (check AI consent on the intake and that automation is on).';
  const code=String(details?.error_code||'');const hit=REASONS.find(([re])=>re.test(code));
  return hit?hit[1]:'The Blueprint stopped with code '+(code||'UNKNOWN')+'.';
@@ -26,16 +27,24 @@ const short=id=>typeof id==='string'&&id.length>=8?id.slice(0,8):'unknown';
 const hoursSince=t=>{const ms=Date.now()-Date.parse(t);return Number.isFinite(ms)&&ms>=0?Math.floor(ms/3600000):null;};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 export function urgentEmail(details){
- const order=details?.order_id||null,what=details?.event==='failed'?'failed':details?.event==='stalled'?'is stuck':'has not started';
+ const order=details?.order_id||null,review=details?.event==='review-waiting';
+ const what=details?.event==='failed'?'failed':details?.event==='stalled'?'is stuck':review?'is waiting on your review':'has not started';
  const subject='🔴 URGENT: Blueprint for order '+short(order)+' '+what+' — needs you now';
- const waited=hoursSince(details?.submitted_at),left=waited===null?null:Math.max(0,72-waited);
+ // A review reminder counts from payment: the intake answers (where the 72 hours start) always come after it,
+ // so the hours left are a floor, never more than she really has.
+ const waited=hoursSince(review?details?.paid_at:details?.submitted_at),left=waited===null?null:Math.max(0,72-waited);
+ const promise=left===null?'unknown':review?'at least '+left+' hours (paid about '+waited+' hours ago; the 72 hours start when their intake answers arrive)':left+' hours (answers received about '+waited+' hours ago)';
  const facts=[
   ['Order',order||'not found (check the client below)'],['Paid',details?.paid_at||'unknown'],['Client workspace',details?.client_id||'unknown'],
-  ['What failed',plainReason(details)],['Code',details?.error_code||details?.event||'none'],
+  [review?'What is waiting':'What failed',plainReason(details)],
+  ...(review?[]:[['Code',details?.error_code||details?.event||'none'],
   ['Tries',Number.isSafeInteger(details?.attempts)?String(details.attempts)+' of 3':'not started'],
-  ['Every try',Array.isArray(details?.codes)&&details.codes.length?details.codes.filter(Boolean).join(', '):'none recorded'],
-  ['Time left on the 72-hour promise',left===null?'unknown':left+' hours (answers received about '+waited+' hours ago)']];
- const steps=['Open the founder console: https://wekeepyouspry.com/founder (Blueprints, then this client).',
+  ['Every try',Array.isArray(details?.codes)&&details.codes.length?details.codes.filter(Boolean).join(', '):'none recorded']]),
+  ['Time left on the 72-hour promise',promise]];
+ const steps=review?['Open the founder console: https://wekeepyouspry.com/founder (Blueprints, then this client).',
+  'Read the draft, change anything that needs it, and send it to the client.',
+  'The client has not received their Blueprint. Nothing reaches them until you send it.']
+  :['Open the founder console: https://wekeepyouspry.com/founder (Blueprints, then this client).',
   'If the cause is the API key, the budget, the spend limit or a provider outage, fix that first.',
   'Then generate the Blueprint again from the console, or finish it in the Blueprint editor, and review it before it goes to the client.',
   'The client has not been told anything. Nothing is sent to them until you send it.'];
