@@ -10,7 +10,7 @@ From the exact extracted full source directory or approved local worktree:
 node scripts/activation/shared-wkys.mjs --check
 ```
 
-This probes the exact existing WKYS project (`lbjpyzdeialdzookrcyy`), Cloudflare Pages `wkys`, Resend domain, Stripe sandbox, selected AI model and schema presence. It does not require a staging reference. `DEFERRED_NO_LIVE_KEY` does not block non-payment work. The default model is `gpt-4.1-mini`; use `--model=APPROVED_MODEL` if the vault account requires another model. Model lookup is not a successful model completion. This command makes provider reads only, including SELECT-only management queries. No private credentials are printed. `scripts/activation/providers.mjs --mail-only` retains the original email-only setup; all other invocations route to the new shared-project script.
+This probes the exact existing WKYS project (`lbjpyzdeialdzookrcyy`), Cloudflare Pages `wkys`, Resend domain, Stripe sandbox and schema presence (the Blueprint AI models are checked only with `--configure-blueprint-models`; see FINAL-RELEASE-OPERATOR.md section 0). It does not require a staging reference. `DEFERRED_NO_LIVE_KEY` does not block non-payment work. The default model is `gpt-4.1-mini`; use `--model=APPROVED_MODEL` if the vault account requires another model. Model lookup is not a successful model completion. This command makes provider reads only, including SELECT-only management queries. No private credentials are printed. `scripts/activation/providers.mjs --mail-only` retains the original email-only setup; all other invocations route to the new shared-project script.
 
 ## Source and migration release
 

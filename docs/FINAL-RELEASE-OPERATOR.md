@@ -1,5 +1,35 @@
 # WKYS launch increment — operator runbook
 
+## 0. Launch release: payments, signing and email (her ruling 5 Dec 2026)
+
+`scripts/activation/release-gates.mjs` decides what each `--apply` flag needs:
+
+| Flags | Needs |
+|---|---|
+| `--disable-checkout`, `--disable-signing` (rollback) | nothing: a rollback always runs |
+| `--migrate --configure --email-webhook --configure-live-payments --enable-runtime --publish-agreements --sandbox-checkout --sandbox-receipt=… --enable-checkout --enable-signing --db-smoke --scheduler --enforce-mfa --deploy` | her vaulted line `AUTHORIZE seq23/WKYS@<full main sha> LIVE payments signing email`: the sha must be current `main` on GitHub, checked out here with no uncommitted change, and its newest CI run green |
+| `--enable-fulfillment`, `--configure-blueprint-models` (Blueprint reports and booking) | the full P0 bundle (`requireActivationEvidence`: five paid AI report runs, Cal.com test calendar, operator review), unchanged |
+
+A failed GitHub read is `AUTHORIZATION_UNVERIFIED_*`, never a pass. `--check` with launch flags prints `Owner authorization: PASS|BLOCKED <code>` and exits 1 until the line passes.
+
+Order (each `--check` first, from a clean checkout of the authorized main):
+
+```sh
+npm run vault:set SPRY_P0_RELEASE_AUTHORIZATION   # in boss-os; her line
+node scripts/activation/shared-wkys.mjs --check --migrate --configure --email-webhook --configure-live-payments --publish-agreements
+node scripts/activation/shared-wkys.mjs --apply --migrate --configure --email-webhook --configure-live-payments --publish-agreements
+node scripts/activation/shared-wkys.mjs --apply --enable-runtime --approved-release-validated --enable-signing --deploy
+# one sandbox checkout + --sandbox-receipt=cs_test_… (Section 5), then:
+node scripts/activation/shared-wkys.mjs --apply --enable-checkout --approved-release-validated --deploy
+```
+
+- `--configure` no longer writes an OpenAI key or `gpt-4.1-mini`; it writes `SPRY_PROVIDER_KEY_ENCRYPTION_SECRET` (vaulted as `SPRY_WKYS_PROVIDER_KEY_ENCRYPTION_SECRET`). Blueprints are routed by `--configure-blueprint-models` (Claude `claude-opus-5-5` writes, Gemini `gemini-3.1-pro-preview` checks; keys `ANTHROPIC_WKYS_API_KEY`, `GEMINI_WKYS_API_KEY`), a Blueprint-feature step; it never changes the AI budget.
+- `--publish-agreements` publishes version 1 of the SPRY AI Blueprint Agreement and the SPRY AI Transformation Statement of Work from `server/contract-library.mjs`, `counsel_reference` = her owner approval of 5 Dec 2026, counsel review pending, due 2027-01-04; then sets `checkout_terms_required`. It refuses if any version already exists.
+- `--enable-signing` writes `SIGNWELL_WKYS_ENABLED=true`, `SIGNWELL_WKYS_TEST_MODE=false`, the vaulted `SIGNWELL_WKYS_API_KEY` (secret), `SIGNWELL_WKYS_DAILY_DOCUMENT_LIMIT` (`--signing-daily-limit=N`, default 5) and the private `spry-signatures` archive bucket. `SIGNWELL_WKYS_IMPLEMENTATION_APPROVED` is `true` only when the implementation agreement is published.
+- `--deploy` sets the repo variables `SPRY_ACCEPTED_RELEASE_SHA` (her sha), `SPRY_FUNNEL_RELEASE_APPROVED=true`, `SPRY_RELEASE_SCOPE=launch` and dispatches `deploy.yml`. With scope `launch` the Stage A 15-item attestation is not required (it stays required for any other scope); the accepted sha must equal the deployed commit.
+- Rollback: `--apply --disable-checkout --disable-signing` writes the off switches and redeploys the already-accepted main. If main has moved past the accepted sha it stops with `REDEPLOY_NEEDS_ACCEPTED_MAIN` (switches written, not yet live): re-promote the previous deployment in Cloudflare Pages.
+
+
 Use the existing WKYS Supabase project and Cloudflare Pages account. This source is cumulative, not a patch. The operator already installed the three earlier additive migrations; do not reapply them. The outstanding `launch-completion.sql` adds lifecycle messages, founder template controls, a CRM-first inquiry outbox, source qualification and their service-role tables. It also updates the earlier education claim routine in place without deleting data. All new lifecycle templates default paused. The original education templates preserve their previous behavior and existing global consent gate. No direct Boss OS assessment orchestration is needed.
 
 ## 1. Local acceptance and new migration
