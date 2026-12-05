@@ -49,11 +49,12 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   const rev=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
   if(!/calls a figure the customer entered/.test(rev))throw new Error('the reviewer must flag entered figures called unknown');
 }
-{ // 5 Dec 2026 full read: all 4 TEST Blueprints showed year one losing cash and no section said so.
+{ // 5 Dec 2026 full read: no summary said whether the return is staff time or cash.
   const {financialVerdict}=await import('../server/assessment-financial.mjs');
   const M=await import('./activation/p0-quality-profiles.mjs');
   const v=financialVerdict(M.profileAnswers(M.profileById('midmarket-finance')));
-  if(!/year one loses cash/.test(v)||!/payback is not reached/.test(v)||/\$|\d/.test(v))throw new Error('financialVerdict must say the loss in words, no figures: '+v);
+  if(v!=='base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed, so the cost is not recovered in cash'||/\$|\d/.test(v))throw new Error('financialVerdict must name the kind of return in words, no figures: '+v);
+  if(/loses|loss/.test(v))throw new Error('a time return is never called a loss');
   if(!/financial_result/.test((await import('../server/assessment-structure.mjs')).structurePrompt()))throw new Error('writer prompt must use financial_result');
   const auto=(await import('node:fs')).readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
   if(!/financial_result:financialVerdict\(a\.answers\)/.test(auto))throw new Error('the writer input must carry financial_result');
@@ -66,4 +67,9 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   if(!/if\(PDF_HIDDEN\.test\(raw\)\)continue;const l=readableCitation\(raw\);/.test(src))throw new Error('the PDF loop must hide audit lines and reword citations');
   const re=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
   for(const l of ['--- SPRY FINANCIAL MODEL v1 ---','--- END SPRY FINANCIAL MODEL ---','SHA-256: abc'])if(!re.test(l))throw new Error('hidden: '+l);
+}
+{ // The money section opens with the plain verdict: staff time first, then cash, never "loss" (5 Dec 2026).
+  const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
+  const l=F.renderFinancialModel(M.profileAnswers(M.profileById('midmarket-finance'))).split('\n')[3];
+  if(l!=='In short (base case): this frees 2,080 hours of staff time a year, worth $156,000.00 at your hourly value (not cash); it removes no cash spending, so its cost is paid back in staff time, not cash.')throw new Error('headline: '+l);
 }

@@ -31,6 +31,11 @@ function renderBusinessModel(answers){
     return lines.join('\n');
   }
   const i=m.inputs;
+  // The headline first (5 Dec 2026): a CFO reads the first line as the verdict, and the cash-only ROI lines below leave
+  // freed staff time out on purpose, so with no cash removed they read -100% while the plan frees real time.
+  const b=m.scenarios.find(s=>s.name==='base');
+  const cashLine=b.annual_avoidable_cash_cents===0?'it removes no cash spending, so its cost is paid back in staff time, not cash':b.year_one_net_cash_cents<0?`it also removes ${money(b.annual_avoidable_cash_cents)} of cash spending a year, which does not yet cover the year-one cost of ${money(b.year_one_total_cost_cents)}`:`it also removes ${money(b.annual_avoidable_cash_cents)} of cash spending a year, which covers the year-one cost of ${money(b.year_one_total_cost_cents)}`;
+  lines.push(`In short (base case): this frees ${Math.round(b.annual_freed_hours_hundredths/100).toLocaleString('en-US')} hours of staff time a year, worth ${money(b.annual_capacity_value_cents)} at your hourly value (not cash); ${cashLine}.`);
   lines.push('Status: illustrative estimate; the underlying workload, costs and feasibility have not been independently verified.',
     `Total scoped workload: ${decimal(i.finance_total_hours_week)} hours/week. Eligible non-overlapping workload: ${decimal(i.finance_eligible_hours_week)} hours/week. Capacity value: ${money(i.finance_hourly_value_usd)}/hour.`,
     `Potential avoidable cash spending: ${money(i.finance_avoidable_cash_month_usd)}/month. Total one-time investment: ${money(i.finance_setup_usd)}. Incremental recurring cost: ${money(i.finance_recurring_usd)}/month.`,
@@ -98,14 +103,14 @@ export function attachFinancialModel(report,answers,{draft=false}={}){
   return result;
 }
 
-// For the writer, in words only (5 Dec 2026: all 4 TEST Blueprints recommended a plan while their own Financial scenarios
-// showed year one losing cash, and no section said so). No figures: the numbers stay in the server-owned block.
+// For the writer, in words only. The return is usually freed staff time (capacity value), which the cash ROI line
+// leaves out on purpose; a summary must say which kind of return this is, never call a time return a loss, and never
+// claim cash savings or payback the model does not show (5 Dec 2026). No figures: the numbers stay in the money block.
 export function financialVerdict(answers={}){
  const m=calculateFinancialModel(answers);
  if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Financial scenarios shows no return';
  const base=m.scenarios.find(s=>s.name==='base');
- const cash=base.year_one_net_cash_cents<0?'year one loses cash at the budget entered':'year one recovers its cash cost';
- const pay=base.cash_payback_months_hundredths===null?'cash payback is not reached':'cash payback is reached';
- const cap=base.annual_capacity_value_cents>0?'the case rests on freed staff time (capacity value, which is not cash)':'there is no capacity value';
- return `base case: ${cash}; ${pay}; ${cap}`;
+ const time=base.annual_capacity_value_cents>0?'the main return is freed staff time (capacity value, not cash)':'no freed staff time is modeled';
+ const cash=base.annual_avoidable_cash_cents===0?'no cash spending is removed, so the cost is not recovered in cash':base.year_one_net_cash_cents<0?'cash savings do not cover the cost in year one':'cash savings cover the cost in year one';
+ return `base case: ${time}; ${cash}`;
 }
