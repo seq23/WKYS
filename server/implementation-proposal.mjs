@@ -25,6 +25,7 @@ export function implementationProposal(publication){
 }
 // All economics are server-side, owner-only advisory calculations.
 import {COST_CATEGORIES,validateCostEvidence,costCeiling,minimumPrice,quoteRecommendation} from './implementation-costs.mjs';
+import {UPGRADE_BALANCE_CENTS} from './prices.mjs';
 const requiredCosts=COST_CATEGORIES;
 export function screenFixedPrice({costEvidence,scope,risks=[],dependenciesResolved=false,creditEligible=false,verifiedBlueprintPayment=false,marginBasisPoints,policyVersion,clientId,proposalRevision,partnershipTermsResolved=false,requireProcessorFeeEvidence=false}={}){
  const fail=(code,details=[])=>({status:'MANUAL_REVIEW',route:code,eligible:false,details,automaticPurchaseAuthorized:false,automaticContractAuthorized:false,private:true});
@@ -44,7 +45,7 @@ export function screenFixedPrice({costEvidence,scope,risks=[],dependenciesResolv
  if(creditEligible&&!verifiedBlueprintPayment)return fail('CREDIT_EVIDENCE_MISSING',['Verify the authoritative paid order before applying credit']);
  const revenue=1_000_000,ceiling=costCeiling(revenue,marginBasisPoints),eligible=total<=ceiling&&!scope.substantial&&!scope.enterpriseComplexity;
  const route=eligible?'PRELIMINARY_TRANSFORMATION_ELIGIBLE':'PARTNERSHIP_REVIEW';
- const result={status:'PRELIMINARY_ONLY',route,eligible,allAttributableCostCents:total,grossTotalCents:revenue,remainingUpgradeBalanceCents:eligible?(creditEligible?850000:revenue):null,contributionCents:revenue-total,contributionMarginBasisPoints:Number(BigInt(revenue-total)*10000n/BigInt(revenue)),minimumRequiredMarginBasisPoints:marginBasisPoints,maximumAllowedCostCents:ceiling,policyVersion,automaticPurchaseAuthorized:false,automaticContractAuthorized:false,private:true,calibrationRequired:true};
+ const result={status:'PRELIMINARY_ONLY',route,eligible,allAttributableCostCents:total,grossTotalCents:revenue,remainingUpgradeBalanceCents:eligible?(creditEligible?UPGRADE_BALANCE_CENTS:revenue):null,contributionCents:revenue-total,contributionMarginBasisPoints:Number(BigInt(revenue-total)*10000n/BigInt(revenue)),minimumRequiredMarginBasisPoints:marginBasisPoints,maximumAllowedCostCents:ceiling,policyVersion,automaticPurchaseAuthorized:false,automaticContractAuthorized:false,private:true,calibrationRequired:true};
  if(route==='PARTNERSHIP_REVIEW'){
   const minimum=Math.max(2500000,minimumPrice(total,marginBasisPoints));
   result.partnershipStartingCents=2500000;

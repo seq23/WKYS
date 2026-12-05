@@ -1,0 +1,42 @@
+// The $8,500 credited-upgrade balance lives in ONE server constant (server/prices.mjs). This fails when a
+// second copy appears in server/ or functions/ code (850000, 8_500_00, '$8,500' or '8,500'), when the
+// three prices stop adding up, and when a priced text (signed agreement wording, review prompt, contract
+// library) changes by a single byte from what customers have already signed.
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync,statSync} from 'node:fs';
+import {join,relative} from 'node:path';
+import {createHash} from 'node:crypto';
+import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,UPGRADE_BALANCE_CENTS,usd} from '../server/prices.mjs';
+import {implementationPrice} from '../server/implementation-signing.mjs';
+import {contractLibrary} from '../server/contract-library.mjs';
+import {reviewReport} from '../server/assessment-review.mjs';
+import {ACCEPTANCE_TEST_AMOUNTS} from '../server/checkout-mode.mjs';
+
+const root=new URL('..',import.meta.url).pathname;
+const HOME='server/prices.mjs';
+const literal=/\b850000\b|\b8_?500_?00\b|(?<![\d,])8,500(?!\d)/; // not the 278,500 in a font width table
+// A comment is not a literal: whole-line // comments and ' // ...' tails (a URL has no space before //).
+const code=s=>s.split('\n').map(l=>/^\s*\/\//.test(l)?'':l.replace(/\s\/\/\s.*$/,'')).join('\n');
+const walk=d=>readdirSync(d).flatMap(n=>{const p=join(d,n);return statSync(p).isDirectory()?walk(p):/\.(mjs|js)$/.test(n)?[p]:[];});
+export function strayCopies(files){return files.filter(f=>relative(root,f)!==HOME&&literal.test(code(readFileSync(f,'utf8')))).map(f=>relative(root,f));}
+
+const files=[...walk(join(root,'server')),...walk(join(root,'functions'))];
+assert.ok(files.length>=50,'the scan saw the server code ('+files.length+' files)');
+assert.deepEqual(strayCopies(files),[],'a second copy of the $8,500 balance: use UPGRADE_BALANCE_CENTS from server/prices.mjs');
+assert.equal(strayCopies([join(root,HOME)]).length,0);
+assert.ok(literal.test(readFileSync(join(root,HOME),'utf8')),'the one home still holds the literal');
+// The detector itself catches each written form.
+for(const s of ['x===850000','x=8_500_00','"balance $8,500"','`USD 8,500`'])assert.ok(literal.test(code(s)),'detects '+s);
+for(const s of ['// $8,500 in a comment','x=1; // 850000 here','https://a.example/8500','widths=[278,500,350]'])assert.ok(!literal.test(code(s)),'ignores '+s);
+
+assert.equal(UPGRADE_BALANCE_CENTS,IMPLEMENTATION_TOTAL_CENTS-ASSESSMENT_CREDIT_CENTS,'upgrade = total less the Blueprint credit');
+assert.equal(usd(UPGRADE_BALANCE_CENTS),'$8,500');
+assert.deepEqual(ACCEPTANCE_TEST_AMOUNTS,[150000,850000,1000000]);
+assert.deepEqual(implementationPrice({kind:'implementation',amount:850000}),{credit:150000,amount:850000,label:'SPRY AI Transformation (assessment credit applied)',agreement:'Implementation: $10,000 USD; paid assessment credit: $1,500 USD; balance: $8,500 USD.'});
+// Byte-identical to the texts before the constant moved (sha256, first 16 hex).
+const h=s=>createHash('sha256').update(s).digest('hex').slice(0,16);
+assert.equal(h(JSON.stringify(contractLibrary)),'1614d73a16d50ec3','contract library text unchanged');
+assert.equal(h(JSON.stringify(implementationPrice({kind:'implementation',amount:1000000}))),'e2dab666fabbc652','direct price unchanged');
+let system='';try{await reviewReport(async m=>{system=m[0].content;throw Error('captured');},{},{},[],null,'report');}catch{}
+assert.equal(h(system),'57a9dcde74c01f43','review prompt unchanged');
+console.log(`Price constant: $8,500 only in ${HOME} (${files.length} server/functions files scanned); total - credit = balance; agreement, contract library and review prompt byte-identical`);

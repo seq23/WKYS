@@ -45,7 +45,8 @@ assert.equal(code(()=>parseStructure(raw.slice(0,-2),answers)),'Invalid JSON.','
 {const run40=readFileSync(new URL('../run40/claude-repair.txt',dir),'utf8');
  assert.equal(code(()=>admit(parseStructure(run40,answers))),'ADMITTED','run 40: prompt input slot "Data: [...]" is not a data: URL');
  const withPrompt=p=>{const d=JSON.parse(run40);d.sections['Personalized prompt library'][1].prompt=p;return JSON.stringify(d);};
- for(const p of ['Use DATA:text/html;base64,PHNjcmlwdD4= in the reply.','Open data:text/html,<b>x</b> now.','Open data:,hello now.','Click javascript: alert(1) now.'])
+ for(const p of ['Use DATA:text/html;base64,PHNjcmlwdD4= in the reply.','Open data:text/html,<b>x</b> now.','Open data:,hello now.','Use data: text/html;base64,PHNj in the reply.','Use Data:   text/html,<b>x</b> now.','Open data: ,hello now.','Click javascript: alert(1) now.'])
   assert.equal(code(()=>admit(parseStructure(withPrompt(p),answers))),'UNSAFE_TEXT','still refused: '+p);
- assert.equal(code(()=>admit(parseStructure(withPrompt('Metadata: [row] and data: [rows].'),answers))),'ADMITTED','labels named data are text');}
+ assert.equal(code(()=>admit(parseStructure(withPrompt('Metadata: [row] and data: [rows].'),answers))),'ADMITTED','labels named data are text');
+ for(const p of ['Data: [identifier, flag]','Data:  [identifier, flag] then Metadata: [row].'])assert.equal(code(()=>admit(parseStructure(withPrompt(p),answers))),'ADMITTED','label with spaces is text: '+p);}
 console.log('Admission references: run 40 "Data: [...]" input slot admitted, data:/javascript: URLs refused; run 37 prompt slot admitted, slot outside a template refused as TEMPLATE_PLACEHOLDER, unknown source/link/evidence/DOI refused, own intake and evidence admitted; run 36 stray brace tolerated, prose or cut-off still invalid.');
