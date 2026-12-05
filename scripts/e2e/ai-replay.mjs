@@ -13,9 +13,13 @@ export function replayFetcher(dir){
  JSON.parse(claude);JSON.parse(gemini);
  const calls={anthropic:0,gemini:0};
  const reply=data=>new Response(JSON.stringify(data),{status:200,headers:{'Content-Type':'application/json'}});
- async function fetcher(input){
+ const sse=events=>new Response(events.map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join(''),{status:200,headers:{'Content-Type':'text/event-stream'}});
+ async function fetcher(input,options={}){
   const origin=new URL(typeof input==='string'||input instanceof URL?input:input.url).origin;
-  if(origin===ANTHROPIC){calls.anthropic++;return reply({type:'message',role:'assistant',stop_reason:'end_turn',content:[{type:'text',text:claude}],usage:{input_tokens:3431,output_tokens:9226}});}
+  // A streamed request (production streams the writer) gets Claude's event stream, so CI reads the same shape a paid run does.
+  if(origin===ANTHROPIC){calls.anthropic++;let stream=false;try{stream=JSON.parse(options?.body).stream===true;}catch{}
+   if(stream)return sse([{type:'message_start',message:{type:'message',role:'assistant',content:[],usage:{input_tokens:3431,output_tokens:1}}},{type:'content_block_start',index:0,content_block:{type:'text',text:''}},{type:'content_block_delta',index:0,delta:{type:'text_delta',text:claude}},{type:'content_block_stop',index:0},{type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:9226}},{type:'message_stop'}]);
+   return reply({type:'message',role:'assistant',stop_reason:'end_turn',content:[{type:'text',text:claude}],usage:{input_tokens:3431,output_tokens:9226}});}
   if(origin===GEMINI){calls.gemini++;return reply({candidates:[{content:{role:'model',parts:[{text:gemini}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:12713,candidatesTokenCount:26,thoughtsTokenCount:1028}});}
   throw Error('AI_REPLAY_REFUSED: '+origin+' is not a replayed model provider');
  }

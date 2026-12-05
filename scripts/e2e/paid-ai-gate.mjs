@@ -11,6 +11,7 @@
 // - Keys, prompts and replies are never logged.
 import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,isAbsolute,join} from 'node:path';
+import {anthropicMessageFromStream} from '../../server/ai-providers.mjs';
 export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_10_USD_3';
 export const MAX_CALLS=10;
 export const MAX_USD=3;
@@ -66,7 +67,9 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
   const charge=x=>{totals.usd+=x;v.usd+=x;};
   let response;const started=Date.now();
   try{response=await fetcher(input,options);}catch(e){totals.failed++;charge(worst);totals.unknownUsage++;log({n,vendor,model,status:null,error:String(e?.name||'Error'),prompt_tokens:null,completion_tokens:null,usd:null,charged_worst_usd:+worst.toFixed(4),ms:Date.now()-started});throw e;}
-  let data=null;try{data=await response.clone().json();}catch{}
+  // Claude replies are streamed (server/ai-providers.mjs): rebuild the one message from the event stream with the
+  // server's own parser, so a streamed answer's real usage is counted (not charged at worst case) and its text read.
+  let data=null;try{const raw=await response.clone().text();data=vendor==='anthropic'&&/text\/event-stream/i.test(response.headers.get('content-type')||'')?anthropicMessageFromStream(raw):JSON.parse(raw);}catch{}
   const usage=response.ok?usageOf(vendor,data):null;
   if(!response.ok)totals.failed++;
   let cost=null;
