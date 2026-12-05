@@ -245,9 +245,11 @@ try{
   // candidate, write the offer from the derived options (sections unchanged), run QA (Gemini reviews the report and the
   // proposal separately), then approve and release. Release then issues the proposal, so the $8,500 upgrade is buyable.
   const detail=await app('/api/funnel/admin/blueprints/detail?client='+active.client+'&revision=1',{token:owner});
-  // Paid TEST p2 (5 Dec 2026): the proposal review rightly called the TEST contact name 'Synthetic buyer' an unresolved
-  // placeholder. She writes the real client's sponsor here; the harness names a plausible synthetic one the same way.
-  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner:'Morgan Lee, the client operations sponsor'});
+  // Paid TEST p2 and d33335c p1 (5 Dec 2026): the review called 'Synthetic buyer' a placeholder, then an invented sponsor
+  // name a claim the intake never made. She names the client's own accountable owner; the harness takes that role from
+  // the intake's ownership answer ('The quality manager owns ...'), the contact name only when the intake names none.
+  const intakeOwner=/^The (.{3,60}?) owns /.exec(typeof answers.ownership==='string'?answers.ownership:'')?.[1];
+  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner:intakeOwner?'the '+intakeOwner:sql(`select name from public.spry_contacts where id='${active.contact}';`)});
   const edited=await app('/api/funnel/admin/blueprints/edit',{body:{client_id:active.client,revision:1,sections:detail.candidate.export_json.sections,proposal:ownerProposal,note:'Owner issues the implementation proposal with this Blueprint'},token:owner});
   const rev=Number(edited.revision?.revision??edited.revision);assert.ok(Number.isInteger(rev)&&rev===2,'owner proposal revision');
   // Every refusal condition of spry_reserve_assessment_provider for publication_review, read before the call, so a
