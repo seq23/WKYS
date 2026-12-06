@@ -18,8 +18,9 @@ for(const dir of dirs)for(const f of readdirSync(dir).filter(f=>/^blueprint-.*\.
  if(res.status!==200){console.error(`NAMED STOP EXPORT_FAILED ${f}: ${res.status}`);process.exit(2);}
  const pdf=Buffer.from(await res.arrayBuffer());writeFileSync(join(dir,`blueprint-${id}.pdf`),pdf,{mode:0o600});made++;
  // The buyer's own-AI handoff with its setup files, exactly as downloaded, for the reader who pastes it into their AI.
- const h=await exportResponse({report:readFileSync(join(dir,f),'utf8'),published_at:r.finishedAt||r.startedAt,proposal:''},answers,'llm-handoff',{preparedFor:r.company||''});
- if(h.status===200)writeFileSync(join(dir,`blueprint-${id}-handoff.txt`),await h.text(),{mode:0o600});else console.error(`handoff not written for ${f}: ${h.status}`);
+ // A report that no longer parses as structured (an older money block) has no handoff: said, never silent.
+ const h=await exportResponse({report:readFileSync(join(dir,f),'utf8'),published_at:r.finishedAt||r.startedAt,proposal:''},answers,'llm-handoff').catch(e=>({status:e.status||500}));
+ if(h.status===200)writeFileSync(join(dir,`blueprint-${id}-handoff.txt`),await h.text(),{mode:0o600});else console.error(`NO HANDOFF for ${f}: ${h.status}`);
  console.log(`blueprint-${id}.pdf: ${pdfPageCount(pdf)} pages`);
 }
 if(!made){console.error('NAMED STOP NO_BLUEPRINT: no blueprint-*.md in '+dirs.join(' '));process.exit(2);}
