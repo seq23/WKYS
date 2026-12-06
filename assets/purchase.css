@@ -1,4 +1,4 @@
-/* WKYS Assessment & Purchase Editorial System (v2) */
+/* WKYS Assessment & Purchase Editorial System (v3) */
 
 /* Hero */
 .assessment-hero .assessment-hero-in{max-width:1100px;margin:0 auto}
@@ -16,6 +16,46 @@
 .deliverable-card h3{font-size:21px;line-height:1.22;letter-spacing:-.025em;margin:4px 0 2px;color:#14251e}
 .deliverable-card p{font-size:15px;line-height:1.6;color:#2e3a33;margin:0}
 
+/* Section 1B: Inside the Blueprint 4-Card Visual Preview Strip */
+.preview-strip-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.preview-paper-card{background:#fff;border:1px solid #c6d1c4;border-top:4px solid #14251e;border-radius:4px;box-shadow:0 10px 26px #14251e0d;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.preview-paper-head{padding:16px 18px 13px;background:#fbfaf4;border-bottom:1px solid #dfe6da}
+.preview-paper-tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:#526e43;margin-bottom:5px}
+.preview-paper-head h3{font-size:17px;line-height:1.25;letter-spacing:-.02em;margin:0;color:#14251e}
+.preview-paper-body{padding:15px 18px 18px;display:flex;flex-direction:column;gap:10px;flex:1 1 auto;min-width:0}
+.preview-paper-label{margin:0;font-size:12px;font-weight:700;letter-spacing:.3px;color:#3d5044}
+.preview-kpi-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:10px;background:#f4f7ef;border:1px solid #dce4d6;border-radius:4px}
+.preview-kpi-row div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.preview-kpi-row span{font-size:10.5px;line-height:1.25;color:#4a5c51}
+.preview-kpi-row strong{font-size:13px;line-height:1.2;color:#14251e}
+.preview-snippet-box{padding:10px 12px;background:#f8faf5;border:1px solid #dde4d9;border-left:3px solid #526e43;border-radius:3px;display:flex;flex-direction:column;gap:6px}
+.preview-snippet-sharp{margin:0;font-size:12.5px;line-height:1.45;font-weight:600;color:#14251e}
+.preview-snippet-sharp code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:#e4f2cf;color:#14251e;padding:1px 5px;border-radius:3px}
+.preview-mini-table{width:100%;border-collapse:collapse;font-size:12px;line-height:1.35}
+.preview-mini-table th{text-align:left;font-weight:700;color:#14251e;padding:6px 5px;border-bottom:2px solid #cbd6c6;background:#f4f7ef}
+.preview-mini-table td{padding:6px 5px;border-bottom:1px solid #e4eae0;color:#2b3a31}
+.preview-mini-table tr:last-child td{border-bottom:0}
+.preview-blur{display:inline-block;filter:blur(3.6px);user-select:none;-webkit-user-select:none;opacity:.82}
+.preview-blur-line{margin:0;font-size:12.5px;line-height:1.5;color:#2c3b32;filter:blur(3.6px);user-select:none;-webkit-user-select:none;opacity:.82}
+.preview-strip-foot{margin-top:18px;padding:14px 18px;background:#f3f6ec;border:1px solid #d1dccb;border-radius:4px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.preview-strip-foot p{margin:0;font-size:14px;line-height:1.5;color:#314037}
+.preview-strip-link{font-weight:700;font-size:14.5px;color:#14251e;white-space:nowrap}
+
+/* Section 1C: Who This Is For (Before -> After) + Not For You Box */
+.fit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.fit-card{background:#fbfaf4;border:1px solid #ced7ca;border-top:3px solid #14251e;border-radius:4px;padding:24px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.fit-role{margin:0;font-family:Georgia,serif;font-size:22px;line-height:1.2;letter-spacing:-.02em;color:#14251e}
+.fit-row{display:flex;flex-direction:column;gap:5px;padding-top:12px;border-top:1px solid #dfe5da}
+.fit-label{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#5a6b60}
+.fit-row p{margin:0;font-size:14.5px;line-height:1.58;color:#2c3a32}
+.fit-after{padding:12px 14px;background:#edf4e4;border-top:0;border-left:3px solid #526e43;border-radius:0 4px 4px 0}
+.fit-after .fit-label{color:#2d4a26}
+.fit-after p{color:#14251e}
+.not-for-box{margin-top:22px;padding:22px 24px;background:#f6f5ef;border:1px solid #c9cfc4;border-left:4px solid #14251e;border-radius:4px}
+.not-for-box h3{margin:0 0 12px;font-size:20px;line-height:1.25;letter-spacing:-.02em;color:#14251e}
+.not-for-box ul{margin:0;padding-left:20px;display:grid;gap:9px}
+.not-for-box li{font-size:14.5px;line-height:1.58;color:#2b3830}
+
 /* Section 2: Illustrative Excerpt + Free vs Paid + How It Works */
 .assessment-compare{margin:0;padding:clamp(28px,5vw,56px);background:#e8efe0;border:1px solid #cdd8c6;border-radius:4px}
 .assessment-compare-grid{align-items:start;gap:clamp(24px,4vw,48px)}
@@ -29,16 +69,19 @@
 .compare-preview-link{margin:18px 0 0}
 .compare-preview-link a{display:inline-block;font-weight:700;color:#14251e}
 
-/* 3-Step How It Works Strip */
+/* 4-Step 60-Second Visual Walkthrough */
 .how-strip{margin-top:clamp(28px,4vw,44px);padding-top:clamp(24px,3.5vw,38px);border-top:1px solid #c6d3bf}
 .how-strip-head{max-width:860px;margin-bottom:24px}
 .how-strip-head h2{margin:8px 0 12px}
 .how-strip-head p{font-size:15px;line-height:1.65;color:#2a3830;margin:0}
 .how-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.how-steps li{background:#fbfaf4;border:1px solid #ccd6c8;padding:22px 20px;border-radius:4px;min-width:0}
-.how-step-num{display:inline-block;font-family:Georgia,serif;font-size:28px;line-height:1;color:#526e43;margin-bottom:10px}
-.how-steps h3{font-size:19px;line-height:1.25;margin:0 0 8px;color:#14251e}
-.how-steps p{font-size:14.5px;line-height:1.58;color:#34433a;margin:0}
+.how-steps.how-steps-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.how-steps li{background:#fbfaf4;border:1px solid #ccd6c8;border-top:3px solid #14251e;padding:20px 18px;border-radius:4px;min-width:0;display:flex;flex-direction:column}
+.how-step-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
+.how-step-num{display:inline-block;font-family:Georgia,serif;font-size:28px;line-height:1;color:#526e43;margin-bottom:0}
+.how-step-time{display:inline-flex;align-items:center;padding:3px 9px;background:#e4f2cf;color:#14251e;border:1px solid #b8d396;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.how-steps h3{font-size:18px;line-height:1.25;margin:0 0 8px;color:#14251e}
+.how-steps p{font-size:14px;line-height:1.58;color:#34433a;margin:0}
 
 /* Section 3: #buy Split Checkout */
 .buy-section{scroll-margin-top:24px}
@@ -66,6 +109,11 @@
 .purchase-refund-note{margin:0;padding:13px 15px;background:#f1f5ea;border-left:3px solid #526e43;border-radius:0 4px 4px 0;font-size:13.5px;line-height:1.55;color:#26352c}
 #direct-purchase label.purchase-check{display:flex;align-items:flex-start;gap:10px;font-weight:400;font-size:13.5px;line-height:1.5;color:#24332a;cursor:pointer}
 #direct-purchase label.purchase-check input[type=checkbox]{width:18px;height:18px;margin:2px 0 0;flex:0 0 auto;accent-color:#14251e}
+.purchase-guarantee-strip{list-style:none;margin:4px 0 0;padding:12px;background:#edf4e4;border:1px solid #b8cfa2;border-radius:6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.purchase-guarantee-strip li{position:relative;padding-left:18px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.purchase-guarantee-strip li::before{content:'✓';position:absolute;left:0;top:0;color:#2d5a27;font-weight:700;font-size:13px;line-height:1.35}
+.purchase-guarantee-strip strong{font-size:12.5px;line-height:1.3;color:#14251e}
+.purchase-guarantee-strip span{font-size:11.5px;line-height:1.35;color:#3d5044}
 .purchase-submit{width:100%;margin-top:4px}
 #direct-purchase button:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:none}
 .purchase-recover{margin:18px 0 0;padding-top:14px;border-top:1px solid #dde3d9;font-size:13.5px;color:#4a5a50}
@@ -162,6 +210,9 @@
 @media(max-width:900px){.intake-pillars{grid-template-columns:1fr}.intake-stage-grid{grid-template-columns:1fr}.intake-stage:last-child{grid-column:auto}}
 
 /* Responsive Breakpoints */
+@media(max-width:1100px){
+  .preview-strip-grid,.how-steps.how-steps-four{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:1020px){
   .deliverable-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .how-steps{grid-template-columns:1fr}
@@ -170,7 +221,7 @@
   .corporate-band{grid-template-columns:1fr;align-items:start}
 }
 @media(max-width:760px){
-  .deliverable-grid,.alex-modes{grid-template-columns:1fr}
+  .deliverable-grid,.preview-strip-grid,.fit-grid,.how-steps.how-steps-four,.purchase-guarantee-strip,.alex-modes{grid-template-columns:1fr}
   .alex-input-row{flex-direction:column}
   .alex-input-row button,.corporate-band-action .button{width:100%;text-align:center}
   .assessment-compare{padding:24px 18px}
