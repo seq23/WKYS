@@ -34,6 +34,8 @@ export function structureFixtureV3(answers=answersFixture,{n=1,listed=n}={}){
  for(const r of sections['AI workforce blueprint'])r.ai_work=pad('Drafts the invoice summary for the studio owner from the completed project rows, and the owner checks each total before sending.',80);
  const people=[...new Set(Object.values(sections).flatMap(rows=>rows.flatMap(r=>[r.owner,r.supervisor].filter(x=>typeof x==='string'))))];
  sections['Executive summary'][0].team_roles=people.join('; ');
+ // Money fix (6 Dec 2026): v3 cost fields take the one shape; the fixture plan buys nothing new.
+ for(const r of sections['Cost assumptions']){r.setup_cost='None: uses tools the studio already pays for';r.recurring_cost='None: no new subscription is needed';}
  return {version:3,sections};
 }
 // The split writer's calls answered from one whole v3 document (server/blueprint-writer.mjs): the shared call gets the

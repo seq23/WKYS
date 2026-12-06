@@ -4,7 +4,7 @@ import {HttpError} from './funnel.mjs';
 import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP,V3_ONLY,UNPLANNED,UNPLANNED_LEAD} from './assessment-structure.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
-import {attachFinancialModel,renderFinancialModel,withPlanHours,planHoursFromReport,planHoursFromSections} from './assessment-financial.mjs';
+import {attachFinancialModel,renderFinancialModel,withPlanFromSections,withPlanFromReport} from './assessment-financial.mjs';
 import {consistencyIssues,allowedFigures} from './blueprint-consistency.mjs';
 import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
 export const QA_VERSION='assessment-qa-v9';
@@ -90,7 +90,7 @@ export const prerequisites=v=>/^\s*none\b/i.test(v||'')?[]:(String(v||'').match(
 // the sections named, each with its own reason.
 function crossSectionChecks(checked,answers,evidence,status){
  const eligible=/^\d+(?:\.\d+)?$/.test(String(answers.finance_eligible_hours_week??'').trim())?Number(answers.finance_eligible_hours_week):NaN;
- const block=renderFinancialModel(withPlanHours(answers,planHoursFromSections(checked.sections)));
+ const block=renderFinancialModel(withPlanFromSections(answers,checked.sections));
  const issues=consistencyIssues(checked.sections,{...allowedFigures(answers,evidence,block),eligibleHours:eligible});
  if(!issues.length)return;
  const sections=[...new Set(issues.map(x=>x.section))];
@@ -179,7 +179,7 @@ export function publicationDetails(report,answers,evidence=[]){
  const expect=(v,loc)=>{if(lines[pos++]!==v)reject('REPORT_FORMAT',loc);};
  for(const [index,s] of schema.entries()){
   if(s.optional&&lines[pos]!==s.heading)continue; // Suggested next workflows (fewer than three listed) and the unplanned list (more than WORKFLOW_MAX)
-  if(!s.min){const block=renderFinancialModel(withPlanHours(answers,planHoursFromReport(fixed))).split('\n');for(const line of block)expect(line,s.heading);}
+  if(!s.min){const block=renderFinancialModel(withPlanFromReport(answers,fixed)).split('\n');for(const line of block)expect(line,s.heading);}
   else {expect(s.heading,s.heading);if(s.heading===UNPLANNED)expect(UNPLANNED_LEAD,s.heading);const rows=[];while(lines[pos]===`${rows.length+1}. ${s.heading} record`){
    if(rows.length>=ROW_LIMIT)reject('ROW_COUNT',s.heading);pos++;const r={};
    for(const key of s.fields){if((key==='workflow_id'&&s.heading===ROADMAP||V3_ONLY[s.heading]?.includes(key))&&!String(lines[pos]).startsWith(key.replaceAll('_',' ')+': '))continue;const prefix=key.replaceAll('_',' ')+': ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / ${key}`);r[key]=line.slice(prefix.length);}

@@ -6,6 +6,7 @@ import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
 import {priceListEntry,priceListEvidence,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
+import {parseCostField} from './assessment-financial.mjs';
 export const limits=Object.freeze({vendors:3,rows:10,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
 const aliases={'ChatGPT Business':/\bchatgpt\b/i,'Claude Team':/\bclaude\b/i,'OpenAI':/\bopenai\b/i,'Anthropic':/\banthropic\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'HubSpot':/\bhubspot\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i};
 const intents=[
@@ -210,7 +211,17 @@ export function validateEvidenceIndex(evidence){
  }
 }
 function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].find(x=>x.workflow_id===row.workflow_id),alt=doc.sections['Technology alternatives'].find(x=>x.workflow_id===row.workflow_id),arch=doc.sections.Architecture.find(x=>x.workflow_id===row.workflow_id);const text=[inv?.tools,alt?.option,alt?.alternative,arch?.components].filter(Boolean).join(' ');return e.provenance?nameMatches(e.product,text):aliases[e.product]?.test(text)===true;}
-export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
+// Money fix (6 Dec 2026): a "USD <amount>[ a month]: <what>, source E<n>" cost is admitted only when the cited evidence
+// carries a price line of the same basis whose USD amount times a whole seat count (1 to 1000) is that amount, so a
+// per-seat price can be written as the monthly total for the seats the plan needs and no amount is invented.
+const lineUsd=l=>{const m=/\bUSD\s*(\d+(?:\.\d{1,2})?)\b|\b(\d+(?:\.\d{1,2})?)\s*USD\b/i.exec(l);return m?Math.round(Number(m[1]??m[2])*100):null;};
+export function costCitation(doc,row,key,evidence,{strictBasis=true}={}){
+ const c=parseCostField(row[key]);if(!c||c.kind!=='usd')return null;const e=evidence.find(x=>x.id===c.source);if(!e||!vendorMatches(doc,row,e))return null;
+ const fragment=(e.price_lines||[]).find(l=>{const unit=lineUsd(l);return unit>0&&c.cents%unit===0&&c.cents/unit<=1000&&(!strictBasis||priceBasis(l)===(key==='setup_cost'?'setup':'recurring'))&&(key==='setup_cost'||/month/i.test(l));});
+ return fragment?{e,fragment}:null;
+}
+export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;
+ const c=parseCostField(v);if(c){if(c.kind==='usd')need(costCitation(doc,r,key,evidence,{strictBasis}),502,'Unsupported assessment cost evidence or vendor mismatch: '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+c.source+' times the seat count, for a vendor the plan uses.');continue;}const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
 export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E[1-3]): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&(e.provenance?nameMatches(e.product,[row.option,row.alternative].join(' ')):aliases[e.product]?.test([row.option,row.alternative].join(' '))===true));}
 // A derived claim index maps each exact cited field to its source. No model can
 // invent additional metadata, and the source fragment must be the admitted one.
@@ -219,7 +230,8 @@ export function evidenceClaimMap(doc,evidence,{strictBasis=true}={}){
  validateResearchCosts(doc,evidence,{strictBasis});
  const claims=[];
  for(const heading of ['Cost assumptions','Technology alternatives'])for(const row of doc.sections[heading])for(const field of heading==='Cost assumptions'?['setup_cost','recurring_cost']:['verification']){
-  const match=/^(E[1-3]): (.+)$/.exec(row[field]);if(!match)continue;
+  const cited=heading==='Cost assumptions'?costCitation(doc,row,field,evidence,{strictBasis}):null;
+  const match=cited?[null,cited.e.id,cited.fragment]:/^(E[1-3]): (.+)$/.exec(row[field]);if(!match)continue;
   const e=evidence.find(x=>x.id===match[1]);
   need(e&&typeof e.source_url==='string'&&evidenceIdentity(e)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid claim source identity.');
   if(heading==='Technology alternatives')need(validatedCapability(doc,heading,row,field,evidence),502,'Unsupported capability evidence.');

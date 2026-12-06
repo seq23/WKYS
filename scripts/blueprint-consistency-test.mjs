@@ -4,7 +4,7 @@ import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fix
 import {parseStructure} from '../server/assessment-structure.mjs';
 import {consistencyIssues,allowedFigures,dollarAmounts} from '../server/blueprint-consistency.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
-import {renderFinancialModel,withPlanHours,planHoursFromSections} from '../server/assessment-financial.mjs';
+import {renderFinancialModel,withPlanHours,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 
 const answers={...multiAnswersFixture,finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'10000',finance_recurring_usd:'500'};
@@ -38,7 +38,10 @@ assert.ok(allowedFigures({finance_setup_usd:'2000'}).dollars.has(200000),'a bare
 {const d=fresh();d.sections['Executive summary'][0].team_roles='Owner; owner';assert.throws(()=>parseStructure(JSON.stringify(d),answers),/team_roles must list/);}
 
 // Money: Financial scenarios is built from the plan's own hours (4 workflows x 2 = 8 a week), never the 40 entered.
-{const d=fresh();const planned=withPlanHours(answers,planHoursFromSections(d.sections));assert.equal(planned.plan_hours_week,'8.00');
+// Expectation changed 6 Dec 2026 (money fix): the cost is the plan's own Cost assumptions, not the 10,000 / 500 budget, so
+// the losing case is built from a plan that prices 10,000 one-time and 500 a month (2 seats at 250, source E1).
+{const d=fresh();d.sections['Cost assumptions'][0].setup_cost='USD 10,000: build and training package, source E1';d.sections['Cost assumptions'][0].recurring_cost='USD 500 a month: 2 seats at USD 250 each, source E1';
+ const planned=withPlanFromSections(answers,d.sections);assert.equal(planned.plan_hours_week,'8.00');assert.equal(planned.plan_setup_usd,'10000.00');assert.equal(planned.plan_recurring_usd,'500.00');
  const base=calculateFinancialModel(planned).scenarios.find(s=>s.name==='base');assert.equal(base.annual_freed_hours_hundredths,8*52*50,'base hours = 8 a week x 52 x 50%');
  assert.equal(base.annual_capacity_value_cents,8*52*50*50,'base value = plan hours x your hourly value');
  const block=renderFinancialModel(planned);assert.match(block,/Hours the planned workflows free, used below: 8 hours\/week\./);
