@@ -71,6 +71,13 @@ try{
   const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
   const repair=JSON.stringify(h.sent[2].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.match(repair,/REPAIR MODE/);
   assert.match(r.structured.sections['Executive summary'][0].outcome,/^MODEL-TEXT-MARKER /,'a section that passed is kept, not regenerated');assert.equal(JSON.parse(r.review).repairs,1);}
+ // R1b3 writer quality v2 (6 Dec 2026): a cross-section conflict found in code reaches the one repair as its own finding
+ // (the exact field and figure), not a generic "admission refused" line, so the writer knows what to change.
+ {const bad=structureFixture(answersFixture);bad.sections['Build specifications'][0].steps+=' Review again on day 120.';
+  const only=JSON.stringify({version:1,sections:{'Build specifications':structureFixture(answersFixture).sections['Build specifications']}});
+  const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
+  const repair=JSON.stringify(h.sent[2].body);assert.match(repair,/day 120 is outside the 90-day plan \(steps\)/,'the repair is told the exact conflict');
+  assert.doesNotMatch(repair,/Admission refused it for/,'not the generic refusal line');assert.equal(JSON.parse(r.review).repairs,1);}
  // R1b2 paid TEST batches on 401c50e and 76d8e89: one refused Cost assumptions field sent the whole document back, and the
  // regenerated roadmap came back with 1 of its 3 rows. Now the roadmap is never resent: it keeps its three rows.
  {const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].unknowns_or_assumptions='The supplied evidence E7 had no price lines.';

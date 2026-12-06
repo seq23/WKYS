@@ -8,7 +8,6 @@
 import {ROADMAP,teamRoles,planHours} from './assessment-structure.mjs';
 
 const OWNER_FIELDS=Object.freeze([['Prioritized opportunities','owner'],[ROADMAP,'owner'],['Build specifications','owner'],['Learning curriculum','owner'],['Ownership transfer','owner'],['Acceptance and rollback','owner'],['AI workforce blueprint','supervisor']]);
-const SAME_OWNER=Object.freeze(['Build specifications','Acceptance and rollback']);
 const WORDS=Object.freeze({one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,twenty:20});
 const SKIP=new Set(['workflow_id','fact_key','fact_quote','window','rank']);
 const textOf=r=>Object.entries(r).filter(([k,v])=>!SKIP.has(k)&&typeof v==='string');
@@ -31,8 +30,7 @@ export function consistencyIssues(sections,{dollars=new Set(),hours=new Set(),el
  const issues=[],add=(section,issue)=>{if(!issues.some(x=>x.section===section&&x.issue===issue))issues.push({section,issue});};
  const roles=new Set(teamRoles(sections['Executive summary']?.[0]?.team_roles).map(key));
  for(const [heading,field] of OWNER_FIELDS)for(const r of sections[heading]||[])if(!roles.has(key(String(r[field]??''))))add(heading,`${r.workflow_id?r.workflow_id+' ':''}${field} must be exactly one name from Executive summary team_roles`);
- const owner=Object.fromEntries((sections['Prioritized opportunities']||[]).map(r=>[r.workflow_id,key(String(r.owner??''))]));
- for(const heading of SAME_OWNER)for(const r of sections[heading]||[])if(owner[r.workflow_id]!==undefined&&key(String(r.owner??''))!==owner[r.workflow_id])add(heading,`${r.workflow_id} owner differs from its Prioritized opportunities owner`);
+ // A workflow's Build and Acceptance owners must be its Prioritized owner: refused earlier by validateAssessmentQuality.
  const planned=Object.fromEntries((sections['Prioritized opportunities']||[]).map(r=>[r.workflow_id,planHours(r.hours_week)]));
  const total=Object.values(planned).reduce((a,b)=>a+(Number.isFinite(b)?b:0),0);
  if(Number.isFinite(eligibleHours)&&total>eligibleHours+1e-9)add('Prioritized opportunities',`hours_week adds up to ${total} hours a week, more than the ${eligibleHours} eligible hours a week entered`);
