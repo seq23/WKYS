@@ -16,10 +16,10 @@ const original=globalThis.fetch;let requests=0,reservations=0;const env={SPRY_AI
 const call=async(path,method,body)=>{assert.match(path,/spry_reserve_ai$/);assert.equal(body.p_output,6000);reservations++;return true;};
 const queue=values=>{requests=0;reservations=0;let next=0;globalThis.fetch=async(u,o)=>{requests++;const w=writerReply(doc3,JSON.parse(o.body).messages);if(w!==undefined)return Response.json({choices:[{message:{content:w}}]});assert(next<values.length);return Response.json({choices:[{message:{content:JSON.stringify(values[next++])}}]});};};
 try{
- queue([fail,replacement3,pass]);const result=await advancedDraft(env,{answers:answersFixture},[],call);assert.equal(requests,5);assert.equal(reservations,5);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
- queue([fail,replacement3,fail]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/unresolved after bounded repair/);assert.equal(requests,5);
+ queue([fail,replacement3,pass]);const result=await advancedDraft(env,{answers:answersFixture},[],call);assert.equal(requests,6);assert.equal(reservations,6);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
+ queue([fail,replacement3,fail]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/unresolved after bounded repair/);assert.equal(requests,6);
  queue([pass]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],async()=>false),/budget unavailable/);assert.equal(requests,0);
- queue([{...pass,findings:fail.findings}]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/Inconsistent/);assert.equal(requests,3);
+ queue([{...pass,findings:fail.findings}]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/Inconsistent/);assert.equal(requests,4);
 }finally{globalThis.fetch=original;}
 console.log('A5 review tests passed: strict verdict, targeted repair, unauthorized change rejection, deterministic recheck, unresolved escalation, four-call cap and budget reservation. Mocked model only.');
 // Durable review receipt boundary: no verdict is accepted without a recorded
@@ -103,3 +103,17 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  let calls=0;const back={version:1,sections:Object.fromEntries(five.map(h=>[h,doc.sections[h]]))};
  const fixed=await repairSections(async()=>{calls++;return JSON.stringify(back);},doc,review,answersFixture);
  assert.equal(calls,1);assert.deepEqual(Object.keys(fixed.sections).sort(),Object.keys(doc.sections).sort());}
+// Paid TEST run on 12b7acb (multi-venture, $2.59 lost): the repair reply was valid JSON inside one ```json fence. That
+// real reply now parses at the repair site; text outside the fence, or two fences, is still refused at both sites.
+{const {readFileSync}=await import('node:fs');const {unfence}=await import('../server/assessment-review.mjs');
+ const real=readFileSync(new URL('./fixtures/repair-reply-fenced.txt',import.meta.url),'utf8');assert.ok(real.startsWith('```json\n'));
+ const v=JSON.parse(unfence(real));assert.equal(v.version,1);assert.deepEqual(unfence('{"a":1}'),'{"a":1}');
+ for(const bad of ['Here is the JSON:\n'+real,real+'\nDone.','```json\n{}\n```\n```json\n{}\n```'])assert.throws(()=>JSON.parse(unfence(bad)),'refused: '+bad.slice(0,30));
+ const doc=structureFixtureV3(answersFixture),targets=Object.keys(v.sections);
+ const review={version:1,verdict:'fail',findings:targets.map(h=>({section:h,issue:'Fix this section from the intake.'}))};
+ const back='```json\n'+JSON.stringify({version:1,sections:Object.fromEntries(targets.map(h=>[h,doc.sections[h]]))})+'\n```';
+ const fixed=await repairSections(async()=>back,doc,review,answersFixture);assert.deepEqual(Object.keys(fixed.sections).sort(),Object.keys(doc.sections).sort(),'a fenced repair reply is accepted');
+ await assert.rejects(()=>repairSections(async()=>'Sure.\n'+back,doc,review,answersFixture),/invalid JSON/,'text before the fence is refused');
+ assert.equal(parseReview('```json\n{"version":1,"verdict":"pass","findings":[]}\n```').verdict,'pass','a fenced review reply is accepted');
+ assert.throws(()=>parseReview('Verdict:\n```json\n{"version":1,"verdict":"pass","findings":[]}\n```'),/invalid JSON/);}
+console.log('Fenced model replies: exactly one fence accepted at the review and repair parse sites, anything else refused.');

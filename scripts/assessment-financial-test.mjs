@@ -83,7 +83,7 @@ try{
     if(written){assert.match(request.messages[0].content,/Do not calculate/i);const input=JSON.parse(request.messages[1].content);assert(!Object.hasOwn(input.answers,setup));return Response.json({choices:[{message:{content:written}}]});}
     const reviewInput=JSON.parse(request.messages[1].content);assert.equal(reviewInput.report,generatedFull);return Response.json({choices:[{message:{content:'{"version":1,"verdict":"pass","findings":[]}'}}]});
   };
-  const generated=await advancedDraft(env,{answers:{...answersFixture,...assumptions}});assert.equal(generated.report,generatedFull);assert.equal(count,3);
+  const generated=await advancedDraft(env,{answers:{...answersFixture,...assumptions}});assert.equal(generated.report,generatedFull);assert.equal(count,4); // shared, part, finishing (elevation 6 Dec 2026), review
   globalThis.fetch=async()=>Response.json({choices:[{message:{content:draft.replace(FINANCIAL_PLACEHOLDER,'Unsupported returns')}}]});
   await assert.rejects(advancedDraft(env,{answers:assumptions}),/Invalid JSON/);
   let reviewVerdict='pass',founder=false,membership=true,record={client_id:client,answers:{},status:'intake',revision:0},published=null,patches=0;

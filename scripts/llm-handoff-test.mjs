@@ -20,7 +20,7 @@ const answers={...multiAnswersFixture,automation_scope:'business',buyer_family:'
  approval_boundary:'Every invoice, refund and client email needs the owner\'s yes',
  budget:'Up to USD 3,000 setup and USD 150 a month',customer_notes:'We care most about getting invoices out on Fridays'};
 const doc=structureFixtureV3(answers,{n:4});
-validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:3}),answers,[]);
+validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,[]); // the writer now returns version 4 (elevation, 6 Dec 2026)
 const report=attachFinancialModel(renderStructure(doc),answers,{draft:true}),digest=await hash(report);
 const pub={report,report_sha256:digest,published_at:'2026-12-06T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:calculateFinancialModel(answers),financial_inputs:financialInputSnapshot(answers),evidence:[]}};
 const data=await publicationExport(pub,answers);
@@ -30,18 +30,19 @@ const txt=await res.text();
 const block=name=>{const m=new RegExp(`Where it goes: ([^\\n]+)\\n===== BEGIN ${name.replace(/[.()/]/g,'\\$&')} =====\\n([\\s\\S]*?)\\n===== END `).exec(txt);assert.ok(m,'setup file missing: '+name);return {where:m[1],text:m[2]};};
 
 // H1 their setup is built in, in their own words; nothing the intake answers prints as "Not specified".
-for(const k of ['business_scope','data','security','approval_boundary','budget','customer_notes','tools','team','goals'])assert.ok(txt.includes(answers[k]),'intake answer missing from the handoff: '+k);
+for(const k of ['business_scope','data','security','approval_boundary','customer_notes','tools','team','goals'])assert.ok(txt.includes(answers[k]),'intake answer missing from the handoff: '+k);
 assert.ok(txt.includes('Organization: Brightline Studio'));
 assert.ok(!/Not specified/.test(txt),'handoff prints Not specified');
 assert.ok(txt.includes('Roles in this plan (use these names exactly): '),'roles line');
-// H2 how to work with this team: start, order, ask-first list, sign-off owners, done = acceptance test.
+// H2 how to work with this team (a 14-person studio reads "team"): start, order, ask-first list, sign-off owners, done = acceptance test.
 const ids=doc.sections['Workflow inventory'].map(w=>w.workflow_id),start=doc.sections['30/60/90 roadmap'][0].workflow_id;
 assert.ok(txt.includes(`Start here: ${start} — `),'start line');
 assert.match(txt,/^Order: W\d[^\n]+→/m);for(const id of ids)assert.ok(new RegExp(`^Order: .*${id} `,'m').test(txt),'order lists '+id);
-{const how=txt.split('HOW TO WORK WITH THIS TEAM')[1].split('APPROVED WORKFLOW CONTEXT')[0];for(const a of ['live data','sending, posting or publishing','spending money','deleting or overwriting','changing accounts, permissions'])assert.match(how,new RegExp('^Ask the workflow\'s owner \\(see Who signs off\\) first, every time, before: .*'+a,'m'),'ask-first: '+a);}
+const rulesOf=t=>t.split('. YOUR RULES (part A, always on)\n')[1].split('\n\n')[0];
+{const r=rulesOf(txt);for(const a of ['live data','sending, posting or publishing','spending money','deleting or overwriting','changing accounts, permissions'])assert.match(r,new RegExp('^\\d+\\. Ask you[^\\n]* first, every time, before: .*'+a,'m'),'ask-first: '+a);}
 assert.ok(txt.includes(`"${answers.approval_boundary}"`),'their own approval words quoted');
 assert.match(txt,/^Who signs off: W1 [^;\n]+;/m);
-assert.match(txt,/Done means: the workflow's acceptance test, run as written[^\n]+gives its expected result, and its owner signs it off/);assert.match(txt,/Data in this assistant: made-up data only/);assert.match(txt,/The one thing to request at the start: the column headings/);
+assert.match(txt,/Done means: the workflow's acceptance test, run as written[^\n]+gives its expected result, and its owner signs it off/);assert.match(rulesOf(txt),/^\d+\. Made-up examples only until you say real records may come in/m);
 assert.match(txt,/ASSUMPTION/);
 // H3 every planned workflow carries its acceptance test and its ready prompts.
 for(const id of ids){const w=txt.split('WORKFLOW '+id+' — ')[1];assert.ok(w,'workflow '+id);const own=w.split('\nWORKFLOW ')[0];assert.match(own,/\nAcceptance test: \S/);}
@@ -62,10 +63,149 @@ const base=renderLLMHandoff(data,answers,{preparedFor:'Brightline Studio'});
 assert.ok(!base.includes('===== BEGIN'));assert.match(base,/READY-MADE SETUP FILES\n\nThe downloadable handoff/);
 const json=JSON.parse(await (await exportResponse(pub,answers,'json')).text());assert.ok(json.llm_handoff.includes(answers.approval_boundary),'json handoff carries their setup');
 // H7 the same words typed into two questions print once.
-{const t=renderLLMHandoff(data,{...answers,security:answers.approval_boundary},{});assert.equal(t.split(answers.approval_boundary).length-1,2,'repeated answer printed more than once in setup and the quote');}
+// The intake's rules print once, in YOUR RULES, never again in YOUR SETUP (owner's 12, one source of truth).
+{const t=renderLLMHandoff(data,{...answers,security:answers.approval_boundary},{});assert.equal(rulesOf(t).split(answers.approval_boundary).length-1,1,'repeated answer printed twice in YOUR RULES');
+ const setup=t.split('\nYOUR SETUP — BUSINESS FACTS\n')[1].split('\nHOW YOUR AI WORKS')[0];for(const k of ['security','approval_boundary','constraints'])assert.ok(!setup.includes(answers[k]),'rule kept a second copy in setup: '+k);}
 // H8 the decision packet's PDFs are for leadership: no handoff (it quotes private intake answers); the main PDF keeps it.
 {const zip=readStoredZip(Buffer.from(await (await exportResponse(pub,answers,'decision-zip')).arrayBuffer()));let pdfs=0;
  for(const [n,b] of zip)if(n.endsWith('.pdf')){pdfs++;assert.ok(!pdfPages(b).flat().join(' ').includes('Implementation Handoff'),n+' carries the AI handoff');}
  assert.ok(pdfs>=3,'decision PDFs read');
- const main=pdfPages(Buffer.from(await (await exportResponse(pub,answers,'pdf')).arrayBuffer())).flat().join(' ');assert.ok(main.includes('Implementation Handoff'),'main PDF keeps the handoff');}
+ const main=pdfPages(Buffer.from(await (await exportResponse(pub,answers,'pdf')).arrayBuffer())).flat().join(' ');assert.ok(main.includes('Your AI handoff file')&&!main.includes('Implementation Handoff'),'main PDF points to the handoff file, never reprints it (buyer read 6 Dec 2026)');}
+// H9-H16: the buyer's own AI (solo bookkeeper paste test, 6 Dec 2026). Rendered straight from a structured record so the
+// new Blueprint records (Finished work, What we would skip, the added fields) are covered before the writer emits them.
+import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
+const soloAnswers={...profileAnswers(profileById('buyer-solo')),plan_hours_week:'1'};
+const mk=(ans,extra={},{n=1}={})=>{const d=structureFixtureV3(ans,{n});return {format:'structured',report_sha256:'a'.repeat(64),published_at:'2026-12-06T13:00:00Z',sections:{...d.sections,...extra},financial_model:calculateFinancialModel(ans)};};
+const solo=renderLLMHandoff(mk(soloAnswers),soloAnswers,{setupFiles:true});
+const head=t=>t.split('\nREADY-MADE SETUP FILES (OPTIONAL)\n')[0];
+// H9 one-person buyers read "the owner", never "team" (buyer_family solo, or a team answer saying they work alone).
+assert.ok(solo.includes('\nHOW TO WORK WITH THE OWNER\n'),'solo header');
+assert.ok(!/\bteam\b/i.test(solo),'solo handoff says team: '+(/.{40}\bteam\b.{40}/i.exec(solo)||[''])[0]);
+assert.match(rulesOf(solo),/^\d+\. Needs a yes first, in your words: "/m);assert.match(solo,/^## Who I am$/m);assert.match(solo,/^- In my words: "/m);
+{const typed={...soloAnswers,team:'Each client\'s owner answers my questions'};assert.ok(renderLLMHandoff(mk(typed),typed,{}).includes('\nHOW TO WORK WITH THE OWNER\n'),'buyer_family solo reads as one person');}
+{const alone={...answers,buyer_family:'owner',team:'Just me, with a part-time contractor for design'};assert.ok(renderLLMHandoff(data,alone,{}).includes('\nHOW TO WORK WITH THE OWNER\n'),'team answer "Just me" reads as one person');
+ assert.ok(txt.includes('\nHOW TO WORK WITH THIS TEAM\n'),'14-person studio keeps team wording');}
+// H10 nothing is called approved that the buyer never approved.
+{const scrub=x=>JSON.parse(JSON.stringify(x).replace(/approved/gi,'cleared'));// the buyer's and the plan's own words may say approved; our wording never does
+ for(const [d,an] of [[mk(soloAnswers),soloAnswers],[data,answers]]){const t=renderLLMHandoff(scrub(d),scrub(an),{setupFiles:true,preparedFor:'Brightline Studio'});assert.ok(!/approved/i.test(t),'"approved" in the handoff: '+(/.{40}approved.{40}/i.exec(t)||[''])[0]);}}
+assert.ok(solo.includes('\nWORKFLOW CONTEXT\n')&&solo.includes('\nIMPLEMENTATION ROADMAP\n')&&solo.includes('A private companion to your Blueprint'));
+// H11 the default rules fit a chat-only buyer; coding-agent rules sit in one optional part.
+{const how=solo.split('\nHOW TO WORK WITH THE OWNER\n')[1].split('\nWORKFLOW CONTEXT\n')[0],[chat,coding]=how.split('IF YOU USE A CODING AGENT (optional; skip this if you work in a chat): ');
+ assert.ok(coding&&/AGENTS\.md/.test(coding)&&/test version/.test(coding),'optional coding-agent part');
+ assert.ok(!/AGENTS\.md|Cursor|Codex|Claude Code|test version|deploy|dry-run|dry run/i.test(chat),'coding-agent rule in the default rules: '+(/.{30}(AGENTS\.md|Cursor|Codex|Claude Code|test version|deploy|dry-run|dry run).{30}/i.exec(chat)||[''])[0]);
+ assert.match(chat,/Draft its first piece here in this chat/);assert.match(chat,/one made-up or redacted example/);assert.match(chat,/read through/);
+ const use=solo.split('\nHOW TO USE THIS FILE\n\n')[1].split('\n')[0];assert.match(use,/Then say "Start with W1\." It opens with a short interview \(HOW YOUR AI WORKS WITH YOU\), then starts\. Only if you use a coding agent \(Claude Code, Codex, Cursor\): /,'coding agents come after the chat setup, as optional');
+ assert.ok(!/Code|Codex|Cursor/.test(use.split('Only if you use a coding agent')[0]),'chat setup names a coding agent');
+ for(const blk of solo.split('\n\n').filter(b=>b.startsWith('WORKFLOW W')))assert.ok(!/deployment|test-only/.test(blk),'coding words in a workflow checkpoint');}
+// H12 the inputs line never asks for what a prompt forbids: chat input is only each prompt's Input limit, from the same record.
+for(const t of [solo,txt])for(const blk of t.split('\n\n').filter(b=>b.startsWith('WORKFLOW W'))){if(!/\nReady prompt 1 \(/.test(blk))continue;
+ assert.match(blk,/\nInputs \(what the owner works from; only what a ready prompt's Input limit allows goes into this chat\): /,'inputs line without the Input-limit rule');}
+assert.match(rulesOf(solo),/^\d+\. Made-up examples only[^\n]*only what each ready prompt's Input limit allows/m);
+assert.ok(!/The one thing to request at the start/.test(solo),'old scattered request line');
+// H13 windows read as ranges and hours agree in number.
+assert.match(solo,/First step \(days 1-30\): /);assert.match(solo,/^DAYS 31-60 — W1 /m);assert.match(solo,/^DAYS 61-90 — W1 /m);assert.ok(!/days 30\)|^30 DAYS/m.test(solo));
+assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 hours\b/.test(solo),'1 hours');
+// H14 YOUR SETUP carries the intake numbers the Blueprint used, and the budget as a ceiling.
+{const setup=solo.split('\nYOUR SETUP — BUSINESS FACTS\n')[1].split('\nHOW YOUR AI WORKS')[0];
+ for(const l of ['Hours a week in scope (your intake): 50 hours/week','Hours a week AI could help with (your intake): 2 hours/week','Value of one freed hour (your intake): USD 85'])assert.ok(setup.includes(l),'setup missing: '+l);
+ // H14b the budget is one number in YOUR RULES and nowhere else (owner's 18, 6 Dec 2026).
+ assert.match(rulesOf(solo),/^\d+\. AI budget: USD 80 a month \(one-time setup at most USD 1,200\)\. This line is the only place the limit lives/m);
+ assert.ok(!/Spending ceiling|^Budget:/m.test(solo)&&head(solo).split('USD 80 a month').length===3,'budget printed outside its one rule (and the interview check)');}
+// H15 the Before-W1 list is merged into the opening interview: never a second round of questions in W1's block.
+{const w1=solo.split('\nWORKFLOW W1 — ')[1].split('\n\n')[0];assert.ok(!/Before W1|^\d+\. May real records/m.test(w1),'old Before list still in W1');
+ assert.ok(!/"Before W1"/.test(solo),'old Before W1 pointer');
+ assert.match(solo,/^Start here: W1 — [^\n]*Your first reply is the OPENING INTERVIEW in HOW YOUR AI WORKS WITH YOU above; then start W1\./m);}
+// H16 the elevated records: finished work verbatim, skip list, data rules, baseline and stop rule, evals, per-venture switches.
+{const fw={workflow_id:'W1',deliverable_kind:'email',deliverable:'Subject: [Client name] month-end: 3 items\n\nHi [first name],\n\nCould you tell me what these were for?\n1. 4 Nov, Staples, $82.10\n\nThanks,\nDana\nHarbor Lane Bookkeeping',prompt:'Draft my month-end email for one client from these cleaned rows.',example_input:'04/11 Staples 82.10 memo blank',expected_output:'Subject: [Client name] month-end: 1 item ... numbered line for Staples.'};
+ const skip=[{item:'Auto-categorising in QuickBooks',why:'You review every category',revisit_when:'Never without your review'},{item:'Zapier email sends',why:'Every email needs your read-through',revisit_when:'After two clean month-ends'}];
+ const doc=mk(soloAnswers,{'Finished work':[fw],'What we would skip':skip,'For your situation':[{kind:'tonight',title:'Tonight',body:'Open ChatGPT and paste the prompt.'}]});
+ doc.sections['Security and permissions']=doc.sections['Security and permissions'].map(r=>({...r,tool_data_rules:'ChatGPT Plus: cleaned rows only; training off under Data controls (checked 6 Dec 2026)',human_review:'You read every draft before Gmail'}));
+ doc.sections['Acceptance and rollback']=doc.sections['Acceptance and rollback'].map(r=>({...r,baseline_this_week:'Count minutes per client email',check_at_30_days:'Minutes per client under 10',stop_rule:'If drafts need more than 5 minutes of fixes by day 30, drop the prompt and keep the templates'}));
+ doc.sections['Workflow inventory']=doc.sections['Workflow inventory'].map(w=>({...w,inputs:w.inputs+' Includes E3 and earlier notes (E1, E2).'}));
+ const t=renderLLMHandoff(doc,soloAnswers,{setupFiles:true}),w1=t.split('\nWORKFLOW W1 — ')[1].split('\n\nWORKFLOW W')[0].split('\n\nIMPLEMENTATION ROADMAP')[0];
+ assert.ok(w1.includes(fw.deliverable)&&w1.includes(fw.prompt)&&w1.includes(fw.example_input)&&w1.includes(fw.expected_output),'finished work not verbatim in W1');
+ assert.ok(!/^Q5\. /m.test(t)&&/^Q4\. /m.test(t),'finished work written, yet the interview still asks for a past example');
+ for(const l of ['What may go into each tool: ChatGPT Plus','Human review point: You read','Baseline to count this week: Count','Number to check at 30 days: Minutes','Stop rule: If drafts'])assert.ok(w1.includes(l),'W1 missing: '+l);
+ assert.match(t,/\nWHAT NOT TO DO YET\n\n- Auto-categorising in QuickBooks\. Why: You review every category\. Revisit when: Never without your review\n- Zapier/);
+ assert.match(rulesOf(t),/^\d+\. Never start what WHAT NOT TO DO YET lists \(Auto-categorising in QuickBooks; Zapier email sends\)/m);assert.match(t,/^- Never start anything under WHAT NOT TO DO YET in the handoff file\.$/m);
+ assert.match(t,/\nFOR YOUR SITUATION\n\nTonight:\nOpen ChatGPT and paste the prompt\./);
+ assert.ok(!/\bE\d\b/.test(t)&&t.includes('Includes a vendor page and earlier notes.'),'evidence codes left in the handoff');
+ const lead={...answers,buyer_family:'ai_leader'},ev=mk(lead,{'For your situation':[{kind:'eval',title:'W2 eval',body:'Case 1: ...\nPass bar: 9 of 10'},{kind:'cost_per_run',title:'Cost per run',body:'1,200 tokens x price'}]},{n:2});ev.sections['Prioritized opportunities']=[...ev.sections['Prioritized opportunities']].reverse();
+ const tl=renderLLMHandoff(ev,lead,{});assert.match(tl.split('\nWORKFLOW W2 — ')[1].split('\n\n')[0],/\nEval — W2 eval:\nCase 1: \.\.\.\nPass bar: 9 of 10/,'eval not in its top-ranked workflow block');
+ assert.ok(!tl.split('\nWORKFLOW W1 — ')[1].split('\n\n')[0].includes('Pass bar'));assert.match(tl,/\nFOR YOUR SITUATION\n\nCost per run:\n1,200 tokens/);
+ const mv={...answers,automation_scope:'multi_venture',buyer_family:'multi_venture',venture_1:'Loop Labs: HubSpot, Stripe; the COO approves investor material; budget USD 2,500',venture_2:'Fieldnote: Beehiiv, Circle; I approve sponsor replies; budget USD 800'};
+ const tm=renderLLMHandoff(mk(mv),mv,{});assert.match(rulesOf(tm),/^\d+\. Venture switches \(one shared setup\): before any work, name the venture it is for[^\n]*WHO checks: [^\n]+\n   - Venture 1: Loop Labs: [^\n]+\n   - Venture 2: Fieldnote: /m);
+ assert.ok(!/Venture switches/.test(solo),'venture block for a one-business buyer');}
+// H17-H25 HOW YOUR AI WORKS WITH YOU (owner's asks 6 Dec 2026): the opening interview, YOUR RULES with WHEN and WHO,
+// the status line, task sheets, the handoff note, decisions, the five-step routine and house habits, fitted per buyer type.
+{const fam={};
+ for(const id of ['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader']){const an=profileAnswers(profileById(id)),d=mk(an,{},{n:3});fam[an.buyer_family]={an,d};}
+ // functional: owners and checkers are the intake's roles; ai_leader: one eval per top workflow; owner: the 3 decisions.
+ // solo: the fixture's own plan text says "The studio owner"; scrubbed so the check sees only our wording and the role fields.
+ fam.solo.d=JSON.parse(JSON.stringify(fam.solo.d).replace(/The studio owner/g,'You'));
+ const roles={W1:['Support operations lead','Team lead'],W2:['Returns team lead','Team lead'],W3:['Support operations lead','Director of Customer Experience']};
+ for(const [n,k] of [['Build specifications','owner'],['AI workforce blueprint','supervisor']])fam.functional.d.sections[n]=fam.functional.d.sections[n].map(r=>({...r,[k]:roles[r.workflow_id][k==='owner'?0:1]}));
+ fam.ai_leader.d.sections['For your situation']=['W1','W2','W3'].map(w=>({kind:'eval',workflow_id:w,title:w+' eval',body:'Case 1: denial code CO-50 ...\nPass bar: 9 of 10 cases right on facts and decision\nFailure modes: invented policy'}));
+ fam.owner.d.sections['For your situation']=[1,2,3].map(i=>({kind:'decision',title:'Decision '+i,body:'Only you decide '+i+'. We recommend yes.'}));
+ const out={};for(const [f,{an,d}] of Object.entries(fam))out[f]=renderLLMHandoff(d,an,{setupFiles:true});
+ const block=t=>t.split('\nHOW YOUR AI WORKS WITH YOU\n\n')[1].split('\nHOW TO WORK WITH ')[0];
+ const part=(t,name)=>{const m=new RegExp(`(?:^|\\n\\n)\\d+\\. ${name}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n\\d+\\. [A-Z][A-Z ,'-]+[A-Z](?: \\(|\\n)|$)`).exec(block(t));assert.ok(m,'part missing: '+name);return m[1];};
+ const PARTS=['OPENING INTERVIEW','YOUR RULES','WHEN YOU ASK','MEANING, NOT EXACT PHRASING','END OF EVERY ANSWER','TASK SHEETS','WHERE WE LEFT OFF','DECISIONS LOG AND MONTHLY REVIEW','HOW WORK GETS DONE','HOUSE HABITS'];
+ for(const [f,t] of Object.entries(out)){const {an,d}=fam[f],b=block(t),ids=d.sections['Workflow inventory'].map(w=>w.workflow_id);
+  // H17 every part present and filled from the intake and the Blueprint, in the order the file is read.
+  for(const p of PARTS)part(t,p);
+  assert.ok(head(t).indexOf('\nYOUR SETUP — BUSINESS FACTS\n')<head(t).indexOf('\nHOW YOUR AI WORKS WITH YOU\n')&&head(t).indexOf('\nHOW YOUR AI WORKS WITH YOU\n')<head(t).indexOf('\nHOW TO WORK WITH '),f+': block not after YOUR SETUP');
+  assert.ok(!/Not specified|undefined|null|NaN|<date>\n|STATUS: not started — <date>/.test(b),f+': unfilled line in the block');
+  assert.ok(part(t,'YOUR RULES').includes(`"${an.security}"`),f+': security rule not from the intake');
+  if(an.approval_boundary)assert.ok(part(t,'YOUR RULES').includes(`"${an.approval_boundary}"`),f+': approval rule not from the intake');
+  for(const id of ids)assert.match(part(t,'TASK SHEETS'),new RegExp(`(?:^|\\n)${id} — [^\\n]+\\nSTATUS: not started — 6 Dec 2026\\nNext step: [^\\n]+\\nOwner: [^\\n]+\\nLast result: none yet\\nOpen question: [^\\n]+`),f+': task sheet '+id);
+  for(const id of ids)assert.match(part(t,'HOW WORK GETS DONE'),new RegExp(`\\n${id} — [^\\n]+: Brief: [^.]+\\. Make: [^\\n]+ Check: [^\\n]+ Release: [^\\n]+ Prove: `),f+': routine row '+id);
+  // H18 every rule says WHEN and WHO checks.
+  const rules=part(t,'YOUR RULES').split('\n').filter(l=>/^\d+\. /.test(l));assert.ok(rules.length>=10,f+': rules');
+  for(const r of rules)assert.match(r,/ WHEN: (when you ask|before it drafts|before anything is sent or published|before anything costs money|at the end of every answer|before it shows you a draft)[^.]*\. WHO checks: [^\n]+\.$/,f+': rule without WHEN/WHO: '+r.slice(0,80));
+  assert.match(part(t,'YOUR RULES'),/^\d+\. When you say how you want things done from now on, in any words \([^\n]*"I'd rather not \.\.\."[^\n]*shows you the updated list\./m,f+': new-rule rule');
+  // H19 the interview: at most 6 questions, the intake facts it depends on, the skip path, a setup by buyer type.
+  const iv=part(t,'OPENING INTERVIEW'),qs=iv.match(/^Q\d\. /gm);assert.ok(qs.length>=3&&qs.length<=6,f+': '+qs.length+' questions');
+  assert.ok((iv.match(/^Q\d\. [^\n]*\bstill\b/gm)||[]).length>=2,f+': fewer than 2 intake-fact confirmations');
+  assert.match(iv,f==='solo'?/^Q\d\. Is this still how you approve: "I approve every email to a client/m:/^Q\d\. Does [^\n]+ still sign off W1 /m,f+': no confirmation of who approves');
+  assert.match(iv,/your AI's first reply is this interview and nothing else/);assert.match(iv,/It asks each one once only/);
+  assert.match(iv,/^"Skip the setup": only YOUR RULES \(part A, which includes the status line\) is switched on, and W1 starts at once/m);
+  assert.match(iv,/^Q1\. My recommended setup for [^\n]+ Reply "yes", the letters you want, or "skip the setup"\.\n   A\. YOUR RULES[^\n]+\(always on\)\n   B\. WHEN YOU ASK/m);
+  assert.match(iv,f==='solo'?/^Q1\. [^\n]*A, B, C, D, E, G on; F stays off/m:/^Q1\. [^\n]*A, B, C, D, E, F, G on \(all of them\)/m,f+': recommended setup');
+  // H20-H23 fit by buyer type.
+  const who=rules.map(r=>/WHO checks: (.+)\.$/.exec(r)[1]);
+  if(f==='solo'){assert.ok(!/\bteam\b|Studio owner/i.test(b),'solo block names a team role');for(const w of who)assert.match(w,/^(you|the AI itself(, then you at your read-through|; you confirm)?)$/,'solo WHO: '+w);
+   assert.match(part(t,'HOW WORK GETS DONE'),/\nW1 — [^\n]+: Brief: you\. [^\n]*Check: a fresh chat as your checker, then you [^\n]*Release: you\. Prove: you,/);}
+  if(f==='functional'){for(const w of who)assert.ok(!/^the AI itself$/.test(w)&&/Director of Customer Experience|Support operations lead|Team lead|Returns team lead/.test(w),'functional rule without an owner: '+w);
+   for(const id of ids){const row=part(t,'HOW WORK GETS DONE').split('\n').find(l=>l.startsWith(id+' — '));for(const step of ['Brief','Check','Release','Prove'])assert.match(row,new RegExp(`${step}: [^.]*(${roles[id].join('|')})`),'functional '+id+' '+step+' without a role');}}
+  if(f==='ai_leader')for(const id of ids){assert.match(rules.find(r=>new RegExp(`^\\d+\\. ${id} [^\\n]*a person reviews`).test(r)),/Pass bar: 9 of 10 cases right on facts and decision\./,'ai_leader review rule '+id+' without its pass bar');
+   assert.match(part(t,'HOW WORK GETS DONE').split('\n').find(l=>l.startsWith(id+' — ')),/Check: [^\n]*Pass bar: 9 of 10 cases right on facts and decision\. Release/,'ai_leader Check '+id+' without its pass bar');}
+  if(f==='owner'){assert.match(b,/^[^\n]+\n\n1\. DECISIONS LOG AND MONTHLY REVIEW \(part F\)\nDecisions only you can make, each with our recommendation:\n- Decision 1: [^\n]+\n- Decision 2: [^\n]+\n- Decision 3: /,'owner: decisions not first');
+   assert.ok(!/FOR YOUR SITUATION[\s\S]*Decision 1/.test(head(t)),'owner decisions printed twice');assert.match(part(t,'HOW WORK GETS DONE'),/\nWho does each step:\n/);}
+  if(f==='multi_venture')assert.match(part(t,'YOUR RULES'),/Venture switches \(one shared setup\)[^\n]+\n   - Venture 1: Loop Labs: [^\n]*the COO approves/,'multi_venture: per-venture switches and owners');
+  // H24 never says how a Blueprint is made.
+  {// our own wording only: every plan and intake string is swapped for neutral text first.
+   const KEEP=new Set(['workflow_id','kind','buyer_family','automation_scope','window','rank']);
+   const neutral=x=>Array.isArray(x)?x.map(neutral):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,KEEP.has(k)?v:typeof v==='string'?'Plan text.':neutral(v)])):x;
+   const nb=block(renderLLMHandoff({...d,sections:neutral(d.sections)},neutral(an),{}));
+   const HOW_MADE=/\bgenerat(?:ed|es|ing|ion)\b|\bAI[- ](?:wrote|written|made|created)\b|(?:written|made|created) by (?:an? )?(?:AI|model)|\b(?:language|our|the|a) models?\b|\bLLM\b/i;
+   assert.ok(!HOW_MADE.test(nb),f+': how-made words: '+(HOW_MADE.exec(nb)||[''])[0]);}
+  // H25 the owner's 10-18: intent, margin of error, every miss a rule, done means seen live, nothing cut hidden, judge as the
+  // receiver, read everything before a retry (one source of truth and the budget line are H7 and H14b).
+  assert.match(part(t,'WHEN YOU ASK'),/reads what you mean, never trigger words\. "Can we stop doing X" or "I'd rather not X" is a standing rule[^\n]*"Thoughts\?"[^\n]*means discuss: nothing is built until you say go\. When it is unsure[^\n]*states its reading in one line/,f+': intent');
+  assert.match(part(t,'WHEN YOU ASK'),/^Before any work on an ask, your AI writes 2-4 short bullets: what it fully involves[^\n]*anything it can't do here or must ask about first/m,f+': when you ask');
+  assert.match(part(t,'MEANING, NOT EXACT PHRASING'),/it judges meaning: the right facts, numbers, decision and tone\. Different words that say the same thing pass[^\n]*Only legal or safety lines[^\n]*stay word for word/,f+': meaning');
+  const h=part(t,'HOUSE HABITS');
+  assert.match(h,/margin of about 25%\. Inside the margin it ships the work with a one-line note[^\n]*only broken or wrong work fails\. Legal, money and safety items have no margin/,f+': margin');
+  assert.match(h,/Every miss becomes a rule: when you correct it, it adds or tightens a rule in YOUR RULES on the spot, shows it, and names the moment/,f+': miss becomes a rule');
+  assert.match(h,/Nothing cut is hidden: [^\n]*"Not done:", word for word, [^\n]*just above the status line/,f+': nothing cut hidden');
+  assert.match(h,/Read everything before trying again: [^\n]*reads every output and error first, then fixes every problem in one go/,f+': read everything');
+  assert.match(part(t,'HOW WORK GETS DONE'),/Until you confirm it, your AI says "drafted, not yet checked live", never "done"\./,f+': done means seen working');
+  assert.match(part(t,'HOW WORK GETS DONE'),/as the person who receives it [^\n]*asks "would they be glad to get this\?"/,f+': judge as the receiver');
+  assert.match(part(t,'END OF EVERY ANSWER'),/\n🔴 YOU NEED TO: [^\n]+\n🟡 YOUR YES: [^\n]+\n✅ [^\n]+\nEach choice your AI took on your behalf goes on its own line just above it: ⭐ /,f+': status line');
+  assert.match(part(t,'WHERE WE LEFT OFF'),/in 6 lines or fewer[^\n]*\nWHERE WE LEFT OFF \(<date>\) — Done: [^\n]+\nIn progress: [^\n]+\nNext: [^\n]+\nDecisions made: [^\n]+\nRules added: [^\n]+\nSetup and open questions: On: <the parts you chose in the opening interview>/,f+': handoff note');
+  assert.match(part(t,'DECISIONS LOG AND MONTHLY REVIEW'),/On the 1st of each month[^\n]*keep, tighten or cut for each rule in YOUR RULES/,f+': monthly review');
+  // the ready-made setup blocks point the assistant at the interview and this block.
+  for(const n of ['CLAUDE.md','ChatGPT Project or custom GPT instructions'])assert.match(/===== BEGIN NAME =====\n([\s\S]*?)\n===== END /.exec(t.replace('BEGIN '+n,'BEGIN NAME'))[1],/OPENING INTERVIEW[^\n]*HOW YOUR AI WORKS WITH YOU/,f+': '+n+' does not point at the interview');}
+}
 console.log('llm-handoff-test: ok');

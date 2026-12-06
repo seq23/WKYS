@@ -5,21 +5,33 @@
 //  1. one shared call ranks every listed workflow (Workflow inventory W1..Wn, Prioritized opportunities) and writes
 //     the cross-workflow sections;
 //  2. per-workflow calls, in batches of up to PART_SIZE workflows and at most PART_PARALLEL at once (one round, so
-//     the job's wall time does not grow with the workflow count), write each workflow's own plan.
+//     the job's wall time does not grow with the workflow count), write each workflow's own plan;
+//  3. in the same round, one finishing call writes the version 4 sections that serve the buyer directly (Finished work
+//     for the top three, What we would skip, First five weeks, For your situation) from the shared sections.
+// Calls per Blueprint (elevation, 6 Dec 2026): before 1 + parts (2 to 6), now 2 + parts (3 to 7). Parts stay at most three
+// workflows: the paid TEST replies of 5 Dec 2026 measured a three-workflow part at up to 53,897 of 64,000 output tokens
+// (adaptive thinking is most of it), so a fourth workflow plus the version 4 fields would reach the cap. WORKFLOW_MAX (15)
+// fits one round as five parts of three; the finishing call is the sixth 'generation_part' call of the attempt, which
+// supabase/blueprint-finishing-part.sql allows (before it, five).
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
-import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX} from './assessment-structure.mjs';
+import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,elevationIssue,buyerFamily,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
-export const PART_SIZE=3,PART_SIZE_MAX=4,PART_PARALLEL=5;
+export const PART_SIZE=3,PART_SIZE_MAX=3,PART_PARALLEL=5,VERSION=4;
+// The database's per-attempt cap on 'generation_part' calls (supabase/blueprint-finishing-part.sql): every part plus the
+// finishing call.
+export const PART_CALLS_MAX=6;
+if(PART_PARALLEL+1>PART_CALLS_MAX)throw new Error('Parts and the finishing call exceed the database part-call cap');
 // The most workflows one Blueprint plans in full (blueprint-limits.mjs) must fit one round of parts inside one lease.
 export {WORKFLOW_MAX};
 if(PART_PARALLEL*PART_SIZE_MAX<WORKFLOW_MAX)throw new Error('WORKFLOW_MAX does not fit one round of part calls');
 const hasWorkflow=s=>s.fields.includes('workflow_id');
 // Each workflow's own plan. Workflow inventory and Prioritized opportunities carry workflow IDs too, but they are the
 // ranking itself, so the shared call writes them; Three quick wins pick across workflows.
-export const PART_SECTIONS=Object.freeze(schema.filter(s=>s.min&&hasWorkflow(s)&&!['Workflow inventory','Prioritized opportunities','Three quick wins'].includes(s.heading)).map(s=>s.heading));
-export const sharedSections=(n,unplanned=false)=>writtenSections(3,n,unplanned).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h));
+export const FINISH_SECTIONS=Object.freeze([FINISHED,SKIP,FIRST_WEEKS,SITUATION]);
+export const PART_SECTIONS=Object.freeze(schema.filter(s=>s.min&&hasWorkflow(s)&&!['Workflow inventory','Prioritized opportunities','Three quick wins',...FINISH_SECTIONS].includes(s.heading)).map(s=>s.heading));
+export const sharedSections=(n,unplanned=false)=>writtenSections(VERSION,n,unplanned).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h)&&!FINISH_SECTIONS.includes(h));
 
 // Batches of workflow IDs in rank order: PART_SIZE each, grown (never past PART_SIZE_MAX) so all parts run in one round.
 // checkShared has already refused more than WORKFLOW_MAX planned workflows (the rest are ranked, not planned).
@@ -38,17 +50,22 @@ const exactKeys=(o,keys)=>object(o)&&Object.keys(o).length===keys.length&&keys.e
 function json(raw){try{return JSON.parse(raw);}catch(e){const doc=withoutTrailingJunk(raw,e);if(doc===undefined)fail('Invalid JSON.');return doc;}}
 
 export function sharedPrompt(){
- return structurePrompt()+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":3,"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking.';
+ return structurePrompt()+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') and the finishing sections ('+FINISH_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":4,"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking.';
 }
 export function partPrompt(ids,n){
  const [lo,hi]=promptsPerWorkflow(n);
- return structurePrompt()+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":3,"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). Every depth floor and field rule above applies to each record.`;
+ return structurePrompt()+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). Every depth floor and field rule above applies to each record.`;
+}
+// The finishing call: the sections a buyer uses first, written from the final shared sections for this buyer's family.
+export function finishPrompt(ids,family,today){
+ const top=ids.slice(0,3);
+ return structurePrompt()+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. Today is ${today}. Return ONLY {"version":4,"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`;
 }
 
 // The shared call's own shape: the set of sections it owns and a ranked Workflow inventory W1..Wn.
 export function checkShared(raw){
  const doc=json(raw);
- if(!exactKeys(doc,['version','sections'])||doc.version!==3||!object(doc.sections))fail('Unexpected version or section set.');
+ if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!object(doc.sections))fail('Unexpected version or section set.');
  const inv=doc.sections['Workflow inventory'];
  if(!Array.isArray(inv)||!inv.length)fail('Depth floor: Workflow inventory needs at least 1 record');
  const ids=inv.map(r=>r?.workflow_id);
@@ -60,7 +77,7 @@ export function checkShared(raw){
 // A part's own shape: its sections and only its workflows, with the record count each section needs.
 export function checkPart(raw,ids,n){
  const doc=json(raw);
- if(!exactKeys(doc,['version','sections'])||doc.version!==3||!exactKeys(doc.sections,PART_SECTIONS))fail('Unexpected version or section set.');
+ if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,PART_SECTIONS))fail('Unexpected version or section set.');
  const [lo,hi]=promptsPerWorkflow(n);
  for(const h of PART_SECTIONS){const rows=doc.sections[h];if(!Array.isArray(rows))fail('Invalid row count: '+h);
   for(const id of ids){const k=rows.filter(r=>r?.workflow_id===id).length;const ok=h===ROADMAP?k===3:h===PROMPTS?k>=lo&&k<=hi:k===1;if(!ok)fail('Missing workflow coverage: '+h);}
@@ -68,17 +85,25 @@ export function checkPart(raw,ids,n){
  }
  return doc;
 }
+// The finishing call's own shape: its four sections and their record rules (top-3 order, five weeks, the family's kinds).
+export function checkFinish(raw,ids,answers){
+ const doc=json(raw);
+ if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,FINISH_SECTIONS))fail('Unexpected version or section set.');
+ for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r)))fail(`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`);}
+ const issue=elevationIssue({...doc.sections,'Security and permissions':[]},ids,answers);if(issue)fail(issue);
+ return doc;
+}
 // One document: shared sections plus every part, per-workflow records in rank order, the roadmap all 30 rows first,
 // then 60, then 90. Section order follows the schema (JSON order does not matter to the parser).
-export function mergeParts(shared,parts,ids){
+export function mergeParts(shared,parts,ids,finish={sections:{}}){
  const rank=id=>ids.indexOf(id),win={30:0,60:1,90:2};
- const sections={...shared.sections};
+ const sections={...shared.sections,...finish.sections};
  for(const h of PART_SECTIONS){
   const rows=parts.flatMap(p=>p.sections[h]).map((r,i)=>[r,i]);
   rows.sort(([a,i],[b,j])=>(h===ROADMAP?(win[a.window]??9)-(win[b.window]??9):0)||rank(a.workflow_id)-rank(b.workflow_id)||i-j);
   sections[h]=rows.map(([r])=>r);
  }
- return {version:3,sections:Object.fromEntries(writtenSections(3,ids.length,Object.hasOwn(shared.sections,UNPLANNED)).map(s=>[s.heading,sections[s.heading]]))};
+ return {version:VERSION,sections:Object.fromEntries(writtenSections(VERSION,ids.length,Object.hasOwn(shared.sections,UNPLANNED)).map(s=>[s.heading,sections[s.heading]]))};
 }
 
 // Run fn over items, at most limit at once, results in input order.
@@ -90,7 +115,7 @@ export async function pool(items,limit,fn){const out=new Array(items.length);let
 // needed their one rewrite.
 // budget.left: how many single-call rewrites this attempt may spend here (the database allows two 'repair' calls per
 // attempt: one for the writer's calls, one for the merged document's admission or review repair).
-export async function writeBlueprint(run,system,input,budget={left:1}){
+export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10)}={}){
  let repairs=0;
  const once=async(messages,purpose,check)=>{const raw=await run(messages,purpose);try{return check(raw);}catch(e){
   if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message)||budget.left<1)throw e;
@@ -101,6 +126,10 @@ export async function writeBlueprint(run,system,input,budget={left:1}){
  const plan=partPlan(ids);
  // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
  const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections});
- const parts=await pool(plan,PART_PARALLEL,batch=>once([{role:'system',content:partPrompt(batch,ids.length)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length)));
- return {raw:JSON.stringify(mergeParts(shared,parts,ids)),repairs,calls:1+plan.length,suggested:ids.length<SUGGEST_TO};
+ const answers=JSON.parse(input).answers||{};
+ // The finishing call runs beside the parts (one more call in the same round), so wall time is still one shared call plus one round.
+ const [parts,finish]=await Promise.all([
+  pool(plan,PART_PARALLEL,batch=>once([{role:'system',content:partPrompt(batch,ids.length)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length))),
+  once([{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkFinish(raw,ids,answers))]);
+ return {raw:JSON.stringify(mergeParts(shared,parts,ids,finish)),repairs,calls:2+plan.length,suggested:ids.length<SUGGEST_TO};
 }

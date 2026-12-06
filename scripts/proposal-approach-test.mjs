@@ -41,8 +41,9 @@ assert.deepEqual(approaches(parseStructure(JSON.stringify(mixed),answers)),picks
 
 // R4: the owner proposal text (what run 38's proposal QA read and failed) carries the recommended approaches.
 const ownerText=ownerProposalText(implementationProposal(publication(mixed)),{customerOwner:'Synthetic buyer'});
-for(const [id,pick] of Object.entries(picks))assert.ok(ownerText.includes(`Workflow ${id} (${pick})`),'R4: owner proposal offers '+id+' as '+pick);
-assert.doesNotMatch(ownerText,/\((?:BUY|UNDETERMINED)\)/,'R4: never the first option, never undetermined');
+const word={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'};
+for(const [id,pick] of Object.entries(picks))assert.match(ownerText,new RegExp(`^Workflow ${id.slice(1)} · .+ — ${word[pick]}: `,'m'),'R4: owner proposal offers '+id+' as '+pick);
+assert.doesNotMatch(ownerText,/ — (?:Buy|Approach to confirm): /,'R4: never the first option, never undetermined');
 
 // R5: the label is structure with one exact value; anything else is no recommendation and is refused at admission.
 const four='BUY: a purchased tool is unverified for fit and cost. CONFIGURE: a filter view in the current sheet. BUILD: a small script with owner approval. HYBRID: configured view plus a manual fallback.';
