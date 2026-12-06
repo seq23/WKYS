@@ -268,7 +268,7 @@ function textFlow(L,text,{headings=new Set(),contents=null}={}){
   const ev=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(l);if(ev){fromIntake(L,[ev[2]]);L.y-=4;continue;}
   const un=/^Unknowns \/ assumptions: (.+)$/.exec(l);if(un){row(L,'To confirm',un[1]);continue;}
   const f=FIELD_LINE.exec(l);if(f&&!/[.!?]$/.test(f[1])&&f[1].split(' ').length<=6){if(prose)L.y-=6;prose=false;row(L,fieldLabel(f[1].charAt(0).toLowerCase()+f[1].slice(1)),PLAIN_DATE.test(f[2])?plainDate(f[2]):f[2]);continue;}
-  L.para(l,{size:9.8,leading:14.2});prose=true;
+  L.para(l,{size:9.8,leading:14.2});L.y-=3;prose=true;
  }
 }
 
