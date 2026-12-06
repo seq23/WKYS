@@ -42,4 +42,10 @@ for(const [name,file] of Object.entries(surfaces)){
  assert.ok(shipped.includes("'"+from+"'"),'the ready email update guards on the text actually shipped');
  assert.match(to,/reviewed it personally/);assert.match(to,/45-minute/);assert.match(to,/PDF/);
  assert.doesNotMatch(to,BANNED,'ready email must not describe how the Blueprint is written');assert.doesNotMatch(to,/self-service implementation roadmap|consultation options/);}
+// Buyer workspace (phone shot of the replay on e31e35a): the reminder switch was a second dark button under the
+// Blueprint, and an empty request list said "Nothing published here yet."
+{const f=readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8'),c=readFileSync(new URL('../assets/client.js',import.meta.url),'utf8'),css=readFileSync(new URL('../assets/client.css',import.meta.url),'utf8');
+ assert.match(f,/'Stop optional service reminders'\);pref\.className='text-button';/,'reminder switch is a quiet text link');
+ assert.match(css,/button\.text-button[^{]*\{background:none;color:inherit;border:0/);
+ assert.doesNotMatch(c,/Nothing published/,'an empty list never says published');}
 console.log('blueprint promise copy: '+Object.keys(surfaces).length+' surfaces and the order email ok');
