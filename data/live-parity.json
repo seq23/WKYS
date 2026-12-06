@@ -8,7 +8,7 @@
     },
     {
       "path": "/assets/client.css",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14)."
     },
     {
       "path": "/ai-opportunity-assessment",
@@ -25,6 +25,10 @@
     {
       "path": "/assets/fulfillment.js",
       "why": "Buyer walk 5 Dec 2026: a Blueprint buyer's /client workspace showed the system message \"Fulfillment workspace is not active.\" at the top; the switched-off panel now stays hidden for customers."
+    },
+    {
+      "path": "/assets/client.js",
+      "why": "Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14)."
     }
   ],
   "allowNew": [
