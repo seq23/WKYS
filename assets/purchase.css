@@ -1,3 +1,27 @@
 .purchase-terms{white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto;font:inherit;padding:1rem;border:1px solid #aaa}#direct-purchase{display:grid;gap:1rem;max-width:42rem}#direct-purchase label{display:block}#direct-purchase input:not([type=checkbox]){display:block;width:100%;padding:.75rem;border:1px solid #aaa;border-radius:4px}#direct-purchase button:disabled{opacity:.55;cursor:not-allowed}
 .before-you-pay{max-width:42rem;margin:1.5rem 0;padding:1.25rem 1.5rem;border:1px solid currentColor;border-color:color-mix(in srgb,currentColor 25%,transparent);border-radius:8px}.before-you-pay h3{margin:0 0 .75rem}.before-you-pay dl{margin:0}.before-you-pay dt{font-weight:700;margin-top:.9rem}.before-you-pay dt:first-child{margin-top:0}.before-you-pay dd{margin:.2rem 0 0}.before-you-pay a{text-decoration:underline}.before-you-pay p{margin:1rem 0 0}
 .before-you-pay .fine-print{font-size:.85rem;opacity:.8;margin-top:.75rem}
+.alex-showcase{margin:2.5rem 0;padding:1.75rem;border:1px solid #c9d2cb;border-radius:14px;background:#f7faf7}
+.alex-showcase-head{display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap;margin-bottom:1.25rem}
+.alex-showcase-portrait{width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid #14251e;flex-shrink:0}
+.alex-showcase-head h2{margin:.2rem 0 .35rem}
+.alex-showcase-head p{margin:0}
+.alex-playbook{margin:0 0 1.25rem;padding:1rem 1.2rem;background:#fff;border:1px solid #d5e0d7;border-left:4px solid #14251e;border-radius:8px;font-size:.96rem}
+.alex-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin:1.25rem 0}
+.alex-mode{padding:1.1rem 1.2rem;background:#fff;border:1px solid #d5e0d7;border-radius:10px}
+.alex-mode h3{margin:0 0 .45rem;font-size:1.02rem}
+.alex-mode p{margin:0;font-size:.95rem}
+.alex-tips{padding:1rem 1.25rem;margin:1.25rem 0;background:#eef5ef;border-left:4px solid #14251e;border-radius:6px}
+.alex-tips h3{margin:0 0 .5rem;font-size:1rem}
+.alex-tips ul{margin:0;padding-left:1.2rem}
+.alex-tips li{margin:.35rem 0}
+#presales-concierge select,#presales-concierge input[type=text]{display:block;width:100%;max-width:42rem;padding:.65rem .75rem;margin:.35rem 0 .75rem;border:1px solid #89978d;border-radius:6px;background:#fff;font:inherit}
+.intake-note{margin:1.5rem 0;padding:1.25rem 1.5rem;border:1px solid #c9d2cb;border-left:4px solid #14251e;border-radius:8px;background:#f7faf7}
+.intake-note p{margin:.5rem 0}
+.intake-note p:first-child{margin-top:0}
+.intake-note p:last-child{margin-bottom:0}
+.intake-scope-details{margin:.75rem 0;padding:.85rem 1.1rem;border:1px solid #d5e0d7;border-radius:8px;background:#fff}
+.intake-scope-details summary{font-weight:700;cursor:pointer}
+.intake-scope-details ul{margin:.65rem 0 0;padding-left:1.25rem}
+.intake-cta{margin:2.5rem 0 1rem;padding:1.5rem;border:1px solid #c9d2cb;border-radius:12px;background:#f7faf7}
+.intake-cta h2{margin-top:0}

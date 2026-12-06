@@ -118,6 +118,7 @@ ${group('comparison')}
 - [FAQ](${abs('/faq')})
 - [Discover your starting point](${abs('/discover')})
 - [Preview all 19 Blueprint sections](${abs('/sample-blueprint')})
+- [Blueprint intake questions](${abs('/intake-questions')})
 - [Website terms](${abs('/terms')})
 - [Privacy notice](${abs('/privacy')})
 - [Refund & cancellation policy](${abs('/refund-policy')})
