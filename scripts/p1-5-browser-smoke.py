@@ -92,7 +92,7 @@ def main():
                 desktop.goto(url+'/ai-opportunity-assessment',wait_until='domcontentloaded')
                 assert desktop.locator('#direct-purchase').count()==1
                 assert desktop.locator('#purchase-terms').count()==1
-                assert desktop.locator('script[src="/assets/direct-checkout.js"]').count()==1
+                assert desktop.locator('script[src^="/assets/direct-checkout.js"]').count()==1
                 receipt['checks'].append('Existing checkout markup preserved; no payment initiated')
                 # Responsive visual acceptance is browser-only; source checks cannot prove it.
                 tool_routes=['ai-readiness-assessment','ai-roi-calculator','build-your-ai-team',
