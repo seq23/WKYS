@@ -20,7 +20,7 @@ const answers={...multiAnswersFixture,automation_scope:'business',buyer_family:'
  approval_boundary:'Every invoice, refund and client email needs the owner\'s yes',
  budget:'Up to USD 3,000 setup and USD 150 a month',customer_notes:'We care most about getting invoices out on Fridays'};
 const doc=structureFixtureV3(answers,{n:4});
-validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:3}),answers,[]);
+validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,[]); // the writer now returns version 4 (elevation, 6 Dec 2026)
 const report=attachFinancialModel(renderStructure(doc),answers,{draft:true}),digest=await hash(report);
 const pub={report,report_sha256:digest,published_at:'2026-12-06T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:calculateFinancialModel(answers),financial_inputs:financialInputSnapshot(answers),evidence:[]}};
 const data=await publicationExport(pub,answers);

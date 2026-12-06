@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {paidAIGate,ALLOW_VALUE,MAX_CALLS,MAX_USD} from './e2e/paid-ai-gate.mjs';
 import {replayFetcher} from './e2e/ai-replay.mjs';
-import {sharedPrompt,partPrompt,PART_SECTIONS,checkShared,checkPart} from '../server/blueprint-writer.mjs';
+import {sharedPrompt,partPrompt,finishPrompt,PART_SECTIONS,FINISH_SECTIONS,checkShared,checkPart,checkFinish} from '../server/blueprint-writer.mjs';
 import {anthropicMessageFromStream} from '../server/ai-providers.mjs';
 
 // No network: fake vendors count what would have been sent.
@@ -65,12 +65,15 @@ try{
   const row=JSON.parse(readFileSync(join(dir,'sse.jsonl'),'utf8'));assert.equal(row.stop_reason,'end_turn');assert.equal(row.text_chars,11);assert.equal(row.shape.json_ok,true);
   const fixtures=join(process.cwd(),'scripts/e2e/fixtures/ai-replay');const replay=replayFetcher(fixtures);
   const rs=await replay(CLAUDE,{method:'POST',body:claudeBody({stream:true})});assert.match(rs.headers.get('content-type'),/event-stream/);
-  const m=anthropicMessageFromStream(await rs.text());assert.equal(m.content[0].text,readFileSync(join(fixtures,'claude-blueprint-v3.json'),'utf8'));
-  // The staged writer: the shared call gets no per-workflow section, a part call gets only its own workflows' rows.
+  const m=anthropicMessageFromStream(await rs.text());assert.equal(m.content[0].text,readFileSync(join(fixtures,'claude-blueprint-v4.json'),'utf8'));
+  // The staged writer: the shared call gets no per-workflow or finishing section, a part call gets only its own workflows'
+  // rows, the finishing call only the four finishing sections (elevation, 6 Dec 2026); each passes its own writer check.
   {const ask=system=>replay(CLAUDE,{method:'POST',body:JSON.stringify({...JSON.parse(claudeBody()),system})}).then(r=>r.json()).then(j=>JSON.parse(j.content[0].text));
-   const shared=await ask(sharedPrompt());assert.ok(PART_SECTIONS.every(h=>!shared.sections[h])&&shared.sections['Workflow inventory'].length===3,'shared slice');
+   const shared=await ask(sharedPrompt());assert.ok([...PART_SECTIONS,...FINISH_SECTIONS].every(h=>!shared.sections[h])&&shared.sections['Workflow inventory'].length===3,'shared slice');
    const part=await ask(partPrompt(['W2'],3));assert.deepEqual(Object.keys(part.sections),[...PART_SECTIONS]);assert.ok(Object.values(part.sections).every(rows=>rows.length&&rows.every(r=>r.workflow_id==='W2')),'part slice holds only W2');
-   checkShared(JSON.stringify(shared));checkPart(JSON.stringify(part),['W2'],3);}assert.equal(m.usage.output_tokens,9226);assert.equal(m.stop_reason,'end_turn');
+   const answers=JSON.parse(readFileSync(join(fixtures,'intake-answers.json'),'utf8'));
+   const finish=await ask(finishPrompt(['W1','W2','W3'],'owner','2026-12-06'));assert.deepEqual(Object.keys(finish.sections),[...FINISH_SECTIONS]);
+   checkShared(JSON.stringify(shared));checkPart(JSON.stringify(part),['W2'],3);checkFinish(JSON.stringify(finish),['W1','W2','W3'],answers);}assert.equal(m.usage.output_tokens,9226);assert.equal(m.stop_reason,'end_turn');
   const rj=await replay(CLAUDE,{method:'POST',body:claudeBody()});assert.equal((await rj.json()).usage.input_tokens,3431,'unstreamed request still answered as JSON');}
 
  // G4 unbounded or unpriced requests are refused unsent.

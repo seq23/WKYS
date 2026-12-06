@@ -51,7 +51,7 @@ export function sharedPrompt(){
 }
 export function partPrompt(ids,n){
  const [lo,hi]=promptsPerWorkflow(n);
- return structurePrompt()+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":3,"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). Every depth floor and field rule above applies to each record.`;
+ return structurePrompt()+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). Every depth floor and field rule above applies to each record.`;
 }
 // The finishing call: the sections a buyer uses first, written from the final shared sections for this buyer's family.
 export function finishPrompt(ids,family,today){

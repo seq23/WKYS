@@ -53,7 +53,7 @@ const BODY={
  decision:'Whether the AI may draft wording for client emails as well as invoice summaries. Options: summaries only, or summaries and emails. Recommendation: summaries only for the first 30 days, because the owner checks every total.',
  assumptions:'Completed project rows carry the hours and rates (confidence: high, the sheet holds them today). The owner checks drafts each Monday (confidence: medium, the answers name no backup).'
 };
-function elevate(sections,answers,ids){
+export function elevate(sections,answers,ids){
  const top=ids.slice(0,3),pad_=(t,heading,key)=>pad(t,(DEPTH[heading]||{})[key]||0);
  const ex=sections['Executive summary'][0];ex.first_monday='On Monday the studio owner opens the project sheet in Google Sheets and pastes the completed rows into the saved invoice prompt.';
  for(const r of sections['Security and permissions']){r.tool_data_rules=pad_(`Google Sheets and Gmail for ${r.workflow_id}: project rows with client names removed may go in; bank details never go in. Data settings checked 6 Dec 2026: check the vendor's data settings page before the first real record.`,'Security and permissions','tool_data_rules');r.human_review=`The studio owner checks each ${r.workflow_id} draft total before it is used.`;}
@@ -72,10 +72,14 @@ function elevate(sections,answers,ids){
 
 // The split writer's calls answered from one whole v3 document (server/blueprint-writer.mjs): the shared call gets the
 // shared sections, each part call only its own workflows. Returns undefined for any other call (review, repair, ...).
+// Like a model, each reply carries the version its call's own instruction names (the last 'Return ONLY {"version":N'),
+// so a split prompt that names the wrong version fails here as it would in a paid run.
+export const askedVersion=(system,fallback)=>{const all=[...String(system).matchAll(/Return ONLY (?:a JSON object )?\{"version":(\d+)/g)];return all.length?Number(all.at(-1)[1]):fallback;};
 export function writerReply(doc,messages){
  const system=(Array.isArray(messages)?messages:[]).filter(m=>m?.role==='system').map(m=>m.content).join('\n'),n=doc.sections['Workflow inventory'].length;
- if(/SPLIT WRITING, SHARED PART/.test(system))return JSON.stringify({version:doc.version,sections:Object.fromEntries(sharedSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]]))});
- if(/SPLIT WRITING, FINISHING PART/.test(system))return JSON.stringify({version:doc.version,sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))});
+ const version=askedVersion(system,doc.version);
+ if(/SPLIT WRITING, SHARED PART/.test(system))return JSON.stringify({version,sections:Object.fromEntries(sharedSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]]))});
+ if(/SPLIT WRITING, FINISHING PART/.test(system))return JSON.stringify({version,sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))});
  const part=/writes the plan for only ([W\d, ]+) of the/.exec(system);if(!part)return undefined;const ids=part[1].split(', ');
- return JSON.stringify({version:doc.version,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>ids.includes(r.workflow_id))]))});
+ return JSON.stringify({version,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>ids.includes(r.workflow_id))]))});
 }
