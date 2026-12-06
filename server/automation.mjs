@@ -52,8 +52,8 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   repairs++;
  }
  const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,structured.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
- let report=render(),review=await runReview(report,repairs?'repair_review':'draft_review');
- if(review.verdict==='fail'&&!repairs){try{structured=await repairSections(messages=>run(messages,'repair'),structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');}catch(e){if(job&&!(e instanceof AssessmentJobError))throw new AssessmentJobError('REPAIR_REJECTED','Assessment repair requires founder resolution.',{findings:review.findings});throw e;}}
+ let report=render(),review=await runReview(report,'draft_review');
+ if(review.verdict==='fail'&&written.repairs+repairs<2){try{structured=await repairSections(messages=>run(messages,'repair'),structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');}catch(e){if(job&&!(e instanceof AssessmentJobError))throw new AssessmentJobError('REPAIR_REJECTED','Assessment repair requires founder resolution.',{findings:review.findings});throw e;}}
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:JSON.stringify({...review,repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs}),structured,publication,receipt};

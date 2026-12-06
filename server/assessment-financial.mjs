@@ -2,7 +2,6 @@ import {calculateFinancialModel,planHoursHundredths,financialFields,inspectFinan
 import {HttpError} from './funnel.mjs';
 import {REPORT_MAX} from './blueprint-limits.mjs';
 import {ASSESSMENT_CREDIT_CENTS} from './prices.mjs';
-import {soloBuyer} from './buyer-voice.mjs';
 
 export const FINANCIAL_PLACEHOLDER='[SPRY SERVER FINANCIAL MODEL]';
 const BEGIN='--- SPRY FINANCIAL MODEL v1 ---';
@@ -94,18 +93,18 @@ function renderBusinessModel(answers){
   const quotes=priced&&typeof answers.plan_quote_needed==='string'&&answers.plan_quote_needed.trim()?answers.plan_quote_needed.trim():'';
   // Nothing to buy: the plan prices no cost and nothing waits on a quote. Then there is no cash ROI or payback to state.
   const nothingToBuy=priced&&cost===0&&!quotes,unpriced=priced&&cost===0&&!!quotes;
-  const freed=Math.round(b.annual_freed_hours_hundredths/100),timeLabel=soloBuyer(answers)?'your own time':'staff time';
+  const freed=Math.round(b.annual_freed_hours_hundredths/100);
   const cashLine=nothingToBuy?(cash===0?'it needs no new spending: nothing in the plan has to be bought':`it needs no new spending: nothing in the plan has to be bought, and it would also remove an estimated ${money(cash)} of cash spending a year`)
    :unpriced?(cash===0?'no cost is priced yet: the items that need a quote are listed below and are not in these totals':`it would also remove an estimated ${money(cash)} of cash spending a year; no cost is priced yet: the items that need a quote are listed below and are not in these totals`)
    :cost===0?(cash===0?'it would remove no cash spending, and no year-one cost was entered':`it would also remove an estimated ${money(cash)} of cash spending a year, and no year-one cost was entered`)
-   :cash===0?`it would remove no cash spending, so its year-one cost of ${money(cost)} would not be recovered in cash${time>=cost?` and the case rests on the ${timeLabel} it would free`:''}`
+   :cash===0?`it would remove no cash spending, so its year-one cost of ${money(cost)} would not be recovered in cash${time>=cost?' and the case rests on the time it would free':''}`
    :b.year_one_net_cash_cents<0?`it would also remove an estimated ${money(cash)} of cash spending a year, which would not cover the year-one cost of ${money(cost)}`
    :`it would also remove an estimated ${money(cash)} of cash spending a year, which would cover the year-one cost of ${money(cost)}`;
-  lines.push(`In short (base case): this would free an estimated ${freed.toLocaleString('en-US')} hour${freed===1?'':'s'} of ${timeLabel} a year, worth an estimated ${money(time)} at your hourly value (not cash); ${cashLine}.`);
+  lines.push(`In short (base case): this would free an estimated ${freed.toLocaleString('en-US')} hour${freed===1?'':'s'} a year, worth an estimated ${money(time)} at your hourly value (not cash); ${cashLine}.`);
   if(nothingToBuy)lines.push(`Plain verdict: nothing new has to be bought; the only cost is your own time to set it up, and the return is the estimated ${freed.toLocaleString('en-US')} hour${freed===1?'':'s'} a year it frees${cash>0?' plus the cash spending it removes':''}.`);
-  else if(cost>0&&time+cash<cost)lines.push(`Plain verdict: at these figures the plan does not pay for itself in year one, even counting the freed ${timeLabel}. Do not commit the ${money(cost)} until the 30-day pilot has measured the hours; start with the quick wins that need no purchase and the lowest-cost option in Implementation options, or do not go ahead.`);
-  else if(cost>0&&cash<cost)lines.push(`Plain verdict: ${cash>0?`the ${money(cash)} of cash spending it removes a year does not cover the year-one cost`:'no cash comes back in year one'}; the ${money(cost)} buys ${timeLabel} worth an estimated ${money(time)}. It is worth doing only if that time goes to work you value at ${money(i.finance_hourly_value_usd)} an hour; otherwise choose the lowest-cost option in Implementation options or wait.`);
-  else if(cost>0)lines.push(`Plain verdict: the cash spending it removes covers the year-one cost; the freed ${timeLabel} comes on top.`);
+  else if(cost>0&&time+cash<cost)lines.push(`Plain verdict: at these figures the plan does not pay for itself in year one, even counting the freed time. Do not commit the ${money(cost)} until the 30-day pilot has measured the hours; start with the quick wins that need no purchase and the lowest-cost option in Implementation options, or do not go ahead.`);
+  else if(cost>0&&cash<cost)lines.push(`Plain verdict: ${cash>0?`the ${money(cash)} of cash spending it removes a year does not cover the year-one cost`:'no cash comes back in year one'}; the ${money(cost)} buys time worth an estimated ${money(time)}. It is worth doing only if that time goes to work you value at ${money(i.finance_hourly_value_usd)} an hour; otherwise choose the lowest-cost option in Implementation options or wait.`);
+  else if(cost>0)lines.push('Plain verdict: the cash spending it removes covers the year-one cost; the freed time comes on top.');
   lines.push('Status: illustrative estimate; the underlying workload, costs and feasibility have not been independently verified.',
     `Total scoped workload: ${hrs(i.finance_total_hours_week)}/week. Eligible non-overlapping workload: ${hrs(i.finance_eligible_hours_week)}/week.${planned?` Hours the planned workflows free, used below: ${hrs(m.modeled_hours_week_hundredths)}/week.`:''} Capacity value: ${money(i.finance_hourly_value_usd)}/hour.`);
   if(priced){

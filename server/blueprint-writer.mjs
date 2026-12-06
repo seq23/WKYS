@@ -16,7 +16,7 @@
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
-import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,elevationIssue,buyerFamily,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
+import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,elevationIssue,buyerFamily,intakeFacts,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
 export const PART_SIZE=3,PART_SIZE_MAX=3,PART_PARALLEL=5,VERSION=4;
 // The database's per-attempt cap on 'generation_part' calls (supabase/blueprint-finishing-part.sql): every part plus the
@@ -131,5 +131,14 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const [parts,finish]=await Promise.all([
   pool(plan,PART_PARALLEL,batch=>once([{role:'system',content:partPrompt(batch,ids.length)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length))),
   once([{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkFinish(raw,ids,answers))]);
- return {raw:JSON.stringify(mergeParts(shared,parts,ids,finish)),repairs,calls:2+plan.length,suggested:ids.length<SUGGEST_TO};
+ const merged=mergeParts(shared,parts,ids,finish);
+ // If the writer quoted the buyer verbatim from another intake answer (e.g. constraints instead of team), align fact_key
+ // to the answer that holds the exact quote so admission never rejects a real verbatim quote over a wrong key label.
+ const facts=intakeFacts(answers);
+ for(const rows of Object.values(merged.sections))if(Array.isArray(rows))for(const r of rows){
+  if(typeof r?.fact_quote==='string'&&r.fact_quote.length>=3&&(!Object.hasOwn(facts,r.fact_key)||!facts[r.fact_key].includes(r.fact_quote))){
+   const k=Object.keys(facts).find(k=>facts[k].includes(r.fact_quote));if(k)r.fact_key=k;
+  }
+ }
+ return {raw:JSON.stringify(merged),repairs,calls:2+plan.length,suggested:ids.length<SUGGEST_TO};
 }

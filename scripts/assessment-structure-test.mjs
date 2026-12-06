@@ -94,7 +94,7 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 { // The money section opens with the plain verdict: staff time first, then cash, never "loss" (5 Dec 2026).
   const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
   const l=F.renderFinancialModel(M.profileAnswers(M.profileById('midmarket-finance'))).split('\n')[3];
-  if(l!=='In short (base case): this would free an estimated 2,080 hours of staff time a year, worth an estimated $156,000.00 at your hourly value (not cash); it would remove no cash spending, so its year-one cost of $7,000.00 would not be recovered in cash and the case rests on the staff time it would free.')throw new Error('headline: '+l);
+  if(l!=='In short (base case): this would free an estimated 2,080 hours a year, worth an estimated $156,000.00 at your hourly value (not cash); it would remove no cash spending, so its year-one cost of $7,000.00 would not be recovered in cash and the case rests on the time it would free.')throw new Error('headline: '+l);
 }
 { // Paid TEST batch on 76d8e89 (FTC lens): no payback claim the numbers do not make, and hours read as a person writes them.
   const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
@@ -108,7 +108,7 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   assert.doesNotMatch(F.financialVerdict({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/worth less than the cost|not recovered/);
   assert.match(F.renderFinancialModel({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/the plan does not pay for itself in year one/);
   // Every figure is the customer's estimate: the headline never states savings as fact.
-  for(const l of [small,head(base)])assert.match(l,/^In short \(base case\): this would free an estimated [\d,]+ hours of staff time a year, worth an estimated \$/);
+  for(const l of [small,head(base)])assert.match(l,/^In short \(base case\): this would free an estimated [\d,]+ hours a year, worth an estimated \$/);
   // A $0 cost is never "not recovered" (review note, 5 Dec 2026).
   const free=head({...base,finance_setup_usd:'0',finance_recurring_usd:'0'});
   assert.match(free,/it would remove no cash spending, and no year-one cost was entered\.$/);assert.doesNotMatch(free,/\$0\.00|not recovered/);

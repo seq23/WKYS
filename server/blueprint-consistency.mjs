@@ -5,7 +5,7 @@
 // Code reads only structure the writer was told to keep exact: role names from Executive summary team_roles, the
 // numbers in "day N", "N seats" and "N hours a week". Dollar figures outside the cost fields are already refused by
 // the QA money check (assessment-qa.mjs), so none is checked again here. Whether a plan is good is still the model review's call.
-import {ROADMAP,FIRST_WEEKS,SITUATION,teamRoles,planHours} from './assessment-structure.mjs';
+import {ROADMAP,FIRST_WEEKS,SITUATION,FINISHED,teamRoles,planHours} from './assessment-structure.mjs';
 import {need} from './funnel.mjs';
 
 const OWNER_FIELDS=Object.freeze([['Prioritized opportunities','owner'],[FIRST_WEEKS,'owner'],[ROADMAP,'owner'],['Build specifications','owner'],['Learning curriculum','owner'],['Ownership transfer','owner'],['Acceptance and rollback','owner'],['AI workforce blueprint','supervisor']]);
@@ -40,10 +40,11 @@ export function consistencyIssues(sections,{dollars=new Set(),hours=new Set(),el
  for(const r of sections[SITUATION]||[])if(r.kind==='cost_per_run'){const shown=new Set([...String(r.body).matchAll(/=\s*(\$\s?\d[\d,]*(?:\.\d+)?)/g)].flatMap(m=>dollarAmounts(m[1])));for(const c of dollarAmounts(r.body))if(!dollars.has(c)&&!shown.has(c))add(SITUATION,`cost_per_run names $${(c/100).toFixed(2)}, which is no supplied price and no shown result`);}
  if(Number.isFinite(eligibleHours))for(const r of sections[FIRST_WEEKS]||[]){const h=planHours(r.hours);if(h>eligibleHours+1e-9)add(FIRST_WEEKS,`week ${r.week} plans ${h} hours, more than the ${eligibleHours} eligible hours a week entered`);}
  if(Number.isFinite(eligibleHours)&&total>eligibleHours+1e-9)add('Prioritized opportunities',`hours_week adds up to ${total} hours a week, more than the ${eligibleHours} eligible hours a week entered`);
+ const EXAMPLE_FIELDS=new Set(['deliverable','example_input','expected_output']);
  const seatsBy={};
  for(const [heading,rows] of Object.entries(sections)){if(!Array.isArray(rows))continue;for(const r of rows){for(const [field,t] of textOf(r)){
   for(const d of days(t)){if(d<1||d>90)add(heading,`day ${d} is outside the 90-day plan (${field})`);else if(heading===ROADMAP&&Number(r.window)&&d>Number(r.window))add(heading,`${r.workflow_id||''} window ${r.window} names day ${d}`.trim());}
-  if(r.workflow_id){for(const s of seats(t))(seatsBy[r.workflow_id]??=new Map()).set(s,heading);
+  if(r.workflow_id&&!(heading===FINISHED&&EXAMPLE_FIELDS.has(field))){for(const s of seats(t))(seatsBy[r.workflow_id]??=new Map()).set(s,heading);
    for(const h of weeklyHours(t))if(h!==planned[r.workflow_id]&&!hours.has(h))add(heading,`${r.workflow_id} ${field} says ${h} hours a week, not its hours_week of ${planned[r.workflow_id]}`);}
  }}}
  for(const [id,m] of Object.entries(seatsBy))if(m.size>1)for(const heading of new Set(m.values()))add(heading,`${id} names different seat or licence counts (${[...m.keys()].join(' and ')})`);

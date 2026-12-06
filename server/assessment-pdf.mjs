@@ -282,7 +282,8 @@ function cashChart(L,model){
  const rowsH=sc.length*44,h=70+rowsH+26;L.need(h);const top=L.y;
  L.panel(pad=>{
   L.text(M+pad,L.y-11,'Year one, in cash',{font:'F2',size:11,color:C.forest,actual:false});
-  L.text(R-pad-L.width('Staff hours freed a year',7.8),L.y-10,'Staff hours freed a year',{font:'F2',size:7.8,color:C.muted,actual:false});L.y-=22;
+  const hrsHead=L.solo?'Your hours freed a year':'Hours freed a year';
+  L.text(R-pad-L.width(hrsHead,7.8),L.y-10,hrsHead,{font:'F2',size:7.8,color:C.muted,actual:false});L.y-=22;
   const lx=M+pad;L.rect(lx,L.y-8,9,7,C.forest);L.text(lx+13,L.y-7.5,'Cost: setup plus 12 months running',{size:7.8,color:C.muted,actual:false});
   const lx2=lx+170;L.rect(lx2,L.y-8,9,7,C.green);L.text(lx2+13,L.y-7.5,'Avoidable cash spending in year one',{size:7.8,color:C.muted,actual:false});L.y-=22;
   const max=Math.max(...sc.flatMap(s=>[s.year_one_total_cost_cents,s.annual_avoidable_cash_cents]),1),x0=M+pad+110,barW=CW-pad*2-110-150;
@@ -292,7 +293,7 @@ function cashChart(L,model){
    bar(s.year_one_total_cost_cents,y-14,C.forest);bar(s.annual_avoidable_cash_cents,y-27,C.green);
    const hrs=Math.round(s.annual_freed_hours_hundredths/100).toLocaleString('en-US');L.text(R-pad-L.width(hrs,13),y-22,hrs,{size:13,color:C.forest,actual:false});
    L.y-=44;}
-  L.para('Estimates from the figures in your intake. Staff time is valued separately and is not cash.',{x:M+pad,width:CW-pad*2,size:7.8,leading:10.5,font:'F4',color:C.muted,actual:false});
+  L.para(L.solo?'Estimates from the figures in your intake. Your time is valued separately and is not cash.':'Estimates from the figures in your intake. Freed time is valued separately and is not cash.',{x:M+pad,width:CW-pad*2,size:7.8,leading:10.5,font:'F4',color:C.muted,actual:false});
  },{fill:C.oat,pad:14});
 }
 // The scenario lines as one table: rows are the measures, columns the scenarios. Falls back to text if they differ.
@@ -407,8 +408,8 @@ const dayRange=(start,from,to)=>dayMonth(start+(from-1)*DAY,null)+' – '+dayMon
 // Parsed records back to the stored shape (field "workflow id" -> workflow_id) for the money model.
 const storedSections=sections=>Object.fromEntries(sections.filter(s=>!s.appendix).map(s=>[s.heading,s.records.map(r=>Object.fromEntries(r.fields.map(f=>[f.key.replaceAll(' ','_'),f.value])))]));
 const get=(r,k)=>r.fields.find(f=>f.key===k)?.value||'';
-// Multi-line text (a drafted email, a checklist) arrives on one stored line with "\n" markers, or with real newlines.
-const paragraphs=v=>String(v).split(/\\n|\n/).map(t=>t.trim()).filter(Boolean);
+// Multi-line text (a drafted email, a checklist) arrives on one stored line with " ¶ " or "\n" markers, or real newlines.
+const paragraphs=v=>String(v).split(/\s*¶\s*|\\n|\n/).map(t=>t.trim()).filter(Boolean);
 const wfLabel=(id,names)=>id?'Workflow '+id.replace(/^W/,'')+(names[id]?' · '+names[id]:''):'';
 const usd=v=>'$'+Math.round(v).toLocaleString('en-US');
 const hoursText=h=>h>=10?String(Math.round(h)):n1(Math.round(h*10)/10);
@@ -482,7 +483,7 @@ function fiveWeeks(L,s,eyebrow,contents,start){
   const segs=acts.flatMap(a=>L.lines(a,CW-lw,9.8));L.need(Math.min(segs.length,4)*14+40);const t=L.y;
   L.text(M,t-11,label,{font:'F2',size:10.5,color:C.forest,actual:false});L.text(M,t-25,'Week '+k,{size:8.2,color:C.muted,actual:false});
   L.y=t;for(const a of acts){L.para(a,{x:M+lw,width:CW-lw,size:9.8,leading:14});L.y-=2;}
-  const meta=[get(r,'hours')?get(r,'hours')+(/^\d+(\.\d+)?$/.test(get(r,'hours'))?' hours':''):'',get(r,'owner')?'Owner: '+get(r,'owner'):''].filter(Boolean).join('  ·  ');
+  const hVal=get(r,'hours');const meta=[hVal?hVal+(/^\d+(\.\d+)?$/.test(hVal)?(Number(hVal)===1?' hour':' hours'):''):'',get(r,'owner')?'Owner: '+get(r,'owner'):''].filter(Boolean).join('  ·  ');
   if(meta){L.para(meta,{x:M+lw,width:CW-lw,size:8.4,leading:12,font:'F4',color:C.muted});}
   L.y=Math.min(L.y,t-32)-6;L.rule(M,L.y+2,R,C.line,0.4);L.y-=8;});
 }
@@ -596,7 +597,8 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
  // A company name the standard PDF fonts cannot draw (CJK, emoji) would print as [U+...] codes on the cover, so the
  // cover says "Your organization" instead. The internal scope label ("Department transformation") is never printed: it
  // is our intake's category, not the buyer's words (her read of the sample, 5 Dec 2026).
- const named=typeof preparedFor==='string'?preparedFor.trim().slice(0,160):'',company=unsupportedPdfCodepoints(named).length?'':named;
+ const rawNamed=(typeof preparedFor==='string'&&preparedFor.trim())||(typeof answers?.business_name==='string'&&answers.business_name.trim())||'';
+ const named=rawNamed.slice(0,160),company=unsupportedPdfCodepoints(named).length?'':named;
  const blueprint=documentTitle===DEFAULT_TITLE?parseBlueprint(data.report,{firstStepEarly:true}):null;
  // Page 1's figures come from the stored fields (cost fields still name "source E<n>"), so they are read before the
  // citations are reworded. A model that cannot be read is "not priced" on page 1, never a guessed figure.

@@ -15,8 +15,8 @@ const evidence=v=>buyerSourceCitations(v,citeReport);
 const flat=v=>evidence(String(v??'').replace(/[\r\n]+/g,' ').replace(/\s+/g,' ')).replace(/\.;/g,';').trim();
 const line=v=>flat(v)||MISSING;
 const item=(title,value)=>`${title}: ${line(value)}`;
-// Finished work is copied as written (line breaks kept); only evidence codes are rewritten.
-const verbatim=v=>evidence(String(v??'').replace(/\r\n?/g,'\n').trim())||MISSING;
+// Finished work is copied as written (pilcrow markers and line breaks become real newlines); only evidence codes are rewritten.
+const verbatim=v=>evidence(String(v??'').replace(/\s*¶\s*|\\n|\r\n?/g,'\n').trim())||MISSING;
 const sentences=v=>flat(v).split(/(?<=[.?!])\s+(?=[A-Z"'])/).map(x=>x.trim()).filter(Boolean);
 // One-person buyers read "you"/"the owner"; everyone else "your team". The intake decides (buyer-voice.mjs soloBuyer).
 const VOICE={

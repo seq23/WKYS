@@ -84,7 +84,7 @@ for(const m of block.matchAll(/-?\$[\d,]+\.\d{2}|-?\d[\d,]*(?:\.\d+)?%|[\d,]+ ho
 // Drawn graphics: the 30/60/90 timeline and the cash chart are on their sections' pages.
 // Windows read as real dates from the Blueprint date (5 Dec 2026, so day 1 is Monday 7 Dec), never "Days 1–30".
 const roadmap=expectEntry('30/60/90 roadmap');assert.ok(['7 DEC – 5 JAN 2027','6 JAN – 4 FEB 2027','5 FEB – 6 MAR 2027'].every(l=>pages[roadmap-1].includes(l)),'timeline drawn with dates: '+pages[roadmap-1].filter(t=>/ – /.test(t)).join(' | '));assert.ok(!/\bDays? 1\b/i.test(all.join('\n')),'no "Day 1"');
-const fin=expectEntry('Financial scenarios');assert.ok([pages[fin-1],pages[fin]].some(p=>p.includes('Year one, in cash')&&p.includes('Staff hours freed a year')),'cash chart drawn with its section');
+const fin=expectEntry('Financial scenarios');assert.ok([pages[fin-1],pages[fin]].some(p=>p.includes('Year one, in cash')&&p.includes('Hours freed a year')),'cash chart drawn with its section');
 
 // A failed or missing model: no figures and no chart are invented; the document still renders.
 const noModel=pdfPages(pdfExport({...data,financial_model:null}));
