@@ -53,7 +53,11 @@ export function explicitPriceLines(text){return [...new Set(lines(text).filter(s
 } ))].slice(0,limits.priceLines);}
 // 5 Dec 2026: a heading ("Starter includes:"), page markdown ("**Free** includes:") or a fragment under three words is not a
 // capability; it reached a TEST Blueprint's appendix and read as scraped junk.
-export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/[\p{Sc}\d]|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$|\b(?:price|priced|pricing|tax|taxes|billed|billing)\b/i.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
+// Paid TEST batch on e064df1 (5 Dec 2026): p1 cited "Compare all Workspace features" (a page link) as a capability; the
+// appendix hid it as junk while the cite check accepted it. One rule now decides both: a line a reader would see as page
+// furniture is never extracted, so the writer is never offered it and can never cite it.
+const pageFurniture=l=>/^\s*\|/.test(l)||/_check_|^#+\s|^compare all\b/i.test(l.trim());
+export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&!pageFurniture(s)&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/[\p{Sc}\d]|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$|\b(?:price|priced|pricing|tax|taxes|billed|billing)\b/i.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
 // Owner-approved, offline source registry. No network request is authorized by
 // registry membership. Source text must be supplied from two distinct official
 // pages; the approval reference records human verification, not provider proof.
@@ -219,7 +223,7 @@ export function evidenceClaimMap(doc,evidence,{strictBasis=true}={}){
 }
 // Paid TEST batch on 19415e7 (5 Dec 2026): the appendix printed raw pricing-table rows ("| ### Custom email ... _check_ |")
 // and "cost unknown" to the customer. Display only: the stored, hashed capability_lines are unchanged.
-export const readableCapabilities=e=>(e.capability_lines||[]).filter(l=>!/^\s*\|/.test(l)&&!/_check_|^#+\s|^compare all\b/i.test(l.trim()));
+export const readableCapabilities=e=>(e.capability_lines||[]).filter(l=>!pageFurniture(l));
 // Only the evidence the Blueprint cites is printed (paid TEST batch on 76d8e89: a plant quality plan in Excel listed
 // QuickBooks and Google Workspace pricing pages it never used). The writer model decides which evidence applies; code
 // reads only the E<n> IDs it wrote.

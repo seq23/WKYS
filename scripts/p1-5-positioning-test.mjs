@@ -15,7 +15,7 @@ const home=pages.index;
 assert(home.includes('We build your AI system.')&&home.includes('We hand you the keys.'),'handover differentiator prominent');
 assert(home.includes('Our hero offer is the SPRY AI Blueprint'),'Blueprint hero, not compulsory');
 assert(home.includes('without buying the Blueprint first'),'direct inquiry without prior purchase');
-assert(home.includes('07 / FROM THE SPRY LABS TEAM')&&home.includes('— The Spry Labs Team'),'team note not individual founder');
+assert(home.includes('07 / FROM OUR TEAM')&&home.includes('— The We Keep You Spry team'),'team note not individual founder');
 assert(!home.includes('A NOTE FROM OUR FOUNDER'),'old personal founder section removed');
 assert(home.includes('04 / WHO THIS IS FOR')&&home.includes('BUSINESS OWNERS'),'visible customer-profile content');
 assert(!home.includes('SPRY Personal / Build / Business / Studio'),'generic grid removed');

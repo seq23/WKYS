@@ -18,12 +18,14 @@ export function testMessage({subject,text}){
  return {from:FROM,subject:'TEST — '+subject,text:MARK+'\n\n'+text};
 }
 
-export async function sendTestCopies({key,captured,inbox,runId,fetcher,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+// tag: a second email of the same run (the welcome/sign-in invitation) gets its own idempotency keys, else Resend would
+// return the first copy's id and send nothing.
+export async function sendTestCopies({key,captured,inbox,runId,fetcher,tag='',wait=ms=>new Promise(r=>setTimeout(r,ms))}){
  assert.equal(typeof fetcher,'function','RESEND_FETCHER_REQUIRED'); assert.match(key||'',/^re_[A-Za-z0-9_-]{10,}$/,'RESEND_TEST_KEY_MISSING');assert.match(runId,/^[a-f0-9]{24}$/);
  const msg=testMessage(captured),api=(path,init={})=>fetcher('https://api.resend.com'+path,{...init,headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',...init.headers},redirect:'manual',signal:AbortSignal.timeout(15000)});
  const sent=[];
  for(const to of testRecipients(inbox)){
-  const r=await api('/emails',{method:'POST',headers:{'Idempotency-Key':'wkys-test-copy-'+runId+'-'+sent.length},body:JSON.stringify({...msg,to:[to]})});
+  const r=await api('/emails',{method:'POST',headers:{'Idempotency-Key':'wkys-test-copy-'+runId+(tag?'-'+tag:'')+'-'+sent.length},body:JSON.stringify({...msg,to:[to]})});
   const body=await r.json().catch(()=>null);assert.ok(r.ok&&/^[a-f0-9-]{36}$/.test(body?.id||''),'RESEND_SEND_REFUSED_'+r.status);
   sent.push({to:to===SIMULATOR?SIMULATOR:'test-inbox',id:body.id});
  }

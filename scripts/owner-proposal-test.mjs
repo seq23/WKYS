@@ -16,4 +16,7 @@ assert.throws(()=>ownerProposalText(undefined,{customerOwner:'Synthetic buyer'})
 assert.throws(()=>ownerProposalText({...derived,options:[]},{customerOwner:'Synthetic buyer'}),/derived no proposal options/);
 assert.throws(()=>ownerProposalText(derived,{customerOwner:''}),/customer owner/);
 const huge={...derived,options:Array(40).fill(derived.options[0])};assert.throws(()=>ownerProposalText(huge,{customerOwner:'Synthetic buyer'}),/over the 20000/);
+// The customer reads what the owner pastes: joined fields are labelled sentences, never pipe-separated columns.
+for(const o of [...derived.options,...derived.concepts])for(const [k,v] of Object.entries(o))if(typeof v==='string')assert.ok(!v.includes(' | '),'derived option '+k+' is pipe-joined: '+v.slice(0,80));
+assert.match(derived.concepts[0].acceptance,/^Test: .+ Expected result: /);
 console.log('Owner proposal: derived options written as the text the edit route stores, every workflow and price line present, over-long or empty refused.');

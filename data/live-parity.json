@@ -4,23 +4,63 @@
   "allowChanged": [
     {
       "path": "/assets/funnel-client.js",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
     },
     {
       "path": "/assets/client.css",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14)."
     },
     {
       "path": "/ai-opportunity-assessment",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
     },
     {
       "path": "/assessment-start",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
     },
     {
       "path": "/assessment-return",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
+    },
+    {
+      "path": "/assets/fulfillment.js",
+      "why": "Buyer walk 5 Dec 2026: a Blueprint buyer's /client workspace showed the system message \"Fulfillment workspace is not active.\" at the top; the switched-off panel now stays hidden for customers."
+    },
+    {
+      "path": "/assets/client.js",
+      "why": "Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14)."
+    },
+    {
+      "path": "/privacy",
+      "why": "Team voice on the privacy notice: a senior member of our team reviews every draft; team sign-in pages, never founder (her ruling: no founder face or name; WKYS #14, 5 Dec 2026)"
+    },
+    {
+      "path": "/",
+      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026)"
+    },
+    {
+      "path": "/assets/purchase.css",
+      "why": "Before-you-pay box on the purchase page: team experience, intake, 72 hours, credit, hello@ question (WKYS #15 folded into #14, 5 Dec 2026)"
+    },
+    {
+      "path": "/sample-blueprint",
+      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026)"
+    },
+    {
+      "path": "/sample-blueprint-combined-executive",
+      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026)"
+    },
+    {
+      "path": "/sample-blueprint-multi-startup-operator",
+      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026)"
+    },
+    {
+      "path": "/sample-blueprint-personal-planning",
+      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026)"
+    },
+    {
+      "path": "/sample-blueprint-solo-consultant",
+      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026)"
     }
   ],
   "allowNew": [

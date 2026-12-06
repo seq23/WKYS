@@ -1,7 +1,7 @@
 -- Generous Blueprint writing and the URGENT alarm (her rulings 5 Dec 2026, wkys brain Settled decisions).
 -- Additive and re-runnable: replaces three functions in place, adds two functions, one trigger. No table,
 -- row or grant on existing data changes.
--- 1. spry_reserve_assessment_provider: Claude writing a Blueprint may reserve up to 32,000 output tokens
+-- 1. spry_reserve_assessment_provider: Claude writing a Blueprint may reserve up to 64,000 output tokens
 --    (adaptive thinking at high effort and the whole Blueprint share max_tokens); the independent check
 --    (Gemini Pro, whose thinking bills as output) up to 16,000. Everything else stays at 6,000. Money is
 --    still reserved for every token before the call, so a call can never bill past its reservation.
@@ -63,9 +63,9 @@ declare j public.spry_automation_jobs%rowtype;c public.spry_contacts%rowtype;a p
   if p_purpose='research_analysis' and (select count(*) from public.spry_ai_reservations where assessment_job_id=j.id and assessment_attempt=j.attempts and purpose='research_analysis')>0 then return null;end if;
   role_name:=case when p_purpose in ('draft_review','repair_review','publication_review') then 'independent_review'
    when p_purpose='research_analysis' then 'research_analysis' else 'blueprint_generation' end;
-  -- Claude writing a Blueprint (generation, repair, editorial regeneration) may reserve up to 32,000 output
+  -- Claude writing a Blueprint (generation, repair, editorial regeneration) may reserve up to 64,000 output
   -- tokens and the independent check up to 16,000 (thinking shares the cap). Every other call stays at 6,000.
-  if p_input not between 1 and 1000000 or p_output not between 1 and 32000 or (p_output>6000 and not (p_provider='anthropic' and role_name='blueprint_generation') and not (p_provider='gemini' and role_name='independent_review' and p_output<=16000)) then return null;end if;
+  if p_input not between 1 and 1000000 or p_output not between 1 and 64000 or (p_output>6000 and not (p_provider='anthropic' and role_name='blueprint_generation') and not (p_provider='gemini' and role_name='independent_review' and p_output<=16000)) then return null;end if;
   select * into role_cfg from public.spry_ai_model_roles where role=role_name;
   if found then
    if not role_cfg.enabled or p_provider<>role_cfg.provider or p_model<>role_cfg.model then return null;end if;
@@ -183,9 +183,25 @@ end $$;
 --    wording she changed in the founder console is never overwritten. Template text only; no customer row changes.
 update public.spry_campaign_templates set updated_at=now(),body=replace(body,
  '3. We write your Blueprint, a person on our team reviews it, and we email you when it is ready.',
- '3. Your Blueprint will be ready within 72 hours of receiving your intake answers. Every Blueprint is reviewed personally by our founder before it reaches you, and we email you when it is ready.')
+ '3. Your Blueprint will be ready within 72 hours of receiving your intake answers. Every Blueprint is reviewed by a senior member of our team before it reaches you, and we email you when it is ready.')
 where kind='assessment_welcome' and position('3. We write your Blueprint, a person on our team reviews it, and we email you when it is ready.' in body)>0;
+
+-- 5. The Blueprint-ready email in plain words (buyer walk 5 Dec 2026: it read "personalized self-service implementation
+--    roadmap and included strategy consultation options"). Same guard as step 4: only while the shipped text is unedited.
+update public.spry_campaign_templates set updated_at=now(),body=$ready$Your SPRY AI Blueprint is ready. A senior member of our team has reviewed it, and it is waiting in your private workspace.
+
+Sign in to read it, or download the PDF and the workflow and financial workbook to share with your team.
+
+Your purchase includes an optional 45-minute strategy consultation at no additional charge, subject to availability. You can request it from your Blueprint page.$ready$
+where kind='blueprint_ready' and body='Your reviewed SPRY AI Blueprint is available in your private portal. Sign in to access your personalized self-service implementation roadmap and included strategy consultation options.';
 
 revoke all on function public.spry_blueprint_urgent_on_failure(),public.spry_enqueue_blueprint_stalls(),public.spry_claim_blueprint_urgent(),public.spry_blueprint_urgent_details(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.spry_enqueue_blueprint_stalls(),public.spry_claim_blueprint_urgent(),public.spry_blueprint_urgent_details(uuid,uuid) to service_role;
 commit;
+
+-- 6. Team voice (her words 5 Dec 2026: "make it sound like a larger team not just me"). Where steps 4 and 5 already
+--    ran with the founder sentence, swap only that sentence; a wording she edited in the founder console is untouched.
+update public.spry_campaign_templates set updated_at=now(),body=replace(body,'Every Blueprint is reviewed personally by our founder before it reaches you, and we email you when it is ready.','Every Blueprint is reviewed by a senior member of our team before it reaches you, and we email you when it is ready.')
+where kind='assessment_welcome' and position('Every Blueprint is reviewed personally by our founder before it reaches you, and we email you when it is ready.' in body)>0;
+update public.spry_campaign_templates set updated_at=now(),body=replace(body,'Your SPRY AI Blueprint is ready. Our founder has reviewed it personally, and it is waiting in your private workspace.','Your SPRY AI Blueprint is ready. A senior member of our team has reviewed it, and it is waiting in your private workspace.')
+where kind='blueprint_ready' and position('Your SPRY AI Blueprint is ready. Our founder has reviewed it personally, and it is waiting in your private workspace.' in body)>0;

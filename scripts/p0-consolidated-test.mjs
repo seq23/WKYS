@@ -5,7 +5,9 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {dbLogProof,browserLogProof,providerProof,operatorProof,requireActivationEvidence} from './p0-consolidated-acceptance.mjs';
+import {dbLogProof,browserLogProof,providerProof,operatorProof,requireActivationEvidence,BLUEPRINT_AUTHORIZATION_SLOT} from './p0-consolidated-acceptance.mjs';
+// The runbook names the slot the code reads (5 Dec 2026: §6 still told the operator to put the Blueprint line in the launch slot).
+{const doc=readFileSync(new URL('../docs/P0-CONSOLIDATED-ACCEPTANCE.md',import.meta.url),'utf8');assert.ok(doc.includes('`'+BLUEPRINT_AUTHORIZATION_SLOT+'=AUTHORIZE seq23/WKYS:'),'runbook names the Blueprint slot');assert.ok(!doc.includes('`SPRY_P0_RELEASE_AUTHORIZATION=AUTHORIZE seq23/WKYS:'),'runbook never puts the Blueprint line in the launch slot');}
 import {baseMigrations,additiveMigrations,smokeFixtures} from './activation/acceptance-inventory.mjs';
 import {sha,deliveryProof,sameCandidate} from './activation/p0-evidence.mjs';
 import {localMailTransport,signedEmailEvent,signedBookingEvent,localSchedulerTick} from './activation/p0-local-delivery.mjs';
@@ -18,6 +20,12 @@ const summary={status:'passed',scope:'isolated SQL migration/rollback fixtures o
 const log=rows=>[...rows,summary].map(x=>JSON.stringify(x)).join('\n');
 assert.deepEqual(dbLogProof(log(sqlRows),manifest),{migrations:migrationFiles.length,rollbackFixtures:smokeFixtures.length});assert.throws(()=>dbLogProof(log(sqlRows.slice(1)),manifest));assert.throws(()=>dbLogProof(log([{...sqlRows[0],sha256:digest},...sqlRows.slice(1)]),manifest));assert.throws(()=>dbLogProof(log([{...sqlRows[0],status:'failed'},...sqlRows.slice(1)]),manifest));
 assert.throws(()=>browserLogProof('test not run'));assert.throws(()=>sameCandidate({...bound,sourceSha256:'0'.repeat(64)},candidate));assert.throws(()=>sameCandidate({...bound,productionChanges:true},candidate));assert.throws(()=>requireActivationEvidence(['--apply'],{}));assert.throws(()=>requireActivationEvidence(['--apply','--approved-release-validated','--p0-evidence-dir=/tmp/invalid','--p0-selected-cap=1'],{WKYS_ACCEPTANCE_SOURCE_SHA256:digest}));
+// Her Blueprint line lives in its own slot: in the launch slot it is refused at the authorization, in its own slot it passes
+// the authorization and the gate goes on to read the evidence bundle (go-live run 5 Dec 2026: the two lines shared one slot).
+{const args=['--apply','--approved-release-validated','--p0-evidence-dir=/tmp/invalid','--p0-selected-cap=1'],line='AUTHORIZE seq23/WKYS:'+digest;
+ assert.throws(()=>requireActivationEvidence(args,{WKYS_ACCEPTANCE_SOURCE_SHA256:digest,SPRY_P0_RELEASE_AUTHORIZATION:line}),/Explicit owner authorization/);
+ assert.throws(()=>requireActivationEvidence(args,{WKYS_ACCEPTANCE_SOURCE_SHA256:digest,SPRY_P0_BLUEPRINT_AUTHORIZATION:'AUTHORIZE seq23/WKYS:'+'0'.repeat(64)}),/Explicit owner authorization/);
+ assert.throws(()=>requireActivationEvidence(args,{WKYS_ACCEPTANCE_SOURCE_SHA256:digest,SPRY_P0_BLUEPRINT_AUTHORIZATION:line}),e=>!/Explicit owner authorization/.test(String(e?.message)));}
 const blocked=spawnSync(process.execPath,['scripts/activation/shared-wkys.mjs','--apply','--enable-fulfillment'],{env:{PATH:process.env.PATH,HOME:process.env.HOME||''},encoding:'utf8'});assert.equal(blocked.status,2);assert.match(blocked.stderr,/P0_EXACT_CANDIDATE_EVIDENCE_AND_OWNER_AUTHORIZATION_REQUIRED/);
 const runId='b'.repeat(24),buyer='buyer-'+runId+'@example.invalid',from='acceptance@wekeepyouspry.com',key='local-only-'+randomBytes(24).toString('hex'),emailSecret='whsec_'+randomBytes(32).toString('base64'),calSecret=randomBytes(32).toString('hex'),rateToken='x'.repeat(32),mailpit='http://127.0.0.1:8025',origin='http://127.0.0.1:8788';
 const base={backend:'http://127.0.0.1:54321',origin,publishableKey:'fixture-publishable',serviceKey:'fixture-service',stripeSecret:'sk_test_fixture',webhookSecret:'whsec_fixture',runId,rateToken,ai:{key:'sk-'+'a'.repeat(25),model:'test-model'}};
