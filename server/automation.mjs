@@ -41,7 +41,10 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
   // batches on 401c50e and 76d8e89). A refusal naming no section is not regenerated whole: a many-workflow Blueprint
   // cannot be rewritten inside the lease, and each call's own shape was already admitted (and rewritten once if needed).
-  const targets=sections.filter(h=>h!=='Financial scenarios'&&rule.includes(h)),first=JSON.parse(written.raw);
+  // An evidence refusal names no section (paid TEST attempt 2, 5 Dec 2026: a capability cite with advice after it): the
+  // repair then targets the sections whose records cite evidence (E1:, E2: ...), the only places such a refusal can come from.
+  const first=JSON.parse(written.raw),cites=h=>(first.sections[h]||[]).some(r=>Object.values(r).some(v=>/\bE[1-9]\d?:/.test(v)));
+  const named_=sections.filter(h=>h!=='Financial scenarios'&&rule.includes(h)),targets=named_.length?named_:sections.filter(h=>h!=='Financial scenarios'&&cites(h));
   if(!targets.length)throw e;
   assertNoSecrets(JSON.stringify(first.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
   structured=await repairSections(messages=>run(messages,'repair'),first,{version:REVIEW_VERSION,verdict:'fail',findings:targets.map(section=>({section,issue:named?('Admission refused it for: '+rule+'.').slice(0,500):'Admission refused this section; rewrite it to the schema.'}))},a.answers,evidence);
@@ -52,7 +55,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  if(review.verdict==='fail'&&!repairs){try{structured=await repairSections(messages=>run(messages,'repair'),structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');}catch(e){if(job&&!(e instanceof AssessmentJobError))throw new AssessmentJobError('REPAIR_REJECTED','Assessment repair requires founder resolution.',{findings:review.findings});throw e;}}
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
- return {report,review:JSON.stringify({...review,repairs,writer_calls:written.calls,writer_rewrites:written.repairs}),structured,publication,receipt};
+ return {report,review:JSON.stringify({...review,repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs}),structured,publication,receipt};
 }
 const generateJobDraft=async(env,call,a,j)=>{
  const snapshot=await durableAssessmentResearch(env,call,a,j);
