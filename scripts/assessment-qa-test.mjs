@@ -10,6 +10,11 @@ for(const [value,code] of [['Save $500 each month','UNSUPPORTED_FINANCIAL_CLAIM'
 {const at=v=>{const d=structureFixture();d.sections['Build specifications'][0].steps=v;return d;};
  for(const v of ['Flag duplicates with =COUNTIF($A:$A,$A2)>1 and lock $B$2','Weekly view =FILTER(Source!A2:$F,Source!F2:F="Approved") then check A$2'])assert.doesNotThrow(()=>verify(at(v)),'sheet reference refused: '+v);
  for(const v of ['=SUM($A2:$A9) saves $500 each month','Lock $A2; budget is $1,800'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'money beside a reference admitted: '+v);}
+// Paid TEST batch on ddf341c (5 Dec 2026): p4 failed QA on "Prompt 1 returns rows in the seven proposed columns" (a verb
+// after a step number read as money). "returns" counts as money only after "in" or a money qualifier; the rest still refuse.
+{const at=v=>{const d=structureFixture();d.sections['Build specifications'][0].steps=v;return d;};
+ for(const v of ['With a sample synthetic summary, Prompt 1 returns rows in the seven proposed columns','Step 2 returns the flagged rows to the reviewer'])assert.doesNotThrow(()=>verify(at(v)),'a step number before the verb returns refused: '+v);
+ for(const v of ['Expect 5,000 in returns this year from the pilot','The pilot yields 4,000 annual returns','Save 3 costs a week','Expect 900 in cash from the pilot'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial amount admitted: '+v);}
 const d=structureFixture();d.sections['Architecture'].push({...d.sections['Architecture'][0]});assert.throws(()=>verify(d),/DUPLICATE_WORKFLOW/);
 assert.throws(()=>publicationReport(report.replace('Measure baseline','Save $500 each month'),answersFixture),/UNSUPPORTED_FINANCIAL_CLAIM/);
 assert.throws(()=>publicationReport(report+'\nExtra unsupported content',answersFixture),/RESEARCH_APPENDIX_CHANGED/);
