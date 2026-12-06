@@ -2,10 +2,11 @@
 // floors per section, suggested next workflows (drawn from the buyer's own answers) only when fewer than 3 are listed,
 // and the split writer that lets any count up to WORKFLOW_MAX fit inside one job lease.
 import assert from 'node:assert/strict';
-import {parseStructure,DEPTH,SUGGESTED,ROADMAP} from '../server/assessment-structure.mjs';
-import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
-import {writeBlueprint,partPlan,mergeParts,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow} from '../server/blueprint-writer.mjs';
-import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture} from './assessment-structure-fixture.mjs';
+import {parseStructure,renderStructure,DEPTH,SUGGESTED,UNPLANNED,UNPLANNED_LEAD,ROADMAP} from '../server/assessment-structure.mjs';
+import {validateAssessmentQuality,publicationDetails} from '../server/assessment-qa.mjs';
+import {attachFinancialModel} from '../server/assessment-financial.mjs';
+import {writeBlueprint,checkPart,partPlan,mergeParts,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow} from '../server/blueprint-writer.mjs';
+import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture} from './assessment-structure-fixture.mjs';
 
 const parse=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:3}),answers,[]);
 const refused=(doc,answers,re)=>assert.throws(()=>parse(doc,answers),re);
@@ -42,7 +43,7 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
  assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[3,3,2]);
  assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[3,3,3,3,3]);assert.deepEqual(partPlan(ids(16)).map(b=>b.length),[4,4,4,4]);
  assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PART_PARALLEL);assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=4));
- assert.throws(()=>partPlan(ids(WORKFLOW_MAX+1)),e=>e.code==='WORKFLOWS_OVER_LIMIT'&&e.retryable===false);
+ assert.equal(WORKFLOW_MAX,20);
  for(const n of [1,2,3,4,8,20]){const [lo,hi]=promptsPerWorkflow(n);assert.ok(lo>=2&&lo*n>=5&&hi*n<=Math.max(9,3*n)&&lo<=hi,'prompts '+n);}}
 
 // D5 the split writer on 8 workflows: one shared call, three part calls (at most PART_PARALLEL at once), each part
@@ -50,7 +51,7 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
 const fakeWriter=(doc,{bad={}}={})=>{const calls=[];let open=0,peak=0;
  const run=async(messages,purpose)=>{const sys=messages[0].content;calls.push({purpose,sys});open++;peak=Math.max(peak,open);await new Promise(r=>setTimeout(r,5));open--;
   const n=doc.sections['Workflow inventory'].length;
-  if(purpose==='generation'||/SHARED PART/.test(sys)&&purpose==='repair')return JSON.stringify({version:3,sections:Object.fromEntries(sharedSections(n).map(h=>[h,doc.sections[h]]))});
+  if(purpose==='generation'||/SHARED PART/.test(sys)&&purpose==='repair')return JSON.stringify({version:3,sections:Object.fromEntries(sharedSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]]))});
   const ids=/writes the plan for only ([W\d, ]+) of the/.exec(sys)[1].split(', ');
   const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>ids.includes(r.workflow_id)).sort((a,b)=>b.workflow_id.localeCompare(a.workflow_id))]));
   if(bad[ids[0]]&&purpose!=='repair')sections.Architecture[0]={...sections.Architecture[0],workflow_id:'W99'};
@@ -73,9 +74,35 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
  assert.deepEqual(JSON.parse(out.raw),ranked(doc));assert.equal(out.repairs,1);assert.equal(budget.left,0);assert.equal(w.calls.filter(c=>c.purpose==='repair').length,1);
  const w2=fakeWriter(doc,{bad:{W4:'twice'}});await assert.rejects(writeBlueprint(w2.run,' RULES',input,{left:1}),/Structured assessment: Missing workflow coverage: Architecture/);
  const w3=fakeWriter(doc,{bad:{W1:'once',W4:'once'}});await assert.rejects(writeBlueprint(w3.run,' RULES',input,{left:1}),/Structured assessment:/);}
+// A part that also writes a record for a workflow outside its batch is refused (the merge would carry a duplicate).
+{const doc=structureFixtureV3(eightAnswersFixture,{n:8}),own=['W1','W2','W3'];const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>own.includes(r.workflow_id))]));
+ checkPart(JSON.stringify({version:3,sections}),own,8);sections.Architecture.push(doc.sections.Architecture.find(r=>r.workflow_id==='W5'));
+ assert.throws(()=>checkPart(JSON.stringify({version:3,sections}),own,8),/Unknown workflow reference: Architecture/);}
 // D7 merge order is the rank order, whatever order the parts come back in.
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id);
  const shared={sections:Object.fromEntries(sharedSections(8).map(h=>[h,doc.sections[h]]))};
  const part=b=>({sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>b.includes(r.workflow_id))]))});
  assert.deepEqual(mergeParts(shared,[part(['W7','W8']),part(['W1','W2','W3']),part(['W4','W5','W6'])],ids),ranked(doc));}
+// D8 more than WORKFLOW_MAX listed (her rulings 5 Dec 2026: "cut it off at 20 workflows", no email to her, and "they
+// can request another blueprint with the missing workflows dont offer that free"): every one is ranked, the top 20 get
+// full plans, the rest are listed by rank with one line each; the writer finishes with no URGENT stop.
+for(const listed of [21,25]){const answers=listedAnswersFixture(listed),doc=structureFixtureV3(answers,{n:WORKFLOW_MAX,listed});const ok=parse(doc,answers);
+ assert.equal(ok.sections['Workflow inventory'].length,WORKFLOW_MAX);assert.equal(ok.sections[ROADMAP].length,3*WORKFLOW_MAX);
+ assert.deepEqual(ok.sections[UNPLANNED].map(r=>r.rank),Array.from({length:listed-WORKFLOW_MAX},(_,i)=>`Rank ${WORKFLOW_MAX+i+1} of ${listed}`));
+ assert.match(ok.sections['Prioritized opportunities'][0].priority,new RegExp('^Rank 1 of '+listed+':'));
+ const text=renderStructure(ok),section=text.slice(text.indexOf(UNPLANNED+'\n'),text.indexOf('\n\nArchitecture\n'));
+ assert.ok(section.startsWith(UNPLANNED+'\n'+UNPLANNED_LEAD+'\n1. '),'the section opens with the plain lead line');assert.match(section,/plans in full the 20 workflows with the biggest impact/);assert.match(section,/separate Blueprint/);
+ assert.doesNotMatch(section,/free/i);assert.doesNotMatch(section,/revision/i);assert.equal((section.match(/ record\n/g)||[]).length,listed-WORKFLOW_MAX);
+ // The founder-editable text round-trips through the publication parser with the lead line in place.
+ assert.equal(publicationDetails(attachFinancialModel(text,answers,{draft:true}),answers).structured.sections[UNPLANNED].length,listed-WORKFLOW_MAX);
+ const w=fakeWriter(doc),out=await writeBlueprint(w.run,' RULES',JSON.stringify({answers}));
+ assert.deepEqual(w.calls.map(c=>c.purpose),['generation',...Array(PART_PARALLEL).fill('generation_part')]);assert.equal(out.repairs,0);
+ parse(JSON.parse(out.raw),answers);assert.equal(JSON.parse(out.raw).sections[UNPLANNED].length,listed-WORKFLOW_MAX);
+ // Refused: a 21st planned workflow, the list at fewer than 20 planned, a wrong rank, a listed one repeated as unplanned.
+ refused(structureFixtureV3(answers,{n:WORKFLOW_MAX+1}),answers,/at most 20 workflows/);
+ const early=clone(structureFixtureV3(answers,{n:WORKFLOW_MAX-1}));early.sections[UNPLANNED]=doc.sections[UNPLANNED];refused(early,answers,/Unexpected version or section set/);
+ const rank=clone(doc);rank.sections[UNPLANNED][0].rank='Rank 22 of '+listed;refused(rank,answers,/rank must be exactly: Rank 21 of/);
+ const dup=clone(doc);dup.sections[UNPLANNED][0].fact_quote=doc.sections['Workflow inventory'][0].fact_quote;refused(dup,answers,/repeats a planned workflow/);}
+// Exactly 20 listed: all planned, no unplanned list.
+{const answers=listedAnswersFixture(20),ok=parse(structureFixtureV3(answers,{n:20}),answers);assert.equal(UNPLANNED in ok.sections,false);}
 console.log('blueprint-depth-test: ok');

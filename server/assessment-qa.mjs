@@ -1,7 +1,7 @@
 // Deterministic admission checks. These are deliberately conservative pattern and
 // structure checks, not a substitute for semantic review or source verification.
 import {HttpError} from './funnel.mjs';
-import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP} from './assessment-structure.mjs';
+import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP,UNPLANNED,UNPLANNED_LEAD} from './assessment-structure.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
 import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
@@ -163,9 +163,9 @@ export function publicationDetails(report,answers,evidence=[]){
  const fixed=attachFinancialModel(report,answers);const lines=fixed.split('\n');let pos=0;const doc={version:1,sections:{}};
  const expect=(v,loc)=>{if(lines[pos++]!==v)reject('REPORT_FORMAT',loc);};
  for(const [index,s] of schema.entries()){
-  if(s.optional&&lines[pos]!==s.heading)continue; // Suggested next workflows: only when fewer than three are listed
+  if(s.optional&&lines[pos]!==s.heading)continue; // Suggested next workflows (fewer than three listed) and the unplanned list (more than WORKFLOW_MAX)
   if(!s.min){const block=renderFinancialModel(answers).split('\n');for(const line of block)expect(line,s.heading);}
-  else {expect(s.heading,s.heading);const rows=[];while(lines[pos]===`${rows.length+1}. ${s.heading} record`){
+  else {expect(s.heading,s.heading);if(s.heading===UNPLANNED)expect(UNPLANNED_LEAD,s.heading);const rows=[];while(lines[pos]===`${rows.length+1}. ${s.heading} record`){
    if(rows.length>=ROW_LIMIT)reject('ROW_COUNT',s.heading);pos++;const r={};
    for(const key of s.fields){if(key==='workflow_id'&&s.heading===ROADMAP&&!String(lines[pos]).startsWith('workflow id: '))continue;const prefix=key.replaceAll('_',' ')+': ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / ${key}`);r[key]=line.slice(prefix.length);}
    const match=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(lines[pos++]||'');if(!match)reject('REPORT_FORMAT',`${s.heading} / intake evidence`);r.fact_key=match[1];r.fact_quote=match[2];

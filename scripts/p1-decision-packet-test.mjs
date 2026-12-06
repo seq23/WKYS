@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
-import {schema,renderStructure} from '../server/assessment-structure.mjs';
+import {schema,renderStructure,fieldsFor,inferVersion} from '../server/assessment-structure.mjs';
 import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel,financialFields} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
@@ -20,14 +20,15 @@ for(const [scope,[owner,goal,input,numbers]] of Object.entries(fixtures)){
  const answers={...answersFixture,goals:goal,automation_scope:scope,...numbers};const doc=structureFixture(answers);
  // Synthetic, scope-specific recommendations. A fixture is not a customer report
  // or proof that the AI can follow the policy. Keep the canonical contract.
- for(const section of schema.filter(s=>s.min))for(const r of doc.sections[section.heading]){
+ // The optional Suggested next workflows section is absent when the fixture lists three or more workflows.
+ for(const section of schema.filter(s=>s.min&&(!s.optional||Object.hasOwn(doc.sections,s.heading))))for(const r of doc.sections[section.heading]){
   for(const k of Object.keys(r))if(!['fact_key','fact_quote','workflow_id','window'].includes(k))r[k]=r[k].replace(/Studio owner|studio owner|Owner|owner/g,owner).replace(/completed project rows|Completed project rows|selected project row|approved project row|approved source row|project row|project sheet|approved row|selected row|source row/g,input).replace(/Weekly invoice preparation|weekly invoice preparation|invoice preparation delays|invoice preparation|invoice drafts|draft invoices|draft invoice|invoice draft|invoice batch|invoice fields|invoice review|invoice completeness|invoice|Invoice/g,goal).slice(0,600);
   r.fact_quote=goal;
  }
  doc.sections['Executive summary'][0].outcome=goal;doc.sections['Executive summary'][0].strategy=`Use ${input} to prepare ${goal}; obtain ${owner} review.`;
  if(scope==='multi_venture'||scope==='combined'){
   const lane1=scope==='multi_venture'?'Priority venture 1':'Personal lane',lane2=scope==='multi_venture'?'Priority venture 2':'Business lane';
-  for(const s of schema.filter(s=>s.fields.includes('workflow_id'))){const rows=doc.sections[s.heading];if(['Three quick wins','Personalized prompt library'].includes(s.heading)){rows.at(-1).workflow_id='W2';rows.at(-1)[s.heading==='Three quick wins'?'action':'prompt']+=` for ${lane2} only`;continue;}const r=rows[0],k=s.heading==='Cost assumptions'?'verification':s.fields.find(k=>k!=='workflow_id');r[k]=`${lane1}: ${r[k]}`;const second={...r,workflow_id:'W2',[k]:r[k].replace(lane1,lane2)};rows.push(second);}
+  for(const s of schema.filter(s=>fieldsFor(s,inferVersion(doc.sections)).includes('workflow_id'))){const rows=doc.sections[s.heading];if(['Three quick wins','Personalized prompt library'].includes(s.heading)){rows.at(-1).workflow_id='W2';rows.at(-1)[s.heading==='Three quick wins'?'action':'prompt']+=` for ${lane2} only`;continue;}const r=rows[0],k=s.heading==='Cost assumptions'?'verification':s.fields.find(k=>k!=='workflow_id');r[k]=`${lane1}: ${r[k]}`;const second={...r,workflow_id:'W2',[k]:r[k].replace(lane1,lane2)};rows.push(second);}
   doc.sections['Executive summary'][0].constraints=`Keep ${lane1} and ${lane2} access and spending separate; no cross-sharing without permission.`;
  }
  // Exercise XML escaping and raw fact omission using inert text (not markup).

@@ -9,23 +9,22 @@
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
-import {AssessmentJobError} from './assessment-jobs.mjs';
-import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,ROADMAP,PROMPTS,SUGGEST_TO} from './assessment-structure.mjs';
+import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX} from './assessment-structure.mjs';
 
 export const PART_SIZE=3,PART_SIZE_MAX=4,PART_PARALLEL=5;
-// The most workflows one Blueprint can carry inside one lease: PART_PARALLEL parts of PART_SIZE_MAX each. The report
-// and export size limits (blueprint-limits.mjs) are set for the same count.
-export const WORKFLOW_MAX=PART_PARALLEL*PART_SIZE_MAX;
+// The most workflows one Blueprint plans in full (blueprint-limits.mjs) must fit one round of parts inside one lease.
+export {WORKFLOW_MAX};
+if(PART_PARALLEL*PART_SIZE_MAX<WORKFLOW_MAX)throw new Error('WORKFLOW_MAX does not fit one round of part calls');
 const hasWorkflow=s=>s.fields.includes('workflow_id');
 // Each workflow's own plan. Workflow inventory and Prioritized opportunities carry workflow IDs too, but they are the
 // ranking itself, so the shared call writes them; Three quick wins pick across workflows.
 export const PART_SECTIONS=Object.freeze(schema.filter(s=>s.min&&hasWorkflow(s)&&!['Workflow inventory','Prioritized opportunities','Three quick wins'].includes(s.heading)).map(s=>s.heading));
-export const sharedSections=n=>writtenSections(3,n).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h));
+export const sharedSections=(n,unplanned=false)=>writtenSections(3,n,unplanned).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h));
 
 // Batches of workflow IDs in rank order: PART_SIZE each, grown (never past PART_SIZE_MAX) so all parts run in one round.
+// checkShared has already refused more than WORKFLOW_MAX planned workflows (the rest are ranked, not planned).
 export function partPlan(ids){
  const n=ids.length;
- if(n>WORKFLOW_MAX)throw new AssessmentJobError('WORKFLOWS_OVER_LIMIT',`The intake lists more than ${WORKFLOW_MAX} workflows; founder resolution required.`);
  const size=Math.max(PART_SIZE,Math.ceil(n/PART_PARALLEL)),out=[];
  for(let i=0;i<n;i+=size)out.push(ids.slice(i,i+size));
  return out;
@@ -39,7 +38,7 @@ const exactKeys=(o,keys)=>object(o)&&Object.keys(o).length===keys.length&&keys.e
 function json(raw){try{return JSON.parse(raw);}catch(e){const doc=withoutTrailingJunk(raw,e);if(doc===undefined)fail('Invalid JSON.');return doc;}}
 
 export function sharedPrompt(){
- return structurePrompt()+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":3,"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, however many, ranked W1 first; Prioritized opportunities follows the same ranking.';
+ return structurePrompt()+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":3,"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking.';
 }
 export function partPrompt(ids,n){
  const [lo,hi]=promptsPerWorkflow(n);
@@ -53,8 +52,9 @@ export function checkShared(raw){
  const inv=doc.sections['Workflow inventory'];
  if(!Array.isArray(inv)||!inv.length)fail('Depth floor: Workflow inventory needs at least 1 record');
  const ids=inv.map(r=>r?.workflow_id);
+ if(ids.length>WORKFLOW_MAX)fail(`Workflow inventory holds at most ${WORKFLOW_MAX} workflows: plan the ${WORKFLOW_MAX} with the biggest impact and list the rest under ${UNPLANNED}`);
  if(ids.some((id,i)=>id!=='W'+(i+1)))fail('Workflow inventory IDs must run W1 to W'+ids.length+' in rank order');
- if(!exactKeys(doc.sections,sharedSections(ids.length)))fail('Unexpected version or section set.');
+ if(!exactKeys(doc.sections,sharedSections(ids.length,Object.hasOwn(doc.sections,UNPLANNED))))fail('Unexpected version or section set.');
  return {doc,ids};
 }
 // A part's own shape: its sections and only its workflows, with the record count each section needs.
@@ -78,7 +78,7 @@ export function mergeParts(shared,parts,ids){
   rows.sort(([a,i],[b,j])=>(h===ROADMAP?(win[a.window]??9)-(win[b.window]??9):0)||rank(a.workflow_id)-rank(b.workflow_id)||i-j);
   sections[h]=rows.map(([r])=>r);
  }
- return {version:3,sections:Object.fromEntries(writtenSections(3,ids.length).map(s=>[s.heading,sections[s.heading]]))};
+ return {version:3,sections:Object.fromEntries(writtenSections(3,ids.length,Object.hasOwn(shared.sections,UNPLANNED)).map(s=>[s.heading,sections[s.heading]]))};
 }
 
 // Run fn over items, at most limit at once, results in input order.
