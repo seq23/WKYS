@@ -147,3 +147,14 @@ assert.equal(longField('Personalized prompt library','purpose'),false,'other lib
  for(const k of ['setup cost','recurring cost'])assert.equal(readableCitation(k+': Unknown'),k+': '+NOT_QUOTED,'PDF: '+k);
  assert.equal(readableCitation('setup cost: E1: $10 one-time setup'),'setup cost: E1: $10 one-time setup','a cited price is untouched');
  assert.equal(readableCitation('unknowns: Unknown'),'unknowns: Unknown','other fields untouched');}
+// Read of the paid TEST batch on 8d0188c (5 Dec 2026). p1 and p5 named the Google Workspace pricing page observation in
+// prose without its evidence ID, so the appendix (cited evidence only) never showed it; p3 cited a plan's audience line
+// ("For teams and departments who need ...") as the capability behind a sync option; p2 and p4 each had one sentence
+// that did not parse ("before any leave it", "hours ... coming back for following up").
+{const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
+ assert.match(p,/A research page or an observation of one is named only with its evidence ID in the same record/,'writer names a page only with its evidence ID');
+ assert.match(p,/cite the fragment that names the capability the alternative relies on \(for a sync option, the sync line\), never a line that only says who a plan is for/,'writer cites the capability, not a plan audience line');
+ const {VOICE}=await import('../server/automation.mjs');
+ assert.match(VOICE,/Reread every sentence before returning: each is complete, grammatical and clear on the first reading/,'writer rereads every sentence');
+ const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
+ assert.match(review,/Flag as a finding any record that names a research or vendor pricing page, or an observation of one, without the evidence ID of that page/,'the independent review flags a page named without its ID');}
