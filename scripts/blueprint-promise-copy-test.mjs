@@ -57,6 +57,6 @@ console.log('blueprint promise copy: '+Object.keys(surfaces).length+' surfaces a
 // the call in small print, and no founder or personal name on the purchase page.
 {const p=readFileSync(new URL('../ai-opportunity-assessment.html',import.meta.url),'utf8');const box=/<div class="before-you-pay">[\s\S]*?<\/div>/.exec(p)?.[0]||'';
  assert.ok(box,'purchase page has the before-you-pay box');
- for(const s of ['more than 20 years across investment banking, startup growth and investing','What we ask after payment','Within 72 hours','credit toward the $10,000 installation','mailto:hello@wekeepyouspry.com','within one business day','class="fine-print">Optional after delivery: a 45-minute call'])assert.ok(box.includes(s),'box carries: '+s);
+ for(const s of ['more than 20 years across investment banking, startup growth and investing','What we ask after payment','Within 72 hours','<dt>Free revision</dt>','we revise it free, within one week','credit toward the $10,000 installation','mailto:hello@wekeepyouspry.com','within one business day','class="fine-print">Optional after delivery: a 45-minute call'])assert.ok(box.includes(s),'box carries: '+s);
  assert.ok(p.indexOf('class="before-you-pay"')<p.indexOf('id="direct-purchase"'),'box sits above the Pay form');
  assert.doesNotMatch(p,/our founder|Sequoia/i,'purchase page speaks as the team');}
