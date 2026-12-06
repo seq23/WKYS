@@ -1,8 +1,9 @@
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
-import {schema,renderStructure} from '../server/assessment-structure.mjs';
+import {schema,renderStructure,fieldsFor,inferVersion} from '../server/assessment-structure.mjs';
 import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel,financialFields} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
@@ -20,14 +21,15 @@ for(const [scope,[owner,goal,input,numbers]] of Object.entries(fixtures)){
  const answers={...answersFixture,goals:goal,automation_scope:scope,...numbers};const doc=structureFixture(answers);
  // Synthetic, scope-specific recommendations. A fixture is not a customer report
  // or proof that the AI can follow the policy. Keep the canonical contract.
- for(const section of schema.filter(s=>s.min))for(const r of doc.sections[section.heading]){
+ // The optional Suggested next workflows section is absent when the fixture lists three or more workflows.
+ for(const section of schema.filter(s=>s.min&&(!s.optional&&s.since<=1||Object.hasOwn(doc.sections,s.heading))))for(const r of doc.sections[section.heading]){
   for(const k of Object.keys(r))if(!['fact_key','fact_quote','workflow_id','window'].includes(k))r[k]=r[k].replace(/Studio owner|studio owner|Owner|owner/g,owner).replace(/completed project rows|Completed project rows|selected project row|approved project row|approved source row|project row|project sheet|approved row|selected row|source row/g,input).replace(/Weekly invoice preparation|weekly invoice preparation|invoice preparation delays|invoice preparation|invoice drafts|draft invoices|draft invoice|invoice draft|invoice batch|invoice fields|invoice review|invoice completeness|invoice|Invoice/g,goal).slice(0,600);
   r.fact_quote=goal;
  }
  doc.sections['Executive summary'][0].outcome=goal;doc.sections['Executive summary'][0].strategy=`Use ${input} to prepare ${goal}; obtain ${owner} review.`;
  if(scope==='multi_venture'||scope==='combined'){
   const lane1=scope==='multi_venture'?'Priority venture 1':'Personal lane',lane2=scope==='multi_venture'?'Priority venture 2':'Business lane';
-  for(const s of schema.filter(s=>s.fields.includes('workflow_id'))){const rows=doc.sections[s.heading];if(['Three quick wins','Personalized prompt library'].includes(s.heading)){rows.at(-1).workflow_id='W2';rows.at(-1)[s.heading==='Three quick wins'?'action':'prompt']+=` for ${lane2} only`;continue;}const r=rows[0],k=s.heading==='Cost assumptions'?'verification':s.fields.find(k=>k!=='workflow_id');r[k]=`${lane1}: ${r[k]}`;const second={...r,workflow_id:'W2',[k]:r[k].replace(lane1,lane2)};rows.push(second);}
+  for(const s of schema.filter(s=>Object.hasOwn(doc.sections,s.heading)&&fieldsFor(s,inferVersion(doc.sections)).includes('workflow_id'))){const rows=doc.sections[s.heading];if(['Three quick wins','Personalized prompt library'].includes(s.heading)){rows.at(-1).workflow_id='W2';rows.at(-1)[s.heading==='Three quick wins'?'action':'prompt']+=` for ${lane2} only`;continue;}const r=rows[0],k=s.heading==='Cost assumptions'?'verification':s.fields.find(k=>k!=='workflow_id');r[k]=`${lane1}: ${r[k]}`;const second={...r,workflow_id:'W2',[k]:r[k].replace(lane1,lane2)};rows.push(second);}
   doc.sections['Executive summary'][0].constraints=`Keep ${lane1} and ${lane2} access and spending separate; no cross-sharing without permission.`;
  }
  // Exercise XML escaping and raw fact omission using inert text (not markup).
@@ -39,7 +41,7 @@ for(const [scope,[owner,goal,input,numbers]] of Object.entries(fixtures)){
  const pub={report,report_sha256:digest,published_at:'2026-12-01T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:calculateFinancialModel(answers),financial_inputs:financialInputSnapshot(answers),evidence:[]}};
  const data=await publicationExport(pub,{automation_scope:'personal'});assert.equal(data.format,'structured');const packet=decisionDocuments(data);assert.equal(packet.meta.scope,scope);assert.equal(packet.documents.length,4);
  const download=async format=>{const r=await exportResponse(pub,{},format);assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/private, no-store/);assert.match(r.headers.get('content-disposition'),format==='decision-zip'?/\.zip"$/:/\.pptx"$/);return Buffer.from(await r.arrayBuffer());};
- const bundle=await download('decision-zip'),deck=await download('leadership-pptx');assert.deepEqual(await download('decision-zip'),bundle);const proof=inspectDecisionArtifacts(bundle,deck,{...data,llm_handoff:renderLLMHandoff(data)}),entries=readStoredZip(bundle);for(const [n,b] of entries)if(n.endsWith('.txt'))assert.doesNotMatch(b.toString(),/PRIVATE-INTAKE-QUOTE-OMITTED/);const slideText=[...readStoredZip(deck)].filter(([n])=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).map(([,b])=>b.toString()).join('');assert.match([...slideText.matchAll(/<a:t>(.*?)<\/a:t>/gs)].map(m=>m[1]).join(' '),/A &amp; B &lt; C/);assert.doesNotMatch(slideText,/PRIVATE-INTAKE-QUOTE-OMITTED/);assert.match(entries.get('business-case.txt').toString(),/--- SPRY FINANCIAL MODEL v1 ---/);
+ const bundle=await download('decision-zip'),deck=await download('leadership-pptx');assert.equal(createHash('sha256').update(await download('decision-zip')).digest('hex'),createHash('sha256').update(bundle).digest('hex'),'decision zip is not deterministic');const proof=inspectDecisionArtifacts(bundle,deck,{...data,llm_handoff:renderLLMHandoff(data,answers)}),entries=readStoredZip(bundle);for(const [n,b] of entries)if(n.endsWith('.txt'))assert.doesNotMatch(b.toString(),/PRIVATE-INTAKE-QUOTE-OMITTED/);const slideText=[...readStoredZip(deck)].filter(([n])=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).map(([,b])=>b.toString()).join('');assert.match([...slideText.matchAll(/<a:t>(.*?)<\/a:t>/gs)].map(m=>m[1]).join(' '),/A &amp; B &lt; C/);assert.doesNotMatch(slideText,/PRIVATE-INTAKE-QUOTE-OMITTED/);assert.match(entries.get('business-case.txt').toString(),/--- SPRY FINANCIAL MODEL v1 ---/);
  if(scope==='personal'){assert.match(entries.get('decision-memo.txt').toString(),/260\.00 hours\/year personal time, not money/);assert.doesNotMatch(entries.get('business-case.txt').toString(),/Gross annual capacity value/i);}
  if(scope==='multi_venture'){assert.match(entries.get('decision-memo.txt').toString(),/Priority venture 1/);assert.match(entries.get('decision-memo.txt').toString(),/Priority venture 2/);assert.match(entries.get('implementation-plan.txt').toString(),/workflow id: W2/);assert.match(entries.get('decision-memo.txt').toString(),/Do not pool estimates or permissions/);}
  if(scope==='combined')assert.match(entries.get('decision-memo.txt').toString(),/Separate business lane/);

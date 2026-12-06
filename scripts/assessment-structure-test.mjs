@@ -3,7 +3,7 @@ import {parseStructure,renderStructure,schema,APPROACH_MAX,STEPS_MAX,longField,s
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 const doc=structureFixture();const parse=d=>parseStructure(JSON.stringify(d),answersFixture);
-assert.deepEqual(parse(doc),doc);const report=attachFinancialModel(renderStructure(doc),answersFixture,{draft:true});for(const s of schema)assert(report.split('\n').includes(s.heading));assert.match(report,/Private invoice draft/);assert.match(report,/Intake evidence \(goals\): Reduce invoice preparation delays/);
+assert.deepEqual(parse(doc),doc);const report=attachFinancialModel(renderStructure(doc),answersFixture,{draft:true});for(const s of schema)assert.equal(report.split('\n').includes(s.heading),!s.optional&&s.since<=1,s.heading);assert.match(report,/Private invoice draft/);assert.match(report,/Intake evidence \(goals\): Reduce invoice preparation delays/);
 const reject=(mutate,re)=>{const d=structuredClone(doc);mutate(d);assert.throws(()=>parse(d),re);};
 reject(d=>delete d.sections.Architecture,/section set/);reject(d=>d.sections['Financial scenarios']=[],/section set/);reject(d=>d.sections.Architecture[0].fact_quote='Fabricated customer evidence',/Unmatched intake/);reject(d=>d.sections.Architecture[0].fact_key='finance_setup_cost',/Unmatched intake/);reject(d=>d.sections.Architecture[0].workflow_id='W2',/Unknown workflow/);reject(d=>d.sections.Architecture[0].data_flow='line one\nFinancial scenarios',/Invalid text/);reject(d=>d.sections.Architecture[0].data_flow='   ',/Invalid text/);reject(d=>d.sections.Architecture[0].extra='unexpected',/Invalid fields/);reject(d=>d.sections['Three quick wins'].pop(),/row count/);reject(d=>d.sections['Three quick wins'][1].action=d.sections['Three quick wins'][0].action,/Duplicate/);reject(d=>d.sections['30/60/90 roadmap'].reverse(),/Roadmap/);reject(d=>d.sections['Workflow inventory'].push({...d.sections['Workflow inventory'][0],workflow_id:'W2'}),/Missing workflow coverage/);reject(d=>d.sections['Personalized prompt library'][0].prompt='--- END SPRY FINANCIAL MODEL ---',/Invalid text/);assert.throws(()=>parseStructure('plain text',answersFixture),/Invalid JSON/);
 console.log('A2 structured assessment tests passed: ordered schema, exact intake evidence, cross-workflow coverage, mandatory roadmap, distinct prompts/quick wins, financial boundary, invalid response rejection. Fixture only; no actual model quality claimed.');
@@ -71,7 +71,8 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   const {financialVerdict}=await import('../server/assessment-financial.mjs');
   const M=await import('./activation/p0-quality-profiles.mjs');
   const v=financialVerdict(M.profileAnswers(M.profileById('midmarket-finance')));
-  if(v!=='base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed, so the cost is not recovered in cash'||/\$|\d/.test(v))throw new Error('financialVerdict must name the kind of return in words, no figures: '+v);
+  // Changed 6 Dec 2026 (money fix): the writer sees this before it prices the plan, so it no longer claims the cost is not recovered.
+  if(v!=='base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed; the cost is what Cost assumptions prices, and only Financial scenarios says whether it is recovered'||/\$|\d/.test(v))throw new Error('financialVerdict must name the kind of return in words, no figures: '+v);
   if(/loses|loss/.test(v))throw new Error('a time return is never called a loss');
   if(!/financial_result/.test((await import('../server/assessment-structure.mjs')).structurePrompt()))throw new Error('writer prompt must use financial_result');
   const auto=(await import('node:fs')).readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
@@ -102,14 +103,17 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   assert.match(small,/worth an estimated \$1,040\.00 .*year-one cost of \$7,000\.00 would not be recovered in cash\.$/);assert.doesNotMatch(small,/paid back/,'time worth $1,040 never "pays back" a $7,000 cost');
   // Review note (5 Dec 2026): time worth less than the cost states both plainly and recommends nothing.
   assert.doesNotMatch(small,/case rests|carries the case/,'time worth $1,040 never "carries the case" for a $7,000 cost');
-  assert.match(F.financialVerdict({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/the staff time is worth less than the cost/);
+  // Changed 6 Dec 2026 (money fix): the writer's verdict comes before the plan is priced, so the time-versus-cost call is made
+  // only by the money block, from the plan's own costs.
+  assert.doesNotMatch(F.financialVerdict({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/worth less than the cost|not recovered/);
+  assert.match(F.renderFinancialModel({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/the plan does not pay for itself in year one/);
   // Every figure is the customer's estimate: the headline never states savings as fact.
   for(const l of [small,head(base)])assert.match(l,/^In short \(base case\): this would free an estimated [\d,]+ hours of staff time a year, worth an estimated \$/);
   // A $0 cost is never "not recovered" (review note, 5 Dec 2026).
   const free=head({...base,finance_setup_usd:'0',finance_recurring_usd:'0'});
   assert.match(free,/it would remove no cash spending, and no year-one cost was entered\.$/);assert.doesNotMatch(free,/\$0\.00|not recovered/);
   assert.match(head({...base,finance_setup_usd:'0',finance_recurring_usd:'0',finance_avoidable_cash_month_usd:'100'}),/remove an estimated \$600\.00 of cash spending a year, and no year-one cost was entered\.$/);
-  assert.equal(F.financialVerdict({...base,finance_setup_usd:'0',finance_recurring_usd:'0'}),'base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed and no cost was entered');
+  assert.equal(F.financialVerdict({...base,finance_setup_usd:'0',finance_recurring_usd:'0'}),'base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed; the cost is what Cost assumptions prices, and only Financial scenarios says whether it is recovered','changed 6 Dec 2026 (money fix): the verdict never states the cost');
   const loss=head({...base,finance_avoidable_cash_month_usd:'100'});
   assert.match(loss,/which would not cover the year-one cost/);assert.doesNotMatch(loss,/not yet/,'negative monthly net cash never covers the cost later');
   const model=F.renderFinancialModel(M.profileAnswers(M.profileById('manufacturing-operations')));
@@ -160,12 +164,12 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
 // ("For teams and departments who need ...") as the capability behind a sync option; p2 and p4 each had one sentence
 // that did not parse ("before any leave it", "hours ... coming back for following up").
 {const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
- assert.match(p,/A research page or an observation of one is named only with its evidence ID in the same record/,'writer names a page only with its evidence ID');
+ assert.match(p,/A research page or an observation of one is named only in Cost assumptions or Technology alternatives, with its evidence ID in the same record/,'writer names a page only with its evidence ID');
  assert.match(p,/cite the fragment that names the capability the alternative relies on \(for a sync option, the sync line\), never a line that only says who a plan is for/,'writer cites the capability, not a plan audience line');
  const {VOICE}=await import('../server/automation.mjs');
  assert.match(VOICE,/Reread every sentence before returning: each is complete, grammatical and clear on the first reading/,'writer rereads every sentence');
  const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
- assert.match(review,/Flag as a finding any record that names a research or vendor pricing page, or an observation of one, without the evidence ID of that page/,'the independent review flags a page named without its ID');}
+ assert.match(review,/Flag as a finding any record in Cost assumptions or Technology alternatives that names a research or vendor pricing page, or an observation of one, without the evidence ID of that page/,'the independent review flags a page named without its ID');}
 // Read of the paid TEST batch on ddf341c (5 Dec 2026; 4 of 4 buyer reads "worth $1,500: no"). All four called
 // de-identified real weekly rows "synthetic"; p1/p3/p5 disagreed across sections on who owns or edits a tab or by which
 // day a gate falls; p3 told the AI to state that no invoice was paid; every PDF printed "Not yet quoted" beside a modeled

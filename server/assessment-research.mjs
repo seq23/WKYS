@@ -5,9 +5,13 @@ import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
+import {priceListEntry,priceListEvidence,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
+import {parseCostField} from './assessment-financial.mjs';
 export const limits=Object.freeze({vendors:3,rows:10,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
-const aliases={'OpenAI':/\b(openai|chatgpt)\b/i,'Anthropic':/\b(anthropic|claude)\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'HubSpot':/\bhubspot\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i};
+const aliases={'ChatGPT Business':/\bchatgpt\b/i,'Claude Team':/\bclaude\b/i,'OpenAI':/\bopenai\b/i,'Anthropic':/\banthropic\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'HubSpot':/\bhubspot\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i};
 const intents=[
+ // Writer quality v2 (6 Dec 2026): AI seats first, so the tools a plan's AI work runs on carry a dated price.
+ {rx:/\b(ai|chatgpt|claude|copilot|gemini|draft|drafting|summar|classif|extract)/i,query:'business AI assistant team plan official pricing',vendors:['ChatGPT Business','Claude Team','Google Workspace']},
  {rx:/\b(invoice|spreadsheet|rows?|reconcil|bookkeep|accounting)/i,query:'business spreadsheet and accounting workflow automation official pricing',vendors:['Google Workspace','QuickBooks','Airtable','Zapier','Make','Microsoft Power Automate']},
  {rx:/\b(crm|sales pipeline|sales lead|customer relationship|sales operations|lead qualification)\b/i,query:'business CRM sales workflow automation official pricing',vendors:['HubSpot','Airtable','Zapier','Microsoft Power Automate']},
  {rx:/\b(customer support|customer service|help desk|helpdesk|support tickets?)\b/i,query:'business customer support ticket workflow automation official pricing',vendors:['Zendesk','HubSpot','Resend','Zapier']},
@@ -69,6 +73,7 @@ function vendorName(product){return typeof product==='string'&&/^[A-Za-z][A-Za-z
 function nameMatches(product,text){if(!vendorName(product)||typeof text!=='string')return false;const p=product.toLowerCase(),t=text.toLowerCase();let i=-1;while((i=t.indexOf(p,i+1))!==-1){if(!/[a-z0-9]/.test(t[i-1]||'')&&!/[a-z0-9]/.test(t[i+p.length]||''))return true;}return false;}
 function provenanceIdentity(row){
  const p=row?.provenance;
+ if(p?.version===4&&p.source_type==='dated_price_list'){const e=priceListEntry(row.product);return !!e&&row.source_url===e.source_url&&p.origin===new URL(e.source_url).origin&&Number.isFinite(Date.parse(row.checked_at));}
  if(p?.version===3&&p.source_type==='public_vendor_observation'){
   const u=officialURL(row.source_url);
   return !!u&&vendorName(row.product)&&!Object.keys(catalog).some(k=>k.toLowerCase()===row.product.toLowerCase())&&brandDomain(row.product,u)&&p.origin===u.origin&&p.retrieval_provider==='firecrawl'&&Number.isFinite(Date.parse(row.checked_at));
@@ -101,6 +106,7 @@ export async function observedVendor(candidate,data,now=Date.now()){
 }
 export function evidenceIdentity(row){return row?.provenance?provenanceIdentity(row):Object.hasOwn(catalog,row?.product)&&row.source_url===catalog[row.product];}
 async function approvedRow(row,now,requireFresh=true){
+ if(row?.provenance?.version===4)return provenanceIdentity(row);
  if(row?.provenance?.version===3)return provenanceIdentity(row)&&nameMatches(row.product,row.evidence);
  if(!provenanceIdentity(row)||typeof row.corroboration!=='string'||row.corroboration.length<101||row.corroboration.length>6000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(row.corroboration)||typeof row.evidence!=='string'||!nameMatches(row.product,row.evidence)||!nameMatches(row.product,row.corroboration))return false;
  const t=Date.parse(row.provenance.corroborated_at);
@@ -136,8 +142,8 @@ export function selectApprovedVendors(registry,named,hints=[]){
   .sort((a,b)=>Number(nameMatches(b.product,named))-Number(nameMatches(a.product,named))||
    a.product.localeCompare(b.product,'en')).slice(0,limits.vendors);
 }
-export function publicProvenance(p){if(p.version===3)return {version:3,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};return {version:p.version,source_type:p.source_type,origin:p.origin,approval_ref:p.approval_ref,corroboration_url:p.corroboration_url,corroboration_hash:p.corroboration_hash,corroborated_at:p.corroborated_at};}
-async function validRow(row,product,now,requireFresh=true){return row&&row.product===product&&evidenceIdentity(row)&&(!row.provenance||await approvedRow(row,now,requireFresh))&&typeof row.evidence==='string'&&row.evidence.length>=101&&row.evidence.length<=24000&&Number.isFinite(Date.parse(row.checked_at))&&Date.parse(row.checked_at)<=now&&(!requireFresh||Date.parse(row.checked_at)>now-limits.ageMs)&&await hash(row.evidence)===row.evidence_hash;}
+export function publicProvenance(p){if(p.version===4)return {version:4,source_type:p.source_type,origin:p.origin};if(p.version===3)return {version:3,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};return {version:p.version,source_type:p.source_type,origin:p.origin,approval_ref:p.approval_ref,corroboration_url:p.corroboration_url,corroboration_hash:p.corroboration_hash,corroborated_at:p.corroborated_at};}
+async function validRow(row,product,now,requireFresh=true){return row&&row.product===product&&evidenceIdentity(row)&&(!row.provenance||await approvedRow(row,now,requireFresh))&&typeof row.evidence==='string'&&row.evidence.length>=101&&row.evidence.length<=24000&&Number.isFinite(Date.parse(row.checked_at))&&Date.parse(row.checked_at)<=now&&(!requireFresh||Date.parse(row.checked_at)>now-(row.provenance?.version===4?PRICE_LIST_MAX_AGE_MS:limits.ageMs))&&await hash(row.evidence)===row.evidence_hash;}
 function project(rows){return rows.map((row,i)=>({id:'E'+(i+1),product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence_hash:row.evidence_hash,excerpt:row.evidence.slice(0,limits.excerptChars),price_lines:explicitPriceLines(row.evidence),capability_lines:explicitCapabilityLines(row.evidence),...(row.provenance?{provenance:publicProvenance(row.provenance)}:{})}));}
 async function readCache(call,selected,now){if(!selected.length)return [];const rows=await rest(call,'spry_technology_evidence',{status:'eq.retrieved',checked_at:'gt.'+new Date(now-limits.ageMs).toISOString(),select:'product,source_url,evidence,evidence_hash,checked_at',product:'in.('+selected.map(x=>'"'+x+'"').join(',')+')',order:'checked_at.desc',limit:String(limits.rows)});need(Array.isArray(rows),502,'Assessment research cache unavailable.');const out=[];for(const product of selected){const candidates=rows.filter(r=>r.product===product).sort((a,b)=>Date.parse(b.checked_at)-Date.parse(a.checked_at));for(const row of candidates){if(await validRow(row,product,now)){out.push(row);break;}}}return out;}
 // Read-only compatibility helper; generation uses the durable path below.
@@ -178,6 +184,7 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now()){
   rows=await readCache(call,selected,Date.now());
   if(observation&&rows.length<limits.vendors)rows.push(observation);
  }
+ rows=await withPriceList(rows,plan.pool,now);
  const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
  const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates};
 }
@@ -204,7 +211,17 @@ export function validateEvidenceIndex(evidence){
  }
 }
 function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].find(x=>x.workflow_id===row.workflow_id),alt=doc.sections['Technology alternatives'].find(x=>x.workflow_id===row.workflow_id),arch=doc.sections.Architecture.find(x=>x.workflow_id===row.workflow_id);const text=[inv?.tools,alt?.option,alt?.alternative,arch?.components].filter(Boolean).join(' ');return e.provenance?nameMatches(e.product,text):aliases[e.product]?.test(text)===true;}
-export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
+// Money fix (6 Dec 2026): a "USD <amount>[ a month]: <what>, source E<n>" cost is admitted only when the cited evidence
+// carries a price line of the same basis whose USD amount times a whole seat count (1 to 1000) is that amount, so a
+// per-seat price can be written as the monthly total for the seats the plan needs and no amount is invented.
+const lineUsd=l=>{const m=/\bUSD\s*(\d+(?:\.\d{1,2})?)\b|\b(\d+(?:\.\d{1,2})?)\s*USD\b/i.exec(l);return m?Math.round(Number(m[1]??m[2])*100):null;};
+export function costCitation(doc,row,key,evidence,{strictBasis=true}={}){
+ const c=parseCostField(row[key]);if(!c||c.kind!=='usd')return null;const e=evidence.find(x=>x.id===c.source);if(!e||!vendorMatches(doc,row,e))return null;
+ const fragment=(e.price_lines||[]).find(l=>{const unit=lineUsd(l);return unit>0&&c.cents%unit===0&&c.cents/unit<=1000&&(!strictBasis||priceBasis(l)===(key==='setup_cost'?'setup':'recurring'))&&(key==='setup_cost'||/month/i.test(l));});
+ return fragment?{e,fragment}:null;
+}
+export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;
+ const c=parseCostField(v);if(c){if(c.kind==='usd')need(costCitation(doc,r,key,evidence,{strictBasis}),502,'Unsupported assessment cost evidence or vendor mismatch: '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+c.source+' times the seat count, for a vendor the plan uses.');continue;}const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
 export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E[1-3]): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&(e.provenance?nameMatches(e.product,[row.option,row.alternative].join(' ')):aliases[e.product]?.test([row.option,row.alternative].join(' '))===true));}
 // A derived claim index maps each exact cited field to its source. No model can
 // invent additional metadata, and the source fragment must be the admitted one.
@@ -213,7 +230,8 @@ export function evidenceClaimMap(doc,evidence,{strictBasis=true}={}){
  validateResearchCosts(doc,evidence,{strictBasis});
  const claims=[];
  for(const heading of ['Cost assumptions','Technology alternatives'])for(const row of doc.sections[heading])for(const field of heading==='Cost assumptions'?['setup_cost','recurring_cost']:['verification']){
-  const match=/^(E[1-3]): (.+)$/.exec(row[field]);if(!match)continue;
+  const cited=heading==='Cost assumptions'?costCitation(doc,row,field,evidence,{strictBasis}):null;
+  const match=cited?[null,cited.e.id,cited.fragment]:/^(E[1-3]): (.+)$/.exec(row[field]);if(!match)continue;
   const e=evidence.find(x=>x.id===match[1]);
   need(e&&typeof e.source_url==='string'&&evidenceIdentity(e)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid claim source identity.');
   if(heading==='Technology alternatives')need(validatedCapability(doc,heading,row,field,evidence),502,'Unsupported capability evidence.');
@@ -228,4 +246,17 @@ export const readableCapabilities=e=>(e.capability_lines||[]).filter(l=>!pageFur
 // QuickBooks and Google Workspace pricing pages it never used). The writer model decides which evidence applies; code
 // reads only the E<n> IDs it wrote.
 export function citedEvidence(evidence,sections){const ids=new Set(JSON.stringify(sections??{}).match(/\bE[1-9][0-9]*\b/g)??[]);return evidence.filter(e=>ids.has(e.id));}
-export function researchAppendix(all,sections){const evidence=citedEvidence(all,sections);return '\n\nResearch evidence (cached public vendor observations; not a customer quote)\n'+(evidence.length?evidence.map(e=>`${e.id} — ${e.product}\nSource: ${e.source_url}\nRetrieved: ${e.checked_at}\nSHA-256: ${e.evidence_hash}${e.provenance?.version===3?'\nSource type: public vendor observation; brand-domain match is heuristic, not verified corporate ownership. Confirm before purchasing.':e.provenance?`\nSource type: owner-approved official source\nApproval: ${e.provenance.approval_ref}\nCorroboration: ${e.provenance.corroboration_url}\nCorroborated: ${e.provenance.corroborated_at}\nCorroboration SHA-256: ${e.provenance.corroboration_hash}`:''}\n${e.price_lines.length?'Explicit USD pricing fragments (verify plan, billing and eligibility):\n'+e.price_lines.join('\n'):'No vendor price verified on this page.'}${readableCapabilities(e).length?'\nObserved capability fragments (scope/eligibility require verification):\n'+readableCapabilities(e).join('\n'):''}`).join('\n\n'):'No matching fresh, integrity-checked public source available. Vendor costs and capabilities require verification.');}
+export function researchAppendix(all,sections){const evidence=citedEvidence(all,sections);return '\n\nResearch evidence (cached public vendor observations; not a customer quote)\n'+(evidence.length?evidence.map(e=>`${e.id} — ${e.product}\nSource: ${e.source_url}\nRetrieved: ${e.checked_at}\nSHA-256: ${e.evidence_hash}${e.provenance?.version===4?'\nSource type: our dated price list, read on the vendor\'s public pricing page on '+e.checked_at.slice(0,10)+'. Confirm the plan and seat count before buying.':e.provenance?.version===3?'\nSource type: public vendor observation; brand-domain match is heuristic, not verified corporate ownership. Confirm before purchasing.':e.provenance?`\nSource type: owner-approved official source\nApproval: ${e.provenance.approval_ref}\nCorroboration: ${e.provenance.corroboration_url}\nCorroborated: ${e.provenance.corroborated_at}\nCorroboration SHA-256: ${e.provenance.corroboration_hash}`:''}\n${e.price_lines.length?'Explicit USD pricing fragments (verify plan, billing and eligibility):\n'+e.price_lines.join('\n'):'No vendor price verified on this page.'}${readableCapabilities(e).length?'\nObserved capability fragments (scope/eligibility require verification):\n'+readableCapabilities(e).join('\n'):''}`).join('\n\n'):'No matching fresh, integrity-checked public source available. Vendor costs and capabilities require verification.');}
+// Writer quality v2 (6 Dec 2026): a vendor row whose page yields no admitted price, or a vendor in the plan's pool with
+// no row, takes its dated price-list entry while that entry is fresh (vendor-prices.mjs). No entry, or a stale one:
+// the row stays as it is and the Blueprint reads "Quote needed" for that cost, out of every total.
+export async function priceListRow(e){const evidence=priceListEvidence(e);return {product:e.product,source_url:e.source_url,evidence,evidence_hash:await hash(evidence),checked_at:e.checked_at,provenance:{version:4,source_type:'dated_price_list',origin:new URL(e.source_url).origin}};}
+export async function withPriceList(rows,pool=[],now=Date.now()){
+ const out=[];
+ for(const r of rows){const e=priceListEntry(r.product);out.push(e&&listFresh(e,now)&&!explicitPriceLines(r.evidence).length?await priceListRow(e):r);}
+ for(const product of pool){
+  if(out.length>=limits.vendors)break;const e=priceListEntry(product);
+  if(e&&listFresh(e,now)&&!out.some(r=>r.product===product||new URL(r.source_url).origin===new URL(e.source_url).origin))out.push(await priceListRow(e));
+ }
+ const origins=new Set();return out.filter(r=>{const o=new URL(r.source_url).origin;if(origins.has(o))return false;origins.add(o);return true;});
+}

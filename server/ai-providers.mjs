@@ -2,6 +2,7 @@
 // before entering the database; API responses and customer projections never
 // include keys, ciphertext, prompts, or private provider economics.
 import {need,rest,remote,HttpError} from './funnel.mjs';
+import {REPORT_MAX,MESSAGE_MAX} from './blueprint-limits.mjs';
 
 export const PROVIDERS=Object.freeze(['openai','anthropic','gemini','cloudflare']);
 export const MODEL_ROLES=Object.freeze({
@@ -106,7 +107,7 @@ export async function ensureFallbackIndependence(call,role,route){
 }
 export async function researchAnalysisEnabled(call){const r=await one(call,'spry_ai_model_roles',{role:'eq.research_analysis',select:'enabled'});return r?.enabled===true;}
 export async function ensureIndependentReviewer(env,call,route){if(route.role!=='independent_review')return;const generation=await one(call,'spry_ai_model_roles',{role:'eq.blueprint_generation',select:'provider,model,enabled'});const gp=generation?.enabled?generation.provider:'openai',gm=generation?.enabled?generation.model:env.SPRY_AI_MODEL;need(gp!==route.provider||gm!==route.model,409,'Independent QA must use a different model from Blueprint generation.');}
-function normalizedMessages(messages){need(Array.isArray(messages)&&messages.length>=1&&messages.length<=30,400,'Invalid AI message sequence.');return messages.map(m=>{need(['system','user','assistant'].includes(m?.role)&&typeof m.content==='string'&&m.content.length<=250000,400,'Invalid AI message content.');return {role:m.role,content:m.content};});}
+function normalizedMessages(messages){need(Array.isArray(messages)&&messages.length>=1&&messages.length<=30,400,'Invalid AI message sequence.');return messages.map(m=>{need(['system','user','assistant'].includes(m?.role)&&typeof m.content==='string'&&m.content.length<=MESSAGE_MAX,400,'Invalid AI message content.');return {role:m.role,content:m.content};});}
 export function modelRequest(route,messages){const list=normalizedMessages(messages);const system=list.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');const conversation=list.filter(m=>m.role!=='system');need(conversation.length>0,400,'AI user content missing.');
  if(route.provider==='openai')return {url:'https://api.openai.com/v1/chat/completions',options:{method:'POST',headers:{Authorization:'Bearer '+route.key,'Content-Type':'application/json'},body:JSON.stringify({model:route.model,messages:list,max_completion_tokens:6000})}};
  // Claude: adaptive thinking at high effort for the writer (Opus 5.5 rejects a thinking budget; effort is the control),
@@ -134,7 +135,7 @@ export function readModelResponse(provider,data){let value,finish;data=unstream(
  else if(provider==='gemini'){const c=data?.candidates?.[0];value=c?.content?.parts?.filter(x=>typeof x.text==='string'&&x.thought!==true).map(x=>x.text).join('');finish=c?.finishReason;need(finish==='STOP',502,'Gemini reply incomplete or blocked.');}
  else if(provider==='cloudflare'){need(data?.success===true&&Array.isArray(data?.errors)&&data.errors.length===0,502,'Cloudflare Workers AI response rejected.');value=data?.result?.response;}
  else need(false,503,'Unsupported AI provider.');
- need(typeof value==='string'&&value.trim().length>0&&value.length<=45000,502,'Invalid AI response.');
+ need(typeof value==='string'&&value.trim().length>0&&value.length<=REPORT_MAX,502,'Invalid AI response.');
  return {value,usage:providerUsage(provider,data)};
 }
 export async function modelProviderAdmin({path,method,body,ownerRpc,serviceRpc,env}){

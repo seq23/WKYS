@@ -12,9 +12,12 @@
 import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,isAbsolute,join} from 'node:path';
 import {anthropicMessageFromStream} from '../../server/ai-providers.mjs';
-export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_10_USD_3';
-export const MAX_CALLS=10;
-export const MAX_USD=3;
+// 14 calls and $15 a run (6 Dec 2026): the v4 split writer adds a finishing call (shared + up to 3 parts + finishing
+// + rewrite + checks), and each call reserves its worst case first. Total suite cap stays $100 (her raise 6 Dec 2026).
+// 14 matches the database's own per-attempt call cap.
+export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_14_USD_15';
+export const MAX_CALLS=14;
+export const MAX_USD=15;
 // USD per million tokens. Conservative: Gemini at its >200K-prompt tier; checked 4 Dec 2026 (Anthropic model table,
 // Google AI Studio pricing page, OpenAI pricing).
 export const PRICES=Object.freeze({

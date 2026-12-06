@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {paidAIGate,ALLOW_VALUE,MAX_CALLS,MAX_USD} from './e2e/paid-ai-gate.mjs';
 import {replayFetcher} from './e2e/ai-replay.mjs';
+import {sharedPrompt,partPrompt,finishPrompt,PART_SECTIONS,FINISH_SECTIONS,checkShared,checkPart,checkFinish} from '../server/blueprint-writer.mjs';
 import {anthropicMessageFromStream} from '../server/ai-providers.mjs';
 
 // No network: fake vendors count what would have been sent.
@@ -26,7 +27,7 @@ try{
  assert.throws(()=>paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'x.jsonl'),runId:'r',fetcher:vendor({}),max:MAX_CALLS+1}),e=>e.code==='PAID_AI_CAP_INVALID');
  assert.throws(()=>paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'x.jsonl'),runId:'r',fetcher:vendor({}),maxUsd:MAX_USD+0.01}),e=>e.code==='PAID_AI_CAP_INVALID');
 
- // G1 call cap across vendors: 10 calls go out (mixed Claude/Gemini/OpenAI), call 11 is refused unsent.
+ // G1 call cap across vendors: 14 calls go out (mixed Claude/Gemini/OpenAI), call 15 is refused unsent.
  {sent=0;const log=join(dir,'cap.jsonl');
   const fake=async(input)=>{sent++;const u=String(input);return Response.json(u.includes('anthropic')?claudeOK:u.includes('googleapis')?{candidates:[{finishReason:'STOP'}],usageMetadata:{promptTokenCount:100,candidatesTokenCount:50,thoughtsTokenCount:25}}:{choices:[{finish_reason:'stop'}],usage:{prompt_tokens:10,completion_tokens:10}});};
   const g=paidAIGate({allow:ALLOW_VALUE,logPath:log,runId:'cap',fetcher:fake});
@@ -40,12 +41,12 @@ try{
   const cl=rows.find(r=>r.vendor==='anthropic');assert.equal(cl.usd,+(1000*4/1e6+2000*20/1e6).toFixed(4));assert.equal(cl.stop_reason,'end_turn');
   assert.ok(!readFileSync(log,'utf8').includes(KEY)&&!readFileSync(log,'utf8').includes('"x"'),'no keys or prompt text in the log');}
 
- // G2 dollar cap: a call whose worst case would pass $3 is refused before it is sent.
- {sent=0;const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'usd.jsonl'),runId:'usd',fetcher:vendor({stop_reason:'end_turn',usage:{input_tokens:100000,output_tokens:6000}})});
-  // each call: ~100 KB body; actual $0.52, worst case $0.62 (bytes x $4/M x 1.25 + 6000 x $20/M); after 5 calls ($2.60) call 6 would pass $3.
-  const big=claudeBody({pad:'p'.repeat(100000)});
-  let ok=0;for(let i=0;i<10;i++){try{await g.fetch(CLAUDE,{method:'POST',body:big});ok++;}catch(e){assert.equal(e.code,'PAID_AI_USD_CAP');break;}}
-  assert.equal(ok,5);assert.equal(sent,5);assert.ok(g.summary().usd<=MAX_USD);}
+ // G2 dollar cap: a call whose worst case would pass $15 is refused before it is sent.
+ {sent=0;const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'usd.jsonl'),runId:'usd',fetcher:vendor({stop_reason:'end_turn',usage:{input_tokens:350000,output_tokens:6000}})});
+  // each call: ~350 KB body; actual $1.52, worst case ~$1.87 (bytes x $4/M x 1.25 + 6000 x $20/M); after 9 calls ($13.68) call 10 would pass $15.
+  const big=claudeBody({pad:'p'.repeat(350000)});
+  let ok=0;for(let i=0;i<MAX_CALLS;i++){try{await g.fetch(CLAUDE,{method:'POST',body:big});ok++;}catch(e){assert.equal(e.code,'PAID_AI_USD_CAP');break;}}
+  assert.equal(ok,9);assert.equal(sent,9);assert.ok(g.summary().usd<=MAX_USD);}
 
  // G3 unknown usage is charged at its worst case, never as free; a network failure too.
  {const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'unknown.jsonl'),runId:'u',fetcher:vendor({stop_reason:'end_turn'})});
@@ -64,7 +65,15 @@ try{
   const row=JSON.parse(readFileSync(join(dir,'sse.jsonl'),'utf8'));assert.equal(row.stop_reason,'end_turn');assert.equal(row.text_chars,11);assert.equal(row.shape.json_ok,true);
   const fixtures=join(process.cwd(),'scripts/e2e/fixtures/ai-replay');const replay=replayFetcher(fixtures);
   const rs=await replay(CLAUDE,{method:'POST',body:claudeBody({stream:true})});assert.match(rs.headers.get('content-type'),/event-stream/);
-  const m=anthropicMessageFromStream(await rs.text());assert.equal(m.content[0].text,readFileSync(join(fixtures,'claude-blueprint.txt'),'utf8'));assert.equal(m.usage.output_tokens,9226);assert.equal(m.stop_reason,'end_turn');
+  const m=anthropicMessageFromStream(await rs.text());assert.equal(m.content[0].text,readFileSync(join(fixtures,'claude-blueprint-v4.json'),'utf8'));
+  // The staged writer: the shared call gets no per-workflow or finishing section, a part call gets only its own workflows'
+  // rows, the finishing call only the four finishing sections (elevation, 6 Dec 2026); each passes its own writer check.
+  {const ask=system=>replay(CLAUDE,{method:'POST',body:JSON.stringify({...JSON.parse(claudeBody()),system})}).then(r=>r.json()).then(j=>JSON.parse(j.content[0].text));
+   const shared=await ask(sharedPrompt());assert.ok([...PART_SECTIONS,...FINISH_SECTIONS].every(h=>!shared.sections[h])&&shared.sections['Workflow inventory'].length===3,'shared slice');
+   const part=await ask(partPrompt(['W2'],3));assert.deepEqual(Object.keys(part.sections),[...PART_SECTIONS]);assert.ok(Object.values(part.sections).every(rows=>rows.length&&rows.every(r=>r.workflow_id==='W2')),'part slice holds only W2');
+   const answers=JSON.parse(readFileSync(join(fixtures,'intake-answers.json'),'utf8'));
+   const finish=await ask(finishPrompt(['W1','W2','W3'],'owner','2026-12-06'));assert.deepEqual(Object.keys(finish.sections),[...FINISH_SECTIONS]);
+   checkShared(JSON.stringify(shared));checkPart(JSON.stringify(part),['W2'],3);checkFinish(JSON.stringify(finish),['W1','W2','W3'],answers);}assert.equal(m.usage.output_tokens,9226);assert.equal(m.stop_reason,'end_turn');
   const rj=await replay(CLAUDE,{method:'POST',body:claudeBody()});assert.equal((await rj.json()).usage.input_tokens,3431,'unstreamed request still answered as JSON');}
 
  // G4 unbounded or unpriced requests are refused unsent.
@@ -83,4 +92,4 @@ try{
  const r=spawnSync(process.execPath,['scripts/p0-local-payment-acceptance.mjs','--run','--fulfillment'],{encoding:'utf8',env});
  assert.notEqual(r.status,0);assert.match(r.stdout+r.stderr,/PAID_AI_SWITCH_OFF/,'runner names the stop');
 }finally{rmSync(dir,{recursive:true,force:true});}
-console.log('Paid AI gate: switch off = named stop, nothing sent; 10 calls and $3 per run across Claude, Gemini and OpenAI (refused unsent); worst-case charge for unknown usage; streamed Claude usage read (replay streams too); Gemini thinking billed; free-tier Gemini stops the run; no keys or prompts logged.');
+console.log('Paid AI gate: switch off = named stop, nothing sent; 14 calls and $15 per run across Claude, Gemini and OpenAI (refused unsent); worst-case charge for unknown usage; streamed Claude usage read (replay streams too); Gemini thinking billed; free-tier Gemini stops the run; no keys or prompts logged.');

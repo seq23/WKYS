@@ -12,8 +12,11 @@ import {publicationExport,pdfExport} from '../server/assessment-exports.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 
-assert.equal(schema.length,19,'Contract must remain exactly 19 sections');
-assert.deepEqual(core19,schema.map(x=>x.heading));
+// Version 4 (elevation, 6 Dec 2026) adds four required sections to new reports only; the 19 every report carries are unchanged.
+assert.equal(schema.filter(x=>!x.optional&&x.since===1).length,19,'Contract must remain exactly 19 required sections in every version');
+assert.deepEqual(schema.filter(x=>!x.optional&&x.since>1).map(x=>[x.heading,x.since]),[['Finished work',4],['What we would skip',4],['First five weeks',4],['For your situation',4]],'Version 4 adds exactly the four finishing sections');
+assert.deepEqual(schema.filter(x=>x.optional).map(x=>x.heading),['Suggested next workflows','Workflows we ranked but did not plan in detail'],'The only optional sections: suggestions under 3 workflows, the ranked list past 20');
+assert.deepEqual(core19,schema.filter(x=>!x.optional&&x.since===1).map(x=>x.heading));
 assert.equal(sampleCases.length,4);
 const root=resolve('public');
 const home=readFileSync(resolve(root,'index.html'),'utf8');
@@ -28,7 +31,7 @@ for(const p of previews){
  assert.match(html,/approved by a senior member of our team before delivery/);assert.doesNotMatch(html,/AI QA/,"public copy never says how a Blueprint is made");
  assert.match(html,/Fictional example:/);
  assert.doesNotMatch(html,/<a[^>]+href="[^"]*sample-fixtures/);
- for(const h of schema)assert.ok(html.includes(`<h3>${h.heading}</h3>`),`Missing ${h.heading}`);
+ for(const h of core19)assert.ok(html.includes(`<h3>${h}</h3>`),`Missing ${h}`);for(const h of schema.filter(x=>x.optional))assert.ok(!html.includes(`<h3>${h.heading}</h3>`),"previews show only the 19 required sections");
 }
 for(const c of sampleCases){const data=JSON.parse(readFileSync(`site/sample-fixtures/${c.id}/blueprint.json`,'utf8'));
  assert.equal(data.format,'structured');assert.equal(Object.keys(data.sections).length,18);assert.equal(data.report_sha256.length,64);

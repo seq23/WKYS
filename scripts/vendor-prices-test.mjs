@@ -1,0 +1,53 @@
+// Dated vendor price list (writer quality v2, item 3, 6 Dec 2026): a real price with its page and date, or "Quote needed".
+import assert from 'node:assert/strict';
+import {VENDOR_PRICES,PRICE_LIST_MAX_AGE_DAYS,priceListEvidence} from '../server/vendor-prices.mjs';
+import {durableAssessmentResearch,withPriceList,priceListRow,explicitPriceLines,priceBasis,evidenceIdentity,validateEvidenceIndex,publicProvenance,explicitCapabilityLines,researchAppendix,publicationResearch,discoveryPlan} from '../server/assessment-research.mjs';
+
+const day=86400000,listed=Date.parse(VENDOR_PRICES[0].checked_at),now=listed+day;
+// V1 every entry's price lines are admitted by the same extractor research uses, each a recurring price, and the page
+// words are kept beside them so a reader can check the transcription.
+for(const e of VENDOR_PRICES){
+ const admitted=explicitPriceLines(priceListEvidence(e));
+ assert.deepEqual(admitted,e.price_lines.slice(0,3),e.product+': every listed price line is admitted');
+ for(const l of admitted)assert.equal(priceBasis(l),'recurring',l);
+ assert.ok(e.page_words.every(w=>priceListEvidence(e).includes(w)),e.product+': page words printed');
+ assert.ok(/^https:\/\//.test(e.source_url)&&Number.isFinite(Date.parse(e.checked_at)),e.product+': page and date');
+}
+assert.equal(PRICE_LIST_MAX_AGE_DAYS,45);
+// V2 no rows: the pool's listed vendors fill the evidence (three at most), each with a unique origin and a valid index.
+const pool=['ChatGPT Business','Claude Team','Google Workspace','Zapier'];
+const rows=await withPriceList([],pool,now);
+assert.deepEqual(rows.map(r=>r.product),['ChatGPT Business','Claude Team','Google Workspace']);
+const index=rows.map((r,i)=>({id:'E'+(i+1),product:r.product,source_url:r.source_url,checked_at:r.checked_at,evidence_hash:r.evidence_hash,price_lines:explicitPriceLines(r.evidence),capability_lines:explicitCapabilityLines(r.evidence),provenance:publicProvenance(r.provenance)}));
+validateEvidenceIndex(index);
+assert.ok(index.every(e=>e.price_lines.length>0&&e.capability_lines.length===0),'prices, and no page furniture read as a capability');
+// V3 stale: past 45 days the entry is ignored (the cost reads Quote needed), and a fresh one on day 45 is still used.
+assert.deepEqual(await withPriceList([],pool,listed+46*day),[],'a stale list adds nothing');
+assert.equal((await withPriceList([],['Claude Team'],listed+44*day)).length,1,'44 days old is still used');
+// V4 a scraped page with no admitted price is replaced by its entry; one with an admitted price is kept as scraped.
+const scraped={product:'Google Workspace',source_url:'https://workspace.google.com/pricing.html',evidence:'Business Standard $14 per user per month\n'+'x'.repeat(120),evidence_hash:'0'.repeat(64),checked_at:new Date(now).toISOString()};
+assert.equal((await withPriceList([scraped],[],now))[0].provenance?.source_type,'dated_price_list','no admitted price: the dated entry');
+const priced={...scraped,evidence:'Business Standard: USD 14 per user per month\n'+'x'.repeat(120)};
+assert.equal(await withPriceList([priced],[],now).then(r=>r[0]),priced,'an admitted scraped price is kept');
+// V5 identity: a row that changes the page or names a vendor not on the list is not price-list evidence.
+assert.ok(evidenceIdentity(rows[0]));
+assert.ok(!evidenceIdentity({...rows[0],source_url:'https://openai.com/chatgpt/pricing/'}),'another page is refused');
+assert.ok(!evidenceIdentity({...rows[0],product:'Copilot Business'}),'an unlisted vendor is refused');
+// V6 the appendix says where the price came from and when.
+assert.match(researchAppendix(index,{x:'E1'}),/Source type: our dated price list, read on the vendor's public pricing page on 2026-12-06/);
+// V7 publication re-checks the stored snapshot: fresh is served, stale asks for regeneration, an altered row is refused.
+const snapshot=at=>async(path)=>path.includes('spry_assessment_research_snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:'22222222-2222-4222-8222-222222222222',source_records:rows}]:[];
+const a={status:'review',revision:1,client_id:'22222222-2222-4222-8222-222222222222'};
+assert.equal((await publicationResearch(snapshot(),a,now)).evidence.length,3);
+assert.equal((await publicationResearch(snapshot(),a,listed+20*day)).evidence.length,3,'a 20-day-old list entry is still fresh (the 7-day page cache rule does not apply)');
+await assert.rejects(publicationResearch(snapshot(),a,listed+46*day),/stale or altered/);
+await assert.rejects(publicationResearch(async p=>p.includes('snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:a.client_id,source_records:[{...rows[0],evidence:rows[0].evidence.replace('USD 20','USD 2')}]}]:[],a,now),/stale or altered/);
+// V8 the plan's pool reaches the AI seat vendors when the answers talk about AI work.
+assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting replies to client emails'}).pool.slice(0,3),['ChatGPT Business','Claude Team','Google Workspace']);
+// V9 the durable research path (the one a paid Blueprint runs) saves and returns the dated prices.
+{let saved=null;const call=async(path,method,body)=>{if(path.endsWith('/rpc/spry_save_assessment_research')){saved=body.p_records;return '33333333-3333-4333-8333-333333333333';}return [];};
+ const out=await durableAssessmentResearch({},call,{answers:{tools:'Outlook and Excel',workflows:'Drafting replies to client emails'}},{id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'},now);
+ assert.deepEqual(saved.map(r=>r.product),['ChatGPT Business','Claude Team','Google Workspace'],'the snapshot saves the dated rows');
+ assert.ok(out.evidence.every(e=>e.price_lines.length&&e.provenance?.source_type==='dated_price_list'),'the writer is given their price lines');}
+assert.equal((await priceListRow(VENDOR_PRICES[1])).provenance.version,4);
+console.log(`Vendor price list: ${VENDOR_PRICES.length} dated entries admitted as evidence while under ${PRICE_LIST_MAX_AGE_DAYS} days old; stale, altered or unlisted rows refused.`);
