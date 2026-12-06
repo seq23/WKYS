@@ -64,7 +64,7 @@ for(const c of sampleCases){
 // The page-by-page preview reads only its manifest and pre-rendered images (scripts/sample-blueprint-preview.mjs).
 const pdfSample=JSON.parse(await readFile('data/sample-blueprint-manufacturing.json','utf8'));
 if(!pdfSample.pages?.length||pdfSample.pages.length!==pdfSample.page_count)throw Error('sample Blueprint preview manifest is incomplete');
-const samplePages=[{path:'/sample-blueprint',body:sampleIndexBody(publicSamples),title:'Preview All 19 SPRY AI Blueprint Sections | We Keep You Spry',description:'A short fictional preview of every section of the $1,500 SPRY AI Blueprint, its human approval gate and Bring Your Own AI handoff.'},{path:'/sample-blueprint-manufacturing',body:samplePdfBody(pdfSample),css:'/assets/sample-pdf.css',title:'A Whole SPRY AI Blueprint, Page by Page (Fictional Sample) | We Keep You Spry',description:`See the full ${pdfSample.page_count}-page $1,500 SPRY AI Blueprint for a fictional manufacturer: cover, contents, executive summary and first step in full, the rest blurred.`},...sampleCases.map(c=>({path:'/sample-blueprint-'+c.id,body:sampleDetailBody(c,publicSamples.get(c.id)),title:`${c.title} · 19-Section Blueprint Preview | We Keep You Spry`,description:`Short fictional section-by-section $1,500 AI Blueprint preview for ${c.title.toLowerCase()}; no complete public report.`}))];
+const samplePages=[{path:'/sample-blueprint',body:sampleIndexBody(publicSamples),title:'Preview a SPRY AI Blueprint | We Keep You Spry',description:'Blurred-detail fictional previews of the $1,500 SPRY AI Blueprint: Page 1 executive answer, ready-to-use finished work, five-week plan, and Bring Your Own AI handoff.'},{path:'/sample-blueprint-manufacturing',body:samplePdfBody(pdfSample),css:'/assets/sample-pdf.css',title:'A Whole SPRY AI Blueprint, Page by Page (Fictional Sample) | We Keep You Spry',description:`See the full ${pdfSample.page_count}-page $1,500 SPRY AI Blueprint for a fictional manufacturer: cover, contents, executive summary and first step in full, the rest blurred.`},...sampleCases.map(c=>({path:'/sample-blueprint-'+c.id,body:sampleDetailBody(c,publicSamples.get(c.id)),title:`${c.title} · SPRY AI Blueprint Preview | We Keep You Spry`,description:`Blurred-detail fictional section-by-section $1,500 SPRY AI Blueprint preview for ${c.title.toLowerCase()}; no complete public report.`}))];
 for(const page of samplePages){
  const metadata={...page,clarity:false,jsonld:jsonld({path:page.path,title:page.title,description:page.description,crumb:'Blueprint preview',speakable:true})};
  await writeFile(`public/${page.path.slice(1)}.html`,`<!doctype html><html lang="en"><head>${head(metadata)}</head><body>${header({hasForm:false})}${page.body}${foot}</body></html>`);
@@ -117,7 +117,7 @@ ${group('comparison')}
 - [Who we help](${abs('/experiences')})
 - [FAQ](${abs('/faq')})
 - [Discover your starting point](${abs('/discover')})
-- [Preview all 19 Blueprint sections](${abs('/sample-blueprint')})
+- [Preview every section of a SPRY AI Blueprint](${abs('/sample-blueprint')})
 - [Blueprint intake questions](${abs('/intake-questions')})
 - [Website terms](${abs('/terms')})
 - [Privacy notice](${abs('/privacy')})
