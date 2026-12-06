@@ -2,7 +2,7 @@
 // No external runtime service, third-party package or executable workbook cell.
 import {need} from './funnel.mjs';
 import {schema,renderStructure} from './assessment-structure.mjs';
-import {renderLLMHandoff,HANDOFF_TITLE} from './assessment-llm-handoff.mjs';
+import {renderLLMHandoff} from './assessment-llm-handoff.mjs';
 import {researchAppendix,evidenceClaimMap,evidenceIdentity,publicProvenance} from './assessment-research.mjs';
 import {renderFinancialModel,FINANCIAL_PLACEHOLDER,financialInputSnapshot} from './assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
@@ -18,7 +18,6 @@ const cleanXML=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uff
 // SpreadsheetML's _xHHHH_ escapes must not reinterpret user text.
 const cellText=s=>cleanXML(String(s).replace(/_x[0-9a-f]{4}_/gi,m=>'_x005F_'+m.slice(1)));
 const fieldLabel=s=>s.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
-const headings=new Set(schema.map(s=>s.heading));
 const formatVersion=1;
 // The structured parser consumes a published canonical text snapshot. It never
 // trusts current research cache contents. Old heading-only publications remain
@@ -116,67 +115,18 @@ export function workbookExport(data){const sheets=[{name:'Read me',rows:[['SPRY 
  if(data.llm_handoff)sheets.push({name:'LLM handoff',rows:[['Line','Private implementation handoff'],...data.llm_handoff.split('\n').map((l,i)=>[i+1,l])],widths:[12,120]});
  sheets.push({name:'Published report',rows:[['Line','Exact published report'],...data.report.split('\n').map((l,i)=>[i+1,l])],widths:[12,120]});if(data.proposal)sheets.push({name:'Approved proposal',rows:[['Line','Exact approved proposal'],...data.proposal.split('\n').map((l,i)=>[i+1,l])],widths:[12,120]});
  const files={'[Content_Types].xml':XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>','_rels/.rels':XML+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,'xl/workbook.xml':XML+`<workbook xmlns="${NS}" xmlns:r="${REL}"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${cleanXML(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`,'xl/_rels/workbook.xml.rels':XML+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${REL}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,'xl/styles.xml':styleXML};sheets.forEach((s,i)=>files[`xl/worksheets/sheet${i+1}.xml`]=sheetXML(s.rows,s.widths));return storedZip(files);}
-// PDF uses standard PDF fonts and WinAnsi. Unsupported characters are rendered
-// explicitly as U+ notation rather than silently removed. JSON/XLSX retain UTF-8.
-const winAnsi=new Map([...`€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ`].map((c,i)=>[c,[128,130,131,132,133,134,135,136,137,138,139,140,142,145,146,147,148,149,150,151,152,153,154,155,156,158,159][i]]));
-// Standard Helvetica/Helvetica-Bold WinAnsi advance widths; use the larger width for safe wrapping.
-const glyphWidths=[1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,1015,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,350,556,350,278,556,500,1000,556,556,333,1000,667,333,1000,350,611,350,350,278,278,500,500,350,556,1000,333,1000,556,333,944,350,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
-const displayWidth=s=>[...s].reduce((n,c)=>n+(glyphWidths[winAnsi.get(c)??c.codePointAt(0)]??1000),0);
-// One shared segmenter: building an ICU segmenter per call cost ~90% of export time (p0-quality child timeout).
-const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('und',{granularity:'grapheme'}):null;
-const graphemes=s=>segmenter?[...segmenter.segment(String(s))].map(x=>x.segment):[...String(s)];
-function representable(c){const n=c.codePointAt(0);return (n>=32&&n<=126)||(n>=160&&n<=255)||winAnsi.has(c);}
-function pdfDisplay(s){return graphemes(s).map(g=>{const normalized=g.normalize('NFC');return [...normalized].map(c=>{const n=c.codePointAt(0);if(c==='−')return '-';if(representable(c))return c;if(c==='\t')return ' ';return '[U+'+n.toString(16).toUpperCase().padStart(4,'0')+']';}).join('');}).join('');}
-function pdfString(s){return '(' + [...s].map(c=>{const n=winAnsi.get(c)??c.codePointAt(0);return n>=128?'\\'+n.toString(8).padStart(3,'0'):'()\\'.includes(c)?'\\'+c:c;}).join('')+')';}
-// Conservative standard font advance budget. Long unbroken
-// source URLs and tokens wrap safely. Page numbers and running title are fixed.
-// Wrap original code points, accounting for the width of their visible fallback.
-// ActualText retains the original Unicode for supporting PDF readers; visual
-// support is still limited to WinAnsi until an embedded shaping renderer exists.
-function wrap(s,n){
- const out=[];
- // A pathological combining-mark cluster can exceed the entire printable
- // width. Split only such clusters, preserving all original code points.
- const chars=graphemes(s).flatMap(g=>displayWidth(pdfDisplay(g))>n?[...g]:[g]);let offset=0;
- while(offset<chars.length){
-  let end=offset,width=0,lastSpace=-1;
-  while(end<chars.length){
-   const visible=pdfDisplay(chars[end]);
-   if(end>offset&&width+displayWidth(visible)>n)break;
-   width+=displayWidth(visible);end++;
-   if(chars[end-1]===' '||chars[end-1]==='\t')lastSpace=end;
-  }
-  if(end<chars.length&&lastSpace>offset&&lastSpace-offset>=Math.floor((end-offset)/2))end=lastSpace;
-  const raw=chars.slice(offset,end).join('');
-  out.push({raw,display:pdfDisplay(raw)});offset=end;
- }
- return out.length?out:[{raw:'',display:''}];
-}
-function actualText(s){return '<FEFF'+Array.from({length:s.length},(_,i)=>s.charCodeAt(i).toString(16).padStart(4,'0')).join('').toUpperCase()+'>';}
-export function unsupportedPdfCodepoints(s){
- return [...new Set(graphemes(s).flatMap(g=>[...g.normalize('NFC')]).filter(c=>!['\n','\r','\t','−'].includes(c)&&!representable(c)).map(c=>'U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')))].sort();
-}
-// What the customer reads (5 Dec 2026 full read of the TEST Blueprints): the delimiters of the server-owned money block
-// and the source hashes are audit data (the workbook keeps both), and a bare "E3: <fragment>" citation means nothing to
-// a reader, so it says where the line was seen.
-const PDF_HIDDEN=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
-// A cost field the writer had to leave as Unknown (no vendor price verified) reads to a buyer who typed a budget as if
-// nobody listened (paid TEST batch on e064df1). Display only: the stored, hashed text keeps Unknown.
-// Read of the on-ddf341c batch: "Not yet quoted" beside a Financial scenarios cost read as a contradiction to 4 of 4 buyers.
-export const NOT_QUOTED='Not yet quoted by a vendor; Financial scenarios use the budget you entered until a quote arrives';
-export const readableCitation=line=>line.replace(/^verification: (E\d): (.+)$/,'verification: seen on the public vendor page listed as $1 under Research evidence: "$2"').replace(/^(setup cost|recurring cost): Unknown(?: pending (?:scope|provider verification))?$/i,'$1: '+NOT_QUOTED);
-export function pdfExport(data,{documentTitle=title,sectionHeadings=headings}={}){const pages=[];let page=[],y=704;const margin=54;function add(cmd){page.push(cmd);}function start(){page=[];y=704;add('0.09 0.29 0.28 rg 0 746 612 46 re f');add('BT /F2 13 Tf 1 1 1 rg 54 763 Td (SPRY  /  PRIVATE ADVISORY) Tj ET');}function finish(){add('0.73 0.81 0.80 RG 54 46 m 558 46 l S');add(`BT /F1 8 Tf 0.32 0.40 0.42 rg 54 32 Td ${pdfString('Private Blueprint  |  '+data.report_sha256.slice(0,12))} Tj ET`);add(`BT /F1 8 Tf 0.32 0.40 0.42 rg 520 32 Td (Page ${pages.length+1}) Tj ET`);pages.push(page.join('\n'));}function line(s,{size=10,bold=false,color='0.13 0.21 0.24',gap=14}={}){if(y<66){finish();start();}add(`/Span << /ActualText ${actualText(s.raw)} >> BDC BT /${bold?'F2':'F1'} ${size} Tf ${color} rg ${margin} ${y} Td ${pdfString(s.display)} Tj ET EMC`);y-=gap;}function paragraph(s,opts={}){const size=opts.size||10;for(const l of wrap(s,Math.floor(500000/size)))line(l,opts);}start();paragraph(documentTitle,{size:23,bold:true,gap:30,color:'0.09 0.29 0.28'});y-=10;paragraph('Published '+(data.published_at||'date unknown'),{size:11,gap:16});paragraph('Confidential customer deliverable',{size:11,bold:true,gap:18});paragraph('Financial projections are estimates based on customer inputs, not guaranteed savings. Exact Unicode text is available in the JSON and Excel exports.',{size:10,gap:15});const customerReport=data.report+(data.llm_handoff?'\n\n'+data.llm_handoff:'');const unsupported=unsupportedPdfCodepoints(customerReport+'\n'+(data.proposal||''));
- if(unsupported.length)paragraph('PDF visual coverage is limited. Unsupported characters are marked by code point. For exact readable Unicode, use the JSON or Excel export.',{size:10,bold:true,gap:15,color:'0.65 0.18 0.10'});
- y-=12;for(const raw of customerReport.split('\n')){if(!raw){y-=8;continue;}if(PDF_HIDDEN.test(raw))continue;const l=readableCitation(raw);if(sectionHeadings.has(l)||l===HANDOFF_TITLE||l.startsWith('Research evidence (')){if(y<125){finish();start();}y-=8;paragraph(l,{size:14,bold:true,gap:21,color:'0.09 0.29 0.28'});add(`0.73 0.81 0.80 RG ${margin} ${y+4} m 558 ${y+4} l S`);y-=4;}else if(/^\d+\. .+ record$/.test(l)||/^(CONSERVATIVE|BASE|OPTIMISTIC) \(/.test(l)){if(y<110){finish();start();}paragraph(l,{size:11,bold:true,gap:16});}else paragraph(l);}if(data.proposal){if(y<130){finish();start();}y-=16;paragraph('Approved implementation proposal',{size:14,bold:true,gap:21,color:'0.09 0.29 0.28'});for(const l of data.proposal.split('\n'))l?paragraph(l):y-=8;}if(data.owner_notes){if(y<130){finish();start();}y-=16;paragraph("Owner's notes (optional)",{size:14,bold:true,gap:21,color:'0.09 0.29 0.28'});for(const l of data.owner_notes.split('\n'))l?paragraph(l):y-=8;}finish();const objects=['<< /Type /Catalog /Pages 2 0 R >>',`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_,i)=>`${5+i*2} 0 R`).join(' ')}] >>`,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];pages.forEach((p,i)=>{objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6+i*2} 0 R >>`,`<< /Length ${bytes(p).length} >>\nstream\n${p}\nendstream`);});const parts=[bytes('%PDF-1.4\n%SPRY\n')],offsets=[0];let off=parts[0].length;for(const [i,o] of objects.entries()){offsets.push(off);const p=bytes(`${i+1} 0 obj\n${o}\nendobj\n`);parts.push(p);off+=p.length;}parts.push(bytes(`xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${off}\n%%EOF\n`));return join(parts);}
-export async function exportResponse(pub,answers,format){
+// The PDF (layout, fonts, WinAnsi fallbacks) lives in assessment-pdf.mjs.
+export {pdfExport,unsupportedPdfCodepoints,NOT_QUOTED,readableCitation} from './assessment-pdf.mjs';
+import {pdfExport} from './assessment-pdf.mjs';
+export async function exportResponse(pub,answers,format,{preparedFor='',sampleLabel=''}={}){
  const mime={'llm-handoff':'text/plain; charset=utf-8',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json; charset=utf-8','decision-zip':'application/zip','leadership-pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
  need(Object.hasOwn(mime,format),400,'Invalid assessment export format.');
  const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data);let body,filename='SPRY-assessment.'+format;
- if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=data.llm_handoff;filename='SPRY-LLM-implementation-handoff.txt';}else if(format==='pdf')body=pdfExport(data);else if(format==='xlsx')body=workbookExport(data);else if(format==='json')body=JSON.stringify(data,null,2);else{
+ if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=data.llm_handoff;filename='SPRY-LLM-implementation-handoff.txt';}else if(format==='pdf')body=pdfExport(data,{preparedFor,sampleLabel});else if(format==='xlsx')body=workbookExport(data);else if(format==='json')body=JSON.stringify(data,null,2);else{
   const packet=decisionDocuments(data),deck=leadershipDeck(packet,storedZip);
   if(format==='leadership-pptx'){body=deck;filename='SPRY-leadership-brief.pptx';}else{
    const files={'START-HERE.txt':['Private SPRY decision packet.',`Source report SHA-256: ${packet.meta.source_sha256}`,`Scope: ${packet.meta.scope_label}`,'All files are deterministic derivatives of a verified publication. Review and redact before sharing. No purchase, permission, approval or guaranteed outcome is established. Consult the canonical Blueprint and actual quotations before implementation.','Each memo, business case, implementation plan and procurement brief includes a printable PDF and editable text. The leadership presentation is an editable PowerPoint file.'].join('\n'),'leadership-brief.pptx':deck};
-   for(const doc of packet.documents){const report=documentText(packet,doc);files[doc.id+'.txt']=report;files[doc.id+'.pdf']=pdfExport({...data,report,proposal:''},{documentTitle:doc.title,sectionHeadings:new Set(doc.groups.map(g=>g.title))});}
+   for(const doc of packet.documents){const report=documentText(packet,doc);files[doc.id+'.txt']=report;files[doc.id+'.pdf']=pdfExport({...data,report,proposal:''},{documentTitle:doc.title,sectionHeadings:new Set(doc.groups.map(g=>g.title)),preparedFor});}
    const manifest={...packet.meta,derivation:'deterministic verified publication only',files:Object.fromEntries(await Promise.all(Object.entries(files).map(async([name,content])=>[name,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',content instanceof Uint8Array?content:bytes(content))),b=>b.toString(16).padStart(2,'0')).join('')])))};
    files['MANIFEST.json']=JSON.stringify(manifest,null,2);body=storedZip(files);filename='SPRY-decision-packet.zip';
   }
