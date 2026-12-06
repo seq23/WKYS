@@ -60,3 +60,8 @@ console.log('blueprint promise copy: '+Object.keys(surfaces).length+' surfaces a
  for(const s of ['more than 20 years across investment banking, startup growth and investing','What we ask after payment','Within 72 hours','<dt>Free revision</dt>','we revise it free, within one week','credit toward the $10,000 installation','mailto:hello@wekeepyouspry.com','within one business day','class="fine-print">Optional after delivery: a 45-minute call'])assert.ok(box.includes(s),'box carries: '+s);
  assert.ok(p.indexOf('class="before-you-pay"')<p.indexOf('id="direct-purchase"'),'box sits above the Pay form');
  assert.doesNotMatch(p,/our founder|Sequoia/i,'purchase page speaks as the team');}
+// Privacy notice speaks as the team (her ruling 5 Dec 2026: no founder face or name): a senior member of our team reviews drafts.
+{const p=readFileSync(new URL('../privacy.html',import.meta.url),'utf8');
+ assert.match(p,/A senior member of our team reviews every draft before publication\./,'privacy: team review of drafts');
+ assert.match(p,/client or team sign-in pages/,'privacy: team sign-in pages');
+ assert.doesNotMatch(p,/founder|Sequoia|AI QA/i,'privacy notice speaks as the team');}
