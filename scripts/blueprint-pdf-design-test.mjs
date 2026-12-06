@@ -97,6 +97,8 @@ assert.ok(!legacy.flat().includes('CONTENTS')&&legacy.length===2,'no empty conte
   contacts='down';r=await run('pdf');assert.equal(r.status,200,'a failed contact read never blocks the download');cover=pdfPages(await r.arrayBuffer())[0];
   assert.ok(!cover.includes('Route Fixture Co')&&cover.includes('Department transformation'),'failed read: scope on the cover');
   contactQuery=null;r=await run('json');assert.equal(r.status,200);assert.equal(contactQuery,null,'no contact read for formats without a cover');
+  // Decision-packet PDFs must stay byte-identical to their re-derivation from the JSON export (e2e p1-decision-artifacts), so no company there.
+  contactQuery=null;await run('decision-zip');assert.equal(contactQuery,null,'decision packet never reads the company');
  }finally{globalThis.fetch=original;}}
 
 // Speed: the p0-quality child has a time limit; a full Blueprint must lay out quickly.
