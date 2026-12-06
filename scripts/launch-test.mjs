@@ -18,7 +18,9 @@ const sent=async()=>{assert.equal((await lifecycleTick(env,paidCall)).state,'don
 let text=await sent();assert.equal(send,3);
 assert.match(orderQuery,/kind=eq\.implementation/);assert.match(orderQuery,/status=eq\.paid/);assert.match(orderQuery,/contact_id=eq\./);
 assert.match(text,/\nReceipt\nAmount paid: \$10,000\nDate: December 4, 2026\nReference: WKYS-ABCDEF12\n/);
-assert.match(text,/\nYour private workspace: https:\/\/wekeepyouspry\.com\/client\nQuestions: concierge@wekeepyouspry\.com\n\nWe Keep You Spry$/);
+assert.match(text,/\nYour private workspace: https:\/\/wekeepyouspry\.com\/client\nQuestions: hello@wekeepyouspry\.com\n\nWe Keep You Spry$/);
+// One contact address (wkys brain 5 Dec 2026): a customer's reply goes to hello@, not the sending address.
+assert.equal(JSON.parse(bound).reply_to,'hello@wekeepyouspry.com','customer email replies go to hello@');
 order={...order,amount:850000,paid_at:'2026-12-05T03:30:00Z'};text=await sent();assert.match(text,/Amount paid: \$8,500\nDate: December 4, 2026\n/,'Central date or credited amount wrong');
 job.kind='assessment_welcome';order={...order,amount:150000};text=await sent();assert.match(orderQuery,/kind=eq\.assessment/);assert.match(text,/Amount paid: \$1,500\n/);
 const twoPart=async()=>{const c2=async(p,m,b)=>p.includes('spry_campaign_templates?')?[{enabled:true,marketing:false,subject:'S',body:'Thank you.\n\nWhat happens next\n1. Sign in.'}]:paidCall(p,m,b);assert.equal((await lifecycleTick(env,c2)).state,'done');return JSON.parse(bound).text;};

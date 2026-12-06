@@ -49,7 +49,7 @@ function financialLine(line){
  return {kind:'text',text:clean};
 }
 
-export function parseBlueprint(text){
+export function parseBlueprint(text,{firstStepEarly=false}={}){
  if(typeof text!=='string'||!text.trim())return null;
  const lines=text.replace(/\r\n/g,'\n').split('\n');
  const sections=[];let section=null,record=null,financial=null,appendix=null;
@@ -76,7 +76,7 @@ export function parseBlueprint(text){
   return null;
  }
  if(financial||!sections.length||!sections.some(s=>s.records.length))return null;
- citeSources(sections);
+ citeSources(sections,firstStepEarly);
  // Workflow names (from the workflow inventory) title every card that refers to that workflow.
  const names={};
  for(const s of sections)for(const r of s.records){const id=r.fields.find(f=>f.key==='workflow id')?.value,name=r.fields.find(f=>f.key==='name')?.value;if(id&&name&&!names[id])names[id]=name;}
@@ -92,23 +92,30 @@ export const plainDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T[\d:.]+(
 const CITE=/^(E[1-9][0-9]*): (.+)$/,SOURCE_TITLE=/^(E[1-9][0-9]*) — (.+)$/;
 const NO_SOURCE='We found no public vendor page to cite for this Blueprint, so no price or feature in it rests on one. Confirm costs and features with each vendor before you buy.';
 const SOURCES_NOTE='The public vendor pages our team read for this Blueprint, numbered in the order the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.';
+// One sentence: only its first word is capitalised (a "; The setup cost" read as a fresh sentence mid-line).
+const sentenceCase=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const quoted=list=>list.map(t=>'“'+t+'”').join(', ');
-function citeSources(sections){
+// firstStepEarly: the PDF prints the one-record Executive summary and then the first quick win ("Your first step this
+// week", page 4) before every other section, so it numbers sources in that printed order (a reader never meets source 2
+// before source 1). The web view keeps the stored order.
+function citeSources(sections,firstStepEarly=false){
  const app=sections.find(s=>s.appendix),found=new Map();
  for(const e of app?.appendix||[]){const m=SOURCE_TITLE.exec(e.title);if(!m)continue;const pair=l=>e.pairs.find(p=>p.label===l)?.text;const prices=[];let mode=null;
   for(const l of e.lines){if(/^Explicit USD pricing fragments/.test(l)){mode='price';continue;}if(/^Observed capability fragments|^No vendor price verified/.test(l)){mode=null;continue;}if(mode==='price')prices.push(l);}
   found.set(m[1],{vendor:m[2],url:pair('Source'),checked:pair('Retrieved'),also:pair('Corroboration'),prices,uses:[]});}
- const order=[];
- for(const s of sections){if(s.appendix)continue;for(const r of s.records)for(const f of r.fields){const m=CITE.exec(f.value);if(!m)continue;const src=found.get(m[1]),cost=/^(setup|recurring) cost$/.test(f.key);
+ const order=[],summary=sections.find(s=>s.heading==='Executive summary'),wins=sections.find(s=>s.heading==='Three quick wins');
+ const lead=firstStepEarly&&summary?.records.length===1&&wins?.records.length?[[summary,summary.records[0]],[wins,wins.records[0]]]:[];
+ const visits=[...lead,...sections.filter(s=>!s.appendix).flatMap(s=>s.records.map(r=>[s,r]))].filter(([,r],i,all)=>all.findIndex(([,x])=>x===r)===i);
+ for(const [s,r] of visits)for(const f of r.fields){const m=CITE.exec(f.value);if(!m)continue;const src=found.get(m[1]),cost=/^(setup|recurring) cost$/.test(f.key);
   if(!src){f.value=cost?m[2]:'Seen on a vendor’s public page: “'+m[2]+'”';continue;}
   if(!order.includes(src))order.push(src);const n=order.indexOf(src)+1;src.uses.push({cost:cost?f.key.split(' ')[0]:null,text:m[2],where:s.heading});
-  f.value=cost?m[2]+' ('+src.vendor+' public pricing page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}}
+  f.value=cost?m[2]+' ('+src.vendor+' public pricing page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}
  if(!app)return;
  for(const src of found.values())if(!order.includes(src))order.push(src);
  app.heading='Sources we checked';app.note=order.length?SOURCES_NOTE:NO_SOURCE;
  app.appendix=order.map((src,i)=>{const feats=src.uses.filter(u=>!u.cost).map(u=>u.text),costs=src.uses.filter(u=>u.cost),where=[...new Set(src.uses.map(u=>u.where))];
-  const used=[feats.length?'Confirming that '+src.vendor+' offers '+quoted(feats):'',...costs.map(u=>(u.cost==='setup'?'The setup cost ':'The running cost ')+'“'+u.text+'”')].filter(Boolean);
-  return {n:i+1,title:(i+1)+'. '+src.vendor,pairs:[{label:'Link',text:src.url||'Not recorded'},{label:'Checked',text:plainDate(src.checked)},...(src.also?[{label:'Also checked',text:src.also}]:[]),{label:'Price on the page',text:src.prices.length?src.prices.join('; '):'Not listed on this page'},{label:'Used for',text:used.length?used.join('; ')+' ('+where.join(', ')+').':'Checked for this Blueprint; not cited in the text.'}],lines:[]};});
+  const used=[feats.length?'confirming that '+src.vendor+' offers '+quoted(feats):'',...costs.map(u=>(u.cost==='setup'?'the setup cost ':'the running cost ')+'“'+u.text+'”')].filter(Boolean);
+  return {n:i+1,title:(i+1)+'. '+src.vendor,pairs:[{label:'Link',text:src.url||'Not recorded'},{label:'Checked',text:plainDate(src.checked)},...(src.also?[{label:'Also checked',text:src.also}]:[]),{label:'Price on the page',text:src.prices.length?src.prices.join('; '):'Not listed on this page'},{label:'Used for',text:used.length?sentenceCase(used.join('; '))+' ('+where.join(', ')+').':'Checked for this Blueprint; not cited in the text.'}],lines:[]};});
 }
 
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
