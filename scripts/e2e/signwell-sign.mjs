@@ -2,7 +2,9 @@
 // first field, typed-signature dialog, Agree & Finish). Used only by the local acceptance run on a test_mode document.
 export async function signEmbedded(page,url,{log=()=>{}}={}){
  if(!/^https:\/\/www\.signwell\.com\/docs\/[A-Za-z0-9/_-]+\/?$/.test(url))throw Error('SIGNWELL_URL_UNSAFE');
- await page.goto(url,{waitUntil:'networkidle'});
+ // SignWell's page keeps live connections open, so "network idle" may never come (p5 on ddf341c timed out here after
+ // 30 s while three other runs signed): wait for the document itself, then the loop below waits for each step.
+ await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});
  const vis=l=>l.first().isVisible().catch(()=>false);
  // A click the page swallows (a modal that appears mid-step) is logged and retried on the next pass, never a 30 s hang.
  const press=async(l,name)=>{try{await l.first().click({timeout:5000});log(name);}catch{log(name+' blocked');}};

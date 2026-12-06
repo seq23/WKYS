@@ -1,4 +1,4 @@
-import {calculateFinancialModel,financialFields,FINANCIAL_MODEL_VERSION,inspectFinancialInputs,inspectScopedFinancialInputs,scopedFinancialFieldRegistry,scopedFinancialFields} from '../assets/assessment-financial.js';
+import {calculateFinancialModel,financialFields,inspectFinancialInputs,inspectScopedFinancialInputs,scopedFinancialFieldRegistry,scopedFinancialFields} from '../assets/assessment-financial.js';
 import {HttpError} from './funnel.mjs';
 
 export const FINANCIAL_PLACEHOLDER='[SPRY SERVER FINANCIAL MODEL]';
@@ -24,7 +24,7 @@ export function financialInputSnapshot(answers={}){
 
 function renderBusinessModel(answers){
   const m=calculateFinancialModel(answers);
-  const lines=['Financial scenarios',BEGIN,`Method: ${FINANCIAL_MODEL_VERSION}; calculated only from the estimates entered in your intake. Nothing was assumed beyond those figures.`];
+  const lines=['Financial scenarios',BEGIN,'Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below; nothing else is added.'];
   if(m.status!=='ready'){
     lines.push('Status: quantitative financial scenarios unavailable. No missing value is treated as zero. No financial return or payback can be inferred.');
     if(m.missing.length)lines.push('Missing inputs: '+m.missing.map(label).join('; ')+'.');
@@ -69,7 +69,9 @@ export function renderFinancialModel(answers){
  const m=calculateFinancialModel(answers),c=m.scope_economics;
  const base=renderBusinessModel(answers);
  if(!c)return base;
- const lines=[`Scope economics (${c.version}): ${scopeLabels[c.scope]}.`, 'All figures are customer estimates, not verified outcomes. Do not add personal time to business capacity, or combine estimates across ventures.'];
+ // Read of the on-ddf341c batch: the internal version name and a ventures/personal-time warning printed for one plant or
+ // one finance team read as boilerplate; each warning now prints only for the scope it is about.
+ const lines=[`Scope economics: ${scopeLabels[c.scope]}.`, 'All figures are customer estimates, not verified outcomes.'+(c.scope==='combined'?' Personal time is kept apart from business capacity.':'')+(c.scope==='multi_venture'?' Estimates for different ventures are never combined.':'')];
  if(c.status==='invalid')lines.push('Scoped estimates invalid; correct the input before relying on any scoped estimate.');
  if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${hours(time.inputs.personal_total_hours_week)} hours/week; eligible personal time: ${hours(time.inputs.personal_eligible_hours_week)} hours/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${hours(s.annual_recovered_hours_hundredths)} hours/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
  if(c.ventures){lines.push(m.status==='ready'?'The business scenario above is a single bounded workflow-set estimate, not a portfolio-wide return. Separate venture scenarios are unavailable in this mode.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.');for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}

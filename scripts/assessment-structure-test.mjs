@@ -158,3 +158,19 @@ assert.equal(longField('Personalized prompt library','purpose'),false,'other lib
  assert.match(VOICE,/Reread every sentence before returning: each is complete, grammatical and clear on the first reading/,'writer rereads every sentence');
  const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
  assert.match(review,/Flag as a finding any record that names a research or vendor pricing page, or an observation of one, without the evidence ID of that page/,'the independent review flags a page named without its ID');}
+// Read of the paid TEST batch on ddf341c (5 Dec 2026; 4 of 4 buyer reads "worth $1,500: no"). All four called
+// de-identified real weekly rows "synthetic"; p1/p3/p5 disagreed across sections on who owns or edits a tab or by which
+// day a gate falls; p3 told the AI to state that no invoice was paid; every PDF printed "Not yet quoted" beside a modeled
+// cost; the financial block said "Nothing was assumed" above stated assumptions and printed a ventures warning for one plant.
+{const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
+ assert.match(p,/rows or summaries made from real records, even with names and identifiers removed, are de-identified, never synthetic/,'writer: real-derived data is never synthetic');
+ assert.match(p,/When the intake data answer allows synthetic data only, no AI tool receives anything made from real records, de-identified or not/,'writer: synthetic-only limit keeps real-derived data from the AI');
+ assert.match(p,/check across every section that each role, owner, access right, edit right, day number, cycle count and seat count agrees/,'writer: cross-section consistency check');
+ assert.match(p,/no prompt asks the AI to state or confirm a fact its input does not contain/,'writer: no prompt asks for facts not in its input');
+ const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
+ assert.match(review,/Flag as a finding any record that calls data synthetic when it is made from real records/,'review flags real-derived data called synthetic');
+ assert.match(review,/Flag as a finding any two records that disagree on a role, owner, access or edit right, day number, cycle count or seat count/,'review flags cross-section disagreement');
+ const {readableCitation}=await import('../server/assessment-exports.mjs');
+ assert.match(readableCitation('setup cost: Unknown'),/Financial scenarios use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
+ }
+console.log('ddf341c batch-read rules: PASS');
