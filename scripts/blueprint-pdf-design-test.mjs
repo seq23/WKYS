@@ -79,6 +79,18 @@ const noModel=pdfPages(pdfExport({...data,financial_model:null}));
 assert.ok(!noModel.flat().includes('ESTIMATE · BASE CASE')&&!noModel.flat().includes('Year one, in cash'),'no model, no figures');
 // Without a company the cover names the scope, never a blank.
 assert.ok(pdfPages(pdfExport(data))[0].includes('Department transformation'),'scope fallback on the cover');
+// A company name the standard fonts cannot draw never prints as [U+...] codes on the cover: the scope goes there.
+{const c=pdfPages(pdfExport(data,{preparedFor:'株式会社テスト 😀'}))[0];assert.ok(!c.some(t=>/\[U\+/.test(t))&&c.includes('Department transformation'),'unsupported company name: scope on the cover');}
+// Cut-off text never appears in the 30/60/90 graphic (whole sentences only; the full text follows in the records).
+assert.ok(!all.join('\n').includes('…'),'no cut-off text with an ellipsis');
+// A value that runs onto the next page: the next row follows it there (review of 94c7c0f: a stale page offset
+// pushed the next row onto a fresh page, leaving a page with one line on it).
+let checked=0;for(let k=20;k<=60;k++){const n=110,filler=Array.from({length:k},(_,i)=>'Filler paragraph '+i+' of plain text.').join('\n');
+ const pg=pdfPages(pdfExport({...data,financial_model:null,report:'Long value\n'+filler+'\nnote: '+'word '.repeat(n).trim()+'\nowner: FinalOwnerMarker '+'more '.repeat(40).trim()}));
+ const firstWord=pg.findIndex(p=>p.some(t=>/^word\b/.test(t))),lastWord=pg.findLastIndex(p=>p.some(t=>/^word\b/.test(t))),marker=pg.findIndex(p=>p.some(t=>t.startsWith('FinalOwnerMarker')));
+ const tail=pg[lastWord].filter(t=>/^word\b/.test(t)).length;checked+=firstWord<lastWord&&tail<=10?1:0;
+ if(firstWord<lastWord&&tail<=10)assert.ok(marker===lastWord,`${n} words: next row on the page where the long value ends (value ends p${lastWord+1}, next row p${marker+1})`);}
+assert.ok(checked>=2,'the sweep produced values that cross a page');
 // Text that is not a Blueprint (one heading) gets no empty contents page.
 const legacy=pdfPages(pdfExport({...data,report:'An old report line.',financial_model:null}));
 assert.ok(!legacy.flat().includes('CONTENTS')&&legacy.length===2,'no empty contents page');

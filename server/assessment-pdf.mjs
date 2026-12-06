@@ -121,19 +121,20 @@ const LABEL_W=118,GUTTER=14;
 function row(L,label,value,{x=M,width=CW}={}){
  const vx=x+LABEL_W+GUTTER,vw=width-LABEL_W-GUTTER,size=9.6,leading=13.6;
  const items=listItems(value);
- const labelSegs=L.lines(label.toUpperCase(),LABEL_W-4,7.4);
+ const labelSegs=L.lines(label.toUpperCase().replace(/\s*\/\s*/g,' / '),LABEL_W-4,8.4);
  const first=items?L.lines(items[0],vw-16,size):L.lines(value,vw,size);
  L.need(Math.max(labelSegs.length*11,Math.min(first.length,3)*leading)+8);
- const top=L.y;labelSegs.forEach((s,i)=>L.caps(x,top-8.5-i*11,s.display,{size:7.4,color:C.muted,spacing:0.7}));
+ const top=L.y,startPage=L.page;labelSegs.forEach((s,i)=>L.caps(x,top-8.5-i*11,s.display,{size:7.4,color:C.muted,spacing:0.7}));
  if(items){items.forEach((it,i)=>{const segs=L.lines(it,vw-16,size);segs.forEach((s,j)=>{L.need(leading);if(j===0)L.text(vx,L.y-size,String(i+1)+'.',{font:'F2',size,color:C.green,actual:false});L.text(vx+16,L.y-size,s,{size});L.y-=leading;});L.y-=2;});}
  else for(const s of first){L.need(leading);L.text(vx,L.y-size,s,{size});L.y-=leading;}
- L.y=Math.min(L.y,top-labelSegs.length*11-2);L.y-=5;L.rule(x,L.y+1,x+width,C.line,0.4);L.y-=6;
+ // A value that ran onto the next page ends where it ends; the label height only counts on the page it started.
+ if(L.page===startPage)L.y=Math.min(L.y,top-labelSegs.length*11-2);L.y-=5;L.rule(x,L.y+1,x+width,C.line,0.4);L.y-=6;
 }
 // "1. Do this. 2. Then that." becomes a numbered list; anything else stays prose.
 function listItems(v){const marks=[...v.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+/g)];if(marks.length<2||marks[0].index!==0||marks.some((m,i)=>Number(m[1])!==i+1))return null;return marks.map((m,i)=>v.slice(m.index+m[0].length,i+1<marks.length?marks[i+1].index:v.length).trim());}
-function options(L,value){
+function options(L,value,label='Options considered'){
  const opts=splitApproach(value);if(!opts)return false;
- L.need(40);L.caps(M,L.y-8.5,'Options considered',{size:7.4,color:C.muted,spacing:0.7});L.y-=18;
+ L.need(40);L.caps(M,L.y-8.5,label.replace(/\s*\/\s*/g,' / '),{size:7.4,color:C.muted,spacing:0.7});L.y-=18;
  for(const o of opts){
   const draw=pad=>{const x=M+(o.recommended?pad:0),w=CW-(o.recommended?pad*2:0);L.need(28);L.text(x,L.y-10,o.label,{font:'F2',size:10,color:C.forest});if(o.recommended)L.caps(x+L.width(o.label,10)+10,L.y-9.5,'Recommended',{size:7,color:C.green});L.y-=15;L.para(o.text.charAt(0).toUpperCase()+o.text.slice(1),{x,width:w,size:9.6,leading:13.6});};
   if(o.recommended)L.panel(draw,{fill:C.paleLime,pad:10,bar:C.green});else{draw(0);L.y-=8;}
@@ -165,7 +166,7 @@ function record(L,rec,section,names){
  if(workflow){L.caps(M,L.y-8,'Workflow '+workflow.replace(/^W/,''));L.y-=14;}
  if(label){L.para(label,{size:13,leading:17,font:'F2',color:C.forest});L.y-=6;}
  L.rule(M,L.y+2,R,C.forest,0.8);L.y-=6;
- for(const f of fields){if(f.key==='approach'&&options(L,f.value))continue;
+ for(const f of fields){if(options(L,f.value,f.key==='approach'?'Options considered':fieldLabel(f.key)))continue;
   if(f.key==='prompt'){L.need(50);L.caps(M,L.y-8.5,'Prompt',{size:7.4,color:C.muted,spacing:0.7});L.y-=16;L.panel(pad=>L.para(f.value,{x:M+pad,width:CW-pad*2,size:9.2,leading:13.2,color:C.forest}),{fill:C.oat,pad:12,bar:C.green});continue;}
   row(L,fieldLabel(f.key),f.value);}
  fromIntake(L,rec.evidence);L.y-=16;
@@ -175,8 +176,9 @@ function windowLabels(records){let prev=0;return records.map(r=>{const v=(r.fiel
 // The 30/60/90 graphic: three columns on one line, drawn in the PDF.
 function timeline(L,records,{compact=false,title='',onlyIfFits=false,reserve=0}={}){
  const cols=records.slice(0,3),labels=windowLabels(cols),gap=12,cw=(CW-gap*(cols.length-1))/cols.length,size=compact?8.8:9,lead=compact?12:12.6;
- const clip=(s,max)=>{const segs=L.lines(s,cw-20,size);if(segs.length<=max)return segs;const last=segs[max-1];const raw=last.raw.replace(/\s+\S*$/,'')+'…';return [...segs.slice(0,max-1),{raw,display:pdfDisplay(raw)}];};
- const body=cols.map(r=>{const get=k=>r.fields.find(f=>f.key===k)?.value||'';return {owner:get('owner'),action:compact?[]:clip(get('action'),9),gate:compact?[]:clip(sentences(get('exit gate'))[0]||'',4)};});
+ // Whole sentences only (no cut-off text): as many as fit in max lines, at least the first one; the full text follows in the records.
+ const whole=(s,max)=>{const out=[];for(const t of sentences(s)){const next=L.lines([...out,t].join(' '),cw-20,size);if(out.length&&next.length>max)break;out.push(t);}return L.lines(out.join(' '),cw-20,size);};
+ const body=cols.map(r=>{const get=k=>r.fields.find(f=>f.key===k)?.value||'';return {owner:get('owner'),action:compact?[]:whole(get("action"),9),gate:compact?[]:whole(get("exit gate"),5)};});
  const h=compact?38:24+14+Math.max(...body.map(b=>(b.owner?14:0)+b.action.length*lead+(b.gate.length?18+b.gate.length*lead:0)))+12;
  const titleH=title?(compact?18:22):0,room=h+titleH+(compact?14:20);if(onlyIfFits&&L.y-room<BOTTOM+reserve)return false;
  L.need(room);if(title&&!compact)L.y-=4;if(title){L.caps(M,L.y-8,title,{color:C.forest});L.y-=titleH;}const top=L.y;
@@ -261,13 +263,16 @@ const FIELD_LINE=/^([A-Za-z][A-Za-z0-9 /()-]{0,40}): (.+)$/;
 function textFlow(L,text,{headings=new Set(),contents=null}={}){
  const humanHeading=h=>{const m=/^(.+) — record (\d+)$/.exec(h);if(!m)return h;return m[2]==='1'&&!headings.has(m[1]+' — record 2')?m[1]:m[1]+' · '+m[2];};let prose=false;
  for(const raw of text.split('\n')){
-  if(!raw.trim()){L.y-=6;continue;}if(PDF_HIDDEN.test(raw))continue;const l=readableCitation(raw);
+  if(!raw.trim()){L.y-=6;continue;}if(PDF_HIDDEN.test(raw))continue;
+  // Display only: the handoff's ' | ' field separators and '.;' joins read as typos in print.
+  const l=readableCitation(raw).replace(/ \| /g,' · ').replace(/\.;/g,';');
   if(headings.has(l)||l.startsWith('Research evidence (')){sectionOpen(L,humanHeading(l),{contents});continue;}
   const rec=/^(\d+)\. (.+) record$/.exec(l);if(rec){L.need(50);L.para(rec[2]+' '+rec[1],{size:12,leading:16,font:'F2',color:C.forest});L.rule(M,L.y+2,R,C.forest,0.8);L.y-=6;continue;}
   if(/^[A-Z0-9][A-Z0-9 /()%—–:,.'-]{3,90}$/.test(l)&&/[A-Z]{3}/.test(l)&&!/[a-z]/.test(l)){L.need(40);L.y-=6;L.para(l.charAt(0)+l.slice(1).toLowerCase(),{size:11,leading:15,font:'F2',color:C.forest});L.y-=2;continue;}
   const ev=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(l);if(ev){fromIntake(L,[ev[2]]);L.y-=4;continue;}
   const un=/^Unknowns \/ assumptions: (.+)$/.exec(l);if(un){row(L,'To confirm',un[1]);continue;}
-  const f=FIELD_LINE.exec(l);if(f&&!/[.!?]$/.test(f[1])&&f[1].split(' ').length<=6){if(prose)L.y-=6;prose=false;row(L,fieldLabel(f[1].charAt(0).toLowerCase()+f[1].slice(1)),PLAIN_DATE.test(f[2])?plainDate(f[2]):f[2]);continue;}
+  const f=FIELD_LINE.exec(l);if(f&&!/[.!?]$/.test(f[1])&&f[1].split(' ').length<=6&&splitApproach(f[2])){if(prose)L.y-=6;prose=false;options(L,f[2],f[1]);continue;}
+  if(f&&!/[.!?]$/.test(f[1])&&f[1].split(' ').length<=6){if(prose)L.y-=6;prose=false;row(L,fieldLabel(f[1].charAt(0).toLowerCase()+f[1].slice(1)),PLAIN_DATE.test(f[2])?plainDate(f[2]):f[2]);continue;}
   L.para(l,{size:9.8,leading:14.2});L.y-=3;prose=true;
  }
 }
@@ -285,7 +290,7 @@ function cover(L,{title,subtitle,preparedFor,scope,date,sha,unsupported,corner='
  y-=18;L.caps(M,y,'Date',{color:C.onDark});y-=19;L.text(M,y,date,{size:16,color:C.oat});
  let b=128;
  if(unsupported){L.text(M,b+14,'PDF visual coverage is limited. Unsupported characters are marked by code point. For exact readable Unicode, use the JSON or Excel export.',{size:7.6,color:C.lime,actual:false});}
- for(const s of ['Financial figures are estimates based on your own inputs, not guaranteed savings. Exact Unicode text is in the JSON and Excel exports.','Private customer deliverable. Please do not share it outside your organization without our permission.']){L.text(M,b,s,{size:7.6,color:C.onDark,actual:false});b-=12;}
+ for(const s of ['Financial figures are estimates based on your own inputs, not guaranteed savings.','Private customer deliverable. Please do not share it outside your organization without our permission.']){L.text(M,b,s,{size:7.6,color:C.onDark,actual:false});b-=12;}
  b-=8;L.caps(M,b,'Integrity fingerprint (SHA-256)',{size:6.6,color:C.onDark,spacing:0.9});L.text(M,b-11,sha,{size:7.2,color:C.oat,actual:false});
 }
 function contentsPage(L,page,entries,more=false){
@@ -323,7 +328,8 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
  const L=new Layout(),sha=data.report_sha256,contents=[];
  const customerText=data.report+(data.llm_handoff?'\n\n'+data.llm_handoff:'')+'\n'+(data.proposal||'')+'\n'+(data.owner_notes||'');
  const scope=SCOPES[data.financial_model?.scope_economics?.scope]||'';
- const company=typeof preparedFor==='string'?preparedFor.trim().slice(0,160):'';
+ // A company name the standard PDF fonts cannot draw (CJK, emoji) would print as [U+...] codes on the cover: the scope is printed instead.
+ const named=typeof preparedFor==='string'?preparedFor.trim().slice(0,160):'',company=unsupportedPdfCodepoints(named).length?'':named;
  const blueprint=documentTitle===DEFAULT_TITLE?parseBlueprint(data.report):null;
  cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||scope||'Your organization',scope,date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,...(sampleLabel?{corner:sampleLabel}:{})});
  if(blueprint){
@@ -347,7 +353,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
     continue;
    }
    if(!s.records.length&&!s.financial)continue;
-   L.need(220);sectionOpen(L,s.heading,{eyebrow,dek:DEKS[s.heading],contents});
+   L.need(320);sectionOpen(L,s.heading,{eyebrow,dek:DEKS[s.heading],contents});
    if(s.financial){financial(L,s,data.financial_model);}
    if(s===roadmap&&s.records.length>=2){timeline(L,s.records);L.y-=4;}
    const notes=[];for(const r of s.records){const out=record(L,r,s,workflowNames);for(const t of out.unknowns)notes.push({title:s.records.length>1?out.title:null,text:t});}
