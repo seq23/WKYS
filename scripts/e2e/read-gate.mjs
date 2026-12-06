@@ -10,6 +10,12 @@
 //   READ <file> — findings: <n>        one line per blueprint-*.md and per failed run's .log in that batch
 //   FIXED IN <sha>                     a commit this checkout contains (git merge-base --is-ancestor), or
 //   NO FINDINGS                        only when every READ line says findings: 0
+//   BUYER READ <id> — pages: <n> — worth $1,500: yes|no — <why, as the buyer>
+//                                      one per blueprint-<id>.md, written after opening the RENDERED blueprint-<id>.pdf
+//                                      beside it (the acceptance run saves it; scripts/e2e/render-blueprint-pdf.mjs makes
+//                                      it for older runs). n must be the PDF's real page count and READ.md newer than the
+//                                      PDF; a "no" needs a FIXED IN line. Coordinator's order 5 Dec 2026: every paid batch
+//                                      passed on correctness while nobody looked at the PDF as a $1,500 buyer would.
 // Usage: node scripts/e2e/read-gate.mjs <evidence-dir> [<repo>]   exit 0 = may run; exit 2 = NAMED STOP.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -25,6 +31,15 @@ export function batchOutputs(dir) {
   }
   return out.sort();
 }
+
+// blueprint-<id>.md files of a batch, with the run folder each sits in.
+export function batchBlueprints(dir) {
+  const out = [];
+  for (const name of readdirSync(dir)) { const p = join(dir, name); if (statSync(p).isDirectory()) for (const f of readdirSync(p)) if (/^blueprint-.*\.md$/.test(f)) out.push({ id: f.slice(10, -3), dir: p }); }
+  return out;
+}
+export const pdfPageCount = (buf) => (Buffer.from(buf).toString("latin1").match(/\/Type \/Page\b(?!s)/g) || []).length;
+const BUYER = /^BUYER READ (\S+) — pages: (\d+) — worth \$1,500: (yes|no) — (\S.{9,})$/gm;
 
 export function previousBatch(root, current) {
   if (!existsSync(root)) return null;
@@ -47,9 +62,22 @@ export function readGate({ root, current, isAncestor }) {
   if (unread.length) return `${basename(prev)}/READ.md does not list: ${unread.join(", ")}`;
   const total = [...read.values()].reduce((a, b) => a + b, 0);
   const fixed = /^FIXED IN ([0-9a-f]{7,40})\s*$/m.exec(text)?.[1];
-  if (fixed) return isAncestor(fixed) ? null : `${basename(prev)}'s fixes are in ${fixed}, which this checkout does not contain`;
-  if (/^NO FINDINGS\s*$/m.test(text)) return total === 0 ? null : `${basename(prev)}/READ.md says NO FINDINGS but lists ${total}`;
-  return `${basename(prev)}/READ.md has ${total} finding(s) and no FIXED IN <sha> line`;
+  const noFindings = /^NO FINDINGS\s*$/m.test(text);
+  if (!fixed && !noFindings) return `${basename(prev)}/READ.md has ${total} finding(s) and no FIXED IN <sha> line`;
+  if (!fixed && total !== 0) return `${basename(prev)}/READ.md says NO FINDINGS but lists ${total}`;
+  const buyer = new Map([...text.matchAll(BUYER)].map((m) => [m[1], { pages: Number(m[2]), worth: m[3] }]));
+  for (const { id, dir } of batchBlueprints(prev)) {
+    const pdf = join(dir, `blueprint-${id}.pdf`);
+    if (!existsSync(pdf)) return `${basename(prev)}/${basename(dir)} has no rendered blueprint-${id}.pdf: run node scripts/e2e/render-blueprint-pdf.mjs ${dir}, open it, then write its BUYER READ line`;
+    const line = buyer.get(id);
+    if (!line) return `${basename(prev)}/READ.md has no "BUYER READ ${id} — pages: N — worth $1,500: yes|no — <why>" line: open the rendered PDF as the buyer`;
+    const pages = pdfPageCount(readFileSync(pdf));
+    if (line.pages !== pages) return `BUYER READ ${id} says ${line.pages} pages; the rendered PDF has ${pages}: open the PDF itself`;
+    if (statSync(readme).mtimeMs < statSync(pdf).mtimeMs) return `${basename(prev)}/READ.md is older than blueprint-${id}.pdf: read the rendered PDF, then write the line`;
+    if (line.worth === "no" && !fixed) return `BUYER READ ${id} says not worth $1,500 and READ.md has no FIXED IN <sha> line`;
+  }
+  if (fixed && !isAncestor(fixed)) return `${basename(prev)}'s fixes are in ${fixed}, which this checkout does not contain`;
+  return null;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -37,3 +37,13 @@ const legacy=calculateFinancialModel(business);assert(!Object.hasOwn(legacy,'sco
 assert.equal(scopePolicy({}), '');
 const bounded=calculateFinancialModel({automation_scope:'multi_venture',...business});assert.equal(bounded.status,'ready');assert(bounded.scope_economics.ventures.every(v=>v.model.status==='incomplete'));assert.match(renderFinancialModel({automation_scope:'multi_venture',...business}),/single bounded workflow-set estimate/);
 console.log('P1.3: eight scopes; deterministic time/cash separation, independent venture math, missing/zero/invalid inputs, snapshot tamper rejection, legacy compatibility and exports passed');
+// Read of the on-ddf341c batch (5 Dec 2026): the block said "Nothing was assumed" above its stated assumptions, printed
+// internal model names, and warned about ventures and personal time for one plant or one finance team.
+for(const [scope,fields] of Object.entries(cases)){
+ const out=renderFinancialModel({...answersFixture,automation_scope:scope,...fields});
+ assert(!/Nothing was assumed|spry-financial-v|spry-scope-economics-v/.test(out),scope+': no false "nothing assumed" line or internal model name');
+ assert.equal(/ventures are never combined/.test(out),scope==='multi_venture',scope+': ventures note only for multiple ventures');
+ assert.equal(/Personal time is kept apart from business capacity/.test(out),scope==='combined',scope+': personal-time note only for combined scope');
+ if(scope!=='personal')assert.match(out,/Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below/,scope+': method names its stated assumptions');
+}
+console.log('Financial block wording (on-ddf341c read): PASS');

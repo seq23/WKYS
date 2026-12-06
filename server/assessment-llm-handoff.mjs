@@ -21,14 +21,14 @@ export function renderLLMHandoff(approved){
    item('Permission',controls.permission),item('Acceptance test',accept.test),item('Expected',accept.expected),
    item('Failure action',accept.failure_action),item('Rollback',accept.rollback),item('Owner',spec.owner),
    item('Transfer and revocation',`${line(handover.transfer)}; ${line(handover.revocation)}`),
-   'Approval checkpoint: stop after a test-only draft. The owner must inspect outputs, authorize any live integration, deployment or third-party effect.'].join('\n');
+   'Approval checkpoint: Stop after a test-only draft. The owner must inspect outputs, authorize any live integration, deployment or third-party effect.'].join('\n');
  }).join('\n\n');
  const names=Object.fromEntries((s['Workflow inventory']||[]).map(w=>[w.workflow_id,w.name]));
  const roadmap=(s['30/60/90 roadmap']||[]).map(r=>`${line(r.window)} DAYS — ${r.workflow_id?`${line(r.workflow_id)} ${line(names[r.workflow_id])}: `:''}${line(r.action)} | Owner: ${line(r.owner)} | Exit gate: ${line(r.exit_gate)}`).join('\n');
  const unplanned=(s['Workflows we ranked but did not plan in detail']||[]).map(r=>`${line(r.rank)} — ${line(r.name)}: ${line(r.why_lower)}`).join('\n');
  return [HANDOFF_TITLE,
   `Publication SHA-256: ${approved.report_sha256}`,
-  'Private companion section to the 19-section approved Blueprint. This handoff is generated without new research, new AI calls or account access.',
+  'A private companion to your approved Blueprint. Everything below comes from the Blueprint itself: nothing new is added, and it needs no access to your accounts.',
   'COMPATIBLE ASSISTANTS',
   'Claude / Gemini / ChatGPT: attach or paste only the parts of YOUR approved Blueprint you are authorized to share, then use the copyable instruction below.',
   'Codex or another coding agent: use the same instruction in a separately authorized, isolated repository/workspace; do not grant production or deployment credentials by default.',
@@ -48,7 +48,7 @@ export function renderLLMHandoff(approved){
   'APPROVED IMPLEMENTATION ROADMAP',roadmap||'Review roadmap in the approved Blueprint.',
   ...(unplanned?['RANKED, NOT PLANNED IN THIS BLUEPRINT',unplanned]:[]),
   'SECURITY AND VALIDATION RULES',
-  'Never paste API keys, passwords, customer records, health records, account numbers or sensitive third-party data into an unapproved AI service. Share only approved, minimal, redacted context. Separate personal and business information and do not mix venture tenants. For Codex, review diffs and run tests locally before any commit or deploy. Report gaps honestly and preserve rollback access.',
+  'Never paste API keys, passwords, customer records, health records, account numbers or sensitive third-party data into an unapproved AI service. Share only approved, minimal, redacted context. Keep personal and business information apart, and keep each business’s information separate. If your AI assistant writes code, review every change and test it before it goes live. Report gaps honestly and preserve rollback access.',
   'WHAT THIS DOES NOT DO',
   'This is a self-service instruction packet, not an installed system, an executed agent, a guaranteed outcome, an independent compliance review or authorization for third-party purchases. Vendor documentation, security requirements and real costs still require verification.'
  ].join('\n\n')+'\n';

@@ -26,6 +26,8 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
  {assert.equal(STEPS_MAX,1600);const d=withApproach(ok[0]),b=d.sections['Build specifications'][0];
   b.steps='s'.repeat(1232);assert.equal(parse(d).version,2,'the 1,232-character repair steps must be accepted');
   b.steps='s'.repeat(1600);assert.equal(parse(d).version,2,'1600 accepted');
+  // Paid TEST p2 on cb5a8e3: a 739-character plain-words Executive summary strategy was refused at 600.
+  {const e=withApproach(ok[0]);e.sections['Executive summary'][0].strategy='Each week the reviewer stops matching by hand. '.repeat(16).trim();assert.equal(parse(e).version,2,'a 739-character Executive summary strategy is accepted');}
   b.steps='s'.repeat(1601);assert.throws(()=>parse(d),/Invalid text: Build specifications \/ steps/,'1601 refused');
   const e=withApproach(ok[0]);e.sections['Implementation options'][0].approach=ok[0]+' '+'x'.repeat(1300);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ approach/,'the approach keeps 1200');}
  // Paid TEST p1/p2 on b7eb069: the writer is told freed time is measured in the pilot (never 'no savings are calculated')
@@ -54,7 +56,7 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 {const {structurePrompt:sp}=await import('../server/assessment-structure.mjs');if(!/Never list as unknown, missing or not supplied any figure the customer entered in the intake/.test(sp()))throw new Error('writer rule for customer-entered figures missing');}
 // 5 Dec 2026 (paid TEST run 13): the tradeoff weighs four options on six factors, so it gets the approach field's 1200; prompts follow the data flow.
 {const m=await import('../server/assessment-structure.mjs');const t=m.structurePrompt();
- if(!/a Build specifications steps field and a Personalized prompt library prompt field, at most 1000 each; an Implementation options tradeoff, which weighs all four, at most 2000/.test(t)||!/at most 500 characters/.test(t)||!/A prompt never contradicts how Architecture and Automation inventory say data moves/.test(t))throw new Error('tradeoff room or prompt data-flow rule missing');}
+ if(!/a Build specifications steps field, a Personalized prompt library prompt field and an Executive summary strategy, at most 1000 each; an Implementation options tradeoff, which weighs all four, at most 2000/.test(t)||!/at most 500 characters/.test(t)||!/A prompt never contradicts how Architecture and Automation inventory say data moves/.test(t))throw new Error('tradeoff room or prompt data-flow rule missing');}
 { // 5 Dec 2026: the writer is shown the figures the customer typed, so it never calls them unknown.
   const {customerFigures,structurePrompt}=await import('../server/assessment-structure.mjs');
   const f=customerFigures({finance_total_hours_week:'12',finance_eligible_hours_week:'6.5',finance_setup_usd:'',finance_recurring_usd:'abc',goals:'x'});
@@ -76,11 +78,15 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   if(!/financial_result:financialVerdict\(a\.answers\)/.test(auto))throw new Error('the writer input must carry financial_result');
 }
 { // What the customer reads in the PDF: no money-block delimiters or hashes; citations say where they were seen.
-  const fs=await import('node:fs');const src=fs.readFileSync(new URL('../server/assessment-exports.mjs',import.meta.url),'utf8');
   const {readableCitation}=await import('../server/assessment-exports.mjs');
-  if(readableCitation('verification: E3: Standard sync integrations')!=='verification: seen on the public vendor page listed as E3 under Research evidence: "Standard sync integrations"')throw new Error('citation wording');
+  if(readableCitation('verification: E3: Standard sync integrations')!=='verification: seen on a vendor’s public page: “Standard sync integrations”')throw new Error('citation wording: no evidence ID');
   if(readableCitation('verification: IT confirms access')!=='verification: IT confirms access')throw new Error('plain verification must stay unchanged');
-  if(!/if\(PDF_HIDDEN\.test\(raw\)\)continue;const l=readableCitation\(raw\);/.test(src))throw new Error('the PDF loop must hide audit lines and reword citations');
+  // Behaviour, not source shape (the PDF was redesigned 5 Dec 2026): audit lines never print, citations are reworded.
+  const {pdfExport}=await import('../server/assessment-exports.mjs');
+  const pdf=Buffer.from(pdfExport({report_sha256:'a'.repeat(64),published_at:'2026-12-05T00:00:00Z',proposal:'',report:'Cost assumptions\n--- SPRY FINANCIAL MODEL v1 ---\nSHA-256: '+'b'.repeat(64)+'\nverification: E3: Standard sync integrations\n--- END SPRY FINANCIAL MODEL ---'})).toString('latin1');
+  const shown=[...pdf.matchAll(/ActualText <FEFF([0-9A-F]*)>/g)].map(m=>m[1].match(/.{4}/g)?.map(h=>String.fromCharCode(parseInt(h,16))).join('')||'').join(' ').replace(/\s+/g,' ');
+  if(/SPRY FINANCIAL MODEL|bbbbbbbb/.test(shown)||/SPRY FINANCIAL MODEL|bbbbbbbb/.test(pdf))throw new Error('the PDF must hide audit lines');
+  if(!shown.includes('seen on a vendor’s public page: “Standard sync integrations”')||/\bE3\b/.test(shown))throw new Error('the PDF must reword citations without the evidence ID');
   const re=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
   for(const l of ['--- SPRY FINANCIAL MODEL v1 ---','--- END SPRY FINANCIAL MODEL ---','SHA-256: abc'])if(!re.test(l))throw new Error('hidden: '+l);
 }
@@ -112,6 +118,8 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 // 5 Dec 2026 batch on 69f4258: a filled-in library prompt grew to 695 characters on repair and failed the 600 cap.
 assert.equal(longField('Personalized prompt library','prompt'),true,'library prompts get the long-field limit');
 assert.equal(longField('Personalized prompt library','purpose'),false,'other library fields keep 600');
+assert.match(structurePrompt(),/a Personalized prompt library prompt field and an Executive summary strategy, at most 1000 each/,'writer is told the strategy limit');
+assert.equal(longField('Executive summary','outcome'),false,'other summary fields keep 600');
 // Paid TEST batch on 19415e7 (5 Dec 2026): the research appendix printed raw pricing-table rows and "cost unknown".
 {const {researchAppendix}=await import('../server/assessment-research.mjs');const a=researchAppendix([{id:'E1',product:'X',source_url:'https://x.test',checked_at:'t',evidence_hash:'h',price_lines:[],capability_lines:['Compare all Workspace features','| ### Custom email | _check_ |','Standard sync integrations']}],{t:[{verification:'E1: Standard sync integrations'}]});
  assert.doesNotMatch(a,/_check_|\| ###|Compare all|cost unknown/,'appendix shows no table junk and never says cost unknown');assert.match(a,/Standard sync integrations/,'readable capability kept');assert.match(a,/No vendor price verified/);
@@ -147,3 +155,35 @@ assert.equal(longField('Personalized prompt library','purpose'),false,'other lib
  for(const k of ['setup cost','recurring cost'])assert.equal(readableCitation(k+': Unknown'),k+': '+NOT_QUOTED,'PDF: '+k);
  assert.equal(readableCitation('setup cost: E1: $10 one-time setup'),'setup cost: E1: $10 one-time setup','a cited price is untouched');
  assert.equal(readableCitation('unknowns: Unknown'),'unknowns: Unknown','other fields untouched');}
+// Read of the paid TEST batch on 8d0188c (5 Dec 2026). p1 and p5 named the Google Workspace pricing page observation in
+// prose without its evidence ID, so the appendix (cited evidence only) never showed it; p3 cited a plan's audience line
+// ("For teams and departments who need ...") as the capability behind a sync option; p2 and p4 each had one sentence
+// that did not parse ("before any leave it", "hours ... coming back for following up").
+{const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
+ assert.match(p,/A research page or an observation of one is named only with its evidence ID in the same record/,'writer names a page only with its evidence ID');
+ assert.match(p,/cite the fragment that names the capability the alternative relies on \(for a sync option, the sync line\), never a line that only says who a plan is for/,'writer cites the capability, not a plan audience line');
+ const {VOICE}=await import('../server/automation.mjs');
+ assert.match(VOICE,/Reread every sentence before returning: each is complete, grammatical and clear on the first reading/,'writer rereads every sentence');
+ const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
+ assert.match(review,/Flag as a finding any record that names a research or vendor pricing page, or an observation of one, without the evidence ID of that page/,'the independent review flags a page named without its ID');}
+// Read of the paid TEST batch on ddf341c (5 Dec 2026; 4 of 4 buyer reads "worth $1,500: no"). All four called
+// de-identified real weekly rows "synthetic"; p1/p3/p5 disagreed across sections on who owns or edits a tab or by which
+// day a gate falls; p3 told the AI to state that no invoice was paid; every PDF printed "Not yet quoted" beside a modeled
+// cost; the financial block said "Nothing was assumed" above stated assumptions and printed a ventures warning for one plant.
+{const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
+ assert.match(p,/rows or summaries made from real records, even with names and identifiers removed, are de-identified, never synthetic/,'writer: real-derived data is never synthetic');
+ assert.match(p,/When the intake data answer allows synthetic data only, no AI tool receives anything made from real records, de-identified or not/,'writer: synthetic-only limit keeps real-derived data from the AI');
+ assert.match(p,/check across every section that each role, owner, access right, edit right, day number, cycle count and seat count agrees/,'writer: cross-section consistency check');
+ assert.match(p,/no prompt asks the AI to state or confirm a fact its input does not contain/,'writer: no prompt asks for facts not in its input');
+ // Coordinator read of the redesigned sample PDF (5 Dec 2026): "AI tools receive synthetic summaries only" is jargon to an owner, and the strategy paragraph was a dense run-on.
+ assert.match(p,/The Executive summary is for the owner, in plain words: it never uses the words synthetic or de-identified \(say made-up practice examples, never your real records/,'writer: plain words in the Executive summary');
+ // Buyer read of the on-cb5a8e3 p1 writer output: "no captured plan price", "a dated public observation", "not stated in the intake" (about ten times) and "1 of 1" read as process talk.
+ assert.match(p,/Every field is written to the owner, never about how this plan was assembled: call the intake your answers \(never the intake, scoped hours or 1 of 1\), call a vendor page the vendor's public pricing page checked on its date \(never a captured price or an observation\)/,'writer: owner words, not process words');
+ assert.match(p,/its strategy opens with the plain outcome for the owner \(what changes for whom each week\), then says how in short sentences of at most 25 words/,'writer: strategy opens with the outcome, short sentences');
+ const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
+ assert.match(review,/Flag as a finding any record that calls data synthetic when it is made from real records/,'review flags real-derived data called synthetic');
+ assert.match(review,/Flag as a finding any two records that disagree on a role, owner, access or edit right, day number, cycle count or seat count/,'review flags cross-section disagreement');
+ const {readableCitation}=await import('../server/assessment-exports.mjs');
+ assert.match(readableCitation('setup cost: Unknown'),/Financial scenarios use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
+ }
+console.log('ddf341c batch-read rules: PASS');

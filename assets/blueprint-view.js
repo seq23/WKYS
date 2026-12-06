@@ -24,6 +24,9 @@ const LABELS={'failure path':'If it fails','failure action':'If the test fails',
 const TITLE_FIELDS=['name','role','skill','asset','tool','option','system','purpose','alternative','action'];
 const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'};
 
+// A cost the writer had to leave as Unknown (no vendor price verified). Read of the on-ddf341c batch: "Not yet quoted"
+// beside a Financial scenarios cost read as a contradiction to 4 of 4 buyers. One wording for the web view and the PDF.
+export const NOT_QUOTED='Not yet quoted by a vendor; Financial scenarios use the budget you entered until a quote arrives';
 export const fieldLabel=key=>LABELS[key]||key.charAt(0).toUpperCase()+key.slice(1);
 const slug=s=>'bp-'+s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
@@ -64,7 +67,7 @@ export function parseBlueprint(text){
   if(record){
    const ev=line.match(EVIDENCE);if(ev){record.evidence.push(ev[2]);continue;}
    const un=line.match(UNKNOWNS);if(un){record.unknowns.push(un[1]);continue;}
-   const f=line.match(FIELD);if(f){record.fields.push({key:f[1],value:f[1]==='verification'?f[2].replace(/^(E\d): (.+)$/,'Seen on the public vendor page listed as $1 under Research evidence: "$2"'):/^(setup|recurring) cost$/.test(f[1])?f[2].replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,'Not yet quoted by a vendor'):f[2]});continue;}
+   const f=line.match(FIELD);if(f){record.fields.push({key:f[1],value:/^(setup|recurring) cost$/.test(f[1])?f[2].replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED):f[2]});continue;}
    return null;
   }
   // A heading is a line on its own, outside a record, followed by its first record, the financial block or a blank.
@@ -73,10 +76,39 @@ export function parseBlueprint(text){
   return null;
  }
  if(financial||!sections.length||!sections.some(s=>s.records.length))return null;
+ citeSources(sections);
  // Workflow names (from the workflow inventory) title every card that refers to that workflow.
  const names={};
  for(const s of sections)for(const r of s.records){const id=r.fields.find(f=>f.key==='workflow id')?.value,name=r.fields.find(f=>f.key==='name')?.value;if(id&&name&&!names[id])names[id]=name;}
  return {sections,workflowNames:names};
+}
+
+// Sources (her read of the sample's last page, 5 Dec 2026: "what is this last page e3 its confusing"). The research
+// step numbers vendor pages E1..En in the order it fetched them, and the writer cites those IDs. A reader meets them
+// in the text, so they are renumbered 1..N in the order first cited; every citation names the vendor and its number,
+// and the appendix gives what a reader needs: vendor, link, date checked, the price the page showed and what this
+// Blueprint used it for. Display only: the stored, hashed text and every other export keep the IDs.
+export const plainDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(v)||!Number.isFinite(Date.parse(v)))return v||'Date not recorded';return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',day:'numeric',month:'long',year:'numeric'}).format(new Date(v));};
+const CITE=/^(E[1-9][0-9]*): (.+)$/,SOURCE_TITLE=/^(E[1-9][0-9]*) — (.+)$/;
+const NO_SOURCE='We found no public vendor page to cite for this Blueprint, so no price or feature in it rests on one. Confirm costs and features with each vendor before you buy.';
+const SOURCES_NOTE='The public vendor pages our team read for this Blueprint, numbered in the order the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.';
+const quoted=list=>list.map(t=>'“'+t+'”').join(', ');
+function citeSources(sections){
+ const app=sections.find(s=>s.appendix),found=new Map();
+ for(const e of app?.appendix||[]){const m=SOURCE_TITLE.exec(e.title);if(!m)continue;const pair=l=>e.pairs.find(p=>p.label===l)?.text;const prices=[];let mode=null;
+  for(const l of e.lines){if(/^Explicit USD pricing fragments/.test(l)){mode='price';continue;}if(/^Observed capability fragments|^No vendor price verified/.test(l)){mode=null;continue;}if(mode==='price')prices.push(l);}
+  found.set(m[1],{vendor:m[2],url:pair('Source'),checked:pair('Retrieved'),also:pair('Corroboration'),prices,uses:[]});}
+ const order=[];
+ for(const s of sections){if(s.appendix)continue;for(const r of s.records)for(const f of r.fields){const m=CITE.exec(f.value);if(!m)continue;const src=found.get(m[1]),cost=/^(setup|recurring) cost$/.test(f.key);
+  if(!src){f.value=cost?m[2]:'Seen on a vendor’s public page: “'+m[2]+'”';continue;}
+  if(!order.includes(src))order.push(src);const n=order.indexOf(src)+1;src.uses.push({cost:cost?f.key.split(' ')[0]:null,text:m[2],where:s.heading});
+  f.value=cost?m[2]+' ('+src.vendor+' public pricing page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}}
+ if(!app)return;
+ for(const src of found.values())if(!order.includes(src))order.push(src);
+ app.heading='Sources we checked';app.note=order.length?SOURCES_NOTE:NO_SOURCE;
+ app.appendix=order.map((src,i)=>{const feats=src.uses.filter(u=>!u.cost).map(u=>u.text),costs=src.uses.filter(u=>u.cost),where=[...new Set(src.uses.map(u=>u.where))];
+  const used=[feats.length?'Confirming that '+src.vendor+' offers '+quoted(feats):'',...costs.map(u=>(u.cost==='setup'?'The setup cost ':'The running cost ')+'“'+u.text+'”')].filter(Boolean);
+  return {n:i+1,title:(i+1)+'. '+src.vendor,pairs:[{label:'Link',text:src.url||'Not recorded'},{label:'Checked',text:plainDate(src.checked)},...(src.also?[{label:'Also checked',text:src.also}]:[]),{label:'Price on the page',text:src.prices.length?src.prices.join('; '):'Not listed on this page'},{label:'Used for',text:used.length?used.join('; ')+' ('+where.join(', ')+').':'Checked for this Blueprint; not cited in the text.'}],lines:[]};});
 }
 
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}

@@ -5,7 +5,9 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {randomUUID,randomBytes} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {dbLogProof,browserLogProof,providerProof,operatorProof,requireActivationEvidence} from './p0-consolidated-acceptance.mjs';
+import {dbLogProof,browserLogProof,providerProof,operatorProof,requireActivationEvidence,BLUEPRINT_AUTHORIZATION_SLOT} from './p0-consolidated-acceptance.mjs';
+// The runbook names the slot the code reads (5 Dec 2026: §6 still told the operator to put the Blueprint line in the launch slot).
+{const doc=readFileSync(new URL('../docs/P0-CONSOLIDATED-ACCEPTANCE.md',import.meta.url),'utf8');assert.ok(doc.includes('`'+BLUEPRINT_AUTHORIZATION_SLOT+'=AUTHORIZE seq23/WKYS:'),'runbook names the Blueprint slot');assert.ok(!doc.includes('`SPRY_P0_RELEASE_AUTHORIZATION=AUTHORIZE seq23/WKYS:'),'runbook never puts the Blueprint line in the launch slot');}
 import {baseMigrations,additiveMigrations,smokeFixtures} from './activation/acceptance-inventory.mjs';
 import {sha,deliveryProof,sameCandidate} from './activation/p0-evidence.mjs';
 import {localMailTransport,signedEmailEvent,signedBookingEvent,localSchedulerTick} from './activation/p0-local-delivery.mjs';
