@@ -52,9 +52,13 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
 // D4 part plan: one round of at most PART_PARALLEL calls up to WORKFLOW_MAX; past it the job stops for her (URGENT path).
 {const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
  assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[3,3,2]);
- // Elevation (6 Dec 2026): parts run four at once so the finishing call is the fifth 'generation_part' the database allows.
- assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[4,4,4,3]);assert.deepEqual(partPlan(ids(16)).map(b=>b.length),[4,4,4,4]);
- assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PART_PARALLEL);assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=4));
+ // Elevation (6 Dec 2026): parts stay at most three workflows (a real three-workflow part used up to 53,897 of 64,000
+ // output tokens); 15 workflows are five parts of three, and the finishing call is the sixth 'generation_part' call.
+ assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[3,3,3,3,3]);assert.deepEqual(partPlan(ids(13)).map(b=>b.length),[3,3,3,3,1]);
+ assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PART_PARALLEL);assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=3));
+ // The database allows exactly the parts plus the finishing call (newest migration that sets the generation_part cap).
+ {const sql=readFileSync(new URL('../supabase/blueprint-finishing-part.sql',import.meta.url),'utf8');
+  assert.equal(PART_CALLS_MAX,PART_PARALLEL+1);assert.ok(sql.includes("new_text constant text:=$s$when 'generation_part' then "+PART_CALLS_MAX+" when 'repair' then 2 else 1 end)$s$;"),'the migration sets the cap the writer relies on');}
  assert.equal(WORKFLOW_MAX,15);
  for(const n of [1,2,3,4,8,20]){const [lo,hi]=promptsPerWorkflow(n);assert.ok(lo>=2&&lo*n>=5&&hi*n<=Math.max(9,3*n)&&lo<=hi,'prompts '+n);}}
 

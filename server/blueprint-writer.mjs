@@ -8,17 +8,20 @@
 //     the job's wall time does not grow with the workflow count), write each workflow's own plan;
 //  3. in the same round, one finishing call writes the version 4 sections that serve the buyer directly (Finished work
 //     for the top three, What we would skip, First five weeks, For your situation) from the shared sections.
-// Calls per Blueprint (elevation, 6 Dec 2026): before 1 + parts (2 to 6), now 2 + parts (3 to 6). The database allows five
-// 'generation_part' calls an attempt (supabase/blueprint-richer-limits.sql), so parts run at most four at once and the
-// finishing call is the fifth; WORKFLOW_MAX (15) still fits one round as four parts of at most four workflows.
+// Calls per Blueprint (elevation, 6 Dec 2026): before 1 + parts (2 to 6), now 2 + parts (3 to 7). Parts stay at most three
+// workflows: the paid TEST replies of 5 Dec 2026 measured a three-workflow part at up to 53,897 of 64,000 output tokens
+// (adaptive thinking is most of it), so a fourth workflow plus the version 4 fields would reach the cap. WORKFLOW_MAX (15)
+// fits one round as five parts of three; the finishing call is the sixth 'generation_part' call of the attempt, which
+// supabase/blueprint-finishing-part.sql allows (before it, five).
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
 import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,elevationIssue,buyerFamily,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
-export const PART_SIZE=3,PART_SIZE_MAX=4,PART_PARALLEL=4,VERSION=4;
-// The database's per-attempt cap on 'generation_part' calls: every part plus the finishing call.
-export const PART_CALLS_MAX=5;
+export const PART_SIZE=3,PART_SIZE_MAX=3,PART_PARALLEL=5,VERSION=4;
+// The database's per-attempt cap on 'generation_part' calls (supabase/blueprint-finishing-part.sql): every part plus the
+// finishing call.
+export const PART_CALLS_MAX=6;
 if(PART_PARALLEL+1>PART_CALLS_MAX)throw new Error('Parts and the finishing call exceed the database part-call cap');
 // The most workflows one Blueprint plans in full (blueprint-limits.mjs) must fit one round of parts inside one lease.
 export {WORKFLOW_MAX};
@@ -124,7 +127,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
  const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections});
  const answers=JSON.parse(input).answers||{};
- // The finishing call runs beside the parts (the fifth call of the round), so wall time is still one shared call plus one round.
+ // The finishing call runs beside the parts (one more call in the same round), so wall time is still one shared call plus one round.
  const [parts,finish]=await Promise.all([
   pool(plan,PART_PARALLEL,batch=>once([{role:'system',content:partPrompt(batch,ids.length)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length))),
   once([{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkFinish(raw,ids,answers))]);

@@ -1,6 +1,6 @@
 -- Rollback-only PostgreSQL regression for blueprint-richer-limits.sql. No provider calls or real payments. One attempt
--- of the split writer may reserve one 'generation' call, five 'generation_part' calls and two 'repair' calls, and not
--- one more of any; the retry gate and the size limits carry the new numbers.
+-- of the split writer may reserve one 'generation' call, six 'generation_part' calls (five before
+-- blueprint-finishing-part.sql, which the acceptance run applies first) and two 'repair' calls, and not one more of any; the retry gate and the size limits carry the new numbers.
 begin;
 do $$
 declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used bigint;i integer;em text:=gen_random_uuid()::text||'@example.invalid';begin
@@ -23,12 +23,12 @@ declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used b
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'start failed';end if;
  if public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is null then raise exception 'shared writer call refused';end if;
  if public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is not null then raise exception 'second shared writer call reserved';end if;
- for i in 1..5 loop if public.spry_reserve_assessment_provider('anthropic','generation_part','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is null then raise exception 'part call % refused',i;end if;end loop;
- if public.spry_reserve_assessment_provider('anthropic','generation_part','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is not null then raise exception 'sixth part call reserved';end if;
+ for i in 1..6 loop if public.spry_reserve_assessment_provider('anthropic','generation_part','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is null then raise exception 'part call % refused',i;end if;end loop;
+ if public.spry_reserve_assessment_provider('anthropic','generation_part','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is not null then raise exception 'seventh part call reserved';end if;
  for i in 1..2 loop if public.spry_reserve_assessment_provider('anthropic','repair','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is null then raise exception 'repair call % refused',i;end if;end loop;
  if public.spry_reserve_assessment_provider('anthropic','repair','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is not null then raise exception 'third repair call reserved';end if;
  if public.spry_reserve_assessment_provider('gemini','draft_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null) is null then raise exception 'check refused after the writer calls';end if;
- if (select attempt_ai_calls from public.spry_automation_jobs where id=k)<>9 then raise exception 'attempt call count is not 9';end if;
+ if (select attempt_ai_calls from public.spry_automation_jobs where id=k)<>10 then raise exception 'attempt call count is not 10';end if;
  -- Thirteen calls in one attempt fit (cap 14); the job's total cap is 42.
  update public.spry_automation_jobs set attempt_ai_calls=13 where id=k;
  if public.spry_reserve_assessment_provider('gemini','repair_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null) is null then raise exception 'fourteenth call refused';end if;
