@@ -51,6 +51,7 @@ assert.ok(scanned>=100,'scanned the built site');
  assert.ok(leaks('<p>'+later+'</p>',probes).length>0,'a copied run is caught');assert.equal(leaks('<p>cover text only</p>',probes).length,0);
  assert.equal(probeHashes([later],later).length,0,'runs shown on readable pages are not probes');assert.ok(runs(later).length>3);}
 
-// Linked from the previews index and the before-you-pay box.
-for(const page of ['public/sample-blueprint.html','public/ai-opportunity-assessment.html'])assert.ok((await readFile(page,'utf8')).includes('href="/sample-blueprint-manufacturing"'),page+' links the sample');
+// Her ruling (6 Dec 2026): do not link a whole page-by-page Blueprint from the public previews index or Blueprint page;
+// /sample-blueprint is the main preview landing page.
+for(const page of ['public/sample-blueprint.html','public/ai-opportunity-assessment.html'])assert.ok(!(await readFile(page,'utf8')).includes('href="/sample-blueprint-manufacturing"'),page+' does not link the whole-Blueprint sample');
 console.log(`SAMPLE_PREVIEW_PASS ${m.page_count} pages, ${readable.length} readable, ${m.page_count-readable.length} blurred at the file, ${scanned} public files clean`);
