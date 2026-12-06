@@ -71,7 +71,8 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   const {financialVerdict}=await import('../server/assessment-financial.mjs');
   const M=await import('./activation/p0-quality-profiles.mjs');
   const v=financialVerdict(M.profileAnswers(M.profileById('midmarket-finance')));
-  if(v!=='base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed, so the cost is not recovered in cash'||/\$|\d/.test(v))throw new Error('financialVerdict must name the kind of return in words, no figures: '+v);
+  // Changed 6 Dec 2026 (money fix): the writer sees this before it prices the plan, so it no longer claims the cost is not recovered.
+  if(v!=='base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed; the cost is what Cost assumptions prices, and only Financial scenarios says whether it is recovered'||/\$|\d/.test(v))throw new Error('financialVerdict must name the kind of return in words, no figures: '+v);
   if(/loses|loss/.test(v))throw new Error('a time return is never called a loss');
   if(!/financial_result/.test((await import('../server/assessment-structure.mjs')).structurePrompt()))throw new Error('writer prompt must use financial_result');
   const auto=(await import('node:fs')).readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
@@ -102,14 +103,17 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   assert.match(small,/worth an estimated \$1,040\.00 .*year-one cost of \$7,000\.00 would not be recovered in cash\.$/);assert.doesNotMatch(small,/paid back/,'time worth $1,040 never "pays back" a $7,000 cost');
   // Review note (5 Dec 2026): time worth less than the cost states both plainly and recommends nothing.
   assert.doesNotMatch(small,/case rests|carries the case/,'time worth $1,040 never "carries the case" for a $7,000 cost');
-  assert.match(F.financialVerdict({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/the staff time is worth less than the cost/);
+  // Changed 6 Dec 2026 (money fix): the writer's verdict comes before the plan is priced, so the time-versus-cost call is made
+  // only by the money block, from the plan's own costs.
+  assert.doesNotMatch(F.financialVerdict({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/worth less than the cost|not recovered/);
+  assert.match(F.renderFinancialModel({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/the plan does not pay for itself in year one/);
   // Every figure is the customer's estimate: the headline never states savings as fact.
   for(const l of [small,head(base)])assert.match(l,/^In short \(base case\): this would free an estimated [\d,]+ hours of staff time a year, worth an estimated \$/);
   // A $0 cost is never "not recovered" (review note, 5 Dec 2026).
   const free=head({...base,finance_setup_usd:'0',finance_recurring_usd:'0'});
   assert.match(free,/it would remove no cash spending, and no year-one cost was entered\.$/);assert.doesNotMatch(free,/\$0\.00|not recovered/);
   assert.match(head({...base,finance_setup_usd:'0',finance_recurring_usd:'0',finance_avoidable_cash_month_usd:'100'}),/remove an estimated \$600\.00 of cash spending a year, and no year-one cost was entered\.$/);
-  assert.equal(F.financialVerdict({...base,finance_setup_usd:'0',finance_recurring_usd:'0'}),'base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed and no cost was entered');
+  assert.equal(F.financialVerdict({...base,finance_setup_usd:'0',finance_recurring_usd:'0'}),'base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed; the cost is what Cost assumptions prices, and only Financial scenarios says whether it is recovered','changed 6 Dec 2026 (money fix): the verdict never states the cost');
   const loss=head({...base,finance_avoidable_cash_month_usd:'100'});
   assert.match(loss,/which would not cover the year-one cost/);assert.doesNotMatch(loss,/not yet/,'negative monthly net cash never covers the cost later');
   const model=F.renderFinancialModel(M.profileAnswers(M.profileById('manufacturing-operations')));

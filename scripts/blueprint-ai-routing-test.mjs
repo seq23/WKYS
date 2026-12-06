@@ -59,8 +59,9 @@ try{
   assert.equal(h.sent[0].body.model,'claude-opus-5-5');assert.equal(JSON.parse(r.review).repairs,0);
   // Paid TEST p1 (5 Dec 2026), twice: Gemini failed 'Unknown' vendor costs as contradicting the customer budget in Financial
   // scenarios. The checker is told Unknown there is not a finding; the writer says where the budget figures live.
-  assert.match(JSON.stringify(h.sent[2].body),/Unknown there means no vendor price was verified; it does not contradict the customer-entered setup or monthly figures in Financial scenarios/);
-  assert.match(JSON.stringify(h.sent[0].body),/says those figures are the customer budget modeled in Financial scenarios, not a vendor price, without repeating any number/);
+  // Changed 6 Dec 2026 (money fix): cost fields take one shape and the entered figures are a budget ceiling, never a cost.
+  assert.match(JSON.stringify(h.sent[2].body),/the setup and monthly figures the customer entered are their budget ceiling, checked there, never a cost, so a None or Quote needed cost beside a customer budget is not a finding by itself/);
+  assert.match(JSON.stringify(h.sent[0].body),/The setup and monthly figures the customer entered are their budget ceiling, checked in Financial scenarios, never a cost field/);
   // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[2].p_input,h.receipts[2].p_output],[1200,980]);}
 

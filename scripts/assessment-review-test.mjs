@@ -103,3 +103,17 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  let calls=0;const back={version:1,sections:Object.fromEntries(five.map(h=>[h,doc.sections[h]]))};
  const fixed=await repairSections(async()=>{calls++;return JSON.stringify(back);},doc,review,answersFixture);
  assert.equal(calls,1);assert.deepEqual(Object.keys(fixed.sections).sort(),Object.keys(doc.sections).sort());}
+// Paid TEST run on 12b7acb (multi-venture, $2.59 lost): the repair reply was valid JSON inside one ```json fence. That
+// real reply now parses at the repair site; text outside the fence, or two fences, is still refused at both sites.
+{const {readFileSync}=await import('node:fs');const {unfence}=await import('../server/assessment-review.mjs');
+ const real=readFileSync(new URL('./fixtures/repair-reply-fenced.txt',import.meta.url),'utf8');assert.ok(real.startsWith('```json\n'));
+ const v=JSON.parse(unfence(real));assert.equal(v.version,1);assert.deepEqual(unfence('{"a":1}'),'{"a":1}');
+ for(const bad of ['Here is the JSON:\n'+real,real+'\nDone.','```json\n{}\n```\n```json\n{}\n```'])assert.throws(()=>JSON.parse(unfence(bad)),'refused: '+bad.slice(0,30));
+ const doc=structureFixtureV3(answersFixture),targets=Object.keys(v.sections);
+ const review={version:1,verdict:'fail',findings:targets.map(h=>({section:h,issue:'Fix this section from the intake.'}))};
+ const back='```json\n'+JSON.stringify({version:1,sections:Object.fromEntries(targets.map(h=>[h,doc.sections[h]]))})+'\n```';
+ const fixed=await repairSections(async()=>back,doc,review,answersFixture);assert.deepEqual(Object.keys(fixed.sections).sort(),Object.keys(doc.sections).sort(),'a fenced repair reply is accepted');
+ await assert.rejects(()=>repairSections(async()=>'Sure.\n'+back,doc,review,answersFixture),/invalid JSON/,'text before the fence is refused');
+ assert.equal(parseReview('```json\n{"version":1,"verdict":"pass","findings":[]}\n```').verdict,'pass','a fenced review reply is accepted');
+ assert.throws(()=>parseReview('Verdict:\n```json\n{"version":1,"verdict":"pass","findings":[]}\n```'),/invalid JSON/);}
+console.log('Fenced model replies: exactly one fence accepted at the review and repair parse sites, anything else refused.');
