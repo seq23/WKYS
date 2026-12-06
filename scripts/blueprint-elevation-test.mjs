@@ -19,6 +19,18 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
  const proposal=customerProposalText(implementationProposal({format:'structured',report_sha256:f.data.report_sha256,sections:f.doc.sections}),{customerOwner:'the owner'});
  const b=pdfExport({...f.data,proposal,llm_handoff:'Implementation Handoff',...extra},{preparedFor:f.answers.business_name,answers:f.answers});return {...f,b,pg:pdfPages(b),text:actual(b)};}
 
+// ---- 3. One "How each workflow runs" block per workflow, each fact once ----
+{const f=await familyFixture('owner',{cost:'priced'});
+ // The same fact in two sections (trigger) and a fact only one section holds.
+ f.doc.sections['Workflow inventory'][0].trigger=f.doc.sections['Automation inventory'][0].trigger='When a plumber closes a job ticket on the tablet';
+ const shared=f.doc.sections['Workflow inventory'][0].trigger,only=f.doc.sections['Build specifications'][0].rollback;
+ const {renderStructure}=await import('../server/assessment-structure.mjs');const {attachFinancialModel}=await import('../server/assessment-financial.mjs');
+ const report=attachFinancialModel(renderStructure(f.doc),f.answers,{draft:true});const b=pdfExport({...f.data,report},{answers:f.answers}),pg=pdfPages(b),text=actual(b);
+ const at=entry(pg,MERGED_TITLE);assert.ok(at,'contents lists '+MERGED_TITLE);for(const h of MERGED)assert.equal(entry(pg,h),null,'not printed on its own: '+h);
+ const count=(s,x)=>s.split(x).length-1;assert.equal(count(text,shared),1,'a fact two sections share prints once');assert.ok(text.includes(only),'a fact one section holds is printed');
+ for(const w of f.doc.sections['Workflow inventory'])assert.ok(flat(pg.slice(at-1)).includes(w.name),'a block per workflow: '+w.name);
+ for(const h of MERGED)for(const row of f.doc.sections[h])for(const [k,v] of Object.entries(row)){if(['fact_key','workflow_id','approach'].includes(k))continue;assert.ok(text.includes(k==='fact_quote'?v:v)||text.toLowerCase().includes(String(v).toLowerCase()),`${h} ${k} dropped`);}}
+
 // ---- 1. Page 1 = the one-page answer, figures from pageOneFigures ----
 {const r=await render('owner',{cost:'priced'}),fig=pageOneFigures(r.answers,r.doc.sections),p1=r.pg[2],t=p1.join(' ');
  assert.ok(fig&&fig.payback_weeks>0&&!fig.nothing_to_buy,'owner fixture is priced and pays back');
@@ -77,18 +89,6 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
 // Absent sections (an old Blueprint) print nothing: no empty heading.
 {const r=await render('owner',{withNew:false}),t=flat(r.pg);for(const h of ['Finished work','For your situation','What we would skip','First five weeks','TOOL DATA RULES','STOP RULE'])assert.ok(!t.includes(h),'absent section prints nothing: '+h);}
 
-// ---- 3. One "How each workflow runs" block per workflow, each fact once ----
-{const f=await familyFixture('owner',{cost:'priced'});
- // The same fact in two sections (trigger) and a fact only one section holds.
- f.doc.sections['Workflow inventory'][0].trigger=f.doc.sections['Automation inventory'][0].trigger='When a plumber closes a job ticket on the tablet';
- const shared=f.doc.sections['Workflow inventory'][0].trigger,only=f.doc.sections['Build specifications'][0].rollback;
- const {renderStructure}=await import('../server/assessment-structure.mjs');const {attachFinancialModel}=await import('../server/assessment-financial.mjs');
- const report=attachFinancialModel(renderStructure(f.doc),f.answers,{draft:true});const b=pdfExport({...f.data,report},{answers:f.answers}),pg=pdfPages(b),text=actual(b);
- const at=entry(pg,MERGED_TITLE);assert.ok(at,'contents lists '+MERGED_TITLE);for(const h of MERGED)assert.equal(entry(pg,h),null,'not printed on its own: '+h);
- const count=(s,x)=>s.split(x).length-1;assert.equal(count(text,shared),1,'a fact two sections share prints once');assert.ok(text.includes(only),'a fact one section holds is printed');
- for(const w of f.doc.sections['Workflow inventory'])assert.ok(flat(pg.slice(at-1)).includes(w.name),'a block per workflow: '+w.name);
- for(const h of MERGED)for(const row of f.doc.sections[h])for(const [k,v] of Object.entries(row)){if(['fact_key','workflow_id','approach'].includes(k))continue;assert.ok(text.includes(k==='fact_quote'?v:v)||text.toLowerCase().includes(String(v).toLowerCase()),`${h} ${k} dropped`);}}
-
 // ---- 4. The proposal is last and short ----
 {const r=await render('ai_leader'),p=entry(r.pg,'Implementation proposal (optional)'),close=entry(r.pg,'What happens next');
  assert.ok(close&&p>close&&p>entry(r.pg,'Your AI handoff file'),'proposal after the closing page and every value page');assert.ok(r.pg.length-p+1<=2,'proposal at most 2 pages');
@@ -97,6 +97,7 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
 // ---- 5. Exports keep every record and do not break on the new sections ----
 {const f=await familyFixture('multi_venture');const data={...f.data,format:'structured',sections:f.doc.sections,evidence:[],proposal:''};
  const xlsx=Buffer.from(workbookExport(data)).toString('utf8');
+ assert.ok(!/Approved/.test(Buffer.from(workbookExport({...data,proposal:'Fit: optional.'})).toString('utf8')),'the workbook never calls the proposal Approved');
  for(const h of ['Finished work','For your situation','What we would skip','First five weeks'])assert.ok(xlsx.includes(h),'workbook row for '+h);
  assert.ok(xlsx.includes('Build the investor update once, switch it per venture')&&xlsx.includes('Count the minutes each item takes this week'),'workbook keeps new fields');
  const packet=decisionDocuments(data);assert.ok(packet.documents.length>0);for(const d of packet.documents){const t=documentText(packet,d);assert.ok(t.length>0);assert.ok(pdfExport({...data,report:t,proposal:'',llm_handoff:''},{documentTitle:d.title,sectionHeadings:new Set(d.groups.map(g=>g.title))}).length>1000,'decision PDF '+d.id);}
