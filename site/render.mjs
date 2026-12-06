@@ -9,7 +9,7 @@ const plain = s => fillPrices(s).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
 export const abs = path => SITE.url + (path === '/' ? '/' : path);
 
-export function head({ title, description, path, noindex, clarity, jsonld, type = 'website' }) {
+export function head({ title, description, path, noindex, clarity, jsonld, type = 'website', css = '' }) {
   const url = path ? abs(path) : null;
   return [
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -22,6 +22,7 @@ export function head({ title, description, path, noindex, clarity, jsonld, type 
     `<meta property="og:image" content="${SITE.ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="We Keep You Spry: AI Blueprint for business, teams and ventures">`,
     `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${SITE.ogImage}">`,
     '<link rel="icon" href="/assets/mark.svg"><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/growth.css"><script src="/assets/site.js" defer></script>',
+    css ? `<link rel="stylesheet" href="${css}">` : '',
     clarity ? '<script src="/assets/clarity.js" defer></script>' : '',
     jsonld ? `<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : '',
   ].join('');

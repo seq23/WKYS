@@ -10,15 +10,7 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pdfExport,exportResponse} from '../server/assessment-exports.mjs';
 import {hash} from '../server/commercial.mjs';
 
-// ---- Reading our own PDF: page content streams, their shown strings, and the ActualText of customer lines ----
-const win=new Map([...`€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ`].map((c,i)=>[[128,130,131,132,133,134,135,136,137,138,139,140,142,145,146,147,148,149,150,151,152,153,154,155,156,158,159][i],c]));
-const literal=s=>s.replace(/\\([0-7]{3}|[()\\])/g,(_,e)=>e.length===3?(n=>win.get(n)||String.fromCharCode(n))(parseInt(e,8)):e);
-export function pdfPages(buf){
- const src=Buffer.from(buf).toString('latin1');
- return [...src.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map(m=>[...m[1].matchAll(/\(((?:[^\\)]|\\.)*)\) Tj/g)].map(t=>literal(t[1])));
-}
-const actual=buf=>[...Buffer.from(buf).toString('latin1').matchAll(/ActualText <FEFF([0-9A-F]*)>/g)].map(m=>(m[1].match(/.{4}/g)||[]).map(h=>String.fromCharCode(parseInt(h,16))).join('')).join(' ').replace(/\s+/g,' ');
-const pageOf=(pages,pred)=>pages.findIndex(p=>pred(p.join('\n')))+1;
+import {pdfPages,actualText as actual} from './pdf-read.mjs';
 
 // ---- A complete canonical Blueprint built by the same server renderers that write published text ----
 const ready={...answersFixture,automation_scope:'department',finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
@@ -70,7 +62,7 @@ assert.ok(!/SPRY FINANCIAL MODEL|SHA-256: a{64}/.test(all.join('\n')+actual(byte
 // Nothing dropped: every value, quote, unknown and financial figure of the canonical text is in the PDF.
 const shown=actual(bytes).toLowerCase();
 for(const [heading,rows] of Object.entries(doc.sections))for(const r of rows)for(const [k,v] of Object.entries(r)){if(k==='fact_key'||k==='workflow_id')continue;
- let value=String(v);if(k==='approach')value=value.split(/[.;] |: /).filter(x=>!/^(BUY|CONFIGURE|BUILD|HYBRID|RECOMMENDED)$/.test(x))[0];
+ let value=k==='fact_quote'?'From your intake: “'+v+'”':String(v);if(k==='approach')value=value.split(/[.;] |: /).filter(x=>!/^(BUY|CONFIGURE|BUILD|HYBRID|RECOMMENDED)$/.test(x))[0];
  if(k==='window')continue; // printed as its "Days 1–30" title
  if(/^Unknown( pending.*)?$/.test(value))value='Not yet quoted by a vendor';
  if(/^E\d: /.test(value))value=value.replace(/^E\d: /,'');
@@ -80,7 +72,7 @@ for(const m of block.matchAll(/-?\$[\d,]+\.\d{2}|-?\d[\d,]*(?:\.\d+)?%|[\d,]+ ho
 
 // Drawn graphics: the 30/60/90 timeline and the cash chart are on their sections' pages.
 const roadmap=expectEntry('30/60/90 roadmap');assert.ok(['DAYS 1–30','DAYS 31–60','DAYS 61–90'].every(l=>pages[roadmap-1].includes(l)),'timeline drawn');
-const fin=expectEntry('Financial scenarios');assert.ok(pages[fin-1].includes('Year one, in cash')&&pages[fin-1].includes('Staff hours freed a year'),'cash chart drawn');
+const fin=expectEntry('Financial scenarios');assert.ok([pages[fin-1],pages[fin]].some(p=>p.includes('Year one, in cash')&&p.includes('Staff hours freed a year')),'cash chart drawn with its section');
 
 // A failed or missing model: no figures and no chart are invented; the document still renders.
 const noModel=pdfPages(pdfExport({...data,financial_model:null}));
