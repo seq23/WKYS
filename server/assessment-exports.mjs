@@ -1,7 +1,7 @@
 // Private, deterministic exports of the exact publication, never a new AI draft.
 // No external runtime service, third-party package or executable workbook cell.
 import {need} from './funnel.mjs';
-import {schema,renderStructure} from './assessment-structure.mjs';
+import {schema,renderStructure,shapeOk,fieldsFor,REPORT_MAX} from './assessment-structure.mjs';
 import {renderLLMHandoff,HANDOFF_TITLE} from './assessment-llm-handoff.mjs';
 import {researchAppendix,evidenceClaimMap,evidenceIdentity,publicProvenance} from './assessment-research.mjs';
 import {renderFinancialModel,FINANCIAL_PLACEHOLDER,financialInputSnapshot} from './assessment-financial.mjs';
@@ -24,7 +24,7 @@ const formatVersion=1;
 // trusts current research cache contents. Old heading-only publications remain
 // downloadable as exact text, explicitly not a structured assessment.
 export async function publicationExport(pub,answers={}){
- need(pub&&typeof pub.report==='string'&&pub.report.length>0&&pub.report.length<=45000,404,'Published assessment unavailable.');
+ need(pub&&typeof pub.report==='string'&&pub.report.length>0&&pub.report.length<=REPORT_MAX,404,'Published assessment unavailable.');
  const report=pub.report,report_sha256=await hash(report),published_at=pub.published_at;
  const owner_notes=pub.owner_notes==null?'':pub.owner_notes;
  need(typeof owner_notes==='string'&&owner_notes.length<=2000,409,'Published optional owner note is invalid.');
@@ -64,9 +64,7 @@ export async function publicationExport(pub,answers={}){
    const rendered=renderStructure({version:1,sections:x.sections}).replace('Financial scenarios\n'+FINANCIAL_PLACEHOLDER,block)+(publicEvidence.length?researchAppendix(publicEvidence,x.sections):'');
    if(rendered!==report)fail();
    // Reject unexpected fields that would otherwise appear only in the workbook/JSON.
-   const expected=schema.filter(s=>s.min);
-   if(Object.keys(x.sections).length!==expected.length)fail();
-   for(const s of expected){const rows=x.sections[s.heading];if(!Array.isArray(rows)||rows.length<s.min||rows.length>s.max)fail();for(const r of rows){const keys=[...s.fields,'fact_key','fact_quote','unknowns_or_assumptions'];if(Object.keys(r).length!==keys.length||keys.some(k=>typeof r[k]!=='string'))fail();}}
+   if(!shapeOk(x.sections))fail();
    // Existing published reports remain downloadable; historical cost-basis
    // mismatches are explicitly flagged, never silently rewritten.
    claims=evidenceClaimMap({version:1,sections:x.sections},publicEvidence,{strictBasis:false});
@@ -78,8 +76,9 @@ export async function publicationExport(pub,answers={}){
  const lines=report.split('\n');let i=0;const sections={};const take=()=>lines[i++];const expect=v=>{if(take()!==v)throw Error('legacy structure');};
  try{
  for(const [index,s] of schema.entries()){
+  if(s.optional)continue; // legacy text reports predate version 3
   if(!s.min){const f=renderFinancialModel(answers).split('\n');for(const l of f)expect(l);}
-  else{expect(s.heading);const rows=[];while(lines[i]===`${rows.length+1}. ${s.heading} record`){if(rows.length>=s.max)throw Error('legacy row limit');i++;const row={};for(const k of s.fields){const prefix=k.replaceAll('_',' ')+': ';const l=take();if(!l?.startsWith(prefix))throw Error('legacy field');row[k]=l.slice(prefix.length);}const m=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(take()||'');if(!m)throw Error('legacy evidence');row.fact_key=m[1];row.fact_quote=m[2];const p='Unknowns / assumptions: ',l=take();if(!l?.startsWith(p))throw Error('legacy assumptions');row.unknowns_or_assumptions=l.slice(p.length);rows.push(row);if(lines[i]===''&&lines[i+1]===`${rows.length+1}. ${s.heading} record`)i++;else break;}if(rows.length<s.min)throw Error('legacy row count');sections[s.heading]=rows;}
+  else{expect(s.heading);const rows=[];while(lines[i]===`${rows.length+1}. ${s.heading} record`){if(rows.length>=s.max)throw Error('legacy row limit');i++;const row={};for(const k of fieldsFor(s,1)){const prefix=k.replaceAll('_',' ')+': ';const l=take();if(!l?.startsWith(prefix))throw Error('legacy field');row[k]=l.slice(prefix.length);}const m=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(take()||'');if(!m)throw Error('legacy evidence');row.fact_key=m[1];row.fact_quote=m[2];const p='Unknowns / assumptions: ',l=take();if(!l?.startsWith(p))throw Error('legacy assumptions');row.unknowns_or_assumptions=l.slice(p.length);rows.push(row);if(lines[i]===''&&lines[i+1]===`${rows.length+1}. ${s.heading} record`)i++;else break;}if(rows.length<s.min)throw Error('legacy row count');sections[s.heading]=rows;}
   if(index<schema.length-1)expect('');
  }
  const remainder=lines.slice(i).join('\n').trim();if(remainder&&!remainder.startsWith('Research evidence (cached public vendor observations; not a customer quote)'))throw Error('legacy appendix');

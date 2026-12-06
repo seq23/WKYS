@@ -2,6 +2,7 @@
 // before entering the database; API responses and customer projections never
 // include keys, ciphertext, prompts, or private provider economics.
 import {need,rest,remote,HttpError} from './funnel.mjs';
+import {REPORT_MAX} from './blueprint-limits.mjs';
 
 export const PROVIDERS=Object.freeze(['openai','anthropic','gemini','cloudflare']);
 export const MODEL_ROLES=Object.freeze({
@@ -134,7 +135,7 @@ export function readModelResponse(provider,data){let value,finish;data=unstream(
  else if(provider==='gemini'){const c=data?.candidates?.[0];value=c?.content?.parts?.filter(x=>typeof x.text==='string'&&x.thought!==true).map(x=>x.text).join('');finish=c?.finishReason;need(finish==='STOP',502,'Gemini reply incomplete or blocked.');}
  else if(provider==='cloudflare'){need(data?.success===true&&Array.isArray(data?.errors)&&data.errors.length===0,502,'Cloudflare Workers AI response rejected.');value=data?.result?.response;}
  else need(false,503,'Unsupported AI provider.');
- need(typeof value==='string'&&value.trim().length>0&&value.length<=45000,502,'Invalid AI response.');
+ need(typeof value==='string'&&value.trim().length>0&&value.length<=REPORT_MAX,502,'Invalid AI response.');
  return {value,usage:providerUsage(provider,data)};
 }
 export async function modelProviderAdmin({path,method,body,ownerRpc,serviceRpc,env}){

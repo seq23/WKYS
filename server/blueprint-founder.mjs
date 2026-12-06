@@ -1,7 +1,7 @@
 // P1.4A owner workflow. All persistent mutations use owner-guarded database RPCs
 // with the caller's JWT, never service-role calls or client-editable totals.
 import {need} from './funnel.mjs';
-import {schema,parseStructure,renderStructure,structurePrompt} from './assessment-structure.mjs';
+import {schema,parseStructure,renderStructure,structurePrompt,inferVersion,ROADMAP} from './assessment-structure.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
 import {attachFinancialModel} from './assessment-financial.mjs';
 import {researchAppendix} from './assessment-research.mjs';
@@ -20,7 +20,7 @@ const fixed=async(fn,args)=>fn('spry_blueprint_'+args[0],args[1]);
 const current=async(rpc,client)=>{assertId(client);const d=await rpc('spry_blueprint_get',{p_client:client});need(d,404,'Private candidate not found.');return d;};
 const checked=async(rpc,client,revision)=>{const d=await current(rpc,client);need(Number.isSafeInteger(revision)&&d.revision===revision,409,'Blueprint revision changed; reload.');return d;};
 export function buildEditedBlueprint(sections,answers,evidence,previous){
- const parsed=parseStructure(JSON.stringify({version:previous?.sections?.['Implementation options']?.every(r=>r.approach?.includes('BUY:')&&r.approach?.includes('HYBRID:'))?2:1,sections}),answers);
+ const parsed=parseStructure(JSON.stringify({version:inferVersion(previous?.sections?.[ROADMAP]?previous.sections:sections),sections}),answers);
  validateModelInput(answers,evidence);
  validateAssessmentQuality(parsed,answers,evidence);
  const report=attachFinancialModel(renderStructure(parsed),answers,{draft:true})+(evidence.length?researchAppendix(evidence,parsed.sections):'');
@@ -151,7 +151,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   }else{
    need(schema.some(s=>s.heading===body.section&&s.min>0),400,'Select a valid nonfinancial section.');
    const review={version:1,verdict:'fail',findings:[{section:body.section,issue:'Founder requested revision: '+body.instructions}]};
-   proposed=await repairSections(generate,{version:sections['Implementation options']?.every(r=>r.approach?.includes('BUY:')&&r.approach?.includes('HYBRID:'))?2:1,sections},review,answers,evidence);
+   proposed=await repairSections(generate,{version:inferVersion(sections),sections},review,answers,evidence);
   }
   const generated=buildEditedBlueprint(proposed.sections,answers,evidence,d.export_json);
   return {base_revision:rev,proposed_sections:generated.sections,diff:proposedComparison(sections,generated.sections),requires_explicit_apply:true};

@@ -1,7 +1,9 @@
 // Deterministic admission checks. These are deliberately conservative pattern and
 // structure checks, not a substitute for semantic review or source verification.
 import {HttpError} from './funnel.mjs';
-import {schema,parseStructure,renderStructure,intakeFacts} from './assessment-structure.mjs';
+import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP} from './assessment-structure.mjs';
+// A text round trip never reads more records per section than the largest Blueprint can carry.
+const ROW_LIMIT=200;
 import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
 import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
 export const QA_VERSION='assessment-qa-v9';
@@ -64,7 +66,7 @@ const hidden=/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u;
 // One list feeds both the check and the writer's instructions, so the writer is told exactly what is refused.
 export const REFUSED_MONEY_PHRASES=Object.freeze(['positive ROI','pays for itself','break-even in','no cost','free forever']);
 const refusedMoneyPhrase=new RegExp('\\b(?:'+REFUSED_MONEY_PHRASES.map(p=>p.toLowerCase().replace(/[- ]/g,'[- ]').replace('pays','pays?')).join('|')+')\\b','i');
-export function qaPrompt(){return ' Deterministic QA: every operational field must contain a concrete instruction or condition (not a generic placeholder). Exactly one record per workflow in each workflow-linked section other than quick wins and prompts. No financial projections, percentages, dollar amounts, quantified savings/returns or guarantees outside exact approved cost fields and verbatim intake evidence; financial inputs are modeled separately by the server. Money words (cost, price, cash, revenue, savings, returns, expenses) never sit next to a number or a spelled-out quantity in the same field, and these phrases are refused in every field even when neutral: '+REFUSED_MONEY_PHRASES.map(p=>'"'+p+'"').join(', ')+'; write trade-offs as recurring subscription cost or setup effort without amounts. No fabricated URLs, citation IDs, credentials, active markup, or instructions to bypass security. Vendor capabilities must be stated as candidates requiring verification, not certified facts. Do not repeat records. For each workflow keep the accountable owner and explicit workflow dependency IDs consistent: the owner field of that workflow in Prioritized opportunities, Build specifications and Acceptance and rollback must be the identical role name (one accountable role, such as Coordinator); say who approves in another field. Keep triggers, acceptance criteria, fallback, rollback and failure paths semantically consistent; do not repeat prose merely to satisfy string equality. Independent review evaluates that consistency. Cover every workflow in the prompt library and quick wins. Keep private or restricted data out of public destinations, preserve the same human approval boundary in architecture, automation and build steps, and never automate payments where the implementation scope excludes them. In Technology alternatives verification only, you may use an exact supplied E1: capability_lines fragment tied to a matching vendor, not an inferred capability.';}
+export function qaPrompt(){return ' Deterministic QA: every operational field must contain a concrete instruction or condition (not a generic placeholder). Exactly one record per workflow in each workflow-linked section other than the 30/60/90 roadmap (three per workflow), quick wins and prompts. No financial projections, percentages, dollar amounts, quantified savings/returns or guarantees outside exact approved cost fields and verbatim intake evidence; financial inputs are modeled separately by the server. Money words (cost, price, cash, revenue, savings, returns, expenses) never sit next to a number or a spelled-out quantity in the same field, and these phrases are refused in every field even when neutral: '+REFUSED_MONEY_PHRASES.map(p=>'"'+p+'"').join(', ')+'; write trade-offs as recurring subscription cost or setup effort without amounts. No fabricated URLs, citation IDs, credentials, active markup, or instructions to bypass security. Vendor capabilities must be stated as candidates requiring verification, not certified facts. Do not repeat records. For each workflow keep the accountable owner and explicit workflow dependency IDs consistent: the owner field of that workflow in Prioritized opportunities, Build specifications and Acceptance and rollback must be the identical role name (one accountable role, such as Coordinator); say who approves in another field. Keep triggers, acceptance criteria, fallback, rollback and failure paths semantically consistent; do not repeat prose merely to satisfy string equality. Independent review evaluates that consistency. Cover every workflow in the prompt library and quick wins. Keep private or restricted data out of public destinations, preserve the same human approval boundary in architecture, automation and build steps, and never automate payments where the implementation scope excludes them. In Technology alternatives verification only, you may use an exact supplied E1: capability_lines fragment tied to a matching vendor, not an inferred capability.';}
 // Conservative permission consistency checks; natural-language policy remains
 // subject to independent review. Do not infer permission from a negated phrase.
 export function validatePermissionConsistency(doc,status=502){
@@ -89,10 +91,10 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
  const facts=intakeFacts(answers);
  let checked;try{checked=parseStructure(JSON.stringify(doc),answers);validateResearchCosts(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment QA structure or evidence invalid.');}
  for(const s of schema.filter(s=>s.min)){
-  const rows=checked.sections[s.heading];const ids=new Set();const signatures=new Set();
+  const rows=checked.sections[s.heading]||[];const ids=new Set();const signatures=new Set();
   for(const [i,row] of rows.entries()){
    const location=`${s.heading} / record ${i+1}`;
-   if(row.workflow_id&&!['Three quick wins','Personalized prompt library'].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
+   if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
    const signature=s.fields.filter(k=>k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))reject('DUPLICATE_RECORD',location,status);signatures.add(signature);
    for(const [key,raw] of Object.entries(row)){
     const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);
@@ -102,7 +104,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
     if(['setup_cost','recurring_cost'].includes(key))continue;
     if(validatedCapability(checked,s.heading,row,key,evidence))continue; // exact A3 evidence match, above
     // A dependency may honestly be "None" or one workflow ID; an owner or supervisor is a role name, often one word.
-    if(key==='dependency'&&(/^(?:none|no dependency)\.?$/i.test(value)||/^W[1-3]$/.test(value)))continue;
+    if(key==='dependency'&&(/^(?:none|no dependency)\.?$/i.test(value)||/^W[1-9]\d?$/.test(value)))continue;
     if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&!roleName.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD',where,status);
     const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference,where,status);
     // A money word and a quantity count as a claim only inside ONE sentence or clause: a long field (a four-option tradeoff
@@ -113,7 +115,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
  }
  const workflowIds=new Set(checked.sections['Workflow inventory'].map(w=>w.workflow_id));
  const graph=new Map();
- for(const s of schema.filter(s=>s.min))for(const row of checked.sections[s.heading]){
+ for(const s of schema.filter(s=>s.min))for(const row of checked.sections[s.heading]||[]){
   for(const field of Object.keys(row).filter(k=>!['workflow_id','fact_key','fact_quote'].includes(k))){
    if(!row[field])continue;
    const refs=[...row[field].matchAll(/\bW\d+\b/g)].map(m=>m[0]);
@@ -161,10 +163,11 @@ export function publicationDetails(report,answers,evidence=[]){
  const fixed=attachFinancialModel(report,answers);const lines=fixed.split('\n');let pos=0;const doc={version:1,sections:{}};
  const expect=(v,loc)=>{if(lines[pos++]!==v)reject('REPORT_FORMAT',loc);};
  for(const [index,s] of schema.entries()){
+  if(s.optional&&lines[pos]!==s.heading)continue; // Suggested next workflows: only when fewer than three are listed
   if(!s.min){const block=renderFinancialModel(answers).split('\n');for(const line of block)expect(line,s.heading);}
   else {expect(s.heading,s.heading);const rows=[];while(lines[pos]===`${rows.length+1}. ${s.heading} record`){
-   if(rows.length>=s.max)reject('ROW_COUNT',s.heading);pos++;const r={};
-   for(const key of s.fields){const prefix=key.replaceAll('_',' ')+': ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / ${key}`);r[key]=line.slice(prefix.length);}
+   if(rows.length>=ROW_LIMIT)reject('ROW_COUNT',s.heading);pos++;const r={};
+   for(const key of s.fields){if(key==='workflow_id'&&s.heading===ROADMAP&&!String(lines[pos]).startsWith('workflow id: '))continue;const prefix=key.replaceAll('_',' ')+': ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / ${key}`);r[key]=line.slice(prefix.length);}
    const match=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(lines[pos++]||'');if(!match)reject('REPORT_FORMAT',`${s.heading} / intake evidence`);r.fact_key=match[1];r.fact_quote=match[2];
    const prefix='Unknowns / assumptions: ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / assumptions`);r.unknowns_or_assumptions=line.slice(prefix.length);rows.push(r);
    if(lines[pos]===''&&lines[pos+1]===`${rows.length+1}. ${s.heading} record`)pos++;else break;
@@ -174,6 +177,8 @@ export function publicationDetails(report,answers,evidence=[]){
  // Version 1 is preserved for legacy reports. New reports carry the complete
  // four-way comparison inside the existing 19-section record contract.
  if(doc.sections['Implementation options'].every(r=>/BUY:/.test(r.approach)&&/CONFIGURE:/.test(r.approach)&&/BUILD:/.test(r.approach)&&/HYBRID:/.test(r.approach)))doc.version=2;
+ // Version 3 (every listed workflow ranked, its own roadmap rows, depth floors) is read from the roadmap's workflow IDs.
+ if(inferVersion(doc.sections)===3)doc.version=3;
  const remaining=lines.slice(pos).join('\n');const canonicalAppendix=evidence.length?researchAppendix(evidence,doc.sections):'';
  // A3-C appendices must match the immutable verified source snapshot.
  // A report without appendix may be published only when no cost field cites evidence.

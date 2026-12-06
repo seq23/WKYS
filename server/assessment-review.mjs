@@ -2,7 +2,7 @@ import {scopePolicy} from './assessment-scope.mjs';
 import {need,rpc,uuid} from './funnel.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
 import {hash} from './commercial.mjs';
-import {schema,structurePrompt,intakeFacts,customerFigures} from './assessment-structure.mjs';
+import {schema,structurePrompt,intakeFacts,customerFigures,REPORT_MAX,EXPORT_MAX} from './assessment-structure.mjs';
 import {assertNoSecrets,qaPrompt,validateAssessmentQuality,validateModelInput} from './assessment-qa.mjs';
 import {UPGRADE_BALANCE_CENTS,usd} from './prices.mjs';
 export const REVIEW_VERSION=1;
@@ -47,12 +47,12 @@ export async function repairSections(run,doc,review,answers,evidence=[]){
 // any successful generation/publication can advance.
 export async function durableReview(env,call,answers,report,evidence,context,proposal='',approved=false,publication=null){
  need(context&&['draft_review','repair_review','publication_review'].includes(context.purpose),400,'Invalid independent review purpose.');
- need(typeof report==='string'&&report.trim().length>0&&report.length<=45000&&typeof proposal==='string'&&proposal.length<=20000&&typeof approved==='boolean',400,'Invalid independent review input.');
+ need(typeof report==='string'&&report.trim().length>0&&report.length<=REPORT_MAX&&typeof proposal==='string'&&proposal.length<=20000&&typeof approved==='boolean',400,'Invalid independent review input.');
  if(context.purpose==='publication_review')need(!context.job&&uuid.test(context.client||'')&&uuid.test(context.actor||'')&&Number.isSafeInteger(context.revision)&&context.revision>=0,400,'Invalid publication review context.');
  else need(context.job&&uuid.test(context.job.id||'')&&uuid.test(context.job.lease_id||'')&&!approved&&!proposal,400,'Invalid draft review context.');
  // Freeze caller-owned data before the first asynchronous operation.
  context=structuredClone(context);answers=structuredClone(answers);evidence=structuredClone(evidence);publication=structuredClone(publication);
- if(publication||context.purpose==='publication_review')need(publication&&Object.hasOwn(publication,'snapshot_id')&&(!publication.snapshot_id||uuid.test(publication.snapshot_id))&&publication.export?.version===1&&JSON.stringify(publication.export.evidence)===JSON.stringify(evidence)&&JSON.stringify(publication.export).length<=180000,400,'Exact publication snapshot required.');
+ if(publication||context.purpose==='publication_review')need(publication&&Object.hasOwn(publication,'snapshot_id')&&(!publication.snapshot_id||uuid.test(publication.snapshot_id))&&publication.export?.version===1&&JSON.stringify(publication.export.evidence)===JSON.stringify(evidence)&&JSON.stringify(publication.export).length<=EXPORT_MAX,400,'Exact publication snapshot required.');
  else need(publication===null,400,'Unexpected publication snapshot.');
  validateModelInput(answers,evidence);
  const reportHash=await hash(report),proposalHash=await hash(proposal);

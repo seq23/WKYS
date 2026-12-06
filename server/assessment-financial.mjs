@@ -1,5 +1,6 @@
 import {calculateFinancialModel,financialFields,FINANCIAL_MODEL_VERSION,inspectFinancialInputs,inspectScopedFinancialInputs,scopedFinancialFieldRegistry,scopedFinancialFields} from '../assets/assessment-financial.js';
 import {HttpError} from './funnel.mjs';
+import {REPORT_MAX} from './blueprint-limits.mjs';
 
 export const FINANCIAL_PLACEHOLDER='[SPRY SERVER FINANCIAL MODEL]';
 const BEGIN='--- SPRY FINANCIAL MODEL v1 ---';
@@ -110,7 +111,7 @@ export function attachFinancialModel(report,answers,{draft=false}={}){
     if(placeholders.length)fail('Financial model placeholder outside its section.');
     result=report.trimEnd()+'\n\n'+replacement;
   }
-  if(result.length>45000)fail('Report is too long after adding the financial model. Shorten other sections before retrying.');
+  if(result.length>REPORT_MAX)fail('Report is too long after adding the financial model. Shorten other sections before retrying.');
   return result;
 }
 
