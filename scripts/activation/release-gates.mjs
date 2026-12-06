@@ -13,7 +13,7 @@ import {spawnSync} from 'node:child_process';
 export const REPO='seq23/WKYS';
 export const ROLLBACK_FLAGS=Object.freeze(['--disable-checkout','--disable-signing']);
 export const BLUEPRINT_FLAGS=Object.freeze(['--enable-fulfillment','--configure-blueprint-models']);
-export const LAUNCH_FLAGS=Object.freeze(['--migrate','--configure','--email-webhook','--configure-live-payments','--enable-runtime','--enable-checkout','--enable-signing','--db-smoke','--sandbox-checkout','--scheduler','--enforce-mfa','--publish-agreements','--deploy']);
+export const LAUNCH_FLAGS=Object.freeze(['--migrate','--configure','--email-webhook','--configure-live-payments','--enable-runtime','--enable-checkout','--enable-signing','--db-smoke','--sandbox-checkout','--scheduler','--enforce-mfa','--publish-agreements','--publish-blueprint-agreement-v2','--deploy']);
 export const ACTION_FLAGS=Object.freeze([...ROLLBACK_FLAGS,...BLUEPRINT_FLAGS,...LAUNCH_FLAGS]);
 // The exact line she types into the vault. Scope words are fixed: a line for another scope never matches.
 export const AUTHORIZATION=/^AUTHORIZE seq23\/WKYS@([0-9a-f]{40}) LIVE payments signing email$/;

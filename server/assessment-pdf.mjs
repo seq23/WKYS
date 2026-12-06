@@ -3,6 +3,7 @@
 // reader the buyer's web workspace uses (assets/blueprint-view.js); text that does not fit that shape (decision-packet
 // documents, legacy reports) is laid out line by line with the same type, cover, header and footer.
 // Standard PDF fonts only (WinAnsi). ActualText keeps the original Unicode of every customer line.
+import {REPLY_TO} from './contact.mjs';
 import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
 
 // ---- Text encoding (WinAnsi with code-point fallbacks) ----
@@ -107,7 +108,9 @@ class Layout{
 function sectionOpen(L,title,{eyebrow,dek,contents,entry=title}={}){
  L.need(150);if(L.y<TOP-4)L.y-=18;
  if(L.y<TOP-4){L.rule(M,L.y+8,R,C.line,0.6);}
- L.section=title;if(L.y>=TOP-4)L.page.running=title;
+ // The running head names the section the page belongs to: one that opens near the top, below only a short tail of the
+ // section before (partBreak's tail), takes the page (the sample's page 33 held three handoff lines, then the sources).
+ L.section=title;if(L.y>=TOP-TAIL)L.page.running=title;
  if(contents)contents.push({title:entry,eyebrow:eyebrow||'',page:L.pageNo});
  if(eyebrow){L.caps(M,L.y-8,eyebrow);L.y-=20;}
  L.para(title,{size:24,leading:29,color:C.forest});
@@ -329,7 +332,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
  // cover says "Your organization" instead. The internal scope label ("Department transformation") is never printed: it
  // is our intake's category, not the buyer's words (her read of the sample, 5 Dec 2026).
  const named=typeof preparedFor==='string'?preparedFor.trim().slice(0,160):'',company=unsupportedPdfCodepoints(named).length?'':named;
- const blueprint=documentTitle===DEFAULT_TITLE?parseBlueprint(data.report):null;
+ const blueprint=documentTitle===DEFAULT_TITLE?parseBlueprint(data.report,{firstStepEarly:true}):null;
  cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||'Your organization',date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,...(sampleLabel?{corner:sampleLabel}:{})});
  if(blueprint){
   const {sections,workflowNames}=blueprint,at=h=>sections.find(s=>s.heading===h);let appendixSection=null;
@@ -396,7 +399,7 @@ function firstStep(L,wins,contents,names){
 // The last page: what the buyer does next, never raw notes (her read of the sample, 5 Dec 2026). Terms as the site
 // states them: questions to hello@, the Blueprint fee credited toward the $10,000 installation for eligible customers
 // (faq.html), the optional 45-minute call in small print (her ruling 5 Dec 2026).
-const CONTACT='hello@wekeepyouspry.com';
+const CONTACT=REPLY_TO;
 // A new part (the handoff, the closing page) starts on a fresh page, unless the page so far holds only a short tail of
 // the part before (a confirm note, a last paragraph): then it follows on that page, so no page carries a few lines
 // alone (her read of the sample, 5 Dec 2026: a page held only "What this does not do"; sources follow the same way).
@@ -408,7 +411,7 @@ function closing(L,contents){
  const steps=[
   ['Start with your first step','The first of your three quick wins is set out step by step near the front of this Blueprint, with how you will know it worked.'],
   ['Ask us anything in this Blueprint','Email '+CONTACT+'. Our team will answer your questions about any section, figure or source.'],
-  ['Have our team install it','If you want us to build it with you, the $1,500 you paid for this Blueprint counts toward the $10,000 30-day installation for eligible customers, under the installation agreement. Write to '+CONTACT+' to start.'],
+  ['Have our team install it','If you want us to build it with you, the $1,500 you paid for this Blueprint can count toward the $10,000 30-day installation for eligible customers, under the installation agreement. Write to '+CONTACT+' to start.'],
  ];
  let ref=null;
  steps.forEach(([title,text],i)=>{L.need(60);const top=L.y;L.circle(M+11,top-11,11,C.forest);const k=String(i+1);L.text(M+11-L.width(k,10)/2,top-14.6,k,{font:'F2',size:10,color:C.oat,actual:false});
