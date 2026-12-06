@@ -129,3 +129,21 @@ assert.equal(longField('Personalized prompt library','purpose'),false,'other lib
 {const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
  assert.match(p,/Ownership transfer moves each asset from the intake role that set it up to the owner the intake names; it never introduces a builder, consultant, vendor or anyone the intake does not name\./);
  assert.match(p,/fact_quote \(exact contiguous substring of that answer, 3–240 characters, that supports the record and never says the opposite of it/);}
+// Read of the paid TEST batch on e064df1 (5 Dec 2026). p3 sent redacted invoice rows to the AI (and p5 approved backlog
+// rows) while the intake data answer said "synthetic summaries only"; all five Blueprints repeated the prompt's own stock
+// phrase "staff time carries the case"; p1 cited a page link ("Compare all Workspace features") as a capability; every
+// Cost assumptions card read "Setup cost: Unknown" to a buyer who had typed a budget.
+{const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
+ assert.match(p,/Whatever limit the intake data answer puts on data \(for example synthetic summaries only, redacted fields, no personal data\), every prompt input boundary, Architecture data flow and AI workforce duty keeps to it: an AI tool never receives more than that answer allows/,'writer keeps the customer data limit');
+ assert.doesNotMatch(p,/carries the case/,'the writer is never handed a stock phrase to repeat');
+ assert.match(p,/the payoff is the staff time it frees, said in your own plain words for this business/);
+ const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
+ assert.match(review,/Flag as a finding any prompt, data flow or AI duty that gives an AI tool more data than the intake data answer allows/,'the independent review checks the data limit');
+ const {explicitCapabilityLines,validateEvidenceIndex}=await import('../server/assessment-research.mjs');
+ const page='Compare all Workspace features\nStandard sync integrations included\n| ### Custom email | _check_ |';
+ assert.deepEqual(explicitCapabilityLines(page),['Standard sync integrations included'],'page furniture is never offered as a capability');
+ assert.throws(()=>validateEvidenceIndex([{id:'E1',product:'Google Workspace',source_url:'https://workspace.google.com/pricing.html',checked_at:'2026-12-06T00:21:31Z',evidence_hash:'c'.repeat(64),price_lines:[],capability_lines:['Compare all Workspace features']}]),/fragments/,'a stored page link is refused as a capability');
+ const {readableCitation,NOT_QUOTED}=await import('../server/assessment-exports.mjs');
+ for(const k of ['setup cost','recurring cost'])assert.equal(readableCitation(k+': Unknown'),k+': '+NOT_QUOTED,'PDF: '+k);
+ assert.equal(readableCitation('setup cost: E1: $10 one-time setup'),'setup cost: E1: $10 one-time setup','a cited price is untouched');
+ assert.equal(readableCitation('unknowns: Unknown'),'unknowns: Unknown','other fields untouched');}

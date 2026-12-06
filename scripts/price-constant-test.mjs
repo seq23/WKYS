@@ -39,5 +39,6 @@ assert.equal(h(JSON.stringify(contractLibrary)),'1614d73a16d50ec3','contract lib
 assert.equal(h(JSON.stringify(implementationPrice({kind:'implementation',amount:1000000}))),'e2dab666fabbc652','direct price unchanged');
 let system='';try{await reviewReport(async m=>{system=m[0].content;throw Error('captured');},{},{},[],null,'report');}catch{}
 // 5 Dec 2026: changed on purpose (Unknown vendor cost is not a budget contradiction; proposal findings use their own section; who builds — the customer team in the DIY report, SPRY in the done-for-you proposal — is the offer, not a contradiction).
-assert.equal(h(system),'aa8a3b33cea76469','review prompt unchanged (5 Dec 2026: freed time and proposed build names are not findings; flags entered figures called unknown, a summary that hides whether the return is time or cash, and prompt-library configuration slots)');
+// 5 Dec 2026 (read of the e064df1 batch): also flags an AI tool given more data than the intake data answer allows.
+assert.equal(h(system),'61963dc589c4d461','review prompt unchanged (5 Dec 2026: freed time and proposed build names are not findings; flags entered figures called unknown, a summary that hides whether the return is time or cash, prompt-library configuration slots, and data beyond the intake data limit)');
 console.log(`Price constant: $8,500 only in ${HOME} (${files.length} server/functions files scanned); total - credit = balance; agreement, contract library and review prompt byte-identical`);

@@ -68,3 +68,8 @@ for(const odd of ['','Just a paragraph of text.','Executive summary\n1. Executiv
  'Executive summary\n2. Other heading record\noutcome: x','Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\nMethod: x'])assert.equal(parseBlueprint(odd),null,'unknown shape refused: '+JSON.stringify(odd.slice(0,30)));
 assert.equal(renderBlueprint('Just text'),null);
 console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical variants');
+// Read of the paid TEST batch on e064df1: "Setup cost: Unknown" next to the buyer's own budget. Display only.
+{const t=renderStructure(structureFixture());assert.match(t,/setup cost: Unknown/,'fixture still stores Unknown');
+ const shown=renderBlueprint(attachFinancialModel(t,answersFixture,{draft:true})).textContent;
+ assert.ok(shown.includes('Not yet quoted by a vendor'),'the buyer reads "Not yet quoted by a vendor"');
+ assert.ok(!/Setup cost\s*Unknown|Recurring cost\s*Unknown/.test(shown),'never a bare Unknown cost');}

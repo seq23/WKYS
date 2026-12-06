@@ -64,7 +64,7 @@ export function parseBlueprint(text){
   if(record){
    const ev=line.match(EVIDENCE);if(ev){record.evidence.push(ev[2]);continue;}
    const un=line.match(UNKNOWNS);if(un){record.unknowns.push(un[1]);continue;}
-   const f=line.match(FIELD);if(f){record.fields.push({key:f[1],value:f[1]==='verification'?f[2].replace(/^(E\d): (.+)$/,'Seen on the public vendor page listed as $1 under Research evidence: "$2"'):f[2]});continue;}
+   const f=line.match(FIELD);if(f){record.fields.push({key:f[1],value:f[1]==='verification'?f[2].replace(/^(E\d): (.+)$/,'Seen on the public vendor page listed as $1 under Research evidence: "$2"'):/^(setup|recurring) cost$/.test(f[1])?f[2].replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,'Not yet quoted by a vendor'):f[2]});continue;}
    return null;
   }
   // A heading is a line on its own, outside a record, followed by its first record, the financial block or a blank.
