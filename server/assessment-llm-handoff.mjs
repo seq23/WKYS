@@ -1,6 +1,7 @@
 // Customer-private, provider-neutral implementation handoff derived strictly from an
 // integrity-verified published Blueprint. Never sends content to a model or executes code.
 // Keep the 19-section canonical report unchanged for historic publication compatibility.
+import {WORKFLOW_MAX} from './blueprint-limits.mjs';
 const line=v=>String(v??'Not specified in the approved Blueprint').replace(/[\r\n]+/g,' ').trim();
 const item=(title,value)=>`${title}: ${line(value)}`;
 export const HANDOFF_TITLE='Bring Your Own AI — Implementation Handoff';
@@ -8,7 +9,7 @@ export function renderLLMHandoff(approved){
  if(!approved||!['structured','structured_legacy'].includes(approved.format)||!approved.sections||!/^[a-f0-9]{64}$/i.test(approved.report_sha256||''))throw Error('Verified structured publication required for LLM handoff.');
  const s=approved.sections;
  const workflows=s['Workflow inventory']||[];
- if(!workflows.length||workflows.length>3)throw Error('Verified workflow inventory required for LLM handoff.');
+ if(!workflows.length||workflows.length>WORKFLOW_MAX)throw Error('Verified workflow inventory required for LLM handoff.');
  const rows=(name,id)=>s[name]?.filter(r=>r.workflow_id===id)||[];
  const first=(name,id)=>rows(name,id)[0]||{};
  const planned=workflows.map((w,i)=>{
@@ -22,7 +23,9 @@ export function renderLLMHandoff(approved){
    item('Transfer and revocation',`${line(handover.transfer)}; ${line(handover.revocation)}`),
    'Approval checkpoint: stop after a test-only draft. The owner must inspect outputs, authorize any live integration, deployment or third-party effect.'].join('\n');
  }).join('\n\n');
- const roadmap=(s['30/60/90 roadmap']||[]).map(r=>`${line(r.window)} DAYS — ${line(r.action)} | Owner: ${line(r.owner)} | Exit gate: ${line(r.exit_gate)}`).join('\n');
+ const names=Object.fromEntries((s['Workflow inventory']||[]).map(w=>[w.workflow_id,w.name]));
+ const roadmap=(s['30/60/90 roadmap']||[]).map(r=>`${line(r.window)} DAYS — ${r.workflow_id?`${line(r.workflow_id)} ${line(names[r.workflow_id])}: `:''}${line(r.action)} | Owner: ${line(r.owner)} | Exit gate: ${line(r.exit_gate)}`).join('\n');
+ const unplanned=(s['Workflows we ranked but did not plan in detail']||[]).map(r=>`${line(r.rank)} — ${line(r.name)}: ${line(r.why_lower)}`).join('\n');
  return [HANDOFF_TITLE,
   `Publication SHA-256: ${approved.report_sha256}`,
   'Private companion section to the 19-section approved Blueprint. This handoff is generated without new research, new AI calls or account access.',
@@ -43,6 +46,7 @@ export function renderLLMHandoff(approved){
   '8. Transfer files, prompts, documentation, account ownership and revocation procedure; record acceptance.',
   'APPROVED WORKFLOW CONTEXT',planned,
   'APPROVED IMPLEMENTATION ROADMAP',roadmap||'Review roadmap in the approved Blueprint.',
+  ...(unplanned?['RANKED, NOT PLANNED IN THIS BLUEPRINT',unplanned]:[]),
   'SECURITY AND VALIDATION RULES',
   'Never paste API keys, passwords, customer records, health records, account numbers or sensitive third-party data into an unapproved AI service. Share only approved, minimal, redacted context. Separate personal and business information and do not mix venture tenants. For Codex, review diffs and run tests locally before any commit or deploy. Report gaps honestly and preserve rollback access.',
   'WHAT THIS DOES NOT DO',

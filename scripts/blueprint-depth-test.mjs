@@ -4,8 +4,15 @@
 import assert from 'node:assert/strict';
 import {parseStructure,renderStructure,DEPTH,SUGGESTED,UNPLANNED,UNPLANNED_LEAD,ROADMAP} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,publicationDetails} from '../server/assessment-qa.mjs';
-import {attachFinancialModel} from '../server/assessment-financial.mjs';
+import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-financial.mjs';
+import {calculateFinancialModel} from '../assets/assessment-financial.js';
+import {hash} from '../server/commercial.mjs';
+import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
+import {inspectDecisionArtifacts} from './activation/p1-decision-artifacts.mjs';
+import {decisionDocuments} from '../server/assessment-decision.mjs';
+import {renderLLMHandoff} from '../server/assessment-llm-handoff.mjs';
 import {modelRequest} from '../server/ai-providers.mjs';
+import {reviewReport} from '../server/assessment-review.mjs';
 import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX} from '../server/blueprint-limits.mjs';
 import {readFileSync} from 'node:fs';
 import {writeBlueprint,checkPart,partPlan,mergeParts,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow} from '../server/blueprint-writer.mjs';
@@ -123,4 +130,22 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  const big=text+JSON.stringify(doc.sections);assert.ok(big.length<=MESSAGE_MAX);
  for(const provider of ['anthropic','gemini','openai'])modelRequest({provider,model:'fixture-model',key:'fixture-key'},[{role:'system',content:'Check.'},{role:'user',content:big}]);
  assert.throws(()=>modelRequest({provider:'anthropic',model:'fixture-model',key:'fixture-key'},[{role:'user',content:'x'.repeat(MESSAGE_MAX+1)}]),/Invalid AI message content/);}
+// D10 the AI handoff and the decision files name each roadmap row's workflow, and carry the ranked-not-planned list.
+{const answers=listedAnswersFixture(17),doc=structureFixtureV3(answers,{n:WORKFLOW_MAX,listed:17});parse(doc,answers);
+ const report=attachFinancialModel(renderStructure(doc),answers,{draft:true}),digest=await hash(report);
+ const pub={report,report_sha256:digest,published_at:'2026-12-05T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:calculateFinancialModel(answers),financial_inputs:financialInputSnapshot(answers),evidence:[]}};
+ const data=await publicationExport(pub,answers),handoff=renderLLMHandoff(data),packet=decisionDocuments(data);
+ const w2=doc.sections['Workflow inventory'][1].name;
+ assert.ok(handoff.includes('60 DAYS — W2 '+w2+': '),'handoff roadmap row names its workflow');
+ assert.match(handoff,/RANKED, NOT PLANNED IN THIS BLUEPRINT\n\nRank 16 of 17 — [^\n]+\nRank 17 of 17 — /);
+ const text=id=>packet.documents.find(d=>d.id===id).groups.map(g=>[g.title,...g.lines].join('\n')).join('\n');
+ for(const id of ['decision-memo','implementation-plan'])assert.ok(text(id).includes('Workflow: W2 — '+w2),id+' roadmap names W2');
+ assert.match(text('implementation-plan'),/Workflows we ranked but did not plan in detail — record 2\nrank: Rank 17 of 17/);
+ // Every download a buyer gets works at 15 planned workflows plus the ranked list.
+ const files={};for(const f of ['pdf','xlsx','json','llm-handoff','decision-zip','leadership-pptx']){const r=await exportResponse(pub,answers,f);assert.equal(r.status,200,f);files[f]=Buffer.from(await r.arrayBuffer());}
+ inspectDecisionArtifacts(files['decision-zip'],files['leadership-pptx'],{...data,llm_handoff:handoff});}
+// D11 the independent check (a different model reads meaning) is told to flag too few workflows, a ranking the intake
+// does not support, a suggestion not drawn from the buyer's answers, and any free offer in the ranked list.
+{let sys='';await reviewReport(async m=>{sys=m[0].content;return JSON.stringify({version:1,verdict:'pass',findings:[]});},answersFixture,'Executive summary\nfixture report');
+ for(const rule of [/Flag under Workflow inventory any named workflow that has no plan of its own and is not listed under Workflows we ranked but did not plan in detail/,/Flag under Prioritized opportunities a ranking the intake does not support/,/Flag under Suggested next workflows any suggestion that is not drawn from the friction, goals or team answer/,/offers a free revision, a swap or a price/])assert.match(sys,rule);}
 console.log('blueprint-depth-test: ok');
