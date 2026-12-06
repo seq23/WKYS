@@ -65,6 +65,22 @@
     {
       "path": "/sitemap.xml",
       "why": "Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the new /sample-blueprint-manufacturing page is listed (WKYS PR #16)."
+    },
+    {
+      "path": "/refund-policy",
+      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only."
+    },
+    {
+      "path": "/faq",
+      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only."
+    },
+    {
+      "path": "/client",
+      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only."
+    },
+    {
+      "path": "/assets/marketing-preferences.js",
+      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only."
     }
   ],
   "allowNew": [
@@ -75,6 +91,10 @@
     {
       "path": "/assets/sample-pdf.css",
       "why": "Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): its stylesheet, loaded only on /sample-blueprint-manufacturing."
+    },
+    {
+      "path": "/refund-policy-2026-12-01-v2",
+      "why": "The replaced refund policy version, kept unchanged and noindex so a published version is never edited in place (6 Dec 2026)."
     },
     {
       "path": "/sample-blueprint-manufacturing",
