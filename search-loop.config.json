@@ -172,7 +172,47 @@
     "why": "Current P1.8 commercial contract; no promises or invented results; no automatic quotes."
   },
   "seeds_from": "P2 canonical targeting taxonomy and approved revenue-first plan; hypotheses, not observed demand.",
-  "seeds": [],
+  "seeds": [
+    {
+      "query": "what should a small business ai assessment deliver",
+      "wants": [
+        "roadmap",
+        "roi",
+        "deliverables"
+      ]
+    },
+    {
+      "query": "how long after ai implementation until team runs it without consultant",
+      "wants": [
+        "handover",
+        "training",
+        "support period"
+      ]
+    },
+    {
+      "query": "ai client intake and payment reminders for bail bond agency compliance",
+      "wants": [
+        "compliance",
+        "text reminders",
+        "intake"
+      ]
+    },
+    {
+      "query": "roll out ai across multiple home service companies or pilot one first",
+      "wants": [
+        "pilot",
+        "multi company"
+      ]
+    },
+    {
+      "query": "what guarantees to ask for in an ai implementation contract",
+      "wants": [
+        "guarantee",
+        "refund",
+        "acceptance criteria"
+      ]
+    }
+  ],
   "product": {
     "checked_at": "2026-12-01 from current P1.8 commercial contract",
     "facts": [
