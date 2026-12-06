@@ -51,13 +51,16 @@ const pageOf=(pg,title)=>{const i=pg[1].indexOf(title);assert.ok(i>=0,'contents 
 // ---- 2. The optional proposal: short, points at the Blueprint's pages, credit worded as the closing page words it ----
 const owner=render(data,{answers:ready}),opg=owner.pages,otext=flat(opg);
 {const at=pageOf(opg,'Implementation proposal (optional)');assert.ok(opg[at-1].includes('Implementation proposal (optional)'),'the proposal opens where the contents says');
- const refs=[...otext.matchAll(/\((Build specifications|Implementation options|Security and permissions|Acceptance and rollback), page (\d+)/g),...otext.matchAll(/; (Security and permissions|Acceptance and rollback), page (\d+)/g)];
+ const refs=[...otext.matchAll(/\((How each workflow runs|Security and permissions|Acceptance and rollback), page (\d+)/g),...otext.matchAll(/; (Security and permissions|Acceptance and rollback), page (\d+)/g)];
+ assert.doesNotMatch(otext,/\((Build specifications|Implementation options)[,)]/,'the proposal never points at a section the PDF prints inside "How each workflow runs"');
+ // The proposal is last: after the closing page, after every page of value (buyer bar, 6 Dec 2026).
+ const close=pageOf(opg,'What happens next');assert.ok(at>close&&opg.at(-1).includes('SPRY AI BLUEPRINT')&&/DEFECT CORRECTION/.test(flat(opg.slice(at-1))),'the proposal is the last part');
  assert.ok(refs.length>=4,'the proposal names Blueprint pages: '+refs.length);
  for(const [,name,n] of refs)assert.ok(opg[Number(n)-1].includes(name),`${name} is on page ${n} as the proposal says`);
- assert.ok(opg.at(-1).join(' ').includes(`Your implementation proposal, page ${at}, shows the credit applied.`),'closing page points at the proposal page');
+ assert.ok(opg[close-1].join(' ').includes(`Your implementation proposal, page ${at}, shows the credit applied.`),'closing page points at the proposal page');
  const credit='the $1,500 you paid for this Blueprint can count toward the $10,000 30-day installation for eligible customers';
- assert.ok(otext.includes('The'+credit.slice(3))&&opg.at(-1).join(' ').replace(/\s+/g,' ').includes(credit),'the credit is worded the same in the proposal and on the closing page');
- assert.doesNotMatch(otext,/applies once|week 5|provides access/i,'no second credit wording, no 5-week schedule, no open-ended access');
+ assert.ok(otext.includes('The'+credit.slice(3))&&opg[close-1].join(' ').replace(/\s+/g,' ').includes(credit),'the credit is worded the same in the proposal and on the closing page');
+ assert.doesNotMatch(flat(opg.slice(at-1)),/applies once|week 5|provides access/i,'no second credit wording, no 5-week schedule, no open-ended access');
  const pages=opg.filter(p=>p[p.lastIndexOf('SPRY AI BLUEPRINT')+1]==='Implementation proposal (optional)').length;assert.ok(pages<=2,'the proposal runs to '+pages+' pages');}
 
 // ---- 3. "your team" follows the intake: a one-person business reads "you" ----
@@ -66,9 +69,10 @@ assert.equal(soloBuyer({buyer_family:'owner',team:"Just me; each client's owner 
 for(const team of ['Just me and two part-time assistants','An office manager and two staff','',undefined])assert.equal(soloBuyer({buyer_family:'owner',team}),false,'not alone: '+team);
 assert.equal(soloBuyer(null),false);
 {const solo=flat(render(data,{answers:{...ready,buyer_family:'solo'}}).pages),team=flat(render(data,{answers:{...ready,buyer_family:'owner',team:'An office manager and two staff'}}).pages);
- assert.match(solo,/YOUR TIME FREED/);assert.match(solo,/Hours you get back for other work/);assert.match(solo,/The skills you need, with an exercise for each/);
+ // page 1's solo wording: blueprint-elevation-test.mjs (this fixture's money model is not plan-priced)
+assert.match(solo,/The skills you need, with an exercise for each/);
  assert.doesNotMatch(solo,/your (own )?team|TEAM ROLES|STAFF TIME FREED/i,'a one-person buyer never reads "your team"');
- assert.match(team,/STAFF TIME FREED/);assert.match(team,/Hours your team gets back for other work/);assert.match(team,/The skills your team needs/);}
+ assert.match(team,/The skills your team needs/);}
 
 // ---- 4. Nothing is called "Approved" that the buyer never approved ----
 assert.doesNotMatch(otext+' '+actual(owner.b),/\bApproved\b/,'no "Approved" heading, contents line or label');

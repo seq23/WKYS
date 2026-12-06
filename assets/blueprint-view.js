@@ -9,7 +9,8 @@
 // plus one financial block between "--- SPRY FINANCIAL MODEL v1 ---" and "--- END SPRY FINANCIAL MODEL ---".
 // Anything that does not fit that shape makes parseBlueprint return null, and the caller shows the plain text.
 const RECORD=/^(\d+)\. (.+) record$/;
-const FIELD=/^([a-z][a-z /()-]{0,40}): (.*)$/;
+// Digits allowed after the first letter: the elevation fields "check at 30 days" and "baseline this week" (6 Dec 2026).
+const FIELD=/^([a-z][a-z0-9 /()-]{0,40}): (.*)$/;
 const EVIDENCE=/^Intake evidence \(([a-z_]{1,40})\): (.*)$/;
 const UNKNOWNS=/^Unknowns \/ assumptions: (.*)$/;
 const FIN_BEGIN=/^--- SPRY FINANCIAL MODEL v\d+ ---$/;

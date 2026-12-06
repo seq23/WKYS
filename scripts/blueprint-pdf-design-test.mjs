@@ -8,6 +8,7 @@ import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {researchAppendix} from '../server/assessment-research.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pdfExport,exportResponse,NOT_QUOTED} from '../server/assessment-exports.mjs';
+import {MERGED,MERGED_TITLE} from '../server/assessment-pdf.mjs';
 import {hash} from '../server/commercial.mjs';
 
 import {pdfPages,actualText as actual} from './pdf-read.mjs';
@@ -40,7 +41,9 @@ pages.slice(1).forEach((p,i)=>{assert.ok(p.includes('Private  ·  Fingerprint '+
 assert.ok(all[1].includes('CONTENTS'),'page 2 is the contents');
 const listed=pages[1];
 const expectEntry=(title)=>{const i=listed.indexOf(title);assert.ok(i>=0,'contents lists '+title);const n=Number(listed[i+1]);assert.ok(Number.isInteger(n)&&n>2,'page number for '+title);return n;};
-for(const s of schema.filter(s=>!s.optional||doc.sections[s.heading])){const n=expectEntry(s.heading);assert.ok(pages[n-1].includes(s.heading),`${s.heading} opens on page ${n}`);}
+// The seven per-workflow sections print as one block, "How each workflow runs" (elevation, 6 Dec 2026).
+for(const h of new Set(schema.filter(s=>!s.optional||doc.sections[s.heading]).map(s=>MERGED.includes(s.heading)?MERGED_TITLE:s.heading))){const n=expectEntry(h);assert.ok(pages[n-1].includes(h),`${h} opens on page ${n}`);}
+for(const h of MERGED)assert.ok(!listed.includes(h),'not listed on its own: '+h);
 const firstStep=expectEntry('Your first step this week');
 const sourcesAt=expectEntry('Appendix: Sources we checked');assert.ok(pages[sourcesAt-1].includes('Sources we checked'));
 
@@ -69,7 +72,7 @@ assert.ok(!/SPRY FINANCIAL MODEL|SHA-256: a{64}/.test(all.join('\n')+actual(byte
 const shown=actual(bytes).toLowerCase();
 for(const [heading,rows] of Object.entries(doc.sections))for(const r of rows)for(const [k,v] of Object.entries(r)){if(k==='fact_key'||k==='workflow_id')continue;
  let value=k==='fact_quote'?'From your intake: “'+v+'”':String(v);if(k==='approach')value=value.split(/[.;] |: /).filter(x=>!/^(BUY|CONFIGURE|BUILD|HYBRID|RECOMMENDED)$/.test(x))[0];
- if(k==='window')continue; // printed as its "Days 1–30" title
+ if(k==='window')continue; // printed as its dated title ("7 Dec – 5 Jan 2027")
  if(/^Unknown( pending.*)?$/.test(value))value=NOT_QUOTED;
  if(/^E\d: /.test(value))value=value.replace(/^E\d: /,'');
  assert.ok(shown.includes(value.toLowerCase().replace(/\s+/g,' ')),`${heading} ${k} missing: ${value.slice(0,60)}`);}
@@ -77,7 +80,8 @@ const block=/--- SPRY FINANCIAL MODEL v1 ---\n([\s\S]*?)\n--- END/.exec(report)[
 for(const m of block.matchAll(/-?\$[\d,]+\.\d{2}|-?\d[\d,]*(?:\.\d+)?%|[\d,]+ hours/g))assert.ok(shown.includes(m[0].toLowerCase()),'financial figure missing: '+m[0]);
 
 // Drawn graphics: the 30/60/90 timeline and the cash chart are on their sections' pages.
-const roadmap=expectEntry('30/60/90 roadmap');assert.ok(['DAYS 1–30','DAYS 31–60','DAYS 61–90'].every(l=>pages[roadmap-1].includes(l)),'timeline drawn');
+// Windows read as real dates from the Blueprint date (5 Dec 2026, so day 1 is Monday 7 Dec), never "Days 1–30".
+const roadmap=expectEntry('30/60/90 roadmap');assert.ok(['7 DEC – 5 JAN 2027','6 JAN – 4 FEB 2027','5 FEB – 6 MAR 2027'].every(l=>pages[roadmap-1].includes(l)),'timeline drawn with dates: '+pages[roadmap-1].filter(t=>/ – /.test(t)).join(' | '));assert.ok(!/\bDays? 1\b/i.test(all.join('\n')),'no "Day 1"');
 const fin=expectEntry('Financial scenarios');assert.ok([pages[fin-1],pages[fin]].some(p=>p.includes('Year one, in cash')&&p.includes('Staff hours freed a year')),'cash chart drawn with its section');
 
 // A failed or missing model: no figures and no chart are invented; the document still renders.
