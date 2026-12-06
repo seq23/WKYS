@@ -22,7 +22,8 @@ assert.doesNotMatch(html,/AI QA|written by (an )?AI|Claude|Gemini|GPT-|model wri
 // Readable: cover, contents, executive summary, first step and the top opportunity; nothing else.
 const readable=m.pages.filter(p=>p.readable);
 assert.deepEqual(readable.slice(0,2).map(p=>p.title),['Cover','Contents']);
-for(const t of ['Executive summary','Your first step this week','Prioritized opportunities'])assert.ok(readable.some(p=>p.title===t),'readable: '+t);
+for(const t of ['Executive summary','Your first step this week','Prioritized opportunities','What happens next'])assert.ok(readable.some(p=>p.title===t),'readable: '+t);
+assert.equal(m.pages.at(-1).title,'What happens next','the document closes on what happens next');
 assert.ok(readable.length<=6,'only the opening pages are readable');
 // Every page the copy calls "shown in full" is in the full-size list, never in the blurred grid.
 const [open,grid]=html.split('class="pdfp-pages pdfp-grid"');

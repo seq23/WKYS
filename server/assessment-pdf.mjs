@@ -3,7 +3,7 @@
 // reader the buyer's web workspace uses (assets/blueprint-view.js); text that does not fit that shape (decision-packet
 // documents, legacy reports) is laid out line by line with the same type, cover, header and footer.
 // Standard PDF fonts only (WinAnsi). ActualText keeps the original Unicode of every customer line.
-import {parseBlueprint,splitApproach,fieldLabel} from '../assets/blueprint-view.js';
+import {parseBlueprint,splitApproach,fieldLabel,plainDate} from '../assets/blueprint-view.js';
 
 // ---- Text encoding (WinAnsi with code-point fallbacks) ----
 const enc=new TextEncoder();
@@ -43,24 +43,23 @@ export function unsupportedPdfCodepoints(s){
  return [...new Set(graphemes(s).flatMap(g=>[...g.normalize('NFC')]).filter(c=>!['\n','\r','\t','−'].includes(c)&&!representable(c)).map(c=>'U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')))].sort();
 }
 // What the customer reads (5 Dec 2026 full read of the TEST Blueprints): the delimiters of the server-owned money block
-// and the source hashes are audit data (the workbook keeps both), and a bare "E3: <fragment>" citation means nothing to
-// a reader, so it says where the line was seen.
+// and the source hashes are audit data (the workbook keeps both), and an evidence ID ("E3") means nothing to a reader.
+// Blueprint-shaped text is cited by source number (assets/blueprint-view.js citeSources); other text by the quote alone.
 export const PDF_HIDDEN=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
 // A cost field the writer had to leave as Unknown (no vendor price verified) reads to a buyer who typed a budget as if
 // nobody listened (paid TEST batch on e064df1). Display only: the stored, hashed text keeps Unknown.
 // Read of the on-ddf341c batch: "Not yet quoted" beside a Financial scenarios cost read as a contradiction to 4 of 4 buyers.
 export const NOT_QUOTED='Not yet quoted by a vendor; Financial scenarios use the budget you entered until a quote arrives';
-export const readableCitation=line=>line.replace(/^verification: (E\d): (.+)$/,'verification: seen on the public vendor page listed as $1 under Research evidence: "$2"').replace(/^(setup cost|recurring cost): Unknown(?: pending (?:scope|provider verification))?$/i,'$1: '+NOT_QUOTED);
+export const readableCitation=line=>line.replace(/^verification: (E\d+): (.+)$/,'verification: seen on a vendor’s public page: “$2”').replace(/^(setup cost|recurring cost): Unknown(?: pending (?:scope|provider verification))?$/i,'$1: '+NOT_QUOTED);
 
 // ---- Design system (the live site's palette: forest, oat, lime, sage) ----
 const C={forest:'0.078 0.145 0.118',oat:'0.965 0.957 0.922',lime:'0.851 0.988 0.627',green:'0.322 0.431 0.263',muted:'0.325 0.384 0.345',line:'0.831 0.847 0.800',ink:'0.125 0.141 0.129',paleLime:'0.945 0.992 0.871',onDark:'0.757 0.824 0.725',warn:'0.65 0.18 0.10'};
 const W=612,H=792,M=60,R=552,CW=R-M,TOP=712,BOTTOM=78;
-const SCOPES=Object.freeze({personal:'Personal automation',business:'One business',multi_venture:'Several ventures',combined:'Personal and business automation',department:'Department transformation',division:'Division transformation',initiative:'AI initiative',portfolio_company:'Portfolio-company transformation'});
 // One line under each section title saying what the section is for. Fixed wording: no claim about how it was made.
 const DEKS=Object.freeze({'Current technology':'The tools you use today, and where each one falls short.','Prioritized opportunities':'Where to start, in order, and how you will know it worked.','Architecture':'How the pieces connect, who can reach what, and what happens when something fails.','Cost assumptions':'What each workflow is expected to cost to set up and to run.','Automation inventory':'What runs by itself, what waits for a person, and the fallback.','Security and permissions':'What data is involved, who may see it, and how long it is kept.','30/60/90 roadmap':'What happens in each of the first three months, and the gate that closes each one.','Three quick wins':'Three small, early actions and how to check each one.','Implementation options':'The options side by side, and the one recommended.','Workflow inventory':'Each workflow in scope: what starts it, what goes in and what comes out.','AI workforce blueprint':'Each AI role: its duties, its limits and who supervises it.','Technology alternatives':'Other tools that could do the job, and the tradeoffs.','Financial scenarios':'Three scenarios built only from the figures in your intake. Estimates, not guaranteed savings.','Build specifications':'Build steps, acceptance checks and how to roll back.','Personalized prompt library':'Prompts written for your workflows, with what each may see and how to check its output.','Learning curriculum':'The skills your team needs, with an exercise for each.','Ownership transfer':'What you will own, who holds it, and how access is removed.','Acceptance and rollback':'The tests that decide whether it works, and how to undo it if it does not.'});
 const TITLE_FIELDS=['name','role','skill','asset','tool','option','system','purpose','alternative','action'];
 const PLAIN_DATE=/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/;
-export function plainDate(v){if(typeof v!=='string'||!PLAIN_DATE.test(v)||!Number.isFinite(Date.parse(v)))return v||'Date not recorded';return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',day:'numeric',month:'long',year:'numeric'}).format(new Date(v));}
+export {plainDate};
 const money=c=>'$'+Math.round(c/100).toLocaleString('en-US');
 const n1=v=>v.toFixed(1).replace(/\.0$/,'');
 const sentences=s=>s.split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/).map(x=>x.trim()).filter(Boolean);
@@ -253,9 +252,9 @@ function financial(L,section,model){
 // Financial items (pairs / text / scenario headings) or plain lines, laid out generically.
 function flow(L,items){for(const it of items){if(it.kind==='gap'){L.y-=6;continue;}if(it.kind==='pair'){L.y-=2;row(L,it.label==='How it was calculated'?'Method':it.label,it.text);}else if(it.kind==='scenario'){L.need(40);L.para(it.text,{size:10.5,font:'F2',color:C.forest});}else{L.para(it.text,{size:9.4,leading:13.4});L.y-=6;}}}
 function appendix(L,section,contents){
- sectionOpen(L,'Research evidence',{eyebrow:'Appendix',dek:section.note,contents,entry:'Appendix: Research evidence'});
- for(const e of section.appendix){L.need(70);L.para(e.title,{size:11.5,leading:15,font:'F2',color:C.forest});L.y-=4;
-  for(const p of e.pairs)row(L,p.label==='Retrieved'?'Retrieved':p.label,p.label==='Retrieved'?plainDate(p.text):p.text);
+ sectionOpen(L,section.heading,{eyebrow:'Appendix',dek:section.note,contents,entry:'Appendix: '+section.heading});
+ for(const e of section.appendix){L.need(150);L.para(e.title,{size:11.5,leading:15,font:'F2',color:C.forest});L.y-=4;
+  for(const p of e.pairs)row(L,p.label,p.text);
   for(const t of e.lines){L.need(14);L.para(t,{size:9.2,leading:13});}L.y-=14;}
 }
 // Text not in the Blueprint shape: decision-packet documents, legacy reports, the AI handoff, proposal and notes.
@@ -278,7 +277,7 @@ function textFlow(L,text,{headings=new Set(),contents=null}={}){
 }
 
 // ---- Fixed pages ----
-function cover(L,{title,subtitle,preparedFor,scope,date,sha,unsupported,corner='Private and confidential'}){
+function cover(L,{title,subtitle,preparedFor,date,sha,unsupported,corner='Private and confidential'}){
  L.newPage('cover');L.rect(0,0,W,H,C.forest);
  L.text(M,H-74,'We Keep You Spry',{font:'F2',size:13,color:C.oat,actual:false});
  L.caps(R-L.width(corner.toUpperCase(),7.5,1.2),H-72,corner,{color:C.lime,spacing:1.2});
@@ -286,7 +285,6 @@ function cover(L,{title,subtitle,preparedFor,scope,date,sha,unsupported,corner='
  if(subtitle){L.text(M,y+2,subtitle,{font:'F3',size:21,color:C.lime,actual:false});y-=34;}
  L.rect(M,y,48,2.5,C.lime);y-=40;
  L.caps(M,y,'Prepared for',{color:C.onDark});y-=19;for(const s of L.lines(preparedFor,CW,16).slice(0,2)){L.text(M,y,s,{size:16,color:C.oat});y-=20;}
- if(scope&&scope!==preparedFor){L.text(M,y+2,scope,{size:10,color:C.onDark});y-=16;}
  y-=18;L.caps(M,y,'Date',{color:C.onDark});y-=19;L.text(M,y,date,{size:16,color:C.oat});
  let b=128;
  if(unsupported){L.text(M,b+14,'PDF visual coverage is limited. Unsupported characters are marked by code point. For exact readable Unicode, use the JSON or Excel export.',{size:7.6,color:C.lime,actual:false});}
@@ -327,11 +325,12 @@ const DEFAULT_TITLE='SPRY AI Blueprint';
 export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new Set(),preparedFor='',sampleLabel=''}={}){
  const L=new Layout(),sha=data.report_sha256,contents=[];
  const customerText=data.report+(data.llm_handoff?'\n\n'+data.llm_handoff:'')+'\n'+(data.proposal||'')+'\n'+(data.owner_notes||'');
- const scope=SCOPES[data.financial_model?.scope_economics?.scope]||'';
- // A company name the standard PDF fonts cannot draw (CJK, emoji) would print as [U+...] codes on the cover: the scope is printed instead.
+ // A company name the standard PDF fonts cannot draw (CJK, emoji) would print as [U+...] codes on the cover, so the
+ // cover says "Your organization" instead. The internal scope label ("Department transformation") is never printed: it
+ // is our intake's category, not the buyer's words (her read of the sample, 5 Dec 2026).
  const named=typeof preparedFor==='string'?preparedFor.trim().slice(0,160):'',company=unsupportedPdfCodepoints(named).length?'':named;
  const blueprint=documentTitle===DEFAULT_TITLE?parseBlueprint(data.report):null;
- cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||scope||'Your organization',scope,date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,...(sampleLabel?{corner:sampleLabel}:{})});
+ cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||'Your organization',date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,...(sampleLabel?{corner:sampleLabel}:{})});
  if(blueprint){
   const {sections,workflowNames}=blueprint,at=h=>sections.find(s=>s.heading===h);let appendixSection=null;
   const summary=at('Executive summary'),wins=at('Three quick wins'),roadmap=at('30/60/90 roadmap');
@@ -359,9 +358,10 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
    const notes=[];for(const r of s.records){const out=record(L,r,s,workflowNames);for(const t of out.unknowns)notes.push({title:s.records.length>1?out.title:null,text:t});}
    confirmNote(L,notes);
   }
-  if(data.llm_handoff){L.newPage();textFlow(L,data.llm_handoff,{headings:new Set([data.llm_handoff.split('\n')[0]]),contents});}
+  if(data.llm_handoff){partBreak(L);textFlow(L,data.llm_handoff,{headings:new Set([data.llm_handoff.split('\n')[0]]),contents});}
   extras(L,data,contents);
-  if(appendixSection){L.newPage();appendix(L,appendixSection,contents);}
+  if(appendixSection)appendix(L,appendixSection,contents);
+  closing(L,contents);
  }else{
   L.newPage();const heads=new Set(sectionHeadings);
   if(data.llm_handoff)heads.add(data.llm_handoff.split('\n')[0]);
@@ -392,6 +392,32 @@ function firstStep(L,wins,contents,names){
  if(rest.length){L.need(80);L.caps(M,L.y-8,'Then',{color:C.forest});L.y-=20;
   for(const x of rest){const a=x.fields.find(f=>f.key==='action')?.value;if(!a)continue;L.need(20);L.rect(M+1,L.y-9,5,5,C.green);L.para(a,{x:M+16,width:CW-16,size:10.2,leading:14.4});L.y-=4;}
   const p=L.page,y=L.y;L.later.push(()=>{const e=contents.find(c=>c.title==='Three quick wins');if(!e)return;const save=L.page;L.page=p;L.text(M+16,y-6,`Each one in full: Three quick wins, page ${e.page}.`,{font:'F4',size:8.4,color:C.muted,actual:false});L.page=save;});L.y-=20;}
+}
+// The last page: what the buyer does next, never raw notes (her read of the sample, 5 Dec 2026). Terms as the site
+// states them: questions to hello@, the Blueprint fee credited toward the $10,000 installation for eligible customers
+// (faq.html), the optional 45-minute call in small print (her ruling 5 Dec 2026).
+const CONTACT='hello@wekeepyouspry.com';
+// A new part (the handoff, the closing page) starts on a fresh page, unless the page so far holds only a short tail of
+// the part before (a confirm note, a last paragraph): then it follows on that page, so no page carries a few lines
+// alone (her read of the sample, 5 Dec 2026: a page held only "What this does not do"; sources follow the same way).
+const TAIL=260;
+function partBreak(L){if(L.y<TOP-TAIL)L.newPage();}
+function closing(L,contents){
+ partBreak(L);sectionOpen(L,'What happens next',{eyebrow:'Next',dek:'Where to start, who to ask, and how our team can help you put it in place.',contents});
+ const steps=[
+  ['Start with your first step','The first of your three quick wins is set out step by step near the front of this Blueprint, with how you will know it worked.'],
+  ['Ask us anything in this Blueprint','Email '+CONTACT+'. Our team will answer your questions about any section, figure or source.'],
+  ['Have our team install it','If you want us to build it with you, the $1,500 you paid for this Blueprint counts toward the $10,000 30-day installation for eligible customers, under the installation agreement. Write to '+CONTACT+' to start.'],
+ ];
+ let ref=null;
+ steps.forEach(([title,text],i)=>{L.need(60);const top=L.y;L.circle(M+11,top-11,11,C.forest);const k=String(i+1);L.text(M+11-L.width(k,10)/2,top-14.6,k,{font:'F2',size:10,color:C.oat,actual:false});
+  L.para(title,{x:M+34,width:CW-34,size:13,leading:17,font:'F2',color:C.forest});L.y-=2;L.para(text,{x:M+34,width:CW-34,size:10.6,leading:15.4});
+  if(i===0){ref={page:L.page,y:L.y};L.y-=14;}L.y=Math.min(L.y,top-26)-16;});
+ // The page number is known only once the contents pages are placed.
+ L.later.push(()=>{const e=contents.find(c=>c.title==='Your first step this week');if(!e)return;const save=L.page;L.page=ref.page;L.text(M+34,ref.y-9,`Your first step this week: page ${e.page}.`,{font:'F4',size:8.4,color:C.muted,actual:false});L.page=save;});
+ L.y-=6;L.rule(M,L.y,R,C.line,0.5);L.y-=14;
+ L.para('Optional: a 45-minute call with our team about this Blueprint, at no extra charge and subject to availability. Ask for it at '+CONTACT+'. Never required.',{size:8.2,leading:11.4,font:'F4',color:C.muted});
+ if(L.y>BOTTOM+70){L.text(M,BOTTOM+30,'We Keep You Spry',{font:'F2',size:12,color:C.forest,actual:false});L.text(M,BOTTOM+14,'We build it. We teach you. You own it.  ·  wekeepyouspry.com',{size:8.6,color:C.muted,actual:false});}
 }
 function extras(L,data,contents){
  if(data.proposal){L.need(220);sectionOpen(L,'Approved implementation proposal',{contents});textFlow(L,data.proposal);}

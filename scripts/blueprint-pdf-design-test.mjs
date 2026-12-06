@@ -16,8 +16,14 @@ import {pdfPages,actualText as actual} from './pdf-read.mjs';
 const ready={...answersFixture,automation_scope:'department',finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
 const doc=structureFixture(ready);
 for(const r of doc.sections['Implementation options'])r.approach='BUY: No product evaluated; CONFIGURE: Filter view in existing Sheets; BUILD: A scheduled script; HYBRID: Configure now, script after the 90-day gate. RECOMMENDED: CONFIGURE';
-const evidence=[{id:'E1',product:'Example Sheets add-on',source_url:'https://example.com/pricing',checked_at:'2026-12-01T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['$12 per user per month'],capability_lines:['Creates Gmail drafts']}];
-const report=attachFinancialModel(renderStructure(doc),ready,{draft:true})+researchAppendix(evidence);
+// Sources as the research step numbers them (E1, E2, E3 in fetch order); the text cites E2 first (Cost assumptions comes
+// before Technology alternatives), E1 later, and never E3, which the appendix therefore leaves out.
+doc.sections['Cost assumptions'][0].setup_cost='E2: $40 one-time setup';
+doc.sections['Technology alternatives'][0].verification='E1: Creates Gmail drafts';
+const evidence=[{id:'E1',product:'Example Sheets add-on',source_url:'https://example.com/pricing',checked_at:'2026-12-01T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:['Creates Gmail drafts']},
+ {id:'E2',product:'Example Forms tool',source_url:'https://forms.example.com/pricing',checked_at:'2026-12-02T00:00:00Z',evidence_hash:'b'.repeat(64),price_lines:['$40 one-time setup'],capability_lines:['Builds intake forms']},
+ {id:'E3',product:'Uncited Vendor',source_url:'https://uncited.example.com/',checked_at:'2026-12-02T00:00:00Z',evidence_hash:'c'.repeat(64),price_lines:['$9 per month'],capability_lines:[]}];
+const report=attachFinancialModel(renderStructure(doc),ready,{draft:true})+researchAppendix(evidence,doc.sections);
 const sha=await hash(report),model=calculateFinancialModel(ready);
 const data={report,report_sha256:sha,published_at:'2026-12-06T02:30:00Z',proposal:'',financial_model:model};
 const bytes=pdfExport(data,{preparedFor:'Fixture Holdings LLC'}),pages=pdfPages(bytes),all=pages.map(p=>p.join('\n'));
@@ -36,7 +42,7 @@ const listed=pages[1];
 const expectEntry=(title)=>{const i=listed.indexOf(title);assert.ok(i>=0,'contents lists '+title);const n=Number(listed[i+1]);assert.ok(Number.isInteger(n)&&n>2,'page number for '+title);return n;};
 for(const s of schema){const n=expectEntry(s.heading);assert.ok(pages[n-1].includes(s.heading),`${s.heading} opens on page ${n}`);}
 const firstStep=expectEntry('Your first step this week');
-const handoff=expectEntry('Appendix: Research evidence');assert.ok(pages[handoff-1].includes('Research evidence'));
+const sourcesAt=expectEntry('Appendix: Sources we checked');assert.ok(pages[sourcesAt-1].includes('Sources we checked'));
 
 // Executive summary: one page, with three headline figures each labelled as an estimate.
 const exec=expectEntry('Executive summary');
@@ -77,10 +83,12 @@ const fin=expectEntry('Financial scenarios');assert.ok([pages[fin-1],pages[fin]]
 // A failed or missing model: no figures and no chart are invented; the document still renders.
 const noModel=pdfPages(pdfExport({...data,financial_model:null}));
 assert.ok(!noModel.flat().includes('ESTIMATE · BASE CASE')&&!noModel.flat().includes('Year one, in cash'),'no model, no figures');
-// Without a company the cover names the scope, never a blank.
-assert.ok(pdfPages(pdfExport(data))[0].includes('Department transformation'),'scope fallback on the cover');
-// A company name the standard fonts cannot draw never prints as [U+...] codes on the cover: the scope goes there.
-{const c=pdfPages(pdfExport(data,{preparedFor:'株式会社テスト 😀'}))[0];assert.ok(!c.some(t=>/\[U\+/.test(t))&&c.includes('Department transformation'),'unsupported company name: scope on the cover');}
+// The cover never prints our internal scope label (her read of the sample, 5 Dec 2026); without a company it says
+// "Your organization", never a blank.
+assert.ok(!all[0].includes('Department transformation'),'no scope label under the company');
+{const c=pdfPages(pdfExport(data))[0];assert.ok(c.includes('Your organization')&&!c.includes('Department transformation'),'no company: "Your organization", no scope label');}
+// A company name the standard fonts cannot draw never prints as [U+...] codes on the cover.
+{const c=pdfPages(pdfExport(data,{preparedFor:'株式会社テスト 😀'}))[0];assert.ok(!c.some(t=>/\[U\+/.test(t))&&c.includes('Your organization'),'unsupported company name: "Your organization" on the cover');}
 // Cut-off text never appears in the 30/60/90 graphic (whole sentences only; the full text follows in the records).
 assert.ok(!all.join('\n').includes('…'),'no cut-off text with an ellipsis');
 // A value that runs onto the next page: the next row follows it there (review of 94c7c0f: a stale page offset
@@ -107,11 +115,40 @@ assert.ok(!legacy.flat().includes('CONTENTS')&&legacy.length===2,'no empty conte
   let r=await run('pdf');assert.equal(r.status,200);let cover=pdfPages(await r.arrayBuffer())[0];
   assert.ok(cover.includes('Route Fixture Co'),'route puts the buyer company on the cover');assert.equal(contactQuery.get('client_id'),'eq.'+client,'contact read is the signed-in workspace only');
   contacts='down';r=await run('pdf');assert.equal(r.status,200,'a failed contact read never blocks the download');cover=pdfPages(await r.arrayBuffer())[0];
-  assert.ok(!cover.includes('Route Fixture Co')&&cover.includes('Department transformation'),'failed read: scope on the cover');
+  assert.ok(!cover.includes('Route Fixture Co')&&cover.includes('Your organization'),'failed read: "Your organization" on the cover');
   contactQuery=null;r=await run('json');assert.equal(r.status,200);assert.equal(contactQuery,null,'no contact read for formats without a cover');
   // Decision-packet PDFs must stay byte-identical to their re-derivation from the JSON export (e2e p1-decision-artifacts), so no company there.
   contactQuery=null;await run('decision-zip');assert.equal(contactQuery,null,'decision packet never reads the company');
  }finally{globalThis.fetch=original;}}
+
+// ---- The end of the document (her read of the sample, 5 Dec 2026: "what is this last page e3 its confusing") ----
+// Run through the real export route, which adds the implementation handoff, exactly as a buyer downloads it.
+const routeBytes=Buffer.from(await (await exportResponse({report,published_at:data.published_at,proposal:''},ready,'pdf',{preparedFor:'Fixture Holdings LLC'})).arrayBuffer());
+const routePages=pdfPages(routeBytes);assert.ok(routePages.length>pages.length,'the route PDF carries the handoff');
+for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]]){
+ const text=pg.map(p=>p.join('\n')).join('\n')+'\n'+actual(b);
+ // No evidence ID and no internal wording anywhere a buyer reads.
+ assert.ok(!/\bE\d+\b/.test(text),name+': an evidence ID (E1, E2...) is printed: '+(text.match(/.{0,40}\bE\d+\b.{0,40}/)||[''])[0]);
+ for(const w of [/cached public vendor/i,/capability fragments/i,/scope\/eligibility/i,/research evidence/i,/pricing fragments/i,/Uncited Vendor/])assert.ok(!w.test(text),name+': internal wording printed: '+w);
+ // Sources numbered 1..N in the order the text first cites them, and the body uses the same numbers.
+ const s=pg.findIndex(p=>p.includes('Sources we checked')&&p.includes('APPENDIX'));assert.ok(s>0,name+': sources page');const src=pg.slice(s).flat();
+ const one=src.indexOf('1. Example Forms tool'),two=src.indexOf('2. Example Sheets add-on');assert.ok(one>=0&&two>one,name+': sources numbered from 1 in first-citation order');
+ assert.ok(src.includes('https://forms.example.com/pricing')&&src.includes('December 1, 2026'),name+': source 1 link and date checked (Central time)');
+ assert.ok(src.includes('$40 one-time setup')&&src.includes('Not listed on this page'),name+': the price each page showed, or that it listed none');
+ assert.ok(/The setup cost “\$40 one-time setup” \(Cost assumptions\)\./.test(src.join(' ')),name+': what source 1 was used for');
+ assert.ok(/Confirming that Example Sheets add-on offers “Creates Gmail drafts”/.test(src.join(' ')),name+': what source 2 was used for');
+ const body=actual(b);
+ assert.ok(body.includes('$40 one-time setup (Example Forms tool public pricing page, source 1)'),name+': body cites source 1 by number');
+ assert.ok(body.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),name+': body cites source 2 by number');
+ // The last page says what happens next: questions to hello@, the credit toward the installation, the optional call.
+ const last=pg.at(-1).join(' ');
+ for(const w of ['What happens next','hello@wekeepyouspry.com','$1,500','$10,000 30-day installation for eligible customers','45-minute call'])assert.ok(last.includes(w),name+': closing page says '+w);
+ const step=Number(pg[1][pg[1].indexOf('Your first step this week')+1]);assert.ok(step>2&&pg[step-1].includes('Your first step this week')&&last.includes(`Your first step this week: page ${step}.`),name+': closing page points at the first step');
+ // No page carries only a few lines (the cover aside): a page held only "What this does not do", then an orphaned note.
+ pg.forEach((p,i)=>{if(i===0)return;const content=p.slice(0,p.findLastIndex(t=>t.startsWith('SPRY AI BLUEPRINT')));assert.ok(content.length>=6,`${name}: page ${i+1} of ${pg.length} holds only ${content.length} lines: ${content.join(' | ').slice(0,120)}`);});
+}
+// Wording: customer copy never says how a Blueprint is made.
+assert.ok(!/AI calls|generated by AI|AI writes|AI QA/i.test(routePages.flat().join(' ')),'no wording about how the Blueprint is made');
 
 // Speed: the p0-quality child has a time limit; a full Blueprint must lay out quickly.
 {const t=performance.now();for(let i=0;i<5;i++)pdfExport(data);assert.ok((performance.now()-t)/5<400,'PDF layout under 400 ms');}

@@ -79,14 +79,14 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
 }
 { // What the customer reads in the PDF: no money-block delimiters or hashes; citations say where they were seen.
   const {readableCitation}=await import('../server/assessment-exports.mjs');
-  if(readableCitation('verification: E3: Standard sync integrations')!=='verification: seen on the public vendor page listed as E3 under Research evidence: "Standard sync integrations"')throw new Error('citation wording');
+  if(readableCitation('verification: E3: Standard sync integrations')!=='verification: seen on a vendor’s public page: “Standard sync integrations”')throw new Error('citation wording: no evidence ID');
   if(readableCitation('verification: IT confirms access')!=='verification: IT confirms access')throw new Error('plain verification must stay unchanged');
   // Behaviour, not source shape (the PDF was redesigned 5 Dec 2026): audit lines never print, citations are reworded.
   const {pdfExport}=await import('../server/assessment-exports.mjs');
   const pdf=Buffer.from(pdfExport({report_sha256:'a'.repeat(64),published_at:'2026-12-05T00:00:00Z',proposal:'',report:'Cost assumptions\n--- SPRY FINANCIAL MODEL v1 ---\nSHA-256: '+'b'.repeat(64)+'\nverification: E3: Standard sync integrations\n--- END SPRY FINANCIAL MODEL ---'})).toString('latin1');
   const shown=[...pdf.matchAll(/ActualText <FEFF([0-9A-F]*)>/g)].map(m=>m[1].match(/.{4}/g)?.map(h=>String.fromCharCode(parseInt(h,16))).join('')||'').join(' ').replace(/\s+/g,' ');
   if(/SPRY FINANCIAL MODEL|bbbbbbbb/.test(shown)||/SPRY FINANCIAL MODEL|bbbbbbbb/.test(pdf))throw new Error('the PDF must hide audit lines');
-  if(!shown.includes('seen on the public vendor page listed as E3 under Research evidence: "Standard sync integrations"'))throw new Error('the PDF must reword citations');
+  if(!shown.includes('seen on a vendor’s public page: “Standard sync integrations”')||/\bE3\b/.test(shown))throw new Error('the PDF must reword citations without the evidence ID');
   const re=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
   for(const l of ['--- SPRY FINANCIAL MODEL v1 ---','--- END SPRY FINANCIAL MODEL ---','SHA-256: abc'])if(!re.test(l))throw new Error('hidden: '+l);
 }

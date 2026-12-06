@@ -25,7 +25,7 @@ export function renderLLMHandoff(approved){
  const roadmap=(s['30/60/90 roadmap']||[]).map(r=>`${line(r.window)} DAYS — ${line(r.action)} | Owner: ${line(r.owner)} | Exit gate: ${line(r.exit_gate)}`).join('\n');
  return [HANDOFF_TITLE,
   `Publication SHA-256: ${approved.report_sha256}`,
-  'Private companion section to the 19-section approved Blueprint. This handoff is generated without new research, new AI calls or account access.',
+  'A private companion to your approved Blueprint. Everything below comes from the Blueprint itself: nothing new is added, and it needs no access to your accounts.',
   'COMPATIBLE ASSISTANTS',
   'Claude / Gemini / ChatGPT: attach or paste only the parts of YOUR approved Blueprint you are authorized to share, then use the copyable instruction below.',
   'Codex or another coding agent: use the same instruction in a separately authorized, isolated repository/workspace; do not grant production or deployment credentials by default.',
