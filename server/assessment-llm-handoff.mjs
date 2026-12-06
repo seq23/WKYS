@@ -20,7 +20,7 @@ export function renderLLMHandoff(approved){
    item('Permission',controls.permission),item('Acceptance test',accept.test),item('Expected',accept.expected),
    item('Failure action',accept.failure_action),item('Rollback',accept.rollback),item('Owner',spec.owner),
    item('Transfer and revocation',`${line(handover.transfer)}; ${line(handover.revocation)}`),
-   'Approval checkpoint: stop after a test-only draft. The owner must inspect outputs, authorize any live integration, deployment or third-party effect.'].join('\n');
+   'Approval checkpoint: Stop after a test-only draft. The owner must inspect outputs, authorize any live integration, deployment or third-party effect.'].join('\n');
  }).join('\n\n');
  const roadmap=(s['30/60/90 roadmap']||[]).map(r=>`${line(r.window)} DAYS — ${line(r.action)} | Owner: ${line(r.owner)} | Exit gate: ${line(r.exit_gate)}`).join('\n');
  return [HANDOFF_TITLE,
@@ -44,7 +44,7 @@ export function renderLLMHandoff(approved){
   'APPROVED WORKFLOW CONTEXT',planned,
   'APPROVED IMPLEMENTATION ROADMAP',roadmap||'Review roadmap in the approved Blueprint.',
   'SECURITY AND VALIDATION RULES',
-  'Never paste API keys, passwords, customer records, health records, account numbers or sensitive third-party data into an unapproved AI service. Share only approved, minimal, redacted context. Separate personal and business information and do not mix venture tenants. For Codex, review diffs and run tests locally before any commit or deploy. Report gaps honestly and preserve rollback access.',
+  'Never paste API keys, passwords, customer records, health records, account numbers or sensitive third-party data into an unapproved AI service. Share only approved, minimal, redacted context. Keep personal and business information apart, and keep each business’s information separate. If your AI assistant writes code, review every change and test it before it goes live. Report gaps honestly and preserve rollback access.',
   'WHAT THIS DOES NOT DO',
   'This is a self-service instruction packet, not an installed system, an executed agent, a guaranteed outcome, an independent compliance review or authorization for third-party purchases. Vendor documentation, security requirements and real costs still require verification.'
  ].join('\n\n')+'\n';
