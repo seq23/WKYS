@@ -97,6 +97,14 @@
       "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
     },
     {
+      "path": "/assets/intake-steps.js",
+      "why": "Pure 5-step intake grouping and progress calculation for the paid Blueprint intake in /client; preserves 100% of existing intake questions and validation."
+    },
+    {
+      "path": "/assets/intake-coach.js",
+      "why": "Collapsible private Alex — Intake Coach panel inside the paid Blueprint intake in /client, backed by authenticated private commercial AI."
+    },
+    {
       "path": "/assets/sample-pdf.css",
       "why": "Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): its stylesheet, loaded only on /sample-blueprint-manufacturing."
     },
