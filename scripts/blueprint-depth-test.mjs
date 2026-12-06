@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import {parseStructure,renderStructure,DEPTH,SUGGESTED,UNPLANNED,UNPLANNED_LEAD,ROADMAP} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,publicationDetails} from '../server/assessment-qa.mjs';
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
+import {modelRequest} from '../server/ai-providers.mjs';
+import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX} from '../server/blueprint-limits.mjs';
+import {readFileSync} from 'node:fs';
 import {writeBlueprint,checkPart,partPlan,mergeParts,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow} from '../server/blueprint-writer.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture} from './assessment-structure-fixture.mjs';
 
@@ -105,4 +108,19 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  const dup=clone(doc);dup.sections[UNPLANNED][0].fact_quote=doc.sections['Workflow inventory'][0].fact_quote;refused(dup,answers,/repeats a planned workflow/);}
 // Exactly 15 listed: 15 full plans, no unplanned list.
 {const answers=listedAnswersFixture(15),ok=parse(structureFixtureV3(answers,{n:15}),answers);assert.equal(ok.sections['Workflow inventory'].length,15);assert.equal(ok.sections[ROADMAP].length,45);assert.equal(UNPLANNED in ok.sections,false);}
+// D9 size limits hold the largest Blueprint: 15 full plans plus a long unplanned list fit the report limit, and a
+// message carrying that report and its structured snapshot is accepted by every provider request.
+{const answers=listedAnswersFixture(40),doc=structureFixtureV3(answers,{n:WORKFLOW_MAX,listed:40}),text=attachFinancialModel(renderStructure(doc),answers,{draft:true});
+ assert.ok(text.length<REPORT_MAX,'largest fixture report '+text.length+' fits REPORT_MAX');
+ // Real drafts run longer than the floors: about 37,000 characters for one workflow and 18,000 per further one (TEST
+ // Blueprints of 5 Dec 2026), plus up to 80 unplanned lines of about 400.
+ assert.ok(REPORT_MAX>=37000+(WORKFLOW_MAX-1)*18000+80*400,'REPORT_MAX holds a real 15-workflow Blueprint');
+ // The database enforces the same numbers (supabase/blueprint-richer-limits.sql).
+ const sql=readFileSync(new URL('../supabase/blueprint-richer-limits.sql',import.meta.url),'utf8');
+ assert.equal((sql.match(new RegExp('not between 100 and '+REPORT_MAX+'\\$s\\$','g'))||[]).length,3,'three report guards carry REPORT_MAX');
+ assert.equal((sql.match(new RegExp('octet_length\\(p_export::text\\)>'+EXPORT_MAX+'\\$s\\$','g'))||[]).length,3,'three export guards carry EXPORT_MAX');
+ assert.match(sql,new RegExp("replace\\(c\\.d,'45000','"+REPORT_MAX+"'\\),'200000','"+EXPORT_MAX+"'\\)"));
+ const big=text+JSON.stringify(doc.sections);assert.ok(big.length<=MESSAGE_MAX);
+ for(const provider of ['anthropic','gemini','openai'])modelRequest({provider,model:'fixture-model',key:'fixture-key'},[{role:'system',content:'Check.'},{role:'user',content:big}]);
+ assert.throws(()=>modelRequest({provider:'anthropic',model:'fixture-model',key:'fixture-key'},[{role:'user',content:'x'.repeat(MESSAGE_MAX+1)}]),/Invalid AI message content/);}
 console.log('blueprint-depth-test: ok');

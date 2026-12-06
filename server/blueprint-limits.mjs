@@ -9,3 +9,5 @@ export const REPORT_MAX=340000;
 // The stored structured snapshot (sections, financial model, evidence) of the largest report: JSON keys and escaping
 // take about 2.8 times the printed text.
 export const EXPORT_MAX=1000000;
+// One AI message: the review and repair messages carry the whole report and its structured snapshot.
+export const MESSAGE_MAX=EXPORT_MAX;
