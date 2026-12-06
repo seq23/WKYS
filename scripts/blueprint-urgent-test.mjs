@@ -109,7 +109,7 @@ try{
   assert.doesNotMatch(fn('spry_claim_blueprint_urgent'),/spry_wl_notify_settings/,'the alarm never depends on the founder notification settings');
   assert.match(fn('spry_enqueue_blueprint_stalls'),/j\.state='queued' and j\.available_at<clock_timestamp\(\)-interval '20 minutes'/);
   assert.match(fn('spry_claim_job'),/lease_until=clock_timestamp\(\)\+interval '14 minutes'/);
-  assert.match(fn('spry_reserve_assessment_provider'),/p_output not between 1 and 32000 or \(p_output>6000 and not \(p_provider='anthropic' and role_name='blueprint_generation'\) and not \(p_provider='gemini' and role_name='independent_review' and p_output<=16000\)\)/);
+  assert.match(fn('spry_reserve_assessment_provider'),/p_output not between 1 and 64000 or \(p_output>6000 and not \(p_provider='anthropic' and role_name='blueprint_generation'\) and not \(p_provider='gemini' and role_name='independent_review' and p_output<=16000\)\)/);
   // At most 2 retries: the third try is the last (assessment-job-recovery.sql, unchanged here).
   const recovery=readFileSync(new URL('../supabase/assessment-job-recovery.sql',import.meta.url),'utf8');
   assert.match(recovery,/if j\.attempts<3 and j\.ai_calls<12 then v:='queued';else v:='failed';code:='RETRY_LIMIT_'\|\|code;end if;/);

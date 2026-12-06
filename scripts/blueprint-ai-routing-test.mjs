@@ -127,18 +127,18 @@ try{
   const h=harness([['anthropic',sse(cut)]]);await assert.rejects(h.run());
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[null,null],'the receipt reports nothing, so the full reservation stays');}
 
- // R6 request shape: thinking is adaptive and bounded by the same output the database reserves: 32000 for Claude
+ // R6 request shape: thinking is adaptive and bounded by the same output the database reserves: 64000 for Claude
  // writing the Blueprint (thinking + the whole Blueprint), 16000 for the Gemini check, 6000 for every other call.
  {const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];const body=route=>JSON.parse(modelRequest(route,msgs).options.body);
   const b=body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'blueprint_generation'});
-  // Generous (her ruling 5 Dec 2026): high effort, 32000 tokens, streamed.
-  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'high');assert.equal(b.stream,true);assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,32000);assert.equal(REVIEW_MAX_OUTPUT,16000);assert.equal(MODEL_MAX_OUTPUT,6000);
+  // Generous (her ruling 5 Dec 2026): high effort, 64000 tokens, streamed.
+  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'high');assert.equal(b.stream,true);assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,64000);assert.equal(REVIEW_MAX_OUTPUT,16000);assert.equal(MODEL_MAX_OUTPUT,6000);
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'independent_review'}).max_tokens,6000,'Claude outside the writer role keeps 6000');
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY}).max_tokens,6000,'no role means the 6000 cap, never the writer cap');
   const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);
   assert.equal(JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'independent_review'},[{role:'user',content:'u'}]).options.body).generationConfig.maxOutputTokens,16000,'the Gemini check gets 16000 (its thinking bills as output)');assert.equal(g.generationConfig.responseMimeType,'application/json','Gemini must be asked for JSON (every assessment call expects JSON)');
   const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
-  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',32000],['gemini',16000]],'each call reserves exactly its own cap');
+  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',64000],['gemini',16000]],'each call reserves exactly its own cap');
   assert.equal(h.receipts[0].p_input,1000,'streamed usage: input plus cache writes');assert.equal(h.receipts[0].p_output,1400,'streamed usage: final output count');
   assert.deepEqual(h.sent.map(x=>x.vendor==='anthropic'?x.body.max_tokens:x.body.generationConfig.maxOutputTokens),h.reservations.map(x=>x.output),'max tokens sent equal the reservation');
   // Gemini thought parts are never read as the answer.
@@ -163,4 +163,6 @@ try{
   assert.equal(modelTimeout({provider:'gemini',role:'independent_review'},{lease_until:'2026-12-05T12:14:00Z'},now),300000);
   assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T11:59:00Z'},now),1000);}
 }finally{globalThis.fetch=original;}
+// The writer's DB rates are Opus 5.5's list price ($4 in / $20 out per million), so reservations and spend logs are true.
+{const src=(await import('node:fs')).readFileSync(new URL('./activation/shared-wkys.mjs',import.meta.url),'utf8');assert.match(src,/model:'claude-opus-5-5',input_rate:4,output_rate:20,/,'writer rates are $4/$20');}
 console.log('Blueprint AI routing: Claude writes and Gemini checks on the durable path; a flag gets exactly one revision; the checker fails closed on invalid, truncated, contradictory or missing replies; refusal/truncation fail closed; 529 is a retry with no vendor switch; generous writer: high effort, streamed, thinking bounded by its reservation (32000 Claude writer, 16000 Gemini check, 6000 otherwise; lease-bound timeouts); Gemini thinking billed; free-tier Gemini refused.');

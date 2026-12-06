@@ -15,7 +15,7 @@ const args=process.argv.slice(2),apply=args.includes('--apply'),check=args.inclu
 // Blueprints (WKYS brain, 4 Dec 2026): Claude Opus 5.5 writes, Gemini Pro (paid) checks. gpt-4.1-mini is retired.
 // Rates are conservative micro-USD-per-token ceilings: they reserve budget before a call, so too high only spends less.
 const URGENT_ALERT_VAULT='BOSS_NOTIFY_TO';
-const WRITER={provider:'anthropic',model:'claude-opus-5-5',input_rate:15,output_rate:75,vault:'ANTHROPIC_WKYS_API_KEY'},CHECKER={provider:'gemini',model:'gemini-3.1-pro-preview',input_rate:4,output_rate:18,vault:'GEMINI_WKYS_API_KEY'};
+const WRITER={provider:'anthropic',model:'claude-opus-5-5',input_rate:4,output_rate:20,vault:'ANTHROPIC_WKYS_API_KEY'},CHECKER={provider:'gemini',model:'gemini-3.1-pro-preview',input_rate:4,output_rate:18,vault:'GEMINI_WKYS_API_KEY'};
 if(apply&&!args.some(x=>ACTION_FLAGS.includes(x)||x.startsWith('--sandbox-receipt='))){console.error('APPLY_REQUIRES_ACTION_FLAGS');process.exit(2);}
 if(apply===check){console.error('Use --check or --apply. Apply flags: --migrate --configure --sandbox-checkout --sandbox-receipt=cs_test_... --scheduler --enforce-mfa.');process.exit(2);}
 const gates=classify(args);

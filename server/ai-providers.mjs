@@ -10,12 +10,15 @@ export const MODEL_ROLES=Object.freeze({
  research_analysis:'Optional evidence-grounded research analysis (not web retrieval or verified source evidence)'
 });
 const roles=Object.keys(MODEL_ROLES);
-// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider), 32000 for Claude
+// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider), 64000 for Claude
 // writing a Blueprint and 16000 for the independent check (blueprint-generous-urgent.sql; her ruling 5 Dec 2026:
 // writing is generous). Thinking shares max_tokens, and every request is capped to exactly its reservation, so a
 // call can never cost more than it reserved.
 export const MODEL_MAX_OUTPUT=6000;
-export const CLAUDE_WRITER_MAX_OUTPUT=32000;
+// Paid TEST p3 on b7eb069 (5 Dec 2026): at high effort the writer spent its whole 32,000-token cap (thinking shares it)
+// and stopped at max_tokens with 30,270 characters of JSON, so a paid Blueprint was lost. Opus 5.5 streams up to 128K;
+// 64,000 leaves the thinking room and still costs at most $1.28 of output per call at $20 per million.
+export const CLAUDE_WRITER_MAX_OUTPUT=64000;
 export const REVIEW_MAX_OUTPUT=16000;
 export const CLAUDE_WRITER_EFFORT='high';
 export const maxOutputFor=route=>route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_MAX_OUTPUT:route?.provider==='gemini'&&route?.role==='independent_review'?REVIEW_MAX_OUTPUT:MODEL_MAX_OUTPUT;

@@ -1,5 +1,5 @@
 -- Rollback-only PostgreSQL regression for the per-call output caps (claude-writer-output-reservation.sql, raised by
--- blueprint-generous-urgent.sql). No provider calls or real payments. Claude writing a Blueprint may reserve 32,000
+-- blueprint-generous-urgent.sql). No provider calls or real payments. Claude writing a Blueprint may reserve 64,000
 -- output tokens and not one more; the Gemini check 16,000; Claude as checker and every other role still 6,000; money is
 -- reserved for the full cap.
 begin;
@@ -23,15 +23,15 @@ declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used b
  select * into j from public.spry_claim_job();if j.id is distinct from k then raise exception 'claim failed';end if;
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'start failed';end if;
  -- Over the cap: refused, nothing reserved.
- if public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',1000,32001,k,j.lease_id,null,null,null) is not null then raise exception 'Claude writer reserved past 32000 output tokens';end if;
+ if public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',1000,64001,k,j.lease_id,null,null,null) is not null then raise exception 'Claude writer reserved past 32000 output tokens';end if;
  if public.spry_reserve_assessment_provider('gemini','draft_review','synthetic-checker',1000,16001,k,j.lease_id,null,null,null) is not null then raise exception 'Gemini checker reserved past 16000 output tokens';end if;
  if exists(select 1 from public.spry_ai_reservations where assessment_job_id=k) then raise exception 'refused call left a reservation';end if;
  -- At the cap: accepted, and the money reserved covers every output token.
- rid:=public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',1000,32000,k,j.lease_id,null,null,null);
- if rid is null then raise exception 'Claude writer refused at 32000';end if;
- if (select reserved_microusd from public.spry_ai_reservations where id=rid)<>1000*5+32000*20 then raise exception 'writer reservation does not cover its output cap';end if;
+ rid:=public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',1000,64000,k,j.lease_id,null,null,null);
+ if rid is null then raise exception 'Claude writer refused at 64000';end if;
+ if (select reserved_microusd from public.spry_ai_reservations where id=rid)<>1000*5+64000*20 then raise exception 'writer reservation does not cover its output cap';end if;
  if public.spry_reserve_assessment_provider('gemini','draft_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null) is null then raise exception 'Gemini checker refused at 16000';end if;
- -- Claude in the checker role keeps 6000 (32000 is the Claude writer's only, 16000 the Gemini checker's only).
+ -- Claude in the checker role keeps 6000 (64000 is the Claude writer's only, 16000 the Gemini checker's only).
  update public.spry_ai_model_roles set provider='anthropic',model='synthetic-claude-checker' where role='independent_review';
  update public.spry_ai_model_roles set provider='gemini',model='synthetic-gemini-writer' where role='blueprint_generation';
  if public.spry_reserve_assessment_provider('anthropic','repair_review','synthetic-claude-checker',1000,6001,k,j.lease_id,null,null,null) is not null then raise exception 'Claude checker reserved past 6000';end if;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {parseStructure,renderStructure,schema,APPROACH_MAX,longField} from '../server/assessment-structure.mjs';
+import {parseStructure,renderStructure,schema,APPROACH_MAX,STEPS_MAX,longField,structurePrompt} from '../server/assessment-structure.mjs';
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 const doc=structureFixture();const parse=d=>parseStructure(JSON.stringify(d),answersFixture);
@@ -22,6 +22,15 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   const over=ok[0].replace('feasible.','feasible '+'x'.repeat(CAP-ok[0].length-'. RECOMMENDED: CONFIGURE'.length+1)+'.');
   assert.throws(()=>parse(withApproach(over)),/Invalid text: Implementation options \/ approach/,'1201 characters must be refused');
   const d=withApproach(ok[0]);d.sections['Implementation options'][0].tradeoff='t'.repeat(2001);assert.throws(()=>parse(d),/Invalid text: Implementation options \/ tradeoff/,'the tradeoff has its own 2000 limit (5 Dec 2026)');const e=withApproach(ok[0]);e.sections['Implementation options'][0].scope='s'.repeat(601);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ scope/,'other fields keep 600');}
+ // Paid TEST p2 on b7eb069 (5 Dec 2026): the repair's 1,232-character setup steps were refused and the Blueprint lost.
+ {assert.equal(STEPS_MAX,1600);const d=withApproach(ok[0]),b=d.sections['Build specifications'][0];
+  b.steps='s'.repeat(1232);assert.equal(parse(d).version,2,'the 1,232-character repair steps must be accepted');
+  b.steps='s'.repeat(1600);assert.equal(parse(d).version,2,'1600 accepted');
+  b.steps='s'.repeat(1601);assert.throws(()=>parse(d),/Invalid text: Build specifications \/ steps/,'1601 refused');
+  const e=withApproach(ok[0]);e.sections['Implementation options'][0].approach=ok[0]+' '+'x'.repeat(1300);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ approach/,'the approach keeps 1200');}
+ // Paid TEST p1/p2 on b7eb069: the writer is told freed time is measured in the pilot (never 'no savings are calculated')
+ // and that names it proposes for the build are labelled proposed.
+ {const p=structurePrompt();assert.match(p,/the hours or cash a pilot actually frees are measured in the pilot/);assert.match(p,/never write that no savings are calculated/);assert.match(p,/labelled as proposed and confirmed by the named owner/);}
  const bad=[ok[0].replace('HYBRID:','ALTERNATIVE:'),ok[0].replace('BUILD:','Build:'),
   'CONFIGURE: a filter view in the existing sheet is feasible. BUY: no verified product exists, so fit is unknown. BUILD: a script is possible but adds upkeep. HYBRID: configured export plus a manual fallback.',
   ok[0].replace(/BUILD: [^.]*\./,'BUILD: maybe.'),ok[0]+' BUY: a second buy option repeated here.',
