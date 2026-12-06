@@ -510,7 +510,7 @@ function rankedTable(L,s,names,eyebrow,contents){
  const cols=[{label:'Rank',w:40},{label:'Workflow',w:0},...[['outcome','Outcome'],['hours week','Hours a week'],['effort','Effort']].filter(([k])=>has(k)).map(([k,label])=>({k,label,w:k==='hours week'?74:0}))];
  const free=CW-cols.reduce((n,c)=>n+c.w,0),flex=cols.filter(c=>!c.w),w=widths(free,flex.map(c=>s.records.map(r=>c.k?get(r,c.k):names[get(r,'workflow id')]||'')),90);flex.forEach((c,i)=>{c.w=w[i];});
  table(L,cols,s.records.map((r,i)=>{const m=RANK.exec(get(r,'priority'));return [[{text:m?m[1]:String(i+1),font:'F2',color:C.forest}],leadCell(r,'workflow id',names),...cols.slice(2).map(c=>[{text:get(r,c.k)}])];}));
- L.para('Why each one ranks where it does, and how you will know it worked, is in its block under '+MERGED_TITLE+'.',{size:8.6,leading:12,font:'F4',color:C.muted});L.y-=8;
+ L.para((s.records.length>1?'Why each one ranks where it does, and how you will know it worked, is in its block under ':'How you will know it worked is under ')+MERGED_TITLE+'.',{size:8.6,leading:12,font:'F4',color:C.muted});L.y-=8;
 }
 // Reference sections printed as one compact table each (the first column names the row).
 const TABLES=Object.freeze({'Current technology':{lead:'tool'},'Cost assumptions':{lead:'workflow id'},'Security and permissions':{lead:'workflow id'},'Learning curriculum':{lead:'skill'},'Ownership transfer':{lead:'asset'}});
