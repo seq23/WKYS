@@ -13,6 +13,7 @@ import {decisionDocuments} from '../server/assessment-decision.mjs';
 import {renderLLMHandoff} from '../server/assessment-llm-handoff.mjs';
 import {modelRequest} from '../server/ai-providers.mjs';
 import {reviewReport} from '../server/assessment-review.mjs';
+import {intakeQuestions,buyers,workflowExamples} from '../assets/assessment-questions.js';
 import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX} from '../server/blueprint-limits.mjs';
 import {readFileSync} from 'node:fs';
 import {writeBlueprint,checkPart,partPlan,mergeParts,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow} from '../server/blueprint-writer.mjs';
@@ -148,4 +149,12 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
 // does not support, a suggestion not drawn from the buyer's answers, and any free offer in the ranked list.
 {let sys='';await reviewReport(async m=>{sys=m[0].content;return JSON.stringify({version:1,verdict:'pass',findings:[]});},answersFixture,'Executive summary\nfixture report');
  for(const rule of [/Flag under Workflow inventory any named workflow that has no plan of its own and is not listed under Workflows we ranked but did not plan in detail/,/Flag under Prioritized opportunities a ranking the intake does not support/,/Flag under Suggested next workflows any suggestion that is not drawn from the friction, goals or team answer/,/offers a free revision, a swap or a price/])assert.match(sys,rule);}
+// D12 the intake asks for at least 3 workflows, with 3 short examples matched to the role the buyer picked; the form
+// redraws the question when the role changes.
+{const q=a=>intakeQuestions(a).find(([k])=>k==='workflows')[1];
+ for(const role of Object.keys(buyers)){const text=q({automation_scope:'business',buyer_family:role}),ex=workflowExamples[role];
+  assert.match(text,/^List at least 3 recurring workflows/);assert.equal(ex.length,3,role);for(const e of ex)assert.ok(text.includes(e),role+': '+e);assert.ok(text.includes('the 15 with the biggest impact get full plans'));}
+ assert.notEqual(workflowExamples.owner.join(),workflowExamples.individual.join(),'examples differ by role');
+ assert.doesNotMatch(q({}),/For example/,'no examples before a role is picked');
+ assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8'),/roleSelect\.addEventListener\('change',\(\)=>\{[^}]*draw\(\);\}\)/);}
 console.log('blueprint-depth-test: ok');
