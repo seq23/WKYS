@@ -6,7 +6,7 @@ export function structureFixture(answers=answersFixture){const fact_key='goals',
 export const multiAnswersFixture={...answersFixture,workflows:'Weekly invoice preparation from completed project rows; monthly client status reports from the project tracker; new client onboarding checklist from the signed proposal; Friday timesheet reminders for the design team'};
 // Eight listed workflows (split-writer test data: more than one writer call can hold).
 export const eightAnswersFixture={...answersFixture,workflows:multiAnswersFixture.workflows+'; vendor bill approvals routed from the shared inbox; quarterly portfolio refresh for the website; proposal drafting from the discovery call notes; end-of-month expense receipt matching'};
-// More than WORKFLOW_MAX listed (her ruling 5 Dec 2026: the top 20 planned, the rest ranked in a short list).
+// More than WORKFLOW_MAX listed (her ruling 5 Dec 2026: the top 15 planned, the rest ranked in a short list).
 export const listedAnswersFixture=count=>({...answersFixture,workflows:[...eightAnswersFixture.workflows.split('; '),...Array.from({length:Math.max(0,count-8)},(_,i)=>`recurring studio task ${String(i+9).padStart(2,'0')} from the shared tracker`)].slice(0,count).join('; ')});
 const WORKFLOW_QUOTES=['Weekly invoice preparation','monthly client status reports','new client onboarding checklist','Friday timesheet reminders','vendor bill approvals','quarterly portfolio refresh','proposal drafting','expense receipt matching'];
 const FILL='The studio owner confirms this against the approved project rows during the weekly review, and the result is kept in the private review tab.';

@@ -43,7 +43,7 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
  assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[3,3,2]);
  assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[3,3,3,3,3]);assert.deepEqual(partPlan(ids(16)).map(b=>b.length),[4,4,4,4]);
  assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PART_PARALLEL);assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=4));
- assert.equal(WORKFLOW_MAX,20);
+ assert.equal(WORKFLOW_MAX,15);
  for(const n of [1,2,3,4,8,20]){const [lo,hi]=promptsPerWorkflow(n);assert.ok(lo>=2&&lo*n>=5&&hi*n<=Math.max(9,3*n)&&lo<=hi,'prompts '+n);}}
 
 // D5 the split writer on 8 workflows: one shared call, three part calls (at most PART_PARALLEL at once), each part
@@ -83,26 +83,26 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
  const shared={sections:Object.fromEntries(sharedSections(8).map(h=>[h,doc.sections[h]]))};
  const part=b=>({sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>b.includes(r.workflow_id))]))});
  assert.deepEqual(mergeParts(shared,[part(['W7','W8']),part(['W1','W2','W3']),part(['W4','W5','W6'])],ids),ranked(doc));}
-// D8 more than WORKFLOW_MAX listed (her rulings 5 Dec 2026: "cut it off at 20 workflows", no email to her, and "they
-// can request another blueprint with the missing workflows dont offer that free"): every one is ranked, the top 20 get
+// D8 more than WORKFLOW_MAX listed (her rulings 5 Dec 2026: "15 max not 20", no email to her, and "they
+// can request another blueprint with the missing workflows dont offer that free"): every one is ranked, the top 15 get
 // full plans, the rest are listed by rank with one line each; the writer finishes with no URGENT stop.
-for(const listed of [21,25]){const answers=listedAnswersFixture(listed),doc=structureFixtureV3(answers,{n:WORKFLOW_MAX,listed});const ok=parse(doc,answers);
+for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=structureFixtureV3(answers,{n:WORKFLOW_MAX,listed});const ok=parse(doc,answers);
  assert.equal(ok.sections['Workflow inventory'].length,WORKFLOW_MAX);assert.equal(ok.sections[ROADMAP].length,3*WORKFLOW_MAX);
  assert.deepEqual(ok.sections[UNPLANNED].map(r=>r.rank),Array.from({length:listed-WORKFLOW_MAX},(_,i)=>`Rank ${WORKFLOW_MAX+i+1} of ${listed}`));
  assert.match(ok.sections['Prioritized opportunities'][0].priority,new RegExp('^Rank 1 of '+listed+':'));
  const text=renderStructure(ok),section=text.slice(text.indexOf(UNPLANNED+'\n'),text.indexOf('\n\nArchitecture\n'));
- assert.ok(section.startsWith(UNPLANNED+'\n'+UNPLANNED_LEAD+'\n1. '),'the section opens with the plain lead line');assert.match(section,/plans in full the 20 workflows with the biggest impact/);assert.match(section,/separate Blueprint/);
+ assert.ok(section.startsWith(UNPLANNED+'\n'+UNPLANNED_LEAD+'\n1. '),'the section opens with the plain lead line');assert.match(section,/plans in full the 15 workflows with the biggest impact/);assert.match(section,/separate Blueprint/);
  assert.doesNotMatch(section,/free/i);assert.doesNotMatch(section,/revision/i);assert.equal((section.match(/ record\n/g)||[]).length,listed-WORKFLOW_MAX);
  // The founder-editable text round-trips through the publication parser with the lead line in place.
  assert.equal(publicationDetails(attachFinancialModel(text,answers,{draft:true}),answers).structured.sections[UNPLANNED].length,listed-WORKFLOW_MAX);
  const w=fakeWriter(doc),out=await writeBlueprint(w.run,' RULES',JSON.stringify({answers}));
  assert.deepEqual(w.calls.map(c=>c.purpose),['generation',...Array(PART_PARALLEL).fill('generation_part')]);assert.equal(out.repairs,0);
  parse(JSON.parse(out.raw),answers);assert.equal(JSON.parse(out.raw).sections[UNPLANNED].length,listed-WORKFLOW_MAX);
- // Refused: a 21st planned workflow, the list at fewer than 20 planned, a wrong rank, a listed one repeated as unplanned.
- refused(structureFixtureV3(answers,{n:WORKFLOW_MAX+1}),answers,/at most 20 workflows/);
+ // Refused: a 16th planned workflow, the list at fewer than 15 planned, a wrong rank, a listed one repeated as unplanned.
+ refused(structureFixtureV3(answers,{n:WORKFLOW_MAX+1}),answers,/at most 15 workflows/);
  const early=clone(structureFixtureV3(answers,{n:WORKFLOW_MAX-1}));early.sections[UNPLANNED]=doc.sections[UNPLANNED];refused(early,answers,/Unexpected version or section set/);
- const rank=clone(doc);rank.sections[UNPLANNED][0].rank='Rank 22 of '+listed;refused(rank,answers,/rank must be exactly: Rank 21 of/);
+ const rank=clone(doc);rank.sections[UNPLANNED][0].rank='Rank 17 of '+listed;refused(rank,answers,/rank must be exactly: Rank 16 of/);
  const dup=clone(doc);dup.sections[UNPLANNED][0].fact_quote=doc.sections['Workflow inventory'][0].fact_quote;refused(dup,answers,/repeats a planned workflow/);}
-// Exactly 20 listed: all planned, no unplanned list.
-{const answers=listedAnswersFixture(20),ok=parse(structureFixtureV3(answers,{n:20}),answers);assert.equal(UNPLANNED in ok.sections,false);}
+// Exactly 15 listed: 15 full plans, no unplanned list.
+{const answers=listedAnswersFixture(15),ok=parse(structureFixtureV3(answers,{n:15}),answers);assert.equal(ok.sections['Workflow inventory'].length,15);assert.equal(ok.sections[ROADMAP].length,45);assert.equal(UNPLANNED in ok.sections,false);}
 console.log('blueprint-depth-test: ok');
