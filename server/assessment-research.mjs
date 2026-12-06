@@ -6,6 +6,7 @@ import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
 import {priceListEntry,priceListEvidence,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
+import {liveToolResearch} from './live-tool-research.mjs';
 import {parseCostField} from './assessment-financial.mjs';
 export const limits=Object.freeze({vendors:3,rows:10,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
 const aliases={'ChatGPT Business':/\bchatgpt\b/i,'Claude Team':/\bclaude\b/i,'GitHub Copilot':/\bgithub\s*copilot\b/i,'Microsoft 365 Copilot':/\b(?:microsoft\s*365\s*copilot|m365\s*copilot|(?<!(?:github|zendesk|freddy\s+ai)\s+)copilot)\b/i,'Microsoft 365':/\b(microsoft\s*365|office\s*365|m365|o365|outlook|sharepoint|teams)\b/i,'Perplexity Pro':/\bperplexity\b/i,'Cursor':/\bcursor\b/i,'Fathom':/\bfathom\b/i,'Fireflies.ai':/\bfireflies\b/i,'OpenAI':/\bopenai\b/i,'Anthropic':/\banthropic\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Slack':/\bslack\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Monday.com':/\bmonday\.com\b/i,'Linear':/\blinear\b/i,'Jira':/\bjira\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'Power BI Pro':/\bpower\s*bi\b/i,'Coupler.io':/\bcoupler\.io\b|\blooker\s*studio\b/i,'Supermetrics':/\bsupermetrics\b/i,'HubSpot':/\bhubspot\b/i,'Pipedrive':/\bpipedrive\b/i,'Apollo.io':/\bapollo\.io\b/i,'Klaviyo':/\bklaviyo\b/i,'Beehiiv':/\bbeehiiv\b/i,'Circle':/\bcircle\.so\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Xero':/\bxero\b/i,'Dext':/\bdext\b/i,'Bill.com':/\bbill\.com\b/i,'Jobber':/\bjobber\b/i,'Housecall Pro':/\bhousecall\s*pro\b/i,'RingCentral':/\bringcentral\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i,'Intercom':/\bintercom\b/i,'Freshdesk':/\bfreshdesk\b/i,'Gorgias':/\bgorgias\b/i};
@@ -189,7 +190,8 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now()){
  }
  rows=await withPriceList(rows,plan.pool,now);
  const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
- const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates};
+ const live=await liveToolResearch(env,a.answers,now);
+ const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes};
 }
 // Publication reuses the exact immutable source snapshot. A cache refresh cannot
 // silently change a drafted claim. Expired cited evidence requires regeneration.
