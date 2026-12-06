@@ -42,12 +42,19 @@ assert.equal((await publicationResearch(snapshot(),a,now)).evidence.length,3);
 assert.equal((await publicationResearch(snapshot(),a,listed+20*day)).evidence.length,3,'a 20-day-old list entry is still fresh (the 7-day page cache rule does not apply)');
 await assert.rejects(publicationResearch(snapshot(),a,listed+(PRICE_LIST_MAX_AGE_DAYS+1)*day),/stale or altered/);
 await assert.rejects(publicationResearch(async p=>p.includes('snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:a.client_id,source_records:[{...rows[0],evidence:rows[0].evidence.replace('USD 20','USD 2')}]}]:[],a,now),/stale or altered/);
-// V8 the plan's pool reaches Microsoft 365 (from Outlook) plus the AI seat vendors when the answers talk about AI work.
-assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting replies to client emails'}).pool.slice(0,3),['Microsoft 365','ChatGPT Business','Claude Team']);
+// V8 AI seat vendors are prioritized ahead of baseline tools when AI work is present.
+assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting replies to client emails'}).pool.slice(0,3),['ChatGPT Business','Claude Team','Microsoft 365']);
 // V9 the durable research path (the one a paid Blueprint runs) saves and returns the dated prices.
 {let saved=null;const call=async(path,method,body)=>{if(path.endsWith('/rpc/spry_save_assessment_research')){saved=body.p_records;return '33333333-3333-4333-8333-333333333333';}return [];};
  const out=await durableAssessmentResearch({},call,{answers:{tools:'Outlook and Excel',workflows:'Drafting replies to client emails'}},{id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'},now);
- assert.deepEqual(saved.map(r=>r.product),['Microsoft 365','ChatGPT Business','Claude Team'],'the snapshot saves the dated rows');
+ assert.deepEqual(saved.map(r=>r.product),['ChatGPT Business','Claude Team','Microsoft 365'],'the snapshot saves the dated rows');
  assert.ok(out.evidence.every(e=>e.price_lines.length&&e.provenance?.source_type==='dated_price_list'),'the writer is given their price lines');}
+// V10 Round 5: 3 baseline tools never push AI seats out of the 3-vendor slot, and "Copilot" matches Microsoft 365 Copilot (excluding GitHub Copilot).
+{const ownerPlan=discoveryPlan({tools:'Google Workspace, QuickBooks Online, RingCentral',workflows:'Drafting customer follow-up emails and summarizing service calls'});
+ assert.deepEqual(ownerPlan.candidates,['ChatGPT Business','Claude Team','Google Workspace'],'AI seats stay ahead of baseline tools');
+ const copilotPlan=discoveryPlan({tools:'Microsoft 365, Teams, Power BI, Copilot',workflows:'Drafting appeal letters in Word'});
+ assert.equal(copilotPlan.candidates[0],'Microsoft 365 Copilot','bare Copilot matches Microsoft 365 Copilot first');
+ const ghPlan=discoveryPlan({tools:'GitHub Copilot and Slack',workflows:'Code review assistance'});
+ assert.ok(ghPlan.explicit.includes('GitHub Copilot')&&!ghPlan.explicit.includes('Microsoft 365 Copilot'),'GitHub Copilot does not falsely match Microsoft 365 Copilot');}
 assert.equal((await priceListRow(VENDOR_PRICES[1])).provenance.version,4);
 console.log(`Vendor price list: ${VENDOR_PRICES.length} dated entries admitted as evidence while under ${PRICE_LIST_MAX_AGE_DAYS} days old; stale, altered or unlisted rows refused.`);

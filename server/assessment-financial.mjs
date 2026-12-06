@@ -216,14 +216,27 @@ export function financialVerdict(answers={}){
 // business_source says which, so page 1 never presents a guess as the buyer's name.
 const ORG_SCOPE_KEYS=['business_scope','department_scope','division_scope','initiative_scope','portfolio_scope','venture_1','profile'];
 const AT_ORG=/\bat\s+([A-Z][A-Za-z0-9&'’.-]*(?:\s+(?:[A-Z][A-Za-z0-9&'’.-]*|of|and|for|the|&)){0,7})(?=\s*(?:[,;:(\u2014\u2013—–]|$))/;
+function extractOrg(raw,allowColon=true){
+ if(typeof raw!=='string')return '';
+ const s=raw.trim();if(!s)return '';
+ const atMatch=AT_ORG.exec(s);
+ if(atMatch){const name=atMatch[1].replace(/\s+(?:of|and|for|the)$/i,'').trim();if(name&&name.length<=80)return name;}
+ if(allowColon){const at=s.indexOf(':'),clause=at>0?s.slice(0,at).trim():'';if(clause&&clause.length<=80)return clause;}
+ return '';
+}
 export function pageOneBusiness(answers={},preparedFor=''){
  const named=typeof answers.business_name==='string'?answers.business_name.trim():'';if(named)return {business:named.slice(0,120),business_source:'business_name answer'};
  const company=typeof preparedFor==='string'?preparedFor.trim():'';if(company)return {business:company.slice(0,120),business_source:'checkout company'};
+ if(answers.automation_scope==='multi_venture'||answers.buyer_family==='multi_venture'){
+  const v1=extractOrg(answers.venture_1),v2=extractOrg(answers.venture_2);
+  if(v1&&v2&&v1.toLowerCase()!==v2.toLowerCase()){
+   const combined=`${v1} & ${v2}`;
+   if(combined.length<=120)return {business:combined,business_source:'venture_1 & venture_2 answers'};
+  }
+ }
  for(const k of ORG_SCOPE_KEYS){
-  const raw=typeof answers[k]==='string'?answers[k].trim():'';if(!raw)continue;
-  const atMatch=AT_ORG.exec(raw);
-  if(atMatch){const name=atMatch[1].replace(/\s+(?:of|and|for|the)$/i,'').trim();if(name&&name.length<=80)return {business:name,business_source:`${k} answer`};}
-  if(k!=='profile'){const at=raw.indexOf(':'),clause=at>0?raw.slice(0,at).trim():'';if(clause&&clause.length<=80)return {business:clause,business_source:`${k} answer`};}
+  const name=extractOrg(answers[k],k!=='profile');
+  if(name)return {business:name,business_source:`${k} answer`};
  }
  return {business:null,business_source:null};
 }

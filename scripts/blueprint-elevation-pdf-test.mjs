@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 // as one block with each fact once, real dates instead of "Day 1", the proposal last, and every export still works when
 // a Blueprint carries the new sections. One fixture per buyer family (scripts/blueprint-elevation-fixture.mjs).
 import {familyFixture,FAMILIES} from './blueprint-elevation-fixture.mjs';
-import {pdfExport,weekOne,weekLabel,MERGED,MERGED_TITLE,dedupeConfirmItems} from '../server/assessment-pdf.mjs';
+import {pdfExport,weekOne,weekLabel,MERGED,MERGED_TITLE,dedupeConfirmItems,cleanBuyerText} from '../server/assessment-pdf.mjs';
 import {workbookExport} from '../server/assessment-exports.mjs';
 import {decisionDocuments,documentText} from '../server/assessment-decision.mjs';
 import {leadershipDeck} from '../server/assessment-leadership-deck.mjs';
 import {storedZip} from '../server/assessment-exports.mjs';
-import {pageOneFigures} from '../server/assessment-financial.mjs';
+import {pageOneFigures,pageOneBusiness} from '../server/assessment-financial.mjs';
 import {implementationProposal,customerProposalText} from '../server/implementation-proposal.mjs';
 import {pdfPages,actualText as actual} from './pdf-read.mjs';
 
@@ -41,7 +41,7 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
  assert.ok(!/BASELINE|FALLBACK|WHY THIS RANK/.test(rt),'the ranked table holds only rank, workflow, outcome, hours and effort');
  // From the ranked table on (the summary's own outcome may use the same words as rank 1's).
  const fromRanked=text.slice(text.indexOf('Where to start, in order, and how you will know it worked.'));
- for(const r of S['Prioritized opportunities']){for(const k of ['outcome','effort'])assert.equal(fromRanked.split(r[k]).length-1,1,k+' prints once from the ranked table on');
+ for(const r of S['Prioritized opportunities']){for(const k of ['outcome','effort']){const exp=S['Prioritized opportunities'].filter(x=>x[k].includes(r[k])).length;assert.equal(fromRanked.split(r[k]).length-1,exp,k+' prints once from the ranked table on');}
   for(const k of ['baseline','acceptance'])if(r[k]){once(r[k],'opportunity '+k);assert.ok(!rt.includes(r[k].slice(0,30)),k+' is in the block, not the table');}}
  // 3c. The 30/60/90 roadmap: one table (a row per workflow, a column per dated window), not a record per window.
  const road=pagesOf('30/60/90 roadmap');assert.ok(road.length<S['30/60/90 roadmap'].length/3,'roadmap pages '+road.length+' for '+S['30/60/90 roadmap'].length+' records');
@@ -51,7 +51,7 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
  for(const r of S['30/60/90 roadmap']){once(r.action,'roadmap action');once(r.exit_gate,'exit gate');}
  // 3d. Prompt library: a prompt Finished work prints is not reprinted; one line points to it.
  const lib=text.slice(text.indexOf('Prompts written for your workflows'));assert.ok(text.includes(S['Finished work'][0].prompt)&&!lib.includes(S['Finished work'][0].prompt),'the Finished work prompt is not reprinted in the library');const fw=entry(pg,'Finished work');
- assert.ok(flat(pagesOf('Personalized prompt library')).includes(`The prompt is written out in Finished work, page ${fw}, ready to paste.`),'pointer to Finished work');
+ assert.ok(flat(pagesOf('Personalized prompt library')).includes('The prompt is written out in Finished work above, ready to paste.'),'pointer to Finished work');
  for(const r of S['Personalized prompt library'].slice(1))assert.ok(text.includes(r.prompt),'other prompts printed');
  // 3e. Security, Cost, Learning, Ownership and Current technology are tables: a field label heads a column once a page.
  for(const [h,label,lead] of [['Security and permissions','DATA CLASS','WORKFLOW'],['Cost assumptions','SETUP COST','WORKFLOW'],['Learning curriculum','EXERCISE','SKILL'],['Ownership transfer','REVOCATION','ASSET'],['Current technology','GAP','TOOL']]){
@@ -175,4 +175,51 @@ if(big.length)console.warn('WARN page count above the ~28 target (warning only, 
  assert.equal(deduped.length,6,'near-duplicate confirm bullets collapsed and capped at 6');
  assert.ok(deduped.some(x=>x.text.includes('Office manager'))&&deduped.filter(x=>x.text.includes('Office manager')).length===1,'duplicate Office manager confirm bullet removed');
  assert.ok(deduped.filter(x=>x.text.includes('ServiceTitan')).length===1,'duplicate ServiceTitan confirm bullet removed');}
+
+// ---- 8. Round 5 fixes: Appendix USED FOR, global display mapping, ASCII -> 5-box flow, Quote-needed combo, multi-venture cover, solo checklist eyebrow, tighter dedupe ----
+{
+ // 8a. Appendix USED FOR lists actual customer-facing section names for source E1 / source 1 citations, never "not cited in the text."
+ const f=await familyFixture('owner',{cost:'priced',mutate:d=>{
+  d.sections['Technology alternatives'][0].unknowns_or_assumptions='Confirm ChatGPT Business seat count held as evidence source E1; Implementation options and Technology alternatives note custom integration is not in the supplied evidence.';
+ }});
+ const b=pdfExport(f.data,{preparedFor:'Brightside Plumbing & Heating',answers:f.answers}),pg=pdfPages(b),text=actual(b),all=flat(pg)+' '+text;
+ const appPage=pg[entry(pg,'Appendix: Sources we checked')-1].join(' ').replace(/\s+/g,' ');
+ assert.ok(!/not cited in the text/i.test(appPage),'Appendix never says "not cited in the text" when cited: '+appPage);
+ assert.ok(appPage.includes('Cost assumptions')&&appPage.includes('Other tools we weighed'),'Appendix USED FOR lists citing customer-facing sections: '+appPage);
+ // 8b. Global buyer-text sanitization
+ assert.equal(cleanBuyerText('See Technology alternatives and Implementation options; price not in the supplied evidence and held as evidence source E1.'),'See Other tools we weighed and Options we weighed; price not yet verified and listed in source E1.');
+ assert.ok(!/not in the supplied evidence|held as evidence source/i.test(all),'pipeline jargon scrubbed globally from PDF');
+ assert.ok(all.includes('listed in source 1')&&all.includes('not yet verified'),'jargon replaced cleanly');
+ // 8c. Page 1 Quote-needed combo ($49/mo + quote needed -> "$49 a month + quote needed" + "Pending quote")
+ const fq=await familyFixture('owner',{cost:'priced',mutate:d=>{
+  d.sections['Cost assumptions'].forEach((r,i)=>{
+   r.recurring_cost=i===0?'USD 49 a month: 1 Coupler.io Starter plan, source E1':i===1?'Quote needed: custom ServiceTitan integration add-on quote':'None: uses tools you already pay for';
+  });
+ }});
+ const bq=pdfExport(fq.data,{preparedFor:'Brightside Plumbing & Heating',answers:fq.answers}),p1q=pdfPages(bq)[2].join(' ').replace(/\s+/g,' ');
+ assert.ok(p1q.includes('$49 a month + quote needed'),'Page 1 shows "$49 a month + quote needed" when priced + quote needed: '+p1q);
+ assert.ok(p1q.includes('Pending quote'),'Page 1 shows "Pending quote" for payback when any item needs a quote: '+p1q);
+ // 8d. Multi-venture cover name combines both ventures
+ assert.deepEqual(pageOneBusiness({automation_scope:'multi_venture',venture_1:'Loop Labs: B2B SaaS analytics',venture_2:'Fieldnote: boutique research consultancy'}),{business:'Loop Labs & Fieldnote',business_source:'venture_1 & venture_2 answers'});
+ // 8e. Solo 2nd tonight card with "checklist" in title gets CHECKLIST eyebrow
+ const fs=await familyFixture('solo',{mutate:d=>{
+  d.sections['For your situation'].push({kind:'tonight',title:'Month-end close checklist',body:'1. Export bank feed ¶ 2. Reconcile uncategorized items ¶ 3. Review P&L variance.',fact_key:'workflows',fact_quote:d.sections['For your situation'][0].fact_quote,unknowns_or_assumptions:'None.'});
+ }});
+ const bs=pdfExport(fs.data,{answers:fs.answers}),sitFlat=flat(pdfPages(bs));
+ assert.ok(sitFlat.includes('CHECKLIST')&&sitFlat.includes('Month-end close checklist'),'solo checklist card gets CHECKLIST eyebrow');
+ // 8f. Flow diagram with ASCII -> and 5 longer steps (>90 chars) still renders as 5 boxes (with › arrows)
+ const fa=await familyFixture('ai_leader',{mutate:d=>{
+  const fl=d.sections['For your situation'].find(r=>r.kind==='flow');
+  fl.body='Denied claim in Epic work queue (Biller) -> Biller pastes denial reason, cleared claim fields and policy excerpt into Copilot in Word, made-up cases until the Privacy officer and CISO clear it -> Copilot fills the appeal template and marks [BILLER CHECK] -> Biller checks each fact against Epic, edits, signs -> Biller sends via the current payer channel and logs minutes';
+ }});
+ const ba=pdfExport(fa.data,{answers:fa.answers}),faFlat=flat(pdfPages(ba));
+ assert.ok((faFlat.match(/›/g)||[]).length>=4,'5-step ASCII -> flow with >90-char steps renders as visual box diagram');
+ // 8g. Tighter dedupeConfirmItems collapses 65%+ subset overlap and keeps the richer bullet
+ const sub=dedupeConfirmItems([
+  {text:'Confirm ServiceTitan callback tags.'},
+  {text:'Confirm whether ServiceTitan callback tags export cleanly into the weekly sheet before pilot.'}
+ ]);
+ assert.equal(sub.length,1,'subset-overlapping confirm bullet collapsed');
+ assert.ok(sub[0].text.includes('weekly sheet'),'richer confirm bullet kept');
+}
 console.log('BLUEPRINT_ELEVATION_PASS page 1 answer, finished work first, one block per workflow, dated weeks, proposal last, exports with new sections; pages '+Object.entries(counts).map(([f,n])=>f+' '+n).join(', '));

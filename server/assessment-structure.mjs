@@ -107,7 +107,7 @@ export const REFERENCE_WORDS='550-650';
 export const DEPTH=Object.freeze({
  'Executive summary':{outcome:150,strategy:300,constraints:200,first_monday:40},
  'Current technology':{use:60,gap:100},
- 'Prioritized opportunities':{outcome:100,baseline:100,acceptance:100,effort:80},
+ 'Prioritized opportunities':{outcome:100,baseline:100,acceptance:100,effort:40},
  [SUGGESTED]:{outcome:80,why:80,first_step:80,effort:40},
  [UNPLANNED]:{why_lower:60},
  'Architecture':{components:70,data_flow:90,access_boundary:70,failure_path:50},
@@ -241,7 +241,7 @@ const FAMILY_OF=Object.freeze({multi_venture:'multi_venture',combined:'multi_ven
 export function buyerFamily(answers={}){return soloBuyer(answers)?'solo':FAMILY_OF[answers?.buyer_family]||'owner';}
 export const DELIVERABLE_KINDS=Object.freeze(['email','email sequence','template','checklist','note']);
 // kind: [min, max] records, or 'top' (one per top-3 workflow, title opening "W1: ", in rank order).
-export const SITUATION_KINDS=Object.freeze({solo:{tonight:[1,1]},multi_venture:{portfolio:[1,1],sequencing:[1,1]},functional:{monday_90_minutes:[1,1],team_note:[1,1],approval_request:[1,1]},ai_leader:{eval:'top',cost_per_run:[1,1],flow:'top'},owner:{decision:[3,3],assumptions:[1,1]}});
+export const SITUATION_KINDS=Object.freeze({solo:{tonight:[1,2]},multi_venture:{portfolio:[1,1],sequencing:[1,1]},functional:{monday_90_minutes:[1,1],team_note:[1,1],approval_request:[1,1]},ai_leader:{eval:'top',cost_per_run:[1,1],flow:'top'},owner:{decision:[3,3],assumptions:[1,1]}});
 const DATED=/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2},? \d{4}|(?:early|mid|late)\s+20\d{2}|Q[1-4]\s+20\d{2})\b/i;
 const ARROWS=/->|→/g;
 // Structure of a kind's body that code can read (labels the writer is told to use); whether it is good is the review's call.

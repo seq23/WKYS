@@ -179,7 +179,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
     // A dependency may honestly be "None" or one workflow ID; an owner or supervisor is a role name, often one word.
     if(key==='dependency'&&(/^(?:none|no dependency)\.?$/i.test(value)||/^W[1-9]\d?$/.test(value)))continue;
     if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&!roleName.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD',where,status);
-    if(s.heading!==FINISHED){const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference,where,status);}
+    if(s.heading!==FINISHED&&s.heading!=='Personalized prompt library'){const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference,where,status);}
     // A money word and a quantity count as a claim only inside ONE sentence or clause: a long field (a four-option tradeoff
     // always names cost) read whole failed "maintenance doubles across two systems" (WKYS round 4, 5 Dec 2026).
     const value_=value;// An ai_leader's worked cost per run shows its prices and arithmetic; blueprint-consistency.mjs checks each amount.

@@ -5,7 +5,7 @@
 // Standard PDF fonts only (WinAnsi). ActualText keeps the original Unicode of every customer line.
 import {REPLY_TO} from './contact.mjs';
 import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
-import {soloBuyer,buyerSourceCitations,citeDeep} from './buyer-voice.mjs';
+import {soloBuyer,buyerSourceCitations,citeDeep,maskLicenseSkus} from './buyer-voice.mjs';
 import {HANDOFF_FILE} from './assessment-llm-handoff.mjs';
 import {pageOneFigures,pageOneBusiness} from './assessment-financial.mjs';
 export {soloBuyer,buyerSourceCitations};
@@ -30,16 +30,30 @@ function wrap(s,n){
  // A pathological combining-mark cluster can exceed the entire printable width. Split only such clusters.
  const chars=graphemes(s).flatMap(g=>displayWidth(pdfDisplay(g))>n?[...g]:[g]);let offset=0;
  while(offset<chars.length){
-  let end=offset,width=0,lastSpace=-1;
+  let end=offset,width=0,lastSpace=-1,lastPunct=-1;
   while(end<chars.length){
    const visible=pdfDisplay(chars[end]);
    if(end>offset&&width+displayWidth(visible)>n)break;
    width+=displayWidth(visible);end++;
-   if(chars[end-1]===' '||chars[end-1]==='\t')lastSpace=end;
+   const c=chars[end-1];
+   if(c===' '||c==='\t')lastSpace=end;
+   else if(c==='-'||c==='/'||c==='–'||c==='—')lastPunct=end;
   }
-  if(end<chars.length&&lastSpace>offset&&lastSpace-offset>=Math.floor((end-offset)/2))end=lastSpace;
+  let hardBreak=false;
+  if(end<chars.length){
+   if(lastSpace>offset)end=lastSpace;
+   else if(lastPunct>offset)end=lastPunct;
+   else{
+    hardBreak=true;
+    const dashW=displayWidth('-');
+    while(end>offset+2&&width+dashW>n){end--;width-=displayWidth(pdfDisplay(chars[end]));}
+    let tokEnd=end;while(tokEnd<chars.length&&!/[\s\-\/–—]/.test(chars[tokEnd]))tokEnd++;
+    if(tokEnd-end<=2&&end-offset>=4)end-=Math.min(end-offset-2,3-(tokEnd-end));
+   }
+  }
   const raw=chars.slice(offset,end).join('');
-  out.push({raw,display:pdfDisplay(raw)});offset=end;
+  const disp=pdfDisplay(raw)+(hardBreak&&/[A-Za-z0-9]$/.test(raw)&&/^[A-Za-z0-9]/.test(chars[end]||'')?'-':'');
+  out.push({raw,display:disp});offset=end;
  }
  return out.length?out:[{raw:'',display:''}];
 }
@@ -113,8 +127,74 @@ class Layout{
 }
 
 // ---- Blocks ----
-const DISPLAY_HEADINGS=Object.freeze({'Technology alternatives':'Other tools we weighed'});
+const DISPLAY_HEADINGS=Object.freeze({'Technology alternatives':'Other tools we weighed','Implementation options':'Options we weighed'});
 const displayHeading=h=>DISPLAY_HEADINGS[h]||h;
+export function cleanBuyerText(s){
+ if(typeof s!=='string')return s;
+ return s
+  .replace(/\bTechnology alternatives\b/g,'Other tools we weighed')
+  .replace(/\bImplementation options\b/g,'Options we weighed')
+  .replace(/\bnot (?:in the supplied evidence|on a supplied list)\b/gi,'not yet verified')
+  .replace(/\bheld as evidence source\s+/gi,'listed in source ');
+}
+function cleanBuyerSections(sections){
+ for(const s of sections){
+  for(const r of s.records||[]){
+   for(const f of r.fields||[])f.value=cleanBuyerText(f.value);
+   r.evidence=(r.evidence||[]).map(cleanBuyerText);
+   r.unknowns=(r.unknowns||[]).map(cleanBuyerText);
+  }
+  for(const it of s.financial||[]){
+   if(typeof it.text==='string')it.text=cleanBuyerText(it.text);
+   if(typeof it.label==='string')it.label=cleanBuyerText(it.label);
+  }
+  for(const e of s.appendix||[]){
+   for(const p of e.pairs||[])p.text=cleanBuyerText(p.text);
+   e.lines=(e.lines||[]).map(cleanBuyerText);
+  }
+ }
+}
+function sectionRawText(s){
+ const parts=[];
+ for(const r of s.records||[]){
+  for(const f of r.fields||[])parts.push(f.value);
+  for(const u of r.unknowns||[])parts.push(u);
+  for(const e of r.evidence||[])parts.push(e);
+ }
+ for(const it of s.financial||[])if(typeof it.text==='string')parts.push(it.text);
+ return maskLicenseSkus(parts.join('\n'));
+}
+function enrichAppendixUsedFor(sections,rawTexts,report){
+ const app=sections.find(s=>s.appendix);if(!app?.appendix?.length)return;
+ const vendorToOrig=new Map();
+ if(typeof report==='string'){for(const m of report.matchAll(/^(E[1-9]\d?) — (.+)$/gm))vendorToOrig.set(m[2].trim(),m[1]);}
+ app.appendix.forEach((e,i)=>{
+  const idx=e.n||i+1;
+  const vendor=String(e.title||'').replace(/^\d+\.\s*/,'').trim();
+  const origId=vendorToOrig.get(vendor)||null;
+  const srcRe=new RegExp(`\\bsources?\\s+(?:\\d+\\s*(?:,|and|&|or)\\s*)*${idx}\\b`,'i');
+  const eIdxRe=new RegExp(`\\bE${idx}\\b`);
+  const origRe=origId?new RegExp(`\\b${origId}\\b`):null;
+  const citedIn=[];
+  for(const s of sections){
+   if(s.appendix)continue;
+   const raw=rawTexts.get(s)||'';
+   const post=sectionRawText(s);
+   if(srcRe.test(post)||eIdxRe.test(raw)||(origRe&&origRe.test(raw))){
+    const label=displayHeading(s.heading);
+    if(!citedIn.includes(label))citedIn.push(label);
+   }
+  }
+  const usedPair=(e.pairs||[]).find(p=>p.label==='Used for');
+  if(!usedPair)return;
+  if(/^Checked for this Blueprint; not cited in the text\.?$/i.test(usedPair.text.trim())){
+   usedPair.text=citedIn.length?citedIn.join('; '):'Checked for this Blueprint';
+  }else if(citedIn.length){
+   const missing=citedIn.filter(h=>!usedPair.text.toLowerCase().includes(h.toLowerCase()));
+   if(missing.length)usedPair.text=usedPair.text.replace(/\.$/,'')+'; '+missing.join('; ')+'.';
+  }
+ });
+}
 function sectionOpen(L,title,{eyebrow,dek,contents,entry}={}){
  title=displayHeading(title);entry=entry?displayHeading(entry):title;
  L.need(150);if(L.y<TOP-4)L.y-=18;
@@ -230,7 +310,7 @@ function nearDuplicateConfirm(a,b){
  const sa=a.tokens,sb=b.tokens;if(sa.size<2||sb.size<2)return false;
  let inter=0;for(const t of sa)if(sb.has(t))inter++;
  const union=sa.size+sb.size-inter,minSize=Math.min(sa.size,sb.size);
- return (union>0&&inter/union>=0.55)||(minSize>=3&&inter/minSize>=0.75);
+ return (union>0&&inter/union>=0.40)||(minSize>=2&&inter/minSize>=0.65);
 }
 export function dedupeConfirmItems(items,{max=0}={}){
  const kept=[],byTitle=new Map();
@@ -239,11 +319,18 @@ export function dedupeConfirmItems(items,{max=0}={}){
   const key=it.title||'';
   const entry={it,norm:norm(it.text),tokens:confirmTokens(it.text)};
   const list=byTitle.get(key)||[];
-  if(list.some(prev=>nearDuplicateConfirm(prev,entry)))continue;
+  const dupIdx=list.findIndex(prev=>nearDuplicateConfirm(prev,entry));
+  if(dupIdx>=0){
+   if(entry.norm.length>list[dupIdx].norm.length){
+    const ki=kept.indexOf(list[dupIdx].it);
+    if(ki>=0)kept[ki]=it;
+    list[dupIdx]=entry;
+   }
+   continue;
+  }
   list.push(entry);byTitle.set(key,list);kept.push(it);
-  if(max>0&&kept.length>=max)break;
  }
- return kept;
+ return max>0?kept.slice(0,max):kept;
 }
 function confirmNote(L,items,{max=0}={}){
  items=dedupeConfirmItems(items,{max});if(!items.length)return;
@@ -376,7 +463,7 @@ function textFlow(L,text,{headings=new Set(),contents=null}={}){
  for(const raw of text.split('\n')){
   if(!raw.trim()){L.y-=6;continue;}if(PDF_HIDDEN.test(raw))continue;
   // Display only: the handoff's ' | ' field separators and '.;' joins read as typos in print.
-  const l=readableCitation(raw).replace(/ \| /g,' · ').replace(/\.;/g,';').replace(/\bTechnology alternatives\b/g,'Other tools we weighed');
+  const l=cleanBuyerText(readableCitation(raw).replace(/ \| /g,' · ').replace(/\.;/g,';'));
   if(headings.has(l)||l.startsWith('Research evidence (')){sectionOpen(L,humanHeading(l),{contents});continue;}
   const rec=/^(\d+)\. (.+) record$/.exec(l);if(rec){L.need(50);L.para(rec[2]+' '+rec[1],{size:12,leading:16,font:'F2',color:C.forest});L.rule(M,L.y+2,R,C.forest,0.8);L.y-=6;continue;}
   if(/^[A-Z0-9][A-Z0-9 /()%—–:,.'-]{3,90}$/.test(l)&&/[A-Z]{3}/.test(l)&&!/[a-z]/.test(l)){L.need(40);L.y-=6;L.para(l.charAt(0)+l.slice(1).toLowerCase(),{size:11,leading:15,font:'F2',color:C.forest});L.y-=2;continue;}
@@ -463,14 +550,14 @@ function pageOne(L,{fig,answers,top,monday,title,contents,solo}){
   top.forEach((name,i)=>{L.need(28);const t=L.y;L.circle(M+10,t-10,10,C.forest);const k=String(i+1);L.text(M+10-L.width(k,10)/2,t-13.6,k,{font:'F2',size:10,color:C.oat,actual:false});L.para(name,{x:M+30,width:CW-30,size:12.5,leading:16.5,color:C.forest});L.y=Math.min(L.y,t-24)-6;});L.y-=8;}
  if(fig){
   const rate=Number(answers?.finance_hourly_value_usd),covers=fig.payback_covers_usd,fee=1500,extra=Math.round(covers-fee);
-  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits vendor quote; see Cost assumptions.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
+  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits vendor quote; see Cost assumptions.'}:fig.quote_needed&&fig.new_cost_month_usd>0?{value:usd(fig.new_cost_month_usd)+' a month + quote needed',unit:'',note:'Priced subscriptions plus items awaiting vendor quote; see Cost assumptions.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
   const cashNote=fig.avoidable_cash_month_usd>0?' and '+usd(fig.avoidable_cash_month_usd)+'/mo avoidable cash':'';
-  const pay=fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Pending quote',unit:'',note:'Payback will be confirmed once vendor quotes are in.'}:fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'To cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+', from freed hours'+cashNote+'.'};
+  const pay=fig.quote_needed?{value:'Pending quote',unit:'',note:'Payback will be confirmed once vendor quotes are in.'}:fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'To cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+', from freed hours'+cashNote+'.'};
   const tiles=[{label:'Hours back each month',value:hoursText(fig.hours_month),unit:'hours',note:solo?'Your own hours, from the hours you entered.':'From the eligible hours you entered.'},
    {label:'What those hours are worth',value:usd(fig.value_month_usd),unit:'a month',note:(Number.isFinite(rate)&&rate>0?'At your '+usd(rate)+' an hour. ':'At your hourly value. ')+'Time, not cash.'},
    {label:'New cost each month',...cost},{label:'Payback',...pay}];
   const gap=10,w=(CW-gap)/2,h=84;
-  for(let r=0;r<2;r++){L.need(h+gap);const t=L.y;tiles.slice(r*2,r*2+2).forEach((f,i)=>{const x=M+i*(w+gap),size=f.unit?24:17;L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+12,t-19,f.label,{color:C.forest});
+  for(let r=0;r<2;r++){L.need(h+gap);const t=L.y;tiles.slice(r*2,r*2+2).forEach((f,i)=>{const x=M+i*(w+gap);let size=f.unit?24:17;if(!f.unit&&L.width(f.value,size)>w-24)size=Math.max(11.5,Math.floor(size*(w-24)/L.width(f.value,size)*10)/10);L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+12,t-19,f.label,{color:C.forest});
    L.text(x+12,t-46,f.value,{size,color:C.forest});if(f.unit)L.text(x+15+L.width(f.value,size),t-46,f.unit,{font:'F3',size:11,color:C.muted});L.y=t-56;L.para(f.note,{x:x+12,width:w-24,size:8.2,leading:10.6,color:C.muted});});L.y=t-h-gap;}
  }else{L.para('Your intake does not hold every figure the money model needs, so this page gives no hours or dollars. Financial scenarios names what is missing.',{size:10.4,leading:15,color:C.muted});L.y-=10;}
  if(monday){L.need(70);L.panel(pad=>{L.caps(M+pad,L.y-8,'First thing Monday',{color:C.forest});L.y-=20;L.para(monday,{x:M+pad,width:CW-pad*2,size:11.5,leading:16,color:C.forest});},{fill:C.paleLime,pad:14,bar:C.green});}
@@ -494,16 +581,18 @@ function finishedWork(L,s,names,eyebrow,contents,solo){
 const SITUATION={tonight:'Tonight',portfolio:'Across your ventures',sequencing:'In what order, and why',monday_90_minutes:'Monday, the first 90 minutes',team_note:'A note to your team, ready to send',approval_request:'The approval request, ready to send',eval:'How to test it',cost_per_run:'Cost per run, worked out',flow:'How it flows',decision:'A decision only you can make',assumptions:'What we assumed'};
 const READY_TO_SEND=new Set(['team_note','approval_request']);
 function flowDiagram(L,body){
- const parts=body.split(/\s*(?:->|→)\s*/).map(t=>t.trim()).filter(Boolean);if(parts.length<3||parts.length>5||parts.some(p=>p.length>90))return false;
- const gap=16,bw=(CW-gap*(parts.length-1))/parts.length,segs=parts.map(p=>L.lines(p,bw-14,8.8)),h=Math.max(...segs.map(s=>s.length))*12+18;L.need(h+10);const t=L.y;
- parts.forEach((_,i)=>{const x=M+i*(bw+gap);L.rect(x,t-h,bw,h,i===parts.length-1?C.paleLime:C.oat);L.rect(x,t-3,bw,3,C.forest);segs[i].forEach((s,j)=>L.text(x+7,t-17-j*12,s,{size:8.8}));
-  if(i<parts.length-1){const ax=x+bw+3,ay=t-h/2;L.rule(ax,ay,ax+gap-7,C.green,1.2);L.text(ax+gap-9,ay-3.4,'›',{font:'F2',size:10,color:C.green,actual:false});}});
+ const parts=body.split(/\s*(?:→|->)\s*/).map(t=>t.trim()).filter(Boolean);if(parts.length<3||parts.length>6||parts.some(p=>p.length>220))return false;
+ const compact=parts.length>=5||parts.some(p=>p.length>90),size=compact?8.2:8.8,lead=compact?11:12;
+ const gap=14,bw=(CW-gap*(parts.length-1))/parts.length,segs=parts.map(p=>L.lines(p,bw-12,size)),h=Math.max(...segs.map(s=>s.length))*lead+18;L.need(h+10);const t=L.y;
+ parts.forEach((_,i)=>{const x=M+i*(bw+gap);L.rect(x,t-h,bw,h,i===parts.length-1?C.paleLime:C.oat);L.rect(x,t-3,bw,3,C.forest);segs[i].forEach((s,j)=>L.text(x+6,t-17-j*lead,s,{size}));
+  if(i<parts.length-1){const ax=x+bw+2,ay=t-h/2;L.rule(ax,ay,ax+gap-6,C.green,1.2);L.text(ax+gap-8,ay-3.4,'›',{font:'F2',size:10,color:C.green,actual:false});}});
  L.y=t-h-12;return true;
 }
 function situation(L,s,eyebrow,contents){
  sectionOpen(L,s.heading,{eyebrow,dek:'What this plan means for how you work, written for your situation.',contents});
  for(const r of s.records){const kind=get(r,'kind'),title=get(r,'title'),body=get(r,'body');L.need(90);
-  L.caps(M,L.y-8,SITUATION[kind]||fieldLabel(kind.replaceAll('_',' ')));L.y-=16;
+  const eyebrowLabel=kind==='tonight'&&/\bchecklist\b/i.test(title)?'Checklist':(SITUATION[kind]||fieldLabel(kind.replaceAll('_',' ')));
+  L.caps(M,L.y-8,eyebrowLabel);L.y-=16;
   if(title){L.para(title,{size:12.5,leading:16.5,font:'F2',color:C.forest});L.y-=6;}
   if(kind==='flow'&&flowDiagram(L,body)){}else if(READY_TO_SEND.has(kind))copyPanel(L,'',body);
   else for(const p of paragraphs(body)){const items=listItems(p);if(items)items.forEach((it,i)=>L.para((i+1)+'. '+it,{x:M+10,width:CW-10,size:9.8,leading:14}));else L.para(p,{size:9.8,leading:14});L.y-=5;}
@@ -589,7 +678,7 @@ function promptLibrary(L,s,names,eyebrow,contents,finished,solo){
  s.records.forEach(r=>{const id=get(r,'workflow id'),purpose=get(r,'purpose'),prompt=get(r,'prompt'),p=norm(prompt),dup=!!p&&fw.some(x=>x===p||x.includes(p)||p.includes(x));
   if(id!==last){L.need(80);L.y-=2;if(id){L.caps(M,L.y-8,wfLabel(id,names),{color:C.green});L.y-=15;}last=id;}
   L.need(70);if(purpose){L.para(purpose,{size:10.6,leading:14.2,font:'F2',color:C.forest});L.y-=3;}
-  if(dup){const pg=L.page,y=L.y;L.y-=15;L.later.push(()=>{const e=contents.find(c=>c.title==='Finished work');const save=L.page;L.page=pg;L.text(M,y-9,'The prompt is written out in Finished work'+(e?', page '+e.page:'')+', ready to paste.',{font:'F4',size:9,color:C.muted,actual:false});L.page=save;});}
+  if(dup){L.need(16);L.text(M,L.y-9,'The prompt is written out in Finished work above, ready to paste.',{font:'F4',size:9,color:C.muted,actual:false});L.y-=15;}
   else if(prompt)L.panel(pad=>L.para(prompt,{x:M+pad,width:CW-pad*2,size:9.2,leading:12.8,color:C.forest}),{fill:C.oat,pad:10,bar:C.green});
   for(const f of r.fields)if(!['workflow id','purpose','prompt'].includes(f.key))row(L,fieldLabel(f.key),f.value,{compact:true});
   const q=r.evidence.filter(x=>!quotes.includes(x));quotes.push(...q);fromIntake(L,q);L.y-=10;
@@ -648,7 +737,12 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
  // citations are reworded. A model that cannot be read is "not priced" on page 1, never a guessed figure.
  let fig=null;if(blueprint&&answers&&typeof answers==='object'){try{fig=pageOneFigures(answers,storedSections(blueprint.sections));}catch{fig=null;}}
  // Evidence IDs anywhere in a section read as the appendix's source numbers (buyerSourceCitations).
- if(blueprint)citeDeep(blueprint.sections,data.report);
+ if(blueprint){
+  const rawTexts=new Map(blueprint.sections.filter(s=>!s.appendix).map(s=>[s,sectionRawText(s)]));
+  citeDeep(blueprint.sections,data.report);
+  cleanBuyerSections(blueprint.sections);
+  enrichAppendixUsedFor(blueprint.sections,rawTexts,data.report);
+ }
  cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||'Your organization',date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,...(sampleLabel?{corner:sampleLabel}:{})});
  if(blueprint){
   const {sections,workflowNames}=blueprint,at=h=>sections.find(s=>s.heading===h);let appendixSection=null;
@@ -807,8 +901,8 @@ function proposalPages(L,data,contents,{refs=false}={}){
  if(refs){const k=contents.length>=2?Math.ceil(contents.length/26):0;
   const alias=n=>{if(contents.some(c=>c.title===n))return n;const to=MERGED.includes(n)?MERGED_TITLE:n==='Three quick wins'?'Your first step this week':n;return contents.some(c=>c.title===to)?to:n;};
   text=text.replace(/\(([^()]+)\)/g,(all,inner)=>{const names=[...new Set(inner.split(', ').map(alias))];const pages=names.map(n=>contents.find(c=>c.title===n&&c.title!==PROPOSAL_TITLE));if(pages.some(p=>!p))return all;return '('+names.map((n,i)=>n+', page '+(pages[i].page+k)).join('; ')+')';});}
- textFlow(L,text.replace(/\bTechnology alternatives\b/g,'Other tools we weighed'));
+ textFlow(L,cleanBuyerText(text));
 }
-function ownerNote(L,data,contents){L.need(160);sectionOpen(L,'A note from our team',{contents});for(const l of buyerSourceCitations(data.owner_notes,data.report).split('\n'))l?L.para(l,{size:10.4,leading:15}):L.y-=8;}
+function ownerNote(L,data,contents){L.need(160);sectionOpen(L,'A note from our team',{contents});for(const l of cleanBuyerText(buyerSourceCitations(data.owner_notes,data.report)).split('\n'))l?L.para(l,{size:10.4,leading:15}):L.y-=8;}
 function extras(L,data,contents){if(data.proposal)proposalPages(L,data,contents);if(data.owner_notes)ownerNote(L,data,contents);}
 
