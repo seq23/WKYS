@@ -183,12 +183,12 @@ end $$;
 --    wording she changed in the founder console is never overwritten. Template text only; no customer row changes.
 update public.spry_campaign_templates set updated_at=now(),body=replace(body,
  '3. We write your Blueprint, a person on our team reviews it, and we email you when it is ready.',
- '3. Your Blueprint will be ready within 72 hours of receiving your intake answers. Every Blueprint is reviewed personally by our founder before it reaches you, and we email you when it is ready.')
+ '3. Your Blueprint will be ready within 72 hours of receiving your intake answers. Every Blueprint is reviewed by a senior member of our team before it reaches you, and we email you when it is ready.')
 where kind='assessment_welcome' and position('3. We write your Blueprint, a person on our team reviews it, and we email you when it is ready.' in body)>0;
 
 -- 5. The Blueprint-ready email in plain words (buyer walk 5 Dec 2026: it read "personalized self-service implementation
 --    roadmap and included strategy consultation options"). Same guard as step 4: only while the shipped text is unedited.
-update public.spry_campaign_templates set updated_at=now(),body=$ready$Your SPRY AI Blueprint is ready. Our founder has reviewed it personally, and it is waiting in your private workspace.
+update public.spry_campaign_templates set updated_at=now(),body=$ready$Your SPRY AI Blueprint is ready. A senior member of our team has reviewed it, and it is waiting in your private workspace.
 
 Sign in to read it, or download the PDF and the workflow and financial workbook to share with your team.
 
@@ -198,3 +198,10 @@ where kind='blueprint_ready' and body='Your reviewed SPRY AI Blueprint is availa
 revoke all on function public.spry_blueprint_urgent_on_failure(),public.spry_enqueue_blueprint_stalls(),public.spry_claim_blueprint_urgent(),public.spry_blueprint_urgent_details(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.spry_enqueue_blueprint_stalls(),public.spry_claim_blueprint_urgent(),public.spry_blueprint_urgent_details(uuid,uuid) to service_role;
 commit;
+
+-- 6. Team voice (her words 5 Dec 2026: "make it sound like a larger team not just me"). Where steps 4 and 5 already
+--    ran with the founder sentence, swap only that sentence; a wording she edited in the founder console is untouched.
+update public.spry_campaign_templates set updated_at=now(),body=replace(body,'Every Blueprint is reviewed personally by our founder before it reaches you, and we email you when it is ready.','Every Blueprint is reviewed by a senior member of our team before it reaches you, and we email you when it is ready.')
+where kind='assessment_welcome' and position('Every Blueprint is reviewed personally by our founder before it reaches you, and we email you when it is ready.' in body)>0;
+update public.spry_campaign_templates set updated_at=now(),body=replace(body,'Your SPRY AI Blueprint is ready. Our founder has reviewed it personally, and it is waiting in your private workspace.','Your SPRY AI Blueprint is ready. A senior member of our team has reviewed it, and it is waiting in your private workspace.')
+where kind='blueprint_ready' and position('Your SPRY AI Blueprint is ready. Our founder has reviewed it personally, and it is waiting in your private workspace.' in body)>0;

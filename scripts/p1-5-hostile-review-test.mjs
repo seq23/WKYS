@@ -23,7 +23,7 @@ for(const [slug] of tools){
  assert(html.includes('id="diagnostic-result"'),slug+' results container');
 }
 const founder=await read('public/index.html');
-assert(founder.includes('more than a decade in technology and investing'));
+assert(founder.includes('more than 20 years across investment banking, startup growth and investing'));
 assert(!founder.includes('I began building my own applications'));
 assert(!founder.includes('our 100+ specialists'));
 console.log(JSON.stringify({test:'P1.5 hostile conversion review',landings:LANDING.length,questionPages:LANDING.filter(x=>x.kind==='question').length,freeTools:tools.length,newPages:4,passed:true}));

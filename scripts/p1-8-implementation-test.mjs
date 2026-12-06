@@ -25,7 +25,7 @@ for(const p of previews){
  const html=readFileSync(p,'utf8');
  assert.equal((html.match(/class="sample-section-card"/g)||[]).length,19,`Must preview exactly 19 sections: ${p}`);
  assert.match(html,/Bring Your Own AI implementation handoff/);
- assert.match(html,/human publication approval/);
+ assert.match(html,/approved by a senior member of our team before delivery/);assert.doesNotMatch(html,/AI QA/,"public copy never says how a Blueprint is made");
  assert.match(html,/Fictional example:/);
  assert.doesNotMatch(html,/<a[^>]+href="[^"]*sample-fixtures/);
  for(const h of schema)assert.ok(html.includes(`<h3>${h.heading}</h3>`),`Missing ${h.heading}`);
