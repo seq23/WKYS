@@ -19,7 +19,7 @@ const good=JSON.stringify(structureFixture(answersFixture));
 const pass='{"version":1,"verdict":"pass","findings":[]}';
 const fix=JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}});
 // The split writer's two calls for one workflow (shared, then the workflow part), each answered from the whole document.
-const writes=doc=>{const reply=body=>claude(writerReply(doc,[{role:'system',content:typeof body.system==='string'?body.system:body.system.map(b=>b.text).join('')}]))();return [['anthropic',reply],['anthropic',reply]];};
+const writes=doc=>{const reply=body=>claude(writerReply(doc,[{role:'system',content:typeof body.system==='string'?body.system:body.system.map(b=>b.text).join('')}]))();return [['anthropic',reply],['anthropic',reply],['anthropic',reply]];}; // shared, part, finishing (elevation 6 Dec 2026)
 const goodDoc=structureFixture(answersFixture);
 const flag='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"States a monthly invoice volume the intake never gave"}]}';
 // Claude is called with stream:true, so the fixture answers the way the real API does: a server-sent event stream.

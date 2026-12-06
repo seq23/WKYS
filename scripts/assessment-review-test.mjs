@@ -16,10 +16,10 @@ const original=globalThis.fetch;let requests=0,reservations=0;const env={SPRY_AI
 const call=async(path,method,body)=>{assert.match(path,/spry_reserve_ai$/);assert.equal(body.p_output,6000);reservations++;return true;};
 const queue=values=>{requests=0;reservations=0;let next=0;globalThis.fetch=async(u,o)=>{requests++;const w=writerReply(doc3,JSON.parse(o.body).messages);if(w!==undefined)return Response.json({choices:[{message:{content:w}}]});assert(next<values.length);return Response.json({choices:[{message:{content:JSON.stringify(values[next++])}}]});};};
 try{
- queue([fail,replacement3,pass]);const result=await advancedDraft(env,{answers:answersFixture},[],call);assert.equal(requests,5);assert.equal(reservations,5);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
- queue([fail,replacement3,fail]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/unresolved after bounded repair/);assert.equal(requests,5);
+ queue([fail,replacement3,pass]);const result=await advancedDraft(env,{answers:answersFixture},[],call);assert.equal(requests,6);assert.equal(reservations,6);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
+ queue([fail,replacement3,fail]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/unresolved after bounded repair/);assert.equal(requests,6);
  queue([pass]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],async()=>false),/budget unavailable/);assert.equal(requests,0);
- queue([{...pass,findings:fail.findings}]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/Inconsistent/);assert.equal(requests,3);
+ queue([{...pass,findings:fail.findings}]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/Inconsistent/);assert.equal(requests,4);
 }finally{globalThis.fetch=original;}
 console.log('A5 review tests passed: strict verdict, targeted repair, unauthorized change rejection, deterministic recheck, unresolved escalation, four-call cap and budget reservation. Mocked model only.');
 // Durable review receipt boundary: no verdict is accepted without a recorded

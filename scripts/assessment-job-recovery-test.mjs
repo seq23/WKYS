@@ -25,13 +25,13 @@ try{
  const pass={version:1,verdict:'pass',findings:[]};const doc=structureFixtureV3(answersFixture);
  // The split writer: one shared call and one workflow part, then the independent review.
  globalThis.fetch=async(u,o)=>{++providerCalls;return Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content:writerReply(doc,JSON.parse(o.body).messages)??JSON.stringify(pass)}}]});};
- assert.equal((await tick(env,call)).state,'done');assert.equal(providerCalls,3);assert.equal(reservations,3);assert.equal(receipts.at(-1).p_outcome,'done');assert.equal(JSON.parse(receipts.at(-1).p_review).verdict,'pass');
+ assert.equal((await tick(env,call)).state,'done');assert.equal(providerCalls,4);assert.equal(reservations,4);assert.equal(receipts.at(-1).p_outcome,'done'); // + the finishing writer call (elevation)assert.equal(JSON.parse(receipts.at(-1).p_review).verdict,'pass');
  resultState='queued';globalThis.fetch=async()=>{providerCalls++;return Response.json({}, {status:429});};
  assert.equal((await tick(env,call)).state,'queued');assert.equal(receipts.at(-1).p_outcome,'retry');assert.equal(receipts.at(-1).p_code,'MODEL_TRANSIENT');
  resultState='failed';globalThis.fetch=async()=>Response.json({}, {status:401});await tick(env,call);assert.equal(receipts.at(-1).p_code,'MODEL_PROVIDER_REJECTED');assert.equal(receipts.at(-1).p_outcome,'failed');
  reserve=false;const before=providerCalls;await tick(env,call);assert.equal(providerCalls,before);assert.equal(receipts.at(-1).p_code,'BUDGET_OR_LEASE_BLOCKED');
  reserve=true;providerCalls=0;const finding={section:'Global',issue:'Material claims require independent verification'};globalThis.fetch=async(u,o)=>{++providerCalls;return Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content:writerReply(doc,JSON.parse(o.body).messages)??JSON.stringify({version:1,verdict:'fail',findings:[finding]})}}]});};
- await tick(env,call);assert.equal(providerCalls,3);assert.equal(receipts.at(-1).p_code,'REPAIR_REJECTED');assert.deepEqual(receipts.at(-1).p_findings,[finding]);
+ await tick(env,call);assert.equal(providerCalls,4);assert.equal(receipts.at(-1).p_code,'REPAIR_REJECTED');assert.deepEqual(receipts.at(-1).p_findings,[finding]);
  begin=false;resultState='skipped';await tick(env,call);assert.equal(receipts.at(-1).p_outcome,'skipped');assert.equal(providerCalls,3);
  // A draft our own admission rules refuse names the rule (fixed code, no model text), never a catch-all.
  begin=true;resultState='failed';await executeAssessmentJob(env,call,job,async()=>{throw new HttpError(502,'Structured assessment: Invalid text: Executive summary / unknowns_or_assumptions');});assert.equal(receipts.at(-1).p_code,'STRUCTURE_INVALID_TEXT_EXECUTIVE_SUMMARY_UNKNOWNS_OR_ASSUMPTIONS');assert.equal(receipts.at(-1).p_outcome,'failed');

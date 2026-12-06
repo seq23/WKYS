@@ -211,14 +211,23 @@ export function financialVerdict(answers={}){
 //   new_cost_month_usd: the plan's new running cost a month (0 when nothing new is bought).
 //   payback_weeks: whole weeks for the base-case value of the freed hours plus avoidable cash, less the new running cost,
 //   to reach payback_covers_usd (the $1,500 Blueprint fee plus the plan's own one-time cost); null when that never happens.
-export function pageOneFigures(answers,sections){
+// business: the intake's business_name answer; else the company named at checkout (preparedFor, the name the export
+// already prints on the cover); else the first clause of the business_scope answer before ':' (Name: what it does).
+// business_source says which, so page 1 never presents a guess as the buyer's name.
+export function pageOneBusiness(answers={},preparedFor=''){
+ const named=typeof answers.business_name==='string'?answers.business_name.trim():'';if(named)return {business:named.slice(0,120),business_source:'business_name answer'};
+ const company=typeof preparedFor==='string'?preparedFor.trim():'';if(company)return {business:company.slice(0,120),business_source:'checkout company'};
+ const scope=typeof answers.business_scope==='string'?answers.business_scope:'',at=scope.indexOf(':'),clause=at>0?scope.slice(0,at).trim():'';
+ return clause&&clause.length<=80?{business:clause,business_source:'business_scope answer'}:{business:null,business_source:null};
+}
+export function pageOneFigures(answers,sections,{preparedFor=''}={}){
  const a=withPlanFromSections(answers,sections),m=calculateFinancialModel(a);
  if(m.status!=='ready'||m.cost_source!=='plan')return null;
  const b=m.scenarios.find(s=>s.name==='base'),names=Object.fromEntries((sections?.['Workflow inventory']||[]).map(r=>[r.workflow_id,r.name]));
  const top=(sections?.['Prioritized opportunities']||[]).slice(0,3).map(r=>({id:r.workflow_id,name:names[r.workflow_id]??null}));
  const weekly=(b.annual_capacity_value_cents+b.annual_avoidable_cash_cents-12*b.monthly_incremental_cost_cents)/52,covers=ASSESSMENT_CREDIT_CENTS+b.upfront_cost_cents;
  const first=sections?.['Executive summary']?.[0]?.first_monday;
- return {business:typeof answers.business_name==='string'&&answers.business_name.trim()?answers.business_name.trim():null,top,
+ return {...pageOneBusiness(answers,preparedFor),top,
   hours_month:Math.round(b.annual_freed_hours_hundredths/12)/100,value_month_usd:Math.round(b.annual_capacity_value_cents/1200),
   new_cost_month_usd:b.monthly_incremental_cost_cents/100,nothing_to_buy:b.year_one_total_cost_cents===0&&!a.plan_quote_needed,
   payback_weeks:weekly>0?Math.ceil(covers/weekly):null,payback_covers_usd:covers/100,first_monday:typeof first==='string'&&first.trim()?first.trim():null};
