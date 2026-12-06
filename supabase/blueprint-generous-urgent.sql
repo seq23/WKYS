@@ -186,6 +186,15 @@ update public.spry_campaign_templates set updated_at=now(),body=replace(body,
  '3. Your Blueprint will be ready within 72 hours of receiving your intake answers. Every Blueprint is reviewed personally by our founder before it reaches you, and we email you when it is ready.')
 where kind='assessment_welcome' and position('3. We write your Blueprint, a person on our team reviews it, and we email you when it is ready.' in body)>0;
 
+-- 5. The Blueprint-ready email in plain words (buyer walk 5 Dec 2026: it read "personalized self-service implementation
+--    roadmap and included strategy consultation options"). Same guard as step 4: only while the shipped text is unedited.
+update public.spry_campaign_templates set updated_at=now(),body=$ready$Your SPRY AI Blueprint is ready. Our founder has reviewed it personally, and it is waiting in your private workspace.
+
+Sign in to read it, or download the PDF and the workflow and financial workbook to share with your team.
+
+Your purchase includes an optional 45-minute strategy consultation at no additional charge, subject to availability. You can request it from your Blueprint page.$ready$
+where kind='blueprint_ready' and body='Your reviewed SPRY AI Blueprint is available in your private portal. Sign in to access your personalized self-service implementation roadmap and included strategy consultation options.';
+
 revoke all on function public.spry_blueprint_urgent_on_failure(),public.spry_enqueue_blueprint_stalls(),public.spry_claim_blueprint_urgent(),public.spry_blueprint_urgent_details(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.spry_enqueue_blueprint_stalls(),public.spry_claim_blueprint_urgent(),public.spry_blueprint_urgent_details(uuid,uuid) to service_role;
 commit;

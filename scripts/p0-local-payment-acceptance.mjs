@@ -23,6 +23,9 @@ import {discoveryPlan} from '../server/assessment-research.mjs';
 import {missingIntake} from '../assets/assessment-questions.js';
 import {onRequest as funnel,paidBlueprintEvidence} from '../functions/api/funnel/[[path]].js';
 import {onRequest as portal} from '../functions/api/portal/[[path]].js';
+// /client also calls /api/fulfillment: served here as in production (switched off unless SPRY_FULFILLMENT_ENABLED), so
+// the buyer screens show what a buyer sees, not a local 404.
+import {onRequest as fulfillmentApi} from '../functions/api/fulfillment/[[path]].js';
 import {onRequest as scheduling} from '../functions/api/scheduling.js';
 import {localMailTransport,signedEmailEvent,signedBookingEvent,localSchedulerTick} from './activation/p0-local-delivery.mjs';
 import {candidate as verifyCandidate} from './activation/p0-evidence.mjs';
@@ -106,10 +109,10 @@ async function serve(req,res){
   if(req.headers.host!=='127.0.0.1:8788'){replyHTTP(res,403,'Invalid host');return;}
   const u=new URL(req.url,origin);if(u.origin!==origin){replyHTTP(res,403,'Invalid origin');return;}
   if(u.pathname.startsWith('/api/')){
-   const match=u.pathname==='/api/scheduling'&&deliveryEnabled?['','scheduling','']:u.pathname.match(/^\/api\/(funnel|portal)\/(.+)$/);if(!match){replyHTTP(res,404,'Not available');return;}
+   const match=u.pathname==='/api/scheduling'&&deliveryEnabled?['','scheduling','']:u.pathname.match(/^\/api\/(funnel|portal|fulfillment)\/(.+)$/);if(!match){replyHTTP(res,404,'Not available');return;}
    const parts=[];let n=0;for await(const chunk of req){n+=chunk.length;if(n>120000){replyHTTP(res,413,'Too large');return;}parts.push(chunk);}const bytes=Buffer.concat(parts);
    const request=()=>new Request(u,{method:req.method,headers:req.headers,...(['GET','HEAD'].includes(req.method)?{}:{body:bytes})});
-   const invoke=()=> (match[1]==='funnel'?funnel:match[1]==='portal'?portal:scheduling)({request:request(),env,params:{path:match[2].split('/')}});
+   const invoke=()=> (match[1]==='funnel'?funnel:match[1]==='portal'?portal:match[1]==='fulfillment'?fulfillmentApi:scheduling)({request:request(),env,params:{path:match[2].split('/')}});
    let response;
    if(match[1]==='funnel'&&match[2]==='webhook'&&req.method==='POST'){
     // Replay only the genuine locally forwarded, valid signature for this exact run.
@@ -211,7 +214,7 @@ try{
  const saved=await app('/api/funnel/assessment?client='+active.client,{token});assert.equal(saved.status,'submitted');assert.equal(saved.revision,assessment.revision+1);assert.equal(facts(email('buyer')).stage,'intake_complete');
  sql('select public.spry_scan_jobs(); select public.spry_scan_jobs();');assert.equal(sql(`select count(*) from public.spry_automation_jobs where dedupe_key='draft-v2:${active.client}';`),'1');
  step('concurrent authenticated intake: exactly one revision, consent and CRM transition; duplicate durable scan suppressed',{workspace:active.client,statuses:outcomes.map(r=>r.status),revision:saved.revision});
- if(screensOn){const {clientScreens}=await import('./e2e/client-screens.mjs');receipt.screens={intake:await clientScreens({origin,token,dir:receiptDir,label:'intake',expectText:'Your intake is submitted'})};step('buyer workspace after intake at 390 and 1280 px, light and dark: no sideways scroll, no script error',{screens:receipt.screens.intake.length});}
+ if(screensOn){const {clientScreens}=await import('./e2e/client-screens.mjs');receipt.screens={intake:await clientScreens({origin,token,dir:receiptDir,label:'intake',expectText:'Your intake answers are in'})};step('buyer workspace after intake at 390 and 1280 px, light and dark: no sideways scroll, no script error',{screens:receipt.screens.intake.length});}
  if(fulfillment){
   phase='actual_fulfillment';receipt.generation='running';save();
   // Dedicated, fresh local database only. No email or marketing worker is enabled.
@@ -281,7 +284,7 @@ try{
   sql("begin; update public.spry_campaign_templates set enabled=(kind='blueprint_ready'); update public.spry_automation_settings set email_enabled=true where id; select public.spry_scan_jobs(); update public.spry_automation_settings set email_enabled=false where id; commit;");
   assert.equal(sql(`select count(*) from public.spry_automation_jobs where kind='report_ready' and contact_id='${active.contact}';`),'0');assert.equal(sql(`select count(*) from public.spry_lifecycle_eligible where kind='blueprint_ready' and contact_id='${active.contact}';`),'1');
   if(qualityDir){const usage=JSON.parse(sql("select coalesce(json_agg(to_jsonb(r) - 'client_id' - 'actor_id'),'[]'::json) from public.spry_ai_reservations r;")); const safeUsage=usage.map(r=>Object.fromEntries(Object.entries(r).filter(([k])=>['id','provider','purpose','model','receipt_state','reserved_microusd','original_reserved_microusd','input_reserved','output_reserved','input_rate','output_rate','input_reported','output_reported','reported_microusd','created_at'].includes(k))));writeFileSync(resolve(qualityDir,'usage.json'),JSON.stringify(safeUsage,null,2)+'\n',{mode:0o600});const evidence=JSON.parse(sql(`select s.source_records from public.spry_assessment_publications p join public.spry_assessment_research_snapshots s on s.id=p.research_snapshot_id where p.client_id='${active.client}';`));const reviews=JSON.parse(sql(`select coalesce(json_agg(json_build_object('id',r.id,'purpose',r.purpose,'model',r.model,'report_sha256',r.report_sha256,'verdict',r.verdict)),'[]'::json) from public.spry_assessment_reviews r where r.client_id='${active.client}';`));assert.ok(researchCalls>=1&&researchCalls<=3&&evidence.length>=1&&evidence.length<=researchCalls,'Actual catalog research evidence required');writeFileSync(resolve(qualityDir,'research.json'),JSON.stringify(evidence,null,2)+'\n',{mode:0o600});writeFileSync(resolve(qualityDir,'reviews.json'),JSON.stringify(reviews,null,2)+'\n',{mode:0o600});receipt.qualityArtifacts={researchSha256:sha(readFileSync(resolve(qualityDir,'research.json'))),reviewsSha256:sha(readFileSync(resolve(qualityDir,'reviews.json'))),intakeSha256:sha(readFileSync(resolve(qualityDir,'intake.json'))),usageSha256:sha(readFileSync(resolve(qualityDir,'usage.json'))),exports};}
-  if(screensOn){const {clientScreens}=await import('./e2e/client-screens.mjs');receipt.screens.blueprint=await clientScreens({origin,token,dir:receiptDir,label:'blueprint',expectText:'Your approved blueprint',expectSelector:'#assessment-panel .bp .bp-section',refuseText:['workflow id:','approach: BUY','Intake evidence (','--- SPRY FINANCIAL MODEL',' record\n']});step('buyer sees the released Blueprint at 390 and 1280 px, light and dark',{screens:receipt.screens.blueprint.length});}
+  if(screensOn){const {clientScreens}=await import('./e2e/client-screens.mjs');receipt.screens.blueprint=await clientScreens({origin,token,dir:receiptDir,label:'blueprint',expectText:'Your Blueprint',expectSelector:'#assessment-panel .bp .bp-section',refuseText:['workflow id:','approach: BUY','Intake evidence (','--- SPRY FINANCIAL MODEL',' record\n']});step('buyer sees the released Blueprint at 390 and 1280 px, light and dark',{screens:receipt.screens.blueprint.length});}
   receipt.generation='passed';step((aiReplayDir?'REPLAYED AI answers (saved paid run, no model network), ':'actual AI generation, ')+'independent review, concurrent worker claim, single publication, tenant-private exports and single notice eligibility',{...proof,exports,decisionArtifacts,model:ai.model,externalResearch:!!research,researchCalls,emailSent:false});
   if(deliveryEnabled){
    phase='local_delivery_scheduler';save();

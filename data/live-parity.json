@@ -4,7 +4,7 @@
   "allowChanged": [
     {
       "path": "/assets/funnel-client.js",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
     },
     {
       "path": "/assets/client.css",
@@ -12,15 +12,19 @@
     },
     {
       "path": "/ai-opportunity-assessment",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
     },
     {
       "path": "/assessment-start",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
     },
     {
       "path": "/assessment-return",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10)"
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
+    },
+    {
+      "path": "/assets/fulfillment.js",
+      "why": "Buyer walk 5 Dec 2026: a Blueprint buyer's /client workspace showed the system message \"Fulfillment workspace is not active.\" at the top; the switched-off panel now stays hidden for customers."
     }
   ],
   "allowNew": [

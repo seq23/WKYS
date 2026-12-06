@@ -34,4 +34,12 @@ for(const [name,file] of Object.entries(surfaces)){
  const welcome=readFileSync(new URL('../supabase/customer-welcome-emails.sql',import.meta.url),'utf8');assert.ok(welcome.includes(from),'the replaced sentence is the one the welcome email actually carries');
  for(const [what,ok] of [['phrase',to.includes(PHRASE)],['clock',to.includes(CLOCK)],['care',to.includes(CARE.replace(/\.$/,''))]])assert.ok(ok,'order email must carry the '+what);
  assert.doesNotMatch(to,BANNED,'order email promise must not describe how the Blueprint is written');}
+// The Blueprint-ready email: plain words, the founder's review, how to open it, and only while the shipped text is unedited.
+{const sql=readFileSync(new URL('../supabase/blueprint-generous-urgent.sql',import.meta.url),'utf8');
+ const m=/update public\.spry_campaign_templates set updated_at=now\(\),body=\$ready\$([\s\S]+?)\$ready\$\s*where kind='blueprint_ready' and body='([^']+)';/.exec(sql);
+ assert.ok(m,'ready email (blueprint_ready) must be updated by blueprint-generous-urgent.sql');
+ const [,to,from]=m;const shipped=readFileSync(new URL('../supabase/blueprint-ready-notification.sql',import.meta.url),'utf8');
+ assert.ok(shipped.includes("'"+from+"'"),'the ready email update guards on the text actually shipped');
+ assert.match(to,/reviewed it personally/);assert.match(to,/45-minute/);assert.match(to,/PDF/);
+ assert.doesNotMatch(to,BANNED,'ready email must not describe how the Blueprint is written');assert.doesNotMatch(to,/self-service implementation roadmap|consultation options/);}
 console.log('blueprint promise copy: '+Object.keys(surfaces).length+' surfaces and the order email ok');

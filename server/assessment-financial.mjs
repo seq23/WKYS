@@ -24,7 +24,7 @@ export function financialInputSnapshot(answers={}){
 
 function renderBusinessModel(answers){
   const m=calculateFinancialModel(answers);
-  const lines=['Financial scenarios',BEGIN,`Method: ${FINANCIAL_MODEL_VERSION}; server-calculated using customer-entered estimates only. No assumptions were extracted from free text or invented by AI.`];
+  const lines=['Financial scenarios',BEGIN,`Method: ${FINANCIAL_MODEL_VERSION}; calculated only from the estimates entered in your intake. Nothing was assumed beyond those figures.`];
   if(m.status!=='ready'){
     lines.push('Status: quantitative financial scenarios unavailable. No missing value is treated as zero. No financial return or payback can be inferred.');
     if(m.missing.length)lines.push('Missing inputs: '+m.missing.map(label).join('; ')+'.');

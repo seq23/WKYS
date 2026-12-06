@@ -217,17 +217,17 @@ try:
             expect(page.locator('[data-tab=systems]')).to_be_hidden()
             panel.locator('input[type=checkbox]').last.check()
             panel.get_by_role('button',name='Submit for review').click()
-            expect(panel.get_by_text('Your intake is submitted.',exact=False)).to_be_visible()
+            expect(panel.get_by_text('Your intake answers are in.',exact=False)).to_be_visible()
             assert state['status']=='submitted' and state['revision']==2
             assert state['answers']['automation_scope']=='multi_venture'
-            expect(panel.get_by_role('button',name='Download assessment PDF')).to_have_count(0)
+            expect(panel.get_by_role('button',name='Download Blueprint PDF')).to_have_count(0)
             expect(panel.get_by_role('button',name='Download private decision packet (PDF, text and PowerPoint)')).to_have_count(0)
             # Publication is an external worker fixture transition; never generate a fake PASS here.
             state['status']='published';state['revision']+=1
             page.goto(origin+'/client#access_token='+TOKEN+'&expires_in=3600')
-            expect(panel.get_by_text('Your approved blueprint',exact=True)).to_be_visible()
+            expect(panel.get_by_text('Your Blueprint',exact=True)).to_be_visible()
             expect(page.locator('[data-tab=systems]')).to_be_hidden()
-            for suffix,label,filename in [('pdf','Download assessment PDF','blueprint.pdf'),('xlsx','Download workflow and financial workbook','blueprint.xlsx'),('json','Download structured assessment JSON','blueprint.json'),('zip','Download private decision packet (PDF, text and PowerPoint)','decision-packet.zip'),('pptx','Download leadership presentation (PowerPoint)','leadership-brief.pptx')]:
+            for suffix,label,filename in [('pdf','Download Blueprint PDF','blueprint.pdf'),('xlsx','Download workflow and financial workbook','blueprint.xlsx'),('json','Download Blueprint data (JSON)','blueprint.json'),('zip','Download private decision packet (PDF, text and PowerPoint)','decision-packet.zip'),('pptx','Download leadership presentation (PowerPoint)','leadership-brief.pptx')]:
                 with page.expect_download() as info:panel.get_by_role('button',name=label).click()
                 download=info.value;assert download.suggested_filename.endswith('.'+suffix)
                 assert Path(download.path()).read_bytes()==(sample_dir/filename).read_bytes()

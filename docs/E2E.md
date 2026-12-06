@@ -36,9 +36,9 @@ for the founder. The run uses the owner-dashboard routing the production app use
 with AES-GCM), seeded on the throwaway database. gpt-4.1-mini then writes one Blueprint from the same stored intake for
 comparison. Every call passes `scripts/e2e/paid-ai-gate.mjs`: at most 10 calls and $3 estimated per run across all
 three vendors, each call's worst case checked before it is sent, one JSON line per call (vendor, model, tokens, USD).
-Claude writing the Blueprint may use up to 16,000 output tokens (adaptive thinking at low effort plus the whole
-Blueprint), and the database reserves money for all of them (`supabase/claude-writer-output-reservation.sql`); every
-other call is capped at 6,000. A transient provider failure (5xx, 529, 429, timeout) is retried only the way
+Claude writing the Blueprint may use up to 64,000 output tokens (adaptive thinking at high effort plus the whole
+Blueprint, streamed), and the database reserves money for all of them (`supabase/claude-writer-output-reservation.sql`);
+the Gemini check is capped at 16,000 and the gpt-4.1-mini comparison at 6,000. A transient provider failure (5xx, 529, 429, timeout) is retried only the way
 production retries it: the job re-queues with the database backoff (2 min, then 10 min; 3 attempts at most), each
 attempt a new reservation counted by the database budget and the gate.
 

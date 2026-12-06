@@ -29,6 +29,9 @@ assert.throws(()=>renderAuthEmail('recovery',{email:'x',url:'y'}),/UNKNOWN_AUTH_
 // The $1,500 welcome tells the buyer which email holds the first sign-in link: it must name the invite's real subject.
 const welcome=readFileSync(new URL('../supabase/customer-welcome-emails.sql',import.meta.url),'utf8');
 assert.ok(welcome.includes('"'+INVITE_SUBJECT+'"'),'welcome names an invite subject that does not exist');
+// The page Stripe returns to after payment names the same first sign-in email, by its real subject.
+const returned=readFileSync(new URL('../assessment-return.html',import.meta.url),'utf8');
+assert.ok(returned.includes('&ldquo;'+INVITE_SUBJECT+'&rdquo;'),'after-payment page names an invite subject that does not exist');
 // The private-workspace update notice: WKYS name, the audience's own sign-in route, no 'SPRY' alone.
 for(const x of [NOTICE_SUBJECT,noticeText('/client')])assert.doesNotMatch(x.replace(/We Keep You Spry/g,''),/\bSPRY\b/,x);
 assert.match(noticeText('/partner'),/Sign in to see it: https:\/\/wekeepyouspry\.com\/partner\n/);
