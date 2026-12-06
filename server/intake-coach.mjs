@@ -3,7 +3,7 @@
 // MUST route ONLY to private paid commercial AI APIs (ANTHROPIC_API_KEY or GEMINI_API_KEY).
 // Never route to Cloudflare Workers AI or any free/training endpoint. Fail closed (503)
 // when no private paid key is configured. Never log customer answers or coaching messages.
-import {HttpError,need,reply,enabled,db,rest,boundedText,uuid} from './funnel.mjs';
+import {HttpError,need,reply,enabled,db,rest,boundedText,uuid,publicRate} from './funnel.mjs';
 import {acceptanceEmail,acceptanceOwnerEmail} from './checkout-mode.mjs';
 import {assertNoSecrets} from './assessment-qa.mjs';
 import {questions,modules,scopes,buyers,intakeQuestions,optionalIntakeQuestions} from '../assets/assessment-questions.js';
@@ -13,11 +13,19 @@ export const DEFAULT_GEMINI_MODEL='gemini-2.5-flash';
 const COACH_MAX_TOKENS=1024;
 const COACH_TIMEOUT_MS=45000;
 
-const ALL_STATIC_QUESTIONS=new Map([
+const CORE_QUESTIONS=new Map([
  ...questions,
- ...Object.values(modules),
  ['customer_notes','What matters most to you, and what else should we know?']
 ]);
+
+export function sanitizeScopeContext(raw={}){
+ const src=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};
+ return {
+  automation_scope:typeof src.automation_scope==='string'&&Object.hasOwn(scopes,src.automation_scope)?src.automation_scope:'',
+  buyer_family:typeof src.buyer_family==='string'&&Object.hasOwn(buyers,src.buyer_family)?src.buyer_family:'',
+  tracks:Array.isArray(src.tracks)?[...new Set(src.tracks.filter(t=>typeof t==='string'&&Object.hasOwn(modules,t)))]:[]
+ };
+}
 
 const one=async(call,table,query)=>{
  const rows=await rest(call,table,{...query,limit:'1'});
@@ -41,12 +49,13 @@ export function resolveCoachProvider(env={}){
 }
 
 function questionCatalogForContext(scopeContext={}){
+ const clean=sanitizeScopeContext(scopeContext);
  const synthetic={
-  automation_scope:typeof scopeContext.automation_scope==='string'&&Object.hasOwn(scopes,scopeContext.automation_scope)?scopeContext.automation_scope:undefined,
-  buyer_family:typeof scopeContext.buyer_family==='string'&&Object.hasOwn(buyers,scopeContext.buyer_family)?scopeContext.buyer_family:undefined,
-  tracks:Array.isArray(scopeContext.tracks)?scopeContext.tracks.filter(t=>Object.hasOwn(modules,t)):[]
+  ...(clean.automation_scope?{automation_scope:clean.automation_scope}:{}),
+  ...(clean.buyer_family?{buyer_family:clean.buyer_family}:{}),
+  tracks:clean.tracks
  };
- const map=new Map(ALL_STATIC_QUESTIONS);
+ const map=new Map(CORE_QUESTIONS);
  for(const [k,label] of [...intakeQuestions(synthetic),...optionalIntakeQuestions(synthetic)]){
   if(k!=='automation_scope'&&k!=='buyer_family')map.set(k,label);
  }
@@ -54,9 +63,10 @@ function questionCatalogForContext(scopeContext={}){
 }
 
 export function buildCoachPrompt({mode,questionKey,questionLabel,currentAnswer,scopeContext,unansweredKeys=[]}){
- const scopeName=scopeContext?.automation_scope&&scopes[scopeContext.automation_scope]?scopes[scopeContext.automation_scope]:'Not selected yet';
- const roleName=scopeContext?.buyer_family&&buyers[scopeContext.buyer_family]?buyers[scopeContext.buyer_family]:'Not selected yet';
- const tracks=Array.isArray(scopeContext?.tracks)&&scopeContext.tracks.length?scopeContext.tracks.join(', '):'None selected yet';
+ const cleanScope=sanitizeScopeContext(scopeContext);
+ const scopeName=cleanScope.automation_scope?scopes[cleanScope.automation_scope]:'Not selected yet';
+ const roleName=cleanScope.buyer_family?buyers[cleanScope.buyer_family]:'Not selected yet';
+ const tracks=cleanScope.tracks.length?cleanScope.tracks.join(', '):'None selected yet';
 
  const system=[
   'You are Alex, SPRY\'s private AI Intake Coach for paid $1,500 AI Blueprint clients.',
@@ -121,6 +131,7 @@ export async function callCoachProvider(route,{system,messages},fetcher=globalTh
   if(route.provider==='anthropic'){
    const r=await fetcher('https://api.anthropic.com/v1/messages',{
     method:'POST',
+    redirect:'manual',
     headers:{
      'x-api-key':route.key,
      'anthropic-version':'2023-06-01',
@@ -143,6 +154,7 @@ export async function callCoachProvider(route,{system,messages},fetcher=globalTh
   if(route.provider==='gemini'){
    const r=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',{
     method:'POST',
+    redirect:'manual',
     headers:{
      'x-goog-api-key':route.key,
      'Content-Type':'application/json'
@@ -188,7 +200,7 @@ export async function authenticateCoachRequest(env,request){
  return {user,userCall,call:db(env)};
 }
 
-export async function runIntakeCoach({env,user,userCall,call,body,fetcher=globalThis.fetch}){
+export async function runIntakeCoach({env,request,user,userCall,call,body,fetcher=globalThis.fetch}){
  need(body&&typeof body==='object'&&!Array.isArray(body),400,'Invalid request.');
  const clientId=body.client_id;
  need(uuid.test(clientId||''),400,'Invalid workspace.');
@@ -203,7 +215,7 @@ export async function runIntakeCoach({env,user,userCall,call,body,fetcher=global
  const route=resolveCoachProvider(env);
 
  const mode=body.mode==='question'?'question':'interview';
- const scopeContext=body.scope_context&&typeof body.scope_context==='object'&&!Array.isArray(body.scope_context)?body.scope_context:{};
+ const scopeContext=sanitizeScopeContext(body.scope_context);
  const catalog=questionCatalogForContext(scopeContext);
 
  const questionKey=typeof body.question_key==='string'&&body.question_key.trim()?body.question_key.trim():null;
@@ -217,7 +229,7 @@ export async function runIntakeCoach({env,user,userCall,call,body,fetcher=global
  need(rawMessages.length>=1&&rawMessages.length<=12,400,'Send 1 to 12 messages.');
  const messages=rawMessages.map((m,i)=>{
   need(m&&typeof m==='object'&&['user','assistant'].includes(m.role)&&typeof m.content==='string'&&m.content.trim().length>=1&&m.content.length<=3000,400,'Invalid message.');
-  if(m.role==='user')assertNoSecrets(m.content,`coach / message ${i+1}`,400);
+  assertNoSecrets(m.content,`coach / message ${i+1}`,400);
   return {role:m.role,content:m.content.trim()};
  });
  need(messages[messages.length-1].role==='user',400,'Last message must be from the user.');
@@ -225,6 +237,8 @@ export async function runIntakeCoach({env,user,userCall,call,body,fetcher=global
  const unansweredKeys=Array.isArray(body.unanswered_keys)
   ?body.unanswered_keys.filter(k=>typeof k==='string'&&catalog.has(k)).slice(0,25)
   :[];
+
+ if(request)await publicRate(env,request,'capture',call);
 
  const system=buildCoachPrompt({mode,questionKey,questionLabel,currentAnswer,scopeContext,unansweredKeys});
  const raw=await callCoachProvider(route,{system,messages},fetcher);
@@ -249,7 +263,7 @@ export async function handleCoachHttpRequest({request,env,fetcher=globalThis.fet
   const raw=await boundedText(request,60000);
   let body;
   try{body=JSON.parse(raw);}catch{throw new HttpError(400,'Invalid JSON.');}
-  const result=await runIntakeCoach({env,user,userCall,call,body,fetcher});
+  const result=await runIntakeCoach({env,request,user,userCall,call,body,fetcher});
   return reply(result,200);
  }catch(e){
   return reply({error:e instanceof HttpError?e.message:'Alex Intake Coach is temporarily unavailable. You can continue filling out your answers directly.'},e instanceof HttpError?e.status:502);
