@@ -3,7 +3,7 @@
 // reader the buyer's web workspace uses (assets/blueprint-view.js); text that does not fit that shape (decision-packet
 // documents, legacy reports) is laid out line by line with the same type, cover, header and footer.
 // Standard PDF fonts only (WinAnsi). ActualText keeps the original Unicode of every customer line.
-import {parseBlueprint,splitApproach,fieldLabel,plainDate} from '../assets/blueprint-view.js';
+import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
 
 // ---- Text encoding (WinAnsi with code-point fallbacks) ----
 const enc=new TextEncoder();
@@ -48,8 +48,7 @@ export function unsupportedPdfCodepoints(s){
 export const PDF_HIDDEN=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
 // A cost field the writer had to leave as Unknown (no vendor price verified) reads to a buyer who typed a budget as if
 // nobody listened (paid TEST batch on e064df1). Display only: the stored, hashed text keeps Unknown.
-// Read of the on-ddf341c batch: "Not yet quoted" beside a Financial scenarios cost read as a contradiction to 4 of 4 buyers.
-export const NOT_QUOTED='Not yet quoted by a vendor; Financial scenarios use the budget you entered until a quote arrives';
+export {NOT_QUOTED};
 export const readableCitation=line=>line.replace(/^verification: (E\d+): (.+)$/,'verification: seen on a vendor’s public page: “$2”').replace(/^(setup cost|recurring cost): Unknown(?: pending (?:scope|provider verification))?$/i,'$1: '+NOT_QUOTED);
 
 // ---- Design system (the live site's palette: forest, oat, lime, sage) ----
@@ -252,6 +251,7 @@ function financial(L,section,model){
 // Financial items (pairs / text / scenario headings) or plain lines, laid out generically.
 function flow(L,items){for(const it of items){if(it.kind==='gap'){L.y-=6;continue;}if(it.kind==='pair'){L.y-=2;row(L,it.label==='How it was calculated'?'Method':it.label,it.text);}else if(it.kind==='scenario'){L.need(40);L.para(it.text,{size:10.5,font:'F2',color:C.forest});}else{L.para(it.text,{size:9.4,leading:13.4});L.y-=6;}}}
 function appendix(L,section,contents){
+ L.need(300); // the title never sits apart from its first source
  sectionOpen(L,section.heading,{eyebrow:'Appendix',dek:section.note,contents,entry:'Appendix: '+section.heading});
  for(const e of section.appendix){L.need(150);L.para(e.title,{size:11.5,leading:15,font:'F2',color:C.forest});L.y-=4;
   for(const p of e.pairs)row(L,p.label,p.text);
@@ -401,9 +401,10 @@ const CONTACT='hello@wekeepyouspry.com';
 // the part before (a confirm note, a last paragraph): then it follows on that page, so no page carries a few lines
 // alone (her read of the sample, 5 Dec 2026: a page held only "What this does not do"; sources follow the same way).
 const TAIL=260;
-function partBreak(L){if(L.y<TOP-TAIL)L.newPage();}
+function partBreak(L,tail=TAIL){if(L.y<TOP-tail)L.newPage();}
 function closing(L,contents){
- partBreak(L);sectionOpen(L,'What happens next',{eyebrow:'Next',dek:'Where to start, who to ask, and how our team can help you put it in place.',contents});
+ // The closing page stands alone unless the page before holds under about six lines.
+ partBreak(L,110);L.need(340);sectionOpen(L,'What happens next',{eyebrow:'Next',dek:'Where to start, who to ask, and how our team can help you put it in place.',contents});
  const steps=[
   ['Start with your first step','The first of your three quick wins is set out step by step near the front of this Blueprint, with how you will know it worked.'],
   ['Ask us anything in this Blueprint','Email '+CONTACT+'. Our team will answer your questions about any section, figure or source.'],

@@ -24,6 +24,9 @@ const LABELS={'failure path':'If it fails','failure action':'If the test fails',
 const TITLE_FIELDS=['name','role','skill','asset','tool','option','system','purpose','alternative','action'];
 const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'};
 
+// A cost the writer had to leave as Unknown (no vendor price verified). Read of the on-ddf341c batch: "Not yet quoted"
+// beside a Financial scenarios cost read as a contradiction to 4 of 4 buyers. One wording for the web view and the PDF.
+export const NOT_QUOTED='Not yet quoted by a vendor; Financial scenarios use the budget you entered until a quote arrives';
 export const fieldLabel=key=>LABELS[key]||key.charAt(0).toUpperCase()+key.slice(1);
 const slug=s=>'bp-'+s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
@@ -64,7 +67,7 @@ export function parseBlueprint(text){
   if(record){
    const ev=line.match(EVIDENCE);if(ev){record.evidence.push(ev[2]);continue;}
    const un=line.match(UNKNOWNS);if(un){record.unknowns.push(un[1]);continue;}
-   const f=line.match(FIELD);if(f){record.fields.push({key:f[1],value:/^(setup|recurring) cost$/.test(f[1])?f[2].replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,'Not yet quoted by a vendor'):f[2]});continue;}
+   const f=line.match(FIELD);if(f){record.fields.push({key:f[1],value:/^(setup|recurring) cost$/.test(f[1])?f[2].replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED):f[2]});continue;}
    return null;
   }
   // A heading is a line on its own, outside a record, followed by its first record, the financial block or a blank.

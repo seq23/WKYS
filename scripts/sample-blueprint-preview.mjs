@@ -13,7 +13,8 @@ import {readFileSync,readdirSync,writeFileSync,mkdirSync,rmSync,mkdtempSync} fro
 import {execFileSync} from 'node:child_process';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {exportResponse} from '../server/assessment-exports.mjs';
+import {exportResponse,publicationExport} from '../server/assessment-exports.mjs';
+import {renderFinancialModel} from '../server/assessment-financial.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 import {pdfPages} from './pdf-read.mjs';
 import {probeHashes} from './sample-preview-probes.mjs';
@@ -21,14 +22,22 @@ import {probeHashes} from './sample-preview-probes.mjs';
 const dir=process.argv[2];const pdfOut=process.argv.includes('--pdf')?process.argv[process.argv.indexOf('--pdf')+1]:null;
 if(!dir)throw Error('usage: node scripts/sample-blueprint-preview.mjs <TEST run dir> [--pdf out.pdf]');
 const slug='sample-blueprint-manufacturing',assetDir=`assets/${slug}`,BLUR_WIDTH=40;
-const report=readFileSync(join(dir,readdirSync(dir).find(f=>/^blueprint-.*\.md$/.test(f))),'utf8');
 const answers=profileAnswers(profileById('manufacturing-operations'));
+// The money block is server-owned text rendered from the intake. A stored TEST report written before a wording change
+// to that block no longer matches it and would export as plain text (no figures, no handoff), so the sample shows the
+// block as the server renders it today. It must still export as a structured Blueprint, or nothing is written.
+const stored=readFileSync(join(dir,readdirSync(dir).find(f=>/^blueprint-.*\.md$/.test(f))),'utf8');
+const report=stored.replace(/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m,()=>renderFinancialModel(answers));
+const format=(await publicationExport({report,published_at:'2026-12-05T15:00:00Z',proposal:''},answers)).format;
+if(format==='legacy_text')throw Error('SAMPLE_NOT_STRUCTURED: the TEST report no longer exports as a structured Blueprint');
 const r=await exportResponse({report,published_at:'2026-12-05T15:00:00Z',proposal:''},answers,'pdf',{preparedFor:'A fictional 420-person manufacturer',sampleLabel:'Fictional sample'});
 if(r.status!==200)throw Error('export failed '+r.status);
 const pdf=Buffer.from(await r.arrayBuffer());
 const tmp=mkdtempSync(join(tmpdir(),'wkys-sample-'));const pdfPath=join(tmp,'sample.pdf');writeFileSync(pdfPath,pdf);
 if(pdfOut)writeFileSync(pdfOut,pdf);
 const pages=pdfPages(pdf),label='SPRY AI BLUEPRINT · FICTIONAL SAMPLE';
+// The public sample never shows a page with only a few lines on it (the cover aside).
+pages.forEach((items,i)=>{const n=items.slice(0,items.lastIndexOf(label)).length;if(i>0&&n<6)throw Error(`SAMPLE_SHORT_PAGE: page ${i+1} holds ${n} lines`);});
 const titleOf=(items,i)=>{if(i===0)return 'Cover';const at=items.indexOf(label);const t=items[at+1];return t&&!/^Private  ·/.test(t)?t:(i===1?'Contents':'');};
 let lastTitle='';const list=pages.map((items,i)=>{const t=titleOf(items,i)||lastTitle;lastTitle=t;return {n:i+1,title:t};});
 // Readable: cover, contents, the executive summary and first step, the page where the top opportunity opens, and the
