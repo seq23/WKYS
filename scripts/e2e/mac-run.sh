@@ -57,10 +57,11 @@ elif [ "$a" = "--fulfillment" ]; then
   export WKYS_ACCEPTANCE_AI_MODEL=gpt-4.1-mini                                         # comparison writer (the old production default)
   export WKYS_ACCEPTANCE_AI_INPUT_RATE="${WKYS_ACCEPTANCE_AI_INPUT_RATE:-1}"             # gpt-4.1-mini $0.40/M in, rounded up to 1 microUSD/token
   export WKYS_ACCEPTANCE_AI_OUTPUT_RATE="${WKYS_ACCEPTANCE_AI_OUTPUT_RATE:-2}"           # $1.60/M out, rounded up to 2
-  # $5.00 database RESERVATION cap per Blueprint. Paid TEST batch on 909de29 (5 Dec 2026): p4 spent $1.27 but its writer
-  # repair reserved two full 32,000-token writer calls, so owner QA was refused at $3 with "budget exhausted". Reservations
-  # are upper bounds that are never released; real spend stays capped at $9 a run by paid-ai-gate.mjs (MAX_USD).
-  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-10000000}"
+  # The database's per-Blueprint budget is production's own, $60 (GENEROUS_BUDGET in activation/acceptance-inventory.mjs),
+  # so a TEST run is refused where production would be and nowhere else. It was $10: paid TEST run on 12b7acb
+  # (6 Dec 2026) failed its retry with BUDGET_OR_LEASE_BLOCKED, a refusal production would not have made. Real spend stays
+  # capped at $9 a run by paid-ai-gate.mjs (MAX_USD), which refuses by name (PAID_AI_USD_CAP) before any call passes it.
+  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-60000000}"
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 fi; done
 acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})")
