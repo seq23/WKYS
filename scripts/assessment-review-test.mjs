@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {parseReview,repairSections,reviewReport} from '../server/assessment-review.mjs';
 import {advancedDraft} from '../server/automation.mjs';
-import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
+import {structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
 const pass={version:1,verdict:'pass',findings:[]},fail={version:1,verdict:'fail',findings:[{section:'Architecture',issue:'Clarify the data flow access boundary'}]};
 const doc=structureFixture();const changed=structuredClone(doc.sections.Architecture);changed[0].data_flow='Route approved inputs through a restricted workspace';const replacement={version:1,sections:{Architecture:changed}};
+// The split writer's calls are answered from the v3 Blueprint; its repair keeps the depth floor.
+const doc3=structureFixtureV3(answersFixture),changed3=structuredClone(doc3.sections.Architecture);changed3[0].data_flow+=' Route approved inputs through a restricted workspace.';const replacement3={version:1,sections:{Architecture:changed3}};
 for(const invalid of ['bad',JSON.stringify({...pass,findings:fail.findings}),JSON.stringify({...fail,findings:[]}),JSON.stringify({...fail,findings:[{section:'Invented',issue:'Invalid heading here'}]})])assert.throws(()=>parseReview(invalid));
 assert.deepEqual(parseReview(JSON.stringify(pass)),pass);
 const repaired=await repairSections(async()=>JSON.stringify(replacement),doc,fail,answersFixture);assert.deepEqual(repaired.sections.Architecture,changed);assert.deepEqual(repaired.sections['Workflow inventory'],doc.sections['Workflow inventory']);
@@ -12,12 +14,12 @@ await assert.rejects(repairSections(async()=>{throw Error('must not run')},doc,{
 const bad=structuredClone(replacement);bad.sections.Architecture[0].data_flow='Disable MFA for everyone';await assert.rejects(repairSections(async()=>JSON.stringify(bad),doc,fail,answersFixture),/UNSAFE_CLAIM/);
 const original=globalThis.fetch;let requests=0,reservations=0;const env={SPRY_AI_KEY:'fixture-test-key',SPRY_AI_MODEL:'fixture'};
 const call=async(path,method,body)=>{assert.match(path,/spry_reserve_ai$/);assert.equal(body.p_output,6000);reservations++;return true;};
-const queue=values=>{requests=0;reservations=0;globalThis.fetch=async()=>{assert(requests<values.length);return Response.json({choices:[{message:{content:JSON.stringify(values[requests++])}}]});};};
+const queue=values=>{requests=0;reservations=0;let next=0;globalThis.fetch=async(u,o)=>{requests++;const w=writerReply(doc3,JSON.parse(o.body).messages);if(w!==undefined)return Response.json({choices:[{message:{content:w}}]});assert(next<values.length);return Response.json({choices:[{message:{content:JSON.stringify(values[next++])}}]});};};
 try{
- queue([doc,fail,replacement,pass]);const result=await advancedDraft(env,{answers:answersFixture},[],call);assert.equal(requests,4);assert.equal(reservations,4);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed);
- queue([doc,fail,replacement,fail]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/unresolved after bounded repair/);assert.equal(requests,4);
- queue([doc,pass]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],async()=>false),/budget unavailable/);assert.equal(requests,0);
- queue([doc,{...pass,findings:fail.findings}]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/Inconsistent/);assert.equal(requests,2);
+ queue([fail,replacement3,pass]);const result=await advancedDraft(env,{answers:answersFixture},[],call);assert.equal(requests,5);assert.equal(reservations,5);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
+ queue([fail,replacement3,fail]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/unresolved after bounded repair/);assert.equal(requests,5);
+ queue([pass]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],async()=>false),/budget unavailable/);assert.equal(requests,0);
+ queue([{...pass,findings:fail.findings}]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/Inconsistent/);assert.equal(requests,3);
 }finally{globalThis.fetch=original;}
 console.log('A5 review tests passed: strict verdict, targeted repair, unauthorized change rejection, deterministic recheck, unresolved escalation, four-call cap and budget reservation. Mocked model only.');
 // Durable review receipt boundary: no verdict is accepted without a recorded
@@ -75,8 +77,7 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  const moneyFinding={version:1,verdict:'fail',findings:[{section:'Financial scenarios',issue:'Roadmap promises a 6 month payback that the server model marks unavailable'}]};
  let seen=0;const original=globalThis.fetch;
  try{
-  globalThis.fetch=async(url,opts)=>{seen++;const m=JSON.parse(opts.body).messages;
-   if(seen===1)return Response.json({choices:[{message:{content:JSON.stringify(doc)}}]});
+  globalThis.fetch=async(url,opts)=>{const m=JSON.parse(opts.body).messages,w=writerReply(doc3,m);if(w!==undefined){seen=1;return Response.json({choices:[{message:{content:w}}]});}seen++;
    assert(seen===2,'no repair call may follow a Financial scenarios finding');
    assert(m[0].content.includes(honest),'checker is told the honest unavailable block is not a finding');
    assert.match(m[0].content,stillEscalates);

@@ -1,0 +1,81 @@
+// Thick Blueprints (her rulings 5 Dec 2026): every listed workflow ranked W1..Wn with its own plan and no cap, depth
+// floors per section, suggested next workflows (drawn from the buyer's own answers) only when fewer than 3 are listed,
+// and the split writer that lets any count up to WORKFLOW_MAX fit inside one job lease.
+import assert from 'node:assert/strict';
+import {parseStructure,DEPTH,SUGGESTED,ROADMAP} from '../server/assessment-structure.mjs';
+import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
+import {writeBlueprint,partPlan,mergeParts,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow} from '../server/blueprint-writer.mjs';
+import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture} from './assessment-structure-fixture.mjs';
+
+const parse=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:3}),answers,[]);
+const refused=(doc,answers,re)=>assert.throws(()=>parse(doc,answers),re);
+const clone=d=>structuredClone(d);
+
+// D1 depth floors: every floored field of every section, cut one character under its floor, is refused by name.
+{const doc=structureFixtureV3(multiAnswersFixture,{n:4});parse(doc,multiAnswersFixture);let checked=0;
+ for(const [heading,floors] of Object.entries(DEPTH)){if(!doc.sections[heading])continue;
+  for(const [k,min] of Object.entries(floors)){const d=clone(doc);d.sections[heading][0][k]=d.sections[heading][0][k].slice(0,min-1).trimEnd();
+   refused(d,multiAnswersFixture,new RegExp('Depth floor: '+heading.replace(/[/()]/g,'\\$&')+' / '+k));checked++;}}
+ assert.ok(checked>=50,'every floor was exercised ('+checked+')');}
+
+// D2 no cap and ranking: 4 and 8 listed workflows each get their own plan, ranked W1..Wn.
+for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){const doc=structureFixtureV3(answers,{n});const ok=parse(doc,answers);
+ assert.equal(ok.sections['Workflow inventory'].length,n);for(const h of PART_SECTIONS.filter(h=>h!==ROADMAP&&h!=='Personalized prompt library'))assert.equal(ok.sections[h].length,n,h);
+ assert.equal(ok.sections[ROADMAP].length,3*n);
+ const swapped=clone(doc);const p=swapped.sections['Prioritized opportunities'];[p[0],p[1]]=[p[1],p[0]];refused(swapped,answers,/Prioritized opportunities record 1 must be W1 with priority starting Rank 1 of /);
+ const misranked=clone(doc);misranked.sections['Prioritized opportunities'][2].priority=misranked.sections['Prioritized opportunities'][2].priority.replace(/^Rank 3 of \d+/,'Rank 1 of '+n);refused(misranked,answers,/record 3 must be W3/);
+ const dropped=clone(doc);dropped.sections['Workflow inventory'].pop();assert.throws(()=>parse(dropped,answers),/Depth floor|Missing workflow coverage|needs/);
+ assert.equal(SUGGESTED in ok.sections,false,'no suggested section at '+n+' workflows');}
+
+// D3 suggested next workflows: present only under 3 listed, labelled with the next rank, citing friction/goals/team.
+{const one=structureFixtureV3(answersFixture,{n:1});const ok=parse(one,answersFixture);assert.ok(ok.sections[SUGGESTED].length>=1);
+ const s=ok.sections[SUGGESTED][0];assert.equal(s.rank,'Suggested from your answers, rank 2');assert.ok(['friction','goals','team'].includes(s.fact_key));assert.ok(answersFixture[s.fact_key].includes(s.fact_quote));
+ const label=clone(one);label.sections[SUGGESTED][0].rank='Rank 2';refused(label,answersFixture,/rank must be exactly: Suggested from your answers, rank 2/);
+ const tools=clone(one);tools.sections[SUGGESTED][0].fact_key='tools';tools.sections[SUGGESTED][0].fact_quote=answersFixture.tools;refused(tools,answersFixture,/cites the friction, goals or team answer/);
+ const invented=clone(one);invented.sections[SUGGESTED][0].fact_quote='a workflow the buyer never wrote';refused(invented,answersFixture,/Unmatched intake evidence: Suggested next workflows/);
+ const repeat=clone(one);repeat.sections[SUGGESTED][0].name=one.sections['Workflow inventory'][0].name;refused(repeat,answersFixture,/repeats a listed workflow/);
+ const missing=clone(one);delete missing.sections[SUGGESTED];refused(missing,answersFixture,/Unexpected version or section set/);
+ const four=structureFixtureV3(multiAnswersFixture,{n:4});four.sections[SUGGESTED]=one.sections[SUGGESTED];refused(four,multiAnswersFixture,/Unexpected version or section set/);}
+
+// D4 part plan: one round of at most PART_PARALLEL calls up to WORKFLOW_MAX; past it the job stops for her (URGENT path).
+{const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
+ assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[3,3,2]);
+ assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[3,3,3,3,3]);assert.deepEqual(partPlan(ids(16)).map(b=>b.length),[4,4,4,4]);
+ assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PART_PARALLEL);assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=4));
+ assert.throws(()=>partPlan(ids(WORKFLOW_MAX+1)),e=>e.code==='WORKFLOWS_OVER_LIMIT'&&e.retryable===false);
+ for(const n of [1,2,3,4,8,20]){const [lo,hi]=promptsPerWorkflow(n);assert.ok(lo>=2&&lo*n>=5&&hi*n<=Math.max(9,3*n)&&lo<=hi,'prompts '+n);}}
+
+// D5 the split writer on 8 workflows: one shared call, three part calls (at most PART_PARALLEL at once), each part
+// returns its workflows in scrambled order, and the merge equals the one-document Blueprint and passes the same QA.
+const fakeWriter=(doc,{bad={}}={})=>{const calls=[];let open=0,peak=0;
+ const run=async(messages,purpose)=>{const sys=messages[0].content;calls.push({purpose,sys});open++;peak=Math.max(peak,open);await new Promise(r=>setTimeout(r,5));open--;
+  const n=doc.sections['Workflow inventory'].length;
+  if(purpose==='generation'||/SHARED PART/.test(sys)&&purpose==='repair')return JSON.stringify({version:3,sections:Object.fromEntries(sharedSections(n).map(h=>[h,doc.sections[h]]))});
+  const ids=/writes the plan for only ([W\d, ]+) of the/.exec(sys)[1].split(', ');
+  const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>ids.includes(r.workflow_id)).sort((a,b)=>b.workflow_id.localeCompare(a.workflow_id))]));
+  if(bad[ids[0]]&&purpose!=='repair')sections.Architecture[0]={...sections.Architecture[0],workflow_id:'W99'};
+  if(bad[ids[0]]==='twice')sections.Architecture[0]={...sections.Architecture[0],workflow_id:'W99'};
+  return JSON.stringify({version:3,sections});};
+ return {run,calls,peak:()=>peak};};
+const input=JSON.stringify({answers:eightAnswersFixture});
+// The merged document lists each section's records in rank order (the fixture interleaves its prompt library).
+const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Personalized prompt library']=d.sections['Personalized prompt library'].map((r,i)=>[r,i]).sort(([a,i],[b,j])=>n(a.workflow_id)-n(b.workflow_id)||i-j).map(([r])=>r);return d;};
+{const doc=structureFixtureV3(eightAnswersFixture,{n:8}),w=fakeWriter(doc);const out=await writeBlueprint(w.run,' RULES',input);
+ assert.deepEqual(JSON.parse(out.raw),ranked(doc),'merged Blueprint equals the one-document Blueprint');parse(JSON.parse(out.raw),eightAnswersFixture);
+ assert.deepEqual(w.calls.map(c=>c.purpose),['generation','generation_part','generation_part','generation_part']);assert.equal(out.calls,4);assert.equal(out.repairs,0);
+ assert.ok(w.peak()<=PART_PARALLEL&&w.peak()>=2,'parts run in parallel, never past the limit ('+w.peak()+')');
+ assert.ok(w.calls.every(c=>c.sys.endsWith(' RULES')),'every call carries the shared scope, evidence and QA rules');
+ assert.ok(/W1, W2, W3 of the 8/.test(w.calls[1].sys)&&/W7, W8 of the 8/.test(w.calls[3].sys));
+ const roadmap=JSON.parse(out.raw).sections[ROADMAP].map(r=>r.window+r.workflow_id).join(',');assert.match(roadmap,/^30W1,30W2,.*30W8,60W1,.*90W8$/);}
+// D6 one bad part is rewritten once (that part only, purpose repair); a second bad answer is refused, never published.
+{const doc=structureFixtureV3(eightAnswersFixture,{n:8});
+ const w=fakeWriter(doc,{bad:{W4:'once'}});const budget={left:1};const out=await writeBlueprint(w.run,' RULES',input,budget);
+ assert.deepEqual(JSON.parse(out.raw),ranked(doc));assert.equal(out.repairs,1);assert.equal(budget.left,0);assert.equal(w.calls.filter(c=>c.purpose==='repair').length,1);
+ const w2=fakeWriter(doc,{bad:{W4:'twice'}});await assert.rejects(writeBlueprint(w2.run,' RULES',input,{left:1}),/Structured assessment: Missing workflow coverage: Architecture/);
+ const w3=fakeWriter(doc,{bad:{W1:'once',W4:'once'}});await assert.rejects(writeBlueprint(w3.run,' RULES',input,{left:1}),/Structured assessment:/);}
+// D7 merge order is the rank order, whatever order the parts come back in.
+{const doc=structureFixtureV3(eightAnswersFixture,{n:8}),ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id);
+ const shared={sections:Object.fromEntries(sharedSections(8).map(h=>[h,doc.sections[h]]))};
+ const part=b=>({sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>b.includes(r.workflow_id))]))});
+ assert.deepEqual(mergeParts(shared,[part(['W7','W8']),part(['W1','W2','W3']),part(['W4','W5','W6'])],ids),ranked(doc));}
+console.log('blueprint-depth-test: ok');

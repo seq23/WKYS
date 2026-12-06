@@ -1,5 +1,5 @@
-import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
-import {renderStructure} from '../server/assessment-structure.mjs';
+import {structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+import {renderStructure,REPORT_MAX} from '../server/assessment-structure.mjs';
 import assert from 'node:assert/strict';
 import {calculateFinancialModel,inspectFinancialInputs,financialFields} from '../assets/assessment-financial.js';
 import {attachFinancialModel,renderFinancialModel,FINANCIAL_PLACEHOLDER} from '../server/assessment-financial.mjs';
@@ -65,7 +65,8 @@ assert.throws(()=>attachFinancialModel(draft.replace('Build specifications','Oth
 assert.throws(()=>attachFinancialModel(full+'\nFinancial scenarios\nMore',assumptions),/Multiple financial sections/);
 assert.throws(()=>attachFinancialModel(full.replace('--- END SPRY FINANCIAL MODEL ---','missing'),assumptions),/Malformed/);
 assert.throws(()=>attachFinancialModel('Financial scenarios\nUnknown',assumptions),/Unbounded/);
-assert.throws(()=>attachFinancialModel('x'.repeat(44999),assumptions),/too long/);
+// The cap is the shared report limit (blueprint-limits.mjs): one short of it overflows once the model is added.
+assert.throws(()=>attachFinancialModel('x'.repeat(REPORT_MAX-1),assumptions),/too long/);
 const legacy='Executive summary\nPreserve me.\nFinancial scenarios\nFabricated ROI.\nBuild specifications\nPreserve this too.';
 const migrated=attachFinancialModel(legacy,assumptions);assert(!migrated.includes('Fabricated ROI'));assert.match(migrated,/Preserve me/);assert.match(migrated,/Preserve this too/);
 // Exercise the actual draft function and route boundary, not just math helpers.
@@ -74,13 +75,15 @@ const origin='https://wekeepyouspry.com',client='11111111-1111-4111-8111-1111111
 const originalFetch=globalThis.fetch;
 try{
   let count=0;
-  const structured=structureFixture();const generatedFull=attachFinancialModel(renderStructure(structured),assumptions,{draft:true});
+  const structured=structureFixtureV3({...answersFixture,...assumptions});const generatedFull=attachFinancialModel(renderStructure(structured),assumptions,{draft:true});
   globalThis.fetch=async(url,opts)=>{
-    assert.equal(new URL(url).hostname,'api.openai.com');const request=JSON.parse(opts.body);
-    if(++count===1){assert.match(request.messages[0].content,/Do not calculate/i);const input=JSON.parse(request.messages[1].content);assert(!Object.hasOwn(input.answers,setup));return Response.json({choices:[{message:{content:JSON.stringify(structured)}}]});}
+    assert.equal(new URL(url).hostname,'api.openai.com');const request=JSON.parse(opts.body);++count;
+    // Every split-writer call (shared and each workflow part) carries the rule and never the raw financial inputs.
+    const written=writerReply(structured,request.messages);
+    if(written){assert.match(request.messages[0].content,/Do not calculate/i);const input=JSON.parse(request.messages[1].content);assert(!Object.hasOwn(input.answers,setup));return Response.json({choices:[{message:{content:written}}]});}
     const reviewInput=JSON.parse(request.messages[1].content);assert.equal(reviewInput.report,generatedFull);return Response.json({choices:[{message:{content:'{"version":1,"verdict":"pass","findings":[]}'}}]});
   };
-  const generated=await advancedDraft(env,{answers:{...answersFixture,...assumptions}});assert.equal(generated.report,generatedFull);assert.equal(count,2);
+  const generated=await advancedDraft(env,{answers:{...answersFixture,...assumptions}});assert.equal(generated.report,generatedFull);assert.equal(count,3);
   globalThis.fetch=async()=>Response.json({choices:[{message:{content:draft.replace(FINANCIAL_PLACEHOLDER,'Unsupported returns')}}]});
   await assert.rejects(advancedDraft(env,{answers:assumptions}),/Invalid JSON/);
   let reviewVerdict='pass',founder=false,membership=true,record={client_id:client,answers:{},status:'intake',revision:0},published=null,patches=0;
