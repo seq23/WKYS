@@ -8,7 +8,7 @@ import {assessmentModel} from './assessment-metering.mjs';
 import {researchAnalysisEnabled,MODEL_TIMEOUT_MS} from './ai-providers.mjs';
 import {hash} from './commercial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
-import {attachFinancialModel,financialInputSnapshot,financialVerdict} from './assessment-financial.mjs';
+import {attachFinancialModel,financialInputSnapshot,withPlanHours,planHoursFromSections,financialVerdict} from './assessment-financial.mjs';
 const one=async(call,t,q)=> (await rest(call,t,{...q,limit:'1'}))?.[0];
 const patch=(call,t,q,b)=>rest(call,t,q,'PATCH',b);
 import {writeBlueprint} from './blueprint-writer.mjs';
@@ -24,7 +24,7 @@ export function validateReport(report,answers,evidence=[]){try{publicationReport
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null){
  validateModelInput(a.answers,evidence);const run=(messages,purpose='generation')=>job?assessmentModel(env,call,messages,{purpose,job}).then(r=>r.value):model(env,messages,call);
  let publication=null,receipt=null;
- const runReview=async(report,purpose)=>{if(!job)return reviewReport(run,a.answers,report,evidence);const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');publication={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(a.answers),financial_inputs:financialInputSnapshot(a.answers),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,publication);receipt=result.receipt;return result.verdict;};
+ const runReview=async(report,purpose)=>{if(!job)return reviewReport(run,a.answers,report,evidence);const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');publication={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanHours(a.answers,planHoursFromSections(verified.structured.sections))),financial_inputs:financialInputSnapshot(withPlanHours(a.answers,planHoursFromSections(verified.structured.sections))),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,publication);receipt=result.receipt;return result.verdict;};
  const input=JSON.stringify({answers:intakeFacts(a.answers),customer_figures:customerFigures(a.answers),financial_result:financialVerdict(a.answers),public_vendor_evidence:evidence,unverified_vendor_candidates:candidates,...(analysis?{unverified_ai_analysis:analysis}:{})});
  // The split writer (server/blueprint-writer.mjs): one shared call ranks every listed workflow and writes the
  // cross-workflow sections, then per-workflow calls write each plan; the merged document is admitted as one.
@@ -47,7 +47,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   const named_=sections.filter(h=>h!=='Financial scenarios'&&rule.includes(h)),targets=named_.length?named_:sections.filter(h=>h!=='Financial scenarios'&&cites(h));
   if(!targets.length)throw e;
   assertNoSecrets(JSON.stringify(first.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
-  structured=await repairSections(messages=>run(messages,'repair'),first,{version:REVIEW_VERSION,verdict:'fail',findings:targets.map(section=>({section,issue:named?('Admission refused it for: '+rule+'.').slice(0,500):'Admission refused this section; rewrite it to the schema.'}))},a.answers,evidence);
+  structured=await repairSections(messages=>run(messages,'repair'),first,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(e.findings)&&e.findings.length?e.findings:targets.map(section=>({section,issue:named?('Admission refused it for: '+rule+'.').slice(0,500):'Admission refused this section; rewrite it to the schema.'}))},a.answers,evidence);
   repairs++;
  }
  const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,structured.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};

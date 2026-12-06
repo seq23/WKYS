@@ -48,12 +48,18 @@ function roundDiv(n,d){
   return sign*((n*sign*2n+d)/(2n*d));
 }
 function safe(n){const value=Number(n);if(!Number.isSafeInteger(value))throw new RangeError('Financial result exceeds safe integer range');return value;}
+// The plan's own hours a week as hundredths (from "14" or "14.5"), or null when absent or not a plain positive number.
+export function planHoursHundredths(value){const s=String(value??'').trim();if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(s))return null;const [w,f='']=s.split('.');const h=BigInt(w)*100n+BigInt((f+'00').slice(0,2));return h>0n?h:null;}
 function calculateBusinessFinancialModel(answers={}){
   const inspected=inspectFinancialInputs(answers);
   const basis={version:FINANCIAL_MODEL_VERSION,currency:'USD',weeks_per_year:52,months_per_year:12,source:'customer_entered_estimates',rates_are_assumptions:true};
   if(inspected.status!=='ready')return {...basis,status:inspected.status,missing:inspected.missing,errors:inspected.errors,scenarios:[]};
   const v=inspected.values;
-  const hours=BigInt(v.finance_eligible_hours_week),hourValue=BigInt(v.finance_hourly_value_usd),avoidable=BigInt(v.finance_avoidable_cash_month_usd),setup=BigInt(v.finance_setup_usd),recurring=BigInt(v.finance_recurring_usd);
+  // Writer quality v2 (6 Dec 2026): the hours come from the plan itself (the sum of each planned workflow's hours a week),
+  // never more than the eligible hours entered, so every headline figure is the plan's own hours x your hourly value.
+  const plan=planHoursHundredths(answers.plan_hours_week);
+  const entered=BigInt(v.finance_eligible_hours_week);
+  const hours=plan!==null&&plan<entered?plan:entered,hourValue=BigInt(v.finance_hourly_value_usd),avoidable=BigInt(v.finance_avoidable_cash_month_usd),setup=BigInt(v.finance_setup_usd),recurring=BigInt(v.finance_recurring_usd);
   const scenarios=[['conservative',25],['base',50],['optimistic',75]].map(([name,realizationPercent])=>{
     const rate=BigInt(realizationPercent);
     const annualHours=roundDiv(hours*52n*rate,100n);
@@ -72,7 +78,7 @@ function calculateBusinessFinancialModel(answers={}){
       year_one_cash_roi_basis_points:totalYearOneCost>0n?safe(roundDiv(yearOneNet*10000n,totalYearOneCost)):null,
       cash_payback_months_hundredths:monthlyNet>0n?safe(roundDiv(setup*100n,monthlyNet)):null};
   });
-  return {...basis,status:'ready',inputs:{...v},scenarios};
+  return {...basis,status:'ready',inputs:{...v},...(plan!==null?{plan_hours_week_hundredths:safe(plan),modeled_hours_week_hundredths:safe(hours)}:{}),scenarios};
 }
 
 // P1.3: independent economics lanes. Never use a personal hourly wage or add

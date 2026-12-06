@@ -85,5 +85,5 @@ console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical vari
 // Read of the paid TEST batch on e064df1: "Setup cost: Unknown" next to the buyer's own budget. Display only.
 {const t=renderStructure(structureFixture());assert.match(t,/setup cost: Unknown/,'fixture still stores Unknown');
  const shown=renderBlueprint(attachFinancialModel(t,answersFixture,{draft:true})).textContent;
- assert.ok(shown.includes('Not yet quoted by a vendor'),'the buyer reads "Not yet quoted by a vendor"');
+ assert.ok(shown.includes('Quote needed: no public price was found'),'the buyer reads "Quote needed: no public price was found"');
  assert.ok(!/Setup cost\s*Unknown|Recurring cost\s*Unknown/.test(shown),'never a bare Unknown cost');}

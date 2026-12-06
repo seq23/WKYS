@@ -28,6 +28,12 @@ export function structureFixtureV3(answers=answersFixture,{n=1,listed=n}={}){
    if(s.heading==='Current technology'&&i)row.tool='Gmail';
    return row;});
  }
+ // Writer quality v2 fields: the people named (every owner and supervisor is one of them), hours a week per workflow
+ // (2 each, inside the fixture's eligible hours) and the AI work, which opens with one of the allowed verbs.
+ for(const r of sections['Prioritized opportunities'])r.hours_week='2';
+ for(const r of sections['AI workforce blueprint'])r.ai_work=pad('Drafts the invoice summary for the studio owner from the completed project rows, and the owner checks each total before sending.',80);
+ const people=[...new Set(Object.values(sections).flatMap(rows=>rows.flatMap(r=>[r.owner,r.supervisor].filter(x=>typeof x==='string'))))];
+ sections['Executive summary'][0].team_roles=people.join('; ');
  return {version:3,sections};
 }
 // The split writer's calls answered from one whole v3 document (server/blueprint-writer.mjs): the shared call gets the

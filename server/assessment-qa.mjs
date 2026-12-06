@@ -1,10 +1,11 @@
 // Deterministic admission checks. These are deliberately conservative pattern and
 // structure checks, not a substitute for semantic review or source verification.
 import {HttpError} from './funnel.mjs';
-import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP,UNPLANNED,UNPLANNED_LEAD} from './assessment-structure.mjs';
+import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP,V3_ONLY,UNPLANNED,UNPLANNED_LEAD} from './assessment-structure.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
-import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
+import {attachFinancialModel,renderFinancialModel,withPlanHours,planHoursFromReport,planHoursFromSections} from './assessment-financial.mjs';
+import {consistencyIssues,allowedFigures} from './blueprint-consistency.mjs';
 import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
 export const QA_VERSION='assessment-qa-v9';
 const reject=(code,location,status=400)=>{throw new HttpError(status,`Assessment QA ${code}: ${location}. Correct the indicated field and retry.`);};
@@ -84,6 +85,19 @@ export function validatePermissionConsistency(doc,status=502){
 // Workflow IDs a dependency field names as prerequisites. A value that opens with 'None' has none; IDs after it
 // describe what the row feeds (run 16: 'None. W1 is the source for W2 and W3.').
 export const prerequisites=v=>/^\s*none\b/i.test(v||'')?[]:(String(v||'').match(/\bW\d+\b/g)||[]);
+// Writer quality v2 (6 Dec 2026): owners, day numbers, seat counts, hours and dollar figures agree across sections, in
+// code (blueprint-consistency.mjs). Every conflict rides on the refusal as a finding, so the one repair rewrites exactly
+// the sections named, each with its own reason.
+function crossSectionChecks(checked,answers,evidence,status){
+ const eligible=/^\d+(?:\.\d+)?$/.test(String(answers.finance_eligible_hours_week??'').trim())?Number(answers.finance_eligible_hours_week):NaN;
+ const block=renderFinancialModel(withPlanHours(answers,planHoursFromSections(checked.sections)));
+ const issues=consistencyIssues(checked.sections,{...allowedFigures(answers,evidence,block),eligibleHours:eligible});
+ if(!issues.length)return;
+ const sections=[...new Set(issues.map(x=>x.section))];
+ const e=new HttpError(status,`Assessment QA CROSS_SECTION_CONFLICT: ${sections.join(', ')}. Correct the indicated field and retry.`);
+ e.findings=issues.slice(0,40).map(x=>({section:x.section,issue:x.issue.slice(0,300)}));
+ throw e;
+}
 export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
  validateIntakeSafety(answers,status);
  validateModelInput(answers,evidence);
@@ -95,7 +109,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
   for(const [i,row] of rows.entries()){
    const location=`${s.heading} / record ${i+1}`;
    if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
-   const signature=s.fields.filter(k=>k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))reject('DUPLICATE_RECORD',location,status);signatures.add(signature);
+   const signature=s.fields.filter(k=>Object.hasOwn(row,k)&&k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))reject('DUPLICATE_RECORD',location,status);signatures.add(signature);
    for(const [key,raw] of Object.entries(row)){
     const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);
     if(hidden.test(raw)||markup.test(value)||injection.test(value))reject('UNSAFE_TEXT',where,status);
@@ -151,6 +165,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
  }
  validatePermissionConsistency(checked,status);
  try{evidenceClaimMap(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment evidence mapping failed.');}
+ if(checked.version>=3)crossSectionChecks(checked,answers,evidence,status);
  return checked;
 }
 export function validateModelInput(answers,evidence){validateIntakeSafety(answers,422);for(const e of evidence){for(const fragment of [...(typeof e.excerpt==='string'?[e.excerpt]:[]),...(e.price_lines||[]),...(e.capability_lines||[])]){assertNoSecrets(fragment,'research source fragment',422);if(typeof fragment!=='string'||hidden.test(fragment)||markup.test(normalized(fragment))||unsafe.test(normalized(fragment))||guarantee.test(normalized(fragment))||injection.test(normalized(fragment)))reject('UNSAFE_CLAIM_OR_ACTION','research evidence',422);}}}
@@ -164,10 +179,10 @@ export function publicationDetails(report,answers,evidence=[]){
  const expect=(v,loc)=>{if(lines[pos++]!==v)reject('REPORT_FORMAT',loc);};
  for(const [index,s] of schema.entries()){
   if(s.optional&&lines[pos]!==s.heading)continue; // Suggested next workflows (fewer than three listed) and the unplanned list (more than WORKFLOW_MAX)
-  if(!s.min){const block=renderFinancialModel(answers).split('\n');for(const line of block)expect(line,s.heading);}
+  if(!s.min){const block=renderFinancialModel(withPlanHours(answers,planHoursFromReport(fixed))).split('\n');for(const line of block)expect(line,s.heading);}
   else {expect(s.heading,s.heading);if(s.heading===UNPLANNED)expect(UNPLANNED_LEAD,s.heading);const rows=[];while(lines[pos]===`${rows.length+1}. ${s.heading} record`){
    if(rows.length>=ROW_LIMIT)reject('ROW_COUNT',s.heading);pos++;const r={};
-   for(const key of s.fields){if(key==='workflow_id'&&s.heading===ROADMAP&&!String(lines[pos]).startsWith('workflow id: '))continue;const prefix=key.replaceAll('_',' ')+': ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / ${key}`);r[key]=line.slice(prefix.length);}
+   for(const key of s.fields){if((key==='workflow_id'&&s.heading===ROADMAP||V3_ONLY[s.heading]?.includes(key))&&!String(lines[pos]).startsWith(key.replaceAll('_',' ')+': '))continue;const prefix=key.replaceAll('_',' ')+': ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / ${key}`);r[key]=line.slice(prefix.length);}
    const match=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(lines[pos++]||'');if(!match)reject('REPORT_FORMAT',`${s.heading} / intake evidence`);r.fact_key=match[1];r.fact_quote=match[2];
    const prefix='Unknowns / assumptions: ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / assumptions`);r.unknowns_or_assumptions=line.slice(prefix.length);rows.push(r);
    if(lines[pos]===''&&lines[pos+1]===`${rows.length+1}. ${s.heading} record`)pos++;else break;
