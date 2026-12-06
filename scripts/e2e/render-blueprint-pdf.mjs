@@ -3,8 +3,10 @@
 // with the run's own TEST profile answers (payment-<id>.json profileId), so the read gate's BUYER READ line is
 // written from the PDF a buyer would get; the AI handoff (.txt, with its setup files) is written beside it. No network, no paid call.
 // Usage: node scripts/e2e/render-blueprint-pdf.mjs <run dir> [...]
-import {readdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs';
-import {join} from 'node:path';
+import {readdirSync,readFileSync,writeFileSync,existsSync,copyFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {renderLLMHandoff} from '../../server/assessment-llm-handoff.mjs';
+import {join,dirname} from 'node:path';
 import {exportResponse} from '../../server/assessment-exports.mjs';
 import {profileAnswers,profileById} from '../activation/p0-quality-profiles.mjs';
 import {pdfPageCount} from './read-gate.mjs';
@@ -14,6 +16,11 @@ for(const dir of dirs)for(const f of readdirSync(dir).filter(f=>/^blueprint-.*\.
  const id=f.slice(10,-3),receipt=join(dir,`payment-${id}.json`);
  if(!existsSync(receipt)){console.error(`NAMED STOP NO_RECEIPT: ${receipt} missing; cannot know the TEST profile`);process.exit(2);}
  const r=JSON.parse(readFileSync(receipt,'utf8')),answers=profileAnswers(profileById(r.profileId));
+ // A finished paid run saved the real downloads (structured export, PDF) in .wkys-acceptance/quality-<id>: use those, never a
+ // re-render from the report text, which loses the structure (6 Dec 2026: a re-render overwrote a run's real PDF).
+ const q=join(dirname(fileURLToPath(import.meta.url)),'../../.wkys-acceptance','quality-'+id);
+ if(existsSync(join(q,'blueprint.json'))){const data=JSON.parse(readFileSync(join(q,'blueprint.json'),'utf8'));copyFileSync(join(q,'blueprint.pdf'),join(dir,`blueprint-${id}.pdf`));
+  writeFileSync(join(dir,`blueprint-${id}-handoff.txt`),renderLLMHandoff(data,answers,{setupFiles:true}),{mode:0o600});made++;console.log(`blueprint-${id}.pdf: ${pdfPageCount(readFileSync(join(dir,`blueprint-${id}.pdf`)))} pages (the run's own download) + handoff`);continue;}
  const res=await exportResponse({report:readFileSync(join(dir,f),'utf8'),published_at:r.finishedAt||r.startedAt,proposal:''},answers,'pdf');
  if(res.status!==200){console.error(`NAMED STOP EXPORT_FAILED ${f}: ${res.status}`);process.exit(2);}
  const pdf=Buffer.from(await res.arrayBuffer());writeFileSync(join(dir,`blueprint-${id}.pdf`),pdf,{mode:0o600});made++;
