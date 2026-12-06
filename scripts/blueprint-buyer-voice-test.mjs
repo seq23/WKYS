@@ -52,10 +52,10 @@ const pageOf=(pg,title)=>{const i=pg[1].indexOf(title);assert.ok(i>=0,'contents 
 const owner=render(data,{answers:ready}),opg=owner.pages,otext=flat(opg);
 {const at=pageOf(opg,'Implementation proposal (optional)');assert.ok(opg[at-1].includes('Implementation proposal (optional)'),'the proposal opens where the contents says');
  const refs=[...otext.matchAll(/\((How each workflow runs|Security and permissions|Acceptance and rollback), page (\d+)/g),...otext.matchAll(/; (Security and permissions|Acceptance and rollback), page (\d+)/g)];
- assert.doesNotMatch(otext,/\((Build specifications|Implementation options)[,)]/,'the proposal never points at a section the PDF prints inside "How each workflow runs"');
+ assert.doesNotMatch(otext,/\((Build specifications|Implementation options|Acceptance and rollback)[,)]/,'the proposal never points at a section the PDF prints inside "How each workflow runs"');
  // The proposal is last: after the closing page, after every page of value (buyer bar, 6 Dec 2026).
  const close=pageOf(opg,'What happens next');assert.ok(at>close&&opg.at(-1).includes('SPRY AI BLUEPRINT')&&/DEFECT CORRECTION/.test(flat(opg.slice(at-1))),'the proposal is the last part');
- assert.ok(refs.length>=4,'the proposal names Blueprint pages: '+refs.length);
+ assert.ok(refs.length>=2&&refs.some(r=>r[1]==='How each workflow runs')&&refs.some(r=>r[1]==='Security and permissions'),'the proposal names Blueprint pages: '+refs.length);
  for(const [,name,n] of refs)assert.ok(opg[Number(n)-1].includes(name),`${name} is on page ${n} as the proposal says`);
  assert.ok(opg[close-1].join(' ').includes(`Your implementation proposal, page ${at}, shows the credit applied.`),'closing page points at the proposal page');
  const credit='the $1,500 you paid for this Blueprint can count toward the $10,000 30-day installation for eligible customers';

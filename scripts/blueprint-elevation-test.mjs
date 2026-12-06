@@ -19,17 +19,48 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
  const proposal=customerProposalText(implementationProposal({format:'structured',report_sha256:f.data.report_sha256,sections:f.doc.sections}),{customerOwner:'the owner'});
  const b=pdfExport({...f.data,proposal,llm_handoff:'Implementation Handoff',...extra},{preparedFor:f.answers.business_name,answers:f.answers});return {...f,b,pg:pdfPages(b),text:actual(b)};}
 
-// ---- 3. One "How each workflow runs" block per workflow, each fact once ----
-{const f=await familyFixture('owner',{cost:'priced'});
- // The same fact in two sections (trigger) and a fact only one section holds.
- f.doc.sections['Workflow inventory'][0].trigger=f.doc.sections['Automation inventory'][0].trigger='When a plumber closes a job ticket on the tablet';
- const shared=f.doc.sections['Workflow inventory'][0].trigger,only=f.doc.sections['Build specifications'][0].rollback;
- const {renderStructure}=await import('../server/assessment-structure.mjs');const {attachFinancialModel}=await import('../server/assessment-financial.mjs');
- const report=attachFinancialModel(renderStructure(f.doc),f.answers,{draft:true});const b=pdfExport({...f.data,report},{answers:f.answers}),pg=pdfPages(b),text=actual(b);
- const at=entry(pg,MERGED_TITLE);assert.ok(at,'contents lists '+MERGED_TITLE);for(const h of MERGED)assert.equal(entry(pg,h),null,'not printed on its own: '+h);
- const count=(s,x)=>s.split(x).length-1;assert.equal(count(text,shared),1,'a fact two sections share prints once');assert.ok(text.includes(only),'a fact one section holds is printed');
- for(const w of f.doc.sections['Workflow inventory'])assert.ok(flat(pg.slice(at-1)).includes(w.name),'a block per workflow: '+w.name);
- for(const h of MERGED)for(const row of f.doc.sections[h])for(const [k,v] of Object.entries(row)){if(['fact_key','workflow_id','approach'].includes(k))continue;assert.ok(text.includes(k==='fact_quote'?v:v)||text.toLowerCase().includes(String(v).toLowerCase()),`${h} ${k} dropped`);}}
+// ---- 3. Dense and each fact once (buyer bar, 6 Dec 2026: "shorter and denser beats longer") ----
+// One render with a fact two sections share and a library prompt Finished work already prints in full.
+{const shared='When a plumber closes a job ticket on the tablet';
+ const f=await familyFixture('owner',{cost:'priced',mutate:d=>{d.sections['Workflow inventory'][0].trigger=d.sections['Automation inventory'][0].trigger=shared;d.sections['Personalized prompt library'][0].prompt=d.sections['Finished work'][0].prompt;}});
+ const b=pdfExport(f.data,{answers:f.answers}),pg=pdfPages(b),text=actual(b),S=f.doc.sections;
+ const count=(x)=>text.split(x).length-1,pagesOf=h=>{const c=pg[1],at=entry(pg,h),starts=c.map((x,i)=>/^\d+$/.test(c[i+1]||'')&&!/^\d+$/.test(x)&&x!=='What is inside'?Number(c[i+1]):0),next=starts.filter(n=>n>at).sort((x,y)=>x-y)[0]||pg.length+1;return pg.slice(at-1,next-1);},through=h=>{const ps=pagesOf(h);return pg.slice(entry(pg,h)-1,entry(pg,h)+ps.length);};
+ const once=(v,what)=>assert.equal(count(v),1,what+' prints once: '+String(v).slice(0,60));
+ // 3a. The seven per-workflow sections and Acceptance and rollback print as one block per workflow.
+ const at=entry(pg,MERGED_TITLE);assert.ok(at,'contents lists '+MERGED_TITLE);for(const h of [...MERGED,'Acceptance and rollback'])assert.equal(entry(pg,h),null,'not printed on its own: '+h);
+ assert.ok(MERGED.includes('Acceptance and rollback'),'Acceptance and rollback folds into the block');
+ once(shared,'a fact two sections share');assert.ok(text.includes(S['Build specifications'][0].rollback),'a fact one section holds is printed');
+ for(const w of S['Workflow inventory'])assert.ok(flat(pagesOf(MERGED_TITLE)).includes(w.name),'a block per workflow: '+w.name);
+ for(const h of MERGED)for(const row of S[h])for(const [k,v] of Object.entries(row)){if(['fact_key','fact_quote','workflow_id','approach','unknowns_or_assumptions'].includes(k))continue;assert.ok(text.toLowerCase().includes(String(v).toLowerCase()),`${h} ${k} dropped`);}
+ // Each Acceptance field once in the whole PDF: a value all five workflows share prints once, above the blocks.
+ for(const k of ['test','expected','failure_action','rollback','baseline_this_week','check_at_30_days','stop_rule'])for(const r of S['Acceptance and rollback'])once(r[k],'Acceptance '+k);
+ assert.ok(flat(pagesOf(MERGED_TITLE)).includes('THE SAME FOR EVERY WORKFLOW')&&flat(pagesOf(MERGED_TITLE)).includes('STOP RULE'),'shared stop rule above the blocks');
+ // 3b. Prioritized opportunities: one ranked table; the rest of each record in its workflow's block.
+ const ranked=pagesOf('Prioritized opportunities'),rt=flat(ranked);
+ for(const l of ['RANK','WORKFLOW','OUTCOME','HOURS A WEEK','EFFORT'])assert.ok(ranked[0].includes(l),'ranked table header: '+l);
+ assert.ok(!/BASELINE|FALLBACK|WHY THIS RANK/.test(rt),'the ranked table holds only rank, workflow, outcome, hours and effort');
+ // From the ranked table on (the summary's own outcome may use the same words as rank 1's).
+ const fromRanked=text.slice(text.indexOf('Where to start, in order, and how you will know it worked.'));
+ for(const r of S['Prioritized opportunities']){for(const k of ['outcome','effort'])assert.equal(fromRanked.split(r[k]).length-1,1,k+' prints once from the ranked table on');
+  for(const k of ['baseline','acceptance'])if(r[k]){once(r[k],'opportunity '+k);assert.ok(!rt.includes(r[k].slice(0,30)),k+' is in the block, not the table');}}
+ // 3c. The 30/60/90 roadmap: one table (a row per workflow, a column per dated window), not a record per window.
+ const road=pagesOf('30/60/90 roadmap');assert.ok(road.length<S['30/60/90 roadmap'].length/3,'roadmap pages '+road.length+' for '+S['30/60/90 roadmap'].length+' records');
+ for(const l of ['7 DEC – 5 JAN 2027','6 JAN – 4 FEB 2027','5 FEB – 6 MAR 2027'])assert.ok(road[0].includes(l),'dated window column: '+l);
+ const rf=road.flat();assert.ok(!rf.includes('7 Dec – 5 Jan 2027')&&!rf.includes('EXIT GATE'),'never a record per window (a dated title, an EXIT GATE row)');
+ assert.equal(rf.filter(x=>x==='DONE WHEN').length,S['30/60/90 roadmap'].length,'one cell per window record, each with its gate');
+ for(const r of S['30/60/90 roadmap']){once(r.action,'roadmap action');once(r.exit_gate,'exit gate');}
+ // 3d. Prompt library: a prompt Finished work prints is not reprinted; one line points to it.
+ const lib=text.slice(text.indexOf('Prompts written for your workflows'));assert.ok(text.includes(S['Finished work'][0].prompt)&&!lib.includes(S['Finished work'][0].prompt),'the Finished work prompt is not reprinted in the library');const fw=entry(pg,'Finished work');
+ assert.ok(flat(pagesOf('Personalized prompt library')).includes(`The prompt is written out in Finished work, page ${fw}, ready to paste.`),'pointer to Finished work');
+ for(const r of S['Personalized prompt library'].slice(1))assert.ok(text.includes(r.prompt),'other prompts printed');
+ // 3e. Security, Cost, Learning, Ownership and Current technology are tables: a field label heads a column once a page.
+ for(const [h,label,lead] of [['Security and permissions','DATA CLASS','WORKFLOW'],['Cost assumptions','SETUP COST','WORKFLOW'],['Learning curriculum','EXERCISE','SKILL'],['Ownership transfer','REVOCATION','ASSET'],['Current technology','GAP','TOOL']]){
+  const ps=pagesOf(h);assert.ok(ps[0].includes(lead),h+': first column '+lead);const n=ps.flat().filter(x=>x===label).length;assert.ok(n>=1&&n<=ps.length,`${h}: ${label} heads a column (${n} on ${ps.length} pages)`);}
+ const sec=flat(pagesOf('Security and permissions'));assert.ok(sec.includes('THE SAME FOR EVERY WORKFLOW'),'a value every workflow shares sits above the table');once(S['Security and permissions'][0].tool_data_rules,'tool data rules');
+ // 3f. The three quick wins print once, with the first step near the front; no separate Three quick wins section.
+ assert.equal(entry(pg,'Three quick wins'),null,'no second quick wins section');const step=through('Your first step this week');
+ for(const r of S['Three quick wins']){once(r.action,'quick win');assert.ok(flat(step).includes(r.action.slice(0,40)),'quick win in the first-step section');}
+ assert.ok(flat(step).includes('QUICK WIN 2')&&flat(step).includes('QUICK WIN 3'),'quick wins 2 and 3 follow the first');}
 
 // ---- 1. Page 1 = the one-page answer, figures from pageOneFigures ----
 {const r=await render('owner',{cost:'priced'}),fig=pageOneFigures(r.answers,r.doc.sections),p1=r.pg[2],t=p1.join(' ');

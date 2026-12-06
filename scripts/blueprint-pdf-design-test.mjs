@@ -42,7 +42,8 @@ assert.ok(all[1].includes('CONTENTS'),'page 2 is the contents');
 const listed=pages[1];
 const expectEntry=(title)=>{const i=listed.indexOf(title);assert.ok(i>=0,'contents lists '+title);const n=Number(listed[i+1]);assert.ok(Number.isInteger(n)&&n>2,'page number for '+title);return n;};
 // The seven per-workflow sections print as one block, "How each workflow runs" (elevation, 6 Dec 2026).
-for(const h of new Set(schema.filter(s=>!s.optional||doc.sections[s.heading]).map(s=>MERGED.includes(s.heading)?MERGED_TITLE:s.heading))){const n=expectEntry(h);assert.ok(pages[n-1].includes(h),`${h} opens on page ${n}`);}
+// The three quick wins print with the first step, near the front (elevation, 6 Dec 2026: each fact once).
+for(const h of new Set(schema.filter(s=>!s.optional||doc.sections[s.heading]).map(s=>MERGED.includes(s.heading)?MERGED_TITLE:s.heading==='Three quick wins'?'Your first step this week':s.heading))){const n=expectEntry(h);assert.ok(pages[n-1].includes(h),`${h} opens on page ${n}`);}
 for(const h of MERGED)assert.ok(!listed.includes(h),'not listed on its own: '+h);
 const firstStep=expectEntry('Your first step this week');
 const sourcesAt=expectEntry('Appendix: Sources we checked');assert.ok(pages[sourcesAt-1].includes('Sources we checked'));
@@ -72,7 +73,8 @@ assert.ok(!/SPRY FINANCIAL MODEL|SHA-256: a{64}/.test(all.join('\n')+actual(byte
 const shown=actual(bytes).toLowerCase();
 for(const [heading,rows] of Object.entries(doc.sections))for(const r of rows)for(const [k,v] of Object.entries(r)){if(k==='fact_key'||k==='workflow_id')continue;
  let value=k==='fact_quote'?'From your intake: “'+v+'”':String(v);if(k==='approach')value=value.split(/[.;] |: /).filter(x=>!/^(BUY|CONFIGURE|BUILD|HYBRID|RECOMMENDED)$/.test(x))[0];
- if(k==='window')continue; // printed as its dated title ("7 Dec – 5 Jan 2027")
+ if(k==='window')continue; // printed as its dated column ("7 DEC – 5 JAN 2027")
+ if(heading==='Prioritized opportunities'&&k==='priority')value=value.replace(/^Rank \d+ of \d+: /,''); // the rank is the table's first column
  if(/^Unknown( pending.*)?$/.test(value))value=NOT_QUOTED;
  if(/^E\d: /.test(value))value=value.replace(/^E\d: /,'');
  assert.ok(shown.includes(value.toLowerCase().replace(/\s+/g,' ')),`${heading} ${k} missing: ${value.slice(0,60)}`);}

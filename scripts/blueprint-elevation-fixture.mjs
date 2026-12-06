@@ -33,7 +33,8 @@ const SITUATION={
   {kind:'cost_per_run',title:'About 2 cents a claim',body:'About 6,000 input and 800 output tokens a claim at the Azure OpenAI list price checked 4 Dec 2026: about $0.02 a run, about $90 a month at 4,500 claims.'},
   ...Array.from({length:Math.min(3,n)},(_,i)=>({kind:'flow',title:'How workflow '+(i+1)+' flows',body:'Denied claim export -> AI drafts the appeal reason -> Coder checks and edits -> Appeal letter queued'}))],
 };
-export async function familyFixture(family,{withNew=true,firstMonday=true,cost='none'}={}){
+// mutate(doc): a test's own change to the sections, made after the family's sections are written and before the text.
+export async function familyFixture(family,{withNew=true,firstMonday=true,cost='none',mutate=null}={}){
  const f=FAMILY[family],answers={...profileAnswers(profileById(f.profile)),business_name:f.business};
  const doc=structureFixtureV3(answers,{n:f.n}),ids=doc.sections['Workflow inventory'].map(w=>w.workflow_id),top=ids.slice(0,3);
  doc.sections['Workflow inventory'].forEach((w,i)=>{w.name=['Month-end client chase','Invoice batch from job tickets','Booking reminders','Supplier bill matching','Review replies'][i]||'Workflow '+(i+1);});
@@ -53,6 +54,7 @@ export async function familyFixture(family,{withNew=true,firstMonday=true,cost='
   doc.sections['First five weeks']=Array.from({length:5},(_,i)=>ev({week:String(i+1),actions:['Count the baseline and paste the first prompt.','Run the first workflow on live items; fix the prompt twice.','Start the second workflow.','Run both; drop anything that misses the stop rule.','Check the 30-day number and decide what stays.'][i],hours:String(Math.min(3,Number(answers.finance_eligible_hours_week)||3)),owner:f.owner},quote));
   doc.sections['For your situation']=SITUATION[family](f.n).map(r=>ev(r,quote));
  }
+ if(mutate)mutate(doc);
  const evidence=cost==='none'?[]:[{id:'E1',product:'Example drafting add-on',source_url:'https://example.com/pricing',checked_at:'2026-12-04T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['$40 per month for two seats'],capability_lines:['Drafts replies']}];
  const report=attachFinancialModel(renderStructure(doc),answers,{draft:true}).replace(/\nCurrent technology\n/,'\n'+newText(doc)+'\nCurrent technology\n')+(evidence.length?researchAppendix(evidence,doc.sections):'');
  const extra=fieldLines(doc);let text=report;for(const [heading,rows] of extra)text=injectFields(text,heading,rows);
