@@ -12,12 +12,13 @@
 import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,isAbsolute,join} from 'node:path';
 import {anthropicMessageFromStream} from '../../server/ai-providers.mjs';
-// 14 calls and $6 a run (6 Dec 2026): the split writer for an 8-workflow Blueprint is one shared call, three part calls,
-// a rewrite and up to three checks, and each call reserves its worst case first; at $3 a 1-workflow Blueprint's third
-// call was already refused (PAID_AI_USD_CAP after $0.88 real). 14 matches the database's own per-attempt call cap.
-export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_14_USD_6';
+// 14 calls and $9 a run (6 Dec 2026): the split writer for an 8-workflow Blueprint is one shared call, three part calls,
+// a rewrite and up to three checks, and each call reserves its worst case first. At $3 a 1-workflow Blueprint's third
+// call was refused ($0.88 real); at $6 the 8-workflow owner run's rewrite was refused ($3.88 real + $2.48 worst case).
+// 14 matches the database's own per-attempt call cap.
+export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_14_USD_9';
 export const MAX_CALLS=14;
-export const MAX_USD=6;
+export const MAX_USD=9;
 // USD per million tokens. Conservative: Gemini at its >200K-prompt tier; checked 4 Dec 2026 (Anthropic model table,
 // Google AI Studio pricing page, OpenAI pricing).
 export const PRICES=Object.freeze({

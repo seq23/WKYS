@@ -5,7 +5,7 @@
 # Flags: --browser (hosted page, typed TEST card: the recorded proof) | --api-pay | --fulfillment ... (paid AI: Claude
 # writes, Gemini checks, gpt-4.1-mini comparison; needs WKYS_ACCEPTANCE_PAID_AI_ALLOW on the command, see
 # scripts/e2e/paid-ai-gate.mjs; without it the runner stops by name). WKYS_ACCEPTANCE_PAID_AI_MAX_USD=<n> lowers the
-# per-run dollar cap below $6 (never raises it; a bad value is refused as PAID_AI_CAP_INVALID).
+# per-run dollar cap below $9 (never raises it; a bad value is refused as PAID_AI_CAP_INVALID).
 # Stripe TEST key only; local Supabase + Mailpit only; everything is torn down on exit.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/../.." && pwd)
@@ -39,10 +39,10 @@ for a in "$@"; do if [ "$a" = "--fulfillment" ] && [ -n "${WKYS_ACCEPTANCE_AI_RE
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 elif [ "$a" = "--fulfillment" ]; then
   # Claude writes the Blueprint, Gemini (a different company) checks it, gpt-4.1-mini writes one more for comparison.
-  # All three pass one gate: 14 calls and $6 per run (scripts/e2e/paid-ai-gate.mjs).
+  # All three pass one gate: 14 calls and $9 per run (scripts/e2e/paid-ai-gate.mjs).
   # Read gate (her ruling 5 Dec 2026): every output of the previous paid batch read and fixed first (scripts/e2e/read-gate.mjs).
   node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2
-  [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_14_USD_6" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_14_USD_6 on the command to run paid AI calls" >&2; exit 3; }
+  [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_14_USD_9" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_14_USD_9 on the command to run paid AI calls" >&2; exit 3; }
   case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
   # Gemini key chosen by its vault NAME only (her yes 4 Dec 2026: the Peace Be Still paid-tier key may run the WKYS check).
   # Default is the PBS paid key: GEMINI_API_KEY fell to the free tier (429 free_tier, 5 Dec 2026 batch on 69f4258).
@@ -59,7 +59,7 @@ elif [ "$a" = "--fulfillment" ]; then
   export WKYS_ACCEPTANCE_AI_OUTPUT_RATE="${WKYS_ACCEPTANCE_AI_OUTPUT_RATE:-2}"           # $1.60/M out, rounded up to 2
   # $5.00 database RESERVATION cap per Blueprint. Paid TEST batch on 909de29 (5 Dec 2026): p4 spent $1.27 but its writer
   # repair reserved two full 32,000-token writer calls, so owner QA was refused at $3 with "budget exhausted". Reservations
-  # are upper bounds that are never released; real spend stays capped at $6 a run by paid-ai-gate.mjs (MAX_USD).
+  # are upper bounds that are never released; real spend stays capped at $9 a run by paid-ai-gate.mjs (MAX_USD).
   export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-10000000}"
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 fi; done

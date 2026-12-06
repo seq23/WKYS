@@ -40,7 +40,7 @@ writeFileSync(join(prev,'READ.md'),reads+buyer(pages,'yes')+'FIXED IN abc1234\n'
 assert.equal(readGate({root,current:cur,isAncestor:yes}),null);
 assert.equal(readGate({root:join(root,'none'),current:cur,isAncestor:yes}),null,'no earlier batch: first run may go');
 const sh=readFileSync(new URL('./e2e/mac-run.sh',import.meta.url),'utf8');
-const call=sh.indexOf('node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2');assert.ok(call>0&&call<sh.indexOf('PAID_AI_TEST_CALLS_MAX_14_USD_6" ] ||'),'the gate runs before any paid call');
+const call=sh.indexOf('node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2');assert.ok(call>0&&call<sh.indexOf('PAID_AI_TEST_CALLS_MAX_14_USD_9" ] ||'),'the gate runs before any paid call');
 // Paid batch on 76d8e89: a run that died on a plain error left no FAILED line, so the gate could not list it. The
 // real cleanup trap from mac-run.sh, run in bash with a forced failure, must name it; a clean exit stays silent.
 import('node:child_process').then(({spawnSync})=>{
