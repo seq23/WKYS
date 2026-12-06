@@ -4,8 +4,9 @@ import offer from './offer.mjs';
 import question from './question.mjs';
 import compare from './compare.mjs';
 import blitz from './blitz.mjs';
+import industries from './industries.mjs';
 
-export const LANDING = [...niche, ...offer, ...question, ...compare, ...blitz];
+export const LANDING = [...niche, ...offer, ...question, ...compare, ...blitz, ...industries];
 // The opening visual sells the useful answer, not a price tag. Cost evidence is
 // still shown in the actual guide body / pricing cards for informed comparison.
 const heroOverviews = Object.freeze({
