@@ -115,6 +115,7 @@ ${group('comparison')}
 - [All articles and landing pages](${abs('/resources')})
 - [Our approach](${abs('/approach')})
 - [Who we help](${abs('/experiences')})
+- [Industries we serve](${abs('/industries')})
 - [FAQ](${abs('/faq')})
 - [Discover your starting point](${abs('/discover')})
 - [Preview every section of a SPRY AI Blueprint](${abs('/sample-blueprint')})

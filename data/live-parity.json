@@ -101,6 +101,30 @@
     {
       "path": "/assets/style.css",
       "why": "Added editorial v4 Blueprint preview cards and blurred-detail fictional excerpt styling for /sample-blueprint and its scope previews (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-home-service-companies",
+      "why": "Enriched existing industry landing page with illustrative missed-call ROI example, emergency-escalation controls and FAQs (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-insurance-agencies",
+      "why": "Enriched existing industry landing page with illustrative renewal-prep ROI example, carrier-portal controls and FAQs (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-private-equity-portfolio-operations",
+      "why": "Enriched existing industry landing page with illustrative portfolio-reporting ROI example, EBITDA distinction and FAQs (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-property-management",
+      "why": "Enriched existing industry landing page with illustrative maintenance-triage ROI example, per-door ROI formula and FAQs (6 Dec 2026)."
+    },
+    {
+      "path": "/experiences",
+      "why": "Added link to the new /industries directory hub (6 Dec 2026)."
+    },
+    {
+      "path": "/resources",
+      "why": "Auto-generated resources library now indexes the 9 new native industry landing pages (6 Dec 2026)."
     }
   ],
   "allowNew": [
@@ -271,6 +295,46 @@
     {
       "path": "/intake-questions",
       "why": "Assessment page polish (6 Dec 2026): public preview of every question in the private 5-step executive discovery interview for the $1,500 SPRY AI Blueprint, linked from /ai-opportunity-assessment."
+    },
+    {
+      "path": "/industries",
+      "why": "Native 13-industry SEO/AEO/GEO directory hub listing the 9 new and 4 existing industry landing pages (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-wholesale-distribution",
+      "why": "New native industry SEO/AEO/GEO landing page for wholesale distribution (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-manufacturing",
+      "why": "New native industry SEO/AEO/GEO landing page for manufacturing and machine shops (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-accounting-cpa-firms",
+      "why": "New native industry SEO/AEO/GEO landing page for accounting and CPA firms with non-tax-advice boundary (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-construction",
+      "why": "New native industry SEO/AEO/GEO landing page for construction and general contractors (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-wealth-management",
+      "why": "New native industry SEO/AEO/GEO landing page for wealth management and RIAs with non-fiduciary boundary (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-personal-injury-law",
+      "why": "New native industry SEO/AEO/GEO landing page for personal injury law firms with non-legal-advice and non-HIPAA-certification boundary (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-freight-brokerage",
+      "why": "New native industry SEO/AEO/GEO landing page for freight brokerages (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-recruiting-staffing",
+      "why": "New native industry SEO/AEO/GEO landing page for recruiting and staffing agencies (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-msp-it-services",
+      "why": "New native industry SEO/AEO/GEO landing page for MSPs and IT service providers (6 Dec 2026)."
     }
   ]
 }
