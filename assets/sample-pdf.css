@@ -1,0 +1,23 @@
+/* /sample-blueprint-manufacturing: the page-by-page preview of a fictional Blueprint. */
+.pdfp-main{background:var(--oat)}
+.pdfp-hero{max-width:1110px;margin:2rem auto;padding:2rem clamp(1rem,3vw,2.5rem)}
+.pdfp-flag{display:inline-block;margin:.4rem 0 0;padding:.35rem .7rem;border:1px solid var(--forest);font-size:13px;font-weight:700;letter-spacing:.3px}
+.pdfp-pages-wrap{max-width:1110px;margin:0 auto;padding:0 clamp(1rem,3vw,2.5rem) 2rem}
+.pdfp-pages{list-style:none;margin:0;padding:0}
+.pdfp-open{display:grid;gap:2.2rem;max-width:760px;margin:0 auto}
+.pdfp-page figure{margin:0}
+.pdfp-page img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 1px 2px rgba(20,37,30,.12),0 8px 28px rgba(20,37,30,.10)}
+.pdfp-page figcaption{display:flex;flex-wrap:wrap;gap:.2rem .6rem;align-items:baseline;margin-top:.7rem;font-size:15px;font-weight:700;color:var(--forest)}
+.pdfp-page figcaption span{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+.pdfp-text{margin-top:.5rem;font-size:14px;color:var(--muted)}
+.pdfp-text summary{cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.pdfp-text div{margin-top:.6rem;padding:1rem;background:#fff;border:1px solid var(--line);max-height:420px;overflow:auto}
+.pdfp-text p{margin:0 0 .35rem;white-space:pre-wrap}
+.pdfp-sub{max-width:760px;margin:3.5rem auto .6rem;font-size:clamp(28px,4vw,44px)}
+.pdfp-note{max-width:760px;margin:0 auto 1.6rem;color:var(--muted)}
+.pdfp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1.4rem 1rem}
+.pdfp-grid figcaption{font-size:13px;line-height:1.3}
+.pdfp-blur{overflow:hidden;background:#fff;aspect-ratio:612/792;box-shadow:0 1px 2px rgba(20,37,30,.12),0 6px 18px rgba(20,37,30,.08)}
+.pdfp-blur img{box-shadow:none;filter:blur(3px) saturate(.8);transform:scale(1.06)}
+.pdfp-end{max-width:1110px;margin:1rem auto 3rem}
+@media (max-width:600px){.pdfp-grid{grid-template-columns:repeat(2,1fr)}.pdfp-open{gap:1.6rem}}

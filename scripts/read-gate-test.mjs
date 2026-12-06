@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,utimesSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';import {join} from 'node:path';
-import {readGate} from './e2e/read-gate.mjs';
+import {readGate,pdfPageCount} from './e2e/read-gate.mjs';
+import {pdfExport} from '../server/assessment-exports.mjs';
 const root=mkdtempSync(join(tmpdir(),'readgate-'));const prev=join(root,'on-aaa'),cur=join(root,'on-bbb');
 mkdirSync(join(prev,'p1'),{recursive:true});mkdirSync(join(prev,'p2'),{recursive:true});mkdirSync(cur);
 writeFileSync(join(prev,'p1','blueprint-1.md'),'x');writeFileSync(join(prev,'p2.log'),'PASS a\nFAILED actual_fulfillment\n');writeFileSync(join(prev,'p3.log'),'PASS all\n');
@@ -15,8 +16,27 @@ writeFileSync(join(prev,'READ.md'),'READ blueprint-1.md — findings: 2\nREAD p2
 assert.match(readGate({root,current:cur,isAncestor:yes}),/3 finding\(s\) and no FIXED IN/);
 writeFileSync(join(prev,'READ.md'),'READ blueprint-1.md — findings: 2\nREAD p2.log — findings: 1\nNO FINDINGS\n');
 assert.match(readGate({root,current:cur,isAncestor:yes}),/says NO FINDINGS but lists 3/);
-writeFileSync(join(prev,'READ.md'),'READ blueprint-1.md — findings: 2\nREAD p2.log — findings: 1\nFIXED IN abc1234\n');
+// The buyer read (coordinator's order 5 Dec 2026): every Blueprint's RENDERED PDF opened as a $1,500 buyer would.
+const reads='READ blueprint-1.md — findings: 2\nREAD p2.log — findings: 1\n';
+writeFileSync(join(prev,'READ.md'),reads+'FIXED IN abc1234\n');
+assert.match(readGate({root,current:cur,isAncestor:yes}),/no rendered blueprint-1\.pdf: run node scripts\/e2e\/render-blueprint-pdf\.mjs/,'no PDF, no buyer read');
+const pdfPath=join(prev,'p1','blueprint-1.pdf');writeFileSync(pdfPath,pdfExport({report:'Executive summary\nA short legacy line.',report_sha256:'a'.repeat(64),published_at:'2026-12-05T15:00:00Z',proposal:''}));
+const pages=pdfPageCount(readFileSync(pdfPath));assert.ok(pages>=2,'a rendered Blueprint PDF has pages');
+const earlier=new Date(Date.now()-120000);utimesSync(pdfPath,earlier,earlier);
+const buyer=(n,w,why='Reads like a consulting report: what to do, the cost and the payback in the first two pages.')=>`BUYER READ 1 — pages: ${n} — worth $1,500: ${w} — ${why}\n`;
+assert.match(readGate({root,current:cur,isAncestor:yes}),/no "BUYER READ 1 — pages: N/,'a READ line alone is not a buyer read');
+writeFileSync(join(prev,'READ.md'),reads+buyer(pages,'yes','fine')+'FIXED IN abc1234\n');
+assert.match(readGate({root,current:cur,isAncestor:yes}),/no "BUYER READ 1/,'a reason of a word or two is not a buyer read');
+writeFileSync(join(prev,'READ.md'),reads+buyer(pages+7,'yes')+'FIXED IN abc1234\n');
+assert.match(readGate({root,current:cur,isAncestor:yes}),new RegExp(`says ${pages+7} pages; the rendered PDF has ${pages}`),'the page count proves the PDF was opened');
+writeFileSync(join(prev,'READ.md'),reads+buyer(pages,'yes')+'FIXED IN abc1234\n');const older=new Date(Date.now()-600000);utimesSync(join(prev,'READ.md'),older,older);
+assert.match(readGate({root,current:cur,isAncestor:yes}),/READ\.md is older than blueprint-1\.pdf/,'a line written before the PDF existed is not a read of it');
+writeFileSync(join(prev,'READ.md'),'READ blueprint-1.md — findings: 0\nREAD p2.log — findings: 0\n'+buyer(pages,'no','Looks like a data export: raw field labels, no cover, no summary.')+'NO FINDINGS\n');
+assert.match(readGate({root,current:cur,isAncestor:yes}),/says not worth \$1,500 and READ\.md has no FIXED IN/,'a "no" blocks until it is fixed');
+writeFileSync(join(prev,'READ.md'),reads+buyer(pages,'no','Looks like a data export: raw field labels, no cover, no summary.')+'FIXED IN abc1234\n');
 assert.match(readGate({root,current:cur,isAncestor:no}),/does not contain/,'the fix must be in the checkout that pays');
+assert.equal(readGate({root,current:cur,isAncestor:yes}),null,'a "no" with its fix in this checkout may run');
+writeFileSync(join(prev,'READ.md'),reads+buyer(pages,'yes')+'FIXED IN abc1234\n');
 assert.equal(readGate({root,current:cur,isAncestor:yes}),null);
 assert.equal(readGate({root:join(root,'none'),current:cur,isAncestor:yes}),null,'no earlier batch: first run may go');
 const sh=readFileSync(new URL('./e2e/mac-run.sh',import.meta.url),'utf8');
