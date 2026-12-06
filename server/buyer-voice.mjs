@@ -35,8 +35,9 @@ function sourceNumbers(report,firstStepEarly){
 const listText=(ids,map)=>{const ns=[...new Set(ids.map(i=>map.get(i)).filter(Boolean))].sort((a,b)=>a-b);
  return !ns.length?'':ns.length===1?'source '+ns[0]:'sources '+ns.slice(0,-1).join(', ')+' and '+ns.at(-1);};
 const ids=s=>s.match(/E[1-9]\d?/g)||[];
-// License SKUs like "Microsoft 365 E3", "Office 365 E5", or "E5 licensing/plan/agreement" are product names, never evidence IDs.
-const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?)\b))\b/gi;
+// License SKUs like "Microsoft 365 E3", "Office 365 E5", or "E5 licensing/plan/agreement/seat" are product names, never evidence IDs.
+const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
+export const maskLicenseSkus=text=>typeof text==='string'?text.replace(SKU,'M365_SKU'):text;
 // The one function for every buyer-facing text (PDF sections, proposal, owner note, AI handoff): pass the stored report
 // the text belongs to.
 export function buyerSourceCitations(text,report,{firstStepEarly=true}={}){

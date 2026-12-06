@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // as one block with each fact once, real dates instead of "Day 1", the proposal last, and every export still works when
 // a Blueprint carries the new sections. One fixture per buyer family (scripts/blueprint-elevation-fixture.mjs).
 import {familyFixture,FAMILIES} from './blueprint-elevation-fixture.mjs';
-import {pdfExport,weekOne,weekLabel,MERGED,MERGED_TITLE} from '../server/assessment-pdf.mjs';
+import {pdfExport,weekOne,weekLabel,MERGED,MERGED_TITLE,dedupeConfirmItems} from '../server/assessment-pdf.mjs';
 import {workbookExport} from '../server/assessment-exports.mjs';
 import {decisionDocuments,documentText} from '../server/assessment-decision.mjs';
 import {leadershipDeck} from '../server/assessment-leadership-deck.mjs';
@@ -146,4 +146,33 @@ for(const fam of FAMILIES){const r=await render(fam,{cost:fam==='owner'?'priced'
  if(fam==='ai_leader')assert.ok(t.includes('HOW IT FLOWS')&&t.includes('Coder checks and edits'),'ai_leader: flow diagram');}
 const big=Object.entries(counts).filter(([f,n])=>f!=='solo'&&n>28);
 if(big.length)console.warn('WARN page count above the ~28 target (warning only, no size test): '+big.map(([f,n])=>f+' '+n).join(', '));
+
+// ---- 7. Round 4 fixes: zero literal pilcrows in Finished work PDF, dedupe confirm bullets, timeline multi-owner, Technology alternatives display ----
+{const f=await familyFixture('owner',{cost:'priced',mutate:d=>{
+  d.sections['Finished work'][0].example_input='Ticket #401 ¶ Customer: Alex ¶ Issue: No cooling in upstairs zone';
+  d.sections['Finished work'][0].expected_output='Subject: We received your request ¶ Hi Alex, ¶ We have your upstairs cooling request and will confirm a tech window shortly.';
+  d.sections['30/60/90 roadmap'][0].owner='Customer service rep';
+  d.sections['30/60/90 roadmap'][1].owner='Office manager';
+  d.sections['30/60/90 roadmap'][2].owner='Service manager';
+  d.sections['30/60/90 roadmap'][3].owner='Install manager';
+ }});
+ const b=pdfExport(f.data,{preparedFor:'Ridgeway Heating & Air',answers:f.answers}),pg=pdfPages(b),text=actual(b);
+ assert.ok(!text.includes('¶')&&!flat(pg).includes('¶'),'zero literal pilcrows anywhere in rendered PDF');
+ for(const piece of ['Ticket #401','Customer: Alex','Issue: No cooling in upstairs zone','Subject: We received your request','Hi Alex,'])assert.ok(text.includes(piece),'split pilcrow line printed: '+piece);
+ const execPage=pg[entry(pg,'Executive summary')-1].join(' ').replace(/\s+/g,' ');
+ assert.ok(execPage.includes('Owners: Customer service rep, Office manager, Service manager and others'),'timeline lists distinct owners for multi-workflow window: '+execPage);
+ const deduped=dedupeConfirmItems([
+  {text:'Confirm whether the Office manager holds admin access to ChatGPT Business.'},
+  {text:'Office manager admin access to ChatGPT Business still needs to be confirmed.'},
+  {text:'Verify whether ServiceTitan export includes callback tags.'},
+  {text:'ServiceTitan export callback tags must be verified before pilot.'},
+  {text:'Check Podium saved-reply character limits.'},
+  {text:'Confirm Install manager seat count.'},
+  {text:'Verify weekly KPI spreadsheet tab names.'},
+  {text:'Confirm technician job-note training date.'},
+  {text:'Verify parts reorder threshold with Owner.'}
+ ],{max:6});
+ assert.equal(deduped.length,6,'near-duplicate confirm bullets collapsed and capped at 6');
+ assert.ok(deduped.some(x=>x.text.includes('Office manager'))&&deduped.filter(x=>x.text.includes('Office manager')).length===1,'duplicate Office manager confirm bullet removed');
+ assert.ok(deduped.filter(x=>x.text.includes('ServiceTitan')).length===1,'duplicate ServiceTitan confirm bullet removed');}
 console.log('BLUEPRINT_ELEVATION_PASS page 1 answer, finished work first, one block per workflow, dated weeks, proposal last, exports with new sections; pages '+Object.entries(counts).map(([f,n])=>f+' '+n).join(', '));

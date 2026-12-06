@@ -106,7 +106,8 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  ].join('\n');
 
  const startFlow=workflows.find(w=>w.workflow_id===start)||{},startWork=rows('Finished work',start).length>0;
- const skips=(s['What we would skip']||[]).map(r=>`- ${line(r.item)}. Why: ${line(r.why)}. Revisit when: ${line(r.revisit_when)}`);
+ const noDot=v=>line(v).replace(/\.+$/,'');
+ const skips=(s['What we would skip']||[]).map(r=>`- ${noDot(r.item)}. Why: ${noDot(r.why)}. Revisit when: ${line(r.revisit_when)}`);
  // Situation records: an eval or flow for one workflow sits in that workflow's block; every other kind prints on its own.
  const top=[...new Set((s['Prioritized opportunities']||[]).map(r=>r.workflow_id).filter(id=>names[id]))].slice(0,3);
  const situation=s['For your situation']||[];
@@ -129,10 +130,27 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
   `${CODING_HEAD}: build a test version of each workflow on made-up data shaped like its inputs, in its own folder, and dry-run its acceptance test there; the real run comes once the owner allows live data. Use the AGENTS.md block (and, for Cursor, the rules file) from READY-MADE SETUP FILES. No production credentials, no deploys and no live data without the owner's yes.`
  ].join('\n');
 
+ // Match every Ownership transfer record: assets tied to one workflow sit inside that workflow's block; shared or
+ // cross-workflow assets (or ones not naming a single workflow) sit in SHARED OWNERSHIP & TRANSFER so none are dropped.
+ const allTransfers=s['Ownership transfer']||[];
+ const workflowTransfers=new Map(workflows.map(w=>[w.workflow_id,[]])),sharedTransfers=[];
+ for(const t of allTransfers){
+  const text=String(t.asset||'')+' '+String(t.transfer||'');
+  const isRange=/\bW\d+\s*(?:to|through|–|—|-)\s*W\d+\b/i.test(text);
+  const explicitIds=isRange?[]:[...new Set((text.match(/\bW\d+\b/g)||[]).filter(id=>names[id]))];
+  let matchedIds=explicitIds;
+  if(!isRange&&!matchedIds.length){
+   const assetLo=String(t.asset||'').toLowerCase();
+   matchedIds=workflows.filter(w=>{const wn=String(w.name||'').toLowerCase().slice(0,18);return wn.length>=6&&assetLo.includes(wn);}).map(w=>w.workflow_id);
+  }
+  if(matchedIds.length===1)workflowTransfers.get(matchedIds[0]).push(t);
+  else sharedTransfers.push(t);
+ }
+ const sharedOwnership=sharedTransfers.map(t=>`- ${line(t.asset)} (Owner: ${line(t.owner)}): Transfer: ${line(t.transfer)} | Verification: ${line(t.verification)} | Revocation: ${line(t.revocation)}`).join('\n');
+
  const planned=workflows.map(w=>{
-  const id=w.workflow_id,design=first('Architecture',id),spec=first('Build specifications',id),controls=first('Security and permissions',id),options=first('Implementation options',id),accept=first('Acceptance and rollback',id),human=first('Automation inventory',id),ai=first('AI workforce blueprint',id),transfers=s['Ownership transfer']||[];
-  const wName=String(w.name||'').toLowerCase().slice(0,18);
-  const handover=transfers.find(t=>new RegExp('\\b'+id+'\\b').test(String(t.asset||'')+' '+String(t.transfer||''))||(wName.length>=6&&String(t.asset||'').toLowerCase().includes(wName)))||null;
+  const id=w.workflow_id,design=first('Architecture',id),spec=first('Build specifications',id),controls=first('Security and permissions',id),options=first('Implementation options',id),accept=first('Acceptance and rollback',id),human=first('Automation inventory',id),ai=first('AI workforce blueprint',id);
+  const handovers=workflowTransfers.get(id)||[];
   const promptRows=rows('Personalized prompt library',id);
   const prompts=promptRows.map((p,n)=>`Ready prompt ${n+1} (${line(p.purpose)}): ${line(p.prompt)} | Input limit: ${line(p.input_boundary)} | Output: ${line(p.output_format)} | Check: ${line(p.verification)}`);
   const work=rows('Finished work',id).map(f=>[`FINISHED WORK — ${line(f.deliverable_kind)} (ready to use: copy it as written and fill only the [square brackets])`,verbatim(f.deliverable),`Prompt to paste:\n${verbatim(f.prompt)}`,`Example input:\n${verbatim(f.example_input)}`,`Expected output:\n${verbatim(f.expected_output)}`].join('\n'));
@@ -153,7 +171,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
    item('Acceptance test',accept.test),item('Expected',accept.expected),
    ...(accept.check_at_30_days?[item('Number to check at 30 days',accept.check_at_30_days)]:[]),...(accept.stop_rule?[item('Stop rule',accept.stop_rule)]:[]),
    item('Failure action',accept.failure_action),item('Rollback',accept.rollback),item('Owner',spec.owner),
-   ...(handover?[item('Transfer and revocation',`${line(handover.transfer)}; ${line(handover.revocation)}`)]:[]),...prompts,
+   ...handovers.map(h=>item('Transfer and revocation',`${line(h.asset)}: ${line(h.transfer)}; ${line(h.revocation)}`)),...prompts,
    ...extra('flow','Flow'),...extra('eval','Eval'),
    'Checkpoint: Stop after a draft tried on a made-up or redacted example. The owner reads it and says yes before anything is used for real, sent, connected or bought.'].join('\n');
  }).join('\n\n');
@@ -172,6 +190,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
   ...(general.length?['FOR YOUR SITUATION',general.map(r=>`${flat(r.title)||line(r.kind)}:\n${verbatim(r.body)}`).join('\n\n')]:[]),
   ...(skips.length?['WHAT NOT TO DO YET',skips.join('\n')]:[]),
   'WORKFLOW CONTEXT',planned,
+  ...(sharedOwnership?['SHARED OWNERSHIP & TRANSFER',sharedOwnership]:[]),
   'IMPLEMENTATION ROADMAP',roadmap||'See the roadmap in your Blueprint.',
   ...(unplanned?['RANKED, NOT PLANNED IN THIS BLUEPRINT',unplanned]:[]),
   'SECURITY AND VALIDATION RULES',

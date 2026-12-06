@@ -1,0 +1,22 @@
+name: Quarterly Vendor Prices Check
+
+on:
+  schedule:
+    # Runs at 14:00 UTC on the 1st of Jan, Apr, Jul, Oct (quarterly)
+    - cron: '0 14 1 1,4,7,10 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  freshness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check quarterly vendor price list freshness
+        run: node scripts/vendor-prices-freshness.mjs && node scripts/vendor-prices-test.mjs

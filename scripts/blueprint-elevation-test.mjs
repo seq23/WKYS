@@ -4,7 +4,7 @@
 // order, dated data rules; the four voice refusals reach the one repair; page 1 equals Financial scenarios; and the
 // money check admits the paid TEST p3 functional draft's wording while still refusing a real savings claim.
 import assert from 'node:assert/strict';
-import {parseStructure,structurePrompt,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema} from '../server/assessment-structure.mjs';
+import {parseStructure,structurePrompt,alignIntakeEvidence,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,voiceFinding,intakeThresholds,moneyText} from '../server/assessment-qa.mjs';
 import {pageOneFigures,pageOneBusiness,attachFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
@@ -105,6 +105,16 @@ assert.deepEqual(pageOneBusiness({business_scope:'Brightline Studio: a design st
 assert.deepEqual(pageOneBusiness({business_scope:'Brightline Studio: a design studio'}),{business:'Brightline Studio',business_source:'business_scope answer'});
 assert.deepEqual(pageOneBusiness({business_scope:'A design studio with no name given'}),{business:null,business_source:null});
 assert.deepEqual(pageOneBusiness({business_scope:'x'.repeat(81)+': too long to be a name'}),{business:null,business_source:null});
+assert.deepEqual(pageOneBusiness({department_scope:'Customer support at Brightwell Home Goods, an online kitchenware retailer with 140 staff'}),{business:'Brightwell Home Goods',business_source:'department_scope answer'});
+assert.deepEqual(pageOneBusiness({initiative_scope:'AI enablement at Meridian Regional Health Partners (non-clinical only): a 2,800-person outpatient network'}),{business:'Meridian Regional Health Partners',business_source:'initiative_scope answer'});
+assert.deepEqual(pageOneBusiness({venture_1:'Loop Labs: weekly metrics roll-up and investor update'}),{business:'Loop Labs',business_source:'venture_1 answer'});
+assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind Logistics; overseeing 40 staff'}),{business:'Northwind Logistics',business_source:'profile answer'});
+// Align intake evidence across all sections (including 30/60/90 roadmap) on wrong key, capitalization, or trailing period.
+{const ans={...multiAnswersFixture,constraints:'no tool may write to Stripe',team:'the COO approves anything sent to investors'};
+ const secs={'30/60/90 roadmap':[{fact_key:'goals',fact_quote:'No tool may write to Stripe.'},{fact_key:'constraints',fact_quote:'The COO approves anything sent to investors'}]};
+ alignIntakeEvidence(secs,ans);
+ assert.deepEqual(secs['30/60/90 roadmap'][0],{fact_key:'constraints',fact_quote:'no tool may write to Stripe'});
+ assert.deepEqual(secs['30/60/90 roadmap'][1],{fact_key:'team',fact_quote:'the COO approves anything sent to investors'});}
 // P2 page 1 equals Financial scenarios and the sections; any drift is refused by name.
 {const money=id=>({...multiAnswersFixture,...Object.fromEntries(Object.entries(profileAnswers(profileById(id))).filter(([k])=>k.startsWith('finance_')))});
  const a=money('buyer-owner'),d=structureFixtureV3(a,{n:4});const p=pageOneFigures(a,d.sections,{preparedFor:'Acme LLC'});

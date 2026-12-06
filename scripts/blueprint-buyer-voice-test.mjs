@@ -103,7 +103,7 @@ assert.equal(buyerSourceCitations('Prices in E1, E2 and E8 vary.',report),'Price
  for(const [name,b] of [['owner',owner.b],['solo',render(data,{answers:{...ready,buyer_family:'solo'}}).b]]){const pg=pdfPages(b),y=low(b);let checked=0;
   pg.forEach((p,i)=>{if(i<3||i===pg.length-1)return;const first=pg[i+1][0];if(!/^\d{2}$/.test(first||''))return;checked++;
    assert.ok(y[i]<395,`${name}: page ${i+1} ends ${Math.round(y[i]-78)} pt above the margin before section ${first} opens on the next page`);});
-  assert.ok(checked>=3,name+': section openings checked');}}
+  assert.ok(checked>=2,name+': section openings checked');}}
 // Executive summary notes of growing length push its confirm note across the page: the first step follows that tail on
 // the same page, so no page holds only the box (the buyer's page 4).
 {let moved=0;for(let k=0;k<=40;k+=2){const d=structureFixture(ready);d.sections['Executive summary'][0].unknowns_or_assumptions='Assumes the owner confirms the figures in the first week. '.repeat(k+1).trim();

@@ -2,7 +2,7 @@ import {scopePolicy} from './assessment-scope.mjs';
 import {need,rpc,uuid} from './funnel.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
 import {hash} from './commercial.mjs';
-import {schema,structurePrompt,intakeFacts,customerFigures,REPORT_MAX,EXPORT_MAX} from './assessment-structure.mjs';
+import {schema,structurePrompt,intakeFacts,alignIntakeEvidence,customerFigures,REPORT_MAX,EXPORT_MAX} from './assessment-structure.mjs';
 import {assertNoSecrets,qaPrompt,validateAssessmentQuality,validateModelInput} from './assessment-qa.mjs';
 import {UPGRADE_BALANCE_CENTS,usd} from './prices.mjs';
 import {COST_FIELD_RULE} from './assessment-financial.mjs';
@@ -46,6 +46,7 @@ export async function repairSections(run,doc,review,answers,evidence=[]){
  let v;try{v=JSON.parse(unfence(raw));}catch{need(false,502,'Assessment repair returned invalid JSON.');}
  need(exact(v,['version','sections'])&&v.version===1&&exact(v.sections,targets),502,'Assessment repair changed unauthorized sections.');
  const merged={version:doc.version,sections:{...doc.sections,...v.sections}};
+ alignIntakeEvidence(merged.sections,answers);
  const checked=validateAssessmentQuality(merged,answers,evidence);
  need(JSON.stringify(checked.sections['Workflow inventory'].map(r=>r.workflow_id))===JSON.stringify(doc.sections['Workflow inventory'].map(r=>r.workflow_id)),502,'Assessment repair changed workflow identities.');
  return checked;

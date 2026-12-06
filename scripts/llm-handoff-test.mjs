@@ -127,6 +127,15 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
  assert.ok(!/^Q5\. /m.test(t)&&/^Q4\. /m.test(t),'finished work written, yet the interview still asks for a past example');
  for(const l of ['What may go into each tool: ChatGPT Plus','Human review point: You read','Baseline to count this week: Count','Number to check at 30 days: Minutes','Stop rule: If drafts'])assert.ok(w1.includes(l),'W1 missing: '+l);
  assert.match(t,/\nWHAT NOT TO DO YET\n\n- Auto-categorising in QuickBooks\. Why: You review every category\. Revisit when: Never without your review\n- Zapier/);
+ // Round 4 fixes: no double period '.. Revisit when:' when r.why ends with '.', and all Ownership transfer assets included.
+ {const d2=mk(soloAnswers,{'What we would skip':[{item:'Auto-billing.',why:'Risk is too high on live invoices.',revisit_when:'After 90 days'}],'Ownership transfer':[
+   {asset:'W1 invoice triage template',owner:'Owner',transfer:'Move to Owner drive',verification:'Open in Owner drive',revocation:'Remove pilot copy'},
+   {asset:'Shared ChatGPT Business workspace',owner:'Owner',transfer:'Transfer admin to Owner',verification:'Check admin list',revocation:'Revoke temp admin'},
+   {asset:'Prompt library for W1 to W3',owner:'Office manager',transfer:'File in shared folder',verification:'Open each prompt',revocation:'Remove draft copy'}
+  ]},{n:3});
+  const t2=renderLLMHandoff(d2,soloAnswers,{});
+  assert.ok(!t2.includes('.. Revisit when:')&&!t2.includes('.. Why:'),'no double periods in WHAT NOT TO DO YET');
+  assert.ok(t2.includes('W1 invoice triage template')&&t2.includes('SHARED OWNERSHIP & TRANSFER')&&t2.includes('Shared ChatGPT Business workspace')&&t2.includes('Prompt library for W1 to W3'),'all Ownership transfer records appear in handoff.txt');}
  assert.match(rulesOf(t),/^\d+\. Never start what WHAT NOT TO DO YET lists \(Auto-categorising in QuickBooks; Zapier email sends\)/m);assert.match(t,/^- Never start anything under WHAT NOT TO DO YET in the handoff file\.$/m);
  assert.match(t,/\nFOR YOUR SITUATION\n\nTonight:\nOpen ChatGPT and paste the prompt\./);
  assert.ok(!/\bE\d\b/.test(t)&&t.includes('Includes a vendor page and earlier notes.'),'evidence codes left in the handoff');

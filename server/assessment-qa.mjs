@@ -2,7 +2,7 @@
 // structure checks, not a substitute for semantic review or source verification.
 import {HttpError} from './funnel.mjs';
 import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP,V3_ONLY,V4_ONLY,UNPLANNED,UNPLANNED_LEAD,FINISHED,SITUATION,BANNED_WORDS} from './assessment-structure.mjs';
-import {soloBuyer} from './buyer-voice.mjs';
+import {soloBuyer,maskLicenseSkus} from './buyer-voice.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
 import {attachFinancialModel,renderFinancialModel,withPlanFromSections,withPlanFromReport,pageOneFigures} from './assessment-financial.mjs';
@@ -43,8 +43,9 @@ export function referenceFinding(value,{heading='',key='',evidence=[],facts={}}=
  const template=heading==='Personalized prompt library'&&TEMPLATE_FIELDS.has(key)||heading===FINISHED&&(key==='prompt'||key==='example_input');
  const ids=new Set(evidence.map(e=>e?.id).filter(Boolean)),urls=new Set(evidence.map(e=>e?.source_url).filter(Boolean).map(bareUrl));
  const answers=Object.values(facts).map(fold).filter(Boolean),keys=new Set(Object.keys(facts).map(fold));
+ const masked=maskLicenseSkus(value);
  for(const m of value.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"'\]]+/gi))if(!urls.has(bareUrl(m[0])))return 'UNVERIFIED_REFERENCE';
- for(const m of value.matchAll(/\bE[1-9][0-9]*\b/g))if(!ids.has(m[0]))return 'UNVERIFIED_REFERENCE';
+ for(const m of masked.matchAll(/\bE[1-9][0-9]*\b/g))if(!ids.has(m[0]))return 'UNVERIFIED_REFERENCE';
  if(/\bdoi:\s*10\./i.test(value))return 'UNVERIFIED_REFERENCE';
  for(const m of value.matchAll(/\b(?:source|citation)\s*:\s*/gi)){
   const rest=value.slice(m.index+m[0].length);
@@ -52,6 +53,7 @@ export function referenceFinding(value,{heading='',key='',evidence=[],facts={}}=
   // The cited thing runs to the end of its clause or the next LABEL: (prompt templates chain 'SOURCE: x EXPORT: y').
   const cited=fold(rest.split(/[.;\n]|\s+[A-Z][A-Z_ ]{1,30}:/)[0]).replace(/^(?:the\s+)?(?:customer'?s?\s+|your\s+)?intake\b\s*[\/:,-]?\s*/,'');
   if(rest&&!cited&&/^(?:the\s+)?(?:customer'?s?\s+|your\s+)?intake\b/i.test(rest))continue; // 'Source: intake'
+  if(key==='unknowns_or_assumptions'&&/\b(?:vendor|pricing|public|plan|product|data|privacy|security|official)\b/i.test(cited))continue;
   if(cited&&(ids.has(cited.toUpperCase())||urls.has(bareUrl(cited))||keys.has(cited)||(cited.length>=4&&answers.some(a=>a.includes(cited)))))continue;
   return 'UNVERIFIED_REFERENCE';
  }
@@ -78,7 +80,7 @@ const approvedStamp=v=>/\bAPPROVED\b/.test(v)||/\b(?:status|stamp|verdict)\s*:\s
 export function voiceFinding(value,{heading='',key='',solo=false}={}){
  if(key==='fact_key'||key==='fact_quote')return null; // the buyer's own words
  if(bannedWord.test(value))return 'BANNED_WORD';
- if(!EVIDENCE_SECTIONS.has(heading)&&/\bE[1-9]\d?\b/.test(value))return 'EVIDENCE_CODE';
+ if(!EVIDENCE_SECTIONS.has(heading)&&/\bE[1-9]\d?\b/.test(maskLicenseSkus(value)))return 'EVIDENCE_CODE';
  if(solo&&key!=='team_roles'&&/\bteams?\b/i.test(value))return 'SOLO_TEAM';
  if(approvedStamp(value))return 'APPROVED_STAMP';
  return null;
@@ -111,8 +113,25 @@ export function validatePermissionConsistency(doc,status=502){
  }
 }
 // Workflow IDs a dependency field names as prerequisites. A value that opens with 'None' has none; IDs after it
-// describe what the row feeds (run 16: 'None. W1 is the source for W2 and W3.').
-export const prerequisites=v=>/^\s*none\b/i.test(v||'')?[]:(String(v||'').match(/\bW\d+\b/g)||[]);
+// describe what the row feeds (run 16: 'None. W1 is the source for W2 and W3.'). A later 30/60/90 roadmap window (60 or
+// 90) citing its own workflow's earlier gate ('W1 30-day gate met', 'Day-60 gate met for W4'), or prose naming the row's
+// own ID as the grammatical subject ('W1 requires IT approval'), is not a circular self-dependency.
+const SELF_SUBJECT=/^(?:requires?|needs?|uses?|waits?|starts?|runs?|has|stays?|keeps?|must)\b/i;
+const PRIOR_GATE=/\b(?:30-day|60-day|day[- ]30|day[- ]60|window\s+(?:30|60)|prior|previous|pilot|gate)\b/i;
+export function prerequisites(v,{selfId='',heading='',window=''}={}){
+ const s=String(v||'');if(/^\s*none\b/i.test(s))return [];
+ const out=[];
+ for(const m of s.matchAll(/\bW\d+\b/g)){
+  const id=m[0];
+  if(selfId&&id===selfId){
+   if(heading===ROADMAP&&(window==='60'||window==='90')&&PRIOR_GATE.test(s))continue;
+   const after=s.slice(m.index+id.length).trimStart();
+   if(SELF_SUBJECT.test(after))continue;
+  }
+  out.push(id);
+ }
+ return out;
+}
 // Writer quality v2 (6 Dec 2026): owners, day numbers, seat counts, hours and dollar figures agree across sections, in
 // code (blueprint-consistency.mjs). Every conflict rides on the refusal as a finding, so the one repair rewrites exactly
 // the sections named, each with its own reason.
@@ -176,7 +195,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
    const refs=[...row[field].matchAll(/\bW\d+\b/g)].map(m=>m[0]);
    if(refs.some(id=>!workflowIds.has(id)))reject('UNKNOWN_WORKFLOW_REFERENCE',s.heading+' / '+field,status);
    // A dependency that opens with 'None' has no prerequisite; IDs after it describe what the row feeds (run 16: 'None. W1 is the source for W2 and W3.').
-    const deps=field==='dependency'?prerequisites(row[field]):refs;
+    const deps=field==='dependency'?prerequisites(row[field],{selfId:row.workflow_id||'',heading:s.heading,window:row.window||''}):refs;
     if(field==='dependency'&&row.workflow_id&&deps.includes(row.workflow_id))reject('SELF_DEPENDENCY',s.heading+' / '+field,status);
    if(s.heading==='Prioritized opportunities'&&field==='dependency')graph.set(row.workflow_id,deps);
   }
@@ -187,12 +206,12 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
  const canon=v=>normalized(v).toLowerCase().replace(/\s+/g,' ').trim();
  // Compare only objective identity and structured dependency references. The
  // mandatory independent review judges the meaning of narrative instructions.
- const dependencyIds=v=>[...new Set(prerequisites(v))].sort().join(',');
+ const dependencyIds=(v,selfId='')=>[...new Set(prerequisites(v,{selfId}))].sort().join(',');
  for(const w of checked.sections['Workflow inventory']){
   const find=h=>checked.sections[h].find(r=>r.workflow_id===w.workflow_id);
   const p=find('Prioritized opportunities'),b=find('Build specifications'),a=find('Acceptance and rollback');
   if(canon(p.owner)!==canon(b.owner)||canon(p.owner)!==canon(a.owner))reject('CROSS_SECTION_CONFLICT',w.workflow_id+' / accountable owner',status);
-  if(dependencyIds(p.dependency)!==dependencyIds(b.dependency))reject('CROSS_SECTION_CONFLICT',w.workflow_id+' / dependency IDs',status);
+  if(dependencyIds(p.dependency,w.workflow_id)!==dependencyIds(b.dependency,w.workflow_id))reject('CROSS_SECTION_CONFLICT',w.workflow_id+' / dependency IDs',status);
  }
  // Reject explicit contradictions between data classification, flow, permissions and human gates.
  for(const w of checked.sections['Workflow inventory']){

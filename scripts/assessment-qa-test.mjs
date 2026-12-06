@@ -75,7 +75,15 @@ for(const [heading,field,value,code] of [
  assert.doesNotThrow(()=>verify(set('30/60/90 roadmap','dependency','W1',1)),'bare workflow reference refused');
  // Run 16 (Claude): W1's dependency 'None. W1 is the source for W2 and W3.' names no prerequisite; it was refused as SELF_DEPENDENCY, then as a cross-section conflict with Build specifications' 'None'.
  {const d=structureFixture();const ids=d.sections['Workflow inventory'].map(r=>r.workflow_id);const v='None. '+ids[0]+' is the source for '+ids.slice(1).join(' and ')+'.';d.sections['Prioritized opportunities'][0].dependency=v;assert.doesNotThrow(()=>verify(d),'None-led dependency refused');
+  const p=structureFixture();p.sections['Prioritized opportunities'][0].dependency=ids[0]+' requires IT approval before pilot launch';p.sections['Build specifications'][0].dependency='IT approval before pilot launch';assert.doesNotThrow(()=>verify(p),'prose subject self-reference must not false-positive SELF_DEPENDENCY');
+  const {prerequisites}=await import('../server/assessment-qa.mjs');
+  assert.deepEqual(prerequisites('W1 30-day gate met; Owner sign-off',{selfId:'W1',heading:'30/60/90 roadmap',window:'60'}),[],'30/60/90 roadmap window 60 citing own day-30 gate must not false-positive SELF_DEPENDENCY');
+  assert.deepEqual(prerequisites('Day-60 gate met for W4.',{selfId:'W4',heading:'30/60/90 roadmap',window:'90'}),[],'30/60/90 roadmap window 90 citing own day-60 gate must not false-positive SELF_DEPENDENCY');
+  assert.deepEqual(prerequisites('W1 workspace; signed W4 templates from the day-30 gate.',{selfId:'W4',heading:'30/60/90 roadmap',window:'60'}),['W1'],'other workflow dependency still kept');
   const e=structureFixture();e.sections['Prioritized opportunities'][0].dependency='After '+ids[0]+' is live';assert.throws(()=>verify(e),/SELF_DEPENDENCY/,'a real self-dependency must still be refused');}
+ // Round 4 P5: Microsoft 365 E5/E3 SKU mentions and plain vendor-page checks in unknowns_or_assumptions must not trigger UNVERIFIED_REFERENCE.
+ {const sku=structureFixture();sku.sections['Cost assumptions'][0].unknowns_or_assumptions='Assumes every steering-group viewer holds an E5 seat that includes Power BI; confirm Microsoft 365 E3 upgrade path (source: vendor pricing page).';
+  assert.doesNotThrow(()=>verify(sku),'E5 seat and vendor pricing page note in unknowns_or_assumptions must be admitted');}
  // Still refused: placeholders, an empty-ish owner, "None" where an instruction is required, one-word operational steps.
  for(const [h,f,v] of [['Prioritized opportunities','owner','TBD'],['Prioritized opportunities','owner','none'],['AI workforce blueprint','supervisor','n/a'],['Three quick wins','action','None'],['Three quick wins','steps','Configure'],['Build specifications','failure_path','None'],['Prioritized opportunities','dependency','TBD']])
   assert.throws(()=>verify(set(h,f,v)),/INCOMPLETE_FIELD/,`placeholder admitted: ${h} / ${f} = ${v}`);}

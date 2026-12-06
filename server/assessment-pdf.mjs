@@ -94,9 +94,10 @@ class Layout{
  rule(x1,y,x2,color=C.line,w=0.5){this.add(`${w} w ${color} RG ${f2(x1)} ${f2(y)} m ${f2(x2)} ${f2(y)} l S`);}
  circle(cx,cy,r,color){const k=0.5523*r;this.add(`${color} rg ${f2(cx+r)} ${f2(cy)} m ${f2(cx+r)} ${f2(cy+k)} ${f2(cx+k)} ${f2(cy+r)} ${f2(cx)} ${f2(cy+r)} c ${f2(cx-k)} ${f2(cy+r)} ${f2(cx-r)} ${f2(cy+k)} ${f2(cx-r)} ${f2(cy)} c ${f2(cx-r)} ${f2(cy-k)} ${f2(cx-k)} ${f2(cy-r)} ${f2(cx)} ${f2(cy-r)} c ${f2(cx+k)} ${f2(cy-r)} ${f2(cx+r)} ${f2(cy-k)} ${f2(cx+r)} ${f2(cy)} c f`);}
  lines(s,width,size){return wrap(s,Math.floor(width*1000/size));}
- // A paragraph that may run across pages.
+ // A paragraph that may run across pages; splits pilcrow / newline markers cleanly so zero literal ¶ ever prints.
  para(s,{x=M,width=CW,size=10,leading=size*1.45,font='F1',color=C.ink,actual=true}={}){
-  for(const seg of this.lines(s,width,size)){this.need(leading);this.text(x,this.y-size,seg,{font,size,color,actual});this.y-=leading;}
+  const parts=String(s).includes('¶')||String(s).includes('\\n')||String(s).includes('\n')?paragraphs(s):[String(s)];
+  parts.forEach((p,idx)=>{for(const seg of this.lines(p,width,size)){this.need(leading);this.text(x,this.y-size,seg,{font,size,color,actual});this.y-=leading;}if(idx<parts.length-1)this.y-=3;});
  }
  caps(x,y,s,{size=7.5,color=C.green,spacing=1.1}={}){this.text(x,y,s.toUpperCase(),{font:'F2',size,color,spacing,actual:false});}
  // A tinted panel behind whatever fn draws; split cleanly across pages.
@@ -112,7 +113,10 @@ class Layout{
 }
 
 // ---- Blocks ----
-function sectionOpen(L,title,{eyebrow,dek,contents,entry=title}={}){
+const DISPLAY_HEADINGS=Object.freeze({'Technology alternatives':'Other tools we weighed'});
+const displayHeading=h=>DISPLAY_HEADINGS[h]||h;
+function sectionOpen(L,title,{eyebrow,dek,contents,entry}={}){
+ title=displayHeading(title);entry=entry?displayHeading(entry):title;
  L.need(150);if(L.y<TOP-4)L.y-=18;
  if(L.y<TOP-4){L.rule(M,L.y+8,R,C.line,0.6);}
  // The running head names the section the page belongs to: one that opens near the top, below only a short tail of the
@@ -135,16 +139,20 @@ function row(L,label,value,{x=M,width=CW,compact=false}={}){
  if(L.solo&&SOLO_LABELS[label])label=SOLO_LABELS[label];
  const LABEL_W=compact?100:LABEL_W0,GUTTER=compact?10:GUTTER0;
  const vx=x+LABEL_W+GUTTER,vw=width-LABEL_W-GUTTER,size=compact?9:9.6,leading=compact?12.4:13.6;
- const items=listItems(value);
+ const paras=paragraphs(value);
+ const items=paras.length===1?listItems(paras[0]):null;
  // Labels wrap only between words: a word wider than the column shrinks the label type ("CUSTOMER DEPENDENCIE S", buyer
  // read 6 Dec 2026). Measured at 8.4 for 7.4 caps with 0.7 letter spacing.
  const text=label.toUpperCase().replace(/\s*\/\s*/g,' / '),widest=Math.max(...text.split(/\s+/).map(w=>L.width(w,8.4))),k=Math.min(1,(LABEL_W-4)/widest);
  const labelSegs=wordLines(L,text,LABEL_W-4,8.4*k),labelSize=7.4*k;
- const first=items?L.lines(items[0],vw-16,size):L.lines(value,vw,size);
+ const first=items?L.lines(items[0],vw-16,size):L.lines(paras[0]||'',vw,size);
  L.need(Math.max(labelSegs.length*11,Math.min(first.length,3)*leading)+8);
  const top=L.y,startPage=L.page;labelSegs.forEach((s,i)=>L.caps(x,top-8.5-i*11,s.display,{size:labelSize,color:C.muted,spacing:0.7*k}));
  if(items){items.forEach((it,i)=>{const segs=L.lines(it,vw-16,size);segs.forEach((s,j)=>{L.need(leading);if(j===0)L.text(vx,L.y-size,String(i+1)+'.',{font:'F2',size,color:C.green,actual:false});L.text(vx+16,L.y-size,s,{size});L.y-=leading;});L.y-=2;});}
- else for(const s of first){L.need(leading);L.text(vx,L.y-size,s,{size});L.y-=leading;}
+ else paras.forEach((p,pi)=>{const pItems=paras.length>1?listItems(p):null;
+  if(pItems){pItems.forEach((it,i)=>{const segs=L.lines(it,vw-16,size);segs.forEach((s,j)=>{L.need(leading);if(j===0)L.text(vx,L.y-size,String(i+1)+'.',{font:'F2',size,color:C.green,actual:false});L.text(vx+16,L.y-size,s,{size});L.y-=leading;});L.y-=2;});}
+  else for(const s of (pi===0?first:L.lines(p,vw,size))){L.need(leading);L.text(vx,L.y-size,s,{size});L.y-=leading;}
+  if(pi<paras.length-1)L.y-=3;});
  // A value that ran onto the next page ends where it ends; the label height only counts on the page it started.
  if(L.page===startPage)L.y=Math.min(L.y,top-labelSegs.length*11-2);L.y-=compact?3:5;L.rule(x,L.y+1,x+width,C.line,0.4);L.y-=compact?4:6;
 }
@@ -154,8 +162,10 @@ function row(L,label,value,{x=M,width=CW,compact=false}={}){
 const T_SIZE=9,T_LEAD=12.4,T_PAD=5;
 function cellLines(L,parts,w){
  const out=[];for(const p of parts){if(!p||!p.text)continue;const gap=p.gap||0;
-  const segs=p.caps?wordLines(L,String(p.text).toUpperCase(),w,7.4):L.lines(String(p.text),w,T_SIZE);
-  segs.forEach((seg,j)=>out.push(p.caps?{seg,caps:true,color:p.color||C.green,h:(j?0:gap)+10,dy:(j?0:gap)+7}:{seg,font:p.font||'F1',color:p.color||C.ink,h:(j?0:gap)+T_LEAD,dy:(j?0:gap)+T_SIZE}));}
+  const chunks=p.caps?[String(p.text)]:paragraphs(p.text);
+  chunks.forEach((chunk,ci)=>{const g=ci===0?gap:3;
+   const segs=p.caps?wordLines(L,chunk.toUpperCase(),w,7.4):L.lines(chunk,w,T_SIZE);
+   segs.forEach((seg,j)=>out.push(p.caps?{seg,caps:true,color:p.color||C.green,h:(j?0:g)+10,dy:(j?0:g)+7}:{seg,font:p.font||'F1',color:p.color||C.ink,h:(j?0:g)+T_LEAD,dy:(j?0:g)+T_SIZE}));});}
  return out;
 }
 function table(L,cols,rows){
@@ -210,8 +220,33 @@ function options(L,value,label='Options considered',compact=false){
 }
 const nonEmpty=xs=>xs.filter(u=>u&&!/^none\.?$/i.test(u.trim()));
 function fromIntake(L,quotes,{x=M,width=CW}={}){for(const q of quotes){L.need(16);L.para('From your intake: “'+q+'”',{x,width,size:8.6,leading:12,font:'F4',color:C.muted});}}
-function confirmNote(L,items){
- items=items.filter(i=>nonEmpty([i.text]).length);if(!items.length)return;
+const CONFIRM_STOP=new Set('the and for with that this from into onto over under before after during each every any all are was were will must need needs should can may not yet still confirm confirmed confirms assume assumes assumed assumption assumptions check checks checked verify verified verifies'.split(' '));
+function confirmTokens(s){
+ return new Set(String(s||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>=3&&!CONFIRM_STOP.has(w)).map(w=>w.length>=6?w.replace(/(?:ings?|ies|es|ed|s)$/,'').replace(/i$/,'y'):w.length>=5?w.replace(/(?:ed|s)$/,''):w));
+}
+function nearDuplicateConfirm(a,b){
+ if(a.norm===b.norm)return true;
+ if(a.norm.length>=20&&b.norm.length>=20&&(a.norm.includes(b.norm)||b.norm.includes(a.norm)))return true;
+ const sa=a.tokens,sb=b.tokens;if(sa.size<2||sb.size<2)return false;
+ let inter=0;for(const t of sa)if(sb.has(t))inter++;
+ const union=sa.size+sb.size-inter,minSize=Math.min(sa.size,sb.size);
+ return (union>0&&inter/union>=0.55)||(minSize>=3&&inter/minSize>=0.75);
+}
+export function dedupeConfirmItems(items,{max=0}={}){
+ const kept=[],byTitle=new Map();
+ for(const it of items){
+  if(!nonEmpty([it?.text]).length)continue;
+  const key=it.title||'';
+  const entry={it,norm:norm(it.text),tokens:confirmTokens(it.text)};
+  const list=byTitle.get(key)||[];
+  if(list.some(prev=>nearDuplicateConfirm(prev,entry)))continue;
+  list.push(entry);byTitle.set(key,list);kept.push(it);
+  if(max>0&&kept.length>=max)break;
+ }
+ return kept;
+}
+function confirmNote(L,items,{max=0}={}){
+ items=dedupeConfirmItems(items,{max});if(!items.length)return;
  L.need(60);
  L.panel(pad=>{L.caps(M+pad,L.y-8,'What we still need to confirm',{color:C.forest});L.y-=20;
   for(const it of items){if(it.title){L.need(26);L.para(it.title,{x:M+pad+12,width:CW-pad*2-12,size:8.6,leading:12,font:'F2',color:C.forest});}
@@ -248,14 +283,18 @@ function timeline(L,records,{compact=false,title='',onlyIfFits=false,reserve=0}=
  const labels=windowLabels(cols,L.start),gap=12,cw=(CW-gap*(cols.length-1))/cols.length,size=compact?8.8:9,lead=compact?12:12.6;
  // Whole sentences only (no cut-off text): as many as fit in max lines, at least the first one; the full text follows in the records.
  const whole=(s,max)=>{const out=[];for(const t of sentences(s)){const next=L.lines([...out,t].join(' '),cw-20,size);if(out.length&&next.length>max)break;out.push(t);}return L.lines(out.join(' '),cw-20,size);};
- const body=cols.map(r=>{const get=k=>r.fields.find(f=>f.key===k)?.value||'';return {owner:get('owner'),action:compact?[]:whole(get("action"),9),gate:compact?[]:whole(get("exit gate"),5)};});
- const h=compact?38:24+14+Math.max(...body.map(b=>(b.owner?14:0)+b.action.length*lead+(b.gate.length?18+b.gate.length*lead:0)))+12;
+ const body=cols.map(r=>{const get=k=>r.fields.find(f=>f.key===k)?.value||'';
+  const w=get('window').trim(),winRecs=w?records.filter(x=>(x.fields.find(f=>f.key==='window')?.value||'').trim()===w):[r];
+  const owners=[],seenO=new Set();for(const x of winRecs){const o=(x.fields.find(f=>f.key==='owner')?.value||'').trim();if(o&&!seenO.has(o.toLowerCase())){seenO.add(o.toLowerCase());owners.push(o);}}
+  const ownerLabel=owners.length===0?'':owners.length===1?'Owner: '+owners[0]:owners.length<=3?'Owners: '+owners.join(', '):'Owners: '+owners.slice(0,3).join(', ')+' and others';
+  return {ownerLines:ownerLabel?L.lines(ownerLabel,cw-20,8.4):[],action:compact?[]:whole(get("action"),9),gate:compact?[]:whole(get("exit gate"),5)};});
+ const h=compact?24+Math.max(14,...body.map(b=>b.ownerLines.length*11.2+4)):24+14+Math.max(...body.map(b=>(b.ownerLines.length?b.ownerLines.length*11.2+4:0)+b.action.length*lead+(b.gate.length?18+b.gate.length*lead:0)))+12;
  const titleH=title?(compact?18:22):0,room=h+titleH+(compact?14:20);if(onlyIfFits&&L.y-room<BOTTOM+reserve)return false;
  L.need(room);if(title&&!compact)L.y-=4;if(title){L.caps(M,L.y-8,title,{color:C.forest});L.y-=titleH;}const top=L.y;
  L.rule(M+6,top-6,R-6,C.green,1.2);
  cols.forEach((_,i)=>{const x=M+i*(cw+gap);L.circle(x+10,top-6,4.5,i===0?C.forest:C.green);if(!compact)L.rect(x,top-h,cw,h-16,C.oat);
   let y=compact?top-24:top-34;L.caps(x+10,y,labels[i],{size:8,color:C.forest,spacing:1});y-=14;
-  const b=body[i];if(b.owner){L.text(x+10,y,'Owner: '+b.owner,{font:'F4',size:8.4,color:C.muted});y-=14;}
+  const b=body[i];if(b.ownerLines.length){for(const ol of b.ownerLines){L.text(x+10,y,ol,{font:'F4',size:8.4,color:C.muted});y-=11.2;}y-=3;}
   for(const s of b.action){L.text(x+10,y,s,{size});y-=lead;}
   if(b.gate.length){y-=6;L.caps(x+10,y,'Done when',{size:6.8,color:C.green,spacing:0.8});y-=12;for(const s of b.gate){L.text(x+10,y,s,{size});y-=lead;}}
  });
@@ -337,7 +376,7 @@ function textFlow(L,text,{headings=new Set(),contents=null}={}){
  for(const raw of text.split('\n')){
   if(!raw.trim()){L.y-=6;continue;}if(PDF_HIDDEN.test(raw))continue;
   // Display only: the handoff's ' | ' field separators and '.;' joins read as typos in print.
-  const l=readableCitation(raw).replace(/ \| /g,' · ').replace(/\.;/g,';');
+  const l=readableCitation(raw).replace(/ \| /g,' · ').replace(/\.;/g,';').replace(/\bTechnology alternatives\b/g,'Other tools we weighed');
   if(headings.has(l)||l.startsWith('Research evidence (')){sectionOpen(L,humanHeading(l),{contents});continue;}
   const rec=/^(\d+)\. (.+) record$/.exec(l);if(rec){L.need(50);L.para(rec[2]+' '+rec[1],{size:12,leading:16,font:'F2',color:C.forest});L.rule(M,L.y+2,R,C.forest,0.8);L.y-=6;continue;}
   if(/^[A-Z0-9][A-Z0-9 /()%—–:,.'-]{3,90}$/.test(l)&&/[A-Z]{3}/.test(l)&&!/[a-z]/.test(l)){L.need(40);L.y-=6;L.para(l.charAt(0)+l.slice(1).toLowerCase(),{size:11,leading:15,font:'F2',color:C.forest});L.y-=2;continue;}
@@ -590,7 +629,7 @@ function workflowsBlock(L,sections,names,eyebrow,contents){
   const addNote=u=>{const nk=norm(u);if(!nk||seenNotes.has(nk))return;seenNotes.add(nk);notes.push(u);};
   for(const {s,rs} of recs)for(const r of rs){for(const f of r.fields)if(!['workflow id','name','unknowns'].includes(f.key)&&!done.has(s.heading+'/'+r.n+'/'+f.key))print(s.heading,r,f.key);
    if(get(r,'unknowns'))addNote(get(r,'unknowns'));for(const q of r.evidence)if(!quotes.includes(q))quotes.push(q);for(const u of nonEmpty(r.unknowns))addNote(u);}
-  fromIntake(L,quotes);L.y-=4;confirmNote(L,nonEmpty(notes).map(text=>({text})));L.y-=8;
+  fromIntake(L,quotes);L.y-=4;confirmNote(L,nonEmpty(notes).map(text=>({text})),{max:6});L.y-=8;
  });
 }
 
@@ -768,7 +807,7 @@ function proposalPages(L,data,contents,{refs=false}={}){
  if(refs){const k=contents.length>=2?Math.ceil(contents.length/26):0;
   const alias=n=>{if(contents.some(c=>c.title===n))return n;const to=MERGED.includes(n)?MERGED_TITLE:n==='Three quick wins'?'Your first step this week':n;return contents.some(c=>c.title===to)?to:n;};
   text=text.replace(/\(([^()]+)\)/g,(all,inner)=>{const names=[...new Set(inner.split(', ').map(alias))];const pages=names.map(n=>contents.find(c=>c.title===n&&c.title!==PROPOSAL_TITLE));if(pages.some(p=>!p))return all;return '('+names.map((n,i)=>n+', page '+(pages[i].page+k)).join('; ')+')';});}
- textFlow(L,text);
+ textFlow(L,text.replace(/\bTechnology alternatives\b/g,'Other tools we weighed'));
 }
 function ownerNote(L,data,contents){L.need(160);sectionOpen(L,'A note from our team',{contents});for(const l of buyerSourceCitations(data.owner_notes,data.report).split('\n'))l?L.para(l,{size:10.4,leading:15}):L.y-=8;}
 function extras(L,data,contents){if(data.proposal)proposalPages(L,data,contents);if(data.owner_notes)ownerNote(L,data,contents);}
