@@ -13,7 +13,7 @@ for(const e of VENDOR_PRICES){
  assert.ok(e.page_words.every(w=>priceListEvidence(e).includes(w)),e.product+': page words printed');
  assert.ok(/^https:\/\//.test(e.source_url)&&Number.isFinite(Date.parse(e.checked_at)),e.product+': page and date');
 }
-assert.equal(PRICE_LIST_MAX_AGE_DAYS,45);
+assert.equal(PRICE_LIST_MAX_AGE_DAYS,95);
 // V2 no rows: the pool's listed vendors fill the evidence (three at most), each with a unique origin and a valid index.
 const pool=['ChatGPT Business','Claude Team','Google Workspace','Zapier'];
 const rows=await withPriceList([],pool,now);
@@ -21,9 +21,9 @@ assert.deepEqual(rows.map(r=>r.product),['ChatGPT Business','Claude Team','Googl
 const index=rows.map((r,i)=>({id:'E'+(i+1),product:r.product,source_url:r.source_url,checked_at:r.checked_at,evidence_hash:r.evidence_hash,price_lines:explicitPriceLines(r.evidence),capability_lines:explicitCapabilityLines(r.evidence),provenance:publicProvenance(r.provenance)}));
 validateEvidenceIndex(index);
 assert.ok(index.every(e=>e.price_lines.length>0&&e.capability_lines.length===0),'prices, and no page furniture read as a capability');
-// V3 stale: past 45 days the entry is ignored (the cost reads Quote needed), and a fresh one on day 45 is still used.
-assert.deepEqual(await withPriceList([],pool,listed+46*day),[],'a stale list adds nothing');
-assert.equal((await withPriceList([],['Claude Team'],listed+44*day)).length,1,'44 days old is still used');
+// V3 stale: past PRICE_LIST_MAX_AGE_DAYS (quarterly, 95 days) the entry is ignored; under it is still used.
+assert.deepEqual(await withPriceList([],pool,listed+(PRICE_LIST_MAX_AGE_DAYS+1)*day),[],'a stale list adds nothing');
+assert.equal((await withPriceList([],['Claude Team'],listed+(PRICE_LIST_MAX_AGE_DAYS-1)*day)).length,1,'within quarterly window is still used');
 // V4 a scraped page with no admitted price is replaced by its entry; one with an admitted price is kept as scraped.
 const scraped={product:'Google Workspace',source_url:'https://workspace.google.com/pricing.html',evidence:'Business Standard $14 per user per month\n'+'x'.repeat(120),evidence_hash:'0'.repeat(64),checked_at:new Date(now).toISOString()};
 assert.equal((await withPriceList([scraped],[],now))[0].provenance?.source_type,'dated_price_list','no admitted price: the dated entry');
@@ -40,7 +40,7 @@ const snapshot=at=>async(path)=>path.includes('spry_assessment_research_snapshot
 const a={status:'review',revision:1,client_id:'22222222-2222-4222-8222-222222222222'};
 assert.equal((await publicationResearch(snapshot(),a,now)).evidence.length,3);
 assert.equal((await publicationResearch(snapshot(),a,listed+20*day)).evidence.length,3,'a 20-day-old list entry is still fresh (the 7-day page cache rule does not apply)');
-await assert.rejects(publicationResearch(snapshot(),a,listed+46*day),/stale or altered/);
+await assert.rejects(publicationResearch(snapshot(),a,listed+(PRICE_LIST_MAX_AGE_DAYS+1)*day),/stale or altered/);
 await assert.rejects(publicationResearch(async p=>p.includes('snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:a.client_id,source_records:[{...rows[0],evidence:rows[0].evidence.replace('USD 20','USD 2')}]}]:[],a,now),/stale or altered/);
 // V8 the plan's pool reaches the AI seat vendors when the answers talk about AI work.
 assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting replies to client emails'}).pool.slice(0,3),['ChatGPT Business','Claude Team','Google Workspace']);

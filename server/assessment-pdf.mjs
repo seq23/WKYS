@@ -7,7 +7,7 @@ import {REPLY_TO} from './contact.mjs';
 import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
 import {soloBuyer,buyerSourceCitations,citeDeep} from './buyer-voice.mjs';
 import {HANDOFF_FILE} from './assessment-llm-handoff.mjs';
-import {pageOneFigures} from './assessment-financial.mjs';
+import {pageOneFigures,pageOneBusiness} from './assessment-financial.mjs';
 export {soloBuyer,buyerSourceCitations};
 
 // ---- Text encoding (WinAnsi with code-point fallbacks) ----
@@ -424,9 +424,9 @@ function pageOne(L,{fig,answers,top,monday,title,contents,solo}){
   top.forEach((name,i)=>{L.need(28);const t=L.y;L.circle(M+10,t-10,10,C.forest);const k=String(i+1);L.text(M+10-L.width(k,10)/2,t-13.6,k,{font:'F2',size:10,color:C.oat,actual:false});L.para(name,{x:M+30,width:CW-30,size:12.5,leading:16.5,color:C.forest});L.y=Math.min(L.y,t-24)-6;});L.y-=8;}
  if(fig){
   const rate=Number(answers?.finance_hourly_value_usd),covers=fig.payback_covers_usd,fee=1500,extra=Math.round(covers-fee);
-  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
+  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits vendor quote; see Cost assumptions.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
   const cashNote=fig.avoidable_cash_month_usd>0?' and '+usd(fig.avoidable_cash_month_usd)+'/mo avoidable cash':'';
-  const pay=fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'To cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+', from freed hours'+cashNote+'.'};
+  const pay=fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Pending quote',unit:'',note:'Payback will be confirmed once vendor quotes are in.'}:fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'To cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+', from freed hours'+cashNote+'.'};
   const tiles=[{label:'Hours back each month',value:hoursText(fig.hours_month),unit:'hours',note:solo?'Your own hours, from the hours you entered.':'From the eligible hours you entered.'},
    {label:'What those hours are worth',value:usd(fig.value_month_usd),unit:'a month',note:(Number.isFinite(rate)&&rate>0?'At your '+usd(rate)+' an hour. ':'At your hourly value. ')+'Time, not cash.'},
    {label:'New cost each month',...cost},{label:'Payback',...pay}];
@@ -574,17 +574,22 @@ function workflowsBlock(L,sections,names,eyebrow,contents){
   const title=names[id]||(id?'Workflow '+id.replace(/^W/,''):'Across all workflows');if(id){L.caps(M,L.y-8,'Workflow '+id.replace(/^W/,''));L.y-=14;}
   L.para(title,{size:13,leading:17,font:'F2',color:C.forest});L.y-=3;L.rule(M,L.y+2,R,C.forest,0.8);L.y-=6;
   // The ranked table already shows the outcome, hours and effort: they are not printed again here.
-  const seen=new Set([norm(title),...hoist.map(h=>norm(h.value))]),done=new Set(),quotes=[],notes=[];
+  const seen=new Set([norm(title),...hoist.map(h=>norm(h.value))]),done=new Set(),seenLabels=new Set(),quotes=[],notes=[],seenNotes=new Set();
   for(const r of recs.find(x=>x.s===ranked)?.rs||[])for(const k of RANKED_TABLE){done.add(RANKED+'/'+r.n+'/'+k);if(k!=='workflow id'&&get(r,k))seen.add(norm(get(r,k)));}
-  const print=(heading,r,key)=>{const v=blockValue(heading,r,key);done.add(heading+'/'+r.n+'/'+key);if(!v)return;const k=norm(v);if(seen.has(k))return;seen.add(k);
-   if(key==='approach'&&options(L,v,'Options considered',true))return;row(L,MERGED_LABELS[heading+'/'+key]||fieldLabel(key),v,{compact:true});};
-  const fresh=(h,r,k)=>{const v=blockValue(h,r,k);return v&&!seen.has(norm(v))&&!done.has(h+'/'+r.n+'/'+k);};
+  const print=(heading,r,key)=>{let v=blockValue(heading,r,key);done.add(heading+'/'+r.n+'/'+key);if(!v)return;const k=norm(v);if(seen.has(k))return;
+   const label=MERGED_LABELS[heading+'/'+key]||fieldLabel(key);
+   if(key==='rollback'&&seenLabels.has('rollback'))return;
+   seen.add(k);if(key==='rollback')seenLabels.add('rollback');
+   if(label==='Why this rank')v=v.charAt(0).toUpperCase()+v.slice(1);
+   if(key==='approach'&&options(L,v,'Options considered',true))return;row(L,label,v,{compact:true});};
+  const fresh=(h,r,k)=>{const v=blockValue(h,r,k);return v&&!seen.has(norm(v))&&!done.has(h+'/'+r.n+'/'+k)&&!(k==='rollback'&&seenLabels.has('rollback'));};
   for(const [group,list] of GROUPS){const has=list.some(([h,keys])=>recs.find(x=>x.s.heading===h)?.rs.some(r=>keys.some(k=>fresh(h,r,k))));if(!has)continue;
    L.need(50);L.y-=2;L.caps(M,L.y-8,group,{color:C.green});L.y-=15;
    for(const [h,keys] of list)for(const r of recs.find(x=>x.s.heading===h)?.rs||[])for(const k of keys)print(h,r,k);}
   // Anything a section adds beyond the groups above is still printed (never dropped).
+  const addNote=u=>{const nk=norm(u);if(!nk||seenNotes.has(nk))return;seenNotes.add(nk);notes.push(u);};
   for(const {s,rs} of recs)for(const r of rs){for(const f of r.fields)if(!['workflow id','name','unknowns'].includes(f.key)&&!done.has(s.heading+'/'+r.n+'/'+f.key))print(s.heading,r,f.key);
-   if(get(r,'unknowns'))notes.push(get(r,'unknowns'));for(const q of r.evidence)if(!quotes.includes(q))quotes.push(q);for(const u of nonEmpty(r.unknowns))if(!notes.includes(u))notes.push(u);}
+   if(get(r,'unknowns'))addNote(get(r,'unknowns'));for(const q of r.evidence)if(!quotes.includes(q))quotes.push(q);for(const u of nonEmpty(r.unknowns))addNote(u);}
   fromIntake(L,quotes);L.y-=4;confirmNote(L,nonEmpty(notes).map(text=>({text})));L.y-=8;
  });
 }
@@ -597,7 +602,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
  // A company name the standard PDF fonts cannot draw (CJK, emoji) would print as [U+...] codes on the cover, so the
  // cover says "Your organization" instead. The internal scope label ("Department transformation") is never printed: it
  // is our intake's category, not the buyer's words (her read of the sample, 5 Dec 2026).
- const rawNamed=(typeof preparedFor==='string'&&preparedFor.trim())||(typeof answers?.business_name==='string'&&answers.business_name.trim())||'';
+ const rawNamed=(typeof preparedFor==='string'&&preparedFor.trim())||pageOneBusiness(answers||{},'').business||'';
  const named=rawNamed.slice(0,160),company=unsupportedPdfCodepoints(named).length?'':named;
  const blueprint=documentTitle===DEFAULT_TITLE?parseBlueprint(data.report,{firstStepEarly:true}):null;
  // Page 1's figures come from the stored fields (cost fields still name "source E<n>"), so they are read before the

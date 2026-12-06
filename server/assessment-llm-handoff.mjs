@@ -130,7 +130,9 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  ].join('\n');
 
  const planned=workflows.map(w=>{
-  const id=w.workflow_id,design=first('Architecture',id),spec=first('Build specifications',id),controls=first('Security and permissions',id),options=first('Implementation options',id),accept=first('Acceptance and rollback',id),human=first('Automation inventory',id),ai=first('AI workforce blueprint',id),i=workflows.indexOf(w),transfers=s['Ownership transfer']||[],handover=transfers[Math.min(i,transfers.length-1)]||{};
+  const id=w.workflow_id,design=first('Architecture',id),spec=first('Build specifications',id),controls=first('Security and permissions',id),options=first('Implementation options',id),accept=first('Acceptance and rollback',id),human=first('Automation inventory',id),ai=first('AI workforce blueprint',id),transfers=s['Ownership transfer']||[];
+  const wName=String(w.name||'').toLowerCase().slice(0,18);
+  const handover=transfers.find(t=>new RegExp('\\b'+id+'\\b').test(String(t.asset||'')+' '+String(t.transfer||''))||(wName.length>=6&&String(t.asset||'').toLowerCase().includes(wName)))||null;
   const promptRows=rows('Personalized prompt library',id);
   const prompts=promptRows.map((p,n)=>`Ready prompt ${n+1} (${line(p.purpose)}): ${line(p.prompt)} | Input limit: ${line(p.input_boundary)} | Output: ${line(p.output_format)} | Check: ${line(p.verification)}`);
   const work=rows('Finished work',id).map(f=>[`FINISHED WORK — ${line(f.deliverable_kind)} (ready to use: copy it as written and fill only the [square brackets])`,verbatim(f.deliverable),`Prompt to paste:\n${verbatim(f.prompt)}`,`Example input:\n${verbatim(f.example_input)}`,`Expected output:\n${verbatim(f.expected_output)}`].join('\n'));
@@ -151,7 +153,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
    item('Acceptance test',accept.test),item('Expected',accept.expected),
    ...(accept.check_at_30_days?[item('Number to check at 30 days',accept.check_at_30_days)]:[]),...(accept.stop_rule?[item('Stop rule',accept.stop_rule)]:[]),
    item('Failure action',accept.failure_action),item('Rollback',accept.rollback),item('Owner',spec.owner),
-   item('Transfer and revocation',`${line(handover.transfer)}; ${line(handover.revocation)}`),...prompts,
+   ...(handover?[item('Transfer and revocation',`${line(handover.transfer)}; ${line(handover.revocation)}`)]:[]),...prompts,
    ...extra('flow','Flow'),...extra('eval','Eval'),
    'Checkpoint: Stop after a draft tried on a made-up or redacted example. The owner reads it and says yes before anything is used for real, sent, connected or bought.'].join('\n');
  }).join('\n\n');
@@ -286,7 +288,7 @@ function aiWorks(c){
   '4. Release: only after the check passes, by the person allowed to send, publish or pay. Money, customer data and anything public always get a human check.',
   '5. Prove: look at the real result once it is live: the sent email, the posted page, the updated sheet. Until you confirm it, your AI says "drafted, not yet checked live", never "done".',
   'A fresh-chat check: open a new chat, paste the draft with its workflow\'s acceptance test and expected result, and ask "Judge this as an expert in this work and as the person who gets it. Are the facts, numbers and tone right? List what is wrong."',
-  'Who does each step:',...c.top.map(steps)].join('\n');
+  'Who does each step:',...c.order.map(steps)].join('\n');
  const habits=['HOUSE HABITS (part G)',
   '- Margin of error: a soft target it checks against (a word count, a time, a number of items) has a margin of about 25%. Inside the margin it ships the work with a one-line note (for example "about 110 words against 100"); only broken or wrong work fails. Legal, money and safety items have no margin, and that includes the AI budget.',
   `- Every miss becomes a rule: when you correct it, it adds or tightens a rule in YOUR RULES on the spot, shows it, and names the moment it applies to (${Object.values(WHEN).join('; ')}).`,

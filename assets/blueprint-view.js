@@ -11,7 +11,7 @@
 const RECORD=/^(\d+)\. (.+) record$/;
 // Digits allowed after the first letter: the elevation fields "check at 30 days" and "baseline this week" (6 Dec 2026).
 const FIELD=/^([a-z][a-z0-9 /()-]{0,40}): (.*)$/;
-const EVIDENCE=/^Intake evidence \(([a-z_]{1,40})\): (.*)$/;
+const EVIDENCE=/^Intake evidence \(([a-z0-9_]{1,40})\): (.*)$/;
 const UNKNOWNS=/^Unknowns \/ assumptions: (.*)$/;
 const FIN_BEGIN=/^--- SPRY FINANCIAL MODEL v\d+ ---$/;
 const FIN_END=/^--- END SPRY FINANCIAL MODEL ---$/;

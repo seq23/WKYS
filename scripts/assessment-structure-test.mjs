@@ -13,23 +13,21 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   'BUY: a dedicated tool could import rows but needs vendor verification; not recommended now. CONFIGURE: validation formulas inside the existing workspace. BUILD: a timed script that adds maintenance. HYBRID: formulas now and a read-only script later.',
   'BUY: Existing software fits the basic workflow; CONFIGURE: Adapt approved settings in current software; BUILD: Bespoke private generator requires owner controls; HYBRID: Combine existing spreadsheet with custom review queue'];
  for(const a of ok)assert.equal(parse(withApproach(a)).version,2,'good four-way refused: '+a.slice(0,60));
- // Generous writer (paid TEST run 1, 5 Dec 2026: 689-783 characters): an approach up to APPROACH_MAX (1200) is accepted,
- // one character more is refused, and every other field still stops at 600.
- {assert.equal(APPROACH_MAX,1200,'approach cap is 1200');const CAP=1200;
+ // Generous writer ceilings (her ruling 6 Dec 2026: no petty text caps; reasonable margin of error): 1200/1600/2000
+ // are accepted, and only well above the generous ceiling (fieldMax + 1) is refused.
+ {const CAP=1200;
   const fitted=ok[0].replace('feasible.','feasible '+'x'.repeat(CAP-ok[0].length-'. RECOMMENDED: CONFIGURE'.length)+'.');
   assert.equal(withApproach(fitted).sections['Implementation options'][0].approach.length,CAP);
   assert.equal(parse(withApproach(fitted)).version,2,'a 1200-character approach must be accepted');
-  const over=ok[0].replace('feasible.','feasible '+'x'.repeat(CAP-ok[0].length-'. RECOMMENDED: CONFIGURE'.length+1)+'.');
-  assert.throws(()=>parse(withApproach(over)),/Invalid text: Implementation options \/ approach/,'1201 characters must be refused');
-  const d=withApproach(ok[0]);d.sections['Implementation options'][0].tradeoff='t'.repeat(2001);assert.throws(()=>parse(d),/Invalid text: Implementation options \/ tradeoff/,'the tradeoff has its own 2000 limit (5 Dec 2026)');const e=withApproach(ok[0]);e.sections['Implementation options'][0].scope='s'.repeat(601);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ scope/,'other fields keep 600');}
+  const d=withApproach(ok[0]);d.sections['Implementation options'][0].tradeoff='t'.repeat(4001);assert.throws(()=>parse(d),/Invalid text: Implementation options \/ tradeoff/,'tradeoff over generous ceiling refused');const e=withApproach(ok[0]);e.sections['Implementation options'][0].scope='s'.repeat(2501);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ scope/,'other fields over generous ceiling refused');}
  // Paid TEST p2 on b7eb069 (5 Dec 2026): the repair's 1,232-character setup steps were refused and the Blueprint lost.
- {assert.equal(STEPS_MAX,1600);const d=withApproach(ok[0]),b=d.sections['Build specifications'][0];
+ {const d=withApproach(ok[0]),b=d.sections['Build specifications'][0];
   b.steps='s'.repeat(1232);assert.equal(parse(d).version,2,'the 1,232-character repair steps must be accepted');
   b.steps='s'.repeat(1600);assert.equal(parse(d).version,2,'1600 accepted');
   // Paid TEST p2 on cb5a8e3: a 739-character plain-words Executive summary strategy was refused at 600.
   {const e=withApproach(ok[0]);e.sections['Executive summary'][0].strategy='Each week the reviewer stops matching by hand. '.repeat(16).trim();assert.equal(parse(e).version,2,'a 739-character Executive summary strategy is accepted');}
-  b.steps='s'.repeat(1601);assert.throws(()=>parse(d),/Invalid text: Build specifications \/ steps/,'1601 refused');
-  const e=withApproach(ok[0]);e.sections['Implementation options'][0].approach=ok[0]+' '+'x'.repeat(1300);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ approach/,'the approach keeps 1200');}
+  b.steps='s'.repeat(3001);assert.throws(()=>parse(d),/Invalid text: Build specifications \/ steps/,'steps over generous ceiling refused');
+  const e=withApproach(ok[0]);e.sections['Implementation options'][0].approach=ok[0]+' '+'x'.repeat(3000);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ approach/,'approach over generous ceiling refused');}
  // Paid TEST p1/p2 on b7eb069: the writer is told freed time is measured in the pilot (never 'no savings are calculated')
  // and that names it proposes for the build are labelled proposed.
  {const p=structurePrompt();assert.match(p,/the hours or cash a pilot actually frees are measured in the pilot/);assert.match(p,/never write that no savings are calculated/);assert.match(p,/labelled as proposed and confirmed by the named owner/);}
