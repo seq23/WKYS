@@ -135,7 +135,7 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
 {const answers=listedAnswersFixture(17),doc=structureFixtureV3(answers,{n:WORKFLOW_MAX,listed:17});parse(doc,answers);
  const report=attachFinancialModel(renderStructure(doc),answers,{draft:true}),digest=await hash(report);
  const pub={report,report_sha256:digest,published_at:'2026-12-05T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:calculateFinancialModel(answers),financial_inputs:financialInputSnapshot(answers),evidence:[]}};
- const data=await publicationExport(pub,answers),handoff=renderLLMHandoff(data),packet=decisionDocuments(data);
+ const data=await publicationExport(pub,answers),handoff=renderLLMHandoff(data,answers),packet=decisionDocuments(data);
  const w2=doc.sections['Workflow inventory'][1].name;
  assert.ok(handoff.includes('60 DAYS — W2 '+w2+': '),'handoff roadmap row names its workflow');
  assert.match(handoff,/RANKED, NOT PLANNED IN THIS BLUEPRINT\n\nRank 16 of 17 — [^\n]+\nRank 17 of 17 — /);

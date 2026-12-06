@@ -2,7 +2,7 @@
 // No external runtime service, third-party package or executable workbook cell.
 import {need} from './funnel.mjs';
 import {schema,renderStructure,shapeOk,fieldsFor,REPORT_MAX} from './assessment-structure.mjs';
-import {renderLLMHandoff,HANDOFF_TITLE} from './assessment-llm-handoff.mjs';
+import {renderLLMHandoff,HANDOFF_TITLE,HANDOFF_FILE} from './assessment-llm-handoff.mjs';
 import {researchAppendix,evidenceClaimMap,evidenceIdentity,publicProvenance} from './assessment-research.mjs';
 import {renderFinancialModel,FINANCIAL_PLACEHOLDER,financialInputSnapshot} from './assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
@@ -120,12 +120,13 @@ import {pdfExport} from './assessment-pdf.mjs';
 export async function exportResponse(pub,answers,format,{preparedFor='',sampleLabel=''}={}){
  const mime={'llm-handoff':'text/plain; charset=utf-8',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json; charset=utf-8','decision-zip':'application/zip','leadership-pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
  need(Object.hasOwn(mime,format),400,'Invalid assessment export format.');
- const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data);let body,filename='SPRY-assessment.'+format;
- if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=data.llm_handoff;filename='SPRY-LLM-implementation-handoff.txt';}else if(format==='pdf')body=pdfExport(data,{preparedFor,sampleLabel});else if(format==='xlsx')body=workbookExport(data);else if(format==='json')body=JSON.stringify(data,null,2);else{
+ const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});let body,filename='SPRY-assessment.'+format;
+ if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=renderLLMHandoff(data,answers,{preparedFor,setupFiles:true});filename=HANDOFF_FILE;}else if(format==='pdf')body=pdfExport(data,{preparedFor,sampleLabel});else if(format==='xlsx')body=workbookExport(data);else if(format==='json')body=JSON.stringify(data,null,2);else{
   const packet=decisionDocuments(data),deck=leadershipDeck(packet,storedZip);
   if(format==='leadership-pptx'){body=deck;filename='SPRY-leadership-brief.pptx';}else{
    const files={'START-HERE.txt':['Private SPRY decision packet.',`Source report SHA-256: ${packet.meta.source_sha256}`,`Scope: ${packet.meta.scope_label}`,'All files are deterministic derivatives of a verified publication. Review and redact before sharing. No purchase, permission, approval or guaranteed outcome is established. Consult the canonical Blueprint and actual quotations before implementation.','Each memo, business case, implementation plan and procurement brief includes a printable PDF and editable text. The leadership presentation is an editable PowerPoint file.'].join('\n'),'leadership-brief.pptx':deck};
-   for(const doc of packet.documents){const report=documentText(packet,doc);files[doc.id+'.txt']=report;files[doc.id+'.pdf']=pdfExport({...data,report,proposal:''},{documentTitle:doc.title,sectionHeadings:new Set(doc.groups.map(g=>g.title))});}
+   // Decision PDFs are for leadership: the AI handoff (it now quotes the buyer's own intake answers) stays out of them.
+   for(const doc of packet.documents){const report=documentText(packet,doc);files[doc.id+'.txt']=report;files[doc.id+'.pdf']=pdfExport({...data,report,proposal:'',llm_handoff:''},{documentTitle:doc.title,sectionHeadings:new Set(doc.groups.map(g=>g.title))});}
    const manifest={...packet.meta,derivation:'deterministic verified publication only',files:Object.fromEntries(await Promise.all(Object.entries(files).map(async([name,content])=>[name,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',content instanceof Uint8Array?content:bytes(content))),b=>b.toString(16).padStart(2,'0')).join('')])))};
    files['MANIFEST.json']=JSON.stringify(manifest,null,2);body=storedZip(files);filename='SPRY-decision-packet.zip';
   }
