@@ -5,8 +5,8 @@ import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP,V
 import {soloBuyer} from './buyer-voice.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
-import {attachFinancialModel,renderFinancialModel,withPlanFromSections,withPlanFromReport} from './assessment-financial.mjs';
-import {consistencyIssues,allowedFigures} from './blueprint-consistency.mjs';
+import {attachFinancialModel,renderFinancialModel,withPlanFromSections,withPlanFromReport,pageOneFigures} from './assessment-financial.mjs';
+import {consistencyIssues,allowedFigures,pageOneIssues} from './blueprint-consistency.mjs';
 import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
 export const QA_VERSION='assessment-qa-v9';
 const reject=(code,location,status=400)=>{throw new HttpError(status,`Assessment QA ${code}: ${location}. Correct the indicated field and retry.`);};
@@ -115,17 +115,28 @@ export const prerequisites=v=>/^\s*none\b/i.test(v||'')?[]:(String(v||'').match(
 // Writer quality v2 (6 Dec 2026): owners, day numbers, seat counts, hours and dollar figures agree across sections, in
 // code (blueprint-consistency.mjs). Every conflict rides on the refusal as a finding, so the one repair rewrites exactly
 // the sections named, each with its own reason.
-function crossSectionChecks(checked,answers,evidence,status){
+// Page 1 equals the money section (elevation spec, 6 Dec 2026). Page 1 is built from the structured sections; the money
+// section the reader sees is built from the rendered report text (attachFinancialModel reads the report). Each difference
+// is refused under the section that feeds that figure, so the one repair rewrites it: hours and value from Prioritized
+// opportunities hours_week, running cost and payback from Cost assumptions, the first Monday from the Executive summary.
+const PAGE_ONE_SECTION=[[/^(?:hours_month|value_month_usd|top workflows)/,'Prioritized opportunities'],[/^first_monday/,'Executive summary']];
+export function pageOneFindings(page,block,sections){
+ if(page===null)return []; // figures incomplete or not priced by the plan: page 1 prints no numbers, so nothing to match
+ return pageOneIssues(page,block,sections).map(issue=>({section:PAGE_ONE_SECTION.find(([re])=>re.test(issue))?.[1]??'Cost assumptions',issue:'Page 1 differs from Financial scenarios: '+issue}));
+}
+function crossSectionChecks(checked,answers,evidence,status,pageOne=pageOneFigures){
  const eligible=/^\d+(?:\.\d+)?$/.test(String(answers.finance_eligible_hours_week??'').trim())?Number(answers.finance_eligible_hours_week):NaN;
  const block=renderFinancialModel(withPlanFromSections(answers,checked.sections));
- const issues=consistencyIssues(checked.sections,{...allowedFigures(answers,evidence,block),eligibleHours:eligible});
+ const issues=[...consistencyIssues(checked.sections,{...allowedFigures(answers,evidence,block),eligibleHours:eligible}),
+  ...pageOneFindings(pageOne(answers,checked.sections),renderFinancialModel(withPlanFromReport(answers,renderStructure(checked))),checked.sections)];
  if(!issues.length)return;
  const sections=[...new Set(issues.map(x=>x.section))];
  const e=new HttpError(status,`Assessment QA CROSS_SECTION_CONFLICT: ${sections.join(', ')}. Correct the indicated field and retry.`);
  e.findings=issues.slice(0,40).map(x=>({section:x.section,issue:x.issue.slice(0,300)}));
  throw e;
 }
-export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
+// pageOne: how page 1's figures are built (pageOneFigures; a test passes a drifted one to prove the refusal).
+export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pageOne=pageOneFigures}={}){
  validateIntakeSafety(answers,status);
  validateModelInput(answers,evidence);
  // Reparse even when caller supplies an object: never trust the caller to have validated it.
@@ -194,7 +205,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502){
  }
  validatePermissionConsistency(checked,status);
  try{evidenceClaimMap(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment evidence mapping failed.');}
- if(checked.version>=3)crossSectionChecks(checked,answers,evidence,status);
+ if(checked.version>=3)crossSectionChecks(checked,answers,evidence,status,pageOne);
  return checked;
 }
 export function validateModelInput(answers,evidence){validateIntakeSafety(answers,422);for(const e of evidence){for(const fragment of [...(typeof e.excerpt==='string'?[e.excerpt]:[]),...(e.price_lines||[]),...(e.capability_lines||[])]){assertNoSecrets(fragment,'research source fragment',422);if(typeof fragment!=='string'||hidden.test(fragment)||markup.test(normalized(fragment))||unsafe.test(normalized(fragment))||guarantee.test(normalized(fragment))||injection.test(normalized(fragment)))reject('UNSAFE_CLAIM_OR_ACTION','research evidence',422);}}}

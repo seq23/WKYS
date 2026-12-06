@@ -4,7 +4,7 @@
 // order, dated data rules; the four voice refusals reach the one repair; page 1 equals Financial scenarios; and the
 // money check admits the paid TEST p3 functional draft's wording while still refusing a real savings claim.
 import assert from 'node:assert/strict';
-import {parseStructure,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema} from '../server/assessment-structure.mjs';
+import {parseStructure,structurePrompt,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,voiceFinding,intakeThresholds,moneyText} from '../server/assessment-qa.mjs';
 import {pageOneFigures,pageOneBusiness,attachFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
@@ -118,6 +118,38 @@ assert.deepEqual(pageOneBusiness({business_scope:'x'.repeat(81)+': too long to b
  assert.deepEqual(pageOneIssues(p,'no base case here',d.sections),['Financial scenarios has no base case to match page 1 against']);
  assert.deepEqual(pageOneIssues(null,block,d.sections),['page 1 figures missing']);
  const m=calculateFinancialModel(withPlanFromSections(a,d.sections));assert.equal(m.status,'ready');}
+// P3 page 1 is checked in the production admission path (validateAssessmentQuality, the call every draft, repair and
+// publication goes through): a page 1 that differs from Financial scenarios is refused under the section that feeds the
+// figure, so the one repair (which rewrites the sections the refusal names) can act on it.
+{const money=id=>({...multiAnswersFixture,...Object.fromEntries(Object.entries(profileAnswers(profileById(id))).filter(([k])=>k.startsWith('finance_')))});
+ for(const id of ['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader']){const a=money(id),d=structureFixtureV3(a,{n:3});
+  assert.notEqual(pageOneFigures(a,d.sections),null,id+' has page-1 figures, so the check runs');admit(d,a);}
+ const a=money('buyer-owner'),d=structureFixtureV3(a,{n:4}),checked=parseStructure(JSON.stringify(d),a,{version:4});
+ const drift=edit=>(answers,sections)=>{const p=pageOneFigures(answers,sections);edit(p);return p;};
+ const refusedAs=(edit,section,pattern)=>assert.throws(()=>validateAssessmentQuality(checked,a,[],502,{pageOne:drift(edit)}),e=>{
+  assert.match(e.message,new RegExp('^Assessment QA CROSS_SECTION_CONFLICT: .*'+section));assert.equal(e.status,502);
+  assert.ok(e.findings.some(f=>f.section===section&&pattern.test(f.issue)),JSON.stringify(e.findings));return true;});
+ refusedAs(p=>{p.value_month_usd+=5;},'Prioritized opportunities',/^Page 1 differs from Financial scenarios: value_month_usd/);
+ refusedAs(p=>{p.hours_month+=1;},'Prioritized opportunities',/hours_month/);
+ refusedAs(p=>{p.new_cost_month_usd+=20;},'Cost assumptions',/new_cost_month_usd/);
+ refusedAs(p=>{p.payback_weeks+=3;},'Cost assumptions',/payback_weeks/);
+ refusedAs(p=>{p.top.reverse();},'Prioritized opportunities',/top workflows/);
+ refusedAs(p=>{p.first_monday='On Monday, start.';},'Executive summary',/first_monday/);
+ // Incomplete figures: page 1 prints no numbers, so there is nothing to match and the draft is admitted.
+ assert.equal(validateAssessmentQuality(checked,a,[],502,{pageOne:()=>null}).version,4);
+ const bare=structureFixtureV3(multiAnswersFixture,{n:4});assert.equal(pageOneFigures(multiAnswersFixture,bare.sections),null);admit(bare,multiAnswersFixture);}
+// R1 reference sections (her bar 6 Dec 2026, "Shorter and denser beats longer"): the writer is told the ~550-650 word
+// target (the prompt already lists every minimum from DEPTH), and a workflow whose reference fields are one or two short
+// sentences (the lengths below, about 400 words a workflow with Security and permissions) is admitted, not refused.
+{assert.ok(structurePrompt().includes('one or two sentences per field; say each fact once; never restate a fact printed in another section; together they run about '+REFERENCE_WORDS+' words per workflow'));
+ const CONCISE={'Architecture':{components:70,data_flow:90,access_boundary:70,failure_path:50},'Automation inventory':{trigger:30,automation:70,human_gate:50,fallback:40},
+  'Workflow inventory':{inputs:35,outputs:35,unknowns:35},'AI workforce blueprint':{duties:70,permissions:50,prohibited_actions:60,escalation:50},
+  'Build specifications':{steps:160,acceptance:60,failure_path:50,rollback:50},'Implementation options':{scope:90,exclusion:50},'Technology alternatives':{tradeoff:90},
+  'Acceptance and rollback':{test:50,expected:50,failure_action:40,rollback:50}};
+ assert.deepEqual(Object.keys(CONCISE),REFERENCE.filter(h=>h!=='Security and permissions'),'every reference section but Security and permissions is cut');
+ const a=multiAnswersFixture,d=structureFixtureV3(a,{n:4});
+ for(const [h,fields] of Object.entries(CONCISE))for(const r of d.sections[h])for(const [k,n] of Object.entries(fields)){const t=r[k].slice(0,n).replace(/\s$/,'.');assert.equal(t.length,n,h+' / '+k+' fixture is long enough to cut');r[k]=t;}
+ admit(d,a);}
 
 // M1 the money check: paid TEST p3 functional on 12b7acb (6 Dec 2026) lost $2.70 when these two real fields were read
 // as financial claims. Verbatim from the draft (attempts/on-12b7acb/p3-buyer-functional, call 1).
