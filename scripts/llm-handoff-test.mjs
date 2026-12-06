@@ -67,5 +67,5 @@ const json=JSON.parse(await (await exportResponse(pub,answers,'json')).text());a
 {const zip=readStoredZip(Buffer.from(await (await exportResponse(pub,answers,'decision-zip')).arrayBuffer()));let pdfs=0;
  for(const [n,b] of zip)if(n.endsWith('.pdf')){pdfs++;assert.ok(!pdfPages(b).flat().join(' ').includes('Implementation Handoff'),n+' carries the AI handoff');}
  assert.ok(pdfs>=3,'decision PDFs read');
- const main=pdfPages(Buffer.from(await (await exportResponse(pub,answers,'pdf')).arrayBuffer())).flat().join(' ');assert.ok(main.includes('Implementation Handoff'),'main PDF keeps the handoff');}
+ const main=pdfPages(Buffer.from(await (await exportResponse(pub,answers,'pdf')).arrayBuffer())).flat().join(' ');assert.ok(main.includes('Your AI handoff file')&&!main.includes('Implementation Handoff'),'main PDF points to the handoff file, never reprints it (buyer read 6 Dec 2026)');}
 console.log('llm-handoff-test: ok');

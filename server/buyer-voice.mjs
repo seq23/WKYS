@@ -19,6 +19,7 @@ const ID='E[1-9]\\d?';
 const LIST=new RegExp(`\\b${ID}(?:\\s*(?:,|and|&|/|or)\\s*${ID})*\\b`,'g');
 const ANY=new RegExp(`\\b${ID}\\b`);
 const PREP=new RegExp(`\\s+(?:in|on|from|per|at|via|under)\\s+(${ID}(?:\\s*(?:,|and|&|/|or)\\s*${ID})*)\\b`,'gi');
+const SOURCE_WORD=new RegExp(`\\bsources?\\s+(${ID}(?:\\s*(?:,|and|&|/|or)\\s*${ID})*)\\b`,'gi');
 const SOURCE_TITLE=/^(E[1-9]\d?) — (.+)$/gm;
 let last={report:null,early:null,map:null};
 function sourceNumbers(report,firstStepEarly){
@@ -39,7 +40,9 @@ const ids=s=>s.match(/E[1-9]\d?/g)||[];
 export function buyerSourceCitations(text,report,{firstStepEarly=true}={}){
  if(typeof text!=='string'||!ANY.test(text))return text;
  const map=sourceNumbers(report,firstStepEarly);
- let out=text.replace(/\s*\(([^()]*)\)/g,(all,inner)=>{if(!ANY.test(inner))return all;const kept=ids(inner).some(i=>map.has(i));
+ // Already worded as a source ("source E1", the cost fields): only the number changes.
+ let out=text.replace(SOURCE_WORD,(all,list)=>listText(ids(list),map)||'a vendor page');
+ out=out.replace(/\s*\(([^()]*)\)/g,(all,inner)=>{if(!ANY.test(inner))return all;const kept=ids(inner).some(i=>map.has(i));
   return kept?all.replace(LIST,m=>listText(ids(m),map)||'a vendor page'):'';});
  out=out.replace(PREP,(all,list)=>{const t=listText(ids(list),map);return t?all.replace(list,t):'';});
  out=out.replace(LIST,(m,at,whole)=>{const t=listText(ids(m),map)||'a vendor page';const start=at===0||/[.!?:]\s*$/.test(whole.slice(0,at));return start?t.charAt(0).toUpperCase()+t.slice(1):t;});
