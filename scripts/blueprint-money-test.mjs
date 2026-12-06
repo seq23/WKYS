@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 // Money fix (6 Dec 2026, a buyer read of a $0-new-cost plan: "COST $2,160 in year one", "-100.00%" x3, "loses cash" x3,
 // "1 hours/week"). Every figure is the plan's own cost (Cost assumptions); the budget is only a ceiling.
-import {parseCostField,costFieldIssue,planCostFromSections,planCostFromReport,withPlanFromSections,withPlanFromReport,renderFinancialModel,attachFinancialModel,financialInputSnapshot,financialVerdict,FINANCIAL_PLACEHOLDER} from '../server/assessment-financial.mjs';
+import {parseCostField,costFieldIssue,planCostFromSections,planCostFromReport,withPlanFromSections,withPlanFromReport,renderFinancialModel,attachFinancialModel,financialInputSnapshot,financialVerdict,FINANCIAL_PLACEHOLDER,pageOneFigures} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {parseStructure,renderStructure,structurePrompt} from '../server/assessment-structure.mjs';
 import {assessmentResearch,validateResearchCosts,evidenceClaimMap} from '../server/assessment-research.mjs';
@@ -97,4 +97,14 @@ assert.equal(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_c
  assert.deepEqual(evidenceClaimMap(d,e).map(c=>[c.field,c.evidence_id,c.fragment]),[['recurring_cost','E1','Plan USD 20 per month']]);
  for(const bad of ['USD 30 a month: Google Workspace for 1.5 users, source E1','USD 40 a month: Google Workspace for 2 users, source E2']){r.recurring_cost=bad;assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,bad);}
  r.recurring_cost='None: no new subscription is needed';r.setup_cost='USD 20: Google Workspace seat, source E1';assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,'a monthly price never backs a one-time cost');}
+// Page 1 figures come from the same base case as Financial scenarios.
+{const d=structureFixtureV3(answersFixture,{n:4});const p=pageOneFigures(solo,d.sections),b=calculateFinancialModel(withPlanFromSections(solo,d.sections)).scenarios.find(s=>s.name==='base');
+ assert.deepEqual(p.top.map(t=>t.id),['W1','W2','W3']);assert.equal(p.top[0].name,d.sections['Workflow inventory'][0].name);
+ assert.equal(p.hours_month,Math.round(b.annual_freed_hours_hundredths/12)/100);assert.equal(p.value_month_usd,Math.round(b.annual_capacity_value_cents/1200));
+ assert.equal(p.new_cost_month_usd,0);assert.equal(p.nothing_to_buy,true);assert.equal(p.payback_covers_usd,1500);
+ assert.equal(p.payback_weeks,Math.ceil(150000/(b.annual_capacity_value_cents/52)),'weeks of freed-time value to reach the $1,500 fee');
+ const pr=priced(owner,'USD 9,000: build and training package, source E2','USD 40 a month: 2 seats at USD 20 each, source E1');const q=pageOneFigures(owner,pr.sections);
+ assert.equal(q.new_cost_month_usd,40);assert.equal(q.nothing_to_buy,false);assert.equal(q.payback_covers_usd,10500,'the fee plus the plan\'s own one-time cost');
+ assert.equal(pageOneFigures({...owner,finance_hourly_value_usd:'0',finance_avoidable_cash_month_usd:'0'},pr.sections).payback_weeks,null,'never reached: null, never a number');
+ assert.equal(pageOneFigures({},d.sections),null,'incomplete figures: no page-1 numbers');}
 console.log('Blueprint money checks passed: plan-cost figures, one cost-field shape, $0 wording, quotes out of totals, hour plurals.');
