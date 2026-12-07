@@ -1,5 +1,6 @@
 import {attachActiveClock} from './conversion-active-time.js';
 import {funnelRequest} from './funnel-client.js';
+import {renderPrivacyControls} from './privacy-controls-founder.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -1154,6 +1155,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
    );
   }
   mainPane.append(delivery);
+
+  // 10B. Privacy & 90-Day Auto-Delete Strip (collapsible)
+  renderPrivacyControls(mainPane,token,c.client_id,customerName,()=>isCurrent()&&selected===c.client_id);
 
   // 11. Collapsed Evidence, Commercial Scope & Private Cost Evidence Drawers
   const evidence=el('details');evidence.append(el('summary','Immutable research evidence & intake'),el('pre',JSON.stringify({intake:c.intake,evidence:c.export_json.evidence},null,2)));
