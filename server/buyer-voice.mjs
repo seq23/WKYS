@@ -8,7 +8,7 @@ import {parseBlueprint} from '../assets/blueprint-view.js';
 const ALONE=/^\s*(?:(?:it'?s\s+)?(?:just|only)\s+(?:me|myself)|me alone|myself|solo|no one|nobody|none)\s*(?:$|[;.,:—–(-])/i;
 export function soloBuyer(answers){
  if(!answers||typeof answers!=='object')return false;
- if(answers.buyer_family==='solo'||answers.buyer_family==='individual')return true;
+ if(answers.buyer_family==='solo'||answers.buyer_family==='individual'||answers.buyer_family==='personal'||answers.automation_scope==='personal')return true;
  return typeof answers.team==='string'&&ALONE.test(answers.team);
 }
 

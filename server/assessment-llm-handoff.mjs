@@ -224,14 +224,20 @@ const TOGGLES=[
  ['G','HOUSE HABITS: a margin on soft targets, every correction becomes a rule, nothing skipped is hidden, every failure read in full before a retry']];
 const RECOMMEND={
  solo:{off:['F'],why:'for one person working in a chat',offWhy:'F stays off: you make every decision yourself, and the note\'s "Decisions made" line keeps them; say "turn on F" any time'},
+ personal:{off:['F'],why:'for personal daily use in your own AI chat',offWhy:'F stays off: you decide everything yourself, and the note\'s "Decisions made" line keeps them; say "turn on F" any time'},
+ combined:{off:[],why:'for keeping personal and business lanes separate',offWhy:'one rule list keeps personal and business accounts, data and budgets apart'},
  owner:{off:[],why:'for an owner',offWhy:'your decisions log is the first part above'},
  multi_venture:{off:[],why:'for several ventures',offWhy:'one rule list serves every venture, with the venture switch in YOUR RULES'},
  functional:{off:[],why:'for a department lead',offWhy:'every rule and every step names its owner'},
- ai_leader:{off:[],why:'for an AI program lead',offWhy:'each workflow\'s review rule and Check step carry its eval pass bar'}};
+ division:{off:[],why:'for a division executive across operating units',offWhy:'every rule and every step names its unit owner and executive gate'},
+ ai_leader:{off:[],why:'for an AI program lead',offWhy:'each workflow\'s review rule and Check step carry its eval pass bar'},
+ technology:{off:[],why:'for a technology leader',offWhy:'each workflow\'s review rule and Check step carry its eval pass bar and security gate'},
+ pe:{off:[],why:'for a portfolio value-creation leader',offWhy:'every step tracks sponsor and CFO gates plus what transfers across portfolio companies'},
+ champion:{off:[],why:'for an internal champion running a zero-budget proof pilot',offWhy:'every step stays inside tools you already have and prepares evidence for your sponsor'}};
 const longDate=iso=>{const d=new Date(iso);return Number.isNaN(d.getTime())?'':d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});};
 function aiWorks(c){
  const {a,ans,v,start,names,first,rows,owner,passBar}=c,solo=v.solo;
- const family=solo?'solo':RECOMMEND[a.buyer_family]?a.buyer_family:'owner';
+ const family=a.buyer_family==='individual'||a.automation_scope==='personal'?'personal':RECOMMEND[a.buyer_family]?a.buyer_family:solo?'solo':'owner';
  // The buyer's own role, the first clause of the role they typed ("Director of Customer Experience; I own ...").
  const role=clip((ans('profile').split(/[;,(]/)[0]||'').trim(),70);
  const you=solo||!role?'you':`you (${role})`;

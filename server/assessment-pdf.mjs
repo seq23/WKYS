@@ -578,8 +578,8 @@ function finishedWork(L,s,names,eyebrow,contents,solo){
   fromIntake(L,r.evidence);L.y-=14;for(const t of nonEmpty(r.unknowns))notes.push({title:wfLabel(id,names)||null,text:t});});
  confirmNote(L,notes);void solo;
 }
-const SITUATION={tonight:'Tonight',portfolio:'Across your ventures',sequencing:'In what order, and why',monday_90_minutes:'Monday, the first 90 minutes',team_note:'A note to your team, ready to send',approval_request:'The approval request, ready to send',eval:'How to test it',cost_per_run:'Cost per run, worked out',flow:'How it flows',decision:'A decision only you can make',assumptions:'What we assumed'};
-const READY_TO_SEND=new Set(['team_note','approval_request']);
+const SITUATION={tonight:'Tonight',privacy_guard:'Personal & household privacy guard',firewall:'Personal vs. business firewall',portfolio:'Across your ventures',sequencing:'In what order, and why',monday_90_minutes:'Monday, the first 90 minutes',team_note:'A note to your team, ready to send',approval_request:'The approval request, ready to send',unit_sequencing:'Cross-unit lighthouse sequencing',exec_sponsor_memo:'Executive sponsor memo, ready to send',dept_head_brief:'Department head alignment brief, ready to send',eval:'How to test it',cost_per_run:'Cost per run, worked out',flow:'How it flows',security_arch_gate:'Security & architecture gate checklist',value_thesis:'Value-creation thesis & board summary',portco_100_day:'100-day portfolio company plan',repeatability:'Cross-portfolio repeatability playbook',sponsor_pitch:'Pitch to your sponsor, ready to send',zero_budget_pilot:'Two-week zero-budget proof pilot',it_precheck:'IT & security pre-check, ready to send',decision:'A decision only you can make',assumptions:'What we assumed'};
+const READY_TO_SEND=new Set(['team_note','approval_request','exec_sponsor_memo','dept_head_brief','sponsor_pitch','it_precheck']);
 function flowDiagram(L,body){
  const parts=body.split(/\s*(?:→|->)\s*/).map(t=>t.trim()).filter(Boolean);if(parts.length<3||parts.length>6||parts.some(p=>p.length>220))return false;
  const compact=parts.length>=5||parts.some(p=>p.length>90),size=compact?8.2:8.8,lead=compact?11:12;
