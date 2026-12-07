@@ -24,7 +24,7 @@
     },
     {
       "path": "/assets/fulfillment.js",
-      "why": "Buyer walk 5 Dec 2026: a Blueprint buyer's /client workspace showed the system message \"Fulfillment workspace is not active.\" at the top; the switched-off panel now stays hidden for customers."
+      "why": "Buyer walk 5 Dec 2026: a Blueprint buyer's /client workspace showed the system message \"Fulfillment workspace is not active.\" at the top; the switched-off panel now stays hidden for customers. Founder /fulfillment access (7 Dec 2026): when a confirmed founder signs into /fulfillment directly, render the founder Fulfillment view."
     },
     {
       "path": "/assets/client.js",
