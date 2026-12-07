@@ -9,6 +9,7 @@ do $$
 declare
  owner_u uuid:=gen_random_uuid();
  teammate_u uuid:=gen_random_uuid();
+ owner_sess uuid:=gen_random_uuid();
  team_rows jsonb;
  grant_res jsonb;
  revoke_res jsonb;
@@ -17,6 +18,8 @@ begin
  values
   (owner_u,'authenticated','authenticated',owner_u::text||'@example.invalid',now(),now(),now()),
   (teammate_u,'authenticated','authenticated',teammate_u::text||'@example.invalid',now(),now(),now());
+ insert into auth.sessions(id,user_id,created_at,updated_at)
+ values (owner_sess,owner_u,now(),now());
  insert into public.spry_founders(user_id) values(owner_u);
  insert into public.spry_blueprint_owners(user_id) values(owner_u);
 
@@ -30,7 +33,7 @@ begin
 
  -- Simulate enrolled MFA owner session
  perform set_config('request.jwt.claim.sub',owner_u::text,true),
-  set_config('request.jwt.claims',jsonb_build_object('sub',owner_u,'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','otp'),jsonb_build_object('method','totp')))::text,true);
+  set_config('request.jwt.claims',jsonb_build_object('sub',owner_u,'email',owner_u::text||'@example.invalid','session_id',owner_sess,'role','authenticated','aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','otp'),jsonb_build_object('method','totp')))::text,true);
 
  -- 1. Grant teammate Founder + Blueprint Reviewer
  grant_res:=public.spry_founder_team_grant(teammate_u,true,'Adding senior Blueprint reviewer for cockpit coverage.');

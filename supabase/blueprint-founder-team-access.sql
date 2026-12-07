@@ -160,6 +160,31 @@ $$;
 revoke all on function spry_private.spry_p4_code_email_allowed(text,text) from public,anon,authenticated;
 grant execute on function spry_private.spry_p4_code_email_allowed(text,text) to service_role;
 
+-- Allow ANY confirmed founder in public.spry_founders (and backup password + MFA for founders)
+-- while keeping agency/fulfillment strictly email-OTP only (no password sessions).
+create or replace function spry_private.p4_code_session(p_founder boolean)
+returns boolean language sql stable security definer set search_path='' as $$
+ select coalesce((select case when not s.p4_private_code_required then true else exists(
+  select 1 from auth.users u
+  where u.id=auth.uid()
+   and u.email_confirmed_at is not null
+   and u.deleted_at is null
+   and (u.banned_until is null or u.banned_until<=now())
+   and lower(u.email)=lower(auth.jwt()->>'email')
+   and (not p_founder or exists(select 1 from public.spry_founders f where f.user_id=u.id))
+   and exists(select 1 from auth.sessions a where a.user_id=u.id and a.id::text=auth.jwt()->>'session_id' and (a.not_after is null or a.not_after>now()))
+   and jsonb_typeof(auth.jwt()->'amr')='array'
+   and (
+    ((auth.jwt()->'amr') @> '[{"method":"otp"}]'::jsonb and not ((auth.jwt()->'amr') @> '[{"method":"password"}]'::jsonb))
+    or
+    (p_founder and (auth.jwt()->'amr') @> '[{"method":"password"}]'::jsonb)
+   )
+ ) end from public.spry_commercial_settings s where s.id),false)
+$$;
+revoke all on function spry_private.p4_code_session(boolean) from public,anon,authenticated;
+grant execute on function spry_private.p4_code_session(boolean) to authenticated;
+grant execute on function spry_private.spry_p4_code_email_allowed(text,text) to service_role;
+
 create or replace function spry_private.p4_code_session(p_founder boolean)
 returns boolean language sql stable security definer set search_path='' as $$
  select coalesce((select case when not s.p4_private_code_required then true else exists(

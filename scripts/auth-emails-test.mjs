@@ -12,7 +12,9 @@ for(const k of ['mailer_templates_invite_content','mailer_templates_magic_link_c
  const h=c[k];
  assert.equal(h.split('{{ .ConfirmationURL }}').length,2,k+': exactly one link to the sign-in URL');
  assert.match(h,/href="\{\{ \.ConfirmationURL \}\}"/,k+': the button carries the sign-in URL');
- assert.doesNotMatch(h,/You've been invited|localhost|\{\{ \.SiteURL \}\}|\{\{ \.Token/i,k);
+ assert.doesNotMatch(h,/You've been invited|localhost|\{\{ \.SiteURL \}\}/i,k);
+ if(k==='mailer_templates_magic_link_content')assert.match(h,/\{\{ \.Token \}\}/,k+': magic link email must include the 6-digit code');
+ else assert.doesNotMatch(h,/\{\{ \.Token/i,k);
  assert.doesNotMatch(h.replace(/We Keep You Spry|we keep you spry\./g,''),/\bSPRY\b/i,k+': the business is "We Keep You Spry", never SPRY alone');
  assert.doesNotMatch(h,/<script|<style|background:#fff|color:#000/i,k+': inline, dark-mode safe');
 }
