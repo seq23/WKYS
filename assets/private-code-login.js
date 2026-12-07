@@ -2,20 +2,28 @@
 export async function configurePrivateLogin(form,role,{open,clear,notice,legacy}){
  let codeMode=null, sent=false;
  const email=form.elements.email,password=form.elements.password,submit=form.querySelector('button');
+ const passwordLabel=password?.closest('label');
+ if(password){password.disabled=true;password.required=false;}
+ if(passwordLabel)passwordLabel.hidden=true;
  const label=document.createElement('label');label.textContent='Email verification code';
- const code=document.createElement('input');code.name='code';code.inputMode='numeric';code.autocomplete='one-time-code';code.pattern='[0-9]{6}';code.maxLength=6;code.disabled=true;label.hidden=true;label.append(code);submit.before(label);
- const resend=document.createElement('button');resend.type='button';resend.textContent='Request a new code';resend.hidden=true;submit.after(resend);
+ const code=document.createElement('input');code.name='code';code.inputMode='numeric';code.autocomplete='one-time-code';code.pattern='[0-9]{6}';code.maxLength=12;code.disabled=true;label.hidden=true;label.append(code);submit.before(label);
+ code.addEventListener('input',()=>{const cleaned=code.value.replace(/\s+/g,'');if(cleaned!==code.value)code.value=cleaned;});
+ const resend=document.createElement('button');resend.type='button';resend.className='quiet';resend.textContent='Request a new code';resend.hidden=true;submit.after(resend);
+ const changeEmail=document.createElement('button');changeEmail.type='button';changeEmail.className='quiet';changeEmail.textContent='Change email';changeEmail.hidden=true;resend.after(changeEmail);
  const call=async(path,body)=>{const r=await fetch('/api/portal/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'Sign-in failed.');return data;};
- const reset=()=>{sent=false;email.readOnly=false;code.value='';code.disabled=true;code.required=false;label.hidden=true;resend.hidden=true;submit.textContent=codeMode?'Send login code':'Sign in';};
+ const reset=()=>{sent=false;email.readOnly=false;code.value='';code.disabled=true;code.required=false;label.hidden=true;resend.hidden=true;changeEmail.hidden=true;submit.textContent=codeMode?'Send login code':'Sign in';};
  form.addEventListener('reset',reset);
- resend.addEventListener('click',()=>{reset();notice('Request a new code when ready.');email.focus();});
+ resend.addEventListener('click',async()=>{if(!codeMode||resend.disabled||submit.disabled)return;const addr=email.value.trim();if(!addr){reset();notice('Enter your email address, then request a code.');email.focus();return;}resend.disabled=true;submit.disabled=true;notice('Sending a new code…');try{await call('code/send',{role,email:addr});code.value='';notice('If authorized, a new 6-digit code has been sent. Check your inbox (and spam/junk folder). Codes expire shortly after they are sent.');code.focus();}catch(err){notice(err.message);}finally{resend.disabled=false;submit.disabled=false;}});
+ changeEmail.addEventListener('click',()=>{reset();notice('Enter your email address to request a login code.');email.focus();});
  submit.disabled=true;
  form.addEventListener('submit',async e=>{e.preventDefault();if(codeMode===null||submit.disabled)return;submit.disabled=true;try{
   if(!codeMode){await open(await legacy(Object.fromEntries(new FormData(form))));return;}
-  if(!sent){await call('code/send',{role,email:email.value});sent=true;email.readOnly=true;code.disabled=false;code.required=true;label.hidden=false;resend.hidden=false;submit.textContent='Verify and sign in';notice('If authorized, check your inbox for your six-digit code.');code.focus();return;}
-  const verified=await call('code/verify',{role,email:email.value,code:code.value});try{await open(verified);}catch(err){clear();throw err;}code.value='';notice('');
+  const addr=email.value.trim();
+  if(!sent){email.value=addr;await call('code/send',{role,email:addr});sent=true;email.readOnly=true;code.disabled=false;code.required=true;label.hidden=false;resend.hidden=false;changeEmail.hidden=false;submit.textContent='Verify and sign in';notice('If authorized, check your inbox (and spam/junk folder) for your 6-digit code. Codes expire shortly after they are sent.');code.focus();return;}
+  const cleanedCode=code.value.trim().replace(/\s+/g,'');code.value=cleanedCode;
+  const verified=await call('code/verify',{role,email:addr,code:cleanedCode});try{await open(verified);}catch(err){clear();throw err;}code.value='';notice('');
  }catch(err){if(!codeMode)clear();else code.value='';notice(err.message);}finally{submit.disabled=false;}});
- // Clean collapsed backup password sign-in on /founder when email code sign-in is active
+ // Backup password sign-in on /founder when email code sign-in is active
  let backupDetails=null;
  if(role==='founder'&&typeof legacy==='function'){
   backupDetails=document.createElement('details');backupDetails.className='founder-backup-login';backupDetails.hidden=true;backupDetails.open=true;
@@ -38,6 +46,6 @@ export async function configurePrivateLogin(form,role,{open,clear,notice,legacy}
    finally{bBtn.disabled=false;}
   });
  }
- try{const r=await fetch('/api/portal/code/options',{cache:'no-store'});const d=await r.json();if(!r.ok||typeof d.enabled!=='boolean')throw Error('Private sign-in configuration unavailable.');codeMode=d.enabled;password.disabled=codeMode;password.required=!codeMode;password.closest('label').hidden=codeMode;if(backupDetails)backupDetails.hidden=!codeMode;reset();submit.disabled=false;return codeMode;}
+ try{const r=await fetch('/api/portal/code/options',{cache:'no-store'});const d=await r.json();if(!r.ok||typeof d.enabled!=='boolean')throw Error('Private sign-in configuration unavailable.');codeMode=d.enabled;if(password){password.disabled=codeMode;password.required=!codeMode;}if(passwordLabel)passwordLabel.hidden=codeMode;if(backupDetails)backupDetails.hidden=!codeMode;reset();submit.disabled=false;return codeMode;}
  catch{notice('Private sign-in configuration unavailable. Reload to retry.');return null;}
 }
