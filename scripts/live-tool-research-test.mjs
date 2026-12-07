@@ -17,7 +17,7 @@ const NOW=Date.parse('2026-12-06T18:00:00.000Z');
 const TODAY='2026-12-06';
 const TEST_KEY='AIzaSyTestPaidKeyForUnitTestsOnly123456';
 
-// 1. Tier 1 index coverage: all 43 VENDOR_PRICES + all 10 PLANNING_BANDS + aliases are skipped.
+// 1. Tier 1 index coverage: all 50 VENDOR_PRICES + all 13 PLANNING_BANDS + aliases are skipped.
 for(const entry of VENDOR_PRICES){
  assert.equal(isIndexedTool(entry.product),true,'VENDOR_PRICES tool indexed: '+entry.product);
 }
@@ -28,11 +28,12 @@ for(const alias of [
 ]){
  assert.equal(isIndexedTool(alias),true,'Tier 1 alias/band indexed: '+alias);
 }
-assert.equal(VENDOR_PRICES.length,43);
-assert.equal(PLANNING_BANDS.length,10);
+assert.equal(VENDOR_PRICES.length,50);
+assert.equal(PLANNING_BANDS.length,13);
 assert.equal(isIndexedTool('ClickUp'),false);
-assert.equal(isIndexedTool('HoneyBook'),false);
+assert.equal(isIndexedTool('Dubsado'),false);
 assert.equal(isIndexedTool('Clio'),false);
+assert.equal(isIndexedTool('HoneyBook'),true);
 
 // 2. Unlisted tool detection + skipping already-indexed tools + 4-tool cap.
 {
@@ -45,13 +46,13 @@ assert.equal(isIndexedTool('Clio'),false);
  assert.deepEqual(indexedOnly,{tools:[],intents:[],total:0},'Indexed-only stack produces zero Tier 2 targets');
 
  const mixed=extractResearchTargets({
-  tools:'We use ClickUp, Google Workspace, HoneyBook, Slack, and Gusto for payroll',
+  tools:'We use ClickUp, Google Workspace, Dubsado, Slack, and Gusto for payroll',
   software_environment:'QuickBooks Online, PandaDoc',
   workflows:'Track legal matters in Clio and send agreements via DocuSign',
   customer_notes:'Also evaluating Basecamp'
  });
  assert.equal(mixed.tools.length,MAX_LIVE_TOOLS,'Bounded to at most 4 unlisted tools');
- assert.deepEqual(mixed.tools,['ClickUp','HoneyBook','Gusto','PandaDoc']);
+ assert.deepEqual(mixed.tools,['ClickUp','Dubsado','Gusto','PandaDoc']);
  assert.ok(!mixed.tools.some(isIndexedTool),'No indexed tool enters Tier 2');
 
  // Software recommendation intent detection for uncovered workflow
@@ -69,14 +70,14 @@ assert.equal(isIndexedTool('Clio'),false);
 {
  const dirtyAnswers={
   tools:'ClickUp, email john.doe@acmelaw.com, phone (555) 867-5309, key sk-proj-99887766554433221100',
-  software_environment:'HoneyBook, https://internal.acmelaw.local/secret?token=abc123',
+  software_environment:'Dubsado, https://internal.acmelaw.local/secret?token=abc123',
   workflows:'Prepare engagement letter in Clio for client Sarah Jenkins (SSN 123-45-6789) billing $4,500',
   customer_notes:'Recommend software for legal practice management. Private note about patient Bob Smith at bob@private.org.'
  };
  const targets=extractResearchTargets(dirtyAnswers);
  const serialized=JSON.stringify(targets);
  assert.ok(targets.tools.includes('ClickUp'));
- assert.ok(targets.tools.includes('HoneyBook'));
+ assert.ok(targets.tools.includes('Dubsado'));
  assert.ok(targets.tools.includes('Clio'));
  assert.ok(targets.intents.includes('legal practice management software'));
  for(const forbidden of [
@@ -169,7 +170,7 @@ try{
  {
   let calls=0;
   globalThis.fetch=async()=>{calls++;throw new Error('fetch should not be called');};
-  const r1=await liveToolResearch({},{tools:'ClickUp, HoneyBook'},NOW);
+  const r1=await liveToolResearch({},{tools:'ClickUp, Dubsado'},NOW);
   assert.equal(calls,0);
   assert.deepEqual(r1.items,[]);
   assert.deepEqual(r1.notes,[]);
@@ -262,11 +263,11 @@ try{
     finishReason:'STOP',
     content:{
      parts:[{text:JSON.stringify([{
-      product:'HoneyBook',
-      official_url:'https://www.honeybook.com/pricing',
-      pricing_summary:'Starter $29/month, Essentials $49/month billed annually',
+      product:'Dubsado',
+      official_url:'https://www.dubsado.com/pricing',
+      pricing_summary:'Starter $20/month, Premier $40/month billed annually',
       is_estimate:false,
-      privacy_default:'Check HoneyBook privacy settings; commercial client records are isolated per workspace',
+      privacy_default:'Check Dubsado privacy settings; commercial client records are isolated per workspace',
       checked_date:TODAY
      }])}]
     }
@@ -281,15 +282,15 @@ try{
   const out=await durableAssessmentResearch(
    {GEMINI_API_KEY:TEST_KEY},
    call,
-   {answers:{tools:'Google Workspace, HoneyBook',workflows:'Drafting client proposals and follow-ups'}},
+   {answers:{tools:'Google Workspace, Dubsado',workflows:'Drafting client proposals and follow-ups'}},
    {id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'},
    NOW
   );
   validateEvidenceIndex(out.evidence);
   assert.ok(out.evidence.length>=1&&out.evidence.length<=3,'E1-E3 evidence intact');
-  assert.ok(!saved.some(r=>r.product==='HoneyBook'),'Live tool notes do not pollute E1-E3 snapshot records');
+  assert.ok(!saved.some(r=>r.product==='Dubsado'),'Live tool notes do not pollute E1-E3 snapshot records');
   assert.equal(out.live_tool_notes.length,1);
-  assert.ok(out.live_tool_notes[0].includes('HoneyBook (live-checked 2026-12-06'));
+  assert.ok(out.live_tool_notes[0].includes('Dubsado (live-checked 2026-12-06'));
  }
 }finally{
  globalThis.fetch=realFetch;
