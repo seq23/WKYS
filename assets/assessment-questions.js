@@ -131,6 +131,7 @@ export const customizationDiscovery=Object.freeze([
  ['software_environment','Describe existing software, devices, systems of record and workflows to preserve or replace. Do not supply credentials.'],
  ['integration_needs','Describe proposed integrations, sources, destinations and data ownership; distinguish read-only from authorized writes.'],
  ['build_buy_preference','State any buy, configure, build or hybrid preference and what evidence would change your mind.'],
+ ['agent_preferences','Tools vs. agents: do you want simple human-run tools, bounded AI agents that monitor and draft behind approval gates, or a mix? If you already have named AI agents or personas you want to keep and improve, list their names and roles here.'],
  ['design_requirements','Describe customization needs, preferred screens, accessibility and operating constraints.'],
  ['maintenance_preferences','Who should own, maintain and fund any proposed solution, including licenses, hosting and support?'],
  ['implementation_constraints','Describe implementation budget, user permissions, security requirements, approvals and unavailable access, without secrets.']

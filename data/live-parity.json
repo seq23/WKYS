@@ -132,7 +132,11 @@
     },
     {
       "path": "/assets/assessment-questions.js",
-      "why": "Exported shared buyerGuides map covering all 12 role keys for the paid intake Step 1 live preview and /solutions buyer cards (7 Dec 2026)."
+      "why": "Exported shared buyerGuides map covering all 12 role keys for the paid intake Step 1 live preview and /solutions buyer cards (7 Dec 2026); added optional agent_preferences customization discovery field for tools vs. bounded agents preferences (7 Dec 2026)."
+    },
+    {
+      "path": "/approach",
+      "why": "Added editorial callout explaining Tools vs. Bounded Agents vs. Stay Human matching the page's visual rhythm (7 Dec 2026)."
     }
   ],
   "allowNew": [
