@@ -5,6 +5,10 @@
 // Standard PDF fonts only (WinAnsi). ActualText keeps the original Unicode of every customer line.
 import {REPLY_TO} from './contact.mjs';
 import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
+import {soloBuyer,buyerSourceCitations,citeDeep,maskLicenseSkus} from './buyer-voice.mjs';
+import {HANDOFF_FILE} from './assessment-llm-handoff.mjs';
+import {pageOneFigures,pageOneBusiness} from './assessment-financial.mjs';
+export {soloBuyer,buyerSourceCitations};
 
 // ---- Text encoding (WinAnsi with code-point fallbacks) ----
 const enc=new TextEncoder();
@@ -26,16 +30,30 @@ function wrap(s,n){
  // A pathological combining-mark cluster can exceed the entire printable width. Split only such clusters.
  const chars=graphemes(s).flatMap(g=>displayWidth(pdfDisplay(g))>n?[...g]:[g]);let offset=0;
  while(offset<chars.length){
-  let end=offset,width=0,lastSpace=-1;
+  let end=offset,width=0,lastSpace=-1,lastPunct=-1;
   while(end<chars.length){
    const visible=pdfDisplay(chars[end]);
    if(end>offset&&width+displayWidth(visible)>n)break;
    width+=displayWidth(visible);end++;
-   if(chars[end-1]===' '||chars[end-1]==='\t')lastSpace=end;
+   const c=chars[end-1];
+   if(c===' '||c==='\t')lastSpace=end;
+   else if(c==='-'||c==='/'||c==='–'||c==='—')lastPunct=end;
   }
-  if(end<chars.length&&lastSpace>offset&&lastSpace-offset>=Math.floor((end-offset)/2))end=lastSpace;
+  let hardBreak=false;
+  if(end<chars.length){
+   if(lastSpace>offset)end=lastSpace;
+   else if(lastPunct>offset)end=lastPunct;
+   else{
+    hardBreak=true;
+    const dashW=displayWidth('-');
+    while(end>offset+2&&width+dashW>n){end--;width-=displayWidth(pdfDisplay(chars[end]));}
+    let tokEnd=end;while(tokEnd<chars.length&&!/[\s\-\/–—]/.test(chars[tokEnd]))tokEnd++;
+    if(tokEnd-end<=2&&end-offset>=4)end-=Math.min(end-offset-2,3-(tokEnd-end));
+   }
+  }
   const raw=chars.slice(offset,end).join('');
-  out.push({raw,display:pdfDisplay(raw)});offset=end;
+  const disp=pdfDisplay(raw)+(hardBreak&&/[A-Za-z0-9]$/.test(raw)&&/^[A-Za-z0-9]/.test(chars[end]||'')?'-':'');
+  out.push({raw,display:disp});offset=end;
  }
  return out.length?out:[{raw:'',display:''}];
 }
@@ -57,6 +75,9 @@ const C={forest:'0.078 0.145 0.118',oat:'0.965 0.957 0.922',lime:'0.851 0.988 0.
 const W=612,H=792,M=60,R=552,CW=R-M,TOP=712,BOTTOM=78;
 // One line under each section title saying what the section is for. Fixed wording: no claim about how it was made.
 const DEKS=Object.freeze({'Current technology':'The tools you use today, and where each one falls short.','Prioritized opportunities':'Where to start, in order, and how you will know it worked.','Architecture':'How the pieces connect, who can reach what, and what happens when something fails.','Cost assumptions':'What each workflow is expected to cost to set up and to run.','Automation inventory':'What runs by itself, what waits for a person, and the fallback.','Security and permissions':'What data is involved, who may see it, and how long it is kept.','30/60/90 roadmap':'What happens in each of the first three months, and the gate that closes each one.','Three quick wins':'Three small, early actions and how to check each one.','Implementation options':'The options side by side, and the one recommended.','Workflow inventory':'Each workflow in scope: what starts it, what goes in and what comes out.','AI workforce blueprint':'Each AI role: its duties, its limits and who supervises it.','Technology alternatives':'Other tools that could do the job, and the tradeoffs.','Financial scenarios':'Three scenarios built only from the figures in your intake. Estimates, not guaranteed savings.','Build specifications':'Build steps, acceptance checks and how to roll back.','Personalized prompt library':'Prompts written for your workflows, with what each may see and how to check its output.','Learning curriculum':'The skills your team needs, with an exercise for each.','Ownership transfer':'What you will own, who holds it, and how access is removed.','Acceptance and rollback':'The tests that decide whether it works, and how to undo it if it does not.'});
+// A one-person buyer (soloBuyer: their own intake) reads "you", never "your team" (buyer read, 6 Dec 2026).
+const SOLO_DEKS=Object.freeze({'Learning curriculum':'The skills you need, with an exercise for each.'});
+const dekFor=(h,solo)=>(solo&&SOLO_DEKS[h])||DEKS[h];
 const TITLE_FIELDS=['name','role','skill','asset','tool','option','system','purpose','alternative','action'];
 const PLAIN_DATE=/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/;
 export {plainDate};
@@ -87,9 +108,10 @@ class Layout{
  rule(x1,y,x2,color=C.line,w=0.5){this.add(`${w} w ${color} RG ${f2(x1)} ${f2(y)} m ${f2(x2)} ${f2(y)} l S`);}
  circle(cx,cy,r,color){const k=0.5523*r;this.add(`${color} rg ${f2(cx+r)} ${f2(cy)} m ${f2(cx+r)} ${f2(cy+k)} ${f2(cx+k)} ${f2(cy+r)} ${f2(cx)} ${f2(cy+r)} c ${f2(cx-k)} ${f2(cy+r)} ${f2(cx-r)} ${f2(cy+k)} ${f2(cx-r)} ${f2(cy)} c ${f2(cx-r)} ${f2(cy-k)} ${f2(cx-k)} ${f2(cy-r)} ${f2(cx)} ${f2(cy-r)} c ${f2(cx+k)} ${f2(cy-r)} ${f2(cx+r)} ${f2(cy-k)} ${f2(cx+r)} ${f2(cy)} c f`);}
  lines(s,width,size){return wrap(s,Math.floor(width*1000/size));}
- // A paragraph that may run across pages.
+ // A paragraph that may run across pages; splits pilcrow / newline markers cleanly so zero literal ¶ ever prints.
  para(s,{x=M,width=CW,size=10,leading=size*1.45,font='F1',color=C.ink,actual=true}={}){
-  for(const seg of this.lines(s,width,size)){this.need(leading);this.text(x,this.y-size,seg,{font,size,color,actual});this.y-=leading;}
+  const parts=String(s).includes('¶')||String(s).includes('\\n')||String(s).includes('\n')?paragraphs(s):[String(s)];
+  parts.forEach((p,idx)=>{for(const seg of this.lines(p,width,size)){this.need(leading);this.text(x,this.y-size,seg,{font,size,color,actual});this.y-=leading;}if(idx<parts.length-1)this.y-=3;});
  }
  caps(x,y,s,{size=7.5,color=C.green,spacing=1.1}={}){this.text(x,y,s.toUpperCase(),{font:'F2',size,color,spacing,actual:false});}
  // A tinted panel behind whatever fn draws; split cleanly across pages.
@@ -105,7 +127,76 @@ class Layout{
 }
 
 // ---- Blocks ----
-function sectionOpen(L,title,{eyebrow,dek,contents,entry=title}={}){
+const DISPLAY_HEADINGS=Object.freeze({'Technology alternatives':'Other tools we weighed','Implementation options':'Options we weighed'});
+const displayHeading=h=>DISPLAY_HEADINGS[h]||h;
+export function cleanBuyerText(s){
+ if(typeof s!=='string')return s;
+ return s
+  .replace(/\bTechnology alternatives\b/g,'Other tools we weighed')
+  .replace(/\bImplementation options\b/g,'Options we weighed')
+  .replace(/\bnot (?:in the supplied evidence|on a supplied list)\b/gi,'not yet verified')
+  .replace(/\bheld as evidence source\s+/gi,'listed in source ');
+}
+function cleanBuyerSections(sections){
+ for(const s of sections){
+  for(const r of s.records||[]){
+   for(const f of r.fields||[])f.value=cleanBuyerText(f.value);
+   r.evidence=(r.evidence||[]).map(cleanBuyerText);
+   r.unknowns=(r.unknowns||[]).map(cleanBuyerText);
+  }
+  for(const it of s.financial||[]){
+   if(typeof it.text==='string')it.text=cleanBuyerText(it.text);
+   if(typeof it.label==='string')it.label=cleanBuyerText(it.label);
+  }
+  for(const e of s.appendix||[]){
+   for(const p of e.pairs||[])p.text=cleanBuyerText(p.text);
+   e.lines=(e.lines||[]).map(cleanBuyerText);
+  }
+ }
+}
+function sectionRawText(s){
+ const parts=[];
+ for(const r of s.records||[]){
+  for(const f of r.fields||[])parts.push(f.value);
+  for(const u of r.unknowns||[])parts.push(u);
+  for(const e of r.evidence||[])parts.push(e);
+ }
+ for(const it of s.financial||[])if(typeof it.text==='string')parts.push(it.text);
+ return maskLicenseSkus(parts.join('\n'));
+}
+function enrichAppendixUsedFor(sections,rawTexts,report){
+ const app=sections.find(s=>s.appendix);if(!app?.appendix?.length)return;
+ const vendorToOrig=new Map();
+ if(typeof report==='string'){for(const m of report.matchAll(/^(E[1-9]\d?) — (.+)$/gm))vendorToOrig.set(m[2].trim(),m[1]);}
+ app.appendix.forEach((e,i)=>{
+  const idx=e.n||i+1;
+  const vendor=String(e.title||'').replace(/^\d+\.\s*/,'').trim();
+  const origId=vendorToOrig.get(vendor)||null;
+  const srcRe=new RegExp(`\\bsources?\\s+(?:\\d+\\s*(?:,|and|&|or)\\s*)*${idx}\\b`,'i');
+  const eIdxRe=new RegExp(`\\bE${idx}\\b`);
+  const origRe=origId?new RegExp(`\\b${origId}\\b`):null;
+  const citedIn=[];
+  for(const s of sections){
+   if(s.appendix)continue;
+   const raw=rawTexts.get(s)||'';
+   const post=sectionRawText(s);
+   if(srcRe.test(post)||eIdxRe.test(raw)||(origRe&&origRe.test(raw))){
+    const label=displayHeading(s.heading);
+    if(!citedIn.includes(label))citedIn.push(label);
+   }
+  }
+  const usedPair=(e.pairs||[]).find(p=>p.label==='Used for');
+  if(!usedPair)return;
+  if(/^Checked for this Blueprint; not cited in the text\.?$/i.test(usedPair.text.trim())){
+   usedPair.text=citedIn.length?citedIn.join('; '):'Checked for this Blueprint';
+  }else if(citedIn.length){
+   const missing=citedIn.filter(h=>!usedPair.text.toLowerCase().includes(h.toLowerCase()));
+   if(missing.length)usedPair.text=usedPair.text.replace(/\.$/,'')+'; '+missing.join('; ')+'.';
+  }
+ });
+}
+function sectionOpen(L,title,{eyebrow,dek,contents,entry}={}){
+ title=displayHeading(title);entry=entry?displayHeading(entry):title;
  L.need(150);if(L.y<TOP-4)L.y-=18;
  if(L.y<TOP-4){L.rule(M,L.y+8,R,C.line,0.6);}
  // The running head names the section the page belongs to: one that opens near the top, below only a short tail of the
@@ -117,51 +208,148 @@ function sectionOpen(L,title,{eyebrow,dek,contents,entry=title}={}){
  if(dek){L.y-=2;L.para(dek,{size:12.5,leading:17,font:'F3',color:C.muted});}
  L.y-=14;
 }
+// Greedy wrap between words only (wrap() may split a long word to fill a line, which a label must never do).
+function wordLines(L,s,width,size){const out=[];let cur='';for(const w of s.split(/\s+/).filter(Boolean)){const next=cur?cur+' '+w:w;if(cur&&L.width(next,size)>width){out.push(cur);cur=w;}else cur=next;}if(cur||!out.length)out.push(cur);return out.map(raw=>({raw,display:pdfDisplay(raw)}));}
 // Label column + value column, as in a consulting specification table.
-const LABEL_W=118,GUTTER=14;
-function row(L,label,value,{x=M,width=CW}={}){
- const vx=x+LABEL_W+GUTTER,vw=width-LABEL_W-GUTTER,size=9.6,leading=13.6;
- const items=listItems(value);
- const labelSegs=L.lines(label.toUpperCase().replace(/\s*\/\s*/g,' / '),LABEL_W-4,8.4);
- const first=items?L.lines(items[0],vw-16,size):L.lines(value,vw,size);
+const LABEL_W0=118,GUTTER0=14;
+const SOLO_LABELS=Object.freeze({'Team roles':'Roles'});
+// compact: the reference rows inside "How each workflow runs" and the prompt library, at 9 pt (never under the 8.8 pt of
+// the money table), so a workflow fits about one page (buyer bar, 6 Dec 2026: shorter and denser).
+function row(L,label,value,{x=M,width=CW,compact=false}={}){
+ if(L.solo&&SOLO_LABELS[label])label=SOLO_LABELS[label];
+ const LABEL_W=compact?100:LABEL_W0,GUTTER=compact?10:GUTTER0;
+ const vx=x+LABEL_W+GUTTER,vw=width-LABEL_W-GUTTER,size=compact?9:9.6,leading=compact?12.4:13.6;
+ const paras=paragraphs(value);
+ const items=paras.length===1?listItems(paras[0]):null;
+ // Labels wrap only between words: a word wider than the column shrinks the label type ("CUSTOMER DEPENDENCIE S", buyer
+ // read 6 Dec 2026). Measured at 8.4 for 7.4 caps with 0.7 letter spacing.
+ const text=label.toUpperCase().replace(/\s*\/\s*/g,' / '),widest=Math.max(...text.split(/\s+/).map(w=>L.width(w,8.4))),k=Math.min(1,(LABEL_W-4)/widest);
+ const labelSegs=wordLines(L,text,LABEL_W-4,8.4*k),labelSize=7.4*k;
+ const first=items?L.lines(items[0],vw-16,size):L.lines(paras[0]||'',vw,size);
  L.need(Math.max(labelSegs.length*11,Math.min(first.length,3)*leading)+8);
- const top=L.y,startPage=L.page;labelSegs.forEach((s,i)=>L.caps(x,top-8.5-i*11,s.display,{size:7.4,color:C.muted,spacing:0.7}));
+ const top=L.y,startPage=L.page;labelSegs.forEach((s,i)=>L.caps(x,top-8.5-i*11,s.display,{size:labelSize,color:C.muted,spacing:0.7*k}));
  if(items){items.forEach((it,i)=>{const segs=L.lines(it,vw-16,size);segs.forEach((s,j)=>{L.need(leading);if(j===0)L.text(vx,L.y-size,String(i+1)+'.',{font:'F2',size,color:C.green,actual:false});L.text(vx+16,L.y-size,s,{size});L.y-=leading;});L.y-=2;});}
- else for(const s of first){L.need(leading);L.text(vx,L.y-size,s,{size});L.y-=leading;}
+ else paras.forEach((p,pi)=>{const pItems=paras.length>1?listItems(p):null;
+  if(pItems){pItems.forEach((it,i)=>{const segs=L.lines(it,vw-16,size);segs.forEach((s,j)=>{L.need(leading);if(j===0)L.text(vx,L.y-size,String(i+1)+'.',{font:'F2',size,color:C.green,actual:false});L.text(vx+16,L.y-size,s,{size});L.y-=leading;});L.y-=2;});}
+  else for(const s of (pi===0?first:L.lines(p,vw,size))){L.need(leading);L.text(vx,L.y-size,s,{size});L.y-=leading;}
+  if(pi<paras.length-1)L.y-=3;});
  // A value that ran onto the next page ends where it ends; the label height only counts on the page it started.
- if(L.page===startPage)L.y=Math.min(L.y,top-labelSegs.length*11-2);L.y-=5;L.rule(x,L.y+1,x+width,C.line,0.4);L.y-=6;
+ if(L.page===startPage)L.y=Math.min(L.y,top-labelSegs.length*11-2);L.y-=compact?3:5;L.rule(x,L.y+1,x+width,C.line,0.4);L.y-=compact?4:6;
+}
+// ---- Compact tables (buyer bar, 6 Dec 2026: reference sections as tables, each fact once) ----
+// cols: [{label,w}]; a cell is a list of parts {text,font,color,caps,gap}. Each column's lines are drawn in turn down the
+// page; a row taller than the room left runs onto the next page with the header repeated, so nothing is cut.
+const T_SIZE=9,T_LEAD=12.4,T_PAD=5;
+function cellLines(L,parts,w){
+ const out=[];for(const p of parts){if(!p||!p.text)continue;const gap=p.gap||0;
+  const chunks=p.caps?[String(p.text)]:paragraphs(p.text);
+  chunks.forEach((chunk,ci)=>{const g=ci===0?gap:3;
+   const segs=p.caps?wordLines(L,chunk.toUpperCase(),w,7.4):L.lines(chunk,w,T_SIZE);
+   segs.forEach((seg,j)=>out.push(p.caps?{seg,caps:true,color:p.color||C.green,h:(j?0:g)+10,dy:(j?0:g)+7}:{seg,font:p.font||'F1',color:p.color||C.ink,h:(j?0:g)+T_LEAD,dy:(j?0:g)+T_SIZE}));});}
+ return out;
+}
+function table(L,cols,rows){
+ const xs=[];let x=M;for(const c of cols){xs.push(x);x+=c.w;}
+ const headSegs=cols.map(c=>wordLines(L,c.label.toUpperCase(),c.w-T_PAD*2,7.6)),headH=Math.max(...headSegs.map(s=>s.length))*9.5+8;
+ const head=()=>{const t=L.y;L.rule(M,t,R,C.forest,0.8);headSegs.forEach((s,i)=>s.forEach((g,j)=>L.caps(xs[i]+T_PAD,t-10-j*9.5,g.display,{size:6.8,color:C.forest,spacing:0.5})));L.y=t-headH;L.rule(M,L.y+2,R,C.line,0.5);L.y-=2;};
+ const body=rows.map(r=>r.map((cell,i)=>cellLines(L,cell,cols[i].w-T_PAD*2)));
+ const height=ls=>ls.reduce((n,l)=>n+l.h,0)+8;
+ if(L.y-headH-Math.min(Math.max(...(body[0]||[[]]).map(height)),140)<BOTTOM)L.newPage();head();
+ for(const cells of body){
+  const h=Math.max(...cells.map(height));if(L.y-Math.min(h,200)<BOTTOM){L.newPage();head();}
+  const idx=cells.map(()=>0);
+  for(;;){const t=L.y-4;let low=t;
+   cells.forEach((ls,i)=>{let y=t;while(idx[i]<ls.length&&y-ls[idx[i]].h>=BOTTOM){const l=ls[idx[i]];if(l.caps)L.caps(xs[i]+T_PAD,y-l.dy,l.seg.display,{size:6.8,color:l.color,spacing:0.5});else L.text(xs[i]+T_PAD,y-l.dy,l.seg,{font:l.font,size:T_SIZE,color:l.color});y-=l.h;idx[i]++;}low=Math.min(low,y);});
+   if(cells.every((ls,i)=>idx[i]>=ls.length)){L.y=low-4;L.rule(M,L.y,R,C.line,0.4);L.y-=1;break;}
+   L.newPage();head();}
+ }
+ L.y-=10;
+}
+// Column widths in proportion to how much each column holds (the square root, so a long column cannot starve the rest).
+function widths(total,texts,min=64){
+ const weight=texts.map(t=>Math.sqrt(Math.max(12,t.reduce((n,v)=>n+String(v||'').length,0)/Math.max(1,t.length))));const sum=weight.reduce((a,b)=>a+b,0);
+ let w=weight.map(v=>Math.max(min,total*v/sum));const over=w.reduce((a,b)=>a+b,0)-total;if(over>0){const free=w.map(v=>v-min),fs=free.reduce((a,b)=>a+b,0)||1;w=w.map((v,i)=>v-over*free[i]/fs);}return w;
+}
+const leadCell=(r,lead,names)=>{if(lead!=='workflow id')return [{text:get(r,lead),font:'F2',color:C.forest}];const id=get(r,'workflow id');
+ return id?[{text:'Workflow '+id.replace(/^W/,''),caps:true},{text:names[id]||'',font:'F2',color:C.forest}]:[{text:'All workflows',font:'F2',color:C.forest}];};
+// A reference section as one table: a row per record, the first column naming it. A value every row shares prints once
+// above the table; more than four varying fields make a second table, so no column is too thin to read. Intake quotes
+// print once under the table and the unknowns go in the confirm note, so nothing the record holds is dropped.
+function fieldTable(L,s,names,{lead='workflow id',labels={},skip=[]}={}){
+ const recs=s.records,keys=[];for(const r of recs)for(const f of r.fields)if(f.key!==lead&&!skip.includes(f.key)&&!keys.includes(f.key))keys.push(f.key);
+ const label=k=>labels[k]||fieldLabel(k);
+ const same=recs.length>1?keys.filter(k=>{const v=recs.map(r=>norm(get(r,k)));return v[0]&&v.every(x=>x===v[0]);}):[];
+ if(same.length){L.need(40);L.caps(M,L.y-8,lead==='workflow id'?'The same for every workflow':'The same for every row',{color:C.forest});L.y-=16;for(const k of same)row(L,label(k),get(recs[0],k),{compact:true});L.y-=8;}
+ const vary=keys.filter(k=>!same.includes(k)),leadW=lead==='workflow id'?104:112;
+ for(let i=0;i<vary.length;i+=4){const part=vary.slice(i,i+4);
+  const w=widths(CW-leadW,part.map(k=>recs.map(r=>get(r,k))));
+  table(L,[{label:lead==='workflow id'?'Workflow':label(lead),w:leadW},...part.map((k,j)=>({label:label(k),w:w[j]}))],recs.map(r=>[leadCell(r,lead,names),...part.map(k=>[{text:get(r,k)}])]));}
+ const quotes=[];for(const r of recs)for(const q of r.evidence)if(!quotes.includes(q))quotes.push(q);fromIntake(L,quotes);L.y-=6;
+ confirmNote(L,recs.flatMap(r=>nonEmpty(r.unknowns).map(text=>({title:recs.length>1?(lead==='workflow id'?wfLabel(get(r,'workflow id'),names):get(r,lead))||null:null,text}))));
 }
 // "1. Do this. 2. Then that." becomes a numbered list; anything else stays prose.
 function listItems(v){const marks=[...v.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+/g)];if(marks.length<2||marks[0].index!==0||marks.some((m,i)=>Number(m[1])!==i+1))return null;return marks.map((m,i)=>v.slice(m.index+m[0].length,i+1<marks.length?marks[i+1].index:v.length).trim());}
-function options(L,value,label='Options considered'){
- const opts=splitApproach(value);if(!opts)return false;
+function options(L,value,label='Options considered',compact=false){
+ const opts=splitApproach(value);if(!opts)return false;const ts=compact?9:9.6,tl=compact?12.4:13.6;
  L.need(40);L.caps(M,L.y-8.5,label.replace(/\s*\/\s*/g,' / '),{size:7.4,color:C.muted,spacing:0.7});L.y-=18;
  for(const o of opts){
-  const draw=pad=>{const x=M+(o.recommended?pad:0),w=CW-(o.recommended?pad*2:0);L.need(28);L.text(x,L.y-10,o.label,{font:'F2',size:10,color:C.forest});if(o.recommended)L.caps(x+L.width(o.label,10)+10,L.y-9.5,'Recommended',{size:7,color:C.green});L.y-=15;L.para(o.text.charAt(0).toUpperCase()+o.text.slice(1),{x,width:w,size:9.6,leading:13.6});};
-  if(o.recommended)L.panel(draw,{fill:C.paleLime,pad:10,bar:C.green});else{draw(0);L.y-=8;}
+  const draw=pad=>{const x=M+(o.recommended?pad:0),w=CW-(o.recommended?pad*2:0);L.need(28);L.text(x,L.y-10,o.label,{font:'F2',size:10,color:C.forest});if(o.recommended)L.caps(x+L.width(o.label,10)+10,L.y-9.5,'Recommended',{size:7,color:C.green});L.y-=compact?13:15;L.para(o.text.charAt(0).toUpperCase()+o.text.slice(1),{x,width:w,size:ts,leading:tl});};
+  if(o.recommended)L.panel(draw,{fill:C.paleLime,pad:compact?8:10,bar:C.green});else{draw(0);L.y-=compact?5:8;}
  }
  L.rule(M,L.y+3,R,C.line,0.4);L.y-=8;return true;
 }
 const nonEmpty=xs=>xs.filter(u=>u&&!/^none\.?$/i.test(u.trim()));
 function fromIntake(L,quotes,{x=M,width=CW}={}){for(const q of quotes){L.need(16);L.para('From your intake: “'+q+'”',{x,width,size:8.6,leading:12,font:'F4',color:C.muted});}}
-function confirmNote(L,items){
- items=items.filter(i=>nonEmpty([i.text]).length);if(!items.length)return;
+const CONFIRM_STOP=new Set('the and for with that this from into onto over under before after during each every any all are was were will must need needs should can may not yet still confirm confirmed confirms assume assumes assumed assumption assumptions check checks checked verify verified verifies'.split(' '));
+function confirmTokens(s){
+ return new Set(String(s||'').toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>=3&&!CONFIRM_STOP.has(w)).map(w=>w.length>=6?w.replace(/(?:ings?|ies|es|ed|s)$/,'').replace(/i$/,'y'):w.length>=5?w.replace(/(?:ed|s)$/,''):w));
+}
+function nearDuplicateConfirm(a,b){
+ if(a.norm===b.norm)return true;
+ if(a.norm.length>=20&&b.norm.length>=20&&(a.norm.includes(b.norm)||b.norm.includes(a.norm)))return true;
+ const sa=a.tokens,sb=b.tokens;if(sa.size<2||sb.size<2)return false;
+ let inter=0;for(const t of sa)if(sb.has(t))inter++;
+ const union=sa.size+sb.size-inter,minSize=Math.min(sa.size,sb.size);
+ return (union>0&&inter/union>=0.40)||(minSize>=2&&inter/minSize>=0.65);
+}
+export function dedupeConfirmItems(items,{max=0}={}){
+ const kept=[],byTitle=new Map();
+ for(const it of items){
+  if(!nonEmpty([it?.text]).length)continue;
+  const key=it.title||'';
+  const entry={it,norm:norm(it.text),tokens:confirmTokens(it.text)};
+  const list=byTitle.get(key)||[];
+  const dupIdx=list.findIndex(prev=>nearDuplicateConfirm(prev,entry));
+  if(dupIdx>=0){
+   if(entry.norm.length>list[dupIdx].norm.length){
+    const ki=kept.indexOf(list[dupIdx].it);
+    if(ki>=0)kept[ki]=it;
+    list[dupIdx]=entry;
+   }
+   continue;
+  }
+  list.push(entry);byTitle.set(key,list);kept.push(it);
+ }
+ return max>0?kept.slice(0,max):kept;
+}
+function confirmNote(L,items,{max=0}={}){
+ items=dedupeConfirmItems(items,{max});if(!items.length)return;
  L.need(60);
  L.panel(pad=>{L.caps(M+pad,L.y-8,'What we still need to confirm',{color:C.forest});L.y-=20;
   for(const it of items){if(it.title){L.need(26);L.para(it.title,{x:M+pad+12,width:CW-pad*2-12,size:8.6,leading:12,font:'F2',color:C.forest});}
    L.need(14);L.text(M+pad,L.y-9.4,'•',{font:'F2',size:9.4,color:C.green,actual:false});L.para(it.text,{x:M+pad+12,width:CW-pad*2-12,size:9.4,leading:13.2});L.y-=4;}
  },{fill:C.oat,bar:C.lime});
 }
-function recordTitle(record,section,names){
+function recordTitle(record,section,names,start=null){
  const fields=[...record.fields];const take=k=>{const i=fields.findIndex(f=>f.key===k);return i<0?null:fields.splice(i,1)[0].value;};
  const workflow=take('workflow id');let title=null;
- if(section.heading==='30/60/90 roadmap'&&fields.some(f=>f.key==='window')){const i=section.records.indexOf(record);title=windowLabels(section.records)[i];take('window');}
+ if(section.heading==='30/60/90 roadmap'&&fields.some(f=>f.key==='window')){const i=section.records.indexOf(record);title=windowLabels(section.records,start)[i];take('window');}
  if(!title)for(const k of TITLE_FIELDS){const v=fields.find(f=>f.key===k)?.value;if(v&&v.length<=90){title=take(k);break;}}
  if(!title&&workflow&&names[workflow])title=names[workflow];
  return {workflow,title,fields};
 }
 function record(L,rec,section,names){
- const {workflow,title,fields}=recordTitle(rec,section,names);
+ const {workflow,title,fields}=recordTitle(rec,section,names,L.start);
  const label=title||(section.records.length>1?section.heading+' '+rec.n:null);
  L.need(80);
  if(workflow){L.caps(M,L.y-8,'Workflow '+workflow.replace(/^W/,''));L.y-=14;}
@@ -173,28 +361,35 @@ function record(L,rec,section,names){
  fromIntake(L,rec.evidence);L.y-=16;
  return {title:label,unknowns:nonEmpty(rec.unknowns)};
 }
-function windowLabels(records){let prev=0;return records.map(r=>{const v=(r.fields.find(f=>f.key==='window')?.value||'').trim();if(/^\d{1,3}$/.test(v)&&Number(v)>prev){const out='Days '+(prev+1)+'–'+v;prev=Number(v);return out;}return v||'Stage';});}
+// With the Blueprint date known, a window reads as real dates ("7 Dec – 5 Jan"), never "Day 1" (buyer bar, 6 Dec 2026).
+function windowLabels(records,start=null){let prev=0;return records.map(r=>{const v=(r.fields.find(f=>f.key==='window')?.value||'').trim();if(/^\d{1,3}$/.test(v)&&Number(v)>prev){const out=start!=null?dayRange(start,prev+1,Number(v)):'Days '+(prev+1)+'–'+v;prev=Number(v);return out;}return v||'Stage';});}
 // The 30/60/90 graphic: three columns on one line, drawn in the PDF.
 function timeline(L,records,{compact=false,title='',onlyIfFits=false,reserve=0}={}){
- const cols=records.slice(0,3),labels=windowLabels(cols),gap=12,cw=(CW-gap*(cols.length-1))/cols.length,size=compact?8.8:9,lead=compact?12:12.6;
+ const seen=new Set(),cols=[];
+ for(const r of records){const w=(r.fields.find(f=>f.key==='window')?.value||'').trim();if(w&&seen.has(w))continue;if(w)seen.add(w);cols.push(r);if(cols.length>=3)break;}
+ const labels=windowLabels(cols,L.start),gap=12,cw=(CW-gap*(cols.length-1))/cols.length,size=compact?8.8:9,lead=compact?12:12.6;
  // Whole sentences only (no cut-off text): as many as fit in max lines, at least the first one; the full text follows in the records.
  const whole=(s,max)=>{const out=[];for(const t of sentences(s)){const next=L.lines([...out,t].join(' '),cw-20,size);if(out.length&&next.length>max)break;out.push(t);}return L.lines(out.join(' '),cw-20,size);};
- const body=cols.map(r=>{const get=k=>r.fields.find(f=>f.key===k)?.value||'';return {owner:get('owner'),action:compact?[]:whole(get("action"),9),gate:compact?[]:whole(get("exit gate"),5)};});
- const h=compact?38:24+14+Math.max(...body.map(b=>(b.owner?14:0)+b.action.length*lead+(b.gate.length?18+b.gate.length*lead:0)))+12;
+ const body=cols.map(r=>{const get=k=>r.fields.find(f=>f.key===k)?.value||'';
+  const w=get('window').trim(),winRecs=w?records.filter(x=>(x.fields.find(f=>f.key==='window')?.value||'').trim()===w):[r];
+  const owners=[],seenO=new Set();for(const x of winRecs){const o=(x.fields.find(f=>f.key==='owner')?.value||'').trim();if(o&&!seenO.has(o.toLowerCase())){seenO.add(o.toLowerCase());owners.push(o);}}
+  const ownerLabel=owners.length===0?'':owners.length===1?'Owner: '+owners[0]:owners.length<=3?'Owners: '+owners.join(', '):'Owners: '+owners.slice(0,3).join(', ')+' and others';
+  return {ownerLines:ownerLabel?L.lines(ownerLabel,cw-20,8.4):[],action:compact?[]:whole(get("action"),9),gate:compact?[]:whole(get("exit gate"),5)};});
+ const h=compact?24+Math.max(14,...body.map(b=>b.ownerLines.length*11.2+4)):24+14+Math.max(...body.map(b=>(b.ownerLines.length?b.ownerLines.length*11.2+4:0)+b.action.length*lead+(b.gate.length?18+b.gate.length*lead:0)))+12;
  const titleH=title?(compact?18:22):0,room=h+titleH+(compact?14:20);if(onlyIfFits&&L.y-room<BOTTOM+reserve)return false;
  L.need(room);if(title&&!compact)L.y-=4;if(title){L.caps(M,L.y-8,title,{color:C.forest});L.y-=titleH;}const top=L.y;
  L.rule(M+6,top-6,R-6,C.green,1.2);
  cols.forEach((_,i)=>{const x=M+i*(cw+gap);L.circle(x+10,top-6,4.5,i===0?C.forest:C.green);if(!compact)L.rect(x,top-h,cw,h-16,C.oat);
   let y=compact?top-24:top-34;L.caps(x+10,y,labels[i],{size:8,color:C.forest,spacing:1});y-=14;
-  const b=body[i];if(b.owner){L.text(x+10,y,'Owner: '+b.owner,{font:'F4',size:8.4,color:C.muted});y-=14;}
+  const b=body[i];if(b.ownerLines.length){for(const ol of b.ownerLines){L.text(x+10,y,ol,{font:'F4',size:8.4,color:C.muted});y-=11.2;}y-=3;}
   for(const s of b.action){L.text(x+10,y,s,{size});y-=lead;}
   if(b.gate.length){y-=6;L.caps(x+10,y,'Done when',{size:6.8,color:C.green,spacing:0.8});y-=12;for(const s of b.gate){L.text(x+10,y,s,{size});y-=lead;}}
  });
  L.y=top-h-14;
 }
-function figures(L,model){
+function figures(L,model,solo=false){
  const base=model?.status==='ready'&&model.scenarios?.find(s=>s.name==='base');if(!base)return null;
- const out=[{value:Math.round(base.annual_freed_hours_hundredths/100).toLocaleString('en-US'),unit:'hours a year',label:'Staff time freed',note:'Hours your team gets back for other work'},{value:money(base.year_one_total_cost_cents),unit:'in year one',label:'Cost',note:'Setup plus 12 months of running costs'}];
+ const out=[{value:Math.round(base.annual_freed_hours_hundredths/100).toLocaleString('en-US'),unit:'hours a year',label:solo?'Your time freed':'Staff time freed',note:solo?'Hours you get back for other work':'Hours your team gets back for other work'},{value:money(base.year_one_total_cost_cents),unit:'in year one',label:'Cost',note:'Setup plus 12 months of running costs'}];
  const pb=base.cash_payback_months_hundredths;
  out.push(Number.isFinite(pb)&&pb>0?{value:n1(pb/100),unit:'months',label:'Cash payback',note:'At steady state, from avoidable cash spending'}:{value:money(base.annual_capacity_value_cents),unit:'a year',label:'Value of time freed',note:'At your hourly value; not cash'});
  const gap=10,w=(CW-gap*2)/3,h=100;L.need(h+44);const top=L.y;
@@ -213,7 +408,8 @@ function cashChart(L,model){
  const rowsH=sc.length*44,h=70+rowsH+26;L.need(h);const top=L.y;
  L.panel(pad=>{
   L.text(M+pad,L.y-11,'Year one, in cash',{font:'F2',size:11,color:C.forest,actual:false});
-  L.text(R-pad-L.width('Staff hours freed a year',7.8),L.y-10,'Staff hours freed a year',{font:'F2',size:7.8,color:C.muted,actual:false});L.y-=22;
+  const hrsHead=L.solo?'Your hours freed a year':'Hours freed a year';
+  L.text(R-pad-L.width(hrsHead,7.8),L.y-10,hrsHead,{font:'F2',size:7.8,color:C.muted,actual:false});L.y-=22;
   const lx=M+pad;L.rect(lx,L.y-8,9,7,C.forest);L.text(lx+13,L.y-7.5,'Cost: setup plus 12 months running',{size:7.8,color:C.muted,actual:false});
   const lx2=lx+170;L.rect(lx2,L.y-8,9,7,C.green);L.text(lx2+13,L.y-7.5,'Avoidable cash spending in year one',{size:7.8,color:C.muted,actual:false});L.y-=22;
   const max=Math.max(...sc.flatMap(s=>[s.year_one_total_cost_cents,s.annual_avoidable_cash_cents]),1),x0=M+pad+110,barW=CW-pad*2-110-150;
@@ -223,7 +419,7 @@ function cashChart(L,model){
    bar(s.year_one_total_cost_cents,y-14,C.forest);bar(s.annual_avoidable_cash_cents,y-27,C.green);
    const hrs=Math.round(s.annual_freed_hours_hundredths/100).toLocaleString('en-US');L.text(R-pad-L.width(hrs,13),y-22,hrs,{size:13,color:C.forest,actual:false});
    L.y-=44;}
-  L.para('Estimates from the figures in your intake. Staff time is valued separately and is not cash.',{x:M+pad,width:CW-pad*2,size:7.8,leading:10.5,font:'F4',color:C.muted,actual:false});
+  L.para(L.solo?'Estimates from the figures in your intake. Your time is valued separately and is not cash.':'Estimates from the figures in your intake. Freed time is valued separately and is not cash.',{x:M+pad,width:CW-pad*2,size:7.8,leading:10.5,font:'F4',color:C.muted,actual:false});
  },{fill:C.oat,pad:14});
 }
 // The scenario lines as one table: rows are the measures, columns the scenarios. Falls back to text if they differ.
@@ -267,7 +463,7 @@ function textFlow(L,text,{headings=new Set(),contents=null}={}){
  for(const raw of text.split('\n')){
   if(!raw.trim()){L.y-=6;continue;}if(PDF_HIDDEN.test(raw))continue;
   // Display only: the handoff's ' | ' field separators and '.;' joins read as typos in print.
-  const l=readableCitation(raw).replace(/ \| /g,' · ').replace(/\.;/g,';');
+  const l=cleanBuyerText(readableCitation(raw).replace(/ \| /g,' · ').replace(/\.;/g,';'));
   if(headings.has(l)||l.startsWith('Research evidence (')){sectionOpen(L,humanHeading(l),{contents});continue;}
   const rec=/^(\d+)\. (.+) record$/.exec(l);if(rec){L.need(50);L.para(rec[2]+' '+rec[1],{size:12,leading:16,font:'F2',color:C.forest});L.rule(M,L.y+2,R,C.forest,0.8);L.y-=6;continue;}
   if(/^[A-Z0-9][A-Z0-9 /()%—–:,.'-]{3,90}$/.test(l)&&/[A-Z]{3}/.test(l)&&!/[a-z]/.test(l)){L.need(40);L.y-=6;L.para(l.charAt(0)+l.slice(1).toLowerCase(),{size:11,leading:15,font:'F2',color:C.forest});L.y-=2;continue;}
@@ -323,52 +519,298 @@ function serialize(pages,title){
  return join(parts);
 }
 
+// ---- Elevation blocks (buyer read 6 Dec 2026: page 1 answers the question, finished work early, nothing printed twice) ----
+// Dates: week 1 is the week of the first Monday on or after the Blueprint date (America/Chicago calendar day). Calendar
+// arithmetic in UTC days, so a clock change never shifts a label.
+const DAY=86400000,WEEKDAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+export function weekOne(published){
+ if(typeof published!=='string'||!Number.isFinite(Date.parse(published)))return null;
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date(published)),g=t=>Number(parts.find(p=>p.type===t).value);
+ const d=Date.UTC(g('year'),g('month')-1,g('day'));return d+((8-new Date(d).getUTCDay())%7)*DAY;
+}
+const dayMonth=(t,year)=>{const x=new Date(t);return x.getUTCDate()+' '+MONTHS[x.getUTCMonth()]+(year!=null&&x.getUTCFullYear()!==year?' '+x.getUTCFullYear():'');};
+export const weekLabel=(start,k)=>{const t=start+(k-1)*7*DAY;return 'Week of '+WEEKDAYS[new Date(t).getUTCDay()]+' '+dayMonth(t,new Date(start).getUTCFullYear());};
+const dayRange=(start,from,to)=>dayMonth(start+(from-1)*DAY,null)+' – '+dayMonth(start+(to-1)*DAY,new Date(start).getUTCFullYear());
+// Parsed records back to the stored shape (field "workflow id" -> workflow_id) for the money model.
+const storedSections=sections=>Object.fromEntries(sections.filter(s=>!s.appendix).map(s=>[s.heading,s.records.map(r=>Object.fromEntries(r.fields.map(f=>[f.key.replaceAll(' ','_'),f.value])))]));
+const get=(r,k)=>r.fields.find(f=>f.key===k)?.value||'';
+// Multi-line text (a drafted email, a checklist) arrives on one stored line with " ¶ " or "\n" markers, or real newlines.
+const paragraphs=v=>String(v).split(/\s*¶\s*|\\n|\n/).map(t=>t.trim()).filter(Boolean);
+const wfLabel=(id,names)=>id?'Workflow '+id.replace(/^W/,'')+(names[id]?' · '+names[id]:''):'';
+const usd=v=>'$'+Math.round(v).toLocaleString('en-US');
+const hoursText=h=>h>=10?String(Math.round(h)):n1(Math.round(h*10)/10);
+function copyPanel(L,label,value,{fill=C.oat}={}){
+ L.need(60);if(label){L.caps(M,L.y-8.5,label,{size:7.4,color:C.muted,spacing:0.7});L.y-=16;}
+ L.panel(pad=>{for(const p of paragraphs(value)){const items=listItems(p);if(items)items.forEach((it,i)=>L.para((i+1)+'. '+it,{x:M+pad,width:CW-pad*2,size:9.6,leading:13.8}));else L.para(p,{x:M+pad,width:CW-pad*2,size:9.6,leading:13.8});L.y-=5;}},{fill,pad:12,bar:C.green});
+}
+// Page 1: the one-page answer, every figure from pageOneFigures (the base case Financial scenarios prints).
+function pageOne(L,{fig,answers,top,monday,title,contents,solo}){
+ L.newPage();sectionOpen(L,title,{eyebrow:'Your answer on one page',dek:'Where to start, what it is worth to you, and what to do on Monday.',contents,entry:'Your answer on one page'});
+ if(top.length){L.caps(M,L.y-8,top.length===1?'Start with this workflow':'Start with these '+top.length+', in this order',{color:C.forest});L.y-=20;
+  top.forEach((name,i)=>{L.need(28);const t=L.y;L.circle(M+10,t-10,10,C.forest);const k=String(i+1);L.text(M+10-L.width(k,10)/2,t-13.6,k,{font:'F2',size:10,color:C.oat,actual:false});L.para(name,{x:M+30,width:CW-30,size:12.5,leading:16.5,color:C.forest});L.y=Math.min(L.y,t-24)-6;});L.y-=8;}
+ if(fig){
+  const rate=Number(answers?.finance_hourly_value_usd),covers=fig.payback_covers_usd,fee=1500,extra=Math.round(covers-fee);
+  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits vendor quote; see Cost assumptions.'}:fig.quote_needed&&fig.new_cost_month_usd>0?{value:usd(fig.new_cost_month_usd)+' a month + quote needed',unit:'',note:'Priced subscriptions plus items awaiting vendor quote; see Cost assumptions.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
+  const cashNote=fig.avoidable_cash_month_usd>0?' and '+usd(fig.avoidable_cash_month_usd)+'/mo avoidable cash':'';
+  const pay=fig.quote_needed?{value:'Pending quote',unit:'',note:'Payback will be confirmed once vendor quotes are in.'}:fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'To cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+', from freed hours'+cashNote+'.'};
+  const tiles=[{label:'Hours back each month',value:hoursText(fig.hours_month),unit:'hours',note:solo?'Your own hours, from the hours you entered.':'From the eligible hours you entered.'},
+   {label:'What those hours are worth',value:usd(fig.value_month_usd),unit:'a month',note:(Number.isFinite(rate)&&rate>0?'At your '+usd(rate)+' an hour. ':'At your hourly value. ')+'Time, not cash.'},
+   {label:'New cost each month',...cost},{label:'Payback',...pay}];
+  const gap=10,w=(CW-gap)/2,h=84;
+  for(let r=0;r<2;r++){L.need(h+gap);const t=L.y;tiles.slice(r*2,r*2+2).forEach((f,i)=>{const x=M+i*(w+gap);let size=f.unit?24:17;if(!f.unit&&L.width(f.value,size)>w-24)size=Math.max(11.5,Math.floor(size*(w-24)/L.width(f.value,size)*10)/10);L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+12,t-19,f.label,{color:C.forest});
+   L.text(x+12,t-46,f.value,{size,color:C.forest});if(f.unit)L.text(x+15+L.width(f.value,size),t-46,f.unit,{font:'F3',size:11,color:C.muted});L.y=t-56;L.para(f.note,{x:x+12,width:w-24,size:8.2,leading:10.6,color:C.muted});});L.y=t-h-gap;}
+ }else{L.para('Your intake does not hold every figure the money model needs, so this page gives no hours or dollars. Financial scenarios names what is missing.',{size:10.4,leading:15,color:C.muted});L.y-=10;}
+ if(monday){L.need(70);L.panel(pad=>{L.caps(M+pad,L.y-8,'First thing Monday',{color:C.forest});L.y-=20;L.para(monday,{x:M+pad,width:CW-pad*2,size:11.5,leading:16,color:C.forest});},{fill:C.paleLime,pad:14,bar:C.green});}
+ if(fig){L.need(30);const p=L.page,y=L.y;L.y-=26;L.later.push(()=>{const fin=contents.find(e=>e.title==='Financial scenarios');const save=L.page;L.page=p;
+  L.lines(`Base case, from the figures you entered: estimates, not guaranteed savings.${fin?` The same figures in full: Financial scenarios, page ${fin.page}.`:''}`,CW,8.2).forEach((s,i)=>L.text(M,y-8.2-i*11.2,s,{font:'F4',size:8.2,color:C.muted,actual:false}));L.page=save;});}
+}
+const KIND_TITLE={email:'The email, ready to send','email sequence':'The email sequence, ready to send',template:'The template, filled in',checklist:'The checklist, ready to use',note:'The note, ready to send'};
+function finishedWork(L,s,names,eyebrow,contents,solo){
+ sectionOpen(L,s.heading,{eyebrow,dek:'The first piece of work for each of your top workflows, written and ready to copy.',contents});
+ const notes=[];
+ s.records.forEach((r,i)=>{if(i)L.need(260);const id=get(r,'workflow id');if(id){L.caps(M,L.y-8,wfLabel(id,names));L.y-=16;}
+  L.para(KIND_TITLE[get(r,'deliverable kind').toLowerCase()]||'Ready to use',{size:13,leading:17,font:'F2',color:C.forest});L.y-=4;L.rule(M,L.y+2,R,C.forest,0.8);L.y-=8;
+  if(get(r,'deliverable'))copyPanel(L,'Copy this',get(r,'deliverable'));
+  if(get(r,'prompt'))copyPanel(L,'The prompt to paste into your AI',get(r,'prompt'),{fill:C.paleLime});
+  if(get(r,'example input'))row(L,'Example input',get(r,'example input'));
+  if(get(r,'expected output'))row(L,'What it returns',get(r,'expected output'));
+  for(const f of r.fields)if(!['workflow id','deliverable kind','deliverable','prompt','example input','expected output'].includes(f.key))row(L,fieldLabel(f.key),f.value);
+  fromIntake(L,r.evidence);L.y-=14;for(const t of nonEmpty(r.unknowns))notes.push({title:wfLabel(id,names)||null,text:t});});
+ confirmNote(L,notes);void solo;
+}
+const SITUATION={tonight:'Tonight',portfolio:'Across your ventures',sequencing:'In what order, and why',monday_90_minutes:'Monday, the first 90 minutes',team_note:'A note to your team, ready to send',approval_request:'The approval request, ready to send',eval:'How to test it',cost_per_run:'Cost per run, worked out',flow:'How it flows',decision:'A decision only you can make',assumptions:'What we assumed'};
+const READY_TO_SEND=new Set(['team_note','approval_request']);
+function flowDiagram(L,body){
+ const parts=body.split(/\s*(?:→|->)\s*/).map(t=>t.trim()).filter(Boolean);if(parts.length<3||parts.length>6||parts.some(p=>p.length>220))return false;
+ const compact=parts.length>=5||parts.some(p=>p.length>90),size=compact?8.2:8.8,lead=compact?11:12;
+ const gap=14,bw=(CW-gap*(parts.length-1))/parts.length,segs=parts.map(p=>L.lines(p,bw-12,size)),h=Math.max(...segs.map(s=>s.length))*lead+18;L.need(h+10);const t=L.y;
+ parts.forEach((_,i)=>{const x=M+i*(bw+gap);L.rect(x,t-h,bw,h,i===parts.length-1?C.paleLime:C.oat);L.rect(x,t-3,bw,3,C.forest);segs[i].forEach((s,j)=>L.text(x+6,t-17-j*lead,s,{size}));
+  if(i<parts.length-1){const ax=x+bw+2,ay=t-h/2;L.rule(ax,ay,ax+gap-6,C.green,1.2);L.text(ax+gap-8,ay-3.4,'›',{font:'F2',size:10,color:C.green,actual:false});}});
+ L.y=t-h-12;return true;
+}
+function situation(L,s,eyebrow,contents){
+ sectionOpen(L,s.heading,{eyebrow,dek:'What this plan means for how you work, written for your situation.',contents});
+ for(const r of s.records){const kind=get(r,'kind'),title=get(r,'title'),body=get(r,'body');L.need(90);
+  const eyebrowLabel=kind==='tonight'&&/\bchecklist\b/i.test(title)?'Checklist':(SITUATION[kind]||fieldLabel(kind.replaceAll('_',' ')));
+  L.caps(M,L.y-8,eyebrowLabel);L.y-=16;
+  if(title){L.para(title,{size:12.5,leading:16.5,font:'F2',color:C.forest});L.y-=6;}
+  if(kind==='flow'&&flowDiagram(L,body)){}else if(READY_TO_SEND.has(kind))copyPanel(L,'',body);
+  else for(const p of paragraphs(body)){const items=listItems(p);if(items)items.forEach((it,i)=>L.para((i+1)+'. '+it,{x:M+10,width:CW-10,size:9.8,leading:14}));else L.para(p,{size:9.8,leading:14});L.y-=5;}
+  for(const f of r.fields)if(!['kind','title','body'].includes(f.key))row(L,fieldLabel(f.key),f.value);
+  fromIntake(L,r.evidence);L.y-=12;}
+}
+function skipList(L,s,eyebrow,contents){
+ sectionOpen(L,s.heading,{eyebrow,dek:'What we would not automate yet, why, and when to look again.',contents});
+ for(const r of s.records){L.need(70);L.para(get(r,'item'),{size:12,leading:16,font:'F2',color:C.forest});L.y-=4;if(get(r,'why'))L.para(get(r,'why'),{size:9.8,leading:14});L.y-=4;
+  if(get(r,'revisit when'))row(L,'Look again when',get(r,'revisit when'));for(const f of r.fields)if(!['item','why','revisit when'].includes(f.key))row(L,fieldLabel(f.key),f.value);L.y-=8;}
+}
+function fiveWeeks(L,s,eyebrow,contents,start){
+ sectionOpen(L,s.heading,{eyebrow,dek:'Week by week, sized to the hours you said you have.',contents});
+ const lw=130;
+ s.records.forEach((r,i)=>{const k=Number(get(r,'week'))||i+1,label=start!=null?weekLabel(start,k):'Week '+k,acts=paragraphs(get(r,'actions'));
+  const segs=acts.flatMap(a=>L.lines(a,CW-lw,9.8));L.need(Math.min(segs.length,4)*14+40);const t=L.y;
+  L.text(M,t-11,label,{font:'F2',size:10.5,color:C.forest,actual:false});L.text(M,t-25,'Week '+k,{size:8.2,color:C.muted,actual:false});
+  L.y=t;for(const a of acts){L.para(a,{x:M+lw,width:CW-lw,size:9.8,leading:14});L.y-=2;}
+  const hVal=get(r,'hours');const meta=[hVal?hVal+(/^\d+(\.\d+)?$/.test(hVal)?(Number(hVal)===1?' hour':' hours'):''):'',get(r,'owner')?'Owner: '+get(r,'owner'):''].filter(Boolean).join('  ·  ');
+  if(meta){L.para(meta,{x:M+lw,width:CW-lw,size:8.4,leading:12,font:'F4',color:C.muted});}
+  L.y=Math.min(L.y,t-32)-6;L.rule(M,L.y+2,R,C.line,0.4);L.y-=8;});
+}
+// One block per workflow in place of seven overlapping sections (buyer read 6 Dec 2026). Every field of every record is
+// printed, once: a value already printed for that workflow is not printed again. Exports keep every record as stored.
+export const MERGED=Object.freeze(['Workflow inventory','Architecture','Automation inventory','AI workforce blueprint','Build specifications','Implementation options','Technology alternatives','Acceptance and rollback']);
+export const MERGED_TITLE='How each workflow runs';
+// Prioritized opportunities prints as one ranked table (rank, workflow, outcome, hours a week, effort); the rest of each
+// record (why this rank, baseline, owner, what it needs first, done when, fallback) prints in that workflow's block.
+export const RANKED='Prioritized opportunities';
+const RANKED_TABLE=['workflow id','outcome','hours week','effort'];
+const RANK=/^Rank (\d+) of (\d+)\b[:.,]?\s*/;
+const GROUPS=[
+ ['Why it ranks here',[[RANKED,['priority','baseline','dependency','owner']]]],
+ ['What it handles',[['Workflow inventory',['trigger','inputs','outputs','tools','frequency','bottleneck']]]],
+ ['How it runs',[['Architecture',['components','data flow']],['Automation inventory',['trigger','automation','human gate','fallback']],['AI workforce blueprint',['role','ai work','duties']]]],
+ ['Limits and who checks',[['Architecture',['access boundary','failure path']],['AI workforce blueprint',['permissions','prohibited actions','supervisor','escalation']]]],
+ ['Building it',[['Implementation options',['approach','scope','exclusion','tradeoff']],['Build specifications',['system','steps','dependency','owner','acceptance','failure path','rollback']]]],
+ ['How you know it works',[[RANKED,['acceptance','fallback']],['Acceptance and rollback',['test','expected','baseline this week','check at 30 days','failure action','rollback','stop rule','owner']]]],
+ ['Other tools we weighed',[['Technology alternatives',['option','alternative','tradeoff','verification']]]],
+];
+const MERGED_LABELS={[RANKED+'/priority']:'Why this rank',[RANKED+'/dependency']:'Needs first',[RANKED+'/acceptance']:'Done when',[RANKED+'/fallback']:'If it falls short','Acceptance and rollback/test':'Acceptance test','Acceptance and rollback/expected':'Expected result','Acceptance and rollback/failure action':'If the test fails','Acceptance and rollback/owner':'Test owner','Automation inventory/trigger':'What starts the automation','Automation inventory/fallback':'Fallback','AI workforce blueprint/role':'AI role','AI workforce blueprint/ai work':'What the AI does','Build specifications/failure path':'If the build fails','Build specifications/owner':'Build owner','Build specifications/dependency':'Depends on','Technology alternatives/tradeoff':'Tradeoff of the alternative','Technology alternatives/verification':'Checked','Implementation options/tradeoff':'Tradeoff'};
+const norm=v=>String(v).toLowerCase().replace(/\s+/g,' ').replace(/[.;]+$/,'').trim();
+const blockValue=(heading,r,key)=>{const v=get(r,key);return heading===RANKED&&key==='priority'?v.replace(RANK,''):v;};
+function rankedTable(L,s,names,eyebrow,contents){
+ sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading),contents});
+ const has=k=>s.records.some(r=>get(r,k));
+ const cols=[{label:'Rank',w:40},{label:'Workflow',w:0},...[['outcome','Outcome'],['hours week','Hours a week'],['effort','Effort']].filter(([k])=>has(k)).map(([k,label])=>({k,label,w:k==='hours week'?74:0}))];
+ const free=CW-cols.reduce((n,c)=>n+c.w,0),flex=cols.filter(c=>!c.w),w=widths(free,flex.map(c=>s.records.map(r=>c.k?get(r,c.k):names[get(r,'workflow id')]||'')),90);flex.forEach((c,i)=>{c.w=w[i];});
+ table(L,cols,s.records.map((r,i)=>{const m=RANK.exec(get(r,'priority'));return [[{text:m?m[1]:String(i+1),font:'F2',color:C.forest}],leadCell(r,'workflow id',names),...cols.slice(2).map(c=>[{text:get(r,c.k)}])];}));
+ L.para((s.records.length>1?'Why each one ranks where it does, and how you will know it worked, is in its block under ':'How you will know it worked is under ')+MERGED_TITLE+'.',{size:8.6,leading:12,font:'F4',color:C.muted});L.y-=8;
+}
+// Reference sections printed as one compact table each (the first column names the row).
+const TABLES=Object.freeze({'Current technology':{lead:'tool'},'Cost assumptions':{lead:'workflow id'},'Security and permissions':{lead:'workflow id'},'Learning curriculum':{lead:'skill'},'Ownership transfer':{lead:'asset'}});
+const tableFits=s=>{const t=TABLES[s.heading];return !!t&&s.records.length>1&&(t.lead==='workflow id'||s.records.every(r=>get(r,t.lead)));};
+// The 30/60/90 roadmap as one table: a row per workflow, a column per window (dated), each cell the action and its exit
+// gate. An owner or dependency the three windows share prints once, under the workflow's name. Any other shape (a
+// window that is not a day number, two records for one window) keeps the record layout: returns false.
+const RM_KEYS=['workflow id','window','action','owner','dependency','exit gate'];
+function roadmapTable(L,s,names,eyebrow,contents){
+ const ids=[],wins=[];for(const r of s.records){const id=get(r,'workflow id'),w=get(r,'window').trim();if(!ids.includes(id))ids.push(id);if(!wins.includes(w))wins.push(w);}
+ if(!wins.length||wins.length>3||!wins.every(w=>/^\d{1,3}$/.test(w)))return false;wins.sort((a,b)=>a-b);
+ const at=(id,w)=>s.records.filter(r=>get(r,'workflow id')===id&&get(r,'window').trim()===w);if(ids.some(id=>wins.some(w=>at(id,w).length>1)))return false;
+ const labels=windowLabels(wins.map(w=>({fields:[{key:'window',value:w}]})),L.start);
+ sectionOpen(L,s.heading,{eyebrow,dek:'Each workflow across the first three months: what happens in each window and the gate that closes it.',contents});
+ const leadW=104,cw=(CW-leadW)/wins.length,muted=C.muted;
+ const rows=ids.map(id=>{const rs=wins.map(w=>at(id,w)[0]),present=rs.filter(Boolean);
+  const shared=k=>present.length>1&&present.every(r=>norm(get(r,k))===norm(get(present[0],k)))&&get(present[0],k)?get(present[0],k):'';
+  const owner=shared('owner'),dep=shared('dependency'),lead=leadCell({fields:[{key:'workflow id',value:id}]},'workflow id',names);
+  if(owner)lead.push({text:'Owner: '+owner,color:muted,gap:4});if(dep)lead.push({text:'Needs: '+dep,color:muted,gap:4});
+  return [lead,...rs.map(r=>r?[{text:get(r,'action')},{text:'Done when',caps:true,gap:5},{text:get(r,'exit gate')},
+   ...(owner?[]:[{text:get(r,'owner')&&'Owner: '+get(r,'owner'),color:muted,gap:4}]),...(dep?[]:[{text:get(r,'dependency')&&'Needs: '+get(r,'dependency'),color:muted,gap:4}]),
+   ...r.fields.filter(f=>!RM_KEYS.includes(f.key)).map(f=>({text:fieldLabel(f.key)+': '+f.value,gap:4}))]:[{text:'Nothing planned in this window.',color:muted}])];});
+ table(L,[{label:'Workflow',w:leadW},...labels.map(l=>({label:l,w:cw}))],rows);
+ const quotes=[];for(const r of s.records)for(const q of r.evidence)if(!quotes.includes(q))quotes.push(q);fromIntake(L,quotes);L.y-=6;
+ confirmNote(L,s.records.flatMap((r,i)=>nonEmpty(r.unknowns).map(text=>({title:(wfLabel(get(r,'workflow id'),names)||'')+' · '+labels[wins.indexOf(get(r,'window').trim())],text}))));
+ return true;
+}
+// The prompt library, grouped by workflow. A prompt Finished work already prints in full is not printed again: one line
+// points to its page (buyer bar, 6 Dec 2026: each fact once).
+function promptLibrary(L,s,names,eyebrow,contents,finished,solo){
+ sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});
+ const fw=(finished?.records||[]).map(r=>norm(get(r,'prompt'))).filter(Boolean),quotes=[],notes=[];let last;
+ s.records.forEach(r=>{const id=get(r,'workflow id'),purpose=get(r,'purpose'),prompt=get(r,'prompt'),p=norm(prompt),dup=!!p&&fw.some(x=>x===p||x.includes(p)||p.includes(x));
+  if(id!==last){L.need(80);L.y-=2;if(id){L.caps(M,L.y-8,wfLabel(id,names),{color:C.green});L.y-=15;}last=id;}
+  L.need(70);if(purpose){L.para(purpose,{size:10.6,leading:14.2,font:'F2',color:C.forest});L.y-=3;}
+  if(dup){L.need(16);L.text(M,L.y-9,'The prompt is written out in Finished work above, ready to paste.',{font:'F4',size:9,color:C.muted,actual:false});L.y-=15;}
+  else if(prompt)L.panel(pad=>L.para(prompt,{x:M+pad,width:CW-pad*2,size:9.2,leading:12.8,color:C.forest}),{fill:C.oat,pad:10,bar:C.green});
+  for(const f of r.fields)if(!['workflow id','purpose','prompt'].includes(f.key))row(L,fieldLabel(f.key),f.value,{compact:true});
+  const q=r.evidence.filter(x=>!quotes.includes(x));quotes.push(...q);fromIntake(L,q);L.y-=10;
+  for(const t of nonEmpty(r.unknowns))notes.push({title:purpose||wfLabel(id,names)||null,text:t});});
+ confirmNote(L,notes);
+}
+function workflowsBlock(L,sections,names,eyebrow,contents){
+ const parts=MERGED.map(h=>sections.find(s=>s.heading===h)).filter(s=>s?.records.length);if(!parts.length)return;
+ const ranked=sections.find(s=>s.heading===RANKED);if(ranked?.records.length)parts.unshift(ranked);
+ const ids=[];for(const s of parts)for(const r of s.records){const id=get(r,'workflow id')||'';if(!ids.includes(id))ids.push(id);}
+ L.need(SECTION_ROOM);sectionOpen(L,MERGED_TITLE,{eyebrow,dek:'Each workflow in one place: why it ranks there, how it runs, its limits, its build and how you know it works.',contents});
+ // A value every workflow shares (one stop rule for all five) prints once here, not in each block.
+ const SKIP=['workflow id','name','unknowns'],hoist=[];
+ if(ids.length>1)for(const s of parts){const keys=[...new Set(s.records.flatMap(r=>r.fields.map(f=>f.key)))].filter(k=>!SKIP.includes(k)&&!(s===ranked&&RANKED_TABLE.includes(k)));
+  for(const k of keys){const vals=ids.map(id=>{const rs=s.records.filter(r=>(get(r,'workflow id')||'')===id);return rs.length===1?blockValue(s.heading,rs[0],k):'';});
+   if(vals[0]&&vals.every(v=>norm(v)===norm(vals[0])))hoist.push({heading:s.heading,key:k,value:vals[0]});}}
+ if(hoist.length){L.caps(M,L.y-8,'The same for every workflow',{color:C.forest});L.y-=15;const once=new Set();
+  for(const h of hoist){if(once.has(norm(h.value)))continue;once.add(norm(h.value));if(h.key==='approach'&&options(L,h.value,'Options considered',true))continue;row(L,MERGED_LABELS[h.heading+'/'+h.key]||fieldLabel(h.key),h.value,{compact:true});}L.y-=10;}
+ ids.forEach((id,n)=>{
+  if(n||hoist.length)L.need(160);const recs=parts.map(s=>({s,rs:s.records.filter(r=>(get(r,'workflow id')||'')===id)}));
+  const title=names[id]||(id?'Workflow '+id.replace(/^W/,''):'Across all workflows');if(id){L.caps(M,L.y-8,'Workflow '+id.replace(/^W/,''));L.y-=14;}
+  L.para(title,{size:13,leading:17,font:'F2',color:C.forest});L.y-=3;L.rule(M,L.y+2,R,C.forest,0.8);L.y-=6;
+  // The ranked table already shows the outcome, hours and effort: they are not printed again here.
+  const seen=new Set([norm(title),...hoist.map(h=>norm(h.value))]),done=new Set(),seenLabels=new Set(),quotes=[],notes=[],seenNotes=new Set();
+  for(const r of recs.find(x=>x.s===ranked)?.rs||[])for(const k of RANKED_TABLE){done.add(RANKED+'/'+r.n+'/'+k);if(k!=='workflow id'&&get(r,k))seen.add(norm(get(r,k)));}
+  const print=(heading,r,key)=>{let v=blockValue(heading,r,key);done.add(heading+'/'+r.n+'/'+key);if(!v)return;const k=norm(v);if(seen.has(k))return;
+   const label=MERGED_LABELS[heading+'/'+key]||fieldLabel(key);
+   if(key==='rollback'&&seenLabels.has('rollback'))return;
+   seen.add(k);if(key==='rollback')seenLabels.add('rollback');
+   if(label==='Why this rank')v=v.charAt(0).toUpperCase()+v.slice(1);
+   if(key==='approach'&&options(L,v,'Options considered',true))return;row(L,label,v,{compact:true});};
+  const fresh=(h,r,k)=>{const v=blockValue(h,r,k);return v&&!seen.has(norm(v))&&!done.has(h+'/'+r.n+'/'+k)&&!(k==='rollback'&&seenLabels.has('rollback'));};
+  for(const [group,list] of GROUPS){const has=list.some(([h,keys])=>recs.find(x=>x.s.heading===h)?.rs.some(r=>keys.some(k=>fresh(h,r,k))));if(!has)continue;
+   L.need(50);L.y-=2;L.caps(M,L.y-8,group,{color:C.green});L.y-=15;
+   for(const [h,keys] of list)for(const r of recs.find(x=>x.s.heading===h)?.rs||[])for(const k of keys)print(h,r,k);}
+  // Anything a section adds beyond the groups above is still printed (never dropped).
+  const addNote=u=>{const nk=norm(u);if(!nk||seenNotes.has(nk))return;seenNotes.add(nk);notes.push(u);};
+  for(const {s,rs} of recs)for(const r of rs){for(const f of r.fields)if(!['workflow id','name','unknowns'].includes(f.key)&&!done.has(s.heading+'/'+r.n+'/'+f.key))print(s.heading,r,f.key);
+   if(get(r,'unknowns'))addNote(get(r,'unknowns'));for(const q of r.evidence)if(!quotes.includes(q))quotes.push(q);for(const u of nonEmpty(r.unknowns))addNote(u);}
+  fromIntake(L,quotes);L.y-=4;confirmNote(L,nonEmpty(notes).map(text=>({text})),{max:6});L.y-=8;
+ });
+}
+
 // ---- The document ----
 const DEFAULT_TITLE='SPRY AI Blueprint';
-export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new Set(),preparedFor='',sampleLabel=''}={}){
- const L=new Layout(),sha=data.report_sha256,contents=[];
- const customerText=data.report+(data.llm_handoff?'\n\n'+data.llm_handoff:'')+'\n'+(data.proposal||'')+'\n'+(data.owner_notes||'');
+export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new Set(),preparedFor='',sampleLabel='',answers=null}={}){
+ const L=new Layout(),sha=data.report_sha256,contents=[],solo=soloBuyer(answers);L.solo=solo;
+ const customerText=data.report+'\n'+(data.proposal||'')+'\n'+(data.owner_notes||'');
  // A company name the standard PDF fonts cannot draw (CJK, emoji) would print as [U+...] codes on the cover, so the
  // cover says "Your organization" instead. The internal scope label ("Department transformation") is never printed: it
  // is our intake's category, not the buyer's words (her read of the sample, 5 Dec 2026).
- const named=typeof preparedFor==='string'?preparedFor.trim().slice(0,160):'',company=unsupportedPdfCodepoints(named).length?'':named;
+ const rawNamed=(typeof preparedFor==='string'&&preparedFor.trim())||pageOneBusiness(answers||{},'').business||'';
+ const named=rawNamed.slice(0,160),company=unsupportedPdfCodepoints(named).length?'':named;
  const blueprint=documentTitle===DEFAULT_TITLE?parseBlueprint(data.report,{firstStepEarly:true}):null;
+ // Page 1's figures come from the stored fields (cost fields still name "source E<n>"), so they are read before the
+ // citations are reworded. A model that cannot be read is "not priced" on page 1, never a guessed figure.
+ let fig=null;if(blueprint&&answers&&typeof answers==='object'){try{fig=pageOneFigures(answers,storedSections(blueprint.sections));}catch{fig=null;}}
+ // Evidence IDs anywhere in a section read as the appendix's source numbers (buyerSourceCitations).
+ if(blueprint){
+  const rawTexts=new Map(blueprint.sections.filter(s=>!s.appendix).map(s=>[s,sectionRawText(s)]));
+  citeDeep(blueprint.sections,data.report);
+  cleanBuyerSections(blueprint.sections);
+  enrichAppendixUsedFor(blueprint.sections,rawTexts,data.report);
+ }
  cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||'Your organization',date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,...(sampleLabel?{corner:sampleLabel}:{})});
  if(blueprint){
   const {sections,workflowNames}=blueprint,at=h=>sections.find(s=>s.heading===h);let appendixSection=null;
-  const summary=at('Executive summary'),wins=at('Three quick wins'),roadmap=at('30/60/90 roadmap');
+  const summary=at('Executive summary'),wins=at('Three quick wins'),roadmap=at('30/60/90 roadmap'),ranked=at('Prioritized opportunities');
+  L.start=weekOne(data.published_at);
+  // Page 1 (buyer bar, 6 Dec 2026): for a buyer's own Blueprint (their intake in hand), before every other section.
+  const page1=!!(answers&&typeof answers==='object'&&ranked?.records.length);
+  if(page1){
+   const top=fig?.top?.length?fig.top.map((t,i)=>t.name||workflowNames[t.id]||'Workflow '+(i+1)):ranked.records.slice(0,3).map((r,i)=>workflowNames[get(r,'workflow id')]||'Workflow '+(i+1));
+   const monday=fig?.first_monday||get(summary?.records[0]||{fields:[]},'first monday')||(wins?.records[0]?get(wins.records[0],'action'):'');
+   pageOne(L,{fig,answers,top,monday,title:fig?.business||(typeof answers.business_name==='string'&&answers.business_name.trim())||company||'Your answer on one page',contents,solo});
+   L.y=BOTTOM; // page 1 stands alone
+  }
+  // Reading order: finished work first, then their situation, the summary, the skip list and the five weeks, then the
+  // reference sections in their stored order, with the seven per-workflow sections as one block.
+  const order=[],used=new Set();
+  for(const h of ['Finished work','For your situation','Executive summary','What we would skip','First five weeks']){const s=at(h);if(s){order.push(s);used.add(s);}}
+  let merged=false;for(const s of sections){if(used.has(s))continue;if(MERGED.includes(s.heading)){if(!merged&&MERGED.some(h=>at(h)?.records.length)){merged=true;order.push(MERGED_TITLE);}continue;}order.push(s);}
   let n=0;const num=()=>String(++n).padStart(2,'0');
-  for(const s of sections){
+  const block=MERGED.some(h=>at(h)?.records.length),inline={wins:false};
+  for(const s of order){
+   if(s===MERGED_TITLE){workflowsBlock(L,sections,workflowNames,num(),contents);continue;}
    if(s.appendix){appendixSection=s;continue;}
+   if(!s.records.length&&!s.financial)continue; // an absent or empty section prints nothing, never a bare heading
+   if(s===wins&&inline.wins)continue; // all three quick wins print with "Your first step this week"
    const eyebrow=num();
    if(s===summary&&s.records.length===1){
     L.newPage();sectionOpen(L,'Executive summary',{eyebrow,contents});
     const r=s.records[0],get=k=>r.fields.find(f=>f.key===k)?.value;
     if(get('outcome')){L.para(get('outcome'),{size:12.5,leading:17.5,color:C.forest});L.y-=12;}
-    const base=figures(L,data.financial_model);
+    // Page 1 already shows the figures: they are not printed twice.
+    const base=page1?null:figures(L,data.financial_model,solo);
     if(base){const p=L.page,y=L.y;L.y-=12;L.later.push(()=>{const fin=contents.find(e=>e.title==='Financial scenarios');if(!fin)return;const save=L.page;L.page=p;L.text(M,y-8.2,`All three scenarios: Financial scenarios, page ${fin.page}.`,{font:'F4',size:8.2,color:C.muted,actual:false});L.page=save;});L.y-=12;}
     if(roadmap?.records.length>=2){const rest=['strategy','constraints'].reduce((n,k)=>n+(get(k)?27+L.lines(get(k),CW,9.6).length*13.8:0),0)+r.evidence.length*14+nonEmpty(r.unknowns).reduce((n,u)=>n+44+L.lines(u,CW-40,9.4).length*13.2,0);timeline(L,roadmap.records,{compact:true,title:'When it happens',onlyIfFits:true,reserve:rest});}
     for(const [k,label] of [['strategy','How we recommend getting there'],['constraints','Boundaries']]){const v=get(k);if(!v)continue;L.need(50);L.caps(M,L.y-8,label,{color:C.forest});L.y-=17;L.para(v,{size:9.6,leading:13.8});L.y-=9;}
-    for(const f of r.fields)if(!['outcome','strategy','constraints'].includes(f.key))row(L,fieldLabel(f.key),f.value);
+    for(const f of r.fields)if(!['outcome','strategy','constraints'].includes(f.key)&&!(page1&&f.key==='first monday'))row(L,fieldLabel(f.key),f.value);
     fromIntake(L,r.evidence);L.y-=6;confirmNote(L,nonEmpty(r.unknowns).map(text=>({text})));
-    if(wins?.records.length)firstStep(L,wins,contents,workflowNames);
+    if(wins?.records.length){firstStep(L,wins,contents,workflowNames);inline.wins=true;}
     continue;
    }
-   if(!s.records.length&&!s.financial)continue;
-   L.need(320);sectionOpen(L,s.heading,{eyebrow,dek:DEKS[s.heading],contents});
+   // A section opens on the page in hand when a third of it is left (240 pt: title, dek and a first record), so a short
+   // section never leaves the page before it half empty (buyer read 6 Dec 2026: page 9 was half empty).
+   L.need(SECTION_ROOM);
+   if(s.heading==='Finished work'){finishedWork(L,s,workflowNames,eyebrow,contents,solo);continue;}
+   if(s.heading==='For your situation'){situation(L,s,eyebrow,contents);continue;}
+   if(s.heading==='What we would skip'){skipList(L,s,eyebrow,contents);continue;}
+   if(s.heading==='First five weeks'){fiveWeeks(L,s,eyebrow,contents,L.start);continue;}
+   if(s===ranked&&block){rankedTable(L,s,workflowNames,eyebrow,contents);continue;}
+   if(s===roadmap&&roadmapTable(L,s,workflowNames,eyebrow,contents))continue;
+   if(s.heading==='Personalized prompt library'){promptLibrary(L,s,workflowNames,eyebrow,contents,at('Finished work'),solo);continue;}
+   if(tableFits(s)){sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});fieldTable(L,s,workflowNames,TABLES[s.heading]);continue;}
+   sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});
    if(s.financial){financial(L,s,data.financial_model);}
    if(s===roadmap&&s.records.length>=2){timeline(L,s.records);L.y-=4;}
    const notes=[];for(const r of s.records){const out=record(L,r,s,workflowNames);for(const t of out.unknowns)notes.push({title:s.records.length>1?out.title:null,text:t});}
    confirmNote(L,notes);
   }
-  if(data.llm_handoff){partBreak(L);textFlow(L,data.llm_handoff,{headings:new Set([data.llm_handoff.split('\n')[0]]),contents});}
-  extras(L,data,contents);
+  // The AI handoff is its own download; the PDF says what it is and how to use it on one page, never reprints it.
+  if(data.llm_handoff)handoffPage(L,contents,solo);
+  if(data.owner_notes)ownerNote(L,data,contents);
   if(appendixSection)appendix(L,appendixSection,contents);
-  closing(L,contents);
+  closing(L,contents,{proposal:!!data.proposal});
+  // The optional proposal is last, after every page of value (buyer bar, 6 Dec 2026: no upsell before value is shown).
+  if(data.proposal){L.newPage();proposalPages(L,data,contents,{refs:true});}
  }else{
   L.newPage();const heads=new Set(sectionHeadings);
-  if(data.llm_handoff)heads.add(data.llm_handoff.split('\n')[0]);
-  textFlow(L,data.report+(data.llm_handoff?'\n\n'+data.llm_handoff:''),{headings:heads,contents});
+  textFlow(L,data.report,{headings:heads,contents});
+  if(data.llm_handoff)handoffPage(L,contents,solo);
   extras(L,data,contents);
  }
  // Contents go in after the cover once every page is placed: 26 entries a page; none for a document with one heading.
@@ -380,7 +822,9 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
 }
 function firstStep(L,wins,contents,names){
  const r=wins.records[0],get=k=>r.fields.find(f=>f.key===k)?.value||'';
- L.newPage();sectionOpen(L,'Your first step this week',{eyebrow:'Start here',dek:'The first of the three quick wins in this Blueprint.',contents,entry:'Your first step this week'});
+ // A summary that ran a few lines over (its confirm note) is followed on that page, never left alone on it (buyer
+ // read 6 Dec 2026: page 4 held one box).
+ partBreak(L);sectionOpen(L,'Your first step this week',{eyebrow:'Start here',dek:'The first of your three quick wins, step by step. The other two follow.',contents,entry:'Your first step this week'});
  const wf=get('workflow id');if(wf){L.caps(M,L.y-8,'Workflow '+wf.replace(/^W/,'')+(names[wf]?' · '+names[wf]:''),{color:C.green});L.y-=20;}
  L.para(get('action'),{size:18,leading:23,color:C.forest});L.y-=14;
  const steps=listItems(get('steps'))||sentences(get('steps'));
@@ -391,10 +835,13 @@ function firstStep(L,wins,contents,names){
  L.y=low-12;
  for(const f of r.fields)if(!['workflow id','action','steps','output','verification'].includes(f.key))row(L,fieldLabel(f.key),f.value);
  fromIntake(L,r.evidence);L.y-=6;confirmNote(L,nonEmpty(r.unknowns).map(text=>({text})));
- const rest=wins.records.slice(1);
- if(rest.length){L.need(80);L.caps(M,L.y-8,'Then',{color:C.forest});L.y-=20;
-  for(const x of rest){const a=x.fields.find(f=>f.key==='action')?.value;if(!a)continue;L.need(20);L.rect(M+1,L.y-9,5,5,C.green);L.para(a,{x:M+16,width:CW-16,size:10.2,leading:14.4});L.y-=4;}
-  const p=L.page,y=L.y;L.later.push(()=>{const e=contents.find(c=>c.title==='Three quick wins');if(!e)return;const save=L.page;L.page=p;L.text(M+16,y-6,`Each one in full: Three quick wins, page ${e.page}.`,{font:'F4',size:8.4,color:C.muted,actual:false});L.page=save;});L.y-=20;}
+ // Quick wins 2 and 3 follow in full here, so the three wins print once, near the front (buyer bar, 6 Dec 2026).
+ const rest=wins.records.slice(1),quotes=[...r.evidence];
+ if(rest.length){L.need(110);L.y-=4;L.caps(M,L.y-8,'Then, quick win'+(rest.length===1?' 2':'s 2 and 3'),{color:C.forest});L.y-=18;
+  rest.forEach((x,i)=>{const of=k=>x.fields.find(f=>f.key===k)?.value||'',wf=of('workflow id');L.need(90);L.caps(M,L.y-8,'Quick win '+(i+2)+(wf?'  ·  '+wfLabel(wf,names):''),{color:C.green});L.y-=14;
+   L.para(of('action'),{size:11.5,leading:15.5,font:'F2',color:C.forest});L.y-=4;
+   for(const f of x.fields)if(!['workflow id','action'].includes(f.key))row(L,fieldLabel(f.key),f.value,{compact:true});
+   fromIntake(L,x.evidence.filter(q=>!quotes.includes(q)));quotes.push(...x.evidence);L.y-=6;confirmNote(L,nonEmpty(x.unknowns).map(text=>({text})));L.y-=6;});}
 }
 // The last page: what the buyer does next, never raw notes (her read of the sample, 5 Dec 2026). Terms as the site
 // states them: questions to hello@, the Blueprint fee credited toward the $10,000 installation for eligible customers
@@ -403,9 +850,29 @@ const CONTACT=REPLY_TO;
 // A new part (the handoff, the closing page) starts on a fresh page, unless the page so far holds only a short tail of
 // the part before (a confirm note, a last paragraph): then it follows on that page, so no page carries a few lines
 // alone (her read of the sample, 5 Dec 2026: a page held only "What this does not do"; sources follow the same way).
-const TAIL=260;
+const TAIL=260,SECTION_ROOM=240;
 function partBreak(L,tail=TAIL){if(L.y<TOP-tail)L.newPage();}
-function closing(L,contents){
+// One page about the AI handoff file, in place of the handoff itself (buyer read 6 Dec 2026: it was reprinted over eight
+// pages, so setup steps appeared six times). The how-to lines match the file's own setup blocks.
+function handoffPage(L,contents,solo=false){
+ partBreak(L);L.need(520);
+ sectionOpen(L,'Your AI handoff file',{eyebrow:'Bring your own AI',dek:'One file that lets your own AI assistant work from this Blueprint.',contents});
+ L.para(`In your Blueprint workspace, choose “Download your AI handoff and setup files”. The file is ${HANDOFF_FILE}. It carries this Blueprint’s workflows, steps, boundaries and acceptance checks in a form an AI assistant can follow, and it ends with ready-made setup text for each assistant, so nothing has to be retyped from this PDF.`,{size:10,leading:14.2});L.y-=8;
+ for(const [label,text] of [['ChatGPT','Make a Project, paste the ChatGPT block from the end of the file into its instructions, and add the file to its files.'],['Claude','Make a Project, paste the CLAUDE.md block into its instructions, and add the file to its knowledge.'],['Gemini','Make a Gem, paste the Gemini block into its instructions, and add the file under Knowledge.']])row(L,label,text,{compact:true});
+ L.y-=6;L.rule(M,L.y+2,R,C.line,0.5);L.y-=14;
+ L.caps(M,L.y-8,'How your AI works with you',{color:C.forest});L.y-=18;
+ L.para('Built into the handoff file so you do not have to manage your assistant by hand:',{size:9.4,leading:13.4,color:C.muted});L.y-=6;
+ for(const [label,text] of [
+  ['Opening interview',`Your AI opens with a short setup interview once: which parts to switch on, whether real records may come in, and ${solo?'how you review every draft yourself':'who signs off each workflow'}.`],
+  ['Your rules',`One list of boundaries naming when each rule applies and ${solo?'what you check':'who checks it'}. Any correction you give is added to the list on the spot.`],
+  ['Status line','Every answer ends with one mark: what only you can do, what is waiting on your yes, or what is done.'],
+  ['Task sheets',`One 5-line sheet per workflow (status, next step, ${solo?'last result':'owner, last result'}, open question). Say “status” to see them all.`],
+  ['Where we left off','When a chat gets long, say “wrap up” or “handoff” for a 6-line note to start the next chat without repeating setup.'],
+  ['Five-step routine','Brief, Make, Check, Release, Prove — a fresh-chat check before anything is used, and “done” only once the real result is seen.']
+ ])row(L,label,text,{compact:true});
+ L.y-=4;L.para('Before you add the file, check your AI provider’s data settings: the file quotes your own intake answers.',{size:9,leading:12.8,color:C.muted});L.y-=8;
+}
+function closing(L,contents,{proposal=false}={}){
  // The closing page stands alone unless the page before holds under about six lines.
  partBreak(L,110);L.need(340);sectionOpen(L,'What happens next',{eyebrow:'Next',dek:'Where to start, who to ask, and how our team can help you put it in place.',contents});
  const steps=[
@@ -413,17 +880,29 @@ function closing(L,contents){
   ['Ask us anything in this Blueprint','Email '+CONTACT+'. Our team will answer your questions about any section, figure or source.'],
   ['Have our team install it','If you want us to build it with you, the $1,500 you paid for this Blueprint can count toward the $10,000 30-day installation for eligible customers, under the installation agreement. Write to '+CONTACT+' to start.'],
  ];
- let ref=null;
+ let ref=null,credit=null;
  steps.forEach(([title,text],i)=>{L.need(60);const top=L.y;L.circle(M+11,top-11,11,C.forest);const k=String(i+1);L.text(M+11-L.width(k,10)/2,top-14.6,k,{font:'F2',size:10,color:C.oat,actual:false});
   L.para(title,{x:M+34,width:CW-34,size:13,leading:17,font:'F2',color:C.forest});L.y-=2;L.para(text,{x:M+34,width:CW-34,size:10.6,leading:15.4});
-  if(i===0){ref={page:L.page,y:L.y};L.y-=14;}L.y=Math.min(L.y,top-26)-16;});
+  if(i===0){ref={page:L.page,y:L.y};L.y-=14;}if(i===2&&proposal){credit={page:L.page,y:L.y};L.y-=14;}L.y=Math.min(L.y,top-26)-16;});
+ L.later.push(()=>{const e=contents.find(c=>c.title===PROPOSAL_TITLE);if(!e||!credit)return;const save=L.page;L.page=credit.page;L.text(M+34,credit.y-9,`Your implementation proposal, page ${e.page}, shows the credit applied.`,{font:'F4',size:8.4,color:C.muted,actual:false});L.page=save;});
  // The page number is known only once the contents pages are placed.
  L.later.push(()=>{const e=contents.find(c=>c.title==='Your first step this week');if(!e)return;const save=L.page;L.page=ref.page;L.text(M+34,ref.y-9,`Your first step this week: page ${e.page}.`,{font:'F4',size:8.4,color:C.muted,actual:false});L.page=save;});
  L.y-=6;L.rule(M,L.y,R,C.line,0.5);L.y-=14;
  L.para('Optional: a 45-minute call with our team about this Blueprint, at no extra charge and subject to availability. Ask for it at '+CONTACT+'. Never required.',{size:8.2,leading:11.4,font:'F4',color:C.muted});
  if(L.y>BOTTOM+70){L.text(M,BOTTOM+30,'We Keep You Spry',{font:'F2',size:12,color:C.forest,actual:false});L.text(M,BOTTOM+14,'We build it. We teach you. You own it.  ·  wekeepyouspry.com',{size:8.6,color:C.muted,actual:false});}
 }
-function extras(L,data,contents){
- if(data.proposal){L.need(220);sectionOpen(L,'Approved implementation proposal',{contents});textFlow(L,data.proposal);}
- if(data.owner_notes){L.need(160);sectionOpen(L,'A note from our team',{contents});for(const l of data.owner_notes.split('\n'))l?L.para(l,{size:10.4,leading:15}):L.y-=8;}
+// Never "Approved": the buyer has approved nothing yet (buyer read 6 Dec 2026).
+const PROPOSAL_TITLE='Implementation proposal (optional)';
+function proposalPages(L,data,contents,{refs=false}={}){
+ L.need(220);sectionOpen(L,PROPOSAL_TITLE,{dek:'If you want our team to put this Blueprint in place for you.',contents});let text=buyerSourceCitations(data.proposal,data.report).replace(/^\s*implementation proposal\s*\n/i,'');
+ // "(Build specifications)" names a Blueprint section: print its page. The proposal is the last entry, so the contents
+ // pages to come are counted from the entries already placed. A section the PDF prints inside "How each workflow runs"
+ // points there.
+ if(refs){const k=contents.length>=2?Math.ceil(contents.length/26):0;
+  const alias=n=>{if(contents.some(c=>c.title===n))return n;const to=MERGED.includes(n)?MERGED_TITLE:n==='Three quick wins'?'Your first step this week':n;return contents.some(c=>c.title===to)?to:n;};
+  text=text.replace(/\(([^()]+)\)/g,(all,inner)=>{const names=[...new Set(inner.split(', ').map(alias))];const pages=names.map(n=>contents.find(c=>c.title===n&&c.title!==PROPOSAL_TITLE));if(pages.some(p=>!p))return all;return '('+names.map((n,i)=>n+', page '+(pages[i].page+k)).join('; ')+')';});}
+ textFlow(L,cleanBuyerText(text));
 }
+function ownerNote(L,data,contents){L.need(160);sectionOpen(L,'A note from our team',{contents});for(const l of cleanBuyerText(buyerSourceCitations(data.owner_notes,data.report)).split('\n'))l?L.para(l,{size:10.4,leading:15}):L.y-=8;}
+function extras(L,data,contents){if(data.proposal)proposalPages(L,data,contents);if(data.owner_notes)ownerNote(L,data,contents);}
+

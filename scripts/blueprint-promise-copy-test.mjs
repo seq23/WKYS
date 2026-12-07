@@ -66,3 +66,6 @@ console.log('blueprint promise copy: '+Object.keys(surfaces).length+' surfaces a
  assert.match(p,/A senior member of our team reviews every draft before publication\./,'privacy: team review of drafts');
  assert.match(p,/client or team sign-in pages/,'privacy: team sign-in pages');
  assert.doesNotMatch(p,/founder|Sequoia|AI QA/i,'privacy notice speaks as the team');}
+// Her ruling (6 Dec 2026, "make sure this is in there"): the 15-workflow limit is stated before payment.
+{const p=readFileSync(new URL('../ai-opportunity-assessment.html',import.meta.url),'utf8');
+ assert.ok(p.includes('<dt>How much it covers</dt><dd>Up to 15 of your workflows, each planned in full and ranked by impact.</dd>'),'Before you pay states the 15-workflow limit');}

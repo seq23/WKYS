@@ -1,22 +1,24 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {advancedDraft} from '../server/automation.mjs';
-import {answersFixture,structureFixture} from './assessment-structure-fixture.mjs';
+import {answersFixture,structureFixtureV3 as structureFixture,writerReply} from './assessment-structure-fixture.mjs';
 import {onRequest} from '../functions/api/funnel/[[path]].js';
 import {questions,modules} from '../assets/assessment-questions.js';
 const env={SPRY_AI_KEY:'mock-test-api-key',SPRY_AI_MODEL:'mock',SPRY_REVIEW_MODEL:'mock-review'};
 const pass='{"version":1,"verdict":"pass","findings":[]}';
-const good=JSON.stringify(structureFixture(answersFixture));
-const bad=structureFixture(answersFixture);bad.sections['Executive summary'][0].outcome='<script>alert(1)</script>';
+// A function answers one split-writer call (shared or workflow part) from a whole document.
+const from=doc=>messages=>writerReply(doc,messages),good=from(structureFixture(answersFixture));
+const bad=structureFixture(answersFixture);bad.sections['Executive summary'][0].outcome='<script>alert(1)</script> '+bad.sections['Executive summary'][0].outcome; // past the depth floor, so UNSAFE_TEXT is the refusal
 let calls=[];
-async function run(outputs){calls=[];globalThis.fetch=async(url,opt)=>{calls.push(JSON.parse(opt.body).messages);assert.ok(outputs.length,'unexpected extra provider call');return Response.json({choices:[{message:{content:outputs.shift()}}]});};return advancedDraft(env,{answers:answersFixture});}
+async function run(outputs){calls=[];globalThis.fetch=async(url,opt)=>{calls.push(JSON.parse(opt.body).messages);assert.ok(outputs.length,'unexpected extra provider call');const o=outputs.shift();return Response.json({choices:[{message:{content:typeof o==='function'?o(calls.at(-1)):o}}]});};return advancedDraft(env,{answers:answersFixture});}
 const original=globalThis.fetch;
 try{
- let r=await run(['not JSON',good,pass]);assert.equal(calls.length,3);assert.equal(JSON.parse(r.review).repairs,1);assert(!JSON.stringify(calls[1]).includes('not JSON'));
+ // Writer calls: shared (+ its one rewrite), one workflow part, the finishing part (elevation 6 Dec 2026), then the review.
+ let r=await run(['not JSON',good,good,good,pass]);assert.equal(calls.length,5);assert.equal(JSON.parse(r.review).repairs,1);assert(!JSON.stringify(calls[1]).includes('not JSON'));
  await assert.rejects(run(['not JSON','still invalid']));assert.equal(calls.length,2);
- await assert.rejects(run([JSON.stringify(bad)]));assert.equal(calls.length,1);
- await assert.rejects(run(['not JSON',good,'{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Material unresolved deficiency"}]}']));assert.equal(calls.length,3);
- const invalid=structureFixture(answersFixture);invalid.sections['Executive summary'][0].outcome='Improve ROI by 50%';r=await run([JSON.stringify(invalid),JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}),pass]);assert.equal(JSON.parse(r.review).repairs,1);
+ await assert.rejects(run([from(bad),from(bad),from(bad)]));assert.equal(calls.length,3);
+ await assert.rejects(run(['not JSON',good,good,good,'{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Material unresolved deficiency"}]}']));assert.equal(calls.length,5);
+ const invalid=structureFixture(answersFixture);invalid.sections['Executive summary'][0].outcome='Improve ROI by 50%';r=await run([from(invalid),from(invalid),from(invalid),JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}),pass]);assert.equal(JSON.parse(r.review).repairs,1);
  // Exercise the authenticated intake endpoint: a single transactional RPC replaces two writes.
  const id='11111111-1111-4111-8111-111111111111',uid='22222222-2222-4222-8222-222222222222';let member=true,reply={revision:1,status:'submitted'},writes=[];
  const config={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'test-service-key'};
@@ -31,7 +33,8 @@ try{
 // and publication is bound to the subsequent independent repair review receipt.
 const job={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'};
 const snapshot='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333'];
+const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333','44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555'];
 const purposes=[],usage=[];let binding;
 const mockCall=async(path,method,body)=>{if(path.startsWith('/rest/v1/spry_ai_model_roles?'))return [];assert.equal(method,'POST');if(path.endsWith('/spry_reserve_assessment_provider')){assert.equal(body.p_job,job.id);assert.equal(body.p_lease,job.lease_id);purposes.push(body.p_purpose);return ids[purposes.length-1];}if(path.endsWith('/spry_record_assessment_usage')){usage.push(body.p_id);return true;}if(path.endsWith('/spry_record_bound_publication_review')){binding=body;return body.p_id;}throw Error('Unexpected RPC '+path);};
-try{let n=0;globalThis.fetch=async()=>Response.json({choices:[{finish_reason:'stop',message:{content:['not JSON',good,pass][n++]}}],usage:{prompt_tokens:10,completion_tokens:10}});const r=await advancedDraft(env,{answers:answersFixture},[],mockCall,job,[],snapshot);assert.deepEqual(purposes,['generation','repair','repair_review']);assert.deepEqual(usage,ids);assert.equal(r.receipt,ids[2]);assert.equal(r.publication.snapshot_id,snapshot);assert.equal(binding.p_snapshot,snapshot);assert.equal(binding.p_report_sha256,r.publication.export.report_sha256);assert.deepEqual(binding.p_export,r.publication.export);console.log('P0.3 durable metered repair and exact independent review/publication binding (mocked) passed.');}finally{globalThis.fetch=original;}
+try{let n=0;globalThis.fetch=async(u,o)=>{const x=['not JSON',good,good,good,pass][n++];return Response.json({choices:[{finish_reason:'stop',message:{content:typeof x==='function'?x(JSON.parse(o.body).messages):x}}],usage:{prompt_tokens:10,completion_tokens:10}});};const r=await advancedDraft(env,{answers:answersFixture},[],mockCall,job,[],snapshot);// The shared call's invalid JSON is rewritten once (purpose repair), then the workflow part and the finishing part, then the independent review.
+assert.deepEqual(purposes,['generation','repair','generation_part','generation_part','draft_review']);assert.deepEqual(usage,ids);assert.equal(r.receipt,ids[4]);assert.equal(r.publication.snapshot_id,snapshot);assert.equal(binding.p_snapshot,snapshot);assert.equal(binding.p_report_sha256,r.publication.export.report_sha256);assert.deepEqual(binding.p_export,r.publication.export);console.log('P0.3 durable metered repair and exact independent review/publication binding (mocked) passed.');}finally{globalThis.fetch=original;}

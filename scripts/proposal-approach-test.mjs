@@ -41,8 +41,9 @@ assert.deepEqual(approaches(parseStructure(JSON.stringify(mixed),answers)),picks
 
 // R4: the owner proposal text (what run 38's proposal QA read and failed) carries the recommended approaches.
 const ownerText=ownerProposalText(implementationProposal(publication(mixed)),{customerOwner:'Synthetic buyer'});
-for(const [id,pick] of Object.entries(picks))assert.ok(ownerText.includes(`Workflow ${id} (${pick})`),'R4: owner proposal offers '+id+' as '+pick);
-assert.doesNotMatch(ownerText,/\((?:BUY|UNDETERMINED)\)/,'R4: never the first option, never undetermined');
+const word={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'};
+for(const [id,pick] of Object.entries(picks))assert.match(ownerText,new RegExp(`^Workflow ${id.slice(1)} · .+ — ${word[pick]}: `,'m'),'R4: owner proposal offers '+id+' as '+pick);
+assert.doesNotMatch(ownerText,/ — (?:Buy|Approach to confirm): /,'R4: never the first option, never undetermined');
 
 // R5: the label is structure with one exact value; anything else is no recommendation and is refused at admission.
 const four='BUY: a purchased tool is unverified for fit and cost. CONFIGURE: a filter view in the current sheet. BUILD: a small script with owner approval. HYBRID: configured view plus a manual fallback.';
@@ -62,6 +63,7 @@ console.log('Proposal approach checks passed: R1-R6 (run 38 real Blueprint).');
 // Paid TEST batch on 909de29 (5 Dec 2026): the done-for-you proposal must say SPRY builds the steps, never the customer team.
 {const o=implementationProposal(publication(admitted)).options[0];
  assert.match(o.deliverables,/^SPRY builds, configures and hands over: /,'deliverables say SPRY builds');
- assert.match(o.effort_assumptions,/[.?!] SPRY performs these build steps, except access grants and approvals, which the customer\u2019s administrator makes with SPRY guiding: /,'effort assumptions say SPRY performs the steps, admin actions stay with the admin');
+ assert.match(o.effort_assumptions,/[.?!] SPRY performs these build steps, except access grants and approvals, which the customer\u2019s account owner makes with SPRY guiding: /,'effort assumptions say SPRY performs the steps, admin actions stay with the account owner');
+ assert.ok(!/administrator/.test(o.effort_assumptions+o.deliverables),'no IT administrator assumed (owner QA on a one-person business, 6 Dec 2026)');
  // Round 4 on 00450c7: QA refused SPRY claiming to grant access and approve the AI assistant inside the customer's systems.
- assert.match(o.deliverables,/Access grants, account approvals and admin settings inside the customer\u2019s own systems stay with the customer\u2019s administrator/,'admin actions stay with the customer admin');}
+ assert.match(o.deliverables,/Access grants, account approvals and admin settings inside the customer\u2019s own systems stay with whoever owns those accounts on the customer\u2019s side \(the owner, in a one-person business\)/,'admin actions stay with the account owner');}

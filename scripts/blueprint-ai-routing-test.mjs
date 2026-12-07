@@ -5,7 +5,7 @@ import {advancedDraft} from '../server/automation.mjs';
 import {encryptProviderKey,modelRequest,readModelResponse,providerUsage,MODEL_MAX_OUTPUT,CLAUDE_WRITER_MAX_OUTPUT,REVIEW_MAX_OUTPUT,MODEL_TIMEOUT_MS,CLAUDE_WRITER_TIMEOUT_MS,modelTimeout,anthropicMessageFromStream} from '../server/ai-providers.mjs';
 import {remote} from '../server/funnel.mjs';
 import {classifyModelFailure} from '../server/assessment-jobs.mjs';
-import {answersFixture,structureFixture} from './assessment-structure-fixture.mjs';
+import {answersFixture,structureFixtureV3 as structureFixture,writerReply} from './assessment-structure-fixture.mjs';
 import {structurePrompt} from '../server/assessment-structure.mjs';
 import {catalog} from '../server/commercial.mjs';
 
@@ -18,6 +18,9 @@ const job={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease_id:'bbbbbbbb-bbbb-4bb
 const good=JSON.stringify(structureFixture(answersFixture));
 const pass='{"version":1,"verdict":"pass","findings":[]}';
 const fix=JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}});
+// The split writer's two calls for one workflow (shared, then the workflow part), each answered from the whole document.
+const writes=doc=>{const reply=body=>claude(writerReply(doc,[{role:'system',content:typeof body.system==='string'?body.system:body.system.map(b=>b.text).join('')}]))();return [['anthropic',reply],['anthropic',reply],['anthropic',reply]];}; // shared, part, finishing (elevation 6 Dec 2026)
+const goodDoc=structureFixture(answersFixture);
 const flag='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"States a monthly invoice volume the intake never gave"}]}';
 // Claude is called with stream:true, so the fixture answers the way the real API does: a server-sent event stream.
 const sse=events=>()=>new Response(events.map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}});
@@ -44,66 +47,75 @@ function harness(script){
  };
  globalThis.fetch=async(url,opt)=>{const u=new URL(url);const vendor=u.origin==='https://api.anthropic.com'?'anthropic':u.origin==='https://generativelanguage.googleapis.com'?'gemini':u.origin;
   sent.push({vendor,body:JSON.parse(opt.body),headers:new Headers(opt.headers)});const next=script.shift();assert.ok(next,'unexpected extra provider call to '+vendor);assert.equal(next[0],vendor,'wrong vendor for this step');
-  return typeof next[1]==='function'?next[1]():Response.json(next[1],{status:next[2]||200});};
+  return typeof next[1]==='function'?next[1](JSON.parse(opt.body)):Response.json(next[1],{status:next[2]||200});};
  return {call,reservations,receipts,sent,run:(evidence=[])=>advancedDraft(env,{answers:answersFixture},evidence,call,job,[],null)};
 }
 const original=globalThis.fetch;
 try{
  // R1 Claude writes, Gemini checks it and passes: two calls, each to its own vendor with its own key.
- {const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);const r=await h.run();
-  assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','gemini:draft_review']);
-  assert.equal(h.sent[0].headers.get('x-api-key'),CLAUDE_KEY);assert.equal(h.sent[1].headers.get('x-goog-api-key'),GEMINI_KEY);
+ {const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);const r=await h.run();
+  assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review']);
+  assert.equal(h.sent[0].headers.get('x-api-key'),CLAUDE_KEY);assert.equal(h.sent[3].headers.get('x-goog-api-key'),GEMINI_KEY);
   assert.equal(h.sent[0].body.model,'claude-opus-5-5');assert.equal(JSON.parse(r.review).repairs,0);
   // Paid TEST p1 (5 Dec 2026), twice: Gemini failed 'Unknown' vendor costs as contradicting the customer budget in Financial
   // scenarios. The checker is told Unknown there is not a finding; the writer says where the budget figures live.
-  assert.match(JSON.stringify(h.sent[1].body),/Unknown there means no vendor price was verified; it does not contradict the customer-entered setup or monthly figures in Financial scenarios/);
-  assert.match(JSON.stringify(h.sent[0].body),/says those figures are the customer budget modeled in Financial scenarios, not a vendor price, without repeating any number/);
+  // Changed 6 Dec 2026 (money fix): cost fields take one shape and the entered figures are a budget ceiling, never a cost.
+  assert.match(JSON.stringify(h.sent[3].body),/the setup and monthly figures the customer entered are their budget ceiling, checked there, never a cost, so a None or Quote needed cost beside a customer budget is not a finding by itself/);
+  assert.match(JSON.stringify(h.sent[0].body),/The setup and monthly figures the customer entered are their budget ceiling, checked in Financial scenarios, never a cost field/);
   // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
-  assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[1].p_input,h.receipts[1].p_output],[1200,980]);}
+  assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[3].p_input,h.receipts[3].p_output],[1200,980]);}
 
  // R1b a draft our admission refuses for one named section: the one repair call is told the exact rule (our own message)
  // and rewrites ONLY that section; every section that passed is kept as written (the marker survives).
  {const bad=structureFixture(answersFixture);delete bad.sections['Workflow inventory'][0].unknowns_or_assumptions;bad.sections['Executive summary'][0].outcome='MODEL-TEXT-MARKER '+bad.sections['Executive summary'][0].outcome;
   const only=JSON.stringify({version:1,sections:{'Workflow inventory':structureFixture(answersFixture).sections['Workflow inventory']}});
-  const h=harness([['anthropic',claude(JSON.stringify(bad))],['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
-  const repair=JSON.stringify(h.sent[1].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.match(repair,/REPAIR MODE/);
+  const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
+  const repair=JSON.stringify(h.sent[3].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.match(repair,/REPAIR MODE/);
   assert.match(r.structured.sections['Executive summary'][0].outcome,/^MODEL-TEXT-MARKER /,'a section that passed is kept, not regenerated');assert.equal(JSON.parse(r.review).repairs,1);}
+ // R1b3 writer quality v2 (6 Dec 2026): a cross-section conflict found in code reaches the one repair as its own finding
+ // (the exact field and figure), not a generic "admission refused" line, so the writer knows what to change.
+ {const bad=structureFixture(answersFixture);bad.sections['Build specifications'][0].steps+=' Review again on day 120.';
+  const only=JSON.stringify({version:1,sections:{'Build specifications':structureFixture(answersFixture).sections['Build specifications']}});
+  const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
+  const repair=JSON.stringify(h.sent[3].body);assert.match(repair,/day 120 is outside the 90-day plan \(steps\)/,'the repair is told the exact conflict');
+  assert.doesNotMatch(repair,/Admission refused it for/,'not the generic refusal line');assert.equal(JSON.parse(r.review).repairs,1);}
  // R1b2 paid TEST batches on 401c50e and 76d8e89: one refused Cost assumptions field sent the whole document back, and the
  // regenerated roadmap came back with 1 of its 3 rows. Now the roadmap is never resent: it keeps its three rows.
  {const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].unknowns_or_assumptions='The supplied evidence E7 had no price lines.';
   const only=JSON.stringify({version:1,sections:{'Cost assumptions':structureFixture(answersFixture).sections['Cost assumptions']}});
-  const h=harness([['anthropic',claude(JSON.stringify(bad))],['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
-  assert.match(JSON.stringify(h.sent[1].body),/Admission refused it for: Assessment QA UNVERIFIED_REFERENCE: Cost assumptions/);
+  const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
+  assert.match(JSON.stringify(h.sent[3].body),/Admission refused it for: Assessment QA UNVERIFIED_REFERENCE: Cost assumptions/);
   assert.deepEqual(r.structured.sections['30/60/90 roadmap'].map(x=>x.window),['30','60','90']);
   // A section repair that drops roadmap rows is refused by the same structure admission as a first draft.
   const noOwner=structureFixture(answersFixture);noOwner.sections['30/60/90 roadmap'][1].owner='';const short=structureFixture(answersFixture).sections['30/60/90 roadmap'].slice(0,1);
-  const h2=harness([['anthropic',claude(JSON.stringify(noOwner))],['anthropic',claude(JSON.stringify({version:1,sections:{'30/60/90 roadmap':short}}))]]);
-  await assert.rejects(h2.run(),/Invalid row count: 30\/60\/90 roadmap/);
+  const h2=harness([...writes(noOwner),['anthropic',claude(JSON.stringify({version:1,sections:{'30/60/90 roadmap':short}}))]]);
+  await assert.rejects(h2.run(),/Depth floor: 30\/60\/90 roadmap needs 3 records for 1 workflow, got 1/);
   // Parsing stops at the first refusal, so a second defect in a kept section (an intake quote the customer never wrote)
   // is still refused after the named section is fixed: the whole document is admitted again before review.
   const two=structureFixture(answersFixture);delete two.sections['Executive summary'][0].constraints;two.sections['Acceptance and rollback'][0].fact_quote='words the customer never wrote';
-  const h3=harness([['anthropic',claude(JSON.stringify(two))],['anthropic',claude(JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}))]]);
-  await assert.rejects(h3.run());assert.match(JSON.stringify(h3.sent[1].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[1].body),/REPAIR MODE/);}
+  const h3=harness([...writes(two),['anthropic',claude(JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}))]]);
+  await assert.rejects(h3.run());assert.match(JSON.stringify(h3.sent[3].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[3].body),/REPAIR MODE/);}
  // R1c paid TEST attempt 2 (5 Dec 2026): the writer cited a capability and added advice after the exact line. That refusal
  // now gets the one repair (told the rule by name), and a repair that cites the line exactly, with nothing after it, is admitted.
  {const line='Shared drives include access controls',evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:[line]}];
   const cite=v=>{const d=structureFixture(answersFixture);Object.assign(d.sections['Technology alternatives'][0],{alternative:'Google Sheets protected range',verification:v});return JSON.stringify(d);};
-  const h=harness([['anthropic',claude(cite('E1: '+line+'. Test it with synthetic rows first.'))],['anthropic',claude(cite('E1: '+line))],['gemini',gemini(pass)]]);const r=await h.run(evidence);
-  assert.match(JSON.stringify(h.sent[1].body),/Admission refused it for: Unsupported capability evidence\./);assert.equal(JSON.parse(r.review).repairs,1);
+  // The refusal names no section, so the one repair rewrites the sections that cite evidence (here Technology alternatives).
+  const h=harness([...writes(JSON.parse(cite('E1: '+line+'. Test it with synthetic rows first.'))),['anthropic',claude(JSON.stringify({version:1,sections:{'Technology alternatives':JSON.parse(cite('E1: '+line)).sections['Technology alternatives']}}))],['gemini',gemini(pass)]]);const r=await h.run(evidence);
+  assert.match(JSON.stringify(h.sent[3].body),/Admission refused it for: Unsupported capability evidence\./);assert.equal(JSON.parse(r.review).repairs,1);
   assert.equal(r.structured.sections['Technology alternatives'][0].verification,'E1: '+line);assert.equal(r.publication.export.evidence[0].id,'E1');
   assert.match(structurePrompt(),/OR exactly E1:, E2: or E3: plus one space plus one supplied capability_lines fragment of that evidence copied character for character, with nothing before or after it/,'writer is told the exact cite form');}
  // R2 the checker flags an invented fact: exactly one Claude revision, then one more Gemini check.
- {const h=harness([['anthropic',claude(good)],['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(pass)]]);
-  const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','gemini:draft_review','anthropic:repair','gemini:repair_review']);
-  assert.equal(JSON.parse(r.review).repairs,1);assert.ok(JSON.stringify(h.sent[2].body).includes('monthly invoice volume'),'revision is told what the checker found');}
+ {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(pass)]]);
+  const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review','anthropic:repair','gemini:repair_review']);
+  assert.equal(JSON.parse(r.review).repairs,1);assert.ok(JSON.stringify(h.sent[4].body).includes('monthly invoice volume'),'revision is told what the checker found');}
 
  // R3 flagged twice: still exactly one revision, then it stops for the founder (never published as passed).
- {const h=harness([['anthropic',claude(good)],['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)]]);
+ {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)]]);
   await assert.rejects(h.run(),e=>e.code==='REVIEW_UNRESOLVED');assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,1);}
 
  // R4 the checker cannot silently pass: invalid JSON, a truncated reply, or an outage all fail closed.
  for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with findings',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here"}]}')]]]){
-  const h=harness([['anthropic',claude(good)],step]);await assert.rejects(h.run(),undefined,label+' must not pass');assert.equal(h.reservations.length,2,label);}
+  const h=harness([...writes(goodDoc),step]);await assert.rejects(h.run(),undefined,label+' must not pass');assert.equal(h.reservations.length,4,label);}
 
  // R5 Claude refusal or truncation fails closed; an overloaded Claude (529) is a retryable job failure, not a switch to another vendor.
  assert.throws(()=>readModelResponse('anthropic',{content:[{type:'text',text:'x'}],stop_reason:'refusal'}),/declined/);
@@ -137,8 +149,8 @@ try{
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY}).max_tokens,6000,'no role means the 6000 cap, never the writer cap');
   const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);
   assert.equal(JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'independent_review'},[{role:'user',content:'u'}]).options.body).generationConfig.maxOutputTokens,16000,'the Gemini check gets 16000 (its thinking bills as output)');assert.equal(g.generationConfig.responseMimeType,'application/json','Gemini must be asked for JSON (every assessment call expects JSON)');
-  const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();
-  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',64000],['gemini',16000]],'each call reserves exactly its own cap');
+  const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);await h.run();
+  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',64000],['anthropic',64000],['anthropic',64000],['gemini',16000]],'each call reserves exactly its own cap');
   assert.equal(h.receipts[0].p_input,1000,'streamed usage: input plus cache writes');assert.equal(h.receipts[0].p_output,1400,'streamed usage: final output count');
   assert.deepEqual(h.sent.map(x=>x.vendor==='anthropic'?x.body.max_tokens:x.body.generationConfig.maxOutputTokens),h.reservations.map(x=>x.output),'max tokens sent equal the reservation');
   // Gemini thought parts are never read as the answer.
@@ -154,7 +166,7 @@ try{
 
  // R8 model calls get the long timeout; database calls keep 25 s.
  {let seen=[];const realSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>{seen.push(ms);return realSetTimeout(()=>{},0);};
-  try{const h=harness([['anthropic',claude(good)],['gemini',gemini(pass)]]);await h.run();}finally{globalThis.setTimeout=realSetTimeout;}
+  try{const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);await h.run();}finally{globalThis.setTimeout=realSetTimeout;}
   assert.ok(seen.includes(CLAUDE_WRITER_TIMEOUT_MS)&&seen.includes(MODEL_TIMEOUT_MS),'the writer gets 10 minutes, the check 5');assert.equal(CLAUDE_WRITER_TIMEOUT_MS,600000);assert.equal(MODEL_TIMEOUT_MS,300000);
   // Inside a job a call never outlives the 14-minute lease (30 s margin), and never gets less than 1 s.
   const now=Date.parse('2026-12-05T12:00:00Z'),writer={provider:'anthropic',role:'blueprint_generation'};
@@ -162,6 +174,20 @@ try{
   assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T12:05:00Z'},now),270000);
   assert.equal(modelTimeout({provider:'gemini',role:'independent_review'},{lease_until:'2026-12-05T12:14:00Z'},now),300000);
   assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T11:59:00Z'},now),1000);}
+
+ // R9 single-call transient retry: a 529 mid-stream drop on a generation_part or repair call retries ONLY that
+ // single call inline without discarding already-completed parts or re-running from scratch.
+ {const realSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>realSetTimeout(f,0);
+  try{
+   const [wShared,wPart,wFinish]=writes(goodDoc);
+   const drop=['anthropic',sse([...claudeEvents(good).slice(0,4),{type:'error',error:{type:'overloaded_error',message:'Overloaded'}}])];
+   const h1=harness([wShared,wPart,drop,wFinish,['gemini',gemini(pass)]]);
+   const r1=await h1.run();assert.equal(JSON.parse(r1.review).verdict,'pass');
+   assert.deepEqual(h1.reservations.map(x=>x.purpose),['generation','generation_part','generation_part','generation_part','draft_review'],'only the dropped finishing call retried inline');
+   const h2=harness([wShared,wPart,wFinish,['gemini',gemini(flag)],drop,['anthropic',claude(fix)],['gemini',gemini(pass)]]);
+   const r2=await h2.run();assert.equal(JSON.parse(r2.review).verdict,'pass');
+   assert.deepEqual(h2.reservations.map(x=>x.purpose),['generation','generation_part','generation_part','draft_review','repair','repair','repair_review'],'only the dropped repair call retried inline');
+  }finally{globalThis.setTimeout=realSetTimeout;}}
 }finally{globalThis.fetch=original;}
 // The writer's DB rates are Opus 5.5's list price ($4 in / $20 out per million), so reservations and spend logs are true.
 {const src=(await import('node:fs')).readFileSync(new URL('./activation/shared-wkys.mjs',import.meta.url),'utf8');assert.match(src,/model:'claude-opus-5-5',input_rate:4,output_rate:20,/,'writer rates are $4/$20');}

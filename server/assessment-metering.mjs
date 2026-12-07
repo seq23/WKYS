@@ -3,10 +3,13 @@
 import {need,rpc,remote,uuid,HttpError} from './funnel.mjs';
 import {AssessmentJobError,classifyModelFailure} from './assessment-jobs.mjs';
 import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,maxOutputFor,modelTimeout,unstream} from './ai-providers.mjs';
+export const LEASE_RENEW_MS=15*60*1000;
 export async function reserveProvider(call,{provider,purpose,model=provider,input=0,output=0,job=null,client=null,revision=null,actor=null}){
  need(typeof call==='function',503,'Provider database reservation required.');
  const id=await rpc(call,'spry_reserve_assessment_provider',{p_provider:provider,p_purpose:purpose,p_model:model,p_input:input,p_output:output,p_job:job?.id??null,p_lease:job?.lease_id??null,p_client:client,p_revision:revision,p_actor:actor});
- if(!uuid.test(id||'')){if(job)throw new AssessmentJobError('BUDGET_OR_LEASE_BLOCKED','Assessment provider budget unavailable, eligibility changed or lease lost.');throw new HttpError(503,'Approved provider budget unavailable or exhausted.');}return id;
+ if(!uuid.test(id||'')){if(job)throw new AssessmentJobError('BUDGET_OR_LEASE_BLOCKED','Assessment provider budget unavailable, eligibility changed or lease lost.');throw new HttpError(503,'Approved provider budget unavailable or exhausted.');}
+ if(job&&typeof job==='object'&&!Object.isFrozen(job)){const renewed=Math.max(Date.parse(job.lease_until||'')||0,Date.now()+LEASE_RENEW_MS);job.lease_until=new Date(renewed).toISOString();}
+ return id;
 }
 export async function recordUsage(call,id,state,usage=null){const n=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000000;const has=usage&&n(usage.prompt_tokens)&&n(usage.completion_tokens);const ok=await rpc(call,'spry_record_assessment_usage',{p_id:id,p_state:state,p_input:has?usage.prompt_tokens:null,p_output:has?usage.completion_tokens:null});need(ok===true,502,'Provider usage receipt requires reconciliation.');}
 const MODEL_PROVIDERS=['openai','anthropic','gemini','cloudflare'];

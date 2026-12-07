@@ -1,8 +1,8 @@
 // Private, deterministic exports of the exact publication, never a new AI draft.
 // No external runtime service, third-party package or executable workbook cell.
 import {need} from './funnel.mjs';
-import {schema,renderStructure} from './assessment-structure.mjs';
-import {renderLLMHandoff} from './assessment-llm-handoff.mjs';
+import {schema,renderStructure,shapeOk,fieldsFor,REPORT_MAX} from './assessment-structure.mjs';
+import {renderLLMHandoff,HANDOFF_TITLE,HANDOFF_FILE} from './assessment-llm-handoff.mjs';
 import {researchAppendix,evidenceClaimMap,evidenceIdentity,publicProvenance} from './assessment-research.mjs';
 import {renderFinancialModel,FINANCIAL_PLACEHOLDER,financialInputSnapshot} from './assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
@@ -23,7 +23,7 @@ const formatVersion=1;
 // trusts current research cache contents. Old heading-only publications remain
 // downloadable as exact text, explicitly not a structured assessment.
 export async function publicationExport(pub,answers={}){
- need(pub&&typeof pub.report==='string'&&pub.report.length>0&&pub.report.length<=45000,404,'Published assessment unavailable.');
+ need(pub&&typeof pub.report==='string'&&pub.report.length>0&&pub.report.length<=REPORT_MAX,404,'Published assessment unavailable.');
  const report=pub.report,report_sha256=await hash(report),published_at=pub.published_at;
  const owner_notes=pub.owner_notes==null?'':pub.owner_notes;
  need(typeof owner_notes==='string'&&owner_notes.length<=2000,409,'Published optional owner note is invalid.');
@@ -63,9 +63,7 @@ export async function publicationExport(pub,answers={}){
    const rendered=renderStructure({version:1,sections:x.sections}).replace('Financial scenarios\n'+FINANCIAL_PLACEHOLDER,block)+(publicEvidence.length?researchAppendix(publicEvidence,x.sections):'');
    if(rendered!==report)fail();
    // Reject unexpected fields that would otherwise appear only in the workbook/JSON.
-   const expected=schema.filter(s=>s.min);
-   if(Object.keys(x.sections).length!==expected.length)fail();
-   for(const s of expected){const rows=x.sections[s.heading];if(!Array.isArray(rows)||rows.length<s.min||rows.length>s.max)fail();for(const r of rows){const keys=[...s.fields,'fact_key','fact_quote','unknowns_or_assumptions'];if(Object.keys(r).length!==keys.length||keys.some(k=>typeof r[k]!=='string'))fail();}}
+   if(!shapeOk(x.sections))fail();
    // Existing published reports remain downloadable; historical cost-basis
    // mismatches are explicitly flagged, never silently rewritten.
    claims=evidenceClaimMap({version:1,sections:x.sections},publicEvidence,{strictBasis:false});
@@ -77,8 +75,9 @@ export async function publicationExport(pub,answers={}){
  const lines=report.split('\n');let i=0;const sections={};const take=()=>lines[i++];const expect=v=>{if(take()!==v)throw Error('legacy structure');};
  try{
  for(const [index,s] of schema.entries()){
+  if(s.optional||s.since>1)continue; // legacy text reports predate versions 3 and 4
   if(!s.min){const f=renderFinancialModel(answers).split('\n');for(const l of f)expect(l);}
-  else{expect(s.heading);const rows=[];while(lines[i]===`${rows.length+1}. ${s.heading} record`){if(rows.length>=s.max)throw Error('legacy row limit');i++;const row={};for(const k of s.fields){const prefix=k.replaceAll('_',' ')+': ';const l=take();if(!l?.startsWith(prefix))throw Error('legacy field');row[k]=l.slice(prefix.length);}const m=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(take()||'');if(!m)throw Error('legacy evidence');row.fact_key=m[1];row.fact_quote=m[2];const p='Unknowns / assumptions: ',l=take();if(!l?.startsWith(p))throw Error('legacy assumptions');row.unknowns_or_assumptions=l.slice(p.length);rows.push(row);if(lines[i]===''&&lines[i+1]===`${rows.length+1}. ${s.heading} record`)i++;else break;}if(rows.length<s.min)throw Error('legacy row count');sections[s.heading]=rows;}
+  else{expect(s.heading);const rows=[];while(lines[i]===`${rows.length+1}. ${s.heading} record`){if(rows.length>=s.max)throw Error('legacy row limit');i++;const row={};for(const k of fieldsFor(s,1)){const prefix=k.replaceAll('_',' ')+': ';const l=take();if(!l?.startsWith(prefix))throw Error('legacy field');row[k]=l.slice(prefix.length);}const m=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(take()||'');if(!m)throw Error('legacy evidence');row.fact_key=m[1];row.fact_quote=m[2];const p='Unknowns / assumptions: ',l=take();if(!l?.startsWith(p))throw Error('legacy assumptions');row.unknowns_or_assumptions=l.slice(p.length);rows.push(row);if(lines[i]===''&&lines[i+1]===`${rows.length+1}. ${s.heading} record`)i++;else break;}if(rows.length<s.min)throw Error('legacy row count');sections[s.heading]=rows;}
   if(index<schema.length-1)expect('');
  }
  const remainder=lines.slice(i).join('\n').trim();if(remainder&&!remainder.startsWith('Research evidence (cached public vendor observations; not a customer quote)'))throw Error('legacy appendix');
@@ -113,7 +112,7 @@ export function workbookExport(data){const sheets=[{name:'Read me',rows:[['SPRY 
  if(data.evidence?.some(e=>e.provenance))sheets.push({name:'Evidence provenance',rows:[['ID','Source type','Approval reference','Corroboration URL','Corroborated at','Corroboration SHA-256'],...data.evidence.filter(e=>e.provenance).map(e=>[e.id,e.provenance.source_type,e.provenance.approval_ref??'',e.provenance.corroboration_url??'',e.provenance.corroborated_at??'',e.provenance.corroboration_hash??''])]});
  if(data.evidence_claims?.length)sheets.push({name:'Evidence claim map',rows:[['Section','Workflow','Field','Evidence ID','Vendor','Exact fragment','Cost basis','Basis matches field','Source URL','Retrieved','SHA-256'],...data.evidence_claims.map(c=>[c.section,c.workflow_id,c.field,c.evidence_id,c.product,c.fragment,c.basis||'unknown',c.basis_matches_field?'Yes':'No — historical publication',c.source_url,c.checked_at,c.evidence_hash])],widths:[36,14,24,12,22,80,20,26,65,28,68]});
  if(data.llm_handoff)sheets.push({name:'LLM handoff',rows:[['Line','Private implementation handoff'],...data.llm_handoff.split('\n').map((l,i)=>[i+1,l])],widths:[12,120]});
- sheets.push({name:'Published report',rows:[['Line','Exact published report'],...data.report.split('\n').map((l,i)=>[i+1,l])],widths:[12,120]});if(data.proposal)sheets.push({name:'Approved proposal',rows:[['Line','Exact approved proposal'],...data.proposal.split('\n').map((l,i)=>[i+1,l])],widths:[12,120]});
+ sheets.push({name:'Published report',rows:[['Line','Exact published report'],...data.report.split('\n').map((l,i)=>[i+1,l])],widths:[12,120]});if(data.proposal)sheets.push({name:'Optional proposal',rows:[['Line','Exact proposal text (optional)'],...data.proposal.split('\n').map((l,i)=>[i+1,l])],widths:[12,120]});
  const files={'[Content_Types].xml':XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>','_rels/.rels':XML+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,'xl/workbook.xml':XML+`<workbook xmlns="${NS}" xmlns:r="${REL}"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${cleanXML(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`,'xl/_rels/workbook.xml.rels':XML+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${REL}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,'xl/styles.xml':styleXML};sheets.forEach((s,i)=>files[`xl/worksheets/sheet${i+1}.xml`]=sheetXML(s.rows,s.widths));return storedZip(files);}
 // The PDF (layout, fonts, WinAnsi fallbacks) lives in assessment-pdf.mjs.
 export {pdfExport,unsupportedPdfCodepoints,NOT_QUOTED,readableCitation} from './assessment-pdf.mjs';
@@ -121,12 +120,13 @@ import {pdfExport} from './assessment-pdf.mjs';
 export async function exportResponse(pub,answers,format,{preparedFor='',sampleLabel=''}={}){
  const mime={'llm-handoff':'text/plain; charset=utf-8',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json; charset=utf-8','decision-zip':'application/zip','leadership-pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
  need(Object.hasOwn(mime,format),400,'Invalid assessment export format.');
- const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data);let body,filename='SPRY-assessment.'+format;
- if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=data.llm_handoff;filename='SPRY-LLM-implementation-handoff.txt';}else if(format==='pdf')body=pdfExport(data,{preparedFor,sampleLabel});else if(format==='xlsx')body=workbookExport(data);else if(format==='json')body=JSON.stringify(data,null,2);else{
+ const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});let body,filename='SPRY-assessment.'+format;
+ if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=renderLLMHandoff(data,answers,{preparedFor,setupFiles:true});filename=HANDOFF_FILE;}else if(format==='pdf')body=pdfExport(data,{preparedFor,sampleLabel,answers});else if(format==='xlsx')body=workbookExport(data);else if(format==='json')body=JSON.stringify(data,null,2);else{
   const packet=decisionDocuments(data),deck=leadershipDeck(packet,storedZip);
   if(format==='leadership-pptx'){body=deck;filename='SPRY-leadership-brief.pptx';}else{
    const files={'START-HERE.txt':['Private SPRY decision packet.',`Source report SHA-256: ${packet.meta.source_sha256}`,`Scope: ${packet.meta.scope_label}`,'All files are deterministic derivatives of a verified publication. Review and redact before sharing. No purchase, permission, approval or guaranteed outcome is established. Consult the canonical Blueprint and actual quotations before implementation.','Each memo, business case, implementation plan and procurement brief includes a printable PDF and editable text. The leadership presentation is an editable PowerPoint file.'].join('\n'),'leadership-brief.pptx':deck};
-   for(const doc of packet.documents){const report=documentText(packet,doc);files[doc.id+'.txt']=report;files[doc.id+'.pdf']=pdfExport({...data,report,proposal:''},{documentTitle:doc.title,sectionHeadings:new Set(doc.groups.map(g=>g.title))});}
+   // Decision PDFs are for leadership: the AI handoff (it now quotes the buyer's own intake answers) stays out of them.
+   for(const doc of packet.documents){const report=documentText(packet,doc);files[doc.id+'.txt']=report;files[doc.id+'.pdf']=pdfExport({...data,report,proposal:'',llm_handoff:''},{documentTitle:doc.title,sectionHeadings:new Set(doc.groups.map(g=>g.title))});}
    const manifest={...packet.meta,derivation:'deterministic verified publication only',files:Object.fromEntries(await Promise.all(Object.entries(files).map(async([name,content])=>[name,Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',content instanceof Uint8Array?content:bytes(content))),b=>b.toString(16).padStart(2,'0')).join('')])))};
    files['MANIFEST.json']=JSON.stringify(manifest,null,2);body=storedZip(files);filename='SPRY-decision-packet.zip';
   }

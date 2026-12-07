@@ -9,8 +9,9 @@
 // plus one financial block between "--- SPRY FINANCIAL MODEL v1 ---" and "--- END SPRY FINANCIAL MODEL ---".
 // Anything that does not fit that shape makes parseBlueprint return null, and the caller shows the plain text.
 const RECORD=/^(\d+)\. (.+) record$/;
-const FIELD=/^([a-z][a-z /()-]{0,40}): (.*)$/;
-const EVIDENCE=/^Intake evidence \(([a-z_]{1,40})\): (.*)$/;
+// Digits allowed after the first letter: the elevation fields "check at 30 days" and "baseline this week" (6 Dec 2026).
+const FIELD=/^([a-z][a-z0-9 /()-]{0,40}): (.*)$/;
+const EVIDENCE=/^Intake evidence \(([a-z0-9_]{1,40})\): (.*)$/;
 const UNKNOWNS=/^Unknowns \/ assumptions: (.*)$/;
 const FIN_BEGIN=/^--- SPRY FINANCIAL MODEL v\d+ ---$/;
 const FIN_END=/^--- END SPRY FINANCIAL MODEL ---$/;
@@ -26,7 +27,7 @@ const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybri
 
 // A cost the writer had to leave as Unknown (no vendor price verified). Read of the on-ddf341c batch: "Not yet quoted"
 // beside a Financial scenarios cost read as a contradiction to 4 of 4 buyers. One wording for the web view and the PDF.
-export const NOT_QUOTED='Not yet quoted by a vendor; Financial scenarios use the budget you entered until a quote arrives';
+export const NOT_QUOTED='Quote needed: no public price was found, so it is not in the totals; Financial scenarios use the budget you entered';
 export const fieldLabel=key=>LABELS[key]||key.charAt(0).toUpperCase()+key.slice(1);
 const slug=s=>'bp-'+s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 

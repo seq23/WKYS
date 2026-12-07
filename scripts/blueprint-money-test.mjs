@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+// Money fix (6 Dec 2026, a buyer read of a $0-new-cost plan: "COST $2,160 in year one", "-100.00%" x3, "loses cash" x3,
+// "1 hours/week"). Every figure is the plan's own cost (Cost assumptions); the budget is only a ceiling.
+import {parseCostField,costFieldIssue,planCostFromSections,planCostFromReport,withPlanFromSections,withPlanFromReport,renderFinancialModel,attachFinancialModel,financialInputSnapshot,financialVerdict,FINANCIAL_PLACEHOLDER,pageOneFigures} from '../server/assessment-financial.mjs';
+import {calculateFinancialModel} from '../assets/assessment-financial.js';
+import {parseStructure,renderStructure,structurePrompt} from '../server/assessment-structure.mjs';
+import {assessmentResearch,validateResearchCosts,evidenceClaimMap} from '../server/assessment-research.mjs';
+import {hash,catalog} from '../server/commercial.mjs';
+import {structureFixtureV3,structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
+import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
+
+// 1. One shape per cost field.
+assert.deepEqual(parseCostField('None: uses tools you already pay for'),{kind:'none',cents:0,why:'uses tools you already pay for'});
+assert.deepEqual(parseCostField('USD 1,200: onboarding package, source E2'),{kind:'usd',cents:120000,monthly:false,what:'onboarding package',source:'E2'});
+assert.deepEqual(parseCostField('USD 40 a month: 2 seats at USD 20 each, source E1'),{kind:'usd',cents:4000,monthly:true,what:'2 seats at USD 20 each',source:'E1'});
+assert.deepEqual(parseCostField('Quote needed: e-signature plan for 22 clients'),{kind:'quote',what:'e-signature plan for 22 clients'});
+for(const bad of ['Unknown','Unknown pending scope','E3: ChatGPT Business standard seat on the annual plan: USD 20 per user per month','USD 0: nothing, source E1','USD 20 a month: seat','$20 a month: seat, source E1','None: x','Quote needed: ?',' None: uses tools you already pay for',undefined])
+ assert.equal(parseCostField(bad),null,'refused: '+bad);
+assert.match(costFieldIssue('USD 20 a month: seat for one user, source E1','setup_cost'),/one-time/,'a monthly amount in setup_cost is refused');
+assert.match(costFieldIssue('USD 20: seat for one user, source E1','recurring_cost'),/a month/,'a one-time amount in recurring_cost is refused');
+assert.equal(costFieldIssue('USD 20 a month: seat for one user, source E1','recurring_cost'),null);
+
+// 2. The structure validator refuses any other shape (so the writer's repair loop fixes it); v1/v2 publications keep theirs.
+const money=id=>({...answersFixture,...Object.fromEntries(Object.entries(profileAnswers(profileById(id))).filter(([k])=>k.startsWith('finance_')))});
+const solo=money('buyer-solo'),owner=money('buyer-owner');
+const doc=()=>structureFixtureV3(answersFixture);
+{const d=doc(solo);assert.doesNotThrow(()=>parseStructure(JSON.stringify(d),solo));
+ for(const v of ['Unknown','E3: ChatGPT Business standard seat on the annual plan: USD 20 per user per month']){const x=structuredClone(d);x.sections['Cost assumptions'][0].recurring_cost=v;
+  assert.throws(()=>parseStructure(JSON.stringify(x),solo),/recurring_cost must be exactly one of: "None: /,'refused in v3: '+v);}
+ assert.doesNotThrow(()=>parseStructure(JSON.stringify(structureFixture()),answersFixture),'a v1 document keeps Unknown');}
+{const p=structurePrompt();assert.match(p,/"Quote needed: <what has to be quoted>"/);assert.match(p,/optional upgrade the plan does not need .* never goes in a cost field/);assert.match(p,/budget ceiling, never a cost/);assert.doesNotMatch(p,/written as Unknown only/);}
+
+// 3. A $0-new-cost plan (the solo buyer: tools she already pays for).
+const zeroDoc=doc(solo);
+{const a=withPlanFromSections(solo,zeroDoc.sections);assert.equal(a.plan_setup_usd,'0.00');assert.equal(a.plan_recurring_usd,'0.00');
+ const m=calculateFinancialModel(a),b=m.scenarios.find(s=>s.name==='base');
+ assert.equal(m.cost_source,'plan');assert.equal(b.year_one_total_cost_cents,0,'the budget is never the cost');assert.equal(b.upfront_cost_cents,0);
+ const block=renderFinancialModel(a);
+ assert.match(block,/it needs no new spending: nothing in the plan has to be bought/);
+ assert.match(block,/^Plain verdict: nothing new has to be bought; the only cost is your own time to set it up, and the return is the estimated [\d,]+ hours? a year it frees/m);
+ assert.match(block,/Year-one cash ROI: not applicable: nothing to buy\. Cash payback: not applicable: nothing to buy\./);
+ assert.doesNotMatch(block,/-100|loses cash|not recovered in cash|does not pay for itself/);
+ assert.match(block,new RegExp(`Within the budget you entered: \\$${Number(solo.finance_setup_usd).toLocaleString('en-US')}\\.00 setup and \\$${Number(solo.finance_recurring_usd).toLocaleString('en-US')}\\.00 a month\\.`));
+ assert.doesNotMatch(block,/Total one-time investment/,'the budget is never shown as a cost');}
+
+// 1 + 3. A priced plan keeps today's honest wording, and the budget is checked as a ceiling.
+const priced=(a,setup,monthly)=>{const d=doc(a);d.sections['Cost assumptions'][0].setup_cost=setup;d.sections['Cost assumptions'][0].recurring_cost=monthly;return d;};
+{const d=priced(owner,'USD 9,000: build and training package, source E2','USD 40 a month: 2 seats at USD 20 each, source E1');
+ const a=withPlanFromSections(owner,d.sections),m=calculateFinancialModel(a),b=m.scenarios.find(s=>s.name==='base');
+ assert.equal(b.upfront_cost_cents,900000);assert.equal(b.monthly_incremental_cost_cents,4000);assert.equal(b.year_one_total_cost_cents,948000,'setup + 12 x monthly of the plan, not the 6,000 / 600 budget');
+ const block=renderFinancialModel(a);
+ assert.match(block,/The plan's own costs \(Cost assumptions\): \$9,000\.00 one-time and \$40\.00\/month\./);
+ assert.match(block,/Over the budget you entered \(\$6,000\.00 setup and \$600\.00 a month\): its one-time cost of \$9,000\.00 is above your \$6,000\.00 setup budget\./);
+ assert.match(block,/year-one total investment including recurring costs: \$9,480\.00/);
+ assert.doesNotMatch(block,/not applicable: nothing to buy/);
+ assert.match(renderFinancialModel({...a,finance_hourly_value_usd:'500'}),/Plain verdict: the \$2,100\.00 of cash spending it removes a year does not cover the year-one cost; the \$9,480\.00 buys/,'cash that comes back is never called "no cash"');}
+{const a=withPlanFromSections({...owner,finance_hourly_value_usd:'1'},priced(owner,'USD 9,000: build and training package, source E2','None: no new subscription is needed').sections);
+ assert.match(renderFinancialModel(a),/Plain verdict: at these figures the plan does not pay for itself in year one/,'a losing priced plan still says so');}
+
+// 4. Quote needed items are named beside the figures and kept out of every total.
+{const d=priced(owner,'Quote needed: e-signature setup for 22 clients','USD 20 a month: 1 seat at USD 20, source E1');
+ const a=withPlanFromSections(owner,d.sections),b=calculateFinancialModel(a).scenarios.find(s=>s.name==='base');
+ assert.equal(b.upfront_cost_cents,0);assert.equal(b.year_one_total_cost_cents,24000);
+ const block=renderFinancialModel(a);assert.match(block,/Quote needed, not in these totals: W1 setup: e-signature setup for 22 clients\./);
+ assert.match(block,/\(priced items only; the items that need a quote are not counted\)/);assert.doesNotMatch(block,/Unknown/);}
+{const a=withPlanFromSections(solo,priced(solo,'Quote needed: e-signature setup for 22 clients','None: no new subscription is needed').sections);
+ const block=renderFinancialModel(a);assert.match(block,/not calculated: the costs still need a quote/);assert.doesNotMatch(block,/nothing to buy|no new spending/,'a plan waiting on a quote is never "no new spending"');}
+
+// 5. One hour reads "1 hour".
+{const d=doc(solo);d.sections['Prioritized opportunities'][0].hours_week='1';const block=renderFinancialModel(withPlanFromSections(solo,d.sections));
+ assert.match(block,/Hours the planned workflows free, used below: 1 hour\/week\./);assert.doesNotMatch(block,/\b1 hours\b/);}
+
+// The real path: the rendered report text gives the same answers as the sections, and the attached block uses them.
+{const d=priced(owner,'USD 9,000: build and training package, source E2','USD 40 a month: 2 seats at USD 20 each, source E1');
+ const report=renderStructure(d);assert.deepEqual(planCostFromReport(report),planCostFromSections(d.sections));
+ assert.deepEqual(withPlanFromReport(owner,report),withPlanFromSections(owner,d.sections));
+ const full=attachFinancialModel(report,owner,{draft:true});assert.ok(!full.includes(FINANCIAL_PLACEHOLDER));assert.match(full,/\$9,000\.00 one-time and \$40\.00\/month/);
+ // The export snapshot round-trips (exports recompute the block from it).
+ const snap=financialInputSnapshot(withPlanFromSections(owner,d.sections));assert.equal(snap.plan_setup_usd,'9000.00');assert.equal(snap.plan_recurring_usd,'40.00');
+ assert.deepEqual(financialInputSnapshot(snap),snap);assert.equal(renderFinancialModel(snap),renderFinancialModel(withPlanFromSections(owner,d.sections)));}
+// A forged plan cost in the intake answers never survives: the plan's own records replace it.
+{const a=withPlanFromSections({...owner,plan_setup_usd:'0.00',plan_recurring_usd:'0.00'},priced(owner,'USD 9,000: build and training package, source E2','None: no new subscription is needed').sections);assert.equal(a.plan_setup_usd,'9000.00');}
+// An unreadable plan cost is refused, never $0.
+assert.equal(calculateFinancialModel({...owner,plan_setup_usd:'lots',plan_recurring_usd:'0.00'}).status,'invalid');
+assert.match(renderFinancialModel({...owner,plan_setup_usd:'lots',plan_recurring_usd:'0.00'}),/unavailable[\s\S]*The plan's own costs \(Cost assumptions\)/);
+assert.equal(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_cost:'Unknown',recurring_cost:'None: no new subscription is needed'}]}),null);
+
+// The writer's pre-pricing verdict never claims whether a cost is recovered.
+{const v=financialVerdict(owner);assert.doesNotMatch(v,/not recovered|cover the cost|worth less than the cost/);assert.match(v,/only Financial scenarios says whether it is recovered/);}
+
+// Priced amounts come only from a supplied price line times a seat count, for a vendor the plan uses.
+{const now=Date.parse('2026-11-30T00:00:00Z'),text='Public vendor pricing description. '.repeat(5)+'\nPlan USD 20 per month\n';
+ const row={product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:new Date(now-1000).toISOString(),evidence:text,evidence_hash:await hash(text)};
+ const e=await assessmentResearch(async()=>[row],answersFixture,now);assert.equal(e[0].id,'E1');
+ const d=doc({});const r=d.sections['Cost assumptions'][0];
+ r.recurring_cost='USD 40 a month: Google Workspace for 2 users at USD 20 each, source E1';validateResearchCosts(d,e);
+ assert.deepEqual(evidenceClaimMap(d,e).map(c=>[c.field,c.evidence_id,c.fragment]),[['recurring_cost','E1','Plan USD 20 per month']]);
+ for(const bad of ['USD 30 a month: Google Workspace for 1.5 users, source E1','USD 40 a month: Google Workspace for 2 users, source E2']){r.recurring_cost=bad;assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,bad);}
+ r.recurring_cost='None: no new subscription is needed';r.setup_cost='USD 20: Google Workspace seat, source E1';assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,'a monthly price never backs a one-time cost');}
+// Page 1 figures come from the same base case as Financial scenarios.
+{const d=structureFixtureV3(answersFixture,{n:4});const p=pageOneFigures(solo,d.sections),b=calculateFinancialModel(withPlanFromSections(solo,d.sections)).scenarios.find(s=>s.name==='base');
+ assert.deepEqual(p.top.map(t=>t.id),['W1','W2','W3']);assert.equal(p.top[0].name,d.sections['Workflow inventory'][0].name);
+ assert.equal(p.hours_month,Math.round(b.annual_freed_hours_hundredths/12)/100);assert.equal(p.value_month_usd,Math.round(b.annual_capacity_value_cents/1200));
+ assert.equal(p.new_cost_month_usd,0);assert.equal(p.nothing_to_buy,true);assert.equal(p.payback_covers_usd,1500);
+ assert.equal(p.payback_weeks,Math.ceil(150000/(b.annual_capacity_value_cents/52)),'weeks of freed-time value to reach the $1,500 fee');
+ const pr=priced(owner,'USD 9,000: build and training package, source E2','USD 40 a month: 2 seats at USD 20 each, source E1');const q=pageOneFigures(owner,pr.sections);
+ assert.equal(q.new_cost_month_usd,40);assert.equal(q.nothing_to_buy,false);assert.equal(q.payback_covers_usd,10500,'the fee plus the plan\'s own one-time cost');
+ assert.equal(pageOneFigures({...owner,finance_hourly_value_usd:'0',finance_avoidable_cash_month_usd:'0'},pr.sections).payback_weeks,null,'never reached: null, never a number');
+ assert.equal(pageOneFigures({},d.sections),null,'incomplete figures: no page-1 numbers');}
+console.log('Blueprint money checks passed: plan-cost figures, one cost-field shape, $0 wording, quotes out of totals, hour plurals.');

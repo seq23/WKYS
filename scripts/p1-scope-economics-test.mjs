@@ -35,7 +35,7 @@ const missing=calculateFinancialModel({automation_scope:'personal',personal_tota
 const zero=calculateFinancialModel({automation_scope:'personal',...Object.fromEntries(scopedFinancialFields({automation_scope:'personal'}).map(f=>[f.key,'0']))}).scope_economics.personal;assert.equal(zero.time.status,'ready');assert.equal(zero.cash.scenarios[1].cash_payback_months_hundredths,null);
 const legacy=calculateFinancialModel(business);assert(!Object.hasOwn(legacy,'scope_economics'));assert.equal(legacy.scenarios[1].year_one_net_cash_cents,-400000);
 assert.equal(scopePolicy({}), '');
-const bounded=calculateFinancialModel({automation_scope:'multi_venture',...business});assert.equal(bounded.status,'ready');assert(bounded.scope_economics.ventures.every(v=>v.model.status==='incomplete'));assert.match(renderFinancialModel({automation_scope:'multi_venture',...business}),/single bounded workflow-set estimate/);
+const bounded=calculateFinancialModel({automation_scope:'multi_venture',...business});assert.equal(bounded.status,'ready');assert(bounded.scope_economics.ventures.every(v=>v.model.status==='incomplete'));assert.match(renderFinancialModel({automation_scope:'multi_venture',...business}),/Combined estimate across the scoped workflows in this Blueprint/);
 console.log('P1.3: eight scopes; deterministic time/cash separation, independent venture math, missing/zero/invalid inputs, snapshot tamper rejection, legacy compatibility and exports passed');
 // Read of the on-ddf341c batch (5 Dec 2026): the block said "Nothing was assumed" above its stated assumptions, printed
 // internal model names, and warned about ventures and personal time for one plant or one finance team.

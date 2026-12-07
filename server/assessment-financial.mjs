@@ -1,5 +1,7 @@
-import {calculateFinancialModel,financialFields,inspectFinancialInputs,inspectScopedFinancialInputs,scopedFinancialFieldRegistry,scopedFinancialFields} from '../assets/assessment-financial.js';
+import {calculateFinancialModel,planHoursHundredths,financialFields,inspectFinancialInputs,inspectScopedFinancialInputs,scopedFinancialFieldRegistry,scopedFinancialFields} from '../assets/assessment-financial.js';
 import {HttpError} from './funnel.mjs';
+import {REPORT_MAX} from './blueprint-limits.mjs';
+import {ASSESSMENT_CREDIT_CENTS} from './prices.mjs';
 
 export const FINANCIAL_PLACEHOLDER='[SPRY SERVER FINANCIAL MODEL]';
 const BEGIN='--- SPRY FINANCIAL MODEL v1 ---';
@@ -9,7 +11,7 @@ const money=cents=>usd.format(cents/100);
 const decimal=n=>(n/100).toFixed(2);
 // Hours read as a person writes them (paid TEST batch on 76d8e89: "1560.00 hours" sat under "3,120 hours").
 const hours=n=>(n/100).toLocaleString('en-US',{maximumFractionDigits:2});
-const label=key=>[...financialFields,...scopedFinancialFieldRegistry].find(f=>f.key===key)?.label||key;
+const label=key=>key==='plan_cost'?'The plan\'s own costs (Cost assumptions)':[...financialFields,...scopedFinancialFieldRegistry].find(f=>f.key===key)?.label||key;
 const scopedActive=(a,key)=>scopedFinancialFields(a).some(f=>f.key===key);
 
 // Capture only normalized numeric values and invalid markers. No free-form
@@ -19,12 +21,65 @@ export function financialInputSnapshot(answers={}){
   const snapshot=Object.fromEntries(financialFields.filter(f=>!missing.includes(f.key)).map(f=>[f.key,Object.hasOwn(values,f.key)?(values[f.key]/100).toFixed(2):'invalid']));
   const model=calculateFinancialModel(answers);
   if(model.scope_economics){snapshot.automation_scope=answers.automation_scope;const inspected=inspectScopedFinancialInputs(answers);for(const f of scopedFinancialFieldRegistry){if(Object.hasOwn(inspected.values,f.key))snapshot[f.key]=(inspected.values[f.key]/100).toFixed(2);else if(Object.hasOwn(answers,f.key)&&(!scopedActive(answers,f.key)||typeof answers[f.key]!=='string'||answers[f.key].trim()))snapshot[f.key]='invalid';}}
+  const plan=planHoursHundredths(answers.plan_hours_week);if(plan!==null&&model.status==='ready')snapshot.plan_hours_week=(Number(plan)/100).toFixed(2);
+  if(model.status==='ready'&&model.cost_source==='plan'){snapshot.plan_setup_usd=(model.plan_setup_cents/100).toFixed(2);snapshot.plan_recurring_usd=(model.plan_recurring_cents/100).toFixed(2);if(typeof answers.plan_quote_needed==='string'&&answers.plan_quote_needed.trim())snapshot.plan_quote_needed=answers.plan_quote_needed.trim();}
   return snapshot;
 }
 
+// One hour reads "1 hour", never "1 hours" (buyer read 6 Dec 2026: "1 hours/week").
+const hrs=n=>`${hours(n)} hour${n===100?'':'s'}`;
+// The one shape of a Cost assumptions setup_cost / recurring_cost field (money fix, 6 Dec 2026). The structure validator
+// refuses anything else, so the writer's repair loop fixes it; this module sums only what it can read here.
+//   None: <why>                                   nothing new is bought for this part (counts as $0)
+//   USD <amount>[ a month]: <what>, source E<n>   a priced cost, counted in every total
+//   Quote needed: <what>                          not priced; named beside the figures and kept out of every total
+const COST_SHAPE=/^(?:None: (.+)|USD (\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{2}))?( a month)?: (.+), source (E[1-9]\d?)|Quote needed: (.+))$/;
+const COST_SHAPES='exactly one of: "None: <why nothing new is bought, e.g. uses tools you already pay for>", "USD <amount>: <what>, source E<n>" (setup_cost, one-time) or "USD <amount> a month: <what>, source E<n>" (recurring_cost, the monthly total for the seats the plan needs), or "Quote needed: <what has to be quoted>"';
+export const COST_FIELD_RULE='each Cost assumptions setup_cost and recurring_cost is '+COST_SHAPES;
+export function parseCostField(value){
+ const m=COST_SHAPE.exec(typeof value==='string'?value:'');if(!m)return null;
+ if(m[1]!==undefined)return m[1].trim().length>=8?{kind:'none',cents:0,why:m[1].trim()}:null;
+ if(m[7]!==undefined)return m[7].trim().length>=8?{kind:'quote',what:m[7].trim()}:null;
+ const cents=Number(m[2].replaceAll(',',''))*100+Number(m[3]||0);
+ return cents>0&&Number.isSafeInteger(cents)&&m[5].trim()?{kind:'usd',cents,monthly:!!m[4],what:m[5].trim(),source:m[6]}:null;
+}
+// The problem with one cost field, in words the writer can fix, or null when it has the one shape.
+export function costFieldIssue(value,key){
+ const c=parseCostField(value);if(!c)return `Cost assumptions ${key} must be ${COST_SHAPES}`;
+ if(c.kind==='usd'&&c.monthly!==(key==='recurring_cost'))return key==='recurring_cost'?'Cost assumptions recurring_cost is a monthly cost: write "USD <amount> a month: <what>, source E<n>"':'Cost assumptions setup_cost is one-time: write "USD <amount>: <what>, source E<n>" with no "a month"';
+ return null;
+}
+// The plan's own costs: the sum of the priced setup and monthly amounts over Cost assumptions, plus the items that still
+// need a quote. Absent or any field not in the one shape: null (no plan cost is read).
+export function planCostFromRows(rows){
+ if(!Array.isArray(rows)||!rows.length)return null;
+ let setup=0,recurring=0;const quotes=[];
+ for(const r of rows)for(const key of ['setup_cost','recurring_cost']){
+  if(costFieldIssue(r?.[key],key))return null;const c=parseCostField(r[key]);
+  if(c.kind==='quote')quotes.push(`${r.workflow_id} ${key==='setup_cost'?'setup':'monthly'}: ${c.what}`);
+  else if(key==='setup_cost')setup+=c.cents;else recurring+=c.cents;
+ }
+ return Number.isSafeInteger(setup)&&Number.isSafeInteger(recurring)?{setup_cents:setup,recurring_cents:recurring,quotes}:null;
+}
+export const planCostFromSections=sections=>planCostFromRows(sections?.['Cost assumptions']);
+export function planCostFromReport(report){
+ const lines=String(report).replace(/\r\n?/g,'\n').split('\n'),start=lines.indexOf('Cost assumptions');if(start<0)return null;
+ const rows=[];let row=null;
+ for(let i=start+1;i<lines.length;i++){const l=lines[i];if(/^[A-Z][^:]*$/.test(l))break;const m=/^(workflow id|setup cost|recurring cost): (.*)$/.exec(l);if(!m)continue;
+  if(m[1]==='workflow id'){row={workflow_id:m[2]};rows.push(row);}else if(row)row[m[1]==='setup cost'?'setup_cost':'recurring_cost']=m[2];}
+ return planCostFromRows(rows);
+}
+const PLAN_COST_KEYS=['plan_setup_usd','plan_recurring_usd','plan_quote_needed'];
+export function withPlanCost(answers,cost){const a={...answers};for(const k of PLAN_COST_KEYS)delete a[k];if(cost){a.plan_setup_usd=(cost.setup_cents/100).toFixed(2);a.plan_recurring_usd=(cost.recurring_cents/100).toFixed(2);if(cost.quotes.length)a.plan_quote_needed=cost.quotes.join('; ');}return a;}
+// The plan's hours and costs together, the one way every Blueprint path builds the answers the money is calculated from.
+export const withPlanFromSections=(answers,sections)=>withPlanCost(withPlanHours(answers,planHoursFromSections(sections)),planCostFromSections(sections));
+export const withPlanFromReport=(answers,report)=>withPlanCost(withPlanHours(answers,planHoursFromReport(report)),planCostFromReport(report));
+
 function renderBusinessModel(answers){
   const m=calculateFinancialModel(answers);
-  const lines=['Financial scenarios',BEGIN,'Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below; nothing else is added.'];
+  const planned=Object.hasOwn(m,'plan_hours_week_hundredths'),priced=m.cost_source==='plan';
+  const sources=[planned?'the hours a week each planned workflow frees (Prioritized opportunities)':null,'your hourly value',priced?'the plan\'s own priced costs (Cost assumptions)':'the costs entered in your intake'].filter(Boolean);
+  const lines=['Financial scenarios',BEGIN,planned||priced?`Method: calculated from ${sources.slice(0,-1).join(', ')} and ${sources.at(-1)}, with the realization, weeks and timing assumptions stated below; nothing else is added.`:'Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below; nothing else is added.'];
   if(m.status!=='ready'){
     lines.push('Status: quantitative financial scenarios unavailable. No missing value is treated as zero. No financial return or payback can be inferred.');
     if(m.missing.length)lines.push('Missing inputs: '+m.missing.map(label).join('; ')+'.');
@@ -33,30 +88,42 @@ function renderBusinessModel(answers){
     return lines.join('\n');
   }
   const i=m.inputs;
-  // The headline first (5 Dec 2026): a CFO reads the first line as the verdict, and the cash-only ROI lines below leave
-  // freed staff time out on purpose, so with no cash removed they read -100% while the plan frees real time.
   const b=m.scenarios.find(s=>s.name==='base');
-  // No payback claim the numbers do not make (FTC lens, paid TEST batch on 76d8e89): "paid back in staff time" was printed
-  // even when the freed time is worth less than the cost, and "does not yet cover" promised cover when monthly net is negative.
-  // Review note (5 Dec 2026): every figure here is the customer's own estimate, so the headline says "would" and
-  // "an estimated", never states savings as fact. When the staff time is worth less than the cost it states both and
-  // recommends nothing; a $0 cost is never "not recovered".
   const cost=b.year_one_total_cost_cents,cash=b.annual_avoidable_cash_cents,time=b.annual_capacity_value_cents;
-  const cashLine=cost===0?(cash===0?'it would remove no cash spending, and no year-one cost was entered':`it would also remove an estimated ${money(cash)} of cash spending a year, and no year-one cost was entered`)
-   :cash===0?`it would remove no cash spending, so its year-one cost of ${money(cost)} would not be recovered in cash${time>=cost?' and the case rests on the staff time it would free':''}`
+  const quotes=priced&&typeof answers.plan_quote_needed==='string'&&answers.plan_quote_needed.trim()?answers.plan_quote_needed.trim():'';
+  // Nothing to buy: the plan prices no cost and nothing waits on a quote. Then there is no cash ROI or payback to state.
+  const nothingToBuy=priced&&cost===0&&!quotes,unpriced=priced&&cost===0&&!!quotes;
+  const freed=Math.round(b.annual_freed_hours_hundredths/100);
+  const cashLine=nothingToBuy?(cash===0?'it needs no new spending: nothing in the plan has to be bought':`it needs no new spending: nothing in the plan has to be bought, and it would also remove an estimated ${money(cash)} of cash spending a year`)
+   :unpriced?(cash===0?'no cost is priced yet: the items that need a quote are listed below and are not in these totals':`it would also remove an estimated ${money(cash)} of cash spending a year; no cost is priced yet: the items that need a quote are listed below and are not in these totals`)
+   :cost===0?(cash===0?'it would remove no cash spending, and no year-one cost was entered':`it would also remove an estimated ${money(cash)} of cash spending a year, and no year-one cost was entered`)
+   :cash===0?`it would remove no cash spending, so its year-one cost of ${money(cost)} would not be recovered in cash${time>=cost?' and the case rests on the time it would free':''}`
    :b.year_one_net_cash_cents<0?`it would also remove an estimated ${money(cash)} of cash spending a year, which would not cover the year-one cost of ${money(cost)}`
    :`it would also remove an estimated ${money(cash)} of cash spending a year, which would cover the year-one cost of ${money(cost)}`;
-  lines.push(`In short (base case): this would free an estimated ${Math.round(b.annual_freed_hours_hundredths/100).toLocaleString('en-US')} hours of staff time a year, worth an estimated ${money(time)} at your hourly value (not cash); ${cashLine}.`);
+  lines.push(`In short (base case): this would free an estimated ${freed.toLocaleString('en-US')} hour${freed===1?'':'s'} a year, worth an estimated ${money(time)} at your hourly value (not cash); ${cashLine}.`);
+  if(nothingToBuy)lines.push(`Plain verdict: nothing new has to be bought; the only cost is your own time to set it up, and the return is the estimated ${freed.toLocaleString('en-US')} hour${freed===1?'':'s'} a year it frees${cash>0?' plus the cash spending it removes':''}.`);
+  else if(cost>0&&time+cash<cost)lines.push(`Plain verdict: at these figures the plan does not pay for itself in year one, even counting the freed time. Do not commit the ${money(cost)} until the 30-day pilot has measured the hours; start with the quick wins that need no purchase and the lowest-cost option in Implementation options, or do not go ahead.`);
+  else if(cost>0&&cash<cost)lines.push(`Plain verdict: ${cash>0?`the ${money(cash)} of cash spending it removes a year does not cover the year-one cost`:'no cash comes back in year one'}; the ${money(cost)} buys time worth an estimated ${money(time)}. It is worth doing only if that time goes to work you value at ${money(i.finance_hourly_value_usd)} an hour; otherwise choose the lowest-cost option in Implementation options or wait.`);
+  else if(cost>0)lines.push('Plain verdict: the cash spending it removes covers the year-one cost; the freed time comes on top.');
   lines.push('Status: illustrative estimate; the underlying workload, costs and feasibility have not been independently verified.',
-    `Total scoped workload: ${hours(i.finance_total_hours_week)} hours/week. Eligible non-overlapping workload: ${hours(i.finance_eligible_hours_week)} hours/week. Capacity value: ${money(i.finance_hourly_value_usd)}/hour.`,
-    `Potential avoidable cash spending: ${money(i.finance_avoidable_cash_month_usd)}/month. Total one-time investment: ${money(i.finance_setup_usd)}. Incremental recurring cost: ${money(i.finance_recurring_usd)}/month.`,
-    'Assumed realization of eligible hours and avoidable cash spend: conservative 25%, base 50%, optimistic 75%. These are sensitivity assumptions, not empirical predictions. Uses 52 weeks and 12 months per year; assumes immediate steady state. Excludes ramp-up, tax, financing, inflation and any unmodeled costs. No guaranteed outcomes.');
+    `Total scoped workload: ${hrs(i.finance_total_hours_week)}/week. Eligible non-overlapping workload: ${hrs(i.finance_eligible_hours_week)}/week.${planned?` Hours the planned workflows free, used below: ${hrs(m.modeled_hours_week_hundredths)}/week.`:''} Capacity value: ${money(i.finance_hourly_value_usd)}/hour.`);
+  if(priced){
+   const setup=m.plan_setup_cents,monthly=m.plan_recurring_cents,bs=i.finance_setup_usd,bm=i.finance_recurring_usd;
+   lines.push(`Potential avoidable cash spending: ${money(i.finance_avoidable_cash_month_usd)}/month. ${nothingToBuy?'The plan\'s own costs (Cost assumptions): nothing new to buy, so $0.00 one-time and $0.00/month.':`The plan's own costs (Cost assumptions): ${money(setup)} one-time and ${money(monthly)}/month.`}`);
+   if(quotes)lines.push(`Quote needed, not in these totals: ${quotes}.`);
+   const over=[setup>bs?`its one-time cost of ${money(setup)} is above your ${money(bs)} setup budget`:null,monthly>bm?`its running cost of ${money(monthly)}/month is above your ${money(bm)}/month budget`:null].filter(Boolean);
+   lines.push(over.length?`Over the budget you entered (${money(bs)} setup and ${money(bm)} a month): ${over.join(' and ')}.`:`Within the budget you entered: ${money(bs)} setup and ${money(bm)} a month${quotes?' (priced items only; the items that need a quote are not counted)':''}.`);
+  }else lines.push(`Potential avoidable cash spending: ${money(i.finance_avoidable_cash_month_usd)}/month. Total one-time investment: ${money(i.finance_setup_usd)}. Incremental recurring cost: ${money(i.finance_recurring_usd)}/month.`);
+  lines.push('Assumed realization of eligible hours and avoidable cash spend: conservative 25%, base 50%, optimistic 75%. These are sensitivity assumptions, not empirical predictions. Uses 52 weeks and 12 months per year; assumes immediate steady state. Excludes ramp-up, tax, financing, inflation and any unmodeled costs. No guaranteed outcomes.');
+  const na=nothingToBuy?'not applicable: nothing to buy':unpriced?'not calculated: the costs still need a quote':null;
   for(const s of m.scenarios){
+    const roi=na??(s.year_one_cash_roi_basis_points===null?'not defined (zero modeled cost)':decimal(s.year_one_cash_roi_basis_points)+'%');
+    const payback=na??(s.cash_payback_months_hundredths===null?'not reached at modeled monthly net cash':s.cash_payback_months_hundredths===0?'immediate (no upfront setup cost)':decimal(s.cash_payback_months_hundredths)+' months at steady state');
     lines.push('',`${s.name.toUpperCase()} (${s.realization_percent}% assumed realization)`,
-      `Annual freed capacity: ${hours(s.annual_freed_hours_hundredths)} hours; gross annual capacity value: ${money(s.annual_capacity_value_cents)} (not cash).`,
+      `Annual freed capacity: ${hrs(s.annual_freed_hours_hundredths)}; gross annual capacity value: ${money(s.annual_capacity_value_cents)} (not cash).`,
       `Monthly avoidable cash: ${money(s.monthly_avoidable_cash_cents)}; incremental recurring cost: ${money(s.monthly_incremental_cost_cents)}; monthly net cash: ${money(s.monthly_net_cash_cents)}.`,
       `Annual avoidable cash: ${money(s.annual_avoidable_cash_cents)}; year-one total investment including recurring costs: ${money(s.year_one_total_cost_cents)}; year-one net cash: ${money(s.year_one_net_cash_cents)}.`,
-      `Year-one cash ROI: ${s.year_one_cash_roi_basis_points===null?'not defined (zero modeled cost)':decimal(s.year_one_cash_roi_basis_points)+'%'}. Cash payback: ${s.cash_payback_months_hundredths===null?'not reached at modeled monthly net cash':decimal(s.cash_payback_months_hundredths)+' months at steady state'}.`);
+      `Year-one cash ROI: ${roi}. Cash payback: ${payback}.${s.year_one_net_cash_cents<0?' In plain words: this case loses cash in year one.':''}`);
   }
   lines.push('','Cash ROI = (annual avoidable cash − upfront investment − 12 × incremental monthly cost) / (upfront investment + 12 × incremental monthly cost). Cash payback = upfront investment / positive monthly net cash. Capacity value is never added to cash ROI. Validate non-overlap, realized savings, actual quotations and adoption before committing funds.',END);
   return lines.join('\n');
@@ -73,8 +140,8 @@ export function renderFinancialModel(answers){
  // one finance team read as boilerplate; each warning now prints only for the scope it is about.
  const lines=[`Scope economics: ${scopeLabels[c.scope]}.`, 'All figures are customer estimates, not verified outcomes.'+(c.scope==='combined'?' Personal time is kept apart from business capacity.':'')+(c.scope==='multi_venture'?' Estimates for different ventures are never combined.':'')];
  if(c.status==='invalid')lines.push('Scoped estimates invalid; correct the input before relying on any scoped estimate.');
- if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${hours(time.inputs.personal_total_hours_week)} hours/week; eligible personal time: ${hours(time.inputs.personal_eligible_hours_week)} hours/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${hours(s.annual_recovered_hours_hundredths)} hours/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
- if(c.ventures){lines.push(m.status==='ready'?'The business scenario above is a single bounded workflow-set estimate, not a portfolio-wide return. Separate venture scenarios are unavailable in this mode.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.');for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}
+ if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${hrs(time.inputs.personal_total_hours_week)}/week; eligible personal time: ${hrs(time.inputs.personal_eligible_hours_week)}/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${hrs(s.annual_recovered_hours_hundredths)}/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
+ if(c.ventures){lines.push(m.status==='ready'?'Combined estimate across the scoped workflows in this Blueprint. Keep each venture\'s billing, accounts and budgets separate when rolling out.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.');if(m.status!=='ready')for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}
  if(c.scope==='personal')return ['Financial scenarios',BEGIN,...lines,END].join('\n');
  return base.slice(0,-END.length)+lines.join('\n')+'\n'+END;
 }
@@ -85,6 +152,15 @@ export function renderFinancialModel(answers){
 function heading(line){return line.trim().replace(/^#{1,6}\s+/,'').replace(/^\*\*(.*?)\*\*$/,'$1').replace(/:$/,'').trim().toLowerCase();}
 const positions=(lines,predicate)=>lines.flatMap((line,index)=>predicate(line)?[index]:[]);
 const nextHeadings=new Set(['build specifications','personalized prompt library','learning curriculum','ownership transfer','acceptance and rollback']);
+// The plan's own hours (writer quality v2): the sum of hours_week over Prioritized opportunities, read from structured
+// sections or from the rendered report text, joins the answers the model is calculated from. Absent or malformed: none.
+export function planHoursFromSections(sections){const rows=sections?.['Prioritized opportunities'];if(!Array.isArray(rows)||!rows.length||rows.some(r=>planHoursHundredths(r?.hours_week)===null))return null;return rows.reduce((a,r)=>a+planHoursHundredths(r.hours_week),0n);}
+export function planHoursFromReport(report){
+  const lines=String(report).replace(/\r\n?/g,'\n').split('\n'),start=lines.indexOf('Prioritized opportunities');if(start<0)return null;
+  const values=[];for(let i=start+1;i<lines.length;i++){if(/^[A-Z][^:]*$/.test(lines[i]))break;const m=/^hours week: (.+)$/.exec(lines[i]||'');if(m)values.push(m[1]);}
+  if(!values.length||values.some(v=>planHoursHundredths(v)===null))return null;return values.reduce((a,v)=>a+planHoursHundredths(v),0n);
+}
+export function withPlanHours(answers,plan){const a={...answers};delete a.plan_hours_week;if(typeof plan==='bigint'&&plan>0n)a.plan_hours_week=(Number(plan)/100).toFixed(2);return a;}
 export function attachFinancialModel(report,answers,{draft=false}={}){
   const fail=message=>{throw new HttpError(draft?502:400,message);};
   if(typeof report!=='string')fail('Assessment report must be text.');
@@ -92,7 +168,7 @@ export function attachFinancialModel(report,answers,{draft=false}={}){
   const hs=positions(lines,l=>heading(l)==='financial scenarios');
   const bs=positions(lines,l=>l.trim()===BEGIN),es=positions(lines,l=>l.trim()===END);
   const placeholders=positions(lines,l=>l.trim()===FINANCIAL_PLACEHOLDER);
-  const replacement=renderFinancialModel(answers);
+  const replacement=renderFinancialModel(withPlanFromReport(answers,report));
   let result;
   if(hs.length>1||bs.length>1||es.length>1)fail('Multiple financial sections detected; keep exactly one financial section.');
   if(draft){
@@ -112,7 +188,7 @@ export function attachFinancialModel(report,answers,{draft=false}={}){
     if(placeholders.length)fail('Financial model placeholder outside its section.');
     result=report.trimEnd()+'\n\n'+replacement;
   }
-  if(result.length>45000)fail('Report is too long after adding the financial model. Shorten other sections before retrying.');
+  if(result.length>REPORT_MAX)fail('Report is too long after adding the financial model. Shorten other sections before retrying.');
   return result;
 }
 
@@ -123,7 +199,58 @@ export function financialVerdict(answers={}){
  const m=calculateFinancialModel(answers);
  if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Financial scenarios shows no return';
  const base=m.scenarios.find(s=>s.name==='base');
- const time=base.annual_capacity_value_cents<=0?'no freed staff time is modeled':base.annual_capacity_value_cents<base.year_one_total_cost_cents?'freed staff time is modeled (capacity value, not cash), but the staff time is worth less than the cost':'the main return is freed staff time (capacity value, not cash)';
- const cash=base.year_one_total_cost_cents===0?(base.annual_avoidable_cash_cents===0?'no cash spending is removed and no cost was entered':'some cash spending is removed and no cost was entered'):base.annual_avoidable_cash_cents===0?'no cash spending is removed, so the cost is not recovered in cash':base.year_one_net_cash_cents<0?'some cash spending is removed, but those cash savings do not cover the cost in year one':'cash savings cover the cost in year one';
- return `base case: ${time}; ${cash}`;
+ // Money fix (6 Dec 2026): the writer sees this before it prices the plan, so it says nothing about cost recovery; the
+ // cost is the plan's own (Cost assumptions) and only Financial scenarios states whether it is recovered.
+ const time=base.annual_capacity_value_cents<=0?'no freed staff time is modeled':'the main return is freed staff time (capacity value, not cash)';
+ const cash=base.annual_avoidable_cash_cents===0?'no cash spending is removed':'some cash spending is removed';
+ return `base case: ${time}; ${cash}; the cost is what Cost assumptions prices, and only Financial scenarios says whether it is recovered`;
+}
+
+// Page 1 of the Blueprint (elevation spec, 6 Dec 2026): the one-page answer, built from the same base case as Financial
+// scenarios (the plan's own hours and costs), so page 1 equals the money section by construction. Not ready: null.
+//   new_cost_month_usd: the plan's new running cost a month (0 when nothing new is bought).
+//   payback_weeks: whole weeks for the base-case value of the freed hours plus avoidable cash, less the new running cost,
+//   to reach payback_covers_usd (the $1,500 Blueprint fee plus the plan's own one-time cost); null when that never happens.
+// business: the intake's business_name answer; else the company named at checkout (preparedFor, the name the export
+// already prints on the cover); else the first clause of the business_scope answer before ':' (Name: what it does).
+// business_source says which, so page 1 never presents a guess as the buyer's name.
+const ORG_SCOPE_KEYS=['business_scope','department_scope','division_scope','initiative_scope','portfolio_scope','venture_1','profile'];
+const AT_ORG=/\bat\s+([A-Z][A-Za-z0-9&'’.-]*(?:\s+(?:[A-Z][A-Za-z0-9&'’.-]*|of|and|for|the|&)){0,7})(?=\s*(?:[,;:(\u2014\u2013—–]|$))/;
+function extractOrg(raw,allowColon=true){
+ if(typeof raw!=='string')return '';
+ const s=raw.trim();if(!s)return '';
+ const atMatch=AT_ORG.exec(s);
+ if(atMatch){const name=atMatch[1].replace(/\s+(?:of|and|for|the)$/i,'').trim();if(name&&name.length<=80)return name;}
+ if(allowColon){const at=s.indexOf(':'),clause=at>0?s.slice(0,at).trim():'';if(clause&&clause.length<=80)return clause;}
+ return '';
+}
+export function pageOneBusiness(answers={},preparedFor=''){
+ const named=typeof answers.business_name==='string'?answers.business_name.trim():'';if(named)return {business:named.slice(0,120),business_source:'business_name answer'};
+ const company=typeof preparedFor==='string'?preparedFor.trim():'';if(company)return {business:company.slice(0,120),business_source:'checkout company'};
+ if(answers.automation_scope==='multi_venture'||answers.buyer_family==='multi_venture'){
+  const v1=extractOrg(answers.venture_1),v2=extractOrg(answers.venture_2);
+  if(v1&&v2&&v1.toLowerCase()!==v2.toLowerCase()){
+   const combined=`${v1} & ${v2}`;
+   if(combined.length<=120)return {business:combined,business_source:'venture_1 & venture_2 answers'};
+  }
+ }
+ for(const k of ORG_SCOPE_KEYS){
+  const name=extractOrg(answers[k],k!=='profile');
+  if(name)return {business:name,business_source:`${k} answer`};
+ }
+ return {business:null,business_source:null};
+}
+export function pageOneFigures(answers,sections,{preparedFor=''}={}){
+ const a=withPlanFromSections(answers,sections),m=calculateFinancialModel(a);
+ if(m.status!=='ready'||m.cost_source!=='plan')return null;
+ const b=m.scenarios.find(s=>s.name==='base'),names=Object.fromEntries((sections?.['Workflow inventory']||[]).map(r=>[r.workflow_id,r.name]));
+ const top=(sections?.['Prioritized opportunities']||[]).slice(0,3).map(r=>({id:r.workflow_id,name:names[r.workflow_id]??null}));
+ const weekly=(b.annual_capacity_value_cents+b.annual_avoidable_cash_cents-12*b.monthly_incremental_cost_cents)/52,covers=ASSESSMENT_CREDIT_CENTS+b.upfront_cost_cents;
+ const first=sections?.['Executive summary']?.[0]?.first_monday;
+ return {...pageOneBusiness(answers,preparedFor),top,
+  hours_month:Math.round(b.annual_freed_hours_hundredths/12)/100,value_month_usd:Math.round(b.annual_capacity_value_cents/1200),
+  avoidable_cash_month_usd:Math.round(b.monthly_avoidable_cash_cents/100),
+  new_cost_month_usd:b.monthly_incremental_cost_cents/100,nothing_to_buy:b.year_one_total_cost_cents===0&&!a.plan_quote_needed,
+  quote_needed:Boolean(a.plan_quote_needed),
+  payback_weeks:weekly>0?Math.ceil(covers/weekly):null,payback_covers_usd:covers/100,first_monday:typeof first==='string'&&first.trim()?first.trim():null};
 }

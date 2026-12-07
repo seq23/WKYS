@@ -37,7 +37,7 @@ const descriptions={
  'First five weeks':'Week-by-week operating sequence with named owners, checkpoints and reversible steps.',
  'For your situation':'Guidance tailored to your scope and buyer role, keeping personal time and business budgets cleanly separated.'
 };
-export const core19=Object.freeze(schema.map(s=>s.heading));
+export const core19=Object.freeze(schema.filter(s=>!s.optional&&s.since===1).map(s=>s.heading));
 export const v4Sections=Object.freeze(['Finished work','What we would skip','First five weeks','For your situation']);
 export const previewSections=Object.freeze([...core19,...v4Sections]);
 const v4ScopeExcerpts={
