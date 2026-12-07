@@ -101,6 +101,13 @@ button.text-button,#funnel-panel button.text-button{background:none;color:inheri
 @media(max-width:960px){.intake-layout{grid-template-columns:1fr}.alex-coach{position:static}.intake-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.intake-steps{grid-template-columns:1fr}}
 
+/* Fulfillment portal responsive layout, button spacing & destructive confirmation */
+#fulfillment-panel{max-width:none}
+#fulfillment-panel .panel{max-width:860px}
+#fulfillment-panel button,#login-form button{margin:.35rem .5rem .35rem 0}
+#fulfillment-panel input[type=checkbox]{width:auto;display:inline;margin-right:.5rem}
+#fulfillment-panel .btn-danger-outline{background:transparent;color:#8b2626;border:1px solid #c98a8a}
+#fulfillment-panel .btn-confirm-danger{background:#8b2626;color:#fff;border-color:#8b2626}
 /* Client portal: Founder Memo callout box ("A note from our team") */
 .bp-owner-note{border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:14px;background:#f4f1e6;padding:24px 26px;margin:24px 0}
 .bp-owner-note-eyebrow{margin:0 0 6px;font-size:11px;letter-spacing:2px;font-weight:700;text-transform:uppercase;color:#3d5c46}
