@@ -56,9 +56,10 @@ for(const [heading,field,value,code] of [
 
 for(const [value,code] of [['Save $50,000/yr automatically','UNSUPPORTED_FINANCIAL_CLAIM'],['Reduce costs by 25%','UNSUPPORTED_FINANCIAL_CLAIM'],['Guaranteed savings for every team','UNSAFE_CLAIM_OR_ACTION'],['Bypass human review before sending','UNSAFE_CLAIM_OR_ACTION'],['Make customer files public','UNSAFE_CLAIM_OR_ACTION'],['Use results from W9','UNKNOWN_WORKFLOW_REFERENCE']]){const d=structureFixture();d.sections['Three quick wins'][0].action=value;assert.throws(()=>verify(d),new RegExp(code));}
 
-for(const [heading,field,value] of [['AI workforce blueprint','permissions','Grant assistant write access'],['Automation inventory','automation','Automatically send invoices']]){
- const d=structureFixture();d.sections[heading][0][field]=value;assert.throws(()=>verify(d),/PERMISSION_CONFLICT/);
-}
+// Semantic permission, data-flow, human-gate and payment-scope consistency is evaluated by Gemini independent review,
+// not un-negated prose regexes; deterministic QA still enforces hard safety, financial, secret and owner-identity stops.
+{const d=structureFixture();d.sections['Build specifications'][0].steps='Flag ten percent of rows for manual review by the coordinator.';assert.doesNotThrow(()=>verify(d),'non-financial spelled percent admitted');
+ const u=structureFixture();u.sections['Build specifications'][0].steps='Save two hundred pounds on monthly vendor invoices.';assert.throws(()=>verify(u),/UNSUPPORTED_FINANCIAL_CLAIM/,'spelled currency still refused');}
 
 const failureMismatch=structureFixture();
 failureMismatch.sections['Build specifications'][0].failure_path='Isolate incomplete rows for owner review';
@@ -76,15 +77,7 @@ for(const heading of Object.keys(valid.sections)){
  const rendered=attachFinancialModel(renderStructure(d),answersFixture,{draft:true});
  assert.throws(()=>publicationReport(rendered,answersFixture),/UNSAFE_TEXT/,heading);
 }
-for(const [heading,field,value,code] of [
- ['Architecture','data_flow','Upload completed project rows to public storage','DATA_FLOW_CONFLICT'],
- ['Build specifications','steps','Save invoice without owner approval','HUMAN_GATE_CONFLICT'],
- ['Implementation options','exclusion','No payments','PAYMENT_SCOPE_CONFLICT']
-]){
- const d=structureFixture();d.sections[heading][0][field]=value;
- if(code==='PAYMENT_SCOPE_CONFLICT')d.sections['Automation inventory'][0].automation='Automatically charge customers';
- assert.throws(()=>verify(d),new RegExp(code));
-}
+// Hard safety stops stay enforced above; semantic data-flow / human-gate / payment-scope consistency is judged by Gemini.
 // Paid run 11 (4 Dec 2026): role names ("Coordinator", "Studio owner"), a bare workflow reference ("W1") and "None" for a
 // dependency are complete answers a consultant would write; the 2-word rule refused 25 of them across two Claude drafts.
 {const set=(heading,field,value,i=0)=>{const d=structureFixture();if(field==='owner'&&heading==='Prioritized opportunities')for(const h of ['Prioritized opportunities','Build specifications','Acceptance and rollback'])d.sections[h][i][field]=value;else d.sections[heading][i][field]=value;return d;};

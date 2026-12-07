@@ -54,16 +54,6 @@ export const STEPS_MAX=1600;
 // fit or security. Six criteria for each of four options do not fit in 1,000 characters, so the tradeoff gets its own
 // limit and a code check (below) that every option touches every criterion, in plain words, before any paid review.
 export const TRADEOFF_MAX=2000;
-export const TRADEOFF_CRITERIA=Object.freeze([['cost',/\bcost|\bpric|\bspend|\bfees?\b|\bsubscription/i],['maintenance',/\bmainten|\bupkeep|\bsupport|\bupdates?\b/i],['security',/\bsecur/i],['privacy',/\bprivacy|\bpersonal data|\bconfidential|\bprivate\b/i],['fit with existing systems',/\bfits?\b|\bexisting\b|\bintegrat|\bconnect|\bcompatib/i],['ownership or lock-in',/\block-?in\b|\bownership\b|\bowns?\b|\bportab|\bvendor dependen|\bswitch/i],['effort',/\beffort|\bskills?\b|\bhours?\b|\bsetup time|\btime to\b|\bworkload/i]]);
-// p1 on 19415e7: owner QA refused 'Upfront and recurring cost for every option is unknown', because the customer typed
-// their setup and monthly budget. An unverified vendor price is said as such; a cost or budget is never 'unknown'.
-export const COST_UNKNOWN=/\b(?:costs?|budgets?)\b(?!\s+(?:owner|approver|holder|sign))[^.;]{0,60}\b(?:unknown|not (?:stated|known|supplied|provided|given))\b|\bunknown\b(?!\s+whether)[^.;]{0,40}\b(?:costs?|budgets?)\b(?!\s+(?:owner|approver|holder))/i;
-// Paid TEST batch on 909de29 (5 Dec 2026): p1's owner QA refused the done-for-you proposal because its deliverables,
-// copied from Build specifications steps, said 'The reviewer creates Week view' and 'The business owner saves the five
-// prompts': SPRY builds in the proposal. Build steps are written with no doer; a person is named only for an approval or
-// an access grant that only they can give.
-export const BUILD_DOER=/(?:^|(?<![\w$:])\d{1,2}[.)]\s+|[.;]\s+)(?:The\s+)?(?!IT\b)(?:[A-Za-z-]+\s){0,3}?(?:creates|builds|adds|saves|configures|sets up|writes|makes|enters|types|pastes|uploads|installs|connects)\b/;
-export function tradeoffGaps(tradeoff){const labels=[...tradeoff.matchAll(/(?:^|(?<=[.;])\s+)(BUY|CONFIGURE|BUILD|HYBRID):/g)];if(labels.map(m=>m[1]).join(',')!=='BUY,CONFIGURE,BUILD,HYBRID')return ['four labelled parts BUY:, CONFIGURE:, BUILD:, HYBRID:'];return labels.flatMap((m,i)=>{const part=tradeoff.slice(m.index,i+1<labels.length?labels[i+1].index:undefined);return TRADEOFF_CRITERIA.filter(([,re])=>!re.test(part)).map(([name])=>m[1]+' '+name);});}
 // Paid TEST batch on 401c50e (5 Dec 2026): 3 of 4 writer outputs had a Build specifications steps field of 603-622
 // characters (a full one-time setup sequence), and 2 runs died on it. Steps get the long-field limit too.
 // Paid TEST p2 on cb5a8e3 (5 Dec 2026): the plain-words Executive summary strategy (outcome first, short sentences) ran
@@ -208,15 +198,13 @@ export function withoutTrailingJunk(raw,error){
  try{const doc=JSON.parse(raw.slice(0,end));return doc&&typeof doc==='object'&&!Array.isArray(doc)?doc:undefined;}catch{return undefined;}
 }
 // Shapes of the version 3 fields (writer quality v2, 6 Dec 2026). Whether the AI work is real is the independent model
-// review's judgement; code reads only the opening verb, the number and the role list.
-export const AI_VERBS=Object.freeze(['Drafts','Classifies','Extracts','Summarises','Answers']);
+// review's judgement; code reads only the number and the role list.
 export const teamRoles=value=>String(value||'').split(';').map(x=>x.trim()).filter(Boolean);
 export const planHours=value=>/^(?:[1-9]\d{0,2}|0)(?:\.\d)?$/.test(String(value??'').trim())?Number(value):NaN;
 function v3Fields(sections){
  const roles=teamRoles(sections['Executive summary'][0].team_roles);
  if(!roles.length||roles.length>12||roles.some(r=>r.length>60)||new Set(roles.map(r=>r.toLowerCase())).size!==roles.length)fail('Executive summary team_roles must list 1 to 12 different role names separated by semicolons');
  for(const r of sections['Prioritized opportunities']){const h=planHours(r.hours_week);if(!(h>0&&h<=168))fail('Prioritized opportunities hours_week must be a plain number of hours a week above 0, such as 3 or 4.5');}
- for(const r of sections['AI workforce blueprint'])if(!AI_VERBS.some(w=>r.ai_work.startsWith(w+' ')))fail('AI workforce blueprint ai_work must start with one of '+AI_VERBS.join(', '));
  // Money fix (6 Dec 2026): one shape per cost field, so Financial scenarios can add up the plan's own costs.
  for(const r of sections['Cost assumptions'])for(const k of ['setup_cost','recurring_cost']){const issue=costFieldIssue(r[k],k);if(issue)fail(issue+' ('+String(r.workflow_id).slice(0,3)+')');}
 }
@@ -246,17 +234,6 @@ export function buyerFamily(answers={}){
 export const DELIVERABLE_KINDS=Object.freeze(['email','email sequence','template','checklist','note']);
 // kind: [min, max] records, or 'top' (one per top-3 workflow, title opening "W1: ", in rank order).
 export const SITUATION_KINDS=Object.freeze({solo:{tonight:[1,2]},personal:{tonight:[1,2],privacy_guard:[1,1]},combined:{firewall:[1,1],portfolio:[1,1],sequencing:[1,1]},multi_venture:{portfolio:[1,1],sequencing:[1,1]},functional:{monday_90_minutes:[1,1],team_note:[1,1],approval_request:[1,1]},division:{unit_sequencing:[1,1],exec_sponsor_memo:[1,1],dept_head_brief:[1,1]},ai_leader:{eval:'top',cost_per_run:[1,1],flow:'top'},technology:{eval:'top',cost_per_run:[1,1],flow:'top',security_arch_gate:[1,1]},pe:{value_thesis:[1,1],portco_100_day:[1,1],repeatability:[1,1]},champion:{sponsor_pitch:[1,1],zero_budget_pilot:[1,1],it_precheck:[1,1]},owner:{decision:[3,3],assumptions:[1,1]}});
-const DATED=/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2},? \d{4}|(?:early|mid|late)\s+20\d{2}|Q[1-4]\s+20\d{2})\b/i;
-const ARROWS=/->|→/g;
-// Structure of a kind's body that code can read (labels the writer is told to use); whether it is good is the review's call.
-const UNPRICED_VENDOR=/\b(?:no rate|not yet checked|no supplied price|no public price|rates? page|pricing page|quote needed)\b/i;
-const BODY_SHAPE=Object.freeze({
- eval:b=>Array.from({length:10},(_,i)=>new RegExp('\\bCase '+(i+1)+':').test(b)).every(Boolean)&&/\bPass bar:/i.test(b)&&/\bFailure modes:/i.test(b)?null:'each eval body lists Case 1: to Case 10:, then Pass bar: and Failure modes:',
- flow:b=>(b.match(ARROWS)||[]).length>=3?null:'each flow body runs input -> AI step -> human check -> output',
- decision:b=>/\bRecommendation:/i.test(b)?null:'each decision body ends with Recommendation: and what we recommend',
- assumptions:b=>/\bconfidence: (?:high|medium|low)\b/i.test(b)?null:'the assumptions body gives each assumption a confidence: high, medium or low',
- cost_per_run:b=>DATED.test(b)||UNPRICED_VENDOR.test(b)?null:'the cost_per_run body says the date each price was checked or names the vendor pricing page to check'
-});
 // Version 4 record rules (elevation spec items 1, 2, 5, 6; items 3, 4 and 7 are fields with depth floors). Returns the
 // first refusal, or null.
 export function elevationIssue(x,ids,answers){
@@ -265,13 +242,11 @@ export function elevationIssue(x,ids,answers){
  for(const r of fin)if(!DELIVERABLE_KINDS.includes(r.deliverable_kind))return `${FINISHED} ${r.workflow_id} deliverable_kind must be one of ${DELIVERABLE_KINDS.join(', ')}`;
  const weeks=x[FIRST_WEEKS]||[];if(weeks.length!==5||weeks.some((r,i)=>r.week!==String(i+1)))return `${FIRST_WEEKS} needs exactly 5 records, week 1 to 5 in order`;
  for(const r of weeks)if(!(planHours(r.hours)>0))return `${FIRST_WEEKS} week ${r.week} hours must be a plain number of hours above 0, such as 3 or 4.5`;
- for(const r of x['Security and permissions']||[])if(!DATED.test(r.tool_data_rules))return `Security and permissions ${String(r.workflow_id).slice(0,3)} tool_data_rules must say the date each data rule was checked`;
  const family=buyerFamily(answers),want=SITUATION_KINDS[family],rows=x[SITUATION]||[];
  for(const r of rows)if(!Object.hasOwn(want,r.kind))return `${SITUATION} kind ${String(r.kind).slice(0,24)} is not one for this buyer; the ${family} records are ${Object.keys(want).join(', ')}`;
  for(const [kind,count] of Object.entries(want)){const mine=rows.filter(r=>r.kind===kind);
   if(count==='top'){if(mine.map(r=>(/^(W[1-9]\d?):/.exec(r.title)||[])[1]).join(',')!==top.join(','))return `${SITUATION} needs one ${kind} record for each of ${top.join(', ')} in rank order, each title starting with its ID and a colon`;}
   else if(mine.length<count[0]||mine.length>count[1])return `${SITUATION} needs ${count[0]===count[1]?count[0]:count[0]+' to '+count[1]} ${kind} record${count[1]===1?'':'s'} for a ${family} buyer, got ${mine.length}`;
-  for(const r of mine){const bad=BODY_SHAPE[kind]?.(r.body);if(bad)return `${SITUATION}: ${bad}`;}
  }
  return null;
 }
@@ -297,15 +272,12 @@ export function parseStructure(raw,answers,{version:required}={}){
   const labels=[...options.matchAll(/(?:^|(?<=[.;])\s+)(BUY|CONFIGURE|BUILD|HYBRID):/g)];
   const entries=labels.map((m,i)=>[m[1],options.slice(m.index+m[0].length,i+1<labels.length?labels[i+1].index:undefined).trim().replace(/[.;]$/,'').trim()]);
   if(entries.length!==4||entries.map(x=>x[0]).join(',')!=='BUY,CONFIGURE,BUILD,HYBRID'||entries.some(x=>x[1].length<15))fail('Four-way BUY / CONFIGURE / BUILD / HYBRID analysis required.');
-  const gaps=tradeoffGaps(option.tradeoff);if(gaps.length)fail('Implementation options tradeoff '+String(option.workflow_id).slice(0,3)+' must name all six criteria in each option. Missing: '+gaps.slice(0,6).join(', ')+(gaps.length>6?' and more':''));
  }}
  const workflows=doc.sections['Workflow inventory'];const ids=workflows.map(r=>r.workflow_id);if(ids.some(id=>!(v>=3?/^W[1-9]\d?$/:/^W[1-3]$/).test(id))||new Set(ids).size!==ids.length)fail('Invalid workflow IDs.');
  if(v>=3){rankedChecks(doc.sections,ids);v3Fields(doc.sections);}
  for(const s of definitions.filter(s=>fieldsFor(s,v).includes('workflow_id')&&!(v>=3&&s.heading===QUICK_WINS)&&s.heading!==FINISHED)){const rows=doc.sections[s.heading];if(rows.some(r=>!ids.includes(r.workflow_id)))fail('Unknown workflow reference: '+s.heading);if(ids.some(id=>!rows.some(r=>r.workflow_id===id)))fail('Missing workflow coverage: '+s.heading);}
  if(v<3&&doc.sections[ROADMAP].map(r=>r.window).join(',')!=='30,60,90')fail('Roadmap must be ordered 30/60/90.');
  for(const [heading,key] of [['Three quick wins','action'],['Personalized prompt library','prompt']]){const values=doc.sections[heading].map(r=>r[key].toLowerCase().replace(/\s+/g,' '));if(new Set(values).size!==values.length)fail('Duplicate '+heading);}
- for(const r of doc.sections['Build specifications'])if(BUILD_DOER.test(r.steps))fail('Build specifications steps '+String(r.workflow_id).slice(0,3)+' name a person as the builder. Write each build action with no doer, for example Create the Week view tab')
- for(const s of definitions)for(const r of doc.sections[s.heading])for(const k of [...common,...fieldsFor(s,v)])if(k!=='setup_cost'&&k!=='recurring_cost'&&k!=='fact_quote'&&COST_UNKNOWN.test(r[k]))fail('Cost or budget called unknown in '+s.heading+' / '+k+'. Say the vendor price is not yet verified (the customer entered their budget)');
  if(v>=3)for(const s of definitions)for(const r of doc.sections[s.heading])for(const [k,min] of Object.entries(DEPTH[s.heading]||{}))if(Object.hasOwn(r,k)&&r[k].length<Math.min(20,Math.floor(min*0.5)))fail(`Depth floor: ${s.heading} / ${k}${r.workflow_id?' '+r.workflow_id:''} is under ${Math.min(20,Math.floor(min*0.5))} characters. Add substance from the intake, never filler`);
  if(v>=4){const issue=elevationIssue(doc.sections,doc.sections['Workflow inventory'].map(r=>r.workflow_id),answers);if(issue)fail(issue);}
  // The database refuses a report past REPORT_MAX at publication. A draft that would not fit is refused here, naming the

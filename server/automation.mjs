@@ -1,6 +1,6 @@
 import {REPLY_TO} from './contact.mjs';
 import {scopePolicy} from './assessment-scope.mjs';
-import {AssessmentJobError,classifyModelFailure,reserveJobAI,executeAssessmentJob} from './assessment-jobs.mjs';
+import {AssessmentJobError,admissionCode,classifyModelFailure,reserveJobAI,executeAssessmentJob} from './assessment-jobs.mjs';
 import {reviewReport,repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationReport,publicationDetails} from './assessment-qa.mjs';
 import {researchAppendix,durableAssessmentResearch} from './assessment-research.mjs';
@@ -37,7 +37,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   // Never forward malformed model text, secrets, or untrusted error details to another call.
   // The fixed allowlist selects only recoverable structure and content failures. Paid TEST attempt 2 (5 Dec 2026): a cited
   // capability with advice after the exact line was refused with no rewrite; evidence-form refusals now get the one repair.
-  if(!(e instanceof HttpError)||!(/^(Structured assessment:|Assessment QA (?:DUPLICATE_WORKFLOW|DUPLICATE_RECORD|INCOMPLETE_FIELD|UNVERIFIED_REFERENCE|TEMPLATE_PLACEHOLDER|UNSUPPORTED_FINANCIAL_CLAIM|UNKNOWN_WORKFLOW_REFERENCE|SELF_DEPENDENCY|DEPENDENCY_CYCLE|CROSS_SECTION_CONFLICT|BANNED_WORD|EVIDENCE_CODE|SOLO_TEAM|APPROVED_STAMP):|(?:Unsupported capability evidence|Assessment QA structure or evidence invalid|Unsupported assessment cost evidence or vendor mismatch)\.$)/.test(e.message)))throw e;
+  if(!(e instanceof HttpError)||!(/^(Structured assessment:|Assessment QA (?:DUPLICATE_WORKFLOW|DUPLICATE_RECORD|INCOMPLETE_FIELD|UNVERIFIED_REFERENCE|TEMPLATE_PLACEHOLDER|UNSUPPORTED_FINANCIAL_CLAIM|UNKNOWN_WORKFLOW_REFERENCE|SELF_DEPENDENCY|DEPENDENCY_CYCLE|CROSS_SECTION_CONFLICT|BANNED_WORD|EVIDENCE_CODE|SOLO_TEAM|PERSONAL_JARGON|APPROVED_STAMP):|(?:Unsupported capability evidence|Assessment QA structure or evidence invalid|Unsupported assessment cost evidence or vendor mismatch)\.$)/.test(e.message)))throw e;
   // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
   const rule=e.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule)?' Admission refused it for: '+rule+'.':'';
   // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
@@ -53,12 +53,12 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   repairs++;
  }
  const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,structured.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
- let report=render(),review=await runReview(report,'draft_review');
+ let report=render(),review=await runReview(report,'draft_review'),repairError=null;
  if(review.verdict==='fail'&&written.repairs+repairs<2&&review.findings.every(f=>editable.has(f.section))){try{
   const runRepair=async messages=>{try{return await run(messages,'repair');}catch(err){if((err?.code==='MODEL_TRANSIENT'||err?.upstream_transient===true)&&written.repairs+repairs<1){repairs++;await new Promise(r=>setTimeout(r,4000));return await run(messages,'repair');}throw err;}};
   structured=await repairSections(runRepair,structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');
- }catch(e){if(job&&!(e instanceof AssessmentJobError))throw new AssessmentJobError('REPAIR_REJECTED','Assessment repair requires founder resolution.',{findings:review.findings});throw e;}}
- const reviewJson=JSON.stringify({...review,repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs});
+ }catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);}else throw e;}}
+ const reviewJson=JSON.stringify({...review,...(repairError?{repair_error:repairError}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};

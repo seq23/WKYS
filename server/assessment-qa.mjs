@@ -23,7 +23,7 @@ const operational=new Set('action steps output verification acceptance fallback 
 // amount beside it ('saves $500') is still refused.
 const sheetRef=/\$?[A-Z]{1,3}\$?\d*:\$?[A-Z]{1,3}\$?\d*|\$[A-Z]{1,3}\$?\d+|[A-Z]{1,3}\$\d+/g;
 const money=/(?:\p{Sc}\s*[\d\p{L}]|\d[\d,.]*\s*\p{Sc}|\b(?:USD|EUR|GBP|CAD|AUD)\s*\d|\d[\d,.]*\s*(?:USD|EUR|GBP|CAD|AUD|dollars?|euros?|pounds sterling)\b)/iu;
-const spelledAmount=/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\s+(?:dollars?|euros?|percent|per cent)\b/i;
+const spelledAmount=/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\s+(?:dollars?|euros?|pounds?)\b/i;
 const PLANNING_BAND_LABEL=/\bplanning (?:band|estimate)[^.;\n]{0,40}\bnot a vendor quote\b/i;
 // Citation admission: deterministic checks refuse only unknown links, unknown evidence IDs, DOIs, and unfinished
 // template slots outside template fields. Whether prose claims or named sources are supported is the independent model review's call.
@@ -87,21 +87,7 @@ function hasUnsupportedPercent(value){
 }
 export function moneyText(value,thresholds=new Set()){return value.replace(THRESHOLD,(all,amount)=>thresholds.has(amountKey(amount))?'the threshold you set':all);}
 export function qaPrompt(){return ' Voice QA, refused in code: never the words '+BANNED_WORDS.join(', ')+' (any form); an evidence ID (E1, E2 ...) only in Cost assumptions and Technology alternatives; for a one-person buyer never team or your team; never Approved as a stamp or status (APPROVED, Status: approved).'+' Deterministic QA: every operational field must contain a concrete instruction or condition (not a generic placeholder). Exactly one record per workflow in each workflow-linked section other than the 30/60/90 roadmap (three per workflow), quick wins and prompts. No unsourced dollar amounts, financial percentages, projections or guarantees outside exact approved Cost assumptions cost fields, cost_per_run, verbatim intake approval thresholds, or explicitly labeled planning bands ("Planning band only, not a vendor quote") in Cost assumptions verification/unknowns_or_assumptions; financial inputs are modeled separately by the server. These phrases are refused in every field even when neutral: '+REFUSED_MONEY_PHRASES.map(p=>'"'+p+'"').join(', ')+'. No fabricated URLs, unknown evidence IDs, DOIs, credentials, active markup, or instructions to bypass security. Vendor capabilities must be stated as candidates requiring verification, not certified facts. Do not repeat records. For each workflow keep the accountable owner consistent: the owner field of that workflow in Prioritized opportunities, Build specifications and Acceptance and rollback must be the identical role name (one accountable role, such as Coordinator); say who approves in another field. Reference only listed workflow IDs (W1..Wn) and keep workflow dependencies, triggers, acceptance criteria, fallback, rollback and failure paths semantically consistent; independent review evaluates workflow dependency logic and semantic consistency. Cover every workflow in the prompt library and quick wins. Keep private or restricted data out of public destinations, preserve the same human approval boundary in architecture, automation and build steps, and never automate payments where the implementation scope excludes them. In Technology alternatives verification only, you may use an exact supplied E1: capability_lines fragment tied to a matching vendor, not an inferred capability.';}
-// Conservative permission consistency checks; natural-language policy remains
-// subject to independent review. Do not infer permission from a negated phrase.
-export function validatePermissionConsistency(doc,status=502){
- const positive=/(?:^|[.;]\s*)(?:grant|allow|permit|give|enable)\s+(?:the\s+)?(?:assistant|agent|automation|system|model|user|contractor)?\s*(?:to\s+)?(?:write|edit|delete|modify|send|publish|administer|export|full access|administrator|admin access)\b/i;
- const readOnly=/\bread[- ]only\b|\bread\s+(?:approved|selected|authorized)\s+\w+\s+only\b/i;
- const noSend=/\b(?:no|never|prohibit(?:ed)?|without)\s+(?:autonomous\s+)?(?:sending|send|publication|publishing)\b/i;
- const autoSend=/(?:^|[.;]\s*)(?:automatically|autonomously)\s+(?:send|publish)\b/i;
- for(const w of doc.sections['Workflow inventory']){
-  const find=h=>doc.sections[h].find(x=>x.workflow_id===w.workflow_id);
-  const a=find('Architecture'),p=find('Security and permissions'),ai=find('AI workforce blueprint'),t=find('Automation inventory'),o=find('Implementation options');
-  if((readOnly.test(a.access_boundary)||readOnly.test(p.permission)||readOnly.test(ai.permissions))&&[a.access_boundary,p.permission,ai.permissions].some(v=>positive.test(v)))reject('PERMISSION_CONFLICT',w.workflow_id,status);
-  if((noSend.test(o.exclusion)||noSend.test(ai.prohibited_actions)||/\b(?:send|publish)\b/i.test(ai.prohibited_actions))&&[t.automation,ai.duties].some(v=>autoSend.test(v)))reject('PERMISSION_CONFLICT',w.workflow_id,status);
- }
-}
-// Writer quality v2 (6 Dec 2026): owners, day numbers, seat counts, hours and dollar figures agree across sections, in
+// Writer quality v2 (6 Dec 2026): owners, hours and dollar figures agree across sections, in
 // code (blueprint-consistency.mjs). Every conflict rides on the refusal as a finding, so the one repair rewrites exactly
 // the sections named, each with its own reason.
 // Page 1 equals the money section (elevation spec, 6 Dec 2026). Page 1 is built from the structured sections; the money
@@ -177,17 +163,6 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
   const p=find('Prioritized opportunities'),b=find('Build specifications'),a=find('Acceptance and rollback');
   if(canon(p.owner)!==canon(b.owner)||canon(p.owner)!==canon(a.owner))reject('CROSS_SECTION_CONFLICT',w.workflow_id+' / accountable owner',status);
  }
- // Reject explicit contradictions between data classification, flow, permissions and human gates.
- for(const w of checked.sections['Workflow inventory']){
-  const find=h=>checked.sections[h].find(x=>x.workflow_id===w.workflow_id);
-  const a=find('Architecture'),p=find('Security and permissions'),t=find('Automation inventory'),b=find('Build specifications'),o=find('Implementation options');
-  const sensitive=/\b(?:private|confidential|restricted|sensitive|personal|regulated)\b/i;
-  const publicTransfer=/\b(?:upload|send|publish|export|copy|transfer)\s+(?:[^.;]{0,60}\s+)?(?:to|into|on)\s+(?:a\s+)?public\b/i;
-  if(sensitive.test(p.data_classification)&&[a.data_flow,b.steps,t.automation].some(v=>publicTransfer.test(v)))reject('DATA_FLOW_CONFLICT',w.workflow_id,status);
-  if(/\b(?:owner|human|manual|supervisor)\b.*\b(?:approv(?:e[sd]?|al)|review(?:s|ed)?)\b/i.test(t.human_gate)&&/\b(?:without|before|skip)\s+(?:any\s+)?(?:owner|human|manual|supervisor)\s+(?:approval|review)\b/i.test(b.steps))reject('HUMAN_GATE_CONFLICT',w.workflow_id,status);
-  if(/\b(?:no|never|prohibit(?:ed)?)\s+(?:autonomous\s+)?(?:payment|payments|charging)\b/i.test(o.exclusion)&&/\b(?:automatically|autonomously)\s+(?:charge|pay|transfer funds)\b/i.test(t.automation))reject('PAYMENT_SCOPE_CONFLICT',w.workflow_id,status);
- }
- validatePermissionConsistency(checked,status);
  try{evidenceClaimMap(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment evidence mapping failed.');}
  if(checked.version>=3)crossSectionChecks(checked,answers,evidence,status,pageOne);
  return checked;

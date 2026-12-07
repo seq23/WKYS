@@ -51,7 +51,11 @@ try{
 console.log('Durable review receipt tests: exact report/proposal hashes, reviewer model selection, wrong receipt rejection, usage failure, budget denial, and recorded FAIL. Database behavior mocked.');
 
 assert.throws(()=>parseReview(JSON.stringify({...fail,findings:[fail.findings[0],fail.findings[0]]})),/Duplicate/);
-assert.throws(()=>parseReview(' '.repeat(16001)),/size/);
+assert.throws(()=>parseReview(' '.repeat(64001)),/size/);
+// Item 13 (Sequoia ruling): never fail on Gemini finding text length; 515-char and multi-thousand-char findings parse cleanly,
+// and >8000-char findings are softly truncated instead of throwing 502.
+{const issue515='A'.repeat(515);const r515=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Architecture',issue:issue515}]}));assert.equal(r515.findings[0].issue,issue515);
+ const issue9000='B'.repeat(9000);const r9000=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Architecture',issue:issue9000}]}));assert.equal(r9000.findings[0].issue.length,8000);}
 const neverCall=async()=>{throw Error('unexpected provider or database call');};
 for(const invalid of [{...context,revision:-1},{...context,client:'bad'},{...context,actor:null},{...context,purpose:'generation'},{...context,job:{id:rid,lease_id:other}}]){
  await assert.rejects(durableReview(env,neverCall,answersFixture,report,[],invalid,proposal,true),/Invalid/);
@@ -98,6 +102,7 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  assert.deepEqual(await reviewReport(async messages=>{
   assert.match(messages[0].content,/a finding about the proposal itself uses the section "Implementation proposal"/);
   assert.doesNotMatch(messages[0].content,/The bar is a \$1,500 plan:/,'proposal review must not prepend Blueprint REVIEW_BAR');
+  assert.doesNotMatch(messages[0].content,/SCOPE POLICY/i,'proposal review must not append Blueprint scopePolicy');
   return JSON.stringify(onProposal);
  },answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'proposal'),onProposal);
  await assert.rejects(reviewReport(async()=>JSON.stringify(onBlueprint),answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'proposal'),/Invalid assessment review finding/,'proposal focus must reject non-proposal findings');

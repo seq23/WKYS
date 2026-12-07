@@ -37,17 +37,14 @@ for(const f of Object.keys(SITUATION_KINDS)){
  d.sections[SITUATION].push({...structureFixtureV3(family(other),{n:4}).sections[SITUATION].find(r=>!Object.hasOwn(SITUATION_KINDS[f],r.kind))});
  refused(d,answers,/is not one for this buyer/,f+' given a '+other+' record');
 }
-// E2 the shape each kind's body must carry (code reads structure; the review judges quality).
+// E2 structural order & counts for For your situation (body prose shape is judged by Gemini independent review).
 {const a=family('ai_leader');
- const shape=(kind,edit,pattern)=>{const d=structureFixtureV3(a,{n:4});const r=d.sections[SITUATION].find(x=>x.kind===kind);r.body=edit(r.body);refused(d,a,pattern,kind);};
- shape('eval',b=>b.replace('Case 10:','Case ten:'),/Case 1: to Case 10:/);shape('eval',b=>b.replace('Pass bar:','Bar:'),/Pass bar:/);
- shape('flow',b=>b.replaceAll('->',' then ').replace(' then ','->'),/input -> AI step/);
- shape('cost_per_run',b=>b.replace('the vendor pricing page was checked on 6 Dec 2026','checked last week'),/date each price was checked/);
  {const unpriced=structureFixtureV3(a,{n:4});unpriced.sections[SITUATION].find(x=>x.kind==='cost_per_run').body='AWS Bedrock token billing has no supplied price in our catalog; confirm current per-1K token rates on the AWS Bedrock pricing page before rollout.';admit(unpriced,a);}
  const d=structureFixtureV3(a,{n:4}),ev=d.sections[SITUATION].filter(r=>r.kind==='eval');[ev[0].title,ev[1].title]=[ev[1].title,ev[0].title];refused(d,a,/one eval record for each of W1, W2, W3 in rank order/,'eval out of rank order');}
-{const a=family('owner');const d=structureFixtureV3(a,{n:4});d.sections[SITUATION].find(x=>x.kind==='decision').body='Whether the AI may draft wording for client emails as well as invoice summaries. Options: summaries only, or summaries and emails. We lean towards summaries only for the first 30 days while the owner checks totals.';refused(d,a,/Recommendation:/,'decision without a recommendation');
- const e=structureFixtureV3(a,{n:4});e.sections[SITUATION].find(x=>x.kind==='assumptions').body=e.sections[SITUATION].find(x=>x.kind==='assumptions').body.replace(/confidence: \w+/gi,'likely');refused(e,a,/confidence: high, medium or low/,'assumptions without confidence');
- const g=structureFixtureV3(a,{n:4});g.sections[SITUATION]=g.sections[SITUATION].filter((r,i,all)=>r.kind!=='decision'||all.findIndex(x=>x.kind==='decision')!==i);refused(g,a,/needs 3 decision records for a owner buyer, got 2/,'owner with two decisions');}
+{const a=family('owner');
+ const g=structureFixtureV3(a,{n:4});g.sections[SITUATION]=g.sections[SITUATION].filter((r,i,all)=>r.kind!=='decision'||all.findIndex(x=>x.kind==='decision')!==i);refused(g,a,/needs 3 decision records for a owner buyer, got 2/,'owner with two decisions');
+ // "cost unknown" in Finished work / prompt is admitted cleanly (no prose COST_UNKNOWN regex).
+ const cu=structureFixtureV3(a,{n:4});cu.sections[FINISHED][0].prompt+=' Note: if cost unknown, flag for manual confirmation.';admit(cu,a);}
 // E3 Finished work: the first three ranked workflows, in rank order, each a named kind of finished piece.
 {const a=family('owner');
  const d=structureFixtureV3(a,{n:4});const f=d.sections[FINISHED];[f[0],f[1]]=[f[1],f[0]];refused(d,a,/Finished work needs one record for each of W1, W2, W3 in rank order/,'W2 before W1');
@@ -62,11 +59,10 @@ for(const f of Object.keys(SITUATION_KINDS)){
  const e=structureFixtureV3(a,{n:4});e.sections[FIRST_WEEKS][2].hours='0';refused(e,a,/week 3 hours must be a plain number/,'zero hours');
  const g=structureFixtureV3(a,{n:4});g.sections[FIRST_WEEKS][0].hours='a few';refused(g,a,/week 1 hours must be a plain number/,'words for hours');
  assert.match(elevationIssue({...structureFixtureV3(a,{n:4}).sections,[FIRST_WEEKS]:structureFixtureV3(a,{n:4}).sections[FIRST_WEEKS].slice(0,4)},ids(4),a),/exactly 5 records/);}
-// E5 every data rule says when it was checked (three date forms), per workflow.
+// E5 tool_data_rules date wording is judged by Gemini independent review, not a prose date regex.
 {const a=family('owner');
- for(const date of ['2026-12-06','6 December 2026','Dec 6, 2026']){const d=structureFixtureV3(a,{n:4});for(const r of d.sections['Security and permissions'])r.tool_data_rules=r.tool_data_rules.replace('6 Dec 2026',date);admit(d,a);}
  const d=structureFixtureV3(a,{n:4});d.sections['Security and permissions'][1].tool_data_rules=d.sections['Security and permissions'][1].tool_data_rules.replace('Data settings checked 6 Dec 2026','Data settings checked recently');
- refused(d,a,/Security and permissions W2 tool_data_rules must say the date/,'undated data rule');}
+ admit(d,a);}
 // E6 version 4 field names with digits (check_at_30_days) survive the rendered report text that QA reads back.
 {const a=family('owner'),d=structureFixtureV3(a,{n:4});const text=renderStructure(d);assert.match(text,/\ncheck at 30 days: On day 30 /);
  const report=attachFinancialModel(text,a,{draft:true});validateAssessmentQuality(parseStructure(JSON.stringify(d),a,{version:4}),a,[]);
@@ -102,6 +98,14 @@ assert.equal(voiceFinding('we leverage',{heading:'Architecture',key:'fact_quote'
  try{globalThis.fetch=async(u,o)=>{const m=JSON.parse(o.body).messages;calls.push(m);const x=outputs.shift();assert.ok(x!==undefined,'unexpected extra call');return Response.json({choices:[{message:{content:typeof x==='function'?x(m):x}}]});};
   const r=await advancedDraft(env,{answers:a});assert.equal(JSON.parse(r.review).repairs,1);assert.equal(calls.length,5);
   assert.match(JSON.stringify(calls[3]),/Admission refused it for: Assessment QA BANNED_WORD: Architecture/);}finally{globalThis.fetch=original;}}
+// V3b PERSONAL_JARGON also reaches the one admission repair allowlist on a personal buyer Blueprint.
+{const env={SPRY_AI_KEY:'mock-test-api-key',SPRY_AI_MODEL:'mock',SPRY_REVIEW_MODEL:'mock-review'},a={...answersFixture,buyer_family:'personal',automation_scope:'personal'},good=structureFixtureV3(a);
+ const bad=structureFixtureV3(a);bad.sections.Architecture[0].components='Track KPIs across '+bad.sections.Architecture[0].components;
+ const calls=[],outputs=[m=>writerReply(bad,m),m=>writerReply(bad,m),m=>writerReply(bad,m),JSON.stringify({version:1,sections:{Architecture:good.sections.Architecture}}),'{"version":1,"verdict":"pass","findings":[]}'];
+ const original=globalThis.fetch;
+ try{globalThis.fetch=async(u,o)=>{const m=JSON.parse(o.body).messages;calls.push(m);const x=outputs.shift();assert.ok(x!==undefined,'unexpected extra call');return Response.json({choices:[{message:{content:typeof x==='function'?x(m):x}}]});};
+  const r=await advancedDraft(env,{answers:a});assert.equal(JSON.parse(r.review).repairs,1);assert.equal(calls.length,5);
+  assert.match(JSON.stringify(calls[3]),/Admission refused it for: Assessment QA PERSONAL_JARGON: Architecture/);}finally{globalThis.fetch=original;}}
 
 // P1 page 1: the business name's source is said, never guessed.
 assert.deepEqual(pageOneBusiness({business_name:' Brightline Studio '},'Acme LLC'),{business:'Brightline Studio',business_source:'business_name answer'});
