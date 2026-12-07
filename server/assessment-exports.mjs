@@ -26,7 +26,7 @@ export async function publicationExport(pub,answers={}){
  need(pub&&typeof pub.report==='string'&&pub.report.length>0&&pub.report.length<=REPORT_MAX,404,'Published assessment unavailable.');
  const report=pub.report,report_sha256=await hash(report),published_at=pub.published_at;
  const owner_notes=pub.owner_notes==null?'':pub.owner_notes;
- need(typeof owner_notes==='string'&&owner_notes.length<=2000,409,'Published optional owner note is invalid.');
+ need(typeof owner_notes==='string'&&owner_notes.length<=20000,409,'Published optional owner note is invalid.');
  const base={version:formatVersion,title,published_at,report_sha256,report,proposal:typeof pub.proposal==='string'?pub.proposal:'',...(owner_notes?{owner_notes}:{})};
  if(pub.report_sha256)need(pub.report_sha256===report_sha256,409,'Publication integrity check failed.');
  need(base.proposal.length<=45000,409,'Published proposal exceeds export limit.');

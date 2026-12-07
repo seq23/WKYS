@@ -3,7 +3,8 @@
 import {need} from './funnel.mjs';
 import {schema,parseStructure,renderStructure,structurePrompt,inferVersion,ROADMAP} from './assessment-structure.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
-import {attachFinancialModel} from './assessment-financial.mjs';
+import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
+import {consistencyIssues,allowedFigures} from './blueprint-consistency.mjs';
 import {researchAppendix} from './assessment-research.mjs';
 import {scopePolicy} from './assessment-scope.mjs';
 import {durableReview,repairSections} from './assessment-review.mjs';
@@ -49,6 +50,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   return {revision:history};
  }
  if(path==='admin/blueprints'&&method==='GET')return {policy:await ownerRpc('spry_blueprint_policy',{}),queue:await ownerRpc('spry_blueprint_queue',{}),observed_time_enabled:env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_P3_CONVERSION_ENABLED==='true'&&env.SPRY_P3_MEASUREMENT_ENABLED==='true'&&env.SPRY_P3_OBSERVED_TIME_ENABLED==='true'};
+ if(path==='admin/blueprints/root-fix-log'&&method==='GET')return {entries:await ownerRpc('spry_blueprint_root_fix_log',{})};
  if(path==='admin/blueprints/batch'&&method==='POST'){
   need(Array.isArray(body.items)&&body.items.length>=1&&body.items.length<=25&&typeof body.release==='boolean',400,'Select 1–25 exact Blueprint revisions.');
   const seen=new Set();
@@ -84,9 +86,30 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  }
  if(path==='admin/blueprints/owner-note'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);
-  need(typeof body.note==='string'&&body.note.length<=2000&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(body.note),400,'Optional owner note must contain at most 2000 safe text characters.');
+  need(typeof body.note==='string'&&body.note.length<=20000&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(body.note),400,'Optional owner note must contain at most 20000 safe text characters.');
   if(body.note.trim())assertNoSecrets(body.note,'optional owner note');
   return {note:await ownerRpc('spry_blueprint_note_save',{p_client:client,p_revision:d.revision,p_note:body.note})};
+ }
+ if(path==='admin/blueprints/schedule'&&method==='POST'){
+  const d=await checked(ownerRpc,client,rev);
+  need(typeof body.report_sha256==='string'&&/^[0-9a-f]{64}$/.test(body.report_sha256)&&body.report_sha256===d.export_json.report_sha256,409,'Blueprint hash changed; reload before scheduling.');
+  need(typeof body.release_at==='string'&&Number.isFinite(Date.parse(body.release_at)),400,'Valid ISO release timestamp is required.');
+  const r=typeof body.reason==='string'?body.reason.trim():'';
+  need(r.length<=500&&!/[<>\u0000-\u001f]/.test(r),400,'Schedule reason must be safe text up to 500 characters.');
+  return {schedule:await ownerRpc('spry_blueprint_schedule_release',{p_client:client,p_revision:rev,p_report_sha256:body.report_sha256,p_release_at:body.release_at,p_reason:r})};
+ }
+ if(path==='admin/blueprints/cancel-schedule'&&method==='POST'){
+  await checked(ownerRpc,client,rev);
+  const r=typeof body.reason==='string'?body.reason.trim():'';
+  need(r.length<=500&&!/[<>\u0000-\u001f]/.test(r),400,'Cancel reason must be safe text up to 500 characters.');
+  return {schedule:await ownerRpc('spry_blueprint_cancel_schedule',{p_client:client,p_revision:rev,p_reason:r})};
+ }
+ if(path==='admin/blueprints/override-flag'&&method==='POST'){
+  const d=await checked(ownerRpc,client,rev);
+  need(typeof body.report_sha256==='string'&&/^[0-9a-f]{64}$/.test(body.report_sha256)&&body.report_sha256===d.export_json.report_sha256,409,'Blueprint hash changed; reload before overriding.');
+  need(typeof body.reason==='string'&&body.reason.trim().length>=12&&body.reason.length<=500&&!/[<>\u0000-\u001f]/.test(body.reason),400,'Founder override requires a safe reason of 12–500 characters.');
+  assertNoSecrets(body.reason,'founder override reason');
+  return {override:await ownerRpc('spry_blueprint_override_flag',{p_client:client,p_revision:rev,p_report_sha256:body.report_sha256,p_reason:body.reason.trim(),p_log_root_fix:body.log_root_fix!==false})};
  }
  if(path==='admin/blueprints/delivery-retry'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);need(d.state==='published',409,'Only an already published exact revision may request a delivery retry.');
@@ -154,7 +177,8 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
    proposed=await repairSections(generate,{version:inferVersion(sections),sections},review,answers,evidence);
   }
   const generated=buildEditedBlueprint(proposed.sections,answers,evidence,d.export_json);
-  return {base_revision:rev,proposed_sections:generated.sections,diff:proposedComparison(sections,generated.sections),requires_explicit_apply:true};
+  const consistency_warnings=consistencyIssues(generated.sections,{...allowedFigures(answers,evidence,renderFinancialModel(answers)),eligibleHours:Number(answers?.finance_eligible_hours_week),answers});
+  return {base_revision:rev,proposed_sections:generated.sections,diff:proposedComparison(sections,generated.sections),consistency_warnings,requires_explicit_apply:true};
  }
  if(path==='admin/blueprints/qa'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);need(['needs_qa','held'].includes(d.state),409,'QA may run only for an edited private revision.');
