@@ -345,3 +345,6 @@ img,video,iframe{max-width:100%;height:auto}
   .scenario-timeline li{grid-template-columns:1fr;gap:12px;padding:18px 16px}
   .scenario-stack-col,.scenario-matrix-col,.scenario-kit-panel,.scenario-setup-grid li,.scenario-related-card{padding:20px 16px}
 }
+
+/* Above-the-fold No-Phone Offer signal (shared by / and /ai-opportunity-assessment) */
+.no-call-signal{margin:16px 0 0;padding:10px 14px;max-width:700px;background:#1b3127;border-left:3px solid var(--lime);border-radius:0 4px 4px 0;font-size:14.5px;line-height:1.5;color:#e6eee0}
