@@ -50,7 +50,7 @@ export async function onRequest({request,env,params}) {
       if(!acceptanceEmail(env,email))return json({error:'Isolated account scope mismatch'},403);
       if(typeof email!=='string'||email.length>254||!email.includes('@')||typeof password!=='string'||!password||password.length>256)return json({error:'Enter your email and password.'},400);
       const {res,data}=await upstream('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:email.trim(),password})});
-      if(!res.ok||!data?.access_token)return json({error:res.status===429?'Too many attempts. Try again later.':'Sign-in failed. Check your credentials or contact SPRY.'},res.status===429?429:401);
+      if(!res.ok||!data?.access_token)return json({error:res.status===429?'Too many sign-in attempts. Please wait 5 minutes and try again.':'Sign-in failed. Check your credentials or contact SPRY.'},res.status===429?429:401);
       return json({access_token:data.access_token,expires_in:data.expires_in});
     }
     if(!headers.Authorization)return json({error:'Sign in required.'},401);

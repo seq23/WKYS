@@ -182,6 +182,29 @@ button.text-button,#funnel-panel button.text-button{background:none;color:inheri
 .btn-quiet{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .btn-quiet-sm{background:#fff;color:var(--ink);border:1px solid var(--line);padding:6px 10px;font-size:12px}
 .btn-danger-outline{background:#fff;color:#8b1e16;border:1px solid #d99b95}
+.btn-danger-solid{background:#8b1e16;color:#fff;border:1px solid #8b1e16;padding:6px 12px;font-size:12px}
+.cockpit-confirm-wrap{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
+.cockpit-confirm-bar{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 10px;border-radius:8px;background:#fcf3da;border:1px solid #d8b85c;color:#4a3105;font-size:12px}
+.cockpit-confirm-bar[hidden]{display:none}
+.cockpit-confirm-text{font-weight:600}
+.cockpit-help-toggle{margin-left:auto}
+.cockpit-help-drawer{background:#f7f8f2;border:1px solid #c5d2ba}
+.cockpit-help-drawer[hidden]{display:none}
+.cockpit-help-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.cockpit-help-list{display:grid;gap:8px;margin-top:10px;max-height:360px;overflow-y:auto}
+.cockpit-help-item{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.cockpit-help-item p{margin:4px 0 8px;font-size:13px;line-height:1.45}
+.cockpit-client-revision{border-color:#b7ccb0;background:#fbfcf8}
+.cockpit-sec-picker{margin:10px 0}
+.cockpit-sec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 12px;margin-top:8px}
+.cockpit-team-wrap{overflow-x:auto;margin:12px 0}
+.cockpit-team-table{width:100%;border-collapse:collapse;font-size:13px}
+.cockpit-team-table th,.cockpit-team-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.cockpit-team-table th{font-size:12px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted)}
+.cockpit-team-form{margin-top:12px;display:grid;gap:8px}
+.founder-backup-login{margin-top:14px}
+.founder-backup-login[hidden]{display:none}
+.founder-backup-login summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .cockpit-drawers{display:grid;gap:10px}
 @media(max-width:960px){.cockpit-layout{grid-template-columns:1fr}.cockpit-rail{position:static;max-height:none}.cockpit-dl-row{margin-left:0}.cockpit-pdf-frame{height:520px}}
 

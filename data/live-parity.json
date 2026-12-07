@@ -344,7 +344,11 @@
     },
     {
       "path": "/assets/blueprint-founder.js",
-      "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026)."
+      "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026). Founder Cockpit Phase 2: Client Revision Assistant, Team & Access UI, inline 2-click confirmations, and offline searchable Cockpit Help drawer (7 Dec 2026)."
+    },
+    {
+      "path": "/assets/founder.js",
+      "why": "Founder Cockpit Phase 2: mount Team & Access panel under Growth & settings and skip MFA gate when enforcement is off (7 Dec 2026)."
     },
     {
       "path": "/fulfillment",
@@ -360,7 +364,7 @@
     },
     {
       "path": "/assets/private-code-login.js",
-      "why": "Fulfillment portal P0/P1 polish (7 Dec 2026): hide password field until codeMode===false, trim whitespace on pasted 6-digit codes, add spam/expiry guidance, and make 'Request a new code' actually resend with feedback."
+      "why": "Fulfillment portal P0/P1 polish (7 Dec 2026): hide password field until codeMode===false, trim whitespace on pasted 6-digit codes, add spam/expiry guidance, and make 'Request a new code' actually resend with feedback. Founder Cockpit Phase 2: keep Email Code Sign-In primary on /founder with open Backup password sign-in box underneath (7 Dec 2026)."
     }
   ],
   "allowNew": [

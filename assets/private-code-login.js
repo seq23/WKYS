@@ -23,6 +23,29 @@ export async function configurePrivateLogin(form,role,{open,clear,notice,legacy}
   const cleanedCode=code.value.trim().replace(/\s+/g,'');code.value=cleanedCode;
   const verified=await call('code/verify',{role,email:addr,code:cleanedCode});try{await open(verified);}catch(err){clear();throw err;}code.value='';notice('');
  }catch(err){if(!codeMode)clear();else code.value='';notice(err.message);}finally{submit.disabled=false;}});
- try{const r=await fetch('/api/portal/code/options',{cache:'no-store'});const d=await r.json();if(!r.ok||typeof d.enabled!=='boolean')throw Error('Private sign-in configuration unavailable.');codeMode=d.enabled;if(password){password.disabled=codeMode;password.required=!codeMode;}if(passwordLabel)passwordLabel.hidden=codeMode;reset();submit.disabled=false;return codeMode;}
+ // Backup password sign-in on /founder when email code sign-in is active
+ let backupDetails=null;
+ if(role==='founder'&&typeof legacy==='function'){
+  backupDetails=document.createElement('details');backupDetails.className='founder-backup-login';backupDetails.hidden=true;backupDetails.open=true;
+  const sum=document.createElement('summary');sum.textContent='Backup password sign-in';
+  const bForm=document.createElement('form');bForm.className='panel';
+  const bEmailLbl=document.createElement('label');bEmailLbl.textContent='Email';
+  const bEmail=document.createElement('input');bEmail.name='email';bEmail.type='email';bEmail.required=true;bEmail.autocomplete='username';
+  bEmailLbl.append(bEmail);
+  const bPassLbl=document.createElement('label');bPassLbl.textContent='Password';
+  const bPass=document.createElement('input');bPass.name='password';bPass.type='password';bPass.required=true;bPass.autocomplete='current-password';
+  bPassLbl.append(bPass);
+  const bBtn=document.createElement('button');bBtn.textContent='Sign in with password';
+  bForm.append(bEmailLbl,bPassLbl,bBtn);
+  backupDetails.append(sum,bForm);
+  form.after(backupDetails);
+  bForm.addEventListener('submit',async e=>{
+   e.preventDefault();if(bBtn.disabled)return;bBtn.disabled=true;
+   try{const session=await legacy(Object.fromEntries(new FormData(bForm)));bForm.reset();await open(session);}
+   catch(err){clear();notice(err.message);}
+   finally{bBtn.disabled=false;}
+  });
+ }
+ try{const r=await fetch('/api/portal/code/options',{cache:'no-store'});const d=await r.json();if(!r.ok||typeof d.enabled!=='boolean')throw Error('Private sign-in configuration unavailable.');codeMode=d.enabled;if(password){password.disabled=codeMode;password.required=!codeMode;}if(passwordLabel)passwordLabel.hidden=codeMode;if(backupDetails)backupDetails.hidden=!codeMode;reset();submit.disabled=false;return codeMode;}
  catch{notice('Private sign-in configuration unavailable. Reload to retry.');return null;}
 }

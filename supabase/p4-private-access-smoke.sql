@@ -14,7 +14,7 @@ do $$ declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_
   insert into public.spry_wl_acceptances(contract_id,user_id,signer) values(contract_id,partner,'Synthetic signer');
  end loop;
  update public.spry_commercial_settings set p4_private_code_required=true,p4_founder_email=owner_id||'@example.invalid',p4_relay_enabled=true,founder_mfa_required=true where id;
- if not public.spry_p4_code_email_allowed(owner_id||'@example.invalid','founder') or public.spry_p4_code_email_allowed(other_owner||'@example.invalid','founder') or public.spry_p4_code_email_allowed(buyer||'@example.invalid','agency') then raise exception 'Email allowlist failure';end if;
+ if not public.spry_p4_code_email_allowed(owner_id||'@example.invalid','founder') or public.spry_p4_code_email_allowed(stranger||'@example.invalid','founder') or public.spry_p4_code_email_allowed(buyer||'@example.invalid','agency') then raise exception 'Email allowlist failure';end if;
  perform set_config('request.jwt.claim.sub',owner_id::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'email',owner_id||'@example.invalid','session_id',owner_session,'aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','password')))::text,true);
  if spry_private.wl_founder() then raise exception 'Password founder allowed'; end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'email',owner_id||'@example.invalid','session_id',owner_session,'aal','aal1','amr',jsonb_build_array(jsonb_build_object('method','otp')))::text,true);
