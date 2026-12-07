@@ -138,7 +138,27 @@ function card(record,section,names){
  for(const f of fields){
   const options=f.key==='approach'?splitApproach(f.value):null;
   if(options){const wrap=el('div','bp-options');for(const o of options){const opt=el('div',o.recommended?'bp-option bp-option-pick':'bp-option');if(o.recommended)opt.append(el('p','bp-option-tag','Recommended'));opt.append(el('p','bp-option-label',o.label),el('p','bp-option-text',o.text));wrap.append(opt);}const row=el('div','bp-row bp-row-wide');row.append(el('dt',null,'Options considered'));const dd=el('dd');dd.append(wrap);row.append(dd);list.append(row);continue;}
-  const row=el('div','bp-row');row.append(el('dt',null,fieldLabel(f.key)),el('dd',f.key==='prompt'?'bp-prompt':null,f.value));list.append(row);
+  const row=el('div','bp-row');
+  if(f.key==='prompt'){
+   const dd=el('dd','bp-prompt');
+   dd.append(el('span','bp-prompt-text',f.value));
+   const copyBtn=el('button','bp-copy-btn','Copy prompt');
+   copyBtn.type='button';
+   if(typeof copyBtn.addEventListener==='function'){
+    copyBtn.addEventListener('click',async()=>{
+     let ok=false;
+     try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(f.value);ok=true;}}catch{}
+     if(!ok){try{const ta=document.createElement('textarea');ta.value=f.value;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();ok=document.execCommand('copy');ta.remove();}catch{}}
+     copyBtn.textContent=ok?'Copied!':'Select & copy';
+     setTimeout(()=>{copyBtn.textContent='Copy prompt';},2000);
+    });
+   }
+   dd.append(copyBtn);
+   row.append(el('dt',null,fieldLabel(f.key)),dd);
+  }else{
+   row.append(el('dt',null,fieldLabel(f.key)),el('dd',null,f.value));
+  }
+  list.append(row);
  }
  box.append(list);
  const notes=record.unknowns.filter(u=>!/^none\.?$/i.test(u.trim()));
@@ -199,7 +219,7 @@ export function renderBlueprint(text,{ownerNotes=''}={}){
   if(s.heading==='Executive summary'&&s.records.length===1)sec.append(summary(s.records[0]));
   else{const grid=el('div','bp-cards');for(const r of s.records)grid.append(card(r,s,parsed.workflowNames));if(s.records.length)sec.append(grid);}
   if(s.financial)sec.append(financialBlock(s.financial));
-  if(s.appendix){sec.append(el('p','bp-fin-text',s.note));const grid=el('div','bp-cards');for(const e of s.appendix){const box=el('article','bp-card');box.append(el('h5','bp-card-title',e.title));const dl=el('dl','bp-fields');for(const p of e.pairs){const row=el('div','bp-row');row.append(el('dt',null,p.label),el('dd',null,p.text));dl.append(row);}box.append(dl);for(const t of e.lines)box.append(el('p','bp-fin-text',t));grid.append(box);}sec.append(grid);}
+  if(s.appendix){sec.append(el('p','bp-fin-text',s.note));const grid=el('div','bp-cards');for(const e of s.appendix){const box=el('article','bp-card');box.append(el('h5','bp-card-title',e.title));const dl=el('dl','bp-fields');for(const p of e.pairs){const row=el('div','bp-row');let dd=null;if(typeof p.text==='string'&&p.text.startsWith('https://')){try{const u=new URL(p.text);if(u.protocol==='https:'&&!u.username&&!u.password){dd=el('dd');const a=el('a','bp-source-link',p.text);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';dd.append(a);}}catch{}}row.append(el('dt',null,p.label),dd||el('dd',null,p.text));dl.append(row);}box.append(dl);for(const t of e.lines)box.append(el('p','bp-fin-text',t));grid.append(box);}sec.append(grid);}
   if(!s.records.length&&!s.financial&&!s.appendix)sec.append(el('p','bp-empty','Nothing recorded for this section.'));
   root.append(sec);
   if(note&&s.heading==='First five weeks'){root.append(ownerNoteBox(note));notePlaced=true;}

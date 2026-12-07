@@ -85,8 +85,8 @@ export function buildIntakeSteps(answers={}){
   {
    id:'numbers',
    number:5,
-   title:'Optional Numbers & Submit',
-   shortTitle:'Numbers & Submit',
+   title:'Optional Numbers, Review & Submit',
+   shortTitle:'Review & Submit',
    description:'Optionally enter rough time and cost estimates, confirm AI processing consent, and submit for review.',
    questions:[],
    financialFields:activeFinancial,

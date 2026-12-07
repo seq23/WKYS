@@ -1,17 +1,22 @@
-import {renderBlueprint} from './blueprint-view.js';
-import {intakeQuestions,modules,missingIntake,scopes,buyers,buyerGuides,allowedIntakeKeys,scopedQuestions,optionalIntakeQuestions,usesBusinessFinancialModel} from './assessment-questions.js';
+import {renderBlueprint,plainDate} from './blueprint-view.js';
+import {intakeQuestions,modules,missingIntake,missingScopeSelection,scopes,buyers,buyerGuides,allowedIntakeKeys,scopedQuestions,optionalIntakeQuestions,usesBusinessFinancialModel} from './assessment-questions.js';
 import {financialFields,inspectFinancialInputs,scopedFinancialFields,inspectScopedFinancialInputs,isScopedFinancialField} from './assessment-financial.js';
 import {buildIntakeSteps,intakeProgress,findStepIndexForKey} from './intake-steps.js';
 import {createIntakeCoach} from './intake-coach.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n;};
 // Plain words for the Blueprint's stored status (spry_assessments.status: intake, submitted, review, published).
 const BLUEPRINT_STATUS=Object.freeze({intake:'Waiting for your intake answers',submitted:'Intake received, Blueprint in preparation',review:'In final review',published:'Ready'});
-export async function funnelRequest(token,path,body){const r=await fetch('/api/funnel/'+path,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store'});let d;try{d=await r.json()}catch{throw Error('Assessment service unavailable.');}if(!r.ok){const e=Error(d.error||'Request failed.');e.status=r.status;throw e;}return d;}
-export function resetAssessment(){const root=document.getElementById('assessment-panel');root.hidden=true;root.classList.remove('has-blueprint','has-intake');root.replaceChildren();}
+const TRACK_LABELS=Object.freeze({business:'Business operations',build:'Software & product build',studio:'Content & studio',personal:'Personal & household'});
+let activeIntakeController=null;
+export function hasUnsavedIntake(){return !!activeIntakeController?.isDirty();}
+export async function saveIntakeNow(opts){return activeIntakeController?activeIntakeController.saveNow(opts):true;}
+export async function funnelRequest(token,path,body,opts={}){const r=await fetch('/api/funnel/'+path,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',...(opts.keepalive?{keepalive:true}:{})});let d;try{d=await r.json()}catch{throw Error('Assessment service unavailable.');}if(!r.ok){const e=Error(d.error||'Request failed.');e.status=r.status;throw e;}return d;}
+export function resetAssessment(){if(activeIntakeController){activeIntakeController.cleanup();activeIntakeController=null;}const root=document.getElementById('assessment-panel');root.hidden=true;root.classList.remove('has-blueprint','has-intake');root.replaceChildren();}
 export async function renderAssessment(token,id,tier,isCurrent){const root=document.getElementById('assessment-panel');resetAssessment();let a;try{a=await funnelRequest(token,'assessment?client='+encodeURIComponent(id));}catch(e){if(!isCurrent())return;if(tier==='assessment'){root.hidden=false;root.append(el('p',e.message));}else if(tier==='implementation'&&e.status===404){root.hidden=false;root.append(el('h2','Your Transformation agreement'));await renderSignedArchives(root,token,id,isCurrent);
  if(isCurrent()){const panel=el('section');root.append(panel);void import('./conversion-measurement.js').then(({renderFeedback})=>renderFeedback(panel,token,id,isCurrent)).catch(()=>{});}if(isCurrent())await renderKickoff(root,token,id,isCurrent);}return;}if(!isCurrent())return;root.hidden=false;root.append(el('h2','Your SPRY AI Blueprint'),el('p','Status: '+(BLUEPRINT_STATUS[a.status]||'In progress')));if(tier==='implementation')await renderKickoff(root,token,id,isCurrent);if(!isCurrent())return;if(tier==='assessment'||tier==='implementation'){const receipt=el('button','Download your Blueprint agreement'),receiptStatus=el('p');receipt.type='button';receiptStatus.setAttribute('role','status');receipt.addEventListener('click',async()=>{receipt.disabled=true;try{const r=await funnelRequest(token,'assessment/agreement?client='+encodeURIComponent(id));if(!isCurrent())return;const content=['SPRY assessment agreement receipt','Receipt: '+r.receipt_id,'Order: '+r.order_id,'Version: '+r.version,'Accepted: '+r.accepted_at,'Signer: '+r.signer_name+' ('+r.signer_email+')','Agreement SHA-256: '+r.sha256,'',r.body].join('\n');const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));const link=el('a');link.href=url;link.download='SPRY-assessment-agreement.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);receiptStatus.textContent='Agreement receipt prepared.';}catch(e){if(isCurrent())receiptStatus.textContent=e.status===404?'No agreement receipt is available for this account.':e.message;}finally{receipt.disabled=false;}});root.append(receipt,receiptStatus);}if(typeof a.service_email_opt_out==='boolean'){const pref=el('button',a.service_email_opt_out?'Enable optional service reminders':'Stop optional service reminders');pref.className='text-button';const status=el('p');pref.addEventListener('click',async()=>{pref.disabled=true;try{await funnelRequest(token,'email-preference',{client_id:id,opt_out:!a.service_email_opt_out});if(isCurrent())await renderAssessment(token,id,tier,isCurrent);}catch(e){status.textContent=e.message;pref.disabled=false;}});root.append(pref,status);}if(a.status==='intake'){
  root.classList.add('has-intake');
  let answers={...a.answers},revision=a.revision,savedAnswers=JSON.stringify(answers),activeStep=0;
+ let autosaveTimer=null,savingInFlight=false,pendingResave=false;
  const inputByKey=new Map();
 
  // Prominent always-visible reminders in intake header
@@ -27,31 +32,78 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
  const progressHead=el('div');progressHead.className='intake-progress-head';
  const progressPct=el('strong','0% complete');progressPct.className='intake-progress-pct';
  const progressCounts=el('span','0 of 0 required questions answered');progressCounts.className='intake-progress-counts';
- const coachQuickToggle=el('button','Hide Alex (Intake Coach)');coachQuickToggle.type='button';coachQuickToggle.className='quiet intake-coach-open-btn';
- progressHead.append(progressPct,progressCounts,coachQuickToggle);
+ const saveBadge=el('span','All changes saved');saveBadge.className='autosave-badge is-saved';saveBadge.setAttribute('role','status');saveBadge.setAttribute('aria-live','polite');
+ const coachQuickToggle=el('button','Open Alex (Intake Coach)');coachQuickToggle.type='button';coachQuickToggle.className='quiet intake-coach-open-btn';
+ progressHead.append(progressPct,progressCounts,saveBadge,coachQuickToggle);
  const progressTrack=el('div');progressTrack.className='intake-progress-track';
  const progressFill=el('div');progressFill.className='intake-progress-fill';
  progressTrack.append(progressFill);
  const stepPills=el('nav');stepPills.className='intake-steps';stepPills.setAttribute('aria-label','Intake steps');
  progressWrap.append(progressHead,progressTrack,stepPills);
 
+ function isDirty(){return JSON.stringify(answers)!==savedAnswers;}
+ function setSaveBadge(state,text){
+  saveBadge.className='autosave-badge is-'+state;
+  saveBadge.textContent=text;
+ }
+ function markDirty(){
+  if(!isDirty()){
+   clearTimeout(autosaveTimer);autosaveTimer=null;
+   if(!savingInFlight)setSaveBadge('saved','All changes saved');
+   return;
+  }
+  if(!savingInFlight)setSaveBadge('dirty','Unsaved changes');
+  clearTimeout(autosaveTimer);
+  autosaveTimer=setTimeout(()=>{
+   autosaveTimer=null;
+   if(isDirty()&&isCurrent())write(false,{autosave:true});
+  },2500);
+ }
+
+ const onBeforeUnload=e=>{
+  if(isDirty()){e.preventDefault();e.returnValue='';}
+ };
+ const onVisibilityChange=()=>{
+  if(document.visibilityState==='hidden'&&isDirty()&&isCurrent()){
+   clearTimeout(autosaveTimer);autosaveTimer=null;
+   void write(false,{autosave:true,keepalive:true});
+  }
+ };
+ window.addEventListener('beforeunload',onBeforeUnload);
+ document.addEventListener('visibilitychange',onVisibilityChange);
+ activeIntakeController={
+  isDirty,
+  saveNow:async(opts={})=>{
+   clearTimeout(autosaveTimer);autosaveTimer=null;
+   if(!isDirty())return true;
+   return write(false,{autosave:true,keepalive:!!opts.keepalive});
+  },
+  cleanup:()=>{
+   clearTimeout(autosaveTimer);autosaveTimer=null;
+   window.removeEventListener('beforeunload',onBeforeUnload);
+   document.removeEventListener('visibilitychange',onVisibilityChange);
+  }
+ };
+
  const form=el('form'),status=el('p'),tracks=el('fieldset');
  form.className='intake-form';
  status.className='intake-status';status.setAttribute('role','status');
  tracks.append(el('legend','Select your areas of interest'));
  for(const [k] of Object.entries(modules)){
-  const label=el('label',k),check=el('input');
+  const label=el('label',TRACK_LABELS[k]||k),check=el('input');
   check.type='checkbox';
   check.checked=(answers.tracks||[]).includes(k);
   check.addEventListener('change',()=>{
    const s=new Set(answers.tracks||[]);
    check.checked?s.add(k):s.delete(k);
    answers.tracks=[...s];
+   markDirty();
    draw();
   });
   label.prepend(check);
   tracks.append(label);
  }
+ inputByKey.set('tracks',tracks.querySelector('input'));
  const scopePanel=el('fieldset');
  scopePanel.append(el('legend','Choose the scope of your Blueprint'),el('p','One bounded priority workflow set. Use aliases and redacted summaries; never include passwords, tokens or sensitive personal records.'));
  const scopeSelect=el('select'),roleSelect=el('select');
@@ -91,7 +143,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
  const customerContext=el('fieldset'),customerNotesLabel=el('label','Anything else you want us to know?'),customerNotes=el('textarea');
  customerContext.append(el('legend','Your priorities, in your own words'),el('p','Optional. Tell us what matters most, a constraint we missed, or anything you want the Blueprint team to understand. Use redacted summaries: no passwords, API keys, medical records, confidential third-party information or other secrets. This helps shape recommendations but does not expand the purchased scope or authorize actions.'));
  customerNotes.id='assessment-customer-notes';customerNotes.name='customer_notes';customerNotes.rows=6;customerNotes.maxLength=4000;customerNotes.placeholder='For example: I care more about reducing manual handoffs than adding AI tools. Our team must be able to maintain the system without outside support.';customerNotes.value=answers.customer_notes||'';
- customerNotes.addEventListener('input',()=>{answers.customer_notes=customerNotes.value;});
+ customerNotes.addEventListener('input',()=>{answers.customer_notes=customerNotes.value;markDirty();});
  customerNotesLabel.htmlFor=customerNotes.id;
  const notesAskBtn=el('button','Ask Alex to help with this question');notesAskBtn.type='button';notesAskBtn.className='ask-alex-btn';
  notesAskBtn.addEventListener('click',()=>coach.focusQuestion('customer_notes','What matters most to you, and what else should we know?'));
@@ -107,12 +159,13 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    const label=el('label',field.label+' ('+field.unit+')'),input=el('input'),help=el('small',field.help);
    input.type='text';input.inputMode='decimal';input.maxLength=24;input.value=answers[field.key]||'';input.id='assessment-'+field.key;
    help.id=input.id+'-help';input.setAttribute('aria-describedby',help.id);
-   input.addEventListener('input',()=>{answers[field.key]=input.value;});
+   input.addEventListener('input',()=>{answers[field.key]=input.value;markDirty();});
    label.append(input,help);financial.append(label);
    inputByKey.set(field.key,input);
   }
  }
 
+ const reviewBox=el('div');reviewBox.className='intake-review-box';
  const consent=el('input');consent.type='checkbox';
  const cl=el('label',' I consent to AI processing of these answers for this assessment. Do not include credentials or confidential third-party data.');
  cl.className='intake-consent';
@@ -130,18 +183,18 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
  stepSections[1].append(step2Fields);
  stepSections[2].append(step3Fields);
  stepSections[3].append(step4Fields,customerContext);
- stepSections[4].append(financial,cl);
+ stepSections[4].append(financial,reviewBox,cl);
 
  // Step navigation & persistent Save / Submit bar
  const navBar=el('div');navBar.className='intake-step-nav';
  const prevBtn=el('button','← Previous step'),nextBtn=el('button','Next step →');
- prevBtn.type='button';prevBtn.className='quiet';nextBtn.type='button';nextBtn.className='quiet';
+ prevBtn.type='button';prevBtn.className='quiet';nextBtn.type='button';
  const stepCounter=el('span','Step 1 of 5');stepCounter.className='intake-step-counter';
  navBar.append(prevBtn,stepCounter,nextBtn);
 
  const actionBar=el('div');actionBar.className='intake-actions';
  const save=el('button','Save and resume later'),submit=el('button','Submit for review');
- save.type='button';submit.type='button';save.className='quiet';
+ save.type='button';submit.type='button';save.className='quiet';submit.hidden=true;
  actionBar.append(save,submit);
 
  function getCoachQuestions(){
@@ -156,7 +209,8 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   activeStep=Math.max(0,Math.min(4,idx));
   stepSections.forEach((sec,i)=>{sec.hidden=i!==activeStep;});
   prevBtn.disabled=activeStep===0;
-  nextBtn.disabled=activeStep===4;
+  nextBtn.hidden=activeStep===4;
+  submit.hidden=activeStep!==4;
   stepCounter.textContent='Step '+(activeStep+1)+' of 5';
   showProgress();
  }
@@ -173,11 +227,43 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    askBtn.addEventListener('click',()=>coach.focusQuestion(k,q));
    head.append(lbl,askBtn);
    const n=el('textarea');n.id='assessment-q-'+k;n.rows=3;n.maxLength=4000;n.value=answers[k]||'';
-   n.addEventListener('input',()=>{answers[k]=n.value;showProgress();});
+   n.addEventListener('input',()=>{answers[k]=n.value;markDirty();showProgress();});
    inputByKey.set(k,n);
    wrap.append(head,n);
    container.append(wrap);
   }
+ }
+
+ function renderReviewSummary(steps){
+  reviewBox.replaceChildren();
+  const seen=new Set();
+  const missingItems=[];
+  for(const [k,q] of [...missingScopeSelection(answers),...missingIntake(answers)]){
+   if(seen.has(k))continue;
+   seen.add(k);
+   const stepIdx=findStepIndexForKey(steps,k);
+   const shortLabel=k==='automation_scope'?'Automation scope':k==='buyer_family'?'Your role':k==='tracks'?'Areas of interest':(q.length>72?q.slice(0,69)+'…':q);
+   missingItems.push({key:k,stepIdx,label:'Step '+(stepIdx+1)+': '+shortLabel});
+  }
+  if(!missingItems.length){
+   reviewBox.className='intake-review-box is-ready';
+   reviewBox.append(el('strong','All required questions answered.'),el('p','Confirm AI processing consent below and click Submit for review when you are ready.','muted'));
+   return;
+  }
+  reviewBox.className='intake-review-box is-missing';
+  reviewBox.append(el('strong',missingItems.length+' required '+(missingItems.length===1?'item':'items')+' left before submitting:'));
+  const list=el('div');list.className='intake-missing-list';
+  for(const item of missingItems){
+   const jump=el('button',item.label+' →','quiet intake-missing-jump');
+   jump.type='button';
+   jump.addEventListener('click',()=>{
+    setActiveStep(item.stepIdx);
+    const field=inputByKey.get(item.key);
+    if(field){field.focus();field.scrollIntoView({behavior:'smooth',block:'center'});}
+   });
+   list.append(jump);
+  }
+  reviewBox.append(list);
  }
 
  function showProgress(){
@@ -196,11 +282,9 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    pill.addEventListener('click',()=>setActiveStep(i));
    stepPills.append(pill);
   });
-  const missing=missingIntake(answers);
-  const total=intakeQuestions(answers).length;
-  const answeredCount=total-missing.filter(([k])=>k!=='tracks').length;
-  if(!status.textContent||/questions answered\.$/.test(status.textContent)){
-   status.textContent=answeredCount+' / '+total+' questions answered.';
+  renderReviewSummary(prog.steps);
+  if(!status.textContent||/required questions answered\.$/.test(status.textContent)){
+   status.textContent=prog.answeredRequired+' of '+prog.totalRequired+' required questions answered.';
   }
  }
 
@@ -243,6 +327,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
     field.focus();
     field.scrollIntoView({behavior:'smooth',block:'center'});
    }
+   markDirty();
    showProgress();
   },
   onToggleCollapse:isCollapsed=>{
@@ -259,28 +344,42 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   if((previous&&previous!==scopeSelect.value||discardFinance)&&!confirm('Changing scope clears previous scope-specific answers'+(discardFinance?' and business financial estimates':'')+'. Common answers remain. Continue?')){scopeSelect.value=previous||'';return;}
   if(previous&&previous!==scopeSelect.value)for(const [key] of [...scopedQuestions(answers),...optionalIntakeQuestions(answers)])if(key!=='automation_scope'&&key!=='buyer_family'&&key!=='customer_notes')delete answers[key];
   if(previous!==scopeSelect.value)for(const k of Object.keys(answers))if(isScopedFinancialField(k)||financialFields.some(f=>f.key===k))delete answers[k];
-  if(scopeSelect.value)answers.automation_scope=scopeSelect.value;else{delete answers.automation_scope;delete answers.buyer_family;}
+  if(scopeSelect.value)answers.automation_scope=scopeSelect.value;else delete answers.automation_scope;
   const allowed=allowedIntakeKeys(answers);
-  for(const key of Object.keys(answers))if(key!=='tracks'&&!allowed.has(key)&&!financialFields.some(f=>f.key===key)&&!scopedFinancialFields(answers).some(f=>f.key===key))delete answers[key];
-  if(roleSelect.value&&scopeSelect.value)answers.buyer_family=roleSelect.value;
+  for(const key of Object.keys(answers))if(key!=='tracks'&&key!=='buyer_family'&&!allowed.has(key)&&!financialFields.some(f=>f.key===key)&&!scopedFinancialFields(answers).some(f=>f.key===key))delete answers[key];
+  if(roleSelect.value)answers.buyer_family=roleSelect.value;
+  markDirty();
   draw();
  });
  roleSelect.addEventListener('change',()=>{
-  if(roleSelect.value&&scopeSelect.value)answers.buyer_family=roleSelect.value;
+  if(roleSelect.value)answers.buyer_family=roleSelect.value;
   else delete answers.buyer_family;
   updateRoleGuide();
+  markDirty();
   draw();
  });
 
  prevBtn.addEventListener('click',()=>setActiveStep(activeStep-1));
  nextBtn.addEventListener('click',()=>setActiveStep(activeStep+1));
 
- async function write(final){
+ async function write(final,{autosave=false,keepalive=false}={}){
+  if(savingInFlight){
+   if(!final){pendingResave=true;return false;}
+   return false;
+  }
   const model=inspectFinancialInputs(answers),scoped=inspectScopedFinancialInputs(answers);
-  if(scoped.status==='invalid'){setActiveStep(4);status.textContent=scoped.errors.map(e=>e.message).join(' ');return;}
-  if(model.status==='invalid'){setActiveStep(4);status.textContent=model.errors.map(e=>e.message).join(' ');return;}
+  if(scoped.status==='invalid'){
+   if(!autosave){setActiveStep(4);status.textContent=scoped.errors.map(e=>e.message).join(' ');}
+   else setSaveBadge('dirty','Unsaved changes');
+   return false;
+  }
+  if(model.status==='invalid'){
+   if(!autosave){setActiveStep(4);status.textContent=model.errors.map(e=>e.message).join(' ');}
+   else setSaveBadge('dirty','Unsaved changes');
+   return false;
+  }
   if(final){
-   if(!scopeSelect.value||!roleSelect.value){setActiveStep(0);status.textContent='Choose your automation scope and role before submitting.';(scopeSelect.value?roleSelect:scopeSelect).focus();return;}
+   if(!scopeSelect.value||!roleSelect.value){setActiveStep(0);status.textContent='Choose your automation scope and role before submitting.';(scopeSelect.value?roleSelect:scopeSelect).focus();return false;}
    const missing=missingIntake(answers);
    if(missing.length){
     const firstKey=missing[0][0];
@@ -288,19 +387,49 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
     const elField=inputByKey.get(firstKey);
     if(elField)elField.focus();
     status.textContent='Please complete: '+missing.map(([,q])=>q).join(' • ');
-    return;
+    return false;
    }
-   if(!consent.checked){setActiveStep(4);status.textContent='Consent to AI processing before submitting.';consent.focus();return;}
+   if(!consent.checked){setActiveStep(4);status.textContent='Consent to AI processing before submitting.';consent.focus();return false;}
   }
-  save.disabled=submit.disabled=true;
+  clearTimeout(autosaveTimer);autosaveTimer=null;
+  const payloadAnswers={...answers};
+  if(!final&&!payloadAnswers.automation_scope&&payloadAnswers.buyer_family){
+   delete payloadAnswers.buyer_family;
+  }
+  const snapshot=JSON.stringify(answers);
+  savingInFlight=true;
+  setSaveBadge('saving','Saving…');
+  if(!autosave)save.disabled=submit.disabled=true;
   try{
-   const d=await funnelRequest(token,'assessment',{client_id:id,revision,answers,submit:final,ai_consent:consent.checked});
-   if(!isCurrent())return;
-   revision=d.revision;savedAnswers=JSON.stringify(answers);
-   status.textContent=final?'Submitted. SPRY will review your assessment.':'Saved.';
-   if(final)await renderAssessment(token,id,tier,isCurrent);
-  }catch(e){status.textContent=e.message;}
-  finally{save.disabled=submit.disabled=false;}
+   const d=await funnelRequest(token,'assessment',{client_id:id,revision,answers:payloadAnswers,submit:final,ai_consent:consent.checked},{keepalive});
+   if(!isCurrent())return true;
+   revision=d.revision;
+   savedAnswers=snapshot;
+   if(isDirty())setSaveBadge('dirty','Unsaved changes');
+   else setSaveBadge('saved','All changes saved');
+   if(!autosave){
+    status.textContent=final?'Submitted. SPRY will review your assessment.':(!answers.automation_scope&&answers.buyer_family?'Draft saved. Choose an automation scope in Step 1 to save your role as well.':'All changes saved.');
+   }
+   if(final){
+    activeIntakeController?.cleanup();
+    activeIntakeController=null;
+    await renderAssessment(token,id,tier,isCurrent);
+   }
+   return true;
+  }catch(e){
+   if(isCurrent()){
+    setSaveBadge('error','Autosave paused — click Save');
+    if(!autosave)status.textContent=e.message;
+   }
+   return false;
+  }finally{
+   savingInFlight=false;
+   if(!autosave)save.disabled=submit.disabled=false;
+   if(pendingResave&&isDirty()&&isCurrent()){
+    pendingResave=false;
+    markDirty();
+   }
+  }
  }
  save.addEventListener('click',()=>write(false));
  submit.addEventListener('click',()=>write(true));
@@ -336,7 +465,115 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    finally{action.disabled=save.disabled=submit.disabled=false;}
   });root.append(panel);
  }
- }else if(!a.report){root.append(el('p','Thank you, your intake answers are in. Your Blueprint will be ready within 72 hours of receiving your intake answers. We will email you as soon as it is ready, and it will appear right here.'));}if(a.report){const laidOut=renderBlueprint(a.report,{ownerNotes:a.owner_notes||''});let report=laidOut;if(!report){report=el('div',a.report);report.className='guide-body';}else root.classList.add('has-blueprint');root.append(el('h3','Your Blueprint'),report);const download=el('button','Download as plain text (.txt)');download.addEventListener('click',()=>{const url=URL.createObjectURL(new Blob([a.report],{type:'text/plain'}));const link=el('a');link.href=url;link.download='SPRY-AI-Blueprint.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});const exportStatus=el('p');exportStatus.setAttribute('role','status');root.append(download);for(const [format,label,filename] of [['pdf','Download Blueprint PDF'],['xlsx','Download workflow and financial workbook'],['json','Download Blueprint data (JSON)'],['llm-handoff','Download your AI handoff and setup files for ChatGPT, Claude, Gemini and Cursor','SPRY-LLM-implementation-handoff.txt'],...(a.decision_packet_available?[['decision-zip','Download private decision packet (PDF, text and PowerPoint)','SPRY-decision-packet.zip'],['leadership-pptx','Download leadership presentation (PowerPoint)','SPRY-leadership-brief.pptx']]:[])]){const btn=el('button',label);btn.type='button';btn.addEventListener('click',async()=>{btn.disabled=true;exportStatus.textContent='Preparing private download…';try{const r=await fetch('/api/funnel/assessment/export?client='+encodeURIComponent(id)+'&format='+format,{headers:{Authorization:'Bearer '+token},cache:'no-store'});if(!r.ok)throw Error('Download unavailable. Sign in again or contact concierge.');const blob=await r.blob();if(!isCurrent())return;const url=URL.createObjectURL(blob);const link=el('a');link.href=url;link.download=filename||'SPRY-assessment.'+format;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);exportStatus.textContent='Download prepared.';}catch(e){if(isCurrent())exportStatus.textContent=e.message;}finally{btn.disabled=false;}});root.append(btn);}if(a.decision_packet_available)root.append(el('p','Decision packet: review and redact before sharing. It contains private recommendations and estimates, not approval to spend, send or deploy.'));root.append(exportStatus);const bookingNote=el('p',a.booking_url?'Optional: request a 45-minute consultation at no additional charge, subject to availability. Cal.com manages confirmations and changes.':'Optional: a 45-minute call with our team at no extra charge, subject to availability. Ask for it at hello@wekeepyouspry.com.');bookingNote.className='optional-consult-note';root.append(bookingNote);}if(a.report&&a.booking_url){const link=el('a','Request optional consultation (45 min)');link.href=a.booking_url;link.target='_blank';link.rel='noopener noreferrer';const bookingPanel=el('details');bookingPanel.className='optional-consult-note';bookingPanel.append(el('summary','Optional consultation scheduling'),link);root.append(bookingPanel);if(a.cal_enabled){const status=el('p','Checking scheduling status…');bookingPanel.append(status);const ref=el('input');ref.type='password';ref.autocomplete='off';ref.maxLength=200;ref.setAttribute('aria-label','Private Cal.com booking reference');ref.placeholder='Booking reference from confirmation';const confirm=el('button','Confirm my booking');confirm.type='button';confirm.addEventListener('click',async()=>{confirm.disabled=true;try{await funnelRequest(token,'assessment/cal-confirm',{client_id:id,booking_uid:ref.value.trim()});ref.value='';if(isCurrent())await renderAssessment(token,id,tier,isCurrent);}catch(e){if(isCurrent())status.textContent=e.message;}finally{confirm.disabled=false;}});bookingPanel.append(el('p','Already booked? Confirm your booking using the private reference in your Cal.com confirmation.'),ref,confirm);funnelRequest(token,'assessment/cal-status?client='+encodeURIComponent(id)).then(x=>{if(!isCurrent())return;const active=x.bookings?.find(b=>b.state==='confirmed'&&Date.parse(b.ends_at)>Date.now());status.textContent=active?'Calendar booking recorded: '+new Date(active.starts_at).toLocaleString()+'. Use your Cal.com confirmation to reschedule or cancel.':'No current booking recorded. If already booked, confirm your reference instead of booking again.';link.hidden=!!active;ref.hidden=!!active;confirm.hidden=!!active;}).catch(()=>{if(isCurrent())status.textContent='Booking status unavailable. Check your Cal.com confirmation.';});}
+ }else if(!a.report){
+  const waitCard=el('section',undefined,'waiting-card');
+  waitCard.append(el('h3','Your Blueprint is in progress'));
+  const stepsList=el('ol',undefined,'waiting-steps');
+  const stepItems=[
+   {num:'1',label:'Intake received ✓',state:'is-done'},
+   {num:'2',label:'Senior team review',state:'is-active'},
+   {num:'3',label:'Delivered here & by email within 72 hours',state:'is-upcoming'}
+  ];
+  for(const st of stepItems){
+   const li=el('li',undefined,'waiting-step '+st.state);
+   li.append(el('span',st.num,'waiting-step-num'),el('span',st.label,'waiting-step-label'));
+   stepsList.append(li);
+  }
+  waitCard.append(stepsList);
+  waitCard.append(el('p','Thank you — your intake answers are in. Your Blueprint will be ready within 72 hours of receiving your intake answers. We will email you as soon as it is ready, and it will appear right here.'));
+  const recvBox=el('div',undefined,'waiting-receive');
+  recvBox.append(el('h4',"What you'll receive"));
+  const ul=el('ul');
+  for(const item of [
+   'Your tailored SPRY AI Blueprint (interactive web view + print-ready PDF)',
+   'Workflow & financial model workbook (.xlsx)',
+   'Bring Your Own AI Setup File for ChatGPT, Claude, or Gemini',
+   '7-day free revision included after delivery'
+  ])ul.append(el('li',item));
+  recvBox.append(ul);
+  waitCard.append(recvBox);
+  const refundFoot=el('p',undefined,'waiting-refund muted');
+  const refundLink=el('a','Refund Policy');refundLink.href='/refund-policy';
+  refundFoot.append(document.createTextNode('Full refund available within 24 hours of purchase before your Blueprint is delivered — see our '),refundLink,document.createTextNode('.'));
+  waitCard.append(refundFoot);
+  root.append(waitCard);
+ }if(a.report){
+  const laidOut=renderBlueprint(a.report,{ownerNotes:a.owner_notes||''});
+  let report=laidOut;
+  if(!report){report=el('div',a.report);report.className='guide-body';}
+  else root.classList.add('has-blueprint');
+
+  function makeExportBtn(format,label,filename,cls,statusNode){
+   const btn=el('button',label,cls);
+   btn.type='button';
+   btn.addEventListener('click',async()=>{
+    btn.disabled=true;
+    statusNode.textContent='Preparing private download…';
+    try{
+     const r=await fetch('/api/funnel/assessment/export?client='+encodeURIComponent(id)+'&format='+format,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+     if(!r.ok)throw Error('Download unavailable. Sign in again or contact concierge.');
+     const blob=await r.blob();
+     if(!isCurrent())return;
+     const url=URL.createObjectURL(blob);
+     const link=el('a');link.href=url;link.download=filename;link.click();
+     setTimeout(()=>URL.revokeObjectURL(url),1000);
+     statusNode.textContent='Download prepared.';
+    }catch(e){if(isCurrent())statusNode.textContent=e.message;}
+    finally{btn.disabled=false;}
+   });
+   return btn;
+  }
+
+  function buildDeliveryBar(isBottom=false){
+   const bar=el('section',undefined,'bp-delivery-bar'+(isBottom?' bp-delivery-bar-bottom':''));
+   const exportStatus=el('p','','bp-export-status');exportStatus.setAttribute('role','status');
+   const primaryRow=el('div',undefined,'bp-delivery-actions');
+   const pdfBtn=makeExportBtn('pdf','Download Blueprint PDF','SPRY-AI-Blueprint.pdf','btn-primary',exportStatus);
+   const xlsxBtn=makeExportBtn('xlsx','Excel Workbook (.xlsx)','SPRY-AI-Blueprint.xlsx','btn-secondary',exportStatus);
+   const setupBtn=makeExportBtn('llm-handoff','Bring Your Own AI Setup File','SPRY-AI-Blueprint-setup.txt','btn-secondary',exportStatus);
+   primaryRow.append(pdfBtn,xlsxBtn,setupBtn);
+   if(a.decision_packet_available){
+    primaryRow.append(
+     makeExportBtn('decision-zip','Decision Packet (.zip)','SPRY-AI-Blueprint-decision-packet.zip','quiet',exportStatus),
+     makeExportBtn('leadership-pptx','Leadership Presentation (.pptx)','SPRY-AI-Blueprint-leadership.pptx','quiet',exportStatus)
+    );
+   }
+   const setupNote=el('p','Bring Your Own AI Setup File: Drop this file into ChatGPT, Claude, or Gemini so your AI knows your tools, rules, and checks.','bp-setup-note muted');
+   const tech=el('details',undefined,'bp-tech-formats');
+   tech.append(el('summary','Technical formats (JSON, Plain text)'));
+   const techRow=el('div',undefined,'bp-tech-actions');
+   const jsonBtn=makeExportBtn('json','Download Blueprint data (JSON)','SPRY-AI-Blueprint.json','quiet',exportStatus);
+   const txtBtn=el('button','Download as plain text (.txt)','quiet');
+   txtBtn.type='button';
+   txtBtn.addEventListener('click',()=>{
+    const url=URL.createObjectURL(new Blob([a.report],{type:'text/plain'}));
+    const link=el('a');link.href=url;link.download='SPRY-AI-Blueprint.txt';link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    exportStatus.textContent='Plain text download prepared.';
+   });
+   techRow.append(jsonBtn,txtBtn);
+   tech.append(techRow);
+   bar.append(primaryRow,setupNote);
+   if(a.decision_packet_available)bar.append(el('p','Decision packet: review and redact before sharing. It contains private recommendations and estimates, not approval to spend, send or deploy.','muted'));
+   bar.append(tech,exportStatus);
+   return bar;
+  }
+
+  // 7-Day Free Revision Callout Box
+  const revBox=el('section',undefined,'bp-revision-box');
+  revBox.append(el('strong','7-Day Free Revision Included','bp-revision-title'));
+  const deliveredLabel=a.published_at&&Number.isFinite(Date.parse(a.published_at))
+   ?('Delivered '+plainDate(a.published_at)+' · Free revision requests accepted through '+plainDate(new Date(Date.parse(a.published_at)+7*86400000).toISOString())+'.')
+   :'Delivered · Your 7-day free revision window is active from delivery.';
+  revBox.append(el('p',deliveredLabel,'bp-revision-dates'));
+  const revBody=el('p',undefined,'bp-revision-body');
+  const revMail=el('a','hello@wekeepyouspry.com');revMail.href='mailto:hello@wekeepyouspry.com?subject=SPRY%20AI%20Blueprint%20Revision%20Request';
+  revBody.append(document.createTextNode('Want a section sharpened, a workflow adjusted, or an assumption updated? Email '),revMail,document.createTextNode(' within 7 days of delivery and our senior team will revise your Blueprint at no charge.'));
+  revBox.append(revBody);
+
+  root.append(el('h3','Your Blueprint'),buildDeliveryBar(false),revBox,report,buildDeliveryBar(true));
+  const bookingNote=el('p',a.booking_url?'Optional: request a 45-minute consultation at no additional charge, subject to availability. Cal.com manages confirmations and changes.':'Optional: a 45-minute call with our team at no extra charge, subject to availability. Ask for it at hello@wekeepyouspry.com.');bookingNote.className='optional-consult-note';root.append(bookingNote);
+ }if(a.report&&a.booking_url){const link=el('a','Request optional consultation (45 min)');link.href=a.booking_url;link.target='_blank';link.rel='noopener noreferrer';const bookingPanel=el('details');bookingPanel.className='optional-consult-note';bookingPanel.append(el('summary','Optional consultation scheduling'),link);root.append(bookingPanel);if(a.cal_enabled){const status=el('p','Checking scheduling status…');bookingPanel.append(status);const ref=el('input');ref.type='text';ref.autocomplete='off';ref.maxLength=200;ref.setAttribute('aria-label','Private Cal.com booking reference');ref.placeholder='Booking reference from confirmation';const confirm=el('button','Confirm my booking');confirm.type='button';confirm.addEventListener('click',async()=>{confirm.disabled=true;try{await funnelRequest(token,'assessment/cal-confirm',{client_id:id,booking_uid:ref.value.trim()});ref.value='';if(isCurrent())await renderAssessment(token,id,tier,isCurrent);}catch(e){if(isCurrent())status.textContent=e.message;}finally{confirm.disabled=false;}});bookingPanel.append(el('p','Already booked? Confirm your booking using the private reference in your Cal.com confirmation.'),ref,confirm);funnelRequest(token,'assessment/cal-status?client='+encodeURIComponent(id)).then(x=>{if(!isCurrent())return;const active=x.bookings?.find(b=>b.state==='confirmed'&&Date.parse(b.ends_at)>Date.now());status.textContent=active?'Calendar booking recorded: '+new Date(active.starts_at).toLocaleString()+'. Use your Cal.com confirmation to reschedule or cancel.':'No current booking recorded. If already booked, confirm your reference instead of booking again.';link.hidden=!!active;ref.hidden=!!active;confirm.hidden=!!active;}).catch(()=>{if(isCurrent())status.textContent='Booking status unavailable. Check your Cal.com confirmation.';});}
  }if(a.proposal){const proposal=el('div',a.proposal);proposal.className='guide-body';root.append(el('h3','Approved implementation proposal'),proposal);}if(a.diagnostic_privacy_request_enabled===true){
  const panel=el('section'),check=el('input'),label=el('label',' I request review of previously imported diagnostic data. This does not automatically erase a submitted assessment, cancel AI processing or change an approved report.'),button=el('button','Record privacy review request'),message=el('p');
  check.type='checkbox';label.prepend(check);button.type='button';message.setAttribute('role','status');
@@ -369,7 +606,7 @@ async function renderSignedArchives(root,token,id,isCurrent){
 async function renderKickoff(root,token,id,isCurrent){
  const panel=el('section'), status=el('p','Checking kickoff availability…');status.setAttribute('role','status');panel.append(el('h3','Transformation kickoff'),status);root.append(panel);
  const link=el('a','Schedule kickoff on Cal.com'),ref=el('input'),confirm=el('button','Verify booking reference'),refresh=el('button','Refresh booking status');
- link.target='_blank';link.rel='noopener noreferrer';ref.type='password';ref.autocomplete='off';ref.maxLength=200;ref.setAttribute('aria-label','Private kickoff booking reference');confirm.type=refresh.type='button';
+ link.target='_blank';link.rel='noopener noreferrer';ref.type='text';ref.autocomplete='off';ref.maxLength=200;ref.setAttribute('aria-label','Private kickoff booking reference');confirm.type=refresh.type='button';
  function draw(data){if(!isCurrent())return;const active=data.bookings?.find(b=>b.state==='confirmed'&&Date.parse(b.ends_at)>Date.now());status.textContent=active?'Confirmed kickoff: '+new Date(active.starts_at).toLocaleString()+'. Use your Cal.com confirmation to reschedule or cancel.':'No current verified kickoff. Already booked? Verify your private reference instead of booking twice.';link.href=data.booking_url;link.hidden=ref.hidden=confirm.hidden=!!active;panel.append(link,ref,confirm,refresh);}
  async function load(){refresh.disabled=true;try{draw(await funnelRequest(token,'implementation/kickoff?client='+encodeURIComponent(id)));}catch{if(isCurrent()){link.hidden=ref.hidden=confirm.hidden=true;status.textContent='Kickoff scheduling unavailable. Contact your SPRY concierge or check your existing Cal.com confirmation.';}}finally{refresh.disabled=false;}}
  confirm.addEventListener('click',async()=>{confirm.disabled=true;try{draw(await funnelRequest(token,'implementation/kickoff',{client_id:id,booking_uid:ref.value.trim()}));ref.value='';}catch(e){if(isCurrent())status.textContent=e.message;}finally{confirm.disabled=false;}});refresh.addEventListener('click',load);panel.append(refresh);await load();
