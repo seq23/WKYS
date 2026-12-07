@@ -57,9 +57,10 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   const runRepair=async messages=>{try{return await run(messages,'repair');}catch(err){if((err?.code==='MODEL_TRANSIENT'||err?.upstream_transient===true)&&written.repairs+repairs<1){repairs++;await new Promise(r=>setTimeout(r,4000));return await run(messages,'repair');}throw err;}};
   structured=await repairSections(runRepair,structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');
  }catch(e){if(job&&!(e instanceof AssessmentJobError))throw new AssessmentJobError('REPAIR_REJECTED','Assessment repair requires founder resolution.',{findings:review.findings});throw e;}}
- if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings});
+ const reviewJson=JSON.stringify({...review,repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs});
+ if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
- return {report,review:JSON.stringify({...review,repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs}),structured,publication,receipt};
+ return {report,review:reviewJson,structured,publication,receipt};
 }
 const generateJobDraft=async(env,call,a,j)=>{
  const snapshot=await durableAssessmentResearch(env,call,a,j);

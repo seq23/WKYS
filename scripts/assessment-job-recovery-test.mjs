@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {AssessmentJobError,executeAssessmentJob,enqueueAssessment,classifyModelFailure,admissionCode} from '../server/assessment-jobs.mjs';
+import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
 import {advancedDraft,model,tick} from '../server/automation.mjs';
 import {HttpError} from '../server/funnel.mjs';
 import {launchAdmin} from '../server/launch.mjs';
@@ -42,6 +44,17 @@ try{
  for(const [m,c] of [['Assessment QA structure or evidence invalid.','ASSESSMENT_QA_STRUCTURE_OR_EVIDENCE_INVALID'],['Unsupported assessment cost evidence or vendor mismatch.','UNSUPPORTED_ASSESSMENT_COST_EVIDENCE_OR_VENDOR_MISMATCH'],['Claimed "E3: secret" text.','QUALITY_OR_PROCESSING_FAILURE'],['Row 7 failed.','QUALITY_OR_PROCESSING_FAILURE'],['Note: something odd','QUALITY_OR_PROCESSING_FAILURE']])assert.equal(admissionCode(new HttpError(502,m)),c,m);
  // Run 14: Gemini passed, then our own database refused the review record; the founder must see that, not the catch-all.
  begin=true;resultState='failed';await executeAssessmentJob(env,call,job,async()=>{throw new HttpError(502,'Provider request failed (400).');});assert.equal(receipts.at(-1).p_code,'BACKEND_REJECTED_400');
+ // REVIEW_UNRESOLVED preserves the completed report and review JSON on spry_finish_assessment_job (failed, never published).
+ begin=true;resultState='failed';
+ const flaggedReport='Executive summary\n'+'Synthetic Blueprint report content for founder review. '.repeat(4);
+ const flaggedFindings=[{section:'Executive summary',issue:'Unresolved reviewer finding'}];
+ const flaggedReview=JSON.stringify({version:1,verdict:'fail',findings:flaggedFindings,repairs:1,writer_calls:3,writer_rewrites:0});
+ let publishedCalled=false;
+ const flaggedCall=async(path,method,b)=>{if(path.endsWith('/spry_finish_and_publish_assessment'))publishedCalled=true;return call(path,method,b);};
+ assert.equal((await executeAssessmentJob(env,flaggedCall,job,async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','Founder resolution required.',{findings:flaggedFindings,report:flaggedReport,review:flaggedReview,structured:{sections:{}},publication:{snapshot_id:'55555555-5555-4555-8555-555555555555',export:{version:1}},receipt:'44444444-4444-4444-8444-444444444444'});})).state,'failed');
+ assert.equal(publishedCalled,false,'REVIEW_UNRESOLVED must never call spry_finish_and_publish_assessment');
+ assert.equal(receipts.at(-1).p_outcome,'failed');assert.equal(receipts.at(-1).p_code,'REVIEW_UNRESOLVED');
+ assert.equal(receipts.at(-1).p_report,flaggedReport);assert.equal(receipts.at(-1).p_review,flaggedReview);assert.deepEqual(receipts.at(-1).p_findings,flaggedFindings);
  begin=true;resultState='lease_lost';await assert.rejects(executeAssessmentJob(env,call,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/lease lost/);assert.equal(receipts.at(-1).p_outcome,'done');
  let finishes=0;const ambiguous=async(path,method,b)=>{if(path.endsWith('/spry_finish_and_publish_assessment')){finishes++;throw Error('ambiguous completion');}return call(path,method,b);};await assert.rejects(executeAssessmentJob(env,ambiguous,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/ambiguous completion/);assert.equal(finishes,1);
  await assert.rejects(model(env,[],null,job),/database reservation/);
@@ -52,5 +65,12 @@ try{
  const budgetCall=async(p,m,b)=>{if(p.includes('spry_ai_budget?')){savedBudget=b;return [b];}if(p.includes('spry_funnel_audit?'))return [b];throw Error(p);};
  await assert.rejects(launchAdmin(env,budgetCall,'admin/commercial/launch/budget','POST',{...settings,assessment_microusd:-1},{id:'founder'}),/Invalid lifetime/);
  assert.equal((await launchAdmin(env,budgetCall,'admin/commercial/launch/budget','POST',settings,{id:'founder'})).status,200);assert.equal(savedBudget.assessment_microusd,250000);
+ // SQL migration + smoke invariants for saving flagged REVIEW_UNRESOLVED drafts privately (never auto-published).
+ const flaggedSql=readFileSync(new URL('../supabase/blueprint-save-flagged-drafts.sql',import.meta.url),'utf8');
+ const flaggedSmoke=readFileSync(new URL('../supabase/blueprint-save-flagged-drafts-smoke.sql',import.meta.url),'utf8');
+ for(const marker of ['length(p_report) not between 100 and 340000','j.attempts<3 and j.ai_calls<30',"code='REVIEW_UNRESOLVED'","draft=case when flagged then p_report else draft end","ai_review=case when flagged then p_review else ai_review end","'needs_qa','Flagged draft (REVIEW_UNRESOLVED) saved for founder review'","cur_state='needs_qa' and cur_actor is null and cur_review is null",'revoke all on function public.spry_finish_assessment_job','grant execute on function public.spry_blueprint_queue(),public.spry_blueprint_get(uuid) to authenticated'])assert.ok(flaggedSql.includes(marker),'missing SQL guard: '+marker);
+ assert.doesNotMatch(flaggedSql.slice(0,flaggedSql.indexOf('spry_finish_and_publish_assessment')).replace(/--.*$/gm,''),/status\s*=\s*'published'|set[^;]*\breport\s*=/i,'spry_finish_assessment_job must never publish or write customer report');
+ assert.ok(flaggedSmoke.includes('spry_blueprint_auto_publish(w,1)')&&flaggedSmoke.includes("r.state='needs_qa' and r.review_id is null"));
+ assert.ok(additiveMigrations.some(([,f])=>f==='blueprint-save-flagged-drafts.sql')&&smokeFixtures.includes('blueprint-save-flagged-drafts-smoke.sql')&&schemaProbeSQL.includes('as blueprint_save_flagged_drafts'));
 }finally{globalThis.fetch=original;}
 console.log('A6 job API tests passed: durable reservation routing, transient retry, permanent failure, findings, stale intake, lost lease and ambiguous completion. Database state-machine SQL smoke not executed by this suite.');
