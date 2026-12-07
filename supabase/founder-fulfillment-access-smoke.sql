@@ -12,7 +12,7 @@ begin
   (s_u,s_u||'@example.invalid',now()),
   (b_u,b_u||'@example.invalid',now());
  insert into public.spry_founders(user_id) values(f_u);
- insert into public.spry_clients(id,name,service_tier) values(c_id,'Synthetic customer','blueprint');
+ insert into public.spry_clients(id,name,service_tier) values(c_id,'Synthetic customer','assessment');
  insert into public.spry_memberships(client_id,user_id) values(c_id,b_u);
  update public.spry_commercial_settings set p4_private_code_required=true where id;
 
