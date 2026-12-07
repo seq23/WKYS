@@ -2,7 +2,7 @@
 
 progress{width:100%;height:18px;accent-color:#65884d}.journey{max-width:none;margin:0 0 20px}.journey p{white-space:pre-wrap;overflow-wrap:anywhere}.founder-form{max-width:none;margin:12px 0}.founder-form input[type=checkbox]{width:auto;margin-left:12px}#editor section{margin:28px 0}
 
-#funnel-panel button,#assessment-panel button,#readiness button{margin:.35rem .35rem .35rem 0} #funnel-panel pre{white-space:pre-wrap;overflow-wrap:anywhere} #funnel-panel textarea,#assessment-panel textarea{width:100%} #assessment-panel fieldset,#readiness fieldset{border:1px solid currentColor;padding:1rem;margin:1rem 0} #assessment-panel input[type=checkbox],#readiness input[type=checkbox]{width:auto;display:inline;margin-right:.5rem} #assessment-panel .guide-body{white-space:pre-wrap;overflow-wrap:anywhere} [hidden]{display:none!important}
+#funnel-panel button:not(.cockpit-qcard):not(.cockpit-tab):not(.cockpit-confirm-wrap button),#assessment-panel button,#readiness button{margin:.35rem .35rem .35rem 0} #funnel-panel pre{white-space:pre-wrap;overflow-wrap:anywhere} #funnel-panel textarea,#assessment-panel textarea{width:100%} #assessment-panel fieldset,#readiness fieldset{border:1px solid currentColor;padding:1rem;margin:1rem 0} #assessment-panel input[type=checkbox],#readiness input[type=checkbox]{width:auto;display:inline;margin-right:.5rem} #assessment-panel .guide-body{white-space:pre-wrap;overflow-wrap:anywhere} [hidden]{display:none!important}
 
 @media print{body:has(#assessment-panel:not([hidden])) header,body:has(#assessment-panel:not([hidden])) footer,body:has(#assessment-panel:not([hidden])) #notice,body:has(#assessment-panel:not([hidden])) #workspace> :not(#assessment-panel),#assessment-panel button{display:none!important} #assessment-panel{border:0;box-shadow:none;color:#000;background:#fff} #assessment-panel .guide-body{color:#000;white-space:pre-wrap}}
 
@@ -115,6 +115,8 @@ button.text-button,#funnel-panel button.text-button{background:none;color:inheri
 .bp-owner-note-body p:last-child{margin-bottom:0}
 
 /* Founder Review Cockpit: calm, editorial 2-column workspace */
+main:has(#workspace:not([hidden])){max-width:1360px}
+#blueprint-cockpit-panel,#funnel-panel,#team-access-panel{max-width:none}
 .cockpit-root{--forest:#14251e;--oat:#f6f4eb;display:grid;gap:16px}
 .cockpit-topbar{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:12px}
 .cockpit-topbar h2{margin:0}
@@ -202,11 +204,26 @@ button.text-button,#funnel-panel button.text-button{background:none;color:inheri
 .cockpit-team-table th,.cockpit-team-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .cockpit-team-table th{font-size:12px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted)}
 .cockpit-team-form{margin-top:12px;display:grid;gap:8px}
-.founder-backup-login{margin-top:14px}
+.founder-backup-login{margin-top:14px;max-width:650px}
 .founder-backup-login[hidden]{display:none}
 .founder-backup-login summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.founder-backup-form{margin-top:10px}
+.cockpit-err{margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#fef3f2;border:1px solid #fecdca;color:#b42318;font-size:13px;font-weight:600;line-height:1.45}
+.cockpit-err[hidden]{display:none}
+.cockpit-sched-preview{margin:8px 0 0;font-size:13px;color:var(--ink);font-weight:500}
+.cockpit-memo-dirty{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#fcf1d6;color:#734d09}
+.cockpit-memo-guard{margin:10px 0 0;padding:10px 12px;border-radius:8px;background:#fef3f2;border:1px solid #fecdca;color:#b42318;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cockpit-memo-guard[hidden]{display:none}
+.cockpit-pdf-newtab{display:inline-flex;align-items:center;text-decoration:none;border-radius:8px;font-weight:600;line-height:1.2}
+.cockpit-pdf-newtab:hover{background:#f1f3ea}
+.cockpit-diff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.cockpit-diff-col{border:1px solid var(--line);border-radius:8px;padding:12px;background:#fff;min-width:0}
+.cockpit-diff-col.is-before{background:#fdf8f6;border-color:#ebd0cb}
+.cockpit-diff-col.is-after{background:#f5faf2;border-color:#c4dab8}
+.cockpit-diff-head{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.cockpit-diff-body{font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
 .cockpit-drawers{display:grid;gap:10px}
-@media(max-width:960px){.cockpit-layout{grid-template-columns:1fr}.cockpit-rail{position:static;max-height:none}.cockpit-dl-row{margin-left:0}.cockpit-pdf-frame{height:520px}}
+@media(max-width:960px){.cockpit-layout{grid-template-columns:1fr}.cockpit-rail{position:static;max-height:none}.cockpit-dl-row{margin-left:0}.cockpit-pdf-frame{height:520px}.cockpit-diff-grid{grid-template-columns:1fr}}
 
 /* Customer Portal P0/P1 polish: passwordless login, autosave, waiting tracker, delivery bar, 7-day revision, copy prompt */
 .login-notice{margin:0 0 12px}

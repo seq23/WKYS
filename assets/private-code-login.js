@@ -17,18 +17,19 @@ export async function configurePrivateLogin(form,role,{open,clear,notice,legacy}
  changeEmail.addEventListener('click',()=>{reset();notice('Enter your email address to request a login code.');email.focus();});
  submit.disabled=true;
  form.addEventListener('submit',async e=>{e.preventDefault();if(codeMode===null||submit.disabled)return;submit.disabled=true;try{
-  if(!codeMode){await open(await legacy(Object.fromEntries(new FormData(form))));return;}
+  if(!codeMode){notice('Signing in…');await open(await legacy(Object.fromEntries(new FormData(form))));return;}
   const addr=email.value.trim();
-  if(!sent){email.value=addr;await call('code/send',{role,email:addr});sent=true;email.readOnly=true;code.disabled=false;code.required=true;label.hidden=false;resend.hidden=false;changeEmail.hidden=false;submit.textContent='Verify and sign in';notice('If authorized, check your inbox (and spam/junk folder) for your 6-digit code. Codes expire shortly after they are sent.');code.focus();return;}
+  if(!sent){email.value=addr;notice('Sending login code…');await call('code/send',{role,email:addr});sent=true;email.readOnly=true;code.disabled=false;code.required=true;label.hidden=false;resend.hidden=false;changeEmail.hidden=false;submit.textContent='Verify and sign in';notice('If authorized, check your inbox (and spam/junk folder) for your 6-digit code. Codes expire shortly after they are sent.');code.focus();return;}
   const cleanedCode=code.value.trim().replace(/\s+/g,'');code.value=cleanedCode;
+  notice('Verifying code…');
   const verified=await call('code/verify',{role,email:addr,code:cleanedCode});try{await open(verified);}catch(err){clear();throw err;}code.value='';notice('');
- }catch(err){if(!codeMode)clear();else code.value='';notice(err.message);}finally{submit.disabled=false;}});
+ }catch(err){if(!codeMode)clear();else{code.value='';if(sent)code.focus();}notice(err.message);}finally{submit.disabled=false;}});
  // Backup password sign-in on /founder when email code sign-in is active
  let backupDetails=null;
  if(role==='founder'&&typeof legacy==='function'){
   backupDetails=document.createElement('details');backupDetails.className='founder-backup-login';backupDetails.hidden=true;backupDetails.open=true;
   const sum=document.createElement('summary');sum.textContent='Backup password sign-in';
-  const bForm=document.createElement('form');bForm.className='panel';
+  const bForm=document.createElement('form');bForm.className='founder-backup-form';
   const bEmailLbl=document.createElement('label');bEmailLbl.textContent='Email';
   const bEmail=document.createElement('input');bEmail.name='email';bEmail.type='email';bEmail.required=true;bEmail.autocomplete='username';
   bEmailLbl.append(bEmail);
@@ -40,7 +41,7 @@ export async function configurePrivateLogin(form,role,{open,clear,notice,legacy}
   backupDetails.append(sum,bForm);
   form.after(backupDetails);
   bForm.addEventListener('submit',async e=>{
-   e.preventDefault();if(bBtn.disabled)return;bBtn.disabled=true;
+   e.preventDefault();if(bBtn.disabled)return;bBtn.disabled=true;notice('Signing in…');
    try{const session=await legacy(Object.fromEntries(new FormData(bForm)));bForm.reset();await open(session);}
    catch(err){clear();notice(err.message);}
    finally{bBtn.disabled=false;}
