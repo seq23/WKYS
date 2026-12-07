@@ -301,4 +301,32 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 #assessment-panel .bp-copy-btn{margin:0;padding:5px 12px;font-size:12px;font-weight:600;background:#fff;color:var(--ink);border:1px solid #b8cca4;border-radius:6px}
 #assessment-panel .bp-copy-btn:hover{background:var(--lime)}
 .bp-source-link{word-break:break-all;text-decoration:underline;text-underline-offset:3px}
+
+/* Order Financials, Notices & Refunds 3-strip console */
+.of-root{display:grid;gap:12px}
+.of-body{display:grid;gap:14px}
+.of-order-card{border:1px solid var(--line);border-radius:10px;background:#fff;padding:14px 16px;display:grid;gap:10px}
+.of-strip1{display:grid;gap:10px}
+.of-strip1-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.of-pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.of-strip1-actions{display:flex;flex-wrap:wrap;gap:6px}
+.of-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.of-metric{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fafaf5;display:grid;gap:2px}
+.of-metric.is-cap{background:#eef5e3;border-color:#9ab48b}
+.of-metric-label{font-size:11px;text-transform:uppercase;letter-spacing:.35px;color:var(--muted)}
+.of-metric-val{font-size:14px;color:var(--ink)}
+.of-drawer{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:#fcfcf8}
+.of-drawer summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--forest)}
+.of-drawer[open] summary{margin-bottom:10px}
+.of-drawer-refund{border-color:#e2c2be;background:#fffcfa}
+.of-drawer-refund summary{color:#8b1e16}
+.of-preset-row{margin:6px 0 10px}
+.of-calc-box{border:1px solid var(--line);border-radius:8px;background:#f7f8f2;padding:10px 12px;margin:6px 0 10px;display:grid;gap:8px}
+.of-calc-summary{margin:0;font-size:13px;font-weight:600;color:var(--forest)}
+.of-release-gate{margin:8px 0;padding:8px 10px;border-radius:8px;background:#fcf3da;border:1px solid #d8b85c;color:#4a3105}
+.of-agency-box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;display:grid;gap:6px}
+.of-agency-box legend{font-size:12px;font-weight:700;color:var(--forest);padding:0 4px}
+.of-log-list{margin-top:10px;padding-top:8px;border-top:1px solid var(--line);display:grid;gap:4px;font-size:12px}
+.of-log-row{margin:0;color:var(--muted);line-height:1.45}
+.of-inline-status{margin:0;font-size:13px;font-weight:500;color:var(--forest);min-height:1.2em}
 @media print{.bp-delivery-bar,.bp-copy-btn{display:none!important}}

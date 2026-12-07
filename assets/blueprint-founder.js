@@ -1,6 +1,7 @@
 import {attachActiveClock} from './conversion-active-time.js';
 import {funnelRequest} from './funnel-client.js';
 import {renderPrivacyControls} from './privacy-controls-founder.js';
+import {mountOrderFinancials} from './order-financials-founder.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -137,6 +138,14 @@ export const COCKPIT_HELP_ENTRIES=[
   answer:'Open the "Quick batch human approval · up to 25" drawer below the cockpit. Check each exact revision you have personally reviewed, then confirm with the inline 2-click bar to approve or publish them atomically.',
   target:'batch',
   jumpLabel:'Jump to Batch Approval'
+ },
+ {
+  id:'order-financials',
+  question:'How do I check net retained, send a delay notice, or issue a refund?',
+  keywords:'refund discount goodwill courtesy delay notice communicate client net retained cap dispute packet stripe fee cost',
+  answer:'Use the Order Financials, Notices & Refunds card right below Delivery & Push Controls. Strip 1 shows Gross, Stripe Fee, Pass-Through Costs, and Net-Retained Cap with 1-click Copy Statement and Export Dispute Packet. Strip 2 sends counsel-safe non-admission notices. Strip 3 issues controlled Stripe refunds (including $100/$150 goodwill courtesy refunds that preserve workspace & credit).',
+  target:'order-financials',
+  jumpLabel:'Jump to Order Financials & Refunds'
  }
 ];
 export function filterCockpitHelp(query){
@@ -311,6 +320,49 @@ export function formatDiffValue(val){
  return String(val);
 }
 
+export function createProposalTierToggle({recommendedRoute='TRANSFORMATION',drafts=null,textarea,disabled=false,onSelect}={}){
+ const rec=recommendedRoute==='PARTNERSHIP_REVIEW'?'PARTNERSHIP_REVIEW':'TRANSFORMATION';
+ let active=rec;
+ const wrap=el('div',null,'cockpit-proposal-tier');
+ const labelRow=el('div',null,'cockpit-inline');
+ const badge=el('span',`Recommended: ${rec==='PARTNERSHIP_REVIEW'?'$25K+ Custom Partnership':'$10K Transformation ($8.5K net)'}`,'cockpit-pill '+(rec==='PARTNERSHIP_REVIEW'?'pill-warn':'pill-info'));
+ const btnRow=el('div',null,'cockpit-inline');
+ const btns={};
+ const tiers=[
+  ['TRANSFORMATION','$10K Transformation ($8.5K net)'],
+  ['PARTNERSHIP_REVIEW','$25K+ Custom Partnership']
+ ];
+ const sync=()=>{
+  for(const [route] of tiers){
+   const b=btns[route];
+   const isOn=active===route;
+   b.className=isOn?'btn-primary':'btn-quiet-sm';
+   b.setAttribute?.('aria-pressed',String(isOn));
+  }
+ };
+ for(const [route,label] of tiers){
+  const b=el('button',label,'btn-quiet-sm');
+  b.type='button';
+  b.disabled=Boolean(disabled||!drafts?.[route]);
+  b.addEventListener('click',()=>{
+   if(b.disabled)return;
+   active=route;
+   sync();
+   if(textarea&&typeof drafts?.[route]==='string')textarea.value=drafts[route];
+   onSelect?.(route,drafts?.[route]||'');
+  });
+  btns[route]=b;
+  btnRow.append(b);
+ }
+ sync();
+ labelRow.append(el('strong','Proposal tier'),badge);
+ wrap.append(
+  labelRow,
+  btnRow,
+  el('p','1-click fills the advisory draft below. Custom Partnership ($25K+) is non-binding and requires a separately negotiated, founder-approved Statement of Work.','muted')
+ );
+ return {el:wrap,buttons:btns,getRoute:()=>active};
+}
 export function renderReadableDiff(change){
  const dd=el('details');dd.open=true;
  dd.append(el('summary',change.section||'Updated section'));
@@ -688,6 +740,11 @@ export async function renderBlueprintReview(root,token,isCurrent){
   pushBar.append(customRow,schedPreview,slaWarn,memoGuard,pushErr);
   checkSla();
   mainPane.append(pushBar);
+
+  // 2B. Order Financials, Written Notices & Controlled Refunds (3-strip tier-adaptive console)
+  const orderFinMount=el('div');
+  mainPane.append(orderFinMount);
+  void mountOrderFinancials(orderFinMount,token,c.client_id,()=>isCurrent()&&selected===c.client_id);
 
   // References populated by editor & regen drawers so flag buttons can jump straight to them
   let sectionDrawerRef=null,sectionNodes={},regenDrawerRef=null,regenSectionSelect=null,regenInstructions=null;
@@ -1085,7 +1142,18 @@ export async function renderBlueprintReview(root,token,isCurrent){
    editErr
   );
   saveEditCtrl.setDisabled(c.state==='published');
-  editor.append(field('Change note',changeNote),field('Separate advisory implementation proposal (no signed contract)',proposalText),saveEditCtrl.el,editErr);
+  const proposalTier=createProposalTierToggle({
+   recommendedRoute:d.recommended_proposal_route||'TRANSFORMATION',
+   drafts:d.proposal_drafts||null,
+   textarea:proposalText,
+   disabled:c.state==='published',
+   onSelect:route=>{
+    status.textContent=route==='PARTNERSHIP_REVIEW'
+     ?'Filled $25K+ Custom Partnership advisory draft (non-binding; requires founder-approved SOW). Save as a new private revision to apply.'
+     :'Filled $10K Transformation ($8.5K net) advisory draft. Save as a new private revision to apply.';
+   }
+  });
+  editor.append(field('Change note',changeNote),proposalTier.el,field('Separate advisory implementation proposal (no signed contract)',proposalText),saveEditCtrl.el,editErr);
   mainPane.append(editor);
 
   // 8. Editorial Hold / Reject / Approve-Only Controls Drawer
