@@ -281,7 +281,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   if(outcome.verdict.verdict!=='pass')return {ok:false,findings:outcome.verdict.findings,review_id:outcome.receipt,proposal_review_id:null};
   // Independent second metered provider reservation. A successful report review cannot substitute for proposal QA.
   const proposalReview=await durableReview(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'proposal',canonical_proposal:canonicalProposal},d.proposal,issue,snapshot);
-  if(proposalReview.verdict.verdict!=='pass')return {ok:false,findings:proposalReview.verdict.findings,review_id:outcome.receipt,proposal_review_id:proposalReview.receipt};
+  if(proposalReview.verdict.verdict!=='pass')return {ok:false,report_passed:true,proposal_flagged:true,findings:proposalReview.verdict.findings,review_id:outcome.receipt,proposal_review_id:proposalReview.receipt};
   need(outcome.receipt!==proposalReview.receipt,409,'Independent proposal and report reviews must have distinct receipts.');
   return {ok:await ownerRpc('spry_blueprint_bind_review',{p_client:client,p_revision:rev,p_review:outcome.receipt,p_proposal_review:proposalReview.receipt}),review_id:outcome.receipt,proposal_review_id:proposalReview.receipt};
  }

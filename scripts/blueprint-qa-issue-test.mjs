@@ -11,22 +11,27 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
 
 const seen=[];
+let proposalVerdict={version:1,verdict:'pass',findings:[]};
 const real=await import('../server/assessment-review.mjs');
-mock.module(new URL('../server/assessment-review.mjs',import.meta.url).href,{namedExports:{...real,durableReview:async(env,call,answers,report,evidence,context,proposal,approved)=>{seen.push({focus:context.focus,proposal,approved});return {verdict:{version:1,verdict:'pass',findings:[]},receipt:seen.length===1?'00000000-0000-4000-8000-000000000001':'00000000-0000-4000-8000-000000000002'};}}});
+mock.module(new URL('../server/assessment-review.mjs',import.meta.url).href,{namedExports:{...real,durableReview:async(env,call,answers,report,evidence,context,proposal,approved)=>{seen.push({focus:context.focus,proposal,approved});return {verdict:context.focus==='proposal'?proposalVerdict:{version:1,verdict:'pass',findings:[]},receipt:seen.length===1?'00000000-0000-4000-8000-000000000001':'00000000-0000-4000-8000-000000000002'};}}});
 const {blueprintFounder}=await import('../server/blueprint-founder.mjs');
 
 const client='00000000-0000-4000-8000-0000000000aa';
 const blueprint=structureFixture(answersFixture),report=attachFinancialModel(renderStructure(blueprint),answersFixture,{draft:true});
 const exportJson={version:1,report_sha256:await hash(report),sections:blueprint.sections,financial_model:calculateFinancialModel(answersFixture),financial_inputs:financialInputSnapshot(answersFixture),evidence:[]};
-async function qa(proposal){
+async function qa(proposal,{expectOk=true}={}){
  seen.length=0;const bound=[];
  const candidate={client_id:client,revision:3,assessment_revision:2,state:'needs_qa',report,export_json:exportJson,intake:answersFixture,proposal,research_snapshot_id:null};
  const ownerRpc=async(name,args)=>{if(name==='spry_blueprint_owner_allowed')return true;if(name==='spry_blueprint_get')return candidate;if(name==='spry_blueprint_bind_review'){bound.push(args);return true;}throw Error('unexpected owner RPC '+name);};
  const out=await blueprintFounder({path:'admin/blueprints/qa',method:'POST',ownerRpc,serviceRpc:async()=>{throw Error('model must not be reached');},env:{},user:{id:'00000000-0000-4000-8000-0000000000bb'},body:{client_id:client,revision:3},query:new URLSearchParams()});
- assert.equal(out.ok,true);assert.equal(bound.length,1);
- return seen.map(s=>s.approved);
+ if(expectOk){assert.equal(out.ok,true);assert.equal(bound.length,1);return seen.map(s=>s.approved);}
+ assert.equal(bound.length,0);
+ return out;
 }
 assert.deepEqual(await qa('Install: one bounded intake assistant, 30 days, $10,000 less the $1,500 Blueprint credit.'),[true,true],'a revision with a proposal must be reviewed as issued (report and proposal reviews)');
 assert.deepEqual(await qa(''),[false,false],'a revision with no proposal must never be reviewed as issued');
 assert.deepEqual(await qa('   '),[false,false],'a blank proposal must never be reviewed as issued');
-console.log('Blueprint QA issue flag PASS: proposal -> both reviews issued; empty or blank -> neither.');
+proposalVerdict={version:1,verdict:'fail',findings:[{section:'Implementation proposal',issue:'Customer owner placeholder must be replaced before issuing.'}]};
+const flagged=await qa('Install: one bounded intake assistant, 30 days, $10,000 less the $1,500 Blueprint credit.',{expectOk:false});
+assert.deepEqual(flagged,{ok:false,report_passed:true,proposal_flagged:true,findings:proposalVerdict.findings,review_id:'00000000-0000-4000-8000-000000000001',proposal_review_id:'00000000-0000-4000-8000-000000000002'});
+console.log('Blueprint QA issue flag PASS: proposal -> both reviews issued; empty or blank -> neither; report-pass + proposal-fail -> report_passed:true, proposal_flagged:true.');

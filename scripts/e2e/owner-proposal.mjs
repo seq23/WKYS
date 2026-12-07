@@ -3,6 +3,13 @@
 // The acceptance run stands in for her with the short offer the server writes from the derived options.
 import {customerProposalText} from '../../server/implementation-proposal.mjs';
 export const OWNER_PROPOSAL_MAX=20000;
+export function extractCustomerOwner(ownership,contactName=''){
+ const m=/^(The )?(.{2,60}?) owns /.exec(typeof ownership==='string'?ownership.trim():'');
+ if(m)return m[1]?'the '+m[2]:m[2];
+ const clean=typeof contactName==='string'?contactName.trim():'';
+ if(clean&&!/^synthetic\b/i.test(clean))return clean;
+ return 'You';
+}
 export function ownerProposalText(derived,{customerOwner}){
  if(!derived||typeof derived!=='object'||!Array.isArray(derived.options)||derived.options.length===0)throw new Error('Review Center derived no proposal options');
  if(typeof customerOwner!=='string'||customerOwner.trim().length<3)throw new Error('customer owner name required');

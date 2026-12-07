@@ -33,7 +33,7 @@ import {candidate as verifyCandidate} from './activation/p0-evidence.mjs';
 import {failureSite} from './e2e/failure-site.mjs';
 import {totp} from './e2e/totp.mjs';
 import {isolatedPaymentSQL} from './activation/local-payment-schema.mjs';
-import {ownerProposalText} from './e2e/owner-proposal.mjs';
+import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
 import {paidAIGate,ALLOW_VALUE as PAID_AI_ALLOW_VALUE,MAX_CALLS as PAID_AI_MAX_CALLS,MAX_USD as PAID_AI_MAX_USD} from './e2e/paid-ai-gate.mjs';
 import {replayFetcher} from './e2e/ai-replay.mjs';
 import {encryptProviderKey,CLAUDE_WRITER_MAX_OUTPUT,REVIEW_MAX_OUTPUT,MODEL_TIMEOUT_MS,unstream} from '../server/ai-providers.mjs';
@@ -255,8 +255,8 @@ try{
   // Paid TEST p2 and d33335c p1 (5 Dec 2026): the review called 'Synthetic buyer' a placeholder, then an invented sponsor
   // name a claim the intake never made. She names the client's own accountable owner; the harness takes that role from
   // the intake's ownership answer ('The quality manager owns ...'), the contact name only when the intake names none.
-  const intakeOwner=/^The (.{3,60}?) owns /.exec(typeof answers.ownership==='string'?answers.ownership:'')?.[1];
-  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner:intakeOwner?'the '+intakeOwner:sql(`select name from public.spry_contacts where id='${active.contact}';`)});
+  const customerOwner=extractCustomerOwner(answers.ownership,sql(`select name from public.spry_contacts where id='${active.contact}';`));
+  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner});
   const edited=await app('/api/funnel/admin/blueprints/edit',{body:{client_id:active.client,revision:1,sections:detail.candidate.export_json.sections,proposal:ownerProposal,note:'Owner issues the implementation proposal with this Blueprint'},token:owner});
   const rev=Number(edited.revision?.revision??edited.revision);assert.ok(Number.isInteger(rev)&&rev===2,'owner proposal revision');
   // Every refusal condition of spry_reserve_assessment_provider for publication_review, read before the call, so a

@@ -121,6 +121,33 @@ try{
   assert.deepEqual(parsedReview.findings,caught.findings);assert.equal(caught.findings.length,1);
   assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
 
+  // R3b non-editable finding (Global or Financial scenarios): skips repairSections() completely and escalates via
+  // REVIEW_UNRESOLVED preserving the full draft, structured export, publication snapshot and receipt (never REPAIR_REJECTED).
+  {const globalFlag='{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Requires founder sign-off on scope boundary before delivery."}]}';
+   const h=harness([...writes(goodDoc),['gemini',gemini(globalFlag)]]);
+   let caught=null;
+   await assert.rejects(h.run(),e=>{caught=e;return e.code==='REVIEW_UNRESOLVED';});
+   assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,0,'non-editable finding must not call repair');
+   assert.equal(typeof caught.report,'string');assert.ok(caught.report.length>=100,'full draft preserved for founder');
+   assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
+
+  // R3c defense-in-depth (private-data-routes): assessmentModel hard-refuses provider === 'cloudflare' on both primary and fallback routes.
+  {const {assessmentModel}=await import('../server/assessment-metering.mjs');
+   const cfSealed=await encryptProviderKey(env,'cloudflare-workers-token-long-enough');
+   const makeCfCall=(primaryProvider,fallbackEnabled)=>async(path,method,body)=>{
+    const table=/^\/rest\/v1\/([a-z_]+)\?/.exec(path)?.[1];
+    if(table==='spry_ai_model_roles'){const role=new URLSearchParams(path.split('?')[1]).get('role').slice(3);return [{role,provider:primaryProvider,model:primaryProvider==='cloudflare'?'@cf/meta/llama-3.3-70b-instruct-fp8-fast':'claude-opus-5-5',enabled:true,input_rate:4,output_rate:20,version:1}];}
+    if(table==='spry_ai_operations')return [{paused:false}];
+    if(table==='spry_ai_fallback_roles')return fallbackEnabled?[{role:'blueprint_generation',provider:'cloudflare',model:'@cf/meta/llama-3.3-70b-instruct-fp8-fast',enabled:true,input_rate:2,output_rate:3,version:1}]:[];
+    if(table==='spry_ai_provider_keys'){const p=new URLSearchParams(path.split('?')[1]).get('provider').slice(3);return p==='cloudflare'?[{...cfSealed,account_id:'a'.repeat(32)}]:[{...sealed[p],account_id:null}];}
+    if(path.endsWith('/spry_reserve_assessment_provider'))return 'eeeeeeee-eeee-4eee-8eee-000000000001';
+    if(path.endsWith('/spry_record_assessment_usage'))return true;
+    throw Error('Unexpected '+path);
+   };
+   await assert.rejects(assessmentModel(env,makeCfCall('cloudflare',false),[{role:'user',content:'hi'}],{purpose:'generation',job}),/Cloudflare Workers AI is prohibited/,'primary cloudflare route hard-refused');
+   globalThis.fetch=async()=>Response.json({error:{type:'overloaded_error'}},{status:529});
+   await assert.rejects(assessmentModel(env,makeCfCall('anthropic',true),[{role:'user',content:'hi'}],{purpose:'generation',job}),/Cloudflare Workers AI is prohibited/,'fallback cloudflare route hard-refused');}
+
  // R4 the checker cannot silently pass: invalid JSON, a truncated reply, or an outage all fail closed.
  for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with findings',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here"}]}')]]]){
   const h=harness([...writes(goodDoc),step]);await assert.rejects(h.run(),undefined,label+' must not pass');assert.equal(h.reservations.length,4,label);}

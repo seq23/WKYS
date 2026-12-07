@@ -22,9 +22,11 @@ for(const slot of ['Source: <export tab>','Source: {{rows}}','Citation: ...'])as
 assert.equal(code(()=>admit(edited('Executive summary','strategy','Run three bounded workflows. Source: [paste]'))),'TEMPLATE_PLACEHOLDER');
 assert.equal(code(()=>admit(edited('Executive summary','strategy','The owner [insert name] approves every draft.'))),'TEMPLATE_PLACEHOLDER');
 
-// Real unverified citations are still refused.
-for(const v of ['Teams like this cut errors in half. Source: Gartner 2024 automation survey','See https://example.com/report for the method','Prices follow E7','Method from doi: 10.1000/182','Citation: McKinsey Global Institute'])
+// Real unverified references (unknown URLs, unknown evidence IDs, DOIs) are still refused;
+// prose Source:/Citation: labels (like synthetic eval examples "Source: RC-114, section 3.1") are admitted and reviewed semantically.
+for(const v of ['See https://example.com/report for the method','Prices follow E7','Method from doi: 10.1000/182'])
  assert.equal(code(()=>admit(edited('Executive summary','strategy',v))),'UNVERIFIED_REFERENCE',v);
+assert.equal(code(()=>admit(edited('Executive summary','strategy','Eval case checks citation format. Source: RC-114, section 3.1'))),'ADMITTED','synthetic eval source label admitted');
 
 // A citation that points at the order's own intake answer or research is admitted.
 assert.equal(code(()=>admit(edited('Executive summary','strategy','Run three bounded workflows. Source: Reduce delays preparing draft invoices'))),'ADMITTED','cites an intake answer');

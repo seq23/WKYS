@@ -2,7 +2,7 @@
 // proposal is an object, and the run stopped at "Review Center derived no proposal").
 import assert from 'node:assert/strict';
 import {implementationProposal} from '../server/implementation-proposal.mjs';
-import {ownerProposalText,OWNER_PROPOSAL_MAX} from './e2e/owner-proposal.mjs';
+import {ownerProposalText,extractCustomerOwner,OWNER_PROPOSAL_MAX} from './e2e/owner-proposal.mjs';
 import {structureFixture} from './assessment-structure-fixture.mjs';
 const doc=structureFixture();
 const derived=implementationProposal({format:'structured',report_sha256:'a'.repeat(64),sections:doc.sections});
@@ -28,4 +28,13 @@ assert.match(derived.concepts[0].acceptance,/^Test: .+ Expected result: /);
 {const one={...derived,options:[{...derived.options[0],approach:'CONFIGURE'}]};assert.match(ownerProposalText(one,{customerOwner:'Synthetic buyer'}),/covers one workflow and uses only tools you already have, so most owners set it up themselves from this Blueprint/);
  const bought={...derived,options:[{...derived.options[0],approach:'BUY'}]};const t=ownerProposalText(bought,{customerOwner:'Synthetic buyer'});assert.doesNotMatch(t,/most owners set it up themselves/);assert.match(t,/adds tools or a build beyond what you have today/);
  const many={...derived,options:Array.from({length:4},(_,i)=>({...derived.options[0],workflow_id:'W'+(i+1),approach:'CONFIGURE'}))};assert.doesNotMatch(ownerProposalText(many,{customerOwner:'Synthetic buyer'}),/most owners set it up themselves/,'4 workflows is not the few-workflow case');}
+// extractCustomerOwner: preserves proper nouns ("Jordan" not "the Jordan"), prefixes roles ("the office manager"),
+// and never falls back to "Synthetic buyer" (falls back to "You").
+assert.equal(extractCustomerOwner('Jordan owns weekly ops and signs off on releases','Synthetic buyer'),'Jordan');
+assert.equal(extractCustomerOwner('The office manager owns invoicing and approvals','Synthetic buyer'),'the office manager');
+assert.equal(extractCustomerOwner('','Synthetic buyer'),'You');
+assert.equal(extractCustomerOwner('Owner signs off','Synthetic buyer'),'You');
+assert.equal(extractCustomerOwner('','Maya Patel'),'Maya Patel');
+assert.match(ownerProposalText(derived,{customerOwner:'You'}),/You approve each stage, sign acceptance and join/);
+assert.match(ownerProposalText(derived,{customerOwner:'Jordan'}),/Jordan approves each stage, signs acceptance and joins/);
 console.log('Owner proposal: the short offer the edit route stores: one line per workflow, credit as the closing page words it, 4-week schedule, least access, honest fit; over-long or empty refused.');

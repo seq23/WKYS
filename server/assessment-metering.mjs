@@ -19,9 +19,11 @@ export async function meteredRemote(call,context,url,options){const id=await res
  try{await recordUsage(call,id,'received',MODEL_PROVIDERS.includes(context.provider)?providerUsage(context.provider,data):null);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}return {data,id};}
 export async function assessmentModel(env,call,messages,context){
  const route=await resolveModelRoute(env,call,context.purpose);
+ need(route.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
  await ensureIndependentReviewer(env,call,route);
  const input=new TextEncoder().encode(JSON.stringify(messages)).byteLength+1024;
  async function invoke(selected,primaryId=null){
+  need(selected.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
   const request=modelRequest(selected,messages);
   const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:maxOutputFor(selected)};
   const {data,id}=primaryId
@@ -30,14 +32,14 @@ export async function assessmentModel(env,call,messages,context){
   const {value}=readModelResponse(selected.provider,data);
   return {value,id,model:selected.model,provider:selected.provider,role:selected.role,fallback:!!primaryId};
  }
- // One attempt per role plus at most one Cloudflare fallback. Ambiguous primary
- // usage remains reserved; fallback never releases any earlier reservation.
+ // One attempt per role; Cloudflare Workers AI is hard-refused for private Blueprint data.
  try{return await invoke(route);}catch(error){
   if(!error?.upstream_transient||route.provider==='cloudflare'||route.source!=='owner_dashboard')throw error;
   const primaryId=error.reservation_id;
   if(!primaryId)throw error;
   const fallback=await resolveFallbackRoute(env,call,roleForPurpose(context.purpose));
   if(!fallback)throw error;
+  need(fallback.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
   await ensureFallbackIndependence(call,fallback.role,fallback);
   return invoke(fallback,primaryId);
  }
