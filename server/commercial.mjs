@@ -1,4 +1,5 @@
 import {REPLY_TO} from './contact.mjs';
+import {IMPLEMENTATION_TOTAL_CENTS,UPGRADE_BALANCE_CENTS} from './prices.mjs';
 import {commercialContractLibrary,commercialContractKinds} from './contract-library.mjs';
 import {calReconcileTick} from './cal-reconcile.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
@@ -10,6 +11,11 @@ const patch=(c,t,q,b)=>rest(c,t,q,'PATCH',b);
 const eq=v=>'eq.'+v;
 export const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),v=>v.toString(16).padStart(2,'0')).join('');
 export const config=c=>one(c,'spry_commercial_settings',{id:'eq.true'});
+export function computeUpgradeBalanceCents(paidBlueprintOrder){
+ need(paidBlueprintOrder?.kind==='assessment'&&paidBlueprintOrder.status==='paid'&&!paidBlueprintOrder.blueprint_test_promotion_id&&[135000,140000,150000].includes(Number(paidBlueprintOrder.amount)),409,'Eligible paid Blueprint required for upgrade credit.');
+ const paid=Number(paidBlueprintOrder.amount);
+ return paid===150000?UPGRADE_BALANCE_CENTS:IMPLEMENTATION_TOTAL_CENTS-paid;
+}
 const origin='https://wekeepyouspry.com';
 
 async function mail(env,to,subject,text,id,headers){need(env.SPRY_RESEND_KEY&&env.SPRY_EMAIL_FROM,503,'Mail not configured.');const r=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[to],subject,text,...(headers?{headers}:{})})});need(r?.id,502,'Mail receipt missing.');return r.id;}

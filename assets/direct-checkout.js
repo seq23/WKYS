@@ -2,6 +2,7 @@ import {spryAttribution,installAttribution} from './acquisition-attribution.js';
 installAttribution();
 import {checkoutRecoveryToken} from './checkout-recovery.js';
 const form=document.querySelector('#direct-purchase'), status=document.querySelector('#purchase-status'), button=form.querySelector('button'), terms=document.querySelector('#purchase-terms');
+{const ref=(new URLSearchParams(location.search).get('ref')||'').trim().toUpperCase();const disc=form?.querySelector('input[name="discount_code"]');if(ref&&/^[A-Z0-9_-]{4,32}$/.test(ref)&&disc&&!disc.value)disc.value=ref;}
 let agreement=null, requestId=crypto.randomUUID();
 async function load(){
   button.disabled=true;

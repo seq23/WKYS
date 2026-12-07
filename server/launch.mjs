@@ -1,4 +1,5 @@
 import {REPLY_TO} from './contact.mjs';
+import {ensureReferralCode,formatReferralBlock,renderBrandedEmailHtml,resolveMailingAddress,POST_PURCHASE_DRIP_KINDS} from './referral-codes.mjs';
 import {bindLifecyclePayload} from './conversion-experiments.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {remote,rest,rpc,need,reply,uuid} from './funnel.mjs';
@@ -50,9 +51,22 @@ export async function lifecycleTick(env,c){
   // Welcome emails carry the receipt facts from the paid order itself; no paid order means no welcome (fail closed).
   const paidKind={assessment_welcome:'assessment',implementation_welcome:'implementation'}[job.kind];
   let body=t.body;if(paidKind){const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:eq(paidKind),status:'eq.paid',order:'paid_at.desc,id.desc'});const [first,...rest]=body.split('\n\n');body=[first,receiptLines(o),...rest].join('\n\n');}
-  const text=body+personalized+'\n\n'+(link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:'');
+  let referral={text:'',html:''};
+  if(['blueprint_ready','blueprint_momentum_check'].includes(job.kind)){
+   const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
+   const refRow=o?await ensureReferralCode(env,c,o,contact.email):null;
+   if(refRow?.code)referral=formatReferralBlock(refRow.code);
+  }
+  const hasRefPlaceholder=body.includes('{{REFERRAL_BLOCK}}');
+  const bodyForHtml=hasRefPlaceholder?body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim():body;
+  const bodyForText=hasRefPlaceholder?(referral.text?body.replace('{{REFERRAL_BLOCK}}',referral.text):body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim()):(referral.text?body+'\n\n'+referral.text:body);
+  const address=resolveMailingAddress(commercial?.mailing_address);
+  const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind);
+  const text=bodyForText+personalized+'\n\n'+(link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:(postPurchase?'\n'+address:''));
+  const ctaLabel=link===origin+'/client'?'Open My Private Workspace →':'Visit We Keep You Spry →';
+  const html=renderBrandedEmailHtml({subject:t.subject,bodyText:bodyForHtml+personalized,ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
   const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+p.unsubscribe_token+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
-  const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:t.subject,text,...(headers?{headers}:{})});
+  const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:t.subject,text,html,...(headers?{headers}:{})});
   // Fail closed if migration is missing, lease expired, eligibility changed, or a payload was previously bound.
   const bound=await bindLifecyclePayload(env,c,job,payload);
   const out=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':job.id},body:bound});need(typeof out?.id==='string',502,'Mail receipt missing.');return finish('done',out.id);
