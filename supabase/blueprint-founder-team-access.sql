@@ -183,6 +183,23 @@ returns boolean language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function spry_private.p4_code_session(boolean) from public,anon,authenticated;
 grant execute on function spry_private.p4_code_session(boolean) to authenticated;
+
+-- Respect founder_mfa_required consistently across blueprint owner and reconciliation gates
+-- (defaults to true in spry_commercial_settings; when explicitly disabled, password or OTP
+-- founder sessions unlock all founder panels without forcing a TOTP authenticator).
+create or replace function public.spry_blueprint_owner_allowed()
+returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null
+  and exists(select 1 from public.spry_blueprint_owners o join public.spry_founders f on f.user_id=o.user_id where o.user_id=auth.uid())
+  and spry_private.founder_session_allowed()
+  and (not coalesce((select founder_mfa_required from public.spry_commercial_settings where id),true) or coalesce((auth.jwt()->>'aal')='aal2',false))
+$$;
+create or replace function public.spry_assessment_reconciliation_allowed()
+returns boolean language sql stable security definer set search_path='' as $$
+ select (not coalesce((select founder_mfa_required from public.spry_commercial_settings where id),true) or coalesce((select auth.jwt()->>'aal')='aal2',false))
+  and spry_private.p4_code_session(true)
+  and exists(select 1 from public.spry_founders where user_id=(select auth.uid()))
+$$;
 grant execute on function spry_private.spry_p4_code_email_allowed(text,text) to service_role;
 
 create or replace function spry_private.p4_code_session(p_founder boolean)
@@ -200,5 +217,22 @@ returns boolean language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function spry_private.p4_code_session(boolean) from public,anon,authenticated;
 grant execute on function spry_private.p4_code_session(boolean) to authenticated;
+
+-- Respect founder_mfa_required consistently across blueprint owner and reconciliation gates
+-- (defaults to true in spry_commercial_settings; when explicitly disabled, password or OTP
+-- founder sessions unlock all founder panels without forcing a TOTP authenticator).
+create or replace function public.spry_blueprint_owner_allowed()
+returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null
+  and exists(select 1 from public.spry_blueprint_owners o join public.spry_founders f on f.user_id=o.user_id where o.user_id=auth.uid())
+  and spry_private.founder_session_allowed()
+  and (not coalesce((select founder_mfa_required from public.spry_commercial_settings where id),true) or coalesce((auth.jwt()->>'aal')='aal2',false))
+$$;
+create or replace function public.spry_assessment_reconciliation_allowed()
+returns boolean language sql stable security definer set search_path='' as $$
+ select (not coalesce((select founder_mfa_required from public.spry_commercial_settings where id),true) or coalesce((select auth.jwt()->>'aal')='aal2',false))
+  and spry_private.p4_code_session(true)
+  and exists(select 1 from public.spry_founders where user_id=(select auth.uid()))
+$$;
 
 commit;

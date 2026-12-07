@@ -18,7 +18,7 @@ export async function privateCodeAuth({request,env,body,upstream,path}){
  if(path==='code/send'){
   const redirectTo=b.role==='founder'?'https://wekeepyouspry.com/founder':'https://wekeepyouspry.com/fulfillment';
   const {res}=await upstream('/auth/v1/otp?'+new URLSearchParams({redirect_to:redirectTo}),{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_SUPABASE_PUBLISHABLE_KEY},body:JSON.stringify({email,create_user:false})});
-  if(!res.ok&&res.status===429)throw new HttpError(429,'Too many requests. Try again later.');
+  if(!res.ok&&res.status===429)throw new HttpError(429,'Too many code requests. Please wait 1 minute and try again.');
   if(!res.ok)throw new HttpError(503,'Code delivery unavailable. Try again later.');
   return generic;
  }
