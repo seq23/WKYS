@@ -51,6 +51,7 @@ begin
  -- Auto-publish must refuse the needs_qa revision:
  if public.spry_blueprint_auto_publish(w,1) then raise exception 'auto_publish must refuse flagged needs_qa revision';end if;
  -- A subsequent passing job advances cleanly to revision 2 without PUBLICATION_CONFLICT:
+ update public.spry_assessments set draft_status='queued' where client_id=w;
  update public.spry_automation_jobs set state='queued',available_at='-infinity',attempts=1 where id=k;
  select * into j from public.spry_claim_job();if j.id is distinct from k then raise exception 're-claim failed';end if;
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 're-start failed';end if;
