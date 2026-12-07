@@ -14,7 +14,7 @@ begin
  insert into public.spry_founders(user_id) values(f_u);
  insert into public.spry_clients(id,name,service_tier) values(c_id,'Synthetic customer','assessment');
  insert into public.spry_memberships(client_id,user_id) values(c_id,b_u);
- update public.spry_commercial_settings set p4_private_code_required=true where id;
+ update public.spry_commercial_settings set p4_private_code_required=true,p4_founder_email=f_u||'@example.invalid' where id;
 
  if not public.spry_p4_code_email_allowed(f_u||'@example.invalid','founder') then
   raise exception 'Founder must be allowed on founder role';
