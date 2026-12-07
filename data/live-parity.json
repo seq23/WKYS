@@ -4,11 +4,11 @@
   "allowChanged": [
     {
       "path": "/assets/funnel-client.js",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Customer Portal P0/P1 polish (7 Dec 2026): 2.5s debounced autosave + beforeunload guard, top/bottom Delivery Action Bar with SPRY-AI-Blueprint.* filenames, 7-day free revision callout, 3-step post-submission waiting card, human-readable track labels, independent buyer_family persistence, Step 5 Review & Submit jump-list, unified required counts, and text Cal.com ref input."
     },
     {
       "path": "/assets/client.css",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14)."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14). Customer Portal P0/P1 polish styles for passwordless login, autosave badge, waiting tracker, delivery action bar, 7-day revision box, copy prompt, and mobile sticky Alex toggle (7 Dec 2026)."
     },
     {
       "path": "/ai-opportunity-assessment",
@@ -28,7 +28,7 @@
     },
     {
       "path": "/assets/client.js",
-      "why": "Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14)."
+      "why": "Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14). Customer Portal P0/P1 polish (7 Dec 2026): passwordless-first login with inline email validation, expired magic-link error recovery, 5-minute session expiry warning with 1-click Save, and mobile pagehide draft protection."
     },
     {
       "path": "/privacy",
@@ -76,7 +76,7 @@
     },
     {
       "path": "/client",
-      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only."
+      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only. Customer Portal P0/P1 polish (7 Dec 2026): passwordless-first sign-in link CTA, collapsible password drawer, inline login notice, spam/expiry guidance, and removed unprompted negative AI instructor disclaimer."
     },
     {
       "path": "/assets/marketing-preferences.js",
@@ -358,15 +358,15 @@
   "allowNew": [
     {
       "path": "/assets/blueprint-view.js",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Customer Portal P0/P1 polish (7 Dec 2026): clickable https:// source links and Copy prompt buttons on .bp-prompt blocks."
     },
     {
       "path": "/assets/intake-steps.js",
-      "why": "Pure 5-step intake grouping and progress calculation for the paid Blueprint intake in /client; preserves 100% of existing intake questions and validation."
+      "why": "Pure 5-step intake grouping and progress calculation for the paid Blueprint intake in /client; preserves 100% of existing intake questions and validation. Step 5 pill labeled \"Review & Submit\" (7 Dec 2026)."
     },
     {
       "path": "/assets/intake-coach.js",
-      "why": "Collapsible private Alex — Intake Coach panel inside the paid Blueprint intake in /client, backed by authenticated private commercial AI."
+      "why": "Collapsible private Alex — Intake Coach panel inside the paid Blueprint intake in /client, backed by authenticated private commercial AI. Added Append/Replace + 1-click Undo on non-empty answers and default collapsed state on <=960px viewports (7 Dec 2026)."
     },
     {
       "path": "/assets/sample-pdf.css",
