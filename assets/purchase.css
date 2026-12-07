@@ -1,9 +1,15 @@
-/* WKYS Assessment & Purchase Editorial System (v3) */
+/* WKYS Assessment & Purchase Editorial System (v4) */
 
 /* Hero */
 .assessment-hero .assessment-hero-in{max-width:1100px;margin:0 auto}
 .assessment-hero .answer{font-size:clamp(18px,2vw,22px);line-height:1.55;max-width:780px;color:#e2e8dc;margin:0 0 28px}
 .assessment-hero .hero-actions{align-items:center}
+
+/* Section 0: 3-Step First 72 Hours Strip */
+.first-72-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.first-72-card{background:#fbfaf4;border:1px solid #cdd6c8;border-top:3px solid #14251e;border-radius:4px;padding:24px 22px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.first-72-step{margin:0;font-family:Georgia,serif;font-size:19px;line-height:1.25;letter-spacing:-.02em;color:#14251e}
+.first-72-card p:last-child{margin:0;font-size:15px;line-height:1.6;color:#2e3a33}
 
 /* Main editorial rhythm */
 .assessment-main{display:flex;flex-direction:column;gap:clamp(48px,6vw,84px)}
@@ -90,6 +96,39 @@
 .assessment-setup-band p{font-size:16.5px;line-height:1.62;color:#223028;max-width:820px;margin:0 0 16px}
 .assessment-setup-band .standards-list{margin:0}
 .assessment-setup-band .standards-list li{font-size:15.5px;line-height:1.6;color:#223028}
+
+/* Section 2C: Short Version Summary + 2-Step Micro-Commitment Checkout Card */
+.short-version-grid{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.88fr);gap:24px;align-items:stretch}
+.short-version-card{background:#e8efe0;border:1px solid #c5d2bf;border-top:4px solid #14251e;border-radius:6px;padding:clamp(24px,3.5vw,38px);display:flex;flex-direction:column;min-width:0}
+.short-version-card .eyebrow{color:#446544;margin:0 0 8px}
+.short-version-card h2{font-size:clamp(26px,3vw,36px);line-height:1.12;letter-spacing:-.035em;margin:0 0 18px;color:#14251e}
+.short-version-list{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:12px}
+.short-version-list li{position:relative;padding:0 0 0 24px;font-size:15px;line-height:1.58;color:#223028}
+.short-version-list li::before{content:'✓';position:absolute;left:0;top:1px;color:#2d5a27;font-weight:700;font-size:15px}
+.short-version-cta{margin-top:auto}
+
+.micro-checkout-card{background:#fbfaf4;border:1px solid #c6d0c4;border-top:4px solid #526e43;border-radius:6px;padding:clamp(22px,3vw,32px);box-shadow:0 10px 28px #14251e0d;display:flex;flex-direction:column;min-width:0}
+.micro-steps-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 18px;padding-bottom:14px;border-bottom:1px solid #d9e0d5}
+.micro-step-pill{font-size:11.5px;font-weight:700;letter-spacing:.3px;padding:4px 10px;border-radius:999px;background:#eef2ea;color:#4f5f55;border:1px solid #d4dcd0}
+.micro-step-pill.is-active{background:#14251e;color:#d9fca0;border-color:#14251e}
+.micro-step-pill.is-complete{background:#e4f2cf;color:#14251e;border-color:#b8d396}
+.micro-step-arrow{font-size:13px;color:#526e43;font-weight:700}
+.micro-checkout-card h3{font-size:22px;line-height:1.2;letter-spacing:-.025em;margin:0 0 8px;color:#14251e}
+.micro-sub{margin:0 0 18px;font-size:14.5px;line-height:1.55;color:#3d5044}
+.micro-step-pane{display:grid;gap:14px}
+.micro-step-pane label{display:grid;gap:6px;font-size:14px;font-weight:700;color:#14251e}
+.micro-step-pane input{display:block;width:100%;padding:12px 14px;border:1px solid #96a597;border-radius:4px;background:#fff;color:#14251e;font-size:15px}
+.micro-step-pane input:focus{border-color:#14251e;outline:2px solid #526e4344;outline-offset:1px}
+.micro-error{margin:0;font-size:13.5px;font-weight:700;color:#8b261d}
+.micro-error:empty{display:none}
+.micro-btn{width:100%;text-align:center}
+.micro-noscript{margin:0}
+.micro-confirm-box{padding:14px 16px;background:#edf4e4;border:1px solid #c5d6b6;border-left:3px solid #14251e;border-radius:0 4px 4px 0;display:flex;flex-direction:column;gap:4px}
+.micro-confirm-label{margin:0;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#446544}
+.micro-confirm-value{margin:0;font-size:15px;font-weight:700;color:#14251e;overflow-wrap:anywhere}
+.micro-edit-link{align-self:flex-start;margin-top:4px;padding:0;background:none;border:0;color:#3d5044;font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer}
+.micro-alt-link{margin:4px 0 0;font-size:13.5px;text-align:center;color:#3d5044}
+.micro-alt-link a{font-weight:700;color:#14251e}
 
 /* Section 3: #buy Split Checkout */
 .buy-section{scroll-margin-top:24px}
@@ -222,6 +261,8 @@
   .preview-strip-grid,.how-steps.how-steps-four{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:1020px){
+  .first-72-grid{grid-template-columns:1fr}
+  .short-version-grid{grid-template-columns:1fr}
   .deliverable-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .how-steps{grid-template-columns:1fr}
   .buy-split{grid-template-columns:1fr}

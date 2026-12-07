@@ -29,3 +29,56 @@ async function load(){
 form.addEventListener('input',()=>{requestId=crypto.randomUUID();});
 form.addEventListener('submit',async e=>{e.preventDefault();if(!agreement||button.disabled)return;button.disabled=true;status.textContent='Preparing secure payment…';try{const f=new FormData(form), attribution=spryAttribution();const r=await fetch('/api/funnel/direct-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:requestId,checkout_recovery_token:checkoutRecoveryToken(),name:f.get('name'),email:f.get('email'),company:f.get('company'),consent:f.has('terms'),terms_accept:f.has('terms'),terms_id:agreement.id,marketing:f.has('marketing'),discount_code:(f.get('discount_code')||'').trim(),attribution})});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to prepare checkout');const url=new URL(d.url);if(url.origin!=='https://checkout.stripe.com')throw Error('Invalid checkout URL');location.assign(url.href);}catch(e){status.textContent=e.message;button.disabled=false;}});
 load();
+
+// Progressive enhancement: 2-Step Micro-Commitment Checkout Card (#micro-checkout)
+const microCard=document.querySelector('#micro-checkout');
+if(microCard){
+  const step1=microCard.querySelector('#micro-step-1');
+  const step2=microCard.querySelector('#micro-step-2');
+  const nameInput=microCard.querySelector('#micro-name');
+  const emailInput=microCard.querySelector('#micro-email');
+  const errorEl=microCard.querySelector('#micro-error');
+  const nextBtn=microCard.querySelector('#micro-next');
+  const backBtn=microCard.querySelector('#micro-back');
+  const summaryEl=microCard.querySelector('#micro-summary');
+  const proceedLink=microCard.querySelector('#micro-proceed');
+  const directFillLink=microCard.querySelector('#micro-direct-fill');
+  const pill1=microCard.querySelector('[data-micro-pill="1"]');
+  const pill2=microCard.querySelector('[data-micro-pill="2"]');
+
+  const setStep=step=>{
+    const isTwo=step===2;
+    step1.hidden=isTwo;
+    step2.hidden=!isTwo;
+    pill1?.classList.toggle('is-active',!isTwo);
+    pill1?.classList.toggle('is-complete',isTwo);
+    pill2?.classList.toggle('is-active',isTwo);
+  };
+
+  const advance=()=>{
+    const name=(nameInput?.value||'').trim();
+    const email=(emailInput?.value||'').trim();
+    if(!name){errorEl.textContent='Please enter your full name.';nameInput?.focus();return;}
+    if(!email||!emailInput?.checkValidity()){errorEl.textContent='Please enter a valid email address.';emailInput?.focus();return;}
+    errorEl.textContent='';
+    summaryEl.textContent=`${name} · ${email}`;
+    const qs=new URLSearchParams({name,email});
+    proceedLink.href=`/assessment-start?${qs.toString()}`;
+    setStep(2);
+    proceedLink.focus();
+  };
+
+  nextBtn?.addEventListener('click',advance);
+  for(const inp of [nameInput,emailInput]){
+    inp?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();advance();}});
+    inp?.addEventListener('input',()=>{if(errorEl.textContent)errorEl.textContent='';});
+  }
+  backBtn?.addEventListener('click',()=>{setStep(1);nameInput?.focus();});
+  directFillLink?.addEventListener('click',()=>{
+    const dn=form?.querySelector('input[name="name"]');
+    const de=form?.querySelector('input[name="email"]');
+    if(dn&&nameInput?.value.trim())dn.value=nameInput.value.trim();
+    if(de&&emailInput?.value.trim())de.value=emailInput.value.trim();
+    requestId=crypto.randomUUID();
+  });
+}

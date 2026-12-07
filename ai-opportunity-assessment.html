@@ -13,10 +13,32 @@
         <a class="button lime cta-primary" href="#buy">Get my Blueprint</a>
         <a class="button hero-secondary" href="/free-ai-tools">Explore free tools first</a>
       </div>
+      <p class="no-call-signal">No sales call required — purchase online, complete your private 5-step discovery interview on your own schedule, and receive your custom Blueprint in up to 72 hours.</p>
     </div>
   </section>
 
   <div class="editorial-main assessment-main">
+    <section class="assessment-section first-72-section" aria-labelledby="first-72-heading">
+      <div class="editorial-intro">
+        <p class="eyebrow">YOUR FIRST 72 HOURS · NO SALES CALL REQUIRED</p>
+        <h2 id="first-72-heading">From purchase to finished Blueprint in three clear steps</h2>
+      </div>
+      <ol class="first-72-grid">
+        <li class="first-72-card">
+          <p class="first-72-step">Step 01 · Private Discovery Interview</p>
+          <p>Walk through your workflows, tools, and priorities in your private 5-step workspace on your own schedule — with Alex beside you and no calendar tag.</p>
+        </li>
+        <li class="first-72-card">
+          <p class="first-72-step">Step 02 · Our Team Finalizes Your Blueprint</p>
+          <p>Every workflow, number, and recommendation is checked and finalized by a senior member of our team before it reaches you.</p>
+        </li>
+        <li class="first-72-card">
+          <p class="first-72-step">Step 03 · Ready in &le;72 Hours</p>
+          <p>Download your custom Blueprint PDF, ready-to-drop AI setup file, and 30/60/90 roadmap in your private workspace.</p>
+        </li>
+      </ol>
+    </section>
+
     <section class="assessment-section" aria-labelledby="deliverables-heading">
       <div class="editorial-intro">
         <p class="eyebrow">WHAT IS INCLUDED</p>
@@ -320,6 +342,55 @@
       </ul>
     </section>
 
+    <section class="short-version-section" aria-labelledby="short-version-heading">
+      <div class="short-version-grid">
+        <div class="short-version-card">
+          <p class="eyebrow">THE SHORT VERSION · ONE-TIME PAYMENT</p>
+          <h2 id="short-version-heading">Everything included for $1,500</h2>
+          <ul class="short-version-list">
+            <li><strong>Personalized 20&ndash;25+ page executive Blueprint PDF</strong> tailored to your exact workflows, tools, and scope.</li>
+            <li><strong>Drag-and-drop AI setup file</strong> tailored to your tools and rules, ready for your own AI workspace with no live install.</li>
+            <li><strong>3 quick wins + ready-to-use Finished Work</strong> you can run immediately.</li>
+            <li><strong>Audited 30/60/90 roadmap &amp; financial model</strong> built from your real inputs and transparent assumptions.</li>
+            <li><strong>One free targeted revision within 7 days</strong> + $1,500 credit toward a 30-day Transformation if you choose to have us build it.</li>
+          </ul>
+          <div class="short-version-cta">
+            <a class="button lime cta-primary" href="#buy">Get my Blueprint &mdash; $1,500</a>
+          </div>
+        </div>
+
+        <div class="micro-checkout-card" id="micro-checkout" aria-labelledby="micro-checkout-heading">
+          <div class="micro-steps-bar" aria-label="Checkout progress">
+            <span class="micro-step-pill is-active" data-micro-pill="1">Step 1: Your details</span>
+            <span class="micro-step-arrow" aria-hidden="true">&rarr;</span>
+            <span class="micro-step-pill" data-micro-pill="2">Step 2: Continue to secure checkout</span>
+          </div>
+          <h3 id="micro-checkout-heading">Start your Blueprint without a call</h3>
+          <p class="micro-sub">Enter your name and email to carry your details straight into checkout.</p>
+
+          <div id="micro-step-1" class="micro-step-pane">
+            <label for="micro-name">Full name<input id="micro-name" type="text" maxlength="120" autocomplete="name" placeholder="Your full name"></label>
+            <label for="micro-email">Email<input id="micro-email" type="email" maxlength="254" autocomplete="email" placeholder="you@company.com"></label>
+            <p id="micro-error" class="micro-error" role="alert"></p>
+            <button type="button" id="micro-next" class="button lime cta-primary micro-btn">Continue to Step 2 &rarr;</button>
+            <noscript>
+              <p class="micro-noscript"><a class="button lime cta-primary micro-btn" href="/assessment-start">Continue to secure checkout &rarr;</a></p>
+            </noscript>
+          </div>
+
+          <div id="micro-step-2" class="micro-step-pane" hidden>
+            <div class="micro-confirm-box">
+              <p class="micro-confirm-label">Ready for</p>
+              <p id="micro-summary" class="micro-confirm-value"></p>
+              <button type="button" id="micro-back" class="micro-edit-link">Edit details</button>
+            </div>
+            <a id="micro-proceed" class="button lime cta-primary micro-btn" href="/assessment-start">Continue to secure checkout &rarr;</a>
+            <p class="micro-alt-link"><a id="micro-direct-fill" href="#direct-purchase">Or complete direct checkout below &darr;</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="buy" class="buy-section" aria-labelledby="buy-heading">
       <div class="buy-header">
         <p class="eyebrow">DIRECT CHECKOUT · NO CALL REQUIRED</p>
@@ -490,8 +561,8 @@
   </div>
 </main>
 <!--@footer-->
-<link rel="stylesheet" href="/assets/purchase.css?v=3">
-<script type="module" src="/assets/direct-checkout.js?v=2"></script>
+<link rel="stylesheet" href="/assets/purchase.css?v=4">
+<script type="module" src="/assets/direct-checkout.js?v=3"></script>
 <script type="module" src="/assets/presales-concierge.js"></script>
 </body>
 </html>

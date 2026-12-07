@@ -12,7 +12,7 @@
     },
     {
       "path": "/ai-opportunity-assessment",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16). Added link to /scenarios inside the Inside the Blueprint preview strip (7 Dec 2026). Clarified in the installation FAQ that the Blueprint includes a ready-to-paste setup for your own AI assistant (7 Dec 2026)."
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16). Added link to /scenarios inside the Inside the Blueprint preview strip (7 Dec 2026). Clarified in the installation FAQ that the Blueprint includes a ready-to-paste setup for your own AI assistant (7 Dec 2026). No-Phone Offer conversion upgrades (7 Dec 2026): above-the-fold no-sales-call signal, 3-step First 72 Hours visual strip, The Short Version ($1,500 summary card), and progressive-enhancement 2-step micro-commitment checkout card."
     },
     {
       "path": "/assessment-start",
@@ -36,11 +36,11 @@
     },
     {
       "path": "/",
-      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026)"
+      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026). No-Phone Offer above-the-fold signal added in hero outside protected sections 02–03 (7 Dec 2026)."
     },
     {
       "path": "/assets/purchase.css",
-      "why": "Before-you-pay box on the purchase page: team experience, intake, 72 hours, credit, hello@ question (WKYS #15 folded into #14, 5 Dec 2026)"
+      "why": "Before-you-pay box on the purchase page: team experience, intake, 72 hours, credit, hello@ question (WKYS #15 folded into #14, 5 Dec 2026). No-Phone Offer styles for 3-step First 72 Hours strip, Short Version summary card, and 2-step micro-commitment checkout card (7 Dec 2026)."
     },
     {
       "path": "/sample-blueprint",
@@ -88,7 +88,11 @@
     },
     {
       "path": "/assets/direct-checkout.js",
-      "why": "Assessment page polish (6 Dec 2026): always render the Blueprint agreement body when returned even while online checkout is not yet enabled, instead of leaving #purchase-terms stuck on \"Loading agreement…\"."
+      "why": "Assessment page polish (6 Dec 2026): always render the Blueprint agreement body when returned even while online checkout is not yet enabled, instead of leaving #purchase-terms stuck on \"Loading agreement…\". Added progressive-enhancement 2-step micro-commitment checkout card controller (#micro-checkout) forwarding details to /assessment-start or #direct-purchase (7 Dec 2026)."
+    },
+    {
+      "path": "/assets/assessment-start.js",
+      "why": "Pre-fill name and email inputs from URL query parameters when arriving from the 2-step micro-commitment checkout card on /ai-opportunity-assessment (7 Dec 2026)."
     },
     {
       "path": "/llms.txt",
@@ -104,7 +108,7 @@
     },
     {
       "path": "/assets/style.css",
-      "why": "Added editorial v4 Blueprint preview cards and blurred-detail fictional excerpt styling for /sample-blueprint and its scope previews (6 Dec 2026)."
+      "why": "Added editorial v4 Blueprint preview cards and blurred-detail fictional excerpt styling for /sample-blueprint and its scope previews (6 Dec 2026). Added .no-call-signal hero styling shared by / and /ai-opportunity-assessment (7 Dec 2026)."
     },
     {
       "path": "/ai-for-home-service-companies",
