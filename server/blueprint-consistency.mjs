@@ -22,7 +22,7 @@ export function dollarAmounts(text){
 // Day numbers ("day 45", "days 31-60" gives 31), seat counts and hours-a-week figures.
 const days=t=>[...t.matchAll(/\bdays?\s+(\d{1,4})\b/gi)].map(m=>Number(m[1]));
 const seats=t=>[...t.matchAll(/\b(\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)\s+(?:paid\s+|named\s+|user\s+)?(?:seats?|licen[cs]es?)\b/gi)].map(m=>num(m[1]));
-const weeklyHours=t=>[...t.matchAll(/\b(\d{1,3}(?:\.\d+)?)\s*(?:hours?|hrs?)\s+(?:a|per|each)\s+week\b/gi)].map(m=>Number(m[1]));
+const weeklyHours=t=>[...t.matchAll(/\b(\d{1,3}(?:\.\d+)?)(?:\s*(?:[-–—]|to)\s*(\d{1,3}(?:\.\d+)?))?\s*(?:hours?|hrs?)(?:\s+(?:a|per|each)\s+week|\/(?:week|wk))\b/gi)].map(m=>{const lo=Number(m[1]),hi=m[2]!==undefined?Number(m[2]):lo;return {lo:Math.min(lo,hi),hi:Math.max(lo,hi)};});
 
 // sections: a parsed version 3 document's sections. allowed.dollars: whole cents the text may name (intake answers,
 // cited price lines, the Financial scenarios block); allowed.hours: hours-a-week figures from the intake answers.
@@ -47,7 +47,7 @@ export function consistencyIssues(sections,{dollars=new Set(),hours=new Set(),el
   const maxDay=isPe||(heading===SITUATION&&r.kind==='portco_100_day')?100:90;
   for(const d of days(t)){if(d<1||d>maxDay)add(heading,`day ${d} is outside the ${maxDay}-day plan (${field})`);else if(heading===ROADMAP&&Number(r.window)&&d>Number(r.window))add(heading,`${r.workflow_id||''} window ${r.window} names day ${d}`.trim());}
   if(r.workflow_id&&!(heading===FINISHED&&EXAMPLE_FIELDS.has(field))){for(const s of seats(t))(seatsBy[r.workflow_id]??=new Map()).set(s,heading);
-   for(const h of weeklyHours(t))if(h!==planned[r.workflow_id]&&!hours.has(h))add(heading,`${r.workflow_id} ${field} says ${h} hours a week, not its hours_week of ${planned[r.workflow_id]}`);}
+   for(const h of weeklyHours(t)){const p=planned[r.workflow_id];const inRange=Number.isFinite(p)&&p>=h.lo-1e-9&&p<=h.hi+1e-9;const fromIntake=h.lo===h.hi?hours.has(h.lo):(hours.has(h.lo)&&hours.has(h.hi));if(!inRange&&!fromIntake)add(heading,`${r.workflow_id} ${field} says ${h.lo===h.hi?h.lo:`${h.lo}-${h.hi}`} hours a week, not its hours_week of ${p}`);}}
  }}}
  for(const [id,m] of Object.entries(seatsBy))if(m.size>1)for(const heading of new Set(m.values()))add(heading,`${id} names different seat or licence counts (${[...m.keys()].join(' and ')})`);
  return issues;

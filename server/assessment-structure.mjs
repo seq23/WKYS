@@ -249,12 +249,13 @@ export const SITUATION_KINDS=Object.freeze({solo:{tonight:[1,2]},personal:{tonig
 const DATED=/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2},? \d{4}|(?:early|mid|late)\s+20\d{2}|Q[1-4]\s+20\d{2})\b/i;
 const ARROWS=/->|→/g;
 // Structure of a kind's body that code can read (labels the writer is told to use); whether it is good is the review's call.
+const UNPRICED_VENDOR=/\b(?:no rate|not yet checked|no supplied price|no public price|rates? page|pricing page|quote needed)\b/i;
 const BODY_SHAPE=Object.freeze({
  eval:b=>Array.from({length:10},(_,i)=>new RegExp('\\bCase '+(i+1)+':').test(b)).every(Boolean)&&/\bPass bar:/i.test(b)&&/\bFailure modes:/i.test(b)?null:'each eval body lists Case 1: to Case 10:, then Pass bar: and Failure modes:',
  flow:b=>(b.match(ARROWS)||[]).length>=3?null:'each flow body runs input -> AI step -> human check -> output',
  decision:b=>/\bRecommendation:/i.test(b)?null:'each decision body ends with Recommendation: and what we recommend',
  assumptions:b=>/\bconfidence: (?:high|medium|low)\b/i.test(b)?null:'the assumptions body gives each assumption a confidence: high, medium or low',
- cost_per_run:b=>DATED.test(b)?null:'the cost_per_run body says the date each price was checked'
+ cost_per_run:b=>DATED.test(b)||UNPRICED_VENDOR.test(b)?null:'the cost_per_run body says the date each price was checked or names the vendor pricing page to check'
 });
 // Version 4 record rules (elevation spec items 1, 2, 5, 6; items 3, 4 and 7 are fields with depth floors). Returns the
 // first refusal, or null.

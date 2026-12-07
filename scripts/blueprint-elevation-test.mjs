@@ -42,7 +42,8 @@ for(const f of Object.keys(SITUATION_KINDS)){
  const shape=(kind,edit,pattern)=>{const d=structureFixtureV3(a,{n:4});const r=d.sections[SITUATION].find(x=>x.kind===kind);r.body=edit(r.body);refused(d,a,pattern,kind);};
  shape('eval',b=>b.replace('Case 10:','Case ten:'),/Case 1: to Case 10:/);shape('eval',b=>b.replace('Pass bar:','Bar:'),/Pass bar:/);
  shape('flow',b=>b.replaceAll('->',' then ').replace(' then ','->'),/input -> AI step/);
- shape('cost_per_run',b=>b.replace('6 Dec 2026','last week'),/date each price was checked/);
+ shape('cost_per_run',b=>b.replace('the vendor pricing page was checked on 6 Dec 2026','checked last week'),/date each price was checked/);
+ {const unpriced=structureFixtureV3(a,{n:4});unpriced.sections[SITUATION].find(x=>x.kind==='cost_per_run').body='AWS Bedrock token billing has no supplied price in our catalog; confirm current per-1K token rates on the AWS Bedrock pricing page before rollout.';admit(unpriced,a);}
  const d=structureFixtureV3(a,{n:4}),ev=d.sections[SITUATION].filter(r=>r.kind==='eval');[ev[0].title,ev[1].title]=[ev[1].title,ev[0].title];refused(d,a,/one eval record for each of W1, W2, W3 in rank order/,'eval out of rank order');}
 {const a=family('owner');const d=structureFixtureV3(a,{n:4});d.sections[SITUATION].find(x=>x.kind==='decision').body='Whether the AI may draft wording for client emails as well as invoice summaries. Options: summaries only, or summaries and emails. We lean towards summaries only for the first 30 days while the owner checks totals.';refused(d,a,/Recommendation:/,'decision without a recommendation');
  const e=structureFixtureV3(a,{n:4});e.sections[SITUATION].find(x=>x.kind==='assumptions').body=e.sections[SITUATION].find(x=>x.kind==='assumptions').body.replace(/confidence: \w+/gi,'likely');refused(e,a,/confidence: high, medium or low/,'assumptions without confidence');
@@ -180,7 +181,7 @@ const P3_EFFORT='Low to medium: map dashboard fields once, save the summary prom
  const line='Refunds over USD 100 go to the team lead group before any reply is sent, and every draft stays unsent until a lead checks it in the shared review queue that morning.';
  admit(put(line,null,t),t);refused(put(line,null,a),a,/UNSUPPORTED_FINANCIAL_CLAIM/,'a threshold the intake never gave');
  refused(put(line.replace('USD 100','USD 250'),null,t),t,/UNSUPPORTED_FINANCIAL_CLAIM/,'a different amount than the intake threshold');
- assert.equal(moneyText('save the summary prompt and returns tickets'),'store the summary prompt and RMA tickets');}
+ assert.equal(moneyText('Refunds over USD 100 stay with a lead',new Set(['100'])),'Refunds the threshold you set stay with a lead');}
 
 // S1 report size (6 Dec 2026): the version 4 fields have ceilings sized against REPORT_MAX, and a draft past DRAFT_MAX is
 // refused with a reason that names the finishing sections (so the one repair shortens them), never at the database.

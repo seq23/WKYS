@@ -13,7 +13,8 @@ import {attachFinancialModel,financialInputSnapshot,withPlanFromSections,financi
 const one=async(call,t,q)=> (await rest(call,t,{...q,limit:'1'}))?.[0];
 const patch=(call,t,q,b)=>rest(call,t,q,'PATCH',b);
 import {writeBlueprint} from './blueprint-writer.mjs';
-import {sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
+import {schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
+const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 export {sections};
 // The Blueprint is a paid client deliverable: it must read as written by a senior operator for this one business.
 export const VOICE=' Voice: write as a senior operator advising this owner directly. Plain, specific sentences tied to their intake facts, tools, people and numbers. No hype, filler, stock consulting phrases, rhetorical questions, or padding; never describe yourself or the document. If a sentence would fit any business, rewrite it for this one or cut it. Reread every sentence before returning: each is complete, grammatical and clear on the first reading. Output: minified JSON (no indentation or blank space between fields). Never drop a required field or workflow.';
@@ -53,7 +54,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  }
  const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,structured.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
  let report=render(),review=await runReview(report,'draft_review');
- if(review.verdict==='fail'&&written.repairs+repairs<2){try{
+ if(review.verdict==='fail'&&written.repairs+repairs<2&&review.findings.every(f=>editable.has(f.section))){try{
   const runRepair=async messages=>{try{return await run(messages,'repair');}catch(err){if((err?.code==='MODEL_TRANSIENT'||err?.upstream_transient===true)&&written.repairs+repairs<1){repairs++;await new Promise(r=>setTimeout(r,4000));return await run(messages,'repair');}throw err;}};
   structured=await repairSections(runRepair,structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');
  }catch(e){if(job&&!(e instanceof AssessmentJobError))throw new AssessmentJobError('REPAIR_REJECTED','Assessment repair requires founder resolution.',{findings:review.findings});throw e;}}
