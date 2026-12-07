@@ -115,12 +115,25 @@ export async function pool(items,limit,fn){const out=new Array(items.length);let
 // needed their one rewrite.
 // budget.left: how many single-call rewrites this attempt may spend here (the database allows two 'repair' calls per
 // attempt: one for the writer's calls, one for the merged document's admission or review repair).
-export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10)}={}){
- let repairs=0;
- const once=async(messages,purpose,check)=>{const raw=await run(messages,purpose);try{return check(raw);}catch(e){
+export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10),transientRetries=1,retryDelayMs=4000}={}){
+ let repairs=0,transientLeft=transientRetries;
+ const callWithTransientRetry=async(messages,purpose)=>{
+  try{return await run(messages,purpose);}
+  catch(e){
+   // Retry a single dropped generation_part call (e.g., Anthropic 529 mid-stream) inline so already-finished
+   // shared/workflow parts are never discarded and regenerated from scratch.
+   if(purpose==='generation_part'&&(e?.code==='MODEL_TRANSIENT'||e?.upstream_transient===true)&&transientLeft>0){
+    transientLeft--;
+    if(retryDelayMs>0)await new Promise(r=>setTimeout(r,retryDelayMs));
+    return await run(messages,purpose);
+   }
+   throw e;
+  }
+ };
+ const once=async(messages,purpose,check)=>{const raw=await callWithTransientRetry(messages,purpose);try{return check(raw);}catch(e){
   if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message)||budget.left<1)throw e;
   budget.left--;repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,'');
-  return check(await run([...messages,{role:'system',content:'The first output failed structure admission: '+(/^[\w .:\/,()-]{1,200}$/.test(rule)?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
+  return check(await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: '+(/^[\w .:\/,()-]{1,200}$/.test(rule)?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
  }};
  const {doc:shared,ids}=await once([{role:'system',content:sharedPrompt()+system},{role:'user',content:input}],'generation',checkShared);
  const plan=partPlan(ids);

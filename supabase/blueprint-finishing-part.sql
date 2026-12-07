@@ -12,7 +12,7 @@ do $migration$
 declare
  fsig constant text:='public.spry_reserve_assessment_provider(text,text,text,bigint,bigint,uuid,uuid,uuid,integer,uuid)';
  old_text constant text:=$s$when 'generation_part' then 5 when 'repair' then 2 else 1 end)$s$;
- new_text constant text:=$s$when 'generation_part' then 6 when 'repair' then 2 else 1 end)$s$;
+ new_text constant text:=$s$when 'generation_part' then 7 when 'repair' then 2 else 1 end)$s$;
  def text;hits integer;
 begin
  def:=pg_get_functiondef(to_regprocedure(fsig));

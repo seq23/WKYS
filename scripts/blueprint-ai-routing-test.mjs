@@ -174,6 +174,20 @@ try{
   assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T12:05:00Z'},now),270000);
   assert.equal(modelTimeout({provider:'gemini',role:'independent_review'},{lease_until:'2026-12-05T12:14:00Z'},now),300000);
   assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T11:59:00Z'},now),1000);}
+
+ // R9 single-call transient retry: a 529 mid-stream drop on a generation_part or repair call retries ONLY that
+ // single call inline without discarding already-completed parts or re-running from scratch.
+ {const realSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>realSetTimeout(f,0);
+  try{
+   const [wShared,wPart,wFinish]=writes(goodDoc);
+   const drop=['anthropic',sse([...claudeEvents(good).slice(0,4),{type:'error',error:{type:'overloaded_error',message:'Overloaded'}}])];
+   const h1=harness([wShared,wPart,drop,wFinish,['gemini',gemini(pass)]]);
+   const r1=await h1.run();assert.equal(JSON.parse(r1.review).verdict,'pass');
+   assert.deepEqual(h1.reservations.map(x=>x.purpose),['generation','generation_part','generation_part','generation_part','draft_review'],'only the dropped finishing call retried inline');
+   const h2=harness([wShared,wPart,wFinish,['gemini',gemini(flag)],drop,['anthropic',claude(fix)],['gemini',gemini(pass)]]);
+   const r2=await h2.run();assert.equal(JSON.parse(r2.review).verdict,'pass');
+   assert.deepEqual(h2.reservations.map(x=>x.purpose),['generation','generation_part','generation_part','draft_review','repair','repair','repair_review'],'only the dropped repair call retried inline');
+  }finally{globalThis.setTimeout=realSetTimeout;}}
 }finally{globalThis.fetch=original;}
 // The writer's DB rates are Opus 5.5's list price ($4 in / $20 out per million), so reservations and spend logs are true.
 {const src=(await import('node:fs')).readFileSync(new URL('./activation/shared-wkys.mjs',import.meta.url),'utf8');assert.match(src,/model:'claude-opus-5-5',input_rate:4,output_rate:20,/,'writer rates are $4/$20');}
