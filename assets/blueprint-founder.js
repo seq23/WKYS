@@ -1,5 +1,6 @@
 import {attachActiveClock} from './conversion-active-time.js';
 import {funnelRequest} from './funnel-client.js';
+import {mountOrderFinancials} from './order-financials-founder.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -136,6 +137,14 @@ export const COCKPIT_HELP_ENTRIES=[
   answer:'Open the "Quick batch human approval · up to 25" drawer below the cockpit. Check each exact revision you have personally reviewed, then confirm with the inline 2-click bar to approve or publish them atomically.',
   target:'batch',
   jumpLabel:'Jump to Batch Approval'
+ },
+ {
+  id:'order-financials',
+  question:'How do I check net retained, send a delay notice, or issue a refund?',
+  keywords:'refund discount goodwill courtesy delay notice communicate client net retained cap dispute packet stripe fee cost',
+  answer:'Use the Order Financials, Notices & Refunds card right below Delivery & Push Controls. Strip 1 shows Gross, Stripe Fee, Pass-Through Costs, and Net-Retained Cap with 1-click Copy Statement and Export Dispute Packet. Strip 2 sends counsel-safe non-admission notices. Strip 3 issues controlled Stripe refunds (including $100/$150 goodwill courtesy refunds that preserve workspace & credit).',
+  target:'order-financials',
+  jumpLabel:'Jump to Order Financials & Refunds'
  }
 ];
 export function filterCockpitHelp(query){
@@ -687,6 +696,11 @@ export async function renderBlueprintReview(root,token,isCurrent){
   pushBar.append(customRow,schedPreview,slaWarn,memoGuard,pushErr);
   checkSla();
   mainPane.append(pushBar);
+
+  // 2B. Order Financials, Written Notices & Controlled Refunds (3-strip tier-adaptive console)
+  const orderFinMount=el('div');
+  mainPane.append(orderFinMount);
+  void mountOrderFinancials(orderFinMount,token,c.client_id,()=>isCurrent()&&selected===c.client_id);
 
   // References populated by editor & regen drawers so flag buttons can jump straight to them
   let sectionDrawerRef=null,sectionNodes={},regenDrawerRef=null,regenSectionSelect=null,regenInstructions=null;
