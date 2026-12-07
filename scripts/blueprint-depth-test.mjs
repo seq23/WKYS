@@ -110,7 +110,7 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  assert.deepEqual(ok.sections[UNPLANNED].map(r=>r.rank),Array.from({length:listed-WORKFLOW_MAX},(_,i)=>`Rank ${WORKFLOW_MAX+i+1} of ${listed}`));
  assert.match(ok.sections['Prioritized opportunities'][0].priority,new RegExp('^Rank 1 of '+listed+':'));
  const text=renderStructure(ok),section=text.slice(text.indexOf(UNPLANNED+'\n'),text.indexOf('\n\nFinished work\n'));
- assert.ok(section.startsWith(UNPLANNED+'\n'+UNPLANNED_LEAD+'\n1. '),'the section opens with the plain lead line');assert.match(section,/plans in full the 15 workflows with the biggest impact/);assert.match(section,/separate Blueprint/);
+ assert.ok(section.startsWith(UNPLANNED+'\n'+UNPLANNED_LEAD+'\n1. '),'the section opens with the plain lead line');assert.match(section,/plans in full the 15 workflows with the biggest impact/);assert.match(section,/departmental \$1,500 Blueprint.*Custom Partnership/);
  assert.doesNotMatch(section,/free/i);assert.doesNotMatch(section,/revision/i);assert.equal((section.match(/ record\n/g)||[]).length,listed-WORKFLOW_MAX);
  // The founder-editable text round-trips through the publication parser with the lead line in place.
  assert.equal(publicationDetails(attachFinancialModel(text,answers,{draft:true}),answers).structured.sections[UNPLANNED].length,listed-WORKFLOW_MAX);
