@@ -169,13 +169,31 @@ function financialBlock(items){
  return box;
 }
 
+function ownerNoteBox(note){
+ const sec=el('section','bp-section bp-owner-note');sec.id='bp-note-from-our-team';
+ sec.append(el('p','bp-owner-note-eyebrow','Personal memo'),el('h4','bp-section-title','A note from our team'));
+ const body=el('div','bp-owner-note-body');
+ for(const para of String(note).replace(/\r\n/g,'\n').split(/\n{2,}/)){
+  const t=para.trim();if(t)body.append(el('p',null,t));
+ }
+ sec.append(body);return sec;
+}
+
 // Returns the laid-out Blueprint, or null when the text is not in the known shape (the caller then shows it plain).
-export function renderBlueprint(text){
+export function renderBlueprint(text,{ownerNotes=''}={}){
  const parsed=parseBlueprint(text);if(!parsed)return null;
+ const note=typeof ownerNotes==='string'?ownerNotes.trim():'';
  const root=el('div','bp');
  const toc=el('nav','bp-toc');toc.setAttribute('aria-label','Blueprint contents');toc.append(el('p','bp-toc-title','Contents'));
- const ol=el('ol');for(const s of parsed.sections){const li=el('li');const a=el('a',null,s.heading);a.href='#'+slug(s.heading);li.append(a);ol.append(li);}
+ const ol=el('ol');
+ let notePlacedInToc=false;
+ for(const s of parsed.sections){
+  const li=el('li');const a=el('a',null,s.heading);a.href='#'+slug(s.heading);li.append(a);ol.append(li);
+  if(note&&s.heading==='First five weeks'){const nli=el('li');const na=el('a',null,'A note from our team');na.href='#bp-note-from-our-team';nli.append(na);ol.append(nli);notePlacedInToc=true;}
+ }
+ if(note&&!notePlacedInToc){const nli=el('li');const na=el('a',null,'A note from our team');na.href='#bp-note-from-our-team';nli.append(na);ol.append(nli);}
  toc.append(ol);root.append(toc);
+ let notePlaced=false;
  for(const s of parsed.sections){
   const sec=el('section','bp-section');sec.id=slug(s.heading);sec.append(el('h4','bp-section-title',s.heading));
   if(s.heading==='Executive summary'&&s.records.length===1)sec.append(summary(s.records[0]));
@@ -184,6 +202,8 @@ export function renderBlueprint(text){
   if(s.appendix){sec.append(el('p','bp-fin-text',s.note));const grid=el('div','bp-cards');for(const e of s.appendix){const box=el('article','bp-card');box.append(el('h5','bp-card-title',e.title));const dl=el('dl','bp-fields');for(const p of e.pairs){const row=el('div','bp-row');row.append(el('dt',null,p.label),el('dd',null,p.text));dl.append(row);}box.append(dl);for(const t of e.lines)box.append(el('p','bp-fin-text',t));grid.append(box);}sec.append(grid);}
   if(!s.records.length&&!s.financial&&!s.appendix)sec.append(el('p','bp-empty','Nothing recorded for this section.'));
   root.append(sec);
+  if(note&&s.heading==='First five weeks'){root.append(ownerNoteBox(note));notePlaced=true;}
  }
+ if(note&&!notePlaced)root.append(ownerNoteBox(note));
  return root;
 }

@@ -501,14 +501,30 @@ function cover(L,{title,subtitle,preparedFor,date,sha,unsupported,corner='Privat
  for(const s of ['Financial figures are estimates based on your own inputs, not guaranteed savings.',`Private customer deliverable. Please do not share it outside your ${scopeNoun} without our permission.`]){L.text(M,b,s,{size:7.6,color:C.onDark,actual:false});b-=12;}
  b-=8;L.caps(M,b,'Integrity fingerprint (SHA-256)',{size:6.6,color:C.onDark,spacing:0.9});L.text(M,b-11,sha,{size:7.2,color:C.oat,actual:false});
 }
-function contentsPage(L,page,entries,more=false){
- const save=L.page;L.page=page;
+function contentsPage(L,page,entries,more=false,{welcome=false}={}){
+ const save=L.page,saveY=L.y;L.page=page;
  L.caps(M,TOP-8,more?'Contents, continued':'Contents');L.text(M,TOP-44,'What is inside',{size:24,color:C.forest,actual:false});
  let y=TOP-78;
  for(const e of entries){const p=String(e.page);
   if(/^\d+$/.test(e.eyebrow))L.text(M,y,e.eyebrow,{font:'F2',size:8,color:C.green,actual:false});L.text(M+34,y,e.title,{size:11,color:C.forest,actual:false});L.text(R-L.width(p,11),y,p,{size:11,color:C.forest,actual:false});
   L.rule(M,y-8,R,C.line,0.4);y-=23.5;}
- L.page=save;
+ if(welcome&&y>BOTTOM+125){
+  const pad=14,textW=CW-pad*2;
+  const welcomeLines=L.lines('Thank you for trusting We Keep You Spry with your work. Start with Your answer on one page, then drop your companion AI setup file into your chat so your assistant can work directly from this Blueprint. Your Blueprint includes a complimentary 7-day revision window — write to '+CONTACT+' with any adjustments.',textW,9.4);
+  const boxH=pad*2+16+welcomeLines.length*13.4+18;
+  const boxTop=Math.min(y-16,BOTTOM+boxH+14);
+  const boxBottom=boxTop-boxH;
+  if(boxBottom>=BOTTOM){
+   L.rect(M,boxBottom,CW,boxH,C.oat);
+   L.rect(M,boxBottom,3,boxH,C.forest);
+   let wy=boxTop-pad;
+   L.caps(M+pad,wy-7,'Welcome',{size:7.4,color:C.forest,spacing:1.1});wy-=18;
+   for(const seg of welcomeLines){L.text(M+pad,wy-9.4,seg,{size:9.4,color:C.ink,actual:false});wy-=13.4;}
+   wy-=4;
+   L.text(M+pad,wy-9.4,'— The We Keep You Spry Team',{font:'F2',size:9.4,color:C.forest,actual:false});
+  }
+ }
+ L.page=save;L.y=saveY;
 }
 function headerFooter(L,{sha,label}){
  const total=L.pages.length;
@@ -812,7 +828,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
    if(s.heading==='Finished work'){finishedWork(L,s,workflowNames,eyebrow,contents,solo);continue;}
    if(s.heading==='For your situation'){situation(L,s,eyebrow,contents);continue;}
    if(s.heading==='What we would skip'){skipList(L,s,eyebrow,contents);continue;}
-   if(s.heading==='First five weeks'){fiveWeeks(L,s,eyebrow,contents,L.start);continue;}
+   if(s.heading==='First five weeks'){fiveWeeks(L,s,eyebrow,contents,L.start);if(data.owner_notes){ownerNote(L,data,contents);inline.ownerNote=true;}continue;}
    if(s===ranked&&block){rankedTable(L,s,workflowNames,eyebrow,contents);continue;}
    if(s===roadmap&&roadmapTable(L,s,workflowNames,eyebrow,contents))continue;
    if(s.heading==='Personalized prompt library'){promptLibrary(L,s,workflowNames,eyebrow,contents,at('Finished work'),solo);continue;}
@@ -825,7 +841,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
   }
   // The AI handoff is its own download; the PDF says what it is and how to use it on one page, never reprints it.
   if(data.llm_handoff)handoffPage(L,contents,solo);
-  if(data.owner_notes)ownerNote(L,data,contents);
+  if(data.owner_notes&&!inline.ownerNote)ownerNote(L,data,contents);
   if(appendixSection)appendix(L,appendixSection,contents);
   const selfPaced=isPersonal||(solo&&!(data.financial_model?.scenarios?.[1]?.year_one_total_cost_cents>0));
   closing(L,contents,{proposal:!!data.proposal,isPersonal,selfPaced});
@@ -839,7 +855,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
  }
  // Contents go in after the cover once every page is placed: 26 entries a page; none for a document with one heading.
  const per=26,k=contents.length>=2?Math.ceil(contents.length/per):0;
- if(k){for(const e of contents)e.page+=k;const pages=Array.from({length:k},()=>({cmds:[],kind:'contents',running:''}));L.pages.splice(1,0,...pages);pages.forEach((p,i)=>contentsPage(L,p,contents.slice(i*per,(i+1)*per),i>0));}
+ if(k){for(const e of contents)e.page+=k;const pages=Array.from({length:k},()=>({cmds:[],kind:'contents',running:''}));L.pages.splice(1,0,...pages);pages.forEach((p,i)=>contentsPage(L,p,contents.slice(i*per,(i+1)*per),i>0,{welcome:i===k-1&&documentTitle===DEFAULT_TITLE}));}
  for(const f of L.later)f();
  L.finishPanels();headerFooter(L,{sha,label:(documentTitle===DEFAULT_TITLE?'SPRY AI Blueprint':'SPRY AI Blueprint · companion document')+(sampleLabel?' · '+sampleLabel:'')});
  return serialize(L.pages,documentTitle);
@@ -929,6 +945,6 @@ function proposalPages(L,data,contents,{refs=false}={}){
   text=text.replace(/\(([^()]+)\)/g,(all,inner)=>{const names=[...new Set(inner.split(', ').map(alias))];const pages=names.map(n=>contents.find(c=>c.title===n&&c.title!==PROPOSAL_TITLE));if(pages.some(p=>!p))return all;return '('+names.map((n,i)=>n+', page '+(pages[i].page+k)).join('; ')+')';});}
  textFlow(L,cleanBuyerText(text));
 }
-function ownerNote(L,data,contents){L.need(160);sectionOpen(L,'A note from our team',{contents});for(const l of cleanBuyerText(buyerSourceCitations(data.owner_notes,data.report)).split('\n'))l?L.para(l,{size:10.4,leading:15}):L.y-=8;}
+function ownerNote(L,data,contents){L.need(160);sectionOpen(L,'A note from our team',{eyebrow:'Personal memo',dek:'Direct guidance from our team for your Blueprint.',contents});L.panel(pad=>{for(const l of cleanBuyerText(buyerSourceCitations(data.owner_notes,data.report)).split('\n'))l?L.para(l,{x:M+pad,width:CW-pad*2,size:10.2,leading:14.8}):L.y-=7;},{fill:C.oat,pad:14,bar:C.forest});}
 function extras(L,data,contents){if(data.proposal)proposalPages(L,data,contents);if(data.owner_notes)ownerNote(L,data,contents);}
 
