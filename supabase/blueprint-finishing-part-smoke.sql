@@ -22,11 +22,11 @@ declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used b
  select * into j from public.spry_claim_job();if j.id is distinct from k then raise exception 'claim failed';end if;
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'start failed';end if;
  if public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is null then raise exception 'shared writer call refused';end if;
- for i in 1..6 loop if public.spry_reserve_assessment_provider('anthropic','generation_part','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is null then raise exception 'part or finishing call % refused',i;end if;end loop;
- if public.spry_reserve_assessment_provider('anthropic','generation_part','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is not null then raise exception 'seventh generation_part call reserved';end if;
+ for i in 1..7 loop if public.spry_reserve_assessment_provider('anthropic','generation_part','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is null then raise exception 'part or finishing call % refused',i;end if;end loop;
+ if public.spry_reserve_assessment_provider('anthropic','generation_part','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is not null then raise exception 'eighth generation_part call reserved';end if;
  for i in 1..2 loop if public.spry_reserve_assessment_provider('anthropic','repair','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is null then raise exception 'repair call % refused',i;end if;end loop;
  if public.spry_reserve_assessment_provider('anthropic','repair','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is not null then raise exception 'third repair call reserved';end if;
  if public.spry_reserve_assessment_provider('gemini','draft_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null) is null then raise exception 'check refused after the writer calls';end if;
- if (select attempt_ai_calls from public.spry_automation_jobs where id=k)<>10 then raise exception 'attempt call count is not 10';end if;
+ if (select attempt_ai_calls from public.spry_automation_jobs where id=k)<>11 then raise exception 'attempt call count is not 11';end if;
 end $$;
 rollback;
