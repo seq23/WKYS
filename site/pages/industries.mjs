@@ -2,11 +2,12 @@
 // {assessment}, {install} and {engagement} expand to the published prices in site/data.mjs.
 const D = '2026-12-06';
 
-export default [
+const INDUSTRIES = [
   {
     slug: 'ai-for-wholesale-distribution',
     kind: 'niche',
     nav: 'Wholesale distribution',
+    industryHub: { tag: 'DISTRIBUTION', label: 'Wholesale distribution', summary: 'Purchase order extraction from email and PDFs, ERP-ready sales-order drafts, quote preparation and duplicate-PO controls.', cta: 'Explore wholesale distribution ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for Wholesale Distribution | We Keep You Spry',
@@ -96,6 +97,7 @@ export default [
     slug: 'ai-for-manufacturing',
     kind: 'niche',
     nav: 'Manufacturing',
+    industryHub: { tag: 'MANUFACTURING', label: 'Manufacturing & machine shops', summary: 'RFQ intake, specification extraction, estimator-assisted quoting from historical jobs and production scheduling support.', cta: 'Explore manufacturing ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for Manufacturing and Machine Shops | We Keep You Spry',
@@ -185,6 +187,7 @@ export default [
     slug: 'ai-for-accounting-cpa-firms',
     kind: 'niche',
     nav: 'Accounting and CPA firms',
+    industryHub: { tag: 'ACCOUNTING', label: 'Accounting & CPA firms', summary: 'Client document collection, missing-item reminders, workpaper prep templates and strict confidentiality and CPA-review boundaries.', cta: 'Explore accounting & CPA firms ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for Accounting and CPA Firms | We Keep You Spry',
@@ -274,6 +277,7 @@ export default [
     slug: 'ai-for-construction',
     kind: 'niche',
     nav: 'Construction and GCs',
+    industryHub: { tag: 'CONSTRUCTION', label: 'Construction & general contractors', summary: 'Bid package extraction, addenda comparison, RFI and submittal tracking and change-order routing with estimator sign-off.', cta: 'Explore construction ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for Construction and General Contractors | We Keep You Spry',
@@ -363,6 +367,7 @@ export default [
     slug: 'ai-for-wealth-management',
     kind: 'niche',
     nav: 'Wealth management and RIAs',
+    industryHub: { tag: 'WEALTH MANAGEMENT', label: 'Wealth management & RIAs', summary: 'Sourced advisor meeting preparation, onboarding document checklists and compliance-reviewed administrative workflows.', cta: 'Explore wealth management ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for Wealth Management and RIAs | We Keep You Spry',
@@ -452,6 +457,7 @@ export default [
     slug: 'ai-for-personal-injury-law',
     kind: 'niche',
     nav: 'Personal injury law',
+    industryHub: { tag: 'LEGAL', label: 'Personal injury law firms', summary: 'After-hours factual intake routing, medical record organization and attorney-reviewed document prep with clear legal boundaries.', cta: 'Explore personal injury law ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for Personal Injury Law Firms | We Keep You Spry',
@@ -541,6 +547,7 @@ export default [
     slug: 'ai-for-freight-brokerage',
     kind: 'niche',
     nav: 'Freight brokerage',
+    industryHub: { tag: 'LOGISTICS', label: 'Freight brokerages', summary: 'Inbound email quote extraction, rate-draft prep, carrier verification checklists and shipment status support around your TMS.', cta: 'Explore freight brokerages ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for Freight Brokerages | We Keep You Spry',
@@ -630,6 +637,7 @@ export default [
     slug: 'ai-for-recruiting-staffing',
     kind: 'niche',
     nav: 'Recruiting and staffing',
+    industryHub: { tag: 'STAFFING', label: 'Recruiting & staffing agencies', summary: 'Application organization, interview scheduling, outreach drafts and ATS hygiene with human hiring decisions and bias controls.', cta: 'Explore recruiting & staffing ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for Recruiting and Staffing Agencies | We Keep You Spry',
@@ -719,6 +727,7 @@ export default [
     slug: 'ai-for-msp-it-services',
     kind: 'niche',
     nav: 'MSPs and IT services',
+    industryHub: { tag: 'IT SERVICES', label: 'MSPs & IT service providers', summary: 'Help-desk ticket triage, KB matching, client onboarding and tenant-isolated AI service mapping across PSA and RMM stacks.', cta: 'Explore MSPs & IT services ↗' },
     published: D,
     updated: D,
     title: 'AI Automation for MSPs and IT Services | We Keep You Spry',
@@ -805,3 +814,27 @@ export default [
     formHeading: 'Discuss your MSP workflows.'
   }
 ];
+
+export default INDUSTRIES;
+
+const escapeHtml = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// Single source of truth for /industries: every page in INDUSTRIES plus any other
+// LANDING page marked with industryHub renders automatically with zero hardcoded counts.
+export function industryCards(landingPages = []) {
+  const seen = new Set();
+  const entries = [];
+  for (const page of [...INDUSTRIES, ...landingPages.filter(p => p.industryHub)]) {
+    if (seen.has(page.slug)) continue;
+    seen.add(page.slug);
+    entries.push(page);
+  }
+  return `<div class="library-grid">${entries.map(p => {
+    const hub = typeof p.industryHub === 'object' ? p.industryHub : {};
+    const tag = hub.tag || (p.eyebrow || 'INDUSTRY').replace(/^FOR\s+/i, '');
+    const label = hub.label || p.nav || p.h1;
+    const summary = hub.summary || p.description;
+    const cta = hub.cta || `Explore ${(p.nav || p.h1).toLowerCase()} ↗`;
+    return `<article class="library-card"><div class="library-card-meta"><span>${escapeHtml(tag)}</span><span>OPERATOR GUIDE</span></div><h3><a href="/${escapeHtml(p.slug)}">${escapeHtml(label)}</a></h3><p>${escapeHtml(summary)}</p><a class="library-card-link" href="/${escapeHtml(p.slug)}">${escapeHtml(cta)}</a></article>`;
+  }).join('')}</div>`;
+}

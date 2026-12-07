@@ -8,6 +8,7 @@ import {acceptedQuestions} from './p2-publication.mjs';
 import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
 import { head, header, footer, homeOffers, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, abs } from '../site/render.mjs';
 import { LANDING } from '../site/pages/index.mjs';
+import { industryCards } from '../site/pages/industries.mjs';
 import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs';
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
 
@@ -25,6 +26,7 @@ const fill = (html, hasForm) => html
   .replace('<!--@scope-cards-->', scopeCards())
   .replace('<!--@buyer-cards-->', buyerCards())
   .replace('<!--@experience-cards-->', experienceBuyerCards())
+  .replace('<!--@industry-cards-->', industryCards(LANDING))
   .replace('<!--@resources-library-->', resourcesLibrary(LANDING)+acceptedLibrary)
   .replace(/<!--@price:(assessment|install|engagement)-->/g, (_, id) => OFFERS.find(o => o.id === id).display);
 
@@ -120,6 +122,7 @@ ${group('comparison')}
 - [FAQ](${abs('/faq')})
 - [Discover your starting point](${abs('/discover')})
 - [Preview every section of a SPRY AI Blueprint](${abs('/sample-blueprint')})
+- [Illustrative Blueprint scenarios (fictional walkthroughs)](${abs('/scenarios')})
 - [Blueprint intake questions](${abs('/intake-questions')})
 - [Website terms](${abs('/terms')})
 - [Privacy notice](${abs('/privacy')})

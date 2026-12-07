@@ -100,6 +100,7 @@ export default [
   },
   {
     slug: 'ai-for-home-service-companies', kind: 'niche', nav: 'Home-service companies', published: D, updated: '2026-12-06',
+    industryHub: { tag: 'HOME SERVICES', label: 'HVAC & home-service companies', summary: 'After-hours call answering, missed-call follow-up, unsold estimates, membership renewals and roll-up playbooks.', cta: 'Explore home services ↗' },
     title: 'AI for Home-Service Companies and HVAC Roll-Ups | We Keep You Spry',
     description: 'AI Blueprint for home-service companies: review call handling, estimates, renewals and back-office workflows before considering a scoped installation.',
     eyebrow: 'FOR HVAC, PLUMBING AND ELECTRICAL PLATFORMS',
@@ -135,6 +136,7 @@ export default [
   },
   {
     slug: 'ai-for-insurance-agencies', kind: 'niche', nav: 'Insurance agencies', published: D, updated: '2026-12-06',
+    industryHub: { tag: 'INSURANCE', label: 'Independent insurance agencies', summary: 'Renewal preparation, submission extraction, coverage-form comparison and service-desk routing with licensed-staff controls.', cta: 'Explore insurance agencies ↗' },
     title: 'AI Implementation for Independent Insurance Agencies | We Keep You Spry',
     description: 'AI installed in an independent insurance agency: carrier re-keying, policy comparison, renewals and the service desk, with a written AI-use policy.',
     eyebrow: 'FOR INDEPENDENT INSURANCE AGENCIES',
@@ -208,6 +210,7 @@ export default [
   },
   {
     slug: 'ai-for-property-management', kind: 'niche', nav: 'Property management', published: D, updated: '2026-12-06',
+    industryHub: { tag: 'REAL ESTATE', label: 'Property management firms', summary: 'Maintenance intake and triage, approved leasing FAQs, owner reporting and fair-housing controls inside existing property software.', cta: 'Explore property management ↗' },
     title: 'AI for Property Management: Wire Up the Tools You Pay For | We Keep You Spry',
     description: 'AI Blueprint for property managers: evaluate existing leasing, maintenance and reporting software before paying for a new integration.',
     eyebrow: 'FOR PROPERTY MANAGEMENT FIRMS',
