@@ -145,8 +145,8 @@ begin
   begin
     insert into public.spry_contacts(email, name, source, stage)
       values('comped-upgrade@example.invalid', 'Comped Buyer', 'direct', 'assessment_paid') returning id into c_comped;
-    insert into public.spry_orders(contact_id, kind, amount, status, paid_at, comped_at, blueprint_test_promotion_id)
-      values(c_comped, 'assessment', 150000, 'comped', null, now(), 'promo_test100smoke');
+    insert into public.spry_orders(contact_id, kind, amount, status, paid_at, comped_at, blueprint_test_promotion_id, stripe_session)
+      values(c_comped, 'assessment', 150000, 'comped', null, now(), 'promo_test100smoke', 'cs_test_compedsmoke');
     begin
       insert into public.spry_orders(contact_id, kind, amount, status, proposal_revision)
         values(c_comped, 'implementation', 850000, 'pending', 1);

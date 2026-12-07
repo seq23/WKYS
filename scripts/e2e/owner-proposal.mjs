@@ -4,7 +4,9 @@
 import {customerProposalText} from '../../server/implementation-proposal.mjs';
 export const OWNER_PROPOSAL_MAX=20000;
 export function extractCustomerOwner(ownership,contactName=''){
- const m=/^(The )?(.{2,60}?) owns /.exec(typeof ownership==='string'?ownership.trim():'');
+ const text=typeof ownership==='string'?ownership.trim():'';
+ if((text.match(/\bowns\b/gi)||[]).length>1)return 'You';
+ const m=/^(The )?(.{2,60}?) owns /.exec(text);
  if(m)return m[1]?'the '+m[2]:m[2];
  const clean=typeof contactName==='string'?contactName.trim():'';
  if(clean&&!/^synthetic\b/i.test(clean))return clean;
