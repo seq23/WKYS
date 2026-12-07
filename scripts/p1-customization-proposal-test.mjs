@@ -11,7 +11,7 @@ for(const [scope,buyer] of Object.entries(scopes)){
  for(const [k] of customizationDiscovery){assert(allowedIntakeKeys(answers).has(k));answers[k]='Requested dashboard concept, existing system, separate access approval and bounded cost';}
  assert.deepEqual(missingIntake(answers),[]);validateIntakeSafety(answers);
 }
-assert.equal(customizationDiscovery.length,8);
+assert.equal(customizationDiscovery.length,9);
 assert.throws(()=>validateIntakeSafety({automation_scope:'personal',desired_interfaces:'api_key = ghp_123456789012345678901234567890'}),/CREDENTIAL_PATTERN/);
 const doc={format:'structured',report_sha256:'f'.repeat(64),sections:{}};
 const fill=(s,rows)=>doc.sections[s]=rows;
