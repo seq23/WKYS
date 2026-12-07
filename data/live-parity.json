@@ -333,6 +333,10 @@
     {
       "path": "/will-ai-replace-my-staff",
       "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/_headers",
+      "why": "Set Cache-Control: public, max-age=0, must-revalidate on /assets/*.css and /assets/*.js so returning visitors never see 4-hour stale stylesheets or scripts after deploys (7 Dec 2026)."
     }
   ],
   "allowNew": [
