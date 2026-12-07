@@ -38,8 +38,8 @@ begin
   -- 3. Referral code binding blocks self-referral and applies $100 off ($1400) for a friend.
   update public.spry_launch_settings set started_at = now() - interval '30 days' where id;
   insert into public.spry_clients(name, service_tier, phase) values('Ref Source', 'assessment', 'Assessment') returning id into w_ref;
-  insert into public.spry_contacts(email, name, client_id, stage, invite_status)
-    values('referrer-smoke@example.invalid', 'Ref Source', w_ref, 'assessment_paid', 'sent') returning id into c_ref;
+  insert into public.spry_contacts(email, name, source, client_id, stage, invite_status)
+    values('referrer-smoke@example.invalid', 'Ref Source', 'direct', w_ref, 'assessment_paid', 'sent') returning id into c_ref;
   insert into public.spry_orders(contact_id, kind, amount, status, paid_at, checkout_recovery_hash)
     values(c_ref, 'assessment', 150000, 'paid', now() - interval '2 days', rec_hash) returning id into o_ref;
 
@@ -54,8 +54,8 @@ begin
   if ok then raise exception 'self-referral was allowed'; end if;
 
   -- Friend referral must succeed and adjust amount to 140000.
-  insert into public.spry_contacts(email, name, stage)
-    values('friend-smoke@example.invalid', 'Friend Buyer', 'new_inquiry') returning id into c_friend;
+  insert into public.spry_contacts(email, name, source, stage)
+    values('friend-smoke@example.invalid', 'Friend Buyer', 'direct', 'new_inquiry') returning id into c_friend;
   insert into public.spry_orders(contact_id, kind, amount, status, checkout_recovery_hash)
     values(c_friend, 'assessment', 150000, 'pending', rec_hash) returning id into o_friend;
   ok := public.spry_bind_referral_code(o_friend, ref_id, 'SPRY-SMK123', rec_hash);
@@ -93,8 +93,8 @@ begin
     o_1400 uuid;
     rejected boolean := false;
   begin
-    insert into public.spry_contacts(email, name, stage)
-      values('ref-upgrade-1400@example.invalid', 'Ref 1400', 'assessment_paid') returning id into c_1400;
+    insert into public.spry_contacts(email, name, source, stage)
+      values('ref-upgrade-1400@example.invalid', 'Ref 1400', 'direct', 'assessment_paid') returning id into c_1400;
     insert into public.spry_orders(contact_id, kind, amount, status, paid_at)
       values(c_1400, 'assessment', 140000, 'paid', now()) returning id into o_1400;
     begin
@@ -115,8 +115,8 @@ begin
     o_1350 uuid;
     rejected boolean := false;
   begin
-    insert into public.spry_contacts(email, name, stage)
-      values('gift-upgrade-1350@example.invalid', 'Gift 1350', 'assessment_paid') returning id into c_1350;
+    insert into public.spry_contacts(email, name, source, stage)
+      values('gift-upgrade-1350@example.invalid', 'Gift 1350', 'direct', 'assessment_paid') returning id into c_1350;
     insert into public.spry_orders(contact_id, kind, amount, status, paid_at, referral_code)
       values(c_1350, 'assessment', 135000, 'paid', now(), 'GIFT150') returning id into o_1350;
     begin
@@ -136,8 +136,8 @@ begin
     c_comped uuid;
     rejected boolean := false;
   begin
-    insert into public.spry_contacts(email, name, stage)
-      values('comped-upgrade@example.invalid', 'Comped Buyer', 'assessment_paid') returning id into c_comped;
+    insert into public.spry_contacts(email, name, source, stage)
+      values('comped-upgrade@example.invalid', 'Comped Buyer', 'direct', 'assessment_paid') returning id into c_comped;
     insert into public.spry_orders(contact_id, kind, amount, status, paid_at, comped_at, blueprint_test_promotion_id)
       values(c_comped, 'assessment', 150000, 'comped', null, now(), 'promo_test100smoke');
     begin
