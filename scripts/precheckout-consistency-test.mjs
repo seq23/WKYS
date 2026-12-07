@@ -47,11 +47,10 @@ assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-06-v4"'),'current pol
 assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-06-v3"'),'current policy links the replaced v3 version');
 assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-01-v2"'),'current policy links the replaced v2 version');
 const buy=text(await read('public/ai-opportunity-assessment.html'));
-assert.ok(buy.includes(PROMISE+', tell us and we revise it free, within one week.'),'purchase page box: the owner sentence');
 assert.ok(buy.includes('Refund terms: Cancel within 24 hours of purchase (before delivery) for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee).'),'purchase page: refund line');
 assert.ok(agreement.includes('may be canceled within 24 hours of purchase, provided the Blueprint has not yet been delivered, for a $1,450 refund (the $1,500 Blueprint fee less a flat $50 administrative and workspace-provisioning fee)'),'agreement: the same refund point');
 assert.ok(policy.includes('Within 24 hours of purchase (before delivery): You may request cancellation within 24 hours of purchase, provided your Blueprint has not yet been delivered, for a $1,450 refund (the $1,500 Blueprint fee less a flat $50 administrative and workspace-provisioning fee).'),'policy: the same refund point');
-assert.ok(buy.includes(PROMISE+', we revise it free within one week of delivery.'),'purchase page refund line carries the revision and its start');
+assert.ok(buy.includes(PROMISE+', we revise it free within one week of delivery.'),'purchase page quiet refund note carries the revision and its start');
 assert.ok(!buy.includes('Cal.com'),'purchase page: the call is asked for by email');
 const faq=text(await read('public/faq.html'));
 assert.ok(faq.includes('Cancel within 24 hours of purchase (before delivery) for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee).'),'FAQ refund answer carries the 24-hour rule');

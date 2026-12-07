@@ -487,8 +487,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   for(const item of [
    'Your tailored SPRY AI Blueprint (interactive web view + print-ready PDF)',
    'Workflow & financial model workbook (.xlsx)',
-   'Bring Your Own AI Setup File for ChatGPT, Claude, or Gemini',
-   '7-day free revision included after delivery'
+   'Bring Your Own AI Setup File for ChatGPT, Claude, or Gemini'
   ])ul.append(el('li',item));
   recvBox.append(ul);
   waitCard.append(recvBox);
@@ -559,20 +558,12 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    return bar;
   }
 
-  // 7-Day Free Revision Callout Box
-  const revBox=el('section',undefined,'bp-revision-box');
-  revBox.append(el('strong','7-Day Free Revision Included','bp-revision-title'));
-  const deliveredLabel=a.published_at&&Number.isFinite(Date.parse(a.published_at))
-   ?('Delivered '+plainDate(a.published_at)+' · Free revision requests accepted through '+plainDate(new Date(Date.parse(a.published_at)+7*86400000).toISOString())+'.')
-   :'Delivered · Your 7-day free revision window is active from delivery.';
-  revBox.append(el('p',deliveredLabel,'bp-revision-dates'));
-  const revBody=el('p',undefined,'bp-revision-body');
-  const revMail=el('a','hello@wekeepyouspry.com');revMail.href='mailto:hello@wekeepyouspry.com?subject=SPRY%20AI%20Blueprint%20Revision%20Request';
-  revBody.append(document.createTextNode('Want a section sharpened, a workflow adjusted, or an assumption updated? Email '),revMail,document.createTextNode(' within 7 days of delivery and our senior team will revise your Blueprint at no charge.'));
-  revBox.append(revBody);
-
-  root.append(el('h3','Your Blueprint'),buildDeliveryBar(false),revBox,report,buildDeliveryBar(true));
+  root.append(el('h3','Your Blueprint'),buildDeliveryBar(false),report,buildDeliveryBar(true));
   const bookingNote=el('p',a.booking_url?'Optional: request a 45-minute consultation at no additional charge, subject to availability. Cal.com manages confirmations and changes.':'Optional: a 45-minute call with our team at no extra charge, subject to availability. Ask for it at hello@wekeepyouspry.com.');bookingNote.className='optional-consult-note';root.append(bookingNote);
+  const policyFoot=el('p',undefined,'muted');policyFoot.style.fontSize='12px';
+  const policyLink=el('a','Refund & Revision Policy');policyLink.href='/refund-policy';
+  policyFoot.append(document.createTextNode('Delivery terms and small-print revision terms are covered in our '),policyLink,document.createTextNode('.'));
+  root.append(policyFoot);
  }if(a.report&&a.booking_url){const link=el('a','Request optional consultation (45 min)');link.href=a.booking_url;link.target='_blank';link.rel='noopener noreferrer';const bookingPanel=el('details');bookingPanel.className='optional-consult-note';bookingPanel.append(el('summary','Optional consultation scheduling'),link);root.append(bookingPanel);if(a.cal_enabled){const status=el('p','Checking scheduling status…');bookingPanel.append(status);const ref=el('input');ref.type='text';ref.autocomplete='off';ref.maxLength=200;ref.setAttribute('aria-label','Private Cal.com booking reference');ref.placeholder='Booking reference from confirmation';const confirm=el('button','Confirm my booking');confirm.type='button';confirm.addEventListener('click',async()=>{confirm.disabled=true;try{await funnelRequest(token,'assessment/cal-confirm',{client_id:id,booking_uid:ref.value.trim()});ref.value='';if(isCurrent())await renderAssessment(token,id,tier,isCurrent);}catch(e){if(isCurrent())status.textContent=e.message;}finally{confirm.disabled=false;}});bookingPanel.append(el('p','Already booked? Confirm your booking using the private reference in your Cal.com confirmation.'),ref,confirm);funnelRequest(token,'assessment/cal-status?client='+encodeURIComponent(id)).then(x=>{if(!isCurrent())return;const active=x.bookings?.find(b=>b.state==='confirmed'&&Date.parse(b.ends_at)>Date.now());status.textContent=active?'Calendar booking recorded: '+new Date(active.starts_at).toLocaleString()+'. Use your Cal.com confirmation to reschedule or cancel.':'No current booking recorded. If already booked, confirm your reference instead of booking again.';link.hidden=!!active;ref.hidden=!!active;confirm.hidden=!!active;}).catch(()=>{if(isCurrent())status.textContent='Booking status unavailable. Check your Cal.com confirmation.';});}
  }if(a.proposal){const proposal=el('div',a.proposal);proposal.className='guide-body';root.append(el('h3','Approved implementation proposal'),proposal);}if(a.diagnostic_privacy_request_enabled===true){
  const panel=el('section'),check=el('input'),label=el('label',' I request review of previously imported diagnostic data. This does not automatically erase a submitted assessment, cancel AI processing or change an approved report.'),button=el('button','Record privacy review request'),message=el('p');
