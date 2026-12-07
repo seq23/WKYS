@@ -59,7 +59,7 @@ export function partPrompt(ids,n){
 // The finishing call: the sections a buyer uses first, written from the final shared sections for this buyer's family.
 export function finishPrompt(ids,family,today){
  const top=ids.slice(0,3);
- return structurePrompt()+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. Today is ${today}. Return ONLY {"version":4,"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`;
+ return structurePrompt()+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers and rollout timing so Finished work, First five weeks and For your situation match the workflow plans. Today is ${today}. Return ONLY {"version":4,"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`;
 }
 
 // The shared call's own shape: the set of sections it owns and a ranked Workflow inventory W1..Wn.
@@ -127,10 +127,20 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
  const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections});
  const answers=JSON.parse(input).answers||{};
- // The finishing call runs beside the parts (one more call in the same round), so wall time is still one shared call plus one round.
- const [parts,finish]=await Promise.all([
-  pool(plan,PART_PARALLEL,batch=>once([{role:'system',content:partPrompt(batch,ids.length)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length))),
-  once([{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkFinish(raw,ids,answers))]);
+ // Run workflow parts first so finishing receives exact roadmap windows and flag/sentinel markers (eliminating prompt-vs-workflow drift).
+ const parts=await pool(plan,PART_PARALLEL,batch=>once([{role:'system',content:partPrompt(batch,ids.length)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length)));
+ const alignment={};
+ for(const p of parts){
+  for(const r of p.sections[ROADMAP]||[]){const k=r.workflow_id;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].roadmap.push(`day ${r.window}: ${String(r.action||'').slice(0,140)}`);}
+  for(const r of [...(p.sections[PROMPTS]||[]),...(p.sections['Acceptance and rollback']||[])]){
+   const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};
+   const text=[r.prompt,r.expected,r.test].filter(Boolean).join(' ');
+   const hits=text.match(/\[[A-Z][A-Z0-9 _:-]{2,36}\]|\b[A-Z]{2,}(?:[- ][A-Z]{2,}){1,3}:?/g)||[];
+   for(const m of hits)if(!alignment[k].markers.includes(m)&&alignment[k].markers.length<12)alignment[k].markers.push(m);
+  }
+ }
+ const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment});
+ const finish=await once([{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers));
  const merged=mergeParts(shared,parts,ids,finish);
  // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.
  alignIntakeEvidence(merged.sections,answers);
