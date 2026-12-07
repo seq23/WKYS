@@ -132,6 +132,7 @@ export const customizationDiscovery=Object.freeze([
  ['integration_needs','Describe proposed integrations, sources, destinations and data ownership; distinguish read-only from authorized writes.'],
  ['build_buy_preference','State any buy, configure, build or hybrid preference and what evidence would change your mind.'],
  ['agent_preferences','Tools vs. agents: do you want simple human-run tools, bounded AI agents that monitor and draft behind approval gates, or a mix? If you already have named AI agents or personas you want to keep and improve, list their names and roles here.'],
+ ['safety_comfort','Privacy & safety comfort level: choose Balanced (practical guardrails without heavy daily friction), Convenience-first (keep everyday setup in your main browser/tools while gating money, passwords, irreversible sends/deletes, and untrusted-link prompt injection), or Strict / High-Privacy (separate browser/workspaces, synthetic data first, zero-training tiers). Note any specific rules you want turned up (stricter) or toned down (more convenient).'],
  ['design_requirements','Describe customization needs, preferred screens, accessibility and operating constraints.'],
  ['maintenance_preferences','Who should own, maintain and fund any proposed solution, including licenses, hosting and support?'],
  ['implementation_constraints','Describe implementation budget, user permissions, security requirements, approvals and unavailable access, without secrets.']
