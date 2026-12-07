@@ -68,6 +68,24 @@ export const VENDOR_PRICES=Object.freeze([
  {product:'Jira',category:'productivity',source_url:'https://www.atlassian.com/software/jira/pricing',checked_at:D,
   page_words:['Standard $7.53/user/month','Premium $13.53/user/month'],
   price_lines:['Jira Standard seat: USD 7.53 per user per month','Jira Premium seat: USD 13.53 per user per month']},
+ {product:'Jira Service Management',category:'productivity',source_url:'https://www.atlassian.com/software/jira/service-management/pricing',checked_at:D,
+  page_words:['Standard $19.04/agent/month','Premium $47.82/agent/month'],
+  price_lines:['Jira Service Management Standard seat: USD 19.04 per user per month','Jira Service Management Premium seat: USD 47.82 per user per month']},
+ {product:'Confluence',category:'productivity',source_url:'https://www.atlassian.com/software/confluence/pricing',checked_at:D,
+  page_words:['Standard $5.16/user/month','Premium $9.73/user/month'],
+  price_lines:['Confluence Standard seat: USD 5.16 per user per month','Confluence Premium seat: USD 9.73 per user per month']},
+ {product:'Adobe Acrobat',category:'productivity',source_url:'https://www.adobe.com/acrobat/pricing.html',checked_at:D,
+  page_words:['Acrobat Standard $12.99/mo','Acrobat Pro $19.99/mo'],
+  price_lines:['Adobe Acrobat Standard seat on annual plan: USD 12.99 per user per month','Adobe Acrobat Pro seat on annual plan: USD 19.99 per user per month']},
+ {product:'GitHub Enterprise',category:'productivity',source_url:'https://github.com/pricing',checked_at:D,
+  page_words:['Enterprise $21 per user/month'],
+  price_lines:['GitHub Enterprise Cloud seat: USD 21 per user per month']},
+ {product:'Okta',category:'productivity',source_url:'https://www.okta.com/pricing/',checked_at:D,
+  page_words:['Single Sign-On $2/user/month','Adaptive MFA $6/user/month'],
+  price_lines:['Okta Workforce Identity SSO seat: USD 2 per user per month','Okta Adaptive MFA seat: USD 6 per user per month']},
+ {product:'PagerDuty',category:'productivity',source_url:'https://www.pagerduty.com/pricing/',checked_at:D,
+  page_words:['Professional $21/user/month billed annually','Business $41/user/month billed annually'],
+  price_lines:['PagerDuty Professional seat on annual plan: USD 21 per user per month','PagerDuty Business seat on annual plan: USD 41 per user per month']},
 
  // --- 3. CRM, Sales & Marketing ---
  {product:'HubSpot',category:'crm',source_url:'https://www.hubspot.com/pricing/crm',checked_at:D,
@@ -88,6 +106,9 @@ export const VENDOR_PRICES=Object.freeze([
  {product:'Circle',category:'crm',source_url:'https://circle.so/pricing',checked_at:D,
   page_words:['Professional $89/month billed annually','Business $199/month billed annually'],
   price_lines:['Circle Professional community plan on annual plan: USD 89 per month','Circle Business plan on annual plan: USD 199 per month']},
+ {product:'HoneyBook',category:'crm',source_url:'https://www.honeybook.com/pricing',checked_at:D,
+  page_words:['Starter $29/month billed annually','Essentials $49/month billed annually','Premium $109/month billed annually'],
+  price_lines:['HoneyBook Starter plan on annual plan: USD 29 per month','HoneyBook Essentials plan on annual plan: USD 49 per month','HoneyBook Premium plan on annual plan: USD 109 per month']},
 
  // --- 4. Support & E-commerce ---
  {product:'Zendesk Copilot',category:'support',source_url:'https://www.zendesk.com/pricing/',checked_at:D,
@@ -166,6 +187,9 @@ export const PLANNING_BANDS=Object.freeze([
  'Gong (band, checked late 2026): typically $100–$160/user/month plus annual platform fee (confirm vendor quote).',
  'Workato / Tray.io (band, checked late 2026): enterprise integration quote; typically $10,000–$30,000+/year (confirm vendor quote).',
  'Fivetran / Snowflake / BigQuery (band, checked late 2026): usage-based; SMB analytics pipelines typically $100–$1,000/month (confirm usage estimate).',
+ 'McLeod TMS (band, checked late 2026): enterprise freight TMS quote; typically $5,000–$15,000+/month plus modules and onboarding (confirm vendor quote).',
+ 'Procore (band, checked late 2026): annual construction-volume quote; typically $10,000–$50,000+/year depending on volume and modules (confirm vendor quote).',
+ 'Slack Enterprise Grid (band, checked late 2026): enterprise quote; typically $30–$45+/user/month depending on seat volume and Slack AI add-on (confirm vendor quote).',
  'Azure OpenAI / AWS Bedrock / Anthropic API / OpenAI API (band, checked late 2026): usage-based token billing; typical SMB drafting/triage runs $0.005–$0.05 per run ($20–$300/month at 1,000–5,000 runs).'
 ]);
 
@@ -182,6 +206,8 @@ export const TOOL_PRIVACY=Object.freeze([
  'Zendesk AI / Copilot (checked late 2026): does not train public foundation models on customer tickets by default; confirm AI toggles in Admin Center -> AI settings.',
  'Intercom Fin / Freshdesk Freddy / Gorgias AI (checked late 2026): commercial helpdesk tiers isolate tenant ticket data and do not train shared foundation models on customer tickets by default (confirm workspace AI settings).',
  'Slack AI / Notion AI / HubSpot AI (checked late 2026): commercial workspace plans do not train third-party foundation models on customer workspace data by default (confirm Admin AI settings).',
+ 'ServiceNow / Now Assist (checked late 2026): enterprise tenant data stays inside the customer instance and is not used to train shared foundation models by default (confirm Now Assist opt-in settings with Admin).',
+ 'Apple Mail / Calendar / Notes (iCloud) (checked late 2026): personal Apple/iCloud data stays in the user\'s Apple account; never connect third-party scraping tools without explicit review.',
  'Zapier / Make / n8n / Power Automate / Coupler.io / Supermetrics (checked late 2026): workflow and reporting pipelines do not train AI models on transferred records; restrict API tokens to least-privilege scopes.'
 ]);
 

@@ -197,6 +197,12 @@ export function attachFinancialModel(report,answers,{draft=false}={}){
 // claim cash savings or payback the model does not show (5 Dec 2026). No figures: the numbers stay in the money block.
 export function financialVerdict(answers={}){
  const m=calculateFinancialModel(answers);
+ if(m.scope_economics?.scope==='personal'){
+  const p=m.scope_economics.personal;
+  if(!p||p.time?.status!=='ready')return 'not_modeled: personal time figures are incomplete, so Financial scenarios shows no time recovery';
+  const cash=p.cash?.status==='ready'&&(p.cash.scenarios.find(s=>s.name==='base')?.annual_avoidable_cash_cents||0)>0?'some avoidable personal cash spending is removed':'no avoidable personal cash spending is modeled';
+  return `personal base case: the main return is recovered personal hours (never monetized as an hourly wage or business revenue); ${cash}; personal setup and monthly spend are tracked separately in Financial scenarios`;
+ }
  if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Financial scenarios shows no return';
  const base=m.scenarios.find(s=>s.name==='base');
  // Money fix (6 Dec 2026): the writer sees this before it prices the plan, so it says nothing about cost recovery; the
@@ -242,6 +248,25 @@ export function pageOneBusiness(answers={},preparedFor=''){
 }
 export function pageOneFigures(answers,sections,{preparedFor=''}={}){
  const a=withPlanFromSections(answers,sections),m=calculateFinancialModel(a);
+ if(m.scope_economics?.scope==='personal'){
+  const p=m.scope_economics.personal;
+  if(!p||p.time?.status!=='ready')return null;
+  const tBase=p.time.scenarios.find(s=>s.name==='base');
+  const cBase=p.cash?.status==='ready'?p.cash.scenarios.find(s=>s.name==='base'):null;
+  const names=Object.fromEntries((sections?.['Workflow inventory']||[]).map(r=>[r.workflow_id,r.name]));
+  const top=(sections?.['Prioritized opportunities']||[]).slice(0,3).map(r=>({id:r.workflow_id,name:names[r.workflow_id]??null}));
+  const first=sections?.['Executive summary']?.[0]?.first_monday;
+  const planCost=planCostFromSections(sections);
+  const newCostMonthly=planCost?planCost.recurring_cents/100:(cBase?cBase.monthly_incremental_cost_cents/100:0);
+  const nothingToBuy=planCost?(planCost.setup_cents===0&&planCost.recurring_cents===0&&!planCost.quotes.length):(cBase?cBase.year_one_total_cost_cents===0:true);
+  return {...pageOneBusiness(answers,preparedFor),personal:true,top,
+   hours_month:Math.round(tBase.annual_recovered_hours_hundredths/12)/100,
+   avoidable_cash_month_usd:cBase?Math.round(cBase.monthly_avoidable_cash_cents/100):0,
+   new_cost_month_usd:newCostMonthly,
+   nothing_to_buy:nothingToBuy,
+   quote_needed:Boolean(planCost?.quotes?.length),
+   first_monday:typeof first==='string'&&first.trim()?first.trim():null};
+ }
  if(m.status!=='ready'||m.cost_source!=='plan')return null;
  const b=m.scenarios.find(s=>s.name==='base'),names=Object.fromEntries((sections?.['Workflow inventory']||[]).map(r=>[r.workflow_id,r.name]));
  const top=(sections?.['Prioritized opportunities']||[]).slice(0,3).map(r=>({id:r.workflow_id,name:names[r.workflow_id]??null}));

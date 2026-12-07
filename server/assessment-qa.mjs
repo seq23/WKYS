@@ -1,7 +1,7 @@
 // Deterministic admission checks. These are deliberately conservative pattern and
 // structure checks, not a substitute for semantic review or source verification.
 import {HttpError} from './funnel.mjs';
-import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,ROADMAP,V3_ONLY,V4_ONLY,UNPLANNED,UNPLANNED_LEAD,FINISHED,SITUATION,BANNED_WORDS} from './assessment-structure.mjs';
+import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,buyerFamily,ROADMAP,V3_ONLY,V4_ONLY,UNPLANNED,UNPLANNED_LEAD,FINISHED,SITUATION,BANNED_WORDS} from './assessment-structure.mjs';
 import {soloBuyer,maskLicenseSkus} from './buyer-voice.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
@@ -77,11 +77,13 @@ const refusedMoneyPhrase=new RegExp('\\b(?:'+REFUSED_MONEY_PHRASES.map(p=>p.toLo
 const bannedWord=new RegExp('\\b(?:'+BANNED_WORDS.map(w=>w.replace('-','[- ]?')).join('|')+')(?:s|d|ed|ing|less|ly|r|rs)?\\b','i');
 const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
 const approvedStamp=v=>/\bAPPROVED\b/.test(v)||/\b(?:status|stamp|verdict)\s*:\s*approved\b|\bapproved by (?:spry|we keep you spry|our (?:team|consultants?))\b|^approved\.?$/i.test(v);
-export function voiceFinding(value,{heading='',key='',solo=false}={}){
+const PERSONAL_JARGON=/\b(?:KPIs?|SLAs?|stakeholders?|vendor management|EBITDA|headcount|staff time|hourly wage)\b/i;
+export function voiceFinding(value,{heading='',key='',solo=false,personal=false}={}){
  if(key==='fact_key'||key==='fact_quote')return null; // the buyer's own words
  if(bannedWord.test(value))return 'BANNED_WORD';
  if(!EVIDENCE_SECTIONS.has(heading)&&/\bE[1-9]\d?\b/.test(maskLicenseSkus(value)))return 'EVIDENCE_CODE';
  if(solo&&key!=='team_roles'&&/\bteams?\b/i.test(value))return 'SOLO_TEAM';
+ if(personal&&PERSONAL_JARGON.test(value))return 'PERSONAL_JARGON';
  if(approvedStamp(value))return 'APPROVED_STAMP';
  return null;
 }
@@ -96,6 +98,16 @@ export function intakeThresholds(answers={}){const out=new Set();for(const v of 
 const productReturn=/\breturns?(?=\s+(?:and\s+[\w-]+\s+)?(?:tickets?|polic(?:y|ies)|labels?|requests?|process(?:es)?|windows?|queues?|portals?|forms?|items?|orders?|cases?|desk|workflows?|rules?|reasons?)\b)/gi;
 const outputVerb=/\breturns(?=\s+(?:a|an|the|one|two|three|every|each|all|only|no|zero|empty|matching|draft|drafted|flagged|clean|short|plain|structured|json|valid|its|their)\b)/gi;
 const storeVerb=/\bsave[sd]?(?=\s+(?:(?:the|a|an|it|this|that|each|every|your|their|one|its|both)\s+)?(?:[\w-]+\s+){0,3}?(?:prompts?|templates?|files?|views?|tabs?|drafts?|cop(?:y|ies)|docs?|documents?|notes?|filters?|macros?|sheets?|reports?|settings?|versions?|checklists?|emails?|repl(?:y|ies)|lists?|logs?)\b)/gi;
+const QUALITY_METRIC=/\b(?:accuracy|pass(?:es|ing|\s+rate|\s+bar)?|scores?|precision|recall|CSAT|renewals?|uptime|SLAs?|error\s+rates?|deflection|triage|match(?:es|ing)?|completeness|reliability|coverage|compliance|adoption|completion|resolution)\b/i;
+const FINANCIAL_PERCENT_CTX=/\b(?:ROI|savings?|revenue|margin|costs?|payback|cash|EBITDA|profit|budget|spend|price|discount|fee|commission)\b|\$/i;
+function hasUnsupportedPercent(value){
+ for(const clause of value.split(/[.;:!?]\s+|\n/)){
+  if(!/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(clause))continue;
+  if(QUALITY_METRIC.test(clause)&&!FINANCIAL_PERCENT_CTX.test(clause))continue;
+  return true;
+ }
+ return false;
+}
 export function moneyText(value,thresholds=new Set()){return value.replace(THRESHOLD,(all,amount)=>thresholds.has(amountKey(amount))?'the threshold you set':all).replace(productReturn,'RMA').replace(outputVerb,'outputs').replace(storeVerb,'store');}
 export function qaPrompt(){return ' Voice QA, refused in code: never the words '+BANNED_WORDS.join(', ')+' (any form); an evidence ID (E1, E2 ...) only in Cost assumptions and Technology alternatives; for a one-person buyer never team or your team; never Approved as a stamp or status (APPROVED, Status: approved).'+' Deterministic QA: every operational field must contain a concrete instruction or condition (not a generic placeholder). Exactly one record per workflow in each workflow-linked section other than the 30/60/90 roadmap (three per workflow), quick wins and prompts. No financial projections, percentages, dollar amounts, quantified savings/returns or guarantees outside exact approved cost fields and verbatim intake evidence; financial inputs are modeled separately by the server. Money words (cost, price, cash, revenue, savings, returns, expenses) never sit next to a number or a spelled-out quantity in the same field, and these phrases are refused in every field even when neutral: '+REFUSED_MONEY_PHRASES.map(p=>'"'+p+'"').join(', ')+'; write trade-offs as recurring subscription cost or setup effort without amounts. No fabricated URLs, citation IDs, credentials, active markup, or instructions to bypass security. Vendor capabilities must be stated as candidates requiring verification, not certified facts. Do not repeat records. For each workflow keep the accountable owner and explicit workflow dependency IDs consistent: the owner field of that workflow in Prioritized opportunities, Build specifications and Acceptance and rollback must be the identical role name (one accountable role, such as Coordinator); say who approves in another field. Keep triggers, acceptance criteria, fallback, rollback and failure paths semantically consistent; do not repeat prose merely to satisfy string equality. Independent review evaluates that consistency. Cover every workflow in the prompt library and quick wins. Keep private or restricted data out of public destinations, preserve the same human approval boundary in architecture, automation and build steps, and never automate payments where the implementation scope excludes them. In Technology alternatives verification only, you may use an exact supplied E1: capability_lines fragment tied to a matching vendor, not an inferred capability.';}
 // Conservative permission consistency checks; natural-language policy remains
@@ -145,9 +157,12 @@ export function pageOneFindings(page,block,sections){
  return pageOneIssues(page,block,sections).map(issue=>({section:PAGE_ONE_SECTION.find(([re])=>re.test(issue))?.[1]??'Cost assumptions',issue:'Page 1 differs from Financial scenarios: '+issue}));
 }
 function crossSectionChecks(checked,answers,evidence,status,pageOne=pageOneFigures){
- const eligible=/^\d+(?:\.\d+)?$/.test(String(answers.finance_eligible_hours_week??'').trim())?Number(answers.finance_eligible_hours_week):NaN;
+ const numAns=k=>/^\d+(?:\.\d+)?$/.test(String(answers[k]??'').trim())?Number(answers[k]):NaN;
+ const family=buyerFamily(answers);
+ const finElig=numAns('finance_eligible_hours_week'),persElig=numAns('personal_eligible_hours_week');
+ const eligible=family==='personal'?persElig:family==='combined'?(Number.isFinite(finElig)||Number.isFinite(persElig)?(Number.isFinite(finElig)?finElig:0)+(Number.isFinite(persElig)?persElig:0):NaN):finElig;
  const block=renderFinancialModel(withPlanFromSections(answers,checked.sections));
- const issues=[...consistencyIssues(checked.sections,{...allowedFigures(answers,evidence,block),eligibleHours:eligible}),
+ const issues=[...consistencyIssues(checked.sections,{...allowedFigures(answers,evidence,block),eligibleHours:eligible,answers}),
   ...pageOneFindings(pageOne(answers,checked.sections),renderFinancialModel(withPlanFromReport(answers,renderStructure(checked))),checked.sections)];
  if(!issues.length)return;
  const sections=[...new Set(issues.map(x=>x.section))];
@@ -163,7 +178,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
  const facts=intakeFacts(answers);
  let checked;try{checked=parseStructure(JSON.stringify(doc),answers);validateResearchCosts(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment QA structure or evidence invalid.');}
  for(const s of schema.filter(s=>s.min)){
-  const rows=checked.sections[s.heading]||[];const ids=new Set();const signatures=new Set();const solo=soloBuyer(answers),thresholds=intakeThresholds(answers);
+  const rows=checked.sections[s.heading]||[];const ids=new Set();const signatures=new Set();const solo=soloBuyer(answers),personal=buyerFamily(answers)==='personal',thresholds=intakeThresholds(answers);
   for(const [i,row] of rows.entries()){
    const location=`${s.heading} / record ${i+1}`;
    if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
@@ -172,7 +187,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
     const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);
     if(hidden.test(raw)||markup.test(value)||injection.test(value))reject('UNSAFE_TEXT',where,status);
     if(guarantee.test(value)||unsafe.test(value))reject('UNSAFE_CLAIM_OR_ACTION',where,status);
-     const voice=checked.version>=4?voiceFinding(value,{heading:s.heading,key,solo}):null;if(voice)reject(voice,where,status);
+     const voice=checked.version>=4?voiceFinding(value,{heading:s.heading,key,solo,personal}):null;if(voice)reject(voice,where,status);
     if(['fact_key','fact_quote','workflow_id','window'].includes(key))continue;
     if(['setup_cost','recurring_cost'].includes(key))continue;
     if(validatedCapability(checked,s.heading,row,key,evidence))continue; // exact A3 evidence match, above
@@ -183,7 +198,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
     // A money word and a quantity count as a claim only inside ONE sentence or clause: a long field (a four-option tradeoff
     // always names cost) read whole failed "maintenance doubles across two systems" (WKYS round 4, 5 Dec 2026).
     const value_=value;// An ai_leader's worked cost per run shows its prices and arithmetic; blueprint-consistency.mjs checks each amount.
-     if(!(s.heading===SITUATION&&row.kind==='cost_per_run'&&key==='body')){const value=moneyText(value_,thresholds);if(money.test(value.replace(sheetRef,'A1'))||spelledAmount.test(value)||/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(value)||refusedMoneyPhrase.test(value)||value.split(/[.;:!?]\s+|\n/).some(clause=>financial.test(clause)&&(spelledProjection.test(clause)||quantified.test(clause)||/\b\d[\d,.]*\s+(?:in\s+)?(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*(?:revenue|profits?|savings?|cash|costs?|expenses?)\b/i.test(clause)||/\b\d[\d,.]*\s+(?:in\s+(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*|(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)+)returns?\b/i.test(clause)||/\b\d[\d,.]*\s*(?:[kmb]\b|per\s+(?:month|year|week|day)|fold\b)/i.test(clause))))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);}
+     if(!(s.heading===SITUATION&&row.kind==='cost_per_run'&&key==='body')){const value=moneyText(value_,thresholds);if(money.test(value.replace(sheetRef,'A1'))||spelledAmount.test(value)||hasUnsupportedPercent(value)||refusedMoneyPhrase.test(value)||value.split(/[.;:!?]\s+|\n/).some(clause=>financial.test(clause)&&(spelledProjection.test(clause)||quantified.test(clause)||/\b\d[\d,.]*\s+(?:in\s+)?(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*(?:revenue|profits?|savings?|cash|costs?|expenses?)\b/i.test(clause)||/\b\d[\d,.]*\s+(?:in\s+(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)*|(?:(?:annual|monthly|weekly|daily|yearly|net|gross|additional)\s+)+)returns?\b/i.test(clause)||/\b\d[\d,.]*\s*(?:[kmb]\b|per\s+(?:month|year|week|day)|fold\b)/i.test(clause))))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);}
    }
   }
  }

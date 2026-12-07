@@ -7,6 +7,7 @@ import {REPLY_TO} from './contact.mjs';
 import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
 import {soloBuyer,buyerSourceCitations,citeDeep,maskLicenseSkus} from './buyer-voice.mjs';
 import {HANDOFF_FILE} from './assessment-llm-handoff.mjs';
+import {buyerFamily} from './assessment-structure.mjs';
 import {pageOneFigures,pageOneBusiness} from './assessment-financial.mjs';
 export {soloBuyer,buyerSourceCitations};
 
@@ -279,7 +280,7 @@ function fieldTable(L,s,names,{lead='workflow id',labels={},skip=[]}={}){
  const recs=s.records,keys=[];for(const r of recs)for(const f of r.fields)if(f.key!==lead&&!skip.includes(f.key)&&!keys.includes(f.key))keys.push(f.key);
  const label=k=>labels[k]||fieldLabel(k);
  const same=recs.length>1?keys.filter(k=>{const v=recs.map(r=>norm(get(r,k)));return v[0]&&v.every(x=>x===v[0]);}):[];
- if(same.length){L.need(40);L.caps(M,L.y-8,lead==='workflow id'?'The same for every workflow':'The same for every row',{color:C.forest});L.y-=16;for(const k of same)row(L,label(k),get(recs[0],k),{compact:true});L.y-=8;}
+ if(same.length){L.need(110);L.caps(M,L.y-8,lead==='workflow id'?'The same for every workflow':'The same for every row',{color:C.forest});L.y-=16;for(const k of same)row(L,label(k),get(recs[0],k),{compact:true});L.y-=8;}
  const vary=keys.filter(k=>!same.includes(k)),leadW=lead==='workflow id'?104:112;
  for(let i=0;i<vary.length;i+=4){const part=vary.slice(i,i+4);
   const w=widths(CW-leadW,part.map(k=>recs.map(r=>get(r,k))));
@@ -405,6 +406,15 @@ function figures(L,model,solo=false){
 // Year-one cash: cost against avoidable spending in each scenario, with the staff hours freed beside it.
 function cashChart(L,model){
  const sc=model?.status==='ready'?model.scenarios:null;if(!sc?.length)return;
+ if(sc.every(s=>!s.year_one_total_cost_cents&&!s.annual_avoidable_cash_cents)){
+  L.need(64);
+  L.panel(pad=>{
+   L.text(M+pad,L.y-11,'Year one, in cash',{font:'F2',size:11,color:C.forest,actual:false});L.y-=20;
+   const hrs=sc.map(s=>`${s.name.charAt(0).toUpperCase()+s.name.slice(1)}: ${Math.round(s.annual_freed_hours_hundredths/100).toLocaleString('en-US')} hrs/yr`).join('  ·  ');
+   L.para(`$0 new software cost and $0 modeled cash savings in year one — all value in this plan comes from freed hours (${hrs}).`,{size:8.6,leading:12,color:C.ink,x:M+pad,w:CW-pad*2});
+  },{fill:C.oat,stroke:C.line});
+  L.y-=10;return;
+ }
  const rowsH=sc.length*44,h=70+rowsH+26;L.need(h);const top=L.y;
  L.panel(pad=>{
   L.text(M+pad,L.y-11,'Year one, in cash',{font:'F2',size:11,color:C.forest,actual:false});
@@ -476,7 +486,7 @@ function textFlow(L,text,{headings=new Set(),contents=null}={}){
 }
 
 // ---- Fixed pages ----
-function cover(L,{title,subtitle,preparedFor,date,sha,unsupported,corner='Private and confidential'}){
+function cover(L,{title,subtitle,preparedFor,date,sha,unsupported,corner='Private and confidential',isPersonal=false}){
  L.newPage('cover');L.rect(0,0,W,H,C.forest);
  L.text(M,H-74,'We Keep You Spry',{font:'F2',size:13,color:C.oat,actual:false});
  L.caps(R-L.width(corner.toUpperCase(),7.5,1.2),H-72,corner,{color:C.lime,spacing:1.2});
@@ -487,7 +497,8 @@ function cover(L,{title,subtitle,preparedFor,date,sha,unsupported,corner='Privat
  y-=18;L.caps(M,y,'Date',{color:C.onDark});y-=19;L.text(M,y,date,{size:16,color:C.oat});
  let b=128;
  if(unsupported){L.text(M,b+14,'PDF visual coverage is limited. Unsupported characters are marked by code point. For exact readable Unicode, use the JSON or Excel export.',{size:7.6,color:C.lime,actual:false});}
- for(const s of ['Financial figures are estimates based on your own inputs, not guaranteed savings.','Private customer deliverable. Please do not share it outside your organization without our permission.']){L.text(M,b,s,{size:7.6,color:C.onDark,actual:false});b-=12;}
+ const scopeNoun=isPersonal?'household':'organization';
+ for(const s of ['Financial figures are estimates based on your own inputs, not guaranteed savings.',`Private customer deliverable. Please do not share it outside your ${scopeNoun} without our permission.`]){L.text(M,b,s,{size:7.6,color:C.onDark,actual:false});b-=12;}
  b-=8;L.caps(M,b,'Integrity fingerprint (SHA-256)',{size:6.6,color:C.onDark,spacing:0.9});L.text(M,b-11,sha,{size:7.2,color:C.oat,actual:false});
 }
 function contentsPage(L,page,entries,more=false){
@@ -544,11 +555,23 @@ function copyPanel(L,label,value,{fill=C.oat}={}){
  L.panel(pad=>{for(const p of paragraphs(value)){const items=listItems(p);if(items)items.forEach((it,i)=>L.para((i+1)+'. '+it,{x:M+pad,width:CW-pad*2,size:9.6,leading:13.8}));else L.para(p,{x:M+pad,width:CW-pad*2,size:9.6,leading:13.8});L.y-=5;}},{fill,pad:12,bar:C.green});
 }
 // Page 1: the one-page answer, every figure from pageOneFigures (the base case Financial scenarios prints).
-function pageOne(L,{fig,answers,top,monday,title,contents,solo}){
- L.newPage();sectionOpen(L,title,{eyebrow:'Your answer on one page',dek:'Where to start, what it is worth to you, and what to do on Monday.',contents,entry:'Your answer on one page'});
+function pageOne(L,{fig,answers,top,monday,title,contents,solo,isPersonal=false}){
+ L.newPage();sectionOpen(L,title,{eyebrow:'Your answer on one page',dek:isPersonal?'Where to start, what personal time you get back, and what to do first.':'Where to start, what it is worth to you, and what to do on Monday.',contents,entry:'Your answer on one page'});
  if(top.length){L.caps(M,L.y-8,top.length===1?'Start with this workflow':'Start with these '+top.length+', in this order',{color:C.forest});L.y-=20;
   top.forEach((name,i)=>{L.need(28);const t=L.y;L.circle(M+10,t-10,10,C.forest);const k=String(i+1);L.text(M+10-L.width(k,10)/2,t-13.6,k,{font:'F2',size:10,color:C.oat,actual:false});L.para(name,{x:M+30,width:CW-30,size:12.5,leading:16.5,color:C.forest});L.y=Math.min(L.y,t-24)-6;});L.y-=8;}
- if(fig){
+ if(fig&&fig.personal){
+  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses personal tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits vendor quote; see Cost assumptions.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in personal subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
+  const tiles=[
+   {label:'Hours back each month',value:hoursText(fig.hours_month),unit:'hours',note:'Your own personal time back — never priced as a wage.'},
+   {label:'New cost each month',...cost},
+   {label:'Avoidable personal spending',value:usd(fig.avoidable_cash_month_usd||0),unit:'a month',note:'Actual recurring personal spending you could cut.'}
+  ];
+  const gap=10,w=(CW-gap*2)/3,h=92;
+  L.need(h+gap);const t=L.y;
+  tiles.forEach((f,i)=>{const x=M+i*(w+gap);let size=f.unit?22:15;if(!f.unit&&L.width(f.value,size)>w-20)size=Math.max(11,Math.floor(size*(w-20)/L.width(f.value,size)*10)/10);L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+10,t-19,f.label,{size:6.8,color:C.forest,spacing:0.7});
+   L.text(x+10,t-46,f.value,{size,color:C.forest});if(f.unit)L.text(x+13+L.width(f.value,size),t-46,f.unit,{font:'F3',size:10,color:C.muted});L.y=t-56;L.para(f.note,{x:x+10,width:w-20,size:8,leading:10.4,color:C.muted});});
+  L.y=t-h-gap;
+ }else if(fig){
   const rate=Number(answers?.finance_hourly_value_usd),covers=fig.payback_covers_usd,fee=1500,extra=Math.round(covers-fee);
   const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits vendor quote; see Cost assumptions.'}:fig.quote_needed&&fig.new_cost_month_usd>0?{value:usd(fig.new_cost_month_usd)+' a month + quote needed',unit:'',note:'Priced subscriptions plus items awaiting vendor quote; see Cost assumptions.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
   const cashNote=fig.avoidable_cash_month_usd>0?' and '+usd(fig.avoidable_cash_month_usd)+'/mo avoidable cash':'';
@@ -578,8 +601,8 @@ function finishedWork(L,s,names,eyebrow,contents,solo){
   fromIntake(L,r.evidence);L.y-=14;for(const t of nonEmpty(r.unknowns))notes.push({title:wfLabel(id,names)||null,text:t});});
  confirmNote(L,notes);void solo;
 }
-const SITUATION={tonight:'Tonight',portfolio:'Across your ventures',sequencing:'In what order, and why',monday_90_minutes:'Monday, the first 90 minutes',team_note:'A note to your team, ready to send',approval_request:'The approval request, ready to send',eval:'How to test it',cost_per_run:'Cost per run, worked out',flow:'How it flows',decision:'A decision only you can make',assumptions:'What we assumed'};
-const READY_TO_SEND=new Set(['team_note','approval_request']);
+const SITUATION={tonight:'Tonight',privacy_guard:'Personal & household privacy guard',firewall:'Personal vs. business firewall',portfolio:'Across your ventures',sequencing:'In what order, and why',monday_90_minutes:'Monday, the first 90 minutes',team_note:'A note to your team, ready to send',approval_request:'The approval request, ready to send',unit_sequencing:'Cross-unit lighthouse sequencing',exec_sponsor_memo:'Executive sponsor memo, ready to send',dept_head_brief:'Department head alignment brief, ready to send',eval:'How to test it',cost_per_run:'Cost per run, worked out',flow:'How it flows',security_arch_gate:'Security & architecture gate checklist',value_thesis:'Value-creation thesis & board summary',portco_100_day:'100-day portfolio company plan',repeatability:'Cross-portfolio repeatability playbook',sponsor_pitch:'Pitch to your sponsor, ready to send',zero_budget_pilot:'Two-week zero-budget proof pilot',it_precheck:'IT & security pre-check, ready to send',decision:'A decision only you can make',assumptions:'What we assumed'};
+const READY_TO_SEND=new Set(['team_note','approval_request','exec_sponsor_memo','dept_head_brief','sponsor_pitch','it_precheck']);
 function flowDiagram(L,body){
  const parts=body.split(/\s*(?:→|->)\s*/).map(t=>t.trim()).filter(Boolean);if(parts.length<3||parts.length>6||parts.some(p=>p.length>220))return false;
  const compact=parts.length>=5||parts.some(p=>p.length>90),size=compact?8.2:8.8,lead=compact?11:12;
@@ -725,7 +748,7 @@ function workflowsBlock(L,sections,names,eyebrow,contents){
 // ---- The document ----
 const DEFAULT_TITLE='SPRY AI Blueprint';
 export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new Set(),preparedFor='',sampleLabel='',answers=null}={}){
- const L=new Layout(),sha=data.report_sha256,contents=[],solo=soloBuyer(answers);L.solo=solo;
+ const L=new Layout(),sha=data.report_sha256,contents=[],solo=soloBuyer(answers),isPersonal=buyerFamily(answers||{})==='personal';L.solo=solo;
  const customerText=data.report+'\n'+(data.proposal||'')+'\n'+(data.owner_notes||'');
  // A company name the standard PDF fonts cannot draw (CJK, emoji) would print as [U+...] codes on the cover, so the
  // cover says "Your organization" instead. The internal scope label ("Department transformation") is never printed: it
@@ -743,7 +766,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
   cleanBuyerSections(blueprint.sections);
   enrichAppendixUsedFor(blueprint.sections,rawTexts,data.report);
  }
- cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||'Your organization',date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,...(sampleLabel?{corner:sampleLabel}:{})});
+ cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||(isPersonal?'Personal Blueprint':'Your organization'),date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,isPersonal,...(sampleLabel?{corner:sampleLabel}:{})});
  if(blueprint){
   const {sections,workflowNames}=blueprint,at=h=>sections.find(s=>s.heading===h);let appendixSection=null;
   const summary=at('Executive summary'),wins=at('Three quick wins'),roadmap=at('30/60/90 roadmap'),ranked=at('Prioritized opportunities');
@@ -753,7 +776,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
   if(page1){
    const top=fig?.top?.length?fig.top.map((t,i)=>t.name||workflowNames[t.id]||'Workflow '+(i+1)):ranked.records.slice(0,3).map((r,i)=>workflowNames[get(r,'workflow id')]||'Workflow '+(i+1));
    const monday=fig?.first_monday||get(summary?.records[0]||{fields:[]},'first monday')||(wins?.records[0]?get(wins.records[0],'action'):'');
-   pageOne(L,{fig,answers,top,monday,title:fig?.business||(typeof answers.business_name==='string'&&answers.business_name.trim())||company||'Your answer on one page',contents,solo});
+   pageOne(L,{fig,answers,top,monday,title:fig?.business||(typeof answers.business_name==='string'&&answers.business_name.trim())||company||'Your answer on one page',contents,solo,isPersonal});
    L.y=BOTTOM; // page 1 stands alone
   }
   // Reading order: finished work first, then their situation, the summary, the skip list and the five weeks, then the
@@ -804,7 +827,8 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
   if(data.llm_handoff)handoffPage(L,contents,solo);
   if(data.owner_notes)ownerNote(L,data,contents);
   if(appendixSection)appendix(L,appendixSection,contents);
-  closing(L,contents,{proposal:!!data.proposal});
+  const selfPaced=isPersonal||(solo&&!(data.financial_model?.scenarios?.[1]?.year_one_total_cost_cents>0));
+  closing(L,contents,{proposal:!!data.proposal,isPersonal,selfPaced});
   // The optional proposal is last, after every page of value (buyer bar, 6 Dec 2026: no upsell before value is shown).
   if(data.proposal){L.newPage();proposalPages(L,data,contents,{refs:true});}
  }else{
@@ -872,13 +896,15 @@ function handoffPage(L,contents,solo=false){
  ])row(L,label,text,{compact:true});
  L.y-=4;L.para('Before you add the file, check your AI provider’s data settings: the file quotes your own intake answers.',{size:9,leading:12.8,color:C.muted});L.y-=8;
 }
-function closing(L,contents,{proposal=false}={}){
+function closing(L,contents,{proposal=false,isPersonal=false,selfPaced=false}={}){
  // The closing page stands alone unless the page before holds under about six lines.
- partBreak(L,110);L.need(340);sectionOpen(L,'What happens next',{eyebrow:'Next',dek:'Where to start, who to ask, and how our team can help you put it in place.',contents});
+ partBreak(L,110);L.need(340);sectionOpen(L,'What happens next',{eyebrow:'Next',dek:selfPaced?'Where to start, who to ask, and how to put this Blueprint to work at your own pace.':'Where to start, who to ask, and how our team can help you put it in place.',contents});
  const steps=[
   ['Start with your first step','The first of your three quick wins is set out step by step near the front of this Blueprint, with how you will know it worked.'],
   ['Ask us anything in this Blueprint','Email '+CONTACT+'. Our team will answer your questions about any section, figure or source.'],
-  ['Have our team install it','If you want us to build it with you, the $1,500 you paid for this Blueprint can count toward the $10,000 30-day installation for eligible customers, under the installation agreement. Write to '+CONTACT+' to start.'],
+  selfPaced
+   ?['Use your AI handoff file at your own pace','Download '+HANDOFF_FILE+' from your workspace and add it to your '+(isPersonal?'personal ':'')+'AI chat (ChatGPT, Claude, or Gemini). Follow the opening interview and put one workflow in place at a time, at your own pace, with no coding required.']
+   :['Have our team install it','If you want us to build it with you, the $1,500 you paid for this Blueprint can count toward the $10,000 30-day installation for eligible customers, under the installation agreement. Write to '+CONTACT+' to start.'],
  ];
  let ref=null,credit=null;
  steps.forEach(([title,text],i)=>{L.need(60);const top=L.y;L.circle(M+11,top-11,11,C.forest);const k=String(i+1);L.text(M+11-L.width(k,10)/2,top-14.6,k,{font:'F2',size:10,color:C.oat,actual:false});

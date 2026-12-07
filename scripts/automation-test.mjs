@@ -1,6 +1,7 @@
 import {structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import assert from 'node:assert/strict';
 import {sections,validateReport,tick,advancedDraft} from '../server/automation.mjs';
+import {AssessmentJobError} from '../server/assessment-jobs.mjs';
 import {onRequest} from '../functions/api/funnel/[[path]].js';
 import {FINANCIAL_PLACEHOLDER} from '../server/assessment-financial.mjs';
 const report=sections.map(s=>s+'\n'+(s==='Financial scenarios'?FINANCIAL_PLACEHOLDER:'Example documented recommendation with assumptions.')).join('\n');assert(!validateReport(report));assert(!validateReport('short'));assert(!validateReport(report.replace('Architecture','Other')));
@@ -11,6 +12,9 @@ let finished,generated=0;
 const job={id:'j',lease_id:'l',contact_id:'c',kind:'assessment_draft',dedupe_key:'draft-v2:w'};
 const call=async(path,method,body)=>{if(path.endsWith('spry_scan_jobs'))return null;if(path.endsWith('spry_claim_job'))return [job];if(path.endsWith('spry_begin_assessment_job'))return {status:'submitted',ai_consent_at:'yes'};if(path.endsWith('spry_finish_and_publish_assessment')){assert.equal(body.p_lease,'l');finished={...body,p_outcome:'done'};return 'done';}if(path.endsWith('spry_finish_assessment_job')){assert.equal(body.p_lease,'l');finished=body;return body.p_outcome;}throw Error(path);};
 assert.equal((await tick(env,call,async()=>{generated++;return {report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}};})).state,'done');assert.equal(generated,1);assert.equal(finished.p_outcome,'done');assert.equal((await tick(env,call,async()=>{throw Error('provider failed')})).state,'failed');
+const flaggedText='Executive summary\n'+'Synthetic flagged Blueprint draft content for founder review. '.repeat(4),flaggedReview='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"Unresolved"}]}';
+assert.equal((await tick(env,call,async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','Founder review required.',{findings:[{section:'Executive summary',issue:'Unresolved'}],report:flaggedText,review:flaggedReview});})).state,'failed');
+assert.equal(finished.p_outcome,'failed');assert.equal(finished.p_code,'REVIEW_UNRESOLVED');assert.equal(finished.p_report,flaggedText);assert.equal(finished.p_review,flaggedReview);
 let requests=0;const exampleAnswers={goals:'Example',workflows:'Example weekly invoice workflow from rows',friction:'Example friction in approvals'},exampleDoc=structureFixtureV3(exampleAnswers);globalThis.fetch=async(url,o)=>{++requests;return Response.json({choices:[{message:{content:writerReply(exampleDoc,JSON.parse(o.body).messages)??'{"version":1,"verdict":"pass","findings":[]}'}}]});};const result=await advancedDraft({...env,SPRY_AI_KEY:'fake',SPRY_AI_MODEL:'fake'},{answers:exampleAnswers});assert(validateReport(result.report,exampleAnswers));assert.match(result.report,/quantitative financial scenarios unavailable/);assert(!result.report.includes(FINANCIAL_PLACEHOLDER));assert.equal(JSON.parse(result.review).verdict,'pass');assert.equal(requests,4);
 console.log('Automation mock tests passed: authorization, report completeness, two-pass review, leased job completion/failure. Live SQL/provider behavior unproven.');
 // Signed payment exceptions are recorded; unknown or unauthenticated callers cannot mutate them.

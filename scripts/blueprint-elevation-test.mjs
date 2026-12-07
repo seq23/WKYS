@@ -20,9 +20,11 @@ const family=f=>({...multiAnswersFixture,buyer_family:f});
 
 // E1 each buyer family: the fixture's own records admit, and the family decides the kinds (solo by role or by a team
 // answer that says they work alone; unknown roles get the owner's).
-assert.equal(buyerFamily({buyer_family:'combined'}),'multi_venture');assert.equal(buyerFamily({buyer_family:'technology'}),'ai_leader');
-assert.equal(buyerFamily({buyer_family:'division'}),'functional');assert.equal(buyerFamily({buyer_family:'nonsense'}),'owner');
-assert.equal(buyerFamily({team:'Just me, I work alone'}),'solo');
+assert.equal(buyerFamily({buyer_family:'combined'}),'combined');assert.equal(buyerFamily({buyer_family:'technology'}),'technology');
+assert.equal(buyerFamily({buyer_family:'division'}),'division');assert.equal(buyerFamily({automation_scope:'division'}),'division');
+assert.equal(buyerFamily({buyer_family:'pe'}),'pe');assert.equal(buyerFamily({buyer_family:'champion'}),'champion');
+assert.equal(buyerFamily({buyer_family:'individual'}),'personal');assert.equal(buyerFamily({automation_scope:'personal'}),'personal');
+assert.equal(buyerFamily({buyer_family:'nonsense'}),'owner');assert.equal(buyerFamily({team:'Just me, I work alone'}),'solo');
 for(const f of Object.keys(SITUATION_KINDS)){
  const answers=family(f),doc=structureFixtureV3(answers,{n:4});admit(doc,answers);
  const kinds=new Set(doc.sections[SITUATION].map(r=>r.kind));assert.deepEqual([...kinds].sort(),Object.keys(SITUATION_KINDS[f]).sort(),f);
@@ -31,7 +33,8 @@ for(const f of Object.keys(SITUATION_KINDS)){
   if(!d.sections[SITUATION].length)d.sections[SITUATION]=[{...structureFixtureV3(family('owner'),{n:4}).sections[SITUATION][0]}]; // keep the section non-empty
   refused(d,answers,new RegExp(SITUATION+'.*'+kind),f+' without '+kind);}
  // Another family's kind is refused for this buyer.
- const other=Object.keys(SITUATION_KINDS).find(g=>g!==f),d=structureFixtureV3(answers,{n:4});d.sections[SITUATION].push({...structureFixtureV3(family(other),{n:4}).sections[SITUATION].at(-1)});
+ const other=Object.keys(SITUATION_KINDS).find(g=>g!==f&&Object.keys(SITUATION_KINDS[g]).some(k=>!Object.hasOwn(SITUATION_KINDS[f],k))),d=structureFixtureV3(answers,{n:4});
+ d.sections[SITUATION].push({...structureFixtureV3(family(other),{n:4}).sections[SITUATION].find(r=>!Object.hasOwn(SITUATION_KINDS[f],r.kind))});
  refused(d,answers,/is not one for this buyer/,f+' given a '+other+' record');
 }
 // E2 the shape each kind's body must carry (code reads structure; the review judges quality).

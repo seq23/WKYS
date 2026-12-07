@@ -5,7 +5,7 @@
 // Code reads only structure the writer was told to keep exact: role names from Executive summary team_roles, the
 // numbers in "day N", "N seats" and "N hours a week". Dollar figures outside the cost fields are already refused by
 // the QA money check (assessment-qa.mjs), so none is checked again here. Whether a plan is good is still the model review's call.
-import {ROADMAP,FIRST_WEEKS,SITUATION,FINISHED,teamRoles,planHours} from './assessment-structure.mjs';
+import {ROADMAP,FIRST_WEEKS,SITUATION,FINISHED,teamRoles,planHours,buyerFamily} from './assessment-structure.mjs';
 import {need} from './funnel.mjs';
 
 const OWNER_FIELDS=Object.freeze([['Prioritized opportunities','owner'],[FIRST_WEEKS,'owner'],[ROADMAP,'owner'],['Build specifications','owner'],['Learning curriculum','owner'],['Ownership transfer','owner'],['Acceptance and rollback','owner'],['AI workforce blueprint','supervisor']]);
@@ -27,8 +27,9 @@ const weeklyHours=t=>[...t.matchAll(/\b(\d{1,3}(?:\.\d+)?)\s*(?:hours?|hrs?)\s+(
 // sections: a parsed version 3 document's sections. allowed.dollars: whole cents the text may name (intake answers,
 // cited price lines, the Financial scenarios block); allowed.hours: hours-a-week figures from the intake answers.
 // eligibleHours: the eligible hours a week entered in the intake (NaN when none). Returns [{section, issue}].
-export function consistencyIssues(sections,{dollars=new Set(),hours=new Set(),eligibleHours=NaN}={}){
+export function consistencyIssues(sections,{dollars=new Set(),hours=new Set(),eligibleHours=NaN,answers={}}={}){
  const issues=[],add=(section,issue)=>{if(!issues.some(x=>x.section===section&&x.issue===issue))issues.push({section,issue});};
+ const isPe=buyerFamily(answers)==='pe';
  const roles=new Set(teamRoles(sections['Executive summary']?.[0]?.team_roles).map(key));
  for(const [heading,field] of OWNER_FIELDS)for(const r of sections[heading]||[])if(!roles.has(key(String(r[field]??''))))add(heading,`${r.workflow_id?r.workflow_id+' ':''}${field} must be exactly one name from Executive summary team_roles`);
  // A workflow's Build and Acceptance owners must be its Prioritized owner: refused earlier by validateAssessmentQuality.
@@ -43,7 +44,8 @@ export function consistencyIssues(sections,{dollars=new Set(),hours=new Set(),el
  const EXAMPLE_FIELDS=new Set(['deliverable','example_input','expected_output']);
  const seatsBy={};
  for(const [heading,rows] of Object.entries(sections)){if(!Array.isArray(rows))continue;for(const r of rows){for(const [field,t] of textOf(r)){
-  for(const d of days(t)){if(d<1||d>90)add(heading,`day ${d} is outside the 90-day plan (${field})`);else if(heading===ROADMAP&&Number(r.window)&&d>Number(r.window))add(heading,`${r.workflow_id||''} window ${r.window} names day ${d}`.trim());}
+  const maxDay=isPe||(heading===SITUATION&&r.kind==='portco_100_day')?100:90;
+  for(const d of days(t)){if(d<1||d>maxDay)add(heading,`day ${d} is outside the ${maxDay}-day plan (${field})`);else if(heading===ROADMAP&&Number(r.window)&&d>Number(r.window))add(heading,`${r.workflow_id||''} window ${r.window} names day ${d}`.trim());}
   if(r.workflow_id&&!(heading===FINISHED&&EXAMPLE_FIELDS.has(field))){for(const s of seats(t))(seatsBy[r.workflow_id]??=new Map()).set(s,heading);
    for(const h of weeklyHours(t))if(h!==planned[r.workflow_id]&&!hours.has(h))add(heading,`${r.workflow_id} ${field} says ${h} hours a week, not its hours_week of ${planned[r.workflow_id]}`);}
  }}}
@@ -68,6 +70,16 @@ const parseMoney=t=>Number(String(t).replace(/[$,]/g,''));
 const parseHours=t=>Number(String(t).replace(/,/g,''));
 export function pageOneIssues(page,block,sections={}){
  const issues=[];if(!page||typeof page!=='object')return ['page 1 figures missing'];
+ if(page.personal){
+  const pBase=/\nbase: ([\d,.]+) hours?\/year at \d+% assumed realization\./.exec(String(block));
+  if(!pBase)return ['Financial scenarios has no personal base case to match page 1 against'];
+  const hoursYear=parseHours(pBase[1]);
+  if(Math.abs(page.hours_month-hoursYear/12)>0.006)issues.push(`hours_month ${page.hours_month} is not ${hoursYear} hours a year / 12`);
+  const top=(sections['Prioritized opportunities']||[]).slice(0,3).map(r=>r.workflow_id);
+  if(JSON.stringify((page.top||[]).map(t=>t.id))!==JSON.stringify(top))issues.push(`top workflows ${(page.top||[]).map(t=>t.id).join(',')} are not ${top.join(',')}`);
+  const first=sections['Executive summary']?.[0]?.first_monday;if(typeof first==='string'&&page.first_monday!==first.trim())issues.push('first_monday is not the Executive summary first_monday');
+  return issues;
+ }
  const base=/\nBASE \(\d+% assumed realization\)\nAnnual freed capacity: ([\d,.]+) hours?; gross annual capacity value: (\$[\d,.]+) \(not cash\)\.\nMonthly avoidable cash: (\$[\d,.]+); incremental recurring cost: (\$[\d,.]+);[^\n]*\nAnnual avoidable cash: (\$[\d,.]+); year-one total investment including recurring costs: (\$[\d,.]+);/.exec(String(block));
  if(!base)return ['Financial scenarios has no base case to match page 1 against'];
  const [hoursYear,valueYear,,monthly,cashYear,yearOne]=[parseHours(base[1]),...base.slice(2).map(parseMoney)];

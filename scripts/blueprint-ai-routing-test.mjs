@@ -109,9 +109,17 @@ try{
   const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review','anthropic:repair','gemini:repair_review']);
   assert.equal(JSON.parse(r.review).repairs,1);assert.ok(JSON.stringify(h.sent[4].body).includes('monthly invoice volume'),'revision is told what the checker found');}
 
- // R3 flagged twice: still exactly one revision, then it stops for the founder (never published as passed).
+ // R3 flagged twice: still exactly one revision, then it stops for the founder (never published as passed),
+ // preserving the completed draft, review JSON, findings, structured export, publication snapshot and receipt.
  {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)]]);
-  await assert.rejects(h.run(),e=>e.code==='REVIEW_UNRESOLVED');assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,1);}
+  let caught=null;
+  await assert.rejects(h.run(),e=>{caught=e;return e.code==='REVIEW_UNRESOLVED';});
+  assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,1);
+  assert.equal(typeof caught.report,'string');assert.ok(caught.report.length>=100,'flagged report is preserved, not discarded');
+  const parsedReview=JSON.parse(caught.review);
+  assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repairs,1);assert.equal(parsedReview.writer_calls,3);
+  assert.deepEqual(parsedReview.findings,caught.findings);assert.equal(caught.findings.length,1);
+  assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
 
  // R4 the checker cannot silently pass: invalid JSON, a truncated reply, or an outage all fail closed.
  for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with findings',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here"}]}')]]]){

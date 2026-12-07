@@ -2,7 +2,7 @@
 // reservations are made by service-only database RPCs, never browser input.
 import {HttpError,need,rpc} from './funnel.mjs';
 export class AssessmentJobError extends HttpError {
- constructor(code,message,{retryable=false,findings=[]}={}){super(502,message);this.code=code;this.retryable=retryable;this.findings=findings;}
+ constructor(code,message,{retryable=false,findings=[],report='',review='',structured=null,publication=null,receipt=null}={}){super(502,message);this.code=code;this.retryable=retryable;this.findings=findings;this.report=report;this.review=review;this.structured=structured;this.publication=publication;this.receipt=receipt;}
 }
 // Which of our own admission rules refused the draft, as a fixed code (no model text, no field values), so the
 // founder and the run receipt see why instead of one catch-all. Anything else stays QUALITY_OR_PROCESSING_FAILURE.
@@ -49,7 +49,7 @@ export async function executeAssessmentJob(env,call,job,generate){
  if(!a)return finish('skipped','INTAKE_OR_ELIGIBILITY_CHANGED');
  let result;
  try{result=await generate(env,call,a,job);}
- catch(e){const known=e instanceof AssessmentJobError;return finish(known&&e.retryable?'retry':'failed',known?e.code:admissionCode(e),'','',known?e.findings:[]);}
+ catch(e){const known=e instanceof AssessmentJobError,saved=known&&e.code==='REVIEW_UNRESOLVED'&&typeof e.report==='string'&&e.report.length>=100&&typeof e.review==='string'&&e.review.length>0;return finish(known&&e.retryable?'retry':'failed',known?e.code:admissionCode(e),saved?e.report:'',saved?e.review:'',known?e.findings:[]);}
  // Keep completion outside the generation catch. If its response is lost,
  // do not overwrite an already committed result or replay a provider call.
  if(!result.publication||!result.receipt)return finish('failed','PUBLICATION_BINDING_MISSING');
