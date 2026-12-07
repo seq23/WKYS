@@ -74,19 +74,19 @@ if(args.includes('--publish-agreements'))await step('Publish client agreements v
  await sql('update public.spry_commercial_settings set checkout_terms_required=true where id');
  const r=(await sql("select checkout_terms_required,(select count(*) from public.spry_agreement_templates where kind in ('assessment','implementation') and version=1 and length(btrim(counsel_reference)) between 8 and 200 and body_hash=encode(sha256(convert_to(body,'UTF8')),'hex')) as agreements from public.spry_commercial_settings where id"))?.[0];if(r?.checkout_terms_required!==true||Number(r.agreements)!==2)throw Error('AGREEMENT_READBACK_FAILED');changes++;return 'PUBLISHED_V1_TERMS_REQUIRED_AT_CHECKOUT';});
 // Her ruling 5 Dec 2026 ("ok free revision in up to one week"): the $1,500 SPRY AI Blueprint Agreement gains the free
-// revision and 24-hour pre-delivery refund (POLICY 2026-12-06-v4). Published versions are never edited: this adds version 2 of the Blueprint agreement
+// revision and 24-hour pre-delivery cancellation refund (POLICY 2026-12-07-v5). Published versions are never edited: this adds version 2 of the Blueprint agreement
 // only, beside version 1, and only when version 1 is the latest and differs from the library text. Counsel review of
 // both versions stays due 2027-01-04. The implementation agreement is unchanged and stays at version 1.
 const AGREEMENT_V2_APPROVAL='Owner approval recorded 2026-12-05, owner\'s words: "ok free revision in up to one week". Counsel review pending, due 2027-01-04.';
 if(args.includes('--publish-blueprint-agreement-v2'))await step('Publish Blueprint agreement v2 (free revision)',async()=>{dep('WKYS Supabase identity');const p=(await schemaProbe())?.[0];if(!p?.lean_contract_library||!p?.commercial)throw Error('MIGRATIONS_REQUIRED');
  const d=agreementsV1()[0],hash=createHash('sha256').update(d.body,'utf8').digest('hex');
- if(d.kind!=='assessment'||d.title!=='SPRY AI Blueprint Agreement'||!d.body.includes('FREE REVISION.')||!d.body.includes('POLICY 2026-12-06-v4')||/assessment/i.test(d.body)||d.body.length>30000||/\{\{|\}\}/.test(d.body))throw Error('AGREEMENT_TEXT_REVIEW_REQUIRED');
+ if(d.kind!=='assessment'||d.title!=='SPRY AI Blueprint Agreement'||!d.body.includes('FREE REVISION.')||!d.body.includes('POLICY 2026-12-07-v5')||/assessment/i.test(d.body)||d.body.length>30000||/\{\{|\}\}/.test(d.body))throw Error('AGREEMENT_TEXT_REVIEW_REQUIRED');
  const latest=(await sql("select version,body_hash as latest_hash from public.spry_agreement_templates where kind='assessment' order by version desc limit 1"))?.[0];
  if(!latest)throw Error('AGREEMENT_V1_MISSING');
  if(latest.latest_hash===hash)return 'ALREADY_PUBLISHED_V'+latest.version;
  if(Number(latest.version)!==1)throw Error('AGREEMENT_VERSION_CHANGED_REVIEW_REQUIRED');
  const founders=await sql('select user_id from public.spry_founders');if(founders?.length!==1||!/^[0-9a-f-]{36}$/.test(founders[0].user_id||''))throw Error('FOUNDER_IDENTITY_AMBIGUOUS');
- if(!apply)return 'WOULD_PUBLISH_V2 SPRY AI Blueprint Agreement (free revision, POLICY 2026-12-06-v4; owner approval 2026-12-05, counsel review due 2027-01-04)';
+ if(!apply)return 'WOULD_PUBLISH_V2 SPRY AI Blueprint Agreement (free revision, POLICY 2026-12-07-v5; owner approval 2026-12-05, counsel review due 2027-01-04)';
  const q=v=>{const tag='$wkys'+randomBytes(6).toString('hex')+'$';if(v.includes(tag))throw Error('QUOTE_COLLISION');return tag+v+tag;};
  await sql(`insert into public.spry_agreement_templates(kind,version,body,body_hash,published_by,counsel_reference) values ('assessment',2,${q(d.body)},encode(sha256(convert_to(${q(d.body)},'UTF8')),'hex'),'${founders[0].user_id}',${q(AGREEMENT_V2_APPROVAL)})`);
  const r=(await sql("select version,body_hash as readback_hash,body_hash=encode(sha256(convert_to(body,'UTF8')),'hex') and length(btrim(counsel_reference)) between 8 and 200 as readback_ok from public.spry_agreement_templates where kind='assessment' order by version desc limit 1"))?.[0];

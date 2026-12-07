@@ -181,7 +181,7 @@ export const SCENARIOS = [
     cta: {
       eyebrow: 'BUILT FOR SOLO OPERATORS',
       heading: 'Get a Blueprint that respects your solo bandwidth and your budget.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with a full refund within 24 hours before delivery and a one-week free revision. We start with what you already pay for and tell you plainly what to skip.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. We start with what you already pay for and tell you plainly what to skip.',
     },
   },
   {
@@ -346,7 +346,7 @@ export const SCENARIOS = [
     cta: {
       eyebrow: 'BUILT FOR OWNERS & CEOS',
       heading: 'Recover office capacity without risking your live operations.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with a full refund within 24 hours before delivery and a one-week free revision. Or inquire directly if you already know you want a separately scoped $10,000 Transformation.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Or inquire directly if you already know you want a separately scoped $10,000 Transformation.',
     },
   },
   {
@@ -511,7 +511,7 @@ export const SCENARIOS = [
     cta: {
       eyebrow: 'BUILT FOR MULTI-VENTURE FOUNDERS',
       heading: 'Standardize your operating rhythm without commingling your companies.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with a full refund within 24 hours before delivery and a one-week free revision. Clean entity boundaries come built in.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Clean entity boundaries come built in.',
     },
   },
   {
@@ -676,7 +676,7 @@ export const SCENARIOS = [
     cta: {
       eyebrow: 'BUILT FOR DEPARTMENT LEADS',
       heading: 'Walk into Monday with an IT-ready plan and a realistic team rollout.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with a full refund within 24 hours before delivery and a one-week free revision. Designed to win leadership sign-off without hype.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Designed to win leadership sign-off without hype.',
     },
   },
   {
@@ -841,7 +841,7 @@ export const SCENARIOS = [
     cta: {
       eyebrow: 'BUILT FOR REGULATED & ENTERPRISE LEADERS',
       heading: 'Bring your Privacy Officer and CISO a plan built for audit scrutiny.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with a full refund within 24 hours before delivery and a one-week free revision. Or inquire directly about a custom-scoped Partnership starting at $25,000.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Or inquire directly about a custom-scoped Partnership starting at $25,000.',
     },
   },
   {
@@ -1006,7 +1006,7 @@ export const SCENARIOS = [
     cta: {
       eyebrow: 'BUILT FOR REAL LIFE',
       heading: 'Get a plain-English Blueprint tailored to your real week.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with a full refund within 24 hours before delivery and a one-week free revision. Zero jargon, zero coding, clear privacy guardrails.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Zero jargon, zero coding, clear privacy guardrails.',
     },
   },
 ];

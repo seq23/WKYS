@@ -382,7 +382,7 @@ export default [
       },
       {
         "q": "Do I need a custom AI system to start?",
-        "a": "Not necessarily. Evaluate existing tools and configurations before a build; a $1,500 SPRY AI Blueprint covers one agreed function at one company (delivered within 72 hours of intake answers, full refund within 24 hours before delivery, plus a one-week free revision). Multi-company assessments require separate scoping."
+        "a": "Not necessarily. Evaluate existing tools and configurations before a build; a $1,500 SPRY AI Blueprint covers one agreed function at one company (delivered within 72 hours of intake answers, 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee), plus a one-week free revision). Multi-company assessments require separate scoping."
       },
       {
         "q": "Can WKYS build it and hand over the keys?",
