@@ -345,6 +345,22 @@
     {
       "path": "/assets/blueprint-founder.js",
       "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026)."
+    },
+    {
+      "path": "/fulfillment",
+      "why": "Fulfillment portal P0/P1 polish (7 Dec 2026): hide password field until codeMode===false to prevent layout flash, add favicon, aria-live status, and footer with hello@wekeepyouspry.com."
+    },
+    {
+      "path": "/assets/fulfillment-relay.js",
+      "why": "Fulfillment portal P0/P1 polish (7 Dec 2026): clear idempotency pending state on 4xx validation errors so partners can edit and resubmit without reloading; preserve pending only on ambiguous network/5xx/timeout errors."
+    },
+    {
+      "path": "/assets/fulfillment-login.js",
+      "why": "Fulfillment portal P0/P1 polish (7 Dec 2026): report 'Signed out.' when server logout succeeds instead of always reporting 'Signed out locally.'."
+    },
+    {
+      "path": "/assets/private-code-login.js",
+      "why": "Fulfillment portal P0/P1 polish (7 Dec 2026): hide password field until codeMode===false, trim whitespace on pasted 6-digit codes, add spam/expiry guidance, and make 'Request a new code' actually resend with feedback."
     }
   ],
   "allowNew": [
