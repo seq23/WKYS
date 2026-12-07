@@ -3,6 +3,8 @@ import {readFileSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 
+import {buyerFamily} from '../server/assessment-structure.mjs';
+
 function pdfText(pdfPath){
  try{return execFileSync('pdftotext',[pdfPath,'-'],{encoding:'utf8',maxBuffer:20*1024*1024});}
  catch{
@@ -12,13 +14,14 @@ function pdfText(pdfPath){
  }
 }
 
-export function lintBlueprintDir(dir,{expectNamedCover=true}={}){
+export function lintBlueprintDir(dir,{expectNamedCover=true,family=null,answers=null}={}){
  const pdfPath=join(dir,'blueprint.pdf'),handoffPath=join(dir,'handoff.txt');
  const errs=[];
  if(!existsSync(pdfPath))return ['MISSING blueprint.pdf'];
  if(!existsSync(handoffPath))return ['MISSING handoff.txt'];
  const pdf=pdfText(pdfPath);
  const handoff=readFileSync(handoffPath,'utf8');
+ const resolvedFamily=family||(answers?buyerFamily(answers):null);
 
  // 1. Zero pilcrows in PDF or handoff
  if(/¶|\xb6/.test(pdf))errs.push('PDF contains literal pilcrow (¶)');
@@ -49,6 +52,51 @@ export function lintBlueprintDir(dir,{expectNamedCover=true}={}){
   errs.push('Handoff missing READY-MADE SETUP FILES blocks');
  }
  if(/0{64}/.test(handoff)||/0{64}/.test(pdf))errs.push('All-zero SHA-256 fingerprint');
+
+ // 6. Family-specific P2 checks
+ if(resolvedFamily==='personal'){
+  if(/\$10,000|30-day installation/i.test(pdf))errs.push('Personal PDF pitches $10,000 / 30-day installation');
+  if(/\b(?:KPIs?|SLAs?|stakeholders?|vendor management|EBITDA|headcount|staff time|hourly wage)\b/i.test(pdf))errs.push('Personal PDF contains corporate jargon');
+  if(/What those hours are worth|At your hourly value|To cover the \$1,500 Blueprint fee/i.test(pdf)||/\bPAYBACK\b/.test(pdf))errs.push('Personal PDF monetizes personal hours or shows Payback');
+  if(/outside your organization/i.test(pdf))errs.push('Personal PDF cover says "outside your organization" instead of "outside your household"');
+  if(/YOUR SETUP\s*[—–-]\s*BUSINESS FACTS/i.test(handoff))errs.push('Personal handoff says "YOUR SETUP — BUSINESS FACTS"');
+  if(!/YOUR SETUP\s*[—–-]\s*PERSONAL FACTS/i.test(handoff))errs.push('Personal handoff missing "YOUR SETUP — PERSONAL FACTS"');
+ }
+ if(resolvedFamily==='combined'){
+  if(!/PERSONAL VS\.?\s*BUSINESS FIREWALL/i.test(pdf))errs.push('Combined PDF missing "PERSONAL VS. BUSINESS FIREWALL"');
+ }
+ if(resolvedFamily==='pe'){
+  if(/\b(?:limited partners?|carried interest|fund IRR|capital calls?|vintage year)\b/i.test(pdf+'\n'+handoff))errs.push('PE deliverable leaks LP/fund terms');
+  if(!/100-DAY PORTFOLIO COMPANY PLAN/i.test(pdf))errs.push('PE PDF missing "100-DAY PORTFOLIO COMPANY PLAN"');
+ }
+ if(resolvedFamily==='champion'){
+  for(const [rx,label] of [[/PITCH TO YOUR SPONSOR/i,'PITCH TO YOUR SPONSOR'],[/TWO-WEEK ZERO-BUDGET PROOF PILOT/i,'TWO-WEEK ZERO-BUDGET PROOF PILOT'],[/IT\s*&\s*SECURITY PRE-CHECK/i,'IT & SECURITY PRE-CHECK']]){
+   if(!rx.test(pdf))errs.push(`Champion PDF missing "${label}"`);
+  }
+ }
+ if(resolvedFamily==='division'){
+  for(const [rx,label] of [[/CROSS-UNIT LIGHTHOUSE SEQUENCING/i,'CROSS-UNIT LIGHTHOUSE SEQUENCING'],[/EXECUTIVE SPONSOR MEMO/i,'EXECUTIVE SPONSOR MEMO'],[/DEPARTMENT HEAD ALIGNMENT BRIEF/i,'DEPARTMENT HEAD ALIGNMENT BRIEF']]){
+   if(!rx.test(pdf))errs.push(`Division PDF missing "${label}"`);
+  }
+ }
+ if(resolvedFamily==='technology'){
+  for(const [rx,label] of [[/HOW TO TEST IT/i,'HOW TO TEST IT'],[/COST PER RUN, WORKED OUT/i,'COST PER RUN, WORKED OUT'],[/HOW IT FLOWS/i,'HOW IT FLOWS'],[/SECURITY\s*&\s*ARCHITECTURE GATE CHECKLIST/i,'SECURITY & ARCHITECTURE GATE CHECKLIST']]){
+   if(!rx.test(pdf))errs.push(`Technology PDF missing "${label}"`);
+  }
+  for(const [rx,label] of [[/\bSSO\b/,'SSO'],[/\bRBAC\b/,'RBAC'],[/\bresidency\b/i,'residency'],[/\baudit\b/i,'audit log'],[/\brollback\b/i,'rollback']]){
+   if(!rx.test(pdf))errs.push(`Technology PDF missing "${label}" coverage`);
+  }
+  if(/\bwhat is an llm\b/i.test(pdf))errs.push('Technology PDF contains generic "what is an LLM" fluff');
+ }
+
+ // 7. Esther Dyson agent_preferences wiring in handoff when supplied
+ if(typeof answers?.agent_preferences==='string'&&answers.agent_preferences.trim()){
+  const pref=answers.agent_preferences.trim();
+  const frag=pref.slice(0,Math.min(28,pref.length));
+  if(!/Tools vs\. agents and existing personas/i.test(handoff)||!handoff.includes(frag)){
+   errs.push('Handoff missing supplied agent_preferences');
+  }
+ }
 
  return errs;
 }

@@ -33,7 +33,7 @@ export function structureFixtureV3(answers=answersFixture,{n=1,listed=n,version=
  // Writer quality v2 fields: the people named (every owner and supervisor is one of them), hours a week per workflow
  // (2 each, or less so the sum stays inside the answers' eligible hours: the solo profile enters 2) and the AI work,
  // which opens with one of the allowed verbs.
- {const e=Number(answers.finance_eligible_hours_week),h=Number.isFinite(e)&&e>0?Math.min(2,Math.max(0.5,Math.floor(e/n*2)/2)):2;
+ {const e=Number(answers.finance_eligible_hours_week??answers.personal_eligible_hours_week),h=Number.isFinite(e)&&e>0?Math.min(2,Math.max(0.5,Math.floor(e/n*2)/2)):2;
   for(const r of sections['Prioritized opportunities'])r.hours_week=String(h);}
  for(const r of sections['AI workforce blueprint'])r.ai_work=pad('Drafts the invoice summary for the studio owner from the completed project rows, and the owner checks each total before sending.',80);
  const people=[...new Set(Object.values(sections).flatMap(rows=>rows.flatMap(r=>[r.owner,r.supervisor].filter(x=>typeof x==='string'))))];
