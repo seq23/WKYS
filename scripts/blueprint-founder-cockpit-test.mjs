@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {publicationExport,pdfExport} from '../server/assessment-exports.mjs';
 import {execute} from '../scheduler/worker.mjs';
-import {createInlineConfirmControl,COCKPIT_HELP_ENTRIES,filterCockpitHelp} from '../assets/blueprint-founder.js';
+import {createInlineConfirmControl,COCKPIT_HELP_ENTRIES,filterCockpitHelp,sortBlueprintQueue,formatDiffValue,renderReadableDiff} from '../assets/blueprint-founder.js';
 
 const client='11111111-1111-4111-8111-111111111111';
 const sha='a'.repeat(64);
@@ -223,6 +223,43 @@ assert.ok(!cockpitJs.includes('innerHTML'),'assets/blueprint-founder.js must not
 assert.ok(!/\bconfirm\s*\(/.test(cockpitJs),'assets/blueprint-founder.js must not call window.confirm()');
 const loginJs=readFileSync('assets/private-code-login.js','utf8');
 assert.ok(loginJs.includes('Backup password sign-in')&&loginJs.includes('founder-backup-login'),'private-code-login.js missing backup password sign-in toggle');
+assert.ok(loginJs.includes('Sending login code…'),'private-code-login.js missing immediate Sending login code status');
+assert.ok(!loginJs.includes("bForm.className='panel'"),'private-code-login.js must not nest double-bordered .panel inside backup details');
 assert.ok(!loginJs.includes('innerHTML'),'assets/private-code-login.js must not use innerHTML');
 
-console.log('FOUNDER_COCKPIT_TEST_PASS routes, Client Revision Assistant, Team & Access, 2-click inline confirmations, Help Box, backup password login, 20k memo, Welcome Card, scheduler guard, CSP & SQL checks passed.');
+// 14. P0/P1 Founder Cockpit UX fixes — urgency-first queue sorting, readable diffs & UI invariants
+const now=Date.parse('2026-12-07T18:00:00Z');
+const sorted=sortBlueprintQueue([
+ {client_id:'pub',name:'Published Co',state:'published',published_at:'2026-12-07T10:00:00Z',submitted_at:'2026-12-04T10:00:00Z'},
+ {client_id:'fresh',name:'Fresh Paid Co',state:'ready_for_founder_review',paid_at:'2026-12-07T12:00:00Z',submitted_at:'2026-12-07T13:00:00Z'},
+ {client_id:'safe-later',name:'Safe Later Co',state:'ready_for_founder_review',paid_at:'2026-12-06T00:00:00Z',submitted_at:'2026-12-06T12:00:00Z'},
+ {client_id:'safe-sooner',name:'Safe Sooner Co',state:'needs_qa',paid_at:'2026-12-05T12:00:00Z',submitted_at:'2026-12-05T14:00:00Z'},
+ {client_id:'overdue',name:'Overdue Co',state:'ready_for_founder_review',paid_at:'2026-12-04T00:00:00Z',submitted_at:'2026-12-04T12:00:00Z'}
+],now);
+assert.deepEqual(sorted.map(x=>x.client_id),['overdue','safe-sooner','safe-later','fresh','pub'],'Queue must sort overdue -> safe by earliest 72h deadline -> other actionable -> published');
+
+const diffText=formatDiffValue([{outcome:'Save 8 hours/week',owner:'Operations Lead'}]);
+assert.ok(diffText.includes('Outcome: Save 8 hours/week')&&!diffText.includes('\\n'),'formatDiffValue must render clean human text without escaped JSON');
+const prevDoc2=globalThis.document;
+try{
+ globalThis.document={createElement:makeNode};
+ const diffEl=renderReadableDiff({section:'Executive summary',before:[{outcome:'Old text'}],after:[{outcome:'New text'}]});
+ assert.equal(diffEl.tagName,'DETAILS');
+ assert.equal(diffEl.open,true);
+}finally{
+ globalThis.document=prevDoc2;
+}
+
+const founderHtml=readFileSync('founder.html','utf8');
+assert.ok(founderHtml.indexOf('id="notice"') < founderHtml.indexOf('id="login"'),'founder.html must place #notice above #login');
+assert.ok(founderHtml.includes('<h1>Founder workspace.</h1>'),'founder.html heading should be Founder workspace.');
+assert.ok(founderHtml.includes('data-area="blueprints" aria-pressed="true"'),'founder.html must default to Blueprints tab');
+const cssText=readFileSync('assets/client.css','utf8');
+assert.ok(cssText.includes('#blueprint-cockpit-panel,#funnel-panel,#team-access-panel{max-width:none}'),'client.css must remove 650px crush on cockpit/funnel/team panels');
+assert.ok(cssText.includes('.cockpit-err{'),'client.css missing inline .cockpit-err style');
+assert.ok(cockpitJs.includes('Override & Approve')&&!cockpitJs.includes('MFA Override & Approve'),'cockpit should use plain-English Override & Approve');
+assert.ok(cockpitJs.includes('72-hour delivery promise')&&!cockpitJs.includes('72-hour delivery SLA'),'cockpit should use plain-English 72-hour delivery promise');
+assert.ok(cockpitJs.includes('Open PDF in new tab'),'cockpit missing Open PDF in new tab link');
+assert.ok(cockpitJs.includes('24h refund window is still open'),'cockpit missing refund-window confirmation warning');
+
+console.log('FOUNDER_COCKPIT_TEST_PASS routes, Client Revision Assistant, Team & Access, 2-click inline confirmations, Help Box, backup password login, 20k memo, Welcome Card, scheduler guard, CSP, SQL & P0/P1 UX checks passed.');

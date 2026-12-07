@@ -8,7 +8,7 @@
     },
     {
       "path": "/assets/client.css",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14). Customer Portal P0/P1 polish styles for passwordless login, autosave badge, waiting tracker, delivery action bar, 7-day revision box, copy prompt, and mobile sticky Alex toggle (7 Dec 2026)."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14). Customer Portal P0/P1 polish styles for passwordless login, autosave badge, waiting tracker, delivery action bar, 7-day revision box, copy prompt, and mobile sticky Alex toggle (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): full-width 1360px workspace without 650px crush on cockpit/funnel/team panels, scoped button margins, inline red error alerts, readable Before/After diff grid, memo guard & PDF new-tab link."
     },
     {
       "path": "/ai-opportunity-assessment",
@@ -344,11 +344,11 @@
     },
     {
       "path": "/assets/blueprint-founder.js",
-      "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026). Founder Cockpit Phase 2: Client Revision Assistant, Team & Access UI, inline 2-click confirmations, and offline searchable Cockpit Help drawer (7 Dec 2026)."
+      "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026). Founder Cockpit Phase 2: Client Revision Assistant, Team & Access UI, inline 2-click confirmations, and offline searchable Cockpit Help drawer (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): urgency-first queue sorting, inline validation/action errors, in-flight button busy lock, fixed double PDF render, refund-window and unsaved Founder Memo guardrails, clear Set +24h/+48h schedule presets, readable Before/After diffs, plain-English labels, refreshed QA flags, and Open PDF in new tab link."
     },
     {
       "path": "/assets/founder.js",
-      "why": "Founder Cockpit Phase 2: mount Team & Access panel under Growth & settings and skip MFA gate when enforcement is off (7 Dec 2026)."
+      "why": "Founder Cockpit Phase 2: mount Team & Access panel under Growth & settings and skip MFA gate when enforcement is off (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): land directly on the Blueprints tab and mount the Blueprint Review Cockpit at the top of /founder immediately on login."
     },
     {
       "path": "/fulfillment",
@@ -364,7 +364,11 @@
     },
     {
       "path": "/assets/private-code-login.js",
-      "why": "Fulfillment portal P0/P1 polish (7 Dec 2026): hide password field until codeMode===false, trim whitespace on pasted 6-digit codes, add spam/expiry guidance, and make 'Request a new code' actually resend with feedback. Founder Cockpit Phase 2: keep Email Code Sign-In primary on /founder with open Backup password sign-in box underneath (7 Dec 2026)."
+      "why": "Fulfillment portal P0/P1 polish (7 Dec 2026): hide password field until codeMode===false, trim whitespace on pasted 6-digit codes, add spam/expiry guidance, and make 'Request a new code' actually resend with feedback. Founder Cockpit Phase 2: keep Email Code Sign-In primary on /founder with open Backup password sign-in box underneath (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): immediate 'Sending login code…' feedback, focus code input on wrong code, and remove nested double-bordered .panel on backup password form."
+    },
+    {
+      "path": "/founder",
+      "why": "Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): move #notice above #login so errors are never hidden below the backup password box, rename heading to 'Founder workspace.', and add primary default 'Blueprints' tab surfacing the Blueprint Review Cockpit immediately on login."
     }
   ],
   "allowNew": [
