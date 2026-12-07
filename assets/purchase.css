@@ -83,6 +83,14 @@
 .how-steps h3{font-size:18px;line-height:1.25;margin:0 0 8px;color:#14251e}
 .how-steps p{font-size:14px;line-height:1.58;color:#34433a;margin:0}
 
+/* Section 2B: Ready-to-Drop AI Setup Callout above #buy */
+.assessment-setup-band{margin:0;border:1px solid #cdd8c6}
+.assessment-setup-band .eyebrow{color:#446544;margin:0 0 10px}
+.assessment-setup-band h2{font-size:clamp(26px,3.2vw,40px);line-height:1.12;letter-spacing:-.035em;margin:0 0 14px}
+.assessment-setup-band p{font-size:16.5px;line-height:1.62;color:#223028;max-width:820px;margin:0 0 16px}
+.assessment-setup-band .standards-list{margin:0}
+.assessment-setup-band .standards-list li{font-size:15.5px;line-height:1.6;color:#223028}
+
 /* Section 3: #buy Split Checkout */
 .buy-section{scroll-margin-top:24px}
 .buy-header{max-width:820px;margin-bottom:28px}
