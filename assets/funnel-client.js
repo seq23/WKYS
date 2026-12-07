@@ -1,5 +1,5 @@
 import {renderBlueprint} from './blueprint-view.js';
-import {intakeQuestions,modules,missingIntake,scopes,buyers,allowedIntakeKeys,scopedQuestions,optionalIntakeQuestions,usesBusinessFinancialModel} from './assessment-questions.js';
+import {intakeQuestions,modules,missingIntake,scopes,buyers,buyerGuides,allowedIntakeKeys,scopedQuestions,optionalIntakeQuestions,usesBusinessFinancialModel} from './assessment-questions.js';
 import {financialFields,inspectFinancialInputs,scopedFinancialFields,inspectScopedFinancialInputs,isScopedFinancialField} from './assessment-financial.js';
 import {buildIntakeSteps,intakeProgress,findStepIndexForKey} from './intake-steps.js';
 import {createIntakeCoach} from './intake-coach.js';
@@ -64,7 +64,25 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
  options(roleSelect,buyers,answers.buyer_family,'Choose role');
  const sl=el('label','Automation scope'),rl=el('label','Your role');
  sl.append(scopeSelect);rl.append(roleSelect);
- scopePanel.append(sl,rl);
+ const roleGuide=el('div');roleGuide.id='role-guide-preview';roleGuide.className='role-guide-preview';roleGuide.setAttribute('aria-live','polite');roleGuide.hidden=true;
+ const roleGuideHeading=el('strong','');roleGuideHeading.className='role-guide-heading';
+ const roleGuideTailored=el('p','');roleGuideTailored.className='role-guide-tailored';
+ const roleGuideCompare=el('p','');roleGuideCompare.className='role-guide-compare';
+ const roleGuideCompareLabel=el('strong','Typical alternative: ');
+ const roleGuideCompareText=document.createTextNode('');
+ roleGuideCompare.append(roleGuideCompareLabel,roleGuideCompareText);
+ roleGuide.append(roleGuideHeading,roleGuideTailored,roleGuideCompare);
+ function updateRoleGuide(){
+  const key=roleSelect.value;
+  const guide=key&&Object.hasOwn(buyerGuides,key)?buyerGuides[key]:null;
+  if(!guide){roleGuide.hidden=true;return;}
+  roleGuideHeading.textContent='What your $1,500 Blueprint tailors for '+(buyers[key]||'your role')+':';
+  roleGuideTailored.textContent=guide.tailored;
+  roleGuideCompareText.textContent=guide.compares_to;
+  roleGuide.hidden=false;
+ }
+ scopePanel.append(sl,rl,roleGuide);
+ updateRoleGuide();
  inputByKey.set('automation_scope',scopeSelect);
  inputByKey.set('buyer_family',roleSelect);
 
@@ -250,6 +268,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
  roleSelect.addEventListener('change',()=>{
   if(roleSelect.value&&scopeSelect.value)answers.buyer_family=roleSelect.value;
   else delete answers.buyer_family;
+  updateRoleGuide();
   showProgress();
  });
 

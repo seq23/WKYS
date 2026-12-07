@@ -2,7 +2,118 @@ export const questions=[['profile','Tell us about your role, businesses and majo
 export const modules={business:['business','Describe your team, key operational workflows and handoffs.'],build:['build','What software or digital products do you want to build?'],studio:['studio','Describe your content channels, production process and audience needs.'],personal:['personal','Which personal or executive responsibilities should your AI system support?']};
 // Public projection of canonical P1.1 scope IDs; parity is checked by regression.
 export const scopes=Object.freeze({personal:'Personal life',business:'One business',multi_venture:'Multiple startups or ventures',department:'One department',division:'One division',initiative:'One AI initiative',portfolio_company:'One portfolio company',combined:'Combined personal and business'});
-export const buyers=Object.freeze({individual:'Personal automation buyer',solo:'Solopreneur',multi_venture:'Multi-venture operator',combined:'Personal and business operator',owner:'Owner / CEO',division:'Division executive',functional:'Functional executive',ai_leader:'AI transformation leader',technology:'Technology leader',pe:'Portfolio value creation leader',champion:'Internal champion',unknown:'Other / unsure'});
+export const buyerRoles=Object.freeze([
+ Object.freeze({
+  id:'individual',label:'Personal automation buyer',scope:'personal',
+  solutionsName:'Individuals',eyebrow:'PERSONAL AUTOMATION',experienceTitle:'Individuals and personal automation buyers',
+  summary:'Private workflows, knowledge and personal systems.',
+  useCases:'Personal inbox triage, household planning, travel, research and private knowledge systems.',
+  href:'/solutions#scope-personal',cta:'Explore personal scope ↗',
+  tailored:"Starts with tonight's 20-minute win in tools you already own, plain everyday language with zero corporate jargon, and a personal and family privacy boundary so private records stay off external systems.",
+  compares_to:"Instead of $2,000+/mo for a virtual executive assistant or spending weekends stitching together tools by trial and error."
+ }),
+ Object.freeze({
+  id:'solo',label:'Solopreneur',scope:'business',
+  solutionsName:'Solopreneurs',eyebrow:'SOLOPRENEURS',experienceTitle:'Solopreneurs and independent consultants',
+  summary:'Client delivery and business operations without enterprise overhead.',
+  useCases:'Client onboarding, proposals, follow-ups, invoicing admin and repeatable weekly delivery.',
+  href:'/solutions#scope-business',cta:'Explore single-business scope ↗',
+  tailored:"Gives you tonight's copy-paste workflow plus a repeatable weekly checklist for client delivery and admin—using software you already pay for, with no unnecessary custom code.",
+  compares_to:"Instead of hiring a part-time operations contractor or burning billable hours experimenting with disconnected tools."
+ }),
+ Object.freeze({
+  id:'multi_venture',label:'Multi-venture operator',scope:'multi_venture',
+  solutionsName:'Multi-venture founders',eyebrow:'MULTI-VENTURE',experienceTitle:'Holding-company and multi-venture operators',
+  summary:'A disciplined starting point across distinct companies.',
+  useCases:'Separate operating systems, cross-venture reuse and strict ownership isolation by entity.',
+  href:'/ai-for-holding-companies',cta:'Explore the multi-venture guide ↗',
+  tailored:"Delivers a build-once portfolio reuse map, clear per-venture switches, and strict entity isolation so accounts, budgets, customers, and data never bleed across companies.",
+  compares_to:"Instead of paying for separate advisory engagements across each venture or duplicating systems company by company."
+ }),
+ Object.freeze({
+  id:'combined',label:'Personal and business operator',scope:'combined',
+  solutionsName:'Personal + business operators',eyebrow:'PERSONAL + BUSINESS',experienceTitle:'Personal and business operators',
+  summary:'Separate personal and venture workflows even when one person leads both.',
+  useCases:'Keeping family/personal workflows and company operations moving under one rhythm with a hard data firewall.',
+  href:'/solutions#scope-combined',cta:'Explore combined scope ↗',
+  tailored:"Establishes a hard personal-vs.-business firewall with separate accounts and permissions, paired with one calm weekly operating rhythm that keeps both sides moving.",
+  compares_to:"Instead of hiring separate personal and business consultants or mixing private family data into company tools."
+ }),
+ Object.freeze({
+  id:'owner',label:'Owner / CEO',scope:'business',
+  solutionsName:'Owners and CEOs',eyebrow:'BUSINESS OWNERS',experienceTitle:'Owners and founders',
+  summary:'Decide where to invest and where not to automate.',
+  useCases:'Lead intake, client follow-up, estimating, handoffs and recurring owner reporting.',
+  href:'/ai-for-home-service-companies',cta:'Explore the business-owner guide ↗',
+  tailored:"Cuts straight to the 3 owner-only decisions with clear buy, configure, or build recommendations, confidence-rated assumptions, and what explicitly not to automate yet.",
+  compares_to:"Instead of paying a consultant $10k+ before knowing which workflows are actually worth automating."
+ }),
+ Object.freeze({
+  id:'division',label:'Division executive',scope:'division',
+  solutionsName:'Division and regional leaders',eyebrow:'DIVISION LEADERS',experienceTitle:'Division and regional leaders',
+  summary:'Prioritize changes inside an accountable business unit.',
+  useCases:'Cross-unit routing, exception triage, approval chains and coordinated multi-team rollouts.',
+  href:'/ai-for-operations-directors',cta:'Explore the operations-leader guide ↗',
+  tailored:"Maps cross-unit lighthouse sequencing, a ready-to-share CEO/CFO sponsor memo, and a practical department-head rollout brief scoped to your accountable business unit.",
+  compares_to:"Instead of a $35k+ multi-week management consulting discovery before your first unit even pilots a change."
+ }),
+ Object.freeze({
+  id:'functional',label:'Functional executive',scope:'department',
+  solutionsName:'Department leaders',eyebrow:'DEPARTMENT LEADERS',experienceTitle:'Department and functional leaders',
+  summary:'Map repeatable work, cost assumptions and adoption needs.',
+  useCases:'Close support, CRM coordination, service escalations, reporting and department adoption.',
+  href:'/ai-for-finance-directors',cta:'Explore the department-leader guide ↗',
+  tailored:"Delivers a Monday 9:00–10:30 clock-time action plan, a ready-to-send team rollout note, and a pre-filled IT and security approval request tailored to your department's workflows.",
+  compares_to:"Instead of months of internal committee meetings or buying point tools your team abandons in 30 days."
+ }),
+ Object.freeze({
+  id:'ai_leader',label:'AI transformation leader',scope:'initiative',
+  solutionsName:'AI transformation leaders',eyebrow:'AI TRANSFORMATION',experienceTitle:'AI transformation leaders',
+  summary:'Turn a mandate or stalled pilot into a bounded decision.',
+  useCases:'Use-case prioritization, evaluation benchmarks, stakeholder sign-off and bounded pilot acceptance.',
+  href:'/ai-for-transformation-leaders',cta:'Explore the AI transformation guide ↗',
+  tailored:"Provides 10-case evaluation suites, worked cost-per-run models, and explicit architecture data flows so you can turn a broad AI mandate or stalled pilot into a bounded decision.",
+  compares_to:"Instead of burning a quarter of internal engineering sprints on an unmeasured proof of concept."
+ }),
+ Object.freeze({
+  id:'technology',label:'Technology leader',scope:'initiative',
+  solutionsName:'Technology and IT leaders',eyebrow:'TECHNOLOGY & IT',experienceTitle:'Technology and IT leaders',
+  summary:'Compare buy, configure, build and hybrid options with access controls.',
+  useCases:'System boundaries, SSO/RBAC access controls, vendor architecture comparison and reliability gates.',
+  href:'/ai-for-it-leaders',cta:'Explore the IT and architecture guide ↗',
+  tailored:"Includes 10-case evaluation suites, worked cost-per-run math, and an SSO, RBAC, and audit security and architecture gate comparing buy, configure, build, and hybrid options.",
+  compares_to:"Instead of 3+ days of senior solutions-architect time just to produce a reviewable architecture and governance spec."
+ }),
+ Object.freeze({
+  id:'pe',label:'Portfolio value creation leader',scope:'portfolio_company',
+  solutionsName:'Portfolio operations leaders',eyebrow:'PRIVATE EQUITY',experienceTitle:'Private-equity and portfolio operators',
+  summary:'Scope one company before proposing wider replication.',
+  useCases:'Value creation, single-portco execution plans and repeatable cross-portfolio playbooks.',
+  href:'/ai-for-private-equity-portfolio-operations',cta:'Explore the portfolio operations guide ↗',
+  tailored:"Frames a clear EBITDA-vs.-capacity thesis, a 100-day portfolio company execution plan, and a cross-portfolio repeatability playbook scoped safely to one operating company first.",
+  compares_to:"Instead of a $50k+ diligence sprint before testing whether a workflow actually moves the needle at one portco."
+ }),
+ Object.freeze({
+  id:'champion',label:'Internal champion',scope:'initiative',
+  solutionsName:'Internal champions',eyebrow:'INTERNAL CHAMPIONS',experienceTitle:'Internal champions',
+  summary:'Prepare an evidence-based business case for the actual decision-maker.',
+  useCases:'Building a concrete business case, a zero-budget proof pilot and an IT pre-check for leadership.',
+  href:'/solutions#scope-initiative',cta:'Explore single-initiative scope ↗',
+  tailored:"Equips you with a ready-to-forward 1-page pitch for your boss or CFO, a zero-budget 2-week proof pilot, and a pre-written IT pre-check email so your proposal lands prepared.",
+  compares_to:"Instead of pitching a vague idea and getting blocked by IT, Finance, or procurement in the first meeting."
+ }),
+ Object.freeze({
+  id:'unknown',label:'Other / unsure',scope:null,
+  solutionsName:'Other / unsure',eyebrow:'CUSTOM FIT',experienceTitle:'Other or cross-functional roles',
+  summary:'Describe the workflows and approval boundaries you control—no specific job title required.',
+  useCases:'Recurring workflows, handoffs and approval boundaries tailored to your intake.',
+  href:'/solutions',cta:'Explore all scopes ↗',
+  tailored:"We tailor your Blueprint around the exact recurring workflows, tools, and approval boundaries you describe in your intake—no corporate title or org chart required.",
+  compares_to:"Instead of paying for a generic strategy deck or guessing which AI tools fit your actual day-to-day work."
+ })
+]);
+export const buyers=Object.freeze(Object.fromEntries(buyerRoles.map(r=>[r.id,r.label])));
+export const buyerGuides=Object.freeze(Object.fromEntries(buyerRoles.map(r=>[r.id,Object.freeze({tailored:r.tailored,compares_to:r.compares_to})])));
 const scopeQuestions={
  personal:[['personal_priorities','Which personal responsibilities or projects are in scope? Use redacted descriptions only.'],['personal_permissions','What may be drafted versus performed? Which messages, purchases, appointments or decisions require your approval?']],
  business:[['business_scope','Name or describe the single business, its size (including one person), services and priority workflow.'],['business_authority','Which accounts and workflow decisions are yours to authorize? Identify any external approvals.']],
