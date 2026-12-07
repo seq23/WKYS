@@ -73,11 +73,11 @@ try{
   const repair=JSON.stringify(h.sent[3].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.match(repair,/REPAIR MODE/);
   assert.match(r.structured.sections['Executive summary'][0].outcome,/^MODEL-TEXT-MARKER /,'a section that passed is kept, not regenerated');assert.equal(JSON.parse(r.review).repairs,1);}
  // R1b3 writer quality v2 (6 Dec 2026): a cross-section conflict found in code reaches the one repair as its own finding
- // (the exact field and figure), not a generic "admission refused" line, so the writer knows what to change.
- {const bad=structureFixture(answersFixture);bad.sections['Build specifications'][0].steps+=' Review again on day 120.';
-  const only=JSON.stringify({version:1,sections:{'Build specifications':structureFixture(answersFixture).sections['Build specifications']}});
+ // (the exact field and role), not a generic "admission refused" line, so the writer knows what to change.
+ {const bad=structureFixture(answersFixture);bad.sections['Ownership transfer'][0].owner='Somebody else';
+  const only=JSON.stringify({version:1,sections:{'Ownership transfer':structureFixture(answersFixture).sections['Ownership transfer']}});
   const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
-  const repair=JSON.stringify(h.sent[3].body);assert.match(repair,/day 120 is outside the 90-day plan \(steps\)/,'the repair is told the exact conflict');
+  const repair=JSON.stringify(h.sent[3].body);assert.match(repair,/owner must be exactly one name from Executive summary team_roles/,'the repair is told the exact conflict');
   assert.doesNotMatch(repair,/Admission refused it for/,'not the generic refusal line');assert.equal(JSON.parse(r.review).repairs,1);}
  // R1b2 paid TEST batches on 401c50e and 76d8e89: one refused Cost assumptions field sent the whole document back, and the
  // regenerated roadmap came back with 1 of its 3 rows. Now the roadmap is never resent: it keeps its three rows.
@@ -130,6 +130,17 @@ try{
    assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,0,'non-editable finding must not call repair');
    assert.equal(typeof caught.report,'string');assert.ok(caught.report.length>=100,'full draft preserved for founder');
    assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
+
+  // R3d repair failure (invalid JSON or rejected repair): NEVER discards the paid draft with REPAIR_REJECTED;
+  // preserves the last valid report, structured, publication, receipt and attaches repair_error inside review JSON.
+  {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude('not valid json')]]);
+   let caught=null;
+   await assert.rejects(h.run(),e=>{caught=e;return e.code==='REVIEW_UNRESOLVED';});
+   assert.equal(typeof caught.report,'string');assert.ok(caught.report.length>=100,'last valid paid draft preserved on repair failure');
+   const parsedReview=JSON.parse(caught.review);
+   assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repair_error,'ASSESSMENT_REPAIR_RETURNED_INVALID_JSON');
+   assert.deepEqual(parsedReview.findings,caught.findings);
+   assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved on repair failure');}
 
   // R3c defense-in-depth (private-data-routes): assessmentModel hard-refuses provider === 'cloudflare' on both primary and fallback routes.
   {const {assessmentModel}=await import('../server/assessment-metering.mjs');
