@@ -18,7 +18,7 @@ export function createIntakeCoach({
  isCurrent
 }){
  let mode='interview';
- let collapsed=false;
+ let collapsed=typeof window!=='undefined'&&window.innerWidth<=960;
  let busy=false;
  let focusedQuestion=null; // {key, label}
  const threads={interview:[],question:[]};
@@ -205,20 +205,72 @@ export function createIntakeCoach({
      const actions=el('div',null,'alex-draft-actions');
      const insertBtn=el('button','Insert into answer','alex-insert-btn');
      insertBtn.type='button';
+     const undoBtn=el('button','Undo','quiet alex-undo-btn');
+     undoBtn.type='button';
+     undoBtn.hidden=true;
      const note=el('span','Review and edit before saving.','alex-draft-note');
+     const choiceBar=el('div',null,'alex-draft-choice');
+     choiceBar.hidden=true;
+     const choiceLabel=el('span','This answer already has text:','alex-draft-choice-label');
+     const appendBtn=el('button','Append','alex-insert-btn');
+     appendBtn.type='button';
+     const replaceBtn=el('button','Replace','quiet alex-replace-btn');
+     replaceBtn.type='button';
+     const cancelBtn=el('button','Cancel','quiet alex-cancel-btn');
+     cancelBtn.type='button';
+     choiceBar.append(choiceLabel,appendBtn,replaceBtn,cancelBtn);
+
+     let lastUndo=null;
+     function applyInsert(keyToUse,nextValue,prevValue,statusMsg){
+      lastUndo={key:keyToUse,prev:prevValue};
+      onInsertDraft(keyToUse,nextValue);
+      choiceBar.hidden=true;
+      undoBtn.hidden=false;
+      insertBtn.textContent='Inserted ✓';
+      statusLine.textContent=statusMsg;
+      setTimeout(()=>{if(isCurrent())insertBtn.textContent='Insert into answer';},2200);
+     }
+
      insertBtn.addEventListener('click',()=>{
       const keyToUse=targetKey||focusedQuestion?.key||qSelect.value;
       if(!keyToUse){
        statusLine.textContent='Choose which question to insert this draft into first.';
        return;
       }
-      onInsertDraft(keyToUse,msg.suggested_draft);
-      insertBtn.textContent='Inserted ✓';
-      statusLine.textContent='Draft inserted — review and edit it in the form before saving.';
-      setTimeout(()=>{if(isCurrent())insertBtn.textContent='Insert into answer';},2200);
+      const existing=getAnswer(keyToUse)||'';
+      if(existing.trim()){
+       choiceBar.hidden=false;
+       statusLine.textContent='Choose Append to keep your existing text or Replace to overwrite it.';
+       return;
+      }
+      applyInsert(keyToUse,msg.suggested_draft,existing,'Draft inserted — review and edit it in the form before saving.');
      });
-     actions.append(insertBtn,note);
-     card.append(actions);
+     appendBtn.addEventListener('click',()=>{
+      const keyToUse=targetKey||focusedQuestion?.key||qSelect.value;
+      if(!keyToUse)return;
+      const existing=getAnswer(keyToUse)||'';
+      const combined=existing.trimEnd()+'\n\n'+msg.suggested_draft;
+      applyInsert(keyToUse,combined,existing,'Draft appended to your answer — click Undo if you want to revert.');
+     });
+     replaceBtn.addEventListener('click',()=>{
+      const keyToUse=targetKey||focusedQuestion?.key||qSelect.value;
+      if(!keyToUse)return;
+      const existing=getAnswer(keyToUse)||'';
+      applyInsert(keyToUse,msg.suggested_draft,existing,'Answer replaced — click Undo to restore your previous text.');
+     });
+     cancelBtn.addEventListener('click',()=>{
+      choiceBar.hidden=true;
+      statusLine.textContent='';
+     });
+     undoBtn.addEventListener('click',()=>{
+      if(!lastUndo)return;
+      onInsertDraft(lastUndo.key,lastUndo.prev);
+      lastUndo=null;
+      undoBtn.hidden=true;
+      statusLine.textContent='Previous answer restored.';
+     });
+     actions.append(insertBtn,undoBtn,note);
+     card.append(actions,choiceBar);
      bubble.append(card);
     }
     thread.append(bubble);
@@ -309,6 +361,7 @@ export function createIntakeCoach({
 
  // Initial state
  setMode('interview');
+ setCollapsed(collapsed);
 
  return {
   element:root,
