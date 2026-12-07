@@ -11,7 +11,7 @@ import {durableReview,repairSections,unfence} from './assessment-review.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
 import {hash} from './commercial.mjs';
 import {COST_CATEGORIES,validCents,validateCostEvidence} from './implementation-costs.mjs';
-import {screenFixedPrice,customerRouteProjection,implementationProposal,solutionConcepts} from './implementation-proposal.mjs';
+import {screenFixedPrice,customerRouteProjection,implementationProposal,solutionConcepts,customerProposalText,defaultProposalRoute} from './implementation-proposal.mjs';
 import {decisionDocuments,documentText} from './assessment-decision.mjs';
 import {exportResponse} from './assessment-exports.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,7 +50,11 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   need(history,404,'Private historical revision unavailable.');
   return {revision:history};
  }
- if(path==='admin/blueprints'&&method==='GET')return {policy:await ownerRpc('spry_blueprint_policy',{}),queue:await ownerRpc('spry_blueprint_queue',{}),observed_time_enabled:env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_P3_CONVERSION_ENABLED==='true'&&env.SPRY_P3_MEASUREMENT_ENABLED==='true'&&env.SPRY_P3_OBSERVED_TIME_ENABLED==='true'};
+ if(path==='admin/blueprints'&&method==='GET'){
+  const rawQueue=await ownerRpc('spry_blueprint_queue',{});
+  const queue=Array.isArray(rawQueue)?rawQueue.map(row=>({...row,recommended_proposal_route:defaultProposalRoute({screening:row?.screening_route?{route:row.screening_route}:null,buyerFamily:row?.buyer_family||row?.buyer,workflowCount:Number(row?.workflow_count)||0})})):rawQueue;
+  return {policy:await ownerRpc('spry_blueprint_policy',{}),queue,observed_time_enabled:env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_P3_CONVERSION_ENABLED==='true'&&env.SPRY_P3_MEASUREMENT_ENABLED==='true'&&env.SPRY_P3_OBSERVED_TIME_ENABLED==='true'};
+ }
  if(path==='admin/blueprints/root-fix-log'&&method==='GET')return {entries:await ownerRpc('spry_blueprint_root_fix_log',{})};
  if(path==='admin/blueprints/team'&&method==='GET')return {team:await ownerRpc('spry_founder_team_list',{})};
  if(path==='admin/blueprints/team/grant'&&method==='POST'){
@@ -119,10 +123,15 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   try{const verified=validateCostEvidence(costs.map(x=>({...x,total_cents:Number(x.total_cents),quantity:Number(x.quantity),unit_rate_cents:Number(x.unit_rate_cents),upper_bound_cents:Number(x.upper_bound_cents),evidence_date:String(x.evidence_date).slice(0,10)})),{clientId:client,revision:d.revision});
    screening=screenFixedPrice({costEvidence:costs.map(x=>({...x,total_cents:Number(x.total_cents),quantity:Number(x.quantity),unit_rate_cents:Number(x.unit_rate_cents),upper_bound_cents:Number(x.upper_bound_cents),evidence_date:String(x.evidence_date).slice(0,10)})),clientId:client,proposalRevision:d.revision,scope:{bounded:att.bounded===true,unsafe:att.unsafe===true,unsupported:att.unsupported===true,selfService:att.self_service===true,substantial:att.substantial===true,enterpriseComplexity:att.enterprise_complexity===true},dependenciesResolved:att.dependencies_resolved===true&&att.authorization_verified===true,creditEligible:att.credit_requested===true,verifiedBlueprintPayment:d.paid_blueprint===true,marginBasisPoints:policy.margin_bps,policyVersion:Number(policy.version),requireProcessorFeeEvidence:env.SPRY_P3_PROCESSOR_FEE_EVIDENCE_REQUIRED==='true'});
   }catch{}
-  let derived=null;
-  try{const packet={format:'structured',report:d.report,report_sha256:d.export_json.report_sha256,published_at:'Private candidate — not delivered',sections:d.export_json.sections,financial_model:d.export_json.financial_model,evidence:d.export_json.evidence};const docs=decisionDocuments(packet);derived={concepts:solutionConcepts(packet),proposal:implementationProposal(packet),document_previews:docs.documents.map(doc=>({id:doc.id,title:doc.title,text:documentText(docs,doc)})),leadership_slides:docs.slides};}catch{}
+  let derived=null,proposalObj=null;
+  const packet={format:'structured',report:d.report,report_sha256:d.export_json?.report_sha256,published_at:'Private candidate — not delivered',sections:d.export_json?.sections,financial_model:d.export_json?.financial_model,evidence:d.export_json?.evidence};
+  try{proposalObj=implementationProposal(packet);}catch{}
+  try{const docs=decisionDocuments(packet);derived={concepts:solutionConcepts(packet),proposal:proposalObj||implementationProposal(packet),document_previews:docs.documents.map(doc=>({id:doc.id,title:doc.title,text:documentText(docs,doc)})),leadership_slides:docs.slides};}catch{}
+  const workflowCount=Array.isArray(d.export_json?.sections?.['Workflow inventory'])?d.export_json.sections['Workflow inventory'].length:(proposalObj?.options?.length||0);
+  const recommended_proposal_route=defaultProposalRoute({screening,buyerFamily:d.buyer_family||d.intake?.buyer_family,workflowCount});
+  const proposal_drafts=proposalObj?{TRANSFORMATION:customerProposalText(proposalObj,{route:'TRANSFORMATION'}),PARTNERSHIP_REVIEW:customerProposalText(proposalObj,{route:'PARTNERSHIP_REVIEW'})}:null;
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
-  return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),derived};
+  return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived};
  }
  if(path==='admin/blueprints/owner-note'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);

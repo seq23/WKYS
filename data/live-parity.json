@@ -348,7 +348,7 @@
     },
     {
       "path": "/assets/blueprint-founder.js",
-      "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026). Founder Cockpit Phase 2: Client Revision Assistant, Team & Access UI, inline 2-click confirmations, and offline searchable Cockpit Help drawer (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): urgency-first queue sorting, inline validation/action errors, in-flight button busy lock, fixed double PDF render, refund-window and unsaved Founder Memo guardrails, clear Set +24h/+48h schedule presets, readable Before/After diffs, plain-English labels, refreshed QA flags, and Open PDF in new tab link. Mounts Order Financials, Notices & Refunds 3-strip console and help entry (7 Dec 2026)."
+      "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026). Founder Cockpit Phase 2: Client Revision Assistant, Team & Access UI, inline 2-click confirmations, and offline searchable Cockpit Help drawer (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): urgency-first queue sorting, inline validation/action errors, in-flight button busy lock, fixed double PDF render, refund-window and unsaved Founder Memo guardrails, clear Set +24h/+48h schedule presets, readable Before/After diffs, plain-English labels, refreshed QA flags, and Open PDF in new tab link. 2-way Proposal Tier toggle ($10K Transformation vs $25K+ Custom Partnership) defaulting to recommended_proposal_route without auto-quoting, plus Order Financials, Notices & Refunds 3-strip console and help entry (7 Dec 2026)."
     },
     {
       "path": "/assets/founder.js",

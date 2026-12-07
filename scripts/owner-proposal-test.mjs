@@ -1,7 +1,7 @@
 // The acceptance run's owner proposal is the text the Review Center edit route accepts (run 34: the derived
 // proposal is an object, and the run stopped at "Review Center derived no proposal").
 import assert from 'node:assert/strict';
-import {implementationProposal} from '../server/implementation-proposal.mjs';
+import {implementationProposal,customerProposalText,defaultProposalRoute} from '../server/implementation-proposal.mjs';
 import {ownerProposalText,extractCustomerOwner,OWNER_PROPOSAL_MAX} from './e2e/owner-proposal.mjs';
 import {structureFixture} from './assessment-structure-fixture.mjs';
 const doc=structureFixture();
@@ -37,4 +37,33 @@ assert.equal(extractCustomerOwner('Owner signs off','Synthetic buyer'),'You');
 assert.equal(extractCustomerOwner('','Maya Patel'),'Maya Patel');
 assert.match(ownerProposalText(derived,{customerOwner:'You'}),/You approve each stage, sign acceptance and join/);
 assert.match(ownerProposalText(derived,{customerOwner:'Jordan'}),/Jordan approves each stage, signs acceptance and joins/);
-console.log('Owner proposal: the short offer the edit route stores: one line per workflow, credit as the closing page words it, 4-week schedule, least access, honest fit; over-long or empty refused.');
+// 2-way $10K floor / $25K+ Custom Partnership route
+for(const route of ['PARTNERSHIP_REVIEW','partnership']){
+ const pText=customerProposalText(derived,{customerOwner:'You',route});
+ assert.ok(pText.length>=200&&pText.length<=OWNER_PROPOSAL_MAX,'partnership proposal accepted by edit route');
+ assert.match(pText,/Custom SPRY Partnership \(Starting at \$25,000\+\)/,'names Custom SPRY Partnership tier');
+ assert.match(pText,/exceed a standard 30-day \$10,000 Transformation/,'explains why scope exceeds $10K Transformation');
+ assert.match(pText,/Starting at \$25,000 USD; final scope, timeline, and pricing require a separately negotiated and founder-approved Statement of Work\./);
+ assert.match(pText,/No automatic \$1,500 Blueprint credit applies unless separately agreed in writing\./);
+ assert.match(pText,/Third-party subscriptions are paid directly by you\. Nothing here is binding until both parties sign the Partnership Statement of Work\./);
+ assert.match(pText,/Phased delivery schedule and acceptance milestones are set in the signed Partnership Statement of Work\./);
+ assert.match(pText,/You approve each stage, sign acceptance and join/);
+ assert.match(pText,/Your private files and records stay redacted or limited to the fields each workflow names/);
+ assert.match(pText,/Request your custom Partnership scope and quote inside your private workspace or email hello@wekeepyouspry\.com\./);
+ assert.doesNotMatch(pText,/\$8,500|week 4|undefined|null|\[object Object\]/i,'no automatic $8,500 balance or 4-week schedule in Partnership proposal');
+ for(const o of derived.options){
+  const n=o.workflow_id.replace(/^W/,'');
+  assert.ok(new RegExp(`^Workflow ${n} · .+ — (Buy|Configure|Build|Hybrid|Approach to confirm): .+\\(Build specifications\\)\\.$`,'m').test(pText),'partnership lists workflow: '+o.workflow_id);
+ }
+}
+assert.match(ownerProposalText(derived,{customerOwner:'Jordan',route:'PARTNERSHIP_REVIEW'}),/Jordan approves each stage, signs acceptance and joins/);
+// defaultProposalRoute: $10K Transformation floor for solo/personal/owner; auto-bump to PARTNERSHIP_REVIEW on screening or enterprise/PE/multi-venture/division/technology with >=6 workflows
+assert.equal(defaultProposalRoute({buyerFamily:'solo',workflowCount:8}),'TRANSFORMATION');
+assert.equal(defaultProposalRoute({buyerFamily:'personal',workflowCount:10}),'TRANSFORMATION');
+assert.equal(defaultProposalRoute({buyerFamily:'owner',workflowCount:6}),'TRANSFORMATION');
+assert.equal(defaultProposalRoute({buyerFamily:'pe',workflowCount:5}),'TRANSFORMATION');
+for(const fam of ['pe','multi_venture','division','technology']){
+ assert.equal(defaultProposalRoute({buyerFamily:fam,workflowCount:6}),'PARTNERSHIP_REVIEW',`${fam} with 6+ workflows bumps to PARTNERSHIP_REVIEW`);
+}
+assert.equal(defaultProposalRoute({screening:{route:'PARTNERSHIP_REVIEW'},buyerFamily:'solo',workflowCount:2}),'PARTNERSHIP_REVIEW','screening PARTNERSHIP_REVIEW always bumps');
+console.log('Owner proposal: 2-way $10K floor / $25K+ Custom Partnership offers, defaultProposalRoute, one line per workflow, least access, honest fit; over-long or empty refused.');
