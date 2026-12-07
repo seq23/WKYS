@@ -37,7 +37,7 @@ assert.deepEqual(implementationPrice({kind:'implementation',amount:850000}),{cre
 const h=s=>createHash('sha256').update(s).digest('hex').slice(0,16);
 // Re-pinned 6 Dec 2026: Blueprint refund rule updated to full refund within 24 hours of purchase before delivery
 // (POLICY 2026-12-06-v4, Option A approved 6 Dec 2026); any other change to the library text still turns this red.
-assert.equal(h(JSON.stringify(contractLibrary)),'91ef1840a1b5b836','contract library text unchanged');
+assert.equal(h(JSON.stringify(contractLibrary)),'8934cca951d04abd','contract library text unchanged');
 assert.equal(h(JSON.stringify(implementationPrice({kind:'implementation',amount:1000000}))),'e2dab666fabbc652','direct price unchanged');
 let system='';try{await reviewReport(async m=>{system=m[0].content;throw Error('captured');},{},{},[],null,'report');}catch{}
 // 5 Dec 2026: changed on purpose (Unknown vendor cost is not a budget contradiction; proposal findings use their own section; who builds — the customer team in the DIY report, SPRY in the done-for-you proposal — is the offer, not a contradiction).
