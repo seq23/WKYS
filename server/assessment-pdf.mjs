@@ -280,7 +280,7 @@ function fieldTable(L,s,names,{lead='workflow id',labels={},skip=[]}={}){
  const recs=s.records,keys=[];for(const r of recs)for(const f of r.fields)if(f.key!==lead&&!skip.includes(f.key)&&!keys.includes(f.key))keys.push(f.key);
  const label=k=>labels[k]||fieldLabel(k);
  const same=recs.length>1?keys.filter(k=>{const v=recs.map(r=>norm(get(r,k)));return v[0]&&v.every(x=>x===v[0]);}):[];
- if(same.length){L.need(40);L.caps(M,L.y-8,lead==='workflow id'?'The same for every workflow':'The same for every row',{color:C.forest});L.y-=16;for(const k of same)row(L,label(k),get(recs[0],k),{compact:true});L.y-=8;}
+ if(same.length){L.need(110);L.caps(M,L.y-8,lead==='workflow id'?'The same for every workflow':'The same for every row',{color:C.forest});L.y-=16;for(const k of same)row(L,label(k),get(recs[0],k),{compact:true});L.y-=8;}
  const vary=keys.filter(k=>!same.includes(k)),leadW=lead==='workflow id'?104:112;
  for(let i=0;i<vary.length;i+=4){const part=vary.slice(i,i+4);
   const w=widths(CW-leadW,part.map(k=>recs.map(r=>get(r,k))));
@@ -406,6 +406,15 @@ function figures(L,model,solo=false){
 // Year-one cash: cost against avoidable spending in each scenario, with the staff hours freed beside it.
 function cashChart(L,model){
  const sc=model?.status==='ready'?model.scenarios:null;if(!sc?.length)return;
+ if(sc.every(s=>!s.year_one_total_cost_cents&&!s.annual_avoidable_cash_cents)){
+  L.need(64);
+  L.panel(pad=>{
+   L.text(M+pad,L.y-11,'Year one, in cash',{font:'F2',size:11,color:C.forest,actual:false});L.y-=20;
+   const hrs=sc.map(s=>`${s.name.charAt(0).toUpperCase()+s.name.slice(1)}: ${Math.round(s.annual_freed_hours_hundredths/100).toLocaleString('en-US')} hrs/yr`).join('  ·  ');
+   L.para(`$0 new software cost and $0 modeled cash savings in year one — all value in this plan comes from freed hours (${hrs}).`,{size:8.6,leading:12,color:C.ink,x:M+pad,w:CW-pad*2});
+  },{fill:C.oat,stroke:C.line});
+  L.y-=10;return;
+ }
  const rowsH=sc.length*44,h=70+rowsH+26;L.need(h);const top=L.y;
  L.panel(pad=>{
   L.text(M+pad,L.y-11,'Year one, in cash',{font:'F2',size:11,color:C.forest,actual:false});
@@ -818,7 +827,8 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
   if(data.llm_handoff)handoffPage(L,contents,solo);
   if(data.owner_notes)ownerNote(L,data,contents);
   if(appendixSection)appendix(L,appendixSection,contents);
-  closing(L,contents,{proposal:!!data.proposal,isPersonal});
+  const selfPaced=isPersonal||(solo&&!(data.financial_model?.scenarios?.[1]?.year_one_total_cost_cents>0));
+  closing(L,contents,{proposal:!!data.proposal,isPersonal,selfPaced});
   // The optional proposal is last, after every page of value (buyer bar, 6 Dec 2026: no upsell before value is shown).
   if(data.proposal){L.newPage();proposalPages(L,data,contents,{refs:true});}
  }else{
@@ -886,14 +896,14 @@ function handoffPage(L,contents,solo=false){
  ])row(L,label,text,{compact:true});
  L.y-=4;L.para('Before you add the file, check your AI provider’s data settings: the file quotes your own intake answers.',{size:9,leading:12.8,color:C.muted});L.y-=8;
 }
-function closing(L,contents,{proposal=false,isPersonal=false}={}){
+function closing(L,contents,{proposal=false,isPersonal=false,selfPaced=false}={}){
  // The closing page stands alone unless the page before holds under about six lines.
- partBreak(L,110);L.need(340);sectionOpen(L,'What happens next',{eyebrow:'Next',dek:isPersonal?'Where to start, who to ask, and how to put this Blueprint to work at your own pace.':'Where to start, who to ask, and how our team can help you put it in place.',contents});
+ partBreak(L,110);L.need(340);sectionOpen(L,'What happens next',{eyebrow:'Next',dek:selfPaced?'Where to start, who to ask, and how to put this Blueprint to work at your own pace.':'Where to start, who to ask, and how our team can help you put it in place.',contents});
  const steps=[
   ['Start with your first step','The first of your three quick wins is set out step by step near the front of this Blueprint, with how you will know it worked.'],
   ['Ask us anything in this Blueprint','Email '+CONTACT+'. Our team will answer your questions about any section, figure or source.'],
-  isPersonal
-   ?['Use your AI handoff file at your own pace','Download '+HANDOFF_FILE+' from your workspace and add it to your personal AI chat (ChatGPT, Claude, or Gemini). Follow the opening interview and put one workflow in place at a time, at your own pace, with no coding required.']
+  selfPaced
+   ?['Use your AI handoff file at your own pace','Download '+HANDOFF_FILE+' from your workspace and add it to your '+(isPersonal?'personal ':'')+'AI chat (ChatGPT, Claude, or Gemini). Follow the opening interview and put one workflow in place at a time, at your own pace, with no coding required.']
    :['Have our team install it','If you want us to build it with you, the $1,500 you paid for this Blueprint can count toward the $10,000 30-day installation for eligible customers, under the installation agreement. Write to '+CONTACT+' to start.'],
  ];
  let ref=null,credit=null;
