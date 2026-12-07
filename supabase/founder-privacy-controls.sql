@@ -40,8 +40,55 @@ begin
     and new.published_at is not distinct from old.published_at then
   return new;
  end if;
- if not exists(select 1 from public.spry_publication_review_bindings b join public.spry_assessment_reviews v on v.id=b.review_id where b.review_id=new.review_id and v.client_id=new.client_id and v.purpose='publication_review' and v.verdict->>'verdict'='pass' and v.report_sha256=new.report_sha256 and b.snapshot_id is not distinct from new.research_snapshot_id and b.export_json=new.export_json)
- then raise exception 'exact reviewed publication snapshot required'; end if;
+ if not exists(select 1 from public.spry_blueprint_current cur
+ join public.spry_blueprint_revisions r on (r.client_id,r.revision)=(cur.client_id,cur.revision)
+ join public.spry_blueprint_approvals approval on (approval.client_id,approval.revision)=(r.client_id,r.revision)
+ join public.spry_blueprint_policy_versions policy on policy.version=approval.policy_version
+ join public.spry_assessment_reviews review on review.id=r.review_id
+ join public.spry_publication_review_bindings binding on binding.review_id=review.id
+ where cur.client_id=new.client_id and r.state='releasing'
+ and approval.policy_version=(select max(version) from public.spry_blueprint_policy_versions)
+ and approval.report_sha256=r.report_sha256 and approval.export_sha256=r.export_sha256
+ and approval.proposal_sha256=r.proposal_sha256 and approval.review_id=r.review_id
+ and approval.research_snapshot_id is not distinct from r.research_snapshot_id
+ and approval.proposal_review_id is not distinct from r.proposal_review_id
+ and not policy.global_pause and not exists(select 1 from public.spry_blueprint_holds h where h.client_id=cur.client_id)
+ and r.report=new.report and r.report_sha256=new.report_sha256 and r.export_json=new.export_json
+ and r.research_snapshot_id is not distinct from new.research_snapshot_id and r.review_id=new.review_id
+ and review.client_id=new.client_id
+ and (
+  (review.verdict->>'verdict'='pass' and review.verdict->'findings'='[]'::jsonb)
+  or (
+   r.founder_override_at is not null
+   and length(btrim(coalesce(r.founder_override_reason,'')))>=12
+   and approval.mechanism='OWNER'
+   and approval.actor is not null
+  )
+ )
+ and review.report_sha256=r.report_sha256 and review.proposal_sha256=r.proposal_sha256
+ and binding.export_json=r.export_json and binding.snapshot_id is not distinct from r.research_snapshot_id
+ and (
+  (r.founder_override_at is not null and length(btrim(coalesce(r.founder_override_reason,'')))>=12 and approval.mechanism='OWNER' and approval.actor is not null)
+  or review.purpose<>'publication_review'
+  or (r.proposal_review_id is not null and r.proposal_review_id<>r.review_id and
+   exists(select 1 from public.spry_assessment_reviews proposal_review
+    join public.spry_publication_review_bindings proposal_binding on proposal_binding.review_id=proposal_review.id
+    where proposal_review.id=r.proposal_review_id and proposal_review.purpose='publication_review'
+    and proposal_review.client_id=r.client_id and proposal_review.actor=approval.actor
+    and proposal_review.verdict->>'verdict'='pass' and proposal_review.verdict->'findings'='[]'::jsonb
+    and proposal_review.report_sha256=r.report_sha256 and proposal_review.proposal_sha256=r.proposal_sha256
+    and proposal_binding.export_json=r.export_json and proposal_binding.snapshot_id is not distinct from r.research_snapshot_id))
+ )
+ and (review.purpose='publication_review' or (
+    review.purpose in ('draft_review','repair_review') and r.proposal='' and new.proposal=''
+    and review.actor is null and review.assessment_revision=r.assessment_revision
+    and exists(select 1 from public.spry_ai_reservations reservation
+     join public.spry_automation_jobs job on job.id=reservation.assessment_job_id
+     join public.spry_assessment_research_snapshots source on source.id=r.research_snapshot_id
+     where reservation.id=review.id and reservation.assessment_attempt=job.attempts
+     and reservation.assessment_job_id=r.source_job and source.job_id=job.id
+     and source.attempt=job.attempts and source.draft_revision=r.assessment_revision and source.client_id=r.client_id)
+  ))) then raise exception 'P1.4A exact owner-approved publication required';end if;
  return new;
 end $$;
 
