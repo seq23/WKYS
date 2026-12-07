@@ -22,28 +22,37 @@ const PROMISE="If anything in your Blueprint is unclear or doesn't fit your busi
 const agreement=contractLibrary.find(d=>d.kind==='assessment').body;
 assert.match(agreement,/FREE REVISION\. If anything in the delivered Blueprint is unclear or does not fit the customer's business, the customer may say so by email to hello@wekeepyouspry\.com within seven calendar days \(one week\) after delivery, and SPRY will revise the Blueprint at no charge; delivery means the day the Blueprint is published in the customer's private workspace\./,'agreement: free revision with its start point');
 assert.match(agreement,/It does not plan additional workflows: workflows the Blueprint lists by rank without a full plan \(a Blueprint plans at most 15 workflows in full\) are covered only by a separately purchased Blueprint\./,'agreement: over-15 workflows are not a revision');
-assert.match(agreement,/POLICY 2026-12-06-v3/,'agreement cites the policy version that carries the revision');
+assert.match(agreement,/POLICY 2026-12-06-v4/,'agreement cites the policy version that carries the 24-hour pre-delivery refund and free revision');
 assert.doesNotMatch(agreement,/Cal\.com/,'agreement: the call is requested by email, never only through a scheduler that may be off');
 const policy=text(await read('public/refund-policy.html'));
 assert.ok(policy.includes(PROMISE+', tell us and we revise it free, within one week.'),'policy: the owner sentence');
 assert.ok(policy.includes('The week starts the day your Blueprint is delivered to your private workspace'),'policy: start point');
 assert.ok(policy.includes('a Blueprint plans at most 15 workflows in full, and any workflows it lists by rank beyond those need a separate Blueprint'),'policy: over-15 excluded');
-assert.ok(policy.includes('Policy version: 2026-12-06-v3'),'policy: new version');
-// Additive: the replaced version stays readable, unchanged below its banner.
+assert.ok(policy.includes('Policy version: 2026-12-06-v4'),'policy: new version');
+// Additive: the replaced versions stay readable, unchanged below their banners.
 const v2=await read('public/refund-policy-2026-12-01-v2.html');
 assert.ok(text(v2).includes('Policy version: 2026-12-01-v2. These are the published standard refund terms'),'v2 kept as published');
 assert.ok(!text(v2).includes('Free revision within one week'),'v2 is not rewritten');
-assert.match(v2,/<meta name="robots" content="noindex/,'the replaced version is not indexed');
-assert.ok((await read('public/refund-policy.html')).includes('href="/refund-policy-2026-12-01-v2"'),'current policy links the replaced version');
+assert.match(v2,/<meta name="robots" content="noindex/,'the replaced v2 version is not indexed');
+const v3=await read('public/refund-policy-2026-12-06-v3.html');
+assert.ok(text(v3).includes('Policy version: 2026-12-06-v3. It adds the free revision'),'v3 kept as published');
+assert.ok(text(v3).includes('Before substantive work starts: You may request cancellation and a full refund'),'v3 is not rewritten');
+assert.match(v3,/<meta name="robots" content="noindex/,'the replaced v3 version is not indexed');
+const rawPolicy=await read('public/refund-policy.html');
+assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-06-v3"'),'current policy links the replaced v3 version');
+assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-01-v2"'),'current policy links the replaced v2 version');
 const buy=text(await read('public/ai-opportunity-assessment.html'));
 assert.ok(buy.includes(PROMISE+', tell us and we revise it free, within one week.'),'purchase page box: the owner sentence');
-assert.ok(buy.includes('Refund terms: Full refund before substantive Blueprint work begins.'),'purchase page: refund line');
-assert.ok(agreement.includes('may be canceled for a full refund before substantive research, analysis, draft generation or an optional consultation begins'),'agreement: the same refund point');
-assert.ok(policy.includes('Before substantive work starts: You may request cancellation and a full refund'),'policy: the same refund point');
+assert.ok(buy.includes('Refund terms: Full refund within 24 hours of purchase, provided your Blueprint has not yet been delivered.'),'purchase page: refund line');
+assert.ok(agreement.includes('may be canceled for a full refund within 24 hours of purchase, provided the Blueprint has not yet been delivered'),'agreement: the same refund point');
+assert.ok(policy.includes('Within 24 hours of purchase (before delivery): You may request cancellation and a full refund of your Blueprint fee within 24 hours of purchase, provided your Blueprint has not yet been delivered.'),'policy: the same refund point');
 assert.ok(buy.includes(PROMISE+', we revise it free within one week of delivery.'),'purchase page refund line carries the revision and its start');
 assert.ok(!buy.includes('Cal.com'),'purchase page: the call is asked for by email');
 const faq=text(await read('public/faq.html'));
+assert.ok(faq.includes('Full refund within 24 hours of purchase, provided your Blueprint has not yet been delivered.'),'FAQ refund answer carries the 24-hour rule');
 assert.ok(faq.includes(PROMISE+', tell us within one week of delivery and we revise it free.'),'FAQ refund answer carries the revision');
+const siteTerms=text(await read('public/terms.html'));
+assert.ok(siteTerms.includes('full cancellation refunds are available within 24 hours of purchase, provided the Blueprint has not yet been delivered'),'Website terms carry the 24-hour rule');
 
 // ---- 2. One contact address on every customer path ----
 for(const f of ['public/assessment-return.html','public/client.html','public/assets/marketing-preferences.js','public/assets/funnel-client.js','supabase/auth-email/invite.html','supabase/auth-email/magic-link.html','server/launch.mjs','server/fulfillment.mjs','server/automation.mjs']){

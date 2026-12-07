@@ -28,7 +28,7 @@ for(const name of fns){
 // Applied in place and re-runnable, like blueprint-richer-limits.sql: rolled back whole when a text is missing.
 assert.match(migration,/hits=0 and position\(s\.new_text in def\)>0 then continue/);assert.match(migration,/if hits<>1 then raise exception/);
 assert.doesNotMatch(migration.replace(/--.*$/gm,''),/\b(update|delete|insert into public|alter table|drop (?:table|function|column|constraint))\b/i,'no row, table or grant changes');
-assert.equal(additiveMigrations.at(-1)[1],'blueprint-retry-allowance.sql');assert.ok(smokeFixtures.includes('blueprint-retry-allowance-smoke.sql'));
+assert.ok(additiveMigrations.some(([,f])=>f==='blueprint-retry-allowance.sql'));assert.ok(smokeFixtures.includes('blueprint-retry-allowance-smoke.sql'));
 assert.match(schemaProbeSQL,/as blueprint_retry_allowance/);
 // The smoke replays the failing run: before the fix the retry's first writer call is refused, after it fits, and the
 // ceiling still refuses a call that would pass it.

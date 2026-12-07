@@ -26,12 +26,13 @@ export function frozenRegion(html) {
   const until = e >= 0 ? e : next;
   return a >= 0 && until > a ? html.slice(a, until) : null;
 }
-const FROZEN_SHA256 = '9e51b7ce0daeccfc8b04c95f5b2bbb8371d459397d8e2cfc5d36c8c8ef08c680';
+const FROZEN_SHA256 = '9062ec2c11515f2ec7a03c9ab5d83d5e221dd980b22978b98fa3013aa92b62c9';
 
 const indexable = [...PAGES.filter(p => p.path && !p.noindex).map(p => ({ file: p.file, path: p.path })), ...LANDING.map(p => ({ file: p.slug + '.html', path: '/' + p.slug }))];
 const formPages = ['index.html', ...LANDING.map(p => p.slug + '.html')];
 const questions = existsSync(`${dir}/questions`) ? (await readdir(`${dir}/questions`)).map(d => `questions/${d}/index.html`).filter(f => existsSync(`${dir}/${f}`)) : [];
-const all = [...(await readdir(dir)).filter(f => f.endsWith('.html')), ...questions];
+const scenarios = existsSync(`${dir}/scenarios`) ? (await readdir(`${dir}/scenarios`)).map(d => `scenarios/${d}/index.html`).filter(f => existsSync(`${dir}/${f}`)) : [];
+const all = [...(await readdir(dir)).filter(f => f.endsWith('.html')), ...questions, ...scenarios];
 const apps = ['client.html', 'founder.html', 'fulfillment.html'];
 
 const home = await read('index.html');

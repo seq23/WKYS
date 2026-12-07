@@ -8,8 +8,10 @@ import {acceptedQuestions} from './p2-publication.mjs';
 import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
 import { head, header, footer, homeOffers, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, abs } from '../site/render.mjs';
 import { LANDING } from '../site/pages/index.mjs';
-import { scopeCards, buyerCards } from '../site/paths.mjs';
+import { industryCards } from '../site/pages/industries.mjs';
+import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs';
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
+import { SCENARIOS, scenarioHubBody, scenarioDetailBody } from '../site/scenarios.mjs';
 
 await rm('public', { recursive: true, force: true });
 await mkdir('public');
@@ -24,6 +26,9 @@ const fill = (html, hasForm) => html
   .replace('<!--@inquiry-->', inquiry())
   .replace('<!--@scope-cards-->', scopeCards())
   .replace('<!--@buyer-cards-->', buyerCards())
+  .replace('<!--@experience-cards-->', experienceBuyerCards())
+  .replace('<!--@industry-cards-->', industryCards(LANDING))
+  .replace('<!--@scenarios-hub-->', scenarioHubBody())
   .replace('<!--@resources-library-->', resourcesLibrary(LANDING)+acceptedLibrary)
   .replace(/<!--@price:(assessment|install|engagement)-->/g, (_, id) => OFFERS.find(o => o.id === id).display);
 
@@ -64,11 +69,30 @@ for(const c of sampleCases){
 // The page-by-page preview reads only its manifest and pre-rendered images (scripts/sample-blueprint-preview.mjs).
 const pdfSample=JSON.parse(await readFile('data/sample-blueprint-manufacturing.json','utf8'));
 if(!pdfSample.pages?.length||pdfSample.pages.length!==pdfSample.page_count)throw Error('sample Blueprint preview manifest is incomplete');
-const samplePages=[{path:'/sample-blueprint',body:sampleIndexBody(publicSamples),title:'Preview All 19 SPRY AI Blueprint Sections | We Keep You Spry',description:'A short fictional preview of every section of the $1,500 SPRY AI Blueprint, its human approval gate and Bring Your Own AI handoff.'},{path:'/sample-blueprint-manufacturing',body:samplePdfBody(pdfSample),css:'/assets/sample-pdf.css',title:'A Whole SPRY AI Blueprint, Page by Page (Fictional Sample) | We Keep You Spry',description:`See the full ${pdfSample.page_count}-page $1,500 SPRY AI Blueprint for a fictional manufacturer: cover, contents, executive summary and first step in full, the rest blurred.`},...sampleCases.map(c=>({path:'/sample-blueprint-'+c.id,body:sampleDetailBody(c,publicSamples.get(c.id)),title:`${c.title} · 19-Section Blueprint Preview | We Keep You Spry`,description:`Short fictional section-by-section $1,500 AI Blueprint preview for ${c.title.toLowerCase()}; no complete public report.`}))];
+const samplePages=[{path:'/sample-blueprint',body:sampleIndexBody(publicSamples),title:'Preview a SPRY AI Blueprint | We Keep You Spry',description:'Blurred-detail fictional previews of the $1,500 SPRY AI Blueprint: Page 1 executive answer, ready-to-use finished work, five-week plan, and Bring Your Own AI handoff.'},{path:'/sample-blueprint-manufacturing',body:samplePdfBody(pdfSample),css:'/assets/sample-pdf.css',title:'A Whole SPRY AI Blueprint, Page by Page (Fictional Sample) | We Keep You Spry',description:`See the full ${pdfSample.page_count}-page $1,500 SPRY AI Blueprint for a fictional manufacturer: cover, contents, executive summary and first step in full, the rest blurred.`},...sampleCases.map(c=>({path:'/sample-blueprint-'+c.id,body:sampleDetailBody(c,publicSamples.get(c.id)),title:`${c.title} · SPRY AI Blueprint Preview | We Keep You Spry`,description:`Blurred-detail fictional section-by-section $1,500 SPRY AI Blueprint preview for ${c.title.toLowerCase()}; no complete public report.`}))];
 for(const page of samplePages){
  const metadata={...page,clarity:false,jsonld:jsonld({path:page.path,title:page.title,description:page.description,crumb:'Blueprint preview',speakable:true})};
  await writeFile(`public/${page.path.slice(1)}.html`,`<!doctype html><html lang="en"><head>${head(metadata)}</head><body>${header({hasForm:false})}${page.body}${foot}</body></html>`);
  sitemap.push({loc:abs(page.path),lastmod:'2026-12-01'});
+}
+
+// Dedicated illustrative scenario landing pages (/scenarios/<slug>/).
+for (const scenario of SCENARIOS) {
+  const path = `/scenarios/${scenario.slug}/`;
+  const ld = jsonld({
+    path,
+    title: scenario.metaTitle,
+    description: scenario.metaDescription,
+    article: true,
+    published: scenario.published,
+    updated: scenario.updated,
+    crumb: scenario.title,
+    parentCrumb: { name: 'Illustrative Scenarios', path: '/scenarios' },
+  });
+  const html = `<!doctype html><html lang="en"><head>${head({ title: scenario.metaTitle, description: scenario.metaDescription, path, clarity: false, jsonld: ld, type: 'article' })}</head><body>${header({ hasForm: false })}${scenarioDetailBody(scenario, SCENARIOS)}${foot}</body></html>`;
+  await mkdir(`public/scenarios/${scenario.slug}`, { recursive: true });
+  await writeFile(`public/scenarios/${scenario.slug}/index.html`, html);
+  sitemap.push({ loc: abs(path), lastmod: scenario.updated });
 }
 
 // Copied as they are. client.html and founder.html are the signed-in apps: never re-rendered.
@@ -108,6 +132,9 @@ ${accepted.map(p=>`- [${p.title}](${abs('/questions/'+p.slug+'/')}): ${p.descrip
 ## Comparisons
 ${group('comparison')}
 
+## Illustrative scenarios
+${SCENARIOS.map(s => `- [${s.title} (${s.role})](${abs('/scenarios/' + s.slug + '/')}): ${s.metaDescription}`).join('\n')}
+
 ## Site
 - [Home](${SITE.url}/)
 - [Choose a scope or responsibility](${abs('/solutions')})
@@ -115,9 +142,12 @@ ${group('comparison')}
 - [All articles and landing pages](${abs('/resources')})
 - [Our approach](${abs('/approach')})
 - [Who we help](${abs('/experiences')})
+- [Industries we serve](${abs('/industries')})
 - [FAQ](${abs('/faq')})
 - [Discover your starting point](${abs('/discover')})
-- [Preview all 19 Blueprint sections](${abs('/sample-blueprint')})
+- [Preview every section of a SPRY AI Blueprint](${abs('/sample-blueprint')})
+- [Illustrative Blueprint scenarios (fictional walkthroughs)](${abs('/scenarios')})
+- [Blueprint intake questions](${abs('/intake-questions')})
 - [Website terms](${abs('/terms')})
 - [Privacy notice](${abs('/privacy')})
 - [Refund & cancellation policy](${abs('/refund-policy')})

@@ -50,3 +50,24 @@ if (resourceGrid) {
   }));
   update();
 }
+
+// Illustrative Blueprint scenarios hub filter (/scenarios).
+const scenarioGrid = document.querySelector('#scenario-grid');
+if (scenarioGrid) {
+  const buttons = [...document.querySelectorAll('#scenario-filters [data-scenario-filter]')];
+  const cards = [...scenarioGrid.querySelectorAll('[data-scenario-card]')];
+  const status = document.querySelector('#scenario-filter-status');
+  const applyFilter = (role, label) => {
+    let shown = 0;
+    for (const card of cards) {
+      const match = role === 'all' || card.dataset.role === role;
+      card.hidden = !match;
+      if (match) shown++;
+    }
+    if (status) status.textContent = role === 'all' ? 'Showing all illustrative walkthroughs' : `Showing ${shown} walkthrough for ${label}`;
+  };
+  buttons.forEach(btn => btn.addEventListener('click', () => {
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    applyFilter(btn.dataset.scenarioFilter, btn.textContent.trim());
+  }));
+}

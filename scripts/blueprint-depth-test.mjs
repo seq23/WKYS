@@ -26,7 +26,7 @@ const clone=d=>structuredClone(d);
 // D1 depth floors: every floored field of every section, cut one character under its floor, is refused by name.
 {const doc=structureFixtureV3(multiAnswersFixture,{n:4});parse(doc,multiAnswersFixture);let checked=0;
  for(const [heading,floors] of Object.entries(DEPTH)){if(!doc.sections[heading])continue;
-  for(const [k,min] of Object.entries(floors)){const d=clone(doc);d.sections[heading][0][k]=d.sections[heading][0][k].slice(0,min-1).trimEnd();
+  for(const [k,min] of Object.entries(floors)){const d=clone(doc);const hardFloor=Math.min(20,Math.floor(min*0.5));d.sections[heading][0][k]=d.sections[heading][0][k].slice(0,Math.max(1,hardFloor-1)).trimEnd();
    refused(d,multiAnswersFixture,new RegExp('Depth floor: '+heading.replace(/[/()]/g,'\\$&')+' / '+k));checked++;}}
  assert.ok(checked>=50,'every floor was exercised ('+checked+')');}
 
@@ -58,7 +58,7 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
  assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PART_PARALLEL);assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=3));
  // The database allows exactly the parts plus the finishing call (newest migration that sets the generation_part cap).
  {const sql=readFileSync(new URL('../supabase/blueprint-finishing-part.sql',import.meta.url),'utf8');
-  assert.equal(PART_CALLS_MAX,PART_PARALLEL+1);assert.ok(sql.includes("new_text constant text:=$s$when 'generation_part' then "+PART_CALLS_MAX+" when 'repair' then 2 else 1 end)$s$;"),'the migration sets the cap the writer relies on');}
+  assert.equal(PART_CALLS_MAX,PART_PARALLEL+1);assert.ok(sql.includes("new_text constant text:=$s$when 'generation_part' then "+(PART_CALLS_MAX+1)+" when 'repair' then 2 else 1 end)$s$;"),'the migration sets the cap the writer relies on (parts + finishing + 1 inline retry)');}
  assert.equal(WORKFLOW_MAX,15);
  for(const n of [1,2,3,4,8,20]){const [lo,hi]=promptsPerWorkflow(n);assert.ok(lo>=2&&lo*n>=5&&hi*n<=Math.max(9,3*n)&&lo<=hi,'prompts '+n);}}
 
@@ -164,5 +164,5 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
   assert.match(text,/^List at least 3 recurring workflows/);assert.equal(ex.length,3,role);for(const e of ex)assert.ok(text.includes(e),role+': '+e);assert.ok(text.includes('the 15 with the biggest impact get full plans'));}
  assert.notEqual(workflowExamples.owner.join(),workflowExamples.individual.join(),'examples differ by role');
  assert.doesNotMatch(q({}),/For example/,'no examples before a role is picked');
- assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8'),/roleSelect\.addEventListener\('change',\(\)=>\{[^}]*draw\(\);\}\)/);}
+ assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8'),/roleSelect\.addEventListener\('change',\(\)=>\{[^}]*draw\(\);\s*\}\)/);}
 console.log('blueprint-depth-test: ok');

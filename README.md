@@ -11,6 +11,7 @@ Node 20+; no npm install needed. `npm run build && npm test`. Serve with `npx wr
 
 ## Where things live
 - `site/data.mjs`: the name, the three offers and their prices, and each hand-written page's title and description. A price changes only here.
+- `assets/assessment-questions.js`: single source of truth for **Scopes** (`scopes`) and **Responsibilities / Buyer Roles** (`buyerRoles`), driving Step 1 of the paid intake, `/solutions`, and `/experiences` automatically. See [Scopes vs. Responsibilities](docs/SCOPES-AND-ROLES.md).
 - `site/pages/*.mjs`: the 15 landing pages (niche, offer and question pages), rendered by `site/render.mjs`.
 - Root `*.html`: hand-written pages; `<!--@head-->`, `<!--@header-->`, `<!--@offers-->`, `<!--@inquiry-->`, `<!--@footer-->` and `<!--@price:…-->` are filled at build. Home sections 02–04 are frozen (pinned by `scripts/check-pages.mjs`).
 - `questions/`: pages written by the search loop (`search-loop.config.json`, `.github/workflows/search-loop.yml`).

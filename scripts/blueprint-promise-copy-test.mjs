@@ -53,11 +53,12 @@ for(const [name,file] of Object.entries(surfaces)){
  assert.match(css,/button\.text-button[^{]*\{background:none;color:inherit;border:0/);
  assert.doesNotMatch(c,/Nothing published/,'an empty list never says published');}
 console.log('blueprint promise copy: '+Object.keys(surfaces).length+' surfaces and the order email ok');
-// Before-you-pay box (her ask 5 Dec 2026): team experience, the intake, the clock, the credit, a hello@ question path,
-// the call in small print, and no founder or personal name on the purchase page.
+// Before-you-pay box (her ask 5 Dec 2026; updated 6 Dec 2026: no phone call promoted pre-checkout): team experience,
+// the intake, the clock, the credit, a hello@ question path, and no founder or personal name on the purchase page.
 {const p=readFileSync(new URL('../ai-opportunity-assessment.html',import.meta.url),'utf8');const box=/<div class="before-you-pay">[\s\S]*?<\/div>/.exec(p)?.[0]||'';
  assert.ok(box,'purchase page has the before-you-pay box');
- for(const s of ['more than 20 years across investment banking, startup growth and investing','What we ask after payment','Within 72 hours','<dt>Free revision</dt>','we revise it free, within one week','credit toward the $10,000 installation','mailto:hello@wekeepyouspry.com','within one business day','class="fine-print">Optional after delivery: a 45-minute call'])assert.ok(box.includes(s),'box carries: '+s);
+ for(const s of ['more than 20 years across investment banking, startup growth and investing','What we ask after payment','Within 72 hours','<dt>Free revision</dt>','we revise it free, within one week','credit toward the $10,000 installation','mailto:hello@wekeepyouspry.com','within one business day'])assert.ok(box.includes(s),'box carries: '+s);
+ assert.ok(!p.includes('45-minute'),'purchase page does not promote a phone call pre-checkout');
  assert.ok(p.indexOf('class="before-you-pay"')<p.indexOf('id="direct-purchase"'),'box sits above the Pay form');
  assert.doesNotMatch(p,/our founder|Sequoia/i,'purchase page speaks as the team');}
 // Privacy notice speaks as the team (her ruling 5 Dec 2026: no founder face or name): a senior member of our team reviews drafts.

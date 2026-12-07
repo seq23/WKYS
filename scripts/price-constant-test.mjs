@@ -35,9 +35,9 @@ assert.deepEqual(ACCEPTANCE_TEST_AMOUNTS,[150000,850000,1000000]);
 assert.deepEqual(implementationPrice({kind:'implementation',amount:850000}),{credit:150000,amount:850000,label:'SPRY AI Transformation (assessment credit applied)',agreement:'Implementation: $10,000 USD; paid assessment credit: $1,500 USD; balance: $8,500 USD.'});
 // Byte-identical to the texts before the constant moved (sha256, first 16 hex).
 const h=s=>createHash('sha256').update(s).digest('hex').slice(0,16);
-// Re-pinned 6 Dec 2026: the Blueprint agreement gained the free revision (POLICY 2026-12-06-v3, her ruling 5 Dec 2026)
-// and the call request by email; any other change to the library text still turns this red.
-assert.equal(h(JSON.stringify(contractLibrary)),'57fbb472dc6e10ef','contract library text unchanged');
+// Re-pinned 6 Dec 2026: Blueprint refund rule updated to full refund within 24 hours of purchase before delivery
+// (POLICY 2026-12-06-v4, Option A approved 6 Dec 2026); any other change to the library text still turns this red.
+assert.equal(h(JSON.stringify(contractLibrary)),'91ef1840a1b5b836','contract library text unchanged');
 assert.equal(h(JSON.stringify(implementationPrice({kind:'implementation',amount:1000000}))),'e2dab666fabbc652','direct price unchanged');
 let system='';try{await reviewReport(async m=>{system=m[0].content;throw Error('captured');},{},{},[],null,'report');}catch{}
 // 5 Dec 2026: changed on purpose (Unknown vendor cost is not a budget contradiction; proposal findings use their own section; who builds — the customer team in the DIY report, SPRY in the done-for-you proposal — is the offer, not a contradiction).
@@ -46,5 +46,5 @@ let system='';try{await reviewReport(async m=>{system=m[0].content;throw Error('
 // 5 Dec 2026 (read of the ddf341c batch): also flags real-derived data called synthetic, real-derived data sent under a synthetic-only limit, cross-section disagreements and prompts asking for facts not in their input.
 // 6 Dec 2026 (writer quality v2, item 1): also flags AI work a formula, filter, lookup or dropdown could do with no model.
 assert.match(system,/spreadsheet formula, filter, sort, lookup, dropdown, conditional format or date rule could do with no model/,'review refuses formula-shaped AI work');
-assert.equal(h(system),'983caefb334d7e57','review prompt unchanged (6 Dec 2026 elevation: REVIEW_BAR, the $1,500 bar, in review and repair; 6 Dec 2026: flags formula-shaped AI work; 5 Dec 2026: freed time and proposed build names are not findings; flags entered figures called unknown, a summary that hides whether the return is time or cash, prompt-library configuration slots, data beyond the intake data limit, a research page named without its evidence ID, and, from the thick-Blueprint ruling, a named workflow with no plan, an unsupported ranking, a suggestion not from the buyer answers and a free offer in the ranked list)');
+assert.equal(h(system),'af2d707cfbdd0837','review prompt unchanged (7 Dec 2026: TOOL_PRIVACY in review; 6 Dec 2026 elevation: REVIEW_BAR, the $1,500 bar, in review and repair; 6 Dec 2026: flags formula-shaped AI work; 5 Dec 2026: freed time and proposed build names are not findings; flags entered figures called unknown, a summary that hides whether the return is time or cash, prompt-library configuration slots, data beyond the intake data limit, a research page named without its evidence ID, and, from the thick-Blueprint ruling, a named workflow with no plan, an unsupported ranking, a suggestion not from the buyer answers and a free offer in the ranked list)');
 console.log(`Price constant: $8,500 only in ${HOME} (${files.length} server/functions files scanned); total - credit = balance; agreement, contract library and review prompt byte-identical`);

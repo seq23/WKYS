@@ -12,7 +12,7 @@
     },
     {
       "path": "/ai-opportunity-assessment",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16)."
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16). Added link to /scenarios inside the Inside the Blueprint preview strip (7 Dec 2026)."
     },
     {
       "path": "/assessment-start",
@@ -44,7 +44,7 @@
     },
     {
       "path": "/sample-blueprint",
-      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026) · Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): a link to the page-by-page sample near the top (WKYS PR #16)."
+      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026) · Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): a link to the page-by-page sample near the top (WKYS PR #16). Added link to /scenarios fictional walkthroughs (7 Dec 2026)."
     },
     {
       "path": "/sample-blueprint-combined-executive",
@@ -83,12 +83,264 @@
       "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only."
     },
     {
-      "path": "/assets/assessment-questions.js",
-      "why": "Intake asks for at least 3 workflows and every one the buyer has, with 3 short examples matched to the role picked (her rulings 5 Dec 2026: \"if the client gives mroe than 3 workflows we should provide as many as they give us\" and \"15 max not 20\"); WKYS PR #17."
-    },
-    {
       "path": "/assets/assessment-financial.js",
       "why": "Money reconciles in code (coordinator's note 2, 5 Dec 2026, after 5 of 5 buyer reads said no): every headline figure derives from hours x rate and costs, a negative cash return is said plainly, no Unknown beside a number; WKYS PR #17."
+    },
+    {
+      "path": "/assets/direct-checkout.js",
+      "why": "Assessment page polish (6 Dec 2026): always render the Blueprint agreement body when returned even while online checkout is not yet enabled, instead of leaving #purchase-terms stuck on \"Loading agreement…\"."
+    },
+    {
+      "path": "/llms.txt",
+      "why": "Assessment page polish (6 Dec 2026): lists the new /intake-questions preview page under ## Site."
+    },
+    {
+      "path": "/terms",
+      "why": "Blueprint refund rule updated to full refund within 24 hours of purchase, provided the Blueprint has not yet been delivered (POLICY 2026-12-06-v4, 6 Dec 2026)."
+    },
+    {
+      "path": "/assets/growth-ui.js",
+      "why": "Removed hardcoded 19-section Blueprint count in free-tool diagnostic results copy in favor of future-proof Blueprint preview wording (6 Dec 2026)."
+    },
+    {
+      "path": "/assets/style.css",
+      "why": "Added editorial v4 Blueprint preview cards and blurred-detail fictional excerpt styling for /sample-blueprint and its scope previews (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-home-service-companies",
+      "why": "Enriched existing industry landing page with illustrative missed-call ROI example, emergency-escalation controls and FAQs (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-insurance-agencies",
+      "why": "Enriched existing industry landing page with illustrative renewal-prep ROI example, carrier-portal controls and FAQs (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-private-equity-portfolio-operations",
+      "why": "Enriched existing industry landing page with illustrative portfolio-reporting ROI example, EBITDA distinction and FAQs (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-property-management",
+      "why": "Enriched existing industry landing page with illustrative maintenance-triage ROI example, per-door ROI formula and FAQs (6 Dec 2026)."
+    },
+    {
+      "path": "/experiences",
+      "why": "Added link to the new /industries directory hub (6 Dec 2026), expanded .persona-grid to all 11 buyer types with Blueprint tailoring and typical-alternative comparisons aligned with /solutions and intake, and updated hero lead to welcome personal/household and solo buyers alongside business and enterprise leaders (7 Dec 2026)."
+    },
+    {
+      "path": "/resources",
+      "why": "Auto-generated resources library now indexes the 9 new native industry landing pages (6 Dec 2026)."
+    },
+    {
+      "path": "/solutions",
+      "why": "Upgraded all 11 buyer cards with role-specific $1,500 Blueprint tailoring details and honest typical-alternative comparisons (7 Dec 2026)."
+    },
+    {
+      "path": "/assets/assessment-questions.js",
+      "why": "Intake asks for at least 3 workflows and every one the buyer has, with 3 short examples matched to the role picked (WKYS PR #17). Exported shared buyerGuides map covering all 12 role keys for the paid intake Step 1 live preview and /solutions buyer cards (7 Dec 2026); added optional agent_preferences customization discovery field for tools vs. bounded agents preferences (7 Dec 2026)."
+    },
+    {
+      "path": "/approach",
+      "why": "Added editorial callout explaining Tools vs. Bounded Agents vs. Stay Human matching the page's visual rhythm (7 Dec 2026)."
+    },
+    {
+      "path": "/assets/site.js",
+      "why": "Added CSP-compliant progressive-enhancement role filter logic for the upleveled /scenarios hub (7 Dec 2026)."
+    },
+    {
+      "path": "/30-day-ai-implementation",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/404",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/90-day-ai-engagement",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-assessment",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-build-vs-buy-vs-configure",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-consultant-vs-hiring-in-house",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-ecosystem-builder",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-bail-bond-agencies",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-customer-support-leaders",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-finance-directors",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-holding-companies",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-hr-people-operations",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-independent-sponsors",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-it-leaders",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-operations-directors",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-revenue-operations",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-search-funds",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-transformation-leaders",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-partners-for-bail-bond-agencies",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-partners-for-holding-companies",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-partners-for-property-management",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-roadmap",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-readiness-assessment",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-roi-calculator",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-time-savings-audit",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/ai-transformation-roadmap-for-a-department",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/build-your-ai-team",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/discover",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/free-ai-tools",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/how-long-does-an-ai-implementation-take",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/how-much-do-ai-tools-cost-per-month",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/how-much-does-ai-implementation-cost",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/how-to-get-staff-to-keep-using-ai-tools",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/how-to-write-an-ai-business-case-for-cfo",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/industry-ai-opportunity-audit",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/is-an-ai-automation-agency-worth-it",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/is-it-safe-to-put-client-data-into-ai-tools",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/portal",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/pricing",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/should-a-small-business-use-an-ai-receptionist",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/thanks",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/what-does-an-ai-implementation-consultant-do",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/what-is-an-ai-agent-for-a-small-business",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/what-is-an-ai-readiness-assessment",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/what-should-an-ai-install-leave-running-at-a-home-service-company",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/who-owns-the-ai-systems-after-a-consultant-leaves",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/why-do-ai-implementations-fail",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/will-ai-replace-my-staff",
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026)."
+    },
+    {
+      "path": "/_headers",
+      "why": "Set Cache-Control: public, max-age=0, must-revalidate on /assets/*.css and /assets/*.js so returning visitors never see 4-hour stale stylesheets or scripts after deploys (7 Dec 2026)."
     }
   ],
   "allowNew": [
@@ -97,12 +349,24 @@
       "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026)."
     },
     {
+      "path": "/assets/intake-steps.js",
+      "why": "Pure 5-step intake grouping and progress calculation for the paid Blueprint intake in /client; preserves 100% of existing intake questions and validation."
+    },
+    {
+      "path": "/assets/intake-coach.js",
+      "why": "Collapsible private Alex — Intake Coach panel inside the paid Blueprint intake in /client, backed by authenticated private commercial AI."
+    },
+    {
       "path": "/assets/sample-pdf.css",
       "why": "Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): its stylesheet, loaded only on /sample-blueprint-manufacturing."
     },
     {
       "path": "/refund-policy-2026-12-01-v2",
       "why": "The replaced refund policy version, kept unchanged and noindex so a published version is never edited in place (6 Dec 2026)."
+    },
+    {
+      "path": "/refund-policy-2026-12-06-v3",
+      "why": "The replaced refund policy version 2026-12-06-v3, kept unchanged and noindex so a published version is never edited in place (6 Dec 2026)."
     },
     {
       "path": "/sample-blueprint-manufacturing",
@@ -243,6 +507,78 @@
     {
       "path": "/assets/sample-blueprint-manufacturing/page-34.webp",
       "why": "Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"); generated by scripts/sample-blueprint-preview.mjs."
+    },
+    {
+      "path": "/intake-questions",
+      "why": "Assessment page polish (6 Dec 2026): public preview of every question in the private 5-step executive discovery interview for the $1,500 SPRY AI Blueprint, linked from /ai-opportunity-assessment."
+    },
+    {
+      "path": "/industries",
+      "why": "Native industry SEO/AEO/GEO directory hub rendered from single-source industryCards() with zero hardcoded counts (updated 7 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-wholesale-distribution",
+      "why": "New native industry SEO/AEO/GEO landing page for wholesale distribution (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-manufacturing",
+      "why": "New native industry SEO/AEO/GEO landing page for manufacturing and machine shops (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-accounting-cpa-firms",
+      "why": "New native industry SEO/AEO/GEO landing page for accounting and CPA firms with non-tax-advice boundary (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-construction",
+      "why": "New native industry SEO/AEO/GEO landing page for construction and general contractors (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-wealth-management",
+      "why": "New native industry SEO/AEO/GEO landing page for wealth management and RIAs with non-fiduciary boundary (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-personal-injury-law",
+      "why": "New native industry SEO/AEO/GEO landing page for personal injury law firms with non-legal-advice and non-HIPAA-certification boundary (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-freight-brokerage",
+      "why": "New native industry SEO/AEO/GEO landing page for freight brokerages (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-recruiting-staffing",
+      "why": "New native industry SEO/AEO/GEO landing page for recruiting and staffing agencies (6 Dec 2026)."
+    },
+    {
+      "path": "/ai-for-msp-it-services",
+      "why": "New native industry SEO/AEO/GEO landing page for MSPs and IT service providers (6 Dec 2026)."
+    },
+    {
+      "path": "/scenarios",
+      "why": "Upleveled Illustrative Blueprint Scenarios editorial hub linking to dedicated scenario walkthrough pages (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/harbor-lane-bookkeeping/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Harbor Lane Bookkeeping (solopreneur) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/cypress-air-comfort/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Cypress Air Comfort (business owner / CEO) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/loop-labs-fieldnote/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Loop Labs & Fieldnote (multi-venture founder) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/brightwell-home-goods/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Brightwell Home Goods (functional lead) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/meridian-regional-health/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Meridian Regional Health Partners (AI leader / regulated) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/busy-family-of-four/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for A Busy Family of Four (personal / household) (7 Dec 2026)."
     }
   ]
 }

@@ -310,8 +310,9 @@ export default [
     "slug": "ai-for-private-equity-portfolio-operations",
     "kind": "niche",
     "nav": "PE portfolio operations",
+    "industryHub": { "tag": "PRIVATE EQUITY", "label": "Private equity portfolio operations", "summary": "Company-by-company readiness scorecards, management reporting workflows, entity separation and portable value-creation playbooks.", "cta": "Explore private equity ↗" },
     "published": "2026-12-01",
-    "updated": "2026-12-01",
+    "updated": "2026-12-06",
     "title": "AI for private-equity portfolio operations | We Keep You Spry",
     "description": "A practical, decision-ready guide for pe portfolio operations: workflow boundaries, four-way AI options, data permissions, pilot acceptance, and the $1,500 Blueprint starting point.",
     "eyebrow": "WHO THIS IS FOR",
@@ -327,8 +328,25 @@ export default [
       {
         "h2": "Prioritize a repeatable source of value",
         "p": [
-          "Potential candidates include invoice intake, management reporting drafts, support routing, and diligence document triage, but choose by evidence of effort and error, not by a projected fundwide multiplier. The initial baseline must come from the particular company. A successful local pilot may become a reference design only after security, controls and adoption are independently reassessed elsewhere."
+          "Potential candidates include invoice intake, management reporting drafts, support routing, and diligence document triage, but choose by evidence of effort and error, not by a projected fundwide multiplier. The initial baseline must come from the particular company. Potential EBITDA pathways include reduced cash operating costs, lower rework and incremental contribution margin—recovered employee time alone is not an EBITDA improvement. A successful local pilot may become a reference design only after security, controls and adoption are independently reassessed elsewhere."
         ]
+      },
+      {
+        "h2": "Illustrative ROI example: portfolio company reporting",
+        "p": [
+          "Estimate annual capacity value by multiplying annual reporting cycles in scope by preparation minutes saved per item, dividing by 60, and multiplying by loaded hourly cost. Subtract implementation, software, oversight and maintenance costs, and evaluate actual cash or EBITDA impact separately with finance leadership.",
+          "The figures below are hypothetical illustrative inputs—not industry averages, fund results or guaranteed cash savings."
+        ],
+        "table": {
+          "head": ["Illustrative input or metric", "Hypothetical value", "Notes"],
+          "rows": [
+            ["Annual reporting packages in scope", "240", "Illustrative monthly/weekly board and operating reports"],
+            ["Estimated minutes saved per package", "60 minutes", "Source-data extraction and draft variance assembly"],
+            ["Loaded hourly finance/ops cost", "$100 / hour", "Illustrative loaded finance-analyst/controller rate"],
+            ["Illustrative annual hours recovered", "240 hours", "(240 × 60) ÷ 60"],
+            ["Gross annual capacity value", "$24,000", "Capacity value only—not guaranteed cash or EBITDA; deduct all build and run costs"]
+          ]
+        }
       },
       {
         "h2": "Plan the architecture for portability",
@@ -351,15 +369,30 @@ export default [
     ],
     "faq": [
       {
+        "q": "How do operating partners assess AI readiness across portfolio companies?",
+        "a": "Evaluate workflow volume, data availability, system access, process ownership, security and implementation economics using a consistent scorecard, then pilot one company with an accountable executive sponsor before considering replication."
+      },
+      {
+        "q": "How can AI improve EBITDA at a portfolio company?",
+        "a": "Potential pathways include reduced cash operating costs, lower rework and incremental contribution margin. Recovered employee time alone is capacity value, not automatically an EBITDA improvement."
+      },
+      {
+        "q": "How can PE firms standardize reporting across portfolio companies safely?",
+        "a": "Define shared KPI definitions, map each company's source systems separately, reconcile reported metrics with local finance teams before aggregation, and keep each entity's data and permissions strictly separated."
+      },
+      {
         "q": "Do I need a custom AI system to start?",
-        "a": "Not necessarily. Evaluate existing tools and configurations before a build; a $1,500 Blueprint can establish the evidence and decision criteria."
+        "a": "Not necessarily. Evaluate existing tools and configurations before a build; a $1,500 SPRY AI Blueprint covers one agreed function at one company (delivered within 72 hours of intake answers, full refund within 24 hours before delivery, plus a one-week free revision). Multi-company assessments require separate scoping."
       },
       {
         "q": "Can WKYS build it and hand over the keys?",
-        "a": "Potentially. An eligible bounded $10,000 Transformation is separately scoped and approved; complex work may require individually quoted Partnership from $25,000."
+        "a": "Potentially. An eligible bounded $10,000 Transformation is separately scoped and approved; complex or multi-company work may require individually quoted Partnership from $25,000."
       }
     ],
     "related": [
+      "ai-for-holding-companies",
+      "ai-for-manufacturing",
+      "ai-for-wholesale-distribution",
       "pricing",
       "ai-assessment",
       "30-day-ai-implementation"
