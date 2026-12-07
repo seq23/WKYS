@@ -847,6 +847,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
   closing(L,contents,{proposal:!!data.proposal,isPersonal,selfPaced});
   // The optional proposal is last, after every page of value (buyer bar, 6 Dec 2026: no upsell before value is shown).
   if(data.proposal){L.newPage();proposalPages(L,data,contents,{refs:true});}
+  if(documentTitle===DEFAULT_TITLE)legalBackPage(L,contents);
  }else{
   L.newPage();const heads=new Set(sectionHeadings);
   textFlow(L,data.report,{headings:heads,contents});
@@ -946,5 +947,23 @@ function proposalPages(L,data,contents,{refs=false}={}){
  textFlow(L,cleanBuyerText(text));
 }
 function ownerNote(L,data,contents){L.need(160);sectionOpen(L,'A note from our team',{eyebrow:'Personal memo',dek:'Direct guidance from our team for your Blueprint.',contents});L.panel(pad=>{for(const l of cleanBuyerText(buyerSourceCitations(data.owner_notes,data.report)).split('\n'))l?L.para(l,{x:M+pad,width:CW-pad*2,size:10.2,leading:14.8}):L.y-=7;},{fill:C.oat,pad:14,bar:C.forest});}
+function legalBackPage(L,contents){
+ L.newPage();
+ sectionOpen(L,'Important notices, disclosures & privacy',{eyebrow:'Notices',dek:'Redwood Reserve Holdings LLC d/b/a Spry Labs (We Keep You Spry)  ·  '+CONTACT,contents});
+ const blocks=[
+  ['1. Governing agreement, liability & dispute resolution.','This Blueprint is a standalone advisory deliverable prepared solely for the named customer\u2019s internal use, relying exclusively on customer-provided facts and public sources (not a live audit). It is governed by the versioned SPRY AI Blueprint Agreement accepted at checkout \u2014 including Tennessee law, a mandatory 30-day informal cure notice, remote binding individual arbitration (AAA, class-action & jury waiver, 30-day opt-out, Shelby County venue if opted out), a 12-month claim deadline, customer indemnification for unauthorized/regulated data or misuse, and a cap limited to net fees actually received and retained by Spry Labs less non-refundable payment-processing and third-party pass-through costs (sole remedy: free cure/revision or refund of such net fees, indirect damages excluded, subject to non-waivable statutory rights) \u2014 which controls over this notice and wekeepyouspry.com/terms. Any implementation proposal or credit reference is non-binding until signed. Spry Labs retains its underlying methods, templates, and trademarks; no resale, white-labeling, or public redistribution without written consent.'],
+  ['2. Estimates, vendor independence & as-of date.','Time savings, costs, payback, and financial scenarios are planning estimates modeled from your inputs \u2014 not guarantees of ROI, savings, revenue, or uptime. Third-party tools are listed independently; We Keep You Spry receives no undisclosed commissions or referral fees for recommendations here. Vendor pricing, features, and laws change rapidly; this Blueprint speaks only as of its cover date with no duty to update. Verify all vendor terms directly before buying.'],
+  ['3. No professional advice & human oversight.','This Blueprint is operational planning \u2014 not legal, tax, accounting, investment, medical/clinical, security-audit, or HR/employment advice. Before deploying third-party AI tools in regulated or high-stakes decisions (hiring, credit, medical, legal, or financial), obtain specialist review and maintain accountable human-in-the-loop oversight.'],
+  ['4. Privacy, retention & your tool governance.','We never sell your data or use your inputs to train AI models. Intake answers and working copies are automatically deleted 90 days after delivery (or sooner via '+CONTACT+'); delivered Blueprints remain in your private workspace until you request deletion, while required billing and contract records are retained (wekeepyouspry.com/privacy). When adopting third-party AI tools, you remain responsible for vendor privacy settings, access controls, backups, and required compliance agreements (HIPAA BAAs, PCI, GLBA, FERPA, DPAs, client NDAs).'],
+  ['5. Revisions, defects & refunds.','Under Policy 2026-12-06-v4 (wekeepyouspry.com/refund-policy), full refunds apply within 24 hours of purchase before delivery; personalized Blueprints are otherwise non-refundable. Email '+CONTACT+' within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error. Complimentary (TEST100) Blueprints carry no refund or $1,500 credit. Statutory rights remain unaffected.'],
+  ['6. No third-party reliance.','Prepared exclusively for the named customer. No investor, LP, lender, board, or other recipient of a forwarded copy may rely on this Blueprint; Redwood Reserve Holdings LLC d/b/a Spry Labs owes no duty of care to third parties.'],
+ ];
+ for(const [lead,body] of blocks){
+  L.para(lead,{size:8.9,leading:11.8,font:'F2',color:C.forest});
+  L.y-=1;
+  L.para(body,{size:8.6,leading:11.6,color:C.ink});
+  L.y-=6;
+ }
+}
 function extras(L,data,contents){if(data.proposal)proposalPages(L,data,contents);if(data.owner_notes)ownerNote(L,data,contents);}
 

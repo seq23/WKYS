@@ -146,9 +146,10 @@ for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]
  const body=actual(b);
  assert.ok(body.includes('$40 one-time setup (Example Forms tool public pricing page, source 1)'),name+': body cites source 1 by number');
  assert.ok(body.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),name+': body cites source 2 by number');
- // The last page says what happens next: questions to hello@, the credit toward the installation, the optional call.
- const last=pg.at(-1).join(' ');
+ // The closing page (second-to-last) says what happens next; the final page is the 1-page legal notices & privacy back page.
+ const last=pg.at(-2).join(' '),notices=pg.at(-1).join(' ');
  for(const w of ['What happens next','hello@wekeepyouspry.com','$1,500','$10,000 30-day installation for eligible customers','45-minute call'])assert.ok(last.includes(w),name+': closing page says '+w);
+ for(const w of ['Important notices, disclosures & privacy','Redwood Reserve Holdings LLC','2026-12-06-v4','No third-party reliance'])assert.ok(notices.includes(w),name+': legal back page says '+w);
  const step=Number(pg[1][pg[1].indexOf('Your first step this week')+1]);assert.ok(step>2&&pg[step-1].includes('Your first step this week')&&last.includes(`Your first step this week: page ${step}.`),name+': closing page points at the first step');
  // No page carries only a few lines (the cover aside): a page held only "What this does not do", then an orphaned note.
  pg.forEach((p,i)=>{if(i===0)return;const content=p.slice(0,p.findLastIndex(t=>t.startsWith('SPRY AI BLUEPRINT')));assert.ok(content.length>=6,`${name}: page ${i+1} of ${pg.length} holds only ${content.length} lines: ${content.join(' | ').slice(0,120)}`);});
@@ -157,7 +158,8 @@ for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]
 // only a few lines. A sweep of owner-note lengths (printed just before the sources) moves where they start.
 {let crossed=0;for(let k=0;k<=44;k+=2){const pg=pdfPages(pdfExport({...data,owner_notes:Array.from({length:k},(_,i)=>'Note line '+i+'.').join('\n')}));
  const at=pg.findIndex(p=>p.includes('Sources we checked')&&p.includes('APPENDIX'));assert.ok(pg[at].includes('1. Example Forms tool'),`${k} notes: the sources title sits apart from source 1`);
- assert.equal(pg.at(-1)[0],'NEXT',`${k} notes: the closing page does not stand alone`);if(at!==pg.findIndex(p=>p.some(t=>t.startsWith('Note line'))))crossed++;
+ assert.equal(pg.at(-2)[0],'NEXT',`${k} notes: the closing page does not stand alone`);
+ assert.equal(pg.at(-1)[0],'NOTICES',`${k} notes: the legal back page does not stand alone`);if(at!==pg.findIndex(p=>p.some(t=>t.startsWith('Note line'))))crossed++;
  pg.forEach((p,i)=>{if(i)assert.ok(p.slice(0,p.findLastIndex(t=>t.startsWith('SPRY AI BLUEPRINT'))).length>=6,`${k} notes: page ${i+1} holds only a few lines`);});}
  assert.ok(crossed>=3,'the sweep moved the sources onto other pages');}
 // The handoff's fixed text speaks to an owner (coordinator read of the sample, 5 Dec 2026): no internal wording, and
