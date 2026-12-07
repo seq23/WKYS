@@ -157,6 +157,17 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .alert-warn{background:#fcf3da;border-left:3px solid #c9971c;color:#5c3d06}
 .alert-info{background:#e7f1fa;border-left:3px solid #2f6c99;color:#173d59}
 .alert-good{background:#e8f4dd;border-left:3px solid #4c7a38;color:#1b4328}
+.alert-danger{background:#fde5e3;border-left:3px solid #b42318;color:#82211a}
+.cockpit-privacy{border:1px solid var(--line);border-radius:14px;background:#fffefa;padding:16px 20px}
+.cockpit-privacy-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.cockpit-privacy-summary::-webkit-details-marker{display:none}
+.cockpit-privacy-body{margin-top:12px;display:grid;gap:12px}
+.cockpit-privacy-content{display:grid;gap:12px}
+.cockpit-privacy-section{border:1px solid var(--line);border-radius:10px;background:var(--oat);padding:12px 14px;display:grid;gap:8px}
+.cockpit-privacy-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cockpit-privacy-note{margin:0;font-size:12px}
+.cockpit-privacy-events{font-size:13px}
+.cockpit-privacy-events ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
 .cockpit-push-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .cockpit-schedule-controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
 .cockpit-inline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
