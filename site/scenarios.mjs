@@ -158,6 +158,25 @@ export const SCENARIOS = [
       data: 'No bank logins, client SSNs, EINs, tax returns, or raw bank statements ever enter AI chat tools. Model training is switched OFF at the account level. QuickBooks Online remains strictly human-operated.',
       scope: 'This illustrative walkthrough fits squarely inside the standalone $1,500 SPRY AI Blueprint—everything is designed for a solo owner to configure and run independently with $0 in new software. No $10,000 SPRY AI Transformation or custom SPRY AI Partnership is needed for a solo practice of this size.',
     },
+    aiSetup: {
+      headline: 'Drop one plain-English setup file into ChatGPT Plus—zero coding required.',
+      intro: 'Instead of pasting a long PDF into every new chat, Harbor Lane drops one clean setup file into its existing ChatGPT Plus workspace. It asks a few quick questions once and keeps every close-week session on the rails.',
+      bullets: [
+        {
+          title: 'Keeps client data and SSNs out',
+          detail: 'Reminds you up front to use client nicknames and sanitized open-item lists—never bank logins, account numbers, SSNs, or tax returns.',
+        },
+        {
+          title: 'Stops before any outbound email',
+          detail: 'Drafts warm, boutique-tone receipt follow-ups for your review and pauses at a clear stop/go checkpoint so nothing ever goes to a client without your sign-off.',
+        },
+        {
+          title: 'Double-checks receipt lists before you review',
+          detail: 'Cross-checks drafted follow-ups against your open-items list so missing vendors or duplicate asks get caught early—fewer gaps, less drift, and far fewer re-dos during close week.',
+        },
+      ],
+      note: 'Self-service setup file for your own ChatGPT, Claude, or Gemini chat—no coding, no live QuickBooks integration, and no credentials required.',
+    },
     related: ['busy-family-of-four', 'loop-labs-fieldnote', 'cypress-air-comfort'],
     cta: {
       eyebrow: 'BUILT FOR SOLO OPERATORS',
@@ -303,6 +322,25 @@ export const SCENARIOS = [
     boundaries: {
       data: 'No homeowner credit cards, financing SSNs, alarm/gate codes, or raw ServiceTitan admin credentials enter the workspace. Business-tier seats are configured with training disabled.',
       scope: 'The standalone $1,500 SPRY AI Blueprint gives Cypress Air Comfort the complete office playbook to run internally. If the owner later wants custom middleware or automated CRM/ServiceTitan sync built, tested, trained, and handed over, that is a separately scoped, eligible $10,000 SPRY AI Transformation (or custom SPRY AI Partnership from $25,000 if multi-location integrations are involved).',
+    },
+    aiSetup: {
+      headline: 'Shared office and CSR rules in one setup file—zero ServiceTitan risk.',
+      intro: 'Every office seat runs from the same plain-English setup file inside Cypress Air Comfort’s shared business workspace, so CSRs and coordinators follow identical guardrails without touching live dispatch.',
+      bullets: [
+        {
+          title: 'One shared playbook for CSRs and office staff',
+          detail: 'Asks a few quick setup questions once and keeps tone, callback priority tiers, and homeowner summary formats consistent across every office seat.',
+        },
+        {
+          title: 'Stops before touching ServiceTitan or homeowner quotes',
+          detail: 'Draws a hard line around live dispatch boards, pricing overrides, and outbound quotes—drafting cleanly while pausing for human approval before anything goes out.',
+        },
+        {
+          title: 'Cuts back-and-forth draft rewrites',
+          detail: 'Double-checks technician-note summaries and follow-up drafts against your office rules before a CSR reviews them, leading to fewer gaps, less drift, and far fewer re-dos during peak season.',
+        },
+      ],
+      note: 'Self-service setup file for your own shared ChatGPT, Claude, or Gemini workspace—no live ServiceTitan installation, API integration, or credentials required.',
     },
     related: ['brightwell-home-goods', 'harbor-lane-bookkeeping', 'loop-labs-fieldnote'],
     cta: {
@@ -450,6 +488,25 @@ export const SCENARIOS = [
       data: 'Zero cross-entity data sharing. SaaS customer transcripts, source code, and enterprise NDAs stay exclusively inside Loop Labs accounts; sponsor contracts and subscriber lists stay exclusively inside Fieldnote accounts.',
       scope: 'One $1,500 SPRY AI Blueprint covers one bounded situation or a tightly paired founder operating architecture up to 15 ranked workflows. If each venture later requires its own dedicated done-for-you build, those are scoped separately under an eligible $10,000 SPRY AI Transformation or custom SPRY AI Partnership starting at $25,000.',
     },
+    aiSetup: {
+      headline: 'One clean per-venture switch—portable across every AI tool you use.',
+      intro: 'Drop the tailored setup file into each isolated entity workspace so your AI always confirms which company you are working in before it drafts a single line.',
+      bullets: [
+        {
+          title: 'Asks which entity before drafting',
+          detail: 'Starts with a clean per-venture switch so Loop Labs product notes, customer calls, and release drafts stay completely separate from Fieldnote sponsor briefs and editorial work.',
+        },
+        {
+          title: 'Never mixes SaaS customer data with sponsor briefs',
+          detail: 'Enforces your entity boundaries and pauses for approval whenever a task crosses workspaces, contracts, or external publishing.',
+        },
+        {
+          title: 'Portable across ChatGPT, Claude, Gemini, and Cursor',
+          detail: 'Works cleanly in browser chats and in Cursor or coding workspaces alike—checking its own drafts against each venture’s rules for fewer gaps, less drift, and far fewer re-dos.',
+        },
+      ],
+      note: 'Self-service setup file for each entity’s own AI chat or coding workspace—no live system installation, API integration, or cross-entity credentials required.',
+    },
     related: ['cypress-air-comfort', 'harbor-lane-bookkeeping', 'brightwell-home-goods'],
     cta: {
       eyebrow: 'BUILT FOR MULTI-VENTURE FOUNDERS',
@@ -595,6 +652,25 @@ export const SCENARIOS = [
     boundaries: {
       data: 'No customer payment tokens, full addresses, or unredacted chargeback evidence leave Zendesk/Shopify into external tools. Draft workflows operate only within approved business-tier privacy settings.',
       scope: 'The standalone $1,500 SPRY AI Blueprint equips the department lead with the full rollout plan, kickoff kit, and executive approval packet. If Brightwell later wants a done-for-you Zendesk + QA pipeline built, tested, trained, and handed over, that is scoped separately as an eligible $10,000 SPRY AI Transformation (or custom SPRY AI Partnership from $25,000 for multi-department rollouts).',
+    },
+    aiSetup: {
+      headline: 'Keep all 18 agents on the same policy rules and refund thresholds.',
+      intro: 'Give your support leads and agents one clean, plain-English setup file grounded in your dated return policy—so every shift drafts from the same playbook without unreviewed auto-refunds.',
+      bullets: [
+        {
+          title: 'Same policy rules and refund limits across 18 agents',
+          detail: 'Locks in your current return windows, damaged-item requirements, and supervisor escalation thresholds so new hires and peak-season staff stay aligned.',
+        },
+        {
+          title: 'Checks drafts against policy before escalation',
+          detail: 'Prompts the AI to double-check order facts, tone, and refund thresholds against your policy pack before an agent reviews or escalates a ticket.',
+        },
+        {
+          title: 'Fewer inconsistent replies and re-dos',
+          detail: 'Cuts down on policy drift across shifts while keeping every outbound customer message and financial credit behind human sign-off—fewer gaps and far fewer re-dos.',
+        },
+      ],
+      note: 'Self-service setup file for your team’s approved ChatGPT, Claude, or Gemini workspace—no live Zendesk or Shopify installation, API integration, or credentials required.',
     },
     related: ['cypress-air-comfort', 'meridian-regional-health', 'loop-labs-fieldnote'],
     cta: {
@@ -742,6 +818,25 @@ export const SCENARIOS = [
       data: 'BAA-covered tenant only. Zero live PHI enters any test environment before written Privacy Officer and CISO approval. Epic remains the untouched system of record. Advisory Blueprint only—never a HIPAA certification, legal opinion, or live clinical/EHR integration.',
       scope: 'The standalone $1,500 SPRY AI Blueprint provides the advisory governance plan, evaluation design, and rollout structure for internal leadership. Larger multi-department or enterprise implementation work requires a separately scoped, owner-approved SPRY AI Partnership starting at $25,000.',
     },
+    aiSetup: {
+      headline: 'BAA-covered tenant rules with zero vendor lock-in.',
+      intro: 'Drop one governance-ready setup file into Meridian’s approved workspace so revenue-cycle and compliance staff follow the same synthetic-data and quality-check rules from Day 1.',
+      bullets: [
+        {
+          title: 'BAA-covered tenant and synthetic-data-first guardrails',
+          detail: 'Reinforces your non-PHI testing boundary, keeps Epic completely untouched, and pauses at documented Privacy Officer and CISO sign-off gates.',
+        },
+        {
+          title: 'Structured quality checks before leadership review',
+          detail: 'Prompts the AI to check payer-policy citations, missing fields, and assumption boundaries before a specialist or steering-group reviewer reads the draft—fewer gaps, less drift, and far fewer re-dos.',
+        },
+        {
+          title: 'Zero vendor lock-in across approved tools',
+          detail: 'Works inside Microsoft 365 Copilot or approved commercial AI workspaces—and carries over cleanly to technical or coding tools when IT scopes later phases.',
+        },
+      ],
+      note: 'Self-service setup file for your own approved workspace—no live EHR installation, API integration, or credentials required, and never a HIPAA certification.',
+    },
     related: ['brightwell-home-goods', 'cypress-air-comfort', 'loop-labs-fieldnote'],
     cta: {
       eyebrow: 'BUILT FOR REGULATED & ENTERPRISE LEADERS',
@@ -887,6 +982,25 @@ export const SCENARIOS = [
     boundaries: {
       data: 'Never paste children’s full names, school names, home addresses, medical records, SSNs, or bank/credit-card logins. Model training is switched OFF. Personal time recovered is treated strictly as personal life capacity—never monetized as an imaginary hourly wage.',
       scope: 'This illustrative walkthrough is complete inside the standalone $1,500 SPRY AI Blueprint—designed for a household to use directly with $0 in new software and zero technical setup.',
+    },
+    aiSetup: {
+      headline: 'Drop one plain-English file into your personal ChatGPT or Claude chat.',
+      intro: 'No tech skills, no extra apps, and no repeating your family’s rules every Sunday. Drop one clean setup file into the personal AI chat you already use and it remembers how your household works.',
+      bullets: [
+        {
+          title: 'Remembers your family privacy guardrails',
+          detail: 'Keeps a clear boundary against pasting kids’ full names, school names, SSNs, medical records, or bank logins—using simple nicknames like “Kid A” and “Kid B” instead.',
+        },
+        {
+          title: 'Asks before anything important',
+          detail: 'Turns long school emails into clean date lists, plans realistic weeknight meals, and drafts polite notes to coaches—while pausing for your okay before anything goes on the calendar or gets sent.',
+        },
+        {
+          title: 'Keeps weekly planning clean without repeating yourself',
+          detail: 'Double-checks its own meal lists and date summaries against your family’s schedule so you spend less time fixing missed dates or starting over—fewer gaps and far fewer re-dos.',
+        },
+      ],
+      note: 'Self-service setup file for your own personal ChatGPT, Claude, or Gemini chat—no app installation, no inbox logins, and no technical setup required.',
     },
     related: ['harbor-lane-bookkeeping', 'loop-labs-fieldnote', 'cypress-air-comfort'],
     cta: {
@@ -1061,6 +1175,20 @@ export function scenarioDetailBody(scenario, allScenarios = SCENARIOS) {
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="scenario-section" aria-labelledby="sec-ai-setup">
+      <div class="scenario-section-head">
+        <p class="eyebrow">06 / DRAG-AND-DROP AI SETUP INCLUDED</p>
+        <h2 id="sec-ai-setup">${esc(scenario.aiSetup.headline)}</h2>
+      </div>
+      <div class="scenario-prose">
+        <p>${esc(scenario.aiSetup.intro)}</p>
+      </div>
+      <ul class="scenario-setup-grid">
+        ${scenario.aiSetup.bullets.map(b => `<li><h3>${esc(b.title)}</h3><p>${esc(b.detail)}</p></li>`).join('')}
+      </ul>
+      <p class="scenario-setup-note">${esc(scenario.aiSetup.note)}</p>
     </section>
 
     <section class="scenario-section scenario-related" aria-labelledby="sec-related">

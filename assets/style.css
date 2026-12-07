@@ -308,6 +308,13 @@ img,video,iframe{max-width:100%;height:auto}
 .scenario-boundary-block h4{margin:0 0 6px;font-size:11.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--forest)}
 .scenario-boundary-block p{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink)}
 
+/* Section 06: Drag-and-Drop AI Setup Included */
+.scenario-setup-grid{list-style:none;padding:0;margin:0 0 18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.scenario-setup-grid li{background:#fbfaf4;border:1px solid var(--line);border-top:4px solid #526e43;border-radius:4px;padding:22px 20px;min-width:0}
+.scenario-setup-grid h3{margin:0 0 8px;font-size:18px;line-height:1.25;letter-spacing:-.02em;color:var(--forest)}
+.scenario-setup-grid p{margin:0;font-size:14.5px;line-height:1.58;color:var(--ink)}
+.scenario-setup-note{margin:0;padding:12px 16px;background:#edf2e6;border-left:3px solid var(--forest);font-size:13.5px;line-height:1.55;color:var(--forest)}
+
 /* Related scenarios */
 .scenario-related-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .scenario-related-card{display:flex;flex-direction:column;background:#fbfaf4;border:1px solid var(--line);border-top:3px solid var(--forest);border-radius:4px;padding:22px 20px;min-width:0}
@@ -325,7 +332,7 @@ img,video,iframe{max-width:100%;height:auto}
 @media(max-width:960px){
   .scenario-dossier-grid,.scenario-stack-grid,.scenario-kit-grid{grid-template-columns:1fr}
   .scenario-snapshot{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .scenario-matrix,.scenario-related-grid{grid-template-columns:1fr}
+  .scenario-matrix,.scenario-setup-grid,.scenario-related-grid{grid-template-columns:1fr}
 }
 @media(max-width:760px){
   .scenario-detail-hero{padding:44px 18px}
@@ -336,5 +343,5 @@ img,video,iframe{max-width:100%;height:auto}
   .scenario-snapshot{grid-template-columns:1fr}
   .scenario-pain-grid{grid-template-columns:1fr}
   .scenario-timeline li{grid-template-columns:1fr;gap:12px;padding:18px 16px}
-  .scenario-stack-col,.scenario-matrix-col,.scenario-kit-panel,.scenario-related-card{padding:20px 16px}
+  .scenario-stack-col,.scenario-matrix-col,.scenario-kit-panel,.scenario-setup-grid li,.scenario-related-card{padding:20px 16px}
 }
