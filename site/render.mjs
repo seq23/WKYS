@@ -138,12 +138,17 @@ export const service = () => ({
   offers: OFFERS.map(o => ({ '@type': 'Offer', name: o.name, url: abs(o.page), priceCurrency: 'USD', ...(o.from ? { priceSpecification: { '@type': 'PriceSpecification', minPrice: o.price, priceCurrency: 'USD' } } : { price: o.price }), description: `${o.note} ${o.summary}` })),
 });
 
-export function jsonld({ path, title, description, faq, home, offers, article, published, updated, crumb, speakable }) {
+export function jsonld({ path, title, description, faq, home, offers, article, published, updated, crumb, parentCrumb, speakable }) {
   const url = abs(path);
   const graph = [ORG];
   if (home) graph.push({ '@type': 'WebSite', '@id': SITE.url + '/#website', url: SITE.url + '/', name: SITE.name, alternateName: SITE.short, publisher: { '@id': ORG['@id'] } });
   graph.push({ '@type': article ? 'Article' : 'WebPage', '@id': url + '#page', url, name: title, ...(article ? { headline: crumb, author: { '@id': ORG['@id'] }, publisher: { '@id': ORG['@id'] }, datePublished: published, dateModified: updated, mainEntityOfPage: url } : { isPartOf: { '@id': SITE.url + '/#website' }, dateModified: updated }), description, ...(speakable ? { speakable: { '@type': 'SpeakableSpecification', cssSelector: ['.answer'] } } : {}) });
-  if (!home && crumb) graph.push({ '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: SITE.name, item: SITE.url + '/' }, { '@type': 'ListItem', position: 2, name: crumb, item: url }] });
+  if (!home && crumb) {
+    const items = [{ '@type': 'ListItem', position: 1, name: SITE.name, item: SITE.url + '/' }];
+    if (parentCrumb) items.push({ '@type': 'ListItem', position: 2, name: parentCrumb.name, item: abs(parentCrumb.path) });
+    items.push({ '@type': 'ListItem', position: items.length + 1, name: crumb, item: url });
+    graph.push({ '@type': 'BreadcrumbList', itemListElement: items });
+  }
   if (offers) graph.push(service());
   if (faq && faq.length) graph.push({ '@type': 'FAQPage', '@id': url + '#faq', mainEntity: faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
   return { '@context': 'https://schema.org', '@graph': graph };

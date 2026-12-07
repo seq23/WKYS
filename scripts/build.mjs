@@ -11,6 +11,7 @@ import { LANDING } from '../site/pages/index.mjs';
 import { industryCards } from '../site/pages/industries.mjs';
 import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs';
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
+import { SCENARIOS, scenarioHubBody, scenarioDetailBody } from '../site/scenarios.mjs';
 
 await rm('public', { recursive: true, force: true });
 await mkdir('public');
@@ -27,6 +28,7 @@ const fill = (html, hasForm) => html
   .replace('<!--@buyer-cards-->', buyerCards())
   .replace('<!--@experience-cards-->', experienceBuyerCards())
   .replace('<!--@industry-cards-->', industryCards(LANDING))
+  .replace('<!--@scenarios-hub-->', scenarioHubBody())
   .replace('<!--@resources-library-->', resourcesLibrary(LANDING)+acceptedLibrary)
   .replace(/<!--@price:(assessment|install|engagement)-->/g, (_, id) => OFFERS.find(o => o.id === id).display);
 
@@ -74,6 +76,25 @@ for(const page of samplePages){
  sitemap.push({loc:abs(page.path),lastmod:'2026-12-01'});
 }
 
+// Dedicated illustrative scenario landing pages (/scenarios/<slug>/).
+for (const scenario of SCENARIOS) {
+  const path = `/scenarios/${scenario.slug}/`;
+  const ld = jsonld({
+    path,
+    title: scenario.metaTitle,
+    description: scenario.metaDescription,
+    article: true,
+    published: scenario.published,
+    updated: scenario.updated,
+    crumb: scenario.title,
+    parentCrumb: { name: 'Illustrative Scenarios', path: '/scenarios' },
+  });
+  const html = `<!doctype html><html lang="en"><head>${head({ title: scenario.metaTitle, description: scenario.metaDescription, path, clarity: false, jsonld: ld, type: 'article' })}</head><body>${header({ hasForm: false })}${scenarioDetailBody(scenario, SCENARIOS)}${foot}</body></html>`;
+  await mkdir(`public/scenarios/${scenario.slug}`, { recursive: true });
+  await writeFile(`public/scenarios/${scenario.slug}/index.html`, html);
+  sitemap.push({ loc: abs(path), lastmod: scenario.updated });
+}
+
 // Copied as they are. client.html and founder.html are the signed-in apps: never re-rendered.
 const indexNowKey = (await readdir('.')).filter(f => /^[a-f0-9]{32}\.txt$/.test(f));
 if (indexNowKey.length !== 1) throw Error(`expected one IndexNow key file at the root, found ${indexNowKey.length}`);
@@ -110,6 +131,9 @@ ${accepted.map(p=>`- [${p.title}](${abs('/questions/'+p.slug+'/')}): ${p.descrip
 
 ## Comparisons
 ${group('comparison')}
+
+## Illustrative scenarios
+${SCENARIOS.map(s => `- [${s.title} (${s.role})](${abs('/scenarios/' + s.slug + '/')}): ${s.metaDescription}`).join('\n')}
 
 ## Site
 - [Home](${SITE.url}/)
