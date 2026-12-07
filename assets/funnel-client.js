@@ -493,7 +493,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   waitCard.append(recvBox);
   const refundFoot=el('p',undefined,'waiting-refund muted');
   const refundLink=el('a','Refund Policy');refundLink.href='/refund-policy';
-  refundFoot.append(document.createTextNode('Full refund available within 24 hours of purchase before your Blueprint is delivered — see our '),refundLink,document.createTextNode('.'));
+  refundFoot.append(document.createTextNode('Cancel within 24 hours of purchase before your Blueprint is delivered for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee) — see our '),refundLink,document.createTextNode('.'));
   waitCard.append(refundFoot);
   root.append(waitCard);
  }if(a.report){
