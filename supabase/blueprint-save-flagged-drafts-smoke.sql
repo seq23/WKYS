@@ -39,6 +39,7 @@ begin
  snap:=public.spry_save_assessment_research(k,j.lease_id,'[]'::jsonb);
  rev_id:=public.spry_reserve_assessment_provider('gemini','repair_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null);
  if rev_id is null then raise exception 'review reservation refused';end if;
+ if not public.spry_record_assessment_usage(rev_id,'received',1000,100) then raise exception 'review usage refused';end if;
  exp:=jsonb_build_object('version',1,'report_sha256',rep_h,'sections',jsonb_build_object(),'financial_model',jsonb_build_object(),'financial_inputs',jsonb_build_object(),'evidence','[]'::jsonb);
  if public.spry_record_bound_publication_review(rev_id,rep_h,prop_h,false,review_json::jsonb,snap,exp)<>rev_id then raise exception 'bound review failed';end if;
  if public.spry_finish_assessment_job(k,j.lease_id,'failed','REVIEW_UNRESOLVED',rep,review_json,'[{"section":"Executive summary","issue":"Unresolved reviewer finding"}]'::jsonb)<>'failed' then raise exception 'flagged finish not failed';end if;
@@ -56,8 +57,10 @@ begin
  select * into j from public.spry_automation_jobs where id=k;
  snap2:=public.spry_save_assessment_research(k,j.lease_id,'[]'::jsonb);
  rev2_id:=public.spry_reserve_assessment_provider('gemini','draft_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null);
+ if rev2_id is null then raise exception 'pass review reservation refused';end if;
+ if not public.spry_record_assessment_usage(rev2_id,'received',1000,100) then raise exception 'pass review usage refused';end if;
  exp2:=jsonb_build_object('version',1,'report_sha256',rep2_h,'sections',jsonb_build_object(),'financial_model',jsonb_build_object(),'financial_inputs',jsonb_build_object(),'evidence','[]'::jsonb);
- if public.spry_record_bound_publication_review(rev2_id,rep2_h,prop_h,true,pass_json::jsonb,snap2,exp2)<>rev2_id then raise exception 'bound pass review failed';end if;
+ if public.spry_record_bound_publication_review(rev2_id,rep2_h,prop_h,false,pass_json::jsonb,snap2,exp2)<>rev2_id then raise exception 'bound pass review failed';end if;
  if public.spry_finish_and_publish_assessment(k,j.lease_id,rep2,pass_json,rev2_id,snap2,exp2)<>'done' then raise exception 'passing job after flagged draft refused';end if;
  if not exists(select 1 from public.spry_blueprint_current cur join public.spry_blueprint_revisions r on (r.client_id,r.revision)=(cur.client_id,cur.revision) where cur.client_id=w and cur.revision=2 and r.state='ready_for_founder_review' and r.review_id=rev2_id) then raise exception 'revision 2 not ready_for_founder_review';end if;
 end $$;
