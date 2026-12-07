@@ -15,7 +15,7 @@ for(const o of derived.options){const n=o.workflow_id.replace(/^W/,'');assert.ok
 assert.match(text,/[Tt]he \$1,500 you paid for this Blueprint can count toward the \$10,000 30-day installation for eligible customers\. Applied here, \$8,500 USD is due/,'credit worded as the closing page and FAQ word it');
 assert.doesNotMatch(text,/applies once|week 5/i,'no second credit wording, no 5-week schedule');assert.match(text,/[Ww]eek 4, the acceptance tests with you, handover and training\. All within the 30 days/);
 assert.match(text,/Synthetic buyer approves each stage, signs acceptance/);assert.doesNotMatch(text,/provides? access|your (own )?team|Approved/,'least access, no "team" for the buyer, never "Approved"');
-assert.match(text,/Client and customer data stays redacted or limited to the fields each workflow names/);
+assert.match(text,/Your private files and records stay redacted or limited to the fields each workflow names/);
 assert.doesNotMatch(text,/undefined|null|\[object Object\]/);
 assert.throws(()=>ownerProposalText(undefined,{customerOwner:'Synthetic buyer'}),/derived no proposal options/);
 assert.throws(()=>ownerProposalText({...derived,options:[]},{customerOwner:'Synthetic buyer'}),/derived no proposal options/);

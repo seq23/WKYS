@@ -77,13 +77,11 @@ const AMOUNT=String.raw`(?:(?:USD|\$)\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?
 const THRESHOLD=new RegExp(String.raw`\b(?:over|above|under|below|up to|more than|less than|at least|exceeding|beyond)\s+(${AMOUNT})`,'gi');
 const amountKey=a=>a.replace(/USD|dollars?|\$|,|\s/gi,'');
 export function intakeThresholds(answers={}){const out=new Set();for(const v of Object.values(intakeFacts(answers)))for(const m of String(v).matchAll(THRESHOLD))out.add(amountKey(m[1]));return out;}
-const QUALITY_METRIC=/\b(?:accuracy|pass(?:es|ing|\s+rate|\s+bar)?|scores?|precision|recall|CSAT|renewals?|uptime|SLAs?|error\s+rates?|deflection|triage|match(?:es|ing)?|completeness|reliability|coverage|compliance|adoption|completion|resolution)\b/i;
-const FINANCIAL_PERCENT_CTX=/\b(?:ROI|savings?|revenue|margin|costs?|payback|cash|EBITDA|profit|budget|spend|price|discount|fee|commission)\b|\$/i;
+const FINANCIAL_PERCENT_CTX=/\b(?:ROI|returns?|savings?|revenue|margin|costs?|payback|cash|EBITDA|profit|budget|spend|price|discount|fee|commission)\b|\$/i;
 function hasUnsupportedPercent(value){
- for(const clause of value.split(/[.;:!?]\s+|\n/)){
+ for(const clause of value.split(/[.;!?]\s+|\n/)){
   if(!/\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)/i.test(clause))continue;
-  if(QUALITY_METRIC.test(clause)&&!FINANCIAL_PERCENT_CTX.test(clause))continue;
-  return true;
+  if(FINANCIAL_PERCENT_CTX.test(clause))return true;
  }
  return false;
 }

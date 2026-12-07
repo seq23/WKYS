@@ -51,7 +51,7 @@ export function customerProposalText(derived,{customerOwner}={}){
  lines.push('Each workflow\u2019s alternatives, boundaries, security, acceptance tests and rollback are exactly as written in the Blueprint (Implementation options, Security and permissions, Acceptance and rollback). This proposal adds no tool, connection or access beyond them.',
   'Schedule: Week 1, kickoff and the account settings each workflow needs; weeks 2 and 3, we build and test; week 4, the acceptance tests with you, handover and training. All within the 30 days; dates are confirmed at kickoff.',
   `What you provide: ${who==='You'?'You approve each stage, sign acceptance and join':who.charAt(0).toUpperCase()+who.slice(1)+' approves each stage, signs acceptance and joins'} the kickoff, the week-4 acceptance tests and two 60-minute recorded training sessions (anyone else you choose is welcome).`,
-  'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Client and customer data stays redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
+  'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Your private files and records stay redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
   'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.');
  return lines.join('\n');
 }
