@@ -86,7 +86,7 @@ export const SUGGESTED='Suggested next workflows',SUGGEST_TO=3,SUGGESTED_SOURCES
 // sit in this section with their rank and one line on why they ranked lower. The lead sentence is server-owned and
 // never offers a free revision or swap (her words: "they can request another blueprint with the missing workflows").
 export const UNPLANNED='Workflows we ranked but did not plan in detail';
-export const UNPLANNED_LEAD=`This Blueprint plans in full the ${WORKFLOW_MAX} workflows with the biggest impact. The workflows below are ranked but not planned in detail; they can be covered in a separate Blueprint.`;
+export const UNPLANNED_LEAD=`This Blueprint plans in full the ${WORKFLOW_MAX} workflows with the biggest impact. The workflows below are ranked in priority order for your backlog; to plan them in full, order an additional departmental $1,500 Blueprint or request a Custom Partnership (starting at $25,000).`;
 export const ROADMAP='30/60/90 roadmap',QUICK_WINS='Three quick wins',PROMPTS='Personalized prompt library';
 export const FINISHED='Finished work',SKIP='What we would skip',FIRST_WEEKS='First five weeks',SITUATION='For your situation';
 const PER_WORKFLOW=Object.freeze(['Prioritized opportunities','Architecture','Cost assumptions','Automation inventory','Security and permissions','Implementation options','Workflow inventory','AI workforce blueprint','Technology alternatives','Build specifications','Acceptance and rollback']);
