@@ -59,7 +59,7 @@ export function partPrompt(ids,n){
 // The finishing call: the sections a buyer uses first, written from the final shared sections for this buyer's family.
 export function finishPrompt(ids,family,today){
  const top=ids.slice(0,3);
- return structurePrompt()+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers and rollout timing so Finished work, First five weeks and For your situation match the workflow plans. Today is ${today}. Return ONLY {"version":4,"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`;
+ return structurePrompt()+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers, rollout timing, and prompt_1 output format (e.g., numbered vs. bulleted rows and exact check lines) so Finished work, First five weeks and For your situation match the workflow plans and Personalized prompt library verbatim in structure. Today is ${today}. Return ONLY {"version":4,"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`;
 }
 
 // The shared call's own shape: the set of sections it owns and a ranked Workflow inventory W1..Wn.
@@ -145,6 +145,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const alignment={};
  for(const p of parts){
   for(const r of p.sections[ROADMAP]||[]){const k=r.workflow_id;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].roadmap.push(`day ${r.window}: ${String(r.action||'').slice(0,140)}`);}
+  for(const r of p.sections[PROMPTS]||[]){const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};if(!alignment[k].prompt_1&&r.prompt)alignment[k].prompt_1=String(r.prompt).slice(0,380);}
   for(const r of [...(p.sections[PROMPTS]||[]),...(p.sections['Acceptance and rollback']||[])]){
    const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};
    const text=[r.prompt,r.expected,r.test].filter(Boolean).join(' ');

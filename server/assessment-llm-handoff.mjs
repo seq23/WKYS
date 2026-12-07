@@ -326,7 +326,7 @@ function fullBrief(c,{coding=false}={}){
   ...(c.systems?[`- Systems: ${clip(c.systems,300)}`]:[]),...(c.data?[`- Data and who sees it: ${clip(c.data,300)}`]:[]),'',
   '## What to do, in order',
   ...c.order.map((id,i)=>`${i+1}. ${id} ${c.names[id]}. Owner: ${c.owner(id)||MISSING}. Done when: ${c.done(id)}`),
-  `Start with ${c.start}: your first reply is the OPENING INTERVIEW in the handoff file's ${AI_WORKS} part; then follow YOUR RULES there, and only the parts ${v.solo?'I':'the owner'} switched on.${c.startAction?` First step: ${clip(c.startAction,400)}`:''}${c.order.length>1?' One workflow at a time; the next starts after the owner signs off.':''}`,'',
+  `Start with ${c.start}: your first reply is the OPENING INTERVIEW in the handoff file's ${AI_WORKS} part; then follow YOUR RULES there, and only the parts ${v.solo?'I':'the owner'} switched on.${c.startAction?` First step: ${clip(c.startAction,900)}`:''}${c.order.length>1?' One workflow at a time; the next starts after the owner signs off.':''}`,'',
   '## Ask a person first, every time',
   ...ASK_FIRST.map(x=>`- ${x}`),...c.theirRules.map(r=>`- ${v.inWords}: "${clip(r,400)}"`),'',
   '## How to work',
