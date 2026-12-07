@@ -137,6 +137,10 @@
     {
       "path": "/approach",
       "why": "Added editorial callout explaining Tools vs. Bounded Agents vs. Stay Human matching the page's visual rhythm (7 Dec 2026)."
+    },
+    {
+      "path": "/assets/site.js",
+      "why": "Added CSP-compliant progressive-enhancement role filter logic for the upleveled /scenarios hub (7 Dec 2026)."
     }
   ],
   "allowNew": [
@@ -350,7 +354,31 @@
     },
     {
       "path": "/scenarios",
-      "why": "New Illustrative Blueprint Scenarios editorial page showcasing 6 fictional Blueprint walkthroughs with prominent FTC/truthfulness disclosures (7 Dec 2026)."
+      "why": "Upleveled Illustrative Blueprint Scenarios editorial hub linking to dedicated scenario walkthrough pages (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/harbor-lane-bookkeeping/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Harbor Lane Bookkeeping (solopreneur) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/cypress-air-comfort/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Cypress Air Comfort (business owner / CEO) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/loop-labs-fieldnote/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Loop Labs & Fieldnote (multi-venture founder) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/brightwell-home-goods/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Brightwell Home Goods (functional lead) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/meridian-regional-health/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for Meridian Regional Health Partners (AI leader / regulated) (7 Dec 2026)."
+    },
+    {
+      "path": "/scenarios/busy-family-of-four/",
+      "why": "Dedicated illustrative Blueprint scenario walkthrough landing page for A Busy Family of Four (personal / household) (7 Dec 2026)."
     }
   ]
 }
