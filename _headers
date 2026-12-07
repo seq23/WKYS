@@ -8,7 +8,7 @@
 # The signed-in apps and the portal demo keep the original strict policy: no third-party script.
 /founder
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; form-action 'self'; base-uri 'self'; frame-ancestors 'none'
   Cache-Control: no-store
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex
