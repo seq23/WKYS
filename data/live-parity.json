@@ -12,7 +12,7 @@
     },
     {
       "path": "/ai-opportunity-assessment",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16)."
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16). Added link to /scenarios inside the Inside the Blueprint preview strip (7 Dec 2026)."
     },
     {
       "path": "/assessment-start",
@@ -44,7 +44,7 @@
     },
     {
       "path": "/sample-blueprint",
-      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026) · Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): a link to the page-by-page sample near the top (WKYS PR #16)."
+      "why": "Sample preview copy never says how a Blueprint is made: an independent check and senior team review, not \"AI QA\" (WKYS #15 folded into #14, 5 Dec 2026) · Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): a link to the page-by-page sample near the top (WKYS PR #16). Added link to /scenarios fictional walkthroughs (7 Dec 2026)."
     },
     {
       "path": "/sample-blueprint-combined-executive",
@@ -120,7 +120,7 @@
     },
     {
       "path": "/experiences",
-      "why": "Added link to the new /industries directory hub (6 Dec 2026) and expanded .persona-grid to all 11 buyer types with Blueprint tailoring and typical-alternative comparisons aligned with /solutions and intake (7 Dec 2026)."
+      "why": "Added link to the new /industries directory hub (6 Dec 2026), expanded .persona-grid to all 11 buyer types with Blueprint tailoring and typical-alternative comparisons aligned with /solutions and intake, and updated hero lead to welcome personal/household and solo buyers alongside business and enterprise leaders (7 Dec 2026)."
     },
     {
       "path": "/resources",
@@ -310,7 +310,7 @@
     },
     {
       "path": "/industries",
-      "why": "Native 13-industry SEO/AEO/GEO directory hub listing the 9 new and 4 existing industry landing pages (6 Dec 2026)."
+      "why": "Native industry SEO/AEO/GEO directory hub rendered from single-source industryCards() with zero hardcoded counts (updated 7 Dec 2026)."
     },
     {
       "path": "/ai-for-wholesale-distribution",
@@ -347,6 +347,10 @@
     {
       "path": "/ai-for-msp-it-services",
       "why": "New native industry SEO/AEO/GEO landing page for MSPs and IT service providers (6 Dec 2026)."
+    },
+    {
+      "path": "/scenarios",
+      "why": "New Illustrative Blueprint Scenarios editorial page showcasing 6 fictional Blueprint walkthroughs with prominent FTC/truthfulness disclosures (7 Dec 2026)."
     }
   ]
 }

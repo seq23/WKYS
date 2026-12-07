@@ -196,3 +196,18 @@ img,video,iframe{max-width:100%;height:auto}
 .sample-blur-line{display:inline-block;filter:blur(3.6px);-webkit-filter:blur(3.6px);user-select:none;-webkit-user-select:none;opacity:.88}
 .sample-blur-note{display:block;margin-top:.45rem;font-size:.76rem;color:#4a6b60;font-style:italic}
 @media(max-width:600px){.sample-hero,.sample-main,.sample-home{padding:1.1rem;margin:1rem auto}.sample-section-grid,.sample-v4-grid{grid-template-columns:1fr}.sample-section-card,.sample-v4-card{padding:1rem}}
+
+/* Illustrative Blueprint Scenarios (/scenarios) */
+.scenario-disclosure{margin:0 0 36px;padding:16px 20px;background:#edf2e6;border:1px solid #cbd7c6;border-left:4px solid #14251e;border-radius:4px;font-size:14.5px;line-height:1.6;color:#27362d}
+.scenario-list{display:grid;gap:24px;margin:0 0 42px}
+.scenario-card{background:#fbfaf4;border:1px solid #c6d2c4;border-top:4px solid #14251e;border-radius:4px;padding:28px 26px;min-width:0;box-shadow:0 8px 22px #14251e08}
+.scenario-card-head{padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid #d8e0d4}
+.scenario-num{margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#446544}
+.scenario-card h3{margin:0 0 4px;font-size:clamp(24px,2.5vw,30px);line-height:1.15;letter-spacing:-.03em;color:#14251e}
+.scenario-subtitle{margin:0;font-size:14.5px;color:#4a5d51;font-weight:600}
+.scenario-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.scenario-block{background:#fff;border:1px solid #dbe2d7;border-radius:4px;padding:18px 20px;min-width:0}
+.scenario-block h4{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#446544}
+.scenario-block p{margin:0;font-size:15px;line-height:1.6;color:#223028}
+.scenario-block code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:#eaf3dd;color:#14251e;padding:2px 6px;border-radius:3px}
+@media(max-width:760px){.scenario-detail-grid{grid-template-columns:1fr}.scenario-card{padding:22px 18px}.scenario-disclosure{padding:14px 16px}}

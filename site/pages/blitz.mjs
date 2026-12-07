@@ -310,6 +310,7 @@ export default [
     "slug": "ai-for-private-equity-portfolio-operations",
     "kind": "niche",
     "nav": "PE portfolio operations",
+    "industryHub": { "tag": "PRIVATE EQUITY", "label": "Private equity portfolio operations", "summary": "Company-by-company readiness scorecards, management reporting workflows, entity separation and portable value-creation playbooks.", "cta": "Explore private equity ↗" },
     "published": "2026-12-01",
     "updated": "2026-12-06",
     "title": "AI for private-equity portfolio operations | We Keep You Spry",
