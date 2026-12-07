@@ -4,6 +4,132 @@ import {funnelRequest} from './funnel-client.js';
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
 const button=(label,run,cls)=>{const x=el('button',label,cls);x.type='button';x.addEventListener('click',()=>Promise.resolve(run(x)).catch(e=>{const s=x.closest('[data-cockpit-root]')?.querySelector('[data-bp-status]')||x.closest('section')?.querySelector('[data-bp-status]');if(s)s.textContent=e.message;}));return x;};
+export function createInlineConfirmControl({label,getConfirmText,onConfirm,cls='btn-primary',confirmLabel='Yes, Confirm',cancelLabel='Cancel',onError}){
+ const wrap=el('span',null,'cockpit-confirm-wrap');
+ const bar=el('span',null,'cockpit-confirm-bar');
+ bar.hidden=true;
+ const msg=el('span','','cockpit-confirm-text');
+ const trigger=el('button',label,cls);trigger.type='button';
+ const yes=el('button',confirmLabel,'btn-danger-solid');yes.type='button';
+ const cancel=el('button',cancelLabel,'btn-quiet-sm');cancel.type='button';
+ const reportError=e=>{
+  if(onError){onError(e);return;}
+  const s=wrap.closest('[data-cockpit-root]')?.querySelector('[data-bp-status]')||wrap.closest('section')?.querySelector('[data-bp-status]');
+  if(s)s.textContent=e?.message||String(e);
+ };
+ const reset=()=>{bar.hidden=true;trigger.hidden=false;yes.disabled=false;};
+ trigger.addEventListener('click',()=>{
+  try{
+   const text=typeof getConfirmText==='function'?getConfirmText():getConfirmText;
+   if(!text)return;
+   msg.textContent=String(text);
+   trigger.hidden=true;
+   bar.hidden=false;
+  }catch(e){reportError(e);}
+ });
+ cancel.addEventListener('click',reset);
+ yes.addEventListener('click',()=>{
+  yes.disabled=true;
+  Promise.resolve().then(()=>onConfirm(yes)).then(reset,e=>{reset();reportError(e);});
+ });
+ bar.append(msg,yes,cancel);
+ wrap.append(trigger,bar);
+ return {el:wrap,button:trigger,bar,confirmBtn:yes,cancelBtn:cancel,reset,setDisabled(v){trigger.disabled=!!v;if(v)reset();}};
+}
+export const COCKPIT_HELP_ENTRIES=[
+ {
+  id:'delay-delivery',
+  question:'How do I delay or schedule delivery?',
+  keywords:'delay schedule push later 24h 48h custom hours central time overnight 9am delivery send',
+  answer:'Use the Delivery & Push Controls bar at the top of any Ready Blueprint. Click +24h, +48h, or enter custom hours (or pick an exact Central Time slot). Overnight times (8 PM–9 AM CT) snap to 9 AM CT by default, and a warning appears if a slot crosses the 72-hour SLA.',
+  target:'push',
+  jumpLabel:'Jump to Delivery & Push Controls'
+ },
+ {
+  id:'clocks-24h',
+  question:'What do the 24h refund, 72h SLA, and 7-day revision clocks mean?',
+  keywords:'24h clock refund window wait safe to review 72h sla overdue 7-day free revision timer',
+  answer:'The 24h Refund Window clock shows how long remains in the buyer’s 24-hour refund window (wait until it turns green "Safe to review" before investing review time). The 72h SLA clock tracks our delivery promise from intake submission. After publishing, the 7-day Free Revision Window clock counts down the buyer’s included revision period.',
+  target:'clocks',
+  jumpLabel:'Jump to Live Clocks'
+ },
+ {
+  id:'fix-flag',
+  question:'How do I fix or override a reviewer flag?',
+  keywords:'flag flagged qa finding fix petty false positive override mfa regenerate inspect section',
+  answer:'Open the Reviewer Flags panel at the top of any flagged Blueprint. Click "Inspect section" to edit manually or "Regenerate this section only" to have AI fix that section. If a flag is petty or a false positive, enter a 12+ character audit reason and use "MFA Override & Approve" (it logs automatically to the Root-Fix Log).',
+  target:'flags',
+  jumpLabel:'Jump to Reviewer Flags'
+ },
+ {
+  id:'personal-note',
+  question:'How do I add a personal note (Founder Memo)?',
+  keywords:'personal note founder memo team note welcome card pdf client portal message',
+  answer:'Use the "A note from our team (optional Founder Memo)" box right below the PDF preview (up to 20,000 characters). Click "Save & refresh PDF preview" to see it appear right after First five weeks in the PDF and in the client portal. Leave it blank to omit completely.',
+  target:'memo',
+  jumpLabel:'Jump to Founder Memo'
+ },
+ {
+  id:'client-revision',
+  question:'How do I handle a client revision request?',
+  keywords:'client revision request feedback paste notes correction draft revision 2 free revision',
+  answer:'On any published Blueprint or active correction draft, open the Client Revision Assistant panel, paste the client’s notes (up to 3,000 chars), optionally pick specific sections, and click "Generate Client Revision". Published Blueprints automatically start a private correction draft so the customer’s live copy stays untouched until you apply, QA, and push.',
+  target:'client-revision',
+  jumpLabel:'Jump to Client Revision Assistant'
+ },
+ {
+  id:'cost-forms',
+  question:'Where are the private cost forms and scope attestation?',
+  keywords:'cost forms economics margin rate assumptions private cost evidence scope attestation',
+  answer:'Private commercial controls stay collapsed at the bottom of the selected Blueprint so the main review area stays calm. Open "Private owner economics & cost evidence" for cost items and reusable rates, or "Commercial scope & authorization attestation" for scope flags.',
+  target:'costs',
+  jumpLabel:'Jump to Cost Forms'
+ },
+ {
+  id:'team-access',
+  question:'How do I add or revoke a team member?',
+  keywords:'team member add invite grant revoke access founder blueprint reviewer permissions settings',
+  answer:'Go to Growth & settings → Team & Access. Enter a teammate’s email, choose "Founder + Blueprint Reviewer" or "Founder (read/manage only)", and click "Invite & Grant Access". You can revoke any other member with 2-click confirmation; your own account is locked against accidental self-revocation.',
+  target:'team',
+  jumpLabel:'Jump to Team & Access'
+ },
+ {
+  id:'preview-handoff',
+  question:'How do I preview the PDF or copy handoff.txt?',
+  keywords:'preview pdf handoff.txt download xlsx json zip pptx export',
+  answer:'Use the Blueprint PDF and handoff.txt tabs in the center preview card. You can switch tabs inline, copy handoff.txt in one click, or download any export format (PDF, handoff.txt, XLSX, JSON, Decision ZIP, PPTX) from the download buttons.',
+  target:'preview',
+  jumpLabel:'Jump to Preview'
+ },
+ {
+  id:'batch-approve',
+  question:'How do I approve or publish a batch of Blueprints?',
+  keywords:'batch approve publish multiple queue 25 bulk',
+  answer:'Open the "Quick batch human approval · up to 25" drawer below the cockpit. Check each exact revision you have personally reviewed, then confirm with the inline 2-click bar to approve or publish them atomically.',
+  target:'batch',
+  jumpLabel:'Jump to Batch Approval'
+ }
+];
+export function filterCockpitHelp(query){
+ const q=String(query||'').trim().toLowerCase();
+ if(!q)return COCKPIT_HELP_ENTRIES;
+ const tokens=q.split(/\s+/).filter(t=>t.length>=2&&!['how','do','the','is','are','a','an','to','of','in','on','for','my','me','it','can','where','what','does','mean'].includes(t));
+ if(!tokens.length)return COCKPIT_HELP_ENTRIES.filter(e=>(e.question+' '+e.keywords+' '+e.answer).toLowerCase().includes(q));
+ return COCKPIT_HELP_ENTRIES
+  .map(entry=>{
+   const hay=(entry.question+' '+entry.keywords+' '+entry.answer).toLowerCase();
+   let score=0;
+   for(const t of tokens){
+    if(entry.keywords.includes(t))score+=3;
+    if(entry.question.toLowerCase().includes(t))score+=2;
+    if(hay.includes(t))score+=1;
+   }
+   return {entry,score};
+  })
+  .filter(x=>x.score>0)
+  .sort((a,b)=>b.score-a.score)
+  .map(x=>x.entry);
+}
 const select=(opts,value)=>{const x=el('select');for(const [v,label] of opts){const o=el('option',label);o.value=v;x.append(o);}x.value=value;return x;};
 const textArea=(value,rows=4)=>{const x=el('textarea');x.rows=rows;x.value=value??'';return x;};
 const input=(value,type='text')=>{const x=el('input');x.type=type;x.value=value??'';return x;};
@@ -107,10 +233,56 @@ export async function renderBlueprintReview(root,token,isCurrent){
 
  const topBar=el('div',null,'cockpit-topbar');
  topBar.append(el('h2','Founder Review Cockpit'));
+ const helpToggle=el('button','? Cockpit Help','btn-quiet-sm cockpit-help-toggle');
+ helpToggle.type='button';helpToggle.setAttribute('aria-expanded','false');
  const status=el('p','Loading Blueprint review queue…','cockpit-status');
  status.dataset.bpStatus='true';status.setAttribute('role','status');
- topBar.append(status);
- root.append(topBar);
+ topBar.append(helpToggle,status);
+
+ const helpDrawer=el('section',null,'cockpit-card cockpit-help-drawer');
+ helpDrawer.hidden=true;
+ const helpHead=el('div',null,'cockpit-help-head');
+ helpHead.append(el('strong','Cockpit Help — instant offline guide'));
+ const helpClose=el('button','Close','btn-quiet-sm');helpClose.type='button';
+ helpHead.append(helpClose);
+ const helpInput=input('');
+ helpInput.placeholder='Ask anything — e.g. "how do I delay delivery?", "what does the 24h clock mean?", "how do I fix a flag?"';
+ helpInput.setAttribute('aria-label','Search Cockpit Help');
+ const helpResults=el('div',null,'cockpit-help-list');
+ function jumpToHelpTarget(target){
+  helpDrawer.hidden=true;helpToggle.setAttribute('aria-expanded','false');
+  if(target==='team'){
+   const settingsBtn=document.querySelector('#founder-sections button[data-area="settings"]');
+   if(settingsBtn)settingsBtn.click();
+   const teamNode=document.getElementById('team-access-panel');
+   if(teamNode)teamNode.scrollIntoView({behavior:'smooth',block:'start'});
+   return;
+  }
+  const node=root.querySelector(`[data-help-target="${target}"]`);
+  if(!node){status.textContent='Open a Blueprint in the right state to use that panel.';return;}
+  if(node.tagName==='DETAILS')node.open=true;
+  node.scrollIntoView({behavior:'smooth',block:'center'});
+ }
+ function paintHelp(){
+  helpResults.replaceChildren();
+  const matches=filterCockpitHelp(helpInput.value);
+  if(!matches.length){helpResults.append(el('p','No matching help topic. Try words like "delay", "24h", "flag", "note", "revision", "cost", or "team".','muted'));return;}
+  for(const item of matches){
+   const card=el('div',null,'cockpit-help-item');
+   card.append(el('strong',item.question),el('p',item.answer,'muted'),button(item.jumpLabel,()=>jumpToHelpTarget(item.target),'btn-quiet-sm'));
+   helpResults.append(card);
+  }
+ }
+ helpInput.addEventListener('input',paintHelp);
+ helpToggle.addEventListener('click',()=>{
+  const next=helpDrawer.hidden;
+  helpDrawer.hidden=!next;
+  helpToggle.setAttribute('aria-expanded',String(next));
+  if(next){paintHelp();helpInput.focus();}
+ });
+ helpClose.addEventListener('click',()=>{helpDrawer.hidden=true;helpToggle.setAttribute('aria-expanded','false');});
+ helpDrawer.append(helpHead,helpInput,helpResults);
+ root.append(topBar,helpDrawer);
 
  let queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null;
  let reviewed=new Map(),observedClock=null,activePdfUrl=null,activeTab='pdf',queueFilter='all',queueSearch='';
@@ -134,9 +306,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
  drawersPane.append(rootFixPane,batchPane,policyPane);
  root.append(layout,drawersPane);
 
- async function act(action,payload,confirmText){
+ async function act(action,payload){
   if(working)return null;
-  if(confirmText&&!confirm(confirmText))return null;
   working=true;status.textContent='Submitting authenticated action…';
   try{
    const r=await api(action,payload);
@@ -148,6 +319,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
   }catch(e){status.textContent=e.message;return null;}
   finally{working=false;}
  }
+ const confirmBtn=(label,getConfirmText,onConfirm,cls='btn-primary',confirmLabel='Yes, Confirm')=>createInlineConfirmControl({
+  label,getConfirmText,onConfirm,cls,confirmLabel,onError:e=>{status.textContent=e?.message||String(e);}
+ });
 
  async function refresh(preferred){
   const d=await api('');
@@ -250,12 +424,15 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const pill=statusPill(c,clocks);
   mainPane.replaceChildren();
 
+  const customerName=c.client_name||queue.find(x=>x.client_id===c.client_id)?.name||'this customer';
+
   // 1. Top Review Header with 3 Live Customer Clocks
   const header=el('section',null,'cockpit-card cockpit-header');
+  header.dataset.helpTarget='clocks';
   const hTop=el('div',null,'cockpit-header-top');
   const hTitle=el('div');
   hTitle.append(
-   el('h3',`${c.client_name||queue.find(x=>x.client_id===c.client_id)?.name||'Workspace'} — Revision ${c.revision}`),
+   el('h3',`${customerName} — Revision ${c.revision}`),
    el('p',`${BUYER_LABELS[c.buyer_family]||c.buyer_family||c.intake?.automation_scope||'Blueprint'} · SHA ${c.export_json.report_sha256.slice(0,14)}${c.founder_override_at?' · MFA Override recorded':''}`,'muted')
   );
   hTop.append(hTitle,el('span',pill.label,'cockpit-pill '+pill.cls));
@@ -272,6 +449,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
 
   // 2. Top Push Bar (Push Now, +24h, +48h, Custom hrs, CT Date/Time picker, Snap 9AM CT, 72h SLA warning)
   const pushBar=el('section',null,'cockpit-card cockpit-pushbar');
+  pushBar.dataset.helpTarget='push';
   pushBar.append(el('h4','Delivery & Push Controls'));
 
   const canPushNow=['ready_for_founder_review','approved','scheduled'].includes(c.state)&&!c.held_reason&&!pol.global_pause;
@@ -284,12 +462,17 @@ export async function renderBlueprintReview(root,token,isCurrent){
   }
 
   const pushRow=el('div',null,'cockpit-push-row');
-  const pushNowBtn=button('Push Now',()=>{
-   const action=c.state==='ready_for_founder_review'?'approve_and_release':'release';
-   return act('/action',{client_id:c.client_id,revision:c.revision,action},'Publish this exact reviewed Blueprint to the customer right now? This action is irreversible.');
-  },'btn-primary');
-  pushNowBtn.disabled=!canPushNow;
-  pushRow.append(pushNowBtn);
+  const pushNowCtrl=confirmBtn(
+   'Push Now',
+   ()=>`Confirm: Deliver to ${customerName} now?`,
+   ()=>{
+    const action=c.state==='ready_for_founder_review'?'approve_and_release':'release';
+    return act('/action',{client_id:c.client_id,revision:c.revision,action});
+   },
+   'btn-primary'
+  );
+  pushNowCtrl.setDisabled(!canPushNow);
+  pushRow.append(pushNowCtrl.el);
 
   const snapCheck=input('','checkbox');snapCheck.checked=true;
   const picker=input(toCentralLocalInput(snapOvernightTo9amCT(new Date(Date.now()+24*HOUR))),'datetime-local');
@@ -320,22 +503,37 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const customBtn=button('Set custom hrs',()=>{const h=Number(customHrs.value);if(!Number.isFinite(h)||h<1||h>720)throw Error('Enter 1–720 hours.');setTargetDate(new Date(Date.now()+h*HOUR));},'btn-quiet');
   plus24.disabled=plus48.disabled=customBtn.disabled=!canSchedule;
 
-  const scheduleBtn=button(c.state==='scheduled'?'Reschedule':'Schedule push',()=>{
-   const iso=centralLocalToIso(picker.value);
-   if(!iso)throw Error('Choose a valid Central Time date and time.');
-   return act('/schedule',{client_id:c.client_id,revision:c.revision,report_sha256:c.export_json.report_sha256,release_at:iso,reason:`Scheduled via cockpit for ${fmtCT(iso)}`},`Schedule this exact Blueprint to publish automatically at ${fmtCT(iso)}?`);
-  },'btn-secondary');
-  scheduleBtn.disabled=!canSchedule;
+  const scheduleCtrl=confirmBtn(
+   c.state==='scheduled'?'Reschedule':'Schedule push',
+   ()=>{
+    const iso=centralLocalToIso(picker.value);
+    if(!iso)throw Error('Choose a valid Central Time date and time.');
+    return `Confirm: Schedule delivery to ${customerName} at ${fmtCT(iso)}?`;
+   },
+   ()=>{
+    const iso=centralLocalToIso(picker.value);
+    if(!iso)throw Error('Choose a valid Central Time date and time.');
+    return act('/schedule',{client_id:c.client_id,revision:c.revision,report_sha256:c.export_json.report_sha256,release_at:iso,reason:`Scheduled via cockpit for ${fmtCT(iso)}`});
+   },
+   'btn-secondary'
+  );
+  scheduleCtrl.setDisabled(!canSchedule);
 
   pushRow.append(plus24,plus48);
   if(c.state==='scheduled'){
-   pushRow.append(button('Cancel schedule',()=>act('/cancel-schedule',{client_id:c.client_id,revision:c.revision,reason:'Canceled by founder in cockpit'},'Cancel the scheduled push and return this Blueprint to Ready?'),'btn-danger-outline'));
+   const cancelSchedCtrl=confirmBtn(
+    'Cancel schedule',
+    ()=>`Confirm: Cancel scheduled push for ${customerName} and return to Ready?`,
+    ()=>act('/cancel-schedule',{client_id:c.client_id,revision:c.revision,reason:'Canceled by founder in cockpit'}),
+    'btn-danger-outline'
+   );
+   pushRow.append(cancelSchedCtrl.el);
   }
   pushBar.append(pushRow);
 
   const customRow=el('div',null,'cockpit-schedule-controls');
   const hrsWrap=el('div',null,'cockpit-inline');hrsWrap.append(el('span','Custom hrs:'),customHrs,customBtn);
-  const ctWrap=el('div',null,'cockpit-inline');ctWrap.append(el('span','Central Time:'),picker,scheduleBtn);
+  const ctWrap=el('div',null,'cockpit-inline');ctWrap.append(el('span','Central Time:'),picker,scheduleCtrl.el);
   const snapLabel=el('label',null,'cockpit-check-inline');snapLabel.append(snapCheck,el('span','Snap overnight (8 PM–9 AM CT) to 9 AM CT'));
   customRow.append(hrsWrap,ctWrap,snapLabel);
   picker.addEventListener('change',checkSla);
@@ -351,6 +549,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const findings=Array.isArray(c.qa_findings)?c.qa_findings:[];
   if(c.state==='needs_qa'||findings.length>0){
    const flagPanel=el('section',null,'cockpit-card cockpit-flags');
+   flagPanel.dataset.helpTarget='flags';
    flagPanel.append(el('h4',findings.length?`Reviewer Flags (${findings.length}) — Resolve or Override`:'Needs Independent QA'));
    if(!findings.length){
     flagPanel.append(el('p','This edited revision needs independent QA before it can be pushed or scheduled.','muted'));
@@ -381,15 +580,19 @@ export async function renderBlueprintReview(root,token,isCurrent){
    }
 
    const flagActions=el('div',null,'cockpit-flag-resolve');
-   const rerunQaBtn=button('Re-run independent QA',async()=>{
-    if(!confirm('Run independent AI QA for this exact revision?'))return;
-    status.textContent='Independent quality review in progress…';
-    const r=await api('/qa',{client_id:c.client_id,revision:c.revision});
-    if(!r.ok){status.textContent='QA returned findings: '+(r.findings||[]).map(x=>`${x.section}: ${x.issue}`).join(' | ');return;}
-    await refresh(c.client_id);
-   },'btn-secondary');
-   rerunQaBtn.disabled=!['needs_qa','held'].includes(c.state);
-   flagActions.append(rerunQaBtn);
+   const rerunQaCtrl=confirmBtn(
+    'Re-run independent QA',
+    ()=>`Confirm: Run independent AI QA for ${customerName} (rev ${c.revision})?`,
+    async()=>{
+     status.textContent='Independent quality review in progress…';
+     const r=await api('/qa',{client_id:c.client_id,revision:c.revision});
+     if(!r.ok){status.textContent='QA returned findings: '+(r.findings||[]).map(x=>`${x.section}: ${x.issue}`).join(' | ');return;}
+     await refresh(c.client_id);
+    },
+    'btn-secondary'
+   );
+   rerunQaCtrl.setDisabled(!['needs_qa','held'].includes(c.state));
+   flagActions.append(rerunQaCtrl.el);
 
    if(c.state==='needs_qa'){
     const ovBox=el('div',null,'cockpit-override-box');
@@ -397,11 +600,16 @@ export async function renderBlueprintReview(root,token,isCurrent){
     const ovReason=textArea('',2);ovReason.placeholder='Why this flag is petty / false positive (12+ characters required for audit log)';
     const logCheck=input('','checkbox');logCheck.checked=true;
     const logLabel=el('label',null,'cockpit-check-inline');logLabel.append(logCheck,el('span','Log as recurring petty flag to fix at root'));
-    const ovBtn=button('MFA Override & Approve',()=>{
-     if(ovReason.value.trim().length<12)throw Error('Provide an override reason of at least 12 characters.');
-     return act('/override-flag',{client_id:c.client_id,revision:c.revision,report_sha256:c.export_json.report_sha256,reason:ovReason.value.trim(),log_root_fix:logCheck.checked},'Record MFA founder override and move this exact Blueprint to Ready for push/schedule?');
-    },'btn-primary');
-    ovBox.append(ovReason,logLabel,ovBtn);
+    const ovCtrl=confirmBtn(
+     'MFA Override & Approve',
+     ()=>{
+      if(ovReason.value.trim().length<12)throw Error('Provide an override reason of at least 12 characters.');
+      return `Confirm: Record MFA override & move ${customerName} to Ready?`;
+     },
+     ()=>act('/override-flag',{client_id:c.client_id,revision:c.revision,report_sha256:c.export_json.report_sha256,reason:ovReason.value.trim(),log_root_fix:logCheck.checked}),
+     'btn-primary'
+    );
+    ovBox.append(ovReason,logLabel,ovCtrl.el);
     flagActions.append(ovBox);
    }
    flagPanel.append(flagActions);
@@ -410,6 +618,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
 
   // 4. Inline PDF + handoff.txt Preview Tabs
   const previewCard=el('section',null,'cockpit-card cockpit-preview');
+  previewCard.dataset.helpTarget='preview';
   const tabBar=el('div',null,'cockpit-tabs');
   const pdfTabBtn=el('button','Blueprint PDF','cockpit-tab'+(activeTab==='pdf'?' is-active':''));pdfTabBtn.type='button';
   const handoffTabBtn=el('button','handoff.txt','cockpit-tab'+(activeTab==='handoff'?' is-active':''));handoffTabBtn.type='button';
@@ -461,6 +670,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
 
   // 5. Founder Memo Box ("A note from our team", up to 20,000 chars)
   const memoCard=el('section',null,'cockpit-card cockpit-memo');
+  memoCard.dataset.helpTarget='memo';
   memoCard.append(
    el('h4','A note from our team (optional Founder Memo)'),
    el('p','Appears right after First five weeks in the customer PDF and in the client portal. Leave blank to omit completely. Editing after approval or scheduling returns the Blueprint to Ready.','muted')
@@ -474,15 +684,121 @@ export async function renderBlueprintReview(root,token,isCurrent){
    const r=await act('/owner-note',{client_id:c.client_id,revision:c.revision,note:ownerNote.value});
    if(r&&activeTab==='pdf')await loadPreview('pdf');
   },'btn-primary');
-  const noteClear=button('Clear note',async()=>{
-   ownerNote.value='';charCount.textContent='0 / 20,000 characters';
-   const r=await act('/owner-note',{client_id:c.client_id,revision:c.revision,note:''},'Remove the personal memo from this revision?');
-   if(r&&activeTab==='pdf')await loadPreview('pdf');
-  },'btn-quiet');
-  noteSave.disabled=noteClear.disabled=['published','releasing','rejected'].includes(c.state);
-  memoBtns.append(noteSave,noteClear,charCount);
+  const noteClearCtrl=confirmBtn(
+   'Clear note',
+   ()=>`Confirm: Remove the personal memo from ${customerName}'s revision ${c.revision}?`,
+   async()=>{
+    ownerNote.value='';charCount.textContent='0 / 20,000 characters';
+    const r=await act('/owner-note',{client_id:c.client_id,revision:c.revision,note:''});
+    if(r&&activeTab==='pdf')await loadPreview('pdf');
+   },
+   'btn-quiet'
+  );
+  const memoLocked=['published','releasing','rejected'].includes(c.state);
+  noteSave.disabled=memoLocked;
+  noteClearCtrl.setDisabled(memoLocked);
+  memoBtns.append(noteSave,noteClearCtrl.el,charCount);
   memoCard.append(ownerNote,memoBtns);
   mainPane.append(memoCard);
+
+  // 5B. Client Revision Assistant (shown on published Blueprints & active correction drafts)
+  const isCorrectionDraft=c.state!=='published'&&(c.revision>1||(c.history||[]).some(h=>h.state==='published'));
+  const showClientRevision=c.state==='published'||isCorrectionDraft;
+  const proposalText=textArea(c.proposal,5);
+  if(showClientRevision){
+   const revCard=el('section',null,'cockpit-card cockpit-client-revision');
+   revCard.dataset.helpTarget='client-revision';
+   const revHead=el('div',null,'cockpit-header-top');
+   revHead.append(el('h4','Client Revision Assistant'));
+   if(clocks.revision?.open)revHead.append(el('span',clocks.revision.text,'cockpit-pill pill-info'));
+   else if(isCorrectionDraft)revHead.append(el('span',`Active correction draft · rev ${c.revision}`,'cockpit-pill pill-warn'));
+   revCard.append(
+    revHead,
+    el('p',c.state==='published'
+     ?'Paste the client’s revision request below. Generating a revision automatically starts a private correction draft so the published customer version stays untouched until you apply, run QA, and push.'
+     :'Paste the client’s revision request below to update this private correction draft while keeping untouched sections consistent.','muted')
+   );
+   const clientNotes=textArea('',4);
+   clientNotes.maxLength=3000;
+   clientNotes.placeholder='Paste the client’s revision request / notes (up to 3,000 characters)…';
+   const notesCount=el('span','0 / 3,000 characters','muted');
+   clientNotes.addEventListener('input',()=>{notesCount.textContent=`${clientNotes.value.length.toLocaleString()} / 3,000 characters`;});
+
+   const secPicker=el('details',null,'cockpit-sec-picker');
+   secPicker.append(el('summary','Pick specific sections (optional — leave empty to auto-target)'));
+   const secGrid=el('div',null,'cockpit-sec-grid');
+   const secChecks=[];
+   for(const h of headers.filter(name=>Array.isArray(c.export_json.sections?.[name]))){
+    const cb=input('','checkbox');
+    const lbl=el('label',null,'cockpit-check-inline');lbl.append(cb,el('span',h));
+    secGrid.append(lbl);
+    secChecks.push([h,cb]);
+   }
+   secPicker.append(secGrid);
+
+   const revOutput=el('div');
+   const genBtn=button('Generate Client Revision',async()=>{
+    const notes=clientNotes.value.trim();
+    if(notes.length<10)throw Error('Paste at least 10 characters of client revision notes.');
+    const chosen=secChecks.filter(([,cb])=>cb.checked).map(([h])=>h);
+    status.textContent=c.state==='published'
+     ?'Starting private correction draft and generating client revision…'
+     :'Generating client revision…';
+    const p=await api('/client-revision',{
+     client_id:c.client_id,
+     revision:c.revision,
+     client_notes:clientNotes.value,
+     ...(chosen.length?{sections:chosen}:{})
+    });
+    if(!isCurrent()||selected!==c.client_id)return;
+    revOutput.replaceChildren();
+    if(p.correction_started){
+     revOutput.append(el('p',`Started private correction draft (Revision ${p.base_revision}). The published customer Blueprint remains untouched until you approve and push.`,'cockpit-alert alert-info'));
+    }
+    const warns=Array.isArray(p.consistency_warnings)?p.consistency_warnings:[];
+    revOutput.append(el('p',warns.length?`⚠ ${warns.length} cross-section consistency warning(s) detected`:'✓ 0 cross-section consistency warnings','cockpit-alert '+(warns.length?'alert-warn':'alert-good')));
+    if(warns.length){
+     const ul=el('ul');for(const w of warns)ul.append(el('li',`${w.section}: ${w.issue}`));revOutput.append(ul);
+    }
+    revOutput.append(el('p',`Proposed ${p.diff?.length||0} changed section(s). Review before applying.`));
+    for(const change of p.diff||[]){
+     const dd=el('details');dd.open=true;
+     dd.append(el('summary',change.section),el('pre',JSON.stringify({before:change.before,after:change.after},null,2)));
+     revOutput.append(dd);
+    }
+    const applyRevCtrl=confirmBtn(
+     'Apply Revision & Re-run QA',
+     ()=>`Confirm: Apply client revision & run independent QA for ${customerName}?`,
+     async()=>{
+      if(working)return;working=true;status.textContent='Saving client revision…';
+      try{
+       const saved=await api('/edit',{
+        client_id:c.client_id,
+        revision:p.base_revision,
+        sections:p.proposed_sections,
+        proposal:proposalText.value,
+        note:'Client revision applied: '+notes.replace(/\s+/g,' ').slice(0,420)
+       });
+       const nextRev=saved.revision;
+       status.textContent=`Saved revision ${nextRev}. Running independent QA…`;
+       const qa=await api('/qa',{client_id:c.client_id,revision:nextRev});
+       status.textContent=qa.ok
+        ?`Revision ${nextRev} passed independent QA and is Ready to push or schedule.`
+        :`Revision ${nextRev} saved; QA returned ${(qa.findings||[]).length} finding(s).`;
+       await refresh(c.client_id);
+      }catch(e){status.textContent=e.message;}finally{working=false;}
+     },
+     'btn-primary'
+    );
+    revOutput.append(applyRevCtrl.el);
+    status.textContent='Client revision ready to review. Click Apply Revision & Re-run QA when satisfied.';
+   },'btn-primary');
+
+   const revActions=el('div',null,'cockpit-inline');
+   revActions.append(genBtn,notesCount);
+   revCard.append(field('Paste the client’s revision request / notes',clientNotes),secPicker,revActions,revOutput);
+   mainPane.append(revCard);
+  }
 
   // 6. Selective AI Regeneration Drawer (with diff + consistency_warnings + 1-click Apply & Re-run QA)
   const regen=el('details');regenDrawerRef=regen;
@@ -490,7 +806,6 @@ export async function renderBlueprintReview(root,token,isCurrent){
   regenSectionSelect=regenSection;
   const instructions=textArea('',3);regenInstructions=instructions;
   const proposals=el('div');
-  const proposalText=textArea(c.proposal,5);
   regen.append(
    el('summary','Selective AI regeneration (Before/After diff + consistency check)'),
    field('Target section',regenSection),
@@ -514,9 +829,10 @@ export async function renderBlueprintReview(root,token,isCurrent){
      dd.append(el('summary',change.section),el('pre',JSON.stringify({before:change.before,after:change.after},null,2)));
      proposals.append(dd);
     }
-    proposals.append(
-     button('Apply & Re-run QA',async()=>{
-      if(!confirm('Apply this regenerated section as a new revision and immediately run independent QA?'))return;
+    const applyQaCtrl=confirmBtn(
+     'Apply & Re-run QA',
+     ()=>`Confirm: Apply regenerated section & run QA for ${customerName}?`,
+     async()=>{
       if(working)return;working=true;status.textContent='Applying new revision…';
       try{
        const saved=await api('/edit',{client_id:c.client_id,revision:c.revision,sections:p.proposed_sections,proposal:proposalText.value,note:'Founder accepted selective regeneration: '+regenSection.value});
@@ -526,9 +842,16 @@ export async function renderBlueprintReview(root,token,isCurrent){
        status.textContent=qa.ok?`Revision ${nextRev} passed independent QA and is Ready.`:`Revision ${nextRev} saved; QA returned ${(qa.findings||[]).length} finding(s).`;
        await refresh(c.client_id);
       }catch(e){status.textContent=e.message;}finally{working=false;}
-     },'btn-primary'),
-     button('Apply only (skip QA for now)',()=>act('/edit',{client_id:c.client_id,revision:c.revision,sections:p.proposed_sections,proposal:proposalText.value,note:'Founder accepted selective regeneration: '+regenSection.value},'Apply the reviewed model diff as a new private revision?'),'btn-quiet')
+     },
+     'btn-primary'
     );
+    const applyOnlyCtrl=confirmBtn(
+     'Apply only (skip QA for now)',
+     ()=>`Confirm: Save regenerated diff as a new private draft for ${customerName}?`,
+     ()=>act('/edit',{client_id:c.client_id,revision:c.revision,sections:p.proposed_sections,proposal:proposalText.value,note:'Founder accepted selective regeneration: '+regenSection.value}),
+     'btn-quiet'
+    );
+    proposals.append(applyQaCtrl.el,applyOnlyCtrl.el);
     status.textContent='Review the diff and consistency check, then Apply & Re-run QA or discard.';
    },'btn-secondary'),
    proposals
@@ -556,9 +879,14 @@ export async function renderBlueprintReview(root,token,isCurrent){
    editor.append(zone);sectionNodes[name]=zone;
   }
   const changeNote=textArea('',2);changeNote.placeholder='Reason for immutable revision (8+ characters)';
-  const saveEdit=button('Save as NEW private revision',()=>act('/edit',{client_id:c.client_id,revision:c.revision,sections:workingSections,proposal:proposalText.value,note:changeNote.value},'Save a new immutable draft revision? Approval and QA will be invalidated. Nothing will publish.'),'btn-secondary');
-  saveEdit.disabled=c.state==='published';
-  editor.append(field('Change note',changeNote),field('Separate advisory implementation proposal (no signed contract)',proposalText),saveEdit);
+  const saveEditCtrl=confirmBtn(
+   'Save as NEW private revision',
+   ()=>`Confirm: Save new private draft for ${customerName}? Approval and QA will reset.`,
+   ()=>act('/edit',{client_id:c.client_id,revision:c.revision,sections:workingSections,proposal:proposalText.value,note:changeNote.value}),
+   'btn-secondary'
+  );
+  saveEditCtrl.setDisabled(c.state==='published');
+  editor.append(field('Change note',changeNote),field('Separate advisory implementation proposal (no signed contract)',proposalText),saveEditCtrl.el);
   mainPane.append(editor);
 
   // 8. Editorial Hold / Reject / Approve-Only Controls Drawer
@@ -567,17 +895,22 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const holdReason=textArea('',2);holdReason.placeholder='Reason for hold or rejection (8+ characters)';
   editorial.append(field('Hold / rejection reason',holdReason));
   for(const [name,action,confirmText,can] of [
-   ['Hold','hold','Hold this candidate from delivery?',!['published','releasing'].includes(c.state)],
-   ['Reject','reject','Reject this candidate pending a new revision?',!['published','releasing'].includes(c.state)],
-   ['Resume','resume','Resume review? No automatic publishing.',c.state==='held'||c.state==='rejected'],
-   ['Approve only (do not publish)','approve','Approve exact revision and policy version without publishing?',c.state==='ready_for_founder_review'&&!c.held_reason]
+   ['Hold','hold',`Confirm: Hold ${customerName} from delivery?`,!['published','releasing'].includes(c.state)],
+   ['Reject','reject',`Confirm: Reject ${customerName} pending a new revision?`,!['published','releasing'].includes(c.state)],
+   ['Resume','resume',`Confirm: Resume review for ${customerName}?`,c.state==='held'||c.state==='rejected'],
+   ['Approve only (do not publish)','approve',`Confirm: Approve ${customerName} rev ${c.revision} without publishing?`,c.state==='ready_for_founder_review'&&!c.held_reason]
   ]){
-   const b=button(name,()=>{
-    if(['hold','reject'].includes(action)&&holdReason.value.trim().length<8)throw Error('Provide reason (8+ characters).');
-    return act('/action',{client_id:c.client_id,revision:c.revision,action,reason:holdReason.value},confirmText);
-   },'btn-quiet');
-   b.disabled=!can||(pol.global_pause&&action==='approve');
-   editorial.append(b);
+   const ctrl=confirmBtn(
+    name,
+    ()=>{
+     if(['hold','reject'].includes(action)&&holdReason.value.trim().length<8)throw Error('Provide reason (8+ characters).');
+     return confirmText;
+    },
+    ()=>act('/action',{client_id:c.client_id,revision:c.revision,action,reason:holdReason.value}),
+    'btn-quiet'
+   );
+   ctrl.setDisabled(!can||(pol.global_pause&&action==='approve'));
+   editorial.append(ctrl.el);
   }
   mainPane.append(editorial);
 
@@ -611,9 +944,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
    retryReason.placeholder='Why safe unsent delivery should be rescheduled (8+ characters)';
    delivery.append(
     field('Correction reason',correctionReason),
-    button('Start controlled correction draft',()=>act('/correction-start',{client_id:c.client_id,revision:c.revision,reason:correctionReason.value},'Create a NEW private correction draft? The published customer artifact stays unchanged until QA and release.'),'btn-quiet'),
+    confirmBtn('Start controlled correction draft',()=>`Confirm: Start private correction draft for ${customerName}? Live copy stays untouched.`,()=>act('/correction-start',{client_id:c.client_id,revision:c.revision,reason:correctionReason.value}),'btn-quiet').el,
     field('Delivery retry reason',retryReason),
-    button('Retry delivery ONLY if provider was never contacted',()=>act('/delivery-retry',{client_id:c.client_id,revision:c.revision,reason:retryReason.value},'Requeue ONLY a provably unsent delivery?'),'btn-quiet')
+    confirmBtn('Retry delivery ONLY if provider was never contacted',()=>`Confirm: Requeue provably unsent delivery for ${customerName}?`,()=>act('/delivery-retry',{client_id:c.client_id,revision:c.revision,reason:retryReason.value}),'btn-quiet').el
    );
   }
   mainPane.append(delivery);
@@ -629,10 +962,10 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const flags={};
   for(const k of scopeFields){const check=input('','checkbox');check.checked=att[k]===true;flags[k]=check;commercialScope.append(field(k.replaceAll('_',' '),check));}
   const basis=textArea(att.scope_basis||'',3),attReason=textArea('',2);
-  commercialScope.append(field('Documented scope / authorization evidence',basis),field('Change reason',attReason),button('Save owner scope attestation',()=>act('/attest-scope',{client_id:c.client_id,revision:c.revision,basis:basis.value,reason:attReason.value,flags:Object.fromEntries(scopeFields.map(k=>[k,flags[k].checked]))},'Record private commercial scope? Unpublished approval will be invalidated.'),'btn-quiet'));
+  commercialScope.append(field('Documented scope / authorization evidence',basis),field('Change reason',attReason),confirmBtn('Save owner scope attestation',()=>`Confirm: Record private commercial scope for ${customerName}?`,()=>act('/attest-scope',{client_id:c.client_id,revision:c.revision,basis:basis.value,reason:attReason.value,flags:Object.fromEntries(scopeFields.map(k=>[k,flags[k].checked]))}),'btn-quiet').el);
   mainPane.append(commercialScope);
 
-  const economic=el('details');economic.append(el('summary','Private owner economics & cost evidence · never customer-facing'));
+  const economic=el('details');economic.dataset.helpTarget='costs';economic.append(el('summary','Private owner economics & cost evidence · never customer-facing'));
   const scr=d.screening;
   economic.append(el('p',`Policy: ${pol.margin_bps/100}% margin · Ceiling at $10,000: ${money(Math.floor(1000000*(10000-pol.margin_bps)/10000))} · Readiness: ${scr.route||scr.status}`));
   if(scr.allAttributableCostCents!==undefined){
@@ -645,18 +978,21 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const rateCents=input('','number'),rateSource=textArea('',2),rateDate=input(new Date().toISOString().slice(0,10),'date'),rateReason=textArea('',2);rateCents.min='1';rateCents.step='1';let expectedRate=null;
   const existingRates=select([['','New rate'],...rates.map(r=>[r.name,`${r.category}: ${r.name} · ${money(Number(r.unit_rate_cents))}`])],'');
   existingRates.addEventListener('change',()=>{const r=rates.find(x=>x.name===existingRates.value);if(!r){rateName.value='';expectedRate=null;return;}rateName.value=r.name;rateCategory.value=r.category;rateCents.value=String(r.unit_rate_cents);rateSource.value=r.source;rateDate.value=String(r.evidence_date).slice(0,10);expectedRate=r.updated_at;});
-  ratePanel.append(field('Select existing assumption',existingRates),field('Assumption key',rateName),field('Category',rateCategory),field('Cents per unit',rateCents),field('Source or quote',rateSource),field('Evidence date',rateDate),field('Reason',rateReason),button('Save documented reusable rate',()=>{
+  ratePanel.append(field('Select existing assumption',existingRates),field('Assumption key',rateName),field('Category',rateCategory),field('Cents per unit',rateCents),field('Source or quote',rateSource),field('Evidence date',rateDate),field('Reason',rateReason),confirmBtn('Save documented reusable rate',()=>{
    const n=Number(rateCents.value);if(!Number.isSafeInteger(n)||n<=0)throw Error('Rate must be positive safe integer cents.');
-   return act('/rate-save',{reason:rateReason.value,item:{name:rateName.value,category:rateCategory.value,unit_rate_cents:n,source:rateSource.value,evidence_date:rateDate.value,expected_updated_at:expectedRate}},'Save audited private reusable rate?');
-  },'btn-quiet'),el('pre',JSON.stringify(rates,null,2)));
+   return `Confirm: Save audited reusable rate "${rateName.value}"?`;
+  },()=>act('/rate-save',{reason:rateReason.value,item:{name:rateName.value,category:rateCategory.value,unit_rate_cents:Number(rateCents.value),source:rateSource.value,evidence_date:rateDate.value,expected_updated_at:expectedRate}}),'btn-quiet').el,el('pre',JSON.stringify(rates,null,2)));
   economic.append(ratePanel);
   const existing=d.costs||[];
   const category=select(categories.map(x=>[x,x.replaceAll('_',' ')]),categories[0]);const attribution=input('cost-'+categories[0]);const applicable=input('','checkbox');applicable.checked=true;const quantity=input('1','number'),unit=input('0','number'),upper=input('0','number'),source=textArea('',2),date=input(new Date().toISOString().slice(0,10),'date'),confidence=select([['unknown','Unknown'],['low','Low'],['medium','Medium'],['high','High']],'unknown'),state=select([['documented_estimate','Documented estimate'],['quote','Written quote'],['invoice','Invoice'],['contract','Contract'],['not_applicable','Not applicable']],'documented_estimate'),party=input('WKYS'),why=textArea('',2);quantity.min=unit.min=upper.min='0';quantity.step=unit.step=upper.step='1';why.placeholder='Why this cost item changed';
   category.addEventListener('change',()=>{attribution.value='cost-'+category.value;});
-  economic.append(field('Category',category),field('Attribution ID (unique)',attribution),field('Applicable?',applicable),field('Quantity',quantity),field('Unit rate (cents)',unit),field('Conservative total upper bound (cents)',upper),field('Source / quote / non-applicability reason',source),field('Evidence date',date),field('Evidence status',state),field('Confidence',confidence),field('Responsible party',party),field('Reason for change',why),button('Save private cost evidence',()=>{
+  economic.append(field('Category',category),field('Attribution ID (unique)',attribution),field('Applicable?',applicable),field('Quantity',quantity),field('Unit rate (cents)',unit),field('Conservative total upper bound (cents)',upper),field('Source / quote / non-applicability reason',source),field('Evidence date',date),field('Evidence status',state),field('Confidence',confidence),field('Responsible party',party),field('Reason for change',why),confirmBtn('Save private cost evidence',()=>{
    const q=Number(quantity.value),u=Number(unit.value),v=Number(upper.value),total=q*u;if(![q,u,v,total].every(Number.isSafeInteger)||total<0||v<total)throw Error('Enter safe integer quantity, unit rate cents and conservative upper bound.');
-   return act('/cost-save',{client_id:c.client_id,revision:c.revision,reason:why.value,item:{client_id:c.client_id,proposal_revision:c.revision,attribution_id:attribution.value,category:category.value,applicable:applicable.checked,quantity:q,unit_rate_cents:u,total_cents:total,upper_bound_cents:v,currency:'USD',source:source.value,evidence_date:date.value,evidence_status:state.value,confidence:confidence.value,responsible_party:party.value}},'Store private cost evidence?');
-  },'btn-quiet'),el('h4','Saved private items'),el('pre',JSON.stringify(existing,null,2)));
+   return `Confirm: Store private cost evidence (${attribution.value}) for ${customerName}?`;
+  },()=>{
+   const q=Number(quantity.value),u=Number(unit.value),v=Number(upper.value),total=q*u;
+   return act('/cost-save',{client_id:c.client_id,revision:c.revision,reason:why.value,item:{client_id:c.client_id,proposal_revision:c.revision,attribution_id:attribution.value,category:category.value,applicable:applicable.checked,quantity:q,unit_rate_cents:u,total_cents:total,upper_bound_cents:v,currency:'USD',source:source.value,evidence_date:date.value,evidence_status:state.value,confidence:confidence.value,responsible_party:party.value}});
+  },'btn-quiet').el,el('h4','Saved private items'),el('pre',JSON.stringify(existing,null,2)));
   mainPane.append(economic);
  }
 
@@ -695,7 +1031,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
  }
 
  function renderBatchDrawer(){
-  const box=el('details');
+  const box=el('details');box.dataset.helpTarget='batch';
   box.append(el('summary','Quick batch human approval · up to 25'));
   box.append(el('p','Select only exact revisions you have personally reviewed. All selected revisions are rechecked by the database in one transaction.','muted'));
   const eligible=queue.filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause);
@@ -709,40 +1045,157 @@ export async function renderBlueprintReview(root,token,isCurrent){
    list.append(line);
   }
   if(!eligible.length)list.append(el('p','No QA-cleared, unheld revisions available for batch approval.','muted'));
-  const submit=release=>button(release?'Approve AND publish selected':'Approve selected (no publication)',async()=>{
-   const selectedItems=eligible.filter(r=>reviewed.get(r.client_id)===r.report_sha256);
-   if(!selectedItems.length||selectedItems.length>25)throw Error('Select between 1 and 25 reviewed revisions.');
-   if(!confirm(`${release?'APPROVE AND PUBLISH':'APPROVE'} ${selectedItems.length} exact Blueprints?`))return;
-   if(working)return;working=true;status.textContent='Submitting atomic MFA approval batch…';
-   try{
-    const result=await api('/batch',{release,items:selectedItems.map(r=>({client_id:r.client_id,revision:r.revision,report_sha256:r.report_sha256,reviewed:true}))});
-    for(const r of selectedItems)reviewed.delete(r.client_id);
-    status.textContent=`Batch accepted: ${result.batch.count} exact revisions.`;
-    await recordReviewTime();await refresh(selected);
-   }catch(e){status.textContent='Batch rejected: '+e.message;}finally{working=false;}
-  },release?'btn-primary':'btn-quiet');
-  box.append(list,count,submit(false),submit(true));update();
+  const submit=release=>confirmBtn(
+   release?'Approve & Publish Batch':'Approve selected (no publication)',
+   ()=>{
+    const selectedItems=eligible.filter(r=>reviewed.get(r.client_id)===r.report_sha256);
+    if(!selectedItems.length||selectedItems.length>25)throw Error('Select between 1 and 25 reviewed revisions.');
+    return release
+     ?`Confirm: Approve & publish ${selectedItems.length} exact Blueprint(s) to real customers?`
+     :`Confirm: Approve ${selectedItems.length} exact Blueprint(s) without publishing?`;
+   },
+   async()=>{
+    const selectedItems=eligible.filter(r=>reviewed.get(r.client_id)===r.report_sha256);
+    if(!selectedItems.length||selectedItems.length>25)throw Error('Select between 1 and 25 reviewed revisions.');
+    if(working)return;working=true;status.textContent='Submitting atomic MFA approval batch…';
+    try{
+     const result=await api('/batch',{release,items:selectedItems.map(r=>({client_id:r.client_id,revision:r.revision,report_sha256:r.report_sha256,reviewed:true}))});
+     for(const r of selectedItems)reviewed.delete(r.client_id);
+     status.textContent=`Batch accepted: ${result.batch.count} exact revisions.`;
+     await recordReviewTime();await refresh(selected);
+    }catch(e){status.textContent='Batch rejected: '+e.message;}finally{working=false;}
+   },
+   release?'btn-primary':'btn-quiet'
+  );
+  const actions=el('div',null,'cockpit-inline');
+  actions.append(submit(false).el,submit(true).el);
+  box.append(list,count,actions);update();
   batchPane.replaceChildren(box);
  }
 
  function renderPolicyDrawer(){
-  const box=el('details');
+  const box=el('details');box.dataset.helpTarget='policy';
   box.append(el('summary',policy?`Owner policy · v${policy.version}${policy.global_pause?' (PAUSED)':''}`:'Owner policy'));
   if(!policy){policyPane.replaceChildren(box);return;}
   const margin=input((policy.margin_bps/100).toFixed(2),'number');margin.step='0.01';margin.min='0';margin.max='99.99';
   const mode=select([['MANUAL_ALL','Mandatory human approval for every Blueprint']],'MANUAL_ALL');mode.disabled=true;
   const pause=input('','checkbox');pause.checked=policy.global_pause;
   const reason=textArea('',2);reason.placeholder='Reason for policy change (12+ characters)';
-  const apply=button('Save policy version',()=>{
-   const bps=Math.round(Number(margin.value)*100);
-   if(!Number.isFinite(Number(margin.value))||bps<0||bps>9999||Math.abs(bps/100-Number(margin.value))>0.0001)throw Error('Enter margin 0–99.99%, two decimal places.');
-   if(reason.value.trim().length<12)throw Error('Policy change needs a 12+ character reason.');
-   const lower=bps<policy.margin_bps;
-   return act('/policy',{expected_version:Number(policy.version),margin_bps:bps,editorial_mode:mode.value,global_pause:pause.checked,reason:reason.value,confirm_lowering:lower},`Create a new policy version? ${lower?'You are LOWERING minimum margin. ':''}Unaccepted candidates will require re-approval.`);
-  },'btn-quiet');
-  box.append(el('p',`Policy v${policy.version} · updated ${policy.created_at}`,'muted'),field('Minimum contribution margin (%)',margin),field('Founder editorial mode',mode),field('Global publication pause',pause),field('Change reason',reason),apply);
+  const applyCtrl=confirmBtn(
+   'Save policy version',
+   ()=>{
+    const bps=Math.round(Number(margin.value)*100);
+    if(!Number.isFinite(Number(margin.value))||bps<0||bps>9999||Math.abs(bps/100-Number(margin.value))>0.0001)throw Error('Enter margin 0–99.99%, two decimal places.');
+    if(reason.value.trim().length<12)throw Error('Policy change needs a 12+ character reason.');
+    const lower=bps<policy.margin_bps;
+    return `Confirm: Create new policy version? ${lower?'You are LOWERING minimum margin. ':''}Unaccepted candidates will require re-approval.`;
+   },
+   ()=>{
+    const bps=Math.round(Number(margin.value)*100);
+    const lower=bps<policy.margin_bps;
+    return act('/policy',{expected_version:Number(policy.version),margin_bps:bps,editorial_mode:mode.value,global_pause:pause.checked,reason:reason.value,confirm_lowering:lower});
+   },
+   'btn-quiet'
+  );
+  box.append(el('p',`Policy v${policy.version} · updated ${policy.created_at}`,'muted'),field('Minimum contribution margin (%)',margin),field('Founder editorial mode',mode),field('Global publication pause',pause),field('Change reason',reason),applyCtrl.el);
   policyPane.replaceChildren(box);
  }
 
  try{await refresh();}catch(e){status.textContent='Review Cockpit unavailable: '+e.message;}
+}
+
+export async function renderTeamAccess(root,token,isCurrent){
+ const api=(p,b)=>funnelRequest(token,'admin/blueprints/team'+p,b);
+ root.replaceChildren();
+ root.append(
+  el('h2','Team & Access'),
+  el('p','Invite or manage Founders and Blueprint Reviewers. All changes require MFA and are logged. You cannot revoke your own access.','muted')
+ );
+ const status=el('p','Loading team members…','cockpit-status');
+ status.dataset.bpStatus='true';status.setAttribute('role','status');
+ const tableWrap=el('div',null,'cockpit-team-wrap');
+ const formWrap=el('div',null,'cockpit-card cockpit-team-form');
+ root.append(status,tableWrap,formWrap);
+
+ async function loadTeam(){
+  status.textContent='Loading team members…';
+  const res=await api('');
+  if(!isCurrent())return;
+  const rows=Array.isArray(res?.team)?res.team:[];
+  tableWrap.replaceChildren();
+  if(!rows.length){
+   tableWrap.append(el('p','No team members found.','muted'));
+  }else{
+   const tbl=el('table',null,'cockpit-team-table');
+   const thead=el('thead');
+   const htr=el('tr');
+   for(const h of ['Email','Role','MFA','Added','Action'])htr.append(el('th',h));
+   thead.append(htr);
+   const tbody=el('tbody');
+   for(const m of rows){
+    const tr=el('tr');
+    const roleLabel=m.is_blueprint_owner?'Founder + Blueprint Reviewer':'Founder (read/manage only)';
+    tr.append(
+     el('td',m.email||m.user_id),
+     el('td',roleLabel),
+     el('td',m.verified_mfa?'Verified':'Not enrolled'),
+     el('td',fmtCT(m.created_at))
+    );
+    const actTd=el('td');
+    if(m.is_self){
+     actTd.append(el('span','You (protected)','cockpit-pill pill-info'));
+    }else{
+     const revokeCtrl=createInlineConfirmControl({
+      label:'Revoke',
+      cls:'btn-danger-outline',
+      getConfirmText:()=>`Confirm: Revoke founder access for ${m.email||m.user_id}?`,
+      onConfirm:async()=>{
+       status.textContent=`Revoking access for ${m.email||m.user_id}…`;
+       await api('/revoke',{user_id:m.user_id,reason:'Revoked by Blueprint owner via Founder Team & Access panel.'});
+       status.textContent=`Revoked access for ${m.email||m.user_id}.`;
+       await loadTeam();
+      },
+      onError:e=>{status.textContent=e?.message||String(e);}
+     });
+     actTd.append(revokeCtrl.el);
+    }
+    tr.append(actTd);
+    tbody.append(tr);
+   }
+   tbl.append(thead,tbody);
+   tableWrap.append(tbl);
+  }
+  status.textContent=`${rows.length} team member(s) with founder access.`;
+ }
+
+ formWrap.append(el('h3','Invite & Grant by Email'));
+ const emailIn=input('','email');emailIn.placeholder='teammate@wekeepyouspry.com';emailIn.required=true;
+ const roleSel=select([
+  ['reviewer','Founder + Blueprint Reviewer'],
+  ['founder_only','Founder (read/manage only)']
+ ],'reviewer');
+ const reasonIn=input('Granted via Founder Team & Access settings.');
+ reasonIn.placeholder='Audit reason (8–500 characters)';
+ const grantBtn=button('Invite & Grant Access',async()=>{
+  const email=emailIn.value.trim().toLowerCase();
+  if(!email||!email.includes('@'))throw Error('Enter a valid email address.');
+  const rsn=reasonIn.value.trim();
+  if(rsn.length<8)throw Error('Provide an audit reason of at least 8 characters.');
+  status.textContent=`Granting access to ${email}…`;
+  const res=await api('/grant',{email,blueprint_owner:roleSel.value==='reviewer',reason:rsn});
+  if(!isCurrent())return;
+  emailIn.value='';
+  status.textContent=res?.invited
+   ?`Invited ${email} and granted ${roleSel.value==='reviewer'?'Founder + Blueprint Reviewer':'Founder (read/manage only)'} access.`
+   :`Granted ${roleSel.value==='reviewer'?'Founder + Blueprint Reviewer':'Founder (read/manage only)'} access to ${email}.`;
+  await loadTeam();
+ },'btn-primary');
+ formWrap.append(
+  field('Email',emailIn),
+  field('Role',roleSel),
+  field('Audit reason',reasonIn),
+  grantBtn
+ );
+
+ try{await loadTeam();}catch(e){if(isCurrent())status.textContent='Team & Access unavailable: '+e.message;}
 }

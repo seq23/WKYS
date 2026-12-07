@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {publicationExport,pdfExport} from '../server/assessment-exports.mjs';
 import {execute} from '../scheduler/worker.mjs';
+import {createInlineConfirmControl,COCKPIT_HELP_ENTRIES,filterCockpitHelp} from '../assets/blueprint-founder.js';
 
 const client='11111111-1111-4111-8111-111111111111';
 const sha='a'.repeat(64);
@@ -77,4 +78,151 @@ for(const marker of ['spry_founder_flag_feedback','spry_blueprint_schedule_relea
  assert.ok(sql.includes(marker),'SQL missing: '+marker);
 }
 
-console.log('FOUNDER_COCKPIT_TEST_PASS routes, 20k memo, Welcome Card, Spot 1 memo, scheduler guard, CSP & SQL checks passed.');
+// 9. Phase 2 — Team & Access routes (list, grant existing & invite new, hard-refuse self-revoke, revoke teammate)
+const selfUser='22222222-2222-4222-8222-222222222222';
+const teammateUser='33333333-3333-4333-8333-333333333333';
+const invitedUser='44444444-4444-4444-8444-444444444444';
+const teamCalls=[];
+const teamOwnerRpc=async(fn,args)=>{
+ teamCalls.push([fn,args]);
+ if(fn==='spry_blueprint_owner_allowed')return true;
+ if(fn==='spry_founder_team_list')return [{user_id:selfUser,email:'owner@wekeepyouspry.com',is_founder:true,is_blueprint_owner:true,verified_mfa:true,is_self:true,created_at:'2026-12-01T00:00:00Z'}];
+ if(fn==='spry_founder_team_grant')return {granted:true,user_id:args.p_user_id,is_founder:true,is_blueprint_owner:args.p_blueprint_owner};
+ if(fn==='spry_founder_team_revoke')return {revoked:true,user_id:args.p_user_id};
+ return null;
+};
+const teamEnv={SPRY_SUPABASE_URL:'https://mock.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'service-role-key',SPRY_CLIENT_RETURN_URL:'https://wekeepyouspry.com/client'};
+const teamList=await blueprintFounder({path:'admin/blueprints/team',method:'GET',body:{},query:new URLSearchParams(),ownerRpc:teamOwnerRpc,env:teamEnv,user:{id:selfUser}});
+assert.equal(teamList.team.length,1);
+assert.equal(teamList.team[0].email,'owner@wekeepyouspry.com');
+
+const origFetch=globalThis.fetch;
+try{
+ // 9a. Grant existing teammate found via Auth Admin API
+ globalThis.fetch=async(url,opts)=>{
+  if(String(url).includes('/auth/v1/admin/users'))return Response.json({users:[{id:teammateUser,email:'reviewer@wekeepyouspry.com'}]});
+  throw Error('Unexpected fetch: '+url);
+ };
+ const grantedExisting=await blueprintFounder({path:'admin/blueprints/team/grant',method:'POST',body:{email:'reviewer@wekeepyouspry.com',blueprint_owner:true,reason:'Adding senior Blueprint reviewer.'},query:new URLSearchParams(),ownerRpc:teamOwnerRpc,env:teamEnv,user:{id:selfUser}});
+ assert.equal(grantedExisting.ok,true);
+ assert.equal(grantedExisting.invited,false);
+ assert.equal(grantedExisting.user_id,teammateUser);
+ assert.equal(grantedExisting.is_blueprint_owner,true);
+
+ // 9b. Invite & grant new teammate not yet in auth.users
+ let inviteCalled=false;
+ globalThis.fetch=async(url,opts)=>{
+  if(String(url).includes('/auth/v1/admin/users'))return Response.json({users:[]});
+  if(String(url).includes('/auth/v1/invite')){inviteCalled=true;assert.equal(opts.method,'POST');return Response.json({id:invitedUser,email:'new@wekeepyouspry.com'});}
+  throw Error('Unexpected fetch: '+url);
+ };
+ const grantedNew=await blueprintFounder({path:'admin/blueprints/team/grant',method:'POST',body:{email:'new@wekeepyouspry.com',blueprint_owner:false,reason:'Adding read/manage founder.'},query:new URLSearchParams(),ownerRpc:teamOwnerRpc,env:teamEnv,user:{id:selfUser}});
+ assert.equal(inviteCalled,true);
+ assert.equal(grantedNew.invited,true);
+ assert.equal(grantedNew.user_id,invitedUser);
+ assert.equal(grantedNew.is_blueprint_owner,false);
+}finally{
+ globalThis.fetch=origFetch;
+}
+
+// 9c. Hard-refuse self-revoke; allow revoking another teammate
+await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/team/revoke',method:'POST',body:{user_id:selfUser,reason:'Accidental self revoke attempt'},query:new URLSearchParams(),ownerRpc:teamOwnerRpc,env:teamEnv,user:{id:selfUser}}),/Cannot revoke your own founder access/);
+const revoked=await blueprintFounder({path:'admin/blueprints/team/revoke',method:'POST',body:{user_id:teammateUser,reason:'Offboarding teammate cleanly.'},query:new URLSearchParams(),ownerRpc:teamOwnerRpc,env:teamEnv,user:{id:selfUser}});
+assert.equal(revoked.ok,true);
+assert.equal(revoked.revoked,true);
+
+// 10. Phase 2 — Client Revision Assistant validation & auto-correction start on published Blueprint
+await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'too short'},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/10–3,000/);
+await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'A'.repeat(3001)},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/10–3,000/);
+await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'Please update the roadmap.',sections:['Nonexistent Section']},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/Unknown Blueprint section/);
+
+let correctionStarted=false;
+const pubRevRpc=async(fn,args)=>{
+ if(fn==='spry_blueprint_owner_allowed')return true;
+ if(fn==='spry_blueprint_get'){
+  return correctionStarted
+   ?{...mockCandidate,revision:2,state:'needs_qa'}
+   :{...mockCandidate,revision:1,state:'published'};
+ }
+ if(fn==='spry_blueprint_start_correction'){correctionStarted=true;return 2;}
+ return null;
+};
+// Verify published Blueprint automatically calls spry_blueprint_start_correction before calling model
+await assert.rejects(()=>blueprintFounder({
+ path:'admin/blueprints/client-revision',
+ method:'POST',
+ body:{client_id:client,revision:1,client_notes:'Please emphasize our QuickBooks workflow in the Executive summary.',sections:['Executive summary']},
+ query:new URLSearchParams(),
+ ownerRpc:pubRevRpc,
+ serviceRpc:async()=>{throw Error('MOCK_MODEL_REACHED');},
+ env:{},
+ user:{id:selfUser}
+}),/MOCK_MODEL_REACHED|Provider|configured|unavailable/i);
+assert.equal(correctionStarted,true,'Client revision on published Blueprint must auto-start a controlled correction draft');
+
+// 11. Phase 2 — 2-Click Inline Confirmation control (no window.confirm)
+const makeNode=(tag)=>{
+ const node={tagName:tag.toUpperCase(),className:'',textContent:'',hidden:false,disabled:false,type:'',children:[],listeners:{},append(...kids){this.children.push(...kids);},addEventListener(ev,fn){(this.listeners[ev]||=[]).push(fn);},click(){for(const fn of this.listeners.click||[])fn();},closest(){return null;}};
+ return node;
+};
+const prevDoc=globalThis.document;
+try{
+ globalThis.document={createElement:makeNode};
+ let confirmedCount=0;
+ const ctrl=createInlineConfirmControl({
+  label:'Push Now',
+  getConfirmText:()=>'Confirm: Deliver to Acme Ops now?',
+  onConfirm:()=>{confirmedCount++;}
+ });
+ assert.equal(ctrl.bar.hidden,true);
+ assert.equal(ctrl.button.hidden,false);
+ // Click 1: opens inline confirmation bar, does NOT execute onConfirm
+ ctrl.button.click();
+ assert.equal(ctrl.bar.hidden,false);
+ assert.equal(ctrl.button.hidden,true);
+ assert.equal(confirmedCount,0);
+ // Cancel resets without executing
+ ctrl.cancelBtn.click();
+ assert.equal(ctrl.bar.hidden,true);
+ assert.equal(ctrl.button.hidden,false);
+ assert.equal(confirmedCount,0);
+ // Click 1 + Click 2 (Yes, Confirm): executes once and resets
+ ctrl.button.click();
+ ctrl.confirmBtn.click();
+ await new Promise(r=>setTimeout(r,0));
+ assert.equal(confirmedCount,1);
+ assert.equal(ctrl.bar.hidden,true);
+ assert.equal(ctrl.button.hidden,false);
+}finally{
+ globalThis.document=prevDoc;
+}
+
+// 12. Phase 2 — Offline Cockpit Help Box search & jump targets
+assert.ok(COCKPIT_HELP_ENTRIES.length>=7);
+for(const [q,expectedTarget] of [
+ ['how do I delay delivery?','push'],
+ ['what does the 24h clock mean?','clocks'],
+ ['how do I fix a flag?','flags'],
+ ['where are cost forms?','costs'],
+ ['how do I handle a client revision?','client-revision'],
+ ['how do I add a team member?','team'],
+ ['how do I add a personal note?','memo']
+]){
+ const hits=filterCockpitHelp(q);
+ assert.ok(hits.length>=1,`No help match for: ${q}`);
+ assert.equal(hits[0].target,expectedTarget,`Wrong top help target for "${q}": got ${hits[0].target}`);
+}
+
+// 13. Phase 2 — SQL, CSP, zero-innerHTML, zero-confirm() & backup password login invariants
+const teamSql=readFileSync('supabase/blueprint-founder-team-access.sql','utf8');
+for(const marker of ['spry_founder_team_events','spry_founder_team_list','spry_founder_team_grant','spry_founder_team_revoke','Cannot revoke your own founder access','spry_private.spry_p4_code_email_allowed','spry_private.p4_code_session']){
+ assert.ok(teamSql.includes(marker),'Team access SQL missing: '+marker);
+}
+const cockpitJs=readFileSync('assets/blueprint-founder.js','utf8');
+assert.ok(!cockpitJs.includes('innerHTML'),'assets/blueprint-founder.js must not use innerHTML');
+assert.ok(!/\bconfirm\s*\(/.test(cockpitJs),'assets/blueprint-founder.js must not call window.confirm()');
+const loginJs=readFileSync('assets/private-code-login.js','utf8');
+assert.ok(loginJs.includes('Backup password sign-in')&&loginJs.includes('founder-backup-login'),'private-code-login.js missing backup password sign-in toggle');
+assert.ok(!loginJs.includes('innerHTML'),'assets/private-code-login.js must not use innerHTML');
+
+console.log('FOUNDER_COCKPIT_TEST_PASS routes, Client Revision Assistant, Team & Access, 2-click inline confirmations, Help Box, backup password login, 20k memo, Welcome Card, scheduler guard, CSP & SQL checks passed.');
