@@ -279,7 +279,7 @@ returns boolean language sql stable security invoker set search_path='' as $$
         and s.archive_sha256 ~ '^[a-f0-9]{64}$'
         and s.archive_path = 'signwell/' || s.id::text || '/' || s.provider_document_id::text || '.pdf'
         and s.archive_bytes between 100 and 20000000
-        and s.provider_snapshot->'test_mode' = 'false'::jsonb
+        and s.provider_snapshot->'test_mode'='false'::jsonb
         and s.provider_snapshot->>'id' = s.provider_document_id::text
         and lower(s.provider_snapshot->>'status') = 'completed'
         and s.provider_snapshot->'metadata'->>'wkys_order' = o.id::text
