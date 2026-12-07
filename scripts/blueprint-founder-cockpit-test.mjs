@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {publicationExport,pdfExport} from '../server/assessment-exports.mjs';
 import {execute} from '../scheduler/worker.mjs';
-import {createInlineConfirmControl,COCKPIT_HELP_ENTRIES,filterCockpitHelp,sortBlueprintQueue,formatDiffValue,renderReadableDiff} from '../assets/blueprint-founder.js';
+import {createInlineConfirmControl,createProposalTierToggle,COCKPIT_HELP_ENTRIES,filterCockpitHelp,sortBlueprintQueue,formatDiffValue,renderReadableDiff} from '../assets/blueprint-founder.js';
 
 const client='11111111-1111-4111-8111-111111111111';
 const sha='a'.repeat(64);
@@ -262,4 +262,66 @@ assert.ok(cockpitJs.includes('72-hour delivery promise')&&!cockpitJs.includes('7
 assert.ok(cockpitJs.includes('Open PDF in new tab'),'cockpit missing Open PDF in new tab link');
 assert.ok(cockpitJs.includes('24h refund window is still open'),'cockpit missing refund-window confirmation warning');
 
-console.log('FOUNDER_COCKPIT_TEST_PASS routes, Client Revision Assistant, Team & Access, 2-click inline confirmations, Help Box, backup password login, 20k memo, Welcome Card, scheduler guard, CSP, SQL & P0/P1 UX checks passed.');
+// 15. 2-way $10K Transformation / $25K+ Custom Partnership proposal tier toggle & detail payload
+const detailRpc=async(fn)=>{
+ if(fn==='spry_blueprint_owner_allowed')return true;
+ if(fn==='spry_blueprint_policy')return {version:1,margin_bps:6500,global_pause:false};
+ if(fn==='spry_blueprint_queue')return [{client_id:client,name:'PE Rollup Co',buyer_family:'pe',workflow_count:6,state:'ready_for_founder_review'}];
+ if(fn==='spry_blueprint_get')return {
+  ...mockCandidate,
+  buyer_family:'pe',
+  intake:{buyer_family:'pe',automation_scope:'portfolio_company'},
+  export_json:{
+   ...mockCandidate.export_json,
+   sections:{
+    'Workflow inventory':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,name:`Workflow ${i+1}`})),
+    'Build specifications':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,system:'ERP',steps:'Step 1',dependency:'None',owner:'Ops',failure_path:'Manual',rollback:'Revert'})),
+    'Implementation options':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,approach:'HYBRID',tradeoff:'Balanced',exclusion:'None'})),
+    'Technology alternatives':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,alternative:'Alt',verification:'Verify'})),
+    'Security and permissions':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,permission:'Scoped',data_classification:'Internal',retention:'30d',escalation:'Owner'})),
+    'Architecture':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,components:'API',access_boundary:'Least privilege'})),
+    'AI workforce blueprint':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,role:'Ops Lead'})),
+    'Automation inventory':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,human_gate:'Owner approval'})),
+    'Acceptance and rollback':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,test:'Dry run',expected:'Pass',failure_action:'Pause',rollback:'Disable'})),
+    'Cost assumptions':Array.from({length:6},(_,i)=>({workflow_id:`W${i+1}`,verification:'Check quotes'})),
+    'Ownership transfer':[{asset:'Workflows',owner:'Client',transfer:'Handover',verification:'Sign-off',revocation:'Revoke'}],
+    'Executive summary':[],'Prioritized opportunities':[],'30/60/90 roadmap':[],'Current technology':[],'Three quick wins':[],'Personalized prompt library':[],'Learning curriculum':[]
+   }
+  }
+ };
+ if(fn==='spry_blueprint_cost_list')return [];
+ if(fn==='spry_blueprint_rate_list')return [];
+ if(fn==='spry_blueprint_delivery_status')return {};
+ if(fn==='spry_blueprint_note_get')return '';
+ return null;
+};
+const qRes=await blueprintFounder({path:'admin/blueprints',method:'GET',body:{},query:new URLSearchParams(),ownerRpc:detailRpc});
+assert.equal(qRes.queue[0].recommended_proposal_route,'PARTNERSHIP_REVIEW');
+const dRes=await blueprintFounder({path:'admin/blueprints/detail',method:'GET',body:{},query:new URLSearchParams({client,revision:'1'}),ownerRpc:detailRpc});
+assert.equal(dRes.recommended_proposal_route,'PARTNERSHIP_REVIEW');
+assert.match(dRes.proposal_drafts.TRANSFORMATION,/\$10,000 30-day installation/);
+assert.match(dRes.proposal_drafts.PARTNERSHIP_REVIEW,/Custom SPRY Partnership \(Starting at \$25,000\+\)/);
+
+const prevDoc3=globalThis.document;
+try{
+ globalThis.document={createElement:makeNode};
+ const ta={value:''};
+ const picks=[];
+ const toggle=createProposalTierToggle({
+  recommendedRoute:dRes.recommended_proposal_route,
+  drafts:dRes.proposal_drafts,
+  textarea:ta,
+  onSelect:r=>picks.push(r)
+ });
+ assert.equal(toggle.getRoute(),'PARTNERSHIP_REVIEW');
+ assert.equal(ta.value,'','never auto-fills or auto-quotes without founder click');
+ toggle.buttons.PARTNERSHIP_REVIEW.click();
+ assert.match(ta.value,/Custom SPRY Partnership \(Starting at \$25,000\+\)/);
+ toggle.buttons.TRANSFORMATION.click();
+ assert.match(ta.value,/\$10,000 30-day installation/);
+ assert.deepEqual(picks,['PARTNERSHIP_REVIEW','TRANSFORMATION']);
+}finally{
+ globalThis.document=prevDoc3;
+}
+
+console.log('FOUNDER_COCKPIT_TEST_PASS routes, Client Revision Assistant, Team & Access, 2-click inline confirmations, Help Box, backup password login, 20k memo, Welcome Card, scheduler guard, CSP, SQL, P0/P1 UX & 2-way Proposal Tier toggle checks passed.');

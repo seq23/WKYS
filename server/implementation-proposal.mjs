@@ -36,23 +36,45 @@ export function implementationProposal(publication){
 const APPROACH_WORDS=Object.freeze({BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'});
 const FEW_WORKFLOWS=3;
 const bare=s=>String(s??'').replace(/\s+/g,' ').trim().replace(/[.;]+$/,'');
-export function customerProposalText(derived,{customerOwner}={}){
+const PARTNERSHIP_FAMILIES=Object.freeze(['pe','multi_venture','division','technology']);
+export function defaultProposalRoute({screening,buyerFamily,workflowCount}={}){
+ if(screening?.route==='PARTNERSHIP_REVIEW')return 'PARTNERSHIP_REVIEW';
+ if(PARTNERSHIP_FAMILIES.includes(buyerFamily)&&Number(workflowCount)>=6)return 'PARTNERSHIP_REVIEW';
+ return 'TRANSFORMATION';
+}
+export function customerProposalText(derived,{customerOwner,route}={}){
  const concepts=derived?.concepts||[],options=derived?.options||[];
  const who=typeof customerOwner==='string'&&customerOwner.trim()?customerOwner.trim():'You';
+ const whoClause=who==='You'?'You approve each stage, sign acceptance and join':who.charAt(0).toUpperCase()+who.slice(1)+' approves each stage, signs acceptance and joins';
+ const isPartnership=route==='PARTNERSHIP_REVIEW'||route==='partnership';
  const selfServe=options.length>0&&options.length<=FEW_WORKFLOWS&&options.every(o=>o.approach==='CONFIGURE');
  const n=options.length,wf=n===1?'one workflow':n+' workflows';
- const lines=[
+ const lines=isPartnership?[
+  `Fit: This scope spans ${wf} with multi-system, multi-team, or custom build requirements that exceed a standard 30-day ${usd(IMPLEMENTATION_TOTAL_CENTS)} Transformation and fits a Custom SPRY Partnership (Starting at $25,000+).`,
+  `Price & Scope: Starting at $25,000 USD; final scope, timeline, and pricing require a separately negotiated and founder-approved Statement of Work. No automatic ${usd(ASSESSMENT_CREDIT_CENTS)} Blueprint credit applies unless separately agreed in writing. Third-party subscriptions are paid directly by you. Nothing here is binding until both parties sign the Partnership Statement of Work.`,
+  'What we build:'
+ ]:[
   selfServe?`Fit: This plan covers ${wf} and uses only tools you already have, so most owners set it up themselves from this Blueprint. The installation fits when you want it done for you, built, tested and handed over by our team.`
    :`Fit: This plan covers ${wf}${options.some(o=>['BUY','BUILD','HYBRID'].includes(o.approach))?' and adds tools or a build beyond what you have today':''}. You can set it up yourself from this Blueprint; the installation fits when you want our team to build, test and hand it over.`,
   `Price: The ${usd(ASSESSMENT_CREDIT_CENTS)} you paid for this Blueprint can count toward the ${usd(IMPLEMENTATION_TOTAL_CENTS)} 30-day installation for eligible customers. Applied here, ${usd(UPGRADE_BALANCE_CENTS)} USD is due on acceptance through the secure checkout. Third-party subscriptions are not included; you pay those directly. Nothing here is binding until both parties sign the installation agreement.`,
   'What we build:'];
  options.forEach((o,i)=>{const c=concepts.find(x=>x.workflow_id===o.workflow_id)||{},num=bare(o.workflow_id).replace(/^W/,''),name=bare(c.name),sys=bare(c.screens_and_modules),how=APPROACH_WORDS[o.approach]||'Approach to confirm';
   lines.push(`Workflow ${num}${name&&!/^Not established/.test(name)?' · '+name:''} — ${how}: we set it up${sys&&!/^Not established/.test(sys)?' in '+sys:''} and test it, step by step as written in the Blueprint (Build specifications).`);});
- lines.push('Each workflow\u2019s alternatives, boundaries, security, acceptance tests and rollback are exactly as written in the Blueprint (Implementation options, Security and permissions, Acceptance and rollback). This proposal adds no tool, connection or access beyond them.',
-  'Schedule: Week 1, kickoff and the account settings each workflow needs; weeks 2 and 3, we build and test; week 4, the acceptance tests with you, handover and training. All within the 30 days; dates are confirmed at kickoff.',
-  `What you provide: ${who==='You'?'You approve each stage, sign acceptance and join':who.charAt(0).toUpperCase()+who.slice(1)+' approves each stage, signs acceptance and joins'} the kickoff, the week-4 acceptance tests and two 60-minute recorded training sessions (anyone else you choose is welcome).`,
-  'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Your private files and records stay redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
-  'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.');
+ lines.push('Each workflow\u2019s alternatives, boundaries, security, acceptance tests and rollback are exactly as written in the Blueprint (Implementation options, Security and permissions, Acceptance and rollback). This proposal adds no tool, connection or access beyond them.');
+ if(isPartnership){
+  lines.push(
+   'Schedule: Phased delivery schedule and acceptance milestones are set in the signed Partnership Statement of Work.',
+   `What you provide: ${whoClause} the kickoff, phased acceptance milestones and recorded handover training sessions (anyone else you choose is welcome).`,
+   'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Your private files and records stay redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
+   'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.',
+   'Next step: Request your custom Partnership scope and quote inside your private workspace or email hello@wekeepyouspry.com.');
+ }else{
+  lines.push(
+   'Schedule: Week 1, kickoff and the account settings each workflow needs; weeks 2 and 3, we build and test; week 4, the acceptance tests with you, handover and training. All within the 30 days; dates are confirmed at kickoff.',
+   `What you provide: ${whoClause} the kickoff, the week-4 acceptance tests and two 60-minute recorded training sessions (anyone else you choose is welcome).`,
+   'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Your private files and records stay redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
+   'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.');
+ }
  return lines.join('\n');
 }
 // All economics are server-side, owner-only advisory calculations.

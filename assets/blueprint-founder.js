@@ -310,6 +310,49 @@ export function formatDiffValue(val){
  return String(val);
 }
 
+export function createProposalTierToggle({recommendedRoute='TRANSFORMATION',drafts=null,textarea,disabled=false,onSelect}={}){
+ const rec=recommendedRoute==='PARTNERSHIP_REVIEW'?'PARTNERSHIP_REVIEW':'TRANSFORMATION';
+ let active=rec;
+ const wrap=el('div',null,'cockpit-proposal-tier');
+ const labelRow=el('div',null,'cockpit-inline');
+ const badge=el('span',`Recommended: ${rec==='PARTNERSHIP_REVIEW'?'$25K+ Custom Partnership':'$10K Transformation ($8.5K net)'}`,'cockpit-pill '+(rec==='PARTNERSHIP_REVIEW'?'pill-warn':'pill-info'));
+ const btnRow=el('div',null,'cockpit-inline');
+ const btns={};
+ const tiers=[
+  ['TRANSFORMATION','$10K Transformation ($8.5K net)'],
+  ['PARTNERSHIP_REVIEW','$25K+ Custom Partnership']
+ ];
+ const sync=()=>{
+  for(const [route] of tiers){
+   const b=btns[route];
+   const isOn=active===route;
+   b.className=isOn?'btn-primary':'btn-quiet-sm';
+   b.setAttribute?.('aria-pressed',String(isOn));
+  }
+ };
+ for(const [route,label] of tiers){
+  const b=el('button',label,'btn-quiet-sm');
+  b.type='button';
+  b.disabled=Boolean(disabled||!drafts?.[route]);
+  b.addEventListener('click',()=>{
+   if(b.disabled)return;
+   active=route;
+   sync();
+   if(textarea&&typeof drafts?.[route]==='string')textarea.value=drafts[route];
+   onSelect?.(route,drafts?.[route]||'');
+  });
+  btns[route]=b;
+  btnRow.append(b);
+ }
+ sync();
+ labelRow.append(el('strong','Proposal tier'),badge);
+ wrap.append(
+  labelRow,
+  btnRow,
+  el('p','1-click fills the advisory draft below. Custom Partnership ($25K+) is non-binding and requires a separately negotiated, founder-approved Statement of Work.','muted')
+ );
+ return {el:wrap,buttons:btns,getRoute:()=>active};
+}
 export function renderReadableDiff(change){
  const dd=el('details');dd.open=true;
  dd.append(el('summary',change.section||'Updated section'));
@@ -1084,7 +1127,18 @@ export async function renderBlueprintReview(root,token,isCurrent){
    editErr
   );
   saveEditCtrl.setDisabled(c.state==='published');
-  editor.append(field('Change note',changeNote),field('Separate advisory implementation proposal (no signed contract)',proposalText),saveEditCtrl.el,editErr);
+  const proposalTier=createProposalTierToggle({
+   recommendedRoute:d.recommended_proposal_route||'TRANSFORMATION',
+   drafts:d.proposal_drafts||null,
+   textarea:proposalText,
+   disabled:c.state==='published',
+   onSelect:route=>{
+    status.textContent=route==='PARTNERSHIP_REVIEW'
+     ?'Filled $25K+ Custom Partnership advisory draft (non-binding; requires founder-approved SOW). Save as a new private revision to apply.'
+     :'Filled $10K Transformation ($8.5K net) advisory draft. Save as a new private revision to apply.';
+   }
+  });
+  editor.append(field('Change note',changeNote),proposalTier.el,field('Separate advisory implementation proposal (no signed contract)',proposalText),saveEditCtrl.el,editErr);
   mainPane.append(editor);
 
   // 8. Editorial Hold / Reject / Approve-Only Controls Drawer
