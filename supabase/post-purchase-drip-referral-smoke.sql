@@ -85,8 +85,8 @@ begin
     raise exception 'blueprint_in_review not eligible after 24h';
   end if;
 
-  if position('blueprint_momentum_check' in coalesce(pg_get_viewdef('public.spry_lifecycle_eligible'::regclass), '')) = 0 then
-    raise exception 'blueprint_momentum_check missing from spry_lifecycle_eligible';
+  if position('blueprint_momentum_check' in coalesce(pg_get_viewdef('public.spry_post_purchase_drip_eligible'::regclass), '')) = 0 then
+    raise exception 'blueprint_momentum_check missing from spry_post_purchase_drip_eligible';
   end if;
 
   -- 5. Dynamic Transformation upgrade credit math (total always = $10,000):
