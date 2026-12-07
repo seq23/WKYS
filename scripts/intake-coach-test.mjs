@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {scopes,buyers,modules,intakeQuestions,optionalIntakeQuestions} from '../assets/assessment-questions.js';
+import {scopes,buyers,buyerGuides,modules,intakeQuestions,optionalIntakeQuestions} from '../assets/assessment-questions.js';
 import {buildIntakeSteps,intakeProgress,findStepIndexForKey} from '../assets/intake-steps.js';
 import {resolveCoachProvider,parseCoachResponse,handleCoachHttpRequest,buildCoachPrompt,sanitizeScopeContext} from '../server/intake-coach.mjs';
 import {onRequest as coachRouteOnRequest} from '../functions/api/funnel/assessment/coach.js';
@@ -297,5 +297,12 @@ console.log('Authenticated coach endpoint: auth, fail-closed, secret guard, Anth
  assert.ok(funnelClient.includes('Ask Alex to help with this question'),'Per-question Alex help button present');
  assert.ok(intakeCoach.includes('Insert into answer'),'Insert into answer button present');
  assert.ok(intakeCoach.includes('Interview me')&&intakeCoach.includes('Help on this question'),'Both Alex modes present');
+ assert.ok(funnelClient.includes("roleGuide.id='role-guide-preview'"),'Step 1 role guide preview present');
+ assert.ok(!funnelClient.includes('innerHTML'),'funnel-client.js never uses innerHTML');
+ for(const key of Object.keys(buyers)){
+  const g=buyerGuides[key];
+  assert.ok(g&&typeof g.tailored==='string'&&g.tailored.trim().length>20,`buyerGuides.${key}.tailored present`);
+  assert.ok(g&&typeof g.compares_to==='string'&&g.compares_to.trim().length>15,`buyerGuides.${key}.compares_to present`);
+ }
 }
-console.log('UI reminders and Alex Intake Coach controls verified');
+console.log('UI reminders, role guide previews, and Alex Intake Coach controls verified');

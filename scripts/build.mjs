@@ -8,7 +8,7 @@ import {acceptedQuestions} from './p2-publication.mjs';
 import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
 import { head, header, footer, homeOffers, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, abs } from '../site/render.mjs';
 import { LANDING } from '../site/pages/index.mjs';
-import { scopeCards, buyerCards } from '../site/paths.mjs';
+import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs';
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
 
 await rm('public', { recursive: true, force: true });
@@ -24,6 +24,7 @@ const fill = (html, hasForm) => html
   .replace('<!--@inquiry-->', inquiry())
   .replace('<!--@scope-cards-->', scopeCards())
   .replace('<!--@buyer-cards-->', buyerCards())
+  .replace('<!--@experience-cards-->', experienceBuyerCards())
   .replace('<!--@resources-library-->', resourcesLibrary(LANDING)+acceptedLibrary)
   .replace(/<!--@price:(assessment|install|engagement)-->/g, (_, id) => OFFERS.find(o => o.id === id).display);
 

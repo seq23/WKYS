@@ -26,6 +26,8 @@ assert(pages.pricing.includes('class="pricing-card-grid"')&&pages.pricing.includ
 assert(!pages['ai-assessment'].includes('class="lp-offers"'),'offer detail does not repeat comparison grid');
 for(const p of ['approach','experiences','resources','faq'])assert(pages[p].includes('href="/ai-opportunity-assessment"')&&pages[p].includes('href="/pricing"'),p+' conversion path');
 assert(pages.experiences.includes('Owners and founders')&&pages.experiences.includes('Private-equity and portfolio operators'),'customer segments visible');
+assert.equal((pages.experiences.match(/What your \$1,500 Blueprint tailors:/g)||[]).length,buyerPaths.length,'every /experiences persona card shows Blueprint tailoring');
+assert.equal((pages.experiences.match(/Typical alternative:/g)||[]).length,buyerPaths.length,'every /experiences persona card shows typical alternative');
 assert(pages.approach.includes('What “hand you the keys” actually means'),'handover operationalized');
 assert(pages.faq.includes('without buying a Blueprint first'),'FAQ does not imply mandatory first purchase');
 assert(pages.resources.includes('id="resource-grid"')&&pages.resources.includes('id="resource-search"'),'Resources browse/search');
@@ -36,6 +38,8 @@ for(const x of ['id="direct-purchase"','name="terms"','assets/direct-checkout.js
 const scope=pages.solutions;
 for(const s of scopePaths)assert(scope.includes(`id="scope-${s.id}"`),'scope removed: '+s.id);
 for(const b of buyerPaths)assert(scope.includes(b.name),'buyer removed: '+b.name);
+assert.equal((scope.match(/What your \$1,500 Blueprint tailors for you:/g)||[]).length,buyerPaths.length,'every /solutions buyer card shows Blueprint tailoring');
+assert.equal((scope.match(/Typical alternative:/g)||[]).length,buyerPaths.length,'every /solutions buyer card shows typical alternative');
 for(const x of ['SPRY_AI_KEY','worker_secret','minimum_margin_bps','proposed_minimum_quote_cents'])for(const p of Object.values(pages))assert(!p.includes(x),'confidential internal label leaked: '+x);
 for(const path of ['public/docs','public/supabase','public/PRIVATE-HANDOFF'])await assert.rejects(stat(path));
 for(const route of ['/resources','/approach','/experiences','/faq']) assert(PAGES.some(x=>x.path===route),'missing metadata '+route);

@@ -55,6 +55,11 @@ button.text-button,#funnel-panel button.text-button{background:none;color:inheri
 .intake-actions{display:flex;flex-wrap:wrap;gap:10px;padding-top:8px}
 .intake-status{min-height:1.4em;font-size:14px;color:var(--muted);margin-top:10px}
 .intake-consent{margin:16px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#f9f8f1}
+.role-guide-preview{margin:10px 0 4px;padding:14px 16px;border:1px solid #b8cca4;border-left:4px solid #65884d;border-radius:10px;background:#f3f7ec;font-size:14px;line-height:1.55}
+.role-guide-heading{display:block;font-size:14px;color:var(--ink);margin:0 0 6px}
+.role-guide-tailored{margin:0 0 8px;color:var(--ink)}
+.role-guide-compare{margin:0;font-size:13px;color:var(--muted)}
+.role-guide-compare strong{color:var(--ink)}
 
 /* Alex — Intake Coach side panel */
 .alex-coach{border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;position:sticky;top:20px}
