@@ -12,11 +12,11 @@ import {inspectDecisionArtifacts} from './activation/p1-decision-artifacts.mjs';
 import {decisionDocuments} from '../server/assessment-decision.mjs';
 import {renderLLMHandoff} from '../server/assessment-llm-handoff.mjs';
 import {modelRequest} from '../server/ai-providers.mjs';
-import {reviewReport} from '../server/assessment-review.mjs';
+import {reviewReport,REVIEW_BAR} from '../server/assessment-review.mjs';
 import {intakeQuestions,buyers,workflowExamples} from '../assets/assessment-questions.js';
 import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX} from '../server/blueprint-limits.mjs';
 import {readFileSync} from 'node:fs';
-import {writeBlueprint,checkPart,partPlan,mergeParts,FINISH_SECTIONS,PART_CALLS_MAX,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow} from '../server/blueprint-writer.mjs';
+import {writeBlueprint,checkPart,partPlan,mergeParts,FINISH_SECTIONS,PART_CALLS_MAX,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow,sharedPrompt,partPrompt,finishPrompt} from '../server/blueprint-writer.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture} from './assessment-structure-fixture.mjs';
 
 const parse=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,[]);
@@ -165,4 +165,15 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  assert.notEqual(workflowExamples.owner.join(),workflowExamples.individual.join(),'examples differ by role');
  assert.doesNotMatch(q({}),/For example/,'no examples before a role is picked');
  assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8'),/roleSelect\.addEventListener\('change',\(\)=>\{[^}]*draw\(\);\s*\}\)/);}
+// D13 writer-to-reviewer rubric alignment (7 Dec 2026): REVIEW_BAR matches top-3 flow schema (no W4 Catch-22),
+// and writer prompts receive the ranking, quick-wins, AI-vs-formula, Finished-work parity, and solo-tonight rules upfront.
+{assert.doesNotMatch(REVIEW_BAR,/a flow per workflow/,'REVIEW_BAR must not contradict top-3 flow schema');
+ assert.match(REVIEW_BAR,/ai_leader:.*a flow for each of the first three ranked workflows \(W1–W3, matching schema\)/);
+ assert.match(REVIEW_BAR,/technology:.*a flow for each of the first three ranked workflows \(W1–W3, matching schema\)/);
+ assert.match(sharedPrompt(),/RANKING RULE.*goals answer names first as W1/);
+ assert.match(sharedPrompt(),/QUICK WINS RULE.*ready-to-paste text/);
+ assert.match(partPrompt(['W1','W2'],3),/AI-VS-FORMULA RULE.*spreadsheet formula/);
+ assert.match(finishPrompt(['W1','W2','W3'],'solo','2026-12-07'),/FINISHED WORK PARITY/);
+ assert.match(finishPrompt(['W1','W2','W3'],'solo','2026-12-07'),/SOLO TONIGHT RULE/);
+ assert.doesNotMatch(finishPrompt(['W1','W2','W3'],'owner','2026-12-07'),/SOLO TONIGHT RULE/);}
 console.log('blueprint-depth-test: ok');
