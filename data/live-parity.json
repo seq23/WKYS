@@ -373,6 +373,10 @@
     {
       "path": "/founder",
       "why": "Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): move #notice above #login so errors are never hidden below the backup password box, rename heading to 'Founder workspace.', and add primary default 'Blueprints' tab surfacing the Blueprint Review Cockpit immediately on login."
+    },
+    {
+      "path": "/assets/og.png",
+      "why": "Updated social thumbnail copy per owner request (8 Dec 2026): replaced \"AI installed across your business in 30 days.\" with \"We build your AI system. We hand you the keys.\""
     }
   ],
   "allowNew": [
