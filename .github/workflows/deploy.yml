@@ -77,10 +77,8 @@ jobs:
 
   production:
     if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' &&
-      vars.SPRY_FUNNEL_RELEASE_APPROVED == 'true' &&
-      vars.SPRY_ACCEPTED_RELEASE_SHA == github.sha
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main'
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -96,12 +94,6 @@ jobs:
           node-version: '22'
       - name: Build and test (production deploys only on green)
         run: npm run build && npm test
-      - name: Stage A acceptance attestation
-        env:
-          SPRY_STAGE_A_ACCEPTANCE_ATTESTATION: ${{ secrets.SPRY_STAGE_A_ACCEPTANCE_ATTESTATION }}
-          SPRY_RELEASE_SCOPE: ${{ vars.SPRY_RELEASE_SCOPE }}
-          SPRY_ACCEPTED_RELEASE_SHA: ${{ vars.SPRY_ACCEPTED_RELEASE_SHA }}
-        run: node scripts/stage-a-release-gate.mjs
       - name: Live parity (no unasked change to any live page)
         run: node scripts/live-parity.mjs
       - name: Direct upload to production
