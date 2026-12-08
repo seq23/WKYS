@@ -58,10 +58,14 @@ export function classifyOrderTier(order){
 }
 
 export function tierLabel(tier,order){
- if(tier==='blueprint')return 'Blueprint $1,500';
- if(tier==='transformation_credited')return `Transformation ${formatUSD(UPGRADE_BALANCE_CENTS)} (+$1,500 Credit LOCKED)`;
- if(tier==='transformation_direct')return 'Transformation $10,000 Direct';
  const amt=Number(order?.amount||0);
+ if(tier==='blueprint')return `Blueprint ${formatUSD(amt>0?amt:150000)}`;
+ if(tier==='transformation_credited'){
+  const bal=amt>0?amt:UPGRADE_BALANCE_CENTS;
+  const cred=Math.max(0,1000000-bal);
+  return `Transformation ${formatUSD(bal)} (+${formatUSD(cred)} Credit LOCKED)`;
+ }
+ if(tier==='transformation_direct')return 'Transformation $10,000 Direct';
  return amt>0?`Partnership ${formatUSD(amt)}`:'Partnership';
 }
 
@@ -77,7 +81,7 @@ export function buildNetRetainedStatement({order,tier,gross_cents,stripe_fee_cen
   `Less Prior Refunds Issued on This Order: ${formatUSD(already_refunded_cents)}`,
   `Net-Retained Liability Cap: ${formatUSD(net_retained_cap_cents)}`,
   tier==='transformation_credited'
-   ?`Note: The $1,500 Blueprint credit applied at upgrade reflects completed Blueprint delivery and is locked; cash refund eligibility applies solely to cash collected on this implementation order (capped at ${formatUSD(UPGRADE_BALANCE_CENTS)} less non-refundable payment-processing fees, earned work, and third-party pass-through costs).`
+   ?`Note: The ${formatUSD(Math.max(0,1000000-(Number(order?.amount||0)||UPGRADE_BALANCE_CENTS)))} Blueprint credit applied at upgrade reflects completed Blueprint delivery and is locked; cash refund eligibility applies solely to cash collected on this implementation order (capped at ${formatUSD(Number(order?.amount||0)||UPGRADE_BALANCE_CENTS)} less non-refundable payment-processing fees, earned work, and third-party pass-through costs).`
    :'Note: Per our Agreement, liability and any discretionary net reconciliation are capped at net fees actually retained by We Keep You Spry after deducting non-refundable payment-processing fees and third-party pass-through costs incurred for this order.'
  ];
  const out=lines.join('\n');

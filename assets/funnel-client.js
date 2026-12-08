@@ -573,7 +573,10 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
  }if(a.report){
  await renderSignedArchives(root,token,id,isCurrent);
  }if(a.can_upgrade){
- const status=el('p');status.setAttribute('role','status');const panel=el('section');panel.append(el('h3','Sign and pay for implementation'),el('p','Implementation: $10,000. Paid assessment credit: $1,500. Balance: $8,500.'),status);root.append(panel);
+ const creditCents=[135000,140000,150000].includes(Number(a.blueprint_paid_cents))?Number(a.blueprint_paid_cents):150000;
+ const balanceCents=1000000-creditCents;
+ const fmtDollars=c=>'$'+Math.round(c/100).toLocaleString('en-US');
+ const status=el('p');status.setAttribute('role','status');const panel=el('section');panel.append(el('h3','Sign and pay for implementation'),el('p',`Implementation: $10,000. Paid assessment credit: ${fmtDollars(creditCents)}. Balance: ${fmtDollars(balanceCents)}.`),status);root.append(panel);
  let state,terms;try{state=await funnelRequest(token,'upgrade-status?client='+encodeURIComponent(id));if(!isCurrent())return;if(state.state==='not_started'&&!state.accepted){const t=await funnelRequest(token,'terms?kind=implementation');if(!isCurrent())return;if(!t.checkout_enabled||!t.required||!t.terms){status.textContent='Want us to build it with you? Write to your concierge and we will open your implementation agreement.';return;}terms=t.terms;}}catch(e){status.textContent=e.message;return;}
  const actions=el('div');panel.append(actions);
  function renderState(d){if(!isCurrent())return;actions.replaceChildren();status.textContent='';
@@ -582,7 +585,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    const btn=el('button','Prepare agreement for signature');btn.type='button';btn.addEventListener('click',()=>{if(check&&!check.checked){status.textContent='Review and accept the agreement first.';return;}perform(btn,{action:'start',accept:true,terms_accept:!!check?.checked,terms_id:terms?.id});});actions.append(btn);if(d.cancelable_order){const cancel=el('button','Cancel unstarted order');cancel.type='button';cancel.addEventListener('click',()=>perform(cancel,{action:'cancel',order_id:d.cancelable_order}));actions.append(cancel);}return;
   }
   if(d.state==='sent'&&d.signing_url){const link=el('a','Open secure agreement to sign');link.href=d.signing_url;let url;try{url=new URL(link.href);}catch{}if(url?.origin!=='https://www.signwell.com'||!url.pathname.startsWith('/docs/')){status.textContent='Invalid signing link. Contact your concierge.';return;}link.target='_blank';link.rel='noopener noreferrer';actions.append(link,el('p','Return here after signing. SPRY verifies your signature before opening payment.'));}
-  if(d.state==='sent'||d.state==='completed'){const btn=el('button',d.state==='completed'?'Pay $8,500 balance':'Verify signature and continue to payment');btn.type='button';btn.addEventListener('click',()=>perform(btn,{action:'continue'}));actions.append(btn);return;}
+  if(d.state==='sent'||d.state==='completed'){const btn=el('button',d.state==='completed'?`Pay ${fmtDollars(balanceCents)} balance`:'Verify signature and continue to payment');btn.type='button';btn.addEventListener('click',()=>perform(btn,{action:'continue'}));actions.append(btn);return;}
   if(d.state==='creating'){status.textContent='Your signing request is being prepared. Refresh to check status.';const btn=el('button','Refresh signing status');btn.addEventListener('click',async()=>{try{renderState(await funnelRequest(token,'upgrade-status?client='+encodeURIComponent(id)));}catch(e){status.textContent=e.message;}});actions.append(btn);return;}
   status.textContent='This signing request needs reconciliation. Contact your concierge. No payment was initiated.';
  }
