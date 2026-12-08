@@ -25,10 +25,10 @@ export const OFFERS = [
     page: '/ai-assessment',
     label: 'SPRY AI Blueprint · $1,500',
     formValue: 'Exploring options',
-    tag: 'DO IT YOURSELF',
+    tag: 'DO IT YOURSELF / UP TO 72 HOURS',
     note: 'Eligible Blueprint credit toward Transformation under the agreement.',
     summary: 'Your do-it-yourself roadmap: find out exactly which tools and workflows you need, what to buy/configure/build/hybridize, what to avoid and how to implement. Standalone advisory deliverable; no application is built.',
-    includes: ['A bounded workflow and existing-tool review based on your intake and cited research', 'Decision packet, concept specifications, assumptions and a prioritized roadmap', 'Private Blueprint delivery', 'Eligible $1,500 credit toward a separately approved Transformation scope'],
+    includes: ['A bounded workflow and existing-tool review based on your intake and cited research', 'Decision packet, concept specifications, assumptions and a prioritized roadmap', 'Private Blueprint delivery within 72 hours of intake', 'Eligible $1,500 credit toward a separately approved Transformation scope'],
     cta: 'Get the do-it-yourself Blueprint',
   },
   {
@@ -71,11 +71,11 @@ export const fillPrices = text => text.replace(/\{(assessment|install|engagement
 // Hand-written pages (root *.html). updated = the date its words last really changed.
 import {tools as growthTools} from '../assets/growth-engine.js';
 export const PAGES = [
-  {file:"ai-opportunity-assessment.html",path:"/ai-opportunity-assessment",title:"Purchase Your SPRY AI Blueprint | We Keep You Spry",description:"Purchase your personalized $1,500 AI strategy blueprint directly, without a discovery call or mandatory free quiz.",updated:"2026-12-06"},
+  {file:"ai-opportunity-assessment.html",path:"/ai-opportunity-assessment",title:"Purchase Your SPRY AI Blueprint | We Keep You Spry",description:"Purchase your personalized $1,500 AI strategy blueprint directly—delivered in up to 72 hours of intake, without a discovery call or mandatory free quiz.",updated:"2026-12-08"},
   {file:"intake-questions.html",path:"/intake-questions",title:"SPRY AI Blueprint Intake Questions | We Keep You Spry",description:"Preview every question in the private 5-step executive discovery interview for the $1,500 SPRY AI Blueprint before you purchase.",updated:"2026-12-06"},
   {file:'free-ai-tools.html',path:'/free-ai-tools',title:'SPRY AI Discovery Tools | We Keep You Spry',description:'Explore seven practical free AI diagnostics to identify time savings, design your AI team, map software and find personalized next steps without a credit card.',updated:'2026-11-30'},
   ...growthTools.filter(t=>t[0]!=='discover').map(([slug,title,description])=>({file:slug+'.html',path:'/'+slug,title:title+' | We Keep You Spry',description:description+' Free interactive planning tool; no credit card required.',updated:'2026-11-30'})),
-  { file: 'index.html', path: '/', title: 'Done-for-You AI Systems & DIY AI Blueprints | We Keep You Spry', description: 'Start with a professional $1,500 AI Blueprint. Implement it yourself or pursue an eligible $10,000 build-and-handover Transformation targeting 30 days; Partnership starting at $25,000 is custom.', updated: '2026-12-01', home: true, clarity: true, offers: true },
+  { file: 'index.html', path: '/', title: 'Done-for-You AI Systems & DIY AI Blueprints | We Keep You Spry', description: 'Start with a $1,500 AI Blueprint delivered in up to 72 hours, or pursue an eligible $10,000 30-day Transformation; Partnerships start at $25,000.', updated: '2026-12-08', home: true, clarity: true, offers: true },
   {file:'resources.html',path:'/resources',title:'Resources: AI Guides, Customer Profiles & Comparisons | We Keep You Spry',description:'Browse every We Keep You Spry article, implementation guide, customer profile, comparison and package page in one searchable resources library.',updated:'2026-12-01',clarity:false},
   {file:'approach.html',path:'/approach',title:'Our Approach: Scope, Build, Train & Handover | We Keep You Spry',description:'See our four-step method from independent $1,500 Blueprint to a separately accepted done-for-you AI build, with testing, training and ownership handover.',updated:'2026-12-01'},
   {file:'experiences.html',path:'/experiences',title:'Who We Help: AI for Operators, Teams & Portfolio Companies | We Keep You Spry',description:'Explore practical AI use cases for owners, executives, departments, transformation leads, IT, venture operators, finance and customer teams.',updated:'2026-12-06'},
