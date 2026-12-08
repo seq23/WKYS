@@ -7,7 +7,7 @@ export const SITE = {
   short: 'WKYS',
   url: 'https://wekeepyouspry.com',
   email: 'hello@wekeepyouspry.com',
-  ogImage: 'https://wekeepyouspry.com/assets/og.png',
+  ogImage: 'https://wekeepyouspry.com/assets/og.png?v=2',
   logo: 'https://wekeepyouspry.com/assets/mark.svg',
   slogan: 'The world moves fast. We keep you Spry.',
 };
