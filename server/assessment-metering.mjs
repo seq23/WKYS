@@ -2,6 +2,7 @@
 // come from the database; no customer or AI can choose a monetary amount.
 import {need,rpc,remote,uuid,HttpError} from './funnel.mjs';
 import {AssessmentJobError,classifyModelFailure} from './assessment-jobs.mjs';
+import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,maxOutputFor,modelTimeout,unstream} from './ai-providers.mjs';
 export const LEASE_RENEW_MS=15*60*1000;
 export async function reserveProvider(call,{provider,purpose,model=provider,input=0,output=0,job=null,client=null,revision=null,actor=null}){
@@ -24,6 +25,7 @@ export async function assessmentModel(env,call,messages,context){
  const input=new TextEncoder().encode(JSON.stringify(messages)).byteLength+1024;
  async function invoke(selected,primaryId=null){
   need(selected.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
+  await assertClientTextRoute(selected,env);
   const request=modelRequest(selected,messages);
   const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:maxOutputFor(selected)};
   const {data,id}=primaryId

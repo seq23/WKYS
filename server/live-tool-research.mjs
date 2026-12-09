@@ -2,8 +2,10 @@
 // Tier 1 (VENDOR_PRICES + PLANNING_BANDS) handles our 53 indexed tools at zero cost and latency.
 // Tier 2 runs only for unlisted customer tools or explicit software-recommendation intents,
 // sends ONLY sanitized tool names or allowlisted category phrases (never raw customer text/PII),
-// and fails closed (empty result) when no paid GEMINI_API_KEY is set or any error occurs.
+// and fails closed (empty result) when GEMINI_API_KEY is not WKYS's billed key (server/client-text-lanes.mjs)
+// or any error occurs.
 import {remote} from './funnel.mjs';
+import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {VENDOR_PRICES,PLANNING_BANDS} from './vendor-prices.mjs';
 
 export const MAX_LIVE_TOOLS=4;
@@ -292,6 +294,8 @@ export async function liveToolResearch(env,answers,now=Date.now()){
  if(key.length<20)return empty();
  const targets=extractResearchTargets(answers);
  if(targets.total===0)return empty(targets);
+ // Tool names come from the client's intake: only WKYS's billed Gemini key may carry them.
+ try{await assertClientTextRoute({provider:'gemini',key},env);}catch{return empty(targets);}
 
  const model=typeof env.SPRY_LIVE_RESEARCH_MODEL==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,119}$/.test(env.SPRY_LIVE_RESEARCH_MODEL.trim())
   ?env.SPRY_LIVE_RESEARCH_MODEL.trim():DEFAULT_LIVE_RESEARCH_MODEL;

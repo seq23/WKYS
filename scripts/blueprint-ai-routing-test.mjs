@@ -2,6 +2,7 @@
 // reservations). Vendors are mocked; nothing leaves the machine.
 import assert from 'node:assert/strict';
 import {advancedDraft} from '../server/automation.mjs';
+import {keyFingerprint,REFUSED} from '../server/client-text-lanes.mjs';
 import {encryptProviderKey,modelRequest,readModelResponse,providerUsage,MODEL_MAX_OUTPUT,CLAUDE_WRITER_MAX_OUTPUT,REVIEW_MAX_OUTPUT,MODEL_TIMEOUT_MS,CLAUDE_WRITER_TIMEOUT_MS,modelTimeout,anthropicMessageFromStream} from '../server/ai-providers.mjs';
 import {remote} from '../server/funnel.mjs';
 import {classifyModelFailure} from '../server/assessment-jobs.mjs';
@@ -12,6 +13,8 @@ import {catalog} from '../server/commercial.mjs';
 const env={SPRY_PROVIDER_KEY_ENCRYPTION_SECRET:'ab'.repeat(32),SPRY_AI_KEY:'sk-legacy-openai-fixture-key',SPRY_AI_MODEL:'gpt-4.1-mini'};
 const CLAUDE_KEY='sk-ant-fixture-'+'c'.repeat(30),GEMINI_KEY='AIza'+'g'.repeat(35);
 const sealed={anthropic:await encryptProviderKey(env,CLAUDE_KEY),gemini:await encryptProviderKey(env,GEMINI_KEY)};
+// The checker's Gemini key is WKYS's billed key: the activation writes its fingerprint (server/client-text-lanes.mjs).
+env.SPRY_GEMINI_PAID_KEY_SHA256=await keyFingerprint(GEMINI_KEY);
 const roles={blueprint_generation:{role:'blueprint_generation',provider:'anthropic',model:'claude-opus-5-5',enabled:true,input_rate:5,output_rate:20,version:1},
  independent_review:{role:'independent_review',provider:'gemini',model:'gemini-3.1-pro-preview',enabled:true,input_rate:4,output_rate:18,version:1}};
 const job={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'};
@@ -52,6 +55,16 @@ function harness(script){
 }
 const original=globalThis.fetch;
 try{
+ // R0 private-data-routes: a sealed Gemini key that is not WKYS's billed key (no fingerprint, or another key's) is
+ // refused before the checker's request exists: the Claude draft is written, then no request reaches Gemini.
+ for(const fp of [undefined,await keyFingerprint('AIza'+'f'.repeat(35))]){
+  const saved=env.SPRY_GEMINI_PAID_KEY_SHA256;if(fp===undefined)delete env.SPRY_GEMINI_PAID_KEY_SHA256;else env.SPRY_GEMINI_PAID_KEY_SHA256=fp;
+  const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);
+  try{await assert.rejects(h.run(),e=>e?.code===REFUSED||e?.cause?.code===REFUSED||/Private AI processing is unavailable/.test(String(e?.message)));}
+  finally{env.SPRY_GEMINI_PAID_KEY_SHA256=saved;}
+  assert.equal(h.sent.filter(x=>x.vendor==='gemini').length,0,'no request reaches a non-billed Gemini key');
+  assert.equal(h.reservations.filter(x=>x.provider==='gemini').length,0,'no Gemini budget is reserved for a refused route');
+ }
  // R1 Claude writes, Gemini checks it and passes: two calls, each to its own vendor with its own key.
  {const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);const r=await h.run();
   assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review']);
