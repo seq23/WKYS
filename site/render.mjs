@@ -43,7 +43,7 @@ export function footer(landing) {
   const col = (name, rows) => `<div><h2>${name}</h2><ul>${rows.map(([href,label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join('')}</ul></div>`;
   const cols = [
     col('Start here', [['/ai-opportunity-assessment','Start your Blueprint'],['/pricing','Compare all three packages'],['/ai-assessment','Blueprint · DIY plan'],['/30-day-ai-implementation','Transformation · build and handover'],['/90-day-ai-engagement','Partnership · custom']]),
-    col('Explore', [['/approach','How our method works'],['/experiences','Who we help'],['/scenarios','Sample Case Studies'],['/solutions','Choose your scope'],['/discover','Find an implementation package'],['/free-ai-tools','Seven free tools']]),
+    col('Explore', [['/approach','How our method works'],['/experiences','Who we help'],['/scenarios','Sample Case Studies'],['/locations','Cities we serve'],['/solutions','Choose your scope'],['/discover','Find an implementation package'],['/free-ai-tools','Seven free tools']]),
     col('Resources', [['/resources','All articles and landing pages'],['/faq','Frequently asked questions'],['/ai-implementation-roadmap','AI implementation roadmap'],['/ai-build-vs-buy-vs-configure','Build vs buy vs configure'],['/how-much-does-ai-implementation-cost','What AI implementation costs']]),
   ].join('');
   return `<footer><div class="foot-top">${logo(false)}<p>Stay curious. Stay capable. Stay Spry.</p></div><nav class="foot-links" aria-label="Explore the site">${cols}</nav><div class="foot-base"><a href="/ai-opportunity-assessment#presales-concierge">Ask Alex · AI advisor</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refunds &amp; cancellation</a><a href="mailto:${SITE.email}">Contact</a><span class="footer-copyright">© <span id="year">2026</span> Spry Labs. All rights reserved. <small>Redwood Reserve Holdings LLC d/b/a Spry Labs</small></span></div></footer>${alexWidget()}`;
@@ -52,7 +52,7 @@ export function footer(landing) {
 // Index every source landing page in the same build that creates it. No duplicate
 // parallel content registry; an added profile or question appears immediately.
 export function resourcesLibrary(landing) {
-  const kinds = [['offer','Offers'], ['niche','Customer profiles'], ['question','Questions & guides'], ['comparison','Comparisons']];
+  const kinds = [['offer','Offers'], ['niche','Customer profiles'], ['location','Cities we serve'], ['question','Questions & guides'], ['comparison','Comparisons']];
   const tiles = landing.map(p => `<article class="library-card" data-resource-card data-kind="${esc(p.kind)}" data-search="${esc((p.h1+' '+p.description+' '+p.nav).toLowerCase())}"><div class="library-card-meta"><span>${esc(kinds.find(k=>k[0]===p.kind)?.[1]||'Guide')}</span><span>READ GUIDE</span></div><h3><a href="/${esc(p.slug)}">${esc(p.h1)}</a></h3><p>${esc(p.description)}</p><a class="library-card-link" href="/${esc(p.slug)}" aria-label="Read ${esc(p.h1)}">Explore this page ↗</a></article>`).join('');
   return `<div class="library-controls"><label for="resource-search">Search the library</label><input id="resource-search" type="search" placeholder="e.g. CFO, hiring, automation, ownership" autocomplete="off" maxlength="100"><fieldset><legend>Browse by category</legend><div class="library-filters"><button type="button" data-filter="all" aria-pressed="true">All pages</button>${kinds.map(([key,label])=>`<button type="button" data-filter="${key}" aria-pressed="false">${label}</button>`).join('')}</div></fieldset><p id="resource-count" role="status" aria-live="polite">Showing ${landing.length} pages</p></div><div class="library-grid" id="resource-grid">${tiles}</div><p id="resource-empty" class="library-empty" hidden>No matching pages. Try a different term or category.</p>`;
 }
@@ -67,6 +67,8 @@ const offerCard = (o, { links }) => `<article><span class="num">${o.tag}</span><
 
 // The home page's section 05 (keeps id="private", which the nav and /private redirect use).
 export const homeOffers = () => `<section class="section offers dark" id="private"><div class="offers-head"><p class="eyebrow">04 / THE OFFERS</p><h2>We build it—or <em>show you how.</em></h2><p class="lead">Our strongest delivery promise is a working AI system we build, test and hand over—keys included. The first paid offer is the $1,500 professional Blueprint: use it to implement independently, or consider a separately eligible $10,000 Transformation afterward. Bigger work may require custom Partnership starting at $25,000.</p></div><div class="offer-grid">${OFFERS.map(o => offerCard(o, { links: true })).join('')}</div><p class="note">USD prices: Blueprint and eligible bounded Transformation are fixed; Partnership begins at $25,000 and requires a custom owner-approved scope and quote. Third-party software costs are separate. No results are guaranteed.</p></section>`;
+
+export const homeCompareTable = () => `<section class="section market-compare" id="compare-options" aria-labelledby="compare-options-h"><p class="eyebrow">HOW WE COMPARE</p><h2 id="compare-options-h">Fixed-scope ownership vs. agencies, freelancers, and DIY chat.</h2><p class="lead">Most buyers comparing AI implementation weigh four paths. Here is how We Keep You Spry differs on pricing structure, speed, and who owns the finished system.</p><div class="table-wrap"><table><thead><tr><th scope="col">Option</th><th scope="col">Typical pricing model</th><th scope="col">Time to usable plan or build</th><th scope="col">Who owns the accounts &amp; system</th><th scope="col">Best fit</th></tr></thead><tbody><tr><th scope="row">We Keep You Spry</th><td data-label="Typical pricing model">Published fixed tiers: $1,500 Blueprint; eligible $10,000 Transformation; custom Partnership from $25,000</td><td data-label="Time to usable plan or build">Blueprint in up to 72 hours; Transformation targets 30 days for qualifying scopes</td><td data-label="Who owns the accounts &amp; system">You own the accounts, documentation, training, and keys — no retainer lock-in</td><td data-label="Best fit">Owners and ops leaders who want clear architecture first or a bounded build handed back to their team</td></tr><tr><th scope="row">Traditional consulting or AI agencies</th><td data-label="Typical pricing model">Discovery calls first, then $10,000–$25,000 monthly retainers or open-ended hourly billing</td><td data-label="Time to usable plan or build">Weeks of sales calls and scoping before implementation starts</td><td data-label="Who owns the accounts &amp; system">Often tied to agency-managed workflows or ongoing support retainers</td><td data-label="Best fit">Large enterprises with multi-quarter budgets and dedicated vendor management</td></tr><tr><th scope="row">Freelance marketplaces</th><td data-label="Typical pricing model">Hourly ($50–$200/hr) or piecemeal project bids</td><td data-label="Time to usable plan or build">Varies widely; buyer must vet, architect, and QA every step</td><td data-label="Who owns the accounts &amp; system">Client owns accounts, but documentation and handover quality vary by contractor</td><td data-label="Best fit">Technical teams that already have a written specification and only need execution hours</td></tr><tr><th scope="row">DIY ChatGPT / Claude / Gemini</th><td data-label="Typical pricing model">$20–$30/user/month software seats plus internal staff trial-and-error time</td><td data-label="Time to usable plan or build">Immediate chat access, but months of scattered prompts without workflow governance</td><td data-label="Who owns the accounts &amp; system">You own everything, but adoption stalls without role owners and approval gates</td><td data-label="Best fit">Individual experimentation before committing to team-wide operational workflows</td></tr></tbody></table></div><p class="note">Compare <a href="/fixed-scope-ai-implementation-vs-agency-retainers">fixed-scope implementation vs. agency retainers</a> or <a href="/diy-ai-roadmap-vs-hiring-an-ai-consultant">a DIY AI roadmap vs. hiring a consultant</a>. No financial return or timeline is guaranteed outside a signed scope.</p></section>`;
 
 // The compact block every landing page carries before its FAQ.
 export const offersTable = () => `<section class="lp-offers" aria-labelledby="offers-h"><h2 id="offers-h">What does it cost?</h2><p>Published prices and a custom-service starting price, explained on the <a href="/pricing">pricing page</a>.</p><div class="table-wrap"><table><thead><tr><th scope="col">Offer</th><th scope="col">Price</th><th scope="col">What you get</th></tr></thead><tbody>${OFFERS.map(o => `<tr><th scope="row"><a href="${o.page}">${esc(o.name)}</a></th><td data-label="Price">${esc(o.display)}</td><td data-label="What you get">${esc(o.note)} ${esc(o.summary)}</td></tr>`).join('')}</tbody></table></div></section>`;
@@ -124,13 +126,23 @@ export function landing(page, all) {
 
 // FAQ pairs read from a rendered page's visible <details>, so FAQPage always matches what people see.
 export function visibleFaq(html) {
-  const sec = html.match(/<section[^>]*id="faq"[^>]*>([\s\S]*?)<\/section>/);
+  const sec = html.match(/<section[^>]*id="faq"[^>]*>([\s\S]*?)<\/section>/) || html.match(/<div[^>]*class="faq-list"[^>]*>([\s\S]*?)<\/div>/);
   if (!sec) return [];
   return [...sec[1].matchAll(/<details><summary>([\s\S]*?)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)].map(m => ({ q: strip(m[1]), a: strip(m[2]) }));
 }
 const strip = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").trim();
 
-const ORG = { '@type': 'Organization', '@id': SITE.url + '/#org', name: SITE.name, alternateName: SITE.short, url: SITE.url + '/', logo: SITE.logo, email: SITE.email, slogan: SITE.slogan };
+const ORG = {
+  '@type': 'Organization',
+  '@id': SITE.url + '/#org',
+  name: SITE.name,
+  alternateName: SITE.alternateNames || SITE.short,
+  url: SITE.url + '/',
+  logo: SITE.logo,
+  email: SITE.email,
+  slogan: SITE.slogan,
+  ...(SITE.sameAs && SITE.sameAs.length ? { sameAs: SITE.sameAs } : {}),
+};
 
 export const service = () => ({
   '@type': 'Service', '@id': SITE.url + '/#service', name: 'AI implementation', serviceType: 'AI implementation consulting', provider: { '@id': ORG['@id'] }, areaServed: { '@type': 'Country', name: 'United States' },
