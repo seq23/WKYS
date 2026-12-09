@@ -643,6 +643,58 @@
     {
       "path": "/assets/privacy-controls-founder.js",
       "why": "Founder Privacy & 90-Day Auto-Delete controls UI strip mounted in /founder Blueprint Cockpit and Client Workspace editor (7 Dec 2026)."
+    },
+    {
+      "path": "/fixed-scope-ai-implementation-vs-agency-retainers",
+      "why": "High-intent commercial comparison page contrasting fixed-scope AI implementation against monthly agency retainers (9 Dec 2026)."
+    },
+    {
+      "path": "/diy-ai-roadmap-vs-hiring-an-ai-consultant",
+      "why": "High-intent commercial comparison page contrasting a structured DIY AI roadmap against hiring a done-for-you AI consultant (9 Dec 2026)."
+    },
+    {
+      "path": "/locations",
+      "why": "National remote-first hub index linking to WKYS's 10 buyer-hub metro pages (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-new-york",
+      "why": "Localized metro hub page for New York, NY buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-chicago",
+      "why": "Localized metro hub page for Chicago, IL buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-dallas-fort-worth",
+      "why": "Localized metro hub page for Dallas-Fort Worth, TX buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-atlanta",
+      "why": "Localized metro hub page for Atlanta, GA buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-houston",
+      "why": "Localized metro hub page for Houston, TX buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-miami",
+      "why": "Localized metro hub page for Miami, FL buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-boston",
+      "why": "Localized metro hub page for Boston, MA buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-phoenix",
+      "why": "Localized metro hub page for Phoenix, AZ buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-charlotte",
+      "why": "Localized metro hub page for Charlotte, NC buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-implementation-memphis",
+      "why": "Localized metro hub page for Memphis, TN buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
     }
   ]
 }
