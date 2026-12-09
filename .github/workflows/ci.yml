@@ -24,6 +24,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install dependencies (search-loop's model plan check)
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Model plan (every model id and provider call is on the plan or listed in model-plan.allow.json)
+        run: npm run -s model-plan:check
       - name: Build public/
         run: npm run build
       - name: All repository tests

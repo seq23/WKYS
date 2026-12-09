@@ -11,11 +11,14 @@ import {
  liveToolResearch
 } from '../server/live-tool-research.mjs';
 import {VENDOR_PRICES,PLANNING_BANDS} from '../server/vendor-prices.mjs';
+import {keyFingerprint} from '../server/client-text-lanes.mjs';
 import {durableAssessmentResearch,validateEvidenceIndex} from '../server/assessment-research.mjs';
 
 const NOW=Date.parse('2026-12-06T18:00:00.000Z');
 const TODAY='2026-12-06';
 const TEST_KEY='AIzaSyTestPaidKeyForUnitTestsOnly123456';
+// WKYS's billed Gemini key: the activation writes its fingerprint to SPRY_GEMINI_PAID_KEY_SHA256 (server/client-text-lanes.mjs).
+const PAID={GEMINI_API_KEY:TEST_KEY,SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint(TEST_KEY)};
 
 // 1. Tier 1 index coverage: all 50 VENDOR_PRICES + all 13 PLANNING_BANDS + aliases are skipped.
 for(const entry of VENDOR_PRICES){
@@ -176,14 +179,22 @@ try{
   assert.deepEqual(r1.notes,[]);
 
   // Disabled via env flag -> fail closed, 0 fetch calls
-  const r2=await liveToolResearch({GEMINI_API_KEY:TEST_KEY,SPRY_LIVE_TOOL_RESEARCH:'false'},{tools:'ClickUp'},NOW);
+  const r2=await liveToolResearch({...PAID,SPRY_LIVE_TOOL_RESEARCH:'false'},{tools:'ClickUp'},NOW);
   assert.equal(calls,0);
   assert.deepEqual(r2.items,[]);
 
   // Indexed-only tools -> 0 fetch calls even with key
-  const r3=await liveToolResearch({GEMINI_API_KEY:TEST_KEY},{tools:'Google Workspace, Slack, Salesforce'},NOW);
+  const r3=await liveToolResearch({...PAID},{tools:'Google Workspace, Slack, Salesforce'},NOW);
   assert.equal(calls,0);
   assert.deepEqual(r3.items,[]);
+
+  // private-data-routes: tool names from a client's intake never reach a Gemini key that is not WKYS's billed key
+  // (a free-tier pool key, or no fingerprint recorded): 0 fetch calls, empty result.
+  for(const env of [{GEMINI_API_KEY:TEST_KEY},{GEMINI_API_KEY:'AIzaSyFreeTierPoolKeySimulated12345678',SPRY_GEMINI_PAID_KEY_SHA256:PAID.SPRY_GEMINI_PAID_KEY_SHA256}]){
+   const r4=await liveToolResearch(env,{tools:'ClickUp, Dubsado'},NOW);
+   assert.equal(calls,0,'no request reaches a non-billed Gemini key');
+   assert.deepEqual(r4.items,[]);
+  }
  }
 
  // 5b. Valid grounded Gemini response (with markdown fence + thought part + privacy verification)
@@ -224,7 +235,7 @@ try{
    }),{status:200,headers:{'Content-Type':'application/json'}});
   };
 
-  const res=await liveToolResearch({GEMINI_API_KEY:TEST_KEY},{
+  const res=await liveToolResearch({...PAID},{
    tools:'ClickUp, Google Workspace, email jane@clientfirm.com',
    workflows:'Track client Sarah Jenkins case in Clio for $5,000 retainer'
   },NOW);
@@ -251,7 +262,7 @@ try{
   async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:'not valid json at all'}]}}]}),{status:200})
  ]){
   globalThis.fetch=mock;
-  const r=await liveToolResearch({GEMINI_API_KEY:TEST_KEY},{tools:'ClickUp'},NOW);
+  const r=await liveToolResearch({...PAID},{tools:'ClickUp'},NOW);
   assert.deepEqual(r.items,[]);
   assert.deepEqual(r.notes,[]);
  }
@@ -280,7 +291,7 @@ try{
    return [];
   };
   const out=await durableAssessmentResearch(
-   {GEMINI_API_KEY:TEST_KEY},
+   {...PAID},
    call,
    {answers:{tools:'Google Workspace, Dubsado',workflows:'Drafting client proposals and follow-ups'}},
    {id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'},

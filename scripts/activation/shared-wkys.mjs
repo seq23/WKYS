@@ -108,7 +108,9 @@ if(args.includes('--configure-blueprint-models'))await step('Configure Blueprint
  await sql(generousBudgetSQL());
  const b=(await sql('select daily_microusd,assessment_microusd from public.spry_ai_budget where id'))?.[0];if(!generousBudgetReadback(b))throw Error('BUDGET_READBACK_FAILED');
  // The red URGENT alarm goes to her private inbox only (server/blueprint-urgent.mjs).
- await patchEnv({SPRY_URGENT_ALERT_TO:alertTo},['SPRY_URGENT_ALERT_TO']);
+ // private-data-routes: the runtime lets client text reach Gemini only on this billed key (server/client-text-lanes.mjs).
+ const paidGemini=createHash('sha256').update(key(CHECKER.vault).trim()).digest('hex');
+ await patchEnv({SPRY_URGENT_ALERT_TO:alertTo,SPRY_GEMINI_PAID_KEY_SHA256:paidGemini},['SPRY_URGENT_ALERT_TO','SPRY_GEMINI_PAID_KEY_SHA256']);
  changes++;return 'ROUTED_WRITER_'+WRITER.model+'_CHECKER_'+CHECKER.model+'_BUDGET_GENEROUS_URGENT_ALERT_SET';});
 // Rollback: no authorization needed. Writes only the off switches, then redeploys the commit she already accepted.
 const rollback=[['--disable-checkout','Disable live checkout',{SPRY_CHECKOUT_ENABLED:'false',SPRY_CHECKOUT_ROTATION_ENABLED:'false'},'SPRY_CHECKOUT_ENABLED'],['--disable-signing','Disable live signing',{SIGNWELL_WKYS_ENABLED:'false'},'SIGNWELL_WKYS_ENABLED']];

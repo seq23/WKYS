@@ -1,15 +1,18 @@
 // Private, authenticated Intake Coach (Alex) for paid Blueprint customers.
 // PRIVACY RULE (private-data-routes): Customer intake answers and coaching messages
-// MUST route ONLY to private paid commercial AI APIs (ANTHROPIC_API_KEY or GEMINI_API_KEY).
+// MUST route ONLY to private paid commercial AI APIs (ANTHROPIC_API_KEY, or GEMINI_API_KEY holding WKYS's
+// billed Gemini key: server/client-text-lanes.mjs refuses any other Gemini key).
 // Never route to Cloudflare Workers AI or any free/training endpoint. Fail closed (503)
 // when no private paid key is configured. Never log customer answers or coaching messages.
 import {HttpError,need,reply,enabled,db,rest,boundedText,uuid,publicRate} from './funnel.mjs';
 import {acceptanceEmail,acceptanceOwnerEmail} from './checkout-mode.mjs';
 import {assertNoSecrets} from './assessment-qa.mjs';
+import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {questions,modules,scopes,buyers,intakeQuestions,optionalIntakeQuestions} from '../assets/assessment-questions.js';
 
 export const DEFAULT_ANTHROPIC_MODEL='claude-sonnet-4-6';
 export const DEFAULT_GEMINI_MODEL='gemini-2.5-flash';
+const COACH_UNAVAILABLE='Alex Intake Coach is temporarily unavailable because private AI coaching is not configured. You can still complete and save your intake answers directly.';
 const COACH_MAX_TOKENS=1024;
 const COACH_TIMEOUT_MS=45000;
 
@@ -45,7 +48,7 @@ export function resolveCoachProvider(env={}){
    ?env.SPRY_COACH_GEMINI_MODEL.trim():DEFAULT_GEMINI_MODEL;
   return {provider:'gemini',key:geminiKey,model};
  }
- throw new HttpError(503,'Alex Intake Coach is temporarily unavailable because private AI coaching is not configured. You can still complete and save your intake answers directly.');
+ throw new HttpError(503,COACH_UNAVAILABLE);
 }
 
 function questionCatalogForContext(scopeContext={}){
@@ -213,6 +216,8 @@ export async function runIntakeCoach({env,request,user,userCall,call,body,fetche
  need(assessment.status==='intake',409,'Intake is already submitted.');
 
  const route=resolveCoachProvider(env);
+ // A refused route (say a Gemini key that is not WKYS's billed key) reads to the client like an unconfigured coach.
+ try{await assertClientTextRoute(route,env);}catch{throw new HttpError(503,COACH_UNAVAILABLE);}
 
  const mode=body.mode==='question'?'question':'interview';
  const scopeContext=sanitizeScopeContext(body.scope_context);

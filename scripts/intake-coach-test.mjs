@@ -4,6 +4,7 @@ import {scopes,buyers,buyerGuides,modules,intakeQuestions,optionalIntakeQuestion
 import {buildIntakeSteps,intakeProgress,findStepIndexForKey} from '../assets/intake-steps.js';
 import {resolveCoachProvider,parseCoachResponse,handleCoachHttpRequest,buildCoachPrompt,sanitizeScopeContext} from '../server/intake-coach.mjs';
 import {onRequest as coachRouteOnRequest} from '../functions/api/funnel/assessment/coach.js';
+import {keyFingerprint} from '../server/client-text-lanes.mjs';
 
 // 1. Stepped intake grouping covers 100% of intakeQuestions + optionalIntakeQuestions with zero dropped fields.
 const allTrackKeys=Object.keys(modules);
@@ -263,10 +264,10 @@ try{
  assert.equal(aiCalls.length,1);
  assert.equal(aiCalls[0].provider,'anthropic');
 
- // Gemini private paid route works
+ // Gemini private paid route works: the key matches WKYS's billed-key fingerprint
  const gemRes=await handleCoachHttpRequest({
   request:makeRequest({...validPayload,question_key:'goals'}),
-  env:{...baseEnv,GEMINI_API_KEY:'AIzaSyPaidKey1234567890'}
+  env:{...baseEnv,GEMINI_API_KEY:'AIzaSyPaidKey1234567890',SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint('AIzaSyPaidKey1234567890')}
  });
  assert.equal(gemRes.status,200);
  const gemData=await gemRes.json();
@@ -276,12 +277,13 @@ try{
  assert.equal(aiCalls.length,2);
  assert.equal(aiCalls[1].provider,'gemini');
 
- // Gemini free-tier error fails closed with 503
- const freeGemRes=await handleCoachHttpRequest({
-  request:makeRequest(validPayload),
-  env:{...baseEnv,GEMINI_API_KEY:'AIzaSyFreeTierSimulatedKey12345'}
- });
- assert.equal(freeGemRes.status,503);
+ // A Gemini key that is not WKYS's billed key (a free-tier pool key) is refused before any request: 503, no call
+ const callsBefore=aiCalls.length;
+ for(const env of [{...baseEnv,GEMINI_API_KEY:'AIzaSyFreeTierSimulatedKey12345'},{...baseEnv,GEMINI_API_KEY:'AIzaSyFreeTierSimulatedKey12345',SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint('AIzaSyPaidKey1234567890')}]){
+  const freeGemRes=await handleCoachHttpRequest({request:makeRequest(validPayload),env});
+  assert.equal(freeGemRes.status,503);
+ }
+ assert.equal(aiCalls.length,callsBefore,'no request reaches a non-billed Gemini key');
  assert.equal(workersAiCalled,false);
 }finally{
  globalThis.fetch=originalFetch;
