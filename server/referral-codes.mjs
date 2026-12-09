@@ -16,6 +16,13 @@ export const GIFT150_EXPIRED_MESSAGE='This promotional code expired on January 1
 export const GIFT150_STRIPE_PROMO_TEST='promo_1Uk927KA44z1DaYEK0QYJn61';
 export const GIFT150_STRIPE_PROMO_LIVE='promo_1Uk927K78yHPHllJH8CpCpZ0';
 export const gift150StripePromoId=live=>live?GIFT150_STRIPE_PROMO_LIVE:GIFT150_STRIPE_PROMO_TEST;
+export const CHARLESTON100_CODE='CHARLESTON100';
+export const CHARLESTON100_DISCOUNT_CENTS=10000;
+export const CHARLESTON100_BLUEPRINT_AMOUNT_CENTS=140000;
+export const CHARLESTON100_STRIPE_PROMO_TEST='promo_1UkhY1KA44z1DaYEAxoUgKKJ';
+export const CHARLESTON100_STRIPE_PROMO_LIVE='promo_1UkhY2K78yHPHllJ3d7WzY9Q';
+export const isPublicPromoCode=code=>code===GIFT150_CODE||code===CHARLESTON100_CODE;
+export const publicPromoStripePromoId=(code,live)=>code===CHARLESTON100_CODE?(live?CHARLESTON100_STRIPE_PROMO_LIVE:CHARLESTON100_STRIPE_PROMO_TEST):gift150StripePromoId(live);
 export const DEFAULT_PHYSICAL_ADDRESS='Redwood Reserve Holdings LLC d/b/a Spry Labs · 2055 Lombard St #471024, San Francisco, CA 94147';
 export const POST_PURCHASE_DRIP_KINDS=new Set([
   'assessment_welcome',
@@ -157,6 +164,16 @@ export async function validateReferralCode(call,code,buyerEmail,now=Date.now()){
 export function validatePublicPromoCode(code,now=Date.now()){
   if(typeof code!=='string')return {ok:false,reason:'INVALID_FORMAT'};
   const normalized=code.trim().toUpperCase();
+  if(normalized===CHARLESTON100_CODE){
+    return {
+      ok:true,
+      kind:'public_promo',
+      code:CHARLESTON100_CODE,
+      discount_cents:CHARLESTON100_DISCOUNT_CENTS,
+      amount_cents:CHARLESTON100_BLUEPRINT_AMOUNT_CENTS,
+      expires_at:null,
+    };
+  }
   if(normalized!==GIFT150_CODE)return {ok:false,reason:'NOT_FOUND'};
   const expiresMs=Date.parse(GIFT150_EXPIRES_AT);
   if(!Number.isFinite(now)||now>=expiresMs){
@@ -175,7 +192,7 @@ export function validatePublicPromoCode(code,now=Date.now()){
 export async function resolveBlueprintPromoDiscount(call,rawCode,buyerEmail,now=Date.now()){
   const cleaned=typeof rawCode==='string'?rawCode.trim().toUpperCase():'';
   if(!cleaned)return {ok:false,reason:'EMPTY'};
-  if(cleaned===GIFT150_CODE)return validatePublicPromoCode(cleaned,now);
+  if(isPublicPromoCode(cleaned))return validatePublicPromoCode(cleaned,now);
   const res=await validateReferralCode(call,cleaned,buyerEmail,now);
   if(!res.ok)return res;
   return {

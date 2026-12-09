@@ -74,11 +74,17 @@ create or replace function public.spry_bind_public_promo_code(
 ) returns boolean language plpgsql security invoker set search_path='' as $$
 declare
   o public.spry_orders%rowtype;
+  v_code text := upper(btrim(coalesce(p_code, '')));
+  v_amount integer;
 begin
-  if upper(btrim(coalesce(p_code, ''))) <> 'GIFT150' then
-    return false;
-  end if;
-  if now() >= '2027-01-01T06:00:00Z'::timestamptz then
+  if v_code = 'GIFT150' then
+    if now() >= '2027-01-01T06:00:00Z'::timestamptz then
+      return false;
+    end if;
+    v_amount := 135000;
+  elsif v_code = 'CHARLESTON100' then
+    v_amount := 140000;
+  else
     return false;
   end if;
   select * into o from public.spry_orders where id = p_order for update;
@@ -89,8 +95,8 @@ begin
     return false;
   end if;
   update public.spry_orders
-    set referral_code = 'GIFT150',
-        amount = 135000
+    set referral_code = v_code,
+        amount = v_amount
     where id = o.id;
   return true;
 end $$;
@@ -122,6 +128,7 @@ begin
     if not (
       (o.referral_code_id is null and o.referral_code is null and o.amount = 150000 and p_amount = 150000)
       or (o.referral_code_id is not null and o.amount = 140000 and p_amount = 140000)
+      or (o.referral_code = 'CHARLESTON100' and o.amount = 140000 and p_amount = 140000)
       or (o.referral_code = 'GIFT150' and o.amount = 135000 and p_amount = 135000)
     ) or p_session is null or p_session !~ '^cs_live_[A-Za-z0-9]+$' then
       raise exception 'Blueprint payment mismatch';
