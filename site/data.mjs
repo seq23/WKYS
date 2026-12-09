@@ -6,7 +6,10 @@ export const SITE = {
   name: 'We Keep You Spry',
   short: 'WKYS',
   alternateNames: ['WKYS', 'Spry Labs'],
-  sameAs: [],
+  sameAs: [
+    'https://www.linkedin.com/company/we-keep-you-spry/',
+    'https://clutch.co/profile/we-keep-you-spry',
+  ],
   url: 'https://wekeepyouspry.com',
   email: 'hello@wekeepyouspry.com',
   ogImage: 'https://wekeepyouspry.com/assets/og.png?v=2',
