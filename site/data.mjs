@@ -5,6 +5,8 @@ import {offerFacts} from '../assets/offer-facts.js';
 export const SITE = {
   name: 'We Keep You Spry',
   short: 'WKYS',
+  alternateNames: ['WKYS', 'Spry Labs'],
+  sameAs: [],
   url: 'https://wekeepyouspry.com',
   email: 'hello@wekeepyouspry.com',
   ogImage: 'https://wekeepyouspry.com/assets/og.png?v=2',

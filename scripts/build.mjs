@@ -6,7 +6,7 @@ import { mkdir, cp, rm, readFile, writeFile, readdir, stat } from 'node:fs/promi
 import { existsSync } from 'node:fs';
 import {acceptedQuestions} from './p2-publication.mjs';
 import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
-import { head, header, footer, homeOffers, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, abs } from '../site/render.mjs';
+import { head, header, footer, homeOffers, homeCompareTable, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, abs } from '../site/render.mjs';
 import { LANDING } from '../site/pages/index.mjs';
 import { industryCards } from '../site/pages/industries.mjs';
 import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs';
@@ -23,6 +23,7 @@ const fill = (html, hasForm) => html
   .replace('<!--@header-->', header({ hasForm }))
   .replace('<!--@footer-->', foot)
   .replace('<!--@offers-->', homeOffers())
+  .replace('<!--@market-compare-->', homeCompareTable())
   .replace('<!--@inquiry-->', inquiry())
   .replace('<!--@scope-cards-->', scopeCards())
   .replace('<!--@buyer-cards-->', buyerCards())
@@ -122,6 +123,9 @@ ${OFFERS.map(o => `- [${o.name}: ${o.display}](${abs(o.page)}): ${o.note} ${o.su
 
 ## Use cases
 ${group('niche')}
+
+## Locations
+${group('location')}
 
 ## Questions
 ${group('question')}
