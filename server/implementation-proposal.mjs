@@ -67,13 +67,15 @@ export function customerProposalText(derived,{customerOwner,route}={}){
    `What you provide: ${whoClause} the kickoff, phased acceptance milestones and recorded handover training sessions (anyone else you choose is welcome).`,
    'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Your private files and records stay redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
    'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.',
+   'Ongoing maintenance (optional): After handover, you can add an ongoing maintenance agreement (annual plan with a monthly billing option, scoped to your systems and team size) to keep workflows, permissions, SOPs, and tool integrations current as your business changes.',
    'Next step: Request your custom Partnership scope and quote inside your private workspace or email hello@wekeepyouspry.com.');
  }else{
   lines.push(
    'Schedule: Week 1, kickoff and the account settings each workflow needs; weeks 2 and 3, we build and test; week 4, the acceptance tests with you, handover and training. All within the 30 days; dates are confirmed at kickoff.',
    `What you provide: ${whoClause} the kickoff, the week-4 acceptance tests and two 60-minute recorded training sessions (anyone else you choose is welcome).`,
    'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Your private files and records stay redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
-   'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.');
+   'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.',
+   'Ongoing maintenance (optional): After handover, you can add an ongoing maintenance agreement (annual plan with a monthly billing option, scoped to your systems and team size) to keep workflows, permissions, SOPs, and tool integrations current as your business changes.');
  }
  return lines.join('\n');
 }

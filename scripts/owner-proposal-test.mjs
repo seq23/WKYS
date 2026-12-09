@@ -50,6 +50,7 @@ for(const route of ['PARTNERSHIP_REVIEW','partnership']){
  assert.match(pText,/You approve each stage, sign acceptance and join/);
  assert.match(pText,/Your private files and records stay redacted or limited to the fields each workflow names/);
  assert.match(pText,/Request your custom Partnership scope and quote inside your private workspace or email hello@wekeepyouspry\.com\./);
+ assert.match(pText,/Ongoing maintenance \(optional\):/,'partnership proposal surfaces optional ongoing maintenance');
  assert.doesNotMatch(pText,/\$8,500|week 4|undefined|null|\[object Object\]/i,'no automatic $8,500 balance or 4-week schedule in Partnership proposal');
  for(const o of derived.options){
   const n=o.workflow_id.replace(/^W/,'');
