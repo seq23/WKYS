@@ -586,4 +586,35 @@ export default [
     related: ['will-ai-replace-my-staff', 'why-do-ai-implementations-fail', '30-day-ai-implementation'],
     formHeading: 'Plan an install your team will keep.',
   },
+  {
+    slug: 'charleston-ai-online-alternative', kind: 'question', nav: 'Charleston AI online alternative', published: '2026-12-09', updated: '2026-12-09',
+    title: 'Charleston AI Online Alternative: Fixed-Price AI Setup | We Keep You Spry',
+    description: 'Looking for Charleston AI outside South Carolina? See what Charleston AI actually offers ($60-$160/hr in person) and how fixed-price remote AI setup compares.',
+    eyebrow: 'QUESTIONS',
+    h1: 'Looking for a Charleston AI alternative outside South Carolina?',
+    answer: 'Charleston AI is a real, in-person AI lab in Charleston, South Carolina that offers hourly face-to-face coaching and hands-on workflow builds—never over Zoom. If you live outside Charleston and want practical, plain-English AI workflow planning or implementation without an hourly meter, fixed-price remote setup is the direct alternative.',
+    sections: [
+      { h2: 'What is Charleston AI—and what actually happened with the viral $16 million post?', p: ['Charleston AI ([ai-chs.com](https://ai-chs.com)) is an earnest, brick-and-mortar AI consulting and setup shop in Charleston, South Carolina, co-founded by Jim Reilly and John Rector as a division of Rainbow Packaging Corporation. Clients bring their laptops in person to sit beside a technician and set up or troubleshoot tools like ChatGPT, Claude and Gemini.', 'In late 2026, a modest office walkthrough video turned into a running Silicon Valley satire meme, culminating in a viral December social post jokingly pairing the shop with a $16 million figure. Charleston AI is an unfunded local service business, not a $16 million venture—and We Keep You Spry is an independent firm with no affiliation with Charleston AI or Rainbow Packaging Corporation.'] },
+      { h2: 'Why did the idea strike such a nerve with small business owners?', p: ['Because most business owners do not want a 40-hour AI course or a $50,000 enterprise slide deck. They want someone practical to look at the exact work slowing their week down and show them—or build for them—working workflows inside tools they already know.', 'The only catch with an in-person-only shop is geography. Charleston AI states on its site that sessions happen face-to-face at its Charleston lab and never over Zoom. If your business is anywhere else in the United States, you need a remote option built on the same plain-English standard.'] },
+      { h2: 'In-person hourly AI lab vs. fixed-price remote implementation', p: ['Both models solve real problems; they simply fit different situations and locations.'], table: { head: ['Factor', 'In-person local lab (e.g. Charleston AI)', 'We Keep You Spry (Nationwide Remote)'], rows: [
+        ['Where it works', 'Face-to-face in Charleston, SC only (no Zoom)', 'Anywhere in the US, delivered remotely'],
+        ['How pricing works', '$60/hr DIY coaching or $160/hr done-for-you ([ai-chs.com](https://ai-chs.com))', 'Fixed published scope: {assessment} Blueprint, {install} Transformation, {engagement} Partnership'],
+        ['Best fit', 'Local individuals or owners wanting 1–3 hours of side-by-side laptop help', 'Owners wanting a complete written implementation roadmap or a full bounded build and handover'],
+        ['Ownership after finish', 'Set up on your laptop and accounts', 'Built in your own accounts with manuals, training and full handover'],
+      ] } },
+      { h2: 'How to get practical AI workflows without an hourly meter', p: ['When you work with We Keep You Spry, you pick the level of help that fits your stage—with published fixed pricing up front and zero long-term retainer lock-in.'], list: { type: 'ol', items: [
+        'Start with the standalone [SPRY AI Blueprint](/ai-opportunity-assessment) ({assessment}): a custom, plain-English implementation plan mapping your highest-return workflows, tool stack, and week-by-week rollout so you or your team can execute right away.',
+        'Want it built and handed over? Inquire directly about an eligible [30-day Transformation](/30-day-ai-implementation) ({install})—where we build, test, train your team and hand over every account.',
+        'Need multi-department rollout? [Partnership](/pricing) starts {engagement} with a custom written scope.',
+      ] } },
+    ],
+    faq: [
+      { q: 'Is Charleston AI a real business?', a: 'Yes. Charleston AI is a real, local in-person AI consulting and setup lab in Charleston, South Carolina. The $16 million figure circulating on social media is part of a viral internet joke, not an official financial report.' },
+      { q: 'Does Charleston AI work with clients remotely over Zoom?', a: 'According to Charleston AI\'s own website (ai-chs.com), sessions are strictly face-to-face at its Charleston office and never over Zoom. Businesses outside the Charleston area need a remote implementation partner.' },
+      { q: 'How does fixed-price remote AI setup compare to paying $60–$160 per hour?', a: 'Hourly coaching is great for quick local troubleshooting. When you need a full business workflow roadmap or a multi-tool system built, tested and documented, a fixed scope prevents surprise bills. At We Keep You Spry, the standalone Blueprint is {assessment} (eligible for credit toward Transformation under the agreement), Transformation is {install}, and Partnership starts {engagement}.' },
+      { q: 'Do I keep full ownership of my AI tools and accounts?', a: 'Yes. Everything is planned and built inside accounts owned by your business—never rented back to you on a mandatory agency retainer.' },
+    ],
+    related: ['what-does-an-ai-implementation-consultant-do', 'is-an-ai-automation-agency-worth-it', 'ai-implementation-roadmap', 'pricing'],
+    formHeading: 'Want plain-English AI setup for your business—from anywhere?',
+  },
 ];
