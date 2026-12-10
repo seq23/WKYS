@@ -105,6 +105,18 @@ export async function ensureFallbackIndependence(call,role,route){
  need(!generation?.enabled||generation.provider!==route.provider||generation.model!==route.model,409,'Fallback QA must use a different model from generation.');
  need(!generationFallback?.enabled||generationFallback.provider!==route.provider||generationFallback.model!==route.model,409,'Fallback QA must use a different model from generation fallback.');
 }
+// Checkout guard (her ruling 10 Dec 2026: never take $1,500 for a Blueprint production cannot write).
+// The same resolver and checks the Blueprint job runs: a writer route, an independent reviewer route
+// (release needs its QA), and neither on Cloudflare. Any failure (no row, disabled, key that will not
+// decrypt, unreadable database) is "not ready", never a pass. It clears itself once the rows exist.
+export async function blueprintWriterReady(env,call){
+ let step='blueprint_generation';
+ try{
+  const writer=await resolveModelRoute(env,call,'generation');need(writer.provider!=='cloudflare',503,'Cloudflare writer prohibited.');
+  step='independent_review';const reviewer=await resolveModelRoute(env,call,'publication_review');need(reviewer.provider!=='cloudflare',503,'Cloudflare reviewer prohibited.');
+  await ensureIndependentReviewer(env,call,reviewer);return true;
+ }catch(e){console.error('BLUEPRINT_WRITER_UNAVAILABLE',step,String(e?.status||'unknown'));return false;}
+}
 export async function researchAnalysisEnabled(call){const r=await one(call,'spry_ai_model_roles',{role:'eq.research_analysis',select:'enabled'});return r?.enabled===true;}
 export async function ensureIndependentReviewer(env,call,route){if(route.role!=='independent_review')return;const generation=await one(call,'spry_ai_model_roles',{role:'eq.blueprint_generation',select:'provider,model,enabled'});const gp=generation?.enabled?generation.provider:'openai',gm=generation?.enabled?generation.model:env.SPRY_AI_MODEL;need(gp!==route.provider||gm!==route.model,409,'Independent QA must use a different model from Blueprint generation.');}
 function normalizedMessages(messages){need(Array.isArray(messages)&&messages.length>=1&&messages.length<=30,400,'Invalid AI message sequence.');return messages.map(m=>{need(['system','user','assistant'].includes(m?.role)&&typeof m.content==='string'&&m.content.length<=MESSAGE_MAX,400,'Invalid AI message content.');return {role:m.role,content:m.content};});}
