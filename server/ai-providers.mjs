@@ -3,6 +3,7 @@
 // include keys, ciphertext, prompts, or private provider economics.
 import {need,rest,remote,HttpError} from './funnel.mjs';
 import {REPORT_MAX,MESSAGE_MAX} from './blueprint-limits.mjs';
+import {assertClientTextRoute} from './client-text-lanes.mjs';
 
 export const PROVIDERS=Object.freeze(['openai','anthropic','gemini','cloudflare']);
 export const MODEL_ROLES=Object.freeze({
@@ -104,6 +105,19 @@ export async function ensureFallbackIndependence(call,role,route){
  ]);
  need(!generation?.enabled||generation.provider!==route.provider||generation.model!==route.model,409,'Fallback QA must use a different model from generation.');
  need(!generationFallback?.enabled||generationFallback.provider!==route.provider||generationFallback.model!==route.model,409,'Fallback QA must use a different model from generation fallback.');
+}
+// Checkout guard (her ruling 10 Dec 2026: never take $1,500 for a Blueprint production cannot write).
+// The same resolver and checks the Blueprint job runs (assessmentModel): a writer route, an independent reviewer
+// route (release needs its QA), neither on Cloudflare, and each passing the private client-text lane (a Gemini key
+// only when it matches SPRY_GEMINI_PAID_KEY_SHA256). Any failure (no row, disabled, key that will not
+// decrypt, unreadable database) is "not ready", never a pass. It clears itself once the rows exist.
+export async function blueprintWriterReady(env,call){
+ let step='blueprint_generation';
+ try{
+  const writer=await resolveModelRoute(env,call,'generation');need(writer.provider!=='cloudflare',503,'Cloudflare writer prohibited.');await assertClientTextRoute(writer,env);
+  step='independent_review';const reviewer=await resolveModelRoute(env,call,'publication_review');need(reviewer.provider!=='cloudflare',503,'Cloudflare reviewer prohibited.');await assertClientTextRoute(reviewer,env);
+  await ensureIndependentReviewer(env,call,reviewer);return true;
+ }catch(e){console.error('BLUEPRINT_WRITER_UNAVAILABLE',step,String(e?.status||'unknown'));return false;}
 }
 export async function researchAnalysisEnabled(call){const r=await one(call,'spry_ai_model_roles',{role:'eq.research_analysis',select:'enabled'});return r?.enabled===true;}
 export async function ensureIndependentReviewer(env,call,route){if(route.role!=='independent_review')return;const generation=await one(call,'spry_ai_model_roles',{role:'eq.blueprint_generation',select:'provider,model,enabled'});const gp=generation?.enabled?generation.provider:'openai',gm=generation?.enabled?generation.model:env.SPRY_AI_MODEL;need(gp!==route.provider||gm!==route.model,409,'Independent QA must use a different model from Blueprint generation.');}
