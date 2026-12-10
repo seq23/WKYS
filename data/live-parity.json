@@ -377,6 +377,10 @@
     {
       "path": "/assets/og.png",
       "why": "Updated social thumbnail copy per owner request (8 Dec 2026): replaced \"AI installed across your business in 30 days.\" with \"We build your AI system. We hand you the keys.\""
+    },
+    {
+      "path": "/assets/commercial-founder.js",
+      "why": "Founder console: the \"Qualify source\" button is removed with the retired OpenAI prospect classifier it called (Open Loops 4cmhxa, 9 Dec 2026, WKYS PR #79); prospect qualification was off in production (prospect_enabled false, 0 rows)."
     }
   ],
   "allowNew": [
