@@ -113,7 +113,7 @@ async function serve(req,res){
   const u=new URL(req.url,origin);if(u.origin!==origin){replyHTTP(res,403,'Invalid origin');return;}
   if(u.pathname.startsWith('/api/')){
    const match=u.pathname==='/api/scheduling'&&deliveryEnabled?['','scheduling','']:u.pathname.match(/^\/api\/(funnel|portal|fulfillment)\/(.+)$/);if(!match){replyHTTP(res,404,'Not available');return;}
-   const parts=[];let n=0;for await(const chunk of req){n+=chunk.length;if(n>120000){replyHTTP(res,413,'Too large');return;}parts.push(chunk);}const bytes=Buffer.concat(parts);
+   const parts=[];let n=0;for await(const chunk of req){n+=chunk.length;if(n>512000){replyHTTP(res,413,'Too large');return;}parts.push(chunk);}const bytes=Buffer.concat(parts);
    const request=()=>new Request(u,{method:req.method,headers:req.headers,...(['GET','HEAD'].includes(req.method)?{}:{body:bytes})});
    const invoke=()=> (match[1]==='funnel'?funnel:match[1]==='portal'?portal:match[1]==='fulfillment'?fulfillmentApi:scheduling)({request:request(),env,params:{path:match[2].split('/')}});
    let response;

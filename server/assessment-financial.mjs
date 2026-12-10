@@ -85,11 +85,20 @@ export const withPlanFromReport=(answers,report)=>withPlanCost(withPlanHours(ans
 
 // Said once under the scenarios (wording 2 and the PDF): with no avoidable cash in any case, that the return is staff
 // time, not cash; otherwise which cases' cash does not cover the year-one cost. fmt formats cents (the PDF rounds).
-export function scenarioCashNote(model,fmt=money){
+// Whole weeks for the base case's freed time plus avoidable cash, less the new running cost, to cover the $1,500 fee plus
+// the plan's one-time cost; null when that never happens. Page 1's "Fee covered by freed time" and the money section both
+// use it, so the two never disagree (buyer read 10 Dec 2026: page 1 "36 weeks" beside "cash payback does not apply").
+export function timePayback(base){
+ const weekly=(base.annual_capacity_value_cents+base.annual_avoidable_cash_cents-12*base.monthly_incremental_cost_cents)/52,covers=ASSESSMENT_CREDIT_CENTS+base.upfront_cost_cents;
+ return {weeks:weekly>0?Math.ceil(covers/weekly):null,covers_cents:covers};
+}
+const timeCover=(base,fmt,quote)=>{if(quote)return 'Payback is confirmed once the vendor quotes are in.';const t=timePayback(base),what=base.upfront_cost_cents>0?`the ${fmt(ASSESSMENT_CREDIT_CENTS)} Blueprint fee and the plan's one-time cost (${fmt(t.covers_cents)} in all)`:`the ${fmt(ASSESSMENT_CREDIT_CENTS)} Blueprint fee`;
+ return t.weeks==null?`Counted as time, the freed hours do not cover ${what} in year one.`:`Counted as time, the freed hours cover ${what} in about ${t.weeks} ${t.weeks===1?'week':'weeks'}, the same figure as "Fee covered by freed time" in Your answer on one page.`;};
+export function scenarioCashNote(model,fmt=money,{quote=false}={}){
  const sc=model?.status==='ready'?model.scenarios:null;if(!sc?.length)return '';
  const base=sc.find(s=>s.name==='base')||sc[0];
  if(sc.every(s=>!s.annual_avoidable_cash_cents)){const cost=base.year_one_total_cost_cents;
-  return `No avoidable cash spending was entered, so in every case the return is staff time, not cash: the hours freed above, worth an estimated ${fmt(base.annual_capacity_value_cents)} a year in the base case at your hourly value${cost>0?`, against a year-one cost of ${fmt(cost)}`:''}. A cash ROI or cash payback does not apply.`;}
+  return `No avoidable cash spending was entered, so in every case the return is staff time, not cash: the hours freed above, worth an estimated ${fmt(base.annual_capacity_value_cents)} a year in the base case at your hourly value${cost>0?`, against a year-one cost of ${fmt(cost)}`:''}. A cash ROI or cash payback does not apply. ${timeCover(base,fmt,quote)}`;}
  const short=sc.filter(s=>s.year_one_net_cash_cents<0).map(s=>s.name.toLowerCase());
  return short.length?`In the ${short.length>1?short.slice(0,-1).join(', ')+' and '+short.at(-1)+' cases':short[0]+' case'}, the cash saved does not cover the year-one cost in year one; the freed time is the rest of the return.`:'';
 }
@@ -145,7 +154,7 @@ function renderBusinessModel(answers,wording=FINANCIAL_WORDING){
       `Annual avoidable cash (your estimate): ${money(s.annual_avoidable_cash_cents)}; year-one total investment including recurring costs: ${money(s.year_one_total_cost_cents)}${noCash?'':`; year-one net cash: ${money(s.year_one_net_cash_cents)}`}.`,
       ...(noCash?[]:[`Year-one cash ROI (on your cash estimate): ${roi}. Cash payback: ${payback}.`]));
    }
-   const note=scenarioCashNote(m);if(note)lines.push('',note);
+   const note=scenarioCashNote(m,money,{quote:!!quotes});if(note)lines.push('',note);
    lines.push('',noCash?'Capacity value is the freed hours at your hourly value; it is not cash and is never counted as cash. Validate non-overlap, the hours actually freed, actual quotations and adoption before committing funds.':'Cash ROI = (annual avoidable cash − upfront investment − 12 × incremental monthly cost) / (upfront investment + 12 × incremental monthly cost). Cash payback = upfront investment / positive monthly net cash. Capacity value is never added to cash ROI. Validate non-overlap, realized savings, actual quotations and adoption before committing funds.',END);
    return lines.join('\n');
   }
@@ -305,7 +314,7 @@ export function pageOneFigures(answers,sections,{preparedFor=''}={}){
  if(m.status!=='ready'||m.cost_source!=='plan')return null;
  const b=m.scenarios.find(s=>s.name==='base'),names=Object.fromEntries((sections?.['Workflow inventory']||[]).map(r=>[r.workflow_id,r.name]));
  const top=(sections?.['Prioritized opportunities']||[]).slice(0,3).map(r=>({id:r.workflow_id,name:names[r.workflow_id]??null}));
- const weekly=(b.annual_capacity_value_cents+b.annual_avoidable_cash_cents-12*b.monthly_incremental_cost_cents)/52,covers=ASSESSMENT_CREDIT_CENTS+b.upfront_cost_cents;
+ const tp=timePayback(b);
  const first=sections?.['Executive summary']?.[0]?.first_monday;
  return {...pageOneBusiness(answers,preparedFor),top,
   hours_month:Math.round(b.annual_freed_hours_hundredths/12)/100,value_month_usd:Math.round(b.annual_capacity_value_cents/1200),
@@ -317,5 +326,5 @@ export function pageOneFigures(answers,sections,{preparedFor=''}={}){
   realization_percent:b.realization_percent,avoidable_cash_entered_month_usd:Number(m.inputs.finance_avoidable_cash_month_usd)/100,
   new_cost_month_usd:b.monthly_incremental_cost_cents/100,nothing_to_buy:b.year_one_total_cost_cents===0&&!a.plan_quote_needed,
   quote_needed:Boolean(a.plan_quote_needed),
-  payback_weeks:weekly>0?Math.ceil(covers/weekly):null,payback_covers_usd:covers/100,first_monday:typeof first==='string'&&first.trim()?first.trim():null};
+  payback_weeks:tp.weeks,payback_covers_usd:tp.covers_cents/100,first_monday:typeof first==='string'&&first.trim()?first.trim():null};
 }

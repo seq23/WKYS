@@ -51,6 +51,9 @@ if(run('R2')){const r=await render('owner',{cost:'priced'}),fig=pageOneFigures(r
  const note=p1.slice(p1.indexOf('HOURS BACK EACH MONTH'),p1.indexOf('WHAT THOSE HOURS'));
  assert.ok(note.includes(' '+fig.plan_hours_week+' ')&&note.includes(' '+fig.eligible_hours_week+' ')&&note.includes(fig.realization_percent+'%'),'the note names the plan hours, the eligible hours and the realization: '+note);}
 
+if(run('R2')){const r=await render('owner',{cost:'priced',answers:{finance_eligible_hours_week:'1'}}),p1=flat(r.pg[2]),note=p1.slice(p1.indexOf('HOURS BACK EACH MONTH'),p1.indexOf('WHAT THOSE HOURS'));
+ assert.ok(/\b1 hour\b/.test(note)&&!/\b1 hours\b/.test(note),'one hour reads "1 hour", never "1 hours": '+note);}
+
 // ---- R3: avoidable cash that drives a cash claim is attributed to the buyer's own figure ----
 if(run('R3')){const r=await render('owner',{cost:'priced'}),t=finText(r.pg),entered=Number(r.answers.finance_avoidable_cash_month_usd);
  assert.ok(entered>0&&/remove an estimated \$[\d,.]+ of cash spending/.test(t),'fixture: a cash claim is printed');
@@ -159,5 +162,34 @@ if(run('R11')){const names={W1:'Month-end client chase',W2:'Weekly backlog revie
  const all=r.pg.slice(2).flat();
  assert.ok(!all.some(t=>/\bW\d+\b/.test(t)),'no workflow code is printed: '+all.filter(t=>/\bW\d+\b/.test(t)).slice(0,3).join(' | '));
  const name=r.doc.sections['Workflow inventory'][0].name;assert.ok(flat(all).includes('and '+name+' has passed four'),'the skip list names the workflow');}
+
+// ---- R13: the "proposal shows the credit applied" line sits under "Have our team install it", never under the
+// self-paced AI handoff step (buyer read 10 Dec 2026 on 0d713fa, solo p30). ----
+if(run('R13')){const credit=/shows the credit applied/;
+ const solo=await render('solo',{},{proposal:'Approved sample implementation scope.'}),soloAll=flat(solo.pg.flat());
+ assert.ok(/at your own pace/.test(soloAll),'fixture: the solo closing is self-paced');
+ assert.ok(!credit.test(soloAll),'self-paced closing: no credit line under the handoff step');
+ const owner=await render('owner',{cost:'priced'},{proposal:'Approved sample implementation scope.'});
+ assert.ok(credit.test(flat(owner.pg.flat())),'install closing: the credit line stays');}
+// ---- R14: a "What we still need to confirm" box that fits on a page is never split across two (buyer read 10 Dec 2026
+// on 0d713fa, solo p11-12 and p13-14: the split box ran under the next page's running header). ----
+if(run('R14')){let checked=0;for(let k=0;k<=60;k+=3){const r=await render('owner',{cost:'priced',mutate:d=>{
+  d.sections['Current technology'][0].gap='gap '.repeat(20+8*k).trim();
+  d.sections['Security and permissions'].forEach((s,i)=>{s.unknowns_or_assumptions='Confirm item ZQ'+i+' with the owner before the pilot week starts.';});}});
+  const n=r.doc.sections['Security and permissions'].length,where=i=>r.pg.findIndex(p=>p.join(' ').includes('ZQ'+i));
+  const pages=Array.from({length:n},(_,i)=>where(i));if(pages.some(p=>p<0))continue;checked++;
+  assert.ok(pages.every(p=>p===pages[0]),`k=${k}: the confirm box is split across pages ${pages.join(',')}`);}
+ assert.ok(checked>=15,'fixture: the sweep rendered the confirm box ('+checked+')');}
+// ---- R12: the money section and page 1 tell one payback story (buyer read 10 Dec 2026 on 0d713fa: page 1 "36 weeks",
+// money page only "cash payback does not apply"). With no cash, the money section gives the same weeks as page 1's tile;
+// with a vendor quote pending, it gives no weeks (page 1 says "Pending quote"). ----
+if(run('R12'))for(const wording of FINANCIAL_WORDINGS){const r=reRender(asPublished(await render('owner',{cost:'priced',answers:{finance_avoidable_cash_month_usd:'0'}}),wording)),t=finText(r.pg),fig=pageOneFigures(r.answers,r.doc.sections);
+ assert.ok(Number.isInteger(fig.payback_weeks),'fixture: page 1 has a weeks figure');
+ const weeks=[...t.matchAll(/(\d+) weeks?\b/g)].map(m=>Number(m[1]));
+ assert.ok(weeks.includes(fig.payback_weeks),'money section states page 1\'s '+fig.payback_weeks+' weeks (saw '+weeks.join(',')+')');
+ assert.ok(flat(r.pg[2]).includes(String(fig.payback_weeks)),'page 1 shows the same weeks');}
+if(run('R12')){const r=await render('owner',{cost:'priced',answers:{finance_avoidable_cash_month_usd:'0'},mutate:d=>{d.sections['Cost assumptions'][0].recurring_cost='Quote needed: enterprise add-on seats for the team';}}),t=finText(r.pg),fig=pageOneFigures(r.answers,r.doc.sections);
+ assert.ok(fig.quote_needed,'fixture: a quote is pending');
+ assert.ok(!/freed hours cover/i.test(t)&&/quote/i.test(t),'quote pending: the money section gives no payback weeks');}
 
 console.log('blueprint buyer-read PDF checks passed');

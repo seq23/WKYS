@@ -59,12 +59,14 @@ const refusedMoneyPhrase=new RegExp('\\b(?:'+REFUSED_MONEY_PHRASES.map(p=>p.toLo
 const bannedWord=new RegExp('\\b(?:'+BANNED_WORDS.map(w=>w.replace('-','[- ]?')).join('|')+')(?:s|d|ed|ing|less|ly|r|rs)?\\b','i');
 const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
 const approvedStamp=v=>/\bAPPROVED\b/.test(v)||/\b(?:status|stamp|verdict)\s*:\s*approved\b|\bapproved by (?:spry|we keep you spry|our (?:team|consultants?))\b|^approved\.?$/i.test(v);
+const PRODUCT_TEAM=/\b[A-Z][\w.-]*\s+Teams?\b/g;
 const PERSONAL_JARGON=/\b(?:KPIs?|SLAs?|stakeholders?|vendor management|EBITDA|headcount|staff time|hourly wage)\b/i;
 export function voiceFinding(value,{heading='',key='',solo=false,personal=false}={}){
  if(key==='fact_key'||key==='fact_quote')return null; // the buyer's own words
  if(bannedWord.test(value))return 'BANNED_WORD';
  if(!EVIDENCE_SECTIONS.has(heading)&&/\bE[1-9]\d?\b/.test(maskLicenseSkus(value)))return 'EVIDENCE_CODE';
- if(solo&&key!=='team_roles'&&/\bteams?\b/i.test(value))return 'SOLO_TEAM';
+ // A plan or product name (Claude Team, ChatGPT Team, Microsoft Teams) is not the buyer's team (paid read 10 Dec 2026, p8).
+ if(solo&&key!=='team_roles'&&/\bteams?\b/i.test(value.replace(PRODUCT_TEAM,'')))return 'SOLO_TEAM';
  if(personal&&PERSONAL_JARGON.test(value))return 'PERSONAL_JARGON';
  if(approvedStamp(value))return 'APPROVED_STAMP';
  return null;
