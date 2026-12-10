@@ -17,7 +17,7 @@ const plan={scope:'P0.5 isolated commercial milestone; no deployment or producti
 export function dbLogProof(stdout,manifest){
  const lines=stdout.trim().split(/\r?\n/).map(line=>JSON.parse(line));
  assert.equal(lines.length,migrations.length+smokeFixtures.length+1,'Incomplete database evidence');
- const final=lines.pop();assert.equal(final.status,'passed');assert.equal(final.mode,'clean');assert.equal(final.scope,'isolated SQL migration/rollback fixtures only');assert.equal(final.release,'not_authorized');
+ const final=lines.pop();assert.equal(final.status,'passed');assert.equal(final.mode,'--clean','the runner prints its own flag (scripts/stage-a-db-acceptance.mjs --clean)');assert.equal(final.scope,'isolated SQL migration/rollback fixtures only');assert.equal(final.release,'not_authorized');
  const expected=[...migrations.map(file=>({file,kind:'migration'})),...smokeFixtures.map(file=>({file,kind:'rollback'}))];
  lines.forEach((r,i)=>{assert.equal(r.file,expected[i].file);assert.equal(r.kind,expected[i].kind);assert.equal(r.status,'passed');assert.equal(r.exitCode,0);assert.equal(r.error,null);assert.equal(r.sha256,manifest['supabase/'+r.file]);assert.ok(hex(r.sha256)&&hex(r.outputHash));});
  return {migrations:migrations.length,rollbackFixtures:smokeFixtures.length};
