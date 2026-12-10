@@ -23,7 +23,14 @@ export function validateReport(report,answers,evidence=[]){try{publicationReport
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null,liveToolNotes=[]){
  need(job&&typeof call==='function',503,'Durable generation requires database reservation.');validateModelInput(a.answers,evidence);const run=(messages,purpose='generation')=>assessmentModel(env,call,messages,{purpose,job}).then(r=>r.value);
  let publication=null,receipt=null;
- const runReview=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');publication={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,publication);receipt=result.receipt;return result.verdict;};
+ // One check of one report: its verdict, publication snapshot and receipt travel together, so a draft filed for the founder
+ // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
+ const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub);return {verdict:result.verdict,publication:pub,receipt:result.receipt};};
+ // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
+ // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
+ // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
+ const transient=e=>e?.code==='MODEL_TRANSIENT'||e?.upstream_transient===true;
+ const runReview=async(report,purpose)=>{try{return await checkOnce(report,purpose);}catch(e){if(!transient(e))throw e;await new Promise(r=>setTimeout(r,4000));return await checkOnce(report,purpose);}};
  const input=JSON.stringify({answers:intakeFacts(a.answers),customer_figures:customerFigures(a.answers),financial_result:financialVerdict(a.answers),public_vendor_evidence:evidence,unverified_vendor_candidates:candidates,...(liveToolNotes?.length?{live_tool_notes:liveToolNotes}:{}),...(analysis?{unverified_ai_analysis:analysis}:{})});
  // The split writer (server/blueprint-writer.mjs): one shared call ranks every listed workflow and writes the
  // cross-workflow sections, then per-workflow calls write each plan; the merged document is admitted as one.
@@ -34,7 +41,9 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   // Never forward malformed model text, secrets, or untrusted error details to another call.
   // The fixed allowlist selects only recoverable structure and content failures. Paid TEST attempt 2 (5 Dec 2026): a cited
   // capability with advice after the exact line was refused with no rewrite; evidence-form refusals now get the one repair.
-  if(!(e instanceof HttpError)||!(/^(Structured assessment:|Assessment QA (?:DUPLICATE_WORKFLOW|DUPLICATE_RECORD|INCOMPLETE_FIELD|UNVERIFIED_REFERENCE|TEMPLATE_PLACEHOLDER|UNSUPPORTED_FINANCIAL_CLAIM|UNKNOWN_WORKFLOW_REFERENCE|SELF_DEPENDENCY|DEPENDENCY_CYCLE|CROSS_SECTION_CONFLICT|BANNED_WORD|EVIDENCE_CODE|SOLO_TEAM|PERSONAL_JARGON|APPROVED_STAMP):|(?:Unsupported capability evidence|Assessment QA structure or evidence invalid|Unsupported assessment cost evidence or vendor mismatch)\.$)/.test(e.message)))throw e;
+  // Paid TEST p6 on 0d713fa (10 Dec 2026): the detailed cost refusal (it names Cost assumptions and the field) was missing
+  // from this list and ended the paid draft before any check; it now gets the repair of Cost assumptions alone.
+  if(!(e instanceof HttpError)||!(/^(Structured assessment:|Assessment QA (?:DUPLICATE_WORKFLOW|DUPLICATE_RECORD|INCOMPLETE_FIELD|UNVERIFIED_REFERENCE|TEMPLATE_PLACEHOLDER|UNSUPPORTED_FINANCIAL_CLAIM|UNKNOWN_WORKFLOW_REFERENCE|SELF_DEPENDENCY|DEPENDENCY_CYCLE|CROSS_SECTION_CONFLICT|BANNED_WORD|EVIDENCE_CODE|SOLO_TEAM|PERSONAL_JARGON|APPROVED_STAMP):|(?:Unsupported capability evidence|Assessment QA structure or evidence invalid|Unsupported assessment cost evidence or vendor mismatch)\.$|Unsupported assessment cost evidence or vendor mismatch: Cost assumptions (?:setup_cost|recurring_cost) [\w-]{0,3} must be a supplied price line of E\d{1,2} times the seat count, for a vendor the plan uses\.$)/.test(e.message)))throw e;
   // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
   const rule=e.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule)?' Admission refused it for: '+rule+'.':'';
   // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
@@ -49,12 +58,23 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   structured=await repairSections(messages=>run(messages,'repair'),first,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(e.findings)&&e.findings.length?e.findings:targets.map(section=>({section,issue:named?('Admission refused it for: '+rule+'.').slice(0,500):'Admission refused this section; rewrite it to the schema.'}))},a.answers,evidence);
   repairs++;
  }
- const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,structured.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
- let report=render(),review=await runReview(report,'draft_review'),repairError=null;
- if(review.verdict==='fail'&&written.repairs+repairs<2&&repairTargets(review.findings)){try{
-  const runRepair=async messages=>{try{return await run(messages,'repair');}catch(err){if((err?.code==='MODEL_TRANSIENT'||err?.upstream_transient===true)&&written.repairs+repairs<1){repairs++;await new Promise(r=>setTimeout(r,4000));return await run(messages,'repair');}throw err;}};
-  structured=await repairSections(runRepair,structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');
- }catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);}else throw e;}}
+ const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
+ let report=render(),checked=await runReview(report,'draft_review'),review=checked.verdict,repairError=null;({publication,receipt}=checked);
+ const runRepair=async messages=>{try{return await run(messages,'repair');}catch(err){if(transient(err)&&written.repairs+repairs<1){repairs++;await new Promise(r=>setTimeout(r,4000));return await run(messages,'repair');}throw err;}};
+ // Bounded repair: two 'repair' calls in all (written.repairs+repairs<2, the database's 'repair' cap). Paid TEST p3 and p4
+ // (10 Dec 2026): the second check passed the repaired sections and raised a finding in a section no earlier check named
+ // (Finished work), and the draft stopped for the founder. A second round now rewrites those new sections; the same
+ // sections flagged again still stop for the founder, so a round never repeats a rewrite that already failed.
+ const repaired=new Set();
+ while(review.verdict==='fail'&&written.repairs+repairs<2&&repairTargets(review.findings)?.some(h=>!repaired.has(h))){
+  for(const h of repairTargets(review.findings))repaired.add(h);
+  let next,nextReport;
+  try{next=await repairSections(runRepair,structured,review,a.answers,evidence);repairs++;nextReport=render(next);}
+  catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);break;}throw e;}
+  try{checked=await runReview(nextReport,'repair_review');}
+  catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);break;}
+  structured=next;report=nextReport;review=checked.verdict;({publication,receipt}=checked);
+ }
  const reviewJson=JSON.stringify({...review,...(repairError?{repair_error:repairError}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');

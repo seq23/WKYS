@@ -57,6 +57,11 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
  const totals={calls:0,refused:0,failed:0,prompt_tokens:0,completion_tokens:0,unknownUsage:0,usd:0,byVendor:{}};
  const log=row=>appendFileSync(logPath,JSON.stringify({run:runId,at:clock(),...row})+'\n',{mode:0o600});
  const refuse=(row,code,message)=>{totals.refused++;log({...row,refused:true,reason:code});throw new GateStop(code,message);};
+ // Paid TEST p10 and p11 on 0d713fa (10 Dec 2026): Anthropic answered 400 in ~400 ms and the log kept only the status, so
+ // the cause (credit, spend limit, bad request) could not be read. Any provider failure now keeps the provider's own error
+ // type and message, cut to 300 characters, with anything shaped like a key or token replaced; never a key, prompt or answer.
+ const scrub=v=>String(v??'').replace(/\b(?:sk-[A-Za-z0-9_-]{6,}|AIza[0-9A-Za-z_-]{10,}|(?:Bearer|key=)\s*\S+|[A-Za-z0-9_-]{32,})/g,'[redacted]').slice(0,300);
+ const providerError=data=>{const e=data?.error;if(!e)return null;return {type:scrub(e.type??e.status??e.code??''),message:scrub(e.message??'')};};
  async function gatedFetch(input,options={}){
   const {vendor,model,bytes,maxOut}=describeRequest(input,options);const base={n:totals.calls+1,vendor,model};
   if(!vendor)refuse(base,'PAID_AI_VENDOR_UNKNOWN','not a gated model vendor');
@@ -69,7 +74,7 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
   const n=++totals.calls;const v=totals.byVendor[vendor]||(totals.byVendor[vendor]={calls:0,usd:0});v.calls++;
   const charge=x=>{totals.usd+=x;v.usd+=x;};
   let response;const started=Date.now();
-  try{response=await fetcher(input,options);}catch(e){totals.failed++;charge(worst);totals.unknownUsage++;log({n,vendor,model,status:null,error:String(e?.name||'Error'),prompt_tokens:null,completion_tokens:null,usd:null,charged_worst_usd:+worst.toFixed(4),ms:Date.now()-started});throw e;}
+  try{response=await fetcher(input,options);}catch(e){totals.failed++;charge(worst);totals.unknownUsage++;log({n,vendor,model,status:null,error:String(e?.name||'Error'),provider_error:{type:scrub(e?.cause?.code??e?.name??'Error'),message:scrub([e?.message,e?.cause?.message].filter(Boolean).join(': '))},prompt_tokens:null,completion_tokens:null,usd:null,charged_worst_usd:+worst.toFixed(4),ms:Date.now()-started});throw e;}
   // Claude replies are streamed (server/ai-providers.mjs): rebuild the one message from the event stream with the
   // server's own parser, so a streamed answer's real usage is counted (not charged at worst case) and its text read.
   let data=null;try{const raw=await response.clone().text();data=vendor==='anthropic'&&/text\/event-stream/i.test(response.headers.get('content-type')||'')?anthropicMessageFromStream(raw):JSON.parse(raw);}catch{}
@@ -88,7 +93,7 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
   const text=vendor==='anthropic'?(data?.content||[]).filter(b=>b?.type==='text').map(b=>String(b.text||'')).join(''):vendor==='gemini'?(data?.candidates?.[0]?.content?.parts||[]).filter(p=>p?.thought!==true).map(p=>String(p.text||'')).join(''):String(data?.choices?.[0]?.message?.content||'');
   const shape=response.ok?answerShape(text):null;
   if(shape&&!shape.json_ok)try{writeFileSync(join(dirname(logPath),'ai-reply-'+runId+'-'+n+'.txt'),text,{mode:0o600});}catch{}
-  log({n,vendor,model,status:response.status,...(shape?{shape}:{}),prompt_tokens:usage?.prompt_tokens??null,completion_tokens:usage?.completion_tokens??null,usd:cost===null?null:+cost.toFixed(4),...(usage||!(response.ok||response.status>=500)?{}:{charged_worst_usd:+worst.toFixed(4)}),...extra,ms:Date.now()-started});
+  log({n,vendor,model,status:response.status,...(!response.ok?{provider_error:providerError(data)??{type:'unreadable',message:''}}:{}),...(shape?{shape}:{}),prompt_tokens:usage?.prompt_tokens??null,completion_tokens:usage?.completion_tokens??null,usd:cost===null?null:+cost.toFixed(4),...(usage||!(response.ok||response.status>=500)?{}:{charged_worst_usd:+worst.toFixed(4)}),...extra,ms:Date.now()-started});
   if(vendor==='gemini'&&response.status===429&&/free_tier/i.test(JSON.stringify(data)||'')){log({n,vendor,model,refused:true,reason:'GEMINI_FREE_TIER'});throw new GateStop('GEMINI_FREE_TIER','the Gemini key is on the free tier (no billing); client intake must not go there');}
   return response;
  }

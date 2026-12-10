@@ -54,6 +54,17 @@ try{
   const row=JSON.parse(readFileSync(join(dir,'unknown.jsonl'),'utf8'));assert.equal(row.prompt_tokens,null);assert.equal(row.usd,null);assert.ok(row.charged_worst_usd>0);
   const down=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'down.jsonl'),runId:'d',fetcher:async()=>{throw new TypeError('fetch failed');}});
   await assert.rejects(down.fetch(CLAUDE,{method:'POST',body:claudeBody()}));assert.equal(down.summary().failed,1);assert.ok(down.summary().usd>0);}
+ // G3c paid TEST p10/p11 (10 Dec 2026): a provider refusal keeps the provider's own error type and message (never a key),
+ // and a network failure keeps its cause; the 400 the batch could not explain is readable from the log alone.
+ {const refusal={type:'error',error:{type:'invalid_request_error',message:'Your credit balance is too low to access the Anthropic API. Key '+KEY+' was used.'}};
+  const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'refused.jsonl'),runId:'x',fetcher:vendor(refusal,400)});
+  await g.fetch(CLAUDE,{method:'POST',body:claudeBody()});const text=readFileSync(join(dir,'refused.jsonl'),'utf8'),row=JSON.parse(text);
+  assert.equal(row.status,400);assert.equal(row.provider_error.type,'invalid_request_error');assert.match(row.provider_error.message,/^Your credit balance is too low/);
+  assert.ok(!text.includes(KEY)&&!text.includes('fixture-secret'),'the key is never saved');
+  const gm=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'refused-g.jsonl'),runId:'y',fetcher:vendor({error:{code:400,status:'FAILED_PRECONDITION',message:'Billing is not enabled'}},400)});
+  await gm.fetch(GEMINI,{method:'POST',body:geminiBody});assert.deepEqual(JSON.parse(readFileSync(join(dir,'refused-g.jsonl'),'utf8')).provider_error,{type:'FAILED_PRECONDITION',message:'Billing is not enabled'});
+  const net=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'net.jsonl'),runId:'z',fetcher:async()=>{throw new TypeError('fetch failed',{cause:Object.assign(new Error('read ECONNRESET'),{code:'ECONNRESET'})});}});
+  await assert.rejects(net.fetch(GEMINI,{method:'POST',body:geminiBody}));assert.deepEqual(JSON.parse(readFileSync(join(dir,'net.jsonl'),'utf8')).provider_error,{type:'ECONNRESET',message:'fetch failed: read ECONNRESET'});}
 
  // G3b a streamed Claude reply (text/event-stream, as the writer streams) is read for its real usage and text,
  // never charged at worst case as if usage were unknown; and the replay fixture answers a streamed request the same way.

@@ -134,3 +134,18 @@ for(const value of ['0','0.01','10000']){
   assert.equal(sample.scenarios[i].cash_payback_months_hundredths,m.scenarios[i].cash_payback_months_hundredths);
  }
 }
+// Paid TEST p9 on 0d713fa (10 Dec 2026, combined buyer): 5 + 4 business hours and the personal lane's 2-hour Sunday digest were
+// summed to 11 and valued at $110 an hour ($31,460). The personal workflow's "2 personal" hours stay out of business hours,
+// out of the eligible-hours check, and out of the money model, in structured sections and in the rendered report alike.
+{const {planHoursFromSections,planHoursFromReport,withPlanHours}=await import('../server/assessment-financial.mjs');
+ const {planHours}=await import('../server/assessment-structure.mjs');const {consistencyIssues}=await import('../server/blueprint-consistency.mjs');
+ const rows=[['W1','5'],['W2','4'],['W3','2 personal']].map(([workflow_id,hours_week])=>({workflow_id,hours_week}));
+ assert.equal(planHoursFromSections({'Prioritized opportunities':rows}),900n,'business hours only');
+ assert.equal(planHoursFromReport('Prioritized opportunities\n'+rows.map(r=>'hours week: '+r.hours_week).join('\n')+'\nArchitecture'),900n,'the rendered report reads the same');
+ assert.equal(planHours('2 personal'),2,'a personal-lane figure is still a valid hours figure');assert.ok(Number.isNaN(planHours('about 2 personal')));
+ assert.equal(planHoursFromSections({'Prioritized opportunities':[rows[2]]}),null,'a plan of personal workflows only has no business hours');
+ const m=calculateFinancialModel(withPlanHours({finance_total_hours_week:'40',finance_eligible_hours_week:'20',finance_hourly_value_usd:'110',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'0',finance_recurring_usd:'0'},900n));
+ assert.equal(m.modeled_hours_week_hundredths,900,'9 business hours modeled, not 11');
+ const sections=structureFixture(answersFixture).sections;const first=sections['Prioritized opportunities'][0];sections['Prioritized opportunities']=[{...first,hours_week:'9'},{...first,hours_week:'2 personal'}];
+ const over=x=>/adds up to/.test(JSON.stringify(x));assert.ok(!consistencyIssues(sections,{eligibleHours:9}).some(over),'personal hours are not business eligible hours');assert.ok(consistencyIssues(sections,{eligibleHours:8}).some(over),'the check still fires on business hours');}
+console.log('P9 personal-lane hours stay out of business hours: ok');

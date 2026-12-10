@@ -14,6 +14,9 @@ export function admissionCode(error){
  // Model calls are classified before this point, so a bare remote refusal here is our own database or storage (status only).
  const remote=/^Provider request failed \((\d{3})\)\.$/.exec(error.message);if(remote)return 'BACKEND_REJECTED_'+remote[1];
  const qa=/^Assessment QA ([A-Z_]{1,40}):/.exec(error.message);if(qa)return 'QA_'+qa[1];
+ // Paid TEST p6 on 0d713fa (10 Dec 2026): a USD cost not backed by a supplied price line reached her as the catch-all
+ // (its detail has a colon and a workflow ID). It is named by the cost field only, a fixed schema word, never the value.
+ const cost=/^Unsupported assessment cost evidence or vendor mismatch: Cost assumptions (setup_cost|recurring_cost) /.exec(error.message);if(cost)return 'COST_EVIDENCE_MISMATCH_'+cost[1].toUpperCase();
  // The schema heading and field after the rule (fixed schema words, never model text) stay in the code: 5 Dec 2026 two
  // paid runs read only STRUCTURE_INVALID_TEXT and the field had to be dug out by hand.
  const st=/^Structured assessment: ([A-Za-z][A-Za-z /-]{0,90}?)(?:: ([A-Za-z0-9_ /]{1,80})(?=\.?$)|[:.]|$)/.exec(error.message);

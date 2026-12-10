@@ -1,7 +1,7 @@
 // Cross-section consistency, checked in code (writer quality v2, 6 Dec 2026).
 // Code checks only structured fields: role names from Executive summary team_roles, cost_per_run dollar figures,
 // and hours arithmetic totals. Semantic prose consistency (days, seats, narrative hours) is the independent model review's call.
-import {ROADMAP,FIRST_WEEKS,SITUATION,teamRoles,planHours} from './assessment-structure.mjs';
+import {ROADMAP,FIRST_WEEKS,SITUATION,teamRoles,planHours,personalHours} from './assessment-structure.mjs';
 import {need} from './funnel.mjs';
 
 const OWNER_FIELDS=Object.freeze([['Prioritized opportunities','owner'],[FIRST_WEEKS,'owner'],[ROADMAP,'owner'],['Build specifications','owner'],['Learning curriculum','owner'],['Ownership transfer','owner'],['Acceptance and rollback','owner'],['AI workforce blueprint','supervisor']]);
@@ -21,7 +21,7 @@ export function consistencyIssues(sections,{dollars=new Set(),eligibleHours=NaN}
  for(const [heading,field] of OWNER_FIELDS)for(const r of sections[heading]||[])if(!roles.has(key(String(r[field]??''))))add(heading,`${r.workflow_id?r.workflow_id+' ':''}${field} must be exactly one name from Executive summary team_roles`);
  // A workflow's Build and Acceptance owners must be its Prioritized owner: refused earlier by validateAssessmentQuality.
  const planned=Object.fromEntries((sections['Prioritized opportunities']||[]).map(r=>[r.workflow_id,planHours(r.hours_week)]));
- const total=Object.values(planned).reduce((a,b)=>a+(Number.isFinite(b)?b:0),0);
+ const total=(sections['Prioritized opportunities']||[]).filter(r=>!personalHours(r.hours_week)).map(r=>planHours(r.hours_week)).reduce((a,b)=>a+(Number.isFinite(b)?b:0),0); // personal-lane hours are not business eligible hours
  // First five weeks (version 4): each week's hours fit the eligible hours a week the buyer entered.
  // An ai_leader's cost per run (the one place a dollar amount is allowed outside the cost fields): each amount is a figure
  // the intake, the evidence price lines or Financial scenarios holds, or the result of the arithmetic shown (after "= ").

@@ -59,7 +59,7 @@ for(const [name,text] of Object.entries(variants)){
  for(const w of [/cached public vendor/i,/capability fragments/i,/research evidence/i,/pricing fragments/i])assert.ok(!w.test(shown),'internal wording shown: '+w);
  assert.ok(shown.includes('Sources we checked')&&shown.indexOf('1. Example Forms tool')>=0&&shown.indexOf('2. Example Sheets add-on')>shown.indexOf('1. Example Forms tool'),'sources numbered in first-citation order');
  assert.ok(shown.includes('$40 one-time setup (Example Forms tool public pricing page, source 1)')&&shown.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),'citations use the source numbers');
- assert.ok(shown.includes('December 1, 2026')&&shown.includes('Not listed on this page'),'date checked in words; a page with no price says so');
+ assert.ok(shown.includes('December 1, 2026')&&!/Not listed/i.test(shown)&&shown.split('Price on the page').length===2,'date checked in words; only the page that showed a price has a price row (never "Not listed")');
  assert.equal(text,before,'display changed the stored text');
  const none=renderBlueprint(attachFinancialModel(renderStructure(doc),ready,{draft:true})+researchAppendix(evidence)).textContent;
  assert.ok(none.includes('We found no public vendor page to cite')&&!/No matching fresh, integrity-checked/.test(none),'no sources: one plain sentence');}

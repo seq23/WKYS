@@ -56,6 +56,19 @@ every(checker,/\(5\) a workflow called by its code \(W1, W2\) in prose instead o
 every(checker,/\(6\) an approval, purchase, go-live or first live cycle placed in a holiday or year-end-close week of the CALENDAR/,'W8/W5 checker');
 every(checker,/CALENDAR: today is \d{4}-\d{2}-\d{2}\. The printed First five weeks run from/,'W8/W5 checker gets the run-date calendar');
 every(checker,/\(7\) one disclaimer or scope boundary repeated in record after record instead of said once/,'W8/W7 checker');
+// P1 the paid read of p1 (solo) and p9 (combined) on 0d713fa, 10 Dec 2026: day numbers, an assumed "she", a day-1 prompt
+// worded two ways, hours counted as a cautious fraction with the goal unsized, personal hours pooled. Writer, repair and checker.
+every([...writer,...repair],/When the intake counts days of its own cycle[^.]*give a plan day as its date[^.]*never as a bare day number beside them/,'P1 writer: plan days vs the buyer\'s close days');
+every([...writer,...repair],/Never assume anyone's gender: address the buyer as you/,'P1 writer: no assumed gender');
+every([...writer,...repair],/A prompt the buyer runs is printed in the same words everywhere it appears/,'P1 writer: one day-1 prompt');
+every([...writer,...repair],/count every step of that workflow the plan changes[^:]*: Financial scenarios applies its own 25\/50\/75% realization to this number, so never discount it twice/,'P1 writer: hours not undersold');
+every([...writer,...repair],/The buyer's stated goal[^.]*is sized once in Executive summary outcome in hours, from intake numbers only and with its arithmetic/,'P1 writer: goal sized from intake numbers');
+every([...writer,...repair],/a personal-lane workflow writes its hours as a number plus the word personal \(2 personal\) and those hours stay out of every business figure/,'P9 writer: personal hours marked');
+every(checker,/\(8\) a pronoun that gives the buyer or anyone else a gender the intake never stated/,'P1 checker: gender');
+every(checker,/\(9\) one day carrying two numbers/,'P1 checker: day numbers');
+every(checker,/\(10\) a prompt the buyer runs printed in different words in two places/,'P1 checker: prompt drift');
+every(checker,/\(11\) value undersold: hours_week that counts one cautious step[^;]*stated goal[^;]*left unsized/,'P1 checker: value undersold');
+every(checker,/\(12\) a combined buyer's personal-lane hours counted in business hours/,'P9 checker: personal hours pooled');
 every(checker,/hard-fail ONLY on genuine buyer-harming defects/,'the calibration line the seven are named against is the one the checker reads');
 // The repair answers the same bar, so a rewrite never reintroduces what the checker fails.
 every(repair,/These are buyer-harming at \$1,500 and always a finding/,'W8: the repair reads the same bar');

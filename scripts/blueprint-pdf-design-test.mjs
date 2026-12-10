@@ -140,7 +140,7 @@ for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]
  const s=pg.findIndex(p=>p.includes('Sources we checked')&&p.includes('APPENDIX'));assert.ok(s>0,name+': sources page');const src=pg.slice(s).flat();
  const one=src.indexOf('1. Example Forms tool'),two=src.indexOf('2. Example Sheets add-on');assert.ok(one>=0&&two>one,name+': sources numbered from 1 in first-citation order');
  assert.ok(src.includes('https://forms.example.com/pricing')&&src.includes('December 1, 2026'),name+': source 1 link and date checked (Central time)');
- assert.ok(src.includes('$40 one-time setup')&&src.includes('Not listed on this page'),name+': the price each page showed, or that it listed none');
+ assert.ok(src.includes('$40 one-time setup')&&!src.some(l=>/Not listed/i.test(l))&&src.filter(l=>/^PRICE ON THE PAGE|^Price on the page/i.test(l)).length===1,name+': the price a page showed; a page with no price has no price row (never "Not listed")');
  assert.ok(/The setup cost “\$40 one-time setup” \(Cost assumptions\)\./.test(src.join(' ')),name+': what source 1 was used for');
  assert.ok(/Confirming that Example Sheets add-on offers “Creates Gmail drafts”/.test(src.join(' ')),name+': what source 2 was used for');
  const body=actual(b);

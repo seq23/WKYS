@@ -4,6 +4,10 @@ import {REPORT_MAX} from './blueprint-limits.mjs';
 import {ASSESSMENT_CREDIT_CENTS} from './prices.mjs';
 
 export const FINANCIAL_PLACEHOLDER='[SPRY SERVER FINANCIAL MODEL]';
+// A personal-lane workflow's hours_week (combined buyers) is written "2 personal" (assessment-structure.mjs planHours).
+const PERSONAL_HOURS=/^(\S+) personal$/;
+export const personalHours=value=>PERSONAL_HOURS.test(String(value??'').trim());
+export const hoursNumber=value=>{const s=String(value??'').trim();return PERSONAL_HOURS.exec(s)?.[1]??s;};
 const BEGIN='--- SPRY FINANCIAL MODEL v1 ---';
 const END='--- END SPRY FINANCIAL MODEL ---';
 // Wording of the printed block. The block is stored inside each published report and exported as is (PDF, decision
@@ -198,11 +202,12 @@ const positions=(lines,predicate)=>lines.flatMap((line,index)=>predicate(line)?[
 const nextHeadings=new Set(['build specifications','personalized prompt library','learning curriculum','ownership transfer','acceptance and rollback']);
 // The plan's own hours (writer quality v2): the sum of hours_week over Prioritized opportunities, read from structured
 // sections or from the rendered report text, joins the answers the model is calculated from. Absent or malformed: none.
-export function planHoursFromSections(sections){const rows=sections?.['Prioritized opportunities'];if(!Array.isArray(rows)||!rows.length||rows.some(r=>planHoursHundredths(r?.hours_week)===null))return null;return rows.reduce((a,r)=>a+planHoursHundredths(r.hours_week),0n);}
+// A personal-lane workflow ("2 personal", combined buyers) is left out: its hours are never business capacity (p9, 10 Dec 2026).
+export function planHoursFromSections(sections){const all=sections?.['Prioritized opportunities'];if(!Array.isArray(all))return null;const rows=all.filter(r=>!personalHours(r?.hours_week));if(!rows.length||rows.some(r=>planHoursHundredths(r?.hours_week)===null))return null;return rows.reduce((a,r)=>a+planHoursHundredths(r.hours_week),0n);}
 export function planHoursFromReport(report){
   const lines=String(report).replace(/\r\n?/g,'\n').split('\n'),start=lines.indexOf('Prioritized opportunities');if(start<0)return null;
   const values=[];for(let i=start+1;i<lines.length;i++){if(/^[A-Z][^:]*$/.test(lines[i]))break;const m=/^hours week: (.+)$/.exec(lines[i]||'');if(m)values.push(m[1]);}
-  if(!values.length||values.some(v=>planHoursHundredths(v)===null))return null;return values.reduce((a,v)=>a+planHoursHundredths(v),0n);
+  const business=values.filter(v=>!personalHours(v));if(!business.length||business.some(v=>planHoursHundredths(v)===null))return null;return business.reduce((a,v)=>a+planHoursHundredths(v),0n);
 }
 export function withPlanHours(answers,plan){const a={...answers};delete a.plan_hours_week;if(typeof plan==='bigint'&&plan>0n)a.plan_hours_week=(Number(plan)/100).toFixed(2);return a;}
 export function attachFinancialModel(report,answers,{draft=false}={}){

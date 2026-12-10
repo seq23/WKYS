@@ -14,13 +14,15 @@ declare
  old_text constant text:=$s$when 'generation_part' then 5 when 'repair' then 2 else 1 end)$s$;
  old_text_6 constant text:=$s$when 'generation_part' then 6 when 'repair' then 2 else 1 end)$s$;
  new_text constant text:=$s$when 'generation_part' then 7 when 'repair' then 2 else 1 end)$s$;
+ -- blueprint-review-rounds.sql later adds the check caps after the repair cap, so 'already applied' reads this prefix.
+ applied constant text:=$s$when 'generation_part' then 7 when 'repair' then 2 $s$;
  old_renew constant text:=$s$attempt_ai_calls=attempt_ai_calls+case when is_model then 1 else 0 end where id=p_job;$s$;
  new_renew constant text:=$s$attempt_ai_calls=attempt_ai_calls+case when is_model then 1 else 0 end,lease_until=greatest(lease_until,clock_timestamp()+interval '15 minutes') where id=p_job;$s$;
  def text;hits integer;changed boolean:=false;
 begin
  def:=pg_get_functiondef(to_regprocedure(fsig));
  if def is null then raise exception 'blueprint-finishing-part: function % not found',fsig;end if;
- if position(new_text in def)=0 then
+ if position(applied in def)=0 then
   hits:=(length(def)-length(replace(def,old_text,'')))/length(old_text);
   if hits=1 then def:=replace(def,old_text,new_text);changed:=true;
   else
