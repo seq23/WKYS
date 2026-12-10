@@ -1,4 +1,5 @@
 import {structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import assert from 'node:assert/strict';
 import {sections,validateReport,tick,advancedDraft} from '../server/automation.mjs';
 import {AssessmentJobError} from '../server/assessment-jobs.mjs';
@@ -15,7 +16,11 @@ assert.equal((await tick(env,call,async()=>{generated++;return {report:'fixture'
 const flaggedText='Executive summary\n'+'Synthetic flagged Blueprint draft content for founder review. '.repeat(4),flaggedReview='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"Unresolved"}]}';
 assert.equal((await tick(env,call,async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','Founder review required.',{findings:[{section:'Executive summary',issue:'Unresolved'}],report:flaggedText,review:flaggedReview});})).state,'failed');
 assert.equal(finished.p_outcome,'failed');assert.equal(finished.p_code,'REVIEW_UNRESOLVED');assert.equal(finished.p_report,flaggedText);assert.equal(finished.p_review,flaggedReview);
-let requests=0;const exampleAnswers={goals:'Example',workflows:'Example weekly invoice workflow from rows',friction:'Example friction in approvals'},exampleDoc=structureFixtureV3(exampleAnswers);globalThis.fetch=async(url,o)=>{++requests;return Response.json({choices:[{message:{content:writerReply(exampleDoc,JSON.parse(o.body).messages)??'{"version":1,"verdict":"pass","findings":[]}'}}]});};const result=await advancedDraft({...env,SPRY_AI_KEY:'fake',SPRY_AI_MODEL:'fake'},{answers:exampleAnswers});assert(validateReport(result.report,exampleAnswers));assert.match(result.report,/quantitative financial scenarios unavailable/);assert(!result.report.includes(FINANCIAL_PLACEHOLDER));assert.equal(JSON.parse(result.review).verdict,'pass');assert.equal(requests,4);
+const exampleAnswers={goals:'Example',workflows:'Example weekly invoice workflow from rows',friction:'Example friction in approvals'},exampleDoc=structureFixtureV3(exampleAnswers);
+// The live path (scripts/blueprint-job-harness.mjs): a durable job, Claude Opus writes, Gemini Pro checks; no other vendor is ever called.
+{const realFetch=globalThis.fetch,jenv=await jobEnv(env);try{const h=await blueprintJob(jenv,messages=>writerReply(exampleDoc,messages)??'{"version":1,"verdict":"pass","findings":[]}');
+ const result=await advancedDraft(jenv,{answers:exampleAnswers},[],h.call,h.job);assert(validateReport(result.report,exampleAnswers));assert.match(result.report,/quantitative financial scenarios unavailable/);assert(!result.report.includes(FINANCIAL_PLACEHOLDER));assert.equal(JSON.parse(result.review).verdict,'pass');
+ assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','gemini']);assert.equal(h.reservations.length,4);}finally{globalThis.fetch=realFetch;}}
 console.log('Automation mock tests passed: authorization, report completeness, two-pass review, leased job completion/failure. Live SQL/provider behavior unproven.');
 // Signed payment exceptions are recorded; unknown or unauthenticated callers cannot mutate them.
 const {createHmac}=await import('node:crypto');

@@ -10,6 +10,7 @@
     { "glob": "scripts/p0-local-payment-acceptance.mjs", "group": "B", "reason": "acceptance harness for the Blueprint routes above; synthetic intakes only; replays saved answers in CI" },
     { "glob": "scripts/e2e/paid-ai-gate.mjs", "group": "D", "reason": "the paid-call gate: its price table and vendor list name models and endpoints, not a caller" },
     { "glob": "scripts/e2e/ai-replay.mjs", "group": "D", "reason": "replays saved model answers with no network: a fake, not a caller" },
+    { "glob": "scripts/blueprint-job-harness.mjs", "group": "D", "reason": "test harness for the live Blueprint job path: stubs fetch for the writer and checker routes, no network, no real key" },
     { "glob": "scripts/*-test.mjs", "group": "D", "reason": "tests and fixtures: fake keys, stubbed fetch and model ids under test" }
   ]
 }
