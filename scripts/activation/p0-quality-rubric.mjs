@@ -39,6 +39,32 @@ export function inspectReport(report,answers,rawSources){
  assert.deepEqual(report.financial_model.scenarios.map(s=>s.realization_percent),[25,50,75]);for(const s of report.financial_model.scenarios){const rate=s.realization_percent/100,monthly=Math.round(cash*100*rate)-recurring*100;assert.equal(s.annual_freed_hours_hundredths,Math.round(hours*52*rate*100));assert.equal(s.annual_capacity_value_cents,Math.round(hours*52*rate*hourly*100));assert.equal(s.monthly_net_cash_cents,monthly);assert.equal(s.year_one_net_cash_cents,monthly*12-setup*100);assert.equal(s.cash_payback_months_hundredths,monthly>0?Math.round(setup*10000/monthly):null);}
  return {reportSha256:report.report_sha256,sourceCount:evidence.length,scenarios:report.financial_model.scenarios.length,workflowCount:report.sections['Workflow inventory'].length};
 }
+// The Blueprint path (wkys brain, 4 Dec 2026): Claude writes (one generation per attempt, then its parts and any repair),
+// Gemini checks (draft or repair review, then the owner's two publication reviews), Firecrawl reads the vendor pages.
+// OpenAI on this path, or Claude checking its own work, fails the receipt. Exactly one passing independent review
+// (draft or repair) is bound to the published report's hash.
+const WRITER={provider:'anthropic',purposes:['generation','generation_part','repair']};
+const CHECKER={provider:'gemini',independent:['draft_review','repair_review'],owner:['publication_review']};
+export function inspectUsage({usage,reviews,step,caps,finalHash,sourceCount}){
+ assert.ok(Array.isArray(usage)&&usage.length>=3,'usage rows missing');
+ const ids=new Set();let reserved=0,researchReserved=0,aiCalls=0,researchCalls=0;
+ for(const u of usage){assert.ok(uuid(u.id)&&!ids.has(u.id));ids.add(u.id);assert.ok(Number.isSafeInteger(u.reserved_microusd)&&u.reserved_microusd>0);reserved+=u.reserved_microusd;assert.ok(['received','failed'].includes(u.receipt_state));
+  if(u.provider==='firecrawl'){assert.equal(u.purpose,'assessment_research');researchCalls++;researchReserved+=u.reserved_microusd;continue;}
+  if(u.provider===WRITER.provider)assert.ok(WRITER.purposes.includes(u.purpose),'Claude reservation outside writing: '+u.purpose);
+  else if(u.provider===CHECKER.provider)assert.ok([...CHECKER.independent,...CHECKER.owner].includes(u.purpose),'Gemini reservation outside checking: '+u.purpose);
+  else assert.fail('Blueprint AI call on a provider outside the writer and checker: '+u.provider);
+  aiCalls++;if(u.receipt_state==='received'){assert.ok(Number.isSafeInteger(u.input_reported)&&u.input_reported>=0);assert.ok(Number.isSafeInteger(u.output_reported)&&u.output_reported>=0);}}
+ const generations=usage.filter(u=>u.provider===WRITER.provider&&u.purpose==='generation'&&u.receipt_state==='received').length;
+ assert.ok(generations>=1&&generations===step.claude_generation,'Claude generation count does not match the receipt');
+ assert.equal(aiCalls,step.calls);assert.equal(researchCalls,step.researchCalls);assert.equal(reserved,step.reserved);
+ assert.ok(usage.filter(u=>u.provider==='firecrawl'&&u.receipt_state==='received').length>=sourceCount);
+ assert.ok(reserved<=caps.combinedMicrousd&&researchReserved<=caps.researchMicrousd);
+ assert.ok(Array.isArray(reviews)&&reviews.length>=1);
+ for(const rev of reviews){assert.ok(ids.has(rev.id)&&hex(rev.report_sha256));const u=usage.find(u=>u.id===rev.id);assert.equal(u.provider,CHECKER.provider,'review not written by the checker');assert.ok([...CHECKER.independent,...CHECKER.owner].includes(rev.purpose));assert.equal(u.purpose,rev.purpose);assert.equal(u.model,rev.model);assert.equal(u.receipt_state,'received');parseReview(JSON.stringify(rev.verdict));}
+ assert.equal(reviews.filter(v=>CHECKER.independent.includes(v.purpose)&&v.report_sha256===finalHash&&v.verdict.verdict==='pass').length,1,'one passing independent review bound to the published report');
+ assert.equal(reviews.filter(v=>CHECKER.owner.includes(v.purpose)).length,step.owner_qa,'owner QA reviews do not match the receipt');
+ return {reserved,researchReserved,aiCalls,researchCalls};
+}
 export function inspectActualReceipt(receiptPath,sourceSha){
  assert.ok(hex(sourceSha));const receiptBytes=regular(receiptPath),r=JSON.parse(receiptBytes);assert.equal(r.repository,'seq23/WKYS');assert.equal(r.batch,'P0.4');assert.equal(r.sourceSha256,sourceSha);assert.ok(hex(r.sourceManifestSha256));assert.equal(r.state,'passed');assert.equal(r.generation,'passed');assert.equal(r.productionChanges,false);assert.equal(r.provider,'stripe_test');assert.equal(r.auth,'local_supabase_mailpit');assert.match(r.runId,/^[a-f0-9]{24}$/);assert.equal(r.qualityDirectory,'quality-'+r.runId);const profile=profileById(r.profileId);
  const dir=resolve(dirname(receiptPath),r.qualityDirectory);assert.ok(lstatSync(dir).isDirectory(),'Quality artifacts must be a real directory');const a=r.qualityArtifacts;assert.ok(a);
@@ -50,12 +76,7 @@ export function inspectActualReceipt(receiptPath,sourceSha){
  const required=['candidate ZIP hash and extracted source manifest','actual Stripe test payment and concurrent verified event replay','real local invite, confirmed account, idempotent claim, private intake and tenant denial','concurrent authenticated intake: exactly one revision, consent and CRM transition; duplicate durable scan suppressed','actual AI generation, independent review, concurrent worker claim, single publication, tenant-private exports and single notice eligibility'];
  for(const name of required)assert.equal(r.steps.filter(s=>s.name===name&&s.status==='passed').length,1,`Missing acceptance step: ${name}`);
  const step=r.steps.find(s=>s.name===required.at(-1));assert.equal(step.report_hash,checks.reportSha256);assert.equal(step.externalResearch,true);assert.equal(step.emailSent,false);assert.equal(step.publications,1);assert.equal(step.reviews,1);assert.equal(step.snapshot,1);assert.ok(step.researchCalls>=1&&step.researchCalls<=3);assert.equal(stable(step.exports),stable(a.exports));assert.deepEqual(step.decisionArtifacts,decisionArtifacts);
- const ids=new Set();let reserved=0,researchReserved=0,aiCalls=0,researchCalls=0;
- assert.ok(Array.isArray(usage)&&usage.length>=3&&usage.length<=7);
- for(const u of usage){assert.ok(uuid(u.id)&&!ids.has(u.id));ids.add(u.id);assert.ok(Number.isSafeInteger(u.reserved_microusd)&&u.reserved_microusd>0);reserved+=u.reserved_microusd;assert.ok(['received','failed'].includes(u.receipt_state));if(u.provider==='openai'){aiCalls++;assert.equal(u.model,step.model);assert.ok(['generation','draft_review','repair','repair_review'].includes(u.purpose));if(u.receipt_state==='received'){assert.ok(Number.isSafeInteger(u.input_reported)&&u.input_reported>=0);assert.ok(Number.isSafeInteger(u.output_reported)&&u.output_reported>=0);}}else{assert.equal(u.provider,'firecrawl');assert.equal(u.purpose,'assessment_research');researchCalls++;researchReserved+=u.reserved_microusd;}}
- assert.equal(usage.filter(u=>u.provider==='openai'&&u.purpose==='generation'&&u.receipt_state==='received').length,1);assert.equal(new Set(usage.filter(u=>u.provider==='openai').map(u=>u.purpose)).size,aiCalls);assert.equal(aiCalls,step.calls);assert.equal(researchCalls,step.researchCalls);assert.equal(reserved,step.reserved);assert.ok(usage.filter(u=>u.provider==='firecrawl'&&u.receipt_state==='received').length>=sources.length);assert.ok(reserved<=r.approvedCaps.combinedMicrousd&&researchReserved<=r.approvedCaps.researchMicrousd);
- assert.ok(Array.isArray(reviews)&&reviews.length>=1&&reviews.length<=2);for(const rev of reviews){assert.ok(ids.has(rev.id)&&hex(rev.report_sha256));assert.ok(['draft_review','repair_review'].includes(rev.purpose));const u=usage.find(u=>u.id===rev.id);assert.equal(u.provider,'openai');assert.equal(u.purpose,rev.purpose);assert.equal(u.model,rev.model);assert.equal(u.receipt_state,'received');parseReview(JSON.stringify(rev.verdict));}
- assert.equal(reviews.filter(v=>v.report_sha256===checks.reportSha256&&v.verdict.verdict==='pass').length,1);
+ const {reserved}=inspectUsage({usage,reviews,step,caps:r.approvedCaps,finalHash:checks.reportSha256,sourceCount:sources.length});
  return {profileId:profile.id,sourceSha256:sourceSha,manifestSha256:r.sourceManifestSha256,runId:r.runId,receiptSha256:digest(receiptBytes),reportSha256:checks.reportSha256,checks:{...checks,decisionArtifacts},reservedMicrousd:reserved,approvedMicrousd:r.approvedCaps.combinedMicrousd,report,answers};
 }
 export function reviewTemplate(p){return {rubricVersion:RUBRIC_VERSION,profileId:p.profileId,sourceSha256:p.sourceSha256,runId:p.runId,receiptSha256:p.receiptSha256,reportSha256:p.reportSha256,reviewer:null,reviewedAt:null,independentReviewAttested:false,criteria:rubric.map(c=>({id:c.id,score:null,reportQuote:null,observation:null})),criticalFindings:[]};}
