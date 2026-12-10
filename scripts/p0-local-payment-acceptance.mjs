@@ -155,7 +155,7 @@ try{
  accountId=process.env.WKYS_STRIPE_TEST_ACCOUNT_ID;assert.match(accountId,/^acct_[A-Za-z0-9]+$/);
  test100=await createTest100({key:process.env.WKYS_STRIPE_TEST_SECRET,fetcher:oldFetch,runId});receipt.test100={coupon:test100.coupon};
  // TEST100 stays off until its phase: the promotion code is created at switch-on, then the app is re-bound to it.
- envArgs={backend,origin,publishableKey:process.env.WKYS_ACCEPTANCE_PUBLISHABLE_KEY,serviceKey:process.env.WKYS_ACCEPTANCE_SERVICE_KEY,stripeSecret:process.env.WKYS_STRIPE_TEST_SECRET,webhookSecret:process.env.WKYS_STRIPE_TEST_WEBHOOK_SECRET,runId,rateToken:randomBytes(32).toString('hex'),ai,routeSecret:ai?null:randomBytes(32).toString('hex'),research,delivery,upgrade:{bucket:'wkys-acceptance-'+runId,signwellKey:process.env.WKYS_ACCEPTANCE_SIGNWELL_KEY}};env=createLocalAcceptanceEnvironment(envArgs);
+ envArgs={backend,origin,publishableKey:process.env.WKYS_ACCEPTANCE_PUBLISHABLE_KEY,serviceKey:process.env.WKYS_ACCEPTANCE_SERVICE_KEY,stripeSecret:process.env.WKYS_STRIPE_TEST_SECRET,webhookSecret:process.env.WKYS_STRIPE_TEST_WEBHOOK_SECRET,runId,rateToken:randomBytes(32).toString('hex'),ai,routeSecret:ai?null:randomBytes(32).toString('hex'),routeGeminiFingerprint:ai?null:createHash('sha256').update('AIza-acceptance-fixture-'+runId).digest('hex'),research,delivery,upgrade:{bucket:'wkys-acceptance-'+runId,signwellKey:process.env.WKYS_ACCEPTANCE_SIGNWELL_KEY}};env=createLocalAcceptanceEnvironment(envArgs);
  // The local process cannot make arbitrary network calls, even if source code tries to.
  // Each Claude answer (synthetic intake only) is kept beside the run log, outside the repo, so a draft our admission
  // rules refuse can be diagnosed offline without another paid call.

@@ -2,6 +2,7 @@
 // The real route handler (functions/api/funnel) on a live-mode env, with only the network faked:
 // no writer route = no order row, no Stripe call, honest message, a named log line; route rows present = checkout proceeds.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {onRequest} from '../functions/api/funnel/[[path]].js';
 import {encryptProviderKey} from '../server/ai-providers.mjs';
 import {hash} from '../server/commercial.mjs';
@@ -15,7 +16,10 @@ const contact={id:'44444444-4444-4444-8444-444444444444',email:'test-buyer@examp
 const sealed=async key=>{const v=await encryptProviderKey(env,key);return {ciphertext:v.ciphertext,nonce:v.nonce,account_id:null};};
 const writer={role:'blueprint_generation',provider:'anthropic',model:'claude-opus-5-5',enabled:true,input_rate:5,output_rate:20,version:1};
 const reviewer={role:'independent_review',provider:'gemini',model:'gemini-3.1-pro-preview',enabled:true,input_rate:4,output_rate:18,version:1};
-const goodKeys={anthropic:await sealed('sk-ant-'+'f'.repeat(40)),gemini:await sealed('AIza'+'g'.repeat(35))};
+const geminiKey='AIza'+'g'.repeat(35);
+const goodKeys={anthropic:await sealed('sk-ant-'+'f'.repeat(40)),gemini:await sealed(geminiKey)};
+// The job's private client-text lane accepts the Gemini key only when its sha256 is the recorded paid-key fingerprint.
+env.SPRY_GEMINI_PAID_KEY_SHA256=createHash('sha256').update(geminiKey).digest('hex');
 
 let state,seen,logs;
 const original=fetch,originalError=console.error;
@@ -39,7 +43,8 @@ console.error=(...a)=>{logs.push(a.join(' '));};
 const terms=async kind=>{const r=await onRequest({request:new Request(prod+'/api/funnel/terms?kind='+kind),env,params:{path:['terms']}});assert.equal(r.status,200);return (await r.json()).checkout_enabled;};
 const buy=async()=>{const b={id:'55555555-5555-4555-8555-555555555555',name:'TEST buyer',email:contact.email,company:'',consent:true,marketing:false,terms_accept:true,terms_id:agreement.id,checkout_recovery_token:'c'.repeat(64)};
  const r=await onRequest({request:new Request(prod+'/api/funnel/direct-checkout',{method:'POST',headers:{Origin:prod,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.9'},body:JSON.stringify(b)}),env,params:{path:['direct-checkout']}});return {status:r.status,body:await r.json().catch(()=>({}))};};
-const set=s=>{state={outage:false,roles:{blueprint_generation:writer,independent_review:reviewer},keys:goodKeys,...s};seen=[];logs=[];};
+const fingerprint=env.SPRY_GEMINI_PAID_KEY_SHA256;
+const set=s=>{if(s.fingerprint===null)delete env.SPRY_GEMINI_PAID_KEY_SHA256;else env.SPRY_GEMINI_PAID_KEY_SHA256=s.fingerprint||fingerprint;state={outage:false,roles:{blueprint_generation:writer,independent_review:reviewer},keys:goodKeys,...s};seen=[];logs=[];};
 const tookNoMoney=()=>{assert.ok(!seen.some(x=>x.endsWith(' stripe')),'no Stripe call: '+seen.join());assert.ok(!seen.some(x=>/ spry_orders$/.test(x)),'no order row: '+seen.join());};
 
 try{
@@ -52,7 +57,9 @@ try{
   'writer key sealed with another secret':{keys:{...goodKeys,anthropic:{...goodKeys.anthropic,nonce:goodKeys.gemini.nonce}}},
   'reviewer is the writer model':{roles:{blueprint_generation:writer,independent_review:{...writer,role:'independent_review'}}},
   'Cloudflare writer (key present)':{roles:{blueprint_generation:{...writer,provider:'cloudflare',model:'@cf/meta/llama-3.1-8b-instruct'},independent_review:reviewer},keys:{...goodKeys,cloudflare:goodKeys.anthropic}},
-  'database outage on the route read':{outage:true}
+  'database outage on the route read':{outage:true},
+  'Gemini reviewer key not the paid key (fingerprint mismatch)':{fingerprint:'0'.repeat(64)},
+  'Gemini reviewer, no paid-key fingerprint recorded':{fingerprint:null}
  };
  for(const [name,s] of Object.entries(closed)){
   set(s);assert.equal(await terms('assessment'),false,name+': purchase page must show checkout closed');
@@ -66,4 +73,4 @@ try{
  set({});assert.equal(await terms('assessment'),true,'routes present: checkout opens by itself');assert.deepEqual(logs,[]);
  set({});await buy();assert.ok(seen.some(x=>/ spry_orders$/.test(x)),'routes present: checkout proceeds to the order: '+seen.join());
 }finally{globalThis.fetch=original;console.error=originalError;}
-console.log('Blueprint checkout guard: closed with no writer/reviewer route (8 cases, outage included), no order or Stripe call, opens by itself when routes exist: PASS');
+console.log('Blueprint checkout guard: closed with no writer/reviewer route (10 cases, outage and unpaid Gemini key included), no order or Stripe call, opens by itself when routes exist: PASS');
