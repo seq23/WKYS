@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {AssessmentJobError,executeAssessmentJob,enqueueAssessment,classifyModelFailure,admissionCode} from '../server/assessment-jobs.mjs';
 import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
-import {advancedDraft,model,tick} from '../server/automation.mjs';
+import {advancedDraft,tick} from '../server/automation.mjs';
 import {HttpError} from '../server/funnel.mjs';
 import {launchAdmin} from '../server/launch.mjs';
 import {structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
@@ -57,7 +57,8 @@ try{
  assert.equal(receipts.at(-1).p_report,flaggedReport);assert.equal(receipts.at(-1).p_review,flaggedReview);assert.deepEqual(receipts.at(-1).p_findings,flaggedFindings);
  begin=true;resultState='lease_lost';await assert.rejects(executeAssessmentJob(env,call,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/lease lost/);assert.equal(receipts.at(-1).p_outcome,'done');
  let finishes=0;const ambiguous=async(path,method,b)=>{if(path.endsWith('/spry_finish_and_publish_assessment')){finishes++;throw Error('ambiguous completion');}return call(path,method,b);};await assert.rejects(executeAssessmentJob(env,ambiguous,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/ambiguous completion/);assert.equal(finishes,1);
- await assert.rejects(model(env,[],null,job),/database reservation/);
+ // The Blueprint is written only inside a durable job with the database reservation; no job or no database is refused before any call.
+ await assert.rejects(advancedDraft(env,{answers:answersFixture}),/database reservation/);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],null,job),/database reservation/);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call,null),/database reservation/);
  assert.equal(classifyModelFailure(new HttpError(502,'Provider request failed (503).')).retryable,true);assert.equal(classifyModelFailure(new HttpError(502,'Provider request failed (400).')).retryable,false);
  assert.deepEqual(await enqueueAssessment(async(p,m,b)=>{assert.equal(b.p_contact,'contact');assert.equal(b.p_actor,'founder');return 'queued';},'contact','founder'),{ok:true,state:'queued'});
  await assert.rejects(enqueueAssessment(async()=> 'limit_reached','contact','founder'),/limit reached/);

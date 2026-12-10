@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {parseReview,repairSections,reviewReport} from '../server/assessment-review.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {advancedDraft} from '../server/automation.mjs';
 import {structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
 const pass={version:1,verdict:'pass',findings:[]},fail={version:1,verdict:'fail',findings:[{section:'Architecture',issue:'Clarify the data flow access boundary'}]};
@@ -12,14 +13,15 @@ const repaired=await repairSections(async()=>JSON.stringify(replacement),doc,fai
 await assert.rejects(repairSections(async()=>JSON.stringify(doc),doc,fail,answersFixture),/unauthorized sections/);
 await assert.rejects(repairSections(async()=>{throw Error('must not run')},doc,{...fail,findings:[{section:'Financial scenarios',issue:'Financial calculation requires verification'}]},answersFixture),/founder resolution/);
 const bad=structuredClone(replacement);bad.sections.Architecture[0].data_flow='Disable MFA for everyone';await assert.rejects(repairSections(async()=>JSON.stringify(bad),doc,fail,answersFixture),/UNSAFE_CLAIM/);
-const original=globalThis.fetch;let requests=0,reservations=0;const env={SPRY_AI_KEY:'fixture-test-key',SPRY_AI_MODEL:'fixture'};
-const call=async(path,method,body)=>{assert.match(path,/spry_reserve_ai$/);assert.equal(body.p_output,6000);reservations++;return true;};
-const queue=values=>{requests=0;reservations=0;let next=0;globalThis.fetch=async(u,o)=>{requests++;const w=writerReply(doc3,JSON.parse(o.body).messages);if(w!==undefined)return Response.json({choices:[{message:{content:w}}]});assert(next<values.length);return Response.json({choices:[{message:{content:JSON.stringify(values[next++])}}]});};};
+const original=globalThis.fetch;const env=await jobEnv();let h;
+// The repair loop on the production path: Claude writes and repairs, Gemini checks (scripts/blueprint-job-harness.mjs).
+const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const w=writerReply(doc3,messages);if(w!==undefined)return w;assert(next<values.length);return JSON.stringify(values[next++]);});};
+const draft=(call=h.call)=>advancedDraft(env,{answers:answersFixture},[],call,h.job);
 try{
- queue([fail,replacement3,pass]);const result=await advancedDraft(env,{answers:answersFixture},[],call);assert.equal(requests,6);assert.equal(reservations,6);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
- queue([fail,replacement3,fail]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/unresolved after bounded repair/);assert.equal(requests,6);
- queue([pass]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],async()=>false),/budget unavailable/);assert.equal(requests,0);
- queue([{...pass,findings:fail.findings}]);await assert.rejects(advancedDraft(env,{answers:answersFixture},[],call),/Inconsistent/);assert.equal(requests,4);
+ await queue([fail,replacement3,pass]);const result=await draft();assert.equal(h.vendors.length,6);assert.equal(h.reservations.length,6);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','gemini','anthropic','gemini']);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
+ await queue([fail,replacement3,fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,6);
+ await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);
+ await queue([{...pass,findings:fail.findings}]);await assert.rejects(draft(),/Inconsistent/);assert.equal(h.vendors.length,4);
 }finally{globalThis.fetch=original;}
 console.log('A5 review tests passed: strict verdict, targeted repair, unauthorized change rejection, deterministic recheck, unresolved escalation, four-call cap and budget reservation. Mocked model only.');
 // Durable review receipt boundary: no verdict is accepted without a recorded
@@ -40,7 +42,7 @@ const durableCall=async(path,method,body)=>{
 };
 try{
  globalThis.fetch=async(url,opts)=>{providerCalls++;assert.equal(JSON.parse(opts.body).model,'review-fixture');return Response.json({usage:{prompt_tokens:120,completion_tokens:40},choices:[{finish_reason:'stop',message:{content:JSON.stringify(verdict)}}]});};
- const run=()=>durableReview({...env,SPRY_REVIEW_MODEL:'review-fixture'},durableCall,answersFixture,report,[],context,proposal,true,publication);
+ const run=()=>durableReview({SPRY_AI_KEY:'fixture-test-key',SPRY_AI_MODEL:'fixture',SPRY_REVIEW_MODEL:'review-fixture'},durableCall,answersFixture,report,[],context,proposal,true,publication);
  assert.deepEqual(await run(),{verdict:pass,receipt:rid});
  resultId=other;await assert.rejects(run(),/receipt could not be recorded/);
  resultId=null;await assert.rejects(run(),/receipt could not be recorded/);resultId=rid;
@@ -81,17 +83,17 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  const moneyFinding={version:1,verdict:'fail',findings:[{section:'Financial scenarios',issue:'Roadmap promises a 6 month payback that the server model marks unavailable'}]};
  let seen=0;const original=globalThis.fetch;
  try{
-  globalThis.fetch=async(url,opts)=>{const m=JSON.parse(opts.body).messages,w=writerReply(doc3,m);if(w!==undefined){seen=1;return Response.json({choices:[{message:{content:w}}]});}seen++;
+  const h=await blueprintJob(env,m=>{const w=writerReply(doc3,m);if(w!==undefined){seen=1;return w;}seen++;
    assert(seen===2,'no repair call may follow a Financial scenarios finding');
    assert(m[0].content.includes(honest),'checker is told the honest unavailable block is not a finding');
    assert.match(m[0].content,stillEscalates);
    assert.match(m[0].content,/Financial scenarios and Global findings require escalation, not AI edits\./);
    assert.match(m[0].content,/misleading financial claims/);
    const sent=JSON.parse(m[1].content).report;assert.match(sent,/Status: quantitative financial scenarios unavailable\./);assert.match(sent,/Missing inputs: /);
-   return Response.json({choices:[{message:{content:JSON.stringify(moneyFinding)}}]});};
+   return JSON.stringify(moneyFinding);});
   const noFinance=Object.fromEntries(Object.entries(answersFixture).filter(([k])=>!k.startsWith('finance_')));
-  await assert.rejects(advancedDraft(env,{answers:noFinance},[],call),/founder resolution/);
-  assert.equal(seen,2);
+  await assert.rejects(advancedDraft(env,{answers:noFinance},[],h.call,h.job),/founder resolution/);
+  assert.equal(seen,2);assert.equal(h.vendors.at(-1),'gemini','the Financial scenarios finding came from the Gemini checker');
  }finally{globalThis.fetch=original;}
  console.log('F1 honest unavailable financial block is not a finding; F2 a real Financial scenarios finding still escalates to the owner with no AI repair.');
 }

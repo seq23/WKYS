@@ -30,7 +30,7 @@ import {notificationTick} from '../../../server/fulfillment.mjs';
 import {urgentTick} from '../../../server/blueprint-urgent.mjs';
 import {adminCommercial,publicCommercial,optin,commercialTick,config,latestAgreement,acceptAgreement} from '../../../server/commercial.mjs';
 import {orderFinancialsAdmin} from '../../../server/order-financials.mjs';
-import {tick,model} from '../../../server/automation.mjs';
+import {tick} from '../../../server/automation.mjs';
 import {enqueueAssessment} from '../../../server/assessment-jobs.mjs';
 import {publicationDetails,validateIntakeSafety,assertNoSecrets} from '../../../server/assessment-qa.mjs';
 import {isFinancialField,inspectFinancialInputs,isScopedFinancialField,scopedFinancialFields,inspectScopedFinancialInputs} from '../../../assets/assessment-financial.js';
