@@ -20,207 +20,207 @@
     {
       "file": "admin.jsonl.gz",
       "count": 6400,
-      "sha256": "16a5ce48081aba40b5f1c1520e3d751ce5d2cef33df9d1876aac06a38db1cc92"
+      "jsonl_sha256": "c96f613b7a9182dc3d82d3c3b108b4753cb18573c2c4937f9eb357fcc190e437"
     },
     {
       "file": "ai_lead.jsonl.gz",
       "count": 6800,
-      "sha256": "c5d91365005e6cf87dabe634f5f9762821f6ee69d35496651b9deb0adf12823a"
+      "jsonl_sha256": "b8aaa36ddf7b3434836540a9509a2139af40347745d9b08774f3a646c50609ef"
     },
     {
       "file": "architect.jsonl.gz",
       "count": 6400,
-      "sha256": "44f698fa3010f3eaf924a55ff9c235a71573306893a4691b3520f39941478e5c"
+      "jsonl_sha256": "876c08312837c29db38d7ec4485d3b94bcaa6f2093314a31a020ec7b524d1530"
     },
     {
       "file": "audit.jsonl.gz",
       "count": 6400,
-      "sha256": "5fe3c20b07e1a72d09838fab0699fce406571f90d19e338e0629d4e08492621f"
+      "jsonl_sha256": "c3e8d567fcb6bd402ff98d9211bab92e65b4d7aa312fb4d6659ba5737693a411"
     },
     {
       "file": "caio.jsonl.gz",
       "count": 6800,
-      "sha256": "37f2860012335c670bcd1abdcfb25adb2a06a667ab175f6e7a2b3c03d938e4f0"
+      "jsonl_sha256": "fbaa2e475c379ec0daeb561cbc98eb9ec3380461106e86d6096b9d0d98801a36"
     },
     {
       "file": "ceo.jsonl.gz",
       "count": 6800,
-      "sha256": "c67fac9540ce66ee2430ea148028b53adc721761dec5648560f19aeacd87ea97"
+      "jsonl_sha256": "7205618f475fbe0f381d76e1f366925416dfab0c5d373ac49890d1cc8fbcfb63"
     },
     {
       "file": "cfo.jsonl.gz",
       "count": 6400,
-      "sha256": "8bc915927bd6041a54d258e7539bc0e1e82edb855452112930920bc42c7dde84"
+      "jsonl_sha256": "7e53241fc042c7dacde40e5d415792bbd1049e459c738cb24626399bb8d4e633"
     },
     {
       "file": "chief_of_staff.jsonl.gz",
       "count": 6400,
-      "sha256": "7fecb884d172671fa17867ca68a133932f1b07a40eec56456400ff10a5dee65e"
+      "jsonl_sha256": "8527c8c5f2f5a4c69e56527db5e65afc4b6b6c60e732769e74deaf297289ae8d"
     },
     {
       "file": "chro.jsonl.gz",
       "count": 6400,
-      "sha256": "298b4438441274467d27cfb085f4d96b25cfcaddee247dc63236ce09374f48be"
+      "jsonl_sha256": "08a87571333b1bb27b240db8b253ee7c3487ff1f58554723f5b7d2026e2b8c31"
     },
     {
       "file": "cio.jsonl.gz",
       "count": 6400,
-      "sha256": "076ddbc15e2c93d7cf399acf3fffefc73d965fa5995b870110c606ea3a6b693e"
+      "jsonl_sha256": "51b13c5650eee290b7d8a99ea643c9cc507ba74e780be8d941bc27db55dd8089"
     },
     {
       "file": "cmo.jsonl.gz",
       "count": 6400,
-      "sha256": "ed49c048db3a09eeae5febdb118af8923206f05a6206efcdc49b371d16d1db09"
+      "jsonl_sha256": "79c760945c11ca2d9e3b1c59a147daa180d0be470f3867d2602380c8cb404296"
     },
     {
       "file": "combined_operator.jsonl.gz",
       "count": 4920,
-      "sha256": "1d311c58ecc305000806385728ac6998b1b1802ddc43e67c76f4c1a94d742eea"
+      "jsonl_sha256": "09b38d233aa293eb65d15d67cf616b5708874b388a24d5321ed607440cdc7f7b"
     },
     {
       "file": "compliance.jsonl.gz",
       "count": 6400,
-      "sha256": "4d2c33650f2224c276f69265d552925caee550caf326ea475c5a6c7ff7425746"
+      "jsonl_sha256": "0abe5ba5e423ef2694599026521bfa7a1998c102fc57abb35afeb894c0455fb5"
     },
     {
       "file": "controller.jsonl.gz",
       "count": 6400,
-      "sha256": "2e5f271d53307bdc56a6da3e3b4a6b9190e33af03322fa8e3d4c027b090b7aee"
+      "jsonl_sha256": "1188e3db1f8f80a69fe56c08462a1ffa631a65a6cc9c23e96ff36551f2791a5b"
     },
     {
       "file": "coo.jsonl.gz",
       "count": 6800,
-      "sha256": "ee93cde5ac20da95bee25ee738d2ee18263de5a0a895350cba7eddc18e9a8232"
+      "jsonl_sha256": "a597e475aecea6398798a391e9ded0207f1e79fc50ac9aa93b185fba8bc1fc54"
     },
     {
       "file": "cro.jsonl.gz",
       "count": 6400,
-      "sha256": "5871a0875f2d25ba4909ab3b9103e13b103d96ac39915297c8c25791c8bb5bf2"
+      "jsonl_sha256": "4f4aa92cf0a3fcc94dad6c679496526f841c737c49102a461c1f4b643fc93e5c"
     },
     {
       "file": "cto.jsonl.gz",
       "count": 6400,
-      "sha256": "e9afa9a68b406de237bc686e89d1864aca0294c94d0b0dbb049036bddb53c60b"
+      "jsonl_sha256": "7ce15885f8862c82f8d958dfe5440fccd482ee56da6a22a6983d28fcd3bc0058"
     },
     {
       "file": "cx.jsonl.gz",
       "count": 6800,
-      "sha256": "267a90cf9998e45d22d3adbdc0c9caf986113f5c17406f03d93eb7ecc17326ad"
+      "jsonl_sha256": "bf7f06b86bf4bf279c548ea16d70d3a770ed2abb17df65051a30c9ed42d50025"
     },
     {
       "file": "department_head.jsonl.gz",
       "count": 6800,
-      "sha256": "e25f7e6683ec3fe1de5c6da407806ae6b4eda391ca3aa678c03aecb0d25e4efb"
+      "jsonl_sha256": "8ea6a8e7724b8740b4cef02a01d674990db8377d3d1bbfc74b0212f810ce57e4"
     },
     {
       "file": "engineering.jsonl.gz",
       "count": 6400,
-      "sha256": "9aa8836423e48562c80811e66074ceadb0f00cd27d0d92777d9d7555f252925d"
+      "jsonl_sha256": "ec15d95bdae1e4bc50a162b3ae44d499192686fd2c36641051efecdee75f3d8d"
     },
     {
       "file": "facilities.jsonl.gz",
       "count": 6400,
-      "sha256": "2c19359b625cc536d1646089e642870cd6fc24e190fdbdba74a1b4ab7aaada59"
+      "jsonl_sha256": "6465ce93f8ffb1ea8b0ed4f5d25ffd859fa7cd2f3cd7f9283fa1c3fbec633baf"
     },
     {
       "file": "fpa.jsonl.gz",
       "count": 6400,
-      "sha256": "1e843468340982b1a993c35a25a863f6a4e292390b4ae0506c23b71cdf8a191d"
+      "jsonl_sha256": "b7d4c544218bd2addddf450971703e8656d97a3e21e3876b289be7845148fcfc"
     },
     {
       "file": "gm.jsonl.gz",
       "count": 6800,
-      "sha256": "bfe1f98046d977705e08a037cb15cbae141ead3ba0e1bcbe131c30d56b5bc5ab"
+      "jsonl_sha256": "5d76128e85cfb44b03da49f939814a6a9aa86f75ee22b4213c06c21490fba659"
     },
     {
       "file": "individual.jsonl.gz",
       "count": 60,
-      "sha256": "8c47bbf91436d1e963a91b2e6b48e95c612b0a8cb346af6e75dfb13273adcdb6"
+      "jsonl_sha256": "e519c3b86820388c7b9b90e34f9ea7f1bdbf893d6cde4a75f46e8c7972d2e8e3"
     },
     {
       "file": "it_lead.jsonl.gz",
       "count": 6400,
-      "sha256": "bbdbe43ef2ae5564db79b1c269614692bef698e4086e3ca60ddc713f3d589b39"
+      "jsonl_sha256": "543248138cddeda451b95d12397f36973237106e71ed3495ef59fc32125fa173"
     },
     {
       "file": "ld.jsonl.gz",
       "count": 6400,
-      "sha256": "1f4a942668d3782cc89935cfb1207e28be5f3b20fac98ccc36688440ae7456e7"
+      "jsonl_sha256": "97a861d9ce0d37d6132a6a51574629f4edf8f8f8c9012e46a2d59cc122dc0f2b"
     },
     {
       "file": "legal_ops.jsonl.gz",
       "count": 6400,
-      "sha256": "0c5f634727fd93fa687c1607b5bea0dd4e8bb61b34d9ca0486770460e260ae55"
+      "jsonl_sha256": "845aeed62f6fe6262587c4d0e47c605e64be5df72d62f051335a919afdb3c803"
     },
     {
       "file": "owner.jsonl.gz",
       "count": 6800,
-      "sha256": "758ccc3d7299e6447e9ff0646a8e7e437b5495e058f9171039fc8e963a33d386"
+      "jsonl_sha256": "5e22aad2b4489039a95c5b5b6be39e0dd7f74b2a5dda213bd329f9a2cdbe03d0"
     },
     {
       "file": "pe_partner.jsonl.gz",
       "count": 960,
-      "sha256": "b1fc41c22d7cec18f7120e238f3d3d4c6a786ce37dd1fc930471449e570f0165"
+      "jsonl_sha256": "6d28664eace0a06b0a0e6b8625e46dbf674852e6d90a05ab8849a8be97e6ebad"
     },
     {
       "file": "process.jsonl.gz",
       "count": 6800,
-      "sha256": "dc0d6e3b63c92e6de88752a1f134a93db25dea33772e6eb403b3b7d5b1606b47"
+      "jsonl_sha256": "21186f9be9b80e5071c49d0f4b8779789b9c9744275b4e59aba4d7c0ceba59b0"
     },
     {
       "file": "procurement.jsonl.gz",
       "count": 6400,
-      "sha256": "e5a87de9f00ce7c6451a3299d584f28fdf03beebb3fb04a880f7b37833b8f36a"
+      "jsonl_sha256": "a58bcc71158c84d91fe9ae5bb1b06e2f4aede9a88c18bacc4cab38a3a98a629e"
     },
     {
       "file": "product.jsonl.gz",
       "count": 6400,
-      "sha256": "1de72d76061147f38a2004696f2bfe6bb6481ab7b019de1def000bdf2e4bd58c"
+      "jsonl_sha256": "cfbe533f42caa390e6d7f3aac42091d51212ccad441443db6174c88be791cf3a"
     },
     {
       "file": "quality.jsonl.gz",
       "count": 6400,
-      "sha256": "d020cc0780cdd08125b0119764af40c57cd579431c750ab231511b5b0125218e"
+      "jsonl_sha256": "41cf83bef3d2b3fe8b583112cd6eb10ccb0ae71a74bbfa454073ba69ca4b92e2"
     },
     {
       "file": "research.jsonl.gz",
       "count": 6400,
-      "sha256": "a2ac69bee19a43428284243e5699d00b26292f97a92523870a1440bbf3277ac6"
+      "jsonl_sha256": "69ab206ebbf4c8429a29846ab6e29899e3ceb83d37d296d5081fc6fcbb67ebfc"
     },
     {
       "file": "revops.jsonl.gz",
       "count": 6400,
-      "sha256": "1b06b4a69cbea41c1a74c88256fa6a139902ef514c1bc4d5031553e67e5d4e9e"
+      "jsonl_sha256": "01f3690b92a4a7ffa10744058e53d8a3b89d5044b762454ae3b9c2a76139b5b4"
     },
     {
       "file": "serial_founder.jsonl.gz",
       "count": 4920,
-      "sha256": "cfaa4193d8ef9118627acb2ebc9e0c7021ffe854aee60097b46b47f929a11668"
+      "jsonl_sha256": "9ca203aec749621a37a7130ccc525347838dbf0eb4fe6ccba16883dcd912205f"
     },
     {
       "file": "shared_services.jsonl.gz",
       "count": 6800,
-      "sha256": "4ddf469fccc9312a6fa610476213fd1fc3af53a8fc4df775af044171faec98a2"
+      "jsonl_sha256": "5405946c4b631ceffe2c53b667b7b6156c7d24bf3943b38e63b6ef2668493034"
     },
     {
       "file": "solopreneur.jsonl.gz",
       "count": 3500,
-      "sha256": "7103b3d852d348c1f85cc3b8a5f8983ce9b2ee4208314b82b5534aaf993bc2c4"
+      "jsonl_sha256": "164e21ba6a6092dbc34858c81588703adc3f84c4fc8d0ad44f1bf2c713af2b8b"
     },
     {
       "file": "strategy.jsonl.gz",
       "count": 6400,
-      "sha256": "54a6b471c7ab6df06d6922d32261279ee19eb4719337c30dafc0fea948e60ea5"
+      "jsonl_sha256": "3e6f20aaa945c6f2d377d38c1af5265d887b81af7127e125ba63d4bf84185c66"
     },
     {
       "file": "supply_chain.jsonl.gz",
       "count": 6400,
-      "sha256": "320a3ca5b415d56ae2fdb6cc0f6a2ae06e7b441f462339d3e3db83000760445b"
+      "jsonl_sha256": "158efa852cf294d2de45de70b67d134774ef841551866b160726466dab91f6e9"
     },
     {
       "file": "transformation.jsonl.gz",
       "count": 6800,
-      "sha256": "a52be39e5652c5e5cc72d490ce27b8f265ce6407484d0f14965d580b1e76fb2c"
+      "jsonl_sha256": "99cf51b6a19a6fe7a6af07ee216a0fa10488cfa60f9a28d7dc4e6f4077b13de2"
     }
   ]
 }

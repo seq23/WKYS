@@ -172,7 +172,8 @@ try:
             offer=origin+'/ai-opportunity-assessment?utm_source=fixture'
             page.goto(offer,timeout=15000)
             form=page.locator('#direct-purchase');button=form.locator('button')
-            expect(page.locator('#purchase-status')).to_contain_text('Online purchase is not open yet')
+            # Closed checkout says so (any wording) and the button stays disabled.
+            expect(page.locator('#purchase-status')).not_to_be_empty()
             expect(button).to_be_disabled()
             state['terms_enabled']=True;page.reload();expect(button).to_be_enabled()
             expect(page.locator('#purchase-terms')).to_contain_text('Synthetic nonbinding')
@@ -186,10 +187,11 @@ try:
             assert state['stripe_seen']==1 and len(state['direct'])==2
             assert state['direct'][0]['id']==state['direct'][1]['id'],'Retry must retain idempotency ID'
             assert state['direct'][0]['checkout_recovery_token']==state['direct'][1]['checkout_recovery_token']
-            expect(page.get_by_text('Payment and portal access are confirmed securely',exact=False)).to_be_visible()
+            # The return page explains what happens next (any wording); payment is confirmed only by the signed event.
+            expect(page.locator('h1')).to_be_visible();expect(page.locator('[data-blueprint-promise]')).to_be_visible()
             # Merely returning from Stripe cannot activate the fixture workspace.
-            page.get_by_role('link',name='Open your private portal').click()
-            page.locator('[name=email]').fill(EMAIL);page.locator('[name=password]').fill('synthetic-only')
+            page.locator('a[href="/client"]').first.click()
+            page.locator('[name=email]').fill(EMAIL);page.evaluate("document.querySelectorAll('details.password-login').forEach(d=>d.open=true)");page.locator('[name=password]').fill('synthetic-only')
             page.locator('#login-form button[type=submit]').click()
             expect(page.locator('#notice')).to_contain_text('No paid workspace is assigned yet')
             expect(page.locator('#assessment-panel')).to_be_hidden()

@@ -39,10 +39,10 @@ for a in "$@"; do if [ "$a" = "--fulfillment" ] && [ -n "${WKYS_ACCEPTANCE_AI_RE
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 elif [ "$a" = "--fulfillment" ]; then
   # Claude writes the Blueprint, Gemini (a different company) checks it, gpt-4.1-mini writes one more for comparison.
-  # All three pass one gate: 14 calls and $15 per run (scripts/e2e/paid-ai-gate.mjs).
+  # All three pass one gate: 14 calls and $22 per run (scripts/e2e/paid-ai-gate.mjs).
   # Read gate (her ruling 5 Dec 2026): every output of the previous paid batch read and fixed first (scripts/e2e/read-gate.mjs).
   node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2
-  [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_14_USD_15" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_14_USD_15 on the command to run paid AI calls" >&2; exit 3; }
+  [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_14_USD_22" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_14_USD_22 on the command to run paid AI calls" >&2; exit 3; }
   case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
   # Gemini key chosen by its vault NAME only (her yes 4 Dec 2026: the Peace Be Still paid-tier key may run the WKYS check).
   # Default is the PBS paid key: GEMINI_API_KEY fell to the free tier (429 free_tier, 5 Dec 2026 batch on 69f4258).
@@ -57,11 +57,11 @@ elif [ "$a" = "--fulfillment" ]; then
   export WKYS_ACCEPTANCE_AI_MODEL=gpt-4.1-mini                                         # comparison writer (the old production default)
   export WKYS_ACCEPTANCE_AI_INPUT_RATE="${WKYS_ACCEPTANCE_AI_INPUT_RATE:-1}"             # gpt-4.1-mini $0.40/M in, rounded up to 1 microUSD/token
   export WKYS_ACCEPTANCE_AI_OUTPUT_RATE="${WKYS_ACCEPTANCE_AI_OUTPUT_RATE:-2}"           # $1.60/M out, rounded up to 2
-  # The database's per-Blueprint budget is production's own, $60 (GENEROUS_BUDGET in activation/acceptance-inventory.mjs),
+  # The database's per-Blueprint budget is production's own, $80 (GENEROUS_BUDGET in activation/acceptance-inventory.mjs),
   # so a TEST run is refused where production would be and nowhere else. It was $10: paid TEST run on 12b7acb
   # (6 Dec 2026) failed its retry with BUDGET_OR_LEASE_BLOCKED, a refusal production would not have made. Real spend stays
-  # capped at $15 a run by paid-ai-gate.mjs (MAX_USD), which refuses by name (PAID_AI_USD_CAP) before any call passes it.
-  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-60000000}"
+  # capped at $22 a run by paid-ai-gate.mjs (MAX_USD), which refuses by name (PAID_AI_USD_CAP) before any call passes it.
+  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-80000000}"
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 fi; done
 acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})")

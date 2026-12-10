@@ -117,6 +117,16 @@ try{
   assert.match(JSON.stringify(h.sent[3].body),/Admission refused it for: Unsupported capability evidence\./);assert.equal(JSON.parse(r.review).repairs,1);
   assert.equal(r.structured.sections['Technology alternatives'][0].verification,'E1: '+line);assert.equal(r.publication.export.evidence[0].id,'E1');
   assert.match(structurePrompt(),/OR exactly E1:, E2: or E3: plus one space plus one supplied capability_lines fragment of that evidence copied character for character, with nothing before or after it/,'writer is told the exact cite form');}
+ // R1d paid TEST p6 on 0d713fa (10 Dec 2026): a USD running cost that is no supplied price line times a seat count was
+ // refused with the detailed cost message, which was missing from the repair list, and the paid draft ended as the
+ // catch-all before any check. It now gets the repair of Cost assumptions alone, and passes when the repair cites honestly.
+ {const evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['USD 20 a month per user'],capability_lines:[]}];
+  const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].recurring_cost='USD 30 a month: Google Workspace seats, source E1';
+  const only=JSON.stringify({version:1,sections:{'Cost assumptions':structureFixture(answersFixture).sections['Cost assumptions']}});
+  const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run(evidence);
+  assert.match(JSON.stringify(h.sent[3].body),/Admission refused it for: Unsupported assessment cost evidence or vendor mismatch: Cost assumptions recurring_cost W1 must be a supplied price line of E1/);
+  assert.match(JSON.stringify(h.sent[3].body),/\\"targets\\":\[\\"Cost assumptions\\"\]/,'only Cost assumptions is rewritten');
+  assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,1);}
  // R2 the checker flags an invented fact: exactly one Claude revision, then one more Gemini check.
  {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(pass)]]);
   const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review','anthropic:repair','gemini:repair_review']);
@@ -133,6 +143,15 @@ try{
   assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repairs,1);assert.equal(parsedReview.writer_calls,3);
   assert.deepEqual(parsedReview.findings,caught.findings);assert.equal(caught.findings.length,1);
   assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
+
+  // R3c paid TEST p1 on 7ffa643 (10 Dec 2026): a contradiction across sections filed under Global, naming the sections by
+  // heading, gets the one rewrite of exactly those sections and a second check, instead of stopping for the founder.
+  {const crossFlag=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:"'Executive summary' recommends one seat while 'Cost assumptions' prices two seats."}]});
+   const both=JSON.stringify({version:1,sections:{'Executive summary':goodDoc.sections['Executive summary'],'Cost assumptions':goodDoc.sections['Cost assumptions']}});
+   const h=harness([...writes(goodDoc),['gemini',gemini(crossFlag)],['anthropic',claude(both)],['gemini',gemini(pass)]]);const r=await h.run();
+   assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(3),['gemini:draft_review','anthropic:repair','gemini:repair_review']);
+   assert.match(JSON.stringify(h.sent[4].body),/\\"targets\\":\[\\"Executive summary\\",\\"Cost assumptions\\"\]/,'the rewrite is asked for exactly the sections the finding names');
+   assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,1);}
 
   // R3b non-editable finding (Global or Financial scenarios): skips repairSections() completely and escalates via
   // REVIEW_UNRESOLVED preserving the full draft, structured export, publication snapshot and receipt (never REPAIR_REJECTED).
@@ -155,6 +174,38 @@ try{
    assert.deepEqual(parsedReview.findings,caught.findings);
    assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved on repair failure');}
 
+  // R3e paid TEST p3 and p4 on 0d713fa (10 Dec 2026): the second check passed the repaired section and raised a finding in a
+  // section no earlier check named (p4: Finished work, a W1 expected_output that repeats its deliverable). A second round
+  // rewrites exactly that section and checks again; the same section flagged again, or a third round, still stops for her.
+  {const realSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>realSetTimeout(f,0);
+   try{
+    const flagFinished=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Finished work',issue:'The expected_output for W1 repeats the text of its deliverable.'}]});
+    const finishedOnly=JSON.stringify({version:1,sections:{'Finished work':goodDoc.sections['Finished work']}});
+    const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flagFinished)],['anthropic',claude(finishedOnly)],['gemini',gemini(pass)]]);const r=await h.run();
+    assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(3),['gemini:draft_review','anthropic:repair','gemini:repair_review','anthropic:repair','gemini:repair_review']);
+    assert.match(JSON.stringify(h.sent[6].body),/\\"targets\\":\[\\"Finished work\\"\]/,'the second round rewrites only the newly flagged section');
+    assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,2);
+    // The newly flagged section is flagged again after its round: no third repair (two in all), filed with the last draft.
+    // Each round really changes the text (a sentence added to the flagged section), so the filed draft can be told from the first.
+    const edited=h=>JSON.stringify({version:1,sections:{[h]:goodDoc.sections[h].map((r,i)=>i?r:{...r,[h==='Executive summary'?'strategy':'deliverable']:r[h==='Executive summary'?'strategy':'deliverable']+' Checked again this week.'})}});
+    const h2=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(edited('Executive summary'))],['gemini',gemini(flagFinished)],['anthropic',claude(edited('Finished work'))],['gemini',gemini(flagFinished)]]);let caught=null;
+    await assert.rejects(h2.run(),e=>{caught=e;return e.code==='REVIEW_UNRESOLVED';});
+    assert.equal(h2.reservations.filter(x=>x.purpose==='repair').length,2);assert.equal(JSON.parse(caught.review).repairs,2);
+    assert.ok(caught.report.includes('Checked again this week.')&&caught.receipt);assert.equal(caught.publication.export.report_sha256,await (await import('../server/commercial.mjs')).hash(caught.report),'the filed draft is the one its verdict checked');
+    // The same section flagged again after round one is not rewritten a second time (R3 above): one repair only.
+    const h3=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)]]);
+    await assert.rejects(h3.run(),e=>e.code==='REVIEW_UNRESOLVED');assert.equal(h3.reservations.filter(x=>x.purpose==='repair').length,1);
+    // R3f paid TEST p7: the check after the repair failed on the network (TypeError) and was filed as unresolved. It is
+    // now retried once; the retry's pass is the verdict, on the first check and on the repair check alike.
+    const net=['gemini',()=>{throw new TypeError('fetch failed');}];
+    const h4=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],net,['gemini',gemini(pass)]]);const r4=await h4.run();
+    assert.equal(JSON.parse(r4.review).verdict,'pass');assert.deepEqual(h4.reservations.map(x=>x.purpose).slice(3),['draft_review','repair','repair_review','repair_review']);
+    const h5=harness([...writes(goodDoc),net,['gemini',gemini(pass)]]);assert.equal(JSON.parse((await h5.run()).review).verdict,'pass');
+    // Two network failures in a row: no verdict, so never filed as reviewed or unresolved; the attempt ends retryable.
+    const h6=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],net,net]);
+    await assert.rejects(h6.run(),e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true);
+   }finally{globalThis.setTimeout=realSetTimeout;}}
+
   // R3c defense-in-depth (private-data-routes): assessmentModel hard-refuses provider === 'cloudflare' on both primary and fallback routes.
   {const {assessmentModel}=await import('../server/assessment-metering.mjs');
    const cfSealed=await encryptProviderKey(env,'cloudflare-workers-token-long-enough');
@@ -174,7 +225,9 @@ try{
 
  // R4 the checker cannot silently pass: invalid JSON, a truncated reply, or an outage all fail closed.
  for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with findings',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here"}]}')]]]){
-  const h=harness([...writes(goodDoc),step]);await assert.rejects(h.run(),undefined,label+' must not pass');assert.equal(h.reservations.length,4,label);}
+  // An outage is retried once (paid TEST p7, 10 Dec 2026) and still fails closed, retryable, when the retry fails too.
+  const outage=label==='outage',h=harness([...writes(goodDoc),step,...(outage?[step]:[])]);const realSetTimeout=globalThis.setTimeout;if(outage)globalThis.setTimeout=(f,ms)=>realSetTimeout(f,0);
+  try{await assert.rejects(h.run(),outage?e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true:undefined,label+' must not pass');}finally{globalThis.setTimeout=realSetTimeout;}assert.equal(h.reservations.length,outage?5:4,label);}
 
  // R5 Claude refusal or truncation fails closed; an overloaded Claude (529) is a retryable job failure, not a switch to another vendor.
  assert.throws(()=>readModelResponse('anthropic',{content:[{type:'text',text:'x'}],stop_reason:'refusal'}),/declined/);
@@ -198,18 +251,18 @@ try{
   const h=harness([['anthropic',sse(cut)]]);await assert.rejects(h.run());
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[null,null],'the receipt reports nothing, so the full reservation stays');}
 
- // R6 request shape: thinking is adaptive and bounded by the same output the database reserves: 64000 for Claude
+ // R6 request shape: thinking is adaptive and bounded by the same output the database reserves: 96000 for Claude
  // writing the Blueprint (thinking + the whole Blueprint), 16000 for the Gemini check, 6000 for every other call.
  {const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];const body=route=>JSON.parse(modelRequest(route,msgs).options.body);
   const b=body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'blueprint_generation'});
-  // Generous (her ruling 5 Dec 2026): high effort, 64000 tokens, streamed.
-  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'high');assert.equal(b.stream,true);assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,64000);assert.equal(REVIEW_MAX_OUTPUT,16000);assert.equal(MODEL_MAX_OUTPUT,6000);
+  // Generous (her ruling 5 Dec 2026): high effort, 96000 tokens (p10 batch, 10 Dec 2026), streamed.
+  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'high');assert.equal(b.stream,true);assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,96000,'1.5x the 63,198 most ever used (p10 batch, 10 Dec 2026)');assert.equal(REVIEW_MAX_OUTPUT,16000);assert.equal(MODEL_MAX_OUTPUT,6000);
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'independent_review'}).max_tokens,6000,'Claude outside the writer role keeps 6000');
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY}).max_tokens,6000,'no role means the 6000 cap, never the writer cap');
   const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);
   assert.equal(JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'independent_review'},[{role:'user',content:'u'}]).options.body).generationConfig.maxOutputTokens,16000,'the Gemini check gets 16000 (its thinking bills as output)');assert.equal(g.generationConfig.responseMimeType,'application/json','Gemini must be asked for JSON (every assessment call expects JSON)');
   const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);await h.run();
-  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',64000],['anthropic',64000],['anthropic',64000],['gemini',16000]],'each call reserves exactly its own cap');
+  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',96000],['anthropic',96000],['anthropic',96000],['gemini',16000]],'each call reserves exactly its own cap');
   assert.equal(h.receipts[0].p_input,1000,'streamed usage: input plus cache writes');assert.equal(h.receipts[0].p_output,1400,'streamed usage: final output count');
   assert.deepEqual(h.sent.map(x=>x.vendor==='anthropic'?x.body.max_tokens:x.body.generationConfig.maxOutputTokens),h.reservations.map(x=>x.output),'max tokens sent equal the reservation');
   // Gemini thought parts are never read as the answer.
@@ -226,10 +279,10 @@ try{
  // R8 model calls get the long timeout; database calls keep 25 s.
  {let seen=[];const realSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>{seen.push(ms);return realSetTimeout(()=>{},0);};
   try{const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);await h.run();}finally{globalThis.setTimeout=realSetTimeout;}
-  assert.ok(seen.includes(CLAUDE_WRITER_TIMEOUT_MS)&&seen.includes(MODEL_TIMEOUT_MS),'the writer gets 10 minutes, the check 5');assert.equal(CLAUDE_WRITER_TIMEOUT_MS,600000);assert.equal(MODEL_TIMEOUT_MS,300000);
+  assert.ok(seen.includes(CLAUDE_WRITER_TIMEOUT_MS)&&seen.includes(MODEL_TIMEOUT_MS),'the writer gets 14 minutes, the check 5');assert.equal(CLAUDE_WRITER_TIMEOUT_MS,840000);assert.ok(CLAUDE_WRITER_MAX_OUTPUT/125*1000<CLAUDE_WRITER_TIMEOUT_MS,'a full write at the measured 125 tokens a second fits the timeout');assert.equal(MODEL_TIMEOUT_MS,300000);
   // Inside a job a call never outlives the 14-minute lease (30 s margin), and never gets less than 1 s.
   const now=Date.parse('2026-12-05T12:00:00Z'),writer={provider:'anthropic',role:'blueprint_generation'};
-  assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T12:14:00Z'},now),600000);
+  assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T12:15:00Z'},now),840000);assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T12:14:00Z'},now),810000);
   assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T12:05:00Z'},now),270000);
   assert.equal(modelTimeout({provider:'gemini',role:'independent_review'},{lease_until:'2026-12-05T12:14:00Z'},now),300000);
   assert.equal(modelTimeout(writer,{lease_until:'2026-12-05T11:59:00Z'},now),1000);}
@@ -250,4 +303,21 @@ try{
 }finally{globalThis.fetch=original;}
 // The writer's DB rates are Opus 5.5's list price ($4 in / $20 out per million), so reservations and spend logs are true.
 {const src=(await import('node:fs')).readFileSync(new URL('./activation/shared-wkys.mjs',import.meta.url),'utf8');assert.match(src,/model:'claude-opus-5-5',input_rate:4,output_rate:20,/,'writer rates are $4/$20');}
-console.log('Blueprint AI routing: Claude writes and Gemini checks on the durable path; a flag gets exactly one revision; the checker fails closed on invalid, truncated, contradictory or missing replies; refusal/truncation fail closed; 529 is a retry with no vendor switch; generous writer: high effort, streamed, thinking bounded by its reservation (32000 Claude writer, 16000 Gemini check, 6000 otherwise; lease-bound timeouts); Gemini thinking billed; free-tier Gemini refused.');
+// Paid TEST p10 on 0d713fa (10 Dec 2026): the writer used 61,624 of 64,000 output tokens. The server's cap and the
+// database's are one number: blueprint-writer-room.sql raises the reservation check to CLAUDE_WRITER_MAX_OUTPUT, in place
+// and re-runnable, after review-rounds; it is listed, smoked and probed, and the older generous-urgent probe still reads
+// true after it (or production would re-apply that file over every later change to the function).
+{const fs=await import('node:fs'),sql=fs.readFileSync(new URL('../supabase/blueprint-writer-room.sql',import.meta.url),'utf8'),urgent=fs.readFileSync(new URL('../supabase/blueprint-generous-urgent.sql',import.meta.url),'utf8');
+ const cap=n=>'p_output not between 1 and '+n+' or (p_output>6000 and';
+ assert.ok(sql.includes('old_text constant text:=$s$'+cap(64000)+'$s$;')&&urgent.includes(cap(64000)),'replaces the generous-urgent check');
+ assert.ok(sql.includes('new_text constant text:=$s$'+cap(CLAUDE_WRITER_MAX_OUTPUT)+'$s$;'),'the database reserves exactly the writer cap');
+ assert.match(sql,/if position\(new_text in def\)>0 then return;end if;/,'already applied is a no-op');assert.match(sql,/if hits<>1 then raise exception/,'old text exactly once or roll back');
+ const def="coalesce(pg_get_functiondef(to_regprocedure('public.spry_reserve_assessment_provider(text,text,text,bigint,bigint,uuid,uuid,uuid,integer,uuid)')),'')";
+ const inv=await import('./activation/acceptance-inventory.mjs'),files=inv.additiveMigrations.map(([,f])=>f);
+ assert.ok(files.indexOf('blueprint-writer-room.sql')>files.indexOf('blueprint-review-rounds.sql')&&files.indexOf('blueprint-review-rounds.sql')>files.indexOf('blueprint-generous-urgent.sql'),'applied after review-rounds');
+ assert.ok(inv.smokeFixtures.includes('blueprint-writer-room-smoke.sql'));assert.ok(inv.schemaProbeSQL.includes("position('"+cap(CLAUDE_WRITER_MAX_OUTPUT)+"' in "+def+")>0 as blueprint_writer_room,"),'probed on the raised cap, under its own field');
+ const probe=inv.schemaProbeSQL,i=probe.indexOf(' as blueprint_generous_urgent'),urgentProbe=probe.slice(probe.lastIndexOf(' as ',i-1),i);
+ assert.ok(urgentProbe.includes("(position('p_output not between 1 and 64000' in "+def+")>0 or position('p_output not between 1 and "+CLAUDE_WRITER_MAX_OUTPUT+"' in "+def+")>0)"),'generous-urgent reads applied before or after the raise');
+ const smoke=fs.readFileSync(new URL('../supabase/blueprint-writer-room-smoke.sql',import.meta.url),'utf8');
+ assert.ok(smoke.includes(','+(CLAUDE_WRITER_MAX_OUTPUT+1)+',')&&smoke.includes('full_call constant bigint:=1000*5+'+CLAUDE_WRITER_MAX_OUTPUT+'*20;'),'smoke refuses one past the cap and reserves the full cap');}
+console.log('Blueprint AI routing: Claude writes and Gemini checks on the durable path; a flag gets exactly one revision; the checker fails closed on invalid, truncated, contradictory or missing replies; refusal/truncation fail closed; 529 is a retry with no vendor switch; generous writer: high effort, streamed, thinking bounded by its reservation (96000 Claude writer, 16000 Gemini check, 6000 otherwise; lease-bound timeouts); Gemini thinking billed; free-tier Gemini refused.');

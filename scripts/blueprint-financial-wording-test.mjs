@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+// The money block's wording is versioned (buyer read 10 Dec 2026): new Blueprints never print a per-scenario "loses
+// cash" or a -100% cash ROI when no avoidable cash was entered, and say once that the return is staff time, not cash,
+// in every download (the stored block is what the decision packet, JSON, workbook and PDF carry). A Blueprint published
+// with wording 1 keeps verifying and exports its stored text unchanged. Meaning, not phrasing: each check reads the
+// figures a line states and whether a loss or a cash ROI is claimed.
+import {familyFixture} from './blueprint-elevation-fixture.mjs';
+import {renderFinancialModel,attachFinancialModel,FINANCIAL_WORDING,FINANCIAL_WORDINGS,financialInputSnapshot,withPlanFromReport} from '../server/assessment-financial.mjs';
+import {renderStructure} from '../server/assessment-structure.mjs';
+import {researchAppendix} from '../server/assessment-research.mjs';
+import {calculateFinancialModel} from '../assets/assessment-financial.js';
+import {exportResponse,publicationExport} from '../server/assessment-exports.mjs';
+import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
+
+const BLOCK=/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m;
+const count=(s,re)=>(s.match(new RegExp(re.source,'g'+re.flags.replace('g','')))||[]).length;
+const sha=t=>createHash('sha256').update(t).digest('hex');
+const NO_CASH={answers:{finance_avoidable_cash_month_usd:'0'}},SHORT={answers:{finance_avoidable_cash_month_usd:'50',finance_setup_usd:'6000',finance_recurring_usd:'600'}};
+const LOSS=/loses cash/i,MINUS100=/-100(\.00)?%/,CASH_ROI=/cash ROI[^:\n]*:/i,STAFF_TIME=/staff time, not cash/i;
+// A publication as the publish path stores it, its money block printed with the given wording.
+async function publication(family,opts,wording){
+ // Cost fields left unpriced, so the costs come from the intake figures and no vendor source is needed.
+ const f=await familyFixture(family,{...opts,cost:'none',mutate:d=>{for(const r of d.sections['Cost assumptions']){r.setup_cost=r.recurring_cost='Unknown pending scope';}}}),evidence=[];
+ const body=attachFinancialModel(renderStructure(f.doc),f.answers,{draft:true}),inputs=financialInputSnapshot(withPlanFromReport(f.answers,body));
+ const report=body.replace(BLOCK,()=>renderFinancialModel(inputs,{wording}))+(evidence.length?researchAppendix(evidence,f.doc.sections):''),digest=sha(report);
+ return {f,inputs,block:BLOCK.exec(report)[0],pub:{report,report_sha256:digest,published_at:'2026-12-06T02:30:00Z',proposal:'',export_json:{version:1,report_sha256:digest,sections:f.doc.sections,financial_model:calculateFinancialModel(inputs),financial_inputs:inputs,evidence}}};}
+// Every text a buyer downloads that carries the money block: the decision packet's text files, the JSON and the handoff.
+async function downloads(pub){const out={};
+ for(const n of ['json','llm-handoff']){const r=await exportResponse(pub,{},n);assert.equal(r.status,200,n);out[n]=await r.text();}
+ const zip=await exportResponse(pub,{},'decision-zip');for(const [n,b] of readStoredZip(Buffer.from(await zip.arrayBuffer())))if(n.endsWith('.txt'))out[n]=b.toString();
+ return out;}
+
+assert.equal(FINANCIAL_WORDING,FINANCIAL_WORDINGS[0],'new Blueprints print the newest wording');
+assert.throws(()=>renderFinancialModel({},{wording:3}),/Unknown/,'an unknown wording is refused, never guessed');
+
+// No avoidable cash entered: every case's cash ROI is -100%. New wording: no cash ROI, payback or loss line, said once.
+{const n=await publication('owner',NO_CASH,FINANCIAL_WORDING);
+ const sc=n.pub.export_json.financial_model.scenarios;
+ assert.ok(sc.length===3&&sc.every(s=>s.annual_avoidable_cash_cents===0&&s.year_one_cash_roi_basis_points===-10000),'fixture: no cash, -100% cash ROI in every case');
+ assert.ok(!LOSS.test(n.block)&&!MINUS100.test(n.block)&&!CASH_ROI.test(n.block)&&!/not reached/i.test(n.block),'the new block prints no loss, no -100% and no cash ROI line');
+ assert.equal(count(n.block,STAFF_TIME),1,'the return is said once to be staff time, not cash');
+ const value=(sc.find(s=>s.name==='base').annual_capacity_value_cents/100).toLocaleString('en-US',{minimumFractionDigits:2});
+ assert.ok(n.block.includes('$'+value),'the time value it states is the model\'s base-case figure');
+ const d=await downloads(n.pub);assert.ok(Object.keys(d).length>=6,'decision packet text files, JSON and handoff were read');
+ for(const [name,text] of Object.entries(d))assert.ok(!LOSS.test(text)&&!MINUS100.test(text),name+': no "loses cash" or -100% in a new download');
+ assert.ok(d['business-case.txt'].includes(n.block.split('\n').find(l=>STAFF_TIME.test(l))),'the decision packet carries the staff-time line');}
+
+// Cash saved but less than the year-one cost in every case: the shortfall is said once, naming the cases.
+{const n=await publication('owner',SHORT,FINANCIAL_WORDING),sc=n.pub.export_json.financial_model.scenarios;
+ assert.ok(sc.every(s=>s.annual_avoidable_cash_cents>0&&s.year_one_net_cash_cents<0),'fixture: cash saved, but short of the cost in every case');
+ assert.ok(!LOSS.test(n.block)&&!/In plain words/.test(n.block),'no per-scenario loss line');
+ const short=n.block.split('\n').filter(l=>/does not cover the year-one cost/.test(l)&&/conservative/.test(l)&&/base/.test(l)&&/optimistic/.test(l));
+ assert.equal(short.length,1,'the shortfall is stated once, naming every case');
+ assert.equal(count(n.block,CASH_ROI),3,'with cash saved, each case keeps its cash ROI (on the buyer\'s cash estimate)');
+ assert.ok(/avoidable cash \(your estimate\)/i.test(n.block),'the avoidable cash is marked as the buyer\'s own estimate');
+ for(const [name,text] of Object.entries(await downloads(n.pub)))assert.ok(!LOSS.test(text),name+': no "loses cash" in a new download');}
+
+// A Blueprint published with wording 1 (before this change) keeps its exact stored text in every export.
+for(const [opts,losses] of [[NO_CASH,3],[SHORT,3]]){
+ const o=await publication('owner',opts,1);
+ assert.equal(count(o.block,LOSS),losses,'fixture: the old wording printed "loses cash" per case');
+ assert.notEqual(o.block,renderFinancialModel(o.inputs),'fixture: the old block differs from today\'s wording');
+ const data=await publicationExport(o.pub,{});assert.equal(data.format,'structured','the old publication still verifies');
+ assert.equal(data.report,o.pub.report,'its report is exported byte for byte');
+ const d=await downloads(o.pub);assert.ok(d['business-case.txt'].includes(o.block),'the decision packet quotes the stored old block exactly');
+ assert.equal(JSON.parse(d.json).report,o.pub.report,'the JSON export carries the stored report unchanged');
+ // A block in no known wording is refused, never exported as if verified.
+ const forged=structuredClone(o.pub);forged.report=forged.report.replace('In plain words: this case loses cash in year one.','In plain words: this case makes cash in year one.');forged.report_sha256=forged.export_json.report_sha256=sha(forged.report);
+ await assert.rejects(publicationExport(forged,{}),/integrity/,'an edited money block fails verification');}
+
+console.log('blueprint financial wording checks passed');

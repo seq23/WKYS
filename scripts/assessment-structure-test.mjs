@@ -170,7 +170,7 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
 {const {structurePrompt}=await import('../server/assessment-structure.mjs');const p=structurePrompt();
  assert.match(p,/rows or summaries made from real records, even with names and identifiers removed, are de-identified, never synthetic/,'writer: real-derived data is never synthetic');
  assert.match(p,/When the intake data answer allows synthetic data only, no AI tool receives anything made from real records, de-identified or not/,'writer: synthetic-only limit keeps real-derived data from the AI');
- assert.match(p,/check across every section that each role, owner, access right, edit right, day number, cycle count and seat count agrees/,'writer: cross-section consistency check');
+ assert.match(p,/check across every section that each role, owner, access right, edit right, day number, decision day, cycle count, seat count and setup-hours figure agrees/,'writer: cross-section consistency check');
  assert.match(p,/no prompt asks the AI to state or confirm a fact its input does not contain/,'writer: no prompt asks for facts not in its input');
  // Coordinator read of the redesigned sample PDF (5 Dec 2026): "AI tools receive synthetic summaries only" is jargon to an owner, and the strategy paragraph was a dense run-on.
  assert.match(p,/The Executive summary is for the owner, in plain words: it never uses the words synthetic or de-identified \(say made-up practice examples, never your real records/,'writer: plain words in the Executive summary');
@@ -179,7 +179,7 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
  assert.match(p,/its strategy opens with the plain outcome for the owner \(what changes for whom each week\), then says how in short sentences of at most 25 words/,'writer: strategy opens with the outcome, short sentences');
  const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
  assert.match(review,/Flag as a finding any record that calls data synthetic when it is made from real records/,'review flags real-derived data called synthetic');
- assert.match(review,/Flag as a finding any two records that disagree on a role, owner, access or edit right, day number, cycle count or seat count/,'review flags cross-section disagreement');
+ assert.match(review,/every contradiction between sections, including role, owner, access or edit right, who creates or types what, seat count, day number, decision day, how many live cycles/,'review flags cross-section disagreement');
  const {readableCitation}=await import('../server/assessment-exports.mjs');
  assert.match(readableCitation('setup cost: Unknown'),/Financial scenarios use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
  }

@@ -99,7 +99,7 @@ assert.ok(!all[0].includes('Department transformation'),'no scope label under th
 assert.ok(!all.join('\n').includes('…'),'no cut-off text with an ellipsis');
 // A value that runs onto the next page: the next row follows it there (review of 94c7c0f: a stale page offset
 // pushed the next row onto a fresh page, leaving a page with one line on it).
-let checked=0;for(let k=20;k<=60;k++){const n=110,filler=Array.from({length:k},(_,i)=>'Filler paragraph '+i+' of plain text.').join('\n');
+let checked=0;for(let k=20;k<=60;k++){const n=200,filler=Array.from({length:k},(_,i)=>'Filler paragraph '+i+' of plain text.').join('\n');
  const pg=pdfPages(pdfExport({...data,financial_model:null,report:'Long value\n'+filler+'\nnote: '+'word '.repeat(n).trim()+'\nowner: FinalOwnerMarker '+'more '.repeat(40).trim()}));
  const firstWord=pg.findIndex(p=>p.some(t=>/^word\b/.test(t))),lastWord=pg.findLastIndex(p=>p.some(t=>/^word\b/.test(t))),marker=pg.findIndex(p=>p.some(t=>t.startsWith('FinalOwnerMarker')));
  const tail=pg[lastWord].filter(t=>/^word\b/.test(t)).length;checked+=firstWord<lastWord&&tail<=10?1:0;
@@ -140,7 +140,7 @@ for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]
  const s=pg.findIndex(p=>p.includes('Sources we checked')&&p.includes('APPENDIX'));assert.ok(s>0,name+': sources page');const src=pg.slice(s).flat();
  const one=src.indexOf('1. Example Forms tool'),two=src.indexOf('2. Example Sheets add-on');assert.ok(one>=0&&two>one,name+': sources numbered from 1 in first-citation order');
  assert.ok(src.includes('https://forms.example.com/pricing')&&src.includes('December 1, 2026'),name+': source 1 link and date checked (Central time)');
- assert.ok(src.includes('$40 one-time setup')&&src.includes('Not listed on this page'),name+': the price each page showed, or that it listed none');
+ assert.ok(src.includes('$40 one-time setup')&&!src.some(l=>/Not listed/i.test(l))&&src.filter(l=>/^PRICE ON THE PAGE|^Price on the page/i.test(l)).length===1,name+': the price a page showed; a page with no price has no price row (never "Not listed")');
  assert.ok(/The setup cost “\$40 one-time setup” \(Cost assumptions\)\./.test(src.join(' ')),name+': what source 1 was used for');
  assert.ok(/Confirming that Example Sheets add-on offers “Creates Gmail drafts”/.test(src.join(' ')),name+': what source 2 was used for');
  const body=actual(b);

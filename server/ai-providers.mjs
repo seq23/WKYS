@@ -12,22 +12,28 @@ export const MODEL_ROLES=Object.freeze({
  research_analysis:'Optional evidence-grounded research analysis (not web retrieval or verified source evidence)'
 });
 const roles=Object.keys(MODEL_ROLES);
-// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider), 64000 for Claude
-// writing a Blueprint and 16000 for the independent check (blueprint-generous-urgent.sql; her ruling 5 Dec 2026:
-// writing is generous). Thinking shares max_tokens, and every request is capped to exactly its reservation, so a
+// The database reserves at most 6000 output tokens per call (spry_reserve_assessment_provider), 96000 for Claude
+// writing a Blueprint (blueprint-writer-room.sql; 64000 in blueprint-generous-urgent.sql before it) and 16000 for the
+// independent check (her ruling 5 Dec 2026: writing is generous). Thinking shares max_tokens, and every request is capped to exactly its reservation, so a
 // call can never cost more than it reserved.
 export const MODEL_MAX_OUTPUT=6000;
 // Paid TEST p3 on b7eb069 (5 Dec 2026): at high effort the writer spent its whole 32,000-token cap (thinking shares it)
 // and stopped at max_tokens with 30,270 characters of JSON, so a paid Blueprint was lost. Opus 5.5 streams up to 128K;
-// 64,000 leaves the thinking room and still costs at most $1.28 of output per call at $20 per million.
-export const CLAUDE_WRITER_MAX_OUTPUT=64000;
+// 64,000 left the thinking room at the time. Paid TEST p10 on 0d713fa (10 Dec 2026): the shared writer call used 61,624 of
+// 64,000 (about 46K of it thinking), and the batch's top Claude calls reached 63,198, 61,775 and 61,624: within 4% of the
+// cap, where a paid draft is lost at max_tokens. 96,000 is 1.5x the most ever seen; Opus 5.5 streams up to 128K. At
+// $20 per million it costs at most $1.92 of output per call (was $1.28).
+export const CLAUDE_WRITER_MAX_OUTPUT=96000;
 export const REVIEW_MAX_OUTPUT=16000;
 export const CLAUDE_WRITER_EFFORT='high';
 export const maxOutputFor=route=>route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_MAX_OUTPUT:route?.provider==='gemini'&&route?.role==='independent_review'?REVIEW_MAX_OUTPUT:MODEL_MAX_OUTPUT;
 // A generous Claude write takes minutes (streamed); other model calls get 5. Inside a draft job a call never
 // outlives the job's lease (14 minutes), so a slow call ends as a retryable timeout, never as a lost lease.
 export const MODEL_TIMEOUT_MS=300000;
-export const CLAUDE_WRITER_TIMEOUT_MS=600000;
+// The writer streams about 125 tokens a second (p10 call 2: 61,624 in 492.8 s), so 10 minutes would cut a 96,000-token
+// write near 75,000, a cap only 22% above use. 14 minutes fits 96,000 (about 768 s) and stays under the 15-minute lease
+// each reservation renews (modelTimeout takes 30 s off the lease).
+export const CLAUDE_WRITER_TIMEOUT_MS=840000;
 export function modelTimeout(route,job=null,now=Date.now()){
  const base=route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_TIMEOUT_MS:MODEL_TIMEOUT_MS;
  const until=Date.parse(job?.lease_until||'');

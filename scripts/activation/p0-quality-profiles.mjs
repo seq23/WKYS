@@ -250,3 +250,7 @@ export const DEFERRED_BUYER_PROFILES=Object.freeze([
   approval_boundary:'CISO approves data residency and RBAC design; IT Service Desk Lead approves access decisions; SRE Lead approves published postmortems; Procurement approves vendor contracts',
   ...fin(1800,140,95,2500,25000,3000)})}
 ].map(p=>Object.freeze(p)));
+// Her ruling 10 Dec 2026 ("what is the point of this whole thing?"): the release is judged on HER buyer types, all eleven
+// (buyerProfiles plus DEFERRED_BUYER_PROFILES), each read as that buyer. The five `profiles` at the top are synthetic sample
+// companies kept for the $0 regression and the paid-path smoke; they no longer decide the release.
+export const releaseProfiles=Object.freeze([...buyerProfiles,...DEFERRED_BUYER_PROFILES]);

@@ -73,7 +73,7 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
  const hours=fig.hours_month>=10?String(Math.round(fig.hours_month)):String(Math.round(fig.hours_month*10)/10);
  assert.ok(p1.includes(hours)&&p1.includes('$'+fig.value_month_usd.toLocaleString('en-US'))&&t.includes('At your $42 an hour'),'hours back and their worth at their rate');
  assert.ok(p1.includes('$'+fig.new_cost_month_usd.toLocaleString('en-US'))&&!t.includes('No new spending'),'new cost a month');
- assert.ok(p1.includes(String(fig.payback_weeks))&&/To cover the \$1,500 Blueprint fee and \$1,500 of setup/.test(t),'payback in weeks against $1,500 plus the plan setup: '+t);
+ assert.ok(p1.includes(String(fig.payback_weeks))&&/to\s+cover\s+the\s+\$1,500\s+Blueprint\s+fee\s+and\s+\$1,500\s+of\s+setup/i.test(t),'payback in weeks against $1,500 plus the plan setup: '+t);
  assert.ok(t.includes('FIRST THING MONDAY')&&r.text.includes(r.doc.sections['Executive summary'][0].first_monday),'first thing Monday from first_monday');
  // Equal to the money section: the same base case Financial scenarios prints (annual capacity value / 12).
  const base=r.data.financial_model.scenarios.find(s=>s.name==='base');assert.equal(fig.value_month_usd,Math.round(base.annual_capacity_value_cents/1200),'page 1 equals Financial scenarios');

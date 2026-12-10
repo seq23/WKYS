@@ -54,6 +54,24 @@ try {
 }finally{globalThis.fetch=originalFetch;}
 console.log('Export route: authenticated membership, suspension, draft denial, user-scoped publication reads and all five formats.');
 
+// Legal page (POLICY 2026-12-07-v5, pinned word for word): TEST100 is named only on a TEST100 order. A paid order omits it;
+// a failed contact or order read keeps it (the legal text wins over a cleaner page).
+{const {pdfPages}=await import('./pdf-read.mjs');
+ const refundLine='Under Policy 2026-12-07-v5 (wekeepyouspry.com/refund-policy), cancellations within 24 hours of purchase before delivery are refunded $1,450 ($1,500 less a flat $50 administrative and workspace-provisioning fee); personalized Blueprints are otherwise non-refundable. Email hello@wekeepyouspry.com within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error.';
+ const test100='Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.';
+ const flat=t=>t.replace(/\s+/g,' ');
+ let order='paid',orderReads=0;
+ globalThis.fetch=async(url)=>{const p=new URL(url).pathname;if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([structured]);
+  if(p.endsWith('/spry_contacts'))return Response.json([{id:'33333333-3333-4333-8333-333333333333',company:'Fixture Co'}]);
+  if(p.endsWith('/spry_orders')){orderReads++;if(order==='down')return new Response('down',{status:503});return Response.json([{blueprint_test_promotion_id:order==='test100'?'promo_Fixture1':null}]);}throw Error('Unexpected '+p);};
+ const legal=async()=>{const r=await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/export?'+new URLSearchParams({client,format:'pdf'}),{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment','export']}});assert.equal(r.status,200);const pg=pdfPages(Buffer.from(await r.arrayBuffer()));return flat(pg[pg.length-1].join(' '));};
+ try{
+  const paid=await legal();assert.ok(orderReads>0,'the route reads the order');assert.ok(paid.includes(refundLine+' Statutory rights remain unaffected.'),'paid: refund line pinned, TEST100 omitted');assert.ok(!paid.includes('TEST100'),'paid order: no TEST100 on the legal page');
+  order='test100';const comp=await legal();assert.ok(comp.includes(refundLine+' '+test100+' Statutory rights remain unaffected.'),'TEST100 order: the TEST100 line prints');
+  order='down';const unknown=await legal();assert.ok(unknown.includes(test100),'failed order read: the TEST100 line is kept');
+ }finally{globalThis.fetch=originalFetch;}
+ console.log('Legal page: refund line pinned; TEST100 only on a TEST100 order or an unread order.');}
+
 // Newly published unavailable models remain reproducible after intake changes.
 const {financialInputSnapshot}=await import('../server/assessment-financial.mjs');
 const frozen=structuredClone(incomplete);frozen.export_json.financial_inputs=financialInputSnapshot(incompleteAnswers);
@@ -114,3 +132,12 @@ assert.deepEqual(unsupportedPdfCodepoints("−$3,900"),[]);
 const minusPdf=Buffer.from(pdfExport({...data,report:"−$3,900",proposal:""})).toString("ascii");
 assert.match(minusPdf,/ActualText <FEFF221200240033002C003900300030>/);
 assert.doesNotMatch(minusPdf,/PDF visual coverage is limited/);
+
+// The acceptance harness's local server never refuses a body the real route takes (paid read 10 Dec 2026: p2 and p5
+// were written and checked, then the harness's 120,000-byte cap answered 413 to a 126-212 KB founder edit).
+{const {readFileSync}=await import('node:fs');
+ const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8'),harness=readFileSync(new URL('./p0-local-payment-acceptance.mjs',import.meta.url),'utf8');
+ const routeMax=Math.max(...[...route.matchAll(/boundedText\(request,[^;]*?\?(\d{5,}):(\d{5,})\)/g)].flatMap(m=>[Number(m[1]),Number(m[2])]));
+ const harnessMax=Number(/if\(n>(\d+)\)\{replyHTTP\(res,413/.exec(harness)?.[1]);
+ assert.ok(routeMax>=340000&&harnessMax>=routeMax,`harness body cap ${harnessMax} is below the route's ${routeMax}`);
+ console.log('Harness body cap covers the route\'s largest body.');}

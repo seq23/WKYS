@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {parseReview,repairSections,reviewReport} from '../server/assessment-review.mjs';
+import {parseReview,repairSections,repairTargets,reviewReport} from '../server/assessment-review.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {advancedDraft} from '../server/automation.mjs';
 import {structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
@@ -131,3 +131,10 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  assert.equal(parseReview('```json\n{"version":1,"verdict":"pass","findings":[]}\n```').verdict,'pass','a fenced review reply is accepted');
  assert.throws(()=>parseReview('Verdict:\n```json\n{"version":1,"verdict":"pass","findings":[]}\n```'),/invalid JSON/);}
 console.log('Fenced model replies: exactly one fence accepted at the review and repair parse sites, anything else refused.');
+
+// Paid TEST p1 on 7ffa643 (10 Dec 2026): which findings the one rewrite can answer. A Global finding is rewritten in the
+// sections it names (report order, deduplicated); naming none, or a Financial scenarios finding, escalates to the founder.
+assert.deepEqual(repairTargets([{section:'Global',issue:"'Cost assumptions' prices two seats; 'For your situation' and 'Cost assumptions' say one."},{section:'Architecture',issue:'Names no owner'}]),['For your situation','Architecture','Cost assumptions']);
+assert.equal(repairTargets([{section:'Global',issue:'Material claims require independent verification'}]),null);
+assert.equal(repairTargets([{section:'Architecture',issue:'Names no owner'},{section:'Financial scenarios',issue:'Cost assumptions disagree with these figures'}]),null);
+assert.equal(repairTargets([]),null);

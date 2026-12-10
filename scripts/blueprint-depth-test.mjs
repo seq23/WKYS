@@ -60,6 +60,15 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
  {const sql=readFileSync(new URL('../supabase/blueprint-finishing-part.sql',import.meta.url),'utf8');
   assert.equal(PART_CALLS_MAX,PART_PARALLEL+1);assert.ok(sql.includes("new_text constant text:=$s$when 'generation_part' then "+(PART_CALLS_MAX+1)+" when 'repair' then 2 else 1 end)$s$;"),'the migration sets the cap the writer relies on (parts + finishing + 1 inline retry)');}
  assert.equal(WORKFLOW_MAX,15);
+ // Paid TEST batch on 0d713fa (10 Dec 2026, p3 p4 p7): a check retried once on a network failure and a second repair round
+ // need the database to reserve them; blueprint-review-rounds.sql raises only the two check caps, after finishing-part.
+ {const sql=readFileSync(new URL('../supabase/blueprint-review-rounds.sql',import.meta.url),'utf8');
+  assert.ok(sql.includes("new_text constant text:=$s$when 'generation_part' then 7 when 'repair' then 2 when 'draft_review' then 2 when 'repair_review' then 4 else 1 end)$s$;"),'two first checks, four repair checks, repair and parts unchanged');
+  const inv=await import('./activation/acceptance-inventory.mjs'),files=inv.additiveMigrations.map(([,f])=>f);
+  assert.ok(files.indexOf('blueprint-review-rounds.sql')>files.indexOf('blueprint-finishing-part.sql'),'applied after finishing-part');
+  assert.ok(inv.smokeFixtures.includes('blueprint-review-rounds-smoke.sql'));assert.match(inv.schemaProbeSQL,/then 4 else 1 end' in .{0,200}as blueprint_review_rounds/);
+  assert.match(readFileSync(new URL('./p0-local-payment-acceptance.mjs',import.meta.url),'utf8'),/const jobState=sql\(`[^`]*' repair_error='\|\|coalesce\(\(select case when a\.ai_review like '\{%' then a\.ai_review::jsonb->>'repair_error'/,'the harness failure line prints the recorded repair error');
+  assert.match(readFileSync(new URL('../supabase/blueprint-finishing-part.sql',import.meta.url),'utf8'),/applied constant text:=\$s\$when 'generation_part' then 7 when 'repair' then 2 \$s\$;/,'finishing-part stays a no-op after review-rounds');}
  for(const n of [1,2,3,4,8,20]){const [lo,hi]=promptsPerWorkflow(n);assert.ok(lo>=2&&lo*n>=5&&hi*n<=Math.max(9,3*n)&&lo<=hi,'prompts '+n);}}
 
 // D5 the split writer on 8 workflows: one shared call, three part calls (at most PART_PARALLEL at once), each part

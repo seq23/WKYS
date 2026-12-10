@@ -4,7 +4,7 @@
 // - rollback  (--disable-checkout, --disable-signing): no authorization. A rollback must always work.
 // - launch    (payments, signing, sign-in, transactional email): her one line, naming the exact main
 //             commit, which must be the commit checked out here and have a green CI run on GitHub.
-// - blueprint (Blueprint reports and booking): the full P0 evidence bundle (five paid AI report runs,
+// - blueprint (Blueprint reports and booking): the full P0 evidence bundle (eleven paid AI report runs, one per buyer type,
 //             Cal.com test calendar, operator review) via requireActivationEvidence, unchanged.
 //
 // Every failure is a named stop. A failed read (network, rate limit, odd JSON) is UNVERIFIED, never a pass.

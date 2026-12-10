@@ -77,6 +77,8 @@ assert.equal(voiceFinding('A game changer for you',{heading:'Architecture',key:'
 assert.equal(voiceFinding('The vendor confirms it (E3)',{heading:'Architecture',key:'components'}),'EVIDENCE_CODE');
 assert.equal(voiceFinding('USD 20 a month: one seat, source E3',{heading:'Cost assumptions',key:'recurring_cost'}),null,'evidence IDs belong in cost and evidence sections');
 assert.equal(voiceFinding('Tell your team on Monday',{heading:'Architecture',key:'components',solo:true}),'SOLO_TEAM');
+for(const v of ['USD 30 a month: one Claude Team seat, source E1','Share it in Microsoft Teams','ChatGPT Team workspace'])assert.equal(voiceFinding(v,{heading:'Cost assumptions',key:'recurring_cost',solo:true}),null,'a product name is not a team: '+v);
+assert.equal(voiceFinding('Claude Team seat for your team',{heading:'Architecture',key:'components',solo:true}),'SOLO_TEAM','a real team beside a product name is still caught');
 assert.equal(voiceFinding('Tell your team on Monday',{heading:'Architecture',key:'components',solo:false}),null);
 assert.equal(voiceFinding('Owner',{heading:'Executive summary',key:'team_roles',solo:true}),null,'team_roles is a field name, not wording');
 for(const v of ['Status: approved','APPROVED','Approved by our team','Approved.'])assert.equal(voiceFinding(v,{heading:'Architecture',key:'components'}),'APPROVED_STAMP',v);

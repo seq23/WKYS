@@ -34,8 +34,9 @@ const SITUATION={
   ...Array.from({length:Math.min(3,n)},(_,i)=>({kind:'flow',title:'How workflow '+(i+1)+' flows',body:'Denied claim export -> AI drafts the appeal reason -> Coder checks and edits -> Appeal letter queued'}))],
 };
 // mutate(doc): a test's own change to the sections, made after the family's sections are written and before the text.
-export async function familyFixture(family,{withNew=true,firstMonday=true,cost='none',mutate=null}={}){
- const f=FAMILY[family],answers={...profileAnswers(profileById(f.profile)),business_name:f.business};
+// answers: a test's own intake values on top of the family's (e.g. no avoidable cash).
+export async function familyFixture(family,{withNew=true,firstMonday=true,cost='none',mutate=null,answers:extra=null}={}){
+ const f=FAMILY[family],answers={...profileAnswers(profileById(f.profile)),business_name:f.business,...(extra||{})};
  const doc=structureFixtureV3(answers,{n:f.n,version:3}),ids=doc.sections['Workflow inventory'].map(w=>w.workflow_id),top=ids.slice(0,3);
  doc.sections['Workflow inventory'].forEach((w,i)=>{w.name=['Month-end client chase','Invoice batch from job tickets','Booking reminders','Supplier bill matching','Review replies'][i]||'Workflow '+(i+1);});
  if(cost==='priced')for(const r of doc.sections['Cost assumptions']){r.setup_cost='USD 300: setup of the drafting add-on, source E1';r.recurring_cost='USD 40 a month: two add-on seats, source E1';}
@@ -58,5 +59,5 @@ export async function familyFixture(family,{withNew=true,firstMonday=true,cost='
  const evidence=cost==='none'?[]:[{id:'E1',product:'Example drafting add-on',source_url:'https://example.com/pricing',checked_at:'2026-12-04T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['$40 per month for two seats'],capability_lines:['Drafts replies']}];
  const text=attachFinancialModel(renderStructure(doc),answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');
  const sha=await hash(text);
- return {answers,doc,report:text,data:{report:text,report_sha256:sha,published_at:'2026-12-06T02:30:00Z',proposal:'',financial_model:calculateFinancialModel(withPlanFromSections(answers,doc.sections))}};
+ return {answers,doc,evidence,report:text,data:{report:text,report_sha256:sha,published_at:'2026-12-06T02:30:00Z',proposal:'',financial_model:calculateFinancialModel(withPlanFromSections(answers,doc.sections))}};
 }

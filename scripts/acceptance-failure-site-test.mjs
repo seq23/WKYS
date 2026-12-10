@@ -1,6 +1,7 @@
 // A failed acceptance run names the line that failed, and nothing else from the error.
 import assert from 'node:assert/strict';
-import {failureSite} from './e2e/failure-site.mjs';
+import {failureSite,failureCause,withCallSite} from './e2e/failure-site.mjs';
+import {createServer} from 'node:http';
 import {readFileSync,rmSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 
@@ -21,6 +22,24 @@ assert.equal(failureSite({stack:'Error: token sk_test_123'}),'unknown');
 assert.equal(failureSite({stack:'Error\n    at a (/elsewhere/x.js:1:1)'},'/repo'),'unknown');
 assert.equal(failureSite({stack:'Error\n    at a (/repo/scripts/a b$c.js:1:1)'},'/repo'),'unknown');
 for(const r of [failureSite(fake,'/repo')])assert.ok(!r.includes('4242'));
+
+// 3b. A lost network call (pe-portfolio-operations upgrade, 10 Dec 2026: "TypeError at unknown"). Node's fetch rejects
+// with a frameless TypeError; through the runner's wrapped fetch it names the awaiting line here and its network code.
+{const closed=createServer();await new Promise(ok=>closed.listen(0,'127.0.0.1',ok));const port=closed.address().port;await new Promise(ok=>closed.close(ok));
+ const lost=async f=>{try{await f('http://127.0.0.1:'+port+'/x');}catch(e){return e;}assert.fail('closed port answered');};
+ const raw=await lost(fetch);assert.equal(raw.name,'TypeError');
+ const wrappedFetch=withCallSite(fetch);const read=async u=>{const r=await wrappedFetch(u);return r.json();};
+ const where=new Error().stack.split('\n')[1].match(/:(\d+):\d+/)[1]*1-1;
+ const e=await lost(read);
+ assert.equal(e.name,'TypeError','wrapper keeps the error type');
+ assert.match(failureSite(e),new RegExp('^scripts/acceptance-failure-site-test\\.mjs:'+where+':\\d+$'),'lost fetch names the runner line that awaited it');
+ assert.equal(failureCause(e),'ECONNREFUSED');
+ assert.equal(failureCause(new Error('x')),undefined);assert.equal(failureCause({cause:{code:'sk_test_123'}}),undefined);}
+// The runner's own network calls (its fetch and the real fetch it keeps as oldFetch) go through that wrapper.
+{const runner=readFileSync(new URL('./p0-local-payment-acceptance.mjs',import.meta.url),'utf8');
+ assert.match(runner,/^const realFetch=globalThis\.fetch,oldFetch=withCallSite\(realFetch\);$/m,'runner fetch is not call-site stamped');
+ assert.equal((runner.match(/=globalThis\.fetch[,;]/g)||[]).length,1,'runner keeps a second unwrapped fetch');
+ assert.match(runner,/cause:failureCause\(e\)/,'runner failure record drops the network cause');}
 
 // 4. The real runner, failing on its first check (no database configured), records and prints the line.
 const r=spawnSync(process.execPath,['scripts/p0-local-payment-acceptance.mjs','--run'],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:process.env.HOME}});

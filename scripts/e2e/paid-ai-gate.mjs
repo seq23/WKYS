@@ -12,12 +12,16 @@
 import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,isAbsolute,join} from 'node:path';
 import {anthropicMessageFromStream} from '../../server/ai-providers.mjs';
-// 14 calls and $15 a run (6 Dec 2026): the v4 split writer adds a finishing call (shared + up to 3 parts + finishing
+// 14 calls and $15 a run (6 Dec 2026; $22 since 10 Dec, below): the v4 split writer adds a finishing call (shared + up to 3 parts + finishing
 // + rewrite + checks), and each call reserves its worst case first. Total suite cap stays $100 (her raise 6 Dec 2026).
 // 14 matches the database's own per-attempt call cap.
-export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_14_USD_15';
+// $22 a run (10 Dec 2026, paid TEST batch on 0d713fa): the Claude writer's output cap rose from 64,000 to 96,000 tokens, so
+// each writer call's worst case rose by 32,000 x $20 per million = $0.64; an attempt makes at most 10 writer calls
+// (1 shared + 7 part + 2 repair), so the cap rises by $6.40, from $15 to $21.40, rounded up to $22. The switch value
+// names the new cap, so a paid run needs a yes to the new amount.
+export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_14_USD_22';
 export const MAX_CALLS=14;
-export const MAX_USD=15;
+export const MAX_USD=22;
 // USD per million tokens. Conservative: Gemini at its >200K-prompt tier; checked 4 Dec 2026 (Anthropic model table,
 // Google AI Studio pricing page, OpenAI pricing).
 export const PRICES=Object.freeze({
@@ -57,6 +61,14 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
  const totals={calls:0,refused:0,failed:0,prompt_tokens:0,completion_tokens:0,unknownUsage:0,usd:0,byVendor:{}};
  const log=row=>appendFileSync(logPath,JSON.stringify({run:runId,at:clock(),...row})+'\n',{mode:0o600});
  const refuse=(row,code,message)=>{totals.refused++;log({...row,refused:true,reason:code});throw new GateStop(code,message);};
+ // Paid TEST p10 and p11 on 0d713fa (10 Dec 2026): Anthropic answered 400 in ~400 ms and the log kept only the status, so
+ // the cause (credit, spend limit, bad request) could not be read. Any provider failure now keeps the provider's own error
+ // type and message, cut to 300 characters, with anything shaped like a key or token replaced; never a key, prompt or answer.
+ const scrub=v=>String(v??'').replace(/\b(?:sk-[A-Za-z0-9_-]{6,}|AIza[0-9A-Za-z_-]{10,}|(?:Bearer|key=)\s*\S+|[A-Za-z0-9_-]{32,})/g,'[redacted]').slice(0,300);
+ const providerError=data=>{const e=data?.error;if(!e)return null;return {type:scrub(e.type??e.status??e.code??''),message:scrub(e.message??'')};};
+ // A streamed reply can fail after its 200: the first 'error' event in the stream is its cause (unreadable if malformed).
+ const streamErrorOf=raw=>{for(const block of String(raw).split(/\r?\n\r?\n/)){const lines=block.split(/\r?\n/),line=lines.find(l=>l.startsWith('data:'));let e=null;try{e=line?JSON.parse(line.slice(5).trim()):null;}catch{}
+  if(e?.type==='error')return providerError(e)??{type:'unreadable',message:''};if(!e&&lines.some(l=>/^event:\s*error\s*$/.test(l)))return {type:'unreadable',message:''};}return null;};
  async function gatedFetch(input,options={}){
   const {vendor,model,bytes,maxOut}=describeRequest(input,options);const base={n:totals.calls+1,vendor,model};
   if(!vendor)refuse(base,'PAID_AI_VENDOR_UNKNOWN','not a gated model vendor');
@@ -69,12 +81,18 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
   const n=++totals.calls;const v=totals.byVendor[vendor]||(totals.byVendor[vendor]={calls:0,usd:0});v.calls++;
   const charge=x=>{totals.usd+=x;v.usd+=x;};
   let response;const started=Date.now();
-  try{response=await fetcher(input,options);}catch(e){totals.failed++;charge(worst);totals.unknownUsage++;log({n,vendor,model,status:null,error:String(e?.name||'Error'),prompt_tokens:null,completion_tokens:null,usd:null,charged_worst_usd:+worst.toFixed(4),ms:Date.now()-started});throw e;}
+  try{response=await fetcher(input,options);}catch(e){totals.failed++;charge(worst);totals.unknownUsage++;log({n,vendor,model,status:null,error:String(e?.name||'Error'),provider_error:{type:scrub(e?.cause?.code??e?.name??'Error'),message:scrub([e?.message,e?.cause?.message].filter(Boolean).join(': '))},prompt_tokens:null,completion_tokens:null,usd:null,charged_worst_usd:+worst.toFixed(4),ms:Date.now()-started});throw e;}
   // Claude replies are streamed (server/ai-providers.mjs): rebuild the one message from the event stream with the
   // server's own parser, so a streamed answer's real usage is counted (not charged at worst case) and its text read.
-  let data=null;try{const raw=await response.clone().text();data=vendor==='anthropic'&&/text\/event-stream/i.test(response.headers.get('content-type')||'')?anthropicMessageFromStream(raw):JSON.parse(raw);}catch{}
+  // Paid TEST p10 on 0d713fa (10 Dec 2026), call 3: HTTP 200, an empty answer after 40.6 s, charged at its worst case, and
+  // no cause on record: the stream carried an 'error' event, the parser throws on it, and the throw was swallowed. The
+  // stream's own error (type and message, scrubbed like any other provider error) is now read before parsing and logged.
+  const stream=vendor==='anthropic'&&/text\/event-stream/i.test(response.headers.get('content-type')||'');
+  let data=null,raw='';try{raw=await response.clone().text();}catch{}
+  const streamError=stream?streamErrorOf(raw):null;
+  try{data=stream?anthropicMessageFromStream(raw):JSON.parse(raw);}catch{}
   const usage=response.ok?usageOf(vendor,data):null;
-  if(!response.ok)totals.failed++;
+  if(!response.ok||streamError)totals.failed++;
   let cost=null;
   if(usage){cost=usd(price,usage.prompt_tokens,usage.completion_tokens);totals.prompt_tokens+=usage.prompt_tokens;totals.completion_tokens+=usage.completion_tokens;charge(cost);}
   else if(response.ok){totals.unknownUsage++;charge(worst);}
@@ -88,7 +106,7 @@ export function paidAIGate({allow,logPath,runId,fetcher,max=MAX_CALLS,maxUsd=MAX
   const text=vendor==='anthropic'?(data?.content||[]).filter(b=>b?.type==='text').map(b=>String(b.text||'')).join(''):vendor==='gemini'?(data?.candidates?.[0]?.content?.parts||[]).filter(p=>p?.thought!==true).map(p=>String(p.text||'')).join(''):String(data?.choices?.[0]?.message?.content||'');
   const shape=response.ok?answerShape(text):null;
   if(shape&&!shape.json_ok)try{writeFileSync(join(dirname(logPath),'ai-reply-'+runId+'-'+n+'.txt'),text,{mode:0o600});}catch{}
-  log({n,vendor,model,status:response.status,...(shape?{shape}:{}),prompt_tokens:usage?.prompt_tokens??null,completion_tokens:usage?.completion_tokens??null,usd:cost===null?null:+cost.toFixed(4),...(usage||!(response.ok||response.status>=500)?{}:{charged_worst_usd:+worst.toFixed(4)}),...extra,ms:Date.now()-started});
+  log({n,vendor,model,status:response.status,...(!response.ok?{provider_error:providerError(data)??{type:'unreadable',message:''}}:streamError?{provider_error:streamError}:{}),...(shape?{shape}:{}),prompt_tokens:usage?.prompt_tokens??null,completion_tokens:usage?.completion_tokens??null,usd:cost===null?null:+cost.toFixed(4),...(usage||!(response.ok||response.status>=500)?{}:{charged_worst_usd:+worst.toFixed(4)}),...extra,ms:Date.now()-started});
   if(vendor==='gemini'&&response.status===429&&/free_tier/i.test(JSON.stringify(data)||'')){log({n,vendor,model,refused:true,reason:'GEMINI_FREE_TIER'});throw new GateStop('GEMINI_FREE_TIER','the Gemini key is on the free tier (no billing); client intake must not go there');}
   return response;
  }

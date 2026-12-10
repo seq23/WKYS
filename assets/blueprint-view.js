@@ -99,6 +99,8 @@ const quoted=list=>list.map(t=>'“'+t+'”').join(', ');
 // firstStepEarly: the PDF prints the one-record Executive summary and then the first quick win ("Your first step this
 // week", page 4) before every other section, so it numbers sources in that printed order (a reader never meets source 2
 // before source 1). The web view keeps the stored order.
+// Paid TEST p1 on 0d713fa (10 Dec 2026): a source whose page gave no price fragment printed a "Not listed" price row for
+// ChatGPT Plus, which read as a gap in the research. A source states only the prices it showed; with none, the row is left out.
 function citeSources(sections,firstStepEarly=false){
  const app=sections.find(s=>s.appendix),found=new Map();
  for(const e of app?.appendix||[]){const m=SOURCE_TITLE.exec(e.title);if(!m)continue;const pair=l=>e.pairs.find(p=>p.label===l)?.text;const prices=[];let mode=null;
@@ -116,7 +118,7 @@ function citeSources(sections,firstStepEarly=false){
  app.heading='Sources we checked';app.note=order.length?SOURCES_NOTE:NO_SOURCE;
  app.appendix=order.map((src,i)=>{const feats=src.uses.filter(u=>!u.cost).map(u=>u.text),costs=src.uses.filter(u=>u.cost),where=[...new Set(src.uses.map(u=>u.where))];
   const used=[feats.length?'confirming that '+src.vendor+' offers '+quoted(feats):'',...costs.map(u=>(u.cost==='setup'?'the setup cost ':'the running cost ')+'“'+u.text+'”')].filter(Boolean);
-  return {n:i+1,title:(i+1)+'. '+src.vendor,pairs:[{label:'Link',text:src.url||'Not recorded'},{label:'Checked',text:plainDate(src.checked)},...(src.also?[{label:'Also checked',text:src.also}]:[]),{label:'Price on the page',text:src.prices.length?src.prices.join('; '):'Not listed on this page'},{label:'Used for',text:used.length?sentenceCase(used.join('; '))+' ('+where.join(', ')+').':'Checked for this Blueprint; not cited in the text.'}],lines:[]};});
+  return {n:i+1,title:(i+1)+'. '+src.vendor,pairs:[{label:'Link',text:src.url||'Not recorded'},{label:'Checked',text:plainDate(src.checked)},...(src.also?[{label:'Also checked',text:src.also}]:[]),...(src.prices.length?[{label:'Price on the page',text:src.prices.join('; ')}]:[]),{label:'Used for',text:used.length?sentenceCase(used.join('; '))+' ('+where.join(', ')+').':'Checked for this Blueprint; not cited in the text.'}],lines:[]};});
 }
 
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
