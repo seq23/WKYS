@@ -32,7 +32,7 @@ async function downloads(pub){const out={};
  return out;}
 
 assert.equal(FINANCIAL_WORDING,FINANCIAL_WORDINGS[0],'new Blueprints print the newest wording');
-assert.throws(()=>renderFinancialModel({},{wording:3}),/Unknown/,'an unknown wording is refused, never guessed');
+assert.throws(()=>renderFinancialModel({},{wording:4}),/Unknown/,'an unknown wording is refused, never guessed');
 
 // No avoidable cash entered: every case's cash ROI is -100%. New wording: no cash ROI, payback or loss line, said once.
 {const n=await publication('owner',NO_CASH,FINANCIAL_WORDING);

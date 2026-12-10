@@ -482,7 +482,7 @@ function cashChart(L,model){
 const LOSS_LABEL='in plain words',NO_CASH_ROWS=['year-one cash roi','cash payback','monthly net cash','year-one net cash'];
 const SCENARIO_LABELS={'monthly avoidable cash':'Monthly avoidable cash (your estimate)','annual avoidable cash':'Annual avoidable cash (your estimate)','year-one cash roi':'Year-one cash ROI (on your cash estimate)'};
 // One wording for this note in the PDF and the stored block (wording 2); the PDF rounds to whole dollars.
-const cashNote=(model,quote=false)=>scenarioCashNote(model,money,{quote});
+const cashNote=(model,quote=false)=>scenarioCashNote(model,money,{quote:!!quote,bands:quote&&typeof quote==='object'?quote:null});
 function scenarioTable(L,items,model,quote=false){
  const groups=[];let g=null;
  for(const it of items){if(it.kind==='scenario'){g={name:it.text,pairs:[]};groups.push(g);continue;}if(it.kind==='gap'){g=null;continue;}if(g){const line=it.kind==='pair'?it.label+': '+it.text:it.text;for(const piece of line.split(/;\s+|\.\s+(?=[A-Z][^:]{0,60}: )/)){const m=/^([^:]{2,60}): (.+?)\.?$/.exec(piece.trim());if(!m)return false;if(m[1].toLowerCase()!==LOSS_LABEL)g.pairs.push([m[1],m[2]]);}}}
@@ -524,7 +524,7 @@ function financial(L,section,model,{quote=false}={}){
  if(chartLater){L.y-=4;cashChart(L,model);L.y-=12;}
  L.need(60);L.caps(M,L.y-8,'How these figures were calculated',{color:C.forest});L.y-=20;
  // A wording-2 block carries the same note in cents; it is already said under the table, so it is not said twice.
- const blockNote=scenarioCashNote(model,undefined,{quote});
+ const blockNote=scenarioCashNote(model,undefined,{quote:!!quote,bands:quote&&typeof quote==='object'?quote:null});
  flow(L,[...before.filter(i=>i!==lead),...after.filter(i=>!blockNote||i.text!==blockNote)]);
 }
 // Financial items (pairs / text / scenario headings) or plain lines, laid out generically.
@@ -653,10 +653,13 @@ function pageOne(L,{fig,answers,top,monday,title,contents,solo,isPersonal=false}
   top.forEach((name,i)=>{L.need(28);const t=L.y;L.circle(M+10,t-10,10,C.forest);const k=String(i+1);L.text(M+10-L.width(k,10)/2,t-13.6,k,{font:'F2',size:10,color:C.oat,actual:false});L.para(name,{x:M+30,width:CW-30,size:12.5,leading:16.5,color:C.forest});L.y=Math.min(L.y,t-24)-6;});L.y-=8;}
  if(fig&&fig.personal){
   const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses personal tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits vendor quote; see Cost assumptions.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in personal subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
+  // p8 (10 Dec 2026): the personal page leads with the hours back each week and the setup it gives, never a dollar line
+  // ("$13 a month"); recurring personal spending it removes is named in a note only when there is some.
+  const n=Number(fig.workflows_planned)||0,cut=fig.avoidable_cash_month_usd>0?' It also removes about '+usd(fig.avoidable_cash_month_usd)+' a month of personal spending.':'';
   const tiles=[
-   {label:'Hours back each month',value:hoursText(fig.hours_month),unit:'hours',note:'Your own personal time back — never priced as a wage.'},
-   {label:'New cost each month',...cost},
-   {label:'Avoidable personal spending',value:usd(fig.avoidable_cash_month_usd||0),unit:'a month',note:'Actual recurring personal spending you could cut.'}
+   {label:'Hours back each week',value:hoursText(fig.hours_week??Math.round(fig.hours_month*12/52*100)/100),unit:'hours',note:'Your own time back, estimated from the personal hours you entered.'+cut},
+   {label:'Set up in this plan',value:String(n),unit:n===1?'workflow':'workflows',note:'Each one with its steps, settings and prompts, ready to do yourself.'},
+   {label:'New cost each month',...cost}
   ];
   const gap=10,w=(CW-gap*2)/3,h=92;
   L.need(h+gap);const t=L.y;
@@ -671,7 +674,12 @@ function pageOne(L,{fig,answers,top,monday,title,contents,solo,isPersonal=false}
   // avoidable cash in it is named as the buyer's own figure, never as a saving the plan proved.
   const pct=Number(fig.realization_percent)||50,entered=Number(fig.avoidable_cash_entered_month_usd)||0;
   const cashNote=fig.avoidable_cash_month_usd>0?' plus '+usd(fig.avoidable_cash_month_usd)+'/mo of cash ('+pct+'% of the '+usd(entered)+'/mo you told us could be avoided)':'';
-  const pay=fig.quote_needed?{value:'Pending quote',unit:'',note:'Payback will be confirmed once vendor quotes are in. Cash figures: Financial scenarios.'}:fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one. Cash figures: Financial scenarios.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'For the value of the freed hours'+cashNote+' to cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+'. Time value, not cash in hand: the cash view is in Financial scenarios.'};
+  // p4/p11 (10 Dec 2026): a quoted item is shown at its published planning band, as a range with the next step; never
+  // "Pending quote". A quote with no band is sent back before delivery, so the last fallback still names what to do.
+  const range=fig.payback_range_weeks,wk=n=>n==null?'not in year one':String(n),bandCost=fig.new_cost_month_range_usd;
+  if(fig.quote_needed&&bandCost)Object.assign(cost,{value:bandCost[0]===bandCost[1]?usd(bandCost[0]):usd(bandCost[0])+'–'+usd(bandCost[1]),unit:'a month',note:'Includes the quoted items at their published planning band. Next step: ask each vendor in Cost assumptions for its quote.'});
+  const pay=fig.quote_needed&&range?{value:range[0]===range[1]?wk(range[0]):wk(range[0])+'–'+wk(range[1]),unit:range[1]==null?'':'weeks',note:'At the low and high end of the quoted items\' planning band, for the freed hours to cover the $1,500 Blueprint fee and setup. Estimates, not guaranteed savings. Next step: get the vendor quotes and plan on the high end until then.'}
+   :fig.quote_needed?{value:'After the quotes',unit:'',note:'Ask each vendor in Cost assumptions for its quote first; the payback is worked out from those prices.'}:fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one. Cash figures: Financial scenarios.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'For the value of the freed hours'+cashNote+' to cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+'. Time value, not cash in hand: the cash view is in Financial scenarios.'};
   // The hours are the plan's own estimate (the hours a week its workflows free, at the base realization), never "the
   // eligible hours you entered" when the plan frees fewer (buyer read 10 Dec 2026: 17 hours from 40 eligible a week).
   const ph=Number(fig.plan_hours_week),eh=Number(fig.eligible_hours_week),hn=v=>Number.isFinite(v)?String(Math.round(v*10)/10):'';
@@ -680,7 +688,7 @@ function pageOne(L,{fig,answers,top,monday,title,contents,solo,isPersonal=false}
   const hoursNote=Number.isFinite(ph)&&Number.isFinite(eh)&&eh>0?(solo?'Your own hours. ':'')+(ph<eh?`The plan frees ${hrsW(ph)} a week of the ${hn(eh)} eligible hours you entered; to stay conservative it counts ${pct}% of that, ${hrsW(ph*pct/100)} a week.`:`To stay conservative it counts ${pct}% of the ${hrsW(eh)} a week you entered as eligible: ${hrsW(eh*pct/100)} a week.`):(solo?'Your own hours, from the hours you entered.':'From the hours you entered.');
   const tiles=[{label:'Hours back each month',value:hoursText(fig.hours_month),unit:'hours',note:hoursNote},
    {label:'What those hours are worth',value:usd(fig.value_month_usd),unit:'a month',note:(Number.isFinite(rate)&&rate>0?'At your '+usd(rate)+' an hour. ':'At your hourly value. ')+'Time, not cash.'},
-   {label:'New cost each month',...cost},{label:fig.quote_needed?'Payback':'Fee covered by freed time',...pay}];
+   {label:'New cost each month',...cost},{label:fig.quote_needed?'Payback range':'Fee covered by freed time',...pay}];
   const gap=10,w=(CW-gap)/2;
   // Each row of tiles is as tall as its longest note, so no note runs out of its tile.
   for(let r=0;r<2;r++){const h=Math.max(84,...tiles.slice(r*2,r*2+2).map(f=>56+L.lines(f.note,w-24,8.2).length*10.6+8));L.need(h+gap);const t=L.y;tiles.slice(r*2,r*2+2).forEach((f,i)=>{const x=M+i*(w+gap);let size=f.unit?24:17;if(!f.unit&&L.width(f.value,size)>w-24)size=Math.max(11.5,Math.floor(size*(w-24)/L.width(f.value,size)*10)/10);L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+12,t-19,f.label,{color:C.forest,width:w-24});
@@ -945,7 +953,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
    if(s.heading==='Personalized prompt library'){promptLibrary(L,s,workflowNames,eyebrow,contents,at('Finished work'),solo);continue;}
    if(tableFits(s)){sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});fieldTable(L,s,workflowNames,TABLES[s.heading]);continue;}
    sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});
-   if(s.financial){financial(L,s,data.financial_model,{quote:!!fig?.quote_needed});}
+   if(s.financial){financial(L,s,data.financial_model,{quote:fig?.quote_needed?(fig.quote_bands||true):false});}
    if(s===roadmap&&s.records.length>=2){timeline(L,s.records);L.y-=4;}
    const notes=[];for(const r of s.records){const out=record(L,r,s,workflowNames);for(const t of out.unknowns)notes.push({title:s.records.length>1?out.title:null,text:t});}
    confirmNote(L,notes);
