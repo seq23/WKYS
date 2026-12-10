@@ -38,7 +38,10 @@ const zeroDoc=doc(solo);
  const block=renderFinancialModel(a);
  assert.match(block,/it needs no new spending: nothing in the plan has to be bought/);
  assert.match(block,/^Plain verdict: nothing new has to be bought; the only cost is your own time to set it up, and the return is the estimated [\d,]+ hours? a year it frees/m);
- assert.match(block,/Year-one cash ROI: not applicable: nothing to buy\. Cash payback: not applicable: nothing to buy\./);
+ // A cash ROI, where the block states one (wording 2 drops it when no avoidable cash was entered), is not applicable.
+ const roi=block.split('\n').filter(l=>/cash ROI[^:]*:/i.test(l)&&!/^Cash ROI =/.test(l));
+ assert.ok(roi.every(l=>/cash ROI[^:]*: not applicable: nothing to buy\. Cash payback: not applicable: nothing to buy\./i.test(l)),'any cash ROI line says not applicable');
+ assert.ok(roi.length===3||(m.scenarios.every(s=>!s.annual_avoidable_cash_cents)&&/staff time, not cash/.test(block)),'each case says not applicable, or the block says once the return is staff time');
  assert.doesNotMatch(block,/-100|loses cash|not recovered in cash|does not pay for itself/);
  assert.match(block,new RegExp(`Within the budget you entered: \\$${Number(solo.finance_setup_usd).toLocaleString('en-US')}\\.00 setup and \\$${Number(solo.finance_recurring_usd).toLocaleString('en-US')}\\.00 a month\\.`));
  assert.doesNotMatch(block,/Total one-time investment/,'the budget is never shown as a cost');}
@@ -64,7 +67,7 @@ const priced=(a,setup,monthly)=>{const d=doc(a);d.sections['Cost assumptions'][0
  const block=renderFinancialModel(a);assert.match(block,/Quote needed, not in these totals: W1 setup: e-signature setup for 22 clients\./);
  assert.match(block,/\(priced items only; the items that need a quote are not counted\)/);assert.doesNotMatch(block,/Unknown/);}
 {const a=withPlanFromSections(solo,priced(solo,'Quote needed: e-signature setup for 22 clients','None: no new subscription is needed').sections);
- const block=renderFinancialModel(a);assert.match(block,/not calculated: the costs still need a quote/);assert.doesNotMatch(block,/nothing to buy|no new spending/,'a plan waiting on a quote is never "no new spending"');}
+ const block=renderFinancialModel(a);assert.match(block,/no cost is priced yet/,'the plan says its costs still need a quote');assert.doesNotMatch(block,/cash ROI[^:\n]*: (?!not calculated: the costs still need a quote)/i,'no cash ROI figure is stated while the costs wait on a quote');assert.doesNotMatch(block,/nothing to buy|no new spending/,'a plan waiting on a quote is never "no new spending"');}
 
 // 5. One hour reads "1 hour".
 {const d=doc(solo);d.sections['Prioritized opportunities'][0].hours_week='1';const block=renderFinancialModel(withPlanFromSections(solo,d.sections));

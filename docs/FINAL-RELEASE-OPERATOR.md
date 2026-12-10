@@ -8,7 +8,7 @@
 |---|---|
 | `--disable-checkout`, `--disable-signing` (rollback) | nothing: a rollback always runs |
 | `--migrate --configure --email-webhook --configure-live-payments --enable-runtime --publish-agreements --sandbox-checkout --sandbox-receipt=… --enable-checkout --enable-signing --db-smoke --scheduler --enforce-mfa --deploy` | her vaulted line `AUTHORIZE seq23/WKYS@<full main sha> LIVE payments signing email`: the sha must be current `main` on GitHub, checked out here with no uncommitted change, and its newest CI run green |
-| `--enable-fulfillment`, `--configure-blueprint-models` (Blueprint reports and booking) | the full P0 bundle (`requireActivationEvidence`: five paid AI report runs, Cal.com test calendar, operator review) and her Blueprint line `AUTHORIZE seq23/WKYS:<source sha256>` in its own vault slot `SPRY_P0_BLUEPRINT_AUTHORIZATION` (`npm run vault:set SPRY_P0_BLUEPRINT_AUTHORIZATION` in boss-os); the launch slot `SPRY_P0_RELEASE_AUTHORIZATION` keeps her launch line and never opens these flags |
+| `--enable-fulfillment`, `--configure-blueprint-models` (Blueprint reports and booking) | the full P0 bundle (`requireActivationEvidence`: eleven paid AI report runs, one per buyer type in `releaseProfiles`, Cal.com test calendar, operator review) and her Blueprint line `AUTHORIZE seq23/WKYS:<source sha256>` in its own vault slot `SPRY_P0_BLUEPRINT_AUTHORIZATION` (`npm run vault:set SPRY_P0_BLUEPRINT_AUTHORIZATION` in boss-os); the launch slot `SPRY_P0_RELEASE_AUTHORIZATION` keeps her launch line and never opens these flags |
 
 A failed GitHub read is `AUTHORIZATION_UNVERIFIED_*`, never a pass. `--check` with launch flags prints `Owner authorization: PASS|BLOCKED <code>` and exits 1 until the line passes.
 

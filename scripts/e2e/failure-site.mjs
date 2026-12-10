@@ -18,3 +18,18 @@ export function failureSite(error,root=repo){
  }
  return 'unknown';
 }
+
+// Node's fetch rejects with a TypeError that has NO stack frames ("TypeError: fetch failed",
+// a bad header, a bad URL), so a run that lost a network call recorded "unknown" (pe-portfolio-operations,
+// 10 Dec 2026, upgrade phase). This wrapper re-stamps the rejection with the awaiting call path, so
+// failureSite names the runner's own line. Behaviour is otherwise the given fetch, unchanged.
+export function withCallSite(fetchImpl){
+ const wrapped=async(...args)=>{try{return await fetchImpl(...args);}catch(e){if(e&&typeof e==='object'&&typeof Error.captureStackTrace==='function')Error.captureStackTrace(e,wrapped);throw e;}};
+ return wrapped;
+}
+
+// The network reason under a failed fetch (ECONNRESET, UND_ERR_SOCKET, ENOTFOUND...): a code only, never a message or URL.
+export function failureCause(error){
+ const code=error?.cause?.code;
+ return typeof code==='string'&&/^[A-Z][A-Z0-9_]{1,40}$/.test(code)?code:undefined;
+}

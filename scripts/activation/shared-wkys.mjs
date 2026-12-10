@@ -19,7 +19,7 @@ const WRITER={provider:'anthropic',model:'claude-opus-5-5',input_rate:4,output_r
 if(apply&&!args.some(x=>ACTION_FLAGS.includes(x)||x.startsWith('--sandbox-receipt='))){console.error('APPLY_REQUIRES_ACTION_FLAGS');process.exit(2);}
 if(apply===check){console.error('Use --check or --apply. Apply flags: --migrate --configure --sandbox-checkout --sandbox-receipt=cs_test_... --scheduler --enforce-mfa.');process.exit(2);}
 const gates=classify(args);
-// Blueprint reports and booking: exact isolated P0 evidence (five paid AI runs, Cal.com, operator review) before any vault/provider mutation.
+// Blueprint reports and booking: exact isolated P0 evidence (eleven paid AI runs, one per buyer type, Cal.com, operator review) before any vault/provider mutation.
 if(apply&&gates.blueprint.length){try{requireActivationEvidence(args);}catch{console.error('P0_EXACT_CANDIDATE_EVIDENCE_AND_OWNER_AUTHORIZATION_REQUIRED');process.exit(2);}}
 if(process.env.SPRY_ACTIVATE_VAULTED!=='1'){if(!existsSync(vault)){console.error('VAULT_NOT_FOUND');process.exit(1);}const r=spawnSync(process.execPath,[vault,'run','--',process.execPath,fileURLToPath(import.meta.url),...args],{cwd:boss,env:{...process.env,SPRY_ACTIVATE_VAULTED:'1'},stdio:'inherit'});process.exit(r.status??1);}
 // Payments, signing, sign-in and email: her vaulted line naming the exact main commit (checked out here, green CI). Rollback flags need nothing.

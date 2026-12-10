@@ -30,7 +30,7 @@ import {onRequest as fulfillmentApi} from '../functions/api/fulfillment/[[path]]
 import {onRequest as scheduling} from '../functions/api/scheduling.js';
 import {localMailTransport,signedEmailEvent,signedBookingEvent,localSchedulerTick} from './activation/p0-local-delivery.mjs';
 import {candidate as verifyCandidate} from './activation/p0-evidence.mjs';
-import {failureSite} from './e2e/failure-site.mjs';
+import {failureSite,failureCause,withCallSite} from './e2e/failure-site.mjs';
 import {totp} from './e2e/totp.mjs';
 import {isolatedPaymentSQL} from './activation/local-payment-schema.mjs';
 import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
@@ -78,7 +78,7 @@ const step=(name,evidence={})=>{receipt.steps.push({name,status:'passed',...evid
 let delivery=null,mailTransport=null,browserRun=null,paidAI=null,evidenceDir=null;
 let ai=null,budget=0,inputRate=0,outputRate=0,research=null,researchBudget=0,researchRate=0,researchCalls=0;
 let phase='configuration',server=null,env=null,envArgs=null,backend,mailpit,dbURL,accountId,paidSession=null,unpaidSession=null,captured=null,declined=null,refunded=null,finished=false,test100=null,comped=null,upgraded=null,upgradeSession=null;
-const oldFetch=globalThis.fetch;
+const realFetch=globalThis.fetch,oldFetch=withCallSite(realFetch);
 const requireValue=k=>{const value=process.env[k];assert.ok(value,`Missing ${k}`);return value;};
 const isLoopbackOrigin=v=>{try{const u=new URL(v);return u.protocol==='http:'&&u.hostname==='127.0.0.1'&&u.port&&u.origin===v&&!u.username&&!u.password;}catch{return false;}};
 function sql(query){
@@ -449,9 +449,9 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   receipt.test100={...receipt.test100,session:sid,eventId:comped.id,orderStatus:done.status,replays,timesRedeemed:promo.timesRedeemed,secondUse:409};
   step('TEST100: real Stripe TEST $0 Blueprint (discounted session, signed event applied once, replay idempotent, single-use code refused after)',receipt.test100);}
  receipt.state='passed';finished=true;
-}catch(e){receipt.state='failed';receipt.failure={phase,type:e?.name||'Error',at:failureSite(e),operator:e?.name==='AssertionError'&&/^[a-zA-Z]{2,24}$/.test(String(e.operator))?e.operator:undefined,message:e?.name==='AssertionError'&&e.generatedMessage===false?'Check failed: '+String(e.message).split('\n')[0].slice(0,200):typeof e?.message==='string'&&/^(Missing WKYS_[A-Z_]+|Timed out waiting for [a-zA-Z ]+|Browser checkout failed: [^\n]{1,200}|Local SQL failed during [a-z_]+ \([A-Z0-9]+\)[^\n]{0,210}|Unexpected application status for [^\n]{1,200})$/.test(e.message)?e.message:'Acceptance failed; review stage and safe local configuration. No credentials or raw provider objects recorded.'};console.error('FAILED '+phase+(receipt.failure.at?' at '+receipt.failure.at+(receipt.failure.operator?' ('+receipt.failure.operator+')':''):'')+': '+receipt.failure.message);process.exitCode=1;}
+}catch(e){receipt.state='failed';receipt.failure={phase,type:e?.name||'Error',at:failureSite(e),cause:failureCause(e),operator:e?.name==='AssertionError'&&/^[a-zA-Z]{2,24}$/.test(String(e.operator))?e.operator:undefined,message:e?.name==='AssertionError'&&e.generatedMessage===false?'Check failed: '+String(e.message).split('\n')[0].slice(0,200):typeof e?.message==='string'&&/^(Missing WKYS_[A-Z_]+|Timed out waiting for [a-zA-Z ]+|Browser checkout failed: [^\n]{1,200}|Local SQL failed during [a-z_]+ \([A-Z0-9]+\)[^\n]{0,210}|Unexpected application status for [^\n]{1,200})$/.test(e.message)?e.message:'Acceptance failed; review stage and safe local configuration. No credentials or raw provider objects recorded.'};console.error('FAILED '+phase+(receipt.failure.at?' at '+receipt.failure.at+(receipt.failure.operator?' ('+receipt.failure.operator+')':''):'')+(receipt.failure.cause?' ['+receipt.failure.cause+']':'')+': '+receipt.failure.message);process.exitCode=1;}
 finally{
  phase='cleanup';for(const id of [unpaidSession,paidSession,upgradeSession])if(id&&env){try{const s=await stripe('/checkout/sessions/'+safeSession(id));if(s.status==='open'&&s.payment_status==='unpaid'){const expired=await stripe('/checkout/sessions/'+id+'/expire','POST');assert.equal(expired.status,'expired');receipt.steps.push({name:'test checkout cleanup',status:'passed',session:id,result:'expired_unpaid'});}else receipt.steps.push({name:'test checkout cleanup',status:'not_required',session:id,result:s.status});}catch{receipt.steps.push({name:'test checkout cleanup',status:'failed',session:id});receipt.state='failed';process.exitCode=1;}}
  if(test100){try{receipt.test100.retired=await retireTest100(test100,{key:process.env.WKYS_STRIPE_TEST_SECRET,fetcher:oldFetch});if(test100.promo)assert.equal(receipt.test100.retired.promoActive,false);assert.equal(receipt.test100.retired.couponDeleted,true);}catch{receipt.steps.push({name:'TEST100 cleanup',status:'failed'});receipt.state='failed';process.exitCode=1;}}
- if(server)await new Promise(ok=>{server.close(ok);server.closeAllConnections();});globalThis.fetch=oldFetch;receipt.finishedAt=new Date().toISOString();receipt.release='not_authorized';receipt.externalAcceptanceComplete=false;if(receipt.generation==='running')receipt.generation='failed';if(receipt.delivery?.state==='running')receipt.delivery.state='failed';save();console.log('Receipt: '+receiptPath);if(!finished)process.exitCode=1;
+ if(server)await new Promise(ok=>{server.close(ok);server.closeAllConnections();});globalThis.fetch=realFetch;receipt.finishedAt=new Date().toISOString();receipt.release='not_authorized';receipt.externalAcceptanceComplete=false;if(receipt.generation==='running')receipt.generation='failed';if(receipt.delivery?.state==='running')receipt.delivery.state='failed';save();console.log('Receipt: '+receiptPath);if(!finished)process.exitCode=1;
 }

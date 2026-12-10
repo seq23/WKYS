@@ -4,7 +4,7 @@ import {need} from './funnel.mjs';
 import {schema,renderStructure,shapeOk,fieldsFor,REPORT_MAX} from './assessment-structure.mjs';
 import {renderLLMHandoff,HANDOFF_TITLE,HANDOFF_FILE} from './assessment-llm-handoff.mjs';
 import {researchAppendix,evidenceClaimMap,evidenceIdentity,publicProvenance} from './assessment-research.mjs';
-import {renderFinancialModel,FINANCIAL_PLACEHOLDER,financialInputSnapshot} from './assessment-financial.mjs';
+import {renderFinancialModel,FINANCIAL_PLACEHOLDER,FINANCIAL_WORDINGS,financialInputSnapshot} from './assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash,catalog} from './commercial.mjs';
 import {decisionDocuments,documentText} from './assessment-decision.mjs';
@@ -42,18 +42,21 @@ export async function publicationExport(pub,answers={}){
    const m=x.financial_model;
    const block=/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m.exec(report)?.[0];
    if(!block)fail();
+   // The stored block keeps the wording it was published with (assessment-financial.mjs FINANCIAL_WORDINGS): it must
+   // be exactly what one known wording prints from the same inputs, so old Blueprints export unchanged.
+   const printed=a=>FINANCIAL_WORDINGS.some(wording=>renderFinancialModel(a,{wording})===block);
    const stable=v=>JSON.stringify(v,(_,a)=>a&&typeof a==='object'&&!Array.isArray(a)?Object.fromEntries(Object.keys(a).sort().map(k=>[k,a[k]])):a);
    if(Object.hasOwn(x,'financial_inputs')){
     const saved=x.financial_inputs;
-    if(!saved||typeof saved!=='object'||Array.isArray(saved)||stable(financialInputSnapshot(saved))!==stable(saved)||stable(calculateFinancialModel(saved))!==stable(m)||renderFinancialModel(saved)!==block)fail();
+    if(!saved||typeof saved!=='object'||Array.isArray(saved)||stable(financialInputSnapshot(saved))!==stable(saved)||stable(calculateFinancialModel(saved))!==stable(m)||!printed(saved))fail();
    }else if(m.status==='ready'){
     const saved=Object.fromEntries(Object.entries(m.inputs).map(([k,v])=>[k,(v/100).toFixed(2)]));
-    if(stable(calculateFinancialModel(saved))!==stable(m)||renderFinancialModel(saved)!==block)fail();
+    if(stable(calculateFinancialModel(saved))!==stable(m)||!printed(saved))fail();
    }else{
     // Non-ready snapshots contain no original numerical inputs. Require the
     // persisted intake to reproduce both metadata and the exact printed block.
     // If intake has changed, fail closed rather than export unauthenticated metadata.
-    if(!['incomplete','invalid'].includes(m.status)||stable(calculateFinancialModel(answers))!==stable(m)||renderFinancialModel(answers)!==block)fail();
+    if(!['incomplete','invalid'].includes(m.status)||stable(calculateFinancialModel(answers))!==stable(m)||!printed(answers))fail();
    }
    // Only fields printed in the approved appendix may leave the server.
    // Raw excerpts are not bound by the printed report; never export them.
@@ -72,17 +75,20 @@ export async function publicationExport(pub,answers={}){
  }
  // Legacy structured records can be recovered losslessly; numerical exports
  // are admitted only if persisted intake reproduces the exact printed block.
- const lines=report.split('\n');let i=0;const sections={};const take=()=>lines[i++];const expect=v=>{if(take()!==v)throw Error('legacy structure');};
+ const lines=report.split('\n');let i=0,sections={};const take=()=>lines[i++];const expect=v=>{if(take()!==v)throw Error('legacy structure');};
+ // The money block may be in any known wording (assessment-financial.mjs FINANCIAL_WORDINGS); each is tried in turn.
+ for(const wording of FINANCIAL_WORDINGS){i=0;sections={};
  try{
  for(const [index,s] of schema.entries()){
   if(s.optional||s.since>1)continue; // legacy text reports predate versions 3 and 4
-  if(!s.min){const f=renderFinancialModel(answers).split('\n');for(const l of f)expect(l);}
+  if(!s.min){const f=renderFinancialModel(answers,{wording}).split('\n');for(const l of f)expect(l);}
   else{expect(s.heading);const rows=[];while(lines[i]===`${rows.length+1}. ${s.heading} record`){if(rows.length>=s.max)throw Error('legacy row limit');i++;const row={};for(const k of fieldsFor(s,1)){const prefix=k.replaceAll('_',' ')+': ';const l=take();if(!l?.startsWith(prefix))throw Error('legacy field');row[k]=l.slice(prefix.length);}const m=/^Intake evidence \(([a-z_]+)\): (.+)$/.exec(take()||'');if(!m)throw Error('legacy evidence');row.fact_key=m[1];row.fact_quote=m[2];const p='Unknowns / assumptions: ',l=take();if(!l?.startsWith(p))throw Error('legacy assumptions');row.unknowns_or_assumptions=l.slice(p.length);rows.push(row);if(lines[i]===''&&lines[i+1]===`${rows.length+1}. ${s.heading} record`)i++;else break;}if(rows.length<s.min)throw Error('legacy row count');sections[s.heading]=rows;}
   if(index<schema.length-1)expect('');
  }
  const remainder=lines.slice(i).join('\n').trim();if(remainder&&!remainder.startsWith('Research evidence (cached public vendor observations; not a customer quote)'))throw Error('legacy appendix');
  return {...base,format:'structured_legacy',sections,financial_model:calculateFinancialModel(answers),evidence:[],legacy_evidence_appendix:remainder||null};
- }catch{return {...base,format:'legacy_text',sections:null,financial_model:null,evidence:[],warning:'Legacy report lacks a verified structured publication snapshot. Exact published text is preserved; no numeric model is reconstructed.'};}
+ }catch{}}
+ {return {...base,format:'legacy_text',sections:null,financial_model:null,evidence:[],warning:'Legacy report lacks a verified structured publication snapshot. Exact published text is preserved; no numeric model is reconstructed.'};}
 }
 // CSV formula injection is avoided by actual XLSX inline-string cells, not CSV.
 // Compact uncompressed ZIP writer (ECMA-376 packages, no Zip64 needed here).

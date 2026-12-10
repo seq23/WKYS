@@ -8,7 +8,7 @@ import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../a
 import {soloBuyer,buyerSourceCitations,citeDeep,maskLicenseSkus} from './buyer-voice.mjs';
 import {HANDOFF_FILE} from './assessment-llm-handoff.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
-import {pageOneFigures,pageOneBusiness} from './assessment-financial.mjs';
+import {pageOneFigures,pageOneBusiness,scenarioCashNote} from './assessment-financial.mjs';
 export {soloBuyer,buyerSourceCitations};
 
 // ---- Text encoding (WinAnsi with code-point fallbacks) ----
@@ -23,7 +23,10 @@ const displayWidth=s=>[...s].reduce((n,c)=>n+(glyphWidths[winAnsi.get(c)??c.code
 const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('und',{granularity:'grapheme'}):null;
 const graphemes=s=>segmenter?[...segmenter.segment(String(s))].map(x=>x.segment):[...String(s)];
 function representable(c){const n=c.codePointAt(0);return (n>=32&&n<=126)||(n>=160&&n<=255)||winAnsi.has(c);}
-function pdfDisplay(s){return graphemes(s).map(g=>{const normalized=g.normalize('NFC');return [...normalized].map(c=>{const n=c.codePointAt(0);if(c==='−')return '-';if(representable(c))return c;if(c==='\t')return ' ';return '[U+'+n.toString(16).toUpperCase().padStart(4,'0')+']';}).join('');}).join('');}
+// A spaced " | " column divider prints as a middle dot: Helvetica's bar reads as a capital I ("Exception type I Standard
+// description", buyer read 10 Dec 2026). Display only; the copied text (ActualText) keeps the original character.
+const DIVIDER=/(^|\s)\|(?=\s|$)/g;
+function pdfDisplay(s){s=String(s);return graphemes(s.includes('|')?s.replace(DIVIDER,'$1·'):s).map(g=>{const normalized=g.normalize('NFC');return [...normalized].map(c=>{const n=c.codePointAt(0);if(c==='−')return '-';if(representable(c))return c;if(c==='\t')return ' ';return '[U+'+n.toString(16).toUpperCase().padStart(4,'0')+']';}).join('');}).join('');}
 function pdfString(s){return '('+[...s].map(c=>{const n=winAnsi.get(c)??c.codePointAt(0);return n>=128?'\\'+n.toString(8).padStart(3,'0'):'()\\'.includes(c)?'\\'+c:c;}).join('')+')';}
 // Wrap original code points, accounting for the width of their visible fallback. n is the line width in 1/1000 em.
 function wrap(s,n){
@@ -85,8 +88,20 @@ export {plainDate};
 const money=c=>'$'+Math.round(c/100).toLocaleString('en-US');
 const n1=v=>v.toFixed(1).replace(/\.0$/,'');
 const sentences=s=>s.split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/).map(x=>x.trim()).filter(Boolean);
+// Steps for the first quick win: a numbered value as its list; else its sentences, except that a numbered list run
+// inline after a colon ("paste one line per row in column A: 1. … 2. …") stays with the sentence that introduces it, one
+// item a line, never split into stray steps ending "; 2." (buyer read 10 Dec 2026).
+export function stepItems(v){
+ v=String(v||'');const whole=listItems(v);if(whole)return whole;
+ const at=v.search(/:\s+1[.)]\s+/),items=at<0?null:listItems(v.slice(at+1).trim());
+ if(!items||items.length<2)return sentences(v);
+ const pre=sentences(v.slice(0,at+1));
+ return [...pre.slice(0,-1),[pre.at(-1)||'',...items.map((x,i)=>(i+1)+'. '+x.replace(/[;,]\s*$/,''))].join('\n')];
+}
 const f2=v=>Number(v.toFixed(2));
 
+// The width the layout measures a line at (tests check nothing runs past the right margin with it).
+export const textWidth=(s,size,spacing=0)=>displayWidth(pdfDisplay(s))*size/1000+spacing*Math.max(0,[...s].length-1);
 // ---- Page layout engine ----
 class Layout{
  constructor(){this.pages=[];this.page=null;this.y=TOP;this.section='';this.boxes=[];this.open=[];this.later=[];}
@@ -104,7 +119,7 @@ class Layout{
   const t=`BT /${font} ${size} Tf ${spacing} Tc ${color} rg ${f2(x)} ${f2(y)} Td ${pdfString(seg.display)} Tj ET`;
   this.add(actual?`/Span << /ActualText ${actualText(seg.raw)} >> BDC ${t} EMC`:t);
  }
- width(s,size,spacing=0){return displayWidth(pdfDisplay(s))*size/1000+spacing*Math.max(0,[...s].length-1);}
+ width(s,size,spacing=0){return textWidth(s,size,spacing);}
  rect(x,y,w,h,color){this.add(`${color} rg ${f2(x)} ${f2(y)} ${f2(w)} ${f2(h)} re f`);}
  rule(x1,y,x2,color=C.line,w=0.5){this.add(`${w} w ${color} RG ${f2(x1)} ${f2(y)} m ${f2(x2)} ${f2(y)} l S`);}
  circle(cx,cy,r,color){const k=0.5523*r;this.add(`${color} rg ${f2(cx+r)} ${f2(cy)} m ${f2(cx+r)} ${f2(cy+k)} ${f2(cx+k)} ${f2(cy+r)} ${f2(cx)} ${f2(cy+r)} c ${f2(cx-k)} ${f2(cy+r)} ${f2(cx-r)} ${f2(cy+k)} ${f2(cx-r)} ${f2(cy)} c ${f2(cx-r)} ${f2(cy-k)} ${f2(cx-k)} ${f2(cy-r)} ${f2(cx)} ${f2(cy-r)} c ${f2(cx+k)} ${f2(cy-r)} ${f2(cx+r)} ${f2(cy-k)} ${f2(cx+r)} ${f2(cy)} c f`);}
@@ -114,7 +129,15 @@ class Layout{
   const parts=String(s).includes('¶')||String(s).includes('\\n')||String(s).includes('\n')?paragraphs(s):[String(s)];
   parts.forEach((p,idx)=>{for(const seg of this.lines(p,width,size)){this.need(leading);this.text(x,this.y-size,seg,{font,size,color,actual});this.y-=leading;}if(idx<parts.length-1)this.y-=3;});
  }
- caps(x,y,s,{size=7.5,color=C.green,spacing=1.1}={}){this.text(x,y,s.toUpperCase(),{font:'F2',size,color,spacing,actual:false});}
+ // Small caps that never run past the right margin (or the width given): a label too long for one line wraps between
+ // words ("…PREPARE PRIVATE ADOPTION ISSU" was clipped at the page edge, buyer read 10 Dec 2026); a single word wider
+ // than the room shrinks. Returns the extra height the wrapped lines took, so a caller in the flow moves down by it.
+ caps(x,y,s,{size=7.5,color=C.green,spacing=1.1,width=R-x}={}){
+  const t=String(s).toUpperCase(),lead=size*1.5,fit=w=>this.width(w,size,spacing)<=width;
+  const lines=[];let cur='';for(const w of t.split(/\s+/).filter(Boolean)){const next=cur?cur+' '+w:w;if(cur&&!fit(next)){lines.push(cur);cur=w;}else cur=next;}lines.push(cur);
+  lines.forEach((l,i)=>{const k=fit(l)?1:width/this.width(l,size,spacing);this.text(x,y-i*lead,l,{font:'F2',size:size*k,color,spacing:spacing*k,actual:false});});
+  return (lines.length-1)*lead;
+ }
  // A tinted panel behind whatever fn draws; split cleanly across pages.
  panel(fn,{fill=C.oat,pad=14,bar=null}={}){
   const b={index:this.page.cmds.length,top:this.y,pad,segs:[],fill,bar};this.open.push(b);this.y-=pad;
@@ -204,13 +227,20 @@ function sectionOpen(L,title,{eyebrow,dek,contents,entry}={}){
  // section before (partBreak's tail), takes the page (the sample's page 33 held three handoff lines, then the sources).
  L.section=title;if(L.y>=TOP-TAIL)L.page.running=title;
  if(contents)contents.push({title:entry,eyebrow:eyebrow||'',page:L.pageNo});
- if(eyebrow){L.caps(M,L.y-8,eyebrow);L.y-=20;}
+ if(eyebrow){L.y-=20+L.caps(M,L.y-8,eyebrow);}
  L.para(title,{size:24,leading:29,color:C.forest});
  if(dek){L.y-=2;L.para(dek,{size:12.5,leading:17,font:'F3',color:C.muted});}
  L.y-=14;
 }
 // Greedy wrap between words only (wrap() may split a long word to fill a line, which a label must never do).
 function wordLines(L,s,width,size){const out=[];let cur='';for(const w of s.split(/\s+/).filter(Boolean)){const next=cur?cur+' '+w:w;if(cur&&L.width(next,size)>width){out.push(cur);cur=w;}else cur=next;}if(cur||!out.length)out.push(cur);return out.map(raw=>({raw,display:pdfDisplay(raw)}));}
+// Draws lines ({h, draw}) down the page. A page break never leaves fewer than `carry` lines alone on the next page:
+// near the end, the break comes early enough that the last lines travel together.
+const KEEP_ROW=110;
+function flowLines(L,ops,carry){
+ let rest=ops.reduce((n,o)=>n+o.h,0);
+ ops.forEach((op,i)=>{if(i>0&&ops.length-i<=carry&&rest>L.y-BOTTOM)L.newPage();else L.need(op.h);op.draw();L.y-=op.h;rest-=op.h;});
+}
 // Label column + value column, as in a consulting specification table.
 const LABEL_W0=118,GUTTER0=14;
 const SOLO_LABELS=Object.freeze({'Team roles':'Roles'});
@@ -226,21 +256,25 @@ function row(L,label,value,{x=M,width=CW,compact=false}={}){
  // read 6 Dec 2026). Measured at 8.4 for 7.4 caps with 0.7 letter spacing.
  const text=label.toUpperCase().replace(/\s*\/\s*/g,' / '),widest=Math.max(...text.split(/\s+/).map(w=>L.width(w,8.4))),k=Math.min(1,(LABEL_W-4)/widest);
  const labelSegs=wordLines(L,text,LABEL_W-4,8.4*k),labelSize=7.4*k;
- const first=items?L.lines(items[0],vw-16,size):L.lines(paras[0]||'',vw,size);
- L.need(Math.max(labelSegs.length*11,Math.min(first.length,3)*leading)+8);
+ // The value as lines, each with its height, so the row can be kept whole when short and never leave a line or two
+ // alone on the next page (buyer read 10 Dec 2026: "[sponsor name]" stranded on a page of its own).
+ const ops=[],num=(i,s,j,gap)=>ops.push({h:leading+gap,draw:()=>{if(j===0)L.text(vx,L.y-size,String(i+1)+'.',{font:'F2',size,color:C.green,actual:false});L.text(vx+16,L.y-size,s,{size});}});
+ const list=its=>its.forEach((it,i)=>{const segs=L.lines(it,vw-16,size);segs.forEach((s,j)=>num(i,s,j,j===segs.length-1?2:0));});
+ if(items)list(items);
+ else paras.forEach((p,pi)=>{const pItems=paras.length>1?listItems(p):null,start=ops.length;
+  if(pItems)list(pItems);else for(const s of L.lines(p,vw,size))ops.push({h:leading,draw:()=>L.text(vx,L.y-size,s,{size})});
+  if(pi<paras.length-1&&ops.length>start)ops.at(-1).h+=3;});
+ const total=ops.reduce((n,o)=>n+o.h,0),labelH=labelSegs.length*11;
+ if(total<=KEEP_ROW)L.need(Math.max(labelH,total)+8);else L.need(Math.max(labelH,Math.min(ops.length,3)*leading)+8);
  const top=L.y,startPage=L.page;labelSegs.forEach((s,i)=>L.caps(x,top-8.5-i*11,s.display,{size:labelSize,color:C.muted,spacing:0.7*k}));
- if(items){items.forEach((it,i)=>{const segs=L.lines(it,vw-16,size);segs.forEach((s,j)=>{L.need(leading);if(j===0)L.text(vx,L.y-size,String(i+1)+'.',{font:'F2',size,color:C.green,actual:false});L.text(vx+16,L.y-size,s,{size});L.y-=leading;});L.y-=2;});}
- else paras.forEach((p,pi)=>{const pItems=paras.length>1?listItems(p):null;
-  if(pItems){pItems.forEach((it,i)=>{const segs=L.lines(it,vw-16,size);segs.forEach((s,j)=>{L.need(leading);if(j===0)L.text(vx,L.y-size,String(i+1)+'.',{font:'F2',size,color:C.green,actual:false});L.text(vx+16,L.y-size,s,{size});L.y-=leading;});L.y-=2;});}
-  else for(const s of (pi===0?first:L.lines(p,vw,size))){L.need(leading);L.text(vx,L.y-size,s,{size});L.y-=leading;}
-  if(pi<paras.length-1)L.y-=3;});
+ flowLines(L,ops,3);
  // A value that ran onto the next page ends where it ends; the label height only counts on the page it started.
  if(L.page===startPage)L.y=Math.min(L.y,top-labelSegs.length*11-2);L.y-=compact?3:5;L.rule(x,L.y+1,x+width,C.line,0.4);L.y-=compact?4:6;
 }
 // ---- Compact tables (buyer bar, 6 Dec 2026: reference sections as tables, each fact once) ----
 // cols: [{label,w}]; a cell is a list of parts {text,font,color,caps,gap}. Each column's lines are drawn in turn down the
 // page; a row taller than the room left runs onto the next page with the header repeated, so nothing is cut.
-const T_SIZE=9,T_LEAD=12.4,T_PAD=5;
+const T_SIZE=9,T_LEAD=12.4,T_PAD=5,ROW_KEEP=200;
 function cellLines(L,parts,w){
  const out=[];for(const p of parts){if(!p||!p.text)continue;const gap=p.gap||0;
   const chunks=p.caps?[String(p.text)]:paragraphs(p.text);
@@ -255,9 +289,11 @@ function table(L,cols,rows){
  const head=()=>{const t=L.y;L.rule(M,t,R,C.forest,0.8);headSegs.forEach((s,i)=>s.forEach((g,j)=>L.caps(xs[i]+T_PAD,t-10-j*9.5,g.display,{size:6.8,color:C.forest,spacing:0.5})));L.y=t-headH;L.rule(M,L.y+2,R,C.line,0.5);L.y-=2;};
  const body=rows.map(r=>r.map((cell,i)=>cellLines(L,cell,cols[i].w-T_PAD*2)));
  const height=ls=>ls.reduce((n,l)=>n+l.h,0)+8;
- if(L.y-headH-Math.min(Math.max(...(body[0]||[[]]).map(height)),140)<BOTTOM)L.newPage();head();
+ // The header goes down only with room for its first row by the same rule each row uses, so a header never sits alone
+ // at a page foot over a row that then moves on (buyer read 10 Dec 2026).
+ if(L.y-headH-Math.min(Math.max(...(body[0]||[[]]).map(height)),ROW_KEEP)<BOTTOM)L.newPage();head();
  for(const cells of body){
-  const h=Math.max(...cells.map(height));if(L.y-Math.min(h,200)<BOTTOM){L.newPage();head();}
+  const h=Math.max(...cells.map(height));if(L.y-Math.min(h,ROW_KEEP)<BOTTOM){L.newPage();head();}
   const idx=cells.map(()=>0);
   for(;;){const t=L.y-4;let low=t;
    cells.forEach((ls,i)=>{let y=t;while(idx[i]<ls.length&&y-ls[idx[i]].h>=BOTTOM){const l=ls[idx[i]];if(l.caps)L.caps(xs[i]+T_PAD,y-l.dy,l.seg.display,{size:6.8,color:l.color,spacing:0.5});else L.text(xs[i]+T_PAD,y-l.dy,l.seg,{font:l.font,size:T_SIZE,color:l.color});y-=l.h;idx[i]++;}low=Math.min(low,y);});
@@ -292,7 +328,7 @@ function fieldTable(L,s,names,{lead='workflow id',labels={},skip=[]}={}){
 function listItems(v){const marks=[...v.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+/g)];if(marks.length<2||marks[0].index!==0||marks.some((m,i)=>Number(m[1])!==i+1))return null;return marks.map((m,i)=>v.slice(m.index+m[0].length,i+1<marks.length?marks[i+1].index:v.length).trim());}
 function options(L,value,label='Options considered',compact=false){
  const opts=splitApproach(value);if(!opts)return false;const ts=compact?9:9.6,tl=compact?12.4:13.6;
- L.need(40);L.caps(M,L.y-8.5,label.replace(/\s*\/\s*/g,' / '),{size:7.4,color:C.muted,spacing:0.7});L.y-=18;
+ L.need(40);L.y-=18+L.caps(M,L.y-8.5,label.replace(/\s*\/\s*/g,' / '),{size:7.4,color:C.muted,spacing:0.7});
  for(const o of opts){
   const draw=pad=>{const x=M+(o.recommended?pad:0),w=CW-(o.recommended?pad*2:0);L.need(28);L.text(x,L.y-10,o.label,{font:'F2',size:10,color:C.forest});if(o.recommended)L.caps(x+L.width(o.label,10)+10,L.y-9.5,'Recommended',{size:7,color:C.green});L.y-=compact?13:15;L.para(o.text.charAt(0).toUpperCase()+o.text.slice(1),{x,width:w,size:ts,leading:tl});};
   if(o.recommended)L.panel(draw,{fill:C.paleLime,pad:compact?8:10,bar:C.green});else{draw(0);L.y-=compact?5:8;}
@@ -378,10 +414,10 @@ function timeline(L,records,{compact=false,title='',onlyIfFits=false,reserve=0}=
   return {ownerLines:ownerLabel?L.lines(ownerLabel,cw-20,8.4):[],action:compact?[]:whole(get("action"),9),gate:compact?[]:whole(get("exit gate"),5)};});
  const h=compact?24+Math.max(14,...body.map(b=>b.ownerLines.length*11.2+4)):24+14+Math.max(...body.map(b=>(b.ownerLines.length?b.ownerLines.length*11.2+4:0)+b.action.length*lead+(b.gate.length?18+b.gate.length*lead:0)))+12;
  const titleH=title?(compact?18:22):0,room=h+titleH+(compact?14:20);if(onlyIfFits&&L.y-room<BOTTOM+reserve)return false;
- L.need(room);if(title&&!compact)L.y-=4;if(title){L.caps(M,L.y-8,title,{color:C.forest});L.y-=titleH;}const top=L.y;
+ L.need(room);if(title&&!compact)L.y-=4;if(title){L.y-=titleH+L.caps(M,L.y-8,title,{color:C.forest});}const top=L.y;
  L.rule(M+6,top-6,R-6,C.green,1.2);
  cols.forEach((_,i)=>{const x=M+i*(cw+gap);L.circle(x+10,top-6,4.5,i===0?C.forest:C.green);if(!compact)L.rect(x,top-h,cw,h-16,C.oat);
-  let y=compact?top-24:top-34;L.caps(x+10,y,labels[i],{size:8,color:C.forest,spacing:1});y-=14;
+  let y=compact?top-24:top-34;y-=14+L.caps(x+10,y,labels[i],{size:8,color:C.forest,spacing:1,width:cw-20});
   const b=body[i];if(b.ownerLines.length){for(const ol of b.ownerLines){L.text(x+10,y,ol,{font:'F4',size:8.4,color:C.muted});y-=11.2;}y-=3;}
   for(const s of b.action){L.text(x+10,y,s,{size});y-=lead;}
   if(b.gate.length){y-=6;L.caps(x+10,y,'Done when',{size:6.8,color:C.green,spacing:0.8});y-=12;for(const s of b.gate){L.text(x+10,y,s,{size});y-=lead;}}
@@ -404,6 +440,9 @@ function figures(L,model,solo=false){
  return base;
 }
 // Year-one cash: cost against avoidable spending in each scenario, with the staff hours freed beside it.
+// The chart's height as cashChart reserves it (0: no chart).
+function chartHeight(model){const sc=model?.status==='ready'?model.scenarios:null;if(!sc?.length)return 0;
+ return sc.every(s=>!s.year_one_total_cost_cents&&!s.annual_avoidable_cash_cents)?64:70+sc.length*44+26;}
 function cashChart(L,model){
  const sc=model?.status==='ready'?model.scenarios:null;if(!sc?.length)return;
  if(sc.every(s=>!s.year_one_total_cost_cents&&!s.annual_avoidable_cash_cents)){
@@ -415,13 +454,13 @@ function cashChart(L,model){
   },{fill:C.oat,stroke:C.line});
   L.y-=10;return;
  }
- const rowsH=sc.length*44,h=70+rowsH+26;L.need(h);const top=L.y;
+ const h=chartHeight(model);L.need(h);const top=L.y;
  L.panel(pad=>{
   L.text(M+pad,L.y-11,'Year one, in cash',{font:'F2',size:11,color:C.forest,actual:false});
   const hrsHead=L.solo?'Your hours freed a year':'Hours freed a year';
   L.text(R-pad-L.width(hrsHead,7.8),L.y-10,hrsHead,{font:'F2',size:7.8,color:C.muted,actual:false});L.y-=22;
   const lx=M+pad;L.rect(lx,L.y-8,9,7,C.forest);L.text(lx+13,L.y-7.5,'Cost: setup plus 12 months running',{size:7.8,color:C.muted,actual:false});
-  const lx2=lx+170;L.rect(lx2,L.y-8,9,7,C.green);L.text(lx2+13,L.y-7.5,'Avoidable cash spending in year one',{size:7.8,color:C.muted,actual:false});L.y-=22;
+  const lx2=lx+170;L.rect(lx2,L.y-8,9,7,C.green);L.text(lx2+13,L.y-7.5,'Avoidable cash you estimated, year one',{size:7.8,color:C.muted,actual:false});L.y-=22;
   const max=Math.max(...sc.flatMap(s=>[s.year_one_total_cost_cents,s.annual_avoidable_cash_cents]),1),x0=M+pad+110,barW=CW-pad*2-110-150;
   for(const s of sc){const y=L.y;const name=s.name.charAt(0).toUpperCase()+s.name.slice(1);
    L.text(M+pad,y-12,name,{font:'F2',size:9.4,color:C.forest,actual:false});L.text(M+pad,y-24,s.realization_percent+'% realized',{size:7.8,color:C.muted,actual:false});
@@ -433,32 +472,60 @@ function cashChart(L,model){
  },{fill:C.oat,pad:14});
 }
 // The scenario lines as one table: rows are the measures, columns the scenarios. Falls back to text if they differ.
-function scenarioTable(L,items){
+// Buyer read 10 Dec 2026: "this case loses cash in year one" printed once per scenario, and a plan with no cash savings
+// showed "-100.00%" ROI and "not reached" payback, which read as a loss. Shown instead (numbers unchanged): the plain-words
+// line once under the table; with no avoidable cash at all, one line that the return is staff time, not cash, in place
+// of the cash ROI, payback and net cash rows; and the avoidable cash rows marked as the buyer's own estimate.
+const LOSS_LABEL='in plain words',NO_CASH_ROWS=['year-one cash roi','cash payback','monthly net cash','year-one net cash'];
+const SCENARIO_LABELS={'monthly avoidable cash':'Monthly avoidable cash (your estimate)','annual avoidable cash':'Annual avoidable cash (your estimate)','year-one cash roi':'Year-one cash ROI (on your cash estimate)'};
+// One wording for this note in the PDF and the stored block (wording 2); the PDF rounds to whole dollars.
+const cashNote=model=>scenarioCashNote(model,money);
+function scenarioTable(L,items,model){
  const groups=[];let g=null;
- for(const it of items){if(it.kind==='scenario'){g={name:it.text,pairs:[]};groups.push(g);continue;}if(it.kind==='gap'){g=null;continue;}if(g){const line=it.kind==='pair'?it.label+': '+it.text:it.text;for(const piece of line.split(/;\s+|\.\s+(?=[A-Z][^:]{0,60}: )/)){const m=/^([^:]{2,60}): (.+?)\.?$/.exec(piece.trim());if(!m)return false;g.pairs.push([m[1],m[2]]);}}}
- if(!groups.length)return false;const labels=groups[0].pairs.map(p=>p[0].toLowerCase());
+ for(const it of items){if(it.kind==='scenario'){g={name:it.text,pairs:[]};groups.push(g);continue;}if(it.kind==='gap'){g=null;continue;}if(g){const line=it.kind==='pair'?it.label+': '+it.text:it.text;for(const piece of line.split(/;\s+|\.\s+(?=[A-Z][^:]{0,60}: )/)){const m=/^([^:]{2,60}): (.+?)\.?$/.exec(piece.trim());if(!m)return false;if(m[1].toLowerCase()!==LOSS_LABEL)g.pairs.push([m[1],m[2]]);}}}
+ if(!groups.length)return false;
+ const noCash=model?.status==='ready'&&model.scenarios.every(s=>!s.annual_avoidable_cash_cents);
+ for(const x of groups)x.pairs=x.pairs.filter(p=>!(noCash&&NO_CASH_ROWS.includes(p[0].toLowerCase())));
+ const labels=groups[0].pairs.map(p=>p[0].toLowerCase());
  if(groups.some(x=>x.pairs.length!==labels.length||x.pairs.some((p,i)=>p[0].toLowerCase()!==labels[i])))return false;
  const lw=170,cw=(CW-lw)/groups.length,size=8.8,lead=12;
- L.need(60);let y=L.y;L.rule(M,y,R,C.forest,0.8);
- groups.forEach((x,i)=>{const segs=L.lines(x.name,cw-10,8.2);segs.forEach((s,j)=>L.text(M+lw+i*cw+6,y-11-j*10,s,{font:'F2',size:8.2,color:C.forest}));});
- L.y=y-11-Math.max(...groups.map(x=>L.lines(x.name,cw-10,8.2).length))*10-2;L.rule(M,L.y,R,C.line,0.5);L.y-=4;
- labels.forEach((_,r)=>{const label=groups[0].pairs[r][0];const cells=groups.map(x=>L.lines(x.pairs[r][1],cw-10,size));const ls=L.lines(label.charAt(0).toUpperCase()+label.slice(1),lw-10,size);const h=Math.max(ls.length,...cells.map(c=>c.length))*lead+6;L.need(h);const t=L.y;
+ // The scenario names head the table again on each page it runs onto, so a row is never read without its columns.
+ const head=()=>{const y=L.y;L.rule(M,y,R,C.forest,0.8);
+  groups.forEach((x,i)=>{const segs=L.lines(x.name,cw-10,8.2);segs.forEach((s,j)=>L.text(M+lw+i*cw+6,y-11-j*10,s,{font:'F2',size:8.2,color:C.forest}));});
+  L.y=y-11-Math.max(...groups.map(x=>L.lines(x.name,cw-10,8.2).length))*10-2;L.rule(M,L.y,R,C.line,0.5);L.y-=4;};
+ L.need(60);head();
+ labels.forEach((key,r)=>{const label=SCENARIO_LABELS[key]||groups[0].pairs[r][0];const cells=groups.map(x=>L.lines(x.pairs[r][1],cw-10,size));const ls=L.lines(label.charAt(0).toUpperCase()+label.slice(1),lw-10,size);const h=Math.max(ls.length,...cells.map(c=>c.length))*lead+6;if(L.y-h<BOTTOM){L.newPage();head();}const t=L.y;
   ls.forEach((s,j)=>L.text(M,t-size-j*lead,s,{size,color:C.muted}));cells.forEach((c,i)=>c.forEach((s,j)=>L.text(M+lw+i*cw+6,t-size-j*lead,s,{size})));L.y=t-h;L.rule(M,L.y+2,R,C.line,0.4);});
+ const note=cashNote(model);if(note){L.y-=6;L.para(note,{size:9.4,leading:13.4,color:C.forest});}
  L.y-=12;return true;
 }
+// The avoidable cash is the buyer's own figure: said where it first drives a cash claim (buyer read 10 Dec 2026: "remove
+// an estimated $12,000.00 of cash spending a year" read as a saving the plan proved).
+function cashSource(model){
+ const base=model?.status==='ready'&&model.scenarios?.find(s=>s.name==='base');if(!base||!base.annual_avoidable_cash_cents)return '';
+ return `The cash figure is your own estimate, not one this Blueprint has checked: ${base.realization_percent}% of the ${money(model.inputs.finance_avoidable_cash_month_usd)} a month you told us could be avoided.`;
+}
+const FIN_ROW_LABELS={'Potential avoidable cash spending':'Avoidable cash you entered'};
 function financial(L,section,model){
  const items=section.financial;const first=items.findIndex(i=>i.kind==='scenario');let last=-1;items.forEach((it,i)=>{if(it.kind==='scenario')last=i;});
  let end=last;if(last>=0){while(end+1<items.length&&items[end+1].kind!=='gap')end++;}
  const before=first<0?items:items.slice(0,first),scen=first<0?[]:items.slice(first,end+1),after=first<0?[]:items.slice(end+1);
  const lead=before.find(i=>i.kind==='text'&&/^In short/.test(i.text));
- if(lead){L.para(lead.text,{size:12,leading:17,color:C.forest});L.y-=12;}
- cashChart(L,model);
- if(scen.length&&!scenarioTable(L,scen))flow(L,scen);
+ if(lead){L.para(lead.text,{size:12,leading:17,color:C.forest});const src=cashSource(model);if(src){L.y-=2;L.para(src,{size:9.4,leading:13.4,font:'F4',color:C.muted});}L.y-=12;}
+ // Buyer read 10 Dec 2026: the chart moved whole to the next page and left 40% of a page blank. When it does not fit
+ // and more than a quarter of the page is left, the scenario table (which splits by row) fills the page first and the
+ // chart follows it.
+ const room=L.y-BOTTOM,chartLater=scen.length>0&&chartHeight(model)>room&&room>(TOP-BOTTOM)/4;
+ if(!chartLater)cashChart(L,model);
+ if(scen.length&&!scenarioTable(L,scen,model)){const plain=/\s*In plain words: [^.]*\.?$/;flow(L,scen.map(i=>i.text&&plain.test(i.text)?{...i,text:i.text.replace(plain,'')}:i));const note=cashNote(model);if(note)L.para(note,{size:9.4,leading:13.4,color:C.forest});}
+ if(chartLater){L.y-=4;cashChart(L,model);L.y-=12;}
  L.need(60);L.caps(M,L.y-8,'How these figures were calculated',{color:C.forest});L.y-=20;
- flow(L,[...before.filter(i=>i!==lead),...after]);
+ // A wording-2 block carries the same note in cents; it is already said under the table, so it is not said twice.
+ const blockNote=scenarioCashNote(model);
+ flow(L,[...before.filter(i=>i!==lead),...after.filter(i=>!blockNote||i.text!==blockNote)]);
 }
 // Financial items (pairs / text / scenario headings) or plain lines, laid out generically.
-function flow(L,items){for(const it of items){if(it.kind==='gap'){L.y-=6;continue;}if(it.kind==='pair'){L.y-=2;row(L,it.label==='How it was calculated'?'Method':it.label,it.text);}else if(it.kind==='scenario'){L.need(40);L.para(it.text,{size:10.5,font:'F2',color:C.forest});}else{L.para(it.text,{size:9.4,leading:13.4});L.y-=6;}}}
+function flow(L,items){for(const it of items){if(it.kind==='gap'){L.y-=6;continue;}if(it.kind==='pair'){L.y-=2;row(L,it.label==='How it was calculated'?'Method':FIN_ROW_LABELS[it.label]||it.label,it.text);}else if(it.kind==='scenario'){L.need(40);L.para(it.text,{size:10.5,font:'F2',color:C.forest});}else{L.para(it.text,{size:9.4,leading:13.4});L.y-=6;}}}
 function appendix(L,section,contents){
  L.need(300); // the title never sits apart from its first source
  sectionOpen(L,section.heading,{eyebrow:'Appendix',dek:section.note,contents,entry:'Appendix: '+section.heading});
@@ -566,9 +633,15 @@ const paragraphs=v=>String(v).split(/\s*¶\s*|\\n|\n/).map(t=>t.trim()).filter(B
 const wfLabel=(id,names)=>id?'Workflow '+id.replace(/^W/,'')+(names[id]?' · '+names[id]:''):'';
 const usd=v=>'$'+Math.round(v).toLocaleString('en-US');
 const hoursText=h=>h>=10?String(Math.round(h)):n1(Math.round(h*10)/10);
+// A letter or template, ready to copy. It starts with room for its first lines and breaks so its sign-off never sits
+// alone on the next page (buyer read 10 Dec 2026: "Needed by day 21" and the signature alone on a near-empty page).
 function copyPanel(L,label,value,{fill=C.oat}={}){
- L.need(60);if(label){L.caps(M,L.y-8.5,label,{size:7.4,color:C.muted,spacing:0.7});L.y-=16;}
- L.panel(pad=>{for(const p of paragraphs(value)){const items=listItems(p);if(items)items.forEach((it,i)=>L.para((i+1)+'. '+it,{x:M+pad,width:CW-pad*2,size:9.6,leading:13.8}));else L.para(p,{x:M+pad,width:CW-pad*2,size:9.6,leading:13.8});L.y-=5;}},{fill,pad:12,bar:C.green});
+ const pad=12,size=9.6,lead=13.8,ops=[];
+ for(const p of paragraphs(value)){const items=listItems(p);
+  for(const t of items?items.map((it,i)=>(i+1)+'. '+it):[p])for(const seg of L.lines(t,CW-pad*2,size))ops.push({h:lead,draw:()=>L.text(M+pad,L.y-size,seg,{size})});
+  if(ops.length)ops.at(-1).h+=5;}
+ L.need(60);if(label){L.y-=16+L.caps(M,L.y-8.5,label,{size:7.4,color:C.muted,spacing:0.7});}
+ L.panel(()=>flowLines(L,ops,3),{fill,pad,bar:C.green});
 }
 // Page 1: the one-page answer, every figure from pageOneFigures (the base case Financial scenarios prints).
 function pageOne(L,{fig,answers,top,monday,title,contents,solo,isPersonal=false}){
@@ -584,19 +657,28 @@ function pageOne(L,{fig,answers,top,monday,title,contents,solo,isPersonal=false}
   ];
   const gap=10,w=(CW-gap*2)/3,h=92;
   L.need(h+gap);const t=L.y;
-  tiles.forEach((f,i)=>{const x=M+i*(w+gap);let size=f.unit?22:15;if(!f.unit&&L.width(f.value,size)>w-20)size=Math.max(11,Math.floor(size*(w-20)/L.width(f.value,size)*10)/10);L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+10,t-19,f.label,{size:6.8,color:C.forest,spacing:0.7});
+  tiles.forEach((f,i)=>{const x=M+i*(w+gap);let size=f.unit?22:15;if(!f.unit&&L.width(f.value,size)>w-20)size=Math.max(11,Math.floor(size*(w-20)/L.width(f.value,size)*10)/10);L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+10,t-19,f.label,{size:6.8,color:C.forest,spacing:0.7,width:w-20});
    L.text(x+10,t-46,f.value,{size,color:C.forest});if(f.unit)L.text(x+13+L.width(f.value,size),t-46,f.unit,{font:'F3',size:10,color:C.muted});L.y=t-56;L.para(f.note,{x:x+10,width:w-20,size:8,leading:10.4,color:C.muted});});
   L.y=t-h-gap;
  }else if(fig){
   const rate=Number(answers?.finance_hourly_value_usd),covers=fig.payback_covers_usd,fee=1500,extra=Math.round(covers-fee);
   const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits vendor quote; see Cost assumptions.'}:fig.quote_needed&&fig.new_cost_month_usd>0?{value:usd(fig.new_cost_month_usd)+' a month + quote needed',unit:'',note:'Priced subscriptions plus items awaiting vendor quote; see Cost assumptions.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
-  const cashNote=fig.avoidable_cash_month_usd>0?' and '+usd(fig.avoidable_cash_month_usd)+'/mo avoidable cash':'';
-  const pay=fig.quote_needed?{value:'Pending quote',unit:'',note:'Payback will be confirmed once vendor quotes are in.'}:fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'To cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+', from freed hours'+cashNote+'.'};
-  const tiles=[{label:'Hours back each month',value:hoursText(fig.hours_month),unit:'hours',note:solo?'Your own hours, from the hours you entered.':'From the eligible hours you entered.'},
+  // Buyer read 10 Dec 2026: a bare "Payback 4 weeks" here beside "Cash payback not reached" in Financial scenarios read
+  // as a contradiction. This tile is the time-value payback and says so; the cash view is in Financial scenarios. Any
+  // avoidable cash in it is named as the buyer's own figure, never as a saving the plan proved.
+  const pct=Number(fig.realization_percent)||50,entered=Number(fig.avoidable_cash_entered_month_usd)||0;
+  const cashNote=fig.avoidable_cash_month_usd>0?' plus '+usd(fig.avoidable_cash_month_usd)+'/mo of cash ('+pct+'% of the '+usd(entered)+'/mo you told us could be avoided)':'';
+  const pay=fig.quote_needed?{value:'Pending quote',unit:'',note:'Payback will be confirmed once vendor quotes are in. Cash figures: Financial scenarios.'}:fig.payback_weeks==null?{value:'Not in year one',unit:'',note:'The new running cost is more than the freed time is worth, so it does not pay back in year one. Cash figures: Financial scenarios.'}:{value:String(fig.payback_weeks),unit:fig.payback_weeks===1?'week':'weeks',note:'For the value of the freed hours'+cashNote+' to cover the $1,500 Blueprint fee'+(extra>0?' and '+usd(extra)+' of setup':'')+'. Time value, not cash in hand: the cash view is in Financial scenarios.'};
+  // The hours are the plan's own estimate (the hours a week its workflows free, at the base realization), never "the
+  // eligible hours you entered" when the plan frees fewer (buyer read 10 Dec 2026: 17 hours from 40 eligible a week).
+  const ph=Number(fig.plan_hours_week),eh=Number(fig.eligible_hours_week),hn=v=>Number.isFinite(v)?String(Math.round(v*10)/10):'';
+  const hoursNote=Number.isFinite(ph)&&Number.isFinite(eh)&&eh>0?(solo?'Your own hours. ':'')+(ph<eh?`This plan's estimate: ${pct}% of the ${hn(ph)} hours a week its workflows free, out of the ${hn(eh)} eligible hours a week you entered.`:`This plan's estimate: ${pct}% of the ${hn(eh)} eligible hours a week you entered.`):(solo?'Your own hours, from the hours you entered.':'From the hours you entered.');
+  const tiles=[{label:'Hours back each month',value:hoursText(fig.hours_month),unit:'hours',note:hoursNote},
    {label:'What those hours are worth',value:usd(fig.value_month_usd),unit:'a month',note:(Number.isFinite(rate)&&rate>0?'At your '+usd(rate)+' an hour. ':'At your hourly value. ')+'Time, not cash.'},
-   {label:'New cost each month',...cost},{label:'Payback',...pay}];
-  const gap=10,w=(CW-gap)/2,h=84;
-  for(let r=0;r<2;r++){L.need(h+gap);const t=L.y;tiles.slice(r*2,r*2+2).forEach((f,i)=>{const x=M+i*(w+gap);let size=f.unit?24:17;if(!f.unit&&L.width(f.value,size)>w-24)size=Math.max(11.5,Math.floor(size*(w-24)/L.width(f.value,size)*10)/10);L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+12,t-19,f.label,{color:C.forest});
+   {label:'New cost each month',...cost},{label:fig.quote_needed?'Payback':'Fee covered by freed time',...pay}];
+  const gap=10,w=(CW-gap)/2;
+  // Each row of tiles is as tall as its longest note, so no note runs out of its tile.
+  for(let r=0;r<2;r++){const h=Math.max(84,...tiles.slice(r*2,r*2+2).map(f=>56+L.lines(f.note,w-24,8.2).length*10.6+8));L.need(h+gap);const t=L.y;tiles.slice(r*2,r*2+2).forEach((f,i)=>{const x=M+i*(w+gap);let size=f.unit?24:17;if(!f.unit&&L.width(f.value,size)>w-24)size=Math.max(11.5,Math.floor(size*(w-24)/L.width(f.value,size)*10)/10);L.rect(x,t-h,w,h,C.oat);L.rect(x,t-3,w,3,C.forest);L.caps(x+12,t-19,f.label,{color:C.forest,width:w-24});
    L.text(x+12,t-46,f.value,{size,color:C.forest});if(f.unit)L.text(x+15+L.width(f.value,size),t-46,f.unit,{font:'F3',size:11,color:C.muted});L.y=t-56;L.para(f.note,{x:x+12,width:w-24,size:8.2,leading:10.6,color:C.muted});});L.y=t-h-gap;}
  }else{L.para('Your intake does not hold every figure the money model needs, so this page gives no hours or dollars. Financial scenarios names what is missing.',{size:10.4,leading:15,color:C.muted});L.y-=10;}
  if(monday){L.need(70);L.panel(pad=>{L.caps(M+pad,L.y-8,'First thing Monday',{color:C.forest});L.y-=20;L.para(monday,{x:M+pad,width:CW-pad*2,size:11.5,leading:16,color:C.forest});},{fill:C.paleLime,pad:14,bar:C.green});}
@@ -607,7 +689,7 @@ const KIND_TITLE={email:'The email, ready to send','email sequence':'The email s
 function finishedWork(L,s,names,eyebrow,contents,solo){
  sectionOpen(L,s.heading,{eyebrow,dek:'The first piece of work for each of your top workflows, written and ready to copy.',contents});
  const notes=[];
- s.records.forEach((r,i)=>{if(i)L.need(260);const id=get(r,'workflow id');if(id){L.caps(M,L.y-8,wfLabel(id,names));L.y-=16;}
+ s.records.forEach((r,i)=>{if(i)L.need(260);const id=get(r,'workflow id');if(id){L.y-=16+L.caps(M,L.y-8,wfLabel(id,names));}
   L.para(KIND_TITLE[get(r,'deliverable kind').toLowerCase()]||'Ready to use',{size:13,leading:17,font:'F2',color:C.forest});L.y-=4;L.rule(M,L.y+2,R,C.forest,0.8);L.y-=8;
   if(get(r,'deliverable'))copyPanel(L,'Copy this',get(r,'deliverable'));
   if(get(r,'prompt'))copyPanel(L,'The prompt to paste into your AI',get(r,'prompt'),{fill:C.paleLime});
@@ -627,11 +709,11 @@ function flowDiagram(L,body){
   if(i<parts.length-1){const ax=x+bw+2,ay=t-h/2;L.rule(ax,ay,ax+gap-6,C.green,1.2);L.text(ax+gap-8,ay-3.4,'›',{font:'F2',size:10,color:C.green,actual:false});}});
  L.y=t-h-12;return true;
 }
-function situation(L,s,eyebrow,contents){
+function situation(L,s,eyebrow,contents,names={}){
  sectionOpen(L,s.heading,{eyebrow,dek:'What this plan means for how you work, written for your situation.',contents});
- for(const r of s.records){const kind=get(r,'kind'),title=get(r,'title'),body=get(r,'body');L.need(90);
+ for(const r of s.records){const kind=get(r,'kind'),title=namedWorkflowLead(get(r,'title'),names),body=get(r,'body');L.need(90);
   const eyebrowLabel=kind==='tonight'&&/\bchecklist\b/i.test(title)?'Checklist':(SITUATION[kind]||fieldLabel(kind.replaceAll('_',' ')));
-  L.caps(M,L.y-8,eyebrowLabel);L.y-=16;
+  L.y-=16+L.caps(M,L.y-8,eyebrowLabel);
   if(title){L.para(title,{size:12.5,leading:16.5,font:'F2',color:C.forest});L.y-=6;}
   if(kind==='flow'&&flowDiagram(L,body)){}else if(READY_TO_SEND.has(kind))copyPanel(L,'',body);
   else for(const p of paragraphs(body)){const items=listItems(p);if(items)items.forEach((it,i)=>L.para((i+1)+'. '+it,{x:M+10,width:CW-10,size:9.8,leading:14}));else L.para(p,{size:9.8,leading:14});L.y-=5;}
@@ -643,12 +725,34 @@ function skipList(L,s,eyebrow,contents){
  for(const r of s.records){L.need(70);L.para(get(r,'item'),{size:12,leading:16,font:'F2',color:C.forest});L.y-=4;if(get(r,'why'))L.para(get(r,'why'),{size:9.8,leading:14});L.y-=4;
   if(get(r,'revisit when'))row(L,'Look again when',get(r,'revisit when'));for(const f of r.fields)if(!['item','why','revisit when'].includes(f.key))row(L,fieldLabel(f.key),f.value);L.y-=8;}
 }
-function fiveWeeks(L,s,eyebrow,contents,start){
+// A line that opens with a workflow code ("W1: the Reviewer adds…") opens with that workflow's name instead, or with
+// nothing when the plan has one workflow (buyer read 10 Dec 2026: every week row began "W1:").
+export function namedWorkflowLead(text,names={}){
+ const m=/^\s*(W\d+)\s*:\s*/.exec(String(text));if(!m)return text;
+ const rest=String(text).slice(m[0].length),one=Object.keys(names).length===1,name=names[m[1]];
+ if(one||!name)return one?rest.charAt(0).toUpperCase()+rest.slice(1):'Workflow '+m[1].slice(1)+': '+rest;
+ return name+': '+rest;
+}
+// A workflow code inside a sentence ("and W1 has passed four cycles") reads as the workflow's name, or "Workflow 1" when
+// the name is too long to sit in a sentence (buyer read 10 Dec 2026: "W1" mid-sentence in the skip list). A line that
+// opens with the code is left to namedWorkflowLead; the workflow id field and the buyer's quoted intake stay as stored.
+const PROSE_NAME_MAX=48;
+export function namedWorkflowCodes(text,names={}){
+ return String(text).replace(/\bW(\d{1,2})\b/g,(code,n,at,all)=>{
+  if(!all.slice(0,at).trim()&&/^\s*:/.test(all.slice(at+code.length)))return code;
+  const name=names[code];return name&&name.length<=PROSE_NAME_MAX?name:'Workflow '+n;});
+}
+function workflowCodesInProse(sections,names){
+ for(const s of sections)for(const r of s.records||[]){
+  for(const f of r.fields)if(f.key!=='workflow id')f.value=namedWorkflowCodes(f.value,names);
+  r.unknowns=r.unknowns.map(t=>namedWorkflowCodes(t,names));}
+}
+function fiveWeeks(L,s,eyebrow,contents,start,names={}){
  sectionOpen(L,s.heading,{eyebrow,dek:'Week by week, sized to the hours you said you have.',contents});
  const lw=130;
- s.records.forEach((r,i)=>{const k=Number(get(r,'week'))||i+1,label=start!=null?weekLabel(start,k):'Week '+k,acts=paragraphs(get(r,'actions'));
+ s.records.forEach((r,i)=>{const k=Number(get(r,'week'))||i+1,label=start!=null?weekLabel(start,k):'Week '+k,acts=paragraphs(get(r,'actions')).map(a=>namedWorkflowLead(a,names));
   const segs=acts.flatMap(a=>L.lines(a,CW-lw,9.8));L.need(Math.min(segs.length,4)*14+40);const t=L.y;
-  L.text(M,t-11,label,{font:'F2',size:10.5,color:C.forest,actual:false});L.text(M,t-25,'Week '+k,{size:8.2,color:C.muted,actual:false});
+  L.text(M,t-11,label,{font:'F2',size:10.5,color:C.forest,actual:false});if(label!=='Week '+k)L.text(M,t-25,'Week '+k,{size:8.2,color:C.muted,actual:false});
   L.y=t;for(const a of acts){L.para(a,{x:M+lw,width:CW-lw,size:9.8,leading:14});L.y-=2;}
   const hVal=get(r,'hours');const meta=[hVal?hVal+(/^\d+(\.\d+)?$/.test(hVal)?(Number(hVal)===1?' hour':' hours'):''):'',get(r,'owner')?'Owner: '+get(r,'owner'):''].filter(Boolean).join('  ·  ');
   if(meta){L.para(meta,{x:M+lw,width:CW-lw,size:8.4,leading:12,font:'F4',color:C.muted});}
@@ -715,7 +819,7 @@ function promptLibrary(L,s,names,eyebrow,contents,finished,solo){
  sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});
  const fw=(finished?.records||[]).map(r=>norm(get(r,'prompt'))).filter(Boolean),quotes=[],notes=[];let last;
  s.records.forEach(r=>{const id=get(r,'workflow id'),purpose=get(r,'purpose'),prompt=get(r,'prompt'),p=norm(prompt),dup=!!p&&fw.some(x=>x===p||x.includes(p)||p.includes(x));
-  if(id!==last){L.need(80);L.y-=2;if(id){L.caps(M,L.y-8,wfLabel(id,names),{color:C.green});L.y-=15;}last=id;}
+  if(id!==last){L.need(80);L.y-=2;if(id){L.y-=15+L.caps(M,L.y-8,wfLabel(id,names),{color:C.green});}last=id;}
   L.need(70);if(purpose){L.para(purpose,{size:10.6,leading:14.2,font:'F2',color:C.forest});L.y-=3;}
   if(dup){L.need(16);L.text(M,L.y-9,'The prompt is written out in Finished work above, ready to paste.',{font:'F4',size:9,color:C.muted,actual:false});L.y-=15;}
   else if(prompt)L.panel(pad=>L.para(prompt,{x:M+pad,width:CW-pad*2,size:9.2,leading:12.8,color:C.forest}),{fill:C.oat,pad:10,bar:C.green});
@@ -751,7 +855,7 @@ function workflowsBlock(L,sections,names,eyebrow,contents){
    if(key==='approach'&&options(L,v,'Options considered',true))return;row(L,label,v,{compact:true});};
   const fresh=(h,r,k)=>{const v=blockValue(h,r,k);return v&&!seen.has(norm(v))&&!done.has(h+'/'+r.n+'/'+k)&&!(k==='rollback'&&seenLabels.has('rollback'));};
   for(const [group,list] of GROUPS){const has=list.some(([h,keys])=>recs.find(x=>x.s.heading===h)?.rs.some(r=>keys.some(k=>fresh(h,r,k))));if(!has)continue;
-   L.need(50);L.y-=2;L.caps(M,L.y-8,group,{color:C.green});L.y-=15;
+   L.need(50);L.y-=2;L.y-=15+L.caps(M,L.y-8,group,{color:C.green});
    for(const [h,keys] of list)for(const r of recs.find(x=>x.s.heading===h)?.rs||[])for(const k of keys)print(h,r,k);}
   // Anything a section adds beyond the groups above is still printed (never dropped).
   const addNote=u=>{const nk=norm(u);if(!nk||seenNotes.has(nk))return;seenNotes.add(nk);notes.push(u);};
@@ -780,6 +884,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
   const rawTexts=new Map(blueprint.sections.filter(s=>!s.appendix).map(s=>[s,sectionRawText(s)]));
   citeDeep(blueprint.sections,data.report);
   cleanBuyerSections(blueprint.sections);
+  workflowCodesInProse(blueprint.sections,blueprint.workflowNames);
   enrichAppendixUsedFor(blueprint.sections,rawTexts,data.report);
  }
  cover(L,{title:documentTitle,subtitle:blueprint?'What to do, what it is worth, and when.':'',preparedFor:company||(isPersonal?'Personal Blueprint':'Your organization'),date:plainDate(data.published_at),sha,unsupported:unsupportedPdfCodepoints(customerText).length>0,isPersonal,...(sampleLabel?{corner:sampleLabel}:{})});
@@ -826,9 +931,9 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
    // section never leaves the page before it half empty (buyer read 6 Dec 2026: page 9 was half empty).
    L.need(SECTION_ROOM);
    if(s.heading==='Finished work'){finishedWork(L,s,workflowNames,eyebrow,contents,solo);continue;}
-   if(s.heading==='For your situation'){situation(L,s,eyebrow,contents);continue;}
+   if(s.heading==='For your situation'){situation(L,s,eyebrow,contents,workflowNames);continue;}
    if(s.heading==='What we would skip'){skipList(L,s,eyebrow,contents);continue;}
-   if(s.heading==='First five weeks'){fiveWeeks(L,s,eyebrow,contents,L.start);if(data.owner_notes){ownerNote(L,data,contents);inline.ownerNote=true;}continue;}
+   if(s.heading==='First five weeks'){fiveWeeks(L,s,eyebrow,contents,L.start,workflowNames);if(data.owner_notes){ownerNote(L,data,contents);inline.ownerNote=true;}continue;}
    if(s===ranked&&block){rankedTable(L,s,workflowNames,eyebrow,contents);continue;}
    if(s===roadmap&&roadmapTable(L,s,workflowNames,eyebrow,contents))continue;
    if(s.heading==='Personalized prompt library'){promptLibrary(L,s,workflowNames,eyebrow,contents,at('Finished work'),solo);continue;}
@@ -866,9 +971,9 @@ function firstStep(L,wins,contents,names){
  // A summary that ran a few lines over (its confirm note) is followed on that page, never left alone on it (buyer
  // read 6 Dec 2026: page 4 held one box).
  partBreak(L);sectionOpen(L,'Your first step this week',{eyebrow:'Start here',dek:'The first of your three quick wins, step by step. The other two follow.',contents,entry:'Your first step this week'});
- const wf=get('workflow id');if(wf){L.caps(M,L.y-8,'Workflow '+wf.replace(/^W/,'')+(names[wf]?' · '+names[wf]:''),{color:C.green});L.y-=20;}
+ const wf=get('workflow id');if(wf){L.y-=20+L.caps(M,L.y-8,'Workflow '+wf.replace(/^W/,'')+(names[wf]?' · '+names[wf]:''),{color:C.green});}
  L.para(get('action'),{size:18,leading:23,color:C.forest});L.y-=14;
- const steps=listItems(get('steps'))||sentences(get('steps'));
+ const steps=stepItems(get('steps'));
  L.caps(M,L.y-8,'Steps',{color:C.forest});L.y-=20;
  steps.forEach((s,i)=>{L.need(30);const top=L.y;L.circle(M+9,top-9,9,C.forest);const k=String(i+1);L.text(M+9-L.width(k,9)/2,top-12.2,k,{font:'F2',size:9,color:C.oat,actual:false});L.para(s,{x:M+28,width:CW-28,size:10.4,leading:14.8});L.y=Math.min(L.y,top-22)-8;});
  L.y-=8;const w=(CW-14)/2,top=L.y;let low=top;
@@ -879,7 +984,7 @@ function firstStep(L,wins,contents,names){
  // Quick wins 2 and 3 follow in full here, so the three wins print once, near the front (buyer bar, 6 Dec 2026).
  const rest=wins.records.slice(1),quotes=[...r.evidence];
  if(rest.length){L.need(110);L.y-=4;L.caps(M,L.y-8,'Then, quick win'+(rest.length===1?' 2':'s 2 and 3'),{color:C.forest});L.y-=18;
-  rest.forEach((x,i)=>{const of=k=>x.fields.find(f=>f.key===k)?.value||'',wf=of('workflow id');L.need(90);L.caps(M,L.y-8,'Quick win '+(i+2)+(wf?'  ·  '+wfLabel(wf,names):''),{color:C.green});L.y-=14;
+  rest.forEach((x,i)=>{const of=k=>x.fields.find(f=>f.key===k)?.value||'',wf=of('workflow id');L.need(90);L.y-=14+L.caps(M,L.y-8,'Quick win '+(i+2)+(wf?'  ·  '+wfLabel(wf,names):''),{color:C.green});
    L.para(of('action'),{size:11.5,leading:15.5,font:'F2',color:C.forest});L.y-=4;
    for(const f of x.fields)if(!['workflow id','action'].includes(f.key))row(L,fieldLabel(f.key),f.value,{compact:true});
    fromIntake(L,x.evidence.filter(q=>!quotes.includes(q)));quotes.push(...x.evidence);L.y-=6;confirmNote(L,nonEmpty(x.unknowns).map(text=>({text})));L.y-=6;});}
@@ -896,12 +1001,15 @@ function partBreak(L,tail=TAIL){if(L.y<TOP-tail)L.newPage();}
 // One page about the AI handoff file, in place of the handoff itself (buyer read 6 Dec 2026: it was reprinted over eight
 // pages, so setup steps appeared six times). The how-to lines match the file's own setup blocks.
 function handoffPage(L,contents,solo=false){
- partBreak(L);L.need(520);
+ // Buyer read 10 Dec 2026: kept whole (520pt), the page could not follow a short tail of the part before, so that tail
+ // sat alone on a page. The opening (title, file, three assistants) is kept together and follows the tail; the second
+ // half keeps its heading with its first rows and may run onto the next page.
+ partBreak(L);L.need(300);
  sectionOpen(L,'Your AI handoff file',{eyebrow:'Bring your own AI',dek:'One file that lets your own AI assistant work from this Blueprint.',contents});
  L.para(`In your Blueprint workspace, choose “Download your AI handoff and setup files”. The file is ${HANDOFF_FILE}. It carries this Blueprint’s workflows, steps, boundaries and acceptance checks in a form an AI assistant can follow, and it ends with ready-made setup text for each assistant, so nothing has to be retyped from this PDF.`,{size:10,leading:14.2});L.y-=8;
  for(const [label,text] of [['ChatGPT','Make a Project, paste the ChatGPT block from the end of the file into its instructions, and add the file to its files.'],['Claude','Make a Project, paste the CLAUDE.md block into its instructions, and add the file to its knowledge.'],['Gemini','Make a Gem, paste the Gemini block into its instructions, and add the file under Knowledge.']])row(L,label,text,{compact:true});
  L.y-=6;L.rule(M,L.y+2,R,C.line,0.5);L.y-=14;
- L.caps(M,L.y-8,'How your AI works with you',{color:C.forest});L.y-=18;
+ L.need(120);L.caps(M,L.y-8,'How your AI works with you',{color:C.forest});L.y-=18;
  L.para('Built into the handoff file so you do not have to manage your assistant by hand:',{size:9.4,leading:13.4,color:C.muted});L.y-=6;
  for(const [label,text] of [
   ['Opening interview',`Your AI opens with a short setup interview once: which parts to switch on, whether real records may come in, and ${solo?'how you review every draft yourself':'who signs off each workflow'}.`],

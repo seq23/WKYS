@@ -99,7 +99,7 @@ assert.ok(!all[0].includes('Department transformation'),'no scope label under th
 assert.ok(!all.join('\n').includes('…'),'no cut-off text with an ellipsis');
 // A value that runs onto the next page: the next row follows it there (review of 94c7c0f: a stale page offset
 // pushed the next row onto a fresh page, leaving a page with one line on it).
-let checked=0;for(let k=20;k<=60;k++){const n=110,filler=Array.from({length:k},(_,i)=>'Filler paragraph '+i+' of plain text.').join('\n');
+let checked=0;for(let k=20;k<=60;k++){const n=200,filler=Array.from({length:k},(_,i)=>'Filler paragraph '+i+' of plain text.').join('\n');
  const pg=pdfPages(pdfExport({...data,financial_model:null,report:'Long value\n'+filler+'\nnote: '+'word '.repeat(n).trim()+'\nowner: FinalOwnerMarker '+'more '.repeat(40).trim()}));
  const firstWord=pg.findIndex(p=>p.some(t=>/^word\b/.test(t))),lastWord=pg.findLastIndex(p=>p.some(t=>/^word\b/.test(t))),marker=pg.findIndex(p=>p.some(t=>t.startsWith('FinalOwnerMarker')));
  const tail=pg[lastWord].filter(t=>/^word\b/.test(t)).length;checked+=firstWord<lastWord&&tail<=10?1:0;

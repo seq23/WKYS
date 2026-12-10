@@ -2,7 +2,7 @@ import {REPLY_TO} from './contact.mjs';
 import {renderBrandedEmailHtml,DEFAULT_PHYSICAL_ADDRESS} from './referral-codes.mjs';
 import {scopePolicy} from './assessment-scope.mjs';
 import {AssessmentJobError,admissionCode,executeAssessmentJob} from './assessment-jobs.mjs';
-import {repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
+import {repairSections,repairTargets,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationReport,publicationDetails} from './assessment-qa.mjs';
 import {researchAppendix,durableAssessmentResearch} from './assessment-research.mjs';
 import {remote,rest,rpc,need,HttpError} from './funnel.mjs';
@@ -51,7 +51,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  }
  const render=()=>{const report=attachFinancialModel(renderStructure(structured),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,structured.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
  let report=render(),review=await runReview(report,'draft_review'),repairError=null;
- if(review.verdict==='fail'&&written.repairs+repairs<2&&review.findings.every(f=>editable.has(f.section))){try{
+ if(review.verdict==='fail'&&written.repairs+repairs<2&&repairTargets(review.findings)){try{
   const runRepair=async messages=>{try{return await run(messages,'repair');}catch(err){if((err?.code==='MODEL_TRANSIENT'||err?.upstream_transient===true)&&written.repairs+repairs<1){repairs++;await new Promise(r=>setTimeout(r,4000));return await run(messages,'repair');}throw err;}};
   structured=await repairSections(runRepair,structured,review,a.answers,evidence);repairs++;report=render();review=await runReview(report,'repair_review');
  }catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);}else throw e;}}

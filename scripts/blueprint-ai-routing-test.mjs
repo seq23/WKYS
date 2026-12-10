@@ -134,6 +134,15 @@ try{
   assert.deepEqual(parsedReview.findings,caught.findings);assert.equal(caught.findings.length,1);
   assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
 
+  // R3c paid TEST p1 on 7ffa643 (10 Dec 2026): a contradiction across sections filed under Global, naming the sections by
+  // heading, gets the one rewrite of exactly those sections and a second check, instead of stopping for the founder.
+  {const crossFlag=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:"'Executive summary' recommends one seat while 'Cost assumptions' prices two seats."}]});
+   const both=JSON.stringify({version:1,sections:{'Executive summary':goodDoc.sections['Executive summary'],'Cost assumptions':goodDoc.sections['Cost assumptions']}});
+   const h=harness([...writes(goodDoc),['gemini',gemini(crossFlag)],['anthropic',claude(both)],['gemini',gemini(pass)]]);const r=await h.run();
+   assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(3),['gemini:draft_review','anthropic:repair','gemini:repair_review']);
+   assert.match(JSON.stringify(h.sent[4].body),/\\"targets\\":\[\\"Executive summary\\",\\"Cost assumptions\\"\]/,'the rewrite is asked for exactly the sections the finding names');
+   assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,1);}
+
   // R3b non-editable finding (Global or Financial scenarios): skips repairSections() completely and escalates via
   // REVIEW_UNRESOLVED preserving the full draft, structured export, publication snapshot and receipt (never REPAIR_REJECTED).
   {const globalFlag='{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Requires founder sign-off on scope boundary before delivery."}]}';

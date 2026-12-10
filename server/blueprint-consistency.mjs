@@ -58,7 +58,10 @@ export function pageOneIssues(page,block,sections={}){
   const first=sections['Executive summary']?.[0]?.first_monday;if(typeof first==='string'&&page.first_monday!==first.trim())issues.push('first_monday is not the Executive summary first_monday');
   return issues;
  }
- const base=/\nBASE \(\d+% assumed realization\)\nAnnual freed capacity: ([\d,.]+) hours?; gross annual capacity value: (\$[\d,.]+) \(not cash\)\.\nMonthly avoidable cash: (\$[\d,.]+); incremental recurring cost: (\$[\d,.]+);[^\n]*\nAnnual avoidable cash: (\$[\d,.]+); year-one total investment including recurring costs: (\$[\d,.]+);/.exec(String(block));
+ // Either wording of the money block (assessment-financial.mjs FINANCIAL_WORDINGS): wording 2 marks the avoidable cash as
+ // the buyer's estimate and, with no avoidable cash, ends the cost lines without the net cash figures.
+ const amt='(\\$[\\d,]+(?:\\.\\d+)?)';
+ const base=new RegExp(`\\nBASE \\(\\d+% assumed realization\\)\\nAnnual freed capacity: ([\\d,.]+) hours?; gross annual capacity value: ${amt} \\(not cash\\)\\.\\nMonthly avoidable cash(?: \\(your estimate\\))?: ${amt}; incremental recurring cost: ${amt}[;.][^\\n]*\\nAnnual avoidable cash(?: \\(your estimate\\))?: ${amt}; year-one total investment including recurring costs: ${amt}[;.]`).exec(String(block));
  if(!base)return ['Financial scenarios has no base case to match page 1 against'];
  const [hoursYear,valueYear,,monthly,cashYear,yearOne]=[parseHours(base[1]),...base.slice(2).map(parseMoney)];
  if(Math.abs(page.hours_month-hoursYear/12)>0.006)issues.push(`hours_month ${page.hours_month} is not ${hoursYear} hours a year / 12`);
