@@ -41,12 +41,13 @@ try{
   const cl=rows.find(r=>r.vendor==='anthropic');assert.equal(cl.usd,+(1000*4/1e6+2000*20/1e6).toFixed(4));assert.equal(cl.stop_reason,'end_turn');
   assert.ok(!readFileSync(log,'utf8').includes(KEY)&&!readFileSync(log,'utf8').includes('"x"'),'no keys or prompt text in the log');}
 
- // G2 dollar cap: a call whose worst case would pass $15 is refused before it is sent.
- {sent=0;const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'usd.jsonl'),runId:'usd',fetcher:vendor({stop_reason:'end_turn',usage:{input_tokens:350000,output_tokens:6000}})});
-  // each call: ~350 KB body; actual $1.52, worst case ~$1.87 (bytes x $4/M x 1.25 + 6000 x $20/M); after 9 calls ($13.68) call 10 would pass $15.
-  const big=claudeBody({pad:'p'.repeat(350000)});
+ // G2 dollar cap: a call whose worst case would pass $22 is refused before it is sent.
+ {sent=0;const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'usd.jsonl'),runId:'usd',fetcher:vendor({stop_reason:'end_turn',usage:{input_tokens:500000,output_tokens:6000}})});
+  // each call: ~500 KB body; actual $2.12, worst case ~$2.62 (bytes x $4/M x 1.25 + 6000 x $20/M); after 10 calls ($21.20) call 11 would pass $22.
+  const big=claudeBody({pad:'p'.repeat(500000)});
   let ok=0;for(let i=0;i<MAX_CALLS;i++){try{await g.fetch(CLAUDE,{method:'POST',body:big});ok++;}catch(e){assert.equal(e.code,'PAID_AI_USD_CAP');break;}}
-  assert.equal(ok,9);assert.equal(sent,9);assert.ok(g.summary().usd<=MAX_USD);}
+  assert.equal(MAX_USD,22,'$15 + 10 writer calls x $0.64 (32,000 more output tokens at $20 per million), rounded up');assert.ok(ok<MAX_CALLS,'the dollar cap, not the call cap, stopped the run');
+  assert.equal(ok,10);assert.equal(sent,10);assert.ok(g.summary().usd<=MAX_USD);}
 
  // G3 unknown usage is charged at its worst case, never as free; a network failure too.
  {const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'unknown.jsonl'),runId:'u',fetcher:vendor({stop_reason:'end_turn'})});
@@ -66,6 +67,20 @@ try{
   const net=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'net.jsonl'),runId:'z',fetcher:async()=>{throw new TypeError('fetch failed',{cause:Object.assign(new Error('read ECONNRESET'),{code:'ECONNRESET'})});}});
   await assert.rejects(net.fetch(GEMINI,{method:'POST',body:geminiBody}));assert.deepEqual(JSON.parse(readFileSync(join(dir,'net.jsonl'),'utf8')).provider_error,{type:'ECONNRESET',message:'fetch failed: read ECONNRESET'});}
 
+ // G3d paid TEST p10 on 0d713fa (10 Dec 2026), call 3: HTTP 200, empty, charged its worst case, cause never saved. An
+ // 'error' event inside a 200 stream is now logged as provider_error (type and message, key scrubbed, at most 300
+ // characters), counted as failed and still charged at its worst case; a malformed error event is 'unreadable', never silent.
+ {const sseOf=events=>async()=>new Response(events.map(e=>typeof e==='string'?e:'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join(''),{status:200,headers:{'Content-Type':'text/event-stream'}});
+  const start=[{type:'message_start',message:{usage:{input_tokens:1000,output_tokens:1}}},{type:'content_block_start',index:0,content_block:{type:'thinking',thinking:''}}];
+  const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'sse-err.jsonl'),runId:'e',fetcher:sseOf([...start,{type:'error',error:{type:'overloaded_error',message:'Overloaded (request used key '+KEY+') '+'x'.repeat(400)}}])});
+  await g.fetch(CLAUDE,{method:'POST',body:claudeBody({stream:true,max_tokens:96000})});
+  const text=readFileSync(join(dir,'sse-err.jsonl'),'utf8'),row=JSON.parse(text);
+  assert.equal(row.status,200);assert.equal(row.provider_error.type,'overloaded_error');assert.match(row.provider_error.message,/^Overloaded \(request used key \[redacted\]\)/);
+  assert.ok(row.provider_error.message.length<=300,'cut to 300 characters');assert.ok(!text.includes(KEY)&&!text.includes('fixture-secret'),'the key is never saved');
+  assert.ok(row.charged_worst_usd>0,'an errored stream is still charged at its worst case');const s=g.summary();assert.equal(s.failed,1);assert.equal(s.unknownUsage,1);
+  const bad=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'sse-bad.jsonl'),runId:'b',fetcher:sseOf([...start,'event: error\ndata: {not json\n\n'])});
+  await bad.fetch(CLAUDE,{method:'POST',body:claudeBody({stream:true,max_tokens:96000})});assert.deepEqual(JSON.parse(readFileSync(join(dir,'sse-bad.jsonl'),'utf8')).provider_error,{type:'unreadable',message:''});assert.equal(bad.summary().failed,1);}
+
  // G3b a streamed Claude reply (text/event-stream, as the writer streams) is read for its real usage and text,
  // never charged at worst case as if usage were unknown; and the replay fixture answers a streamed request the same way.
  {const events=[{type:'message_start',message:{usage:{input_tokens:1000,output_tokens:1}}},{type:'content_block_start',index:0,content_block:{type:'text',text:''}},{type:'content_block_delta',index:0,delta:{type:'text_delta',text:'{"ok":true}'}},{type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:2000}},{type:'message_stop'}];
@@ -73,7 +88,7 @@ try{
   const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'sse.jsonl'),runId:'s',fetcher:sse});
   const r=await g.fetch(CLAUDE,{method:'POST',body:claudeBody({stream:true,max_tokens:32000})});assert.match(await r.text(),/text_delta/,'caller still gets the stream');
   const s=g.summary();assert.equal(s.unknownUsage,0,'streamed usage read, not unknown');assert.equal(s.prompt_tokens,1000);assert.equal(s.completion_tokens,2000);assert.equal(s.usd,+((1000*4+2000*20)/1e6).toFixed(4));
-  const row=JSON.parse(readFileSync(join(dir,'sse.jsonl'),'utf8'));assert.equal(row.stop_reason,'end_turn');assert.equal(row.text_chars,11);assert.equal(row.shape.json_ok,true);
+  const row=JSON.parse(readFileSync(join(dir,'sse.jsonl'),'utf8'));assert.equal(row.stop_reason,'end_turn');assert.equal(row.provider_error,undefined,'a clean stream logs no error');assert.equal(s.failed,0);assert.equal(row.text_chars,11);assert.equal(row.shape.json_ok,true);
   const fixtures=join(process.cwd(),'scripts/e2e/fixtures/ai-replay');const replay=replayFetcher(fixtures);
   const rs=await replay(CLAUDE,{method:'POST',body:claudeBody({stream:true})});assert.match(rs.headers.get('content-type'),/event-stream/);
   const m=anthropicMessageFromStream(await rs.text());assert.equal(m.content[0].text,readFileSync(join(fixtures,'claude-blueprint-v4.json'),'utf8'));
@@ -103,4 +118,4 @@ try{
  const r=spawnSync(process.execPath,['scripts/p0-local-payment-acceptance.mjs','--run','--fulfillment'],{encoding:'utf8',env});
  assert.notEqual(r.status,0);assert.match(r.stdout+r.stderr,/PAID_AI_SWITCH_OFF/,'runner names the stop');
 }finally{rmSync(dir,{recursive:true,force:true});}
-console.log('Paid AI gate: switch off = named stop, nothing sent; 14 calls and $15 per run across Claude, Gemini and OpenAI (refused unsent); worst-case charge for unknown usage; streamed Claude usage read (replay streams too); Gemini thinking billed; free-tier Gemini stops the run; no keys or prompts logged.');
+console.log('Paid AI gate: switch off = named stop, nothing sent; 14 calls and $22 per run across Claude, Gemini and OpenAI (refused unsent); worst-case charge for unknown usage; streamed Claude usage read (replay streams too); Gemini thinking billed; free-tier Gemini stops the run; no keys or prompts logged.');

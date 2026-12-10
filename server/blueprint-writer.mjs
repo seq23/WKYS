@@ -1,6 +1,6 @@
 // The split Blueprint writer (her ruling 5 Dec 2026: every workflow the buyer lists gets its full plan, no cap).
-// One call cannot hold many workflows: Claude writes about 114 tokens a second against a 64K-token ceiling, a
-// 10-minute call and a 14-minute job lease, which fits four or five workflows. So the Blueprint is written in two
+// One call cannot hold many workflows: Claude writes about 114 to 125 tokens a second against a 96K-token ceiling, a
+// 14-minute call and a 14-minute job lease, which fits four or five workflows. So the Blueprint is written in two
 // stages inside one lease:
 //  1. one shared call ranks every listed workflow (Workflow inventory W1..Wn, Prioritized opportunities) and writes
 //     the cross-workflow sections;

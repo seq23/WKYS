@@ -34,16 +34,17 @@ Claude Opus 5.5 writes the Blueprint and Gemini 3.1 Pro (a different company) ch
 check gets exactly one Claude revision and one more check, and anything still failing stops as `REVIEW_UNRESOLVED`
 for the founder. The run uses the owner-dashboard routing the production app uses (`spry_ai_model_roles`, keys sealed
 with AES-GCM), seeded on the throwaway database. gpt-4.1-mini then writes one Blueprint from the same stored intake for
-comparison. Every call passes `scripts/e2e/paid-ai-gate.mjs`: at most 10 calls and $3 estimated per run across all
+comparison. Every call passes `scripts/e2e/paid-ai-gate.mjs`: at most 14 calls and $22 estimated per run across all
 three vendors, each call's worst case checked before it is sent, one JSON line per call (vendor, model, tokens, USD).
-Claude writing the Blueprint may use up to 64,000 output tokens (adaptive thinking at high effort plus the whole
-Blueprint, streamed), and the database reserves money for all of them (`supabase/claude-writer-output-reservation.sql`);
+Claude writing the Blueprint may use up to 96,000 output tokens (adaptive thinking at high effort plus the whole
+Blueprint, streamed), and the database reserves money for all of them (`supabase/claude-writer-output-reservation.sql`, raised by
+`supabase/blueprint-writer-room.sql`);
 the Gemini check is capped at 16,000 and the gpt-4.1-mini comparison at 6,000. A transient provider failure (5xx, 529, 429, timeout) is retried only the way
 production retries it: the job re-queues with the database backoff (2 min, then 10 min; 3 attempts at most), each
 attempt a new reservation counted by the database budget and the gate.
 
 ```
-cd ~/GitHub/boss-os && WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_14_USD_15 npm run -s vault:run -- \
+cd ~/GitHub/boss-os && WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_14_USD_22 npm run -s vault:run -- \
   bash ~/GitHub/.wt-wkys-remediation/scripts/e2e/mac-run.sh ~/Work/tasks/wkys-remediation/blueprint-run --api-pay --fulfillment
 ```
 
