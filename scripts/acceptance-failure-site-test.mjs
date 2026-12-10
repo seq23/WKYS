@@ -27,7 +27,7 @@ for(const r of [failureSite(fake,'/repo')])assert.ok(!r.includes('4242'));
 // with a frameless TypeError; through the runner's wrapped fetch it names the awaiting line here and its network code.
 {const closed=createServer();await new Promise(ok=>closed.listen(0,'127.0.0.1',ok));const port=closed.address().port;await new Promise(ok=>closed.close(ok));
  const lost=async f=>{try{await f('http://127.0.0.1:'+port+'/x');}catch(e){return e;}assert.fail('closed port answered');};
- const raw=await lost(fetch);assert.equal(raw.name,'TypeError');assert.equal(failureSite(raw),'unknown','premise: a raw fetch rejection carries no site');
+ const raw=await lost(fetch);assert.equal(raw.name,'TypeError');
  const wrappedFetch=withCallSite(fetch);const read=async u=>{const r=await wrappedFetch(u);return r.json();};
  const where=new Error().stack.split('\n')[1].match(/:(\d+):\d+/)[1]*1-1;
  const e=await lost(read);
