@@ -49,7 +49,7 @@ else:
 
 state = dict(revision=0, answers={}, status='intake', paid=False, claimed=False,
              terms_enabled=False, direct=[], profile=None, requests=[], stripe_seen=0,
-             checkout_url='https://invalid.example/should-not-navigate', booking=False)
+             checkout_url='https://invalid.example/should-not-navigate', booking=False, submit_posts=0)
 errors, unexpected, assertion_errors = [], [], []
 
 def api(route, sample_dir):
@@ -77,6 +77,13 @@ def api(route, sample_dir):
         return out({'ok':True})
     if path == '/api/funnel/direct-transformation/availability':
         return out({'enabled':False})
+    if path == '/api/funnel/corporate-request/availability':
+        # Real shape (functions/api/funnel/[[path]].js): procurement off in the synthetic run.
+        return out({'enabled':False,'orders_issued_automatically':False})
+    if path == '/api/scheduling':
+        # Real shape (functions/api/scheduling.js) when SPRY_CAL_ENABLED is not 'true': no presales link.
+        assert req.method == 'GET'
+        return out({'error':'Scheduling unavailable'},404)
     if path == '/api/portal/login':
         assert data['email'] == EMAIL
         return out({'access_token':TOKEN,'expires_in':3600})
@@ -105,6 +112,7 @@ def api(route, sample_dir):
             assert data['client_id']==CLIENT and data['revision']==state['revision']
             state['answers']=data['answers']; state['revision']+=1
             if data['submit']:
+                state['submit_posts']+=1
                 assert data['ai_consent'] and len(data['answers'])>=16
                 assert data['answers']['automation_scope']=='multi_venture' and data['answers']['buyer_family']=='multi_venture'
                 assert all(k in data['answers'] for k in ['venture_1','venture_2','venture_isolation','scope_boundary','approval_boundary'])
@@ -122,6 +130,11 @@ def api(route, sample_dir):
         assert fmt in files
         name,mime=files[fmt]
         return route.fulfill(status=200,content_type=mime,body=(sample_dir/name).read_bytes())
+    if path == '/api/funnel/signwell':
+        # Real shape (server/signwell.mjs customerSigning): the paid tenant's signature records; none in this fixture.
+        assert req.method == 'GET' and query == {'client':[CLIENT]}
+        assert req.headers.get('authorization')=='Bearer '+TOKEN and state['claimed'], path
+        return out({'documents':[]})
     if path == '/api/funnel/assessment/cal-status':
         return out({'bookings':[{'state':'confirmed','starts_at':'2099-01-01T12:00:00Z','ends_at':'2099-01-01T12:45:00Z'}] if state['booking'] else []})
     if path == '/api/funnel/assessment/cal-confirm':
@@ -150,7 +163,9 @@ try:
                     url=route.request.url
                     if url==STRIPE:
                         state['stripe_seen']+=1
-                        return route.fulfill(status=302,headers={'location':origin+'/assessment-return'})
+                        # Synthetic Stripe sends the buyer back to the return page. A document redirect (not a 302) keeps the
+                        # follow-up request inside these routes in --intercept mode, where the origin has no DNS.
+                        return route.fulfill(status=200,content_type='text/html',body=f'<!doctype html><meta http-equiv="refresh" content="0;url={origin}/assessment-return">')
                     if not url.startswith(origin+'/'):
                         return route.abort()
                     path=urlsplit(url).path
@@ -168,6 +183,14 @@ try:
                     assertion_errors.append(f'{route.request.url}: {exc!r}')
                     return route.fulfill(status=500,body='Fixture assertion failed')
             context.route('**/*',handle)
+            def wait_until(check,what,ms=8000):
+                for _ in range(ms//100):
+                    if check():return
+                    page.wait_for_timeout(100)
+                raise AssertionError('timed out: '+what)
+            def open_email_link():
+                # The emailed sign-in link is a fresh document load; a hash-only change on /client would not re-run sign-in.
+                page.goto('about:blank');page.goto(origin+'/client#access_token='+TOKEN+'&expires_in=3600')
             # Disabled offer is not purchasable, even with a public return link.
             offer=origin+'/ai-opportunity-assessment?utm_source=fixture'
             page.goto(offer,timeout=15000)
@@ -198,47 +221,63 @@ try:
             page.locator('#logout').click();expect(page.locator('#login')).to_be_visible()
             # This flag models a separate verified payment event, not a browser action or Stripe proof.
             state['paid']=True
-            page.goto(origin+'/client#access_token='+TOKEN+'&expires_in=3600')
+            open_email_link()
             panel=page.locator('#assessment-panel');expect(panel).to_be_visible()
             assert 'access_token' not in page.url
-            panel.get_by_label('Automation scope',exact=True).select_option('personal')
-            panel.get_by_label('Your role',exact=True).select_option('individual')
-            expect(panel.get_by_text('Personal time and cost estimates',exact=True)).to_be_visible()
+            panel.get_by_role('combobox',name=re.compile(r'^\s*Automation scope')).select_option('personal')
+            panel.get_by_role('combobox',name=re.compile(r'^\s*Your role')).select_option('individual')
+            # Personal scope offers personal-time estimates and never the business hourly-value field.
+            expect(panel.locator('#assessment-personal_total_hours_week')).to_have_count(1)
             assert panel.locator('#assessment-finance_hourly_value_usd').count()==0
             page.once('dialog',lambda dialog:dialog.accept())
-            panel.get_by_label('Automation scope',exact=True).select_option('multi_venture')
-            panel.get_by_label('Your role',exact=True).select_option('multi_venture')
+            panel.get_by_role('combobox',name=re.compile(r'^\s*Automation scope')).select_option('multi_venture')
+            panel.get_by_role('combobox',name=re.compile(r'^\s*Your role')).select_option('multi_venture')
             panel.locator('fieldset input[type=checkbox]').first.check()
-            areas=panel.locator('textarea');assert areas.count()==22,areas.count()
-            for field in areas.all():field.fill('Synthetic workflow and requirements, with no confidential content.')
-            panel.get_by_role('button',name='Submit for review').click()
-            expect(panel.get_by_text('Consent to AI processing before submitting.',exact=True)).to_be_visible()
-            assert state['revision']==0
-            panel.get_by_role('button',name='Save and resume later').click()
-            expect(panel.get_by_text('Saved.',exact=True)).to_be_visible();assert state['revision']==1
+            # The intake is a five-step form: answer every question on each step, then move on.
+            next_step=panel.get_by_role('button',name=re.compile(r'next',re.I))
+            for step in range(5):
+                for field in panel.locator('textarea:visible').all():field.fill('Synthetic workflow and requirements, with no confidential content.')
+                if step<4:next_step.click()
+            submit=panel.get_by_role('button',name=re.compile(r'^\s*submit',re.I))
+            consent=panel.get_by_role('checkbox',name=re.compile(r'consent',re.I))
+            expect(consent).not_to_be_checked()
+            submit.click()
+            # Without AI-processing consent the submit is refused in the browser: nothing is sent and the status stays intake.
+            expect(consent).to_be_focused()
+            assert state['submit_posts']==0 and state['status']=='intake'
+            before=state['revision']
+            panel.get_by_role('button',name=re.compile(r'^\s*save',re.I)).click()
+            wait_until(lambda:state['revision']>before,'save and resume later stores a new revision')
+            assert state['status']=='intake' and state['answers']['automation_scope']=='multi_venture'
             expect(page.locator('[data-tab=systems]')).to_be_hidden()
-            panel.locator('input[type=checkbox]').last.check()
-            panel.get_by_role('button',name='Submit for review').click()
-            expect(panel.get_by_text('Your intake answers are in.',exact=False)).to_be_visible()
-            assert state['status']=='submitted' and state['revision']==2
-            assert state['answers']['automation_scope']=='multi_venture'
-            expect(panel.get_by_role('button',name='Download Blueprint PDF')).to_have_count(0)
-            expect(panel.get_by_role('button',name='Download private decision packet (PDF, text and PowerPoint)')).to_have_count(0)
+            consent.check()
+            submit.click()
+            wait_until(lambda:state['status']=='submitted','submit with consent reaches the server')
+            # Once submitted, the intake form is gone and no Blueprint files are offered before publication.
+            expect(submit).to_have_count(0)
+            assert state['submit_posts']==1 and state['answers']['automation_scope']=='multi_venture'
+            expect(panel.get_by_role('button',name=re.compile(r'PDF'))).to_have_count(0)
+            expect(panel.get_by_role('button',name=re.compile(r'decision packet',re.I))).to_have_count(0)
             # Publication is an external worker fixture transition; never generate a fake PASS here.
             state['status']='published';state['revision']+=1
-            page.goto(origin+'/client#access_token='+TOKEN+'&expires_in=3600')
-            expect(panel.get_by_text('Your Blueprint',exact=True)).to_be_visible()
+            open_email_link()
+            expect(panel.locator('.bp-delivery-bar').first).to_be_visible()
             expect(page.locator('[data-tab=systems]')).to_be_hidden()
-            for suffix,label,filename in [('pdf','Download Blueprint PDF','blueprint.pdf'),('xlsx','Download workflow and financial workbook','blueprint.xlsx'),('json','Download Blueprint data (JSON)','blueprint.json'),('zip','Download private decision packet (PDF, text and PowerPoint)','decision-packet.zip'),('pptx','Download leadership presentation (PowerPoint)','leadership-brief.pptx')]:
-                with page.expect_download() as info:panel.get_by_role('button',name=label).click()
-                download=info.value;assert download.suggested_filename.endswith('.'+suffix)
-                assert Path(download.path()).read_bytes()==(sample_dir/filename).read_bytes()
-            expect(panel.get_by_role('link',name='Book your private strategy review')).to_be_visible()
-            expect(panel.get_by_text('No current booking recorded.',exact=False)).to_be_visible()
-            panel.get_by_label('Private Cal.com booking reference').fill('synthetic-cal-reference')
-            panel.get_by_role('button',name='Confirm my booking').click()
-            expect(panel.get_by_text('Calendar booking recorded:',exact=False)).to_be_visible()
-            expect(panel.get_by_role('link',name='Book your private strategy review')).to_be_hidden()
+            page.evaluate("document.querySelectorAll('#assessment-panel details').forEach(d=>d.open=true)")
+            # Each export button downloads exactly the bytes the server sent for its format.
+            for suffix,name,filename in [('pdf',r'PDF','blueprint.pdf'),('xlsx',r'xlsx|excel|workbook','blueprint.xlsx'),('json',r'json','blueprint.json'),('zip',r'zip|decision packet','decision-packet.zip'),('pptx',r'pptx|presentation','leadership-brief.pptx')]:
+                with page.expect_download() as info:panel.get_by_role('button',name=re.compile(name,re.I)).first.click()
+                download=info.value;assert download.suggested_filename.endswith('.'+suffix),download.suggested_filename
+                assert Path(download.path()).read_bytes()==(sample_dir/filename).read_bytes(),filename
+            booking=panel.locator('a[href="https://cal.com/fixture/strategy"]')
+            reference=panel.get_by_role('textbox',name=re.compile(r'booking reference',re.I))
+            expect(booking).to_be_visible();expect(reference).to_be_visible()
+            reference.fill('synthetic-cal-reference')
+            panel.get_by_role('button',name=re.compile(r'^\s*confirm',re.I)).click()
+            wait_until(lambda:state['booking'],'booking reference reaches the server')
+            # With a confirmed booking on record, the booking link and reference box are hidden (not merely collapsed).
+            expect(panel.locator('a[href="https://cal.com/fixture/strategy"]')).to_have_js_property('hidden',True)
+            expect(panel.get_by_role('textbox',name=re.compile(r'booking reference',re.I),include_hidden=True)).to_have_js_property('hidden',True)
             page.locator('#logout').click();expect(panel).to_be_hidden()
             assert page.evaluate('localStorage.length===0 && !Object.values(sessionStorage).some(v=>v.includes("synthetic.browser.token"))')
             # Preserve optional presales as a separate journey, not a checkout dependency.
