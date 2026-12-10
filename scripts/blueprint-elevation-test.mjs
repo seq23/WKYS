@@ -10,6 +10,7 @@ import {pageOneFigures,pageOneBusiness,attachFinancialModel,withPlanFromSections
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pageOneIssues,assertPageOne} from '../server/blueprint-consistency.mjs';
 import {advancedDraft} from '../server/automation.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {answersFixture,multiAnswersFixture,structureFixtureV3,listedAnswersFixture,writerReply} from './assessment-structure-fixture.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 
@@ -91,21 +92,21 @@ assert.equal(voiceFinding('we leverage',{heading:'Architecture',key:'fact_quote'
  const v3=structureFixtureV3(a,{n:4,version:3});v3.sections.Architecture[0].components='We leverage '+v3.sections.Architecture[0].components;
  validateAssessmentQuality(parseStructure(JSON.stringify(v3),a,{version:3}),a,[]);}
 // V3 a voice refusal reaches the one repair (it is on the automation allowlist), which is told the rule.
-{const env={SPRY_AI_KEY:'mock-test-api-key',SPRY_AI_MODEL:'mock',SPRY_REVIEW_MODEL:'mock-review'},a=answersFixture,good=structureFixtureV3(a);
+{const a=answersFixture,good=structureFixtureV3(a);
  const bad=structureFixtureV3(a);bad.sections.Architecture[0].components='We leverage '+bad.sections.Architecture[0].components;
- const calls=[],outputs=[m=>writerReply(bad,m),m=>writerReply(bad,m),m=>writerReply(bad,m),JSON.stringify({version:1,sections:{Architecture:good.sections.Architecture}}),'{"version":1,"verdict":"pass","findings":[]}'];
- const original=globalThis.fetch;
- try{globalThis.fetch=async(u,o)=>{const m=JSON.parse(o.body).messages;calls.push(m);const x=outputs.shift();assert.ok(x!==undefined,'unexpected extra call');return Response.json({choices:[{message:{content:typeof x==='function'?x(m):x}}]});};
-  const r=await advancedDraft(env,{answers:a});assert.equal(JSON.parse(r.review).repairs,1);assert.equal(calls.length,5);
-  assert.match(JSON.stringify(calls[3]),/Admission refused it for: Assessment QA BANNED_WORD: Architecture/);}finally{globalThis.fetch=original;}}
+ // The live path (scripts/blueprint-job-harness.mjs): Claude writes and repairs, Gemini checks; answered by what each call is.
+ const repairs=[],jenv=await jobEnv(),original=globalThis.fetch;
+ try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return '{"version":1,"verdict":"pass","findings":[]}';const w=writerReply(bad,m);if(w!==undefined)return w;repairs.push(m);return JSON.stringify({version:1,sections:{Architecture:good.sections.Architecture}});});
+  const r=await advancedDraft(jenv,{answers:a},[],h.call,h.job);assert.equal(JSON.parse(r.review).repairs,1);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(repairs.length,1);
+  assert.match(JSON.stringify(repairs[0]),/Admission refused it for: Assessment QA BANNED_WORD: Architecture/);}finally{globalThis.fetch=original;}}
 // V3b PERSONAL_JARGON also reaches the one admission repair allowlist on a personal buyer Blueprint.
-{const env={SPRY_AI_KEY:'mock-test-api-key',SPRY_AI_MODEL:'mock',SPRY_REVIEW_MODEL:'mock-review'},a={...answersFixture,buyer_family:'personal',automation_scope:'personal'},good=structureFixtureV3(a);
+{const a={...answersFixture,buyer_family:'personal',automation_scope:'personal'},good=structureFixtureV3(a);
  const bad=structureFixtureV3(a);bad.sections.Architecture[0].components='Track KPIs across '+bad.sections.Architecture[0].components;
- const calls=[],outputs=[m=>writerReply(bad,m),m=>writerReply(bad,m),m=>writerReply(bad,m),JSON.stringify({version:1,sections:{Architecture:good.sections.Architecture}}),'{"version":1,"verdict":"pass","findings":[]}'];
- const original=globalThis.fetch;
- try{globalThis.fetch=async(u,o)=>{const m=JSON.parse(o.body).messages;calls.push(m);const x=outputs.shift();assert.ok(x!==undefined,'unexpected extra call');return Response.json({choices:[{message:{content:typeof x==='function'?x(m):x}}]});};
-  const r=await advancedDraft(env,{answers:a});assert.equal(JSON.parse(r.review).repairs,1);assert.equal(calls.length,5);
-  assert.match(JSON.stringify(calls[3]),/Admission refused it for: Assessment QA PERSONAL_JARGON: Architecture/);}finally{globalThis.fetch=original;}}
+ // The live path (scripts/blueprint-job-harness.mjs): Claude writes and repairs, Gemini checks; answered by what each call is.
+ const repairs=[],jenv=await jobEnv(),original=globalThis.fetch;
+ try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return '{"version":1,"verdict":"pass","findings":[]}';const w=writerReply(bad,m);if(w!==undefined)return w;repairs.push(m);return JSON.stringify({version:1,sections:{Architecture:good.sections.Architecture}});});
+  const r=await advancedDraft(jenv,{answers:a},[],h.call,h.job);assert.equal(JSON.parse(r.review).repairs,1);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(repairs.length,1);
+  assert.match(JSON.stringify(repairs[0]),/Admission refused it for: Assessment QA PERSONAL_JARGON: Architecture/);}finally{globalThis.fetch=original;}}
 
 // P1 page 1: the business name's source is said, never guessed.
 assert.deepEqual(pageOneBusiness({business_name:' Brightline Studio '},'Acme LLC'),{business:'Brightline Studio',business_source:'business_name answer'});

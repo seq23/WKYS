@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {calculateFinancialModel,inspectFinancialInputs,financialFields} from '../assets/assessment-financial.js';
 import {attachFinancialModel,renderFinancialModel,FINANCIAL_PLACEHOLDER} from '../server/assessment-financial.mjs';
 import {advancedDraft,sections} from '../server/automation.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {onRequest} from '../functions/api/funnel/[[path]].js';
 const [total,eligible,rate,avoidable,setup,recurring]=financialFields.map(f=>f.key);
 const assumptions={[total]:'100',[eligible]:'40',[rate]:'50',[avoidable]:'2000',[setup]:'10000',[recurring]:'500'};
@@ -70,22 +71,23 @@ assert.throws(()=>attachFinancialModel('x'.repeat(REPORT_MAX-1),assumptions),/to
 const legacy='Executive summary\nPreserve me.\nFinancial scenarios\nFabricated ROI.\nBuild specifications\nPreserve this too.';
 const migrated=attachFinancialModel(legacy,assumptions);assert(!migrated.includes('Fabricated ROI'));assert.match(migrated,/Preserve me/);assert.match(migrated,/Preserve this too/);
 // Exercise the actual draft function and route boundary, not just math helpers.
-const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key',SPRY_AI_KEY:'fixture-ai-key',SPRY_AI_MODEL:'fixture-model'};
+const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
 const origin='https://wekeepyouspry.com',client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222',contact='33333333-3333-4333-8333-333333333333';
 const originalFetch=globalThis.fetch;
 try{
-  let count=0;
   const structured=structureFixtureV3({...answersFixture,...assumptions});const generatedFull=attachFinancialModel(renderStructure(structured),assumptions,{draft:true});
-  globalThis.fetch=async(url,opts)=>{
-    assert.equal(new URL(url).hostname,'api.openai.com');const request=JSON.parse(opts.body);++count;
+  // The live path (scripts/blueprint-job-harness.mjs): Claude Opus writes, Gemini Pro checks, on a durable job.
+  const jenv=await jobEnv(env);
+  let h=await blueprintJob(jenv,(messages,vendor)=>{
     // Every split-writer call (shared and each workflow part) carries the rule and never the raw financial inputs.
-    const written=writerReply(structured,request.messages);
-    if(written){assert.match(request.messages[0].content,/Do not calculate/i);const input=JSON.parse(request.messages[1].content);assert(!Object.hasOwn(input.answers,setup));return Response.json({choices:[{message:{content:written}}]});}
-    const reviewInput=JSON.parse(request.messages[1].content);assert.equal(reviewInput.report,generatedFull);return Response.json({choices:[{message:{content:'{"version":1,"verdict":"pass","findings":[]}'}}]});
-  };
-  const generated=await advancedDraft(env,{answers:{...answersFixture,...assumptions}});assert.equal(generated.report,generatedFull);assert.equal(count,4); // shared, part, finishing (elevation 6 Dec 2026), review
-  globalThis.fetch=async()=>Response.json({choices:[{message:{content:draft.replace(FINANCIAL_PLACEHOLDER,'Unsupported returns')}}]});
-  await assert.rejects(advancedDraft(env,{answers:assumptions}),/Invalid JSON/);
+    const written=writerReply(structured,messages);
+    if(written){assert.equal(vendor,'anthropic');assert.match(messages[0].content,/Do not calculate/i);const input=JSON.parse(messages[1].content);assert(!Object.hasOwn(input.answers,setup));return written;}
+    assert.equal(vendor,'gemini');const reviewInput=JSON.parse(messages[1].content);assert.equal(reviewInput.report,generatedFull);return '{"version":1,"verdict":"pass","findings":[]}';
+  });
+  const generated=await advancedDraft(jenv,{answers:{...answersFixture,...assumptions}},[],h.call,h.job);assert.equal(generated.report,generatedFull);
+  assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','gemini']); // shared, part, finishing (elevation 6 Dec 2026), review
+  h=await blueprintJob(jenv,()=>draft.replace(FINANCIAL_PLACEHOLDER,'Unsupported returns'));
+  await assert.rejects(advancedDraft(jenv,{answers:assumptions},[],h.call,h.job),/Invalid JSON/);assert(h.vendors.length>0&&h.vendors.every(v=>v==='anthropic')); // a bad writer reply never reaches the checker
   let reviewVerdict='pass',founder=false,membership=true,record={client_id:client,answers:{},status:'intake',revision:0},published=null,patches=0;
   globalThis.fetch=async(url,opts)=>{
     const p=new URL(url).pathname,body=opts.body?JSON.parse(opts.body):null;
@@ -100,7 +102,6 @@ try{
     if(p.endsWith('/spry_reserve_assessment_provider'))return Response.json('44444444-4444-4444-8444-444444444444');
     if(p.endsWith('/spry_record_assessment_usage'))return Response.json(true);
     if(p.endsWith('/spry_record_bound_publication_review'))return Response.json(body.p_id);
-    if(p.endsWith('/chat/completions'))return Response.json({choices:[{message:{content:JSON.stringify({version:1,verdict:reviewVerdict,findings:reviewVerdict==='pass'?[]:[{section:'Architecture',issue:'Missing concrete data flow boundary'}]})}}]});
     if(p.endsWith('/spry_publish_assessment_v2')){published=body;return Response.json(null);}
     throw Error('Unexpected fixture call: '+p);
   };

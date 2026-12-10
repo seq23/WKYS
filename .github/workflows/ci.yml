@@ -40,8 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:54322/postgres
+      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
+      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:24322/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,12 +54,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
           supabase init --force > /dev/null
-          # Root cause of "failed to bind host port 0.0.0.0:54322 (or 54324): address already in use" (503db22, run 47434865990):
-          # the runner's ephemeral range is 32768-60999, so an outbound socket (the parallel image pulls) can hold 5432x.
-          # Keep outbound sockets below the Supabase ports; on a bind failure print who holds them.
-          sudo sysctl -q -w net.ipv4.ip_local_port_range="10000 49999"
-          [ "$(sysctl -n net.ipv4.ip_local_port_range | tr -s '\t ' ' ')" = "10000 49999" ] || { echo "::error::ephemeral port range not moved"; exit 1; }
-          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor || { sudo ss -tanp '( sport >= :54320 and sport <= :54329 )' | head -20; exit 1; }
+          # Host ports 2432x sit below the runner's ephemeral range (32768-60999): a socket opened at boot held 54324 (run 48075926902).
+          node "$GITHUB_WORKSPACE/scripts/e2e/supabase-ports.mjs" supabase/config.jsonc
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor || { sudo ss -tanp '( sport >= :24320 and sport <= :24329 )' | head -20; exit 1; }
       - name: All migrations then all rollback fixtures on a clean database
         run: node scripts/stage-a-db-acceptance.mjs --clean
       - name: On red, list every failing rollback fixture in one pass (diagnostic only)
@@ -93,8 +90,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:54322/postgres
+      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
+      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:24322/postgres
       WKYS_ACCEPTANCE_LOCAL_STACK: DISPOSABLE_LOCAL_SUPABASE_MAILPIT
       WKYS_STRIPE_TEST_SECRET: ${{ secrets.WKYS_STRIPE_TEST_SECRET }}
       # SignWell account key; the run's in-process capability sends test_mode:true only (server/checkout-mode.mjs).
@@ -130,12 +127,9 @@ jobs:
           grep -q '"site_url": "http://127.0.0.1:8788"' "$cfg" && grep -q '"additional_redirect_urls": \["http://127.0.0.1:8788/client"\]' "$cfg" || { echo "::error::auth site_url/redirect not set in $cfg"; exit 1; }
           # The owner releases a Blueprint only from an authenticator (aal2) session; the CLI ships TOTP switched off.
           node -e 'const fs=require("fs"),f=process.argv[1];const c=JSON.parse(fs.readFileSync(f,"utf8").replace(/^\s*\/\/.*$/gm,"").replace(/,(\s*[}\]])/g,"$1"));c.auth.mfa.totp={...c.auth.mfa.totp,enroll_enabled:true,verify_enabled:true};fs.writeFileSync(f,JSON.stringify(c,null,2))' "$cfg" || { echo "::error::auth TOTP not enabled in $cfg"; exit 1; }
-          # Root cause of "failed to bind host port 0.0.0.0:54322 (or 54324): address already in use" (503db22, run 47434865990):
-          # the runner's ephemeral range is 32768-60999, so an outbound socket (the parallel image pulls) can hold 5432x.
-          # Keep outbound sockets below the Supabase ports; on a bind failure print who holds them.
-          sudo sysctl -q -w net.ipv4.ip_local_port_range="10000 49999"
-          [ "$(sysctl -n net.ipv4.ip_local_port_range | tr -s '\t ' ' ')" = "10000 49999" ] || { echo "::error::ephemeral port range not moved"; exit 1; }
-          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor || { sudo ss -tanp '( sport >= :54320 and sport <= :54329 )' | head -20; exit 1; }
+          # Host ports 2432x sit below the runner's ephemeral range (32768-60999): a socket opened at boot held 54324 (run 48075926902).
+          node "$GITHUB_WORKSPACE/scripts/e2e/supabase-ports.mjs" supabase/config.jsonc
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor || { sudo ss -tanp '( sport >= :24320 and sport <= :24329 )' | head -20; exit 1; }
           supabase status -o env | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const v=Object.fromEntries(d.split('\n').map(l=>l.match(/^([A-Z_]+)=\"?([^\"]*)\"?$/)).filter(Boolean).map(m=>[m[1],m[2]]));const mail=v.MAILPIT_URL||v.INBUCKET_URL;for(const [k,x] of [['API_URL',v.API_URL],['ANON_KEY',v.ANON_KEY],['SERVICE_ROLE_KEY',v.SERVICE_ROLE_KEY],['MAIL',mail]])if(!x){console.error('missing '+k);process.exit(1);}console.log('::add-mask::'+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_API_URL='+v.API_URL.replace('localhost','127.0.0.1'));console.log('WKYS_ACCEPTANCE_PUBLISHABLE_KEY='+v.ANON_KEY);console.log('WKYS_ACCEPTANCE_SERVICE_KEY='+v.SERVICE_ROLE_KEY);console.log('WKYS_ACCEPTANCE_MAILPIT_URL='+mail.replace('localhost','127.0.0.1'));})" > "$RUNNER_TEMP/sb.env"
           grep -v '^::' "$RUNNER_TEMP/sb.env" >> "$GITHUB_ENV"; grep '^::' "$RUNNER_TEMP/sb.env" || true
       - name: Every migration on the clean database

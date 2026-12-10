@@ -1,14 +1,13 @@
 import {REPLY_TO} from './contact.mjs';
-import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {renderBrandedEmailHtml,DEFAULT_PHYSICAL_ADDRESS} from './referral-codes.mjs';
 import {scopePolicy} from './assessment-scope.mjs';
-import {AssessmentJobError,admissionCode,classifyModelFailure,reserveJobAI,executeAssessmentJob} from './assessment-jobs.mjs';
-import {reviewReport,repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
+import {AssessmentJobError,admissionCode,executeAssessmentJob} from './assessment-jobs.mjs';
+import {repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationReport,publicationDetails} from './assessment-qa.mjs';
 import {researchAppendix,durableAssessmentResearch} from './assessment-research.mjs';
 import {remote,rest,rpc,need,HttpError} from './funnel.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
-import {researchAnalysisEnabled,MODEL_TIMEOUT_MS} from './ai-providers.mjs';
+import {researchAnalysisEnabled} from './ai-providers.mjs';
 import {hash} from './commercial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {attachFinancialModel,financialInputSnapshot,withPlanFromSections,financialVerdict,COST_FIELD_RULE} from './assessment-financial.mjs';
@@ -20,16 +19,11 @@ const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 export {sections};
 // The Blueprint is a paid client deliverable: it must read as written by a senior operator for this one business.
 export const VOICE=' Voice: write as a senior operator advising this owner directly. Plain, specific sentences tied to their intake facts, tools, people and numbers. No hype, filler, stock consulting phrases, rhetorical questions, or padding; never describe yourself or the document. If a sentence would fit any business, rewrite it for this one or cut it. Reread every sentence before returning: each is complete, grammatical and clear on the first reading. Output: minified JSON (no indentation or blank space between fields). Never drop a required field or workflow.';
-export async function model(env,messages,call=null,job=null){need(env.SPRY_AI_KEY&&env.SPRY_AI_MODEL,503,'AI provider not configured.');// Production callers must supply the WKYS database. A conservative byte upper bound plus message overhead reserves before any call.
- need(!job||typeof call==='function',503,'Durable generation requires database reservation.');
- if(call){const input=new TextEncoder().encode(JSON.stringify(messages)).byteLength+1024;if(job)await reserveJobAI(call,job,env.SPRY_AI_MODEL,input,6000);else need(await rpc(call,'spry_reserve_ai',{p_model:env.SPRY_AI_MODEL,p_input:input,p_output:6000})===true,503,'AI budget unavailable or exhausted.');}
- await assertClientTextRoute({provider:'openai',key:env.SPRY_AI_KEY},env);
- let r;try{r=await remote('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_AI_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:env.SPRY_AI_MODEL,messages,max_completion_tokens:6000})},MODEL_TIMEOUT_MS);}catch(e){if(job)throw classifyModelFailure(e);throw e;}const v=r?.choices?.[0]?.message?.content;need(r?.choices?.[0]?.finish_reason!=='length'&&typeof v==='string'&&v.trim().length>0&&v.length<=45000,502,'Invalid AI response.');return v;}
 export function validateReport(report,answers,evidence=[]){try{publicationReport(report,answers,evidence);return true;}catch{return false;}}
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null,liveToolNotes=[]){
- validateModelInput(a.answers,evidence);const run=(messages,purpose='generation')=>job?assessmentModel(env,call,messages,{purpose,job}).then(r=>r.value):model(env,messages,call);
+ need(job&&typeof call==='function',503,'Durable generation requires database reservation.');validateModelInput(a.answers,evidence);const run=(messages,purpose='generation')=>assessmentModel(env,call,messages,{purpose,job}).then(r=>r.value);
  let publication=null,receipt=null;
- const runReview=async(report,purpose)=>{if(!job)return reviewReport(run,a.answers,report,evidence);const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');publication={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,publication);receipt=result.receipt;return result.verdict;};
+ const runReview=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');publication={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,publication);receipt=result.receipt;return result.verdict;};
  const input=JSON.stringify({answers:intakeFacts(a.answers),customer_figures:customerFigures(a.answers),financial_result:financialVerdict(a.answers),public_vendor_evidence:evidence,unverified_vendor_candidates:candidates,...(liveToolNotes?.length?{live_tool_notes:liveToolNotes}:{}),...(analysis?{unverified_ai_analysis:analysis}:{})});
  // The split writer (server/blueprint-writer.mjs): one shared call ranks every listed workflow and writes the
  // cross-workflow sections, then per-workflow calls write each plan; the merged document is admitted as one.
