@@ -34,7 +34,7 @@ for(const wording of FINANCIAL_WORDINGS)if(run('R1')){const r=reRender(asPublish
  assert.ok(r.data.financial_model.scenarios.every(s=>s.year_one_cash_roi_basis_points===-10000),'fixture: the model\'s cash ROI is -100% in every case');
  if(wording===1)assert.equal(count(r.data.report,/loses cash/),3,'fixture: the old stored block says "loses cash" per case');
  assert.ok(!/-100(\.00)?%/.test(t)&&!/loses cash|not reached/i.test(t),'no -100% ROI, "not reached" payback or "loses cash" in the PDF');
- assert.equal(count(t,/staff time, not cash/i),1,'the return is said once to be staff time, not cash');
+ assert.equal(count(t,/freed time, not cash/i),1,'the return is said once to be freed time, not cash');
  assert.ok(!/Year-one cash ROI/.test(t),'no cash ROI row when there is no cash');
  assert.ok(/estimates?, not guarantee/i.test(flat(r.pg.flat()))||/not guaranteed/i.test(flat(r.pg.flat())),'the estimates-not-guarantees line stays');}
 // Cash saved but less than the cost: the loss is said once, not once per scenario.

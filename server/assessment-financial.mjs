@@ -14,7 +14,7 @@ const END='--- END SPRY FINANCIAL MODEL ---';
 // packet, JSON, workbook), so a published Blueprint keeps the wording it was published with: wording 1 is frozen byte
 // for byte, and export verification accepts a block only if one of these wordings reproduces it exactly from the saved
 // inputs. New Blueprints print FINANCIAL_WORDING. Wording 2 (buyer read 10 Dec 2026): no per-scenario "loses cash", no
-// -100% cash ROI when no avoidable cash was entered (the return is staff time, not cash, said once), and the avoidable
+// -100% cash ROI when no avoidable cash was entered (the return is freed time, not cash, said once), and the avoidable
 // cash marked as the buyer's own estimate, the same story the PDF tells.
 // Wording 3 (10 Dec 2026, "pending quote" left the buyer stuck): a plan whose quoted items carry their published planning
 // band states the payback as a range and the next step, never "confirmed once the vendor quotes are in".
@@ -125,7 +125,7 @@ export function scenarioCashNote(model,fmt=money,{quote=false,bands=null}={}){
  const sc=model?.status==='ready'?model.scenarios:null;if(!sc?.length)return '';
  const base=sc.find(s=>s.name==='base')||sc[0];
  if(sc.every(s=>!s.annual_avoidable_cash_cents)){const cost=base.year_one_total_cost_cents;
-  return `No avoidable cash spending was entered, so in every case the return is staff time, not cash: the hours freed above, worth an estimated ${fmt(base.annual_capacity_value_cents)} a year in the base case at your hourly value${cost>0?`, against a year-one cost of ${fmt(cost)}`:''}. A cash ROI or cash payback does not apply. ${timeCover(base,fmt,quote,bands)}`;}
+  return `No avoidable cash spending was entered, so in every case the return is freed time, not cash: the hours freed above, worth an estimated ${fmt(base.annual_capacity_value_cents)} a year in the base case at your hourly value${cost>0?`, against a year-one cost of ${fmt(cost)}`:''}. A cash ROI or cash payback does not apply. ${timeCover(base,fmt,quote,bands)}`;}
  const short=sc.filter(s=>s.year_one_net_cash_cents<0).map(s=>s.name.toLowerCase());
  const shortNote=short.length?`In the ${short.length>1?short.slice(0,-1).join(', ')+' and '+short.at(-1)+' cases':short[0]+' case'}, the cash saved does not cover the year-one cost in year one; the freed time is the rest of the return.`:'';
  // Wording 3: a quoted plan also gets its payback range and next step here (bands are passed only from wording 3 on).

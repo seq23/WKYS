@@ -12,6 +12,7 @@
     { "glob": "scripts/e2e/paid-ai-gate.mjs", "group": "D", "reason": "the paid-call gate: its price table and vendor list name models and endpoints, not a caller" },
     { "glob": "scripts/e2e/ai-replay.mjs", "group": "D", "reason": "replays saved model answers with no network: a fake, not a caller" },
     { "glob": "scripts/blueprint-job-harness.mjs", "group": "D", "reason": "test harness for the live Blueprint job path: stubs fetch for the writer and checker routes, no network, no real key" },
+    { "glob": "scripts/replay/plan-lane.mjs", "group": "C", "reason": "the $0 saved-draft replay's rewrite lane: Claude on her plan via claude -p with the OAuth token only (built env, no API key reaches it); synthetic TEST drafts only, never run in CI" },
     { "glob": "scripts/*-test.mjs", "group": "D", "reason": "tests and fixtures: fake keys, stubbed fetch and model ids under test" }
   ]
 }
