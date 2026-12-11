@@ -17,6 +17,9 @@ const call=async(path,method,b)=>{
  if(path.endsWith('/spry_finish_and_publish_assessment')){assert.equal(b.p_lease,job.lease_id);receipts.push({...b,p_outcome:'done'});return resultState;}
  if(path.endsWith('/spry_finish_assessment_job')){assert.equal(b.p_lease,job.lease_id);receipts.push(b);return resultState;}
  if(path.endsWith('/spry_save_assessment_research'))return '55555555-5555-4555-8555-555555555555';
+ // Writer resume (supabase/blueprint-writer-resume.sql): nothing saved yet; every step saves.
+ if(path.endsWith('/spry_writer_checkpoint'))return {};
+ if(path.endsWith('/spry_save_writer_step'))return true;
  if(path.endsWith('/spry_record_assessment_usage'))return true;
  if(path.endsWith('/spry_record_bound_publication_review'))return b.p_id;
  if(path.endsWith('/spry_reserve_assessment_provider')){assert.equal(b.p_job,job.id);assert.equal(b.p_lease,job.lease_id);assert.equal(b.p_output,6000);reservations++;return reserve?'44444444-4444-4444-8444-444444444444':null;}

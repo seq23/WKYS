@@ -125,16 +125,22 @@ export function mergeParts(shared,parts,ids,finish={sections:{}}){
  return {version:VERSION,sections:Object.fromEntries(writtenSections(VERSION,ids.length,Object.hasOwn(shared.sections,UNPLANNED)).map(s=>[s.heading,sections[s.heading]]))};
 }
 
-// Run fn over items, at most limit at once, results in input order.
-export async function pool(items,limit,fn){const out=new Array(items.length);let next=0;
- await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(next<items.length){const i=next++;out[i]=await fn(items[i],i);}}));return out;}
+// Run fn over items, at most limit at once, results in input order. A failure stops new items but waits for the ones in
+// flight before it is thrown, so a paid part already running finishes (and is saved) instead of being dropped while the
+// job pauses or retries (blueprint-writer-resume.sql).
+export async function pool(items,limit,fn){const out=new Array(items.length);let next=0,failed=null;
+ await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(!failed&&next<items.length){const i=next++;try{out[i]=await fn(items[i],i);}catch(e){failed=failed||{e};}}}));
+ if(failed)throw failed.e;return out;}
 
 // run(messages,purpose) returns the model's text. system: the shared rules (scope, evidence, QA, voice); input: the
 // user message JSON (intake facts and evidence). Returns the merged document as minified JSON, and how many calls
 // needed their one rewrite.
 // budget.left: how many single-call rewrites this attempt may spend here (the database allows two 'repair' calls per
 // attempt: one for the writer's calls, one for the merged document's admission or review repair).
-export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10),transientRetries=1,retryDelayMs=4000}={}){
+// steps (optional, server/writer-steps.mjs bound to this exact system and input): get(key) returns a step an earlier
+// attempt of this job saved, put(key,value) saves one. A saved step is reused, never paid for again; its single-call
+// rewrite still counts against budget.left, as it did when it was written.
+export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10),transientRetries=1,retryDelayMs=4000,steps=null}={}){
  // rewrites: each structure rule a single-call rewrite already fixed here (our own schema words, allowlisted), carried
  // into any later admission repair so that repair never undoes it (paid TEST p1 on b4cdbc9, 11 Dec 2026).
  let repairs=0,transientLeft=transientRetries;const rewrites=[];
@@ -151,18 +157,26 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
    throw e;
   }
  };
- const once=async(messages,purpose,check)=>{const raw=await callWithTransientRetry(messages,purpose);try{return check(raw);}catch(e){
+ const once=async(messages,purpose,check,mine={repairs:0,rewrites:[]})=>{const raw=await callWithTransientRetry(messages,purpose);try{return check(raw);}catch(e){
   if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message)||budget.left<1)throw e;
-  budget.left--;repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named)rewrites.push(rule);
+  budget.left--;repairs++;mine.repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named){rewrites.push(rule);mine.rewrites.push(rule);}
   return check(await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: '+(named?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
  }};
- const {doc:shared,ids}=await once([{role:'system',content:sharedPrompt(today)+system},{role:'user',content:input}],'generation',checkShared);
+ // One writer step: reused when saved (its rewrite counted again), else written, checked and saved.
+ const step=async(key,messages,purpose,check)=>{
+  const saved=steps?.get(key);
+  if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;budget.left-=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);return saved.value;}
+  const mine={repairs:0,rewrites:[]},value=await once(messages,purpose,check,mine);
+  if(steps)await steps.put(key,{value,...mine});
+  return value;
+ };
+ const {doc:shared,ids}=await step('shared',[{role:'system',content:sharedPrompt(today)+system},{role:'user',content:input}],'generation',checkShared);
  const plan=partPlan(ids);
  // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
  const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections});
  const answers=JSON.parse(input).answers||{};
  // Run workflow parts first so finishing receives exact roadmap windows and flag/sentinel markers (eliminating prompt-vs-workflow drift).
- const parts=await pool(plan,PART_PARALLEL,batch=>once([{role:'system',content:partPrompt(batch,ids.length,today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length)));
+ const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length)));
  const alignment={};
  for(const p of parts){
   for(const r of p.sections[ROADMAP]||[]){const k=r.workflow_id;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].roadmap.push(`day ${r.window}: ${String(r.action||'').slice(0,140)}`);}
@@ -177,7 +191,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
   }
  }
  const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment});
- const finish=await once([{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers));
+ const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers));
  const merged=mergeParts(shared,parts,ids,finish);
  // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.
  alignIntakeEvidence(merged.sections,answers);

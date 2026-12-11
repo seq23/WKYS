@@ -3,6 +3,7 @@
 import {need,rpc,remote,uuid,HttpError} from './funnel.mjs';
 import {AssessmentJobError,classifyModelFailure} from './assessment-jobs.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
+import {assertCanStart,windowLeft,writerResume} from './writer-steps.mjs';
 import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,maxOutputFor,modelTimeout,unstream} from './ai-providers.mjs';
 export const LEASE_RENEW_MS=15*60*1000;
 export async function reserveProvider(call,{provider,purpose,model=provider,input=0,output=0,job=null,client=null,revision=null,actor=null}){
@@ -14,7 +15,10 @@ export async function reserveProvider(call,{provider,purpose,model=provider,inpu
 }
 export async function recordUsage(call,id,state,usage=null){const n=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000000;const has=usage&&n(usage.prompt_tokens)&&n(usage.completion_tokens);const ok=await rpc(call,'spry_record_assessment_usage',{p_id:id,p_state:state,p_input:has?usage.prompt_tokens:null,p_output:has?usage.completion_tokens:null});need(ok===true,502,'Provider usage receipt requires reconciliation.');}
 const MODEL_PROVIDERS=['openai','anthropic','gemini','cloudflare'];
-export async function meteredRemote(call,context,url,options){const id=await reserveProvider(call,context);let data;try{data=await remote(url,options,MODEL_PROVIDERS.includes(context.provider)?modelTimeout({provider:context.provider,role:roleForPurpose(context.purpose)},context.job):undefined);data=unstream(context.provider,data);}catch(error){const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}if(MODEL_PROVIDERS.includes(context.provider))throw Object.assign(context.job?classifyModelFailure(error):error,{upstream_transient:transientProviderError(error),reservation_id:id,thinking_refused:error instanceof HttpError&&error.message==='Provider request failed (400): Gemini refused the thinking config.'});throw error;}
+// A call the end of the draft job's run cut (its timeout was the run's end) is no provider failure: the job pauses and
+// resumes from its saved steps (WRITER_RESUME), never retried inside a run that has no time left.
+const cutByRun=(error,job)=>(error?.name==='AbortError'||error?.name==='TimeoutError')&&windowLeft(job)<=1000;
+export async function meteredRemote(call,context,url,options){const id=await reserveProvider(call,context);let data;try{data=await remote(url,options,MODEL_PROVIDERS.includes(context.provider)?modelTimeout({provider:context.provider,role:roleForPurpose(context.purpose)},context.job):undefined);data=unstream(context.provider,data);}catch(error){const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}if(context.job&&cutByRun(error,context.job))throw writerResume();if(MODEL_PROVIDERS.includes(context.provider))throw Object.assign(context.job?classifyModelFailure(error):error,{upstream_transient:transientProviderError(error),reservation_id:id,thinking_refused:error instanceof HttpError&&error.message==='Provider request failed (400): Gemini refused the thinking config.'});throw error;}
  // Never release reservations. Receipt loss prevents publication/generation
  // completion and cannot be mistaken for a successful recorded call.
  try{await recordUsage(call,id,'received',MODEL_PROVIDERS.includes(context.provider)?providerUsage(context.provider,data):null);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}return {data,id};}
@@ -26,6 +30,8 @@ export async function assessmentModel(env,call,messages,context){
  async function invoke(selected,primaryId=null){
   need(selected.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
   await assertClientTextRoute(selected,env);
+  // Nothing is reserved (nothing paid) for a call that cannot finish inside the job's run.
+  assertCanStart(context.job,context.purpose);
   const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:maxOutputFor(selected)};
   const send=request=>primaryId
    ?meteredFallbackRemote(call,primaryId,reservationContext,request.url,request.options)
@@ -60,6 +66,7 @@ export async function meteredFallbackRemote(call,primaryId,context,url,options){
  try{data=await remote(url,options,modelTimeout({provider:'cloudflare'},context.job));}catch(error){
   const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';
   try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Fallback provider receipt requires reconciliation.');}
+  if(context.job&&cutByRun(error,context.job))throw writerResume();
   if(context.job)throw classifyModelFailure(error);
   throw error;
  }

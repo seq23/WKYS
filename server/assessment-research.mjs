@@ -165,7 +165,13 @@ export function candidateFromURL(raw){
 }
 // Candidate discovery is intentionally separate from the verified evidence contract.
 export function unverifiedCandidates(hints){return hints.filter(h=>!h.product).slice(0,limits.vendors).map(h=>({origin:h.origin,status:"unverified_candidate"}));}
-export async function durableAssessmentResearch(env,call,a,job,now=Date.now()){
+// saved: the research an earlier attempt of this job already did (server/writer-steps.mjs): its records are snapshotted
+// again for this attempt (publication binds the attempt's own snapshot) and no search or scrape is paid for twice.
+export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),saved=null){
+ if(saved&&Array.isArray(saved.rows)&&Array.isArray(saved.candidates)&&Array.isArray(saved.live_tool_notes)){
+  const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:saved.rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');
+  return {id:snapshot,evidence:project(saved.rows),candidates:saved.candidates,live_tool_notes:saved.live_tool_notes,rows:saved.rows};
+ }
  const plan=discoveryPlan(a.answers);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
  if(settings?.research_enabled&&env.SPRY_BRAVE_KEY&&plan.query){try{const {data}=await meteredRemote(call,{provider:'brave',purpose:'assessment_research',job},'https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({q:plan.query,count:'10',safesearch:'moderate'}),{headers:{'X-Subscription-Token':env.SPRY_BRAVE_KEY,Accept:'application/json'}});need(Array.isArray(data?.web?.results),502,'Research discovery unavailable.');discoveredResults=data.web.results;discoveredHints=discoveryHints(discoveredResults);const discovered=discoveredHints.map(x=>x.product).filter(Boolean);selected=[...new Set([...plan.explicit,...discovered.filter(p=>plan.pool.includes(p)),...plan.candidates])].slice(0,limits.vendors);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;/* Optional discovery fails closed to approved candidates. */}}
  let rows=env.SPRY_COMMERCIAL_ENABLED==='true'?await readCache(call,selected,now):[];
@@ -193,7 +199,7 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now()){
  rows=await withPriceList(rows,plan.pool,now);
  const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
  const live=await liveToolResearch(env,a.answers,now);
- const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes};
+ const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes,rows};
 }
 // Publication reuses the exact immutable source snapshot. A cache refresh cannot
 // silently change a drafted claim. Expired cited evidence requires regeneration.
