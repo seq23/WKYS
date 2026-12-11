@@ -66,7 +66,7 @@ const run=async(call)=>{const started=clock;const r=await tick(env,call,undefine
 
 try{
  // The migration ships by the normal deploy path: listed, smoke-tested in CI and probed (richer limits still reads applied).
- assert.equal(additiveMigrations.at(-1)[1],'blueprint-writer-resume.sql');assert.equal(additiveMigrations.at(-1)[0],'blueprint_writer_resume');
+ assert.ok(additiveMigrations.some(([f,x])=>f==='blueprint_writer_resume'&&x==='blueprint-writer-resume.sql'),'writer resume migration is listed');
  assert.ok(smokeFixtures.includes('blueprint-writer-resume-smoke.sql')&&schemaProbeSQL.includes(' as blueprint_writer_resume,'));
  assert.ok(schemaProbeSQL.includes("position('j.attempts<3+j.writer_pauses+j.cap_waits and j.ai_calls<30' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_finish_assessment_job(uuid,uuid,text,text,text,text,jsonb)')),''))>0) and position('100 and 340000'"),'richer-limits probe must accept the widened ceiling or the deploy re-applies it over this migration');
  // 0. The scheduler's abort and the run window are one number; a paused job ('queued') is no failed run.

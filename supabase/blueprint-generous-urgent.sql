@@ -183,7 +183,7 @@ end $$;
 --    wording she changed in the founder console is never overwritten. Template text only; no customer row changes.
 update public.spry_campaign_templates set updated_at=now(),body=replace(body,
  '3. We write your Blueprint, a person on our team reviews it, and we email you when it is ready.',
- '3. Your Blueprint will be ready within 72 hours of receiving your intake answers. Every Blueprint is reviewed by a senior member of our team before it reaches you, and we email you when it is ready.')
+ '3. We aim to have your Blueprint ready within 72 hours of receiving your intake answers; that is a target, not a guarantee. Every Blueprint is reviewed by a senior member of our team before it reaches you, and we email you when it is ready.')
 where kind='assessment_welcome' and position('3. We write your Blueprint, a person on our team reviews it, and we email you when it is ready.' in body)>0;
 
 -- 5. The Blueprint-ready email in plain words (buyer walk 5 Dec 2026: it read "personalized self-service implementation
