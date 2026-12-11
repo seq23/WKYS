@@ -51,6 +51,10 @@ const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fa
  assert.deepEqual(arithmeticFindings(rec('Cost assumptions',{recurring_cost:'USD 30 per seat x 80 seats = USD 2,400 a month'})),[]);
  assert.deepEqual(arithmeticFindings(rec('Executive summary',{outcome:'900 plans x 19 points = about 171 renewals saved'})),[],'a percentage factor');
  assert.equal(arithmeticFindings(rec('First five weeks',{hours:'4 + 3 + 3 = 12 hours of setup'})).length,1);
+ // Codex review of #95: a mixed expression is not judged by its tail, and each factor's own unit decides a percentage.
+ assert.deepEqual(arithmeticFindings(rec('Cost assumptions',{recurring_cost:'USD 30 x 2 seats + USD 10 = USD 70 a month'})),[]);
+ assert.deepEqual(arithmeticFindings(rec('Acceptance and rollback',{test:'20 cases x 20 percent = 4 cases'})),[]);
+ assert.deepEqual(arithmeticFindings(rec('Cost assumptions',{recurring_cost:'USD 10 + 2 seats x USD 30 = USD 70 a month'})),[]);
  // Minutes converted to hours (functional, round 1 of 11 Dec 2026: a false finding before this).
  assert.deepEqual(arithmeticFindings(rec('Prioritized opportunities',{baseline:'485 x 5.5 minutes saved = about 45 hours a week'})),[]);
  assert.equal(arithmeticFindings(rec('Prioritized opportunities',{baseline:'485 x 5.5 minutes saved = about 60 hours a week'})).length,1);

@@ -85,7 +85,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
    seen.push(rule);
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
-   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence);break;}
+   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today);break;}
    catch(next){if(!admissible(next)||!next.draft)throw next;doc=next.draft;err=next;}
   }
   need(ids(structured)===ids(original),502,'Assessment repair changed workflow identities.');
@@ -102,7 +102,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // round the cap allows now runs; the cap alone bounds the loop.
  while(review.verdict==='fail'&&written.repairs+repairs<2&&repairTargets(review.findings)?.length){
   let next,nextReport;
-  try{next=await repairSections(runRepair,structured,review,a.answers,evidence);repairs++;nextReport=render(next);if(round<2)await keep(++round,next);}
+  try{next=await repairSections(runRepair,structured,review,a.answers,evidence,resume?.today);repairs++;nextReport=render(next);if(round<2)await keep(++round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}
