@@ -4,9 +4,8 @@
 // Server code computes what can be computed and checks what the model states against it; the model only writes words.
 //  - planDates / calendarFacts: day 1 of the 30/60/90 roadmap (the first Monday the printed plan uses, assessment-pdf.mjs
 //    weekOne), the date of every day number and every week the plan names. Every writer call, repair and check gets them.
-//  - planFacts: per workflow, what the shared sections decided (name, owner, hours a week, setup effort, pilot gate, stop
-//    rule, tools) and the tools the buyer already owns; every part, the finishing call and each repair receives it.
-//  - factsFindings: code checks on what the model wrote: a day number or week number beside a date must be that day's
+//  - the date, evidence and arithmetic checks on what the model wrote (run by server/blueprint-prose.mjs proseFindings
+//    against the approved plan; the facts sheet they once matched, planFacts, is replaced by that plan): a day number or week number beside a date must be that day's
 //    date, a weekday must be that date's weekday, an evidence ID beside a product must be that product's evidence, and
 //    an equation shown (a x b = c, a + b = c) must be true.
 import {weekOne} from './assessment-pdf.mjs';
@@ -35,20 +34,6 @@ export function calendarLine(today=isoToday()){
  return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`;
 }
 
-const text=v=>typeof v==='string'?v:'';
-// What the shared sections decided, per workflow, for every later call (the facts sheet).
-export function planFacts(sections={},answers={},evidence=[],today=isoToday()){
- const inv=Object.fromEntries((sections['Workflow inventory']||[]).map(r=>[r?.workflow_id,r]));
- return {
-  calendar:calendarFacts(today),
-  eligible_hours_week:text(String(answers.finance_eligible_hours_week??''))||null,
-  tools_already_owned:text(answers.tools)||null,
-  evidence_products:evidence.map(e=>({id:e.id,product:e.product})),
-  workflows:(sections['Prioritized opportunities']||[]).map(r=>({workflow_id:r?.workflow_id,name:text(inv[r?.workflow_id]?.name),owner:text(r?.owner),hours_week:text(r?.hours_week),setup_effort:text(r?.effort),pilot_gate:text(r?.acceptance),stop_rule:text(r?.fallback),tools:text(inv[r?.workflow_id]?.tools)}))
- };
-}
-// The one rule every part, the finishing call and each repair carries (written once here, never per section).
-export const FACTS_RULE=' FACTS SHEET RULE: plan_facts (when supplied) and the shared sections are the facts sheet, decided once: each workflow\'s name, owner, hours_week, setup effort (hours and the weeks they fall in), pilot gate (Prioritized opportunities acceptance), stop rule (Prioritized opportunities fallback) and tools, the tools the buyer already owns and the plan dates. Use every one exactly as stated in every record you write: the same dates and day numbers, counts (seats, licences, people, runs, cases), cadence, timing, gate and stop rule, and the same way each step is done (a saved template, an AI draft, a formula, a person); never a different number, date or way for the same step. A fact the facts sheet does not hold is stated the same way in every record you write. Show every derived number as its equation (for example 4 hours a bid x 6 bids a week = 24 hours a week); the server checks each equation, each day and week date, and each evidence ID against its product.';
 
 // ---- checks ----
 const MONTH_RE=MONTHS.join('|'),WEEKDAY_RE=WEEKDAYS.join('|');
@@ -136,12 +121,4 @@ export function arithmeticFindings(sections={}){
   for(const m of s.matchAll(sum)){if(tail(s,m))continue;const terms=[m[1],...[...m[2].matchAll(/(\d[\d,]*(?:\.\d+)?)/g)].map(x=>x[1])].map(num);const parts=m[2].split('+').length;if(terms.length!==parts)continue;const want=terms.reduce((a,b)=>a+b,0);if(off(num(m[4]),want,m[4],!!m[3]))add(section,`${id?id+' ':''}${field} shows "${m[0].trim()}", but ${terms.join(' + ')} = ${+want.toFixed(2)}: correct the result and every figure built on it.`);}
  }
  return out;
-}
-
-// Every code check on the facts sheet, for the sections given (a part, the finishing call, or the merged draft).
-// One finding per section (the checker's verdict holds at most 12), its first issues in full and a count of the rest.
-export function factsFindings(sections={},{evidence=[],today=isoToday()}={}){
- const all=[...dateFindings(sections,today),...evidenceIdFindings(sections,evidence),...arithmeticFindings(sections)],by=new Map();
- for(const f of all)by.set(f.section,[...(by.get(f.section)||[]),f.issue]);
- return [...by].map(([section,issues])=>({section,issue:'Facts sheet (code check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
 }

@@ -8,7 +8,7 @@ import {buyerFamily} from './assessment-structure.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pageOneFigures,personalHours,planHoursFromSections} from './assessment-financial.mjs';
 import {parseBlueprint} from '../assets/blueprint-view.js';
-import {factsFindings} from './plan-facts.mjs';
+import {proseFindings} from './blueprint-prose.mjs';
 
 // The peer in the buyer's own seat, per buyer family (server/assessment-structure.mjs buyerFamily), and what that peer
 // would check first. Every family has its line; one missing is a test failure (scripts/blueprint-buyer-read-test.mjs).
@@ -40,8 +40,8 @@ export function buyerReadPrompt(answers={}){
 // MAIN_READ_CHARS: about 30 pages of main read at ~3,000 characters a page; warned past it with a 10% cushion, never failed.
 export const MAIN_READ_CHARS=90000;
 const APPENDIX=new Set(['Build specifications','Personalized prompt library','Learning curriculum','Ownership transfer','Technology alternatives']);
-// facts (optional): {evidence, today} for the facts sheet checks (server/plan-facts.mjs): dates beside day and week
-// numbers, evidence IDs beside products, equations shown.
+// facts (optional): {plan, computed, evidence, today}: the approved plan the prose is checked against
+// (server/blueprint-prose.mjs proseFindings: numbers, dates, products, owners, fixed text, internal lines, equations).
 export function structureFindings(answers={},sections={},report=null,facts=null){
  const findings=[],warnings=[],family=buyerFamily(answers);
  const rows=Array.isArray(sections?.['Prioritized opportunities'])?sections['Prioritized opportunities']:[];
@@ -63,7 +63,7 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  }
  const main=Object.entries(sections||{}).filter(([h])=>!APPENDIX.has(h)).reduce((n,[,v])=>n+JSON.stringify(v??'').length,0);
  if(main>MAIN_READ_CHARS*1.1)warnings.push('MAIN_READ_LONG');
- if(facts)findings.push(...factsFindings(sections,facts));
+ if(facts)findings.push(...proseFindings(sections,{...facts,answers}));
  if(report)findings.push(...renderedFindings(report));
  return {findings,warnings};
 }

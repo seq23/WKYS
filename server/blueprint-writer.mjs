@@ -1,102 +1,66 @@
-// The split Blueprint writer (her ruling 5 Dec 2026: every workflow the buyer lists gets its full plan, no cap).
-// One call cannot hold many workflows: Claude writes about 114 to 125 tokens a second against a 96K-token ceiling, a
-// 14-minute call and a 14-minute job lease, which fits four or five workflows. So the Blueprint is written in two
-// stages inside one lease:
-//  1. one shared call ranks every listed workflow (Workflow inventory W1..Wn, Prioritized opportunities) and writes
-//     the cross-workflow sections;
-//  2. per-workflow calls, in batches of up to PART_SIZE workflows and at most PART_PARALLEL at once (one round, so
-//     the job's wall time does not grow with the workflow count), write each workflow's own plan;
-//  3. in the same round, one finishing call writes the version 4 sections that serve the buyer directly (Finished work
-//     for the top three, What we would skip, First five weeks, For your situation) from the shared sections.
-// Calls per Blueprint (elevation, 6 Dec 2026): before 1 + parts (2 to 6), now 2 + parts (3 to 7). Parts stay at most three
-// workflows: the paid TEST replies of 5 Dec 2026 measured a three-workflow part at up to 53,897 of 64,000 output tokens
-// (adaptive thinking is most of it), so a fourth workflow plus the version 4 fields would reach the cap. WORKFLOW_MAX (15)
-// fits one round as five parts of three; the finishing call is the sixth 'generation_part' call of the attempt, which
-// supabase/blueprint-finishing-part.sql allows (before it, five).
-// The parts are merged into one structured document that goes through the same parse, QA, review and publication
-// checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
+// The Blueprint writer, decide first (her go, 11 Dec 2026: "go on the decide-first rebuild"). The plan is decided and
+// computed before any prose (server/blueprint-plan.mjs); every writer call receives that one approved plan, so no call
+// decides a fact another call could contradict. It replaces the split writer (a shared call whose prose fixed the
+// ranking and facts, then workflow parts and a finishing call that each read that prose, then a facts sheet matched
+// back against it): 10 of 11 replayed drafts on 11 Dec 2026 were refused on contradictions between those calls.
+// Calls (all from the plan, run at once):
+//  - one overview call writes the cross-workflow and first-use sections (Executive summary ... Ownership transfer,
+//    Finished work, What we would skip, First five weeks, For your situation);
+//  - workflow calls write each workflow's own sections, three workflows a call (four past twelve, so a fifteen-workflow
+//    Blueprint is four calls; a three-workflow call measured up to 53,897 output tokens, under the 96,000 cap).
+// Code then checks every number, date, product and owner against the plan (server/blueprint-prose.mjs proseFindings);
+// a call whose prose departs from it is rewritten once while the rewrite budget lasts, and code inserts the fixed text.
 import {need,HttpError} from './funnel.mjs';
-import {calendarLine,planFacts,factsFindings,FACTS_RULE} from './plan-facts.mjs';
-import {weekOne,weekLabel} from './assessment-pdf.mjs';
-import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
+import {calendarLine} from './plan-facts.mjs';
+import {approvedFacts,proseFindings,finishProse,PLAN_RULE} from './blueprint-prose.mjs';
+import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
-export const PART_SIZE=3,PART_SIZE_MAX=3,PART_PARALLEL=5,VERSION=4;
-// The database's per-attempt cap on 'generation_part' calls (supabase/blueprint-finishing-part.sql): every part plus the
-// finishing call.
+export const VERSION=4,PART_SIZE=3,PARTS_MAX=4;
+// 'generation_part' calls an attempt: the database allows 7 (blueprint-finishing-part.sql); the writer and the plan's
+// fix calls share 6 of them, as the split writer used 6, so an attempt makes no more calls than before.
 export const PART_CALLS_MAX=6;
-if(PART_PARALLEL+1>PART_CALLS_MAX)throw new Error('Parts and the finishing call exceed the database part-call cap');
-// The most workflows one Blueprint plans in full (blueprint-limits.mjs) must fit one round of parts inside one lease.
 export {WORKFLOW_MAX};
-if(PART_PARALLEL*PART_SIZE_MAX<WORKFLOW_MAX)throw new Error('WORKFLOW_MAX does not fit one round of part calls');
 const hasWorkflow=s=>s.fields.includes('workflow_id');
-// Each workflow's own plan. Workflow inventory and Prioritized opportunities carry workflow IDs too, but they are the
-// ranking itself, so the shared call writes them; Three quick wins pick across workflows.
 export const FINISH_SECTIONS=Object.freeze([FINISHED,SKIP,FIRST_WEEKS,SITUATION]);
 export const PART_SECTIONS=Object.freeze(schema.filter(s=>s.min&&hasWorkflow(s)&&!['Workflow inventory','Prioritized opportunities','Three quick wins',...FINISH_SECTIONS].includes(s.heading)).map(s=>s.heading));
-export const sharedSections=(n,unplanned=false)=>writtenSections(VERSION,n,unplanned).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h)&&!FINISH_SECTIONS.includes(h));
+export const overviewSections=(n,unplanned=false)=>writtenSections(VERSION,n,unplanned).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h));
 
-// Batches of workflow IDs in rank order: PART_SIZE each, grown (never past PART_SIZE_MAX) so all parts run in one round.
-// checkShared has already refused more than WORKFLOW_MAX planned workflows (the rest are ranked, not planned).
+// Workflow ids in rank order, three a call, four past twelve: at most PARTS_MAX calls.
 export function partPlan(ids){
- const n=ids.length;
- const size=Math.max(PART_SIZE,Math.ceil(n/PART_PARALLEL)),out=[];
- for(let i=0;i<n;i+=size)out.push(ids.slice(i,i+size));
+ const size=Math.max(PART_SIZE,Math.ceil(ids.length/PARTS_MAX)),out=[];
+ for(let i=0;i<ids.length;i+=size)out.push(ids.slice(i,i+size));
  return out;
 }
-// Prompts per workflow so the merged library meets its floor (at least 5, at least 2 each) and ceiling (the larger of 9 and 3n).
+export const writerCalls=n=>1+partPlan(Array.from({length:Math.min(n,WORKFLOW_MAX)},(_,i)=>i)).length;
+// The plan's fix calls (server/blueprint-plan.mjs decidePlan) get what the writer leaves of PART_CALLS_MAX, at most 2.
+export const planFixBudget=plan=>Math.max(0,Math.min(2,PART_CALLS_MAX-writerCalls(Array.isArray(plan?.workflows)?plan.workflows.length:WORKFLOW_MAX)));
 export function promptsPerWorkflow(n){const [min,max]=rowRange(PROMPTS,n);const lo=Math.max(2,Math.ceil(min/n));return [lo,Math.max(lo,Math.floor(max/n))];}
 
 const fail=message=>need(false,502,'Structured assessment: '+message);
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exactKeys=(o,keys)=>object(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
-// Paid TEST p2 on ab3ffb2 (11 Dec 2026): a complete workflow part came back inside a ```json fence, was refused as invalid
-// JSON and rewritten ($1.29, 8 minutes), which spent the attempt's repair allowance before review; the review's finding
-// then had no repair left and the owner's Blueprint stopped REVIEW_UNRESOLVED. A fenced reply is read as its object.
+// A fenced reply is read as its object (paid TEST p2 on ab3ffb2, 11 Dec 2026).
 function json(raw){const text=unfence(raw);try{return JSON.parse(text);}catch(e){const doc=withoutTrailingJunk(text,e);if(doc===undefined)fail('Invalid JSON.');return doc;}}
 
-// The run date and the dates the printed plan gives weeks 1 to 5 (the PDF's own weekOne/weekLabel), so approvals and
-// purchases are planned around holidays and closes (buyer read of the 10 Dec 2026 TEST Blueprints: approvals landed in the
-// weeks of 21 Dec, 28 Dec and 4 Jan with no word about either). The writer, checker and repair all receive it.
 const isoToday=()=>new Date().toISOString().slice(0,10);
-export function planCalendar(today=isoToday()){
- const start=weekOne(/^\d{4}-\d{2}-\d{2}$/.test(today)?today+'T18:00:00Z':today);
- if(start==null)return '';
- return ` CALENDAR: today is ${today}. The printed First five weeks run from the ${weekLabel(start,1).replace(/^Week/,'week')} (week 1) to the ${weekLabel(start,5).replace(/^Week/,'week')} (week 5), and day 1 of the 30/60/90 roadmap is that first Monday. Plan around public holidays and month-, quarter- and year-end close in those dates (for example Thanksgiving, Christmas to New Year, a close your answers name): never put an approval, purchase, go-live or first live cycle in a week the approver is likely out or the books are closing without saying so in that week; move it, or name the holiday or close there and plan lighter work.`+calendarLine(today);
-}
-// Paid TEST p7 champion on b4cdbc9 (11 Dec 2026): each of three reviews held the draft on a new cross-section
-// contradiction between calls (the second chase email a saved template in Finished work and Three quick wins but an AI
-// draft in Automation inventory and Build specifications; three practice bids in one section, one per estimator (four)
-// in another), so two repairs ran out the cap. The parts and the finishing call now carry one rule: a fact the shared
-// sections or the workflow plans state is used as stated, and the finishing call gets each workflow's automation.
-// Replay of 11 Dec 2026 (10 of 11 refused on cross-section contradictions): the rule is now the facts sheet rule
-// (server/plan-facts.mjs), written once and carried by every part, the finishing call and each repair with plan_facts.
-export const SAME_FACTS_RULE=FACTS_RULE;
-export function sharedPrompt(today=isoToday()){
- return structurePrompt()+planCalendar(today)+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') and the finishing sections ('+FINISH_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":4,"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking. RANKING RULE (locked after this call): put the workflow the buyer\'s goals answer names first as W1, and never rank an occasional or secondary workflow above a daily, blocking, or #1-goal workflow. QUICK WINS RULE: Three quick wins must give finished, ready-to-paste text (never tell the buyer to write Chase 1/2, draft a template, or build a checklist — write the actual words right there).';
+export function overviewPrompt(ids,family,unplanned,today=isoToday()){
+ const top=ids.slice(0,3);
+ return structurePrompt()+calendarLine(today)+PLAN_RULE+` OVERVIEW CALL: write only these sections: ${overviewSections(ids.length,unplanned).join(', ')}. Workflow inventory and Prioritized opportunities carry one record for each of ${ids.join(', ')}, in that order (the approved plan's ranking). ${unplanned?`${UNPLANNED} lists approved_plan's workflows past ${WORKFLOW_MAX}. `:''}${ids.length<SUGGEST_TO?'Suggested next workflows are drawn only from the buyer\'s own answers and labelled as suggestions. ':''}${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]||{}).join(', ')}). Three quick wins give finished, ready-to-paste text. Return ONLY {"version":${VERSION},"sections":{...}}.`;
 }
 export function partPrompt(ids,n,today=isoToday()){
  const [lo,hi]=promptsPerWorkflow(n);
- return structurePrompt()+planCalendar(today)+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). AI-VS-FORMULA RULE: never assign AI workforce blueprint ai_work or duties to work a spreadsheet formula, filter, sort, lookup, dropdown, conditional format, or date rule can do without a model; AI must draft, classify or route free text, extract fields from emails/PDFs/forms, summarize long records, or answer questions from business documents. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
-}
-// The finishing call: the sections a buyer uses first, written from the final shared sections for this buyer's family.
-export function finishPrompt(ids,family,today){
- const top=ids.slice(0,3);
- return structurePrompt()+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers, rollout timing, target channel/deliverable, and prompt_1 output format (e.g., numbered vs. bulleted rows and exact check lines) so Finished work, First five weeks and For your situation match the workflow plans and Personalized prompt library verbatim in structure. FINISHED WORK PARITY: every Finished work prompt must explicitly request every section, sentence, and channel/format shown in its deliverable and expected_output (never omit a line or drift from the workflow's deliverable).${family==='solo'?' SOLO TONIGHT RULE: For your situation (tonight) must be a concrete tonight-ready AI chat action with the exact words to paste, never a multi-day checklist.':''}${planCalendar(today)} Return ONLY {"version":4,"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
+ return structurePrompt()+calendarLine(today)+PLAN_RULE+` WORKFLOW CALL: write the plan for only ${ids.join(', ')} of the ${n} approved workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). AI work is only what approved_plan marks ai_does_model_work; a formula, filter or saved template is not AI work.`;
 }
 
-// The shared call's own shape: the set of sections it owns and a ranked Workflow inventory W1..Wn.
-export function checkShared(raw){
+// The overview call's own shape: its sections, the plan's ranking, and the first-use record rules.
+export function checkOverview(raw,ids,answers,unplanned=false){
  const doc=json(raw);
- if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!object(doc.sections))fail('Unexpected version or section set.');
- const inv=doc.sections['Workflow inventory'];
- if(!Array.isArray(inv)||!inv.length)fail('Depth floor: Workflow inventory needs at least 1 record');
- const ids=inv.map(r=>r?.workflow_id);
- if(ids.length>WORKFLOW_MAX)fail(`Workflow inventory holds at most ${WORKFLOW_MAX} workflows: plan the ${WORKFLOW_MAX} with the biggest impact and list the rest under ${UNPLANNED}`);
- if(ids.some((id,i)=>id!=='W'+(i+1)))fail('Workflow inventory IDs must run W1 to W'+ids.length+' in rank order');
- if(!exactKeys(doc.sections,sharedSections(ids.length,Object.hasOwn(doc.sections,UNPLANNED))))fail('Unexpected version or section set.');
- return {doc,ids};
+ if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,overviewSections(ids.length,unplanned)))fail('Unexpected version or section set.');
+ for(const h of ['Workflow inventory','Prioritized opportunities']){const got=(Array.isArray(doc.sections[h])?doc.sections[h]:[]).map(r=>r?.workflow_id);if(JSON.stringify(got)!==JSON.stringify(ids))fail(h+' must carry the approved workflows '+ids.join(', ')+' in that order');}
+ for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r)))fail(`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`);}
+ const issue=elevationIssue({...doc.sections,'Security and permissions':[]},ids,answers);if(issue)fail(issue);
+ return doc;
 }
-// A part's own shape: its sections and only its workflows, with the record count each section needs.
 export function checkPart(raw,ids,n){
  const doc=json(raw);
  if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,PART_SECTIONS))fail('Unexpected version or section set.');
@@ -107,109 +71,61 @@ export function checkPart(raw,ids,n){
  }
  return doc;
 }
-// The finishing call's own shape: its four sections and their record rules (top-3 order, five weeks, the family's kinds).
-export function checkFinish(raw,ids,answers){
- const doc=json(raw);
- if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,FINISH_SECTIONS))fail('Unexpected version or section set.');
- for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r)))fail(`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`);}
- const issue=elevationIssue({...doc.sections,'Security and permissions':[]},ids,answers);if(issue)fail(issue);
- return doc;
-}
-// One document: shared sections plus every part, per-workflow records in rank order, the roadmap all 30 rows first,
-// then 60, then 90. Section order follows the schema (JSON order does not matter to the parser).
-export function mergeParts(shared,parts,ids,finish={sections:{}}){
+export function mergeParts(overview,parts,ids,unplanned=false){
  const rank=id=>ids.indexOf(id),win={30:0,60:1,90:2};
- const sections={...shared.sections,...finish.sections};
+ const sections={...overview.sections};
  for(const h of PART_SECTIONS){
   const rows=parts.flatMap(p=>p.sections[h]).map((r,i)=>[r,i]);
   rows.sort(([a,i],[b,j])=>(h===ROADMAP?(win[a.window]??9)-(win[b.window]??9):0)||rank(a.workflow_id)-rank(b.workflow_id)||i-j);
   sections[h]=rows.map(([r])=>r);
  }
- return {version:VERSION,sections:Object.fromEntries(writtenSections(VERSION,ids.length,Object.hasOwn(shared.sections,UNPLANNED)).map(s=>[s.heading,sections[s.heading]]))};
+ return {version:VERSION,sections:Object.fromEntries(writtenSections(VERSION,ids.length,unplanned).map(s=>[s.heading,sections[s.heading]]))};
 }
 
-// Run fn over items, at most limit at once, results in input order. A failure stops new items but waits for the ones in
-// flight before it is thrown, so a paid part already running finishes (and is saved) instead of being dropped while the
-// job pauses or retries (blueprint-writer-resume.sql).
+// Run fn over items, at most limit at once, results in input order; a failure waits for calls in flight (each saved).
 export async function pool(items,limit,fn){const out=new Array(items.length);let next=0,failed=null;
  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(!failed&&next<items.length){const i=next++;try{out[i]=await fn(items[i],i);}catch(e){failed=failed||{e};}}}));
  if(failed)throw failed.e;return out;}
 
-// run(messages,purpose) returns the model's text. system: the shared rules (scope, evidence, QA, voice); input: the
-// user message JSON (intake facts and evidence). Returns the merged document as minified JSON, and how many calls
-// needed their one rewrite.
-// budget.left: how many single-call rewrites this attempt may spend here (the database allows two 'repair' calls per
-// attempt: one for the writer's calls, one for the merged document's admission or review repair).
-// steps (optional, server/writer-steps.mjs bound to this exact system and input): get(key) returns a step an earlier
-// attempt of this job saved, put(key,value) saves one. A saved step is reused, never paid for again; its single-call
-// rewrite still counts against budget.left, as it did when it was written.
-export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10),transientRetries=1,retryDelayMs=4000,steps=null}={}){
- // rewrites: each structure rule a single-call rewrite already fixed here (our own schema words, allowlisted), carried
- // into any later admission repair so that repair never undoes it (paid TEST p1 on b4cdbc9, 11 Dec 2026).
+// run(messages,purpose) -> the model's text. approved: {plan, computed} from decidePlan (required: the writer only
+// describes an approved plan). budget.left: single-call rewrites this attempt may spend (the database's 'repair' cap is
+// shared with admission and review). steps: saved writer steps (server/writer-steps.mjs); a saved step is never paid again.
+export async function writeBlueprint(run,system,input,budget={left:1},{approved,today=isoToday(),transientRetries=1,retryDelayMs=4000,steps=null}={}){
+ need(approved?.plan&&approved?.computed,502,'Blueprint writer needs an approved plan.');
+ const {plan,computed}=approved,parsed=JSON.parse(input),answers=parsed.answers||{},evidence=parsed.public_vendor_evidence||[];
+ const all=plan.workflows.map(w=>w.id),ids=all.slice(0,WORKFLOW_MAX),unplanned=all.length>WORKFLOW_MAX;
+ if(ids.some((id,i)=>id!=='W'+(i+1)))fail('Approved plan workflow ids must run W1 to W'+ids.length+' in rank order');
+ const context=JSON.stringify({...parsed,approved_plan:approvedFacts(plan,computed)});
  let repairs=0,transientLeft=transientRetries;const rewrites=[];
- const callWithTransientRetry=async(messages,purpose)=>{
-  try{return await run(messages,purpose);}
-  catch(e){
-   // Retry a single dropped generation_part call (e.g., Anthropic 529 mid-stream) inline so already-finished
-   // shared/workflow parts are never discarded and regenerated from scratch.
-   if(purpose==='generation_part'&&(e?.code==='MODEL_TRANSIENT'||e?.upstream_transient===true)&&transientLeft>0){
-    transientLeft--;
-    if(retryDelayMs>0)await new Promise(r=>setTimeout(r,retryDelayMs));
-    return await run(messages,purpose);
-   }
-   throw e;
-  }
- };
- const once=async(messages,purpose,check,mine={repairs:0,rewrites:[]})=>{const raw=await callWithTransientRetry(messages,purpose);try{return check(raw);}catch(e){
-  if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message)||budget.left<1)throw e;
-  budget.left--;repairs++;mine.repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named){rewrites.push(rule);mine.rewrites.push(rule);}
-  return check(await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: '+(named?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
- }};
- // A part or the finishing call that departs from the facts sheet (a date that is not the plan's, an evidence ID beside
- // another product, an equation that does not hold) is rewritten, that call only, while the rewrite budget lasts; past it,
- // the same code check rides into the review rounds as a finding (server/blueprint-buyer-read.mjs structureFindings).
- const checked=async(messages,purpose,check,mine,facts)=>{
-  const doc=await once(messages,purpose,check,mine),issues=facts(doc);
-  if(!issues.length||budget.left<1)return doc;
-  budget.left--;repairs++;mine.repairs++;
-  const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
-  const again=await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: facts sheet. It departs from the plan facts in code checks: '+list+' Return the same part again, complete and in the required shape, with every date, evidence ID and figure as the facts sheet states. Return only the JSON.'}],'repair');
-  try{return check(again);}catch(e){if(e instanceof HttpError)return doc;throw e;}
- };
- // One writer step: reused when saved (its rewrite counted again), else written, checked and saved.
- const step=async(key,messages,purpose,check,facts=null)=>{
+ const call=async(messages,purpose)=>{try{return await run(messages,purpose);}catch(e){
+  if((e?.code==='MODEL_TRANSIENT'||e?.upstream_transient===true)&&transientLeft>0){transientLeft--;if(retryDelayMs>0)await new Promise(r=>setTimeout(r,retryDelayMs));return await run(messages,purpose);}throw e;}};
+ const check=sections=>proseFindings(sections,{plan,computed,answers,evidence,today});
+ // One call: its shape admitted (one rewrite on a shape refusal), then its prose checked against the plan (one rewrite
+ // while the budget lasts); a rewrite that fails its shape keeps the admitted first output.
+ const once=async(key,messages,shape)=>{
   const saved=steps?.get(key);
   if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;budget.left-=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);return saved.value;}
-  const mine={repairs:0,rewrites:[]},value=facts?await checked(messages,purpose,check,mine,facts):await once(messages,purpose,check,mine);
-  if(steps)await steps.put(key,{value,...mine});
-  return value;
- };
- const {doc:shared,ids}=await step('shared',[{role:'system',content:sharedPrompt(today)+system},{role:'user',content:input}],'generation',checkShared);
- const plan=partPlan(ids);
- // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
- const answers=JSON.parse(input).answers||{},evidence=JSON.parse(input).public_vendor_evidence||[];
- // The facts sheet, decided once: the plan dates (server code) and what the shared sections decided per workflow.
- const plan_facts=planFacts(shared.sections,answers,evidence,today),facts=doc=>factsFindings(doc.sections,{evidence,today});
- const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,plan_facts});
- // Run workflow parts first so finishing receives exact roadmap windows and flag/sentinel markers (eliminating prompt-vs-workflow drift).
- const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length),facts));
- const alignment={};
- for(const p of parts){
-  for(const r of p.sections[ROADMAP]||[]){const k=r.workflow_id;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].roadmap.push(`day ${r.window}: ${String(r.action||'').slice(0,140)}`);}
-  for(const r of p.sections['AI workforce blueprint']||[]){const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};if(r.ai_work)alignment[k].ai_work=String(r.ai_work).slice(0,500);if(r.role)alignment[k].role=String(r.role).slice(0,160);}
-  for(const r of p.sections['Automation inventory']||[]){const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].automation=[r.trigger,r.automation,r.human_gate].filter(Boolean).join(' | ').slice(0,600);}
-  for(const r of p.sections[PROMPTS]||[]){const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};if(!alignment[k].prompt_1&&r.prompt){alignment[k].prompt_1=String(r.prompt).slice(0,1500);if(r.output_format)alignment[k].output_format=String(r.output_format).slice(0,500);}}
-  for(const r of [...(p.sections[PROMPTS]||[]),...(p.sections['Acceptance and rollback']||[])]){
-   const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};
-   const text=[r.prompt,r.expected,r.test].filter(Boolean).join(' ');
-   const hits=text.match(/\[[A-Z][A-Z0-9 _:-]{2,36}\]|\b[A-Z]{2,}(?:[- ][A-Z]{2,}){1,3}:?/g)||[];
-   for(const m of hits)if(!alignment[k].markers.includes(m)&&alignment[k].markers.length<12)alignment[k].markers.push(m);
+  const mine={repairs:0,rewrites:[]};let doc;
+  const raw=await call(messages,'generation_part');
+  try{doc=shape(raw);}catch(e){
+   if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message)||budget.left<1)throw e;
+   budget.left--;repairs++;mine.repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named){rewrites.push(rule);mine.rewrites.push(rule);}
+   doc=shape(await call([...messages,{role:'system',content:'The first output failed structure admission: '+(named?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
   }
- }
- const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment,plan_facts});
- const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers),facts);
- const merged=mergeParts(shared,parts,ids,finish);
- // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.
+  const issues=check(finishProse(doc.sections,{plan,computed}));
+  if(issues.length&&budget.left>=1){budget.left--;repairs++;mine.repairs++;
+   const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
+   try{doc=shape(await call([...messages,{role:'assistant',content:JSON.stringify(doc)},{role:'system',content:'The output departs from the approved plan in code checks: '+list+' Return the same part again, complete and in the required shape, stating only what approved_plan states. Return only the JSON.'}],'repair'));}catch(e){if(!(e instanceof HttpError))throw e;}
+  }
+  if(steps)await steps.put(key,{value:doc,...mine});
+  return doc;
+ };
+ const family=buyerFamily(answers),batches=partPlan(ids);
+ const jobs=[['overview',[{role:'system',content:overviewPrompt(ids,family,unplanned,today)+system},{role:'user',content:context}],raw=>checkOverview(raw,ids,answers,unplanned)],
+  ...batches.map(b=>['part:'+b.join(','),[{role:'system',content:partPrompt(b,ids.length,today)+system},{role:'user',content:context}],raw=>checkPart(raw,b,ids.length)])];
+ const [overview,...parts]=await pool(jobs,jobs.length,([key,messages,shape])=>once(key,messages,shape));
+ const merged=mergeParts(overview,parts,ids,unplanned);
+ merged.sections=finishProse(merged.sections,{plan,computed});
  alignIntakeEvidence(merged.sections,answers);
- return {raw:JSON.stringify(merged),repairs,rewrites,calls:2+plan.length,suggested:ids.length<SUGGEST_TO};
+ return {raw:JSON.stringify(merged),repairs,rewrites,calls:jobs.length,suggested:ids.length<SUGGEST_TO,findings:check(merged.sections)};
 }

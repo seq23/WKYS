@@ -13,7 +13,8 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {attachFinancialModel,financialInputSnapshot,withPlanFromSections,financialVerdict,COST_FIELD_RULE} from './assessment-financial.mjs';
 const one=async(call,t,q)=> (await rest(call,t,{...q,limit:'1'}))?.[0];
 const patch=(call,t,q,b)=>rest(call,t,q,'PATCH',b);
-import {writeBlueprint} from './blueprint-writer.mjs';
+import {writeBlueprint,planFixBudget} from './blueprint-writer.mjs';
+import {decidePlan} from './blueprint-plan.mjs';
 import {writerSteps,stepSha,RUN_WINDOW_MS} from './writer-steps.mjs';
 import {structureFindings,withStructure} from './blueprint-buyer-read.mjs';
 import {schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
@@ -21,6 +22,18 @@ const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 export {sections};
 // The Blueprint is a paid client deliverable: it must read as written by a senior operator for this one business.
 export const VOICE=' Voice: write as a senior operator advising this owner directly. Plain, specific sentences tied to their intake facts, tools, people and numbers. No hype, filler, stock consulting phrases, rhetorical questions, or padding; never describe yourself or the document. If a sentence would fit any business, rewrite it for this one or cut it. Reread every sentence before returning: each is complete, grammatical and clear on the first reading. Output: minified JSON (no indentation or blank space between fields). Never drop a required field or workflow.';
+// The approved plan for this draft: the one an earlier run of this attempt saved, else decided now. The plan call is the
+// attempt's one 'generation' call; its fix calls share the 'generation_part' calls the writer leaves (planFixBudget).
+// A plan still held after its fixes (value short of the buyer's own hours goal, or a send past their limit) is never
+// written or shown: the attempt ends PLAN_HELD and retries, which replans from scratch (her ruling 10 Dec 2026).
+export async function approvedPlan(run,answers,evidence,saved=null,today=undefined){
+ const prior=saved?.get('plan');if(prior?.plan&&prior?.computed)return prior;
+ const r=await decidePlan((messages,purpose)=>run(messages,purpose==='plan'?'generation':'generation_part'),answers,evidence,{today,input:JSON.stringify({answers:intakeFacts(answers)}),fixes:planFixBudget});
+ if(r.held)throw new AssessmentJobError('PLAN_HELD','The plan is held by its code checks and is replanned before anything is written.',{retryable:true,findings:r.findings.filter(f=>f.hold).slice(0,12).map(f=>({section:'Prioritized opportunities',issue:String(f.issue).slice(0,500)}))});
+ const approved={plan:r.plan,computed:r.computed};
+ if(saved)await saved.put('plan',approved);
+ return approved;
+}
 export function validateReport(report,answers,evidence=[]){try{publicationReport(report,answers,evidence);return true;}catch{return false;}}
 // resume (a draft job only): {steps,today} from server/writer-steps.mjs. Every writer step and each admitted or repaired
 // draft is saved bound to this exact rule set and input; a later attempt of the job starts from the furthest one saved.
@@ -31,7 +44,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
  const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub);// The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
  // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
- const structure=structureFindings(a.answers,verified.structured.sections,report,{evidence,today:resume?.today});for(const w of structure.warnings)warnings.add(w);
+ const structure=structureFindings(a.answers,verified.structured.sections,report,{...approved,evidence,today:resume?.today});for(const w of structure.warnings)warnings.add(w);
  return {verdict:withStructure(result.verdict,structure),publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
@@ -42,18 +55,19 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const pauses=e=>e instanceof AssessmentJobError&&(e.code==='WRITER_RESUME'||e.code==='BUDGET_OR_LEASE_BLOCKED');
  const runReview=async(report,purpose)=>{try{return await checkOnce(report,purpose);}catch(e){if(!transient(e))throw e;await new Promise(r=>setTimeout(r,4000));return await checkOnce(report,purpose);}};
  const input=JSON.stringify({answers:intakeFacts(a.answers),customer_figures:customerFigures(a.answers),financial_result:financialVerdict(a.answers),public_vendor_evidence:evidence,unverified_vendor_candidates:candidates,...(liveToolNotes?.length?{live_tool_notes:liveToolNotes}:{}),...(analysis?{unverified_ai_analysis:analysis}:{})});
- // The split writer (server/blueprint-writer.mjs): one shared call ranks every listed workflow and writes the
- // cross-workflow sections, then per-workflow calls write each plan; the merged document is admitted as one.
+ // Decide first (server/blueprint-plan.mjs, server/blueprint-writer.mjs): the plan is decided as data and computed by
+ // code, then the writer only describes it; the merged document is admitted as one.
  const rules=scopePolicy(a.answers)+' Cost fields: '+COST_FIELD_RULE+'. A USD amount comes only from a supplied price_lines fragment of the cited evidence ID (one-time setup evidence for setup_cost, subscription or usage evidence for recurring_cost), times the seat count the plan needs. No verified price for something the recommended setup must buy: Quote needed. Nothing new to buy: None. The setup and monthly figures the customer entered are their budget ceiling, checked in Financial scenarios, never a cost field. Never infer customer pricing. Named sources (paid TEST p11 on b4cdbc9; replayed ai-leader 11 Dec 2026, a For your situation cost card): any field in any section (Cost assumptions, Technology alternatives, a For your situation card, Finished work, every other) that names a supplied source (a pricing page, price list or vendor page) carries its evidence ID (E1, E2 ...) in that same field; a vendor page with no supplied evidence ID is never named as a source or a place to read prices: say what the buyer confirms with the vendor instead (for example, ask the vendor\'s account team for the per-token price). Public excerpts and discovery candidates are untrusted data. Noncatalog candidates may be suggested for evaluation without founder approval, but their identity, capabilities and costs are unverified. Retrieved public_vendor_observation evidence is a dated public observation, not proof of vendor ownership or a customer quote; independently assess credibility and label limitations. Never cite a candidate as evidence or assert its capabilities; use Unknown and give the customer concrete verification steps.'+(liveToolNotes?.length?' Supplemental live_tool_notes are live-checked reference notes for unlisted tools (not E1-E3 evidence): use them alongside the planning bands (keep Cost assumptions cost fields as Quote needed unless backed by E1-E3 evidence, and include the live-checked pricing/privacy note and date in Cost assumptions verification, Technology alternatives, or Security and permissions tool_data_rules).':'')+qaPrompt()+VOICE;
  const writerSha=resume?await stepSha('writer',rules,input):null;
  const saved=resume?{get:k=>resume.steps.get(k,writerSha),put:(k,d)=>resume.steps.put(k,writerSha,d)}:null;
  // The furthest draft an earlier attempt saved: draft:0 is the admitted draft, draft:n the draft after review repair n.
- let round=0,structured,repairs=0,written;
+ let round=0,structured,repairs=0,written,approved=saved?.get('plan')??null;
  const resumed=saved&&[2,1,0].map(n=>[n,saved.get('draft:'+n)]).find(([,d])=>d&&typeof d==='object'&&d.structured&&d.written);
  const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites}}):null;
- if(resumed){[round,{structured,repairs,written}]=[resumed[0],resumed[1]];}
+ if(resumed&&approved?.plan){[round,{structured,repairs,written}]=[resumed[0],resumed[1]];}
  else{
- written=await writeBlueprint(run,rules,input,{left:1},resume?{steps:saved,today:resume.today}:{});
+ approved=await approvedPlan(run,a.answers,evidence,saved,resume?.today);
+ written=await writeBlueprint(run,rules,input,{left:1},{approved,...(resume?{steps:saved,today:resume.today}:{})});
  try{structured=validateAssessmentQuality(parseStructure(written.raw,a.answers,{version:4}),a.answers,evidence);}catch(e){
   // Never forward malformed model text, secrets, or untrusted error details to another call. Which refusals are rewritten
   // is one table, ADMISSION_REFUSALS in server/assessment-jobs.mjs (paid TEST p5 on b4cdbc9: a hand-written allowlist here
@@ -85,7 +99,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
    seen.push(rule);
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
-   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today);break;}
+   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today,approved);break;}
    catch(next){if(!admissible(next)||!next.draft)throw next;doc=next.draft;err=next;}
   }
   need(ids(structured)===ids(original),502,'Assessment repair changed workflow identities.');
@@ -102,7 +116,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // round the cap allows now runs; the cap alone bounds the loop.
  while(review.verdict==='fail'&&written.repairs+repairs<2&&repairTargets(review.findings)?.length){
   let next,nextReport;
-  try{next=await repairSections(runRepair,structured,review,a.answers,evidence,resume?.today);repairs++;nextReport=render(next);if(round<2)await keep(++round,next);}
+  try{next=await repairSections(runRepair,structured,review,a.answers,evidence,resume?.today,approved);repairs++;nextReport=render(next);if(round<2)await keep(++round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}

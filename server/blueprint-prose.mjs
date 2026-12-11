@@ -1,0 +1,147 @@
+// Decide first, step 2 (her go, 11 Dec 2026: "go on the decide-first rebuild"). The plan is decided as data and every
+// hour, cost and date is computed by code (server/blueprint-plan.mjs). Here:
+//  - approvedFacts: the one context every writer call receives (the approved plan and what code computed from it), so
+//    no section can decide a fact another section contradicts;
+//  - proseFindings: code checks every number, date, product and owner the prose states against that plan; anything
+//    extra goes back to the writer (one bounded rewrite), then rides into the review rounds as a code finding;
+//  - finishProse: code inserts the fixed safety, consent and tax text, writes each workflow's hours a week from the
+//    computed plan, labels hours built on estimated minutes, and strips internal lines a buyer must never see.
+import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE} from './blueprint-plan.mjs';
+import {dateFindings,evidenceIdFindings,arithmeticFindings} from './plan-facts.mjs';
+import {VENDOR_PRICES} from './vendor-prices.mjs';
+import {fieldMax,FINISHED} from './assessment-structure.mjs';
+
+export const ESTIMATE_MINUTES='Estimate, measure in week 1';
+const arr=v=>Array.isArray(v)?v:[];
+const str=v=>typeof v==='string'?v:'';
+const norm=s=>str(s).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const round=(v,d=2)=>Math.round(v*10**d)/10**d;
+const estimated=w=>w?.minutes_per_item?.source!=='stated'||w?.volume?.source!=='stated';
+
+// ---- the one context every writer call gets ----
+export function approvedFacts(plan,computed){
+ const cal=computed.calendar,monday=k=>cal?.weeks?.[k-1]?.monday||null;
+ return {
+  workflows:arr(plan.workflows).map((w,i)=>{const c=computed.workflows[i]||{};return {
+   id:w.id,name:w.name,from_intake:w.from_intake??null,added_reason:w.added_reason??null,goal_clauses:arr(w.goal_clauses),
+   steps:arr(w.steps).map(s=>({id:s.id,owner_role:s.owner_role,tool:s.tool,action:s.action,ai_does_model_work:s.ai_does_model_work===true,quick_win:s.quick_win===true,build_week:s.build_week})),
+   volume:w.volume,minutes_per_item:w.minutes_per_item,hours_label:estimated(w)?ESTIMATE_MINUTES:null,
+   items_week:c.items_week,baseline_hours_week:c.baseline_hours_week,removed_hours_week:c.removed_hours_week,added_hours_week:c.added_hours_week,net_hours_week:c.net_hours_week,hours_credit:c.credit,
+   minutes_added_by_role:arr(w.minutes_added_by_role),build_hours:arr(w.build_hours),setup_hours:c.setup_hours,setup_usd:c.setup_usd,setup_formula:computed.rate?`${c.setup_hours} build hours x USD ${computed.rate} an hour = USD ${c.setup_usd}`:null,
+   tools:arr(w.tools).map((t,k)=>({product:t.product,plan:t.plan,already_owned:t.already_owned===true,evidence_id:t.evidence_id??null,seats:t.seats,workspace_members:t.workspace_members,billing:c.tools?.[k]?.basis,units:c.tools?.[k]?.units,usd_month:c.tools?.[k]?.usd_month??null})),
+   recurring_usd_month:c.recurring_usd_month,approvals:arr(w.approvals),autonomous_sends:arr(w.autonomous_sends),audiences:arr(w.audiences),inputs:arr(w.inputs),outputs:arr(w.outputs),
+   customer_facing:w.customer_facing===true,texts_customers:w.texts_customers===true,emergency_risk:w.emergency_risk===true,tax_flag:w.tax_flag===true,
+   go_live:{week:w.go_live_week,monday:monday(w.go_live_week)},first_measure:{week:w.first_measure_week,monday:monday(w.first_measure_week)},stop_rule:{week:w.stop_rule_week,monday:monday(w.stop_rule_week)}};}),
+  skipped:arr(plan.skipped),people:arr(plan.people),limits:arr(plan.limits),avoidable:arr(plan.avoidable),data_settings:arr(plan.data_settings),
+  totals:computed.totals,role_hours_freed:computed.role_hours_freed,hourly_value_usd:computed.rate||null,calendar:cal,
+ };
+}
+// The writer's rule, carried by every writer call and every repair.
+export const PLAN_RULE=' APPROVED PLAN RULE: approved_plan (supplied) is decided and final; you only describe it. Every workflow, step, owner, tool, seat count, hour, cost, approval and week you write is the one approved_plan states, word for word for names; never add a tool, owner, number or date it does not state, never re-derive a number (code computed them), and never mention a shortfall against a goal. Hours a week are each workflow\'s net_hours_week; a workflow with hours_label states it beside its hours. Setup cost of internal build time shows its setup_formula. Write dates only as approved_plan.calendar gives them. Code inserts the fixed emergency, text-consent and tax lines and the hours labels after you write: never write your own emergency instructions, opt-out line or tax advice, and never write internal lines (CHECK:, Facts used, bare evidence tags in brackets).';
+
+// ---- what a buyer sees, field by field ----
+// Fields that hold sample data the buyer pastes or reads as an example (invoice numbers, phone numbers, sample totals):
+// their numbers are not claims about the plan, so the number check reads only the other fields.
+const SAMPLE_FIELDS=new Set(['prompt','example_input','expected_output','deliverable','input_boundary','output_format','steps','exercise']);
+const SKIP_FIELDS=new Set(['workflow_id','fact_key','fact_quote','kind','window','week']);
+function* fields(sections){for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP_FIELDS.has(k))yield {section,row:r,field:k,text:v};}
+
+// Every number the plan, the computations, the buyer's answers and the evidence state, with the month/year forms a
+// sentence may use (USD a month x 12 = a year; hours a week x 52 = a year, x 52/12 = a month).
+function knownNumbers({plan,computed,answers,evidence}){
+ const out=new Set(),add=v=>{const n=Number(v);if(Number.isFinite(n))out.add(round(n,4));};
+ const scan=s=>{for(const m of String(s).matchAll(/\d[\d,]*(?:\.\d+)?/g))add(m[0].replaceAll(',',''));};
+ scan(JSON.stringify(plan));scan(JSON.stringify(computed));
+ for(const v of Object.values(answers||{}))scan(typeof v==='string'||typeof v==='number'?v:JSON.stringify(v??''));
+ for(const e of arr(evidence))scan(JSON.stringify(e));
+ const t=computed?.totals||{},yearly=[t.recurring_usd_month,t.capacity_usd_month,t.cash_usd_month],weekly=[t.net_hours_week];
+ for(const w of arr(computed?.workflows)){yearly.push(w.recurring_usd_month);weekly.push(w.net_hours_week,w.baseline_hours_week,w.removed_hours_week,w.added_hours_week);for(const x of arr(w.tools))yearly.push(x.usd_month);}
+ for(const v of yearly)if(Number.isFinite(v))add(v*12);
+ for(const v of weekly)if(Number.isFinite(v)){add(v*52);add(v*52/12);add(v*60);}
+ for(const n of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,24,30,45,60,90,100,365])add(n);
+ return out;
+}
+const MONEY=/(?:USD\s?|\$)\s?(\d[\d,]*(?:\.\d+)?)\s*([kKmM]\b)?/g;
+const UNIT=/(?<![\w.$])(\d[\d,]*(?:\.\d+)?)\s*(%|percent\b|hours?\b|hrs?\b|minutes?\b|mins?\b)/g;
+function matches(shown,known,approx){
+ const s=String(shown).replaceAll(',',''),x=Number(s),dec=(s.split('.')[1]||'').length,tol=Math.max(0.5*10**-dec,0.005*Math.abs(x));
+ for(const k of known)if(Math.abs(x-k)<=(approx?Math.max(tol,0.1*Math.abs(k)):tol)+1e-9)return true;
+ return false;
+}
+export function numberFindings(sections,ctx){
+ const known=knownNumbers(ctx),out=[];
+ for(const {section,row,field,text} of fields(sections)){if(SAMPLE_FIELDS.has(field))continue;
+  const seen=new Set();
+  const check=(m,value)=>{const before=text.slice(Math.max(0,m.index-12),m.index),approx=/(?:about|roughly|around|~|up to|nearly|almost)\s*$/i.test(before);
+   if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} states "${m[0].trim()}", which the approved plan and its computed numbers do not: use the plan's own figure or remove it.`});}};
+  for(const m of text.matchAll(MONEY)){const k=/[kK]/.test(m[2]||'')?1000:/[mM]/.test(m[2]||'')?1e6:1,v=Number(m[1].replaceAll(',',''))*k;check(m,k===1?m[1]:String(v));}
+  for(const m of text.matchAll(UNIT))check(m,m[1]);
+ }
+ return out;
+}
+// A catalog product named in the prose that the approved plan, the buyer's answers and the evidence never name.
+export function productFindings(sections,{plan,answers,evidence}){
+ const allowed=norm([JSON.stringify(arr(plan?.workflows).map(w=>arr(w.tools).map(t=>t.product+' '+str(t.plan)))),...Object.values(answers||{}).filter(v=>typeof v==='string'),...arr(evidence).map(e=>str(e.product))].join(' '));
+ const names=[...new Set(VENDOR_PRICES.map(e=>e.product))].filter(p=>p.length>=4);
+ const out=[];
+ for(const {section,row,field,text} of fields(sections)){const t=' '+norm(text)+' ';
+  for(const p of names){const k=norm(p);if(t.includes(' '+k+' ')&&!(' '+allowed+' ').includes(' '+k+' '))out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} names ${p}, which is not a tool in the approved plan: use only the plan's tools.`});}}
+ return out;
+}
+// Owner fields name a role the approved plan gives work to (a step owner, approver, builder, person or "you").
+export function ownerFindings(sections,{plan}){
+ const roles=new Set(['you','your team']);
+ for(const p of arr(plan?.people))roles.add(norm(p.role));
+ for(const w of arr(plan?.workflows)){for(const s of arr(w.steps))roles.add(norm(s.owner_role));for(const a of arr(w.approvals))roles.add(norm(a.approver_role));for(const r of [...arr(w.minutes_added_by_role),...arr(w.build_hours)])roles.add(norm(r.role));}
+ roles.delete('');const out=[];
+ for(const {section,row,field,text} of fields(sections)){if(!['owner','supervisor'].includes(field))continue;const t=' '+norm(text)+' ';
+  if(![...roles].some(r=>t.includes(' '+r+' ')))out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} "${text.slice(0,80)}" is not a role the approved plan gives work to (${[...roles].slice(0,8).join(', ')}): use the plan's owner.`});}
+ return out;
+}
+// Lines a buyer must never see.
+const INTERNAL=[/(?:^|[.;]\s*)CHECK:/,/\bFacts used\b/i,/[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/];
+export function internalFindings(sections){
+ const out=[];for(const {section,row,field,text} of fields(sections))if(INTERNAL.some(r=>r.test(text)))out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} carries an internal line (CHECK:, Facts used or a bracketed evidence tag) a buyer must never see.`});
+ return out;
+}
+// The fixed text code inserts (finishProse) is present where the plan calls for it.
+export function fixedTextFindings(sections,{plan}){
+ const out=[],byId=new Map(arr(plan?.workflows).map(w=>[w.id,w]));
+ for(const r of arr(sections?.[FINISHED])){const w=byId.get(r?.workflow_id);if(!w)continue;const all=[r.deliverable,r.expected_output].map(str);
+  if(w.emergency_risk===true&&w.customer_facing===true&&!all.every(t=>t.startsWith(EMERGENCY_LINE)))out.push({section:FINISHED,issue:`${w.id} answers customers where a gas, carbon monoxide, no-heat or water-near-electrics emergency is possible, but its reply does not open with the fixed emergency line.`});
+  if(w.texts_customers===true&&!all.every(t=>t.includes(TEXT_CONSENT_LINE)))out.push({section:FINISHED,issue:`${w.id} texts customers but its text does not carry the fixed opt-out line.`});
+  if(w.tax_flag===true&&!all.some(t=>t.includes(TAX_LINE)))out.push({section:FINISHED,issue:`${w.id} touches tax treatment but does not carry the fixed tax line.`});}
+ return out;
+}
+
+// Every code check of the prose against the approved plan, grouped one finding per section (the review contract holds
+// at most 12 findings), its first issues in full and a count of the rest.
+export function proseFindings(sections={},{plan,computed,answers={},evidence=[],today}={}){
+ if(!plan||!computed)return [];
+ const ctx={plan,computed,answers,evidence};
+ const all=[...numberFindings(sections,ctx),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...fixedTextFindings(sections,ctx),...dateFindings(sections,today),...evidenceIdFindings(sections,evidence),...arithmeticFindings(sections)],by=new Map();
+ for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
+ return [...by].map(([section,issues])=>({section,issue:'Approved plan (code check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
+}
+
+// ---- code writes what the model must not ----
+const fits=(heading,key,v)=>v.length<=fieldMax(heading,key);
+const lead=(heading,key,v,line)=>{const t=str(v);if(t.startsWith(line))return t;const out=line+' '+t;return fits(heading,key,out)?out:t;};
+const tail=(heading,key,v,line)=>{const t=str(v);if(t.includes(line))return t;const out=(t+(/[.!?]$/.test(t)?' ':'. ')+line).trim();return fits(heading,key,out)?out:t;};
+const strip=v=>str(v).replace(/(?:^|(?<=[.;!?])\s+)CHECK:[^.;!?]*[.;!?]?/g,'').replace(/(?:^|(?<=[.;!?])\s+)Facts used\b[^.;!?]*[.;!?]?/gi,'').replace(/\s*[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/g,'').replace(/\s{2,}/g,' ').trim();
+const hoursText=h=>String(round(h,2));
+export function finishProse(sections={},{plan,computed}={}){
+ const out=structuredClone(sections);if(!plan||!computed)return out;
+ for(const rows of Object.values(out))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP_FIELDS.has(k)){const s=strip(v);if(s)r[k]=s;}
+ const wf=arr(plan.workflows),byId=new Map(wf.map((w,i)=>[w.id,[w,computed.workflows[i]||{}]]));
+ // Hours a week come from the computed plan; a workflow measured in week 1 shows 0 and the label until it is measured.
+ for(const r of arr(out['Prioritized opportunities'])){const [w,c]=byId.get(r?.workflow_id)||[];if(!w)continue;
+  const personal=/\bpersonal\b/i.test(str(r.hours_week));r.hours_week=hoursText(c.net_hours_week??0)+(personal?' personal':'');
+  if(estimated(w))r.baseline=lead('Prioritized opportunities','baseline',r.baseline,ESTIMATE_MINUTES+':');}
+ for(const r of arr(out[FINISHED])){const [w]=byId.get(r?.workflow_id)||[];if(!w)continue;
+  for(const k of ['deliverable','expected_output']){
+   if(w.emergency_risk===true&&w.customer_facing===true)r[k]=lead(FINISHED,k,r[k],EMERGENCY_LINE);
+   if(w.texts_customers===true)r[k]=tail(FINISHED,k,r[k],TEXT_CONSENT_LINE);}
+  if(w.tax_flag===true)r.expected_output=tail(FINISHED,'expected_output',r.expected_output,TAX_LINE);}
+ return out;
+}

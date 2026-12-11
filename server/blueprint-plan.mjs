@@ -231,14 +231,15 @@ export function parsePlan(raw){
  for(const k of ['skipped','people','limits','avoidable','data_settings'])if(!Array.isArray(v[k]))v[k]=[];
  return v;
 }
-// run(messages,purpose) -> text. One plan call, then at most PLAN_FIX_MAX fix calls on the code findings. Returns the
+// run(messages,purpose) -> text. One plan call, then at most PLAN_FIX_MAX fix calls on the code findings (fixes: a
+// number, or a function of the first plan, so the paid job gives the fixes what its writer calls leave). Returns the
 // last plan, what code computed from it, the findings still open and the findings of every round (for the report).
 export async function decidePlan(run,answers,evidence=[],{today,input=null,fixes=PLAN_FIX_MAX}={}){
  const system=planPrompt(answers,evidence,today),user=input??JSON.stringify({answers});
  const messages=[{role:'system',content:system},{role:'user',content:user}];
  let plan=parsePlan(await run(messages,'plan')),computed=computePlan(plan,answers,evidence,today),findings=planFindings(plan,computed,answers);
- const rounds=[findings];
- for(let i=0;i<fixes&&findings.length;i++){
+ const rounds=[findings],budget=typeof fixes==='function'?fixes(plan):fixes;
+ for(let i=0;i<budget&&findings.length;i++){
   const ask=[...messages,{role:'assistant',content:JSON.stringify(plan)},{role:'user',content:'PLAN CHECK (code, free): fix every finding and return the whole plan again as JSON only. Findings: '+JSON.stringify(findings.slice(0,40).map(f=>(f.workflow?f.workflow+': ':'')+f.issue))+' Computed from your plan: '+JSON.stringify(computed.totals)}];
   try{plan=parsePlan(await run(ask,'plan_fix'));}catch(e){if(e.code==='PLAN_SHAPE')break;throw e;}
   computed=computePlan(plan,answers,evidence,today);findings=planFindings(plan,computed,answers);rounds.push(findings);
