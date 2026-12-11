@@ -491,7 +491,7 @@ insert into public.spry_campaign_templates(kind, marketing, subject, body, enabl
 What happens next
 1. Open your private workspace at https://wekeepyouspry.com/client (a separate email titled "Your private We Keep You Spry workspace" carries your first sign-in link).
 2. Complete your 5-step executive discovery interview inside the portal. Rough estimates are fine — never share passwords or confidential customer records.
-3. Your Blueprint will be ready within 72 hours of receiving your intake answers. Every Blueprint is reviewed by a senior member of our team before it reaches you.
+3. We aim to have your Blueprint ready within 72 hours of receiving your intake answers; that is a target, not a guarantee. Every Blueprint is reviewed by a senior member of our team before it reaches you.
 
 An eligible paid Blueprint fee may count toward a $10,000 SPRY AI Transformation if you choose to have our team build it with you.$t1$,
   true
@@ -504,14 +504,14 @@ An eligible paid Blueprint fee may count toward a $10,000 SPRY AI Transformation
 
 Open your workspace at https://wekeepyouspry.com/client to pick up right where you left off. Alex is right inside the portal to interview you or help draft any answer, and rough estimates are completely fine.
 
-As soon as you submit your intake answers, our 72-hour delivery clock begins and our team gets to work on your SPRY AI Blueprint.$t2$,
+As soon as you submit your intake answers, our team gets to work on your SPRY AI Blueprint, aiming to have it ready within 72 hours.$t2$,
   true
 ),
 (
   'intake_received',
   false,
-  'Intake received: your 72-hour Blueprint clock has started',
-  $t3$Thank you — our team has received your discovery interview answers, and your 72-hour delivery clock has started.
+  'Intake received: our team has started your Blueprint',
+  $t3$Thank you — our team has received your discovery interview answers, and we aim to have your Blueprint ready within 72 hours.
 
 What our team is preparing for you
 - Your personalized executive SPRY AI Blueprint PDF tailored to your workflows, tools, and economics

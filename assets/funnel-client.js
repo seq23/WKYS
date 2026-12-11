@@ -480,7 +480,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    stepsList.append(li);
   }
   waitCard.append(stepsList);
-  waitCard.append(el('p','Thank you — your intake answers are in. Your Blueprint will be ready within 72 hours of receiving your intake answers. We will email you as soon as it is ready, and it will appear right here.'));
+  waitCard.append(el('p','Thank you — your intake answers are in. We aim to have your Blueprint ready within 72 hours of receiving your intake answers; that is a target, not a guarantee. We will email you as soon as it is ready, and it will appear right here.'));
   const recvBox=el('div',undefined,'waiting-receive');
   recvBox.append(el('h4',"What you'll receive"));
   const ul=el('ul');
