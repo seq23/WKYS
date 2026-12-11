@@ -255,7 +255,7 @@ const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEn
 // week: ...") a pipe table, and the extra repair was followed by a failed check. A passed draft with a sample row is not
 // repaired; a table drawn in pipes is still a finding.
 {const a=answersFixture,good=structureFixtureV3(a),row=structuredClone(good);
- row.sections[FINISHED]=good.sections[FINISHED].map((r,i)=>i?r:{...r,example_input:'Client first name: Dana | Done this week: paint colours chosen | Next week: electrician visit | Decision needed: sofa fabric by Friday'});
+ row.sections[FINISHED]=good.sections[FINISHED].map((r,i)=>i?r:{...r,example_input:'Client first name: Dana | Done this week: paint colours chosen | Next week: electrician visit | Decision needed: sofa fabric by Friday | Delivery window: sofa ships 7 December'});
  const passed=await draftRun(a,{finish:row,reviews:[pass],repair:()=>{throw Error('no repair expected');}});
  assert.ok(passed.r,'the passed draft stands: '+passed.e?.message);assert.equal(passed.reservations.filter(x=>x.purpose==='repair').length,0,'no repair after a pass');
  const t=structuredClone(good);const shown=d=>attachFinancialModel(renderStructure(d),a,{draft:true});
