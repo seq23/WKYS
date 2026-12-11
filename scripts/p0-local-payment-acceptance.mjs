@@ -79,6 +79,9 @@ let delivery=null,mailTransport=null,browserRun=null,paidAI=null,evidenceDir=nul
 let ai=null,budget=0,inputRate=0,outputRate=0,research=null,researchBudget=0,researchRate=0,researchCalls=0;
 let phase='configuration',server=null,env=null,envArgs=null,backend,mailpit,dbURL,accountId,paidSession=null,unpaidSession=null,captured=null,declined=null,refunded=null,finished=false,test100=null,comped=null,upgraded=null,upgradeSession=null;
 const realFetch=globalThis.fetch,oldFetch=withCallSite(realFetch);
+// Paid TEST p6 on 83f09d4 (10 Dec 2026): the upgrade phase failed as "Error at unknown": the default 10 stack frames
+// were all node or library frames, so no line of this runner was left to name. Deep frames keep the runner's own line.
+Error.stackTraceLimit=100;
 const requireValue=k=>{const value=process.env[k];assert.ok(value,`Missing ${k}`);return value;};
 const isLoopbackOrigin=v=>{try{const u=new URL(v);return u.protocol==='http:'&&u.hostname==='127.0.0.1'&&u.port&&u.origin===v&&!u.username&&!u.password;}catch{return false;}};
 function sql(query){
@@ -369,6 +372,7 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   assert.equal(a.status,'published');assert.equal(a.approved,true,'released Blueprint did not issue its proposal');
   if(fulfillment)assert.equal((await app('/api/funnel/assessment?client='+active.client,{token})).can_upgrade,true,'buyer is not offered the credited upgrade');
   const before=facts(email('buyer'));assert.equal(before.status,'paid');
+  phase='upgrade_agreement';
   const implTerms='SYNTHETIC LOCAL ACCEPTANCE ONLY. Implementation test agreement; it creates no real commercial, legal or payment obligation.';
   const implTemplate=sql(`insert into public.spry_agreement_templates(kind,version,body,body_hash,published_by,counsel_reference) values('implementation',1,'${implTerms}','${sha(implTerms)}','${publisher}','SYNTHETIC LOCAL ACCEPTANCE ONLY') returning id;`).split('\n')[0].trim();
   // Real SignWell TEST MODE: the buyer starts the upgrade through the app's own route; the app creates a test_mode document
@@ -391,6 +395,7 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   // Unsigned: continue opens no checkout.
   assert.equal((await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'continue',revision:a.revision},token})).state,'sent','continue before signing did not wait for the signature');
   assert.equal((await rows('spry_orders','id=eq.'+oid))[0].stripe_session,null,'checkout opened before signing');
+  phase='upgrade_signing';
   const {chromium}=await import('playwright');const browser=await chromium.launch();
   try{const signLog=[];receipt.signwellSteps=signLog;await signEmbedded(await browser.newPage(),started.signing_url,{log:x=>signLog.push(x)});}finally{await browser.close();}
   const signed=await until(async()=>{const d=await signwell('/documents/'+sig.provider_document_id);return String(d.status).toLowerCase()==='completed'&&d;},'SignWell reports the test document completed',90000);
@@ -406,11 +411,13 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   assert.equal(archived.status,200);assert.equal(pdfBytes.subarray(0,5).toString(),'%PDF-');assert.equal(createHash('sha256').update(pdfBytes).digest('hex'),recorded.archive_sha256,'archived PDF differs from the recorded hash');
   receipt.signwell={document:sig.provider_document_id,testMode:true,status:'completed',recordedState:recorded.state,verifiedAt:recorded.verified_at,archiveSha256:recorded.archive_sha256,archiveBytes:recorded.archive_bytes};
   step('SignWell TEST MODE: $8,500 agreement created by the app, signed on SignWell by the test signer, read back, recorded completed and archived',receipt.signwell);
+  phase='upgrade_checkout';
   const [pending]=await rows('spry_orders','id=eq.'+oid);upgradeSession=safeSession(pending.stripe_session);assert.ok(new URL(go.url).pathname.includes(upgradeSession),'upgrade checkout URL is not the order session');
   const open=await stripe('/checkout/sessions/'+upgradeSession);assert.equal(open.livemode,false);assert.equal(open.amount_total,850000,'upgrade session does not charge $8,500');assert.equal(open.metadata?.order_id,oid);assert.equal(open.client_reference_id,oid);
   await payTestSessionByAPI(upgradeSession,[{card:'visa'}],{key:env.SPRY_STRIPE_SECRET,fetcher:oldFetch,email:email('buyer'),expectedAmount:850000});
   await until(()=>upgraded,'genuine signed $8,500 checkout.session.completed',3*60*1000);assert.equal(upgraded.session,upgradeSession);safeEvent(upgraded.id);assert.deepEqual(upgraded.concurrentStatuses,[200,200]);
   const ev=await stripe('/events/'+upgraded.id);assert.equal(ev.livemode,false);assert.equal(ev.data?.object?.amount_total,850000);
+  phase='upgrade_credit';
   const credit=()=>JSON.parse(sql(`select json_build_object('status',o.status,'intent',o.stripe_payment_intent,'credit',o.blueprint_credit_order_id,'credits',(select count(*) from public.spry_orders x where x.blueprint_credit_order_id='${before.order_id}'),'implementation_orders',(select count(*) from public.spry_orders x where x.contact_id=o.contact_id and x.kind='implementation'),'receipts',(select count(*) from public.spry_checkout_event_receipts e where e.order_id=o.id),'blueprint',(select status from public.spry_orders b where b.id='${before.order_id}')) from public.spry_orders o where o.id='${oid}';`));
   const paid=await until(()=>{const c=credit();return c.status==='paid'&&c;},'upgrade order paid',60000);
   assert.deepEqual({...paid,intent:/^pi_/.test(paid.intent||'')},{status:'paid',intent:true,credit:before.order_id,credits:1,implementation_orders:1,receipts:1,blueprint:'paid'},'credited upgrade not applied exactly once');
@@ -451,7 +458,7 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   receipt.test100={...receipt.test100,session:sid,eventId:comped.id,orderStatus:done.status,replays,timesRedeemed:promo.timesRedeemed,secondUse:409};
   step('TEST100: real Stripe TEST $0 Blueprint (discounted session, signed event applied once, replay idempotent, single-use code refused after)',receipt.test100);}
  receipt.state='passed';finished=true;
-}catch(e){receipt.state='failed';receipt.failure={phase,type:e?.name||'Error',at:failureSite(e),cause:failureCause(e),operator:e?.name==='AssertionError'&&/^[a-zA-Z]{2,24}$/.test(String(e.operator))?e.operator:undefined,message:e?.name==='AssertionError'&&e.generatedMessage===false?'Check failed: '+String(e.message).split('\n')[0].slice(0,200):typeof e?.message==='string'&&/^(Missing WKYS_[A-Z_]+|Timed out waiting for [a-zA-Z ]+|Browser checkout failed: [^\n]{1,200}|Local SQL failed during [a-z_]+ \([A-Z0-9]+\)[^\n]{0,210}|Unexpected application status for [^\n]{1,200})$/.test(e.message)?e.message:'Acceptance failed; review stage and safe local configuration. No credentials or raw provider objects recorded.'};console.error('FAILED '+phase+(receipt.failure.at?' at '+receipt.failure.at+(receipt.failure.operator?' ('+receipt.failure.operator+')':''):'')+(receipt.failure.cause?' ['+receipt.failure.cause+']':'')+': '+receipt.failure.message);process.exitCode=1;}
+}catch(e){receipt.state='failed';receipt.failure={phase,type:e?.name||'Error',at:failureSite(e),cause:failureCause(e),operator:e?.name==='AssertionError'&&/^[a-zA-Z]{2,24}$/.test(String(e.operator))?e.operator:undefined,message:e?.name==='AssertionError'&&e.generatedMessage===false?'Check failed: '+String(e.message).split('\n')[0].slice(0,200):typeof e?.message==='string'&&/^(Missing WKYS_[A-Z_]+|Timed out waiting for [a-zA-Z ]+|Browser checkout failed: [^\n]{1,200}|Local SQL failed during [a-z_]+ \([A-Z0-9]+\)[^\n]{0,210}|Unexpected application status for [^\n]{1,200})$/.test(e.message)?e.message:'Acceptance failed; review stage and safe local configuration. No credentials or raw provider objects recorded.'};console.error('FAILED '+phase+(receipt.failure.at==='unknown'?' ('+receipt.failure.type+')':'')+(receipt.failure.at?' at '+receipt.failure.at+(receipt.failure.operator?' ('+receipt.failure.operator+')':''):'')+(receipt.failure.cause?' ['+receipt.failure.cause+']':'')+': '+receipt.failure.message);process.exitCode=1;}
 finally{
  phase='cleanup';for(const id of [unpaidSession,paidSession,upgradeSession])if(id&&env){try{const s=await stripe('/checkout/sessions/'+safeSession(id));if(s.status==='open'&&s.payment_status==='unpaid'){const expired=await stripe('/checkout/sessions/'+id+'/expire','POST');assert.equal(expired.status,'expired');receipt.steps.push({name:'test checkout cleanup',status:'passed',session:id,result:'expired_unpaid'});}else receipt.steps.push({name:'test checkout cleanup',status:'not_required',session:id,result:s.status});}catch{receipt.steps.push({name:'test checkout cleanup',status:'failed',session:id});receipt.state='failed';process.exitCode=1;}}
  if(test100){try{receipt.test100.retired=await retireTest100(test100,{key:process.env.WKYS_STRIPE_TEST_SECRET,fetcher:oldFetch});if(test100.promo)assert.equal(receipt.test100.retired.promoActive,false);assert.equal(receipt.test100.retired.couponDeleted,true);}catch{receipt.steps.push({name:'TEST100 cleanup',status:'failed'});receipt.state='failed';process.exitCode=1;}}

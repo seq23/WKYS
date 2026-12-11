@@ -188,7 +188,7 @@ const P3_EFFORT='Low to medium: map dashboard fields once, save the summary prom
  const line='Refunds over USD 100 go to the team lead group before any reply is sent, and every draft stays unsent until a lead checks it in the shared review queue that morning.';
  admit(put(line,null,t),t);refused(put(line,null,a),a,/UNSUPPORTED_FINANCIAL_CLAIM/,'a threshold the intake never gave');
  refused(put(line.replace('USD 100','USD 250'),null,t),t,/UNSUPPORTED_FINANCIAL_CLAIM/,'a different amount than the intake threshold');
- assert.equal(moneyText('Refunds over USD 100 stay with a lead',new Set(['100'])),'Refunds the threshold you set stay with a lead');}
+ assert.doesNotMatch(moneyText('Refunds over USD 100 stay with a lead',new Set(['100'])),/USD|\d/,'the buyer\'s own limit is not read as money');}
 
 // S1 report size (6 Dec 2026): the version 4 fields have ceilings sized against REPORT_MAX, and a draft past DRAFT_MAX is
 // refused with a reason that names the finishing sections (so the one repair shortens them), never at the database.

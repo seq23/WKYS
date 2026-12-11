@@ -29,7 +29,9 @@ export function withCallSite(fetchImpl){
 }
 
 // The network reason under a failed fetch (ECONNRESET, UND_ERR_SOCKET, ENOTFOUND...): a code only, never a message or URL.
+// A socket, child process or library error carries its code on itself (paid TEST p6 on 83f09d4: "Error at unknown" with
+// no cause), so the error's own code is read when there is no cause code.
 export function failureCause(error){
- const code=error?.cause?.code;
+ const code=error?.cause?.code??(error?.code==='ERR_ASSERTION'?undefined:error?.code);
  return typeof code==='string'&&/^[A-Z][A-Z0-9_]{1,40}$/.test(code)?code:undefined;
 }
