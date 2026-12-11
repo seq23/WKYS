@@ -11,6 +11,7 @@ import {answersFixture,structureFixture,structureFixtureV3,writerReply} from './
 import {implementationProposal} from '../server/implementation-proposal.mjs';
 import {parseReview} from '../server/assessment-review.mjs';
 import {modelRequest,REVIEW_MAX_OUTPUT} from '../server/ai-providers.mjs';
+import {assessmentModel} from '../server/assessment-metering.mjs';
 import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 
@@ -118,10 +119,25 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
  assert.match(cut.sent[1].filter(x=>x.role==='system').map(x=>x.content).join(' '),/cut off before the verdict/);
  const twice=await run([P3_REPLY,P3_REPLY,pass]);assert.ok(twice.e,'a second non-verdict is refused, never a pass');assert.equal(twice.sent.length,2,'never a third call');
  assert.equal(admissionCode(twice.e),'REVIEW_INVALID_JSON');}
-// p3, the cause: the reviewer's thinking ate its output. Every review call (draft, repair and owner QA's report and
-// proposal reviews share the independent_review role) carries a thinking budget well under the unchanged output limit.
-{const body=role=>JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:'k',role},[{role:'user',content:'u'}]).options.body).generationConfig;
+// p3, the cause: the reviewer's thinking ate its output at the default (high) level. Every review call (draft, repair and
+// owner QA's report and proposal reviews share the independent_review role) asks for medium thinking; the output limit
+// is unchanged. A 400 naming the thinking config is asked once more without it, and the lane is noted.
+{const body=(role,o)=>JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:'k',role},[{role:'user',content:'u'}],o).options.body).generationConfig;
  const g=body('independent_review');assert.equal(g.maxOutputTokens,REVIEW_MAX_OUTPUT,'the output limit is unchanged');
- assert.ok(Number.isInteger(g.thinkingConfig?.thinkingBudget)&&g.thinkingConfig.thinkingBudget>0&&g.thinkingConfig.thinkingBudget<=0.6*REVIEW_MAX_OUTPUT,'the review request carries a thinking budget at most 60% of its output: '+JSON.stringify(g.thinkingConfig));
- assert.equal(body('blueprint_generation').thinkingConfig,undefined,'only the review calls are bounded here');}
+ assert.deepEqual(g.thinkingConfig,{thinkingLevel:'medium'},'the review request carries a level below the default high');
+ assert.equal(body('blueprint_generation').thinkingConfig,undefined,'only the review calls are bounded here');
+ assert.equal(body('independent_review',{thinking:false}).thinkingConfig,undefined);
+ const jenv=await jobEnv(),original=globalThis.fetch,realWarn=console.warn,notes=[],bodies=[];console.warn=(...a)=>notes.push(a.join(' '));
+ try{const h=await blueprintJob(jenv,()=>pass);const harnessFetch=globalThis.fetch;
+  for(const refusal of ['{"error":{"code":400,"message":"Invalid JSON payload received. Unknown name \\"thinkingLevel\\" at \'generation_config.thinking_config\'"}}',null]){
+   bodies.length=0;notes.length=0;
+   globalThis.fetch=async(url,opt)=>{if(new URL(url).origin==='https://generativelanguage.googleapis.com'){const b=JSON.parse(opt.body);bodies.push(b);
+    if(b.generationConfig.thinkingConfig)return new Response(refusal??'{"error":{"code":400,"message":"Request contains an invalid argument."}}',{status:400,headers:{'content-type':'application/json'}});}
+    return harnessFetch(url,opt);};
+   const r=await assessmentModel(jenv,h.call,[{role:'system',content:'s'},{role:'user',content:'u'}],{purpose:'draft_review',job:h.job}).catch(e=>e);
+   if(refusal){assert.equal(r.value,pass,'answered without the thinking config: '+r.message);assert.equal(bodies.length,2,'one retry, no more');
+    assert.equal(bodies[1].generationConfig.thinkingConfig,undefined);assert.equal(bodies[1].generationConfig.maxOutputTokens,REVIEW_MAX_OUTPUT);
+    assert.ok(notes.some(n=>/AI_LANE_NOTE gemini independent_review thinking config refused/.test(n)),'the lane is noted');}
+   else{assert.ok(r instanceof Error,'a 400 that does not name the thinking config is not retried');assert.equal(bodies.length,1);assert.equal(notes.length,0);}}}
+ finally{globalThis.fetch=original;console.warn=realWarn;}}
 console.log('paid batch b4cdbc9 findings: ok');
