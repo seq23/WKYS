@@ -16,6 +16,7 @@
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
+import {calendarLine,planFacts,factsFindings,FACTS_RULE} from './plan-facts.mjs';
 import {weekOne,weekLabel} from './assessment-pdf.mjs';
 import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
@@ -60,14 +61,16 @@ const isoToday=()=>new Date().toISOString().slice(0,10);
 export function planCalendar(today=isoToday()){
  const start=weekOne(/^\d{4}-\d{2}-\d{2}$/.test(today)?today+'T18:00:00Z':today);
  if(start==null)return '';
- return ` CALENDAR: today is ${today}. The printed First five weeks run from the ${weekLabel(start,1).replace(/^Week/,'week')} (week 1) to the ${weekLabel(start,5).replace(/^Week/,'week')} (week 5), and day 1 of the 30/60/90 roadmap is that first Monday. Plan around public holidays and month-, quarter- and year-end close in those dates (for example Thanksgiving, Christmas to New Year, a close your answers name): never put an approval, purchase, go-live or first live cycle in a week the approver is likely out or the books are closing without saying so in that week; move it, or name the holiday or close there and plan lighter work.`;
+ return ` CALENDAR: today is ${today}. The printed First five weeks run from the ${weekLabel(start,1).replace(/^Week/,'week')} (week 1) to the ${weekLabel(start,5).replace(/^Week/,'week')} (week 5), and day 1 of the 30/60/90 roadmap is that first Monday. Plan around public holidays and month-, quarter- and year-end close in those dates (for example Thanksgiving, Christmas to New Year, a close your answers name): never put an approval, purchase, go-live or first live cycle in a week the approver is likely out or the books are closing without saying so in that week; move it, or name the holiday or close there and plan lighter work.`+calendarLine(today);
 }
 // Paid TEST p7 champion on b4cdbc9 (11 Dec 2026): each of three reviews held the draft on a new cross-section
 // contradiction between calls (the second chase email a saved template in Finished work and Three quick wins but an AI
 // draft in Automation inventory and Build specifications; three practice bids in one section, one per estimator (four)
 // in another), so two repairs ran out the cap. The parts and the finishing call now carry one rule: a fact the shared
 // sections or the workflow plans state is used as stated, and the finishing call gets each workflow's automation.
-export const SAME_FACTS_RULE=' SAME FACTS RULE: every count (people, practice runs, records, messages, templates), cadence, and the way each step is done (a saved template, an AI draft, a formula, a person) that the shared sections or workflow_alignment state is used exactly as stated; never state a different number or a different way for the same step, and a fact you add is stated the same way in every section you write.';
+// Replay of 11 Dec 2026 (10 of 11 refused on cross-section contradictions): the rule is now the facts sheet rule
+// (server/plan-facts.mjs), written once and carried by every part, the finishing call and each repair with plan_facts.
+export const SAME_FACTS_RULE=FACTS_RULE;
 export function sharedPrompt(today=isoToday()){
  return structurePrompt()+planCalendar(today)+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') and the finishing sections ('+FINISH_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":4,"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking. RANKING RULE (locked after this call): put the workflow the buyer\'s goals answer names first as W1, and never rank an occasional or secondary workflow above a daily, blocking, or #1-goal workflow. QUICK WINS RULE: Three quick wins must give finished, ready-to-paste text (never tell the buyer to write Chase 1/2, draft a template, or build a checklist — write the actual words right there).';
 }
@@ -162,21 +165,34 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
   budget.left--;repairs++;mine.repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named){rewrites.push(rule);mine.rewrites.push(rule);}
   return check(await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: '+(named?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
  }};
+ // A part or the finishing call that departs from the facts sheet (a date that is not the plan's, an evidence ID beside
+ // another product, an equation that does not hold) is rewritten, that call only, while the rewrite budget lasts; past it,
+ // the same code check rides into the review rounds as a finding (server/blueprint-buyer-read.mjs structureFindings).
+ const checked=async(messages,purpose,check,mine,facts)=>{
+  const doc=await once(messages,purpose,check,mine),issues=facts(doc);
+  if(!issues.length||budget.left<1)return doc;
+  budget.left--;repairs++;mine.repairs++;
+  const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
+  const again=await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: facts sheet. It departs from the plan facts in code checks: '+list+' Return the same part again, complete and in the required shape, with every date, evidence ID and figure as the facts sheet states. Return only the JSON.'}],'repair');
+  try{return check(again);}catch(e){if(e instanceof HttpError)return doc;throw e;}
+ };
  // One writer step: reused when saved (its rewrite counted again), else written, checked and saved.
- const step=async(key,messages,purpose,check)=>{
+ const step=async(key,messages,purpose,check,facts=null)=>{
   const saved=steps?.get(key);
   if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;budget.left-=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);return saved.value;}
-  const mine={repairs:0,rewrites:[]},value=await once(messages,purpose,check,mine);
+  const mine={repairs:0,rewrites:[]},value=facts?await checked(messages,purpose,check,mine,facts):await once(messages,purpose,check,mine);
   if(steps)await steps.put(key,{value,...mine});
   return value;
  };
  const {doc:shared,ids}=await step('shared',[{role:'system',content:sharedPrompt(today)+system},{role:'user',content:input}],'generation',checkShared);
  const plan=partPlan(ids);
  // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
- const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections});
- const answers=JSON.parse(input).answers||{};
+ const answers=JSON.parse(input).answers||{},evidence=JSON.parse(input).public_vendor_evidence||[];
+ // The facts sheet, decided once: the plan dates (server code) and what the shared sections decided per workflow.
+ const plan_facts=planFacts(shared.sections,answers,evidence,today),facts=doc=>factsFindings(doc.sections,{evidence,today});
+ const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,plan_facts});
  // Run workflow parts first so finishing receives exact roadmap windows and flag/sentinel markers (eliminating prompt-vs-workflow drift).
- const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length)));
+ const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length),facts));
  const alignment={};
  for(const p of parts){
   for(const r of p.sections[ROADMAP]||[]){const k=r.workflow_id;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].roadmap.push(`day ${r.window}: ${String(r.action||'').slice(0,140)}`);}
@@ -190,8 +206,8 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
    for(const m of hits)if(!alignment[k].markers.includes(m)&&alignment[k].markers.length<12)alignment[k].markers.push(m);
   }
  }
- const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment});
- const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers));
+ const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment,plan_facts});
+ const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers),facts);
  const merged=mergeParts(shared,parts,ids,finish);
  // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.
  alignIntakeEvidence(merged.sections,answers);
