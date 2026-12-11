@@ -12,6 +12,11 @@ import {implementationProposal} from '../server/implementation-proposal.mjs';
 import {parseReview} from '../server/assessment-review.mjs';
 import {modelRequest,REVIEW_MAX_OUTPUT} from '../server/ai-providers.mjs';
 import {assessmentModel} from '../server/assessment-metering.mjs';
+import {missingModule} from './e2e/failure-site.mjs';
+import {harnessPackages,missingPackages} from './e2e/deps-preflight.mjs';
+import {mkdtempSync,mkdirSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 
@@ -140,4 +145,31 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
     assert.ok(notes.some(n=>/AI_LANE_NOTE gemini independent_review thinking config refused/.test(n)),'the lane is noted');}
    else{assert.ok(r instanceof Error,'a 400 that does not name the thinking config is not retried');assert.equal(bodies.length,1);assert.equal(notes.length,0);}}}
  finally{globalThis.fetch=original;console.warn=realWarn;}}
+// p4 functional: the batch checkout had no node_modules; the run paid for its Blueprint, then failed at upgrade_signing
+// on import('playwright') as "[ERR_MODULE_NOT_FOUND]: Acceptance failed; ..." with the module hidden.
+{// The failure now names the package (never a path).
+ const pkgErr=await import('wkys-missing-package-for-test').catch(e=>e);assert.equal(missingModule(pkgErr),'wkys-missing-package-for-test');
+ const fileErr=await import('./no-such-file-for-test.mjs').catch(e=>e);assert.equal(missingModule(fileErr),'a local file','a path never leaves');
+ assert.equal(missingModule(new Error('x')),undefined);
+ // The preflight reads the harness's own imports and finds what will not resolve, before anything is spent.
+ assert.ok(harnessPackages().includes('playwright'),'the harness imports are read from its source');
+ const root=mkdtempSync(join(tmpdir(),'wkys-deps-'));for(const d of ['scripts/e2e','server'])mkdirSync(join(root,d),{recursive:true});
+ writeFileSync(join(root,'package.json'),JSON.stringify({type:'module',devDependencies:{playwright:'1'}}));
+ writeFileSync(join(root,'scripts/p0-local-payment-acceptance.mjs'),"const {chromium}=await import('playwright');import {readFileSync} from 'node:fs';");
+ writeFileSync(join(root,'scripts/e2e/x.mjs'),'');writeFileSync(join(root,'server/a.mjs'),"import {join} from 'node:path';");
+ assert.deepEqual(missingPackages(root),['playwright'],'a checkout with no node_modules is caught');
+ mkdirSync(join(root,'node_modules/playwright'),{recursive:true});writeFileSync(join(root,'node_modules/playwright/package.json'),JSON.stringify({name:'playwright',main:'index.js'}));writeFileSync(join(root,'node_modules/playwright/index.js'),'');
+ assert.deepEqual(missingPackages(root),[],'installed packages pass');
+ // mac-run's own preflight block, run as written: before the local stack starts it installs from the lockfile, and a
+ // package that still does not resolve is a named stop (exit 2), never a paid run.
+ const mac=readFileSync(new URL('./e2e/mac-run.sh',import.meta.url),'utf8'),from=mac.indexOf('if ! missing='),to=mac.indexOf('\nfi\n',from)+4;
+ assert.ok(from>0&&to>from&&to<mac.indexOf('supabase start'),'the preflight block sits before the local stack starts');
+ const block=mac.slice(from,to),bin=mkdtempSync(join(tmpdir(),'wkys-bin-'));
+ mkdirSync(join(root,'scripts/e2e'),{recursive:true});writeFileSync(join(root,'scripts/e2e/deps-preflight.mjs'),readFileSync(new URL('./e2e/deps-preflight.mjs',import.meta.url)));
+ const {spawnSync}=await import('node:child_process');
+ const shell=npm=>{writeFileSync(join(bin,'npm'),'#!/bin/sh\n'+npm+'\n',{mode:0o755});return spawnSync('bash',['-c','set -euo pipefail; repo="$1"; '+block+' echo PREFLIGHT_PASSED','x',root],{env:{...process.env,PATH:bin+':'+process.env.PATH},encoding:'utf8'});};
+ const {rmSync}=await import('node:fs');rmSync(join(root,'node_modules'),{recursive:true,force:true});
+ const stop=shell('exit 0');assert.equal(stop.status,2,'still missing after npm ci: a named stop');assert.match(stop.stderr,/NAMED STOP DEPS_MISSING: playwright/);assert.doesNotMatch(stop.stdout,/PREFLIGHT_PASSED/);
+ const fixed=shell('mkdir -p node_modules/playwright && printf \'{"name":"playwright","main":"index.js"}\' > node_modules/playwright/package.json && : > node_modules/playwright/index.js');
+ assert.equal(fixed.status,0,'npm ci installs it and the run goes on: '+fixed.stderr);assert.match(fixed.stdout,/PREFLIGHT_PASSED/);}
 console.log('paid batch b4cdbc9 findings: ok');

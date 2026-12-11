@@ -18,6 +18,14 @@ mkdir -p "$evidence"; chmod 700 "$evidence"
 command -v psql >/dev/null || { echo "NAMED STOP PSQL_MISSING: brew install libpq" >&2; exit 2; }
 for tool in supabase stripe docker; do command -v "$tool" >/dev/null || { echo "NAMED STOP TOOL_MISSING: $tool" >&2; exit 2; }; done
 docker info >/dev/null 2>&1 || { echo "NAMED STOP DOCKER_DOWN: start Docker (colima start)" >&2; exit 2; }
+# Paid TEST p4 on b4cdbc9 (11 Dec 2026): the checkout had no node_modules and the run failed after its paid Blueprint, at
+# import('playwright'). Every package the harness imports must resolve before anything is spent: installed from this
+# checkout's own lockfile (npm ci) when missing, and a named stop if it still does not resolve.
+if ! missing=$(node "$repo/scripts/e2e/deps-preflight.mjs" "$repo"); then
+  echo "harness packages missing ($missing): npm ci in $repo" >&2
+  (cd "$repo" && npm ci --no-audit --no-fund >/dev/null) || true
+  missing=$(node "$repo/scripts/e2e/deps-preflight.mjs" "$repo") || { echo "NAMED STOP DEPS_MISSING: $missing" >&2; exit 2; }
+fi
 # Local Supabase will not start under ~4 GiB (5 Dec 2026: two runs died at 2.8 GiB before any AI call).
 mem=$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)
 [ "${mem:-0}" -ge 4000000000 ] || { echo "NAMED STOP DOCKER_MEMORY_LOW: Docker has $((mem/1048576)) MiB; run: colima stop && colima start --memory 6 --cpu 4" >&2; exit 2; }
