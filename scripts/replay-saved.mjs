@@ -36,7 +36,7 @@ for(const buyer of buyers){
    const profile=profileById(buyer),zip=await renderHandoffZip(r.report,profileAnswers(profile),r.publication,{preparedFor:profile.company||''});writeFileSync(join(dir,'handoff.zip'),zip,{mode:0o600});
    pass++;line+=` ${pdfPageCount(pdf)} pages ${join(dir,'blueprint.pdf')} + handoff.zip`;}
   catch(e){r.status='RENDER_FAILED';r.message=String(e.message||e).slice(0,300);line=`${buyer} RENDER_FAILED ${r.message}`;}
- }else line+=' '+(r.code?r.code+' ':'')+(r.message||JSON.stringify(r.detail||'')).slice(0,240);
+ }else{if(r.report)writeFileSync(join(dir,'refused-draft.md'),r.report,{mode:0o600});line+=' '+(r.code?r.code+' ':'')+(r.message||JSON.stringify(r.detail||'')).slice(0,240);}
  const {report,publication,...summary}=r;writeFileSync(join(dir,'result.json'),JSON.stringify(summary,null,1)+'\n',{mode:0o600});
  console.log(line+(r.run?` (run ${r.run.slice(0,8)}, evidence ${r.evidence})`:''));
 }

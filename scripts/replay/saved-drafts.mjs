@@ -164,7 +164,7 @@ async function replayOnce(draft,answers,evidence,liveToolNotes,lane,base,opts={}
   const need=respond?.need||(e instanceof NeedsRewrite?e:null);
   if(need)return {...base,notes,status:'NEEDS_REWRITE',kind:need.kind,detail:need.detail};
   const findings=e?.findings;
-  return {...base,notes,status:'REFUSED',code:e?.code||null,message:String(e?.message||e).slice(0,400),...(findings?.length?{findings:findings.map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`)}:{})};
+  return {...base,notes,status:'REFUSED',code:e?.code||null,message:String(e?.message||e).slice(0,400),...(typeof e?.report==='string'&&e.report.length?{report:e.report}:{}),...(findings?.length?{findings:findings.map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`)}:{})};
  }finally{globalThis.fetch=original;}
 }
 const costMismatch=r=>r.status!=='PASS'&&/cost evidence or vendor mismatch/i.test(JSON.stringify([r.message,r.detail]));
