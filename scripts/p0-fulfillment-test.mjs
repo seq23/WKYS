@@ -15,16 +15,21 @@ let calls=[],vendors=[];
 async function run(outputs){calls=[];const h=await blueprintJob(env,m=>{calls.push(m);assert.ok(outputs.length,'unexpected extra provider call');const o=outputs.shift();return typeof o==='function'?o(m):o;});vendors=h.vendors;return advancedDraft(env,{answers:answersFixture},[],h.call,h.job);}
 const original=globalThis.fetch;
 try{
- // Writer calls: shared (+ its one rewrite), one workflow part, the finishing part (elevation 6 Dec 2026), then the review.
- let r=await run(['not JSON',good,good,good,pass]);assert.equal(calls.length,5);assert.deepEqual(vendors,['anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(JSON.parse(r.review).repairs,1);assert(!JSON.stringify(calls[1]).includes('not JSON'));
- await assert.rejects(run(['not JSON','still invalid']));assert.equal(calls.length,2);
+ // Writer calls (decide first, 11 Dec 2026): the plan, then the overview (+ its one rewrite) and one workflow call run at
+ // once, then the review. The rewrite never carries the bad output.
+ let r=await run([good,'not JSON',good,good,pass]);assert.equal(calls.length,5);assert.deepEqual(vendors,['anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(JSON.parse(r.review).repairs,1);assert.match(JSON.stringify(calls[3]),/failed structure admission/);assert(!JSON.stringify(calls[3]).includes('not JSON'));
+ await assert.rejects(run([good,'not JSON',good,'still invalid']));assert.equal(calls.length,4);
+ // A plan reply that is not a plan writes nothing: the attempt ends PLAN_SHAPE, retryable, after the one plan call.
+ await assert.rejects(run(['not JSON']),e=>e.code==='PLAN_SHAPE'&&e.retryable===true);assert.equal(calls.length,1);
  // Unsafe text is rewritten like any other refusal (ADMISSION_REFUSALS, paid TEST p5 on b4cdbc9): a rewrite that keeps
  // it is refused with its code, never passed; a rewrite that drops it is admitted and checked.
  const summary=d=>()=>JSON.stringify({version:1,sections:{'Executive summary':d.sections['Executive summary']}});
  await assert.rejects(run([from(bad),from(bad),from(bad),summary(bad)]),/UNSAFE_TEXT/);assert.equal(calls.length,4);
  r=await run([from(bad),from(bad),from(bad),summary(structureFixture(answersFixture)),pass]);assert.equal(calls.length,5);assert.equal(JSON.parse(r.review).verdict,'pass');
- await assert.rejects(run(['not JSON',good,good,good,'{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Material unresolved deficiency"}]}']));assert.equal(calls.length,5);
- const invalid=structureFixture(answersFixture);invalid.sections['Executive summary'][0].outcome='Improve ROI by 50%';r=await run([from(invalid),from(invalid),from(invalid),JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}),pass]);assert.equal(JSON.parse(r.review).repairs,1);
+ await assert.rejects(run([good,'not JSON',good,good,'{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Material unresolved deficiency"}]}']));assert.equal(calls.length,5);
+ // A number the approved plan never states ("50%") is caught by the writer's own prose check and that call is rewritten
+ // once (told the figure), before admission or any review.
+ const invalid=structureFixture(answersFixture);invalid.sections['Executive summary'][0].outcome='Improve ROI by 50%';r=await run([from(invalid),from(invalid),from(invalid),from(structureFixture(answersFixture)),pass]);assert.equal(JSON.parse(r.review).repairs,1);assert.match(JSON.stringify(calls[3]),/states \\"50%\\", which the approved plan/);assert.doesNotMatch(r.report,/50%/);
  // Exercise the authenticated intake endpoint: a single transactional RPC replaces two writes.
  const id='11111111-1111-4111-8111-111111111111',uid='22222222-2222-4222-8222-222222222222';let member=true,reply={revision:1,status:'submitted'},writes=[];
  const config={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'test-service-key'};
@@ -42,5 +47,5 @@ const snapshot='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const ids=['11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333','44444444-4444-4444-8444-444444444444','55555555-5555-4555-8555-555555555555'];
 const purposes=[],usage=[];let binding;
 let h;const mockCall=async(path,method,body)=>{if(path.endsWith('/spry_reserve_assessment_provider')){assert.equal(body.p_job,job.id);assert.equal(body.p_lease,job.lease_id);purposes.push(body.p_purpose);return ids[purposes.length-1];}if(path.endsWith('/spry_record_assessment_usage')){usage.push(body.p_id);return true;}if(path.endsWith('/spry_record_bound_publication_review')){binding=body;return body.p_id;}return h.call(path,method,body);};
-try{const outputs=['not JSON',good,good,good,pass];h=await blueprintJob(env,m=>{const x=outputs.shift();return typeof x==='function'?x(m):x;});const r=await advancedDraft(env,{answers:answersFixture},[],mockCall,job,[],snapshot);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','gemini']);// The shared call's invalid JSON is rewritten once (purpose repair), then the workflow part and the finishing part, then the independent review.
-assert.deepEqual(purposes,['generation','repair','generation_part','generation_part','draft_review']);assert.deepEqual(usage,ids);assert.equal(r.receipt,ids[4]);assert.equal(r.publication.snapshot_id,snapshot);assert.equal(binding.p_snapshot,snapshot);assert.equal(binding.p_report_sha256,r.publication.export.report_sha256);assert.deepEqual(binding.p_export,r.publication.export);console.log('P0.3 durable metered repair and exact independent review/publication binding (mocked) passed.');}finally{globalThis.fetch=original;}
+try{const outputs=[good,'not JSON',good,good,pass];h=await blueprintJob(env,m=>{const x=outputs.shift();return typeof x==='function'?x(m):x;});const r=await advancedDraft(env,{answers:answersFixture},[],mockCall,job,[],snapshot);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','gemini']);// The plan call (generation), then the overview and workflow calls at once (generation_part); the overview's invalid JSON is rewritten once (purpose repair), then the independent review.
+assert.deepEqual(purposes,['generation','generation_part','generation_part','repair','draft_review']);assert.deepEqual(usage,ids);assert.equal(r.receipt,ids[4]);assert.equal(r.publication.snapshot_id,snapshot);assert.equal(binding.p_snapshot,snapshot);assert.equal(binding.p_report_sha256,r.publication.export.report_sha256);assert.deepEqual(binding.p_export,r.publication.export);console.log('P0.3 durable metered repair and exact independent review/publication binding (mocked) passed.');}finally{globalThis.fetch=original;}

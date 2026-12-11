@@ -5,7 +5,8 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {paidAIGate,ALLOW_VALUE,MAX_CALLS,MAX_USD} from './e2e/paid-ai-gate.mjs';
 import {replayFetcher} from './e2e/ai-replay.mjs';
-import {sharedPrompt,partPrompt,finishPrompt,PART_SECTIONS,FINISH_SECTIONS,checkShared,checkPart,checkFinish} from '../server/blueprint-writer.mjs';
+import {overviewPrompt,partPrompt,overviewSections,PART_SECTIONS,checkOverview,checkPart} from '../server/blueprint-writer.mjs';
+import {planPrompt,parsePlan,computePlan,planFindings} from '../server/blueprint-plan.mjs';
 import {anthropicMessageFromStream} from '../server/ai-providers.mjs';
 
 // No network: fake vendors count what would have been sent.
@@ -92,14 +93,15 @@ try{
   const fixtures=join(process.cwd(),'scripts/e2e/fixtures/ai-replay');const replay=replayFetcher(fixtures);
   const rs=await replay(CLAUDE,{method:'POST',body:claudeBody({stream:true})});assert.match(rs.headers.get('content-type'),/event-stream/);
   const m=anthropicMessageFromStream(await rs.text());assert.equal(m.content[0].text,readFileSync(join(fixtures,'claude-blueprint-v4.json'),'utf8'));
-  // The staged writer: the shared call gets no per-workflow or finishing section, a part call gets only its own workflows'
-  // rows, the finishing call only the four finishing sections (elevation, 6 Dec 2026); each passes its own writer check.
-  {const ask=system=>replay(CLAUDE,{method:'POST',body:JSON.stringify({...JSON.parse(claudeBody()),system})}).then(r=>r.json()).then(j=>JSON.parse(j.content[0].text));
-   const shared=await ask(sharedPrompt());assert.ok([...PART_SECTIONS,...FINISH_SECTIONS].every(h=>!shared.sections[h])&&shared.sections['Workflow inventory'].length===3,'shared slice');
-   const part=await ask(partPrompt(['W2'],3));assert.deepEqual(Object.keys(part.sections),[...PART_SECTIONS]);assert.ok(Object.values(part.sections).every(rows=>rows.length&&rows.every(r=>r.workflow_id==='W2')),'part slice holds only W2');
-   const answers=JSON.parse(readFileSync(join(fixtures,'intake-answers.json'),'utf8'));
-   const finish=await ask(finishPrompt(['W1','W2','W3'],'owner','2026-12-06'));assert.deepEqual(Object.keys(finish.sections),[...FINISH_SECTIONS]);
-   checkShared(JSON.stringify(shared));checkPart(JSON.stringify(part),['W2'],3);checkFinish(JSON.stringify(finish),['W1','W2','W3'],answers);}assert.equal(m.usage.output_tokens,9226);assert.equal(m.stop_reason,'end_turn');
+  // Decide first (11 Dec 2026): the plan call gets a plan that passes the plan checks, the overview call no per-workflow
+  // section, a workflow call only its own workflows' rows; each passes its own writer check.
+  {const ask=(system,user='{}')=>replay(CLAUDE,{method:'POST',body:JSON.stringify({...JSON.parse(claudeBody()),system,messages:[{role:'user',content:user}]})}).then(r=>r.json()).then(j=>j.content[0].text);
+   const answers=JSON.parse(readFileSync(join(fixtures,'intake-answers.json'),'utf8')),today='2026-12-06';
+   const plan=parsePlan(await ask(planPrompt(answers,[],today),JSON.stringify({answers})));assert.deepEqual(plan.workflows.map(w=>w.id),['W1','W2','W3']);
+   assert.deepEqual(planFindings(plan,computePlan(plan,answers,[],today),answers),[],'the replayed plan is clean, so CI never spends plan fix calls');
+   const overview=JSON.parse(await ask(overviewPrompt(['W1','W2','W3'],'owner',false,today)));assert.deepEqual(Object.keys(overview.sections).sort(),overviewSections(3).sort(),'overview slice');assert.ok(PART_SECTIONS.every(h=>!overview.sections[h]));
+   const part=JSON.parse(await ask(partPrompt(['W2'],3,today)));assert.deepEqual(Object.keys(part.sections),[...PART_SECTIONS]);assert.ok(Object.values(part.sections).every(rows=>rows.length&&rows.every(r=>r.workflow_id==='W2')),'part slice holds only W2');
+   checkOverview(JSON.stringify(overview),['W1','W2','W3'],answers);checkPart(JSON.stringify(part),['W2'],3);}assert.equal(m.usage.output_tokens,9226);assert.equal(m.stop_reason,'end_turn');
   const rj=await replay(CLAUDE,{method:'POST',body:claudeBody()});assert.equal((await rj.json()).usage.input_tokens,3431,'unstreamed request still answered as JSON');}
 
  // G4 unbounded or unpriced requests are refused unsent.

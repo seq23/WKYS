@@ -1,6 +1,7 @@
 // Thick Blueprints (her rulings 5 Dec 2026): every listed workflow ranked W1..Wn with its own plan and no cap, depth
 // floors per section, suggested next workflows (drawn from the buyer's own answers) only when fewer than 3 are listed,
-// and the split writer that lets any count up to WORKFLOW_MAX fit inside one job lease.
+// and the writer (an overview call plus workflow calls, all from one approved plan) that lets any count up to
+// WORKFLOW_MAX fit inside one job lease.
 import assert from 'node:assert/strict';
 import {parseStructure,renderStructure,DEPTH,SUGGESTED,UNPLANNED,UNPLANNED_LEAD,ROADMAP} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,publicationDetails} from '../server/assessment-qa.mjs';
@@ -16,8 +17,11 @@ import {reviewReport,REVIEW_BAR} from '../server/assessment-review.mjs';
 import {intakeQuestions,buyers,workflowExamples} from '../assets/assessment-questions.js';
 import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX} from '../server/blueprint-limits.mjs';
 import {readFileSync} from 'node:fs';
-import {writeBlueprint,checkPart,partPlan,mergeParts,FINISH_SECTIONS,PART_CALLS_MAX,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow,sharedPrompt,partPrompt,finishPrompt} from '../server/blueprint-writer.mjs';
-import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture} from './assessment-structure-fixture.mjs';
+import {writeBlueprint,checkPart,partPlan,mergeParts,PART_CALLS_MAX,PART_SECTIONS,overviewSections,WORKFLOW_MAX,PARTS_MAX,writerCalls,planFixBudget,promptsPerWorkflow,overviewPrompt,partPrompt} from '../server/blueprint-writer.mjs';
+import {planPrompt} from '../server/blueprint-plan.mjs';
+import {ESTIMATE_MINUTES} from '../server/blueprint-prose.mjs';
+import {CLAUDE_WRITER_MAX_OUTPUT} from '../server/ai-providers.mjs';
+import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture,fixtureApproved} from './assessment-structure-fixture.mjs';
 
 const parse=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,[]);
 const refused=(doc,answers,re)=>assert.throws(()=>parse(doc,answers),re);
@@ -49,16 +53,18 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
  const missing=clone(one);delete missing.sections[SUGGESTED];refused(missing,answersFixture,/Unexpected version or section set/);
  const four=structureFixtureV3(multiAnswersFixture,{n:4});four.sections[SUGGESTED]=one.sections[SUGGESTED];refused(four,multiAnswersFixture,/Unexpected version or section set/);}
 
-// D4 part plan: one round of at most PART_PARALLEL calls up to WORKFLOW_MAX; past it the job stops for her (URGENT path).
+// D4 workflow calls: three workflows a call, four past twelve, so WORKFLOW_MAX is PARTS_MAX calls plus the overview.
 {const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
- assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[3,3,2]);
- // Elevation (6 Dec 2026): parts stay at most three workflows (a real three-workflow part used up to 53,897 of 64,000
- // output tokens); 15 workflows are five parts of three, and the finishing call is the sixth 'generation_part' call.
- assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[3,3,3,3,3]);assert.deepEqual(partPlan(ids(13)).map(b=>b.length),[3,3,3,3,1]);
- assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PART_PARALLEL);assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=3));
- // The database allows exactly the parts plus the finishing call (newest migration that sets the generation_part cap).
+ assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[3,3,2]);assert.deepEqual(partPlan(ids(12)).map(b=>b.length),[3,3,3,3]);
+ // A three-workflow call measured up to 53,897 output tokens (paid TEST, 6 Dec 2026): four a call stays under the writer cap.
+ assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[4,4,4,3]);assert.ok(Math.max(...partPlan(ids(15)).map(b=>b.length))*53897/3<CLAUDE_WRITER_MAX_OUTPUT);
+ assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PARTS_MAX);assert.equal(writerCalls(WORKFLOW_MAX),PARTS_MAX+1);
+ // The writer and the plan's fix calls share PART_CALLS_MAX 'generation_part' calls; the database allows them plus one
+ // inline retry (newest migration that sets the generation_part cap).
+ for(let n=1;n<=WORKFLOW_MAX;n++)assert.ok(writerCalls(n)+planFixBudget({workflows:ids(n)})<=PART_CALLS_MAX,'calls fit at '+n);
+ assert.equal(planFixBudget({workflows:ids(3)}),2);assert.equal(planFixBudget({workflows:ids(15)}),1);
  {const sql=readFileSync(new URL('../supabase/blueprint-finishing-part.sql',import.meta.url),'utf8');
-  assert.equal(PART_CALLS_MAX,PART_PARALLEL+1);assert.ok(sql.includes("new_text constant text:=$s$when 'generation_part' then "+(PART_CALLS_MAX+1)+" when 'repair' then 2 else 1 end)$s$;"),'the migration sets the cap the writer relies on (parts + finishing + 1 inline retry)');}
+  assert.equal(PART_CALLS_MAX,6);assert.ok(sql.includes("new_text constant text:=$s$when 'generation_part' then "+(PART_CALLS_MAX+1)+" when 'repair' then 2 else 1 end)$s$;"),'the migration sets the cap the writer relies on (writer + plan fixes + 1 inline retry)');}
  assert.equal(WORKFLOW_MAX,15);
  // Paid TEST batch on 0d713fa (10 Dec 2026, p3 p4 p7): a check retried once on a network failure and a second repair round
  // need the database to reserve them; blueprint-review-rounds.sql raises only the two check caps, after finishing-part.
@@ -71,46 +77,50 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
   assert.match(readFileSync(new URL('../supabase/blueprint-finishing-part.sql',import.meta.url),'utf8'),/applied constant text:=\$s\$when 'generation_part' then 7 when 'repair' then 2 \$s\$;/,'finishing-part stays a no-op after review-rounds');}
  for(const n of [1,2,3,4,8,20]){const [lo,hi]=promptsPerWorkflow(n);assert.ok(lo>=2&&lo*n>=5&&hi*n<=Math.max(9,3*n)&&lo<=hi,'prompts '+n);}}
 
-// D5 the split writer on 8 workflows: one shared call, three part calls (at most PART_PARALLEL at once), each part
-// returns its workflows in scrambled order, and the merge equals the one-document Blueprint and passes the same QA.
+// D5 the writer on 8 workflows: one overview call and three workflow calls, all at once, each from the approved plan;
+// each part returns its workflows in scrambled order, and the merge equals the one-document Blueprint and passes the same QA.
 const fakeWriter=(doc,{bad={}}={})=>{const calls=[];let open=0,peak=0;
- const run=async(messages,purpose)=>{const sys=messages[0].content;calls.push({purpose,sys});open++;peak=Math.max(peak,open);await new Promise(r=>setTimeout(r,5));open--;
+ const run=async(messages,purpose)=>{const sys=messages[0].content;calls.push({purpose,sys,user:messages[1]?.content});open++;peak=Math.max(peak,open);await new Promise(r=>setTimeout(r,5));open--;
   const n=doc.sections['Workflow inventory'].length;
-  if(purpose==='generation'||/SHARED PART/.test(sys)&&purpose==='repair')return JSON.stringify({version:doc.version,sections:Object.fromEntries(sharedSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]]))});
-  if(/FINISHING PART/.test(sys))return JSON.stringify({version:doc.version,sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))});
-  const ids=/writes the plan for only ([W\d, ]+) of the/.exec(sys)[1].split(', ');
+  if(/OVERVIEW CALL:/.test(sys))return JSON.stringify({version:doc.version,sections:Object.fromEntries(overviewSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]]))});
+  const ids=/write the plan for only ([W\d, ]+) of the/.exec(sys)[1].split(', ');
   const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>ids.includes(r.workflow_id)).sort((a,b)=>b.workflow_id.localeCompare(a.workflow_id))]));
   if(bad[ids[0]]&&purpose!=='repair')sections.Architecture[0]={...sections.Architecture[0],workflow_id:'W99'};
   if(bad[ids[0]]==='twice')sections.Architecture[0]={...sections.Architecture[0],workflow_id:'W99'};
   return JSON.stringify({version:doc.version,sections});};
  return {run,calls,peak:()=>peak};};
 const input=JSON.stringify({answers:eightAnswersFixture});
-// The merged document lists each section's records in rank order (the fixture interleaves its prompt library).
-const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Personalized prompt library']=d.sections['Personalized prompt library'].map((r,i)=>[r,i]).sort(([a,i],[b,j])=>n(a.workflow_id)-n(b.workflow_id)||i-j).map(([r])=>r);return d;};
-{const doc=structureFixtureV3(eightAnswersFixture,{n:8}),w=fakeWriter(doc);const out=await writeBlueprint(w.run,' RULES',input);
+// The merged document lists each section's records in rank order (the fixture interleaves its prompt library), and code
+// labels each workflow's baseline as estimated (the fixture plan estimates minutes; server/blueprint-prose.mjs).
+const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Personalized prompt library']=d.sections['Personalized prompt library'].map((r,i)=>[r,i]).sort(([a,i],[b,j])=>n(a.workflow_id)-n(b.workflow_id)||i-j).map(([r])=>r);
+ for(const r of d.sections['Prioritized opportunities'])r.baseline=ESTIMATE_MINUTES+': '+r.baseline;return d;};
+const eight=structureFixtureV3(eightAnswersFixture,{n:8}),eightApproved=fixtureApproved(eight,eightAnswersFixture);
+{const doc=eight,w=fakeWriter(doc);const out=await writeBlueprint(w.run,' RULES',input,{left:1},{approved:eightApproved});
  assert.deepEqual(JSON.parse(out.raw),ranked(doc),'merged Blueprint equals the one-document Blueprint');parse(JSON.parse(out.raw),eightAnswersFixture);
- // Elevation (6 Dec 2026): one more call, the finishing part, in the same round: 4 calls before, 5 now.
- assert.deepEqual(w.calls.map(c=>c.purpose),['generation','generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,5);
- assert.ok(/SPLIT WRITING, FINISHING PART/.test(w.calls[4].sys)&&/Finished work has one record each for W1, W2, W3, in that order\. This buyer's family is owner/.test(w.calls[4].sys),'the finishing call writes the top three for this buyer family');assert.equal(out.repairs,0);
- assert.ok(w.peak()<=PART_CALLS_MAX&&w.peak()>=2,'parts run in parallel, never past the limit ('+w.peak()+')');
+ assert.deepEqual(w.calls.map(c=>c.purpose),['generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,4);assert.deepEqual(out.findings,[]);
+ assert.ok(/OVERVIEW CALL:/.test(w.calls[0].sys)&&/Finished work has one record each for W1, W2, W3, in that order\. This buyer's family is owner/.test(w.calls[0].sys),'the overview call writes the top three for this buyer family');assert.equal(out.repairs,0);
+ assert.ok(w.peak()<=PART_CALLS_MAX&&w.peak()>=2,'calls run in parallel, never past the limit ('+w.peak()+')');
  assert.ok(w.calls.every(c=>c.sys.endsWith(' RULES')),'every call carries the shared scope, evidence and QA rules');
+ assert.ok(w.calls.every(c=>/APPROVED PLAN RULE/.test(c.sys)&&JSON.parse(c.user).approved_plan.workflows.length===8),'every call gets the one approved plan');
  assert.ok(/W1, W2, W3 of the 8/.test(w.calls[1].sys)&&/W7, W8 of the 8/.test(w.calls[3].sys));
- const roadmap=JSON.parse(out.raw).sections[ROADMAP].map(r=>r.window+r.workflow_id).join(',');assert.match(roadmap,/^30W1,30W2,.*30W8,60W1,.*90W8$/);}
+ const roadmap=JSON.parse(out.raw).sections[ROADMAP].map(r=>r.window+r.workflow_id).join(',');assert.match(roadmap,/^30W1,30W2,.*30W8,60W1,.*90W8$/);
+ await assert.rejects(writeBlueprint(w.run,' RULES',input,{left:1}),/needs an approved plan/,'the writer never writes without an approved plan');}
 // D6 one bad part is rewritten once (that part only, purpose repair); a second bad answer is refused, never published.
-{const doc=structureFixtureV3(eightAnswersFixture,{n:8});
- const w=fakeWriter(doc,{bad:{W4:'once'}});const budget={left:1};const out=await writeBlueprint(w.run,' RULES',input,budget);
+{const doc=eight,approved=eightApproved;
+ const w=fakeWriter(doc,{bad:{W4:'once'}});const budget={left:1};const out=await writeBlueprint(w.run,' RULES',input,budget,{approved});
  assert.deepEqual(JSON.parse(out.raw),ranked(doc));assert.equal(out.repairs,1);assert.equal(budget.left,0);assert.equal(w.calls.filter(c=>c.purpose==='repair').length,1);
- const w2=fakeWriter(doc,{bad:{W4:'twice'}});await assert.rejects(writeBlueprint(w2.run,' RULES',input,{left:1}),/Structured assessment: Missing workflow coverage: Architecture/);
- const w3=fakeWriter(doc,{bad:{W1:'once',W4:'once'}});await assert.rejects(writeBlueprint(w3.run,' RULES',input,{left:1}),/Structured assessment:/);}
+ const w2=fakeWriter(doc,{bad:{W4:'twice'}});await assert.rejects(writeBlueprint(w2.run,' RULES',input,{left:1},{approved}),/Structured assessment: Missing workflow coverage: Architecture/);
+ const w3=fakeWriter(doc,{bad:{W1:'once',W4:'once'}});await assert.rejects(writeBlueprint(w3.run,' RULES',input,{left:1},{approved}),/Structured assessment:/);}
 // A part that also writes a record for a workflow outside its batch is refused (the merge would carry a duplicate).
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),own=['W1','W2','W3'];const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>own.includes(r.workflow_id))]));
  checkPart(JSON.stringify({version:4,sections}),own,8);sections.Architecture.push(doc.sections.Architecture.find(r=>r.workflow_id==='W5'));
  assert.throws(()=>checkPart(JSON.stringify({version:4,sections}),own,8),/Unknown workflow reference: Architecture/);}
 // D7 merge order is the rank order, whatever order the parts come back in.
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id);
- const shared={sections:Object.fromEntries(sharedSections(8).map(h=>[h,doc.sections[h]]))};
+ const overview={sections:Object.fromEntries(overviewSections(8).map(h=>[h,doc.sections[h]]))};
  const part=b=>({sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>b.includes(r.workflow_id))]))});
- assert.deepEqual(mergeParts(shared,[part(['W7','W8']),part(['W1','W2','W3']),part(['W4','W5','W6'])],ids,{sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))}),ranked(doc));}
+ const merged=mergeParts(overview,[part(['W7','W8']),part(['W1','W2','W3']),part(['W4','W5','W6'])],ids),want=ranked(doc);
+ for(const r of want.sections['Prioritized opportunities'])r.baseline=r.baseline.slice(ESTIMATE_MINUTES.length+2);assert.deepEqual(merged,want);}
 // D8 more than WORKFLOW_MAX listed (her rulings 5 Dec 2026: "15 max not 20", no email to her, and "they
 // can request another blueprint with the missing workflows dont offer that free"): every one is ranked, the top 15 get
 // full plans, the rest are listed by rank with one line each; the writer finishes with no URGENT stop.
@@ -123,8 +133,8 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  assert.doesNotMatch(section,/free/i);assert.doesNotMatch(section,/revision/i);assert.equal((section.match(/ record\n/g)||[]).length,listed-WORKFLOW_MAX);
  // The founder-editable text round-trips through the publication parser with the lead line in place.
  assert.equal(publicationDetails(attachFinancialModel(text,answers,{draft:true}),answers).structured.sections[UNPLANNED].length,listed-WORKFLOW_MAX);
- const w=fakeWriter(doc),out=await writeBlueprint(w.run,' RULES',JSON.stringify({answers}));
- assert.deepEqual(w.calls.map(c=>c.purpose),['generation',...Array(PART_PARALLEL+1).fill('generation_part')]);assert.equal(out.repairs,0);
+ const w=fakeWriter(doc),out=await writeBlueprint(w.run,' RULES',JSON.stringify({answers}),{left:1},{approved:fixtureApproved(doc,answers)});
+ assert.deepEqual(w.calls.map(c=>c.purpose),Array(writerCalls(WORKFLOW_MAX)).fill('generation_part'));assert.equal(out.repairs,0);
  parse(JSON.parse(out.raw),answers);assert.equal(JSON.parse(out.raw).sections[UNPLANNED].length,listed-WORKFLOW_MAX);
  // Refused: a 16th planned workflow, the list at fewer than 15 planned, a wrong rank, a listed one repeated as unplanned.
  refused(structureFixtureV3(answers,{n:WORKFLOW_MAX+1}),answers,/at most 15 workflows/);
@@ -179,10 +189,11 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
 {assert.doesNotMatch(REVIEW_BAR,/a flow per workflow/,'REVIEW_BAR must not contradict top-3 flow schema');
  assert.match(REVIEW_BAR,/ai_leader:.*a flow for each of the first three ranked workflows \(W1–W3, matching schema\)/);
  assert.match(REVIEW_BAR,/technology:.*a flow for each of the first three ranked workflows \(W1–W3, matching schema\)/);
- assert.match(sharedPrompt(),/RANKING RULE.*goals answer names first as W1/);
- assert.match(sharedPrompt(),/QUICK WINS RULE.*ready-to-paste text/);
+ // Decide first (11 Dec 2026): the ranking is the plan's (its prompt), the prose rules ride on the overview and workflow calls.
+ assert.match(planPrompt(answersFixture,[],'2026-12-07'),/W1 = the workflow their #1 goal names/);
+ assert.match(overviewPrompt(['W1','W2','W3'],'owner',false,'2026-12-07'),/QUICK WINS RULE.*ready-to-paste text/);
  assert.match(partPrompt(['W1','W2'],3),/AI-VS-FORMULA RULE.*spreadsheet formula/);
- assert.match(finishPrompt(['W1','W2','W3'],'solo','2026-12-07'),/FINISHED WORK PARITY/);
- assert.match(finishPrompt(['W1','W2','W3'],'solo','2026-12-07'),/SOLO TONIGHT RULE/);
- assert.doesNotMatch(finishPrompt(['W1','W2','W3'],'owner','2026-12-07'),/SOLO TONIGHT RULE/);}
+ assert.match(overviewPrompt(['W1','W2','W3'],'solo',false,'2026-12-07'),/FINISHED WORK PARITY/);
+ assert.match(overviewPrompt(['W1','W2','W3'],'solo',false,'2026-12-07'),/SOLO TONIGHT RULE/);
+ assert.doesNotMatch(overviewPrompt(['W1','W2','W3'],'owner',false,'2026-12-07'),/SOLO TONIGHT RULE/);}
 console.log('blueprint-depth-test: ok');

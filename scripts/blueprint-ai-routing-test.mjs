@@ -21,8 +21,10 @@ const job={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease_id:'bbbbbbbb-bbbb-4bb
 const good=JSON.stringify(structureFixture(answersFixture));
 const pass='{"version":1,"verdict":"pass","findings":[]}';
 const fix=JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}});
-// The split writer's two calls for one workflow (shared, then the workflow part), each answered from the whole document.
-const writes=doc=>{const reply=body=>claude(writerReply(doc,[{role:'system',content:typeof body.system==='string'?body.system:body.system.map(b=>b.text).join('')}]))();return [['anthropic',reply],['anthropic',reply],['anthropic',reply]];}; // shared, part, finishing (elevation 6 Dec 2026)
+// The writer's three calls for one workflow (decide first, 11 Dec 2026: the plan call, the overview, the workflow part),
+// each answered from the whole document; the plan call reads the buyer's answers from its user message.
+const text_=c=>typeof c==='string'?c:(c||[]).map(b=>b.text).join('');
+const writes=doc=>{const reply=body=>claude(writerReply(doc,[{role:'system',content:text_(body.system)},...(body.messages||[]).map(m=>({role:m.role,content:text_(m.content)}))]))();return [['anthropic',reply],['anthropic',reply],['anthropic',reply]];}; // plan, overview, part
 const goodDoc=structureFixture(answersFixture);
 const flag='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"States a monthly invoice volume the intake never gave"}]}';
 // Claude is called with stream:true, so the fixture answers the way the real API does: a server-sent event stream.
@@ -74,7 +76,8 @@ try{
   // scenarios. The checker is told Unknown there is not a finding; the writer says where the budget figures live.
   // Changed 6 Dec 2026 (money fix): cost fields take one shape and the entered figures are a budget ceiling, never a cost.
   assert.match(JSON.stringify(h.sent[3].body),/the setup and monthly figures the customer entered are their budget ceiling, checked there, never a cost, so a None or Quote needed cost beside a customer budget is not a finding by itself/);
-  assert.match(JSON.stringify(h.sent[0].body),/The setup and monthly figures the customer entered are their budget ceiling, checked in Financial scenarios, never a cost field/);
+  // sent[0] is the plan call (data only); the prose calls carry the cost-field rule.
+  for(const k of [1,2])assert.match(JSON.stringify(h.sent[k].body),/The setup and monthly figures the customer entered are their budget ceiling, checked in Financial scenarios, never a cost field/);
   // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[3].p_input,h.receipts[3].p_output],[1200,980]);}
 
@@ -89,9 +92,14 @@ try{
  // (the exact field and role), not a generic "admission refused" line, so the writer knows what to change.
  {const bad=structureFixture(answersFixture);bad.sections['Ownership transfer'][0].owner='Somebody else';
   const only=JSON.stringify({version:1,sections:{'Ownership transfer':structureFixture(answersFixture).sections['Ownership transfer']}});
-  const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
-  const repair=JSON.stringify(h.sent[3].body);assert.match(repair,/owner must be exactly one name from Executive summary team_roles/,'the repair is told the exact conflict');
-  assert.doesNotMatch(repair,/Admission refused it for/,'not the generic refusal line');assert.equal(JSON.parse(r.review).repairs,1);}
+  // Decide first (11 Dec 2026): the writer's own prose check sees the owner first (not a role the approved plan gives
+  // work to) and sends that call back once; a writer that repeats it still meets admission's exact conflict.
+  // The plan is decided from the intake (the good document's roles); the prose then names another owner.
+  const [plan]=writes(goodDoc),[,overview,part]=writes(bad);
+  const h=harness([plan,overview,part,overview,['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
+  const rewrite=JSON.stringify(h.sent[3].body);assert.match(rewrite,/departs from the approved plan/);assert.match(rewrite,/Somebody else[^|]*is not a role the approved plan gives work to/,'the writer is told the owner is not the plan\'s');
+  const repair=JSON.stringify(h.sent[4].body);assert.match(repair,/owner must be exactly one name from Executive summary team_roles/,'the repair is told the exact conflict');
+  assert.doesNotMatch(repair,/Admission refused it for/,'not the generic refusal line');assert.equal(JSON.parse(r.review).repairs,2);}
  // R1b2 paid TEST batches on 401c50e and 76d8e89: one refused Cost assumptions field sent the whole document back, and the
  // regenerated roadmap came back with 1 of its 3 rows. Now the roadmap is never resent: it keeps its three rows.
  {const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].unknowns_or_assumptions='The supplied evidence E7 had no price lines.';
@@ -143,7 +151,7 @@ try{
   assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,2);
   assert.equal(typeof caught.report,'string');assert.ok(caught.report.length>=100,'flagged report is preserved, not discarded');
   const parsedReview=JSON.parse(caught.review);
-  assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repairs,2);assert.equal(parsedReview.writer_calls,3);
+  assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repairs,2);assert.equal(parsedReview.writer_calls,2); // overview + one workflow call; the plan call is the 'generation' reservation
   assert.deepEqual(parsedReview.findings,caught.findings);assert.equal(caught.findings.length,1);
   assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
 

@@ -1,17 +1,19 @@
 // $0 replay of saved paid TEST drafts on the CURRENT code (her ask 11 Dec 2026: "why cant we take whatever flagged
 // blueprints nad finsihed mostly blueprints and keep working on this cheaply befor we waste money").
-// Each paid TEST run saved every Claude reply (claude-<run>-<n>.txt: the shared part, the workflow parts, the finishing
-// part, and any rewrites and repairs). This module picks, per buyer type, the most complete saved draft across the given
-// batches and runs it through the real job path (advancedDraft in server/automation.mjs: writeBlueprint's merge,
-// admission, repair loop, structure findings, deterministic publication checks), with every model call answered from the
-// saved replies. A call no saved reply can answer (a repair or rewrite the current code asks for) is either sent to the
-// $0 plan lane (rewrite mode) or ends that buyer as NEEDS_REWRITE, named. A Gemini check is answered "pass" in check
-// mode, so only our own code decides; in rewrite mode the check runs on the plan lane too. Nothing reaches a paid API:
-// blueprintJob's fetch refuses every route that is not a replayed provider.
+// Each paid TEST run saved every Claude reply (claude-<run>-<n>.txt) and, since 11 Dec 2026, its writer input. This
+// module picks, per buyer type, the most complete saved run across the given batches (its buyer and its vendor evidence)
+// and runs that buyer through the real job path (advancedDraft in server/automation.mjs: the plan stage, the writer,
+// admission, repair loop, structure findings, deterministic publication checks). Decide first (11 Dec 2026): every saved
+// reply predates the plan stage and describes another ranking, so no saved reply answers a writer call: the plan call,
+// the plan's fix calls, the overview, the workflow calls, rewrites and repairs all go to the $0 plan lane (--rewrite or
+// --fresh), and without a lane the buyer ends NEEDS_REWRITE, named. A Gemini check is answered "pass" without a lane, so
+// only our own code decides; with one, the check runs on the plan lane too. A retryable stop before anything is written
+// (PLAN_HELD, PLAN_SHAPE) is retried as the job retries it (three attempts). Nothing reaches a paid API: blueprintJob's
+// fetch refuses every route that is not a replayed provider.
 import {readdirSync,readFileSync,existsSync,statSync} from 'node:fs';
 import {join,basename} from 'node:path';
 import {advancedDraft} from '../../server/automation.mjs';
-import {checkShared,checkPart,checkFinish,PART_SECTIONS,FINISH_SECTIONS} from '../../server/blueprint-writer.mjs';
+import {checkPart,PART_SECTIONS,FINISH_SECTIONS} from '../../server/blueprint-writer.mjs';
 import {unfence,withoutTrailingJunk,buyerFamily} from '../../server/assessment-structure.mjs';
 import {discoveryPlan,withPriceList,projectEvidence,limits} from '../../server/assessment-research.mjs';
 import {exportResponse} from '../../server/assessment-exports.mjs';
@@ -50,18 +52,19 @@ export function savedReplies(dir){
  return files.map((f,i)=>({file:f,order:i,raw:readFileSync(join(dir,f),'utf8')})).map(r=>({...r,...classify(r.raw)}));
 }
 
-// The draft one run folder holds: the latest shared part that passes the current shape check (else the latest one), the
-// latest part reply holding each workflow, the latest finishing part, and the repairs in order.
+// The draft one run folder holds: the latest shared part whose ranking runs W1..Wn (else the latest one), the latest part
+// reply holding each workflow, the latest finishing part, and the repairs in order. Its completeness picks the run.
 export function draftOf(dir,answers){
  const replies=savedReplies(dir);
  const shareds=replies.filter(r=>r.kind==='shared');
- const shared=[...shareds].reverse().find(r=>passes(()=>checkShared(r.raw)))||shareds.at(-1)||null;
+ const ranked=r=>r.ids.length>0&&r.ids.every((id,i)=>id==='W'+(i+1));
+ const shared=[...shareds].reverse().find(ranked)||shareds.at(-1)||null;
  const ids=shared?.ids||[];
  const partReplies=replies.filter(r=>r.kind==='part');
  const byWorkflow={};
  for(const id of ids){const holders=partReplies.filter(r=>r.ids.includes(id));byWorkflow[id]=[...holders].reverse().find(r=>passes(()=>checkPart(r.raw,r.ids,ids.length)))||holders.at(-1)||null;}
  const finishes=replies.filter(r=>r.kind==='finish');
- const finish=[...finishes].reverse().find(r=>passes(()=>checkFinish(r.raw,ids,answers)))||finishes.at(-1)||null;
+ const finish=finishes.at(-1)||null;
  const covered=ids.filter(id=>byWorkflow[id]).length;
  const score=(shared?1:0)+(ids.length?covered/ids.length:0)+(finish?1:0);
  return {dir,run:runIdOf(dir),replies,shared,ids,byWorkflow,finish,repairs:replies.filter(r=>r.kind==='repair'),score,complete:score===3};
@@ -104,16 +107,14 @@ export async function evidenceFor(dir,answers,now=Date.now()){
 const sysOf=messages=>messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
 const userOf=messages=>messages.filter(m=>m.role==='user').map(m=>m.content).join('\n');
 
-// Answers every model call of one replayed job from the saved draft. lane(messages,purpose) is the $0 plan lane (rewrite
-// mode) or null (check mode: a call no saved reply answers ends the buyer as NEEDS_REWRITE).
-// fresh: the shared call, the workflow parts and the finishing call are written new on the lane (the saved draft gives
-// only the run and its evidence), so the replay tests the CURRENT writer prompts, never text written before them.
+// Answers every model call of one replayed job. lane(messages,purpose) is the $0 plan lane, or null (check mode: the first
+// writer call ends the buyer as NEEDS_REWRITE, named). Decide first: every writer call is written new on the lane, so the
+// replay tests the CURRENT plan stage and writer prompts, never text written before them. fresh is kept for the CLI
+// (--fresh and --rewrite now mean the same).
 // twoReads: the check runs twice and only findings both reads file in the same section count (confirmedFindings).
-export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false}={}){
- const usedRepairs=new Set();
- const partFor=ids=>JSON.stringify({version:4,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,ids.flatMap(id=>{const r=draft.byWorkflow[id];return r?(r.doc.sections[h]||[]).filter(x=>x?.workflow_id===id):[];})]))});
- // The first call no saved reply answered is kept on the responder: the provider layer may wrap or retry a thrown error,
- // so the replay reads the cause from here, never from whatever error reaches the job.
+export function responder(draft,{lane=null,log=()=>{},twoReads=false}={}){
+ // The first call no lane answered is kept on the responder: the provider layer may wrap or retry a thrown error, so the
+ // replay reads the cause from here, never from whatever error reaches the job.
  const answer=async(messages,vendor)=>{
   const sys=sysOf(messages);
   if(vendor==='gemini'){if(!lane){log('check: answered pass (code checks decide)');return PASS_VERDICT;}
@@ -123,28 +124,18 @@ export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false
    const {verdict,dropped}=confirmedFindings(ra,rb);
    log(`check: two reads, ${verdict.findings.length} confirmed, ${dropped.length} unconfirmed dropped`+(dropped.length?': '+dropped.map(f=>f.section).join(', '):''));
    return JSON.stringify(verdict);}
-  if(fresh&&lane){
-   if(sys.includes('SPLIT WRITING, SHARED PART')){log('fresh: shared');return lane(messages,'shared');}
-   if(sys.includes('SPLIT WRITING, FINISHING PART')){log('fresh: finish');return lane(messages,'finish');}
-   if(/WORKFLOW PART: /.test(sys)){log('fresh: part');return lane(messages,'part');}
-  }
-  // The writer's single-call rewrite appends a system line; the provider layer joins every system line into one.
-  const rewrite=/failed structure admission/.test(sys);
-  if(rewrite){const rule=/failed structure admission: ([^.]*)\./.exec(sys)?.[1]||'shape';log('writer rewrite asked: '+rule);
-   if(lane)return lane(messages,'writer_rewrite');throw new NeedsRewrite('writer_rewrite',rule);}
-  if(sys.includes('SPLIT WRITING, SHARED PART')){if(!draft.shared)throw new NeedsRewrite('shared','no saved shared part');return draft.shared.raw;}
-  if(sys.includes('SPLIT WRITING, FINISHING PART')){if(!draft.finish){if(lane)return lane(messages,'finish');throw new NeedsRewrite('finish','no saved finishing part');}return draft.finish.raw;}
-  const part=/WORKFLOW PART: [\s\S]*?for only ((?:W\d+(?:, )?)+) of the/.exec(sys);
-  if(part){const ids=part[1].split(', ');const missing=ids.filter(id=>!draft.byWorkflow[id]);
-   if(missing.length){if(lane)return lane(messages,'part');throw new NeedsRewrite('part','no saved plan for '+missing.join(', '));}return partFor(ids);}
-  if(sys.includes('REPAIR MODE')){let req={};try{req=JSON.parse(userOf(messages));}catch{}
-   const targets=Array.isArray(req.targets)?req.targets:[],findings=(req.findings||[]).map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`);
-   // Fresh mode never answers a repair from a saved file: those repaired the old draft's text, not this one.
-   const saved=fresh?null:draft.repairs.find(r=>!usedRepairs.has(r.file)&&targets.length&&targets.every(t=>r.sections.includes(t)));
-   if(saved){usedRepairs.add(saved.file);log('repair answered from saved '+saved.file+' for '+targets.join(', '));return JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,saved.doc.sections[t]]))});}
-   log('repair asked: '+targets.join(', '));
-   if(lane)return lane(messages,'repair');throw new NeedsRewrite('repair',{targets,findings});}
-  throw new NeedsRewrite('unknown_call','a Claude call the replay does not recognise');
+  // The provider layer joins every system line into one, so a rewrite is read from its appended line first.
+  const kind=/^DECIDE THE PLAN/.test(sys)?(/PLAN CHECK \(code, free\)/.test(userOf(messages))?'plan_fix':'plan')
+   :/failed structure admission/.test(sys)?'writer_rewrite':/departs from the approved plan in code checks/.test(sys)?'prose_rewrite'
+   :sys.includes('REPAIR MODE')?'repair':/OVERVIEW CALL:/.test(sys)?'overview':/WORKFLOW CALL: /.test(sys)?'part':null;
+  if(!kind)throw new NeedsRewrite('unknown_call','a Claude call the replay does not recognise');
+  let detail=kind;
+  if(kind==='part')detail='part '+(/for only ((?:W\d+(?:, )?)+) of the/.exec(sys)?.[1]||'?');
+  if(kind==='writer_rewrite')detail='writer rewrite: '+(/failed structure admission: ([^.]*)\./.exec(sys)?.[1]||'shape');
+  if(kind==='repair'){let req={};try{req=JSON.parse(userOf(messages));}catch{}detail='repair: '+(Array.isArray(req.targets)?req.targets.join(', '):'');}
+  log('lane: '+detail);
+  if(!lane)throw new NeedsRewrite(kind,kind==='plan'?'saved drafts predate the plan stage: run with --fresh on the plan lane':detail);
+  return lane(messages,kind);
  };
  const respond=async(messages,vendor)=>{try{return await answer(messages,vendor);}catch(e){if(e instanceof NeedsRewrite&&!respond.need)respond.need=e;if(e?.code?.startsWith?.('PLAN_LANE_')&&!respond.stop)respond.stop=e;throw e;}};
  respond.need=null;respond.stop=null;
@@ -167,32 +158,31 @@ async function replayOnce(draft,answers,evidence,liveToolNotes,lane,base,opts={}
   return {...base,notes,status:'REFUSED',code:e?.code||null,message:String(e?.message||e).slice(0,400),...(typeof e?.report==='string'&&e.report.length?{report:e.report}:{}),...(findings?.length?{findings:findings.map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`)}:{})};
  }finally{globalThis.fetch=original;}
 }
-const costMismatch=r=>r.status!=='PASS'&&/cost evidence or vendor mismatch/i.test(JSON.stringify([r.message,r.detail]));
+// A stop before anything is written that the job retries (server/automation.mjs approvedPlan): the job allows three
+// attempts (supabase: j.attempts<3), so the replay does too, and reports each held attempt.
+export const REPLANNED=Object.freeze(['PLAN_HELD','PLAN_SHAPE']),ATTEMPTS=3;
+async function replayAttempts(draft,answers,evidence,liveToolNotes,lane,base,opts={}){
+ const held=[];
+ for(let i=1;;i++){const r=await replayOnce(draft,answers,evidence,liveToolNotes,lane,base,opts);
+  if(r.status!=='REFUSED'||!REPLANNED.includes(r.code)||i>=ATTEMPTS)return {...r,attempts:i,...(held.length?{held}:{})};
+  held.push({attempt:i,code:r.code,findings:r.findings||[]});}
+}
 
 export function byEvidenceFit(draft,orders){
  const sections={};for(const doc of [draft.shared?.doc,...Object.values(draft.byWorkflow||{}).map(x=>x.doc),draft.finish?.doc].filter(Boolean))for(const [h,rows] of Object.entries(doc.sections||{}))sections[h]=[...(sections[h]||[]),...(Array.isArray(rows)?rows:[])];
  return orders.map((o,i)=>[o,evidenceIdFindings(sections,o).length,i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(([o])=>o);
 }
-// One buyer: {status:'PASS'|'REFUSED'|'NEEDS_REWRITE'|'NO_DRAFT', ...}. The evidence order is chosen in check mode ($0,
-// no lane): the first order the draft passes on, else the first with no cost-evidence mismatch, else the natural one.
-// Only that order then runs with the lane, so a rewrite is never spent on an evidence order the job did not use.
+// One buyer: {status:'PASS'|'REFUSED'|'NEEDS_REWRITE'|'NO_DRAFT'|'LANE_STOP', ...}. The evidence order is the one whose
+// IDs match the products the saved draft cites beside them (byEvidenceFit), so the replay runs on the evidence the job used.
 // answers: the buyer's TEST intake (default: the paid batch's own profile, scripts/activation/p0-quality-profiles.mjs).
+// fresh is accepted for the CLI; decide first, every writer call is fresh.
 export async function replayBuyer({root,batches=DEFAULT_BATCHES,buyer,lane=null,fresh=false,twoReads=false,now=Date.now(),answers=profileAnswers(profileById(buyer))}){
  const draft=bestDraft(root,batches,buyer,answers);
  if(!draft)return {buyer,status:'NO_DRAFT',detail:'no saved shared part in '+batches.join(', ')};
  const found=await evidenceFor(draft.dir,answers,now),{liveToolNotes,source,gaps}=found;
- // The saved draft was written against one evidence order: the orders whose IDs match the products the draft cites
- // beside them (server/plan-facts.mjs) are tried first, so the replay never reads a right cite as a swapped one.
- const orders=byEvidenceFit(draft,found.orders);
- const base=i=>({buyer,run:draft.run,dir:draft.dir,complete:draft.complete,score:+draft.score.toFixed(2),evidence:source,evidence_order:orders[i].map(e=>e.id+' '+e.product).join(', '),evidence_gaps:gaps});
- const tried=[];
- for(let i=0;i<orders.length;i++){tried.push([i,await replayOnce(draft,answers,orders[i],liveToolNotes,null,base(i))]);if(tried.at(-1)[1].status==='PASS')break;}
- const [i,checked]=tried.find(([,r])=>r.status==='PASS')||tried.find(([,r])=>!costMismatch(r))||tried[0];
- // Rewrite mode runs the lane even on a code-check PASS: the model check is the quality read, so a draft our code
- // passes is still judged (and rewritten on its findings) before a paid batch trusts it.
- // Fresh mode writes the whole draft new, so a saved draft's own refusal does not stop it.
- if(!lane||(!fresh&&checked.status==='REFUSED'))return checked;
- return replayOnce(draft,answers,orders[i],liveToolNotes,lane,{...base(i),mode:fresh?'fresh':'rewrite',two_reads:twoReads},{fresh,twoReads});
+ const [evidence]=byEvidenceFit(draft,found.orders);
+ const base={buyer,run:draft.run,dir:draft.dir,complete:draft.complete,score:+draft.score.toFixed(2),evidence:source,evidence_order:evidence.map(e=>e.id+' '+e.product).join(', '),evidence_gaps:gaps,...(lane?{mode:'fresh',two_reads:twoReads}:{})};
+ return replayAttempts(draft,answers,evidence,liveToolNotes,lane,base,{twoReads});
 }
 
 // The PDF a buyer gets, through the real export path, with the installation offer the owner's Review Center writes from

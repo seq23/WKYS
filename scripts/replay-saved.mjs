@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // npm run replay:saved -- [--gate] [--rewrite] [--fresh] [--two-reads] [--buyers a,b] [--batches on-x,on-y] [--root <attempts>] [--out <dir>]
-// $0 replay of every buyer type's most complete saved paid TEST draft on the CURRENT code (scripts/replay/saved-drafts.mjs).
-// Check mode (default): our own code decides (admission, repair loop on saved repairs, structure, QA, cost evidence,
-// render); a check answers pass; a call no saved reply answers is NEEDS_REWRITE. --rewrite: those calls and the check go
-// to the $0 plan lane (scripts/replay/plan-lane.mjs; run under vault:run). Every PASS gets blueprint.md, blueprint.pdf and handoff.zip
-// in <out>/<buyer>/, every buyer a result.json. --gate: exit 1 unless every buyer passes (batch-11.sh runs this before
-// any paid batch and spends nothing on a non-zero exit). --fresh (implies --rewrite): the shared call, parts and finishing
-// call are written new on the lane, testing the current writer prompts. --two-reads: the check runs twice and only a
-// section both reads flag counts (a one-read nitpick never fails the gate). Exit 2: nothing to replay (Rule 0: zero buyers is never a pass).
+// $0 replay of every buyer type on the CURRENT code, from its most complete saved paid TEST run (its buyer and vendor
+// evidence; scripts/replay/saved-drafts.mjs). Decide first (11 Dec 2026): saved replies predate the plan stage, so every
+// writer call (plan, plan fixes, overview, workflow calls, rewrites, repairs) and the check run on the $0 plan lane
+// (scripts/replay/plan-lane.mjs; run under vault:run) with --fresh or --rewrite (the same now); without either, each
+// buyer is NEEDS_REWRITE at the plan call. A held plan is retried as the job retries it (three attempts). Every PASS gets
+// blueprint.md, blueprint.pdf and handoff.zip in <out>/<buyer>/, every buyer a result.json. --gate: exit 1 unless every
+// buyer passes (batch-11.sh runs this before any paid batch and spends nothing on a non-zero exit). --two-reads: the
+// check runs twice and only a section both reads flag counts (a one-read nitpick never fails the gate). Exit 2: nothing to replay (Rule 0: zero buyers is never a pass).
 // Exit 3: the plan lane stopped by name.
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -38,7 +38,7 @@ for(const buyer of buyers){
   catch(e){r.status='RENDER_FAILED';r.message=String(e.message||e).slice(0,300);line=`${buyer} RENDER_FAILED ${r.message}`;}
  }else{if(r.report)writeFileSync(join(dir,'refused-draft.md'),r.report,{mode:0o600});line+=' '+(r.code?r.code+' ':'')+(r.message||JSON.stringify(r.detail||'')).slice(0,240);}
  const {report,publication,...summary}=r;writeFileSync(join(dir,'result.json'),JSON.stringify(summary,null,1)+'\n',{mode:0o600});
- console.log(line+(r.run?` (run ${r.run.slice(0,8)}, evidence ${r.evidence})`:''));
+ console.log(line+(r.attempts>1?` after ${r.attempts} attempts (held: ${r.held.map(h=>h.code).join(', ')})`:'')+(r.run?` (run ${r.run.slice(0,8)}, evidence ${r.evidence})`:''));
 }
 console.log(`REPLAY ${pass}/${buyers.length} pass, ${fresh?'fresh':flag('--rewrite')?'rewrite':'check'} mode${twoReads?', two reads':''}, $0; results in ${out}`);
 if(!seen){console.log('NAMED STOP REPLAY_NOTHING_SAVED: no saved draft found in '+batches.join(', '));process.exit(2);}

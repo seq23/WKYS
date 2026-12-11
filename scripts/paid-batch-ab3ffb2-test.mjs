@@ -8,6 +8,7 @@ import {providerStop,CREDIT_STOP_EXIT} from './e2e/provider-stop.mjs';
 import {assessmentModel} from '../server/assessment-metering.mjs';
 import {plainReason} from '../server/blueprint-urgent.mjs';
 import {writeBlueprint} from '../server/blueprint-writer.mjs';
+import {fixtureApproved} from './assessment-structure-fixture.mjs';
 import {reviewReport} from '../server/assessment-review.mjs';
 import {scopePolicy,BOUNDARY_FIELDS} from '../server/assessment-scope.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
@@ -64,11 +65,12 @@ import {answersFixture,structureFixtureV3,writerReply} from './assessment-struct
 // used the attempt's repair allowance before the review; the review finding then had no repair left (REVIEW_UNRESOLVED).
 {const a={...answersFixture,automation_scope:'business'},good=structureFixtureV3(a);let fenced=0;const purposes=[];
  const run=async(messages,purpose)=>{purposes.push(purpose);const w=writerReply(good,messages);
-  if(purpose==='generation_part'&&/writes the plan for only/.test(messages[0].content)&&!fenced++)return '```json\n'+w+'\n```';return w;};
- const out=await writeBlueprint(run,' RULES',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0});
+  if(purpose==='generation_part'&&/WORKFLOW CALL:/.test(messages[0].content)&&!fenced++)return '```json\n'+w+'\n```';return w;};
+ const approved=fixtureApproved(good,a);
+ const out=await writeBlueprint(run,' RULES',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0,approved});
  assert.equal(fenced,1,'a part was fenced');assert.equal(out.repairs,0,'a fenced reply is read, never rewritten');assert.ok(!purposes.includes('repair'));
  const bare=structuredClone(JSON.parse(out.raw));assert.ok(bare.sections.Architecture.length>0);
- await assert.rejects(writeBlueprint(async(m,p)=>{const w=writerReply(good,m);return p==='generation'?'```json\n'+w+'\n```\n```':w;},' RULES',JSON.stringify({answers:a}),{left:0}),/Invalid JSON/,'two fences are not one object');}
+ await assert.rejects(writeBlueprint(async(m,p)=>{const w=writerReply(good,m);return /OVERVIEW CALL:/.test(m[0].content)?'```json\n'+w+'\n```\n```':w;},' RULES',JSON.stringify({answers:a}),{left:0},{approved}),/Invalid JSON/,'two fences are not one object');}
 
 // p2 owner: the checker failed the Blueprint because "payroll and HR files" appeared in nine sections, most of them each
 // tool's own data rule. The checker and the writer both read those fields as required safety rules, never repetition.

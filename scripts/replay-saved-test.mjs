@@ -7,12 +7,12 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {EventEmitter} from 'node:events';
 import {confirmedFindings} from '../server/assessment-review.mjs';
-import {replayBuyer,classify,draftOf,evidenceFor,responder,NeedsRewrite,proposalFor,PASS_VERDICT} from './replay/saved-drafts.mjs';
+import {replayBuyer,classify,draftOf,evidenceFor,responder,NeedsRewrite,proposalFor,PASS_VERDICT,ATTEMPTS} from './replay/saved-drafts.mjs';
 import {planLaneEnv,planLaneResult,planLane,PlanLaneStop} from './replay/plan-lane.mjs';
 import {answersFixture,multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {advancedDraft} from '../server/automation.mjs';
-import {sharedSections,partPlan,PART_SECTIONS,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
+import {partPlan,PART_SECTIONS,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {UNPLANNED} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {parseStructure} from '../server/assessment-structure.mjs';
@@ -25,7 +25,8 @@ const RUN='ab'.repeat(12);
 function savedRun(root,batch,buyer,doc,{dropFinish=false,breakPart=false,extra=[]}={}){
  const dir=join(root,batch,'p1-'+buyer);mkdirSync(dir,{recursive:true});
  const ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id),n=ids.length,pick=hs=>Object.fromEntries(hs.map(h=>[h,doc.sections[h]]));
- const replies=[JSON.stringify({version:4,sections:pick(sharedSections(n,UNPLANNED in doc.sections))})];
+ // The old split writer's shared part: every section that is neither a workflow section nor a finishing section.
+ const replies=[JSON.stringify({version:4,sections:pick(Object.keys(doc.sections).filter(h=>!PART_SECTIONS.includes(h)&&!FINISH_SECTIONS.includes(h)))})];
  for(const batchIds of partPlan(ids)){const part={version:4,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>batchIds.includes(r.workflow_id))]))};
   if(breakPart)part.sections[PART_SECTIONS[0]]=[];replies.push(JSON.stringify(part));}
  if(!dropFinish)replies.push(JSON.stringify({version:4,sections:pick(FINISH_SECTIONS)}));
@@ -43,28 +44,34 @@ try{
   assert.deepEqual([kinds[0],kinds.at(-2),kinds.at(-1)],['shared','repair','unreadable']);
   assert.ok(kinds.includes('part')&&kinds.includes('finish'),'parts and the finishing part are recognised: '+kinds);
   assert.equal(classify('{"version":4,"sections":{"Workflow inventory":[{"workflow_id":"W1"}]}}').kind,'shared');}
- // 2. A complete saved draft passes the current code end to end and its PDF renders with the installation offer.
+ // A lane that answers like a model: the plan, overview and workflow calls from one document, the check pass.
+ const modelLane=(d,{plans=[]}={})=>{const purposes=[];const lane=async(m,purpose)=>{purposes.push(purpose);
+   if(purpose==='review')return PASS_VERDICT;if((purpose==='plan'||purpose==='plan_fix')&&plans.length)return plans.shift();return writerReply(d,m);};lane.purposes=purposes;return lane;};
+ // 2. Decide first: saved replies predate the plan stage, so without a lane the plan call is NEEDS_REWRITE, named, never a pass.
  {const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers});
-  assert.equal(r.status,'PASS',JSON.stringify([r.code,r.message,r.detail]));assert.ok(r.report.length>5000,'a whole report');
-  assert.ok(r.notes.some(n=>/answered pass/.test(n)),'check mode: our code decides, the model check is answered pass');
+  assert.equal(r.status,'NEEDS_REWRITE',JSON.stringify([r.code,r.message]));assert.equal(r.kind,'plan');assert.match(r.detail,/predate the plan stage/);}
+ // 3. On the lane, the buyer runs the whole current path: the plan call first, then the overview and workflow calls, the
+ //    check on the lane (never answered pass by itself); the PDF renders with the installation offer.
+ {const lane=modelLane(doc);const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers,lane,fresh:true});
+  assert.equal(r.status,'PASS',JSON.stringify([r.code,r.message,r.findings]));assert.ok(r.report.length>5000,'a whole report');assert.equal(r.attempts,1);
+  assert.deepEqual(lane.purposes.slice(0,3),['plan','overview','part'],'the plan call runs first: '+lane.purposes);assert.ok(lane.purposes.includes('review'));
+  assert.ok(!r.notes.some(n=>/answered pass/.test(n)),'the lane mode never answers the check pass by itself');
   assert.match(proposalFor(r.publication,answers),/approve each stage/i,'the offer keeps the buyer approving each stage');}
- // 3. No saved finishing part: named NEEDS_REWRITE, never a pass.
- {savedRun(root,'on-b','buyer-solo',doc,{dropFinish:true});
-  const r=await replayBuyer({root,batches:['on-b'],buyer:'buyer-solo',answers});
-  assert.equal(r.status,'NEEDS_REWRITE');assert.equal(r.kind,'finish');}
- // 4. A saved part the current code refuses asks for a writer rewrite: named, with the rule, never a pass.
- {savedRun(root,'on-c','buyer-solo',doc,{breakPart:true});
-  const r=await replayBuyer({root,batches:['on-c'],buyer:'buyer-solo',answers});
-  assert.equal(r.status,'NEEDS_REWRITE',JSON.stringify([r.code,r.message]));assert.equal(r.kind,'writer_rewrite');assert.match(r.detail,/coverage|count|Missing/i);}
+ // 4. A plan reply that is not a plan is replanned on the next attempt, as the job retries it; never shown, never a pass on its own.
+ {const lane=modelLane(doc,{plans:['not a plan']});const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers,lane});
+  assert.equal(r.status,'PASS',JSON.stringify([r.code,r.message]));assert.equal(r.attempts,2);assert.deepEqual(r.held.map(h=>h.code),['PLAN_SHAPE']);}
+ // 4b. A plan held on its value every time (individual buyer, 11 Dec 2026: 2.83 of a 5-hour goal) ends REFUSED PLAN_HELD
+ //     after the job's three attempts: nothing written, so no refused draft and no report to show.
+ {const held=JSON.parse(writerReply(doc,[{role:'system',content:'DECIDE THE PLAN'},{role:'user',content:JSON.stringify({answers})}]));
+  held.workflows[0].autonomous_sends=[{what:'client invoice email',audience:'clients'}];held.limits=[{quote:'Never send an invoice without approval',kind:'never_auto_send',audience:'clients'}];
+  const lane=modelLane(doc,{plans:Array(9).fill(JSON.stringify(held))});const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers:{...answers,constraints:'Never send an invoice without approval'},lane});
+  assert.equal(r.status,'REFUSED',JSON.stringify([r.code,r.message]));assert.equal(r.code,'PLAN_HELD');assert.equal(r.attempts,ATTEMPTS);assert.equal(r.report,undefined,'a held plan is never written or shown');
+  assert.ok(!lane.purposes.some(p=>p==='overview'||p==='part'),'no prose call for a held plan: '+lane.purposes);}
  // 5. The most complete draft wins across batches; a tie goes to the later batch.
- {const best=await replayBuyer({root,batches:['on-b','on-a'],buyer:'buyer-solo',answers});assert.match(best.dir,/on-a/);
+ {savedRun(root,'on-b','buyer-solo',doc,{dropFinish:true});
+  const best=await replayBuyer({root,batches:['on-b','on-a'],buyer:'buyer-solo',answers});assert.match(best.dir,/on-a/);
   const later=await replayBuyer({root,batches:['on-a','on-d'],buyer:'buyer-solo',answers});assert.match(later.dir,/on-a/,'a missing batch is skipped');
   savedRun(root,'on-e','buyer-solo',doc);const tie=await replayBuyer({root,batches:['on-a','on-e'],buyer:'buyer-solo',answers});assert.match(tie.dir,/on-e/);}
- // 5b. Rewrite mode: a draft our code passes still goes to the model check on the lane (never answered pass).
- {const purposes=[];const lane=async(m,purpose)=>{purposes.push(purpose);if(purpose==='review')return {version:1,verdict:'pass',findings:[]};throw new Error('unexpected lane call '+purpose);};
-  const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers,lane});
-  assert.ok(purposes.includes('review'),'the model check ran on the lane: '+purposes);
-  assert.ok(!r.notes.some(n=>/answered pass/.test(n)),'rewrite mode never answers the check pass by itself');}
  // 5c. Two reads: only a section both reads flag is confirmed; a one-read nitpick is dropped, never fails the gate.
  {const f=(section,issue)=>({section,issue});
   const a={version:1,verdict:'fail',findings:[f('Cost assumptions','seat price contradicts the band'),f('Executive summary','first_monday holds two actions')]};
@@ -72,31 +79,22 @@ try{
   const {verdict,dropped}=confirmedFindings(a,b);assert.deepEqual(verdict.findings.map(x=>x.section),['Cost assumptions']);assert.equal(verdict.verdict,'fail');assert.deepEqual(dropped.map(x=>x.section),['Executive summary']);
   assert.equal(confirmedFindings({version:1,verdict:'fail',findings:[f('Roadmap','x is wrong here')]},{version:1,verdict:'pass',findings:[]}).verdict.verdict,'pass','a finding only one read files is not confirmed');
   const reads=[JSON.stringify(a),JSON.stringify(b)];let n=0;const lane=async(m,purpose)=>{assert.equal(purpose,'review');return reads[n++];};const notes=[];
-  const out=JSON.parse(await responder({repairs:[],byWorkflow:{},shared:null,finish:null},{lane,twoReads:true,log:x=>notes.push(x)})([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini'));
+  const out=JSON.parse(await responder({},{lane,twoReads:true,log:x=>notes.push(x)})([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini'));
   assert.equal(n,2,'the check ran twice');assert.deepEqual(out.findings.map(x=>x.section),['Cost assumptions']);assert.ok(notes.some(x=>/1 confirmed, 1 unconfirmed/.test(x)),notes.join('|'));
-  n=0;const one=await responder({repairs:[],byWorkflow:{},shared:null,finish:null},{lane})([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini');assert.equal(n,1,'one read without twoReads');assert.equal(one,reads[0]);}
- // 5d. Fresh mode: the shared call, a workflow part and the finishing call go to the lane even when a saved reply exists.
- {const purposes=[];const lane=async(m,purpose)=>{purposes.push(purpose);return 'NEW '+purpose;};
-  const draft={repairs:[],byWorkflow:{W1:{doc:{sections:{}}}},shared:{raw:'OLD shared'},finish:{raw:'OLD finish'}};
-  const fresh=responder(draft,{lane,fresh:true});
-  assert.equal(await fresh([{role:'system',content:'SPLIT WRITING, SHARED PART'}],'anthropic'),'NEW shared');
-  assert.equal(await fresh([{role:'system',content:'SPLIT WRITING, FINISHING PART'}],'anthropic'),'NEW finish');
-  assert.equal(await fresh([{role:'system',content:'WORKFLOW PART: write for only W1 of the 3'}],'anthropic'),'NEW part');
-  assert.deepEqual(purposes,['shared','finish','part']);
-  assert.equal(await responder(draft,{lane})([{role:'system',content:'SPLIT WRITING, SHARED PART'}],'anthropic'),'OLD shared','without fresh the saved shared part answers');
-  const withRepair={...draft,repairs:[{file:'r',sections:['Cost assumptions'],doc:{sections:{'Cost assumptions':[{old:1}]}}}]};
-  const rq=[{role:'system',content:'REPAIR MODE: ...'},{role:'user',content:JSON.stringify({targets:['Cost assumptions'],findings:[{section:'Cost assumptions',issue:'x'}]})}];
-  assert.equal(await responder(withRepair,{lane,fresh:true})(rq,'anthropic'),'NEW repair','fresh mode never answers a repair from a saved file');}
+  n=0;const one=await responder({},{lane})([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini');assert.equal(n,1,'one read without twoReads');assert.equal(one,reads[0]);}
+ // 5d. Every writer call goes to the lane by its own kind; without a lane each is NEEDS_REWRITE, named; an unknown call is never answered.
+ {const purposes=[];const lane=async(m,purpose)=>{purposes.push(purpose);return 'NEW '+purpose;};const respond=responder({},{lane});
+  const calls=[[[{role:'system',content:'DECIDE THE PLAN (data only)'},{role:'user',content:'{}'}],'plan'],[[{role:'system',content:'DECIDE THE PLAN (data only)'},{role:'assistant',content:'{}'},{role:'user',content:'PLAN CHECK (code, free): fix every finding'}],'plan_fix'],
+   [[{role:'system',content:'x OVERVIEW CALL: write only'}],'overview'],[[{role:'system',content:'x WORKFLOW CALL: write the plan for only W1 of the 3'}],'part'],
+   [[{role:'system',content:'x WORKFLOW CALL: y\nThe output departs from the approved plan in code checks: z'}],'prose_rewrite'],[[{role:'system',content:'x OVERVIEW CALL: y\nThe first output failed structure admission: Missing workflow coverage. Return'}],'writer_rewrite'],
+   [[{role:'system',content:'REPAIR MODE: ...'},{role:'user',content:JSON.stringify({targets:['Cost assumptions'],findings:[]})}],'repair']];
+  for(const [m,kind] of calls)assert.equal(await respond(m,'anthropic'),'NEW '+kind,kind);
+  assert.deepEqual(purposes,calls.map(([,k])=>k));
+  for(const [m,kind] of calls)await assert.rejects(responder({})(m,'anthropic'),e=>e instanceof NeedsRewrite&&e.kind===kind,kind+' without a lane');
+  await assert.rejects(responder({},{lane})([{role:'system',content:'something else'}],'anthropic'),NeedsRewrite,'an unknown call is never answered');}
  // 6. A lane that stops by name ends the buyer LANE_STOP (the CLI then exits 3): never PASS, never REFUSED.
  {const lane=async()=>{throw new PlanLaneStop('PLAN_LANE_LIMIT','weekly limit');};
-  const r=await replayBuyer({root,batches:['on-b'],buyer:'buyer-solo',answers,lane});assert.equal(r.status,'LANE_STOP');assert.equal(r.code,'PLAN_LANE_LIMIT');}
- // 7. A repair the saved run already made answers the same request; a request no saved repair covers is NEEDS_REWRITE.
- {const draft={repairs:[{file:'x',sections:['Cost assumptions','Roadmap'],doc:{sections:{'Cost assumptions':[{a:1}],Roadmap:[]}}}],byWorkflow:{},shared:null,finish:null};
-  const ask=targets=>[{role:'system',content:'REPAIR MODE: ...'},{role:'user',content:JSON.stringify({targets,findings:[{section:targets[0],issue:'x'}]})}];
-  const respond=responder(draft);assert.deepEqual(JSON.parse(await respond(ask(['Cost assumptions']),'anthropic')),{version:1,sections:{'Cost assumptions':[{a:1}]}});
-  await assert.rejects(respond(ask(['Cost assumptions']),'anthropic'),NeedsRewrite,'a saved repair is used once');
-  await assert.rejects(responder(draft)(ask(['Executive summary']),'anthropic'),NeedsRewrite);
-  await assert.rejects(responder(draft)([{role:'system',content:'something else'}],'anthropic'),NeedsRewrite,'an unknown call is never answered');}
+  const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers,lane});assert.equal(r.status,'LANE_STOP');assert.equal(r.code,'PLAN_LANE_LIMIT');}
  // 8. Evidence: an older run is rebuilt in every order the job could have produced (natural first); a saved input is exact.
  {const {orders,source}=await evidenceFor(join(root,'on-a','p1-buyer-solo'),answers);assert.equal(source,'rebuilt');assert.ok(orders.length>=1&&orders[0].every((e,i)=>e.id==='E'+(i+1)));
   writeFileSync(join(root,'on-a','p1-buyer-solo',`input-${RUN}.json`),JSON.stringify({public_vendor_evidence:[{id:'E1',product:'X'}]}));
@@ -137,7 +135,7 @@ try{
 // Root fix 3 (replayed ai-leader PDF: a For your situation cost card named "Microsoft's public pricing page" with no
 // evidence ID): the writer's named-source rule covers every section, the situation cards included.
 {const answers={...answersFixture,automation_scope:'business'},doc=structureFixtureV3(answers);let sys='';const original=globalThis.fetch;
- try{const env=await jobEnv();const {call,job}=await blueprintJob(env,async(m,v)=>{if(v==='gemini')return PASS_VERDICT;const s=m.filter(x=>x.role==='system').map(x=>x.content).join('');if(/SHARED PART/.test(s))sys=s;return writerReply(doc,m);});
+ try{const env=await jobEnv();const {call,job}=await blueprintJob(env,async(m,v)=>{if(v==='gemini')return PASS_VERDICT;const s=m.filter(x=>x.role==='system').map(x=>x.content).join('');if(/OVERVIEW CALL:/.test(s))sys=s;return writerReply(doc,m);});
   await advancedDraft(env,{answers},[],call,job).catch(e=>{throw Error("advancedDraft: "+e.message);});}finally{globalThis.fetch=original;}
  const rule=/Named sources \([^)]*\):([^]*?evidence ID)/.exec(sys)?.[1]||'';assert.match(rule,/evidence ID/);assert.match(rule,/For your situation/,'the rule reaches the situation cards: '+rule);}
 console.log('replay-saved-test: ok');

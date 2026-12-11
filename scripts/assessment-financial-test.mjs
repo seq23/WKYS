@@ -1,3 +1,4 @@
+import {ESTIMATE_MINUTES} from '../server/blueprint-prose.mjs';
 import {structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
 import {renderStructure,REPORT_MAX} from '../server/assessment-structure.mjs';
 import assert from 'node:assert/strict';
@@ -75,19 +76,22 @@ const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.c
 const origin='https://wekeepyouspry.com',client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222',contact='33333333-3333-4333-8333-333333333333';
 const originalFetch=globalThis.fetch;
 try{
-  const structured=structureFixtureV3({...answersFixture,...assumptions});const generatedFull=attachFinancialModel(renderStructure(structured),assumptions,{draft:true});
+  const structured=structureFixtureV3({...answersFixture,...assumptions});const writtenFull=attachFinancialModel(renderStructure(structured),assumptions,{draft:true});
+  // Code labels hours built on estimated minutes (server/blueprint-prose.mjs finishProse); the fixture plan estimates them.
+  const generatedFull=writtenFull.replace(/^baseline: /m,'baseline: '+ESTIMATE_MINUTES+': ');assert.notEqual(generatedFull,writtenFull);
   // The live path (scripts/blueprint-job-harness.mjs): Claude Opus writes, Gemini Pro checks, on a durable job.
   const jenv=await jobEnv(env);
   let h=await blueprintJob(jenv,(messages,vendor)=>{
-    // Every split-writer call (shared and each workflow part) carries the rule and never the raw financial inputs.
+    // Every writer call (the plan call, the overview and each workflow call) never carries the raw financial inputs, and
+    // every prose call carries the do-not-calculate rule (the plan call writes no prose: code computes from its data).
     const written=writerReply(structured,messages);
-    if(written){assert.equal(vendor,'anthropic');assert.match(messages[0].content,/Do not calculate/i);const input=JSON.parse(messages[1].content);assert(!Object.hasOwn(input.answers,setup));return written;}
+    if(written){assert.equal(vendor,'anthropic');if(!/^DECIDE THE PLAN/.test(messages[0].content))assert.match(messages[0].content,/Do not calculate/i);const input=JSON.parse(messages[1].content);assert(!Object.hasOwn(input.answers,setup));return written;}
     assert.equal(vendor,'gemini');const reviewInput=JSON.parse(messages[1].content);assert.equal(reviewInput.report,generatedFull);return '{"version":1,"verdict":"pass","findings":[]}';
   });
   const generated=await advancedDraft(jenv,{answers:{...answersFixture,...assumptions}},[],h.call,h.job);assert.equal(generated.report,generatedFull);
-  assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','gemini']); // shared, part, finishing (elevation 6 Dec 2026), review
+  assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','gemini']); // plan, overview, workflow part (decide first, 11 Dec 2026), review
   h=await blueprintJob(jenv,()=>draft.replace(FINANCIAL_PLACEHOLDER,'Unsupported returns'));
-  await assert.rejects(advancedDraft(jenv,{answers:assumptions},[],h.call,h.job),/Invalid JSON/);assert(h.vendors.length>0&&h.vendors.every(v=>v==='anthropic')); // a bad writer reply never reaches the checker
+  await assert.rejects(advancedDraft(jenv,{answers:assumptions},[],h.call,h.job),/Invalid JSON|not a plan/);assert(h.vendors.length>0&&h.vendors.every(v=>v==='anthropic')); // a bad writer reply never reaches the checker
   let reviewVerdict='pass',founder=false,membership=true,record={client_id:client,answers:{},status:'intake',revision:0},published=null,patches=0;
   globalThis.fetch=async(url,opts)=>{
     const p=new URL(url).pathname,body=opts.body?JSON.parse(opts.body):null;

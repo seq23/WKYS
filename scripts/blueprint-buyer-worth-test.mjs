@@ -1,7 +1,7 @@
 // Buyer read of the five paid TEST Blueprints of 10 Dec 2026: all five "would not pay" $1,500, and the checker passed three.
 // Each defect (W1-W7) is now a rule the WRITER receives and a finding the CHECKER must file (W8). A model reads the meaning;
-// this test proves each rule reaches the exact messages the production path sends: the split writer's shared, part and
-// finishing calls, the independent review and the repair that answers it (Claude and Gemini mocked; nothing leaves the machine).
+// this test proves each rule reaches the exact messages the production path sends: the writer's overview and workflow
+// calls, the independent review and the repair that answers it (Claude and Gemini mocked; nothing leaves the machine).
 import assert from 'node:assert/strict';
 import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
@@ -13,11 +13,13 @@ const doc=structureFixtureV3(answersFixture),arch=structuredClone(doc.sections.A
 const replies=[{version:1,verdict:'fail',findings:[{section:'Global',issue:'Architecture names two seats while Cost assumptions prices one.'}]},{version:1,sections:{Architecture:arch,'Cost assumptions':doc.sections['Cost assumptions']}},{version:1,verdict:'pass',findings:[]}];
 const original=globalThis.fetch,env=await jobEnv(),seen=[];
 try{let next=0;
- const h=await blueprintJob(env,(messages,vendor)=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');seen.push({vendor,sys});const w=writerReply(doc,messages);if(w!==undefined)return w;return JSON.stringify(replies[next++]);});
+ const h=await blueprintJob(env,(messages,vendor)=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');seen.push({vendor,sys,user:messages.filter(m=>m.role==='user').map(m=>m.content).join('\n')});const w=writerReply(doc,messages);if(w!==undefined)return w;return JSON.stringify(replies[next++]);});
  const out=await advancedDraft(env,{answers},[],h.call,h.job);assert.equal(JSON.parse(out.review).repairs,1,'the Global contradiction was repaired once');
 }finally{globalThis.fetch=original;}
-const writer=seen.filter(c=>c.vendor==='anthropic'&&/SPLIT WRITING/.test(c.sys)),checker=seen.filter(c=>c.vendor==='gemini'),repair=seen.filter(c=>c.vendor==='anthropic'&&/REPAIR MODE/.test(c.sys));
-for(const kind of ['SHARED PART','WORKFLOW PART','FINISHING PART'])assert.ok(writer.some(c=>c.sys.includes('SPLIT WRITING, '+kind)),'writer call seen: '+kind);
+const writer=seen.filter(c=>c.vendor==='anthropic'&&/(?:OVERVIEW|WORKFLOW) CALL:/.test(c.sys)),checker=seen.filter(c=>c.vendor==='gemini'),repair=seen.filter(c=>c.vendor==='anthropic'&&/REPAIR MODE/.test(c.sys));
+// Decide first (11 Dec 2026): the plan call is data only; the prose calls are the overview and each workflow call.
+for(const kind of ['OVERVIEW CALL:','WORKFLOW CALL:'])assert.ok(writer.some(c=>c.sys.includes(kind)),'writer call seen: '+kind);
+assert.ok(seen.some(c=>c.vendor==='anthropic'&&/^DECIDE THE PLAN/.test(c.sys)),'the plan call runs first');
 assert.equal(checker.length,2,'review and recheck');assert.equal(repair.length,1,'one repair');
 const every=(calls,re,why)=>{for(const c of calls)assert.match(c.sys,re,why);};
 
@@ -40,8 +42,12 @@ every([...writer,...repair],/what the plan says happens to each seat after the p
 // W4 and W6: no section pointers and no internal workflow codes in prose.
 every([...writer,...repair],/never send the reader to another section by its heading[^;]*retitles and merges sections/,'W4 writer: no section pointers');
 every([...writer,...repair],/name a workflow by its Workflow inventory name, never its code \(W1, W2\)/,'W6 writer: names, not codes');
-// W5 the run date and the printed week dates, with holidays and closes planned around, in every writer call and the repair.
-every([...writer,...repair],/CALENDAR: today is \d{4}-\d{2}-\d{2}\. The printed First five weeks run from the week of \w{3} \d{1,2} \w{3} \(week 1\) to the week of [^(]+\(week 5\)[^:]*: never put an approval, purchase, go-live or first live cycle in a week the approver is likely out or the books are closing/,'W5 writer: calendar with holidays and close');
+// W5 the run date and the printed week dates, with holidays and closes planned around. Decide first (11 Dec 2026): code
+// plans around them (approved_plan.calendar marks each blocked week and why); every writer call and the repair gets the
+// server's PLAN DATES and writes dates only as that calendar gives them.
+every([...writer,...repair],/PLAN DATES \(computed by the server; use these and no other\): day 1 = [^;]+;[\s\S]*Weeks start on Mondays: week 1: /,'W5 writer: server plan dates');
+every([...writer,...repair],/Write dates only as approved_plan\.calendar gives them/,'W5 writer: dates only from the approved calendar');
+for(const c of [...writer,...repair]){const cal=JSON.parse(c.user).approved_plan?.calendar;assert.ok(Array.isArray(cal?.weeks)&&cal.weeks.length===13&&cal.weeks.every(w=>'blocked' in w&&w.monday),'W5 writer: the approved calendar, blocked weeks named, rides with every call');}
 // W7 a scope boundary or disclaimer is said once.
 every([...writer,...repair],/Say each scope boundary or disclaimer[^.]*once, where it first matters; never repeat it/,'W7 writer: disclaimer once');
 
@@ -54,7 +60,7 @@ every(checker,/\(3\) every contradiction between sections, including [^;]*who cr
 every(checker,/\(4\) text that sends the reader to another section by heading/,'W8/W4 checker');
 every(checker,/\(5\) a workflow called by its code \(W1, W2\) in prose instead of its name/,'W8/W6 checker');
 every(checker,/\(6\) an approval, purchase, go-live or first live cycle placed in a holiday or year-end-close week of the CALENDAR/,'W8/W5 checker');
-every(checker,/CALENDAR: today is \d{4}-\d{2}-\d{2}\. The printed First five weeks run from/,'W8/W5 checker gets the run-date calendar');
+every(checker,/CALENDAR \(computed by the server; today is \d{4}-\d{2}-\d{2}\): (?:blocked weeks: week \d+ \(\w+day \d{1,2} \w+ \d{4}\): [^;]+|no blocked week)[\s\S]*nothing goes live before week \d+/,'W8/W5 checker gets the computed calendar');
 every(checker,/\(7\) one disclaimer or scope boundary repeated in record after record instead of said once/,'W8/W7 checker');
 // P1 the paid read of p1 (solo) and p9 (combined) on 0d713fa, 10 Dec 2026: day numbers, an assumed "she", a day-1 prompt
 // worded two ways, hours counted as a cautious fraction with the goal unsized, personal hours pooled. Writer, repair and checker.

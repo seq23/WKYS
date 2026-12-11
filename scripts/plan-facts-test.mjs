@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
-// The facts sheet (server/plan-facts.mjs), from the free model check of 11 Dec 2026 (10 of 11 saved drafts refused on
-// sections that disagree). Each check fails on a real snippet from ~/Work/tasks/wkys-writer-fix.findings.md and passes on
-// the fixed text.
-import {planDates,calendarFacts,calendarLine,planFacts,dateFindings,evidenceIdFindings,arithmeticFindings,factsFindings,FACTS_RULE,longDate} from '../server/plan-facts.mjs';
-import {structureFindings} from '../server/blueprint-buyer-read.mjs';
-import {writeBlueprint,SAME_FACTS_RULE,planCalendar} from '../server/blueprint-writer.mjs';
+// The date, evidence and arithmetic checks (server/plan-facts.mjs), from the free model check of 11 Dec 2026 (10 of 11
+// saved drafts refused on sections that disagree). Each check fails on a real snippet from
+// ~/Work/tasks/wkys-writer-fix.findings.md and passes on the fixed text. Decide first (11 Dec 2026): they run inside
+// server/blueprint-prose.mjs proseFindings against the approved plan (scripts/blueprint-prose-test.mjs); the facts sheet
+// they once matched is replaced by that plan.
+import {planDates,calendarFacts,calendarLine,dateFindings,evidenceIdFindings,arithmeticFindings,longDate} from '../server/plan-facts.mjs';
+import {overviewPrompt,partPrompt} from '../server/blueprint-writer.mjs';
+import {PLAN_RULE} from '../server/blueprint-prose.mjs';
 import {structurePrompt,PLAN_RULES} from '../server/assessment-structure.mjs';
 import {repairSections,parseReview} from '../server/assessment-review.mjs';
-import {structureFixtureV3,writerReply,multiAnswersFixture} from './assessment-structure-fixture.mjs';
+import {structureFixtureV3,multiAnswersFixture,fixtureApproved} from './assessment-structure-fixture.mjs';
 import {byEvidenceFit} from './replay/saved-drafts.mjs';
 import {rowMovesOn,namedWorkflowCodes,checkedDates} from '../server/assessment-pdf.mjs';
 
@@ -20,7 +22,7 @@ const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fa
  assert.equal(c.day_60,'Thursday 11 February 2027');assert.equal(c.day_90,'Saturday 13 March 2027');
  assert.equal(c.weeks[2],'week 3: Monday 28 December 2026');
  assert.match(calendarLine(today),/day 30 = Tuesday 12 January 2027/);
- assert.ok(planCalendar(today).includes(calendarLine(today)),'every writer call, repair and check gets the plan dates');}
+ for(const p of [overviewPrompt(['W1'],'owner',false,today),partPrompt(['W1'],1,today)])assert.ok(p.includes(calendarLine(today)),'every writer call gets the plan dates');}
 
 // 1. Dates: multi-venture "puts the check_at_30_days ... on day 30 (Wednesday 13 January)"; functional day 60 on Friday 12 February.
 {const bad=rec('Acceptance and rollback',{check_at_30_days:'On day 30 (Wednesday 13 January), check the sponsor emails since 4 January.'});
@@ -60,45 +62,17 @@ const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fa
  assert.equal(arithmeticFindings(rec('Prioritized opportunities',{baseline:'485 x 5.5 minutes saved = about 60 hours a week'})).length,1);
  assert.deepEqual(arithmeticFindings(rec('First five weeks',{hours:'4 + 3 + 3 = 10 hours of setup'})),[]);}
 
-// One finding per section, and the checks ride into the review rounds (structureFindings) with evidence and the date.
-{const bad={...rec('Acceptance and rollback',{check_at_30_days:'On day 30 (Wednesday 13 January), check.',stop_rule:'If by day 60 (Friday 12 February) the gate fails, drop it.'})};
- const f=factsFindings(bad,{today});assert.equal(f.length,1);assert.match(f[0].issue,/^Facts sheet \(code check\): .*day 30.*day 60/);
- const s=structureFindings({},bad,null,{evidence:[],today});assert.ok(s.findings.some(x=>/Facts sheet/.test(x.issue)),'the review rounds get the facts findings');
- assert.ok(!structureFindings({},bad,null).findings.some(x=>/Facts sheet/.test(x.issue)),'no facts read without the facts input');}
-
-// The facts sheet: what the shared sections decided, per workflow, plus the dates and the buyer's own tools.
-{const doc=structureFixtureV3(multiAnswersFixture,{n:3}),pf=planFacts(doc.sections,{...multiAnswersFixture,tools:'Microsoft 365 E5'},[{id:'E1',product:'Claude Team'}],today);
- assert.deepEqual(pf.workflows.map(w=>w.workflow_id),['W1','W2','W3']);
- for(const w of pf.workflows){const po=doc.sections['Prioritized opportunities'].find(r=>r.workflow_id===w.workflow_id);assert.equal(w.hours_week,po.hours_week);assert.equal(w.pilot_gate,po.acceptance);assert.equal(w.stop_rule,po.fallback);assert.ok(w.name);}
- assert.equal(pf.tools_already_owned,'Microsoft 365 E5');assert.equal(pf.calendar.day_30,'Tuesday 12 January 2027');}
-
-// Rules written once: the plan rules ride in the structure prompt once; the facts rule replaces the same-facts rule.
+// Rules written once: the plan rules ride in the structure prompt once.
 {const p=structurePrompt();for(const r of ['GROUNDING RULE','GOALS AS FINISHED WORK RULE','ONE PLACE RULE'])assert.equal(p.split(r).length,2,r+' once');
- assert.ok(p.endsWith(PLAN_RULES));assert.equal(SAME_FACTS_RULE,FACTS_RULE);
+ assert.ok(p.endsWith(PLAN_RULES));
  assert.match(p,/first_monday: the one first concrete action for Monday \(a single action/);
  assert.match(p,/comes first in the workflow's Technology alternatives, before any new purchase is priced/);}
 
-// The writer: every part and the finishing call get plan_facts and the facts rule; a part that departs from the facts is
-// rewritten (that call only) while the budget lasts; past it, the part is kept and the review rounds carry the finding.
-const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback'][0].check_at_30_days='On day 30 (Wednesday 13 January), compare against the baseline.';return d;};
-{const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[];let partCalls=0;
- const out=await writeBlueprint(async(m,purpose)=>{calls.push([m,purpose]);const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
-  if(/WORKFLOW PART/.test(sys)&&!/failed structure admission: facts sheet/.test(sys)){partCalls++;return writerReply(bad(good),m);}return writerReply(good,m);},' R',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0,today});
- const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
- const part=calls.find(([m])=>/WORKFLOW PART/.test(sys(m)))[0],fin=calls.find(([m])=>/FINISHING PART/.test(sys(m)))[0];
- for(const m of [part,fin]){assert.ok(sys(m).includes(FACTS_RULE));assert.equal(JSON.parse(m[1].content).plan_facts.calendar.day_30,'Tuesday 12 January 2027');}
- const rewrite=calls.filter(([m])=>/failed structure admission: facts sheet/.test(sys(m)));
- assert.equal(rewrite.length,1,'the departing part is rewritten once');assert.equal(rewrite[0][1],'repair');assert.match(sys(rewrite[0][0]),/day 30 is Tuesday 12 January 2027/);
- assert.equal(out.repairs,1);assert.match(JSON.parse(out.raw).sections['Acceptance and rollback'][0].check_at_30_days,/^(?!.*Wednesday 13 January)/,'the rewritten part is used');}
-{const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[];
- const out=await writeBlueprint(async(m,purpose)=>{calls.push(purpose);const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');return writerReply(/WORKFLOW PART/.test(sys)?bad(good):good,m);},' R',JSON.stringify({answers:a}),{left:0},{retryDelayMs:0,today});
- assert.ok(!calls.includes('repair'),'no budget: no rewrite');assert.match(JSON.parse(out.raw).sections['Acceptance and rollback'][0].check_at_30_days,/Wednesday 13 January/,'kept for the review rounds');
- assert.ok(factsFindings(JSON.parse(out.raw).sections,{today}).length,'and the review rounds still see it');}
-
-// The repair receives the facts sheet and the rule to rewrite disagreeing sections to it.
-{const a=multiAnswersFixture,doc=structureFixtureV3(a,{n:3});let seen=null;
- try{await repairSections(async m=>{seen=m;throw Error('captured');},doc,{version:1,verdict:'fail',findings:[{section:'Acceptance and rollback',issue:'day 30 differs'}]},a,[],today);}catch{}
- assert.ok(seen[0].content.includes(FACTS_RULE));assert.equal(JSON.parse(seen[1].content).plan_facts.calendar.day_30,'Tuesday 12 January 2027');}
+// The repair receives the approved plan and the rule to rewrite disagreeing sections to it.
+{const a=multiAnswersFixture,doc=structureFixtureV3(a,{n:3}),approved=fixtureApproved(doc,a,today);let seen=null;
+ try{await repairSections(async m=>{seen=m;throw Error('captured');},doc,{version:1,verdict:'fail',findings:[{section:'Acceptance and rollback',issue:'day 30 differs'}]},a,[],today,approved);}catch{}
+ assert.ok(seen[0].content.includes(PLAN_RULE)&&seen[0].content.includes(calendarLine(today)));assert.match(seen[0].content,/rewrite them to approved_plan, never to a third version/);
+ const plan=JSON.parse(seen[1].content).approved_plan;assert.equal(plan.calendar.day_1,'Monday 14 December 2026');assert.deepEqual(plan.workflows.map(w=>w.id),['W1','W2','W3']);}
 
 // The replay tries first the saved evidence order whose IDs match the products the draft cites beside them.
 {const draft={shared:{doc:{sections:rec('Technology alternatives',{option:'Claude Pro seat (E2) or ChatGPT Business (E3)'})}},byWorkflow:{}};
@@ -122,4 +96,4 @@ const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback
 {assert.equal(checkedDates('Check the data settings page before the first live bid (11 December 2026).'),'Check the data settings page before the first live bid (rule checked 11 December 2026).');
  assert.equal(checkedDates('Go live on Monday 4 January.'),'Go live on Monday 4 January.');}
 
-console.log('PLAN_FACTS_PASS calendar computed once, dates, evidence IDs and equations checked in code, facts sheet in every part, finishing call and repair, rules written once');
+console.log('PLAN_FACTS_PASS calendar computed once, dates, evidence IDs and equations checked in code, approved plan in every repair, rules written once');

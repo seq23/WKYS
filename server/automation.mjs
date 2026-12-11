@@ -28,7 +28,9 @@ export const VOICE=' Voice: write as a senior operator advising this owner direc
 // written or shown: the attempt ends PLAN_HELD and retries, which replans from scratch (her ruling 10 Dec 2026).
 export async function approvedPlan(run,answers,evidence,saved=null,today=undefined){
  const prior=saved?.get('plan');if(prior?.plan&&prior?.computed)return prior;
- const r=await decidePlan((messages,purpose)=>run(messages,purpose==='plan'?'generation':'generation_part'),answers,evidence,{today,input:JSON.stringify({answers:intakeFacts(answers)}),fixes:planFixBudget});
+ // A plan reply that is not a plan (no JSON, no workflows) is no plan: nothing is written, and the attempt retries.
+ let r;try{r=await decidePlan((messages,purpose)=>run(messages,purpose==='plan'?'generation':'generation_part'),answers,evidence,{today,input:JSON.stringify({answers:intakeFacts(answers)}),fixes:planFixBudget});}
+ catch(e){if(e?.code==='PLAN_SHAPE')throw new AssessmentJobError('PLAN_SHAPE','The plan reply was not a plan; the attempt replans before anything is written.',{retryable:true});throw e;}
  if(r.held)throw new AssessmentJobError('PLAN_HELD','The plan is held by its code checks and is replanned before anything is written.',{retryable:true,findings:r.findings.filter(f=>f.hold).slice(0,12).map(f=>({section:'Prioritized opportunities',issue:String(f.issue).slice(0,500)}))});
  const approved={plan:r.plan,computed:r.computed};
  if(saved)await saved.put('plan',approved);
@@ -44,7 +46,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
  const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub);// The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
  // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
- const structure=structureFindings(a.answers,verified.structured.sections,report,{...approved,evidence,today:resume?.today});for(const w of structure.warnings)warnings.add(w);
+ const structure=structureFindings(a.answers,verified.structured.sections,report,{...approved,evidence,named:[candidates||[],liveToolNotes||[]],today:resume?.today});for(const w of structure.warnings)warnings.add(w);
  return {verdict:withStructure(result.verdict,structure),publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT

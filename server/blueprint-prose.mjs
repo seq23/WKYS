@@ -6,7 +6,7 @@
 //    extra goes back to the writer (one bounded rewrite), then rides into the review rounds as a code finding;
 //  - finishProse: code inserts the fixed safety, consent and tax text, writes each workflow's hours a week from the
 //    computed plan, labels hours built on estimated minutes, and strips internal lines a buyer must never see.
-import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE} from './blueprint-plan.mjs';
+import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE,planCalendar} from './blueprint-plan.mjs';
 import {dateFindings,evidenceIdFindings,arithmeticFindings} from './plan-facts.mjs';
 import {VENDOR_PRICES} from './vendor-prices.mjs';
 import {fieldMax,FINISHED} from './assessment-structure.mjs';
@@ -36,13 +36,20 @@ export function approvedFacts(plan,computed){
   totals:computed.totals,role_hours_freed:computed.role_hours_freed,hourly_value_usd:computed.rate||null,calendar:cal,
  };
 }
+// The checker's calendar: the weeks code blocked (holidays and closes) and the earliest live week, so the review judges
+// a holiday-week go-live against the same computed calendar the plan was checked on.
+export function calendarNote(answers={},today=undefined){
+ const c=planCalendar(answers,today);if(!c)return '';const b=c.weeks.filter(w=>w.blocked);
+ return ` CALENDAR (computed by the server; today is ${c.today}): ${b.length?'blocked weeks: '+b.map(w=>`week ${w.week} (${w.monday}): ${w.blocked}`).join('; '):'no blocked week'}; nothing goes live before week ${c.earliest_live_week} (approval lead time ${c.approval_lead_weeks} week${c.approval_lead_weeks===1?'':'s'}).`;
+}
 // The writer's rule, carried by every writer call and every repair.
-export const PLAN_RULE=' APPROVED PLAN RULE: approved_plan (supplied) is decided and final; you only describe it. Every workflow, step, owner, tool, seat count, hour, cost, approval and week you write is the one approved_plan states, word for word for names; never add a tool, owner, number or date it does not state, never re-derive a number (code computed them), and never mention a shortfall against a goal. Hours a week are each workflow\'s net_hours_week; a workflow with hours_label states it beside its hours. Setup cost of internal build time shows its setup_formula. Write dates only as approved_plan.calendar gives them. Code inserts the fixed emergency, text-consent and tax lines and the hours labels after you write: never write your own emergency instructions, opt-out line or tax advice, and never write internal lines (CHECK:, Facts used, bare evidence tags in brackets).';
+export const PLAN_RULE=' APPROVED PLAN RULE: approved_plan (supplied) is decided and final; you only describe it. Every workflow, step, owner, tool, seat count, hour, cost, approval and week you write is the one approved_plan states, word for word for names; never add a tool, owner, number or date it does not state, never re-derive a number (code computed them), and never mention a shortfall against a goal. Hours a week are each workflow\'s net_hours_week; a workflow with hours_label states it beside its hours. Setup cost of internal build time shows its setup_formula. Write dates only as approved_plan.calendar gives them. Code inserts the fixed emergency, text-consent and tax lines and the hours labels after you write: never write your own emergency instructions, opt-out line or tax advice; a reply that carries the emergency line (a workflow with emergency_risk) offers no appointment time or slot, booking link, call-back or voicemail, so booking goes in a separate non-emergency reply; and never write internal lines (CHECK:, Facts used, bare evidence tags in brackets).';
 
 // ---- what a buyer sees, field by field ----
 // Fields that hold sample data the buyer pastes or reads as an example (invoice numbers, phone numbers, sample totals):
 // their numbers are not claims about the plan, so the number check reads only the other fields.
 const SAMPLE_FIELDS=new Set(['prompt','example_input','expected_output','deliverable','input_boundary','output_format','steps','exercise']);
+const OPEN_FIELDS=new Set(['unknowns_or_assumptions','unknowns','verification']);
 const SKIP_FIELDS=new Set(['workflow_id','fact_key','fact_quote','kind','window','week']);
 function* fields(sections){for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP_FIELDS.has(k))yield {section,row:r,field:k,text:v};}
 
@@ -79,13 +86,22 @@ export function numberFindings(sections,ctx){
  }
  return out;
 }
-// A catalog product named in the prose that the approved plan, the buyer's answers and the evidence never name.
-export function productFindings(sections,{plan,answers,evidence}){
- const allowed=norm([JSON.stringify(arr(plan?.workflows).map(w=>arr(w.tools).map(t=>t.product+' '+str(t.plan)))),...Object.values(answers||{}).filter(v=>typeof v==='string'),...arr(evidence).map(e=>str(e.product))].join(' '));
+// Catalog names that are also ordinary words ("make the first call", "slack in the week") name the product only when
+// written as a name mid-sentence ("a Make scenario", "post it in Slack"), never at a sentence start or in lower case.
+const ORDINARY=new Set(['make','circle','linear','slack','cursor','intercom']);
+const esc=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const named_=(p,text)=>!ORDINARY.has(norm(p))||new RegExp('(?<=[A-Za-z0-9,;)]\\s+)'+esc(p)+'\\b').test(text);
+// A catalog product named in the prose that the approved plan, the buyer's answers, the evidence and the other vendor
+// material the writer is given (named: unverified candidates and live tool notes, which may be named for evaluation)
+// never name.
+export function productFindings(sections,{plan,answers,evidence,named=[]}){
+ const allowed=norm([JSON.stringify(arr(plan?.workflows).map(w=>arr(w.tools).map(t=>t.product+' '+str(t.plan)))),...Object.values(answers||{}).filter(v=>typeof v==='string'),...arr(evidence).map(e=>str(e.product)),JSON.stringify(named??[])].join(' '));
  const names=[...new Set(VENDOR_PRICES.map(e=>e.product))].filter(p=>p.length>=4);
  const out=[];
- for(const {section,row,field,text} of fields(sections)){const t=' '+norm(text)+' ';
-  for(const p of names){const k=norm(p);if(t.includes(' '+k+' ')&&!(' '+allowed+' ').includes(' '+k+' '))out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} names ${p}, which is not a tool in the approved plan: use only the plan's tools.`});}}
+ // A field that states what is still unknown or how to verify it may name a product to check ("unknown whether they use
+ // Google Workspace"): that is no recommendation, so only the other fields are read.
+ for(const {section,row,field,text} of fields(sections)){if(OPEN_FIELDS.has(field))continue;const t=' '+norm(text)+' ';
+  for(const p of names){const k=norm(p);if(!(t.includes(' '+k+' ')&&named_(p,text))||(' '+allowed+' ').includes(' '+k+' '))continue;out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} names ${p}, which is not a tool in the approved plan: use only the plan's tools.`});}}
  return out;
 }
 // Owner fields name a role the approved plan gives work to (a step owner, approver, builder, person or "you").
@@ -94,7 +110,7 @@ export function ownerFindings(sections,{plan}){
  for(const p of arr(plan?.people))roles.add(norm(p.role));
  for(const w of arr(plan?.workflows)){for(const s of arr(w.steps))roles.add(norm(s.owner_role));for(const a of arr(w.approvals))roles.add(norm(a.approver_role));for(const r of [...arr(w.minutes_added_by_role),...arr(w.build_hours)])roles.add(norm(r.role));}
  roles.delete('');const out=[];
- for(const {section,row,field,text} of fields(sections)){if(!['owner','supervisor'].includes(field))continue;const t=' '+norm(text)+' ';
+ for(const {section,row,field,text} of fields(sections)){if(!['owner','supervisor'].includes(field)||!text.trim())continue;/* an empty owner is admission's own named refusal */const t=' '+norm(text)+' ';
   if(![...roles].some(r=>t.includes(' '+r+' ')))out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} "${text.slice(0,80)}" is not a role the approved plan gives work to (${[...roles].slice(0,8).join(', ')}): use the plan's owner.`});}
  return out;
 }
@@ -114,12 +130,31 @@ export function fixedTextFindings(sections,{plan}){
  return out;
 }
 
+// The reply that opens with the emergency line is a safety reply only (coordinator's call, 11 Dec 2026, from the HVAC
+// owner's saved night reply on b4cdbc9: "URGENT CALL ... a technician out Tue 5 Jan 8:00-10:00 ... call us at [main
+// number]"): someone who smells gas is told to leave and call 911, never offered a booking slot, an appointment time, a
+// booking link or a call-back or voicemail, which would invite them to wait. Read on the reply with the fixed line removed.
+const EMERGENCY_OFFERS=[
+ ['an appointment time',/\b\d{1,2}(?::\d{2})?\s*(?:[-–]|to)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b|\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b/i],
+ ['a booking slot',/\b(?:slots?|appointments?|book(?:ed|ing)?|schedul\w*|reschedul\w*|reserve|option [12]|technician out|confirm (?:your|the) visit)\b/i],
+ ['a booking link',/https?:\/\/|\bwww\.|\blink\b|calendly/i],
+ ['a call-back or voicemail',/voice ?mail|call(?:s|ing)? (?:you|them) back|call-?backs?\b|leave a message|call us (?:at|on)|\[(?:main|phone|office|our) (?:phone )?number\]|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/i],
+];
+export function emergencyReplyFindings(sections,{plan}){
+ const out=[],byId=new Map(arr(plan?.workflows).map(w=>[w.id,w]));
+ for(const r of arr(sections?.[FINISHED])){const w=byId.get(r?.workflow_id);if(!(w?.emergency_risk===true&&w?.customer_facing===true))continue;
+  for(const k of ['deliverable','expected_output']){const t=str(r[k]);if(!t.includes(EMERGENCY_LINE))continue;const rest=t.replace(EMERGENCY_LINE,' ');
+   const offers=EMERGENCY_OFFERS.filter(([,re])=>re.test(rest)).map(([what])=>what);
+   if(offers.length)out.push({section:FINISHED,issue:`${w.id} ${k} opens with the emergency line but also offers ${offers.join(', ')}: a reply that carries the emergency line is safety only, with no appointment time or slot, booking link, call-back or voicemail offer; put booking in a separate non-emergency reply.`});}}
+ return out;
+}
+
 // Every code check of the prose against the approved plan, grouped one finding per section (the review contract holds
 // at most 12 findings), its first issues in full and a count of the rest.
-export function proseFindings(sections={},{plan,computed,answers={},evidence=[],today}={}){
+export function proseFindings(sections={},{plan,computed,answers={},evidence=[],named=[],today}={}){
  if(!plan||!computed)return [];
- const ctx={plan,computed,answers,evidence};
- const all=[...numberFindings(sections,ctx),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...fixedTextFindings(sections,ctx),...dateFindings(sections,today),...evidenceIdFindings(sections,evidence),...arithmeticFindings(sections)],by=new Map();
+ const ctx={plan,computed,answers,evidence,named};
+ const all=[...numberFindings(sections,ctx),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...fixedTextFindings(sections,ctx),...emergencyReplyFindings(sections,ctx),...dateFindings(sections,today),...evidenceIdFindings(sections,evidence),...arithmeticFindings(sections)],by=new Map();
  for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
  return [...by].map(([section,issues])=>({section,issue:'Approved plan (code check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
 }

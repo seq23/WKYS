@@ -7,7 +7,7 @@ import {admissionCode,executeAssessmentJob} from '../server/assessment-jobs.mjs'
 import {HttpError} from '../server/funnel.mjs';
 import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
-import {answersFixture,multiAnswersFixture,structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+import {answersFixture,multiAnswersFixture,structureFixture,structureFixtureV3,writerReply,fixtureApproved} from './assessment-structure-fixture.mjs';
 import {implementationProposal} from '../server/implementation-proposal.mjs';
 import {parseReview} from '../server/assessment-review.mjs';
 import {modelRequest,REVIEW_MAX_OUTPUT} from '../server/ai-providers.mjs';
@@ -24,7 +24,8 @@ import {ADMISSION_REFUSALS,refusalKey,repairableRefusal} from '../server/assessm
 import {renderedFindings} from '../server/blueprint-buyer-read.mjs';
 import {costCitation,priceListRow} from '../server/assessment-research.mjs';
 import {priceListEntry} from '../server/vendor-prices.mjs';
-import {writeBlueprint,SAME_FACTS_RULE} from '../server/blueprint-writer.mjs';
+import {writeBlueprint} from '../server/blueprint-writer.mjs';
+import {PLAN_RULE} from '../server/blueprint-prose.mjs';
 import {tradeoffRows,pdfExport} from '../server/assessment-pdf.mjs';
 import {pdfPages} from './pdf-read.mjs';
 import {renderStructure,FINISHED,schema} from '../server/assessment-structure.mjs';
@@ -89,7 +90,7 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
  slot.sections[SITUATION]=[{...tonight,body:tonight.body+' Rows: [paste one client\'s cleaned rows]'}];
  const run=async repairWith=>{const repairs=[],jenv=await jobEnv(),original=globalThis.fetch;
   try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return pass;const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
-    if(/SPLIT WRITING, FINISHING PART/.test(sys))return writerReply(/failed structure admission/.test(sys)?slot:three,m);
+    if(/OVERVIEW CALL:/.test(sys))return writerReply(/failed structure admission/.test(sys)?slot:three,m);
     const w=writerReply(good,m);if(w!==undefined)return w;repairs.push(m);return JSON.stringify({version:1,sections:{[SITUATION]:repairWith.sections[SITUATION]}});});
    try{return {r:await advancedDraft(jenv,{answers:a},[],h.call,h.job),repairs,reservations:h.reservations};}catch(e){return {e,repairs,reservations:h.reservations};}}
   finally{globalThis.fetch=original;}};
@@ -190,7 +191,7 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
 // A draft run through advancedDraft with a fake writer, checker and repair (the harness meters every call).
 const draftRun=async(a,{finish,reviews=[pass],repair})=>{const repairs=[],systems=[],jenv=await jobEnv(),original=globalThis.fetch;let r=0;
  try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return reviews[Math.min(r++,reviews.length-1)];const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');systems.push(sys);
-   if(finish&&/SPLIT WRITING, FINISHING PART/.test(sys)&&!/failed structure admission/.test(sys))return writerReply(finish,m);
+   if(finish&&/OVERVIEW CALL:/.test(sys)&&!/failed structure admission/.test(sys))return writerReply(finish,m);
    const w=writerReply(structureFixtureV3(a),m);if(w!==undefined)return w;repairs.push(m);return repair(JSON.parse(m[1].content));});
   try{return {r:await advancedDraft(jenv,{answers:a},[],h.call,h.job),repairs,systems,reservations:h.reservations};}catch(e){return {e,repairs,systems,reservations:h.reservations};}}
  finally{globalThis.fetch=original;}};
@@ -230,7 +231,7 @@ const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEn
  assert.match(JSON.parse(fixed.repairs[0][1].content).findings[0].issue,/UNSAFE_TEXT/,'the repair is told the rule');
  const kept=await draftRun(a,{finish:quoted,repair:()=>{throw Error('no repair expected');}});assert.ok(kept.r,'a quoted test case is admitted as written: '+kept.e?.message);assert.equal(kept.repairs.length,0);
  // p11, the writer: a named source carries its evidence ID; a page with no ID is never named as a source.
- assert.match(kept.systems[0],/names a supplied source[^.]*evidence ID/);assert.match(kept.systems[0],/no supplied evidence ID is never named as a source/);}
+ {const w=kept.systems.find(s=>/OVERVIEW CALL:/.test(s));assert.match(w,/names a supplied source[^.]*evidence ID/);assert.match(w,/no supplied evidence ID is never named as a source/);}}
 
 // p6 pe: "ChatGPT Team pilot seats" priced from the dated price list's ChatGPT Business line was refused (the dated list
 // matched only its literal product name), and the Cost assumptions repair could never change the plan text the match reads.
@@ -241,15 +242,15 @@ const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEn
  for(const name of ['Claude Team','ChatGPT Plus']){const d=doc(name);assert.equal(costCitation(d,d.sections['Cost assumptions'][0],'recurring_cost',[e1]),null,'a plan that uses another product is still refused: '+name);}}
 
 // p7 champion: three reviews each found a new contradiction between calls (the second chase a saved template in one
-// section and an AI draft in another; three practice bids against one per estimator). The parts and the finishing call
-// carry one same-facts rule, and the finishing call gets each workflow's automation.
-{const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[];
- await writeBlueprint(async(m)=>{calls.push(m);return writerReply(good,m);},' R',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0,today:'2026-12-11'});
- const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n'),part=calls.find(m=>/WORKFLOW PART/.test(sys(m))),fin=calls.find(m=>/FINISHING PART/.test(sys(m)));
- for(const m of [part,fin])assert.ok(sys(m).includes(SAME_FACTS_RULE),'the same-facts rule rides on every part and the finishing call');
- assert.doesNotMatch(sys(calls[0]),/SAME FACTS RULE/,'the shared call writes the facts first');
- const align=JSON.parse(fin[1].content).workflow_alignment,auto=good.sections['Automation inventory'];
- for(const r of auto)assert.ok(align[r.workflow_id]?.automation?.includes(r.automation.slice(0,60)),'each workflow\'s automation reaches the finishing call: '+r.workflow_id);}
+// section and an AI draft in another; three practice bids against one per estimator). Decide first (11 Dec 2026): no call
+// decides a fact another reads; every call describes the one approved plan, each workflow's steps (what is a saved
+// template, what the AI drafts, who does it) included, under the one plan rule.
+{const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[],approved=fixtureApproved(good,a,'2026-12-11');
+ await writeBlueprint(async(m)=>{calls.push(m);return writerReply(good,m);},' R',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0,today:'2026-12-11',approved});
+ const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
+ assert.ok(calls.some(m=>/OVERVIEW CALL:/.test(sys(m)))&&calls.some(m=>/WORKFLOW CALL:/.test(sys(m))));
+ for(const m of calls){assert.ok(sys(m).includes(PLAN_RULE),'the plan rule rides on every call');
+  const plan=JSON.parse(m[1].content).approved_plan;assert.deepEqual(plan.workflows.map(w=>[w.id,w.steps.map(s=>[s.owner_role,s.ai_does_model_work])]),approved.plan.workflows.map(w=>[w.id,w.steps.map(s=>[s.owner_role,s.ai_does_model_work===true])]),'each call gets the same steps, owners and AI work');}}
 
 // p9 combined: the checker passed, then the code layer called a pasted sample row ("Client first name: Dana | Done this
 // week: ...") a pipe table, and the extra repair was followed by a failed check. A passed draft with a sample row is not
