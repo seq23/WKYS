@@ -1,0 +1,20 @@
+name: Writer live check
+# Daily read-only check that production's Blueprint writer route answers (Open Loops y5r3sa). No paid model call:
+# /api/health/writer makes one free GET of the writer model's record. A red run names the stop.
+on:
+  schedule:
+    - cron: "17 13 * * *"  # 07:17 Central (CST); its own minute
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  writer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Writer route answers
+        run: node scripts/writer-live-check.mjs https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}

@@ -1,0 +1,73 @@
+// Read-only health answers for checks outside the site (Open Loops 9s3cpz and y5r3sa, 10 Dec 2026).
+// Neither answer carries customer data: no ids, emails, names, amounts or dates of any order, only fixed words and
+// booleans. Any read that fails is UNKNOWN or a named stop, never a PASS.
+import {db,rest} from './funnel.mjs';
+import {blueprintWriterReady,resolveModelRoute} from './ai-providers.mjs';
+
+// Real-sale proof (contract in seq-bin real-sale-proof.json: GET -> {"ok": true|false, "checked_at": "<ISO>"}).
+// PASS needs both: a live-mode paid Blueprint order (a Stripe live Checkout session, not comped, not a TEST promotion)
+// and, for one of those orders, a Blueprint that was written and passed its independent check (in review or published).
+const LIVE_PAID={kind:'eq.assessment',status:'eq.paid',stripe_session:'like.cs_live_*',comped_at:'is.null',blueprint_test_promotion_id:'is.null',paid_at:'not.is.null',select:'contact_id',order:'paid_at.desc',limit:'25'};
+export async function realSaleProof(call,now=new Date()){
+ const checked_at=now.toISOString();
+ try{
+  const orders=await rest(call,'spry_orders',LIVE_PAID);
+  if(!Array.isArray(orders))throw Error('orders unreadable');
+  const live=orders.length>0;let written=false;
+  if(live){
+   const ids=[...new Set(orders.map(o=>o.contact_id).filter(x=>/^[0-9a-f-]{36}$/i.test(x||'')))];
+   const contacts=ids.length?await rest(call,'spry_contacts',{id:'in.('+ids.join(',')+')',select:'client_id'}):[];
+   if(!Array.isArray(contacts))throw Error('contacts unreadable');
+   const clients=[...new Set(contacts.map(c=>c.client_id).filter(x=>/^[0-9a-f-]{36}$/i.test(x||'')))];
+   const done=clients.length?await rest(call,'spry_assessments',{client_id:'in.('+clients.join(',')+')',or:'(status.eq.published,and(status.eq.review,draft_status.eq.ready))',select:'status',limit:'1'}):[];
+   if(!Array.isArray(done))throw Error('assessments unreadable');
+   written=done.length>0;
+  }
+  const missing=[];
+  if(!live)missing.push('No live-mode paid Blueprint order is on record (comped and TEST orders do not count).');
+  else if(!written)missing.push('No Blueprint for a live paid order has been written and passed its independent check yet.');
+  return {status:200,body:{ok:missing.length===0,state:missing.length?'NOT_PROVEN':'PASS',checks:{live_paid_order:live,blueprint_written_and_checked:written},missing,checked_at}};
+ }catch{
+  return {status:503,body:{ok:false,state:'UNKNOWN',checks:{live_paid_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at}};
+ }
+}
+
+// The writer route answers (y5r3sa: the writer never breaks unseen). Read-only and free: the same route checks the
+// checkout guard runs (configured, key decrypts, private client-text lane, independent reviewer), then one GET of the
+// writer model's own record at its provider, which bills no tokens. No prompt and no model call is ever sent.
+const MODEL_INFO={
+ anthropic:r=>['https://api.anthropic.com/v1/models/'+encodeURIComponent(r.model),{'x-api-key':r.key,'anthropic-version':'2023-06-01'}],
+ gemini:r=>['https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(r.model),{'x-goog-api-key':r.key}],
+ openai:r=>['https://api.openai.com/v1/models/'+encodeURIComponent(r.model),{Authorization:'Bearer '+r.key}]
+};
+export async function writerRouteCheck(env,call,{fetcher=fetch,ready=blueprintWriterReady,resolve=resolveModelRoute,now=new Date()}={}){
+ const checked_at=now.toISOString();const stop=(name,status=503)=>({status,body:{ok:false,state:'STOP',stop:name,checked_at}});
+ let route;
+ try{
+  if(await ready(env,call)!==true)return stop('WRITER_ROUTE_NOT_READY');
+  route=await resolve(env,call,'generation');
+ }catch{return stop('WRITER_CHECK_UNKNOWN');}
+ const info=MODEL_INFO[route?.provider];if(!info||!route.key||!route.model)return stop('WRITER_ROUTE_NOT_READY');
+ const [url,headers]=info(route);let res;
+ try{res=await fetcher(url,{method:'GET',headers,redirect:'manual',signal:AbortSignal.timeout(10000)});}catch{return stop('WRITER_PROVIDER_UNREACHABLE');}
+ if(res?.status===200)return {status:200,body:{ok:true,state:'PASS',stop:null,checked_at}};
+ if(res?.status===401||res?.status===403)return stop('WRITER_KEY_REFUSED');
+ if(res?.status===404)return stop('WRITER_MODEL_NOT_FOUND');
+ if(res?.status===429||res?.status>=500)return stop('WRITER_PROVIDER_DOWN');
+ return stop('WRITER_CHECK_UNKNOWN');
+}
+
+const json=(r)=>new Response(JSON.stringify(r.body),{status:r.status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex'}});
+// One answer per check per 5 minutes per data centre, so a busy caller cannot turn either check into load on the
+// database or the provider. Only PASS and NOT_PROVEN answers (status 200) are kept; a stop or UNKNOWN is read again.
+export async function healthRoute(request,env,name,{call,cache=globalThis.caches?.default,writer=writerRouteCheck,sale=realSaleProof}={}){
+ if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Method not allowed',{status:405,headers:{allow:'GET, HEAD'}});
+ if(!['real-sale','writer'].includes(name))return new Response('Not found',{status:404});
+ const key=new Request(new URL('/api/health/'+name,request.url).toString());
+ if(cache){const hit=await cache.match(key).catch(()=>null);if(hit)return hit;}
+ let c=call;if(!c){try{c=db(env);}catch{c=null;}}
+ const r=c?(name==='writer'?await writer(env,c):await sale(c)):(name==='writer'?{status:503,body:{ok:false,state:'STOP',stop:'WRITER_CHECK_UNKNOWN',checked_at:new Date().toISOString()}}:{status:503,body:{ok:false,state:'UNKNOWN',checks:{live_paid_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at:new Date().toISOString()}});
+ const res=json(r);
+ if(cache&&r.status===200){const kept=json(r);kept.headers.set('cache-control','max-age=300');await cache.put(key,kept).catch(()=>{});}
+ return res;
+}

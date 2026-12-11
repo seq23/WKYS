@@ -37,6 +37,7 @@ const src=p=>readFileSync(join(root,p),'utf8');
 const PROVIDER_HOST=/api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.openai\.com|\/ai\/run\/|openrouter\.ai/;
 const NOT_CLIENT_TEXT={
  'server/ai-providers.mjs':'builds request objects only; every caller of modelRequest is checked below',
+ 'server/health.mjs':'one GET of the writer model record (no body, no prompt, no client text); the route itself passes the door in blueprintWriterReady first',
  'functions/api/concierge.js':'public site visitors\' questions on the Workers AI binding, not client text; private questions are refused before the model',
 };
 const senders=[...files('server'),...files('functions')].filter(p=>PROVIDER_HOST.test(src(p))||/\benv\.AI\.run\(/.test(src(p)));
