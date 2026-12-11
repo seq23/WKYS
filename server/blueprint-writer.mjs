@@ -126,7 +126,9 @@ export async function pool(items,limit,fn){const out=new Array(items.length);let
 // budget.left: how many single-call rewrites this attempt may spend here (the database allows two 'repair' calls per
 // attempt: one for the writer's calls, one for the merged document's admission or review repair).
 export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10),transientRetries=1,retryDelayMs=4000}={}){
- let repairs=0,transientLeft=transientRetries;
+ // rewrites: each structure rule a single-call rewrite already fixed here (our own schema words, allowlisted), carried
+ // into any later admission repair so that repair never undoes it (paid TEST p1 on b4cdbc9, 11 Dec 2026).
+ let repairs=0,transientLeft=transientRetries;const rewrites=[];
  const callWithTransientRetry=async(messages,purpose)=>{
   try{return await run(messages,purpose);}
   catch(e){
@@ -142,8 +144,8 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  };
  const once=async(messages,purpose,check)=>{const raw=await callWithTransientRetry(messages,purpose);try{return check(raw);}catch(e){
   if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message)||budget.left<1)throw e;
-  budget.left--;repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,'');
-  return check(await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: '+(/^[\w .:\/,()-]{1,200}$/.test(rule)?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
+  budget.left--;repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named)rewrites.push(rule);
+  return check(await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: '+(named?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
  }};
  const {doc:shared,ids}=await once([{role:'system',content:sharedPrompt(today)+system},{role:'user',content:input}],'generation',checkShared);
  const plan=partPlan(ids);
@@ -169,5 +171,5 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const merged=mergeParts(shared,parts,ids,finish);
  // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.
  alignIntakeEvidence(merged.sections,answers);
- return {raw:JSON.stringify(merged),repairs,calls:2+plan.length,suggested:ids.length<SUGGEST_TO};
+ return {raw:JSON.stringify(merged),repairs,rewrites,calls:2+plan.length,suggested:ids.length<SUGGEST_TO};
 }

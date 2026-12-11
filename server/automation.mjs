@@ -69,7 +69,9 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    const cites=h=>(doc.sections[h]||[]).some(r=>Object.values(r).some(v=>/\bE[1-9]\d?:/.test(v)));
    const named_=sections.filter(h=>h!=='Financial scenarios'&&rule.includes(h)),targets=named_.length?named_:sections.filter(h=>h!=='Financial scenarios'&&cites(h));
    if(!targets.length)throw err;
-   const earlier=seen.filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+(earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'');
+   // The writer's own single-call rewrites ride too: paid TEST p1 on b4cdbc9 (11 Dec 2026) lost a solo draft when the
+   // admission repair of For your situation brought back the 3 tonight records the writer's rewrite had just cut to 2.
+   const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
    seen.push(rule);
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
    try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence);break;}

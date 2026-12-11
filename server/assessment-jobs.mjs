@@ -4,9 +4,26 @@ import {HttpError,need,rpc} from './funnel.mjs';
 export class AssessmentJobError extends HttpError {
  constructor(code,message,{retryable=false,findings=[],report='',review='',structured=null,publication=null,receipt=null}={}){super(502,message);this.code=code;this.retryable=retryable;this.findings=findings;this.report=report;this.review=review;this.structured=structured;this.publication=publication;this.receipt=receipt;}
 }
+// Our own refusal's leading words, as a code: letter words only (a token opening with a digit, such as "1 to 2",
+// "30/60/90" or "24-hour", is skipped), stopping at the first token holding anything else (a quote, a value) or at the
+// first word ending a clause, so no model text or field value can ride in.
+const words=text=>{const out=[];for(const t of text.split(' ')){const w=t.replace(/[,.;:]$/,'');if(/^\d/.test(w))continue;if(!/^[A-Za-z]+(?:[-\/][A-Za-z]+)*$/.test(w))break;out.push(w);if(/[,.;:]$/.test(t))break;}return out;};
+const coded=(prefix,list)=>{let c=prefix;for(const w of list){const next=c+(c.endsWith('_')?'':'_')+w.toUpperCase().replace(/[-\/]/g,'_');if(next.length>64)break;c=next;}return c;};
 // Which of our own admission rules refused the draft, as a fixed code (no model text, no field values), so the
-// founder and the run receipt see why instead of one catch-all. Anything else stays QUALITY_OR_PROCESSING_FAILURE.
+// founder and the run receipt see why instead of one catch-all (scripts/paid-batch-b4cdbc9-test.mjs scans every
+// refusal in server/ for it). Only a message opening with no capitalized word of ours stays QUALITY_OR_PROCESSING_FAILURE.
 export function admissionCode(error){
+ const code=namedCode(error);if(code!=='QUALITY_OR_PROCESSING_FAILURE'||!(error instanceof HttpError))return code;
+ // Paid TEST p1 on b4cdbc9 (11 Dec 2026): "Structured assessment: For your situation needs 1 to 2 tonight records for a
+ // solo buyer, got 3" matched none of the shapes below and reached her as the catch-all. Every refusal of ours is an
+ // HttpError whose message opens with our own words, so it is named by them: the catch-all is left for a message that
+ // opens with no word at all.
+ // Our sentences open with a capital or a number (a lower-case opening, such as bare model text, stays the catch-all).
+ const body=String(error.message||'').replace(/^Structured assessment: /,''),list=/^[A-Z0-9]/.test(body)?words(body):[];
+ if(!list.length)return code;
+ return /^Structured assessment: /.test(error.message)?coded('STRUCTURE',list):coded('',list).replace(/^_/,'');
+}
+function namedCode(error){
  // A JavaScript fault is named by its class only (TypeError, RangeError ...), never its text.
  if(!(error instanceof HttpError))return /^[A-Z][A-Za-z]{2,30}Error$/.test(error?.name||'')?'PROCESSING_'+error.name.toUpperCase():'QUALITY_OR_PROCESSING_FAILURE';
  const review={'Assessment review returned invalid JSON.':'REVIEW_INVALID_JSON','Invalid assessment review contract.':'REVIEW_INVALID_CONTRACT','Invalid assessment review finding.':'REVIEW_INVALID_FINDING','Inconsistent assessment review verdict.':'REVIEW_INCONSISTENT_VERDICT','Duplicate assessment review finding.':'REVIEW_DUPLICATE_FINDING','Invalid assessment review size.':'REVIEW_INVALID_SIZE'}[error.message];if(review)return review;

@@ -1,0 +1,80 @@
+// Paid TEST batch on b4cdbc9 (11 Dec 2026). Each finding, reproduced from the saved outputs
+// (~/Work/wkys-test-blueprints/2026-12-05/attempts/on-b4cdbc9, synthetic TEST buyers only) through the real code path.
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {structurePrompt,situationCounts,SITUATION_KINDS,SITUATION} from '../server/assessment-structure.mjs';
+import {admissionCode,executeAssessmentJob} from '../server/assessment-jobs.mjs';
+import {HttpError} from '../server/funnel.mjs';
+import {advancedDraft} from '../server/automation.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
+import {answersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+
+const CATCH_ALL='QUALITY_OR_PROCESSING_FAILURE';
+const pass='{"version":1,"verdict":"pass","findings":[]}';
+
+// p1 solo, the code: "For your situation needs 1 to 2 tonight records for a solo buyer, got 3" (digits after the heading)
+// reached the job as the catch-all. It is named by the rule now, and the number never rides in the code.
+{const p1='Structured assessment: For your situation needs 1 to 2 tonight records for a solo buyer, got 3';
+ const code=admissionCode(new HttpError(502,p1));
+ assert.match(code,/^STRUCTURE_FOR_YOUR_SITUATION_NEEDS/,'named by its heading and rule: '+code);assert.doesNotMatch(code,/\d/);
+ // ...and it reaches the job's receipt as that code (executeAssessmentJob is the path every paid draft ends on).
+ const receipts=[],job={id:'11111111-1111-4111-8111-111111111111',lease_id:'22222222-2222-4222-8222-222222222222',kind:'assessment_draft'};
+ const call=async(path,method,b)=>{if(path.endsWith('/spry_begin_assessment_job'))return {answers:answersFixture};if(path.endsWith('/spry_finish_assessment_job')){receipts.push(b);return 'failed';}throw Error('unexpected '+path);};
+ await executeAssessmentJob({},call,job,async()=>{throw new HttpError(502,p1);});
+ assert.equal(receipts.at(-1).p_code,code);assert.equal(receipts.at(-1).p_outcome,'failed');}
+
+// Structural: every refusal our server code can raise (need(), fail(), new HttpError() with a literal message) is named,
+// never the catch-all. A ${value} slot is filled with a number, a quoted text and a plain word in turn, so neither shape
+// a value takes can turn a refusal into the catch-all.
+{const files=readdirSync(new URL('../server/',import.meta.url)).filter(f=>f.endsWith('.mjs'));
+ const prefixed=new Set();const messages=[];
+ for(const f of files){const src=readFileSync(new URL('../server/'+f,import.meta.url),'utf8');
+  if(/const fail=message=>need\(false,\d{3},'Structured assessment: '\+message\)/.test(src))prefixed.add(f);
+  const lit=`('(?:[^'\\\\\\n]|\\\\.)*'|\`(?:[^\`\\\\]|\\\\.)*\`)`;
+  for(const m of src.matchAll(new RegExp(`\\bneed\\([^;]*?,\\s*\\d{3}\\s*,\\s*${lit}`,'g')))messages.push([f,m[1]]);
+  for(const m of src.matchAll(new RegExp(`new HttpError\\(\\s*[\\w?:]+\\s*,\\s*${lit}`,'g')))messages.push([f,m[1]]);
+  if(prefixed.has(f))for(const m of src.matchAll(new RegExp(`\\bfail\\(\\s*${lit}`,'g')))messages.push([f,"'Structured assessment: '+"+m[1]]);}
+ assert.ok(messages.length>=300,'the scan reads the server refusals, never an empty list: '+messages.length);
+ assert.ok(prefixed.has('assessment-structure.mjs')&&prefixed.has('blueprint-writer.mjs'),'the structure refusals are in the scan');
+ let checked=0;
+ for(const [f,m] of messages){const text=m.replace(/^'Structured assessment: '\+/,'Structured assessment: ');
+  const body=text.replace(/^Structured assessment: /,'').slice(1,-1),head=text.startsWith('Structured assessment: ')?'Structured assessment: ':'';
+  for(const fill of ['3','"x y"','Workflow']){const msg=head+body.replace(/\$\{[^}]*\}/g,fill);
+   // A message that opens with a value slot carries no word of ours before it; only those may stay the catch-all.
+   // The fail() helper's own definition ('Structured assessment: '+message) is its callers' prefix, checked through them.
+   if(/^\$\{/.test(body)||/^(?:Structured assessment: )?$/.test(body))continue;
+   assert.notEqual(admissionCode(new HttpError(502,msg)),CATCH_ALL,`${f}: ${msg}`);checked++;}}
+ assert.ok(checked>=900,'every scanned refusal was checked: '+checked);}
+
+// p1 solo, the cause: the prompt named the solo kind but never its count, so the writer and then its admission repair
+// returned 3 tonight records. The writer and the repair (both read structurePrompt) carry each family's count, taken
+// from the same table the check reads.
+{const p=structurePrompt();
+ for(const family of Object.keys(SITUATION_KINDS))assert.ok(p.includes(`${family} (${situationCounts(family)}): `),'the count reaches the prompt: '+family);
+ assert.match(situationCounts('solo'),/^1 to 2 tonight records$/);
+ // The paste-ready words name where the buyer's own data goes in plain words, never a [paste ...] slot (QA refuses that
+ // outside prompt fields: both p1 runs, on 83f09d4 and b4cdbc9, lost their first admission to it).
+ assert.match(p,/solo \([^)]*\): tonight \([^)]*exact words to paste \(where their own data goes[^)]*never a bracket slot/);}
+
+// p1 solo, end to end: the writer's own rewrite cut 3 tonight records to 2, admission refused a [paste ...] slot, and
+// the admission repair brought back 3 tonight records. The repair now carries the writer's rule; a repair that still
+// breaks it ends inside the cap of two 'repair' calls with the rule's name, never the catch-all.
+{const a={...answersFixture,automation_scope:'business',buyer_family:'solo'},good=structureFixtureV3(a);
+ const tonight=good.sections[SITUATION][0],three=structuredClone(good),slot=structuredClone(good);
+ three.sections[SITUATION]=[1,2,3].map(i=>({...tonight,title:tonight.title+' '+i}));
+ slot.sections[SITUATION]=[{...tonight,body:tonight.body+' Rows: [paste one client\'s cleaned rows]'}];
+ const run=async repairWith=>{const repairs=[],jenv=await jobEnv(),original=globalThis.fetch;
+  try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return pass;const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
+    if(/SPLIT WRITING, FINISHING PART/.test(sys))return writerReply(/failed structure admission/.test(sys)?slot:three,m);
+    const w=writerReply(good,m);if(w!==undefined)return w;repairs.push(m);return JSON.stringify({version:1,sections:{[SITUATION]:repairWith.sections[SITUATION]}});});
+   try{return {r:await advancedDraft(jenv,{answers:a},[],h.call,h.job),repairs,reservations:h.reservations};}catch(e){return {e,repairs,reservations:h.reservations};}}
+  finally{globalThis.fetch=original;}};
+ const lost=await run(three);
+ assert.ok(lost.e,'3 tonight records are still refused');assert.equal(lost.repairs.length,1,'one admission repair: the writer spent the other');
+ assert.equal(lost.reservations.filter(x=>x.purpose==='repair').length,2,'two metered repair calls, the cap');
+ const sent=JSON.parse(lost.repairs[0][1].content);assert.deepEqual(sent.targets,[SITUATION]);
+ assert.match(sent.findings[0].issue,/TEMPLATE_PLACEHOLDER/,'the repair is told the rule it is for');
+ assert.match(sent.findings[0].issue,/Keep these earlier admission fixes: Structured assessment: For your situation needs 1 to 2 tonight records/,'the writer\'s own rewrite rides into the repair');
+ const code=admissionCode(lost.e);assert.match(code,/^STRUCTURE_FOR_YOUR_SITUATION_NEEDS/,'named, never the catch-all: '+code);
+ const kept=await run(good);assert.ok(kept.r,'a repair that keeps both rules is admitted: '+kept.e?.message);}
+console.log('paid batch b4cdbc9 findings: ok');
