@@ -50,7 +50,7 @@ export default [
         'Running it yourself: the Blueprint ends with a setup file for the AI chat you already pay for, so you can follow it without hiring anyone.',
         'Running several businesses: one Blueprint can plan across the ventures you run, with each kept separate.',
         'Leading a function: each step names its owner, and the Blueprint includes an approval request ready to send.',
-        'Leading AI or IT: tool prices and privacy defaults carry the date they were checked, and each workflow comes with the test that shows it works.',
+        'Leading AI or IT: each tool fact cites its source and the date it was checked, and each workflow comes with the acceptance test that shows it works.',
         'Owning the business: the price, what you get and how fast are above; what a sprint has that the Blueprint does not is stated plainly in the table.',
       ] } },
     ],
