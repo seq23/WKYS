@@ -77,11 +77,11 @@ export function parseBlueprint(text,{firstStepEarly=false}={}){
   return null;
  }
  if(financial||!sections.length||!sections.some(s=>s.records.length))return null;
- citeSources(sections,firstStepEarly);
+ const sourceIds=citeSources(sections,firstStepEarly);
  // Workflow names (from the workflow inventory) title every card that refers to that workflow.
  const names={};
  for(const s of sections)for(const r of s.records){const id=r.fields.find(f=>f.key==='workflow id')?.value,name=r.fields.find(f=>f.key==='name')?.value;if(id&&name&&!names[id])names[id]=name;}
- return {sections,workflowNames:names};
+ return {sections,workflowNames:names,sourceIds};
 }
 
 // Sources (her read of the sample's last page, 5 Dec 2026: "what is this last page e3 its confusing"). The research
@@ -143,12 +143,12 @@ function citeSources(sections,firstStepEarly=false){
  for(const src of found.values())if(!order.includes(src))order.push(src);
  // Any ID still in the text (inside a sentence, an unknown, a list) reads as its source number, never "E3".
  const ids=new Map();for(const [id,src] of found)ids.set(id,order.indexOf(src)+1);
- for(const s of sections)for(const r of s.records){for(const f of r.fields)f.value=citeIds(f.value,ids);r.unknowns=r.unknowns.map(u=>citeIds(u,ids));}
- if(!app)return;
+ if(!app)return ids;
  app.heading='Sources we checked';app.note=order.length?SOURCES_NOTE:NO_SOURCE;
  app.appendix=order.map((src,i)=>{const feats=src.uses.filter(u=>!u.cost).map(u=>u.text),costs=src.uses.filter(u=>u.cost),where=[...new Set(src.uses.map(u=>u.where))];
   const used=[feats.length?'confirming that '+src.vendor+' offers '+quoted(feats):'',...costs.map(u=>(u.cost==='setup'?'the setup cost ':'the running cost ')+'“'+u.text+'”')].filter(Boolean);
   return {n:i+1,title:(i+1)+'. '+src.vendor,pairs:[{label:'Link',text:src.url||'Not recorded'},{label:'Checked',text:plainDate(src.checked)},...(src.also?[{label:'Also checked',text:src.also}]:[]),...(src.prices.length?[{label:'Price on the page',text:src.prices.join('; ')}]:[]),{label:'Used for',text:used.length?sentenceCase(used.join('; '))+' ('+where.join(', ')+').':'Checked for this Blueprint; not cited in the text.'}],lines:[]};});
+ return ids;
 }
 
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
@@ -234,6 +234,8 @@ function ownerNoteBox(note){
 // Returns the laid-out Blueprint, or null when the text is not in the known shape (the caller then shows it plain).
 export function renderBlueprint(text,{ownerNotes=''}={}){
  const parsed=parseBlueprint(text);if(!parsed)return null;
+ // Display only: an evidence ID left inside a sentence reads as its source number (the PDF does the same with citeDeep).
+ for(const s of parsed.sections)for(const r of s.records){for(const f of r.fields)f.value=citeIds(f.value,parsed.sourceIds||new Map());r.unknowns=r.unknowns.map(u=>citeIds(u,parsed.sourceIds||new Map()));}
  const note=typeof ownerNotes==='string'?ownerNotes.trim():'';
  const root=el('div','bp');
  const toc=el('nav','bp-toc');toc.setAttribute('aria-label','Blueprint contents');toc.append(el('p','bp-toc-title','Contents'));

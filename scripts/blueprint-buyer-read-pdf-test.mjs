@@ -192,4 +192,10 @@ if(run('R12')){const r=await render('owner',{cost:'priced',answers:{finance_avoi
  assert.ok(fig.quote_needed,'fixture: a quote is pending');
  assert.ok(!/freed hours cover/i.test(t)&&/quote/i.test(t),'quote pending: the money section gives no payback weeks');}
 
+// R13 (p2 owner read, 10 Dec 2026): each workflow's block gives how to build it straight after why it ranks, before
+// what it handles: the main read is the install path, in rank order.
+if(run('R13')){const r=await render('owner',{cost:'priced'}),t=flat(r.pg.slice(3).flat()).toLowerCase();
+ const why=t.indexOf('why it ranks here'),build=t.indexOf('building it',why),handles=t.indexOf('what it handles',why);
+ assert.ok(why>=0&&build>why&&handles>build,'install steps come right after the rank, before what it handles');}
+
 console.log('blueprint buyer-read PDF checks passed');

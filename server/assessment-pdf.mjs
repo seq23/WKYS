@@ -782,10 +782,11 @@ const RANKED_TABLE=['workflow id','outcome','hours week','effort'];
 const RANK=/^Rank (\d+) of (\d+)\b[:.,]?\s*/;
 const GROUPS=[
  ['Why it ranks here',[[RANKED,['priority','baseline','dependency','owner']]]],
+// The install path comes straight after the rank (p2 owner read, 10 Dec 2026: the main read is how to build it, in order).
+ ['Building it',[['Implementation options',['approach','scope','exclusion','tradeoff']],['Build specifications',['system','steps','dependency','owner','acceptance','failure path','rollback']]]],
  ['What it handles',[['Workflow inventory',['trigger','inputs','outputs','tools','frequency','bottleneck']]]],
  ['How it runs',[['Architecture',['components','data flow']],['Automation inventory',['trigger','automation','human gate','fallback']],['AI workforce blueprint',['role','ai work','duties']]]],
  ['Limits and who checks',[['Architecture',['access boundary','failure path']],['AI workforce blueprint',['permissions','prohibited actions','supervisor','escalation']]]],
- ['Building it',[['Implementation options',['approach','scope','exclusion','tradeoff']],['Build specifications',['system','steps','dependency','owner','acceptance','failure path','rollback']]]],
  ['How you know it works',[[RANKED,['acceptance','fallback']],['Acceptance and rollback',['test','expected','baseline this week','check at 30 days','failure action','rollback','stop rule','owner']]]],
  ['Other tools we weighed',[['Technology alternatives',['option','alternative','tradeoff','verification']]]],
 ];
