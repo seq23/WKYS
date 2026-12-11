@@ -4,8 +4,11 @@ import {researchEvidenceOk} from './e2e/research-evidence.mjs';
 // Each buyer TEST profile carries the business name a real buyer types at checkout (cover and handoff show it).
 for(const p of buyerProfiles){assert.ok(p.company&&p.company.length>2,p.id+' has a company');assert.doesNotMatch(p.company,/WKYS|acceptance|synthetic/i,p.id+' company reads like a real buyer');}
 assert.equal(new Set(buyerProfiles.map(p=>p.company)).size,buyerProfiles.length,'one company per profile');
-// The solo intake asks hours a week: eligible hours a week times 4 must not exceed the month-end hours the workflow states.
-{const a=profileAnswers(buyerProfiles.find(p=>p.id==='buyer-solo'));const month=Number(/(\d+) hours every month-end/.exec(a.workflows)?.[1]);assert.ok(month>0,'solo workflow states its month-end hours');assert.ok(Number(a.finance_eligible_hours_week)*4<=month+1,'solo weekly eligible hours match the month-end hours');}
+// A solo buyer counts ALL recurring admin (her bar, 10 Dec 2026): the eligible hours a week equal the weekly hours of every
+// admin workflow the intake names (month-end chasing, reconciliation and close, invoicing, client email), never one alone.
+{const a=profileAnswers(buyerProfiles.find(p=>p.id==='buyer-solo'));const weekly=[...a.workflows.matchAll(/(\d+(?:\.\d+)?) hours? a week(?! in all)/g)].reduce((n,m)=>n+Number(m[1]),0);
+ assert.ok(/reconcil/i.test(a.workflows)&&/invoic/i.test(a.workflows)&&/client email/i.test(a.workflows),'solo workflows cover all recurring admin');
+ assert.equal(Number(a.finance_eligible_hours_week),weekly,'solo eligible hours a week are the sum of every admin workflow ('+weekly+')');}
 const list={provenance:{source_type:'dated_price_list'}},scraped={provenance:{source_type:'catalog_page'}};
 assert.equal(researchEvidenceOk(0,[list]),true,'price-list evidence needs no scrape');
 assert.equal(researchEvidenceOk(1,[list,scraped]),true);
