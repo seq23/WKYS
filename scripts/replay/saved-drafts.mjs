@@ -164,7 +164,9 @@ export async function replayBuyer({root,batches=DEFAULT_BATCHES,buyer,lane=null,
  const tried=[];
  for(let i=0;i<orders.length;i++){tried.push([i,await replayOnce(draft,answers,orders[i],liveToolNotes,null,base(i))]);if(tried.at(-1)[1].status==='PASS')break;}
  const [i,checked]=tried.find(([,r])=>r.status==='PASS')||tried.find(([,r])=>!costMismatch(r))||tried[0];
- if(!lane||checked.status==='PASS'||checked.status==='REFUSED')return checked;
+ // Rewrite mode runs the lane even on a code-check PASS: the model check is the quality read, so a draft our code
+ // passes is still judged (and rewritten on its findings) before a paid batch trusts it.
+ if(!lane||checked.status==='REFUSED')return checked;
  return replayOnce(draft,answers,orders[i],liveToolNotes,lane,base(i));
 }
 
