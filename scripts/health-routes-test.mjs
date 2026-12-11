@@ -29,7 +29,7 @@ const leaks=body=>JSON.stringify(body).match(/[0-9a-f]{8}-[0-9a-f]{4}|@|\$|cs_li
  assert.equal(r.body.proof,'paid');assert.equal(leaks(r.body),null,'no customer data');}
 // 3b. Her ruling 10 Dec 2026: the owner's own live TEST100 order, written and checked, is end-to-end proof, named as such.
 {const s=store({orders:[{contact_id:CONTACT,blueprint_test_promotion_id:'promo_1'}],assessments:[{status:'published'}]});const r=await realSaleProof(s.call);
- assert.equal(r.body.state,'PASS');assert.equal(r.body.proof,'owner_test100');assert.equal(r.body.checks.owner_test100_order,true);assert.equal(r.body.checks.live_paid_order,false);assert.equal(leaks(r.body),null);}
+ assert.equal(r.body.state,'PASS');assert.equal(r.body.proof,'test100');assert.equal(r.body.checks.test100_order,true);assert.equal(r.body.checks.live_paid_order,false);assert.equal(leaks(r.body),null);}
 {const s=store({orders:[{contact_id:CONTACT,blueprint_test_promotion_id:'promo_1'}],assessments:[]});const r=await realSaleProof(s.call);
  assert.equal(r.body.state,'NOT_PROVEN','an owner TEST100 order with no checked Blueprint proves nothing');assert.equal(r.body.proof,null);}
 // 4. Any failed read is UNKNOWN (503), never PASS.

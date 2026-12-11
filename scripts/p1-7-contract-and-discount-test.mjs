@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {contractLibrary,commercialContractLibrary} from '../server/contract-library.mjs';
-import {normalizeBlueprintCode,blueprintPromotionEnabled,validateBlueprintPromotion,ownerTestEmail,verifiedComplimentaryBlueprintSession,fetchBlueprintPromotion} from '../server/blueprint-test-discount.mjs';
+import {normalizeBlueprintCode,blueprintPromotionEnabled,validateBlueprintPromotion,verifiedComplimentaryBlueprintSession,fetchBlueprintPromotion} from '../server/blueprint-test-discount.mjs';
 import {publishableAgreement} from '../server/commercial.mjs';
 assert.equal(contractLibrary.length,21);
 assert.equal(new Set(contractLibrary.map(d=>d.kind)).size,21);
@@ -27,25 +27,22 @@ assert(!blueprintPromotionEnabled({...env,SPRY_BLUEPRINT_TEST100_ENABLED:'false'
 for(const key of ['sk_live_x','rk_live_x','',undefined,'sk_x'])assert(!blueprintPromotionEnabled({...env,SPRY_STRIPE_SECRET:key}),'TEST100 enabled with key '+key);
 {const livePromo={id:'promo_123',code:'TEST100',active:true,livemode:true,max_redemptions:10,times_redeemed:0,expires_at:1800086400,customer:null,restrictions:{},promotion:{type:'coupon',coupon:{percent_off:100,duration:'once',valid:true,amount_off:null,livemode:true}}};
  assert.throws(()=>validateBlueprintPromotion(livePromo,{...env,SPRY_STRIPE_SECRET:'sk_live_x'},1800000000),/not currently available/);}
-// Her ruling 10 Dec 2026: live TEST100 for the owner's own end-to-end test, behind its own switch, capped, short-lived, owner emails only.
-{const liveEnv={...env,SPRY_STRIPE_SECRET:'rk_live_x',SPRY_BLUEPRINT_TEST100_LIVE_OWNER_ONLY:'true',SPRY_BLUEPRINT_TEST100_OWNER_EMAILS:'owner@example.com, second@example.com'};
- assert(blueprintPromotionEnabled(liveEnv),'live owner switch turns TEST100 on');
- assert(!blueprintPromotionEnabled({...liveEnv,SPRY_BLUEPRINT_TEST100_LIVE_OWNER_ONLY:'false'}),'live needs its own switch');
+// Her rulings 10 Dec 2026: live TEST100 behind its own switch, for whomever she gives it to, no cap or end date unless she sets one.
+{const liveEnv={...env,SPRY_STRIPE_SECRET:'rk_live_x',SPRY_BLUEPRINT_TEST100_LIVE_ENABLED:'true'};
+ assert(blueprintPromotionEnabled(liveEnv),'the live switch turns TEST100 on');
+ assert(!blueprintPromotionEnabled({...liveEnv,SPRY_BLUEPRINT_TEST100_LIVE_ENABLED:'false'}),'live needs its own switch');
  const t=1800000000,coupon={percent_off:100,duration:'once',valid:true,amount_off:null,livemode:true};
- const ok={id:'promo_123',code:'TEST100',active:true,livemode:true,max_redemptions:3,times_redeemed:0,expires_at:t+2*86400,customer:null,restrictions:{},promotion:{type:'coupon',coupon}};
- assert.equal(validateBlueprintPromotion(ok,liveEnv,t),'promo_123');
- assert.throws(()=>validateBlueprintPromotion({...ok,max_redemptions:4},liveEnv,t),/owner review/,'a live code allows at most 3 uses');
- assert.throws(()=>validateBlueprintPromotion({...ok,expires_at:t+8*86400},liveEnv,t),/owner review/,'a live code expires within 7 days');
- assert.throws(()=>validateBlueprintPromotion({...ok,expires_at:null},liveEnv,t),/owner review|expired/,'a live code must expire');
- assert.throws(()=>validateBlueprintPromotion({...ok,livemode:false},liveEnv,t),/unavailable/,'a test-mode code is refused on a live key');
- assert(ownerTestEmail(liveEnv,'Owner@Example.com'),'owner email matches case-insensitively');
- assert(!ownerTestEmail(liveEnv,'buyer@example.com'),'a buyer never gets live TEST100');
- assert(!ownerTestEmail({...liveEnv,SPRY_BLUEPRINT_TEST100_OWNER_EMAILS:''},'owner@example.com'),'no list, no one');
- assert(ownerTestEmail(env,'anyone@example.com'),'a test key keeps today\'s rules');}
+ const open={id:'promo_123',code:'TEST100',active:true,livemode:true,max_redemptions:null,times_redeemed:40,expires_at:null,customer:null,restrictions:{},promotion:{type:'coupon',coupon}};
+ assert.equal(validateBlueprintPromotion(open,liveEnv,t),'promo_123','no cap and no end date: it keeps working');
+ assert.equal(validateBlueprintPromotion({...open,max_redemptions:500,times_redeemed:3,expires_at:t+400*86400},liveEnv,t),'promo_123','a cap or date she sets is allowed');
+ assert.throws(()=>validateBlueprintPromotion({...open,max_redemptions:3,times_redeemed:3},liveEnv,t),/fully redeemed/,'a cap she set holds');
+ assert.throws(()=>validateBlueprintPromotion({...open,expires_at:t-1},liveEnv,t),/expired/,'an end date she set holds');
+ assert.throws(()=>validateBlueprintPromotion({...open,active:false},liveEnv,t),/unavailable/,'switched off in Stripe: refused');
+ assert.throws(()=>validateBlueprintPromotion({...open,livemode:false},liveEnv,t),/unavailable/,'a test-mode code is refused on a live key');}
 const now=1800000000;
 const promo={id:'promo_123',code:'TEST100',active:true,livemode:false,max_redemptions:10,times_redeemed:0,expires_at:now+86400,customer:null,restrictions:{},promotion:{type:'coupon',coupon:{percent_off:100,duration:'once',valid:true,amount_off:null,livemode:false}}};
 assert.equal(validateBlueprintPromotion(promo,env,now),'promo_123');
-for(const wrong of [{...promo,code:'OTHER'},{...promo,max_redemptions:26},{...promo,times_redeemed:10},{...promo,expires_at:now-1},{...promo,promotion:{type:'coupon',coupon:{...promo.promotion.coupon,percent_off:50}}},{...promo,livemode:true},
+for(const wrong of [{...promo,code:'OTHER'},{...promo,times_redeemed:10},{...promo,expires_at:now-1},{...promo,promotion:{type:'coupon',coupon:{...promo.promotion.coupon,percent_off:50}}},{...promo,livemode:true},
  // Stripe 2026-11-18 shape only: an unexpanded coupon id, the retired top-level coupon, or a non-coupon promotion is refused.
  {...promo,promotion:{type:'coupon',coupon:'co_123'}},{...promo,promotion:undefined,coupon:promo.promotion.coupon},{...promo,promotion:{type:'other',coupon:promo.promotion.coupon}}])assert.throws(()=>validateBlueprintPromotion(wrong,env,now));
 // The fetch asks Stripe to expand promotion.coupon (without it the coupon is an id and every TEST100 checkout is refused).
