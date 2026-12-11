@@ -17,7 +17,7 @@
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
 import {weekOne,weekLabel} from './assessment-pdf.mjs';
-import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,elevationIssue,buyerFamily,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
+import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
 export const PART_SIZE=3,PART_SIZE_MAX=3,PART_PARALLEL=5,VERSION=4;
 // The database's per-attempt cap on 'generation_part' calls (supabase/blueprint-finishing-part.sql): every part plus the
@@ -48,7 +48,10 @@ export function promptsPerWorkflow(n){const [min,max]=rowRange(PROMPTS,n);const 
 const fail=message=>need(false,502,'Structured assessment: '+message);
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exactKeys=(o,keys)=>object(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
-function json(raw){try{return JSON.parse(raw);}catch(e){const doc=withoutTrailingJunk(raw,e);if(doc===undefined)fail('Invalid JSON.');return doc;}}
+// Paid TEST p2 on ab3ffb2 (11 Dec 2026): a complete workflow part came back inside a ```json fence, was refused as invalid
+// JSON and rewritten ($1.29, 8 minutes), which spent the attempt's repair allowance before review; the review's finding
+// then had no repair left and the owner's Blueprint stopped REVIEW_UNRESOLVED. A fenced reply is read as its object.
+function json(raw){const text=unfence(raw);try{return JSON.parse(text);}catch(e){const doc=withoutTrailingJunk(text,e);if(doc===undefined)fail('Invalid JSON.');return doc;}}
 
 // The run date and the dates the printed plan gives weeks 1 to 5 (the PDF's own weekOne/weekLabel), so approvals and
 // purchases are planned around holidays and closes (buyer read of the 10 Dec 2026 TEST Blueprints: approvals landed in the

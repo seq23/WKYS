@@ -1,6 +1,6 @@
 // Durable assessment generation. All authoritative state transitions and cost
 // reservations are made by service-only database RPCs, never browser input.
-import {HttpError,need,rpc} from './funnel.mjs';
+import {HttpError,need,rpc,CREDIT_EXHAUSTED} from './funnel.mjs';
 export class AssessmentJobError extends HttpError {
  constructor(code,message,{retryable=false,findings=[],report='',review='',structured=null,publication=null,receipt=null}={}){super(502,message);this.code=code;this.retryable=retryable;this.findings=findings;this.report=report;this.review=review;this.structured=structured;this.publication=publication;this.receipt=receipt;}
 }
@@ -78,6 +78,7 @@ function namedCode(error){
  return sentence?sentence[1].toUpperCase().replace(/ /g,'_').slice(0,64):'QUALITY_OR_PROCESSING_FAILURE';
 }
 export function classifyModelFailure(error){
+ if(error instanceof HttpError&&error.message.endsWith(': '+CREDIT_EXHAUSTED+'.'))return new AssessmentJobError('PROVIDER_CREDIT_EXHAUSTED','AI provider credit balance exhausted.',{retryable:false});
  const status=error instanceof HttpError&&/^Provider request failed \((\d+)\)\.$/.exec(error.message);
  const transient=!!status&&(Number(status[1])===429||Number(status[1])>=500)||error?.name==='AbortError'||error?.name==='TimeoutError'||error instanceof TypeError;
  return new AssessmentJobError(transient?'MODEL_TRANSIENT':'MODEL_PROVIDER_REJECTED',transient?'Temporary AI provider failure.':'AI provider rejected request.',{retryable:transient});

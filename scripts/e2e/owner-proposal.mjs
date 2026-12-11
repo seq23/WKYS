@@ -26,10 +26,14 @@ export function ownerProposalText(derived,{customerOwner,route,approvalLimits,fa
 // is regenerated with its finding as the instruction (admin/blueprints/regenerate), applied as a new revision
 // (admin/blueprints/edit), and QA runs once more; its verdict stands. Proposal findings and findings naming no section
 // (Global) are not regenerated: the proposal is written by code, and a whole-plan rewrite is the founder's call.
+// The database allows two editorial regenerations per assessment revision (spry_reserve_assessment_provider, every
+// migration since p1-4a): past two named sections the round regenerates the first two in finding order and QA judges the
+// rest, never a third request the database would refuse mid-run.
+export const REGENERATIONS_PER_REVISION=2;
 export async function ownerQaWithRepair(post,{client,rev,editable}){
  const runQa=r=>post('qa',{client_id:client,revision:r});
  const qa=await runQa(rev);if(qa.ok||qa.proposal_flagged)return {qa,rev,repaired:[]};
- const findings=Array.isArray(qa.findings)?qa.findings:[],named=[...new Set(findings.map(f=>f?.section).filter(s=>editable.has(s)))];
+ const findings=Array.isArray(qa.findings)?qa.findings:[],named=[...new Set(findings.map(f=>f?.section).filter(s=>editable.has(s)))].slice(0,REGENERATIONS_PER_REVISION);
  if(!named.length)return {qa,rev,repaired:[]};
  for(const section of named){
   const issue=findings.filter(f=>f.section===section).map(f=>String(f.issue||'')).join(' ').replace(/[<>\u0000-\u001f]/g,' ');
