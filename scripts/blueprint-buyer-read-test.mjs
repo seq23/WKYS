@@ -4,7 +4,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {advancedDraft} from '../server/automation.mjs';
-import {buyerReadPrompt,structureFindings,withStructure,SEAT} from '../server/blueprint-buyer-read.mjs';
+import {buyerReadPrompt,structureFindings,withStructure,SEAT,renderedFindings} from '../server/blueprint-buyer-read.mjs';
+import {renderStructure} from '../server/assessment-structure.mjs';
+import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {buyerFamily} from '../server/assessment-structure.mjs';
 import {renderFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {releaseProfiles,profileAnswers} from './activation/p0-quality-profiles.mjs';
@@ -86,6 +88,15 @@ const base=structureFixtureV3(answers);
 {const still=unbanded(structuredClone(base),true);
  const r=await run(unbanded(structuredClone(base),true),[pass,{version:1,sections:{'Cost assumptions':still.sections['Cost assumptions']}},pass]);
  assert.equal(r.error?.code,'REVIEW_UNRESOLVED','a gap still open after the rewrite is held for the founder, never delivered');}
+
+// 4. What the buyer reads (10 Dec 2026, "judge the presentation as well"): a clean draft has no rendered finding; a leaked
+// raw markdown or a pipe table is sent back under the section it sits in.
+{const clean=structureFixtureV3(answersFixture,{n:2,version:3}),doc=structuredClone(clean),text=d=>attachFinancialModel(renderStructure(d),answersFixture,{draft:true});
+ assert.deepEqual(renderedFindings(text(clean)),[],'a clean draft reads clean');
+ doc.sections['Workflow inventory'][0].bottleneck='The **slowest** step | col | col | col |';
+ const f=renderedFindings(text(doc)),on=f.filter(x=>x.section==='Workflow inventory').map(x=>x.issue).join(' ');
+ assert.ok(/formatting marks/.test(on)&&/pipes/.test(on),'markdown and pipe table found: '+on);
+ assert.equal(renderedFindings('not a blueprint').length,0,'text in another shape is not judged here');}
 
 // 3. No customer-facing text mentions the gate: the public pages and browser assets here; the delivered report in part 2.
 const pub=[...readdirSync('.').filter(f=>f.endsWith('.html')),...readdirSync('assets').filter(f=>f.endsWith('.js')).map(f=>'assets/'+f)];

@@ -28,7 +28,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
  const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub);// The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
  // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
- const structure=structureFindings(a.answers,verified.structured.sections);for(const w of structure.warnings)warnings.add(w);
+ const structure=structureFindings(a.answers,verified.structured.sections,report);for(const w of structure.warnings)warnings.add(w);
  return {verdict:withStructure(result.verdict,structure),publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT

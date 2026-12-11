@@ -7,6 +7,7 @@
 import {buyerFamily} from './assessment-structure.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pageOneFigures,personalHours,planHoursFromSections} from './assessment-financial.mjs';
+import {parseBlueprint} from '../assets/blueprint-view.js';
 
 // The peer in the buyer's own seat, per buyer family (server/assessment-structure.mjs buyerFamily), and what that peer
 // would check first. Every family has its line; one missing is a test failure (scripts/blueprint-buyer-read-test.mjs).
@@ -38,7 +39,7 @@ export function buyerReadPrompt(answers={}){
 // MAIN_READ_CHARS: about 30 pages of main read at ~3,000 characters a page; warned past it with a 10% cushion, never failed.
 export const MAIN_READ_CHARS=90000;
 const APPENDIX=new Set(['Build specifications','Personalized prompt library','Learning curriculum','Ownership transfer','Technology alternatives']);
-export function structureFindings(answers={},sections={}){
+export function structureFindings(answers={},sections={},report=null){
  const findings=[],warnings=[],family=buyerFamily(answers);
  const rows=Array.isArray(sections?.['Prioritized opportunities'])?sections['Prioritized opportunities']:[];
  if(family==='personal'){
@@ -59,6 +60,7 @@ export function structureFindings(answers={},sections={}){
  }
  const main=Object.entries(sections||{}).filter(([h])=>!APPENDIX.has(h)).reduce((n,[,v])=>n+JSON.stringify(v??'').length,0);
  if(main>MAIN_READ_CHARS*1.1)warnings.push('MAIN_READ_LONG');
+ if(report)findings.push(...renderedFindings(report));
  return {findings,warnings};
 }
 // Merge the code findings into one checker verdict: any finding fails it; at most 12 (the review contract), checker first.
@@ -66,4 +68,22 @@ export function withStructure(verdict,structure){
  if(!structure?.findings?.length)return verdict;
  const seen=new Set(verdict.findings.map(f=>f.section+'\u0000'+f.issue)),add=structure.findings.filter(f=>!seen.has(f.section+'\u0000'+f.issue));
  return {...verdict,verdict:'fail',findings:[...verdict.findings,...add].slice(0,12)};
+}
+
+// Layer (a) on what the buyer reads (her bar, 10 Dec 2026: "judge the presentation as well"): the Blueprint as the web view
+// and the PDF lay it out (evidence codes are numbered by citeIds and tested in the view test). Raw markdown, a table drawn in pipes or an empty
+// section reads as unfinished work to a $1,500 buyer: each is a rewrite reason for the section it sits in.
+const MARKDOWN=/(\*\*[^*]+\*\*|__[^_]+__|^#{1,6}\s|```|\[[^\]]+\]\(https?:)/m,PIPES=/\|\s*-{3,}\s*\||(?:\|[^|\n]+){3,}\|/;
+export function renderedFindings(report){
+ const parsed=typeof report==='string'?parseBlueprint(report):null;if(!parsed)return [];
+ const out=[],seen=new Set(),add=(section,issue)=>{const k=section+'\u0000'+issue;if(!seen.has(k)){seen.add(k);out.push({section,issue});}};
+ for(const s of parsed.sections){
+  if(s.appendix)continue;
+  if(!s.records.length&&!s.financial){add(s.heading,'This section prints with nothing under it: write its records or leave the heading out.');continue;}
+  for(const r of s.records)for(const t of [...r.fields.map(f=>f.value),...r.unknowns]){
+   if(MARKDOWN.test(t))add(s.heading,'Raw formatting marks (**bold**, # headings, code fences or [link](url)) print as typed: write plain sentences.');
+   if(PIPES.test(t))add(s.heading,'A table is typed with | pipes inside a field and prints as broken text: put each row in its own record or a plain list.');
+  }
+ }
+ return out.slice(0,6);
 }
