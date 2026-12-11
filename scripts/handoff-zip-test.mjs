@@ -100,4 +100,6 @@ assert.equal(handoffZipName(''),'SPRY-AI-Handoff-Blueprint.zip');assert.equal(ha
  assert.match(bar,/primaryRow\.append\(pdfBtn,handoffBtn/,'zip sits next to the PDF');assert.match(bar,/makeExportBtn\('llm-handoff'/,'single file still offered');
  assert.match(readFileSync(new URL('../server/blueprint-founder.mjs',import.meta.url),'utf8'),/'llm-handoff','handoff-zip'\]\.includes\(format\)/,'founder preview allows the zip');
  assert.match(readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8'),/\['pdf','llm-handoff','handoff-zip'\]\.includes\(format\)/,'the zip is named for the buyer\'s company');}
+// Z11 an unverified (legacy text) publication gets no zip: 409, never a zip built from unchecked text.
+await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',published_at:'2026-12-06T00:00:00Z',proposal:''},answers,'handoff-zip'),e=>e.status===409);
 console.log('handoff-zip-test: ok');
