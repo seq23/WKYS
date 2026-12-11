@@ -6,9 +6,9 @@ import {blueprintWriterReady,resolveModelRoute} from './ai-providers.mjs';
 
 // Real-sale proof (contract in seq-bin real-sale-proof.json: GET -> {"ok": true|false, "checked_at": "<ISO>"}).
 // PASS needs both: a live-mode Blueprint order (a Stripe live Checkout session, not comped) that is either paid or the
-// owner's own live TEST100 test (her ruling 10 Dec 2026: "we should do a TEST100 coupon for 100% off and test this
+// a live TEST100 order (her ruling 10 Dec 2026: "we should do a TEST100 coupon for 100% off and test this
 // ourselves"), and, for one of those orders, a Blueprint that was written and passed its independent check. `proof`
-// says which: "paid" wins over "owner_test100" when both exist.
+// says which: "paid" wins over "test100" when both exist.
 const LIVE_ORDER={kind:'eq.assessment',status:'eq.paid',stripe_session:'like.cs_live_*',comped_at:'is.null',paid_at:'not.is.null',select:'contact_id,blueprint_test_promotion_id',order:'paid_at.desc',limit:'25'};
 const uuidOk=x=>/^[0-9a-f-]{36}$/i.test(x||'');
 async function writtenFor(call,orders){
@@ -32,9 +32,9 @@ export async function realSaleProof(call,now=new Date()){
   const missing=[];
   if(!paid.length&&!owner.length)missing.push('No live-mode Blueprint order is on record: neither a paid order nor the owner\'s TEST100 test (comped orders do not count).');
   else if(!written)missing.push('No Blueprint for a live order has been written and passed its independent check yet.');
-  return {status:200,body:{ok:missing.length===0,state:missing.length?'NOT_PROVEN':'PASS',proof:paidWritten?'paid':ownerWritten?'owner_test100':null,checks:{live_paid_order:paid.length>0,owner_test100_order:owner.length>0,blueprint_written_and_checked:written},missing,checked_at}};
+  return {status:200,body:{ok:missing.length===0,state:missing.length?'NOT_PROVEN':'PASS',proof:paidWritten?'paid':ownerWritten?'test100':null,checks:{live_paid_order:paid.length>0,test100_order:owner.length>0,blueprint_written_and_checked:written},missing,checked_at}};
  }catch{
-  return {status:503,body:{ok:false,state:'UNKNOWN',proof:null,checks:{live_paid_order:null,owner_test100_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at}};
+  return {status:503,body:{ok:false,state:'UNKNOWN',proof:null,checks:{live_paid_order:null,test100_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at}};
  }
 }
 
@@ -72,7 +72,7 @@ export async function healthRoute(request,env,name,{call,cache=globalThis.caches
  const key=new Request(new URL('/api/health/'+name,request.url).toString());
  if(cache){const hit=await cache.match(key).catch(()=>null);if(hit)return hit;}
  let c=call;if(!c){try{c=db(env);}catch{c=null;}}
- const r=c?(name==='writer'?await writer(env,c):await sale(c)):(name==='writer'?{status:503,body:{ok:false,state:'STOP',stop:'WRITER_CHECK_UNKNOWN',checked_at:new Date().toISOString()}}:{status:503,body:{ok:false,state:'UNKNOWN',proof:null,checks:{live_paid_order:null,owner_test100_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at:new Date().toISOString()}});
+ const r=c?(name==='writer'?await writer(env,c):await sale(c)):(name==='writer'?{status:503,body:{ok:false,state:'STOP',stop:'WRITER_CHECK_UNKNOWN',checked_at:new Date().toISOString()}}:{status:503,body:{ok:false,state:'UNKNOWN',proof:null,checks:{live_paid_order:null,test100_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at:new Date().toISOString()}});
  const res=json(r);
  if(cache&&r.status===200){const kept=json(r);kept.headers.set('cache-control','max-age=300');await cache.put(key,kept).catch(()=>{});}
  return res;
