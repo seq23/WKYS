@@ -1,0 +1,171 @@
+// Readiness price guide and the blue-ocean setup questions (11 Dec 2026). Owner's ask: "Ok so we should do
+// some comparison landing pages and SEO aeo geo around this idea that we offer the readiness sprint + diy
+// implementation for a fraction" and "U should also get blue ocean queries". Query data and the ranked list:
+// the PR that added this file. Every price is the seller's or publisher's own published figure, re-read on
+// READ; a row that could not be confirmed that day was dropped or corrected, never carried over.
+// None of these pages compares the Blueprint with a sprint (that claim lives only on the switched-off pages
+// in sprint.mjs).
+const D = '2026-12-11';
+const READ = '11 December 2026';
+
+export default [
+  {
+    slug: 'ai-readiness-assessment-cost', kind: 'question', nav: 'AI readiness assessment cost', published: D, updated: D,
+    title: 'How Much Does an AI Readiness Assessment Cost? (2026 Prices) | We Keep You Spry',
+    description: 'Published 2026 prices for AI readiness assessments and audits, from $750 solo audits to $10,000–$50,000 multi-week engagements, each sourced and dated.',
+    eyebrow: 'QUESTIONS · 2026 PRICES',
+    h1: 'How much does an AI readiness assessment cost?',
+    heroAnswer: 'It depends on scope far more than on the label: a one-week audit, a multi-week agency audit and a consultant-led engagement are priced far apart. The short answer and the dated table of published prices, each with its source, are directly below.',
+    answer: 'Published 2026 prices run from about $750 for a one-week solo audit to $3,500–$8,500 for an agency audit, and $10,000–$50,000 for a multi-week, consultant-led readiness engagement. The price follows the scope (how many workflows, interviews, systems and weeks), not whether the proposal calls it an audit, an assessment or a sprint.',
+    sections: [
+      { h2: 'The short answer', p: ['Published 2026 prices run from about $750 for a one-week solo audit to $3,500–$8,500 for an agency audit, and $10,000–$50,000 for a multi-week, consultant-led readiness engagement. The price follows the scope (how many workflows, interviews, systems and weeks), not whether the proposal calls it an audit, an assessment or a sprint.'] },
+      { h2: 'Published prices in 2026', p: [`Every figure below is the seller's or publisher's own published price, read on ${READ}. We do not rank or endorse any provider named as a source.`], table: { head: ['What it is', 'Published price', 'Typical length', `Source (read ${READ})`], rows: [
+        ['One-week AI audit from a solo consultant', '$750–$1,500', '1 week', '[marshland.software](https://marshland.software) ($750) · [solvspot.com](https://solvspot.com) ($1,500)'],
+        ['Narrow small-business AI audit (price guide)', '$2,000–$8,000', 'Not stated', '[elevates.ai price guide](https://www.elevates.ai/ai-readiness-assessment-cost/)'],
+        ['Fixed-fee AI audit from an agency', '$3,500–$8,500', '2–4 weeks', '[mainandmachine.com](https://mainandmachine.com/services/ai-readiness-audit/) ($3,500–$8,500) · [sentientmarketer.com](https://sentientmarketer.com/what-it-costs/) ($7,500)'],
+        ['Multi-week readiness engagement (the kind a proposal may call a sprint)', '$10,000–$50,000', '2–5 weeks', '[copilot-experts.com](https://copilot-experts.com/ai-strategy-consulting-cost/) ($10,000–$25,000, 2–4 weeks) · [copilot-experts.com guide](https://copilot-experts.com/best-ai-consulting-services-for-mid-market-companies/) ($10,000–$50,000) · [advisorlabs.com](https://www.advisorlabs.com/services/ai-readiness-assessment) ($18,000–$35,000, 3 weeks)'],
+        ['AI strategy and roadmap for a mid-market company', '$25,000–$75,000', '4–8 weeks', '[copilot-experts.com](https://copilot-experts.com/ai-strategy-consulting-cost/)'],
+      ] }, after: ['Prices change. Open the source before you rely on a figure.'] },
+      { h2: 'Is an $18,000 quote normal?', p: ['It can be. $18,000 sits inside the published range for a multi-week readiness engagement, and one published three-week package starts at exactly $18,000 ([advisorlabs.com](https://www.advisorlabs.com/services/ai-readiness-assessment)). Whether it is right for you depends on what the proposal puts in writing: how many of your workflows it covers, how many hours of your team it uses, and whether you finish with steps you can act on or only a report. If you need one department planned, ask what the extra weeks add. If you want several departments interviewed and a facilitated leadership workshop, that is the work this price range pays for.'] },
+      { h2: 'What each tier usually delivers', table: { head: ['Tier', 'What you usually get', 'What you usually do not get'], rows: [
+        ['Solo audit ($750–$1,500)', 'A map of your most-repeated workflows and a short list of where AI fits first', 'Workshops, a written AI policy or setup steps'],
+        ['Agency audit ($3,500–$8,500)', 'Interviews with a few staff, a ranked list of opportunities with estimated returns, a written report and roadmap', 'The installation, which is usually a separate proposal'],
+        ['Multi-week engagement ($10,000–$50,000)', 'Weeks of interviews and workshops, a current-state review, ranked use cases with estimated returns, a roadmap and an executive readout', 'Usually the installation itself'],
+        ['Mid-market roadmap ($25,000–$75,000)', 'Executive workshops, use-case prioritisation, a roadmap and an ROI model across departments', 'Implementation, priced separately'],
+      ] } },
+      { h2: 'What to ask before you buy', p: ['Put these to every seller and compare the answers, not the labels.'], list: { type: 'ol', items: [
+        'Which of our workflows are in scope, and how many?',
+        'How many people will you interview, and how many hours of our team does it need?',
+        'Will you look at our real tools and data, or work from what we tell you?',
+        'Do we get an AI use policy we can adopt, and a named owner for each step?',
+        'Do we get step-by-step setup instructions we can follow ourselves, or only recommendations?',
+        'Is the fee credited toward the build if we hire you to do it?',
+        'Are you paid by any software you might recommend?',
+        'What exactly do we own at the end, and in what format?',
+      ] } },
+      { h2: 'Where the SPRY AI Blueprint fits', p: ['One more option to put beside your quotes: our [SPRY AI Blueprint](/ai-assessment) is {assessment} one time, delivered within 72 hours of receiving your intake answers. It is a written plan you carry out yourself: prioritised workflows, tool choices, cost assumptions and implementation steps, plus a setup file for the AI chat you already use. It works from your written intake answers. It has no live interviews or workshops, it does not inspect your systems, and it does not include installation.'] },
+    ],
+    faq: [
+      { q: 'How much does an AI readiness assessment cost in 2026?', a: 'Published 2026 prices run from about $750 for a one-week solo audit to $3,500–$8,500 for an agency audit, and $10,000–$50,000 for a multi-week, consultant-led readiness engagement. The price follows the scope (how many workflows, interviews, systems and weeks), not whether the proposal calls it an audit, an assessment or a sprint.' },
+      { q: 'Is an AI readiness audit cheaper than an AI readiness assessment?', a: 'Not by name. On the published price pages above, sellers use "audit" and "assessment" for similar work at every price point. The number of workflows, interviews and weeks decides the price.' },
+      { q: 'Why do some quotes start at $10,000 or more?', a: 'Time with your people. Multi-week engagements include rounds of interviews and workshops with your staff, often across departments, and an executive readout. Ask how many of the hours you pay for are spent with your team, and what you can act on when it ends.' },
+      { q: 'Can I run a readiness check myself first?', a: 'Yes. Our [free readiness checklist](/what-is-an-ai-readiness-assessment) asks eight questions; each "no" is the first thing to fix.' },
+      { q: 'Is the assessment fee credited toward the build?', a: 'Sometimes; ask before you sign. Ours: a verified eligible Blueprint payment can be credited toward a separately approved {install} Transformation under the agreement.' },
+      { q: 'How current are these prices?', a: `Each was read on the seller's or publisher's own page on ${READ}, and each row links to that page. Prices change, so open the source before relying on one.` },
+    ],
+    related: ['what-is-an-ai-readiness-assessment', 'ai-readiness-sprint-vs-ai-blueprint', 'what-does-an-ai-readiness-sprint-include', 'ai-assessment', 'diy-ai-roadmap-vs-hiring-an-ai-consultant'],
+    formHeading: 'Compare your quote with a written plan.',
+  },
+  {
+    slug: 'how-to-set-up-chatgpt-or-claude-for-an-insurance-agency', kind: 'question', nav: 'Set up ChatGPT or Claude for an insurance agency', published: D, updated: D,
+    title: 'How to Set Up ChatGPT or Claude for an Insurance Agency, Step by Step | We Keep You Spry',
+    description: 'An eight-step setup order for an independent insurance agency: one business workspace, a one-page client-data rule, one owner, and no AMS connection until counsel agrees.',
+    eyebrow: 'QUESTIONS · INSURANCE AGENCIES',
+    h1: 'How do you set up ChatGPT or Claude for an insurance agency?',
+    answer: 'Buy one business workspace for the agency instead of personal accounts, write a one-page rule on what client data may go into it, name one owner, and start with work that holds no client data, such as renewal-letter drafts and procedure checklists. Connect your agency management system only after your counsel and your carrier agreements say you may.',
+    sections: [
+      { h2: 'Step by step', list: { type: 'ol', items: [
+        'Pick one tool for the whole agency. Two tools mean two sets of rules, logins and training.',
+        "Buy the business plan, not personal seats. OpenAI says it does not train its models on ChatGPT Business or Enterprise data by default ([OpenAI](https://openai.com/business-data/)); Anthropic says the same of its commercial products, including Claude for Work ([Anthropic](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training)). On a personal account, each person controls those settings.",
+        'Name one owner, usually the principal or operations manager, who adds and removes users, turns on two-step sign-in and approves any connection to email, files or the AMS.',
+        "Write the one-page rule before you invite staff: what may go in (agency-written text, public carrier guides, made-up examples) and what may not (names with policy or claim numbers, driver's licence, Social Security, bank and medical details, loss runs). Our [AI policy template](/ai-acceptable-use-policy-template-for-a-small-business) is a starting draft.",
+        'Make one Project per job, such as renewal reminders or new-hire training, with your own approved templates and procedures as its files.',
+        'Run 30 days with three to five people on work that holds no client data: service emails written with [CLIENT] placeholders, procedure checklists, marketing copy and plain-language explanations of coverage terms.',
+        'A licensed person checks every draft that mentions coverage, limits, premiums or a claim before it reaches a client. AI drafts; licensed people advise.',
+        'Only then consider connecting your agency management system, read-only and to the fewest records, once counsel and your carrier agreements confirm you may.',
+      ] } },
+      { h2: 'Which jobs to start with', table: { head: ['Job', 'Client data in it?', 'First version'], rows: [
+        ['Renewal reminder drafts', 'None: use [CLIENT] and [POLICY TYPE] placeholders', 'A Project holding your three best past reminders as examples'],
+        ['New-hire training', 'None', 'Your procedures as Project files; the AI writes quizzes and walk-throughs'],
+        ['Plain-language coverage explanations', 'None when kept general', 'Draft only; a licensed person checks before it is sent'],
+        ['Certificate and endorsement requests', 'Yes', 'Wait until the AMS connection has been reviewed'],
+      ] } },
+      { h2: 'Which rules may apply?', p: ['For carriers, the NAIC adopted its Model Bulletin on the Use of Artificial Intelligence Systems by Insurers in December 2023 ([NAIC](https://content.naic.org/article/naic-members-approve-model-bulletin-use-ai-insurers)). Whether it reaches your agency through your carrier agreements, and which state privacy rules apply to the client data you hold, are questions for your counsel. Have those answers before any client data goes in.'] },
+      { h2: 'Want it written for your agency?', p: ['Our [SPRY AI Blueprint](/ai-assessment) is a {assessment} written plan for your own workflows, tools and people, with setup steps you follow yourself. It does not include installation, and it is not legal advice.'] },
+    ],
+    faq: [
+      { q: 'Is ChatGPT safe for an insurance agency?', a: 'On a business plan, with a written rule on client data and a licensed person checking anything about coverage, it can be used safely for drafting. The risk is usually a person using a personal account or pasting a whole client file when two facts were needed.' },
+      { q: 'Should we use ChatGPT or Claude?', a: 'Either works for drafting and checklists. Pick the one your team will open every day, and only one, so the rules and training stay in one place.' },
+      { q: 'Can AI quote or bind coverage?', a: 'Do not let it. Keep quoting, binding and coverage advice with licensed staff; use AI for drafts that a licensed person checks.' },
+      { q: 'What should staff never paste in?', a: "Client names together with policy or claim numbers, driver's licence or Social Security numbers, bank or medical details, loss runs, and passwords." },
+    ],
+    related: ['ai-for-insurance-agencies', 'ai-acceptable-use-policy-template-for-a-small-business', 'is-it-safe-to-put-client-data-into-ai-tools', 'what-is-an-ai-readiness-assessment'],
+    formHeading: 'Plan your agency\'s AI setup.',
+  },
+  {
+    slug: 'ai-acceptable-use-policy-template-for-a-small-business', kind: 'question', nav: 'AI acceptable use policy template', published: D, updated: D,
+    title: 'AI Acceptable Use Policy Template for a Small Business (Free, One Page) | We Keep You Spry',
+    description: 'A free one-page AI acceptable use policy template for a 10–200 person business: approved tools, what never goes in, who checks output, and what to do after a mistake.',
+    eyebrow: 'QUESTIONS · AI POLICY',
+    h1: 'AI acceptable use policy template for a small business',
+    answer: 'A small business needs one page, not twenty: which AI tools staff may use, what may and may not go into them, who checks the output, who owns the rules and what to do after a mistake. Copy the template below, fill in the brackets and have your counsel read it before you adopt it.',
+    sections: [
+      { h2: 'The template (copy and fill in)', p: ['[Company] AI acceptable use policy. Version [1], adopted [date].'], list: { type: 'ol', items: [
+        'Purpose. [Company] uses AI tools to draft, summarise and organise work. People stay responsible for everything we send, decide or file.',
+        'Approved tools. Staff may use only [tool and plan, for example ChatGPT Business]. Personal AI accounts may not be used for company work.',
+        'Owner. [Name, role] approves tools, adds and removes users and keeps this policy current. Next review: [date].',
+        'Never enter: passwords or keys; customer or client names together with account, policy, claim or case numbers; Social Security, tax, bank, card or medical details; employee records; anything a client contract says stays confidential.',
+        'Allowed with care: company-written text, public information, and client work with names replaced by placeholders such as [CLIENT].',
+        'Check before use. A named person reads every AI draft before it reaches a customer, regulator or the public, and checks names, numbers, dates and any statement that could be read as advice.',
+        'No decisions by AI alone. AI does not approve, deny, price, hire, fire or give legal, tax, medical or coverage advice on its own.',
+        'Connections. No AI tool is connected to email, files or business systems without the owner\'s written approval.',
+        'Mistakes. If something goes in that should not have, stop, tell [owner] the same day, and delete nothing until [owner] says so.',
+        'Training. Every new person reads this policy and signs it before getting access. Signed: [name] Date: [date]',
+      ] } },
+      { h2: 'What to add for your kind of business', table: { head: ['Business', 'Add a line about'], rows: [
+        ['Insurance agency', 'No coverage, quote or claim statement leaves without a licensed person\'s check; carrier agreement terms on client data'],
+        ['Accounting or CPA firm', 'Tax return information goes in only where the firm has the consent IRS Section 7216 requires ([IRS](https://www.irs.gov/tax-professionals/section-7216-information-center)); ask counsel'],
+        ['Property management', 'No applicant screening or tenancy decision is made by AI; counsel reviews any use in leasing'],
+        ['Home services', 'Customer addresses, gate and alarm codes and payment details never go in'],
+        ['Managed IT provider', 'Client environment data goes in only where the client contract allows it'],
+      ] } },
+      { h2: 'Do you need a longer framework?', p: ['Not to start. The NIST AI Risk Management Framework, released on 26 January 2023, is intended for voluntary use ([NIST](https://www.nist.gov/itl/ai-risk-management-framework)) and is written for organisations with risk teams. A small business gets most of the value from the one page above, and can reach for NIST when a client or regulator asks how AI risk is managed.'] },
+      { h2: 'Want the rules written around your own workflows?', p: ['Our [SPRY AI Blueprint](/ai-assessment) is a {assessment} written plan for your workflows, tools and people, with setup steps you follow yourself. It is not legal advice; your counsel should still read any policy you adopt.'] },
+    ],
+    faq: [
+      { q: 'Does a small business need an AI policy?', a: 'If anyone on your team uses AI for work, yes. Microsoft found 78% of people who use AI at work bring their own tools, 80% at small and medium-sized companies ([Microsoft Work Trend Index](https://www.microsoft.com/en-us/worklab/work-trend-index/ai-at-work-is-here-now-comes-the-hard-part)). A one-page policy moves that use into accounts the business controls.' },
+      { q: 'Is this template legal advice?', a: 'No. It is a starting draft. Have your counsel review it for your industry, your state and your client contracts before you adopt it.' },
+      { q: 'Should the policy name specific tools?', a: 'Yes. Name the tool and the plan. "Approved AI tools" with no names leaves each person to decide, which is the problem the policy exists to solve.' },
+      { q: 'How often should we update it?', a: 'Whenever you add a tool or connect one to your systems, and at least once a year. Put the next review date in the policy itself.' },
+    ],
+    related: ['is-it-safe-to-put-client-data-into-ai-tools', 'how-to-set-up-chatgpt-or-claude-for-an-insurance-agency', 'how-to-set-up-chatgpt-for-an-accounting-firm', 'what-is-an-ai-readiness-assessment'],
+    formHeading: 'Get your AI rules written for your business.',
+  },
+  {
+    slug: 'how-to-set-up-chatgpt-for-an-accounting-firm', kind: 'question', nav: 'Set up ChatGPT for an accounting firm', published: D, updated: D,
+    title: 'How to Set Up ChatGPT for an Accounting or CPA Firm (Client Data First) | We Keep You Spry',
+    description: 'How an accounting or CPA firm sets up ChatGPT: one business workspace, a client-data rule that covers IRS Section 7216, one owner, and partner review of every client draft.',
+    eyebrow: 'QUESTIONS · ACCOUNTING FIRMS',
+    h1: 'How do you set up ChatGPT for an accounting or CPA firm?',
+    answer: 'Put the firm on one business workspace instead of personal accounts, decide what client data may go in before anyone signs up (including whether tax return information needs client consent under IRS Section 7216), and start with work that holds no client data, such as engagement-letter drafts, request lists and checklists a partner reviews.',
+    sections: [
+      { h2: 'Step by step', list: { type: 'ol', items: [
+        "Buy the business plan for the whole firm, not personal seats. OpenAI says it does not train its models on ChatGPT Business or Enterprise data by default ([OpenAI](https://openai.com/business-data/)); on a personal account, each person controls that setting.",
+        'Name one owner, usually the managing partner or firm administrator, who adds and removes users, turns on two-step sign-in and approves any connection to email, document storage or practice software.',
+        'Write a one-page client-data rule before inviting staff. Our [AI policy template](/ai-acceptable-use-policy-template-for-a-small-business) is a starting draft.',
+        'Settle the tax-return question with counsel first (see below). Until you have an answer, tax return information stays out.',
+        'Make one Project per job, such as engagement letters or month-end close, with the firm\'s own templates and procedures as its files.',
+        'Run 30 days with a few staff on work that holds no client data: engagement-letter drafts, client request lists, close checklists and plain-language explanations of common notices.',
+        'A partner or reviewer checks every draft that reaches a client, as with any staff work.',
+        'Only then consider connecting document storage or practice software, read-only and to the fewest folders.',
+      ] } },
+      { h2: 'Tax return information is different', p: ['Section 7216 of the Internal Revenue Code restricts the disclosure and use of tax return information by tax return preparers without taxpayer consent, and carries criminal and civil penalties ([IRS](https://www.irs.gov/tax-professionals/section-7216-information-center)). Whether putting that information into an AI tool needs consent for your firm is a question for your counsel; settle it before any return data goes in.'] },
+      { h2: 'Which jobs to start with', table: { head: ['Job', 'Client data in it?', 'First version'], rows: [
+        ['Engagement letter drafts', 'None: use [CLIENT] placeholders', 'A Project holding your current letter and scope wording'],
+        ['Client request (PBC) lists', 'None when kept general', 'Your past lists as files; the AI drafts the list for a new engagement type'],
+        ['Month-end close checklist', 'None', 'Your close procedure as a file; the AI keeps the checklist current'],
+        ['Explaining a tax notice to a client', 'Yes', 'Replace names and numbers first; a partner checks before sending'],
+        ['Transaction coding and reconciliations', 'Yes', 'Wait until the data rule and any connection have been reviewed'],
+      ] } },
+      { h2: 'Want it written for your firm?', p: ['Our [SPRY AI Blueprint](/ai-assessment) is a {assessment} written plan for your own workflows, tools and people, with setup steps you follow yourself. It does not include installation, and it is not legal or tax advice.'] },
+    ],
+    faq: [
+      { q: 'Can accountants use ChatGPT with client data?', a: 'Only under a written rule, on a business plan, and for tax return information only once counsel has said whether Section 7216 consent is needed. Many firms start with work that holds no client data at all.' },
+      { q: 'Is ChatGPT or Claude better for an accounting firm?', a: 'Either handles drafting and checklists. Pick one for the whole firm so the rules, files and training live in one place.' },
+      { q: 'Will AI replace staff accountants?', a: 'The early wins are drafting and checklists that free reviewer time; judgement, sign-off and client advice stay with people. Our page on [whether AI will replace staff](/will-ai-replace-my-staff) goes further.' },
+      { q: 'What should staff never paste in?', a: 'Tax return information until counsel has answered the Section 7216 question, Social Security and bank numbers, payroll records, and passwords.' },
+    ],
+    related: ['ai-acceptable-use-policy-template-for-a-small-business', 'is-it-safe-to-put-client-data-into-ai-tools', 'what-is-an-ai-readiness-assessment', 'ai-assessment'],
+    formHeading: 'Plan your firm\'s AI setup.',
+  },
+];

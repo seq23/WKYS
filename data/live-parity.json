@@ -12,7 +12,7 @@
     },
     {
       "path": "/ai-opportunity-assessment",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16). Added link to /scenarios inside the Inside the Blueprint preview strip (7 Dec 2026). Clarified in the installation FAQ that the Blueprint includes a ready-to-paste setup for your own AI assistant (7 Dec 2026). No-Phone Offer conversion upgrades (7 Dec 2026): above-the-fold no-sales-call signal, 3-step First 72 Hours visual strip, The Short Version ($1,500 summary card), and progressive-enhancement 2-step micro-commitment checkout card."
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16). Added link to /scenarios inside the Inside the Blueprint preview strip (7 Dec 2026). Clarified in the installation FAQ that the Blueprint includes a ready-to-paste setup for your own AI assistant (7 Dec 2026). No-Phone Offer conversion upgrades (7 Dec 2026): above-the-fold no-sales-call signal, 3-step First 72 Hours visual strip, The Short Version ($1,500 summary card), and progressive-enhancement 2-step micro-commitment checkout card. 11 Dec 2026: one added link to /ai-readiness-assessment-cost (owner's ask: SEO/AEO/GEO pages around the readiness sprint idea)."
     },
     {
       "path": "/assessment-start",
@@ -72,7 +72,7 @@
     },
     {
       "path": "/faq",
-      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only."
+      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only. 11 Dec 2026: one added link to /ai-readiness-assessment-cost (owner's ask: SEO/AEO/GEO pages around the readiness sprint idea)."
     },
     {
       "path": "/client",
@@ -699,6 +699,22 @@
     {
       "path": "/ai-implementation-memphis",
       "why": "Localized metro hub page for Memphis, TN buyer verticals (national remote-first, no fake office claim) (9 Dec 2026)."
+    },
+    {
+      "path": "/ai-readiness-assessment-cost",
+      "why": "New readiness price guide / blue-ocean setup question page (owner's ask 11 Dec 2026: comparison landing pages and SEO/AEO/GEO around the readiness sprint idea, plus blue ocean queries; WKYS PR wkys-sprint-pages)."
+    },
+    {
+      "path": "/how-to-set-up-chatgpt-or-claude-for-an-insurance-agency",
+      "why": "New readiness price guide / blue-ocean setup question page (owner's ask 11 Dec 2026: comparison landing pages and SEO/AEO/GEO around the readiness sprint idea, plus blue ocean queries; WKYS PR wkys-sprint-pages)."
+    },
+    {
+      "path": "/ai-acceptable-use-policy-template-for-a-small-business",
+      "why": "New readiness price guide / blue-ocean setup question page (owner's ask 11 Dec 2026: comparison landing pages and SEO/AEO/GEO around the readiness sprint idea, plus blue ocean queries; WKYS PR wkys-sprint-pages)."
+    },
+    {
+      "path": "/how-to-set-up-chatgpt-for-an-accounting-firm",
+      "why": "New readiness price guide / blue-ocean setup question page (owner's ask 11 Dec 2026: comparison landing pages and SEO/AEO/GEO around the readiness sprint idea, plus blue ocean queries; WKYS PR wkys-sprint-pages)."
     }
   ]
 }
