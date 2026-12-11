@@ -9,6 +9,7 @@ import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {answersFixture,structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {implementationProposal} from '../server/implementation-proposal.mjs';
+import {parseReview} from '../server/assessment-review.mjs';
 import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 
@@ -94,4 +95,26 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
   assert.match(t,/sign-off each workflow names in the Blueprint[^.]*stays with that person\. This installation moves no approval to anyone else\./);}
  // No limits in the intake: the Blueprint's sign-offs still hold, and no empty quote is printed.
  const bare=ownerProposalText(derived,{customerOwner:who,approvalLimits:['',null,'  ']});assert.doesNotMatch(bare,/\u201c\u201d|wrote them/);assert.match(bare,/Approvals: Every sign-off each workflow names in the Blueprint/);}
+// p3 multi-venture: owner QA answered 502 "Assessment review returned invalid JSON." The Gemini proposal review's whole
+// reply was "..." (gemini-8e3d60644f0c1110f3a35929-4.txt / ai-reply-...-10.txt: 3 characters, 15,356 thinking tokens of
+// its 16,000, finish STOP). Such a reply, or one cut off, is asked for once more with the reason; twice is refused.
+{const P3_REPLY='...'; // the saved reply, verbatim
+ assert.throws(()=>parseReview(P3_REPLY),/returned invalid JSON/,'"..." is never a verdict');
+ // Words around one JSON verdict are read as that verdict; the contract still checks it.
+ assert.equal(parseReview('Here is my review:\n'+pass+'\nDone.').verdict,'pass');
+ assert.equal(parseReview('```json\n'+pass+'\n```\nThanks').verdict,'pass');
+ assert.throws(()=>parseReview('The plan passes.'),/returned invalid JSON/);
+ assert.throws(()=>parseReview('ok {"version":1,"verdict":"pass"} ok'),/contract/,'a partial verdict is refused by the contract');
+ const good=structureFixtureV3(answersFixture);
+ const run=async replies=>{const sent=[],jenv=await jobEnv(),original=globalThis.fetch;
+  try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini'){sent.push(m);return replies[Math.min(sent.length,replies.length)-1];}const w=writerReply(good,m);if(w!==undefined)return w;throw Error('no repair expected');});
+   try{return {r:await advancedDraft(jenv,{answers:answersFixture},[],h.call,h.job),sent,reservations:h.reservations};}catch(e){return {e,sent,reservations:h.reservations};}}
+  finally{globalThis.fetch=original;}};
+ const once=await run([P3_REPLY,pass]);assert.ok(once.r,'the second reply is read: '+once.e?.message);assert.equal(once.sent.length,2,'one more review call, no more');
+ assert.equal(once.reservations.filter(x=>x.provider==='gemini').length,2,'both review calls are metered');
+ assert.match(once.sent[1].filter(x=>x.role==='system').map(x=>x.content).join(' '),/previous reply was not the JSON verdict/,'the retry carries the reason');
+ const cut=await run([{text:'{"version":1,"verdict":"fa',finishReason:'MAX_TOKENS'},pass]);assert.ok(cut.r,'a cut-off reply is asked for once more: '+cut.e?.message);
+ assert.match(cut.sent[1].filter(x=>x.role==='system').map(x=>x.content).join(' '),/cut off before the verdict/);
+ const twice=await run([P3_REPLY,P3_REPLY,pass]);assert.ok(twice.e,'a second non-verdict is refused, never a pass');assert.equal(twice.sent.length,2,'never a third call');
+ assert.equal(admissionCode(twice.e),'REVIEW_INVALID_JSON');}
 console.log('paid batch b4cdbc9 findings: ok');

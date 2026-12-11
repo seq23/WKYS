@@ -1,5 +1,5 @@
 import {scopePolicy} from './assessment-scope.mjs';
-import {need,rpc,uuid} from './funnel.mjs';
+import {HttpError,need,rpc,uuid} from './funnel.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
 import {hash} from './commercial.mjs';
 import {schema,structurePrompt,intakeFacts,alignIntakeEvidence,customerFigures,REPORT_MAX,EXPORT_MAX,FINISHED_REACH} from './assessment-structure.mjs';
@@ -24,7 +24,10 @@ export const PROPOSAL_SECTION='Implementation proposal';
 export function unfence(raw){const m=/^```(?:json)?[ \t]*\n([\s\S]*?)\n```[ \t]*\n?$/.exec(typeof raw==='string'?raw.trim():'');return m&&!m[1].includes('```')?m[1]:raw;}
 export function parseReview(raw,{proposal=false,proposalOnly=false}={}){
  need(typeof raw==='string'&&raw.length<=64000,502,'Invalid assessment review size.');
- let v;try{v=JSON.parse(unfence(raw));}catch{need(false,502,'Assessment review returned invalid JSON.');}
+ // A reply with words around one JSON object is read as that object (the contract below still checks every field); a
+ // reply holding no JSON object at all is refused, never read as a pass.
+ const text=unfence(raw),from=text.indexOf('{'),to=text.lastIndexOf('}');
+ let v;try{v=JSON.parse(text);}catch{try{v=from>=0&&to>from?JSON.parse(text.slice(from,to+1)):undefined;}catch{}need(v!==undefined,502,'Assessment review returned invalid JSON.');}
  need(exact(v,['version','verdict','findings'])&&v.version===REVIEW_VERSION&&['pass','fail'].includes(v.verdict)&&Array.isArray(v.findings)&&v.findings.length<=12,502,'Invalid assessment review contract.');
  need((v.verdict==='pass')===(v.findings.length===0),502,'Inconsistent assessment review verdict.');
  for(const f of v.findings){
@@ -99,7 +102,15 @@ export async function durableReview(env,call,answers,report,evidence,context,pro
  const reportHash=await hash(report),proposalHash=await hash(proposal);
  if(publication)need(publication.export.report_sha256===reportHash,400,'Publication report hash mismatch.');
  let reservation;
- const verdict=await reviewReport(async messages=>{reservation=await assessmentModel(env,call,messages,context);return reservation.value;},answers,report,evidence,{body:proposal,approved,...(context.focus==='proposal'&&context.canonical_proposal?{canonical_derived_proposal:context.canonical_proposal}:{}) ,...(publication?{publication_snapshot:publication}: {})},context.focus==='proposal'?'proposal':'report');
+ // Paid TEST p3 on b4cdbc9 (11 Dec 2026): owner QA's proposal review came back as "..." (15,356 of its 16,000 output
+ // tokens spent thinking, finish STOP) and QA answered 502. A reply that is not a JSON verdict, or that the provider cut
+ // off, is asked for once more with the reason (one more metered call, inside the same database review caps); a second
+ // such reply is refused, never read as a pass.
+ const ask=async messages=>{reservation=await assessmentModel(env,call,messages,context);return reservation.value;};
+ const again=e=>e instanceof HttpError&&['Assessment review returned invalid JSON.','Gemini reply incomplete or blocked.','AI reply incomplete or truncated.'].includes(e.message);
+ const review=run=>reviewReport(run,answers,report,evidence,{body:proposal,approved,...(context.focus==='proposal'&&context.canonical_proposal?{canonical_derived_proposal:context.canonical_proposal}:{}) ,...(publication?{publication_snapshot:publication}: {})},context.focus==='proposal'?'proposal':'report');
+ let verdict;try{verdict=await review(ask);}catch(e){if(!again(e))throw e;
+  verdict=await review(messages=>ask([...messages,{role:'system',content:'Your previous reply was '+(e.message.startsWith('Assessment review')?'not the JSON verdict':'cut off before the verdict')+'. Keep your reasoning short and return only the JSON object {"version":1,"verdict":"pass" or "fail","findings":[...]} with nothing before or after it.'}]));}
  const receipt=await rpc(call,publication?'spry_record_bound_publication_review':'spry_record_assessment_review',{p_id:reservation.id,p_report_sha256:reportHash,p_proposal_sha256:proposalHash,p_approved:approved,p_verdict:verdict,...(publication?{p_snapshot:publication.snapshot_id,p_export:publication.export}: {})});
  need(receipt===reservation.id&&uuid.test(receipt||''),502,'Independent review receipt could not be recorded.');
  return {verdict,receipt};
