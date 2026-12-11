@@ -6,7 +6,7 @@ import {planDates,calendarFacts,calendarLine,planFacts,dateFindings,evidenceIdFi
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
 import {writeBlueprint,SAME_FACTS_RULE,planCalendar} from '../server/blueprint-writer.mjs';
 import {structurePrompt,PLAN_RULES} from '../server/assessment-structure.mjs';
-import {repairSections} from '../server/assessment-review.mjs';
+import {repairSections,parseReview} from '../server/assessment-review.mjs';
 import {structureFixtureV3,writerReply,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {byEvidenceFit} from './replay/saved-drafts.mjs';
 
@@ -50,6 +50,9 @@ const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fa
  assert.deepEqual(arithmeticFindings(rec('Cost assumptions',{recurring_cost:'USD 30 per seat x 80 seats = USD 2,400 a month'})),[]);
  assert.deepEqual(arithmeticFindings(rec('Executive summary',{outcome:'900 plans x 19 points = about 171 renewals saved'})),[],'a percentage factor');
  assert.equal(arithmeticFindings(rec('First five weeks',{hours:'4 + 3 + 3 = 12 hours of setup'})).length,1);
+ // Minutes converted to hours (functional, round 1 of 11 Dec 2026: a false finding before this).
+ assert.deepEqual(arithmeticFindings(rec('Prioritized opportunities',{baseline:'485 x 5.5 minutes saved = about 45 hours a week'})),[]);
+ assert.equal(arithmeticFindings(rec('Prioritized opportunities',{baseline:'485 x 5.5 minutes saved = about 60 hours a week'})).length,1);
  assert.deepEqual(arithmeticFindings(rec('First five weeks',{hours:'4 + 3 + 3 = 10 hours of setup'})),[]);}
 
 // One finding per section, and the checks ride into the review rounds (structureFindings) with evidence and the date.
@@ -96,5 +99,10 @@ const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback
 {const draft={shared:{doc:{sections:rec('Technology alternatives',{option:'Claude Pro seat (E2) or ChatGPT Business (E3)'})}},byWorkflow:{}};
  const o1=[{id:'E1',product:'Notion Business'},{id:'E2',product:'ChatGPT Business'},{id:'E3',product:'Claude Pro'}],o2=[{id:'E1',product:'Notion Business'},{id:'E2',product:'Claude Pro'},{id:'E3',product:'ChatGPT Business'}];
  assert.deepEqual(byEvidenceFit(draft,[o1,o2]),[o2,o1]);assert.deepEqual(byEvidenceFit(draft,[o2,o1]),[o2,o1]);}
+
+// A check reply whose issue lists contradictions on separate lines is read, not refused whole; other control characters are.
+{const r=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:'Two contradictions:\n(1) day 30 differs.\n(2) seats differ.'}]}));
+ assert.equal(r.findings[0].issue,'Two contradictions: (1) day 30 differs. (2) seats differ.');
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:'Bell \u0007 character in the issue'}]})),/Invalid assessment review finding/);}
 
 console.log('PLAN_FACTS_PASS calendar computed once, dates, evidence IDs and equations checked in code, facts sheet in every part, finishing call and repair, rules written once');

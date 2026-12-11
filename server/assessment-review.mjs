@@ -32,6 +32,10 @@ export function parseReview(raw,{proposal=false,proposalOnly=false}={}){
  need(exact(v,['version','verdict','findings'])&&v.version===REVIEW_VERSION&&['pass','fail'].includes(v.verdict)&&Array.isArray(v.findings)&&v.findings.length<=12,502,'Invalid assessment review contract.');
  need((v.verdict==='pass')===(v.findings.length===0),502,'Inconsistent assessment review verdict.');
  for(const f of v.findings){
+  // A line break inside an issue (a numbered list of contradictions) is layout, not a control payload: read as a space
+  // (free replay of 11 Dec 2026: two drafts lost whole on 'Invalid assessment review finding'). Other control characters
+  // are still refused.
+  if(f&&typeof f.issue==='string')f.issue=f.issue.replace(/[\r\n\t]+/g,' ');
   const allowedSection=proposalOnly
    ?f.section===PROPOSAL_SECTION
    :(editable.has(f.section)||f.section==='Financial scenarios'||f.section==='Global'||(proposal&&f.section===PROPOSAL_SECTION));

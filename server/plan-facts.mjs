@@ -127,7 +127,9 @@ export function arithmeticFindings(sections={}){
  const sum=new RegExp(`${NUM}${UNIT}((?:\\s*\\+\\s*${NUM.replace('(\\d','(?:\\d')}${UNIT})+)\\s*=\\s*(about |roughly |around |~\\s?)?${NUM}`,'gi');
  const off=(got,want,shown,approx)=>{const dec=(String(shown).split('.')[1]||'').length,tol=approx?Math.max(0.1*Math.abs(want),0.5):Math.max(0.5*10**-dec,0.005*Math.abs(want));return Math.abs(got-want)>tol+1e-9;};
  for(const [section,rows] of Object.entries(sections))for(const [id,field,s] of strings(rows)){
-  for(const m of s.matchAll(product)){const f=[m[1],m[2],m[3]].filter(v=>v!=null).map((v,k)=>{const after=s.slice(m.index+m[0].indexOf(v)+v.length);return /%$/.test(v)||PCT.test(after)?num(v.replace('%',''))/100:num(v);}),want=f.reduce((a,b)=>a*b,1);if(off(num(m[5]),want,m[5],!!m[4]))add(section,`${id?id+' ':''}${field} shows "${m[0].trim()}", but ${f.join(' x ')} = ${+want.toFixed(2)}: correct the result and every figure built on it.`);}
+  for(const m of s.matchAll(product)){const f=[m[1],m[2],m[3]].filter(v=>v!=null).map((v,k)=>{const after=s.slice(m.index+m[0].indexOf(v)+v.length);return /%$/.test(v)||PCT.test(after)?num(v.replace('%',''))/100:num(v);}),want=f.reduce((a,b)=>a*b,1);// minutes x a count shown as hours (485 tickets x 5.5 minutes = about 45 hours) is the same figure in other units
+   const wants=/minute|\bmins?\b/i.test(m[0])?[want,want/60]:[want];
+   if(wants.every(w=>off(num(m[5]),w,m[5],!!m[4])))add(section,`${id?id+' ':''}${field} shows "${m[0].trim()}", but ${f.join(' x ')} = ${+want.toFixed(2)}: correct the result and every figure built on it.`);}
   for(const m of s.matchAll(sum)){const terms=[m[1],...[...m[2].matchAll(/(\d[\d,]*(?:\.\d+)?)/g)].map(x=>x[1])].map(num);const parts=m[2].split('+').length;if(terms.length!==parts)continue;const want=terms.reduce((a,b)=>a+b,0);if(off(num(m[4]),want,m[4],!!m[3]))add(section,`${id?id+' ':''}${field} shows "${m[0].trim()}", but ${terms.join(' + ')} = ${+want.toFixed(2)}: correct the result and every figure built on it.`);}
  }
  return out;
