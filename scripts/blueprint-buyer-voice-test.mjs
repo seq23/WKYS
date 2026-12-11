@@ -12,7 +12,7 @@ import {pdfExport,exportResponse} from '../server/assessment-exports.mjs';
 import {soloBuyer,buyerSourceCitations} from '../server/buyer-voice.mjs';
 import {implementationProposal} from '../server/implementation-proposal.mjs';
 import {ownerProposalText} from './e2e/owner-proposal.mjs';
-import {HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
+import {ONE_FILE} from '../server/handoff-zip.mjs';
 import {hash} from '../server/commercial.mjs';
 import {pdfPages,actualText as actual} from './pdf-read.mjs';
 
@@ -40,9 +40,9 @@ const pageOf=(pg,title)=>{const i=pg[1].indexOf(title);assert.ok(i>=0,'contents 
 {const res=await exportResponse({report,published_at:data.published_at,proposal:''},ready,'pdf');const pg=pdfPages(Buffer.from(await res.arrayBuffer()));
  const handoff=await (await exportResponse({report,published_at:data.published_at,proposal:''},ready,'llm-handoff')).text();
  const text=flat(pg),at=pageOf(pg,'Your AI handoff file');
- assert.ok(pg[at-1].includes('Your AI handoff file')&&flat([pg[at-1]]).includes(HANDOFF_FILE),'the handoff page names the file');
+ assert.ok(pg[at-1].includes('Your AI handoff file')&&['START-HERE.md',ONE_FILE].every(f=>flat([pg[at-1]]).includes(f)),'the handoff page names what to open in the zip (START-HERE.md, then the one file a chat app takes)');
  for(const w of ['CHATGPT','CLAUDE','GEMINI'])assert.ok(pg[at-1].includes(w),'one line on using it with '+w);
- assert.match(text,/ready-made setup text for each assistant/,'it says the file carries the ready-made setup');
+ assert.match(text,/ready-made setup (text|files)/,'it says the file carries the ready-made setup');
  assert.equal(pg.filter(p=>p[p.lastIndexOf('SPRY AI BLUEPRINT')+1]==='Your AI handoff file').length,1,'the handoff takes one page');
  const own=handoff.split('\n').map(l=>l.trim()).filter(l=>l.length>=40);assert.ok(own.length>=20,'the handoff file has its own text to compare');
  const reprinted=own.filter(l=>text.includes(l.replace(/\s+/g,' ')));assert.ok(reprinted.length<=1,'handoff lines reprinted in the PDF: '+reprinted.slice(0,3).join(' / '));

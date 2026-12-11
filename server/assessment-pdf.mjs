@@ -6,7 +6,6 @@
 import {REPLY_TO} from './contact.mjs';
 import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
 import {soloBuyer,buyerSourceCitations,citeDeep,maskLicenseSkus} from './buyer-voice.mjs';
-import {HANDOFF_FILE} from './assessment-llm-handoff.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {pageOneFigures,pageOneBusiness,scenarioCashNote} from './assessment-financial.mjs';
 export {soloBuyer,buyerSourceCitations};
@@ -1070,8 +1069,8 @@ function handoffPage(L,contents,solo=false){
  // half keeps its heading with its first rows and may run onto the next page.
  partBreak(L);L.need(300);
  sectionOpen(L,'Your AI handoff file',{eyebrow:'Bring your own AI',dek:'One file that lets your own AI assistant work from this Blueprint.',contents});
- L.para(`In your Blueprint workspace, choose “Download your AI handoff and setup files”. The file is ${HANDOFF_FILE}. It carries this Blueprint’s workflows, steps, boundaries and acceptance checks in a form an AI assistant can follow, and it ends with ready-made setup text for each assistant, so nothing has to be retyped from this PDF.`,{size:10,leading:14.2});L.y-=8;
- for(const [label,text] of [['ChatGPT','Make a Project, paste the ChatGPT block from the end of the file into its instructions, and add the file to its files.'],['Claude','Make a Project, paste the CLAUDE.md block into its instructions, and add the file to its knowledge.'],['Gemini','Make a Gem, paste the Gemini block into its instructions, and add the file under Knowledge.']])row(L,label,text,{compact:true});
+ L.para(`In your Blueprint workspace, choose “Download your AI handoff and setup files”. You get a zip: open START-HERE.md first. It has step-by-step set-up for ChatGPT, Claude, Gemini, Codex and Cursor (web, desktop or terminal), this Blueprint’s workflows, steps, boundaries and acceptance checks in a form an AI assistant can follow, and ready-made setup files, so nothing has to be retyped from this PDF.`,{size:10,leading:14.2});L.y-=8;
+ for(const [label,text] of [['ChatGPT','Follow 1-set-up/chatgpt-web.md: make a Project, paste its instructions file, and add everything-in-one.txt.'],['Claude','Follow 1-set-up/claude-web.md: make a Project, paste CLAUDE.md into its instructions, and add everything-in-one.txt.'],['Gemini','Follow 1-set-up/gemini-web.md: upload the ready-made skill from 2-paste-in/gemini-skill.']])row(L,label,text,{compact:true});
  L.y-=6;L.rule(M,L.y+2,R,C.line,0.5);L.y-=14;
  L.need(120);L.caps(M,L.y-8,'How your AI works with you',{color:C.forest});L.y-=18;
  L.para('Built into the handoff file so you do not have to manage your assistant by hand:',{size:9.4,leading:13.4,color:C.muted});L.y-=6;
@@ -1092,7 +1091,7 @@ function closing(L,contents,{proposal=false,isPersonal=false,selfPaced=false}={}
   ['Start with your first step','The first of your three quick wins is set out step by step near the front of this Blueprint, with how you will know it worked.'],
   ['Ask us anything in this Blueprint','Email '+CONTACT+'. Our team will answer your questions about any section, figure or source.'],
   selfPaced
-   ?['Use your AI handoff file at your own pace','Download '+HANDOFF_FILE+' from your workspace and add it to your '+(isPersonal?'personal ':'')+'AI chat (ChatGPT, Claude, or Gemini). Follow the opening interview and put one workflow in place at a time, at your own pace, with no coding required.']
+   ?['Use your AI handoff file at your own pace','Download your AI handoff zip from your workspace, open START-HERE.md and set it up in your '+(isPersonal?'personal ':'')+'AI chat (ChatGPT, Claude, or Gemini). Follow the opening interview and put one workflow in place at a time, at your own pace, with no coding required.']
    :['Have our team install it','If you want us to build it with you, the $1,500 you paid for this Blueprint can count toward the $10,000 30-day installation for eligible customers, under the installation agreement. Write to '+CONTACT+' to start.'],
  ];
  let ref=null,credit=null;

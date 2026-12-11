@@ -853,13 +853,13 @@ export async function renderBlueprintReview(root,token,isCurrent){
     window.open(activePdfUrl,'_blank','noopener');
    }catch(err){showErr(previewErr,err.message);status.textContent=err.message;}
   });
-  for(const [fmt,label] of [['pdf','PDF'],['llm-handoff','handoff.txt'],['xlsx','XLSX'],['json','JSON'],['decision-zip','Decision ZIP'],['leadership-pptx','PPTX']]){
+  for(const [fmt,label] of [['pdf','PDF'],['handoff-zip','handoff.zip'],['llm-handoff','handoff.txt'],['xlsx','XLSX'],['json','JSON'],['decision-zip','Decision ZIP'],['leadership-pptx','PPTX']]){
    dlRow.append(button('↓ '+label,async()=>{
     const url='/api/funnel/admin/blueprints/preview?'+new URLSearchParams({client:c.client_id,revision:String(c.revision),format:fmt});
     const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
     if(!response.ok){let e;try{e=(await response.json()).error;}catch{}throw Error(e||'Preview unavailable.');}
     const blob=await response.blob(),href=URL.createObjectURL(blob),a=el('a');
-    a.href=href;a.download=`SPRY-private-preview-r${c.revision}.${fmt==='decision-zip'?'zip':fmt==='leadership-pptx'?'pptx':fmt==='llm-handoff'?'txt':fmt}`;
+    a.href=href;a.download=`SPRY-private-preview-r${c.revision}.${fmt==='decision-zip'||fmt==='handoff-zip'?'zip':fmt==='leadership-pptx'?'pptx':fmt==='llm-handoff'?'txt':fmt}`;
     a.click();setTimeout(()=>URL.revokeObjectURL(href),1500);
    },'btn-quiet-sm',{busyLabel:'Downloading…',errNode:previewErr}));
    if(fmt==='pdf')dlRow.append(pdfNewTabLink);

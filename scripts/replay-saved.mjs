@@ -3,14 +3,14 @@
 // $0 replay of every buyer type's most complete saved paid TEST draft on the CURRENT code (scripts/replay/saved-drafts.mjs).
 // Check mode (default): our own code decides (admission, repair loop on saved repairs, structure, QA, cost evidence,
 // render); a check answers pass; a call no saved reply answers is NEEDS_REWRITE. --rewrite: those calls and the check go
-// to the $0 plan lane (scripts/replay/plan-lane.mjs; run under vault:run). Every PASS gets blueprint.md and blueprint.pdf
+// to the $0 plan lane (scripts/replay/plan-lane.mjs; run under vault:run). Every PASS gets blueprint.md, blueprint.pdf and handoff.zip
 // in <out>/<buyer>/, every buyer a result.json. --gate: exit 1 unless every buyer passes (batch-11.sh runs this before
 // any paid batch and spends nothing on a non-zero exit). Exit 2: nothing to replay (Rule 0: zero buyers is never a pass).
 // Exit 3: the plan lane stopped by name.
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {homedir} from 'node:os';
-import {replayBuyer,renderPdf,BUYERS,DEFAULT_BATCHES} from './replay/saved-drafts.mjs';
+import {replayBuyer,renderPdf,renderHandoffZip,BUYERS,DEFAULT_BATCHES} from './replay/saved-drafts.mjs';
 import {planLane} from './replay/plan-lane.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 import {pdfPageCount} from './e2e/read-gate.mjs';
@@ -29,7 +29,9 @@ for(const buyer of buyers){
  let line=`${buyer} ${r.status}`;
  if(r.status==='PASS'){
   writeFileSync(join(dir,'blueprint.md'),r.report,{mode:0o600});
-  try{const pdf=await renderPdf(r.report,profileAnswers(profileById(buyer)),r.publication);writeFileSync(join(dir,'blueprint.pdf'),pdf,{mode:0o600});pass++;line+=` ${pdfPageCount(pdf)} pages ${join(dir,'blueprint.pdf')}`;}
+  try{const pdf=await renderPdf(r.report,profileAnswers(profileById(buyer)),r.publication);writeFileSync(join(dir,'blueprint.pdf'),pdf,{mode:0o600});
+   const profile=profileById(buyer),zip=await renderHandoffZip(r.report,profileAnswers(profile),r.publication,{preparedFor:profile.company||''});writeFileSync(join(dir,'handoff.zip'),zip,{mode:0o600});
+   pass++;line+=` ${pdfPageCount(pdf)} pages ${join(dir,'blueprint.pdf')} + handoff.zip`;}
   catch(e){r.status='RENDER_FAILED';r.message=String(e.message||e).slice(0,300);line=`${buyer} RENDER_FAILED ${r.message}`;}
  }else line+=' '+(r.code?r.code+' ':'')+(r.message||JSON.stringify(r.detail||'')).slice(0,240);
  const {report,publication,...summary}=r;writeFileSync(join(dir,'result.json'),JSON.stringify(summary,null,1)+'\n',{mode:0o600});
