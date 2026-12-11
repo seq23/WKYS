@@ -18,6 +18,7 @@ const REASONS=[
  [/^INTAKE_OR_ELIGIBILITY_CHANGED$/,'The order or intake changed while it was being written.']
 ];
 export function plainReason(details){
+ if(details?.event==='held')return 'The Blueprint used its 60 minutes of writing time across its runs and is held (WRITER_CEILING), not failed: the client has not been told anything, and its finished steps are saved.';
  if(details?.event==='stalled')return 'The Blueprint has been waiting to start for over 20 minutes. Automation is paused or the scheduler is not running.';
  if(details?.event==='review-waiting')return 'The Blueprint draft is finished and waiting on your review. The client paid over 48 hours ago and has not received it yet.';
  if(details?.event==='not-started')return 'The client submitted their answers over 30 minutes ago and no Blueprint has started (check AI consent on the intake and that automation is on).';
@@ -29,7 +30,7 @@ const hoursSince=t=>{const ms=Date.now()-Date.parse(t);return Number.isFinite(ms
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 export function urgentEmail(details){
  const order=details?.order_id||null,review=details?.event==='review-waiting';
- const what=details?.event==='failed'?'failed':details?.event==='stalled'?'is stuck':review?'is waiting on your review':'has not started';
+ const what=details?.event==='failed'?'failed':details?.event==='stalled'?'is stuck':details?.event==='held'?'is held':review?'is waiting on your review':'has not started';
  const subject='🔴 URGENT: Blueprint for order '+short(order)+' '+what+' — needs you now';
  // A review reminder counts from payment: the intake answers (where the 72 hours start) always come after it,
  // so the hours left are a floor, never more than she really has.

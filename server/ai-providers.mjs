@@ -41,8 +41,10 @@ export const MODEL_TIMEOUT_MS=300000;
 export const CLAUDE_WRITER_TIMEOUT_MS=840000;
 export function modelTimeout(route,job=null,now=Date.now()){
  const base=route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_TIMEOUT_MS:MODEL_TIMEOUT_MS;
- const until=Date.parse(job?.lease_until||'');
- return Number.isFinite(until)?Math.max(1000,Math.min(base,until-now-30000)):base;
+ const until=Date.parse(job?.lease_until||''),run=Date.parse(job?.window_until||'');
+ // A draft job's run also ends at window_until (server/writer-steps.mjs): a call never outlives the run that holds it.
+ let t=base;if(Number.isFinite(until))t=Math.min(t,until-now-30000);if(Number.isFinite(run))t=Math.min(t,run-now);
+ return t===base?base:Math.max(1000,t);
 }
 // Claude replies are streamed (long writes must not sit on an idle connection). remote() hands back the raw
 // event stream; this rebuilds the one message the non-streaming API would have returned.

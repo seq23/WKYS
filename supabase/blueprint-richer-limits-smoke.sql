@@ -32,7 +32,9 @@ declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used b
  -- Thirteen calls in one attempt fit (cap 14); the job's total cap is 42.
  update public.spry_automation_jobs set attempt_ai_calls=13 where id=k;
  if public.spry_reserve_assessment_provider('gemini','repair_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null) is null then raise exception 'fourteenth call refused';end if;
- if position('j.attempts<3 and j.ai_calls<30' in pg_get_functiondef('public.spry_finish_assessment_job(uuid,uuid,text,text,text,text,jsonb)'::regprocedure))=0 then raise exception 'retry gate not 30';end if;
+ -- blueprint-writer-resume.sql widens the attempt ceiling by free pauses (3+writer_pauses+cap_waits); the 30-call gate stays.
+ if position('j.attempts<3 and j.ai_calls<30' in pg_get_functiondef('public.spry_finish_assessment_job(uuid,uuid,text,text,text,text,jsonb)'::regprocedure))=0
+  and position('j.attempts<3+j.writer_pauses+j.cap_waits and j.ai_calls<30' in pg_get_functiondef('public.spry_finish_assessment_job(uuid,uuid,text,text,text,text,jsonb)'::regprocedure))=0 then raise exception 'retry gate not 30';end if;
  if not exists(select 1 from pg_constraint where conrelid='public.spry_blueprint_revisions'::regclass and pg_get_constraintdef(oid) like '%length(report) <= 340000%') then raise exception 'revision report limit not 340000';end if;
  if not exists(select 1 from pg_constraint where conrelid='public.spry_assessment_publications'::regclass and pg_get_constraintdef(oid) like '%1000000%') then raise exception 'publication export limit not 1000000';end if;
 end $$;

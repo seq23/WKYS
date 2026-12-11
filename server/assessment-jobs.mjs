@@ -2,7 +2,7 @@
 // reservations are made by service-only database RPCs, never browser input.
 import {HttpError,need,rpc,CREDIT_EXHAUSTED} from './funnel.mjs';
 export class AssessmentJobError extends HttpError {
- constructor(code,message,{retryable=false,findings=[],report='',review='',structured=null,publication=null,receipt=null}={}){super(502,message);this.code=code;this.retryable=retryable;this.findings=findings;this.report=report;this.review=review;this.structured=structured;this.publication=publication;this.receipt=receipt;}
+ constructor(code,message,{retryable=false,findings=[],report='',review='',structured=null,publication=null,receipt=null,pause=null}={}){super(502,message);this.code=code;this.pause=pause;this.retryable=retryable;this.findings=findings;this.report=report;this.review=review;this.structured=structured;this.publication=publication;this.receipt=receipt;}
 }
 // Our own refusal's leading words, as a code: letter words only (a token opening with a digit, such as "1 to 2",
 // "30/60/90" or "24-hour", is skipped), stopping at the first token holding anything else (a quote, a value) or at the
@@ -92,6 +92,7 @@ export async function enqueueAssessment(call,contact,actor){
  need(['queued','already_queued'].includes(result),409,result==='limit_reached'?'Assessment generation limit reached; resolve through the exception workflow.':'Assessment is not eligible for generation.');
  return {ok:true,state:result};
 }
+const PAUSES=Object.freeze({WRITER_RESUME:'WRITER_RESUME',BUDGET_OR_LEASE_BLOCKED:'AI_DAILY_CAP_WAIT'});
 export async function executeAssessmentJob(env,call,job,generate){
  // A lost response is not treated as failure: the database lease will recover it.
  const a=await rpc(call,'spry_begin_assessment_job',{p_job:job.id,p_lease:job.lease_id});
@@ -103,7 +104,17 @@ export async function executeAssessmentJob(env,call,job,generate){
  if(!a)return finish('skipped','INTAKE_OR_ELIGIBILITY_CHANGED');
  let result;
  try{result=await generate(env,call,a,job);}
- catch(e){const known=e instanceof AssessmentJobError,saved=known&&e.code==='REVIEW_UNRESOLVED'&&typeof e.report==='string'&&e.report.length>=100&&typeof e.review==='string'&&e.review.length>0;return finish(known&&e.retryable?'retry':'failed',known?e.code:admissionCode(e),saved?e.report:'',saved?e.review:'',known?e.findings:[]);}
+ catch(e){
+  // A pause is no failed attempt (supabase/blueprint-writer-resume.sql): a writer step that does not fit in this run
+  // resumes next run (WRITER_RESUME) until the database's 60-minute writer ceiling holds it, and a call the rolling daily AI budget refused waits an hour (AI_DAILY_CAP_WAIT).
+  // The database decides from its own records (a step saved this attempt, its own record of the daily-cap refusal) and
+  // its bounds; 'refused' falls through to the normal finish, so a forged or unbounded pause is an ordinary attempt.
+  const pick=k=>typeof k==='string'&&Object.hasOwn(PAUSES,k)?PAUSES[k]:null,reason=e instanceof AssessmentJobError?pick(e.code)||pick(e.pause):null;
+  if(reason){let paused=null;try{paused=await rpc(call,'spry_pause_assessment_job',{p_job:job.id,p_lease:job.lease_id,p_reason:reason});}catch{}if(paused==='queued')return {processed:true,id:job.id,state:'queued',paused:reason};
+   // At the writer ceiling (60 minutes of run time) the database holds the job and alerts the owner: never failed, so no
+   // failure reaches the client.
+   if(paused==='held')return {processed:true,id:job.id,state:'held',held:'WRITER_CEILING'};}
+  const known=e instanceof AssessmentJobError,saved=known&&e.code==='REVIEW_UNRESOLVED'&&typeof e.report==='string'&&e.report.length>=100&&typeof e.review==='string'&&e.review.length>0;return finish(known&&e.retryable?'retry':'failed',known?e.code:admissionCode(e),saved?e.report:'',saved?e.review:'',known?e.findings:[]);}
  // Keep completion outside the generation catch. If its response is lost,
  // do not overwrite an already committed result or replay a provider call.
  if(!result.publication||!result.receipt)return finish('failed','PUBLICATION_BINDING_MISSING');

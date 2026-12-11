@@ -1,0 +1,170 @@
+// Writer resume and daily-cap wait (supabase/blueprint-writer-resume.sql, server/writer-steps.mjs). No paid model call:
+// the provider is a counting fake, the database an in-memory fake of the four new RPCs (their SQL truth is proven by
+// supabase/blueprint-writer-resume-smoke.sql in CI's database job).
+import assert from 'node:assert/strict';
+import {tick} from '../server/automation.mjs';
+import {executeAssessmentJob,AssessmentJobError} from '../server/assessment-jobs.mjs';
+import {pool} from '../server/blueprint-writer.mjs';
+import {urgentEmail,plainReason} from '../server/blueprint-urgent.mjs';
+import {durableAssessmentResearch} from '../server/assessment-research.mjs';
+import {modelTimeout} from '../server/ai-providers.mjs';
+import {SCHEDULER_ABORT_MS,RUN_WINDOW_MS,WRITER_START_MS} from '../server/writer-steps.mjs';
+import {BUSINESS_LANE_TIMEOUT_MS,execute} from '../scheduler/worker.mjs';
+import {structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
+
+const S=1000,T0=Date.UTC(2026,11,11,21,0,0);
+const env={SPRY_AI_KEY:'fixture-long-token',SPRY_AI_MODEL:'fixture',SPRY_REVIEW_MODEL:'fixture-review'};
+const doc=structureFixtureV3(answersFixture),pass={version:1,verdict:'pass',findings:[]};
+const purposes=[],realNow=Date.now,realFetch=globalThis.fetch,realWarn=console.warn;
+let clock=T0;Date.now=()=>clock;console.warn=()=>{};
+
+// One draft job in an in-memory database: lease, attempts, saved steps, the daily-cap record and the pause bounds.
+function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
+ const db={attempts:0,lease:null,steps:{},savedAttempt:null,capBlocked:null,writerPauses:0,writerMs:0,held:false,capWaits:0,pauses:[],finishes:[],usage:[],reservations:0,capLeft:capRefusals};
+ const call=async(path,method,b)=>{
+  if(path.startsWith('/rest/v1/spry_ai_model_roles?'))return [];
+  if(path.endsWith('/spry_scan_jobs'))return null;
+  if(path.endsWith('/spry_claim_job')){db.attempts++;db.lease=crypto.randomUUID();return [{id:'11111111-1111-4111-8111-111111111111',lease_id:db.lease,kind:'assessment_draft',dedupe_key:'draft-v2:workspace',attempts:db.attempts}];}
+  const leased=b&&b.p_lease===db.lease&&db.lease!==null;
+  if(path.endsWith('/spry_begin_assessment_job'))return leased?{answers:answersFixture}:null;
+  if(path.endsWith('/spry_writer_checkpoint')){if(checkpoint==='throw')throw new Error('Provider request failed (503).');if(checkpoint==='null'||!leased)return null;return JSON.parse(JSON.stringify(db.steps));}
+  if(path.endsWith('/spry_save_writer_step')){if(save==='throw')throw new Error('network');if(save==='refuse'||!leased||!/^[0-9a-f]{64}$/.test(b.p_sha))return false;db.steps[b.p_key]={sha:b.p_sha,doc:JSON.parse(JSON.stringify(b.p_doc))};db.savedAttempt=db.attempts;return true;}
+  if(path.endsWith('/spry_pause_assessment_job')){
+   db.pauses.push(b.p_reason);if(pause==='throw')throw new Error('network');if(pause==='refused')return 'refused';if(!leased)return 'lease_lost';
+   // The database's writer ceiling: 60 minutes of run time across paused attempts, or the 20-pause loop guard, holds the job.
+   if(b.p_reason==='WRITER_RESUME'&&db.savedAttempt===db.attempts&&(db.writerMs>=3600000||db.writerPauses>=20)){db.held=true;db.lease=null;return 'held';}
+   const ok=b.p_reason==='WRITER_RESUME'?db.savedAttempt===db.attempts:b.p_reason==='AI_DAILY_CAP_WAIT'?db.capWaits<30&&db.capBlocked===db.attempts:false;
+   if(!ok)return 'refused';if(b.p_reason==='WRITER_RESUME')db.writerPauses++;else db.capWaits++;db.lease=null;return 'queued';}
+  if(path.endsWith('/spry_save_assessment_research'))return '55555555-5555-4555-8555-555555555555';
+  if(path.endsWith('/spry_reserve_assessment_provider')){if(!leased)return null;if(db.capLeft>0){db.capLeft--;db.capBlocked=db.attempts;return null;}db.reservations++;purposes.push(b.p_purpose);return crypto.randomUUID();}
+  if(path.endsWith('/spry_record_assessment_usage')){db.usage.push(b.p_state);return true;}
+  if(path.endsWith('/spry_record_bound_publication_review'))return b.p_id;
+  if(path.endsWith('/spry_finish_and_publish_assessment')){if(!leased)return 'lease_lost';db.finishes.push({p_outcome:'done',p_review:b.p_review});db.lease=null;return 'done';}
+  if(path.endsWith('/spry_finish_assessment_job')){if(!leased)return 'lease_lost';db.finishes.push(b);db.lease=null;return b.p_outcome==='retry'?'queued':b.p_outcome;}
+  throw Error(path);
+ };
+ return {db,call};
+}
+// The provider: counts each writer step by its prompt and moves the clock by how long that step takes.
+function provider({took={},review=()=>pass,cut=null}={}){
+ const calls={shared:0,part:0,finish:0,review:0,repair:0};
+ globalThis.fetch=async(u,o)=>{
+  const messages=JSON.parse(o.body).messages,system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
+  // Which call this is comes from the purpose the database reserved it for (a finishing call is a 'generation_part').
+  const purpose=purposes.shift(),kind={generation:'shared',repair:'repair',draft_review:'review',repair_review:'review'}[purpose]??(/FINISHING PART/.test(system)?'finish':'part');
+  calls[kind]++;
+  if(cut===kind){const e=new Error('The operation was aborted.');e.name='AbortError';throw e;}
+  clock+=(typeof took[kind]==='function'?took[kind](calls[kind]):took[kind]??10)*S;
+  // A review repair returns the flagged section as written (the fixture's section already passes admission).
+  const content=kind==='review'?JSON.stringify(review(calls.review)):kind==='repair'?JSON.stringify({version:1,sections:{'Executive summary':doc.sections['Executive summary']}}):writerReply(doc,messages)??JSON.stringify(pass);
+  return Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content}}]});
+ };
+ return calls;
+}
+const run=async(call)=>{const started=clock;const r=await tick(env,call,undefined,started);clock=started+SCHEDULER_ABORT_MS+60*S;return r;};
+
+try{
+ // The migration ships by the normal deploy path: listed, smoke-tested in CI and probed (richer limits still reads applied).
+ assert.equal(additiveMigrations.at(-1)[1],'blueprint-writer-resume.sql');assert.equal(additiveMigrations.at(-1)[0],'blueprint_writer_resume');
+ assert.ok(smokeFixtures.includes('blueprint-writer-resume-smoke.sql')&&schemaProbeSQL.includes(' as blueprint_writer_resume,'));
+ assert.ok(schemaProbeSQL.includes("position('j.attempts<3+j.writer_pauses+j.cap_waits and j.ai_calls<30' in coalesce(pg_get_functiondef(to_regprocedure('public.spry_finish_assessment_job(uuid,uuid,text,text,text,text,jsonb)')),''))>0) and position('100 and 340000'"),'richer-limits probe must accept the widened ceiling or the deploy re-applies it over this migration');
+ // 0. The scheduler's abort and the run window are one number; a paused job ('queued') is no failed run.
+ assert.equal(SCHEDULER_ABORT_MS,BUSINESS_LANE_TIMEOUT_MS,'server/writer-steps.mjs must match scheduler/worker.mjs');
+ assert.ok(RUN_WINDOW_MS<SCHEDULER_ABORT_MS&&WRITER_START_MS<RUN_WINDOW_MS);
+ const lane=await execute({SPRY_AUTOMATION_ORIGIN:'https://wekeepyouspry.com',SPRY_AUTOMATION_TOKEN:'x'.repeat(32)},async()=>Response.json({processed:true,state:'queued',paused:'WRITER_RESUME'}),'business');
+ assert.equal(lane.state,'queued');
+ // A call never outlives the run: its timeout is capped at the run's end.
+ assert.equal(modelTimeout({provider:'anthropic',role:'blueprint_generation'},{lease_until:new Date(T0+900*S).toISOString(),window_until:new Date(T0+400*S).toISOString()},T0),400*S);
+ assert.equal(modelTimeout({provider:'openai',role:'independent_review'},null,T0),300*S);
+
+ // 1. A long write cut at the run window resumes from its saved steps: three runs, and the shared call, the part and the
+ //    finishing call are each paid once (4 provider calls, as an uncut write), never a second shared call.
+ {const {db,call}=harness(),calls=provider({took:{shared:500,part:500,finish:100}});
+  const a=await run(call),b=await run(call),c=await run(call);
+  assert.deepEqual([a.state,b.state,c.state],['queued','queued','done']);
+  assert.deepEqual(db.pauses,['WRITER_RESUME','WRITER_RESUME']);
+  assert.deepEqual(calls,{shared:1,part:1,finish:1,review:1,repair:0},'each writer step paid once across the resumed runs');
+  assert.equal(db.reservations,4);assert.equal(db.writerPauses,2);assert.equal(db.attempts,3);
+  assert.ok(db.finishes.every(f=>f.p_outcome==='done'),'no attempt failed or retried');
+  assert.ok(['plan_date','research','shared','finish','draft:0'].every(k=>k in db.steps)&&Object.keys(db.steps).some(k=>k.startsWith('part:')));}
+
+ // 2. A saved step is bound to its exact input: a different input hash is never reused (the shared call is paid again).
+ {const {db,call}=harness(),calls=provider({took:{shared:500,part:500,finish:100}});
+  await run(call);db.steps.shared.sha='0'.repeat(64);await run(call);
+  assert.equal(calls.shared,2,'a step saved for another input is not reused');}
+
+ // 3. A call the end of the run cuts is no provider failure: it pauses (WRITER_RESUME), its spend stays 'uncertain'.
+ {const {db,call}=harness(),started=clock;provider({cut:'shared'});
+  globalThis.fetch=(f=>async(u,o)=>{clock=started+RUN_WINDOW_MS-500;return f(u,o);})(globalThis.fetch);
+  const r=await tick(env,call,undefined,started);
+  assert.equal(r.state,'queued');assert.deepEqual(db.pauses,['WRITER_RESUME']);assert.deepEqual(db.usage,['uncertain']);
+  assert.equal(db.finishes.length,0,'no retry spent');}
+
+ // 4. The rolling daily AI budget refuses a call: the job waits (AI_DAILY_CAP_WAIT), then completes on a later run.
+ {const {db,call}=harness({capRefusals:1}),calls=provider();
+  const a=await run(call),b=await run(call);
+  assert.equal(a.state,'queued');assert.equal(a.paused,'AI_DAILY_CAP_WAIT');assert.equal(b.state,'done');
+  assert.deepEqual(db.pauses,['AI_DAILY_CAP_WAIT']);assert.equal(db.capWaits,1);
+  assert.ok(db.finishes.every(f=>f.p_outcome==='done'),'a cap refusal never fails the job');
+  assert.equal(calls.shared,1);}
+
+ // 5. Bounds: a pause the database refuses (no record of the cap refusal, no saved progress, or past 6 writer pauses / 30
+ //    cap waits) is an ordinary attempt: the cap refusal fails as before, the writer stop spends a retry.
+ {const {db,call}=harness({capRefusals:1,pause:'refused'});provider();
+  const r=await run(call);assert.equal(r.state,'failed');assert.equal(db.finishes.at(-1).p_code,'BUDGET_OR_LEASE_BLOCKED');}
+ // 5b. At the writer ceiling (her words 11 Dec 2026: "something Astronomical like 60 min") the job is HELD: no finish,
+ //     so never failed and nothing reaches the client; the run reports it held, and the owner's alert says so.
+ for(const at of [{writerMs:3600000},{writerPauses:20}]){const {db,call}=harness();provider({took:{shared:500}});Object.assign(db,at);
+  const r=await run(call);assert.equal(r.state,'held');assert.equal(r.held,'WRITER_CEILING');assert.equal(db.finishes.length,0,'a held job is never finished as failed or retried');assert.equal(db.held,true);}
+ {const {db,call}=harness();provider({took:{shared:500}});db.writerMs=3600000-60000;
+  const r=await run(call);assert.equal(r.state,'queued');assert.equal(r.paused,'WRITER_RESUME');assert.equal(db.held,false);}
+ {const mail=urgentEmail({event:'held',error_code:'WRITER_CEILING',order_id:'abcdef12-0000'});
+  assert.match(mail.subject,/held/);assert.doesNotMatch(mail.subject,/failed/);assert.match(plainReason({event:'held'}),/not failed/);}
+ {const {db,call}=harness();provider({took:{shared:500}});db.savedAttempt=-1;const save=call;
+  const r=await tick(env,async(p,m,b)=>p.endsWith('/spry_save_writer_step')?false:save(p,m,b),undefined,clock);
+  assert.equal(db.finishes.at(-1)?.p_outcome,'retry','no step saved: the pause is refused');}
+
+ // 6. Outage: an unreadable checkpoint ends the attempt before any paid call (retryable), never a silent full re-write.
+ for(const checkpoint of ['throw','null']){const {db,call}=harness({checkpoint}),calls=provider();
+  const r=await run(call);assert.equal(r.state,'queued');assert.equal(db.finishes.at(-1).p_code,'WRITER_CHECKPOINT_UNAVAILABLE');assert.equal(db.reservations,0);assert.equal(calls.shared,0);}
+ // A refused or lost save never throws away paid work in hand: the write goes on and completes in the same run.
+ for(const save of ['refuse','throw']){const {db,call}=harness({save}),calls=provider();
+  const r=await run(call);assert.equal(r.state,'done');assert.equal(calls.shared,1);assert.deepEqual(db.steps,{});}
+ // A pause request lost on the network falls through to the normal finish (never left running, never 'done').
+ {const {db,call}=harness({capRefusals:1,pause:'throw'});provider();
+  const r=await run(call);assert.equal(r.state,'failed');assert.equal(db.finishes.at(-1).p_code,'BUDGET_OR_LEASE_BLOCKED');}
+
+ // 7. A review repair that does not fit in the run pauses the job; refused, the flagged draft reaches the founder as before.
+ const failing=n=>n<=2?{version:1,verdict:'fail',findings:[{section:'Executive summary',issue:'Name who owns the intake step'}]}:pass;
+ {const {db,call}=harness(),calls=provider({took:{shared:10,part:10,finish:10,review:n=>n===1?560:10},review:failing});
+  const r=await run(call);assert.equal(r.state,'queued');assert.deepEqual(db.pauses,['WRITER_RESUME']);
+  assert.deepEqual(calls,{shared:1,part:1,finish:1,review:1,repair:0},'paused at the repair, with no repair started');
+  // The next run starts from the admitted draft (draft:0): no writer call again, a new review (its receipt binds this
+  // attempt), the repair, its review, done.
+  const next=await run(call);assert.equal(next.state,'done');assert.deepEqual(calls,{shared:1,part:1,finish:1,review:3,repair:1});
+  assert.ok('draft:1' in db.steps,'the repaired draft is saved');}
+ {const {db,call}=harness({pause:'refused'});provider({took:{shared:10,part:10,finish:10,review:n=>n===1?560:10},review:failing});
+  const r=await run(call);assert.equal(r.state,'failed');const f=db.finishes.at(-1);
+  assert.equal(f.p_code,'REVIEW_UNRESOLVED');assert.ok(f.p_report.length>=100,'flagged draft kept for the founder');assert.equal(JSON.parse(f.p_review).repair_error,'WRITER_RESUME');}
+ // A repaired draft is saved (draft:1) before its review: a run that ends there resumes at the repaired draft, never
+ // repeats the repair, and the published review counts the one repair.
+ {const {db,call}=harness(),calls=provider({took:{shared:10,part:10,finish:10,review:10,repair:560},review:n=>n===1?failing(1):pass});
+  const a=await run(call);assert.equal(a.state,'queued');assert.ok('draft:1' in db.steps);assert.deepEqual(calls,{shared:1,part:1,finish:1,review:1,repair:1});
+  const b=await run(call);assert.equal(b.state,'done');assert.deepEqual(calls,{shared:1,part:1,finish:1,review:2,repair:1});
+  assert.equal(JSON.parse(db.finishes.at(-1).p_review).repairs,1,'resumed at the repaired draft');}
+ {const {db,call}=harness();
+  const r=await executeAssessmentJob(env,call,(await call('/rest/v1/rpc/spry_claim_job'))[0],async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','x',{report:'r'.repeat(120),review:'{}',pause:'toString'});});
+  assert.equal(r.state,'failed');assert.deepEqual(db.pauses,[],'only our own pause codes ask the database');}
+
+ // 9. Saved research is snapshotted again for the new attempt with no search, scrape or settings read (nothing paid twice).
+ {const rows=[{product:'Fixture',source_url:'https://example.com/pricing',checked_at:'2026-12-11',evidence_hash:'a'.repeat(64),evidence:'Fixture pricing page text.'}],seen=[];globalThis.fetch=async()=>{throw Error('no provider call expected');};
+  const r=await durableAssessmentResearch({SPRY_COMMERCIAL_ENABLED:'true',SPRY_BRAVE_KEY:'k',SPRY_FIRECRAWL_KEY:'k'},async(path,m,b)=>{seen.push(path);if(path.endsWith('/spry_save_assessment_research')){assert.deepEqual(b.p_records,rows);return '55555555-5555-4555-8555-555555555555';}throw Error(path);},{answers:answersFixture},{id:'j',lease_id:'l'},T0,{rows,candidates:[{name:'c'}],live_tool_notes:['n']});
+  assert.deepEqual(seen,['/rest/v1/rpc/spry_save_assessment_research']);assert.deepEqual(r.candidates,[{name:'c'}]);assert.deepEqual(r.live_tool_notes,['n']);assert.deepEqual(r.rows,rows);}
+ // 8. A failed part stops new parts but waits for the ones in flight, so a paid part finishes (and is saved).
+ {let landed=false;
+  await assert.rejects(pool([0,1,2],3,async i=>{if(i===0)throw writerStop();if(i===1){await new Promise(r=>setTimeout(r,20));landed=true;}return i;}),/fit/);
+  assert.equal(landed,true,'a part in flight was dropped');}
+ console.log('Writer resume PASS: a cut write resumes with each step paid once (4 calls over 3 runs), steps bound to their input, a run-cut call pauses, a daily-cap refusal waits then completes, refused pauses are ordinary attempts, failed checkpoint reads stop before any paid call, a repair that does not fit pauses, parts in flight are kept.');
+}finally{Date.now=realNow;globalThis.fetch=realFetch;console.warn=realWarn;}
+function writerStop(){return new AssessmentJobError('WRITER_RESUME','Writer step does not fit in this run.',{retryable:true});}
