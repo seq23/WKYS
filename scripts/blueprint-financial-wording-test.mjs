@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 // The money block's wording is versioned (buyer read 10 Dec 2026): new Blueprints never print a per-scenario "loses
-// cash" or a -100% cash ROI when no avoidable cash was entered, and say once that the return is staff time, not cash,
+// cash" or a -100% cash ROI when no avoidable cash was entered, and say once that the return is freed time, not cash,
 // in every download (the stored block is what the decision packet, JSON, workbook and PDF carry). A Blueprint published
 // with wording 1 keeps verifying and exports its stored text unchanged. Meaning, not phrasing: each check reads the
 // figures a line states and whether a loss or a cash ROI is claimed.
@@ -17,7 +17,7 @@ const BLOCK=/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--
 const count=(s,re)=>(s.match(new RegExp(re.source,'g'+re.flags.replace('g','')))||[]).length;
 const sha=t=>createHash('sha256').update(t).digest('hex');
 const NO_CASH={answers:{finance_avoidable_cash_month_usd:'0'}},SHORT={answers:{finance_avoidable_cash_month_usd:'50',finance_setup_usd:'6000',finance_recurring_usd:'600'}};
-const LOSS=/loses cash/i,MINUS100=/-100(\.00)?%/,CASH_ROI=/cash ROI[^:\n]*:/i,STAFF_TIME=/staff time, not cash/i;
+const LOSS=/loses cash/i,MINUS100=/-100(\.00)?%/,CASH_ROI=/cash ROI[^:\n]*:/i,STAFF_TIME=/freed time, not cash/i;
 // A publication as the publish path stores it, its money block printed with the given wording.
 async function publication(family,opts,wording){
  // Cost fields left unpriced, so the costs come from the intake figures and no vendor source is needed.
@@ -39,7 +39,7 @@ assert.throws(()=>renderFinancialModel({},{wording:4}),/Unknown/,'an unknown wor
  const sc=n.pub.export_json.financial_model.scenarios;
  assert.ok(sc.length===3&&sc.every(s=>s.annual_avoidable_cash_cents===0&&s.year_one_cash_roi_basis_points===-10000),'fixture: no cash, -100% cash ROI in every case');
  assert.ok(!LOSS.test(n.block)&&!MINUS100.test(n.block)&&!CASH_ROI.test(n.block)&&!/not reached/i.test(n.block),'the new block prints no loss, no -100% and no cash ROI line');
- assert.equal(count(n.block,STAFF_TIME),1,'the return is said once to be staff time, not cash');
+ assert.equal(count(n.block,STAFF_TIME),1,'the return is said once to be freed time, not cash');
  const value=(sc.find(s=>s.name==='base').annual_capacity_value_cents/100).toLocaleString('en-US',{minimumFractionDigits:2});
  assert.ok(n.block.includes('$'+value),'the time value it states is the model\'s base-case figure');
  const d=await downloads(n.pub);assert.ok(Object.keys(d).length>=6,'decision packet text files, JSON and handoff were read');

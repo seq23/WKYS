@@ -1,0 +1,49 @@
+// The $0 plan lane for the saved-draft replay: Claude through her Claude plan (claude -p with the vault's
+// ANTHROPIC_CLAUDE_CODE_OAUTH_TOKEN), never the paid API and never a free or training model route (WKYS client text,
+// even TEST personas, stays off those). The child gets a built environment, never the parent's: no ANTHROPIC_API_KEY or
+// any other key can reach it, so a plan refusal can never fall through to paid API billing. A fresh config folder means
+// none of the machine's hooks, settings, memory or MCP servers ride along; no tools are offered.
+// Every failure is a NAMED STOP (Rule 0): the replay ends unsure, never "passed".
+import {spawn} from 'node:child_process';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+export const PLAN_MODEL='claude-opus-5-5';
+export class PlanLaneStop extends Error{constructor(code,detail=''){super('NAMED STOP '+code+(detail?': '+detail:''));this.code=code;}}
+
+// Only these names reach the child. The token must be a Claude Code OAuth token (sk-ant-oat...), never an API key.
+export function planLaneEnv(src,configDir){
+ const token=String(src.ANTHROPIC_CLAUDE_CODE_OAUTH_TOKEN||'');
+ if(!/^sk-ant-oat/.test(token))throw new PlanLaneStop('PLAN_LANE_TOKEN_MISSING','run under vault:run (ANTHROPIC_CLAUDE_CODE_OAUTH_TOKEN)');
+ return {PATH:src.PATH||'/usr/bin:/bin',HOME:src.HOME||'',CLAUDE_CONFIG_DIR:configDir,CLAUDE_CODE_OAUTH_TOKEN:token,CLAUDE_CODE_MAX_OUTPUT_TOKENS:'64000',DISABLE_TELEMETRY:'1'};
+}
+export function planLaneArgs(system,model=PLAN_MODEL){
+ return ['-p','--model',model,'--system-prompt',system,'--tools','','--output-format','json','--no-session-persistence','--strict-mcp-config','--disable-slash-commands'];
+}
+// The CLI's JSON result: its text, or a named stop (a plan limit, an API error, an empty reply).
+export function planLaneResult(stdout){
+ let o;try{o=JSON.parse(stdout);}catch{throw new PlanLaneStop('PLAN_LANE_UNREADABLE','the CLI did not return JSON');}
+ const text=typeof o.result==='string'?o.result:'';
+ if(o.is_error){if(/limit/i.test(text))throw new PlanLaneStop('PLAN_LANE_LIMIT',text.slice(0,160));throw new PlanLaneStop('PLAN_LANE_FAILED',(o.api_error_status||'')+' '+text.slice(0,160));}
+ if(!text.trim())throw new PlanLaneStop('PLAN_LANE_EMPTY','no text returned');
+ return text;
+}
+// lane(messages,purpose) -> text. spawnImpl is injected for tests.
+export function planLane({env=process.env,spawnImpl=spawn,model=PLAN_MODEL,timeoutMs=1500000,log=()=>{}}={}){
+ return async(messages,purpose)=>{
+  const system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');
+  const user=messages.filter(m=>m.role!=='system').map(m=>m.content).join('\n\n');
+  const dir=mkdtempSync(join(tmpdir(),'wkys-plan-lane-'));
+  try{
+   const childEnv=planLaneEnv(env,dir);log('plan lane: '+purpose);
+   const out=await new Promise((resolve,reject)=>{
+    const c=spawnImpl('claude',planLaneArgs(system,model),{env:childEnv,stdio:['pipe','pipe','pipe']});let o='';
+    const t=setTimeout(()=>{c.kill('SIGTERM');reject(new PlanLaneStop('PLAN_LANE_TIMEOUT',purpose));},timeoutMs);
+    c.stdout.on('data',d=>o+=d);c.on('error',e=>{clearTimeout(t);reject(new PlanLaneStop('PLAN_LANE_FAILED',String(e.message||e)));});
+    c.on('close',()=>{clearTimeout(t);resolve(o);});c.stdin.end(user);
+   });
+   return planLaneResult(out);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+ };
+}

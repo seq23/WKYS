@@ -41,7 +41,7 @@ const zeroDoc=doc(solo);
  // A cash ROI, where the block states one (wording 2 drops it when no avoidable cash was entered), is not applicable.
  const roi=block.split('\n').filter(l=>/cash ROI[^:]*:/i.test(l)&&!/^Cash ROI =/.test(l));
  assert.ok(roi.every(l=>/cash ROI[^:]*: not applicable: nothing to buy\. Cash payback: not applicable: nothing to buy\./i.test(l)),'any cash ROI line says not applicable');
- assert.ok(roi.length===3||(m.scenarios.every(s=>!s.annual_avoidable_cash_cents)&&/staff time, not cash/.test(block)),'each case says not applicable, or the block says once the return is staff time');
+ assert.ok(roi.length===3||(m.scenarios.every(s=>!s.annual_avoidable_cash_cents)&&/freed time, not cash/.test(block)),'each case says not applicable, or the block says once the return is staff time');
  assert.doesNotMatch(block,/-100|loses cash|not recovered in cash|does not pay for itself/);
  assert.match(block,new RegExp(`Within the budget you entered: \\$${Number(solo.finance_setup_usd).toLocaleString('en-US')}\\.00 setup and \\$${Number(solo.finance_recurring_usd).toLocaleString('en-US')}\\.00 a month\\.`));
  assert.doesNotMatch(block,/Total one-time investment/,'the budget is never shown as a cost');}

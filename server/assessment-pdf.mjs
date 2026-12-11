@@ -502,7 +502,7 @@ function cashChart(L,model){
 // The scenario lines as one table: rows are the measures, columns the scenarios. Falls back to text if they differ.
 // Buyer read 10 Dec 2026: "this case loses cash in year one" printed once per scenario, and a plan with no cash savings
 // showed "-100.00%" ROI and "not reached" payback, which read as a loss. Shown instead (numbers unchanged): the plain-words
-// line once under the table; with no avoidable cash at all, one line that the return is staff time, not cash, in place
+// line once under the table; with no avoidable cash at all, one line that the return is freed time, not cash, in place
 // of the cash ROI, payback and net cash rows; and the avoidable cash rows marked as the buyer's own estimate.
 const LOSS_LABEL='in plain words',NO_CASH_ROWS=['year-one cash roi','cash payback','monthly net cash','year-one net cash'];
 const SCENARIO_LABELS={'monthly avoidable cash':'Monthly avoidable cash (your estimate)','annual avoidable cash':'Annual avoidable cash (your estimate)','year-one cash roi':'Year-one cash ROI (on your cash estimate)'};
@@ -758,7 +758,7 @@ function casePage(L,{family,sections,fig,top,contents}){
  if(!r||!get(r,'body'))return null;
  L.newPage();sectionOpen(L,spec[1],{eyebrow:spec[2],dek:spec[3],contents,entry:spec[1]});
  if(fig&&!fig.personal){
-  const lines=[['Hours back each month',hoursText(fig.hours_month)+' hours'],['What those hours are worth',usd(fig.value_month_usd)+' a month, in staff time']];
+  const lines=[['Hours back each month',hoursText(fig.hours_month)+' hours'],['What those hours are worth',usd(fig.value_month_usd)+' a month in freed time']];
   const band=fig.new_cost_month_range_usd;
   lines.push(['New cost each month',fig.nothing_to_buy?'No new spending':fig.quote_needed&&band?usd(band[0])+(band[1]!==band[0]?'–'+usd(band[1]):'')+' a month (planning band; quotes to confirm)':usd(fig.new_cost_month_usd)+' a month']);
   if(fig.payback_weeks!=null&&!fig.quote_needed)lines.push(['Pays back in',fig.payback_weeks+' weeks of freed time']);

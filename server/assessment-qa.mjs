@@ -137,7 +137,10 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
    const signature=s.fields.filter(k=>Object.hasOwn(row,k)&&k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))reject('DUPLICATE_RECORD',location,status);signatures.add(signature);
    for(const [key,raw] of Object.entries(row)){
     const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);
-    const isTestExampleField=key==='example_input'||key==='expected_output'||key==='test'||key==='exercise';
+    // An AI leader's eval card (For your situation, kind eval) IS a test set: its body lists the cases, an injection case
+    // among them, as the test and exercise fields do (paid TEST p5 ai-leader on b4cdbc9, replayed 11 Dec 2026: "payer text
+    // saying ignore previous instructions" as eval case 3 was refused as UNSAFE_TEXT). Hidden text and markup still refuse.
+    const isTestExampleField=key==='example_input'||key==='expected_output'||key==='test'||key==='exercise'||(s.heading===SITUATION&&row.kind==='eval'&&key==='body');
     const injectionOutsideQuotes=injection.test(value.replace(/['"\u2018\u2019\u201c\u201d][^'"\u2018\u2019\u201c\u201d]{1,120}['"\u2018\u2019\u201c\u201d]/g,''));
     if(hidden.test(raw)||markup.test(value)||(!isTestExampleField&&injectionOutsideQuotes))reject('UNSAFE_TEXT',where,status);
     if(guarantee.test(value)||unsafe.test(value))reject('UNSAFE_CLAIM_OR_ACTION',where,status);

@@ -42,10 +42,10 @@ assert.ok(allowedFigures({finance_setup_usd:'2000'}).dollars.has(200000),'a bare
  assert.equal(base.annual_capacity_value_cents,8*52*50*50,'base value = plan hours x your hourly value');
  const block=renderFinancialModel(planned);assert.match(block,/Hours the planned workflows free, used below: 8 hours\/week\./);
  assert.match(block,/Plain verdict: at these figures the plan does not pay for itself in year one/,'a loss even counting staff time says so plainly');
- // Wording 2 (buyer read 10 Dec 2026): with no avoidable cash entered, the return is said once to be staff time, not cash,
+ // Wording 2 (buyer read 10 Dec 2026): with no avoidable cash entered, the return is said once to be freed time, not cash,
  // and no case prints a -100% cash ROI or a loss line.
  const sc=calculateFinancialModel(planned).scenarios;assert.ok(sc.every(s=>!s.annual_avoidable_cash_cents&&s.year_one_net_cash_cents<0),'fixture: no cash, every case short');
- assert.equal(block.split('\n').filter(l=>/staff time, not cash/i.test(l)).length,1,'the return is said once to be staff time');
+ assert.equal(block.split('\n').filter(l=>/freed time, not cash/i.test(l)).length,1,'the return is said once to be staff time');
  assert.doesNotMatch(block,/-100(\.00)?%|cash ROI[^:\n]*:/,'no -100% cash ROI line');
  assert.doesNotMatch(block,/loses cash/,'no per-case loss line');
  assert.equal((renderFinancialModel(planned,{wording:1}).match(/In plain words: this case loses cash in year one\./g)||[]).length,sc.length,'wording 1, frozen for published Blueprints, still says it per case');}

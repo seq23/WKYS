@@ -1,0 +1,182 @@
+// $0 replay of saved paid TEST drafts on the CURRENT code (her ask 11 Dec 2026: "why cant we take whatever flagged
+// blueprints nad finsihed mostly blueprints and keep working on this cheaply befor we waste money").
+// Each paid TEST run saved every Claude reply (claude-<run>-<n>.txt: the shared part, the workflow parts, the finishing
+// part, and any rewrites and repairs). This module picks, per buyer type, the most complete saved draft across the given
+// batches and runs it through the real job path (advancedDraft in server/automation.mjs: writeBlueprint's merge,
+// admission, repair loop, structure findings, deterministic publication checks), with every model call answered from the
+// saved replies. A call no saved reply can answer (a repair or rewrite the current code asks for) is either sent to the
+// $0 plan lane (rewrite mode) or ends that buyer as NEEDS_REWRITE, named. A Gemini check is answered "pass" in check
+// mode, so only our own code decides; in rewrite mode the check runs on the plan lane too. Nothing reaches a paid API:
+// blueprintJob's fetch refuses every route that is not a replayed provider.
+import {readdirSync,readFileSync,existsSync,statSync} from 'node:fs';
+import {join,basename} from 'node:path';
+import {advancedDraft} from '../../server/automation.mjs';
+import {checkShared,checkPart,checkFinish,PART_SECTIONS,FINISH_SECTIONS} from '../../server/blueprint-writer.mjs';
+import {unfence,withoutTrailingJunk,buyerFamily} from '../../server/assessment-structure.mjs';
+import {discoveryPlan,withPriceList,projectEvidence,limits} from '../../server/assessment-research.mjs';
+import {exportResponse} from '../../server/assessment-exports.mjs';
+import {implementationProposal} from '../../server/implementation-proposal.mjs';
+import {ownerProposalText,extractCustomerOwner} from '../e2e/owner-proposal.mjs';
+import {profileAnswers,profileById} from '../activation/p0-quality-profiles.mjs';
+import {jobEnv,blueprintJob} from '../blueprint-job-harness.mjs';
+
+export const BUYERS=Object.freeze(['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader','buyer-pe','buyer-champion','buyer-individual','buyer-combined','buyer-division','buyer-technology']);
+export const DEFAULT_BATCHES=Object.freeze(['on-83f09d4','on-b4cdbc9','on-ab3ffb2']);
+export const PASS_VERDICT='{"version":1,"verdict":"pass","findings":[]}';
+
+export class NeedsRewrite extends Error{constructor(kind,detail){super('NEEDS_REWRITE '+kind);this.code='NEEDS_REWRITE';this.kind=kind;this.detail=detail;}}
+
+const parse=raw=>{const text=unfence(raw);try{return JSON.parse(text);}catch(e){return withoutTrailingJunk(text,e);}};
+const keysEqual=(o,keys)=>o&&typeof o==='object'&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+const passes=fn=>{try{fn();return true;}catch{return false;}};
+
+// One saved Claude reply: what part of the job it answered, judged by its own shape.
+export function classify(raw){
+ let doc;try{doc=parse(raw);}catch{return {kind:'unreadable'};}
+ if(!doc||typeof doc!=='object'||!doc.sections||typeof doc.sections!=='object')return {kind:'unreadable'};
+ const keys=Object.keys(doc.sections);
+ if(doc.version===4&&keys.includes('Workflow inventory'))return {kind:'shared',doc,ids:(doc.sections['Workflow inventory']||[]).map(r=>r?.workflow_id)};
+ if(doc.version===4&&keysEqual(doc.sections,PART_SECTIONS))return {kind:'part',doc,ids:[...new Set(Object.values(doc.sections).flat().map(r=>r?.workflow_id).filter(Boolean))]};
+ if(doc.version===4&&keysEqual(doc.sections,FINISH_SECTIONS))return {kind:'finish',doc};
+ if(doc.version===1)return {kind:'repair',doc,sections:keys};
+ return {kind:'unreadable'};
+}
+
+// Every saved Claude reply of one run folder, in call order (claude-<run>-<n>.txt).
+export function savedReplies(dir){
+ const files=readdirSync(dir).filter(f=>/^claude-[0-9a-f]+-\d+\.txt$/.test(f)).sort((a,b)=>+a.match(/-(\d+)\.txt$/)[1]-+b.match(/-(\d+)\.txt$/)[1]);
+ return files.map((f,i)=>({file:f,order:i,raw:readFileSync(join(dir,f),'utf8')})).map(r=>({...r,...classify(r.raw)}));
+}
+
+// The draft one run folder holds: the latest shared part that passes the current shape check (else the latest one), the
+// latest part reply holding each workflow, the latest finishing part, and the repairs in order.
+export function draftOf(dir,answers){
+ const replies=savedReplies(dir);
+ const shareds=replies.filter(r=>r.kind==='shared');
+ const shared=[...shareds].reverse().find(r=>passes(()=>checkShared(r.raw)))||shareds.at(-1)||null;
+ const ids=shared?.ids||[];
+ const partReplies=replies.filter(r=>r.kind==='part');
+ const byWorkflow={};
+ for(const id of ids){const holders=partReplies.filter(r=>r.ids.includes(id));byWorkflow[id]=[...holders].reverse().find(r=>passes(()=>checkPart(r.raw,r.ids,ids.length)))||holders.at(-1)||null;}
+ const finishes=replies.filter(r=>r.kind==='finish');
+ const finish=[...finishes].reverse().find(r=>passes(()=>checkFinish(r.raw,ids,answers)))||finishes.at(-1)||null;
+ const covered=ids.filter(id=>byWorkflow[id]).length;
+ const score=(shared?1:0)+(ids.length?covered/ids.length:0)+(finish?1:0);
+ return {dir,run:runIdOf(dir),replies,shared,ids,byWorkflow,finish,repairs:replies.filter(r=>r.kind==='repair'),score,complete:score===3};
+}
+export const runIdOf=dir=>{const f=existsSync(dir)?readdirSync(dir).find(f=>/^claude-[0-9a-f]+-\d+\.txt$/.test(f)):null;return f?f.slice(7).replace(/-\d+\.txt$/,''):null;};
+
+// Run folders for one buyer across the batches (p<i>-<buyer>, any position: batches ordered their buyers differently).
+export function runDirs(root,batches,buyer){
+ const out=[];
+ for(const b of batches){const dir=join(root,b);if(!existsSync(dir))continue;
+  for(const d of readdirSync(dir))if(new RegExp('^p\\d+-'+buyer+'$').test(d)&&statSync(join(dir,d)).isDirectory())out.push(join(dir,d));}
+ return out;
+}
+// The most complete saved draft: highest score; a tie goes to the later batch (newer prompts).
+export function bestDraft(root,batches,buyer,answers){
+ const drafts=runDirs(root,batches,buyer).map(d=>draftOf(d,answers)).filter(d=>d.shared);
+ drafts.sort((a,b)=>b.score-a.score||batches.indexOf(basename(join(b.dir,'..')))-batches.indexOf(basename(join(a.dir,'..'))));
+ return drafts[0]||null;
+}
+
+// The vendor evidence the run's writer saw. A run that saved its writer input (input-<run>.json, saved by the paid
+// harness since this change) is exact. An older run is rebuilt the way the job builds it when no scrape added price
+// lines: the dated price list for the products the job selects (server/assessment-research.mjs). Which scrapes
+// succeeded is not saved, and it sets the E1-E3 order (readCache keeps the scraped products first, in selected order;
+// withPriceList fills the rest in pool order), so every order the job could have produced is returned, natural order
+// first. Products the run scraped that have no list entry cannot be rebuilt: they are named as gaps, never guessed.
+export async function evidenceFor(dir,answers,now=Date.now()){
+ const saved=join(dir,`input-${runIdOf(dir)}.json`);
+ if(existsSync(saved)){const input=JSON.parse(readFileSync(saved,'utf8'));return {orders:[input.public_vendor_evidence||[]],liveToolNotes:input.live_tool_notes||[],source:'saved',gaps:[]};}
+ const plan=discoveryPlan(answers),selected=plan.candidates.slice(0,limits.vendors),orders=[],seen=new Set();let gaps=[];
+ for(let mask=(1<<selected.length)-1;mask>=0;mask--){
+  const scraped=selected.filter((_,i)=>mask&(1<<i)),rest=selected.filter((_,i)=>!(mask&(1<<i)));
+  const rows=await withPriceList([],[...new Set([...scraped,...rest,...plan.pool])],now),key=rows.map(r=>r.product).join('|');
+  if(mask===(1<<selected.length)-1)gaps=selected.filter(p=>!rows.some(r=>r.product===p));
+  if(!seen.has(key)){seen.add(key);orders.push(projectEvidence(rows));}
+ }
+ return {orders,liveToolNotes:[],source:'rebuilt',gaps};
+}
+
+const sysOf=messages=>messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
+const userOf=messages=>messages.filter(m=>m.role==='user').map(m=>m.content).join('\n');
+
+// Answers every model call of one replayed job from the saved draft. lane(messages,purpose) is the $0 plan lane (rewrite
+// mode) or null (check mode: a call no saved reply answers ends the buyer as NEEDS_REWRITE).
+export function responder(draft,{lane=null,log=()=>{}}={}){
+ const usedRepairs=new Set();
+ const partFor=ids=>JSON.stringify({version:4,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,ids.flatMap(id=>{const r=draft.byWorkflow[id];return r?(r.doc.sections[h]||[]).filter(x=>x?.workflow_id===id):[];})]))});
+ // The first call no saved reply answered is kept on the responder: the provider layer may wrap or retry a thrown error,
+ // so the replay reads the cause from here, never from whatever error reaches the job.
+ const answer=async(messages,vendor)=>{
+  const sys=sysOf(messages);
+  if(vendor==='gemini'){if(!lane){log('check: answered pass (code checks decide)');return PASS_VERDICT;}log('check: plan lane');return lane(messages,'review');}
+  // The writer's single-call rewrite appends a system line; the provider layer joins every system line into one.
+  const rewrite=/failed structure admission/.test(sys);
+  if(rewrite){const rule=/failed structure admission: ([^.]*)\./.exec(sys)?.[1]||'shape';log('writer rewrite asked: '+rule);
+   if(lane)return lane(messages,'writer_rewrite');throw new NeedsRewrite('writer_rewrite',rule);}
+  if(sys.includes('SPLIT WRITING, SHARED PART')){if(!draft.shared)throw new NeedsRewrite('shared','no saved shared part');return draft.shared.raw;}
+  if(sys.includes('SPLIT WRITING, FINISHING PART')){if(!draft.finish){if(lane)return lane(messages,'finish');throw new NeedsRewrite('finish','no saved finishing part');}return draft.finish.raw;}
+  const part=/WORKFLOW PART: [\s\S]*?for only ((?:W\d+(?:, )?)+) of the/.exec(sys);
+  if(part){const ids=part[1].split(', ');const missing=ids.filter(id=>!draft.byWorkflow[id]);
+   if(missing.length){if(lane)return lane(messages,'part');throw new NeedsRewrite('part','no saved plan for '+missing.join(', '));}return partFor(ids);}
+  if(sys.includes('REPAIR MODE')){let req={};try{req=JSON.parse(userOf(messages));}catch{}
+   const targets=Array.isArray(req.targets)?req.targets:[],findings=(req.findings||[]).map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`);
+   const saved=draft.repairs.find(r=>!usedRepairs.has(r.file)&&targets.length&&targets.every(t=>r.sections.includes(t)));
+   if(saved){usedRepairs.add(saved.file);log('repair answered from saved '+saved.file+' for '+targets.join(', '));return JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,saved.doc.sections[t]]))});}
+   log('repair asked: '+targets.join(', '));
+   if(lane)return lane(messages,'repair');throw new NeedsRewrite('repair',{targets,findings});}
+  throw new NeedsRewrite('unknown_call','a Claude call the replay does not recognise');
+ };
+ const respond=async(messages,vendor)=>{try{return await answer(messages,vendor);}catch(e){if(e instanceof NeedsRewrite&&!respond.need)respond.need=e;if(e?.code?.startsWith?.('PLAN_LANE_')&&!respond.stop)respond.stop=e;throw e;}};
+ respond.need=null;respond.stop=null;
+ return respond;
+}
+
+// One buyer, end to end on the current code, for one evidence order.
+async function replayOnce(draft,answers,evidence,liveToolNotes,lane,base){
+ const notes=[],original=globalThis.fetch;let respond=null;
+ try{
+  respond=responder(draft,{lane,log:m=>notes.push(m)});
+  const env=await jobEnv();const {call,job}=await blueprintJob(env,respond);
+  const out=await advancedDraft(env,{answers},evidence,call,job,[],null,null,liveToolNotes);
+  return {...base,notes,status:'PASS',report:out.report,publication:out.publication,review:JSON.parse(out.review)};
+ }catch(e){
+  if(respond?.stop)return {...base,notes,status:'LANE_STOP',code:respond.stop.code,message:respond.stop.message};
+  const need=respond?.need||(e instanceof NeedsRewrite?e:null);
+  if(need)return {...base,notes,status:'NEEDS_REWRITE',kind:need.kind,detail:need.detail};
+  const findings=e?.findings;
+  return {...base,notes,status:'REFUSED',code:e?.code||null,message:String(e?.message||e).slice(0,400),...(findings?.length?{findings:findings.map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`)}:{})};
+ }finally{globalThis.fetch=original;}
+}
+const costMismatch=r=>r.status!=='PASS'&&/cost evidence or vendor mismatch/i.test(JSON.stringify([r.message,r.detail]));
+
+// One buyer: {status:'PASS'|'REFUSED'|'NEEDS_REWRITE'|'NO_DRAFT', ...}. The evidence order is chosen in check mode ($0,
+// no lane): the first order the draft passes on, else the first with no cost-evidence mismatch, else the natural one.
+// Only that order then runs with the lane, so a rewrite is never spent on an evidence order the job did not use.
+// answers: the buyer's TEST intake (default: the paid batch's own profile, scripts/activation/p0-quality-profiles.mjs).
+export async function replayBuyer({root,batches=DEFAULT_BATCHES,buyer,lane=null,now=Date.now(),answers=profileAnswers(profileById(buyer))}){
+ const draft=bestDraft(root,batches,buyer,answers);
+ if(!draft)return {buyer,status:'NO_DRAFT',detail:'no saved shared part in '+batches.join(', ')};
+ const {orders,liveToolNotes,source,gaps}=await evidenceFor(draft.dir,answers,now);
+ const base=i=>({buyer,run:draft.run,dir:draft.dir,complete:draft.complete,score:+draft.score.toFixed(2),evidence:source,evidence_order:orders[i].map(e=>e.id+' '+e.product).join(', '),evidence_gaps:gaps});
+ const tried=[];
+ for(let i=0;i<orders.length;i++){tried.push([i,await replayOnce(draft,answers,orders[i],liveToolNotes,null,base(i))]);if(tried.at(-1)[1].status==='PASS')break;}
+ const [i,checked]=tried.find(([,r])=>r.status==='PASS')||tried.find(([,r])=>!costMismatch(r))||tried[0];
+ if(!lane||checked.status==='PASS'||checked.status==='REFUSED')return checked;
+ return replayOnce(draft,answers,orders[i],liveToolNotes,lane,base(i));
+}
+
+// The PDF a buyer gets, through the real export path, with the installation offer the owner's Review Center writes from
+// the same publication (scripts/e2e/owner-proposal.mjs, as the paid acceptance run does), so the replayed PDF is the
+// whole document a buyer opens. The derived proposal is built as the founder's Review Center builds it
+// (server/blueprint-founder.mjs: implementationProposal of the draft's export_json).
+export function proposalFor(publication,answers){
+ return ownerProposalText(implementationProposal({format:'structured',report_sha256:publication.export.report_sha256,sections:publication.export.sections}),{customerOwner:extractCustomerOwner(answers.ownership,''),approvalLimits:[answers.business_authority,answers.approval_boundary],family:buyerFamily(answers)});
+}
+export async function renderPdf(report,answers,publication,publishedAt=new Date().toISOString()){
+ const res=await exportResponse({report,published_at:publishedAt,proposal:publication?proposalFor(publication,answers):''},answers,'pdf');
+ if(res.status!==200)throw Error('EXPORT_FAILED '+res.status);
+ return Buffer.from(await res.arrayBuffer());
+}
