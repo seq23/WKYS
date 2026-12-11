@@ -8,11 +8,25 @@ export function normalizeBlueprintCode(value){
  need(!v||/^[A-Z0-9_-]{1,32}$/.test(v),400,'Invalid discount code.');
  return v;
 }
-// Stripe TEST mode only (risk brain 10 Nov 2026: never a 100%-off code in live Stripe): a live, missing or unknown key refuses it.
-export function blueprintPromotionEnabled(env){return env.SPRY_BLUEPRINT_TEST100_ENABLED==='true'&&/^promo_[A-Za-z0-9]+$/.test(env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID||'')&&/^(sk|rk)_test_/.test(env.SPRY_STRIPE_SECRET||'');}
+// Stripe TEST mode, or (her ruling 10 Dec 2026: "we should do a TEST100 coupon for 100% off and test this ourselves")
+// live Stripe for the owner's own end-to-end test only: a separate switch, a short-lived capped code (validate below) and
+// only for an owner email held in a secret (ownerTestEmail), never printed on a page. The 10 Nov risk was an unlimited
+// live code named on a pricing page; every one of those doors stays shut.
+const liveKey=env=>/^(sk|rk)_live_/.test(env.SPRY_STRIPE_SECRET||'');
+export const blueprintPromotionLive=liveKey;
+export function blueprintPromotionEnabled(env){return env.SPRY_BLUEPRINT_TEST100_ENABLED==='true'&&/^promo_[A-Za-z0-9]+$/.test(env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID||'')&&(/^(sk|rk)_test_/.test(env.SPRY_STRIPE_SECRET||'')||liveKey(env)&&env.SPRY_BLUEPRINT_TEST100_LIVE_OWNER_ONLY==='true');}
+// On a live key only an owner email from the secret list may use the code (a test key keeps today's rules).
+export function ownerTestEmail(env,email){
+ if(!liveKey(env))return true;
+ const list=String(env.SPRY_BLUEPRINT_TEST100_OWNER_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(x=>/^[^@\s]+@[^@\s]+$/.test(x));
+ return typeof email==='string'&&list.includes(email.trim().toLowerCase());
+}
+const LIVE_MAX_REDEMPTIONS=3,LIVE_MAX_DAYS=7;
 export function validateBlueprintPromotion(p,env,now=Math.floor(Date.now()/1000)){
  need(blueprintPromotionEnabled(env),409,'This discount is not currently available.');
- need(p?.id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID&&p?.code?.toUpperCase()===TEST_BLUEPRINT_CODE&&p.active===true&&p.livemode===false,409,'Discount is unavailable.');
+ need(p?.id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID&&p?.code?.toUpperCase()===TEST_BLUEPRINT_CODE&&p.active===true&&p.livemode===liveKey(env),409,'Discount is unavailable.');
+ // A live code is capped and short-lived: at most 3 uses, expiring within 7 days.
+ need(!p.livemode||Number.isInteger(p.max_redemptions)&&p.max_redemptions<=LIVE_MAX_REDEMPTIONS&&Number.isInteger(p.expires_at)&&p.expires_at<=now+LIVE_MAX_DAYS*86400,409,'Discount configuration requires owner review.');
  // Stripe API 2026-11-18 (the account default): the coupon sits under promotion.coupon, expanded by the fetch below.
  const coupon=p.promotion?.type==='coupon'&&typeof p.promotion.coupon==='object'?p.promotion.coupon:null;
  need(coupon?.percent_off===100&&coupon.duration==='once'&&coupon.valid===true&&coupon.amount_off==null&&coupon.livemode===p.livemode,409,'Discount configuration requires owner review.');

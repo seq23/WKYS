@@ -5,30 +5,36 @@ import {db,rest} from './funnel.mjs';
 import {blueprintWriterReady,resolveModelRoute} from './ai-providers.mjs';
 
 // Real-sale proof (contract in seq-bin real-sale-proof.json: GET -> {"ok": true|false, "checked_at": "<ISO>"}).
-// PASS needs both: a live-mode paid Blueprint order (a Stripe live Checkout session, not comped, not a TEST promotion)
-// and, for one of those orders, a Blueprint that was written and passed its independent check (in review or published).
-const LIVE_PAID={kind:'eq.assessment',status:'eq.paid',stripe_session:'like.cs_live_*',comped_at:'is.null',blueprint_test_promotion_id:'is.null',paid_at:'not.is.null',select:'contact_id',order:'paid_at.desc',limit:'25'};
+// PASS needs both: a live-mode Blueprint order (a Stripe live Checkout session, not comped) that is either paid or the
+// owner's own live TEST100 test (her ruling 10 Dec 2026: "we should do a TEST100 coupon for 100% off and test this
+// ourselves"), and, for one of those orders, a Blueprint that was written and passed its independent check. `proof`
+// says which: "paid" wins over "owner_test100" when both exist.
+const LIVE_ORDER={kind:'eq.assessment',status:'eq.paid',stripe_session:'like.cs_live_*',comped_at:'is.null',paid_at:'not.is.null',select:'contact_id,blueprint_test_promotion_id',order:'paid_at.desc',limit:'25'};
+const uuidOk=x=>/^[0-9a-f-]{36}$/i.test(x||'');
+async function writtenFor(call,orders){
+ const ids=[...new Set(orders.map(o=>o.contact_id).filter(uuidOk))];
+ const contacts=ids.length?await rest(call,'spry_contacts',{id:'in.('+ids.join(',')+')',select:'client_id'}):[];
+ if(!Array.isArray(contacts))throw Error('contacts unreadable');
+ const clients=[...new Set(contacts.map(c=>c.client_id).filter(uuidOk))];
+ const done=clients.length?await rest(call,'spry_assessments',{client_id:'in.('+clients.join(',')+')',or:'(status.eq.published,and(status.eq.review,draft_status.eq.ready))',select:'status',limit:'1'}):[];
+ if(!Array.isArray(done))throw Error('assessments unreadable');
+ return done.length>0;
+}
 export async function realSaleProof(call,now=new Date()){
  const checked_at=now.toISOString();
  try{
-  const orders=await rest(call,'spry_orders',LIVE_PAID);
+  const orders=await rest(call,'spry_orders',LIVE_ORDER);
   if(!Array.isArray(orders))throw Error('orders unreadable');
-  const live=orders.length>0;let written=false;
-  if(live){
-   const ids=[...new Set(orders.map(o=>o.contact_id).filter(x=>/^[0-9a-f-]{36}$/i.test(x||'')))];
-   const contacts=ids.length?await rest(call,'spry_contacts',{id:'in.('+ids.join(',')+')',select:'client_id'}):[];
-   if(!Array.isArray(contacts))throw Error('contacts unreadable');
-   const clients=[...new Set(contacts.map(c=>c.client_id).filter(x=>/^[0-9a-f-]{36}$/i.test(x||'')))];
-   const done=clients.length?await rest(call,'spry_assessments',{client_id:'in.('+clients.join(',')+')',or:'(status.eq.published,and(status.eq.review,draft_status.eq.ready))',select:'status',limit:'1'}):[];
-   if(!Array.isArray(done))throw Error('assessments unreadable');
-   written=done.length>0;
-  }
+  const paid=orders.filter(o=>!o.blueprint_test_promotion_id),owner=orders.filter(o=>o.blueprint_test_promotion_id);
+  const paidWritten=paid.length?await writtenFor(call,paid):false;
+  const ownerWritten=!paidWritten&&owner.length?await writtenFor(call,owner):false;
+  const written=paidWritten||ownerWritten;
   const missing=[];
-  if(!live)missing.push('No live-mode paid Blueprint order is on record (comped and TEST orders do not count).');
-  else if(!written)missing.push('No Blueprint for a live paid order has been written and passed its independent check yet.');
-  return {status:200,body:{ok:missing.length===0,state:missing.length?'NOT_PROVEN':'PASS',checks:{live_paid_order:live,blueprint_written_and_checked:written},missing,checked_at}};
+  if(!paid.length&&!owner.length)missing.push('No live-mode Blueprint order is on record: neither a paid order nor the owner\'s TEST100 test (comped orders do not count).');
+  else if(!written)missing.push('No Blueprint for a live order has been written and passed its independent check yet.');
+  return {status:200,body:{ok:missing.length===0,state:missing.length?'NOT_PROVEN':'PASS',proof:paidWritten?'paid':ownerWritten?'owner_test100':null,checks:{live_paid_order:paid.length>0,owner_test100_order:owner.length>0,blueprint_written_and_checked:written},missing,checked_at}};
  }catch{
-  return {status:503,body:{ok:false,state:'UNKNOWN',checks:{live_paid_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at}};
+  return {status:503,body:{ok:false,state:'UNKNOWN',proof:null,checks:{live_paid_order:null,owner_test100_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at}};
  }
 }
 
@@ -66,7 +72,7 @@ export async function healthRoute(request,env,name,{call,cache=globalThis.caches
  const key=new Request(new URL('/api/health/'+name,request.url).toString());
  if(cache){const hit=await cache.match(key).catch(()=>null);if(hit)return hit;}
  let c=call;if(!c){try{c=db(env);}catch{c=null;}}
- const r=c?(name==='writer'?await writer(env,c):await sale(c)):(name==='writer'?{status:503,body:{ok:false,state:'STOP',stop:'WRITER_CHECK_UNKNOWN',checked_at:new Date().toISOString()}}:{status:503,body:{ok:false,state:'UNKNOWN',checks:{live_paid_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at:new Date().toISOString()}});
+ const r=c?(name==='writer'?await writer(env,c):await sale(c)):(name==='writer'?{status:503,body:{ok:false,state:'STOP',stop:'WRITER_CHECK_UNKNOWN',checked_at:new Date().toISOString()}}:{status:503,body:{ok:false,state:'UNKNOWN',proof:null,checks:{live_paid_order:null,owner_test100_order:null,blueprint_written_and_checked:null},missing:['The order records could not be read, so the sale is not proven.'],checked_at:new Date().toISOString()}});
  const res=json(r);
  if(cache&&r.status===200){const kept=json(r);kept.headers.set('cache-control','max-age=300');await cache.put(key,kept).catch(()=>{});}
  return res;
