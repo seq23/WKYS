@@ -6,8 +6,14 @@ import compare from './compare.mjs';
 import blitz from './blitz.mjs';
 import industries from './industries.mjs';
 import locations from './locations.mjs';
+import readiness from './readiness.mjs';
+import sprint from './sprint.mjs';
+import { flagOn } from '../flags.mjs';
 
-export const LANDING = [...niche, ...offer, ...question, ...compare, ...blitz, ...industries, ...locations];
+// A page with a `flag` is live only while that switch is on (site/flags.mjs); off, it is left out here,
+// so it is never built, never in sitemap.xml or llms.txt, and never linked.
+const ALL = [...niche, ...offer, ...question, ...readiness, ...compare, ...sprint, ...blitz, ...industries, ...locations];
+export const LANDING = ALL.filter(p => !p.flag || flagOn(p.flag));
 // The opening visual sells the useful answer, not a price tag. Cost evidence is
 // still shown in the actual guide body / pricing cards for informed comparison.
 const heroOverviews = Object.freeze({
@@ -19,7 +25,7 @@ for (const page of LANDING) {
 }
 
 const seen = new Set();
-for (const p of LANDING) {
+for (const p of ALL) {
   if (seen.has(p.slug)) throw Error(`duplicate landing slug ${p.slug}`);
   seen.add(p.slug);
 }
