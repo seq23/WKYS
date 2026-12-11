@@ -722,9 +722,32 @@ function flowDiagram(L,body){
   if(i<parts.length-1){const ax=x+bw+2,ay=t-h/2;L.rule(ax,ay,ax+gap-6,C.green,1.2);L.text(ax+gap-8,ay-3.4,'›',{font:'F2',size:10,color:C.green,actual:false});}});
  L.y=t-h-12;return true;
 }
+// The case for whoever says yes (p7 champion and p4 functional read, 10 Dec 2026): a champion with no budget and a
+// functional lead who needs sign-off each get one page, straight after page 1, that they can forward as it is: the
+// figures from page 1, the order of work, and the ready-to-send pitch or approval request (printed here, not twice).
+const CASE_KIND={champion:['sponsor_pitch','Make the case to your VP','For your VP','What your VP needs to say yes, on one page. Forward it as it is.'],
+ functional:['approval_request','Ask for approval','For your approver','What your approver needs to say yes, on one page. Forward it as it is.']};
+function casePage(L,{family,sections,fig,top,contents}){
+ const spec=CASE_KIND[family];if(!spec)return null;
+ const sit=sections.find(s=>s.heading==='For your situation'),r=sit?.records.find(x=>get(x,'kind')===spec[0]);
+ if(!r||!get(r,'body'))return null;
+ L.newPage();sectionOpen(L,spec[1],{eyebrow:spec[2],dek:spec[3],contents,entry:spec[1]});
+ if(fig&&!fig.personal){
+  const lines=[['Hours back each month',hoursText(fig.hours_month)+' hours'],['What those hours are worth',usd(fig.value_month_usd)+' a month, in staff time']];
+  const band=fig.new_cost_month_range_usd;
+  lines.push(['New cost each month',fig.nothing_to_buy?'No new spending':fig.quote_needed&&band?usd(band[0])+(band[1]!==band[0]?'–'+usd(band[1]):'')+' a month (planning band; quotes to confirm)':usd(fig.new_cost_month_usd)+' a month']);
+  if(fig.payback_weeks!=null&&!fig.quote_needed)lines.push(['Pays back in',fig.payback_weeks+' weeks of freed time']);
+  for(const [k,v] of lines)row(L,k,v);L.y-=6;
+ }
+ if(top.length){L.caps(M,L.y-8,'The order of work',{color:C.forest});L.y-=18;top.forEach((name,i)=>{L.para((i+1)+'. '+name,{x:M+10,width:CW-10,size:10,leading:14});});L.y-=8;}
+ L.y-=16+L.caps(M,L.y-8,SITUATION[spec[0]]||spec[1]);
+ const title=get(r,'title');if(title){L.para(title,{size:12.5,leading:16.5,font:'F2',color:C.forest});L.y-=6;}
+ copyPanel(L,'',get(r,'body'));
+ r.printedOnCasePage=true;L.y=BOTTOM;return r;
+}
 function situation(L,s,eyebrow,contents,names={}){
  sectionOpen(L,s.heading,{eyebrow,dek:'What this plan means for how you work, written for your situation.',contents});
- for(const r of s.records){const kind=get(r,'kind'),title=namedWorkflowLead(get(r,'title'),names),body=get(r,'body');L.need(90);
+ for(const r of s.records){if(r.printedOnCasePage)continue;const kind=get(r,'kind'),title=namedWorkflowLead(get(r,'title'),names),body=get(r,'body');L.need(90);
   const eyebrowLabel=kind==='tonight'&&/\bchecklist\b/i.test(title)?'Checklist':(SITUATION[kind]||fieldLabel(kind.replaceAll('_',' ')));
   L.y-=16+L.caps(M,L.y-8,eyebrowLabel);
   if(title){L.para(title,{size:12.5,leading:16.5,font:'F2',color:C.forest});L.y-=6;}
@@ -914,6 +937,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
    const monday=fig?.first_monday||get(summary?.records[0]||{fields:[]},'first monday')||(wins?.records[0]?get(wins.records[0],'action'):'');
    pageOne(L,{fig,answers,top,monday,title:fig?.business||(typeof answers.business_name==='string'&&answers.business_name.trim())||company||'Your answer on one page',contents,solo,isPersonal});
    L.y=BOTTOM; // page 1 stands alone
+   casePage(L,{family:buyerFamily(answers),sections,fig,top,contents});
   }
   // Reading order: finished work first, then their situation, the summary, the skip list and the five weeks, then the
   // reference sections in their stored order, with the seven per-workflow sections as one block.
