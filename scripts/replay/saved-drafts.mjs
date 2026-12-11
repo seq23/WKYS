@@ -182,3 +182,10 @@ export async function renderPdf(report,answers,publication,publishedAt=new Date(
  if(res.status!==200)throw Error('EXPORT_FAILED '+res.status);
  return Buffer.from(await res.arrayBuffer());
 }
+// The buyer's AI handoff zip from the same verified publication, through the real export route (no model call).
+export async function renderHandoffZip(report,answers,publication,{preparedFor='',publishedAt=new Date().toISOString()}={}){
+ if(!publication?.export)throw Error('HANDOFF_FAILED no verified publication snapshot');
+ const res=await exportResponse({report,report_sha256:publication.export.report_sha256,published_at:publishedAt,proposal:'',export_json:publication.export},answers,'handoff-zip',{preparedFor});
+ if(res.status!==200)throw Error('HANDOFF_FAILED '+res.status);
+ return Buffer.from(await res.arrayBuffer());
+}

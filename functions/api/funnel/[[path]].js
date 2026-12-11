@@ -437,7 +437,7 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
  if(path==='assessment/export'&&method==='GET'){need(a.status==='published',404,'Published assessment unavailable.');const pub=await one(userCall,'spry_assessment_publications',{client_id:'eq.'+id});const format=u.searchParams.get('format');
   // The Blueprint PDF cover names the buyer's company when they gave one (decision-packet PDFs stay byte-identical to
   // their re-derivation from the JSON export, scripts/activation/p1-decision-artifacts.mjs, so they print the scope); a failed read only drops the name (the scope is printed instead).
-  const contact=['pdf','llm-handoff'].includes(format)?await one(call,'spry_contacts',{client_id:'eq.'+id,select:'id,company'}).catch(()=>null):null;
+  const contact=['pdf','llm-handoff','handoff-zip'].includes(format)?await one(call,'spry_contacts',{client_id:'eq.'+id,select:'id,company'}).catch(()=>null):null;
   const preparedFor=typeof contact?.company==='string'?contact.company:'';
   // The legal page names TEST100 only on a TEST100 order; a paid order omits it, and a failed read (null) keeps it.
   const complimentary=format==='pdf'&&contact?.id?await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid',select:'blueprint_test_promotion_id'}).then(o=>o?!!o.blueprint_test_promotion_id:null,()=>null):null;
