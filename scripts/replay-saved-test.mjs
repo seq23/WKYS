@@ -83,7 +83,10 @@ try{
   assert.equal(await fresh([{role:'system',content:'SPLIT WRITING, FINISHING PART'}],'anthropic'),'NEW finish');
   assert.equal(await fresh([{role:'system',content:'WORKFLOW PART: write for only W1 of the 3'}],'anthropic'),'NEW part');
   assert.deepEqual(purposes,['shared','finish','part']);
-  assert.equal(await responder(draft,{lane})([{role:'system',content:'SPLIT WRITING, SHARED PART'}],'anthropic'),'OLD shared','without fresh the saved shared part answers');}
+  assert.equal(await responder(draft,{lane})([{role:'system',content:'SPLIT WRITING, SHARED PART'}],'anthropic'),'OLD shared','without fresh the saved shared part answers');
+  const withRepair={...draft,repairs:[{file:'r',sections:['Cost assumptions'],doc:{sections:{'Cost assumptions':[{old:1}]}}}]};
+  const rq=[{role:'system',content:'REPAIR MODE: ...'},{role:'user',content:JSON.stringify({targets:['Cost assumptions'],findings:[{section:'Cost assumptions',issue:'x'}]})}];
+  assert.equal(await responder(withRepair,{lane,fresh:true})(rq,'anthropic'),'NEW repair','fresh mode never answers a repair from a saved file');}
  // 6. A lane that stops by name ends the buyer LANE_STOP (the CLI then exits 3): never PASS, never REFUSED.
  {const lane=async()=>{throw new PlanLaneStop('PLAN_LANE_LIMIT','weekly limit');};
   const r=await replayBuyer({root,batches:['on-b'],buyer:'buyer-solo',answers,lane});assert.equal(r.status,'LANE_STOP');assert.equal(r.code,'PLAN_LANE_LIMIT');}
