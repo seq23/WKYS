@@ -1,0 +1,105 @@
+// Paid TEST batch on 83f09d4 (10 Dec 2026): 6 of 6 synthetic TEST buyers failed (~$25.55). Each finding, reproduced from
+// the saved outputs (~/Work/wkys-test-blueprints/2026-12-05/attempts/on-83f09d4, synthetic TEST buyers only: the values
+// below are copied from those drafts and from scripts/activation/p0-quality-profiles.mjs), through the real code path.
+import assert from 'node:assert/strict';
+import {parseStructure,planHours,FINISHED} from '../server/assessment-structure.mjs';
+import {validateAssessmentQuality,intakeThresholds} from '../server/assessment-qa.mjs';
+import {admissionCode} from '../server/assessment-jobs.mjs';
+import {validateResearchCosts} from '../server/assessment-research.mjs';
+import {REVIEW_BAR,reviewReport} from '../server/assessment-review.mjs';
+import {HttpError} from '../server/funnel.mjs';
+import {advancedDraft} from '../server/automation.mjs';
+import {catalog} from '../server/commercial.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
+import {answersFixture,multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
+import {failureCause} from './e2e/failure-site.mjs';
+
+const admit=(doc,answers,evidence=[])=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,evidence);
+const refusal=(doc,answers,evidence=[])=>{try{admit(doc,answers,evidence);}catch(e){return e;}assert.fail('admitted');};
+const pass='{"version":1,"verdict":"pass","findings":[]}';
+
+// p1 solo: 0.75 and 2.25 hours a week were refused (one decimal only). The financial model's own shape has two decimals.
+{const a=multiAnswersFixture,d=structureFixtureV3(a,{n:4});
+ for(const [i,h] of ['0.75','1.5','2.25','0.75'].entries())d.sections['Prioritized opportunities'][i].hours_week=h; // p1 call 1, verbatim
+ admit(d,a);assert.equal(planHours('2.25'),2.25);
+ for(const bad of ['0.755','about 3','3 hours','0','-1'])assert.ok(!(planHours(bad)>0),'still refused: '+bad);}
+
+// p5 AI leader: 200 team hours a week on an enterprise initiative were refused by 168 (one person's week), and the refusal
+// reached her as QUALITY_OR_PROCESSING_FAILURE. 168 stays the ceiling of a personal-lane value only.
+{const a=multiAnswersFixture,d=structureFixtureV3(a,{n:4});d.sections['Prioritized opportunities'][0].hours_week='200';
+ admit(d,a);
+ const p=structureFixtureV3(a,{n:4});p.sections['Prioritized opportunities'][0].hours_week='169 personal';
+ const e=refusal(p,a);assert.match(e.message,/hours_week/);
+ assert.equal(admissionCode(e),'STRUCTURE_PRIORITIZED_OPPORTUNITIES_HOURS_WEEK','the hours rule is named, never the catch-all');
+ assert.equal(admissionCode(new HttpError(502,'Structured assessment: Executive summary team_roles must list 1 to 12 different role names separated by semicolons')),'STRUCTURE_EXECUTIVE_SUMMARY_TEAM_ROLES');
+ assert.equal(admissionCode(new HttpError(502,'Structured assessment: Invalid fields: Workflow inventory.')),'STRUCTURE_INVALID_FIELDS_WORKFLOW_INVENTORY','older codes unchanged');}
+
+// p2 owner: a correct price line cited under the wrong evidence ID. The refusal names the ID that holds the price, so the
+// rewrite can cite it; a price no supplied evidence holds names nothing.
+const gws={product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),capability_lines:[]};
+const evidence=[{...gws,id:'E1',price_lines:['USD 20 a month per user']},{...gws,id:'E2',product:'Zapier',source_url:catalog.Zapier||catalog['Google Workspace'],price_lines:['USD 30 a month per user']}];
+{const d=structureFixtureV3(answersFixture);d.sections['Cost assumptions'][0].recurring_cost='USD 40 a month: 2 Google Workspace seats at USD 20, source E2';
+ assert.throws(()=>validateResearchCosts(d,evidence),e=>/price line of E2 .* E1 holds that price\.$/.test(e.message)&&admissionCode(e)==='COST_EVIDENCE_MISMATCH_RECURRING_COST');
+ d.sections['Cost assumptions'][0].recurring_cost='USD 70 a month: Google Workspace seats, source E2';
+ assert.throws(()=>validateResearchCosts(d,evidence),e=>/for a vendor the plan uses\.$/.test(e.message)&&!/holds that price/.test(e.message),'no holder, no ID named');}
+
+// p4 functional: the buyer's own approval limits ("procurement handles contracts over USD 10,000") repeated in the plan
+// were refused as financial claims, and the made-up ticket in Finished work was refused for its item price.
+const p4=profileAnswers(profileById('buyer-functional')),functional={...multiAnswersFixture,...Object.fromEntries(['tracks','automation_scope','department_scope','buyer_family','corporate_approvals'].map(k=>[k,p4[k]]))};
+assert.deepEqual([...intakeThresholds(functional)].sort(),['10000','5000'],'the p4 intake states its two approval limits');
+{const put=(f)=>{const d=structureFixtureV3(functional,{n:4});f(d);return d;};
+ const DEP='IT security approves the AI add-on before it touches customer data. The COO approves spend over USD 5,000, and procurement handles the contract if it passes USD 10,000.'; // p4 call 1, verbatim
+ admit(put(d=>{d.sections['Prioritized opportunities'][0].dependency=DEP;}),functional);
+ // Still refused: an amount the intake never gave, and a value claim on the buyer's own figure.
+ assert.match(refusal(put(d=>{d.sections['Prioritized opportunities'][0].dependency=DEP.replace('10,000','12,000');}),functional).message,/UNSUPPORTED_FINANCIAL_CLAIM/);
+ assert.match(refusal(put(d=>{d.sections['Prioritized opportunities'][0].outcome='Triage saves USD 10,000 a year once the add-on runs on every ticket.';}),functional).message,/UNSUPPORTED_FINANCIAL_CLAIM/,'a savings claim stays refused');
+ const TICKET='Made-up ticket tagged returns_exchange and damaged_item, received 10 December: My stand mixer came yesterday and the bowl is dented. I want to return it for a full refund. Photo attached. Priya. Sidebar: order BW-51907; requester email matches order email; delivered 9 December; item 5-quart stand mixer, sage, USD 249.'; // p4 call 4, verbatim
+ const at=f=>put(d=>{const r=d.sections[FINISHED][0];r.example_input=TICKET;f(r);});
+ admit(at(r=>{r.expected_output=r.expected_output+' Refund USD 249 to the original card once the photo is checked.';}),functional);
+ assert.match(refusal(at(r=>{r.expected_output=r.expected_output+' This saves USD 900 a month in refunds.';}),functional).message,/UNSUPPORTED_FINANCIAL_CLAIM/,'an amount not in the sample stays refused');}
+
+// p3 multi-venture: owner QA asked for a Finished work record for workflow 4. The checker reads the writer's own reach.
+{assert.match(REVIEW_BAR,/first three ranked workflows/);let sys='';
+ await reviewReport(async m=>{sys=m[0].content;return pass;},answersFixture,'x'.repeat(200),[]);
+ assert.match(sys,/Finished work holds one record for each of the first three ranked workflows[^.]*: a later-ranked workflow with no Finished work record is the design, never a finding/,'checker and owner QA carry the top-three reach');}
+
+// Shared cause: admission named only the FIRST failing rule and got ONE repair, so a draft with two rules was lost.
+// Now a NEW rule after a repair is repaired again, within the database cap of two 'repair' calls an attempt.
+const twoRules=a=>{const good=structureFixtureV3(a),bad=structureFixtureV3(a);
+ bad.sections.Architecture[0].components='We leverage '+bad.sections.Architecture[0].components;
+ bad.sections['Build specifications'][0].steps='We leverage '+bad.sections['Build specifications'][0].steps;
+ return {good,bad};};
+const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),original=globalThis.fetch;
+ try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return pass;const w=writerReply(bad,m);if(w!==undefined)return w;repairs.push(m);return fix(JSON.parse(m[1].content).targets,repairs.length);});
+  try{return {r:await advancedDraft(jenv,{answers:answersFixture},evidence_,h.call,h.job),repairs,reservations:h.reservations};}catch(e){return {e,repairs,reservations:h.reservations};}}
+ finally{globalThis.fetch=original;}};
+{const {good,bad}=twoRules(answersFixture);
+ for(const h of ['Architecture','Build specifications'])assert.throws(()=>admit({...bad,sections:{...good.sections,[h]:bad.sections[h]}},answersFixture),/Assessment QA/,'each planted rule is refused alone: '+h);
+ const fix=targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,good.sections[t]]))});
+ // Two rules in two sections: two repairs, the second carries the first rule, then the checker passes it.
+ const ok=await run(bad,fix);assert.ok(ok.r,'two-rule draft admitted: '+ok.e?.message);
+ assert.equal(ok.repairs.length,2);assert.equal(JSON.parse(ok.r.review).repairs,2);
+ assert.equal(ok.reservations.filter(x=>x.purpose==='repair').length,2,'two metered repair calls, the cap');
+ const [r1,r2]=ok.repairs.map(m=>JSON.parse(m[1].content));
+ assert.notDeepEqual(r1.targets,r2.targets,'the second round rewrites the newly named section');
+ assert.match(r2.findings[0].issue,/Keep these earlier admission fixes: Assessment QA/,'the second round carries the first rule');
+ // A rule refused again after its rewrite stops: the same section comes back unchanged, no second rewrite of it.
+ const same=await run(bad,(targets)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,bad.sections[t]]))}));
+ assert.ok(same.e,'a repeated rule is not admitted');assert.equal(same.repairs.length,1,'a rewrite that already failed is not repeated');
+ // A third rule after two repairs: the cap holds (no third 'repair' call) and the refusal is named.
+ const three=structuredClone(bad);three.sections['Implementation options'][0].approach='Leverage '+three.sections['Implementation options'][0].approach;
+ const capped=await run(three,targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,(t==='Implementation options'?three:good).sections[t]]))}));
+ assert.ok(capped.e,'third rule refused');assert.equal(capped.repairs.length,2,'never a third repair call');assert.equal(capped.reservations.filter(x=>x.purpose==='repair').length,2);assert.match(admissionCode(capped.e),/^QA_/);}
+
+// p2 end to end: the named holder reaches the repair of Cost assumptions (it is on the admission allowlist), never a dead end.
+{const bad=structureFixtureV3(answersFixture),good=structureFixtureV3(answersFixture);bad.sections['Cost assumptions'][0].recurring_cost='USD 40 a month: 2 Google Workspace seats at USD 20, source E2';
+ const r=await run(bad,targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,good.sections[t]]))}),evidence);
+ assert.ok(r.r,'repaired cost admitted: '+r.e?.message);assert.equal(r.repairs.length,1);
+ const sent=JSON.parse(r.repairs[0][1].content);assert.deepEqual(sent.targets,['Cost assumptions']);assert.match(sent.findings[0].issue,/price line of E2 [^.]*\. E1 holds that price\./);}
+
+// p6 PE: the upgrade stage failed as "Error at unknown" with no cause. A socket or library error's own code is read now.
+{assert.equal(failureCause(Object.assign(new Error('socket hang up'),{code:'ECONNRESET'})),'ECONNRESET');
+ assert.equal(failureCause(Object.assign(new Error('x'),{code:'ERR_ASSERTION'})),undefined,'an assertion is not a network cause');
+ assert.equal(failureCause(Object.assign(new Error('x'),{code:'sk_test_123'})),undefined,'never a value');}
+console.log('paid batch 83f09d4 findings: ok');

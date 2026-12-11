@@ -19,6 +19,10 @@ export function admissionCode(error){
  const cost=/^Unsupported assessment cost evidence or vendor mismatch: Cost assumptions (setup_cost|recurring_cost) /.exec(error.message);if(cost)return 'COST_EVIDENCE_MISMATCH_'+cost[1].toUpperCase();
  // The schema heading and field after the rule (fixed schema words, never model text) stay in the code: 5 Dec 2026 two
  // paid runs read only STRUCTURE_INVALID_TEXT and the field had to be dug out by hand.
+ // Paid TEST p5 on 83f09d4 (10 Dec 2026): "Prioritized opportunities hours_week must ..." reached her as the catch-all,
+ // because a field name holds '_'. A rule that opens with a schema heading and a field name is named by both.
+ const field=/^Structured assessment: ([A-Z][A-Za-z /-]{0,60}?) ([a-z][a-z0-9]*(?:_[a-z0-9]+)+) must /.exec(error.message);
+ if(field)return ('STRUCTURE_'+field[1]+' '+field[2]).toUpperCase().replace(/[^A-Z0-9]+/g,'_').slice(0,64);
  const st=/^Structured assessment: ([A-Za-z][A-Za-z /-]{0,90}?)(?:: ([A-Za-z0-9_ /]{1,80})(?=\.?$)|[:.]|$)/.exec(error.message);
  if(st)return ('STRUCTURE_'+[st[1],st[2]||''].join(' ').trim().toUpperCase().replace(/[^A-Z0-9]+/g,'_').replace(/_$/,'')).slice(0,64);
  // Paid TEST attempt 2 (5 Dec 2026): 'Unsupported capability evidence.' reached the founder as the catch-all. Every other

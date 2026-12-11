@@ -44,23 +44,38 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  try{structured=validateAssessmentQuality(parseStructure(written.raw,a.answers,{version:4}),a.answers,evidence);}catch(e){
   // Never forward malformed model text, secrets, or untrusted error details to another call.
   // The fixed allowlist selects only recoverable structure and content failures. Paid TEST attempt 2 (5 Dec 2026): a cited
-  // capability with advice after the exact line was refused with no rewrite; evidence-form refusals now get the one repair.
+  // capability with advice after the exact line was refused with no rewrite; evidence-form refusals now get a repair.
   // Paid TEST p6 on 0d713fa (10 Dec 2026): the detailed cost refusal (it names Cost assumptions and the field) was missing
   // from this list and ended the paid draft before any check; it now gets the repair of Cost assumptions alone.
-  if(!(e instanceof HttpError)||!(/^(Structured assessment:|Assessment QA (?:DUPLICATE_WORKFLOW|DUPLICATE_RECORD|INCOMPLETE_FIELD|UNVERIFIED_REFERENCE|TEMPLATE_PLACEHOLDER|UNSUPPORTED_FINANCIAL_CLAIM|UNKNOWN_WORKFLOW_REFERENCE|SELF_DEPENDENCY|DEPENDENCY_CYCLE|CROSS_SECTION_CONFLICT|BANNED_WORD|EVIDENCE_CODE|SOLO_TEAM|PERSONAL_JARGON|APPROVED_STAMP):|(?:Unsupported capability evidence|Assessment QA structure or evidence invalid|Unsupported assessment cost evidence or vendor mismatch)\.$|Unsupported assessment cost evidence or vendor mismatch: Cost assumptions (?:setup_cost|recurring_cost) [\w-]{0,3} must be a supplied price line of E\d{1,2} times the seat count, for a vendor the plan uses\.$)/.test(e.message)))throw e;
-  // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
-  const rule=e.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule)?' Admission refused it for: '+rule+'.':'';
-  // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
-  // batches on 401c50e and 76d8e89). A refusal naming no section is not regenerated whole: a many-workflow Blueprint
-  // cannot be rewritten inside the lease, and each call's own shape was already admitted (and rewritten once if needed).
-  // An evidence refusal names no section (paid TEST attempt 2, 5 Dec 2026: a capability cite with advice after it): the
-  // repair then targets the sections whose records cite evidence (E1:, E2: ...), the only places such a refusal can come from.
-  const first=JSON.parse(written.raw),cites=h=>(first.sections[h]||[]).some(r=>Object.values(r).some(v=>/\bE[1-9]\d?:/.test(v)));
-  const named_=sections.filter(h=>h!=='Financial scenarios'&&rule.includes(h)),targets=named_.length?named_:sections.filter(h=>h!=='Financial scenarios'&&cites(h));
-  if(!targets.length)throw e;
-  assertNoSecrets(JSON.stringify(first.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
-  structured=await repairSections(messages=>run(messages,'repair'),first,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(e.findings)&&e.findings.length?e.findings:targets.map(section=>({section,issue:named?('Admission refused it for: '+rule+'.').slice(0,500):'Admission refused this section; rewrite it to the schema.'}))},a.answers,evidence);
-  repairs++;
+  const admissible=x=>x instanceof HttpError&&/^(Structured assessment:|Assessment QA (?:DUPLICATE_WORKFLOW|DUPLICATE_RECORD|INCOMPLETE_FIELD|UNVERIFIED_REFERENCE|TEMPLATE_PLACEHOLDER|UNSUPPORTED_FINANCIAL_CLAIM|UNKNOWN_WORKFLOW_REFERENCE|SELF_DEPENDENCY|DEPENDENCY_CYCLE|CROSS_SECTION_CONFLICT|BANNED_WORD|EVIDENCE_CODE|SOLO_TEAM|PERSONAL_JARGON|APPROVED_STAMP):|(?:Unsupported capability evidence|Assessment QA structure or evidence invalid|Unsupported assessment cost evidence or vendor mismatch)\.$|Unsupported assessment cost evidence or vendor mismatch: Cost assumptions (?:setup_cost|recurring_cost) [\w-]{0,3} must be a supplied price line of E\d{1,2} times the seat count, for a vendor the plan uses\.(?: E\d{1,2} holds that price\.)?$)/.test(x.message);
+  if(!admissible(e))throw e;
+  // Paid TEST batch on 83f09d4 (10 Dec 2026, 4 of 6 lost): admission names only the FIRST failing rule, so the one repair
+  // fixed it and the re-check stopped on the NEXT rule, ending a paid draft before any review. A repaired draft refused on
+  // a NEW rule is now repaired again for the sections that rule names, inside the same database 'repair' cap (two calls an
+  // attempt, counted with the writer's own rewrites; never raised here). A rule refused again after its rewrite stops: a
+  // rewrite that already failed is not repeated. Every rule seen so far rides in the prompt, so a later rewrite keeps the
+  // earlier fixes.
+  const original=JSON.parse(written.raw),seen=[];let doc=original,err=e;
+  const ids=d=>JSON.stringify((d.sections['Workflow inventory']||[]).map(r=>r.workflow_id));
+  for(;;){
+   // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
+   const rule=err.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);
+   if(seen.includes(rule)||written.repairs+repairs>=2)throw err;
+   // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
+   // batches on 401c50e and 76d8e89). A refusal naming no section is not regenerated whole: a many-workflow Blueprint
+   // cannot be rewritten inside the lease, and each call's own shape was already admitted (and rewritten once if needed).
+   // An evidence refusal names no section (paid TEST attempt 2, 5 Dec 2026: a capability cite with advice after it): the
+   // repair then targets the sections whose records cite evidence (E1:, E2: ...), the only places such a refusal can come from.
+   const cites=h=>(doc.sections[h]||[]).some(r=>Object.values(r).some(v=>/\bE[1-9]\d?:/.test(v)));
+   const named_=sections.filter(h=>h!=='Financial scenarios'&&rule.includes(h)),targets=named_.length?named_:sections.filter(h=>h!=='Financial scenarios'&&cites(h));
+   if(!targets.length)throw err;
+   const earlier=seen.filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+(earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'');
+   seen.push(rule);
+   assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
+   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence);break;}
+   catch(next){if(!admissible(next)||!next.draft)throw next;doc=next.draft;err=next;}
+  }
+  need(ids(structured)===ids(original),502,'Assessment repair changed workflow identities.');
  }
  const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
  let report=render(),checked=await runReview(report,'draft_review'),review=checked.verdict,repairError=null;({publication,receipt}=checked);

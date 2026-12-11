@@ -220,13 +220,22 @@ function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].f
 // carries a price line of the same basis whose USD amount times a whole seat count (1 to 1000) is that amount, so a
 // per-seat price can be written as the monthly total for the seats the plan needs and no amount is invented.
 const lineUsd=l=>{const m=/\bUSD\s*(\d+(?:\.\d{1,2})?)\b|\b(\d+(?:\.\d{1,2})?)\s*USD\b/i.exec(l);return m?Math.round(Number(m[1]??m[2])*100):null;};
+const priceLineOf=(doc,row,key,c,e,strictBasis)=>{if(!e||!vendorMatches(doc,row,e))return null;
+ return (e.price_lines||[]).find(l=>{const unit=lineUsd(l);return unit>0&&c.cents%unit===0&&c.cents/unit<=1000&&(!strictBasis||priceBasis(l)===(key==='setup_cost'?'setup':'recurring'))&&(key==='setup_cost'||/month/i.test(l));})||null;};
 export function costCitation(doc,row,key,evidence,{strictBasis=true}={}){
- const c=parseCostField(row[key]);if(!c||c.kind!=='usd')return null;const e=evidence.find(x=>x.id===c.source);if(!e||!vendorMatches(doc,row,e))return null;
- const fragment=(e.price_lines||[]).find(l=>{const unit=lineUsd(l);return unit>0&&c.cents%unit===0&&c.cents/unit<=1000&&(!strictBasis||priceBasis(l)===(key==='setup_cost'?'setup':'recurring'))&&(key==='setup_cost'||/month/i.test(l));});
+ const c=parseCostField(row[key]);if(!c||c.kind!=='usd')return null;const e=evidence.find(x=>x.id===c.source);
+ const fragment=priceLineOf(doc,row,key,c,e,strictBasis);
  return fragment?{e,fragment}:null;
 }
+// Paid TEST p2 on 83f09d4 (10 Dec 2026): a correct price line cited under the wrong evidence ID was refused naming only the
+// wrong ID, and the rewrite repeated it. The refusal now names the supplied ID that holds a matching price line for a
+// vendor the plan uses (an ID only: never the price text), so the rewrite can cite it. No such ID: nothing is named.
+export function holderOf(doc,row,key,evidence,{strictBasis=true}={}){
+ const c=parseCostField(row[key]);if(!c||c.kind!=='usd')return null;
+ return evidence.find(e=>e.id!==c.source&&/^E\d{1,2}$/.test(e.id)&&priceLineOf(doc,row,key,c,e,strictBasis))?.id||null;
+}
 export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;
- const c=parseCostField(v);if(c){if(c.kind==='usd')need(costCitation(doc,r,key,evidence,{strictBasis}),502,'Unsupported assessment cost evidence or vendor mismatch: Cost assumptions '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+c.source+' times the seat count, for a vendor the plan uses.');continue;}const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
+ const c=parseCostField(v);if(c){if(c.kind==='usd'&&!costCitation(doc,r,key,evidence,{strictBasis})){const holder=holderOf(doc,r,key,evidence,{strictBasis});need(false,502,'Unsupported assessment cost evidence or vendor mismatch: Cost assumptions '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+c.source+' times the seat count, for a vendor the plan uses.'+(holder?' '+holder+' holds that price.':''));}continue;}const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
 export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E[1-3]): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&(e.provenance?nameMatches(e.product,[row.option,row.alternative].join(' ')):aliases[e.product]?.test([row.option,row.alternative].join(' '))===true));}
 // A derived claim index maps each exact cited field to its source. No model can
 // invent additional metadata, and the source fragment must be the admitted one.

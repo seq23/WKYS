@@ -39,7 +39,10 @@ for(const r of [failureSite(fake,'/repo')])assert.ok(!r.includes('4242'));
 {const runner=readFileSync(new URL('./p0-local-payment-acceptance.mjs',import.meta.url),'utf8');
  assert.match(runner,/^const realFetch=globalThis\.fetch,oldFetch=withCallSite\(realFetch\);$/m,'runner fetch is not call-site stamped');
  assert.equal((runner.match(/=globalThis\.fetch[,;]/g)||[]).length,1,'runner keeps a second unwrapped fetch');
- assert.match(runner,/cause:failureCause\(e\)/,'runner failure record drops the network cause');}
+ assert.match(runner,/cause:failureCause\(e\)/,'runner failure record drops the network cause');
+ // Paid TEST p6 on 83f09d4 (10 Dec 2026): "upgrade at unknown". The runner keeps deep frames and names the upgrade step.
+ assert.match(runner,/^Error\.stackTraceLimit=100;$/m,'runner keeps only 10 stack frames');
+ for(const s of ['upgrade_agreement','upgrade_signing','upgrade_checkout','upgrade_credit'])assert.match(runner,new RegExp("phase='"+s+"';"),'upgrade step not named: '+s);}
 
 // 4. The real runner, failing on its first check (no database configured), records and prints the line.
 const r=spawnSync(process.execPath,['scripts/p0-local-payment-acceptance.mjs','--run'],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:process.env.HOME}});
