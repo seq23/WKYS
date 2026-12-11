@@ -25,6 +25,9 @@ export const MODEL_MAX_OUTPUT=6000;
 // $20 per million it costs at most $1.92 of output per call (was $1.28).
 export const CLAUDE_WRITER_MAX_OUTPUT=96000;
 export const REVIEW_MAX_OUTPUT=16000;
+// Paid TEST p3 on b4cdbc9 (11 Dec 2026): the reviewer spent 15,356 of its 16,000 output tokens thinking and answered
+// "...". Its thinking is bounded at 60% of the output limit, so the verdict always has room (the limit itself is unchanged).
+export const REVIEW_THINKING_BUDGET=Math.floor(REVIEW_MAX_OUTPUT*0.6);
 export const CLAUDE_WRITER_EFFORT='high';
 export const maxOutputFor=route=>route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_MAX_OUTPUT:route?.provider==='gemini'&&route?.role==='independent_review'?REVIEW_MAX_OUTPUT:MODEL_MAX_OUTPUT;
 // A generous Claude write takes minutes (streamed); other model calls get 5. Inside a draft job a call never
@@ -133,7 +136,7 @@ export function modelRequest(route,messages){const list=normalizedMessages(messa
  // Claude: adaptive thinking at high effort for the writer (Opus 5.5 rejects a thinking budget; effort is the control),
  // streamed. max_tokens bounds thinking AND text together and equals the output the database reserves.
  if(route.provider==='anthropic')return {url:'https://api.anthropic.com/v1/messages',options:{method:'POST',headers:{'x-api-key':route.key,'anthropic-version':'2023-06-01','Content-Type':'application/json'},body:JSON.stringify({model:route.model,max_tokens:maxOutputFor(route),stream:true,thinking:{type:'adaptive'},output_config:{effort:route.role==='blueprint_generation'?CLAUDE_WRITER_EFFORT:'medium'},...(system?{system:system.length>=1024?[{type:'text',text:system,cache_control:{type:'ephemeral'}}]:system}:{}),messages:conversation})}};
- if(route.provider==='gemini')return {url:'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',options:{method:'POST',headers:{'x-goog-api-key':route.key,'Content-Type':'application/json'},body:JSON.stringify({...(system?{systemInstruction:{parts:[{text:system}]}}:{}),contents:conversation.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:maxOutputFor(route),responseMimeType:'application/json'}})}}; // every assessment call expects JSON
+ if(route.provider==='gemini')return {url:'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',options:{method:'POST',headers:{'x-goog-api-key':route.key,'Content-Type':'application/json'},body:JSON.stringify({...(system?{systemInstruction:{parts:[{text:system}]}}:{}),contents:conversation.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),generationConfig:{maxOutputTokens:maxOutputFor(route),responseMimeType:'application/json',...(route.role==='independent_review'?{thinkingConfig:{thinkingBudget:REVIEW_THINKING_BUDGET}}:{})}})}}; // every assessment call expects JSON
  if(route.provider==='cloudflare'){
   need(cloudflareModel(route.model)&&/^[a-f0-9]{32}$/i.test(route.account_id||''),503,'Cloudflare Workers AI route unavailable.');
   return {url:'https://api.cloudflare.com/client/v4/accounts/'+route.account_id+'/ai/run/'+route.model,options:{method:'POST',headers:{Authorization:'Bearer '+route.key,'Content-Type':'application/json'},body:JSON.stringify({messages:list,max_tokens:6000,stream:false})}};

@@ -10,6 +10,7 @@ import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {answersFixture,structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {implementationProposal} from '../server/implementation-proposal.mjs';
 import {parseReview} from '../server/assessment-review.mjs';
+import {modelRequest,REVIEW_MAX_OUTPUT} from '../server/ai-providers.mjs';
 import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 
@@ -117,4 +118,10 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
  assert.match(cut.sent[1].filter(x=>x.role==='system').map(x=>x.content).join(' '),/cut off before the verdict/);
  const twice=await run([P3_REPLY,P3_REPLY,pass]);assert.ok(twice.e,'a second non-verdict is refused, never a pass');assert.equal(twice.sent.length,2,'never a third call');
  assert.equal(admissionCode(twice.e),'REVIEW_INVALID_JSON');}
+// p3, the cause: the reviewer's thinking ate its output. Every review call (draft, repair and owner QA's report and
+// proposal reviews share the independent_review role) carries a thinking budget well under the unchanged output limit.
+{const body=role=>JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:'k',role},[{role:'user',content:'u'}]).options.body).generationConfig;
+ const g=body('independent_review');assert.equal(g.maxOutputTokens,REVIEW_MAX_OUTPUT,'the output limit is unchanged');
+ assert.ok(Number.isInteger(g.thinkingConfig?.thinkingBudget)&&g.thinkingConfig.thinkingBudget>0&&g.thinkingConfig.thinkingBudget<=0.6*REVIEW_MAX_OUTPUT,'the review request carries a thinking budget at most 60% of its output: '+JSON.stringify(g.thinkingConfig));
+ assert.equal(body('blueprint_generation').thinkingConfig,undefined,'only the review calls are bounded here');}
 console.log('paid batch b4cdbc9 findings: ok');
