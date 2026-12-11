@@ -14,6 +14,7 @@ import {attachFinancialModel,financialInputSnapshot,withPlanFromSections,financi
 const one=async(call,t,q)=> (await rest(call,t,{...q,limit:'1'}))?.[0];
 const patch=(call,t,q,b)=>rest(call,t,q,'PATCH',b);
 import {writeBlueprint} from './blueprint-writer.mjs';
+import {structureFindings,withStructure} from './blueprint-buyer-read.mjs';
 import {schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
 const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 export {sections};
@@ -22,10 +23,13 @@ export const VOICE=' Voice: write as a senior operator advising this owner direc
 export function validateReport(report,answers,evidence=[]){try{publicationReport(report,answers,evidence);return true;}catch{return false;}}
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null,liveToolNotes=[]){
  need(job&&typeof call==='function',503,'Durable generation requires database reservation.');validateModelInput(a.answers,evidence);const run=(messages,purpose='generation')=>assessmentModel(env,call,messages,{purpose,job}).then(r=>r.value);
- let publication=null,receipt=null;
+ let publication=null,receipt=null;const warnings=new Set();
  // One check of one report: its verdict, publication snapshot and receipt travel together, so a draft filed for the founder
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
- const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub);return {verdict:result.verdict,publication:pub,receipt:result.receipt};};
+ const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub);// The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
+ // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
+ const structure=structureFindings(a.answers,verified.structured.sections,report);for(const w of structure.warnings)warnings.add(w);
+ return {verdict:withStructure(result.verdict,structure),publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
@@ -75,7 +79,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);break;}
   structured=next;report=nextReport;review=checked.verdict;({publication,receipt}=checked);
  }
- const reviewJson=JSON.stringify({...review,...(repairError?{repair_error:repairError}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs});
+ const reviewJson=JSON.stringify({...review,...(repairError?{repair_error:repairError}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};

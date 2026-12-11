@@ -107,7 +107,7 @@ assert.match(solo,/First step \(days 1-30\): /);assert.match(solo,/^DAYS 31-60 â
 assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 hours\b/.test(solo),'1 hours');
 // H14 YOUR SETUP carries the intake numbers the Blueprint used, and the budget as a ceiling.
 {const setup=solo.split('\nYOUR SETUP â€” BUSINESS FACTS\n')[1].split('\nHOW YOUR AI WORKS')[0];
- for(const l of ['Hours a week in scope (your intake): 50 hours/week','Hours a week AI could help with (your intake): 2 hours/week','Value of one freed hour (your intake): USD 85'])assert.ok(setup.includes(l),'setup missing: '+l);
+ for(const l of ['Hours a week in scope (your intake): 50 hours/week','Hours a week AI could help with (your intake): 8 hours/week','Value of one freed hour (your intake): USD 85'])assert.ok(setup.includes(l),'setup missing: '+l);
  // H14b the budget is one number in YOUR RULES and nowhere else (owner's 18, 6 Dec 2026).
  assert.match(rulesOf(solo),/^\d+\. AI budget: USD 80 a month \(one-time setup at most USD 1,200\)\. This line is the only place the limit lives/m);
  assert.ok(!/Spending ceiling|^Budget:/m.test(solo)&&head(solo).split('USD 80 a month').length===3,'budget printed outside its one rule (and the interview check)');}

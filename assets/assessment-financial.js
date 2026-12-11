@@ -4,7 +4,7 @@
 export const FINANCIAL_MODEL_VERSION = 'spry-financial-v1';
 export const financialFields = Object.freeze([
   {key:'finance_total_hours_week',label:'Total working hours per week across the people in scope',unit:'hours/week',max:100000,help:'Include the total workload for the same people and workflows used below.'},
-  {key:'finance_eligible_hours_week',label:'Non-overlapping recurring hours per week that AI could realistically assist',unit:'hours/week',max:100000,help:'Count each task once. Do not exceed the total workload.'},
+  {key:'finance_eligible_hours_week',label:'Non-overlapping recurring hours per week that AI could realistically assist',unit:'hours/week',max:100000,help:'Count every recurring admin task (month-end close, chasing people for missing items, reconciliation, billing, client email), each once. Do not exceed the total workload.'},
   {key:'finance_hourly_value_usd',label:'Estimated value of one hour of freed capacity',unit:'USD/hour',max:10000,help:'This is a capacity valuation, not a cash saving or a new revenue forecast.'},
   {key:'finance_avoidable_cash_month_usd',label:'Current monthly cash spending that could genuinely be eliminated',unit:'USD/month',max:100000000,help:'Use only separately identifiable avoidable costs. Do not count the value of freed staff time as cash.'},
   {key:'finance_setup_usd',label:'Total one-time investment for the modeled project',unit:'USD',max:100000000,help:'Include relevant assessment, implementation, migration and training costs once. This estimate does not set the price of any SPRY offer.'},

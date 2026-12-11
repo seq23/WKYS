@@ -28,7 +28,7 @@ const doc=()=>structureFixtureV3(answersFixture);
  for(const v of ['Unknown','E3: ChatGPT Business standard seat on the annual plan: USD 20 per user per month']){const x=structuredClone(d);x.sections['Cost assumptions'][0].recurring_cost=v;
   assert.throws(()=>parseStructure(JSON.stringify(x),solo),/recurring_cost must be exactly one of: "None: /,'refused in v3: '+v);}
  assert.doesNotThrow(()=>parseStructure(JSON.stringify(structureFixture()),answersFixture),'a v1 document keeps Unknown');}
-{const p=structurePrompt();assert.match(p,/"Quote needed: <what has to be quoted>"/);assert.match(p,/optional upgrade the plan does not need .* never goes in a cost field/);assert.match(p,/budget ceiling, never a cost/);assert.doesNotMatch(p,/written as Unknown only/);}
+{const p=structurePrompt();assert.match(p,/"Quote needed: <what has to be quoted> \(planning band USD <low>–<high>\)"/);assert.match(p,/optional upgrade the plan does not need .* never goes in a cost field/);assert.match(p,/budget ceiling, never a cost/);assert.doesNotMatch(p,/written as Unknown only/);}
 
 // 3. A $0-new-cost plan (the solo buyer: tools she already pays for).
 const zeroDoc=doc(solo);

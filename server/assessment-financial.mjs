@@ -16,8 +16,10 @@ const END='--- END SPRY FINANCIAL MODEL ---';
 // inputs. New Blueprints print FINANCIAL_WORDING. Wording 2 (buyer read 10 Dec 2026): no per-scenario "loses cash", no
 // -100% cash ROI when no avoidable cash was entered (the return is staff time, not cash, said once), and the avoidable
 // cash marked as the buyer's own estimate, the same story the PDF tells.
-export const FINANCIAL_WORDING=2;
-export const FINANCIAL_WORDINGS=Object.freeze([2,1]);
+// Wording 3 (10 Dec 2026, "pending quote" left the buyer stuck): a plan whose quoted items carry their published planning
+// band states the payback as a range and the next step, never "confirmed once the vendor quotes are in".
+export const FINANCIAL_WORDING=3;
+export const FINANCIAL_WORDINGS=Object.freeze([3,2,1]);
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=cents=>usd.format(cents/100);
 const decimal=n=>(n/100).toFixed(2);
@@ -46,7 +48,26 @@ const hrs=n=>`${hours(n)} hour${n===100?'':'s'}`;
 //   USD <amount>[ a month]: <what>, source E<n>   a priced cost, counted in every total
 //   Quote needed: <what>                          not priced; named beside the figures and kept out of every total
 const COST_SHAPE=/^(?:None: (.+)|USD (\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{2}))?( a month)?: (.+), source (E[1-9]\d?)|Quote needed: (.+))$/;
-const COST_SHAPES='exactly one of: "None: <why nothing new is bought, e.g. uses tools you already pay for>", "USD <amount>: <what>, source E<n>" (setup_cost, one-time) or "USD <amount> a month: <what>, source E<n>" (recurring_cost, the monthly total for the seats the plan needs), or "Quote needed: <what has to be quoted>"';
+const COST_SHAPES='exactly one of: "None: <why nothing new is bought, e.g. uses tools you already pay for>", "USD <amount>: <what>, source E<n>" (setup_cost, one-time) or "USD <amount> a month: <what>, source E<n>" (recurring_cost, the monthly total for the seats the plan needs), or "Quote needed: <what has to be quoted> (planning band USD <low>–<high>)" (setup_cost) or "Quote needed: <what has to be quoted> (planning band USD <low>–<high> a month)" (recurring_cost), the band being the supplied planning band times the seats or units the plan needs';
+// The published planning band a Quote needed item carries, so the buyer has a price range and a next step instead of
+// "pending quote" (10 Dec 2026). Each item of a plan_quote_needed list ("W1 monthly: <what> (planning band USD 100–300 a
+// month)") gives its low and high in cents; an item with no band is counted in unbanded.
+const BAND=/\(planning band USD (\d{1,3}(?:,\d{3})+|\d{1,9}) ?[–-] ?(?:USD )?(\d{1,3}(?:,\d{3})+|\d{1,9})( a month)?\)/;
+const whole=v=>Number(v.replaceAll(',',''))*100;
+export function quoteBand(what){const m=BAND.exec(String(what??''));if(!m)return null;const lo=whole(m[1]),hi=whole(m[2]);return lo>0&&hi>=lo?{low_cents:lo,high_cents:hi,monthly:!!m[3]}:null;}
+export function quoteBands(items){
+ const list=Array.isArray(items)?items:String(items??'').split(/; (?=\S+ (?:setup|monthly): )/).filter(Boolean);
+ const out={setup_low_cents:0,setup_high_cents:0,monthly_low_cents:0,monthly_high_cents:0,unbanded:[]};
+ for(const q of list){const b=quoteBand(q);if(!b){out.unbanded.push(q);continue;}const monthly=/^\S+ monthly: /.test(q)||b.monthly;out[monthly?'monthly_low_cents':'setup_low_cents']+=b.low_cents;out[monthly?'monthly_high_cents':'setup_high_cents']+=b.high_cents;}
+ return out;
+}
+// Payback in whole weeks at the low and the high end of the quoted items' bands, on top of the priced costs (base case).
+export function paybackRange(base,bands){
+ if(!bands||bands.unbanded.length)return null;
+ const at=(setup,monthly)=>timePayback({...base,upfront_cost_cents:base.upfront_cost_cents+setup,monthly_incremental_cost_cents:base.monthly_incremental_cost_cents+monthly}).weeks;
+ return {low_weeks:at(bands.setup_low_cents,bands.monthly_low_cents),high_weeks:at(bands.setup_high_cents,bands.monthly_high_cents),
+  monthly_low_cents:base.monthly_incremental_cost_cents+bands.monthly_low_cents,monthly_high_cents:base.monthly_incremental_cost_cents+bands.monthly_high_cents};
+}
 export const COST_FIELD_RULE='each Cost assumptions setup_cost and recurring_cost is '+COST_SHAPES;
 export function parseCostField(value){
  const m=COST_SHAPE.exec(typeof value==='string'?value:'');if(!m)return null;
@@ -96,15 +117,19 @@ export function timePayback(base){
  const weekly=(base.annual_capacity_value_cents+base.annual_avoidable_cash_cents-12*base.monthly_incremental_cost_cents)/52,covers=ASSESSMENT_CREDIT_CENTS+base.upfront_cost_cents;
  return {weeks:weekly>0?Math.ceil(covers/weekly):null,covers_cents:covers};
 }
-const timeCover=(base,fmt,quote)=>{if(quote)return 'Payback is confirmed once the vendor quotes are in.';const t=timePayback(base),what=base.upfront_cost_cents>0?`the ${fmt(ASSESSMENT_CREDIT_CENTS)} Blueprint fee and the plan's one-time cost (${fmt(t.covers_cents)} in all)`:`the ${fmt(ASSESSMENT_CREDIT_CENTS)} Blueprint fee`;
+const timeCover=(base,fmt,quote,bands=null)=>{const r=bands?paybackRange(base,bands):null;
+ if(quote&&r){const w=n=>n==null?'not in year one':`about ${n} ${n===1?'week':'weeks'}`;return `With each quoted item at its published planning band, the freed hours cover the ${fmt(ASSESSMENT_CREDIT_CENTS)} Blueprint fee and the one-time costs in ${r.low_weeks===r.high_weeks?w(r.low_weeks):`${w(r.low_weeks)} at the low end and ${w(r.high_weeks)} at the high end`}. Next step: ask each vendor named above for its quote and replace the band with it; until then, plan on the high end.`;}
+ if(quote)return bands?'Ask each vendor named above for its quote first; the payback is worked out from those prices.':'Payback is confirmed once the vendor quotes are in.';const t=timePayback(base),what=base.upfront_cost_cents>0?`the ${fmt(ASSESSMENT_CREDIT_CENTS)} Blueprint fee and the plan's one-time cost (${fmt(t.covers_cents)} in all)`:`the ${fmt(ASSESSMENT_CREDIT_CENTS)} Blueprint fee`;
  return t.weeks==null?`Counted as time, the freed hours do not cover ${what} in year one.`:`Counted as time, the freed hours cover ${what} in about ${t.weeks} ${t.weeks===1?'week':'weeks'}, the same figure as "Fee covered by freed time" in Your answer on one page.`;};
-export function scenarioCashNote(model,fmt=money,{quote=false}={}){
+export function scenarioCashNote(model,fmt=money,{quote=false,bands=null}={}){
  const sc=model?.status==='ready'?model.scenarios:null;if(!sc?.length)return '';
  const base=sc.find(s=>s.name==='base')||sc[0];
  if(sc.every(s=>!s.annual_avoidable_cash_cents)){const cost=base.year_one_total_cost_cents;
-  return `No avoidable cash spending was entered, so in every case the return is staff time, not cash: the hours freed above, worth an estimated ${fmt(base.annual_capacity_value_cents)} a year in the base case at your hourly value${cost>0?`, against a year-one cost of ${fmt(cost)}`:''}. A cash ROI or cash payback does not apply. ${timeCover(base,fmt,quote)}`;}
+  return `No avoidable cash spending was entered, so in every case the return is staff time, not cash: the hours freed above, worth an estimated ${fmt(base.annual_capacity_value_cents)} a year in the base case at your hourly value${cost>0?`, against a year-one cost of ${fmt(cost)}`:''}. A cash ROI or cash payback does not apply. ${timeCover(base,fmt,quote,bands)}`;}
  const short=sc.filter(s=>s.year_one_net_cash_cents<0).map(s=>s.name.toLowerCase());
- return short.length?`In the ${short.length>1?short.slice(0,-1).join(', ')+' and '+short.at(-1)+' cases':short[0]+' case'}, the cash saved does not cover the year-one cost in year one; the freed time is the rest of the return.`:'';
+ const shortNote=short.length?`In the ${short.length>1?short.slice(0,-1).join(', ')+' and '+short.at(-1)+' cases':short[0]+' case'}, the cash saved does not cover the year-one cost in year one; the freed time is the rest of the return.`:'';
+ // Wording 3: a quoted plan also gets its payback range and next step here (bands are passed only from wording 3 on).
+ return quote&&bands?[shortNote,timeCover(base,fmt,quote,bands)].filter(Boolean).join(' '):shortNote;
 }
 function renderBusinessModel(answers,wording=FINANCIAL_WORDING){
   const m=calculateFinancialModel(answers);
@@ -158,7 +183,7 @@ function renderBusinessModel(answers,wording=FINANCIAL_WORDING){
       `Annual avoidable cash (your estimate): ${money(s.annual_avoidable_cash_cents)}; year-one total investment including recurring costs: ${money(s.year_one_total_cost_cents)}${noCash?'':`; year-one net cash: ${money(s.year_one_net_cash_cents)}`}.`,
       ...(noCash?[]:[`Year-one cash ROI (on your cash estimate): ${roi}. Cash payback: ${payback}.`]));
    }
-   const note=scenarioCashNote(m,money,{quote:!!quotes});if(note)lines.push('',note);
+   const note=scenarioCashNote(m,money,{quote:!!quotes,bands:wording>=3&&quotes?quoteBands(quotes):null});if(note)lines.push('',note);
    lines.push('',noCash?'Capacity value is the freed hours at your hourly value; it is not cash and is never counted as cash. Validate non-overlap, the hours actually freed, actual quotations and adoption before committing funds.':'Cash ROI = (annual avoidable cash − upfront investment − 12 × incremental monthly cost) / (upfront investment + 12 × incremental monthly cost). Cash payback = upfront investment / positive monthly net cash. Capacity value is never added to cash ROI. Validate non-overlap, realized savings, actual quotations and adoption before committing funds.',END);
    return lines.join('\n');
   }
@@ -310,6 +335,9 @@ export function pageOneFigures(answers,sections,{preparedFor=''}={}){
   const nothingToBuy=planCost?(planCost.setup_cents===0&&planCost.recurring_cents===0&&!planCost.quotes.length):(cBase?cBase.year_one_total_cost_cents===0:true);
   return {...pageOneBusiness(answers,preparedFor),personal:true,top,
    hours_month:Math.round(tBase.annual_recovered_hours_hundredths/12)/100,
+   // p8 (10 Dec 2026): a personal Blueprint leads with the hours back each week and the setup it gives, never a dollar line.
+   hours_week:Math.round(tBase.annual_recovered_hours_hundredths/52)/100,
+   workflows_planned:(sections?.['Prioritized opportunities']||[]).length,
    avoidable_cash_month_usd:cBase?Math.round(cBase.monthly_avoidable_cash_cents/100):0,
    new_cost_month_usd:newCostMonthly,
    nothing_to_buy:nothingToBuy,
@@ -331,5 +359,8 @@ export function pageOneFigures(answers,sections,{preparedFor=''}={}){
   realization_percent:b.realization_percent,avoidable_cash_entered_month_usd:Number(m.inputs.finance_avoidable_cash_month_usd)/100,
   new_cost_month_usd:b.monthly_incremental_cost_cents/100,nothing_to_buy:b.year_one_total_cost_cents===0&&!a.plan_quote_needed,
   quote_needed:Boolean(a.plan_quote_needed),
+  // Quoted items at their published planning band (10 Dec 2026): a cost range and a payback range, never "Pending quote".
+  ...(a.plan_quote_needed?(()=>{const bands=quoteBands(a.plan_quote_needed),r=paybackRange(b,bands);return {quote_bands:bands,quote_unbanded:bands.unbanded.length,
+   ...(r?{payback_range_weeks:[r.low_weeks,r.high_weeks],new_cost_month_range_usd:[r.monthly_low_cents/100,r.monthly_high_cents/100]}:{})};})():{}),
   payback_weeks:tp.weeks,payback_covers_usd:tp.covers_cents/100,first_monday:typeof first==='string'&&first.trim()?first.trim():null};
 }

@@ -1,0 +1,104 @@
+// The internal Blueprint gate (server/blueprint-buyer-read.mjs, owner's rulings 10 Dec 2026): a gap goes back to the writer
+// within the bounded repair rounds and, still open, is held for the founder; nothing is ever judged or held over price or
+// dollar value; the gate never reaches a buyer. Claude and Gemini are mocked; nothing leaves the machine.
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {advancedDraft} from '../server/automation.mjs';
+import {buyerReadPrompt,structureFindings,withStructure,SEAT,renderedFindings} from '../server/blueprint-buyer-read.mjs';
+import {renderStructure} from '../server/assessment-structure.mjs';
+import {attachFinancialModel} from '../server/assessment-financial.mjs';
+import {buyerFamily} from '../server/assessment-structure.mjs';
+import {renderFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
+import {releaseProfiles,profileAnswers} from './activation/p0-quality-profiles.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
+import {structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+
+const priced=doc=>{for(const r of doc.sections['Cost assumptions']){r.setup_cost='None: uses tools the business already pays for';r.recurring_cost='USD 40 a month: two add-on seats, source E1';}return doc;};
+const unbanded=(doc,keep=false)=>{if(!keep)priced(doc);doc.sections['Cost assumptions'][0].recurring_cost='Quote needed: CRM integration add-on for the office team';return doc;};
+const banded=(doc,keep=false)=>{if(!keep)priced(doc);doc.sections['Cost assumptions'][0].recurring_cost='Quote needed: CRM integration add-on for the office team (planning band USD 100–300 a month)';return doc;};
+const sec=f=>f.findings.map(x=>x.section);
+
+// 1. One fixture per buyer type (the 11 release profiles): a complete plan passes the code layer; a quote with no range
+// (the payback would read pending) is sent back under Cost assumptions; a personal plan with no hours back is sent back.
+assert.equal(releaseProfiles.length,11,'the 11 buyer types');
+const families=new Set();
+for(const p of releaseProfiles){
+ const answers=profileAnswers(p),family=buyerFamily(answers);families.add(family);
+ assert.ok(SEAT[family],'a peer reader for buyer family '+family);
+ const prompt=buyerReadPrompt(answers);
+ assert.ok(prompt.includes(SEAT[family][0])&&prompt.includes(SEAT[family][1]),p.id+': the read is as a peer in this buyer\'s seat');
+ for(const re of [/digital products expert/,/AI implementation firm/,/install and configure AI across everything in scope in one go/,/specific to their business/,/leave them stuck/])assert.match(prompt,re,p.id+': the read asks '+re);
+ assert.match(prompt,/never the price/,p.id+': the price is never judged');
+ // The eight things an agency AI readiness sprint delivers, plus the DIY install, each a gap when missing (meaning, by concept).
+ for(const re of [/current-state[^;]*workflows, tools and data/,/use-case inventory[^;]*impact and effort/,/data and tool readiness/,/AI use policy/,/who owns what[^;]*skills[^;]*adoption/,/30, 60 and 90 days/,/business case for each workflow[^;]*estimates/,/tool and vendor picks[^;]*setup/,/step-by-step do-it-yourself install and configuration/,/missing component is a gap/])assert.match(prompt,re,p.id+': readiness sprint component '+re);
+ assert.doesNotMatch(prompt,/would (?:this buyer|they|you) pay|worth \$|\$1,500/,p.id+': no price-worthiness question');
+ const doc=structureFixtureV3(answers,{n:2,version:3});
+ if(family==='personal'){
+  assert.deepEqual(structureFindings(answers,doc.sections).findings,[],p.id+': a personal plan with its hours passes');
+  assert.deepEqual(sec(structureFindings({...answers,personal_eligible_hours_week:'0'},doc.sections)),['Prioritized opportunities'],p.id+': a personal setup with no hours back is sent back');
+  continue;
+ }
+ const good=priced(structuredClone(doc));
+ if(family==='combined')good.sections['Prioritized opportunities'].at(-1).hours_week='2 personal';
+ assert.deepEqual(structureFindings(answers,good.sections).findings,[],p.id+': a complete plan passes the code layer');
+ assert.deepEqual(structureFindings(answers,banded(structuredClone(good)).sections).findings,[],p.id+': a quote with its planning band passes');
+ const bad=structureFindings(answers,unbanded(structuredClone(good)).sections);
+ assert.deepEqual(sec(bad),['Cost assumptions'],p.id+': a quote with no range is sent back to Cost assumptions');
+ assert.match(bad.findings[0].issue,/planning band/,p.id+': the rewrite reason names what to add');
+ // Nothing is held over dollar value: a tiny plan (a quarter hour a week) with a readable payback passes the code layer.
+ const tiny=structuredClone(good);for(const r of tiny.sections['Prioritized opportunities'])if(!/personal/.test(r.hours_week))r.hours_week='0.25';
+ assert.deepEqual(structureFindings(answers,tiny.sections).findings,[],p.id+': a low-dollar plan is never sent back for its dollars');
+ if(family==='combined')assert.deepEqual(sec(structureFindings(answers,priced(structuredClone(doc)).sections)),['Prioritized opportunities'],p.id+': personal hours pooled into business hours are sent back');
+}
+assert.equal(families.size,11,'the 11 profiles are 11 distinct buyer families: '+[...families]);
+// The money block never leaves a quoted plan at "confirmed once the vendor quotes are in": with each quoted item at its
+// planning band it states the payback range and the next step (wording 3); wording 2 keeps its published text.
+{const a=profileAnswers(releaseProfiles.find(p=>p.id==='buyer-owner')),d=banded(structureFixtureV3(a,{n:2,version:3}));
+ const block=renderFinancialModel(withPlanFromSections(a,d.sections));
+ assert.match(block,/planning band/,'the block names the band');assert.match(block,/Next step: ask each vendor/,'the block names the next step');
+ assert.doesNotMatch(block,/confirmed once the vendor quotes are in/,'never pending');
+ assert.doesNotMatch(renderFinancialModel(withPlanFromSections(a,d.sections),{wording:2}),/Next step: ask each vendor/,'wording 2 is frozen as published');}
+// withStructure: a code finding fails a passing verdict; no finding leaves it as the checker gave it.
+assert.deepEqual(withStructure({version:1,verdict:'pass',findings:[]},{findings:[]}),{version:1,verdict:'pass',findings:[]});
+assert.equal(withStructure({version:1,verdict:'pass',findings:[]},{findings:[{section:'Cost assumptions',issue:'a gap to rewrite'}]}).verdict,'fail');
+
+// 2. The real path (advancedDraft on a durable job): the checker reads the BUYER READ; a gap is rewritten within the
+// rounds; a gap still open after them is held (REVIEW_UNRESOLVED), never delivered; the writer never sees the read.
+const ownerAnswers=profileAnswers(releaseProfiles.find(p=>p.id==='buyer-owner'));
+const answers={...answersFixture,automation_scope:'business',...Object.fromEntries(Object.entries(ownerAnswers).filter(([k])=>k.startsWith('finance_')))};
+async function run(doc,replies){
+ const original=globalThis.fetch,env=await jobEnv(),seen=[];let next=0;
+ try{const h=await blueprintJob(env,(messages,vendor)=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');seen.push({vendor,sys,user:messages.filter(m=>m.role==='user').map(m=>m.content).join('\n')});const w=writerReply(doc,messages);if(w!==undefined)return w;const r=replies[next++];if(r===undefined)throw Error('unexpected call');return typeof r==='function'?r(messages):JSON.stringify(r);});
+  try{return {out:await advancedDraft(env,{answers},[],h.call,h.job),seen};}
+  catch(e){return {error:e,seen};}}finally{globalThis.fetch=original;}
+}
+const pass={version:1,verdict:'pass',findings:[]};
+const base=structureFixtureV3(answers);
+{const r=await run(structuredClone(base),[pass]);
+ assert.ok(r.out,'a complete Blueprint the checker passes is filed: '+(r.error?.code||r.error?.message));
+ const checker=r.seen.filter(c=>c.vendor==='gemini'),writer=r.seen.filter(c=>c.vendor==='anthropic');
+ assert.equal(checker.length,1);assert.match(checker[0].sys,/BUYER READ/,'the checker reads the buyer read');
+ assert.ok(writer.length&&writer.every(c=>!/BUYER READ/.test(c.sys+c.user)),'the writer never sees the internal read');
+ assert.ok(!/BUYER READ|buyer read|internal gate/i.test(r.out.report),'the delivered Blueprint never mentions the gate');}
+{const fixed=banded(structuredClone(base),true);
+ const r=await run(unbanded(structuredClone(base),true),[pass,{version:1,sections:{'Cost assumptions':fixed.sections['Cost assumptions']}},pass]);
+ assert.ok(r.out,'a quote with no range is rewritten with its band and then filed: '+(r.error?.code||r.error?.message));
+ const review=JSON.parse(r.out.review);assert.equal(review.repairs,1,'one rewrite');
+ const repair=r.seen.find(c=>c.vendor==='anthropic'&&/REPAIR MODE/.test(c.sys));assert.match(repair.user,/planning band/,'the rewrite reason reaches the writer');}
+{const still=unbanded(structuredClone(base),true);
+ const r=await run(unbanded(structuredClone(base),true),[pass,{version:1,sections:{'Cost assumptions':still.sections['Cost assumptions']}},pass]);
+ assert.equal(r.error?.code,'REVIEW_UNRESOLVED','a gap still open after the rewrite is held for the founder, never delivered');}
+
+// 4. What the buyer reads (10 Dec 2026, "judge the presentation as well"): a clean draft has no rendered finding; a leaked
+// raw markdown or a pipe table is sent back under the section it sits in.
+{const clean=structureFixtureV3(answersFixture,{n:2,version:3}),doc=structuredClone(clean),text=d=>attachFinancialModel(renderStructure(d),answersFixture,{draft:true});
+ assert.deepEqual(renderedFindings(text(clean)),[],'a clean draft reads clean');
+ doc.sections['Workflow inventory'][0].bottleneck='The **slowest** step | col | col | col |';
+ const f=renderedFindings(text(doc)),on=f.filter(x=>x.section==='Workflow inventory').map(x=>x.issue).join(' ');
+ assert.ok(/formatting marks/.test(on)&&/pipes/.test(on),'markdown and pipe table found: '+on);
+ assert.equal(renderedFindings('not a blueprint').length,0,'text in another shape is not judged here');}
+
+// 3. No customer-facing text mentions the gate: the public pages and browser assets here; the delivered report in part 2.
+const pub=[...readdirSync('.').filter(f=>f.endsWith('.html')),...readdirSync('assets').filter(f=>f.endsWith('.js')).map(f=>'assets/'+f)];
+for(const f of pub)assert.doesNotMatch(readFileSync(f,'utf8'),/BUYER READ|blueprint-buyer-read|structureFindings|internal gate|value gate/,f+' never mentions the internal gate');
+console.log(`BLUEPRINT_BUYER_READ_PASS: ${releaseProfiles.length} buyer types (${families.size} families) read by three readers on quality only; structural gaps rewritten then held; never judged on price; ${pub.length} customer-facing files free of the gate`);

@@ -192,4 +192,22 @@ if(run('R12')){const r=await render('owner',{cost:'priced',answers:{finance_avoi
  assert.ok(fig.quote_needed,'fixture: a quote is pending');
  assert.ok(!/freed hours cover/i.test(t)&&/quote/i.test(t),'quote pending: the money section gives no payback weeks');}
 
+// R13 (p2 owner read, 10 Dec 2026): each workflow's block gives how to build it straight after why it ranks, before
+// what it handles: the main read is the install path, in rank order.
+if(run('R13')){const r=await render('owner',{cost:'priced'}),t=flat(r.pg.slice(3).flat()).toLowerCase();
+ const why=t.indexOf('why it ranks here'),build=t.indexOf('building it',why),handles=t.indexOf('what it handles',why);
+ assert.ok(why>=0&&build>why&&handles>build,'install steps come right after the rank, before what it handles');}
+
+// R14 (p7 champion, p4 functional, 10 Dec 2026): the buyer who needs someone else's yes gets one page right after page 1
+// with page 1's figures, the order of work and the ready-to-send ask, printed once.
+if(run('R14'))for(const [family,title] of [['champion','Make the case to your VP'],['functional','Ask for approval']]){
+ const r=await render(family,{cost:'priced'}),at=r.pg.findIndex((p,i)=>i>2&&p.some(t=>t.toUpperCase()===title.toUpperCase()));
+ assert.equal(at,3,family+': the case page follows page 1');
+ const t=flat(body(r.pg[at])),fig=pageOneFigures(r.answers,r.doc.sections);
+ assert.ok(fig&&t.includes('$'+Math.round(fig.value_month_usd).toLocaleString('en-US')),family+': the case page carries page 1\'s worth figure');
+ const kind=family==='champion'?'sponsor_pitch':'approval_request',rec=r.doc.sections['For your situation'].find(x=>x.kind===kind),probe=String(rec?.body||'').slice(0,50);
+ assert.ok(probe.length>20&&t.replace(/\s+/g,' ').includes(probe.replace(/\s+/g,' ').slice(0,30)),family+': the ready-to-send ask is on the page');
+ assert.equal(count(flat(r.pg.slice(4).flat()),new RegExp(probe.slice(0,30).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))),0,family+': the ask is printed once');
+}
+
 console.log('blueprint buyer-read PDF checks passed');

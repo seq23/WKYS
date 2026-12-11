@@ -16,6 +16,7 @@ const FAMILY={
  multi_venture:{profile:'buyer-multi-venture',n:4,business:'Loop Labs and Fieldnote Studio',owner:'Loop Labs COO',tool:'Claude Team'},
  functional:{profile:'buyer-functional',n:4,business:'Northwind Support',owner:'Support team lead',tool:'Zendesk AI'},
  ai_leader:{profile:'buyer-ai-leader',n:3,business:'Mercy Valley Health',owner:'Revenue cycle manager',tool:'Azure OpenAI'},
+ champion:{profile:'buyer-champion',n:3,business:'Redwood Commercial Roofing',owner:'Estimating lead',tool:'Microsoft 365 Copilot'},
 };
 export const FAMILIES=Object.keys(FAMILY);
 const ev=(r,quote)=>({...r,fact_key:'workflows',fact_quote:quote,unknowns_or_assumptions:'None.'});
@@ -29,6 +30,9 @@ const SITUATION={
  functional:()=>[{kind:'monday_90_minutes',title:'Monday, 9:00 to 10:30',body:'9:00 pull last week\'s refund tickets. 9:20 tag ten by reason. 9:50 run the triage prompt on the ten. 10:15 compare with the agents\' own tags and note the misses.'},
   {kind:'team_note',title:'To the support team',body:'Hi all, starting Monday we are testing an AI first draft on refund tickets. You still read and send every reply; nothing goes out on its own. Tell me in the channel when a draft is wrong. Thanks, Dana'},
   {kind:'approval_request',title:'To IT security',body:'Hello, Support asks to turn on Zendesk AI drafting for the refunds queue only, with training on customer data off (Admin Center, AI settings, checked 4 Dec 2026). No new vendor and no new data leaves Zendesk. Can you approve by Friday?'}],
+ champion:()=>[{kind:'sponsor_pitch',title:'To the VP of Operations',body:'Hi Maria, I would like to run a 30-day pilot of AI first drafts for our bid follow-ups and job-cost summaries, using the Copilot seats we already pay for. No new spend and no new vendor; I review every draft before it goes out. If it saves the 6 hours a week I expect, I will bring you the numbers and a plan for the estimating team. Can I start Monday?'},
+  {kind:'zero_budget_pilot',title:'The pilot on tools you already have',body:'Week 1: bid follow-up drafts only. Week 2: add job-cost summaries. Weeks 3-4: measure hours saved against the baseline you log this week.'},
+  {kind:'it_precheck',title:'To IT before you start',body:'Hello, I plan to use Copilot in Outlook and Excel for bid follow-ups. No customer data leaves Microsoft 365. Is Copilot enabled for my account, and is there anything I should not paste in?'}],
  ai_leader:n=>[...Array.from({length:Math.min(3,n)},(_,i)=>({kind:'eval',title:'Test cases for workflow '+(i+1),body:'10 sample cases from last month\'s denied claims, redacted; pass bar 9 of 10 matching the coder\'s reason; failure modes: wrong payer rule, missing modifier, invented policy number.'})),
   {kind:'cost_per_run',title:'About 2 cents a claim',body:'About 6,000 input and 800 output tokens a claim at the Azure OpenAI list price checked 4 Dec 2026: about $0.02 a run, about $90 a month at 4,500 claims.'},
   ...Array.from({length:Math.min(3,n)},(_,i)=>({kind:'flow',title:'How workflow '+(i+1)+' flows',body:'Denied claim export -> AI drafts the appeal reason -> Coder checks and edits -> Appeal letter queued'}))],
