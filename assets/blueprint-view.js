@@ -101,6 +101,33 @@ const quoted=list=>list.map(t=>'“'+t+'”').join(', ');
 // before source 1). The web view keeps the stored order.
 // Paid TEST p1 on 0d713fa (10 Dec 2026): a source whose page gave no price fragment printed a "Not listed" price row for
 // ChatGPT Plus, which read as a gap in the research. A source states only the prices it showed; with none, the row is left out.
+// Evidence IDs left anywhere in the buyer's text ("seat listed in E3", "(E1, E2)") read as the appendix's source numbers:
+// the ONE rewrite for the web view, the PDF, the proposal and the AI handoff (server/buyer-voice.mjs buyerSourceCitations).
+// An ID with no appendix source is dropped with its parenthetical or its "in"/"from" phrase; alone it reads "a vendor page".
+const EID='E[1-9]\\d?';
+const ELIST=new RegExp(`\\b${EID}(?:\\s*(?:,|and|&|/|or)\\s*${EID})*\\b`,'g');
+const EANY=new RegExp(`\\b${EID}\\b`);
+const EPREP=new RegExp(`\\s+(?:in|on|from|per|at|via|under)\\s+(${EID}(?:\\s*(?:,|and|&|/|or)\\s*${EID})*)\\b`,'gi');
+const ESOURCE_WORD=new RegExp(`\\bsources?\\s+(${EID}(?:\\s*(?:,|and|&|/|or)\\s*${EID})*)\\b`,'gi');
+const listText=(ids,map)=>{const ns=[...new Set(ids.map(i=>map.get(i)).filter(Boolean))].sort((a,b)=>a-b);
+ return !ns.length?'':ns.length===1?'source '+ns[0]:'sources '+ns.slice(0,-1).join(', ')+' and '+ns.at(-1);};
+const eids=s=>s.match(/E[1-9]\d?/g)||[];
+// License SKUs like "Microsoft 365 E3", "Office 365 E5", or "E5 licensing/plan/agreement/seat" are product names, never evidence IDs.
+const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
+export const maskLicenseSkus=text=>typeof text==='string'?text.replace(SKU,'M365_SKU'):text;
+export function citeIds(text,map){
+ if(typeof text!=='string'||!EANY.test(text))return text;
+ const skus=[];
+ const masked=text.replace(SKU,(m)=>{skus.push(m);return `\u0000SKU${skus.length-1}\u0000`;});
+ if(!EANY.test(masked))return text;
+ let out=masked.replace(ESOURCE_WORD,(all,list)=>listText(eids(list),map)||'a vendor page');
+ out=out.replace(/\s*\(([^()]*)\)/g,(all,inner)=>{if(!EANY.test(inner))return all;const kept=eids(inner).some(i=>map.has(i));
+  return kept?all.replace(ELIST,m=>listText(eids(m),map)||'a vendor page'):'';});
+ out=out.replace(EPREP,(all,list)=>{const t=listText(eids(list),map);return t?all.replace(list,t):'';});
+ out=out.replace(ELIST,(m,at,whole)=>{const t=listText(eids(m),map)||'a vendor page';const start=at===0||/[.!?:]\s*$/.test(whole.slice(0,at));return start?t.charAt(0).toUpperCase()+t.slice(1):t;});
+ out=out.replace(/\u0000SKU(\d+)\u0000/g,(_,i)=>skus[Number(i)]);
+ return out.replace(/ {2,}/g,' ').replace(/ +([.,;:])/g,'$1');
+}
 function citeSources(sections,firstStepEarly=false){
  const app=sections.find(s=>s.appendix),found=new Map();
  for(const e of app?.appendix||[]){const m=SOURCE_TITLE.exec(e.title);if(!m)continue;const pair=l=>e.pairs.find(p=>p.label===l)?.text;const prices=[];let mode=null;
@@ -113,8 +140,11 @@ function citeSources(sections,firstStepEarly=false){
   if(!src){f.value=cost?m[2]:'Seen on a vendor’s public page: “'+m[2]+'”';continue;}
   if(!order.includes(src))order.push(src);const n=order.indexOf(src)+1;src.uses.push({cost:cost?f.key.split(' ')[0]:null,text:m[2],where:s.heading});
   f.value=cost?m[2]+' ('+src.vendor+' public pricing page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}
- if(!app)return;
  for(const src of found.values())if(!order.includes(src))order.push(src);
+ // Any ID still in the text (inside a sentence, an unknown, a list) reads as its source number, never "E3".
+ const ids=new Map();for(const [id,src] of found)ids.set(id,order.indexOf(src)+1);
+ for(const s of sections)for(const r of s.records){for(const f of r.fields)f.value=citeIds(f.value,ids);r.unknowns=r.unknowns.map(u=>citeIds(u,ids));}
+ if(!app)return;
  app.heading='Sources we checked';app.note=order.length?SOURCES_NOTE:NO_SOURCE;
  app.appendix=order.map((src,i)=>{const feats=src.uses.filter(u=>!u.cost).map(u=>u.text),costs=src.uses.filter(u=>u.cost),where=[...new Set(src.uses.map(u=>u.where))];
   const used=[feats.length?'confirming that '+src.vendor+' offers '+quoted(feats):'',...costs.map(u=>(u.cost==='setup'?'the setup cost ':'the running cost ')+'“'+u.text+'”')].filter(Boolean);

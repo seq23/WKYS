@@ -51,7 +51,7 @@ for(const [name,text] of Object.entries(variants)){
 }
 // Sources (5 Dec 2026): evidence IDs never reach the reader; sources are numbered 1..N in first-citation order, the
 // citations use the same numbers, and the appendix says vendor, link, date checked, price seen and what it was used for.
-{const d=structureFixture(ready);d.sections['Cost assumptions'][0].setup_cost='E2: $40 one-time setup';d.sections['Technology alternatives'][0].verification='E1: Creates Gmail drafts';
+{const d=structureFixture(ready);d.sections['Cost assumptions'][0].setup_cost='E2: $40 one-time setup';d.sections['Technology alternatives'][0].verification='E1: Creates Gmail drafts';d.sections['Technology alternatives'][0].tradeoff='Cheaper than the form seat priced in E2 and the add-on (E1, E2)';
  const ev=[{...evidence[0],price_lines:[]},{id:'E2',product:'Example Forms tool',source_url:'https://forms.example.com/pricing',checked_at:'2026-12-02T00:00:00Z',evidence_hash:'b'.repeat(64),price_lines:['$40 one-time setup'],capability_lines:[]}];
  const text=attachFinancialModel(renderStructure(d),ready,{draft:true})+researchAppendix(ev,d.sections),before=text;
  const shown=renderBlueprint(text).textContent;
@@ -59,6 +59,7 @@ for(const [name,text] of Object.entries(variants)){
  for(const w of [/cached public vendor/i,/capability fragments/i,/research evidence/i,/pricing fragments/i])assert.ok(!w.test(shown),'internal wording shown: '+w);
  assert.ok(shown.includes('Sources we checked')&&shown.indexOf('1. Example Forms tool')>=0&&shown.indexOf('2. Example Sheets add-on')>shown.indexOf('1. Example Forms tool'),'sources numbered in first-citation order');
  assert.ok(shown.includes('$40 one-time setup (Example Forms tool public pricing page, source 1)')&&shown.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),'citations use the source numbers');
+ assert.ok(shown.includes('Cheaper than the form seat priced in source 1 and the add-on (sources 1 and 2)'),'an ID inside a sentence reads as its source number in the web view (10 Dec 2026)');
  assert.ok(shown.includes('December 1, 2026')&&!/Not listed/i.test(shown)&&shown.split('Price on the page').length===2,'date checked in words; only the page that showed a price has a price row (never "Not listed")');
  assert.equal(text,before,'display changed the stored text');
  const none=renderBlueprint(attachFinancialModel(renderStructure(doc),ready,{draft:true})+researchAppendix(evidence)).textContent;
