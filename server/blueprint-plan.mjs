@@ -126,8 +126,12 @@ export function computePlan(plan,answers={},evidence=[],today=undefined){
    if(band.length===2&&band[1]>0)return {product:t.product,basis:'quote',usd_month:band[1],quote:true};
    return {product:t.product,basis:'unpriced',usd_month:null};
   });
+  // A workflow measured in week 1 adds nothing to the totals (its value is not known yet), but the Blueprint still shows
+  // an hours figure for it: the estimate from its own estimated count, labelled to be measured in week 1.
+  const estCount=f!=null&&n(w.volume?.count)>0&&mins>0?n(w.volume.count)*f:null;
+  const estimate=measured?null:estCount==null?null:round(estCount*(mins-left)/60-added,2);
   const buildHours=arr(w.build_hours).reduce((a,b)=>a+n(b.hours),0)+arr(w.approvals).reduce((a,b)=>a+n(b.hours),0);
-  return {id:w.id,name:w.name,items_week:itemsWeek==null?null:round(itemsWeek,2),baseline_hours_week:measured?round(itemsWeek*mins/60,2):null,removed_hours_week:removed==null?null:round(removed,2),added_hours_week:round(added,2),net_hours_week:removed==null?null:round(removed-added,2),credit,tools,setup_hours:round(buildHours,2),setup_usd:round(buildHours*rate,2),recurring_usd_month:tools.some(t=>t.usd_month==null)?null:round(tools.reduce((a,t)=>a+t.usd_month,0),2),measure_week1:!measured};
+  return {id:w.id,name:w.name,items_week:itemsWeek==null?null:round(itemsWeek,2),baseline_hours_week:measured?round(itemsWeek*mins/60,2):null,removed_hours_week:removed==null?null:round(removed,2),added_hours_week:round(added,2),net_hours_week:removed==null?null:round(removed-added,2),estimate_hours_week:estimate,credit,tools,setup_hours:round(buildHours,2),setup_usd:round(buildHours*rate,2),recurring_usd_month:tools.some(t=>t.usd_month==null)?null:round(tools.reduce((a,t)=>a+t.usd_month,0),2),measure_week1:!measured};
  });
  // A product shared by several workflows (six seats bought once) is counted once, at its largest seat count.
  const products=new Map();

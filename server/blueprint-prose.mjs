@@ -26,7 +26,7 @@ export function approvedFacts(plan,computed){
    id:w.id,name:w.name,from_intake:w.from_intake??null,added_reason:w.added_reason??null,goal_clauses:arr(w.goal_clauses),
    steps:arr(w.steps).map(s=>({id:s.id,owner_role:s.owner_role,tool:s.tool,action:s.action,ai_does_model_work:s.ai_does_model_work===true,quick_win:s.quick_win===true,build_week:s.build_week})),
    volume:w.volume,minutes_per_item:w.minutes_per_item,hours_label:estimated(w)?ESTIMATE_MINUTES:null,
-   items_week:c.items_week,baseline_hours_week:c.baseline_hours_week,removed_hours_week:c.removed_hours_week,added_hours_week:c.added_hours_week,net_hours_week:c.net_hours_week,hours_credit:c.credit,
+   items_week:c.items_week,baseline_hours_week:c.baseline_hours_week,estimate_hours_week:c.estimate_hours_week??null,removed_hours_week:c.removed_hours_week,added_hours_week:c.added_hours_week,net_hours_week:c.net_hours_week,hours_credit:c.credit,
    minutes_added_by_role:arr(w.minutes_added_by_role),build_hours:arr(w.build_hours),setup_hours:c.setup_hours,setup_usd:c.setup_usd,setup_formula:computed.rate?`${c.setup_hours} build hours x USD ${computed.rate} an hour = USD ${c.setup_usd}`:null,
    tools:arr(w.tools).map((t,k)=>({product:t.product,plan:t.plan,already_owned:t.already_owned===true,evidence_id:t.evidence_id??null,seats:t.seats,workspace_members:t.workspace_members,billing:c.tools?.[k]?.basis,units:c.tools?.[k]?.units,usd_month:c.tools?.[k]?.usd_month??null})),
    recurring_usd_month:c.recurring_usd_month,approvals:arr(w.approvals),autonomous_sends:arr(w.autonomous_sends),audiences:arr(w.audiences),inputs:arr(w.inputs),outputs:arr(w.outputs),
@@ -43,7 +43,7 @@ export function calendarNote(answers={},today=undefined){
  return ` CALENDAR (computed by the server; today is ${c.today}): ${b.length?'blocked weeks: '+b.map(w=>`week ${w.week} (${w.monday}): ${w.blocked}`).join('; '):'no blocked week'}; nothing goes live before week ${c.earliest_live_week} (approval lead time ${c.approval_lead_weeks} week${c.approval_lead_weeks===1?'':'s'}).`;
 }
 // The writer's rule, carried by every writer call and every repair.
-export const PLAN_RULE=' APPROVED PLAN RULE: approved_plan (supplied) is decided and final; you only describe it. Every workflow, step, owner, tool, seat count, hour, cost, approval and week you write is the one approved_plan states, word for word for names; never add a tool, owner, number or date it does not state, never re-derive a number (code computed them), and never mention a shortfall against a goal. Hours a week are each workflow\'s net_hours_week; a workflow with hours_label states it beside its hours. Setup cost of internal build time shows its setup_formula. Write dates only as approved_plan.calendar gives them. Code inserts the fixed emergency, text-consent and tax lines and the hours labels after you write: never write your own emergency instructions, opt-out line or tax advice; a reply that carries the emergency line (a workflow with emergency_risk) offers no appointment time or slot, booking link, call-back or voicemail, so booking goes in a separate non-emergency reply; and never write internal lines (CHECK:, Facts used, bare evidence tags in brackets).';
+export const PLAN_RULE=' APPROVED PLAN RULE: approved_plan (supplied) is decided and final; you only describe it. Every workflow, step, owner, tool, seat count, hour, cost, approval and week you write is the one approved_plan states, word for word for names; never add a tool, owner, number or date it does not state, never re-derive a number (code computed them), and never mention a shortfall against a goal. Hours a week are each workflow\'s net_hours_week, or its estimate_hours_week when net_hours_week is null (measured in week 1); a workflow with hours_label states it beside its hours. Setup cost of internal build time shows its setup_formula. Write dates only as approved_plan.calendar gives them. Code inserts the fixed emergency, text-consent and tax lines and the hours labels after you write: never write your own emergency instructions, opt-out line or tax advice; a reply that carries the emergency line (a workflow with emergency_risk) offers no appointment time or slot, booking link, call-back or voicemail, so booking goes in a separate non-emergency reply; and never write internal lines (CHECK:, Facts used, bare evidence tags in brackets).';
 
 // ---- what a buyer sees, field by field ----
 // Fields that hold sample data the buyer pastes or reads as an example (invoice numbers, phone numbers, sample totals):
@@ -169,9 +169,11 @@ export function finishProse(sections={},{plan,computed}={}){
  const out=structuredClone(sections);if(!plan||!computed)return out;
  for(const rows of Object.values(out))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP_FIELDS.has(k)){const s=strip(v);if(s)r[k]=s;}
  const wf=arr(plan.workflows),byId=new Map(wf.map((w,i)=>[w.id,[w,computed.workflows[i]||{}]]));
- // Hours a week come from the computed plan; a workflow measured in week 1 shows 0 and the label until it is measured.
+ // Hours a week come from the computed plan: the net hours, or for a workflow measured in week 1 the estimate from its
+ // estimated count (labelled). A workflow with neither above 0 keeps what was written, which the number check reads.
  for(const r of arr(out['Prioritized opportunities'])){const [w,c]=byId.get(r?.workflow_id)||[];if(!w)continue;
-  const personal=/\bpersonal\b/i.test(str(r.hours_week));r.hours_week=hoursText(c.net_hours_week??0)+(personal?' personal':'');
+  const h=[c.net_hours_week,c.estimate_hours_week].find(v=>Number.isFinite(v)&&v>0);
+  const personal=/\bpersonal\b/i.test(str(r.hours_week));if(h!=null)r.hours_week=hoursText(h)+(personal?' personal':'');
   if(estimated(w))r.baseline=lead('Prioritized opportunities','baseline',r.baseline,ESTIMATE_MINUTES+':');}
  for(const r of arr(out[FINISHED])){const [w]=byId.get(r?.workflow_id)||[];if(!w)continue;
   for(const k of ['deliverable','expected_output']){

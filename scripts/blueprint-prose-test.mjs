@@ -64,6 +64,14 @@ const recompute=plan=>({plan,computed:computePlan(plan,answers,[],today)});
  assert.deepEqual(out.map(r=>r.hours_week),ap.computed.workflows.map(c=>String(c.net_hours_week)),'hours a week are the computed ones');
  assert.ok(out[0].baseline.startsWith(ESTIMATE_MINUTES+':'),'estimated: labelled');assert.ok(!out[1].baseline.startsWith(ESTIMATE_MINUTES),'stated: no label');}
 
+// A workflow measured in week 1 (replayed multi-venture, 11 Dec 2026: refused for hours_week "0"): it adds nothing to
+// the totals, and shows the estimate from its own estimated count, labelled, never 0.
+{const plan=structuredClone(base.plan);Object.assign(plan.workflows[2],{volume:{count:10,per:'week',source:'measure_week1'},minutes_per_item:{value:30,source:'estimate'}});
+ plan.workflows[2].steps=[{...plan.workflows[2].steps[0],removes_minutes_per_item:30}];const ap=recompute(plan),c=ap.computed.workflows[2];
+ assert.equal(c.net_hours_week,null);assert.equal(c.estimate_hours_week,5);assert.equal(ap.computed.totals.net_hours_week,base.computed.workflows[0].net_hours_week+base.computed.workflows[1].net_hours_week,'the estimate stays out of the totals');
+ const out=finishProse({'Prioritized opportunities':doc.sections['Prioritized opportunities']},ap)['Prioritized opportunities'][2];
+ assert.equal(out.hours_week,'5');assert.ok(out.baseline.startsWith(ESTIMATE_MINUTES+':'));}
+
 // Emergency reply: the HVAC owner's saved night reply (b4cdbc9 p2) offered visit slots and a call-back number under the
 // emergency line; it is a finding naming each offer. A safety-only reply passes.
 {const plan=structuredClone(base.plan);Object.assign(plan.workflows[0],{customer_facing:true,emergency_risk:true});const ap=recompute(plan);
