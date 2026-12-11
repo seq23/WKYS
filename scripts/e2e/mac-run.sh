@@ -53,9 +53,11 @@ elif [ "$a" = "--fulfillment" ]; then
   [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_14_USD_22" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_14_USD_22 on the command to run paid AI calls" >&2; exit 3; }
   case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
   # Gemini key chosen by its vault NAME only (her yes 4 Dec 2026: the Peace Be Still paid-tier key may run the WKYS check).
-  # Default is the PBS paid key: GEMINI_API_KEY fell to the free tier (429 free_tier, 5 Dec 2026 batch on 69f4258).
-  gemini_name="${WKYS_GEMINI_KEY_NAME:-PBS_GEMINI_API_KEY}"
-  case "$gemini_name" in GEMINI_API_KEY|PBS_GEMINI_API_KEY) ;; *) echo "NAMED STOP GEMINI_KEY_NAME_NOT_ALLOWED: $gemini_name" >&2; exit 2;; esac
+  # Default is WKYS's own key, the one the live site checks with (GEMINI_WKYS_API_KEY, "WKYS-key" in the paid
+  # PBS WKYS PRODUCTION project, Tier 2; her AI Studio screenshots 11 Dec 2026), so a test runs exactly as live.
+  # PBS_GEMINI_API_KEY (same paid project) stays allowed; GEMINI_API_KEY is free tier (429 free_tier, 5 Dec 2026) and is refused.
+  gemini_name="${WKYS_GEMINI_KEY_NAME:-GEMINI_WKYS_API_KEY}"
+  case "$gemini_name" in GEMINI_WKYS_API_KEY|PBS_GEMINI_API_KEY) ;; *) echo "NAMED STOP GEMINI_KEY_NAME_NOT_ALLOWED: $gemini_name" >&2; exit 2;; esac
   gemini_key="${!gemini_name:-}"
   case "$gemini_key" in AIza*|AQ.*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run ($gemini_name)" >&2; exit 2;; esac
   case "${OPENAI_API_KEY:-}" in sk-*) ;; *) echo "NAMED STOP OPENAI_KEY_MISSING: run under vault:run (OPENAI_API_KEY, comparison only)" >&2; exit 2;; esac
