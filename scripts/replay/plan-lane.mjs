@@ -5,7 +5,7 @@
 // none of the machine's hooks, settings, memory or MCP servers ride along; no tools are offered.
 // Every failure is a NAMED STOP (Rule 0): the replay ends unsure, never "passed".
 import {spawn} from 'node:child_process';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
@@ -43,7 +43,10 @@ export function planLane({env=process.env,spawnImpl=spawn,model=PLAN_MODEL,timeo
     c.stdout.on('data',d=>o+=d);c.on('error',e=>{clearTimeout(t);reject(new PlanLaneStop('PLAN_LANE_FAILED',String(e.message||e)));});
     c.on('close',()=>{clearTimeout(t);resolve(o);});c.stdin.end(user);
    });
-   return planLaneResult(out);
+   const result=planLaneResult(out);
+   // WKYS_PLAN_LANE_DUMP=<dir>: keep each lane reply (TEST drafts only) so a refused check can be read in full.
+   if(env.WKYS_PLAN_LANE_DUMP){mkdirSync(env.WKYS_PLAN_LANE_DUMP,{recursive:true,mode:0o700});writeFileSync(join(env.WKYS_PLAN_LANE_DUMP,`${Date.now()}-${purpose}.txt`),result,{mode:0o600});}
+   return result;
   }finally{rmSync(dir,{recursive:true,force:true});}
  };
 }

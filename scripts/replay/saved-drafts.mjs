@@ -15,6 +15,7 @@ import {checkShared,checkPart,checkFinish,PART_SECTIONS,FINISH_SECTIONS} from '.
 import {unfence,withoutTrailingJunk,buyerFamily} from '../../server/assessment-structure.mjs';
 import {discoveryPlan,withPriceList,projectEvidence,limits} from '../../server/assessment-research.mjs';
 import {exportResponse} from '../../server/assessment-exports.mjs';
+import {evidenceIdFindings} from '../../server/plan-facts.mjs';
 import {implementationProposal} from '../../server/implementation-proposal.mjs';
 import {ownerProposalText,extractCustomerOwner} from '../e2e/owner-proposal.mjs';
 import {profileAnswers,profileById} from '../activation/p0-quality-profiles.mjs';
@@ -152,6 +153,10 @@ async function replayOnce(draft,answers,evidence,liveToolNotes,lane,base){
 }
 const costMismatch=r=>r.status!=='PASS'&&/cost evidence or vendor mismatch/i.test(JSON.stringify([r.message,r.detail]));
 
+export function byEvidenceFit(draft,orders){
+ const sections={};for(const doc of [draft.shared?.doc,...Object.values(draft.byWorkflow||{}).map(x=>x.doc),draft.finish?.doc].filter(Boolean))for(const [h,rows] of Object.entries(doc.sections||{}))sections[h]=[...(sections[h]||[]),...(Array.isArray(rows)?rows:[])];
+ return orders.map((o,i)=>[o,evidenceIdFindings(sections,o).length,i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(([o])=>o);
+}
 // One buyer: {status:'PASS'|'REFUSED'|'NEEDS_REWRITE'|'NO_DRAFT', ...}. The evidence order is chosen in check mode ($0,
 // no lane): the first order the draft passes on, else the first with no cost-evidence mismatch, else the natural one.
 // Only that order then runs with the lane, so a rewrite is never spent on an evidence order the job did not use.
@@ -159,7 +164,10 @@ const costMismatch=r=>r.status!=='PASS'&&/cost evidence or vendor mismatch/i.tes
 export async function replayBuyer({root,batches=DEFAULT_BATCHES,buyer,lane=null,now=Date.now(),answers=profileAnswers(profileById(buyer))}){
  const draft=bestDraft(root,batches,buyer,answers);
  if(!draft)return {buyer,status:'NO_DRAFT',detail:'no saved shared part in '+batches.join(', ')};
- const {orders,liveToolNotes,source,gaps}=await evidenceFor(draft.dir,answers,now);
+ const found=await evidenceFor(draft.dir,answers,now),{liveToolNotes,source,gaps}=found;
+ // The saved draft was written against one evidence order: the orders whose IDs match the products the draft cites
+ // beside them (server/plan-facts.mjs) are tried first, so the replay never reads a right cite as a swapped one.
+ const orders=byEvidenceFit(draft,found.orders);
  const base=i=>({buyer,run:draft.run,dir:draft.dir,complete:draft.complete,score:+draft.score.toFixed(2),evidence:source,evidence_order:orders[i].map(e=>e.id+' '+e.product).join(', '),evidence_gaps:gaps});
  const tried=[];
  for(let i=0;i<orders.length;i++){tried.push([i,await replayOnce(draft,answers,orders[i],liveToolNotes,null,base(i))]);if(tried.at(-1)[1].status==='PASS')break;}

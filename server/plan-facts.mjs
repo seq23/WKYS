@@ -1,0 +1,147 @@
+// The plan's facts sheet, decided once (buyer read of the 11 Dec 2026 replay: 10 of 11 drafts refused because the split
+// writer's shared call, parts and finishing call were written in parallel and none saw the others' decisions: day 30 on
+// two different dates, a Claude Pro price cited as the ChatGPT Business evidence, "4 hours a bid at 6 RFPs a week ... 16").
+// Server code computes what can be computed and checks what the model states against it; the model only writes words.
+//  - planDates / calendarFacts: day 1 of the 30/60/90 roadmap (the first Monday the printed plan uses, assessment-pdf.mjs
+//    weekOne), the date of every day number and every week the plan names. Every writer call, repair and check gets them.
+//  - planFacts: per workflow, what the shared sections decided (name, owner, hours a week, setup effort, pilot gate, stop
+//    rule, tools) and the tools the buyer already owns; every part, the finishing call and each repair receives it.
+//  - factsFindings: code checks on what the model wrote: a day number or week number beside a date must be that day's
+//    date, a weekday must be that date's weekday, an evidence ID beside a product must be that product's evidence, and
+//    an equation shown (a x b = c, a + b = c) must be true.
+import {weekOne} from './assessment-pdf.mjs';
+
+const DAY=86400000;
+const WEEKDAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+export const PLAN_DAYS=Object.freeze([1,7,14,30,45,60,90]);
+export const PLAN_WEEKS=13;
+const isoToday=()=>new Date().toISOString().slice(0,10);
+export const longDate=t=>{const d=new Date(t);return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;};
+
+// start: UTC midnight of day 1 (a Monday). day(n): day n's date (day 1 = start); week(k): week k's Monday.
+export function planDates(today=isoToday()){
+ const start=weekOne(/^\d{4}-\d{2}-\d{2}$/.test(today)?today+'T18:00:00Z':today);
+ if(start==null)return null;
+ return {today,start,day:n=>start+(n-1)*DAY,week:k=>start+(k-1)*7*DAY};
+}
+export function calendarFacts(today=isoToday()){
+ const p=planDates(today);if(!p)return null;
+ return {today,...Object.fromEntries(PLAN_DAYS.map(n=>['day_'+n,longDate(p.day(n))])),weeks:Array.from({length:PLAN_WEEKS},(_,i)=>'week '+(i+1)+': '+longDate(p.week(i+1)))};
+}
+// One line for every prompt (writer, repair and check): the dates are computed here, never by the model.
+export function calendarLine(today=isoToday()){
+ const c=calendarFacts(today);if(!c)return '';
+ return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`;
+}
+
+const text=v=>typeof v==='string'?v:'';
+// What the shared sections decided, per workflow, for every later call (the facts sheet).
+export function planFacts(sections={},answers={},evidence=[],today=isoToday()){
+ const inv=Object.fromEntries((sections['Workflow inventory']||[]).map(r=>[r?.workflow_id,r]));
+ return {
+  calendar:calendarFacts(today),
+  eligible_hours_week:text(String(answers.finance_eligible_hours_week??''))||null,
+  tools_already_owned:text(answers.tools)||null,
+  evidence_products:evidence.map(e=>({id:e.id,product:e.product})),
+  workflows:(sections['Prioritized opportunities']||[]).map(r=>({workflow_id:r?.workflow_id,name:text(inv[r?.workflow_id]?.name),owner:text(r?.owner),hours_week:text(r?.hours_week),setup_effort:text(r?.effort),pilot_gate:text(r?.acceptance),stop_rule:text(r?.fallback),tools:text(inv[r?.workflow_id]?.tools)}))
+ };
+}
+// The one rule every part, the finishing call and each repair carries (written once here, never per section).
+export const FACTS_RULE=' FACTS SHEET RULE: plan_facts (when supplied) and the shared sections are the facts sheet, decided once: each workflow\'s name, owner, hours_week, setup effort (hours and the weeks they fall in), pilot gate (Prioritized opportunities acceptance), stop rule (Prioritized opportunities fallback) and tools, the tools the buyer already owns and the plan dates. Use every one exactly as stated in every record you write: the same dates and day numbers, counts (seats, licences, people, runs, cases), cadence, timing, gate and stop rule, and the same way each step is done (a saved template, an AI draft, a formula, a person); never a different number, date or way for the same step. A fact the facts sheet does not hold is stated the same way in every record you write. Show every derived number as its equation (for example 4 hours a bid x 6 bids a week = 24 hours a week); the server checks each equation, each day and week date, and each evidence ID against its product.';
+
+// ---- checks ----
+const MONTH_RE=MONTHS.join('|'),WEEKDAY_RE=WEEKDAYS.join('|');
+// "Tuesday 12 January", "Tuesday, 12 January 2027", "12 January", "January 12", "Tuesday, January 12, 2027".
+const DATE=`(?:(${WEEKDAY_RE}),? )?(?:(\\d{1,2}) (${MONTH_RE})|(${MONTH_RE}) (\\d{1,2})(?!\\d))(?:,? (\\d{4}))?`;
+const dateAt=(m,o)=>({weekday:m[o]||null,day:Number(m[o+1]||m[o+4]),month:MONTHS.indexOf(m[o+2]||m[o+3]),year:m[o+5]?Number(m[o+5]):null});
+// A date with no year is the one nearest the plan: on or after 60 days before day 1.
+function resolve(d,start){
+ if(!(d.day>=1&&d.day<=31)||d.month<0)return null;
+ const y0=new Date(start).getUTCFullYear(),years=d.year?[d.year]:[y0-1,y0,y0+1];
+ for(const y of years){const t=Date.UTC(y,d.month,d.day);if(new Date(t).getUTCDate()!==d.day)continue;if(d.year||t>=start-60*DAY)return t;}
+ return null;
+}
+const strings=(rows)=>{const out=[];for(const r of Array.isArray(rows)?rows:[])if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!['fact_key','fact_quote','workflow_id'].includes(k))out.push([r.workflow_id||'',k,v]);return out;};
+const near=(s,i,n=70)=>s.slice(Math.max(0,i-n),i+n).replace(/\s+/g,' ').trim();
+
+// Dates beside day numbers, week numbers and weekdays. Returns [{section, issue}].
+export function dateFindings(sections={},today=isoToday()){
+ const p=planDates(today);if(!p)return [];
+ const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ // Only a date written right beside the day number ("day 30 (Tuesday 12 January)", "day 30, 12 January", "day 30 is
+ // 12 January"); a business or working day of a month-end close counts from the close, not from day 1.
+ const dayThenDate=new RegExp(`(?<!(?:working|business|close|billing|month-end|trading) )\\b[Dd]ay (\\d{1,3})\\b([\\s,(:–—-]{0,4}(?:on |is |= |falls on |which is )?)${DATE}`,'g');
+ const dateThenDay=new RegExp(`${DATE}\\s*\\((?:[Dd]ay) (\\d{1,3})\\)`,'g');
+ const weekThenDate=new RegExp(`\\b[Ww]eek (\\d{1,2})\\b[\\s,(:–—-]{0,4}(?:of |starting |beginning |from )?${DATE}`,'g');
+ const any=new RegExp(DATE,'g');
+ for(const [section,rows] of Object.entries(sections))for(const [id,field,s] of strings(rows)){
+  const where=`${id?id+' ':''}${field}`;
+  for(const m of s.matchAll(any)){const d=dateAt(m,1),t=resolve(d,p.start);if(t!=null&&d.weekday&&WEEKDAYS[new Date(t).getUTCDay()]!==d.weekday)add(section,`${where} says "${m[0]}", but ${longDate(t).replace(/ \d{4}$/,'')} is a ${WEEKDAYS[new Date(t).getUTCDay()]}: use the plan dates.`);}
+  const dayCheck=(n,d,shown)=>{const t=resolve(d,p.start);if(t==null||n<1||n>100)return;if(t!==p.day(n))add(section,`${where} puts day ${n} on ${shown.trim()}, but day ${n} is ${longDate(p.day(n))} (day 1 is ${longDate(p.start)}): use the plan dates.`);};
+  for(const m of s.matchAll(dayThenDate))dayCheck(Number(m[1]),dateAt(m,3),m[0].slice(m[0].indexOf(m[2])+m[2].length));
+  for(const m of s.matchAll(dateThenDay))dayCheck(Number(m[7]),dateAt(m,1),m[0]);
+  for(const m of s.matchAll(weekThenDate)){const k=Number(m[1]),t=resolve(dateAt(m,2),p.start);if(t==null||k<1||k>PLAN_WEEKS)continue;if(t<p.week(k)||t>p.week(k)+6*DAY)add(section,`${where} puts week ${k} at ${m[0].replace(/^\S+ \d+\W*/,'')}, but week ${k} runs from ${longDate(p.week(k))}: use the plan dates.`);}
+ }
+ return out;
+}
+
+// Each evidence ID cited beside a product names that product (E2 cited for "Claude Pro" when E2 is ChatGPT Business is a
+// finding). The product a cite belongs to is read from its own clause: the words before it back to the sentence, clause
+// or previous cite, else the words after it to the next one. A clause naming no evidence product is not judged.
+export function evidenceIdFindings(sections={},evidence=[]){
+ const items=(Array.isArray(evidence)?evidence:[]).filter(e=>/^E\d+$/.test(e?.id)&&typeof e?.product==='string'&&e.product.trim());
+ if(items.length<2)return [];
+ const byId=new Map(items.map(e=>[e.id,e])),stem=p=>p.trim().split(/\s+/)[0];
+ const names=e=>{const own=[e.product],s=stem(e.product);if(items.filter(x=>stem(x.product)===s).length===1)own.push(s);return own;};
+ const has=(clause,w)=>new RegExp(`(?<![\\w-])${w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![\\w-])`).test(clause);
+ const named=clause=>items.filter(e=>names(e).some(w=>has(clause,w)));
+ const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ const cite=/(?<![\w-])E(\d{1,2})(?![\w-])/g;
+ for(const [section,rows] of Object.entries(sections))for(const [id,field,s] of strings(rows)){
+  const cites=[...s.matchAll(cite)].filter(m=>byId.has('E'+m[1])&&!/(?:365|Microsoft|M365|Office) $/.test(s.slice(Math.max(0,m.index-10),m.index)));
+  // A cite in a group ("(E2, E3)", "E2 and E3") names several sources at once: its clause is not one product's.
+  const grouped=i=>[[i-1,i],[i,i+1]].some(([a,b])=>a>=0&&b<cites.length&&/^[\s,/&]*(?:and|or)?[\s,/&]*$/.test(s.slice(cites[a].index+cites[a][0].length,cites[b].index)));
+  cites.forEach((m,i)=>{
+   if(grouped(i))return;
+   const e=byId.get('E'+m[1]),from=Math.max(i?cites[i-1].index+cites[i-1][0].length:0,s.lastIndexOf('.',m.index)+1,s.lastIndexOf(';',m.index)+1,m.index-160);
+   const nextCite=i+1<cites.length?cites[i+1].index:s.length,stops=[nextCite,...['.',';',','].map(c=>{const j=s.indexOf(c,m.index+m[0].length);return j<0?s.length:j;}),m.index+80];
+   let clause=s.slice(from,m.index),found=named(clause);
+   if(!found.length){clause=s.slice(m.index+m[0].length,Math.min(...stops));found=named(clause);}
+   if(found.length&&!found.includes(e))add(section,`${id?id+' ':''}${field} cites ${e.id} for ${found.map(x=>x.product).join(' / ')} ("${near(s,m.index)}"), but ${e.id} is ${e.product}${found.map(x=>`; ${x.product} is ${x.id}`).join('')}: cite each price and fact with its own product's evidence ID.`);
+  });
+ }
+ return out;
+}
+
+// An equation the text shows is true: "4 hours a bid x 6 bids a week = 24 hours", "USD 20 x 2 seats = USD 40",
+// "3 + 4 + 5 = 12 hours". Rounded results pass (to the precision written; "about" allows 10%).
+const NUM='(?:USD |\\$)?(\\d[\\d,]*(?:\\.\\d+)?%?)';
+const UNIT='(?:\\s+(?!(?:x|times|equals)\\b)[A-Za-z][\\w/-]*){0,3}';
+const num=s=>Number(String(s).replaceAll(',',''));
+// A factor written as a percentage ("19%", "19 percent", "19 points") is a fraction of the other factor.
+const PCT=/^\s*(?:%|percent\b|per cent\b|(?:percentage )?points?\b)/i;
+export function arithmeticFindings(sections={}){
+ const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ const product=new RegExp(`${NUM}${UNIT}\\s*(?:[x×*]|times)\\s*${NUM}${UNIT}(?:\\s*(?:[x×*]|times)\\s*${NUM}${UNIT})?\\s*(?:=|equals)\\s*(about |roughly |around |~\\s?)?${NUM}`,'gid');
+ const sum=new RegExp(`${NUM}${UNIT}((?:\\s*\\+\\s*${NUM.replace('(\\d','(?:\\d')}${UNIT})+)\\s*=\\s*(about |roughly |around |~\\s?)?${NUM}`,'gid');
+ // A match that is only the tail of a longer expression ("USD 30 x 2 seats + USD 10 = USD 70" read as "2 + 10 = 70")
+ // is not judged: its first term is an operand of an operator before it.
+ const tail=(s,m)=>/(?:[x×*+\-\/]|times|plus|minus)\s*(?:USD |\$)?$/i.test(s.slice(Math.max(0,m.index-12),m.index));
+ const off=(got,want,shown,approx)=>{const dec=(String(shown).split('.')[1]||'').length,tol=approx?Math.max(0.1*Math.abs(want),0.5):Math.max(0.5*10**-dec,0.005*Math.abs(want));return Math.abs(got-want)>tol+1e-9;};
+ for(const [section,rows] of Object.entries(sections))for(const [id,field,s] of strings(rows)){
+  for(const m of s.matchAll(product)){if(tail(s,m))continue;const f=[1,2,3].filter(k=>m[k]!=null).map(k=>{const v=m[k],after=s.slice(m.indices[k][1]);return /%$/.test(v)||PCT.test(after)?num(v.replace('%',''))/100:num(v);}),want=f.reduce((a,b)=>a*b,1);// minutes x a count shown as hours (485 tickets x 5.5 minutes = about 45 hours) is the same figure in other units
+   const wants=/minute|\bmins?\b/i.test(m[0])?[want,want/60]:[want];
+   if(wants.every(w=>off(num(m[5]),w,m[5],!!m[4])))add(section,`${id?id+' ':''}${field} shows "${m[0].trim()}", but ${f.join(' x ')} = ${+want.toFixed(2)}: correct the result and every figure built on it.`);}
+  for(const m of s.matchAll(sum)){if(tail(s,m))continue;const terms=[m[1],...[...m[2].matchAll(/(\d[\d,]*(?:\.\d+)?)/g)].map(x=>x[1])].map(num);const parts=m[2].split('+').length;if(terms.length!==parts)continue;const want=terms.reduce((a,b)=>a+b,0);if(off(num(m[4]),want,m[4],!!m[3]))add(section,`${id?id+' ':''}${field} shows "${m[0].trim()}", but ${terms.join(' + ')} = ${+want.toFixed(2)}: correct the result and every figure built on it.`);}
+ }
+ return out;
+}
+
+// Every code check on the facts sheet, for the sections given (a part, the finishing call, or the merged draft).
+// One finding per section (the checker's verdict holds at most 12), its first issues in full and a count of the rest.
+export function factsFindings(sections={},{evidence=[],today=isoToday()}={}){
+ const all=[...dateFindings(sections,today),...evidenceIdFindings(sections,evidence),...arithmeticFindings(sections)],by=new Map();
+ for(const f of all)by.set(f.section,[...(by.get(f.section)||[]),f.issue]);
+ return [...by].map(([section,issues])=>({section,issue:'Facts sheet (code check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
+}

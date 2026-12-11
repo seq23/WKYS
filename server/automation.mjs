@@ -31,7 +31,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
  const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub);// The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
  // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
- const structure=structureFindings(a.answers,verified.structured.sections,report);for(const w of structure.warnings)warnings.add(w);
+ const structure=structureFindings(a.answers,verified.structured.sections,report,{evidence,today:resume?.today});for(const w of structure.warnings)warnings.add(w);
  return {verdict:withStructure(result.verdict,structure),publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
@@ -85,7 +85,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
    seen.push(rule);
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
-   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence);break;}
+   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today);break;}
    catch(next){if(!admissible(next)||!next.draft)throw next;doc=next.draft;err=next;}
   }
   need(ids(structured)===ids(original),502,'Assessment repair changed workflow identities.');
@@ -102,7 +102,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // round the cap allows now runs; the cap alone bounds the loop.
  while(review.verdict==='fail'&&written.repairs+repairs<2&&repairTargets(review.findings)?.length){
   let next,nextReport;
-  try{next=await repairSections(runRepair,structured,review,a.answers,evidence);repairs++;nextReport=render(next);if(round<2)await keep(++round,next);}
+  try{next=await repairSections(runRepair,structured,review,a.answers,evidence,resume?.today);repairs++;nextReport=render(next);if(round<2)await keep(++round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}
