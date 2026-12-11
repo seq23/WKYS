@@ -43,7 +43,15 @@ export function defaultProposalRoute({screening,buyerFamily,workflowCount}={}){
  return 'TRANSFORMATION';
 }
 // approvalLimits: the buyer's own approval answers (business_authority, approval_boundary), quoted as written.
-export function customerProposalText(derived,{customerOwner,route,approvalLimits=[]}={}){
+// family: the buyer family (buyerFamily() in server/assessment-structure.mjs). Paid TEST p8 on b4cdbc9 (11 Dec 2026): an
+// individual buyer (one person, no business) was offered maintenance "scoped to your systems and team size ... as your
+// business changes", and owner QA refused it. The words that depend on who is buying come from this one table.
+const ONE_PERSON={personal:{who:'most people',scope:'your own tools and accounts',keep:'your workflows, prompts and tool settings',changes:'your needs change'},
+ solo:{who:'most owners',scope:'your own tools and accounts',keep:'your workflows, prompts, checklists and tool connections',changes:'your business changes'}};
+const TEAM={who:'most owners',scope:'your systems and team size',keep:'workflows, permissions, SOPs, and tool integrations',changes:'your business changes'};
+export const buyerWords=family=>ONE_PERSON[family]||TEAM;
+export function customerProposalText(derived,{customerOwner,route,approvalLimits=[],family}={}){
+ const words=buyerWords(family);
  const concepts=derived?.concepts||[],options=derived?.options||[];
  const who=typeof customerOwner==='string'&&customerOwner.trim()?customerOwner.trim():'You';
  // Paid TEST p2 on b4cdbc9 (11 Dec 2026): "The office manager approves each stage, signs acceptance" contradicted the
@@ -52,6 +60,7 @@ export function customerProposalText(derived,{customerOwner,route,approvalLimits
  const whoClause=who==='You'?'You approve each stage, sign acceptance and join':'You approve each stage and sign acceptance; '+who+' joins';
  const limits=(Array.isArray(approvalLimits)?approvalLimits:[]).filter(x=>typeof x==='string').map(x=>x.replace(/[\u0000-\u001f\u007f"\u201c\u201d]+/g,' ').replace(/\s+/g,' ').trim().replace(/[.;]+$/,'').slice(0,300)).filter(x=>x.length>=3);
  const approvals='Approvals: '+(limits.length?'Your own approval limits stay exactly as you wrote them (\u201c'+limits.join('\u201d; \u201c')+'\u201d), and every':'Every')+' sign-off each workflow names in the Blueprint (the owner and dependency of each workflow) stays with that person. This installation moves no approval to anyone else.';
+ const maintenance=`Ongoing maintenance (optional): After handover, you can add an ongoing maintenance agreement (annual plan with a monthly billing option, scoped to ${words.scope}) to keep ${words.keep} current as ${words.changes}.`;
  const isPartnership=route==='PARTNERSHIP_REVIEW'||route==='partnership';
  const selfServe=options.length>0&&options.length<=FEW_WORKFLOWS&&options.every(o=>o.approach==='CONFIGURE');
  const n=options.length,wf=n===1?'one workflow':n+' workflows';
@@ -60,7 +69,7 @@ export function customerProposalText(derived,{customerOwner,route,approvalLimits
   `Price & Scope: Starting at $25,000 USD; final scope, timeline, and pricing require a separately negotiated and founder-approved Statement of Work. No automatic ${usd(ASSESSMENT_CREDIT_CENTS)} Blueprint credit applies unless separately agreed in writing. Third-party subscriptions are paid directly by you. Nothing here is binding until both parties sign the Partnership Statement of Work.`,
   'What we build:'
  ]:[
-  selfServe?`Fit: This plan covers ${wf} and uses only tools you already have, so most owners set it up themselves from this Blueprint. The installation fits when you want it done for you, built, tested and handed over by our team.`
+  selfServe?`Fit: This plan covers ${wf} and uses only tools you already have, so ${words.who} set it up themselves from this Blueprint. The installation fits when you want it done for you, built, tested and handed over by our team.`
    :`Fit: This plan covers ${wf}${options.some(o=>['BUY','BUILD','HYBRID'].includes(o.approach))?' and adds tools or a build beyond what you have today':''}. You can set it up yourself from this Blueprint; the installation fits when you want our team to build, test and hand it over.`,
   `Price: The ${usd(ASSESSMENT_CREDIT_CENTS)} you paid for this Blueprint can count toward the ${usd(IMPLEMENTATION_TOTAL_CENTS)} 30-day installation for eligible customers. Applied here, ${usd(UPGRADE_BALANCE_CENTS)} USD is due on acceptance through the secure checkout. Third-party subscriptions are not included; you pay those directly. Nothing here is binding until both parties sign the installation agreement.`,
   'What we build:'];
@@ -74,7 +83,7 @@ export function customerProposalText(derived,{customerOwner,route,approvalLimits
    `What you provide: ${whoClause} the kickoff, phased acceptance milestones and recorded handover training sessions (anyone else you choose is welcome).`,
    'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Your private files and records stay redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
    'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.',
-   'Ongoing maintenance (optional): After handover, you can add an ongoing maintenance agreement (annual plan with a monthly billing option, scoped to your systems and team size) to keep workflows, permissions, SOPs, and tool integrations current as your business changes.',
+   maintenance,
    'Next step: Request your custom Partnership scope and quote inside your private workspace or email hello@wekeepyouspry.com.');
  }else{
   lines.push(
@@ -82,7 +91,7 @@ export function customerProposalText(derived,{customerOwner,route,approvalLimits
    `What you provide: ${whoClause} the kickoff, the week-4 acceptance tests and two 60-minute recorded training sessions (anyone else you choose is welcome).`,
    'Access: Only the settings named in each workflow\u2019s build steps, and you make every sign-in and access grant yourself while we guide you. Your private files and records stay redacted or limited to the fields each workflow names. Any access you gave us is removed at handover, and you own every file and account.',
    'Defect correction: For 30 days after acceptance, we correct any defect against the Blueprint\u2019s acceptance tests at no extra charge. New scope needs a written change.',
-   'Ongoing maintenance (optional): After handover, you can add an ongoing maintenance agreement (annual plan with a monthly billing option, scoped to your systems and team size) to keep workflows, permissions, SOPs, and tool integrations current as your business changes.');
+   maintenance);
  }
  return lines.join('\n');
 }

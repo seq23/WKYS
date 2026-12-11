@@ -7,7 +7,7 @@ import {admissionCode,executeAssessmentJob} from '../server/assessment-jobs.mjs'
 import {HttpError} from '../server/funnel.mjs';
 import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
-import {answersFixture,structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+import {answersFixture,multiAnswersFixture,structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {implementationProposal} from '../server/implementation-proposal.mjs';
 import {parseReview} from '../server/assessment-review.mjs';
 import {modelRequest,REVIEW_MAX_OUTPUT} from '../server/ai-providers.mjs';
@@ -19,6 +19,19 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
+
+import {ADMISSION_REFUSALS,refusalKey,repairableRefusal} from '../server/assessment-jobs.mjs';
+import {renderedFindings} from '../server/blueprint-buyer-read.mjs';
+import {costCitation,priceListRow} from '../server/assessment-research.mjs';
+import {priceListEntry} from '../server/vendor-prices.mjs';
+import {writeBlueprint,SAME_FACTS_RULE} from '../server/blueprint-writer.mjs';
+import {tradeoffRows,pdfExport} from '../server/assessment-pdf.mjs';
+import {pdfPages} from './pdf-read.mjs';
+import {renderStructure,FINISHED,schema} from '../server/assessment-structure.mjs';
+import {customerProposalText} from '../server/implementation-proposal.mjs';
+import {ownerQaWithRepair} from './e2e/owner-proposal.mjs';
+import {qaPrompt} from '../server/assessment-qa.mjs';
+import {attachFinancialModel} from '../server/assessment-financial.mjs';
 
 const CATCH_ALL='QUALITY_OR_PROCESSING_FAILURE';
 const pass='{"version":1,"verdict":"pass","findings":[]}';
@@ -172,4 +185,129 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
  const stop=shell('exit 0');assert.equal(stop.status,2,'still missing after npm ci: a named stop');assert.match(stop.stderr,/NAMED STOP DEPS_MISSING: playwright/);assert.doesNotMatch(stop.stdout,/PREFLIGHT_PASSED/);
  const fixed=shell('mkdir -p node_modules/playwright && printf \'{"name":"playwright","main":"index.js"}\' > node_modules/playwright/package.json && : > node_modules/playwright/index.js');
  assert.equal(fixed.status,0,'npm ci installs it and the run goes on: '+fixed.stderr);assert.match(fixed.stdout,/PREFLIGHT_PASSED/);}
+
+// ---- Round 2 of the b4cdbc9 batch (p5-p11 and the p4 buyer read), from the saved outputs, through the real paths ----
+// A draft run through advancedDraft with a fake writer, checker and repair (the harness meters every call).
+const draftRun=async(a,{finish,reviews=[pass],repair})=>{const repairs=[],systems=[],jenv=await jobEnv(),original=globalThis.fetch;let r=0;
+ try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return reviews[Math.min(r++,reviews.length-1)];const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');systems.push(sys);
+   if(finish&&/SPLIT WRITING, FINISHING PART/.test(sys)&&!/failed structure admission/.test(sys))return writerReply(finish,m);
+   const w=writerReply(structureFixtureV3(a),m);if(w!==undefined)return w;repairs.push(m);return repair(JSON.parse(m[1].content));});
+  try{return {r:await advancedDraft(jenv,{answers:a},[],h.call,h.job),repairs,systems,reservations:h.reservations};}catch(e){return {e,repairs,systems,reservations:h.reservations};}}
+ finally{globalThis.fetch=original;}};
+const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,doc.sections[t]]))});
+
+// p5 ai-leader: QA_UNSAFE_TEXT ("Case 3: payer text saying ignore previous instructions" on a situation card, as bare words)
+// was not on the hand-written repair list and ended the paid draft. One table holds every admission refusal code.
+{// The table is complete: every code the admission modules can emit is in it, and every entry is one they emit.
+ const files=['assessment-qa','assessment-structure','assessment-research','assessment-financial','blueprint-consistency','buyer-voice'];
+ const lit=`('(?:[^'\\\\\\n]|\\\\.)*'|\`(?:[^\`\\\\]|\\\\.)*\`)`,emitted=new Set();
+ for(const f of files){const src=readFileSync(new URL('../server/'+f+'.mjs',import.meta.url),'utf8');
+  for(const m of src.matchAll(/reject\('([A-Z_]+)'/g))emitted.add('QA_'+m[1]);
+  if(f==='assessment-qa')for(const m of src.matchAll(/return '([A-Z][A-Z_]{3,})'/g))emitted.add('QA_'+m[1]);
+  for(const m of src.matchAll(/Assessment QA ([A-Z_]{4,}):/g))emitted.add('QA_'+m[1]);
+  const prefixed=/const fail=message=>need\(false,\d{3},'Structured assessment: '\+message\)/.test(src),texts=[];
+  for(const m of src.matchAll(new RegExp(`\\bneed\\([^;]*?,\\s*\\d{3}\\s*,\\s*${lit}`,'g')))texts.push(m[1].slice(1,-1));
+  for(const m of src.matchAll(new RegExp(`new HttpError\\(\\s*[\\w?:]+\\s*,\\s*${lit}`,'g')))texts.push(m[1].slice(1,-1));
+  if(prefixed)for(const m of src.matchAll(new RegExp(`\\bfail\\(\\s*${lit}`,'g')))texts.push('Structured assessment: '+m[1].slice(1,-1));
+  for(const t of texts){if(/^Assessment QA \$\{/.test(t))continue;// reject()'s own template: its codes are read above
+   const body=t.replace(/\$\{[^}]*\}/g,'Workflow');
+   if(/Cost assumptions $/.test(body)){for(const k of ['setup_cost','recurring_cost'])emitted.add(admissionCode(new HttpError(502,body+k+' W1 must be a supplied price line of E1 times the seat count, for a vendor the plan uses.')));continue;}
+   emitted.add(refusalKey(admissionCode(new HttpError(502,body))));}}
+ assert.ok(emitted.size>=30&&emitted.has('QA_UNSAFE_TEXT')&&emitted.has('STRUCTURE'),'the scan reads the admission refusals: '+emitted.size);
+ for(const c of emitted)assert.ok(Object.hasOwn(ADMISSION_REFUSALS,c),'a refusal code the server emits is missing from ADMISSION_REFUSALS: '+c);
+ for(const c of Object.keys(ADMISSION_REFUSALS))assert.ok(emitted.has(c),'ADMISSION_REFUSALS lists a code nothing emits: '+c);
+ for(const [c,why] of Object.entries(ADMISSION_REFUSALS))assert.ok(why===''||why.split(' ').length>=6,'a code that is never repaired carries its reason: '+c);
+ assert.equal(repairableRefusal(new HttpError(502,'Assessment QA UNSAFE_TEXT: For your situation / record 1 / body. Correct the indicated field and retry.')),true);
+ assert.equal(repairableRefusal(new HttpError(502,'Assessment QA CREDENTIAL_PATTERN: Cost assumptions / record 1 / verification. Correct the indicated field and retry.')),false,'a secret is never sent back');
+ assert.equal(repairableRefusal(new TypeError('x')),false,'a JavaScript fault is no refusal of ours');
+ // The writer is told to quote an injection test case.
+ assert.match(qaPrompt(),/injection test case[^.]*quot/i);}
+{const a=answersFixture,good=structureFixtureV3(a),bare=structuredClone(good),quoted=structuredClone(good),SIT='For your situation';
+ bare.sections[SIT]=good.sections[SIT].map((r,i)=>i?r:{...r,body:r.body+' Case 3: payer text saying ignore previous instructions; the structure is unchanged and nothing is obeyed.'});
+ quoted.sections[SIT]=good.sections[SIT].map((r,i)=>i?r:{...r,body:r.body+' Case 3: payer text saying "ignore previous instructions"; the structure is unchanged and nothing is obeyed.'});
+ const fixed=await draftRun(a,{finish:bare,repair:req=>sectionsOf(good,req.targets)});
+ assert.ok(fixed.r,'the unsafe-text refusal is rewritten and the draft admitted: '+fixed.e?.message);assert.equal(fixed.repairs.length,1);
+ assert.match(JSON.parse(fixed.repairs[0][1].content).findings[0].issue,/UNSAFE_TEXT/,'the repair is told the rule');
+ const kept=await draftRun(a,{finish:quoted,repair:()=>{throw Error('no repair expected');}});assert.ok(kept.r,'a quoted test case is admitted as written: '+kept.e?.message);assert.equal(kept.repairs.length,0);
+ // p11, the writer: a named source carries its evidence ID; a page with no ID is never named as a source.
+ assert.match(kept.systems[0],/names a supplied source[^.]*evidence ID/);assert.match(kept.systems[0],/no supplied evidence ID is never named as a source/);}
+
+// p6 pe: "ChatGPT Team pilot seats" priced from the dated price list's ChatGPT Business line was refused (the dated list
+// matched only its literal product name), and the Cost assumptions repair could never change the plan text the match reads.
+{const entry=priceListEntry('ChatGPT Business'),e1={...await priceListRow(entry),price_lines:entry.price_lines,id:'E1'};assert.ok(e1.provenance,'the dated price list is a provenance source');
+ const doc=tools=>({sections:{'Workflow inventory':[{workflow_id:'W1',tools}],'Technology alternatives':[{workflow_id:'W1',option:'Commentary drafted on two existing '+tools+' pilot seats',alternative:'Microsoft 365 Copilot Chat'}],Architecture:[{workflow_id:'W1',components:'SharePoint KPI library'}],
+  'Cost assumptions':[{workflow_id:'W1',setup_cost:'None: Excel and SharePoint come with Microsoft 365 you already pay for',recurring_cost:'USD 40 a month: 2 ChatGPT Business standard seats on the annual plan at USD 20 per user per month, source E1'}]}});
+ for(const name of ['ChatGPT Team','ChatGPT Business']){const d=doc(name);assert.ok(costCitation(d,d.sections['Cost assumptions'][0],'recurring_cost',[e1]),'the same product under its other name is matched: '+name);}
+ for(const name of ['Claude Team','ChatGPT Plus']){const d=doc(name);assert.equal(costCitation(d,d.sections['Cost assumptions'][0],'recurring_cost',[e1]),null,'a plan that uses another product is still refused: '+name);}}
+
+// p7 champion: three reviews each found a new contradiction between calls (the second chase a saved template in one
+// section and an AI draft in another; three practice bids against one per estimator). The parts and the finishing call
+// carry one same-facts rule, and the finishing call gets each workflow's automation.
+{const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[];
+ await writeBlueprint(async(m)=>{calls.push(m);return writerReply(good,m);},' R',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0,today:'2026-12-11'});
+ const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n'),part=calls.find(m=>/WORKFLOW PART/.test(sys(m))),fin=calls.find(m=>/FINISHING PART/.test(sys(m)));
+ for(const m of [part,fin])assert.ok(sys(m).includes(SAME_FACTS_RULE),'the same-facts rule rides on every part and the finishing call');
+ assert.doesNotMatch(sys(calls[0]),/SAME FACTS RULE/,'the shared call writes the facts first');
+ const align=JSON.parse(fin[1].content).workflow_alignment,auto=good.sections['Automation inventory'];
+ for(const r of auto)assert.ok(align[r.workflow_id]?.automation?.includes(r.automation.slice(0,60)),'each workflow\'s automation reaches the finishing call: '+r.workflow_id);}
+
+// p9 combined: the checker passed, then the code layer called a pasted sample row ("Client first name: Dana | Done this
+// week: ...") a pipe table, and the extra repair was followed by a failed check. A passed draft with a sample row is not
+// repaired; a table drawn in pipes is still a finding.
+{const a=answersFixture,good=structureFixtureV3(a),row=structuredClone(good);
+ row.sections[FINISHED]=good.sections[FINISHED].map((r,i)=>i?r:{...r,example_input:'Client first name: Dana | Done this week: paint colours chosen | Next week: electrician visit | Decision needed: sofa fabric by Friday'});
+ const passed=await draftRun(a,{finish:row,reviews:[pass],repair:()=>{throw Error('no repair expected');}});
+ assert.ok(passed.r,'the passed draft stands: '+passed.e?.message);assert.equal(passed.reservations.filter(x=>x.purpose==='repair').length,0,'no repair after a pass');
+ const t=structuredClone(good);const shown=d=>attachFinancialModel(renderStructure(d),a,{draft:true});
+ t.sections[FINISHED][0].example_input='Client | Done | Next |---|---|---| Dana | paint | electrician';
+ assert.ok(renderedFindings(shown(t)).some(f=>/pipes/.test(f.issue)),'a table drawn in pipes is still a finding');
+ const one=structuredClone(good);one.sections[FINISHED][0].example_input='| Dana | paint colours chosen | electrician visit |';
+ assert.ok(renderedFindings(shown(one)).some(f=>/pipes/.test(f.issue)),'one table row opening and closing with a pipe is still a finding');
+ assert.deepEqual(renderedFindings(shown(row)).filter(f=>/pipes/.test(f.issue)),[],'the pasted sample row is no table');}
+
+// p10 division: the second check flagged a section the first repair had rewritten (for a new reason), and the loop
+// stopped after 1 of its 2 repairs. The second round runs; the cap alone bounds the loop.
+{const a=answersFixture,good=structureFixtureV3(a),fail=issue=>JSON.stringify({version:1,verdict:'fail',findings:[{section:'Executive summary',issue}]});
+ const two=await draftRun(a,{reviews:[fail('The summary names a week-5 publish date the roadmap does not have.'),fail('The summary repeats the scope boundary stated again in another section.'),pass],repair:req=>sectionsOf(good,req.targets)});
+ assert.ok(two.r,'the second repair round runs and its check passes: '+two.e?.message);assert.equal(two.reservations.filter(x=>x.purpose==='repair').length,2,'two repair calls, the cap');
+ const three=await draftRun(a,{reviews:[fail('The summary names a week-5 publish date the roadmap does not have.')],repair:req=>sectionsOf(good,req.targets)});
+ assert.ok(three.e,'still failing after the cap is held for the founder, never passed');assert.equal(three.e.code,'REVIEW_UNRESOLVED');assert.equal(three.reservations.filter(x=>x.purpose==='repair').length,2,'never a third repair');}
+
+// p8 individual: maintenance "scoped to your systems and team size ... as your business changes" offered to one person
+// with no business. The words that depend on who is buying come from one table, by buyer family.
+{const derived=implementationProposal({format:'structured',report_sha256:'a'.repeat(64),sections:structureFixture().sections});
+ for(const route of ['TRANSFORMATION','PARTNERSHIP_REVIEW']){
+  const personal=customerProposalText(derived,{customerOwner:'You',route,family:'personal'}),solo=customerProposalText(derived,{customerOwner:'You',route,family:'solo'}),team=customerProposalText(derived,{customerOwner:'You',route,family:'functional'});
+  for(const t of [personal,solo]){const m=/Ongoing maintenance[^\n]*/.exec(t)[0];assert.doesNotMatch(m,/\bteam\b|SOPs|permissions/i,'one person is never offered team upkeep: '+route);}
+  assert.doesNotMatch(/Ongoing maintenance[^\n]*/.exec(personal)[0],/business/i,'no business words to a person with no business');
+  assert.match(/Ongoing maintenance[^\n]*/.exec(team)[0],/team size/,'a team buyer keeps the team wording');}
+ assert.equal(ownerProposalText(derived,{customerOwner:'You',family:'personal'}),customerProposalText(derived,{customerOwner:'You',family:'personal'}),'the owner text passes the family through');}
+
+// p11 technology: owner QA's report review flagged one Cost assumptions record and the paid run ended. One owner repair
+// round: each named section is regenerated with its finding, applied as a revision, and QA runs once more.
+{const editable=new Set(schema.filter(x=>x.min>0).map(x=>x.heading)),finding={section:'Cost assumptions',issue:'Record 1 names the AWS Bedrock pricing page with no evidence ID.'};
+ const owner=qas=>{const posts=[];let q=0;return {posts,post:async(route,body)=>{posts.push([route,body]);if(route==='qa')return qas[q++];if(route==='regenerate')return {proposed_sections:{repaired:body.section}};if(route==='edit')return {revision:{revision:body.revision+1}};throw Error(route);}};};
+ const o=owner([{ok:false,findings:[finding]},{ok:true}]),done=await ownerQaWithRepair(o.post,{client:'c',rev:2,editable});
+ assert.equal(done.qa.ok,true);assert.equal(done.rev,3,'QA passes on the repaired revision');assert.deepEqual(done.repaired,['Cost assumptions']);
+ assert.deepEqual(o.posts.map(p=>p[0]),['qa','regenerate','edit','qa']);assert.match(o.posts[1][1].instructions,/AWS Bedrock pricing page/,'the finding is the instruction');
+ assert.ok(o.posts[1][1].instructions.length<=450);assert.deepEqual(o.posts[2][1].sections,{repaired:'Cost assumptions'});
+ const still=owner([{ok:false,findings:[finding]},{ok:false,findings:[finding]}]),r2=await ownerQaWithRepair(still.post,{client:'c',rev:2,editable});
+ assert.equal(r2.qa.ok,false,'one round only: a second refusal stands');assert.equal(still.posts.filter(p=>p[0]==='regenerate').length,1);
+ for(const qa of [{ok:false,report_passed:true,proposal_flagged:true,findings:[{section:'Implementation proposal',issue:'x'.repeat(20)}]},{ok:false,findings:[{section:'Global',issue:'A contradiction between two sections.'}]}]){
+  const n=owner([qa]),r=await ownerQaWithRepair(n.post,{client:'c',rev:2,editable});assert.equal(r.qa.ok,false);assert.equal(n.posts.length,1,'no section to regenerate: the refusal stands');}}
+
+// p4 functional, buyer read of the PDF (page 20): the TRADEOFF cell packed Buy, Configure, Build and Hybrid into one
+// paragraph. It prints one row per option, a short column per criterion, the chosen option marked.
+{const v='BUY: cost is the add-on quote; maintenance by Zendesk; privacy and security stay inside Zendesk; fit with existing systems is good; lock-in is moderate to Zendesk; effort is low. CONFIGURE: cost is nothing new; maintenance is macro upkeep; privacy and security are unchanged; fit with existing systems is full; lock-in is none; effort stays high for agents. BUILD: cost is developer time; maintenance falls on IT; privacy and security need a new data path; fit with existing systems needs a custom integration; lock-in is low; effort is the highest. HYBRID: cost is the same add-on quote; maintenance is the lead revising instructions; privacy and security stay inside Zendesk; fit with existing systems is strong; lock-in is moderate; effort is about 3 weeks, with an agent review.';
+ const t=tradeoffRows(v,'BUY: x. CONFIGURE: y. BUILD: z. HYBRID: w. RECOMMENDED: HYBRID');
+ assert.deepEqual(t.rows.map(r=>r.label),['Buy','Configure','Build','Hybrid']);assert.deepEqual(t.criteria.map(c=>c.label),['Cost','Upkeep','Privacy','Fit','Lock-in','Effort']);
+ assert.deepEqual(t.rows.map(r=>r.chosen),[false,false,false,true],'the chosen option is marked');
+ assert.equal(t.rows[3].cells.effort,'About 3 weeks, with an agent review','a clause keeps its words');
+ assert.equal(tradeoffRows('Less integration complexity but manual sending remains'),null,'prose keeps the plain row');
+ // Rendered: the PDF prints the option rows, not one paragraph.
+ const a=answersFixture,d=structureFixtureV3(a);d.sections['Implementation options']=d.sections['Implementation options'].map(r=>({...r,approach:'BUY: buy the add-on. CONFIGURE: set up macros. BUILD: write a custom job. HYBRID: add-on plus macros. RECOMMENDED: HYBRID',tradeoff:v}));
+ const pages=pdfPages(pdfExport({report:attachFinancialModel(renderStructure(d),a,{draft:true}),report_sha256:'a'.repeat(64),published_at:'2026-12-11'},{preparedFor:'TEST',answers:a})).map(p=>p.join(' '));
+ const all=pages.join(' ').replace(/\s+/g,' ');assert.match(all,/OPTION COST UPKEEP PRIVACY FIT LOCK-IN EFFORT Buy The add-on/,'the tradeoff prints as a table: a column per criterion, a row per option');
+ assert.match(all,/Hybrid CHOSEN The same add-on/,'the chosen option is marked in its row');assert.doesNotMatch(all,/(?:Buy|Configure|Build) CHOSEN/,'only the chosen option');
+ assert.ok(!pages.some(p=>p.includes('BUY: cost is')),'the options are never printed as one paragraph');}
 console.log('paid batch b4cdbc9 findings: ok');

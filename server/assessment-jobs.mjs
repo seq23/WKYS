@@ -23,6 +23,35 @@ export function admissionCode(error){
  if(!list.length)return code;
  return /^Structured assessment: /.test(error.message)?coded('STRUCTURE',list):coded('',list).replace(/^_/,'');
 }
+// Paid TEST p5 on b4cdbc9 (11 Dec 2026): QA_UNSAFE_TEXT (an injection test case written as bare words on a situation
+// card) was missing from a hand-written allowlist in server/automation.mjs, so a fixable field ended a paid draft with
+// no rewrite. Every refusal a draft's admission can raise is in this one table, under the code admissionCode() gives it:
+// '' is rewritten inside the bounded repair rounds; a reason means it never is. scripts/paid-batch-b4cdbc9-test.mjs
+// enumerates every code the admission modules can emit and fails when one is missing here (or listed and never emitted).
+const OUR_RENDER='raised on the report our own code renders from the admitted draft; a rewrite of the draft cannot change it';
+const EVIDENCE='the supplied research evidence fails, not the draft; a rewrite cannot fix it';
+export const ADMISSION_REFUSALS=Object.freeze({
+ STRUCTURE:'', // every 'Structured assessment:' rule, named STRUCTURE_<heading and rule>
+ QA_APPROVED_STAMP:'',QA_BANNED_WORD:'',QA_CROSS_SECTION_CONFLICT:'',QA_DUPLICATE_RECORD:'',QA_DUPLICATE_WORKFLOW:'',
+ QA_EVIDENCE_CODE:'',QA_INCOMPLETE_FIELD:'',QA_PERSONAL_JARGON:'',QA_SOLO_TEAM:'',QA_TEMPLATE_PLACEHOLDER:'',
+ QA_UNKNOWN_WORKFLOW_REFERENCE:'',QA_UNSAFE_CLAIM_OR_ACTION:'',QA_UNSAFE_TEXT:'',QA_UNSUPPORTED_FINANCIAL_CLAIM:'',
+ QA_UNVERIFIED_REFERENCE:'',PAGE_DIFFERS_FROM_FINANCIAL_SCENARIOS:'',
+ COST_EVIDENCE_MISMATCH_SETUP_COST:'',COST_EVIDENCE_MISMATCH_RECURRING_COST:'',
+ UNSUPPORTED_ASSESSMENT_COST_EVIDENCE_OR_VENDOR_MISMATCH:'',UNSUPPORTED_CAPABILITY_EVIDENCE:'',
+ QA_CREDENTIAL_PATTERN:'a secret-shaped value is never sent back to a model',
+ QUALITY_OR_PROCESSING_FAILURE:'not one of our own refusals, so nothing names what to rewrite',
+ QA_FINANCIAL_BOUNDARY:OUR_RENDER,QA_NONCANONICAL_REPORT:OUR_RENDER,QA_REPORT_FORMAT:OUR_RENDER,
+ QA_RESEARCH_APPENDIX_CHANGED:OUR_RENDER,QA_ROW_COUNT:OUR_RENDER,
+ ASSESSMENT_RESEARCH_CACHE_UNAVAILABLE:EVIDENCE,ASSESSMENT_RESEARCH_SNAPSHOT_COULD_NOT_BE_SAVED:EVIDENCE,
+ DUPLICATE_RESEARCH_VENDOR_IDENTITY:EVIDENCE,INVALID_CLAIM_SOURCE_IDENTITY:EVIDENCE,
+ INVALID_OR_DUPLICATE_RESEARCH_SOURCE_IDENTITY:EVIDENCE,INVALID_RESEARCH_EVIDENCE_FRAGMENTS:EVIDENCE,
+ INVALID_RESEARCH_EVIDENCE_INDEX:EVIDENCE,RESEARCH_DISCOVERY_UNAVAILABLE:EVIDENCE,
+ RESEARCH_SNAPSHOT_INTEGRITY_FAILURE:EVIDENCE,RESEARCH_SOURCE_IS_STALE_OR_ALTERED:EVIDENCE,
+});
+export const refusalKey=code=>code.startsWith('STRUCTURE')?'STRUCTURE':code;
+// Repairable by default: only a code the table gives a reason for is never rewritten. A JavaScript fault or a remote
+// failure is no refusal of ours (not an HttpError of the admission checks) and is never repaired.
+export function repairableRefusal(error){return error instanceof HttpError&&!ADMISSION_REFUSALS[refusalKey(admissionCode(error))];}
 function namedCode(error){
  // A JavaScript fault is named by its class only (TypeError, RangeError ...), never its text.
  if(!(error instanceof HttpError))return /^[A-Z][A-Za-z]{2,30}Error$/.test(error?.name||'')?'PROCESSING_'+error.name.toUpperCase():'QUALITY_OR_PROCESSING_FAILURE';

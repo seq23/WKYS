@@ -21,6 +21,7 @@ import {verifyStripe,db as runtimeDB} from '../server/funnel.mjs';
 import {tick} from '../server/automation.mjs';
 import {catalog} from '../server/commercial.mjs';
 import {discoveryPlan} from '../server/assessment-research.mjs';
+import {buyerFamily,schema} from '../server/assessment-structure.mjs';
 import {missingIntake} from '../assets/assessment-questions.js';
 import {onRequest as funnel,paidBlueprintEvidence} from '../functions/api/funnel/[[path]].js';
 import {onRequest as portal} from '../functions/api/portal/[[path]].js';
@@ -33,7 +34,7 @@ import {candidate as verifyCandidate} from './activation/p0-evidence.mjs';
 import {failureSite,failureCause,withCallSite,missingModule} from './e2e/failure-site.mjs';
 import {totp} from './e2e/totp.mjs';
 import {isolatedPaymentSQL} from './activation/local-payment-schema.mjs';
-import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
+import {ownerProposalText,extractCustomerOwner,ownerQaWithRepair} from './e2e/owner-proposal.mjs';
 import {paidAIGate,ALLOW_VALUE as PAID_AI_ALLOW_VALUE,MAX_CALLS as PAID_AI_MAX_CALLS,MAX_USD as PAID_AI_MAX_USD} from './e2e/paid-ai-gate.mjs';
 import {replayFetcher} from './e2e/ai-replay.mjs';
 import {encryptProviderKey,CLAUDE_WRITER_MAX_OUTPUT,REVIEW_MAX_OUTPUT,MODEL_TIMEOUT_MS,unstream} from '../server/ai-providers.mjs';
@@ -267,7 +268,7 @@ try{
   // name a claim the intake never made. She names the client's own accountable owner; the harness takes that role from
   // the intake's ownership answer ('The quality manager owns ...'), the contact name only when the intake names none.
   const customerOwner=extractCustomerOwner(answers.ownership,sql(`select name from public.spry_contacts where id='${active.contact}';`));
-  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner,approvalLimits:[answers.business_authority,answers.approval_boundary]});
+  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner,approvalLimits:[answers.business_authority,answers.approval_boundary],family:buyerFamily(answers)});
   const edited=await app('/api/funnel/admin/blueprints/edit',{body:{client_id:active.client,revision:1,sections:detail.candidate.export_json.sections,proposal:ownerProposal,note:'Owner issues the implementation proposal with this Blueprint'},token:owner});
   const rev=Number(edited.revision?.revision??edited.revision);assert.ok(Number.isInteger(rev)&&rev===2,'owner proposal revision');
   // Every refusal condition of spry_reserve_assessment_provider for publication_review, read before the call, so a
@@ -276,17 +277,20 @@ try{
   receipt.ownerQaPreconditions=qaPre;save();
   // Owner QA runs two model reviews one after the other (report, then proposal), each allowed MODEL_TIMEOUT_MS.
   // Run 39: both passed in ~38 s, but this client gave up at 30 s and the run failed with no cause recorded.
-  const qa=await app('/api/funnel/admin/blueprints/qa',{body:{client_id:active.client,revision:rev},token:owner,timeout:2*MODEL_TIMEOUT_MS+30000});// preconditions are already in the receipt; the app's own refusal stays short enough to be recorded (run 39)
+  // A report finding naming a section gets one owner repair round (scripts/e2e/owner-proposal.mjs), never the end of a paid run.
+  const editable=new Set(schema.filter(s=>s.min>0).map(s=>s.heading));
+  const ownerPost=(route,body)=>app('/api/funnel/admin/blueprints/'+route,{body,token:owner,timeout:route==='qa'?2*MODEL_TIMEOUT_MS+30000:MODEL_TIMEOUT_MS+30000});
+  const {qa,rev:qaRev,repaired}=await ownerQaWithRepair(ownerPost,{client:active.client,rev,editable});receipt.ownerQaRepaired=repaired;save();
   assert.equal(qa.ok,true,'owner QA refused the proposal revision: '+JSON.stringify(qa.findings||[]).replace(/[^ -~]/g,'').slice(0,300));
-  const released=await app('/api/funnel/admin/blueprints/action',{body:{client_id:active.client,revision:rev,action:'approve_and_release'},token:owner});assert.equal(released.published,true,'owner release published');
+  const released=await app('/api/funnel/admin/blueprints/action',{body:{client_id:active.client,revision:qaRev,action:'approve_and_release'},token:owner});assert.equal(released.published,true,'owner release published');
   sql('begin; update public.spry_ai_operations set paused=true where id; commit;');
-  step('owner (authenticator session) issued the proposal, passed QA, approved and released; the buyer could not',{revision:rev});
+  step('owner (authenticator session) issued the proposal, passed QA, approved and released; the buyer could not',{revision:qaRev});
   const proof=JSON.parse(sql(`select json_build_object('publications',(select count(*) from public.spry_assessment_publications where client_id='${active.client}'),'jobs',(select count(*) from public.spry_automation_jobs where dedupe_key='draft-v2:${active.client}' and state='done' and attempts between 1 and 3),'attempts',(select attempts from public.spry_automation_jobs where dedupe_key='draft-v2:${active.client}'),'reserved',(select coalesce(sum(reserved_microusd),0) from public.spry_ai_reservations),'calls',(select count(*) from public.spry_ai_reservations where provider in ('anthropic','gemini')),'owner_qa',(select count(*) from public.spry_ai_reservations where provider='gemini' and purpose='publication_review'),'openai_calls',(select count(*) from public.spry_ai_reservations where provider='openai'),'claude_generation',(select count(*) from public.spry_ai_reservations where provider='anthropic' and purpose='generation'),'gemini_reviews',(select count(*) from public.spry_ai_reservations where provider='gemini' and purpose in ('draft_review','repair_review')),'claude_review',(select count(*) from public.spry_ai_reservations where provider='anthropic' and purpose in ('draft_review','repair_review')),'reviews',(select count(*) from public.spry_assessment_publications p join public.spry_assessment_reviews r on r.id=p.review_id where p.client_id='${active.client}' and r.verdict->>'verdict'='pass'),'snapshot',(select count(*) from public.spry_assessment_publications p join public.spry_assessment_research_snapshots s on s.id=p.research_snapshot_id where p.client_id='${active.client}'),'report_hash',(select report_sha256 from public.spry_assessment_publications where client_id='${active.client}'));`));
   // The Blueprint text is kept for a human read, outside the public repository; the receipt names the file only. Saved
   // before the bookkeeping checks, so a failed check never loses a paid Blueprint (f055a6d p1, 6 Dec 2026). The staged
   // writer (migration blueprint-richer-limits) allows 14 model calls an attempt; that run made 7 and the old bound (6) failed it.
   const published=await app('/api/funnel/assessment?client='+active.client,{token});if(typeof published.report==='string'){writeFileSync(resolve(evidenceDir,'blueprint-'+runId+'.md'),published.report,{mode:0o600});receipt.blueprintFile='blueprint-'+runId+'.md';}
-  assert.equal(proof.publications,1,'publications');assert.equal(proof.jobs,1,'jobs done');assert.equal(proof.reviews,1,'passing review bound to the publication');assert.equal(proof.snapshot,1,'research snapshot bound to the publication');assert.equal(proof.owner_qa,2,'owner QA: one report and one proposal review');assert.ok(proof.calls>=4&&proof.calls<=14*proof.attempts,'AI calls per attempt within the database cap: '+proof.calls+' calls, '+proof.attempts+' attempt(s)');assert.ok(proof.reserved>0&&proof.reserved<=budget,'AI reservations within budget: '+proof.reserved+' of '+budget);assert.equal(proof.openai_calls,0,'Blueprint path used OpenAI');assert.equal(proof.claude_generation,proof.attempts,'Claude did not write the Blueprint once per attempt');assert.ok(proof.gemini_reviews>=1,'Gemini did not check it');assert.equal(proof.claude_review,0,'Claude checked its own work');assert.match(proof.report_hash,/^[a-f0-9]{64}$/,'report hash');
+  assert.equal(proof.publications,1,'publications');assert.equal(proof.jobs,1,'jobs done');assert.equal(proof.reviews,1,'passing review bound to the publication');assert.equal(proof.snapshot,1,'research snapshot bound to the publication');assert.equal(proof.owner_qa,2+(repaired.length?1:0),'owner QA: one report and one proposal review, plus the refused report review before a repair round');assert.ok(proof.calls>=4&&proof.calls<=14*proof.attempts,'AI calls per attempt within the database cap: '+proof.calls+' calls, '+proof.attempts+' attempt(s)');assert.ok(proof.reserved>0&&proof.reserved<=budget,'AI reservations within budget: '+proof.reserved+' of '+budget);assert.equal(proof.openai_calls,0,'Blueprint path used OpenAI');assert.equal(proof.claude_generation,proof.attempts,'Claude did not write the Blueprint once per attempt');assert.ok(proof.gemini_reviews>=1,'Gemini did not check it');assert.equal(proof.claude_review,0,'Claude checked its own work');assert.match(proof.report_hash,/^[a-f0-9]{64}$/,'report hash');
   assert.equal(published.status,'published','client sees the Blueprint published');assert.equal(sha(published.report),proof.report_hash,'client copy matches the published hash');assert.equal(facts(email('buyer')).stage,'proposal_issued','CRM stage proposal_issued: the owner released the Blueprint with her proposal (spry_publish_assessment_v2, approved)');
   // (The Blueprint text was saved above, before the bookkeeping checks.)
   receipt.paidAI=paidAI.summary();assert.ok(receipt.paidAI.calls>=2&&receipt.paidAI.calls<=PAID_AI_MAX_CALLS&&receipt.paidAI.refused===0,'AI calls outside 2..'+PAID_AI_MAX_CALLS+' or refused');

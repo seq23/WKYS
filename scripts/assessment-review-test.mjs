@@ -19,7 +19,8 @@ const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const 
 const draft=(call=h.call)=>advancedDraft(env,{answers:answersFixture},[],call,h.job);
 try{
  await queue([fail,replacement3,pass]);const result=await draft();assert.equal(h.vendors.length,6);assert.equal(h.reservations.length,6);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','gemini','anthropic','gemini']);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
- await queue([fail,replacement3,fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,6);
+ // The same section flagged again gets the second round the cap allows (paid TEST p10 on b4cdbc9); still failing, it is held.
+ await queue([fail,replacement3,fail,replacement3,fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,8);assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,2);
  await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);
  await queue([{...pass,findings:fail.findings}]);await assert.rejects(draft(),/Inconsistent/);assert.equal(h.vendors.length,4);
 }finally{globalThis.fetch=original;}

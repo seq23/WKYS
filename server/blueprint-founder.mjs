@@ -1,7 +1,7 @@
 // P1.4A owner workflow. All persistent mutations use owner-guarded database RPCs
 // with the caller's JWT, never service-role calls or client-editable totals.
 import {need} from './funnel.mjs';
-import {schema,parseStructure,renderStructure,structurePrompt,inferVersion,ROADMAP} from './assessment-structure.mjs';
+import {schema,parseStructure,renderStructure,structurePrompt,inferVersion,ROADMAP,buyerFamily} from './assessment-structure.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
 import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
 import {consistencyIssues,allowedFigures} from './blueprint-consistency.mjs';
@@ -129,8 +129,8 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   try{const docs=decisionDocuments(packet);derived={concepts:solutionConcepts(packet),proposal:proposalObj||implementationProposal(packet),document_previews:docs.documents.map(doc=>({id:doc.id,title:doc.title,text:documentText(docs,doc)})),leadership_slides:docs.slides};}catch{}
   const workflowCount=Array.isArray(d.export_json?.sections?.['Workflow inventory'])?d.export_json.sections['Workflow inventory'].length:(proposalObj?.options?.length||0);
   const recommended_proposal_route=defaultProposalRoute({screening,buyerFamily:d.buyer_family||d.intake?.buyer_family,workflowCount});
-  const approvalLimits=[d.intake?.business_authority,d.intake?.approval_boundary];
-  const proposal_drafts=proposalObj?{TRANSFORMATION:customerProposalText(proposalObj,{route:'TRANSFORMATION',approvalLimits}),PARTNERSHIP_REVIEW:customerProposalText(proposalObj,{route:'PARTNERSHIP_REVIEW',approvalLimits})}:null;
+  const approvalLimits=[d.intake?.business_authority,d.intake?.approval_boundary],family=buyerFamily({...(d.intake||{}),...(d.buyer_family?{buyer_family:d.buyer_family}:{})});
+  const proposal_drafts=proposalObj?{TRANSFORMATION:customerProposalText(proposalObj,{route:'TRANSFORMATION',approvalLimits,family}),PARTNERSHIP_REVIEW:customerProposalText(proposalObj,{route:'PARTNERSHIP_REVIEW',approvalLimits,family})}:null;
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
   return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived};
  }
