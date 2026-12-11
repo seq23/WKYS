@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { softMax, softMin } from './lib/soft-limit.mjs';
 import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
 import { LANDING } from '../site/pages/index.mjs';
 
@@ -134,19 +135,23 @@ for (const p of LANDING) {
   check(resources.includes(`href="/${p.slug}"`), `resources: missing /${p.slug}`);
 }
 
-// Page shape. The answer under the H1 aims for 40-60 words; it fails only outside 30-75 (a ~25% margin).
-// A page with under 300 words of its own body is thin and belongs as a section of its hub page.
+// Page shape. The answer under the H1 aims for 40-60 words; a page with under 300 words of its own body is thin
+// and belongs as a section of its hub page. Those counts are our own prose, so they only warn (her rule
+// no-petty-tests); a missing answer or an empty body still fails.
 const words = s => s.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').trim().split(/\s+/).filter(Boolean).length;
 for (const p of LANDING) {
   const html = await read(p.slug + '.html');
   const answer = html.match(/<p class="answer">([\s\S]*?)<\/p>/)?.[1] || '';
   const n = words(answer);
-  check(n >= 30 && n <= 75, `${p.slug}: answer under the H1 is ${n} words (aim 40-60, fails outside 30-75)`);
+  check(n > 0, `${p.slug}: no answer under the H1`);
+  softMin(n, 30, `${p.slug}: answer under the H1 words (aim 40-60)`);
+  softMax(n, 75, `${p.slug}: answer under the H1 words (aim 40-60)`);
   const body = (html.match(/<article class="lp-body">([\s\S]*?)<\/article>/)?.[1] || '').replace(/<section class="lp-offers"[\s\S]*?<\/section>/, '').replace(/<section class="related"[\s\S]*?<\/section>/, '').replace(/<p class="byline">[\s\S]*?<\/p>/, '');
   // On Pricing, the unique comparison and deliverables are rendered in the standalone
   // pricing card region rather than the conventional article section.
   const pricingContent = p.slug === 'pricing' ? (html.match(/<section class="pricing-cards"[\s\S]*?<\/section>/)?.[0] || '') : '';
-  check(words(body + pricingContent) >= 300, `${p.slug}: only ${words(body + pricingContent)} words of its own body (under 300 is thin; fold it into its hub page)`);
+  check(words(body + pricingContent) > 0, `${p.slug}: no body of its own`);
+  softMin(words(body + pricingContent), 300, `${p.slug}: words of its own body (under 300 is thin; fold it into its hub page)`);
 }
 
 // Comparison pages: every fact about a firm is sourced on that firm's own site, shown with its link;
