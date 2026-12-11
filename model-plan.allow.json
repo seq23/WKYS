@@ -1,5 +1,6 @@
 {
   "allow": [
+    { "glob": "server/health.mjs", "group": "B", "reason": "read-only writer route health (Open Loops y5r3sa): one free GET of the writer model record on the same owner-selected Blueprint keys; no prompt, no tokens billed, no client text" },
     { "glob": "server/ai-providers.mjs", "group": "B", "reason": "Blueprint writer and checker for paying clients: owner-selected routes on WKYS's own Anthropic and billed Gemini keys (her ruling 4 Dec 2026); no plan lane runs in the Pages runtime on those keys; client text gated by server/client-text-lanes.mjs" },
     { "glob": "scripts/activation/shared-wkys.mjs", "group": "B", "reason": "switch-on script that seals the Blueprint writer (claude-opus-5-5) and checker (gemini-3.1-pro-preview) her 4 Dec 2026 ruling names; pending her ruling" },
     { "glob": "assets/provider-routing.js", "group": "B", "reason": "founder dashboard form for the Blueprint routes above: default and placeholder for the Workers AI fallback model; pending her ruling" },
