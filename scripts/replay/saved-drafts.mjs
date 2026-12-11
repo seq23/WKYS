@@ -16,6 +16,7 @@ import {unfence,withoutTrailingJunk,buyerFamily} from '../../server/assessment-s
 import {discoveryPlan,withPriceList,projectEvidence,limits} from '../../server/assessment-research.mjs';
 import {exportResponse} from '../../server/assessment-exports.mjs';
 import {evidenceIdFindings} from '../../server/plan-facts.mjs';
+import {parseReview,confirmedFindings} from '../../server/assessment-review.mjs';
 import {implementationProposal} from '../../server/implementation-proposal.mjs';
 import {ownerProposalText,extractCustomerOwner} from '../e2e/owner-proposal.mjs';
 import {profileAnswers,profileById} from '../activation/p0-quality-profiles.mjs';
@@ -105,14 +106,28 @@ const userOf=messages=>messages.filter(m=>m.role==='user').map(m=>m.content).joi
 
 // Answers every model call of one replayed job from the saved draft. lane(messages,purpose) is the $0 plan lane (rewrite
 // mode) or null (check mode: a call no saved reply answers ends the buyer as NEEDS_REWRITE).
-export function responder(draft,{lane=null,log=()=>{}}={}){
+// fresh: the shared call, the workflow parts and the finishing call are written new on the lane (the saved draft gives
+// only the run and its evidence), so the replay tests the CURRENT writer prompts, never text written before them.
+// twoReads: the check runs twice and only findings both reads file in the same section count (confirmedFindings).
+export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false}={}){
  const usedRepairs=new Set();
  const partFor=ids=>JSON.stringify({version:4,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,ids.flatMap(id=>{const r=draft.byWorkflow[id];return r?(r.doc.sections[h]||[]).filter(x=>x?.workflow_id===id):[];})]))});
  // The first call no saved reply answered is kept on the responder: the provider layer may wrap or retry a thrown error,
  // so the replay reads the cause from here, never from whatever error reaches the job.
  const answer=async(messages,vendor)=>{
   const sys=sysOf(messages);
-  if(vendor==='gemini'){if(!lane){log('check: answered pass (code checks decide)');return PASS_VERDICT;}log('check: plan lane');return lane(messages,'review');}
+  if(vendor==='gemini'){if(!lane){log('check: answered pass (code checks decide)');return PASS_VERDICT;}
+   if(!twoReads){log('check: plan lane');return lane(messages,'review');}
+   const a=await lane(messages,'review'),b=await lane(messages,'review');
+   let ra,rb;try{ra=parseReview(a,{proposal:true});rb=parseReview(b,{proposal:true});}catch{log('check: a read was not a verdict, first read used');return a;}
+   const {verdict,dropped}=confirmedFindings(ra,rb);
+   log(`check: two reads, ${verdict.findings.length} confirmed, ${dropped.length} unconfirmed dropped`+(dropped.length?': '+dropped.map(f=>f.section).join(', '):''));
+   return JSON.stringify(verdict);}
+  if(fresh&&lane){
+   if(sys.includes('SPLIT WRITING, SHARED PART')){log('fresh: shared');return lane(messages,'shared');}
+   if(sys.includes('SPLIT WRITING, FINISHING PART')){log('fresh: finish');return lane(messages,'finish');}
+   if(/WORKFLOW PART: /.test(sys)){log('fresh: part');return lane(messages,'part');}
+  }
   // The writer's single-call rewrite appends a system line; the provider layer joins every system line into one.
   const rewrite=/failed structure admission/.test(sys);
   if(rewrite){const rule=/failed structure admission: ([^.]*)\./.exec(sys)?.[1]||'shape';log('writer rewrite asked: '+rule);
@@ -136,10 +151,10 @@ export function responder(draft,{lane=null,log=()=>{}}={}){
 }
 
 // One buyer, end to end on the current code, for one evidence order.
-async function replayOnce(draft,answers,evidence,liveToolNotes,lane,base){
+async function replayOnce(draft,answers,evidence,liveToolNotes,lane,base,opts={}){
  const notes=[],original=globalThis.fetch;let respond=null;
  try{
-  respond=responder(draft,{lane,log:m=>notes.push(m)});
+  respond=responder(draft,{lane,log:m=>notes.push(m),...opts});
   const env=await jobEnv();const {call,job}=await blueprintJob(env,respond);
   const out=await advancedDraft(env,{answers},evidence,call,job,[],null,null,liveToolNotes);
   return {...base,notes,status:'PASS',report:out.report,publication:out.publication,review:JSON.parse(out.review)};
@@ -161,7 +176,7 @@ export function byEvidenceFit(draft,orders){
 // no lane): the first order the draft passes on, else the first with no cost-evidence mismatch, else the natural one.
 // Only that order then runs with the lane, so a rewrite is never spent on an evidence order the job did not use.
 // answers: the buyer's TEST intake (default: the paid batch's own profile, scripts/activation/p0-quality-profiles.mjs).
-export async function replayBuyer({root,batches=DEFAULT_BATCHES,buyer,lane=null,now=Date.now(),answers=profileAnswers(profileById(buyer))}){
+export async function replayBuyer({root,batches=DEFAULT_BATCHES,buyer,lane=null,fresh=false,twoReads=false,now=Date.now(),answers=profileAnswers(profileById(buyer))}){
  const draft=bestDraft(root,batches,buyer,answers);
  if(!draft)return {buyer,status:'NO_DRAFT',detail:'no saved shared part in '+batches.join(', ')};
  const found=await evidenceFor(draft.dir,answers,now),{liveToolNotes,source,gaps}=found;
@@ -174,8 +189,9 @@ export async function replayBuyer({root,batches=DEFAULT_BATCHES,buyer,lane=null,
  const [i,checked]=tried.find(([,r])=>r.status==='PASS')||tried.find(([,r])=>!costMismatch(r))||tried[0];
  // Rewrite mode runs the lane even on a code-check PASS: the model check is the quality read, so a draft our code
  // passes is still judged (and rewritten on its findings) before a paid batch trusts it.
- if(!lane||checked.status==='REFUSED')return checked;
- return replayOnce(draft,answers,orders[i],liveToolNotes,lane,base(i));
+ // Fresh mode writes the whole draft new, so a saved draft's own refusal does not stop it.
+ if(!lane||(!fresh&&checked.status==='REFUSED'))return checked;
+ return replayOnce(draft,answers,orders[i],liveToolNotes,lane,{...base(i),mode:fresh?'fresh':'rewrite',two_reads:twoReads},{fresh,twoReads});
 }
 
 // The PDF a buyer gets, through the real export path, with the installation offer the owner's Review Center writes from

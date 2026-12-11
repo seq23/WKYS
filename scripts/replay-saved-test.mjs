@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {EventEmitter} from 'node:events';
+import {confirmedFindings} from '../server/assessment-review.mjs';
 import {replayBuyer,classify,draftOf,evidenceFor,responder,NeedsRewrite,proposalFor,PASS_VERDICT} from './replay/saved-drafts.mjs';
 import {planLaneEnv,planLaneResult,planLane,PlanLaneStop} from './replay/plan-lane.mjs';
 import {answersFixture,multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
@@ -64,6 +65,25 @@ try{
   const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers,lane});
   assert.ok(purposes.includes('review'),'the model check ran on the lane: '+purposes);
   assert.ok(!r.notes.some(n=>/answered pass/.test(n)),'rewrite mode never answers the check pass by itself');}
+ // 5c. Two reads: only a section both reads flag is confirmed; a one-read nitpick is dropped, never fails the gate.
+ {const f=(section,issue)=>({section,issue});
+  const a={version:1,verdict:'fail',findings:[f('Cost assumptions','seat price contradicts the band'),f('Executive summary','first_monday holds two actions')]};
+  const b={version:1,verdict:'fail',findings:[f('Cost assumptions','seat count differs from the inventory')]};
+  const {verdict,dropped}=confirmedFindings(a,b);assert.deepEqual(verdict.findings.map(x=>x.section),['Cost assumptions']);assert.equal(verdict.verdict,'fail');assert.deepEqual(dropped.map(x=>x.section),['Executive summary']);
+  assert.equal(confirmedFindings({version:1,verdict:'fail',findings:[f('Roadmap','x is wrong here')]},{version:1,verdict:'pass',findings:[]}).verdict.verdict,'pass','a finding only one read files is not confirmed');
+  const reads=[JSON.stringify(a),JSON.stringify(b)];let n=0;const lane=async(m,purpose)=>{assert.equal(purpose,'review');return reads[n++];};const notes=[];
+  const out=JSON.parse(await responder({repairs:[],byWorkflow:{},shared:null,finish:null},{lane,twoReads:true,log:x=>notes.push(x)})([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini'));
+  assert.equal(n,2,'the check ran twice');assert.deepEqual(out.findings.map(x=>x.section),['Cost assumptions']);assert.ok(notes.some(x=>/1 confirmed, 1 unconfirmed/.test(x)),notes.join('|'));
+  n=0;const one=await responder({repairs:[],byWorkflow:{},shared:null,finish:null},{lane})([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini');assert.equal(n,1,'one read without twoReads');assert.equal(one,reads[0]);}
+ // 5d. Fresh mode: the shared call, a workflow part and the finishing call go to the lane even when a saved reply exists.
+ {const purposes=[];const lane=async(m,purpose)=>{purposes.push(purpose);return 'NEW '+purpose;};
+  const draft={repairs:[],byWorkflow:{W1:{doc:{sections:{}}}},shared:{raw:'OLD shared'},finish:{raw:'OLD finish'}};
+  const fresh=responder(draft,{lane,fresh:true});
+  assert.equal(await fresh([{role:'system',content:'SPLIT WRITING, SHARED PART'}],'anthropic'),'NEW shared');
+  assert.equal(await fresh([{role:'system',content:'SPLIT WRITING, FINISHING PART'}],'anthropic'),'NEW finish');
+  assert.equal(await fresh([{role:'system',content:'WORKFLOW PART: write for only W1 of the 3'}],'anthropic'),'NEW part');
+  assert.deepEqual(purposes,['shared','finish','part']);
+  assert.equal(await responder(draft,{lane})([{role:'system',content:'SPLIT WRITING, SHARED PART'}],'anthropic'),'OLD shared','without fresh the saved shared part answers');}
  // 6. A lane that stops by name ends the buyer LANE_STOP (the CLI then exits 3): never PASS, never REFUSED.
  {const lane=async()=>{throw new PlanLaneStop('PLAN_LANE_LIMIT','weekly limit');};
   const r=await replayBuyer({root,batches:['on-b'],buyer:'buyer-solo',answers,lane});assert.equal(r.status,'LANE_STOP');assert.equal(r.code,'PLAN_LANE_LIMIT');}
