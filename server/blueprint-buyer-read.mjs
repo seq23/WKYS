@@ -73,7 +73,12 @@ export function withStructure(verdict,structure){
 // Layer (a) on what the buyer reads (her bar, 10 Dec 2026: "judge the presentation as well"): the Blueprint as the web view
 // and the PDF lay it out (evidence codes are numbered by citeIds and tested in the view test). Raw markdown, a table drawn in pipes or an empty
 // section reads as unfinished work to a $1,500 buyer: each is a rewrite reason for the section it sits in.
-const MARKDOWN=/(\*\*[^*]+\*\*|__[^_]+__|^#{1,6}\s|```|\[[^\]]+\]\(https?:)/m,PIPES=/\|\s*-{3,}\s*\||(?:\|[^|\n]+){3,}\|/;
+// Paid TEST p9 on b4cdbc9 (11 Dec 2026): the checker passed the draft, and this layer then called a sample row the buyer
+// pastes ("Client first name: Dana | Done this week: ...") a table drawn in pipes; the extra repair was followed by a
+// check that failed on another section, and the paid draft was held. A table drawn in pipes is a row that opens and closes
+// with a pipe ("| a | b | c |": a pipe opening the field or a line, or three cells closing it with a pipe) or a separator
+// row ("|---|"); text with pipes only between values is a list a person reads in one line, and is left alone.
+const MARKDOWN=/(\*\*[^*]+\*\*|__[^_]+__|^#{1,6}\s|```|\[[^\]]+\]\(https?:)/m,PIPES=/\|\s*:?-{3,}:?\s*\||(?:^|[\n\u00b6])\s*\|(?:[^|\n\u00b6]+\|){2,}|(?:\|[^|\n\u00b6]+){3,}\|\s*(?=[\n\u00b6]|$)/;
 export function renderedFindings(report){
  const parsed=typeof report==='string'?parseBlueprint(report):null;if(!parsed)return [];
  const out=[],seen=new Set(),add=(section,issue)=>{const k=section+'\u0000'+issue;if(!seen.has(k)){seen.add(k);out.push({section,issue});}};

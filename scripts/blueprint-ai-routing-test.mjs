@@ -134,15 +134,16 @@ try{
   const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review','anthropic:repair','gemini:repair_review']);
   assert.equal(JSON.parse(r.review).repairs,1);assert.ok(JSON.stringify(h.sent[4].body).includes('monthly invoice volume'),'revision is told what the checker found');}
 
- // R3 flagged twice: still exactly one revision, then it stops for the founder (never published as passed),
- // preserving the completed draft, review JSON, findings, structured export, publication snapshot and receipt.
- {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)]]);
+ // R3 flagged after every rewrite: the two rewrites the cap allows (paid TEST p10 on b4cdbc9: the second round runs even
+ // when the same section is flagged again), then it stops for the founder (never published as passed), preserving the
+ // completed draft, review JSON, findings, structured export, publication snapshot and receipt.
+ {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)]]);
   let caught=null;
   await assert.rejects(h.run(),e=>{caught=e;return e.code==='REVIEW_UNRESOLVED';});
-  assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,1);
+  assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,2);
   assert.equal(typeof caught.report,'string');assert.ok(caught.report.length>=100,'flagged report is preserved, not discarded');
   const parsedReview=JSON.parse(caught.review);
-  assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repairs,1);assert.equal(parsedReview.writer_calls,3);
+  assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repairs,2);assert.equal(parsedReview.writer_calls,3);
   assert.deepEqual(parsedReview.findings,caught.findings);assert.equal(caught.findings.length,1);
   assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
 
@@ -194,9 +195,7 @@ try{
     await assert.rejects(h2.run(),e=>{caught=e;return e.code==='REVIEW_UNRESOLVED';});
     assert.equal(h2.reservations.filter(x=>x.purpose==='repair').length,2);assert.equal(JSON.parse(caught.review).repairs,2);
     assert.ok(caught.report.includes('Checked again this week.')&&caught.receipt);assert.equal(caught.publication.export.report_sha256,await (await import('../server/commercial.mjs')).hash(caught.report),'the filed draft is the one its verdict checked');
-    // The same section flagged again after round one is not rewritten a second time (R3 above): one repair only.
-    const h3=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flag)]]);
-    await assert.rejects(h3.run(),e=>e.code==='REVIEW_UNRESOLVED');assert.equal(h3.reservations.filter(x=>x.purpose==='repair').length,1);
+    // The same section flagged again after round one gets the second round too (R3 above; paid TEST p10 on b4cdbc9).
     // R3f paid TEST p7: the check after the repair failed on the network (TypeError) and was filed as unresolved. It is
     // now retried once; the retry's pass is the verdict, on the first check and on the repair check alike.
     const net=['gemini',()=>{throw new TypeError('fetch failed');}];
@@ -228,8 +227,10 @@ try{
  // R4 the checker cannot silently pass: invalid JSON, a truncated reply, or an outage all fail closed.
  for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with findings',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here"}]}')]]]){
   // An outage is retried once (paid TEST p7, 10 Dec 2026) and still fails closed, retryable, when the retry fails too.
-  const outage=label==='outage',h=harness([...writes(goodDoc),step,...(outage?[step]:[])]);const realSetTimeout=globalThis.setTimeout;if(outage)globalThis.setTimeout=(f,ms)=>realSetTimeout(f,0);
-  try{await assert.rejects(h.run(),outage?e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true:undefined,label+' must not pass');}finally{globalThis.setTimeout=realSetTimeout;}assert.equal(h.reservations.length,outage?5:4,label);}
+  // Paid TEST p3 on b4cdbc9 (11 Dec 2026): a reply that is not a verdict, or one cut off, is asked for once more; the same
+  // reply again still fails closed (one more metered call, never a pass).
+  const outage=label==='outage',again=label==='invalid JSON'||label==='truncated',h=harness([...writes(goodDoc),step,...(outage||again?[step]:[])]);const realSetTimeout=globalThis.setTimeout;if(outage)globalThis.setTimeout=(f,ms)=>realSetTimeout(f,0);
+  try{await assert.rejects(h.run(),outage?e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true:undefined,label+' must not pass');}finally{globalThis.setTimeout=realSetTimeout;}assert.equal(h.reservations.length,outage||again?5:4,label);}
 
  // R5 Claude refusal or truncation fails closed; an overloaded Claude (529) is a retryable job failure, not a switch to another vendor.
  assert.throws(()=>readModelResponse('anthropic',{content:[{type:'text',text:'x'}],stop_reason:'refusal'}),/declined/);

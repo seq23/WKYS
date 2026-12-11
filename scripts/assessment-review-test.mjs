@@ -19,7 +19,8 @@ const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const 
 const draft=(call=h.call)=>advancedDraft(env,{answers:answersFixture},[],call,h.job);
 try{
  await queue([fail,replacement3,pass]);const result=await draft();assert.equal(h.vendors.length,6);assert.equal(h.reservations.length,6);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','gemini','anthropic','gemini']);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
- await queue([fail,replacement3,fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,6);
+ // The same section flagged again gets the second round the cap allows (paid TEST p10 on b4cdbc9); still failing, it is held.
+ await queue([fail,replacement3,fail,replacement3,fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,8);assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,2);
  await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);
  await queue([{...pass,findings:fail.findings}]);await assert.rejects(draft(),/Inconsistent/);assert.equal(h.vendors.length,4);
 }finally{globalThis.fetch=original;}
@@ -129,8 +130,11 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  const fixed=await repairSections(async()=>back,doc,review,answersFixture);assert.deepEqual(Object.keys(fixed.sections).sort(),Object.keys(doc.sections).sort(),'a fenced repair reply is accepted');
  await assert.rejects(()=>repairSections(async()=>'Sure.\n'+back,doc,review,answersFixture),/invalid JSON/,'text before the fence is refused');
  assert.equal(parseReview('```json\n{"version":1,"verdict":"pass","findings":[]}\n```').verdict,'pass','a fenced review reply is accepted');
- assert.throws(()=>parseReview('Verdict:\n```json\n{"version":1,"verdict":"pass","findings":[]}\n```'),/invalid JSON/);}
-console.log('Fenced model replies: exactly one fence accepted at the review and repair parse sites, anything else refused.');
+ // Paid TEST p3 on b4cdbc9 (11 Dec 2026): the review parse reads words around one JSON verdict as that verdict (its
+ // contract still checks every field); a reply with no JSON object stays refused.
+ assert.equal(parseReview('Verdict:\n```json\n{"version":1,"verdict":"pass","findings":[]}\n```').verdict,'pass');
+ assert.throws(()=>parseReview('Verdict: pass'),/invalid JSON/);}
+console.log('Fenced model replies: one fence accepted at both parse sites; the review also reads words around one verdict; the repair refuses them.');
 
 // Paid TEST p1 on 7ffa643 (10 Dec 2026): which findings the one rewrite can answer. A Global finding is rewritten in the
 // sections it names (report order, deduplicated); naming none, or a Financial scenarios finding, escalates to the founder.

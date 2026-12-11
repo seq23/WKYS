@@ -37,7 +37,9 @@ export async function blueprintJob(env,respond){
    return claudeStream(await respond([...(sys?[{role:'system',content:sys}]:[]),...b.messages.map(m=>({role:m.role,content:textOf(m.content)}))],'anthropic'));}
   if(u.origin==='https://generativelanguage.googleapis.com'){vendors.push('gemini');const sys=(b.systemInstruction?.parts||[]).map(p=>p.text).join('');
    const text=await respond([...(sys?[{role:'system',content:sys}]:[]),...b.contents.map(m=>({role:m.role==='model'?'assistant':'user',content:m.parts.map(p=>p.text).join('')}))],'gemini');
-   return Response.json({candidates:[{content:{parts:[{text}]},finishReason:'STOP'}],usageMetadata:{promptTokenCount:1200,candidatesTokenCount:80}});}
+   // A reply may be {text,finishReason} to stand in for a cut-off Gemini reply (finishReason MAX_TOKENS).
+   const r=typeof text==='object'&&text?text:{text,finishReason:'STOP'};
+   return Response.json({candidates:[{content:{parts:[{text:r.text}]},finishReason:r.finishReason}],usageMetadata:{promptTokenCount:1200,candidatesTokenCount:80}});}
   throw Error('Blueprint call to an unexpected route: '+u.origin);
  };
  return {call,job:JOB,vendors,reservations};

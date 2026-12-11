@@ -18,7 +18,11 @@ try{
  // Writer calls: shared (+ its one rewrite), one workflow part, the finishing part (elevation 6 Dec 2026), then the review.
  let r=await run(['not JSON',good,good,good,pass]);assert.equal(calls.length,5);assert.deepEqual(vendors,['anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(JSON.parse(r.review).repairs,1);assert(!JSON.stringify(calls[1]).includes('not JSON'));
  await assert.rejects(run(['not JSON','still invalid']));assert.equal(calls.length,2);
- await assert.rejects(run([from(bad),from(bad),from(bad)]));assert.equal(calls.length,3);
+ // Unsafe text is rewritten like any other refusal (ADMISSION_REFUSALS, paid TEST p5 on b4cdbc9): a rewrite that keeps
+ // it is refused with its code, never passed; a rewrite that drops it is admitted and checked.
+ const summary=d=>()=>JSON.stringify({version:1,sections:{'Executive summary':d.sections['Executive summary']}});
+ await assert.rejects(run([from(bad),from(bad),from(bad),summary(bad)]),/UNSAFE_TEXT/);assert.equal(calls.length,4);
+ r=await run([from(bad),from(bad),from(bad),summary(structureFixture(answersFixture)),pass]);assert.equal(calls.length,5);assert.equal(JSON.parse(r.review).verdict,'pass');
  await assert.rejects(run(['not JSON',good,good,good,'{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Material unresolved deficiency"}]}']));assert.equal(calls.length,5);
  const invalid=structureFixture(answersFixture);invalid.sections['Executive summary'][0].outcome='Improve ROI by 50%';r=await run([from(invalid),from(invalid),from(invalid),JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}),pass]);assert.equal(JSON.parse(r.review).repairs,1);
  // Exercise the authenticated intake endpoint: a single transactional RPC replaces two writes.

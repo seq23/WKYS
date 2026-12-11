@@ -215,7 +215,12 @@ export function validateEvidenceIndex(evidence){
   ids.add(e.id);products.add(e.product);
  }
 }
-function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].find(x=>x.workflow_id===row.workflow_id),alt=doc.sections['Technology alternatives'].find(x=>x.workflow_id===row.workflow_id),arch=doc.sections.Architecture.find(x=>x.workflow_id===row.workflow_id);const text=[inv?.tools,alt?.option,alt?.alternative,arch?.components].filter(Boolean).join(' ');return e.provenance?nameMatches(e.product,text):aliases[e.product]?.test(text)===true;}
+// Paid TEST p6 on b4cdbc9 (11 Dec 2026): the pe plan priced its "ChatGPT Team pilot seats" from the dated price list's
+// ChatGPT Business line (the same plan, renamed). A dated or observed source matched only its product's literal name, so
+// the cost was refused, and its repair (Cost assumptions only) could never change the plan text the match reads. A source
+// now matches its product's name or a known name of the same product (the alias table), for every kind of source.
+const vendorNamed=(e,text)=>(!!e.provenance&&nameMatches(e.product,text))||aliases[e.product]?.test(text)===true;
+function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].find(x=>x.workflow_id===row.workflow_id),alt=doc.sections['Technology alternatives'].find(x=>x.workflow_id===row.workflow_id),arch=doc.sections.Architecture.find(x=>x.workflow_id===row.workflow_id);const text=[inv?.tools,alt?.option,alt?.alternative,arch?.components].filter(Boolean).join(' ');return vendorNamed(e,text);}
 // Money fix (6 Dec 2026): a "USD <amount>[ a month]: <what>, source E<n>" cost is admitted only when the cited evidence
 // carries a price line of the same basis whose USD amount times a whole seat count (1 to 1000) is that amount, so a
 // per-seat price can be written as the monthly total for the seats the plan needs and no amount is invented.
@@ -236,7 +241,7 @@ export function holderOf(doc,row,key,evidence,{strictBasis=true}={}){
 }
 export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;
  const c=parseCostField(v);if(c){if(c.kind==='usd'&&!costCitation(doc,r,key,evidence,{strictBasis})){const holder=holderOf(doc,r,key,evidence,{strictBasis});need(false,502,'Unsupported assessment cost evidence or vendor mismatch: Cost assumptions '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+c.source+' times the seat count, for a vendor the plan uses.'+(holder?' '+holder+' holds that price.':''));}continue;}const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
-export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E[1-3]): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&(e.provenance?nameMatches(e.product,[row.option,row.alternative].join(' ')):aliases[e.product]?.test([row.option,row.alternative].join(' '))===true));}
+export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E[1-3]): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&vendorNamed(e,[row.option,row.alternative].join(' ')));}
 // A derived claim index maps each exact cited field to its source. No model can
 // invent additional metadata, and the source fragment must be the admitted one.
 export function evidenceClaimMap(doc,evidence,{strictBasis=true}={}){

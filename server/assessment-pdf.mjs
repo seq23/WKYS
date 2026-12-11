@@ -326,6 +326,31 @@ function fieldTable(L,s,names,{lead='workflow id',labels={},skip=[]}={}){
 }
 // "1. Do this. 2. Then that." becomes a numbered list; anything else stays prose.
 function listItems(v){const marks=[...v.matchAll(/(?:^|\s)(\d{1,2})[.)]\s+/g)];if(marks.length<2||marks[0].index!==0||marks.some((m,i)=>Number(m[1])!==i+1))return null;return marks.map((m,i)=>v.slice(m.index+m[0].length,i+1<marks.length?marks[i+1].index:v.length).trim());}
+// Buyer read of the p4 PDF on b4cdbc9 (11 Dec 2026, page 20): the TRADEOFF cell printed Buy, Configure, Build and Hybrid
+// as one paragraph. A tradeoff written as options ("BUY: cost is ...; maintenance ...; ... CONFIGURE: ...") prints as one
+// table row per option and one short column per criterion the writer weighed, with the chosen option (the record's
+// RECOMMENDED pick) marked. A clause that names no criterion stays with the one before it, so no words are dropped; any
+// other shape keeps the plain labelled row.
+const CRITERIA=[['cost','Cost',/^cost\b/i],['upkeep','Upkeep',/^(?:maintenance|upkeep)\b/i],['privacy','Privacy',/^(?:privacy|security)\b/i],['fit','Fit',/^fit\b/i],['lockin','Lock-in',/^lock[- ]?in\b/i],['effort','Effort',/^effort\b/i]];
+const CRITERION_LEAD=/^(?:cost|maintenance|upkeep|privacy and security|privacy|security|fit with (?:the )?existing systems|fit|lock[- ]?in|effort)\s+(?:(?:is|are|stays?)\s+)?/i;
+export function tradeoffRows(value,approach=''){
+ const opts=splitApproach(String(value||''));if(!opts)return null;const pick=(splitApproach(String(approach||''))||[]).find(o=>o.recommended)?.label;
+ const rows=[];
+ for(const o of opts){const cells={};let last=null;
+  for(const raw of o.text.split(/;\s+/)){const clause=raw.trim();if(!clause)continue;const c=CRITERIA.find(([,,re])=>re.test(clause)),key=c?c[0]:last;if(!key)return null;
+   const short=c?clause.replace(CRITERION_LEAD,''):clause,text=(short||clause).charAt(0).toUpperCase()+(short||clause).slice(1);
+   cells[key]=cells[key]?cells[key]+'; '+text:text;last=key;}
+  rows.push({label:o.label,chosen:o.recommended||o.label===pick,cells});}
+ const used=CRITERIA.filter(([k])=>rows.some(r=>r.cells[k]));
+ return used.length>=3?{rows,criteria:used.map(([k,label])=>({k,label}))}:null;
+}
+function tradeoffTable(L,value,approach){
+ const t=tradeoffRows(value,approach);if(!t)return false;const leadW=66;
+ L.need(60);L.y-=18+L.caps(M,L.y-8.5,'Tradeoff',{size:7.4,color:C.muted,spacing:0.7});
+ const w=widths(CW-leadW,t.criteria.map(c=>t.rows.map(r=>r.cells[c.k]||'')),56);
+ table(L,[{label:'Option',w:leadW},...t.criteria.map((c,i)=>({label:c.label,w:w[i]}))],t.rows.map(r=>[[{text:r.label,font:'F2',color:C.forest},...(r.chosen?[{text:'Chosen',caps:true,color:C.green,gap:3}]:[])],...t.criteria.map(c=>[{text:r.cells[c.k]||'—'}])]));
+ L.y-=6;return true;
+}
 function options(L,value,label='Options considered',compact=false){
  const opts=splitApproach(value);if(!opts)return false;const ts=compact?9:9.6,tl=compact?12.4:13.6;
  L.need(40);L.y-=18+L.caps(M,L.y-8.5,label.replace(/\s*\/\s*/g,' / '),{size:7.4,color:C.muted,spacing:0.7});
@@ -889,7 +914,7 @@ function workflowsBlock(L,sections,names,eyebrow,contents){
    if(key==='rollback'&&seenLabels.has('rollback'))return;
    seen.add(k);if(key==='rollback')seenLabels.add('rollback');
    if(label==='Why this rank')v=v.charAt(0).toUpperCase()+v.slice(1);
-   if(key==='approach'&&options(L,v,'Options considered',true))return;row(L,label,v,{compact:true});};
+   if(key==='approach'&&options(L,v,'Options considered',true))return;if(key==='tradeoff'&&tradeoffTable(L,v,get(r,'approach')))return;row(L,label,v,{compact:true});};
   const fresh=(h,r,k)=>{const v=blockValue(h,r,k);return v&&!seen.has(norm(v))&&!done.has(h+'/'+r.n+'/'+k)&&!(k==='rollback'&&seenLabels.has('rollback'));};
   for(const [group,list] of GROUPS){const has=list.some(([h,keys])=>recs.find(x=>x.s.heading===h)?.rs.some(r=>keys.some(k=>fresh(h,r,k))));if(!has)continue;
    L.need(50);L.y-=2;L.y-=15+L.caps(M,L.y-8,group,{color:C.green});
