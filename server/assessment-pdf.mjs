@@ -218,9 +218,11 @@ function enrichAppendixUsedFor(sections,rawTexts,report){
   }
  });
 }
-function sectionOpen(L,title,{eyebrow,dek,contents,entry}={}){
+// keep: room the content right after the opener needs on the same page (a table's header and first row), so the title
+// never sits alone at a page foot over a table that moves on whole.
+function sectionOpen(L,title,{eyebrow,dek,contents,entry,keep=0}={}){
  title=displayHeading(title);entry=entry?displayHeading(entry):title;
- L.need(150);if(L.y<TOP-4)L.y-=18;
+ L.need(Math.max(150,Math.min(keep,TOP-BOTTOM-40)));if(L.y<TOP-4)L.y-=18;
  if(L.y<TOP-4){L.rule(M,L.y+8,R,C.line,0.6);}
  // The running head names the section the page belongs to: one that opens near the top, below only a short tail of the
  // section before (partBreak's tail), takes the page (the sample's page 33 held three handoff lines, then the sources).
@@ -282,6 +284,10 @@ function cellLines(L,parts,w){
    segs.forEach((seg,j)=>out.push(p.caps?{seg,caps:true,color:p.color||C.green,h:(j?0:g)+10,dy:(j?0:g)+7}:{seg,font:p.font||'F1',color:p.color||C.ink,h:(j?0:g)+T_LEAD,dy:(j?0:g)+T_SIZE}));});}
  return out;
 }
+// A table row never splits across pages when a fresh page holds it whole (coordinator's buyer read of the champion
+// replay, 11 Dec 2026: a roadmap row split across pages 38-39). Only a row taller than a whole page still splits, and it
+// starts on the current page only with ROW_KEEP of room, as before.
+export function rowMovesOn(y,h,headH){const room=TOP-headH-2-BOTTOM-8;return h<=room?y-h-8<BOTTOM:y-Math.min(h,ROW_KEEP)<BOTTOM;}
 function table(L,cols,rows){
  const xs=[];let x=M;for(const c of cols){xs.push(x);x+=c.w;}
  const headSegs=cols.map(c=>wordLines(L,c.label.toUpperCase(),c.w-T_PAD*2,7.6)),headH=Math.max(...headSegs.map(s=>s.length))*9.5+8;
@@ -290,9 +296,9 @@ function table(L,cols,rows){
  const height=ls=>ls.reduce((n,l)=>n+l.h,0)+8;
  // The header goes down only with room for its first row by the same rule each row uses, so a header never sits alone
  // at a page foot over a row that then moves on (buyer read 10 Dec 2026).
- if(L.y-headH-Math.min(Math.max(...(body[0]||[[]]).map(height)),ROW_KEEP)<BOTTOM)L.newPage();head();
+ if(body.length&&rowMovesOn(L.y-headH-2,Math.max(...body[0].map(height)),headH))L.newPage();head();
  for(const cells of body){
-  const h=Math.max(...cells.map(height));if(L.y-Math.min(h,ROW_KEEP)<BOTTOM){L.newPage();head();}
+  const h=Math.max(...cells.map(height));if(rowMovesOn(L.y,h,headH)){L.newPage();head();}
   const idx=cells.map(()=>0);
   for(;;){const t=L.y-4;let low=t;
    cells.forEach((ls,i)=>{let y=t;while(idx[i]<ls.length&&y-ls[idx[i]].h>=BOTTOM){const l=ls[idx[i]];if(l.caps)L.caps(xs[i]+T_PAD,y-l.dy,l.seg.display,{size:6.8,color:l.color,spacing:0.5});else L.text(xs[i]+T_PAD,y-l.dy,l.seg,{font:l.font,size:T_SIZE,color:l.color});y-=l.h;idx[i]++;}low=Math.min(low,y);});
@@ -797,14 +803,22 @@ export function namedWorkflowLead(text,names={}){
 // the name is too long to sit in a sentence (buyer read 10 Dec 2026: "W1" mid-sentence in the skip list). A line that
 // opens with the code is left to namedWorkflowLead; the workflow id field and the buyer's quoted intake stay as stored.
 const PROSE_NAME_MAX=48;
+// A name that ends in the word the text puts after the code ("W1 checklist rows" for "... to the bid checklist") is not
+// doubled ("checklist checklist rows", same buyer read).
 export function namedWorkflowCodes(text,names={}){
- return String(text).replace(/\bW(\d{1,2})\b/g,(code,n,at,all)=>{
-  if(!all.slice(0,at).trim()&&/^\s*:/.test(all.slice(at+code.length)))return code;
-  const name=names[code];return name&&name.length<=PROSE_NAME_MAX?name:'Workflow '+n;});
+ return String(text).replace(/\bW(\d{1,2})\b(\s+[A-Za-z][\w-]*)?/g,(all0,n,next='',at,all)=>{
+  const code='W'+n;
+  if(!all.slice(0,at).trim()&&/^\s*:/.test(all.slice(at+code.length)))return all0;
+  const name=names[code],out=name&&name.length<=PROSE_NAME_MAX?name:'Workflow '+n;
+  return next&&next.trim().toLowerCase()===out.split(/\s+/).pop().toLowerCase()?out:out+next;});
 }
+// The date a tool's data rule was checked prints as that ("(rule checked 11 December 2026)"), never as a bare date that
+// reads as a deadline ("before the first live bid (11 December 2026)", same buyer read).
+export function checkedDates(text){return String(text).replace(/\((\d{1,2} (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})\)/g,'(rule checked $1)');}
 function workflowCodesInProse(sections,names){
  for(const s of sections)for(const r of s.records||[]){
   for(const f of r.fields)if(f.key!=='workflow id')f.value=namedWorkflowCodes(f.value,names);
+  if(s.heading==='Security and permissions')for(const f of r.fields)if(f.key==='tool data rules')f.value=checkedDates(f.value);
   r.unknowns=r.unknowns.map(t=>namedWorkflowCodes(t,names));}
 }
 function fiveWeeks(L,s,eyebrow,contents,start,names={}){
@@ -860,7 +874,6 @@ function roadmapTable(L,s,names,eyebrow,contents){
  if(!wins.length||wins.length>3||!wins.every(w=>/^\d{1,3}$/.test(w)))return false;wins.sort((a,b)=>a-b);
  const at=(id,w)=>s.records.filter(r=>get(r,'workflow id')===id&&get(r,'window').trim()===w);if(ids.some(id=>wins.some(w=>at(id,w).length>1)))return false;
  const labels=windowLabels(wins.map(w=>({fields:[{key:'window',value:w}]})),L.start);
- sectionOpen(L,s.heading,{eyebrow,dek:'Each workflow across the first three months: what happens in each window and the gate that closes it.',contents});
  const leadW=104,cw=(CW-leadW)/wins.length,muted=C.muted;
  const rows=ids.map(id=>{const rs=wins.map(w=>at(id,w)[0]),present=rs.filter(Boolean);
   const shared=k=>present.length>1&&present.every(r=>norm(get(r,k))===norm(get(present[0],k)))&&get(present[0],k)?get(present[0],k):'';
@@ -869,6 +882,8 @@ function roadmapTable(L,s,names,eyebrow,contents){
   return [lead,...rs.map(r=>r?[{text:get(r,'action')},{text:'Done when',caps:true,gap:5},{text:get(r,'exit gate')},
    ...(owner?[]:[{text:get(r,'owner')&&'Owner: '+get(r,'owner'),color:muted,gap:4}]),...(dep?[]:[{text:get(r,'dependency')&&'Needs: '+get(r,'dependency'),color:muted,gap:4}]),
    ...r.fields.filter(f=>!RM_KEYS.includes(f.key)).map(f=>({text:fieldLabel(f.key)+': '+f.value,gap:4}))]:[{text:'Nothing planned in this window.',color:muted}])];});
+ const first=rows.length?Math.max(...rows[0].map((cell,i)=>cellLines(L,cell,(i?cw:leadW)-T_PAD*2).reduce((n,l)=>n+l.h,0)+8)):0;
+ sectionOpen(L,s.heading,{eyebrow,dek:'Each workflow across the first three months: what happens in each window and the gate that closes it.',contents,keep:110+first});
  table(L,[{label:'Workflow',w:leadW},...labels.map(l=>({label:l,w:cw}))],rows);
  const quotes=[];for(const r of s.records)for(const q of r.evidence)if(!quotes.includes(q))quotes.push(q);fromIntake(L,quotes);L.y-=6;
  confirmNote(L,s.records.flatMap((r,i)=>nonEmpty(r.unknowns).map(text=>({title:(wfLabel(get(r,'workflow id'),names)||'')+' · '+labels[wins.indexOf(get(r,'window').trim())],text}))));

@@ -9,6 +9,7 @@ import {structurePrompt,PLAN_RULES} from '../server/assessment-structure.mjs';
 import {repairSections,parseReview} from '../server/assessment-review.mjs';
 import {structureFixtureV3,writerReply,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {byEvidenceFit} from './replay/saved-drafts.mjs';
+import {rowMovesOn,namedWorkflowCodes,checkedDates} from '../server/assessment-pdf.mjs';
 
 const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fact_key:'goals',fact_quote:'x',...fields}]});
 
@@ -104,5 +105,17 @@ const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback
 {const r=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:'Two contradictions:\n(1) day 30 differs.\n(2) seats differ.'}]}));
  assert.equal(r.findings[0].issue,'Two contradictions: (1) day 30 differs. (2) seats differ.');
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:'Bell \u0007 character in the issue'}]})),/Invalid assessment review finding/);}
+
+// Coordinator's buyer read of the champion replay (11 Dec 2026), for every buyer's PDF:
+// (1) a table row that fits a fresh page moves on whole instead of splitting; only a row taller than a page splits.
+{assert.equal(rowMovesOn(350,300,30),true,'a 300-point row with 272 points left moves to the next page');
+ assert.equal(rowMovesOn(500,300,30),false,'it stays when it fits');assert.equal(rowMovesOn(500,900,30),false,'a row taller than a page starts here and splits');}
+// (2) a workflow name ending in the word after its code is not doubled.
+{const names={W1:'RFP spec extraction to the bid checklist'};
+ assert.equal(namedWorkflowCodes('Needs: W1 checklist rows',names),'Needs: RFP spec extraction to the bid checklist rows');
+ assert.equal(namedWorkflowCodes('Needs: W1 log rows',names),'Needs: RFP spec extraction to the bid checklist log rows');}
+// (3) a tool data rule's check date prints as the date it was checked, never as a bare date that reads as a deadline.
+{assert.equal(checkedDates('Check the data settings page before the first live bid (11 December 2026).'),'Check the data settings page before the first live bid (rule checked 11 December 2026).');
+ assert.equal(checkedDates('Go live on Monday 4 January.'),'Go live on Monday 4 January.');}
 
 console.log('PLAN_FACTS_PASS calendar computed once, dates, evidence IDs and equations checked in code, facts sheet in every part, finishing call and repair, rules written once');
