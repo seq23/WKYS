@@ -42,10 +42,16 @@ export function defaultProposalRoute({screening,buyerFamily,workflowCount}={}){
  if(PARTNERSHIP_FAMILIES.includes(buyerFamily)&&Number(workflowCount)>=6)return 'PARTNERSHIP_REVIEW';
  return 'TRANSFORMATION';
 }
-export function customerProposalText(derived,{customerOwner,route}={}){
+// approvalLimits: the buyer's own approval answers (business_authority, approval_boundary), quoted as written.
+export function customerProposalText(derived,{customerOwner,route,approvalLimits=[]}={}){
  const concepts=derived?.concepts||[],options=derived?.options||[];
  const who=typeof customerOwner==='string'&&customerOwner.trim()?customerOwner.trim():'You';
- const whoClause=who==='You'?'You approve each stage, sign acceptance and join':who.charAt(0).toUpperCase()+who.slice(1)+' approves each stage, signs acceptance and joins';
+ // Paid TEST p2 on b4cdbc9 (11 Dec 2026): "The office manager approves each stage, signs acceptance" contradicted the
+ // buyer's "I sign off on any spend over USD 500 and any change to how we talk to customers", and owner QA refused it.
+ // The buyer who signs this installation approves its stages and signs acceptance; the person they name only joins.
+ const whoClause=who==='You'?'You approve each stage, sign acceptance and join':'You approve each stage and sign acceptance; '+who+' joins';
+ const limits=(Array.isArray(approvalLimits)?approvalLimits:[]).filter(x=>typeof x==='string').map(x=>x.replace(/[\u0000-\u001f\u007f"\u201c\u201d]+/g,' ').replace(/\s+/g,' ').trim().replace(/[.;]+$/,'').slice(0,300)).filter(x=>x.length>=3);
+ const approvals='Approvals: '+(limits.length?'Your own approval limits stay exactly as you wrote them (\u201c'+limits.join('\u201d; \u201c')+'\u201d), and every':'Every')+' sign-off each workflow names in the Blueprint (the owner and dependency of each workflow) stays with that person. This installation moves no approval to anyone else.';
  const isPartnership=route==='PARTNERSHIP_REVIEW'||route==='partnership';
  const selfServe=options.length>0&&options.length<=FEW_WORKFLOWS&&options.every(o=>o.approach==='CONFIGURE');
  const n=options.length,wf=n===1?'one workflow':n+' workflows';
@@ -61,6 +67,7 @@ export function customerProposalText(derived,{customerOwner,route}={}){
  options.forEach((o,i)=>{const c=concepts.find(x=>x.workflow_id===o.workflow_id)||{},num=bare(o.workflow_id).replace(/^W/,''),name=bare(c.name),sys=bare(c.screens_and_modules),how=APPROACH_WORDS[o.approach]||'Approach to confirm';
   lines.push(`Workflow ${num}${name&&!/^Not established/.test(name)?' · '+name:''} — ${how}: we set it up${sys&&!/^Not established/.test(sys)?' in '+sys:''} and test it, step by step as written in the Blueprint (Build specifications).`);});
  lines.push('Each workflow\u2019s alternatives, boundaries, security, acceptance tests and rollback are exactly as written in the Blueprint (Implementation options, Security and permissions, Acceptance and rollback). This proposal adds no tool, connection or access beyond them.');
+ lines.push(approvals);
  if(isPartnership){
   lines.push(
    'Schedule: Phased delivery schedule and acceptance milestones are set in the signed Partnership Statement of Work.',

@@ -12,12 +12,12 @@ export function extractCustomerOwner(ownership,contactName=''){
  if(clean&&!/^synthetic\b/i.test(clean))return clean;
  return 'You';
 }
-export function ownerProposalText(derived,{customerOwner,route}={}){
+export function ownerProposalText(derived,{customerOwner,route,approvalLimits}={}){
  if(!derived||typeof derived!=='object'||!Array.isArray(derived.options)||derived.options.length===0)throw new Error('Review Center derived no proposal options');
  if(typeof customerOwner!=='string'||customerOwner.trim().length<3)throw new Error('customer owner name required');
  // The short buyer-facing offer (server/implementation-proposal.mjs), never the derived options reprinted in full: every
  // detail is already in the Blueprint (buyer read of a paid TEST run, 6 Dec 2026).
- const text=customerProposalText(derived,{customerOwner:customerOwner.trim(),route}).trim();
+ const text=customerProposalText(derived,{customerOwner:customerOwner.trim(),route,approvalLimits}).trim();
  if(text.length>OWNER_PROPOSAL_MAX)throw new Error(`owner proposal ${text.length} characters, over the ${OWNER_PROPOSAL_MAX} the edit route accepts`);
  return text;
 }

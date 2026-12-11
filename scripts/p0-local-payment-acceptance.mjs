@@ -267,7 +267,7 @@ try{
   // name a claim the intake never made. She names the client's own accountable owner; the harness takes that role from
   // the intake's ownership answer ('The quality manager owns ...'), the contact name only when the intake names none.
   const customerOwner=extractCustomerOwner(answers.ownership,sql(`select name from public.spry_contacts where id='${active.contact}';`));
-  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner});
+  const ownerProposal=ownerProposalText(detail.derived?.proposal,{customerOwner,approvalLimits:[answers.business_authority,answers.approval_boundary]});
   const edited=await app('/api/funnel/admin/blueprints/edit',{body:{client_id:active.client,revision:1,sections:detail.candidate.export_json.sections,proposal:ownerProposal,note:'Owner issues the implementation proposal with this Blueprint'},token:owner});
   const rev=Number(edited.revision?.revision??edited.revision);assert.ok(Number.isInteger(rev)&&rev===2,'owner proposal revision');
   // Every refusal condition of spry_reserve_assessment_provider for publication_review, read before the call, so a

@@ -270,7 +270,7 @@ const detailRpc=async(fn)=>{
  if(fn==='spry_blueprint_get')return {
   ...mockCandidate,
   buyer_family:'pe',
-  intake:{buyer_family:'pe',automation_scope:'portfolio_company'},
+  intake:{buyer_family:'pe',automation_scope:'portfolio_company',business_authority:'I sign off on any spend over USD 500'},
   export_json:{
    ...mockCandidate.export_json,
    sections:{
@@ -301,6 +301,8 @@ const dRes=await blueprintFounder({path:'admin/blueprints/detail',method:'GET',b
 assert.equal(dRes.recommended_proposal_route,'PARTNERSHIP_REVIEW');
 assert.match(dRes.proposal_drafts.TRANSFORMATION,/\$10,000 30-day installation/);
 assert.match(dRes.proposal_drafts.PARTNERSHIP_REVIEW,/Custom SPRY Partnership \(Starting at \$25,000\+\)/);
+// Paid TEST p2 on b4cdbc9: the drafts carry the buyer's own approval limits from the intake, quoted as written.
+for(const t of Object.values(dRes.proposal_drafts))assert.match(t,/Your own approval limits stay exactly as you wrote them \(\u201cI sign off on any spend over USD 500\u201d\)/);
 
 const prevDoc3=globalThis.document;
 try{

@@ -129,7 +129,8 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   try{const docs=decisionDocuments(packet);derived={concepts:solutionConcepts(packet),proposal:proposalObj||implementationProposal(packet),document_previews:docs.documents.map(doc=>({id:doc.id,title:doc.title,text:documentText(docs,doc)})),leadership_slides:docs.slides};}catch{}
   const workflowCount=Array.isArray(d.export_json?.sections?.['Workflow inventory'])?d.export_json.sections['Workflow inventory'].length:(proposalObj?.options?.length||0);
   const recommended_proposal_route=defaultProposalRoute({screening,buyerFamily:d.buyer_family||d.intake?.buyer_family,workflowCount});
-  const proposal_drafts=proposalObj?{TRANSFORMATION:customerProposalText(proposalObj,{route:'TRANSFORMATION'}),PARTNERSHIP_REVIEW:customerProposalText(proposalObj,{route:'PARTNERSHIP_REVIEW'})}:null;
+  const approvalLimits=[d.intake?.business_authority,d.intake?.approval_boundary];
+  const proposal_drafts=proposalObj?{TRANSFORMATION:customerProposalText(proposalObj,{route:'TRANSFORMATION',approvalLimits}),PARTNERSHIP_REVIEW:customerProposalText(proposalObj,{route:'PARTNERSHIP_REVIEW',approvalLimits})}:null;
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
   return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived};
  }

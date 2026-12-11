@@ -7,7 +7,10 @@ import {admissionCode,executeAssessmentJob} from '../server/assessment-jobs.mjs'
 import {HttpError} from '../server/funnel.mjs';
 import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
-import {answersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+import {answersFixture,structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+import {implementationProposal} from '../server/implementation-proposal.mjs';
+import {ownerProposalText,extractCustomerOwner} from './e2e/owner-proposal.mjs';
+import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 
 const CATCH_ALL='QUALITY_OR_PROCESSING_FAILURE';
 const pass='{"version":1,"verdict":"pass","findings":[]}';
@@ -77,4 +80,18 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
  assert.match(sent.findings[0].issue,/Keep these earlier admission fixes: Structured assessment: For your situation needs 1 to 2 tonight records/,'the writer\'s own rewrite rides into the repair');
  const code=admissionCode(lost.e);assert.match(code,/^STRUCTURE_FOR_YOUR_SITUATION_NEEDS/,'named, never the catch-all: '+code);
  const kept=await run(good);assert.ok(kept.r,'a repair that keeps both rules is admitted: '+kept.e?.message);}
+// p2 owner: the Blueprint passed, then owner QA refused the proposal: "The office manager approves each stage, signs
+// acceptance" against the buyer's "I sign off on any spend over USD 500 and any change to how we talk to customers".
+// Same path as the acceptance run (scripts/p0-local-payment-acceptance.mjs): the person named in the ownership answer
+// joins; the buyer approves each stage and signs acceptance, and their own approval limits are quoted as written.
+{const a=profileAnswers(profileById('buyer-owner')),derived=implementationProposal({format:'structured',report_sha256:'a'.repeat(64),sections:structureFixture().sections});
+ const who=extractCustomerOwner(a.ownership,'');assert.equal(who,'the office manager','the p2 intake names the office manager');
+ for(const route of ['TRANSFORMATION','PARTNERSHIP_REVIEW']){const t=ownerProposalText(derived,{customerOwner:who,route,approvalLimits:[a.business_authority,a.approval_boundary]});
+  assert.doesNotMatch(t,/office manager approves|office manager signs/i,'approval never moves to the named person: '+route);
+  assert.match(t,/You approve each stage and sign acceptance; the office manager joins/);
+  assert.ok(t.includes('\u201cI sign off on any spend over USD 500 and any change to how we talk to customers'),'her own limit, as written: '+route);
+  assert.ok(t.includes(a.approval_boundary.replace(/[.;]+$/,'')),'the approval boundary, as written: '+route);
+  assert.match(t,/sign-off each workflow names in the Blueprint[^.]*stays with that person\. This installation moves no approval to anyone else\./);}
+ // No limits in the intake: the Blueprint's sign-offs still hold, and no empty quote is printed.
+ const bare=ownerProposalText(derived,{customerOwner:who,approvalLimits:['',null,'  ']});assert.doesNotMatch(bare,/\u201c\u201d|wrote them/);assert.match(bare,/Approvals: Every sign-off each workflow names in the Blueprint/);}
 console.log('paid batch b4cdbc9 findings: ok');
