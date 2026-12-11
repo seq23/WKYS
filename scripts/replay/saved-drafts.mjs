@@ -139,7 +139,8 @@ export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false
    if(missing.length){if(lane)return lane(messages,'part');throw new NeedsRewrite('part','no saved plan for '+missing.join(', '));}return partFor(ids);}
   if(sys.includes('REPAIR MODE')){let req={};try{req=JSON.parse(userOf(messages));}catch{}
    const targets=Array.isArray(req.targets)?req.targets:[],findings=(req.findings||[]).map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`);
-   const saved=draft.repairs.find(r=>!usedRepairs.has(r.file)&&targets.length&&targets.every(t=>r.sections.includes(t)));
+   // Fresh mode never answers a repair from a saved file: those repaired the old draft's text, not this one.
+   const saved=fresh?null:draft.repairs.find(r=>!usedRepairs.has(r.file)&&targets.length&&targets.every(t=>r.sections.includes(t)));
    if(saved){usedRepairs.add(saved.file);log('repair answered from saved '+saved.file+' for '+targets.join(', '));return JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,saved.doc.sections[t]]))});}
    log('repair asked: '+targets.join(', '));
    if(lane)return lane(messages,'repair');throw new NeedsRewrite('repair',{targets,findings});}
