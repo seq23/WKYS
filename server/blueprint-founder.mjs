@@ -36,10 +36,10 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  if(path==='admin/blueprints/preview'&&method==='GET'){
   const client=query.get('client');const d=await current(ownerRpc,client);
   need(Number(query.get('revision'))===d.revision,409,'Private preview revision changed; reload.');
-  const format=query.get('format');need(['pdf','json','xlsx','decision-zip','leadership-pptx','llm-handoff'].includes(format),400,'Unsupported preview format.');
+  const format=query.get('format');need(['pdf','json','xlsx','decision-zip','leadership-pptx','llm-handoff','handoff-zip'].includes(format),400,'Unsupported preview format.');
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
   const artifact=await exportResponse({report:d.report,report_sha256:d.export_json.report_sha256,proposal:d.proposal,export_json:d.export_json,owner_notes,published_at:'PRIVATE REVIEW ONLY — NOT PUBLISHED'},d.intake,format);
-  artifact.headers.set('Content-Disposition',`attachment; filename="SPRY-private-preview-r${d.revision}.${format==='decision-zip'?'zip':format==='leadership-pptx'?'pptx':format==='llm-handoff'?'txt':format}"`);
+  artifact.headers.set('Content-Disposition',`attachment; filename="SPRY-private-preview-r${d.revision}.${format==='decision-zip'||format==='handoff-zip'?'zip':format==='leadership-pptx'?'pptx':format==='llm-handoff'?'txt':format}"`);
   artifact.headers.set('X-WKYS-Editorial-Preview','private-unpublished');
   return artifact;
  }
