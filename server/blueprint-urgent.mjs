@@ -10,6 +10,7 @@ const REASONS=[
  [/^RETRY_LIMIT_MODEL_TRANSIENT$/,'The writing service was down or overloaded on all 3 tries.'],
  [/^RETRY_LIMIT_LEASE_EXPIRED$/,'All 3 tries ran out of time before the Blueprint was finished.'],
  [/^BUDGET_OR_LEASE_BLOCKED$/,'The AI budget refused the call (budget used up or AI paused), or the work ran out of time.'],
+ [/^PROVIDER_CREDIT_EXHAUSTED$/,'The AI provider account is out of credit. Add credit to the Anthropic account, then retry the Blueprint.'],
  [/^MODEL_PROVIDER_REJECTED$/,'The AI provider refused the request (check the API key and the workspace spend limit).'],
  [/^PROVIDER_RECEIPT_UNCERTAIN$/,'A provider call could not be recorded, so it stopped rather than risk a double charge.'],
  [/EVIDENCE/,'The quality checks refused how the draft cited vendor research (a cited line must match the saved source exactly).'],

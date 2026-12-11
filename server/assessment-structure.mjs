@@ -196,6 +196,8 @@ const RECORDS={[FINISHED]:FINISHED_REACH,[SKIP]:'2 to 3',[FIRST_WEEKS]:'exactly 
 // Run 36: one stray closing brace after a complete Blueprint spent the only repair call. JSON.parse itself says where
 // the valid document ends ('... after JSON at position N'); only closing brackets, whitespace or a code fence may
 // follow it. Anything else (prose, a second document) is still invalid JSON and goes to repair as before.
+// One JSON object wrapped in a single markdown code fence is read as that object (a reply holding more than one fence is not).
+export function unfence(raw){const m=/^```(?:json)?[ \t]*\n([\s\S]*?)\n```[ \t]*\n?$/.exec(typeof raw==='string'?raw.trim():'');return m&&!m[1].includes('```')?m[1]:raw;}
 export function withoutTrailingJunk(raw,error){
  const at=/after JSON at position (\d+)/.exec(String(error?.message||''));if(!at||typeof raw!=='string')return undefined;
  const end=Number(at[1]),tail=raw.slice(end);if(!/^[\s}\]`]{1,16}$/.test(tail))return undefined;

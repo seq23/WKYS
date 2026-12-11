@@ -28,9 +28,11 @@ export const acceptanceOwnerEmail=(env,email)=>isLocalAcceptance(env)&&/^[a-f0-9
 // a hosted copy (any other env object, a copied env, or a forged WKYS_ACCEPTANCE_UPGRADE or SIGNWELL_WKYS_TEST_MODE on a
 // production env) is live-only: allowed() demands SIGNWELL_WKYS_TEST_MODE==='false' there and every document is test_mode:false.
 export const acceptanceSignwellTestMode=env=>isLocalAcceptance(env)&&env.WKYS_ACCEPTANCE_UPGRADE===true;
+// Owner routes on the disposable stack (AI key present) are the ones production's owner uses on a paid run, regenerate
+// included: paid TEST p1 on ab3ffb2 (11 Dec 2026) lost a solo Blueprint when its owner-QA repair round got a 404 here.
 export const acceptanceRoute=(env,path,method,origin)=>!isLocalAcceptance(env)||origin===env.WKYS_ACCEPTANCE_ORIGIN&&(
  (method==='POST'&&['direct-checkout','webhook','claim','email-login','checkout-recovery','assessment'].includes(path))||
- (typeof env.SPRY_AI_KEY==='string'&&((method==='POST'&&['admin/blueprints/action','admin/blueprints/edit','admin/blueprints/qa'].includes(path))||(method==='GET'&&path==='admin/blueprints/detail')))||
+ (typeof env.SPRY_AI_KEY==='string'&&((method==='POST'&&['admin/blueprints/action','admin/blueprints/edit','admin/blueprints/qa','admin/blueprints/regenerate'].includes(path))||(method==='GET'&&path==='admin/blueprints/detail')))||
  (env.WKYS_ACCEPTANCE_UPGRADE===true&&((method==='POST'&&path==='upgrade')||(method==='GET'&&path==='upgrade-status')))||
  (env.WKYS_ACCEPTANCE_DELIVERY===true&&((method==='POST'&&['automation/tick','automation/notifications','email/webhook','assessment/cal-confirm'].includes(path))||(method==='GET'&&path==='assessment/cal-status')))||
  (method==='GET'&&['terms','direct-transformation/availability','diagnostic-reuse-availability','assessment','assessment/agreement','assessment/export'].includes(path))
