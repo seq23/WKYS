@@ -14,7 +14,8 @@ export async function retentionSweep(call,{dryRun=false,log=console.log}={}){
   log(`WKYS_RETENTION ${x.dry_run?'dry-run ':''}${x.deleted} deleted, ${x.checked} checked, ${x.waiting} waiting, ${x.revisions_deleted} draft versions deleted, ${x.revisions_kept} kept`);
   state='done';
  }
- const f=await rpc(call,'spry_purge_files',{p_dry_run:dryRun});
+ // Until supabase/file-deletion-v7.sql is applied (her AUTHORIZE line), the function is absent (404): say so, never fail the tick.
+ let f;try{f=await rpc(call,'spry_purge_files',{p_dry_run:dryRun});}catch(e){if(e?.status===404){log('WKYS_FILE_DELETION_NOT_MIGRATED spry_purge_files absent: apply supabase/file-deletion-v7.sql');return state;}throw e;}
  if(f?.state==='not_due')return state;
  if(!counted(f,['checked','deleted','waiting','old_terms']))throw Error('RETENTION_BAD_RECEIPT');
  log(`WKYS_FILE_DELETION ${f.dry_run?'dry-run ':''}${f.deleted} deleted, ${f.checked} checked, ${f.waiting} waiting, ${f.old_terms} on earlier terms`);

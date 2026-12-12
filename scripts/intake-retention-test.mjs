@@ -33,6 +33,12 @@ import {parse,query,census} from './intake-retention.mjs';
  }
  // A failed network read is a failure, never done.
  await assert.rejects(retentionSweep(async(path)=>{if(path.endsWith('spry_purge_files'))throw Error('network down');return {state:'not_due'};},{log:()=>{}}),/network down/);
+ { // Not migrated yet: a 404 on spry_purge_files is reported, never a failed tick; any other error still fails.
+  const logs=[];const missing=Object.assign(Error('not found'),{status:404});
+  assert.equal(await retentionSweep(async(path)=>{if(path.endsWith('spry_purge_files'))throw missing;return {state:'not_due'};},{log:l=>logs.push(l)}),'not_due');
+  assert.ok(logs.some(l=>l.startsWith('WKYS_FILE_DELETION_NOT_MIGRATED')),'the missing migration is said out loud');
+  await assert.rejects(retentionSweep(async(path)=>{if(path.endsWith('spry_purge_files'))throw Object.assign(Error('boom'),{status:500});return {state:'not_due'};},{log:()=>{}}),/boom/);
+ }
 }
 
 // 2. Operator CLI parser, SQL query builder and census formatting.
