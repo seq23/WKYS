@@ -743,6 +743,10 @@
     {
       "path": "/assets/buying-for.js",
       "why": "\"Buying for\" choices shared by checkout, the intake switch and the server (design v7 PD97, IF56; WKYS #114, 12 Dec 2026)."
+    },
+    {
+      "path": "/for-your-it-and-security-team",
+      "why": "New public page \"For your IT and security team\" (frozen v7 design PD150, public-pages table row \"before reopen\"; WKYS PR #113, 12 Dec 2026): what the intake asks, what never to enter, processors, deletion schedule, what touches company systems, the three setup modes, what we do not claim and a sample request for a made-up company; linked from the Inside a company? block and the FAQ."
     }
   ]
 }

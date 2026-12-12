@@ -88,12 +88,17 @@ const section = (id, eyebrow, h2, inner) => `<section class="trust-block trust-$
 const BLOCKS = {
   setup: () => section('setup', 'SETUP TIME, HONESTLY', SETUP.headline, `<p>${esc(SETUP.support)}</p><p>${esc(SETUP.modes)}</p><p class="trust-qualifier">${esc(SETUP.qualifier)}</p><p>${esc(SETUP.company)}</p>`),
   needs: () => section('needs', 'BEFORE YOU BUY', 'What you’ll need', `<ul class="trust-list">${needsItems().map(i => `<li>${esc(i)}</li>`).join('')}</ul><p>${esc(MONEY_LINE)}</p>`),
-  company: () => section('company', 'INSIDE A COMPANY?', 'Built for people handed AI at work', `<p>${esc(COMPANY.block)}</p><p>${esc(COMPANY.rules)}</p><p><a href="/faq#inside-company">Company questions answered →</a></p>`),
+  company: () => section('company', 'INSIDE A COMPANY?', 'Built for people handed AI at work', `<p>${esc(COMPANY.block)}</p><p>${esc(COMPANY.rules)}</p><p><a href="/for-your-it-and-security-team">For your IT and security team →</a> · <a href="/faq#inside-company">Company questions answered</a></p>`),
   privacy: () => flagOn('privacyBlock') ? section('privacy', 'YOUR DATA', 'Your data stays yours', `<p>${esc(PRIVACY.short)} <a href="/privacy">How we handle data →</a></p><p class="trust-qualifier">${esc(PRIVACY.newOrders)}</p>`) : '',
   datawindow: () => esc(dataWindow()),
   revision: () => esc(REVISION_WINDOW),
   remedy: () => flagOn('privacyBlock') ? ` ${esc(REMEDY)}` : '',
   checkout: checkoutBlock,
+  // The IT page's SPRY line (PD150's IT-document wording): the day-14 file sentence and the contents-free record
+  // print only while privacyBlock is on; off, only what is true today.
+  itspry: () => esc(flagOn('privacyBlock')
+    ? 'We Keep You Spry receives no customer records by design, deletes intake answers 7 days and files 14 days after delivery, and keeps a contents-free order record. Our standard terms apply; we do not sign customer vendor agreements, DPAs or questionnaires for this product.'
+    : 'We Keep You Spry asks for no customer records by design and deletes intake answers 7 days after delivery. Our standard terms apply; we do not sign customer vendor agreements, DPAs or questionnaires for this product.'),
   needslist: needsList,
   portfolio: () => `<p class="buying-for-note">${esc(CHECKOUT.portfolio)}</p>`,
 };
@@ -110,11 +115,11 @@ export function trustFaq() {
     ['How long does setup take?', `${SETUP.headline} ${SETUP.support} ${SETUP.qualifier}`],
     ['What will I need?', `${needsItems().map(s => s[0].toUpperCase() + s.slice(1)).join('. ')}.`],
     ['Does the Blueprint look at what I already pay for?', MONEY_LINE],
-    ['Can I set it up through my company’s IT?', `${COMPANY.block} ${SETUP.company} ${COMPANY.rules}`],
+    ['Can I set it up through my company’s IT?', `${COMPANY.block} ${SETUP.company} ${COMPANY.rules} Your IT and security team can read what we ask and keep on our page for them.`],
     ['Can my company pay?', COMPANY.pay],
     ['How long do you keep my intake answers and my Blueprint?', flagOn('privacyBlock') ? `${dataWindow()} ${REMEDY}` : dataWindow()],
   ];
   if (flagOn('privacyBlock')) qa.push(['Do you collect my customers’ data?', `${PRIVACY.short} ${PRIVACY.dispute}`]);
   // The anchor sits outside <details> so visibleFaq (site/render.mjs) still reads every pair into FAQPage.
-  return qa.map(([q, a]) => `${q.startsWith('Can I set it up') ? '<span id="inside-company"></span>' : ''}<details><summary>${esc(q)}</summary><p>${esc(a).replace('send a company purchase request', '<a href="/client.html">send a company purchase request</a>')}</p></details>`).join('');
+  return qa.map(([q, a]) => `${q.startsWith('Can I set it up') ? '<span id="inside-company"></span>' : ''}<details><summary>${esc(q)}</summary><p>${esc(a).replace('send a company purchase request', '<a href="/client.html">send a company purchase request</a>').replace('our page for them', '<a href="/for-your-it-and-security-team">our page for them</a>')}</p></details>`).join('');
 }

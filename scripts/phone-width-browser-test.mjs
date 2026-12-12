@@ -15,10 +15,13 @@ const srv = http.createServer(async (q, r) => {
   catch { r.writeHead(404); r.end(); }
 }).listen(0);
 const port = srv.address().port;
+// The sales pages, plus the pages PR #113 rewrote: the previews, a scenario, the checkout start and the IT page.
+const PATHS = ['/ai-opportunity-assessment', '/', '/pricing', '/ai-assessment', '/faq', '/assessment-start', '/sample-blueprint', '/sample-blueprint-personal-planning', '/sample-blueprint-manufacturing', '/scenarios', '/scenarios/cypress-air-comfort/', '/for-your-it-and-security-team'];
+const SHOTS = process.env.PHONE_SHOTS || '';
 const browser = await chromium.launch();
 const bad = [];
 try {
-  for (const path of ['/ai-opportunity-assessment', '/', '/pricing', '/ai-assessment', '/faq']) for (const width of [320, 390]) {
+  for (const path of PATHS) for (const width of [320, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const res = await page.goto(`http://127.0.0.1:${port}${path}`, { waitUntil: 'load' });
     assert.equal(res.status(), 200, `${path} not served`);
@@ -31,9 +34,10 @@ try {
       }
       return [document.documentElement.scrollWidth, innerWidth, c];
     });
+    if (SHOTS) for (const scheme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: scheme }); await page.screenshot({ path: `${SHOTS}/${path.replace(/\W+/g, '_') || 'home'}-${width}-${scheme}.png`, fullPage: true }); }
     if (scroll > inner) bad.push(`${path} at ${width}px is ${scroll}px wide (${culprit || 'element not found'})`);
     await page.close();
   }
 } finally { await browser.close(); srv.close(); }
 assert.deepEqual(bad, [], `pages scroll sideways:\n${bad.join('\n')}`);
-console.log('PHONE_WIDTH_PASS 5 sales pages at 320 and 390 px: no sideways scroll');
+console.log(`PHONE_WIDTH_PASS ${PATHS.length} pages at 320 and 390 px: no sideways scroll`);

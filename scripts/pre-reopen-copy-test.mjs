@@ -123,6 +123,28 @@ has('faq', /Buying for: my company[^.]*PO number/i, 'FAQ: an approver picks Buyi
 has('faq', /If you can't, send a company purchase request/i, 'FAQ: no authority routes to the company purchase request');
 assert.match(page('faq'), /<a href="\/client.html">send a company purchase request<\/a>/, 'FAQ: the purchase request is a link');
 
+// 2c. The public "For your IT and security team" page (PD150): linked from Inside a company? and the FAQ; states only
+// what the design commits to; no certification or approval claim; nothing about how a Blueprint is made.
+{
+  const itHtml = page('for-your-it-and-security-team'), it = text(itHtml);
+  for (const p of ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing', 'faq'])
+    assert.match(page(p), /href="\/for-your-it-and-security-team"/, `${p}: links the IT and security page`);
+  assert.match(it, /Please don't enter customer names or details; describe how the work runs\./, 'IT page: the pinned free-text line (PD149)');
+  assert.match(it, /never (to )?enter[\s\S]*credentials[\s\S]*records/i, 'IT page: what never to enter');
+  assert.match(it, /Supabase[\s\S]*Stripe[\s\S]*paid-tier AI providers/i, 'IT page: the processors named (PD110)');
+  assert.match(it, /web browser, in a desktop AI app, or in a terminal/i, 'IT page: the three setup modes (AI leader)');
+  assert.match(it, /Nothing connects to your systems by itself/i, 'IT page: what touches company systems (division head)');
+  assert.match(it, /never set up on a personal AI account/i, 'IT page: no personal accounts');
+  assert.match(it, /made-up company/i, 'IT page: the sample request is for a made-up company');
+  assert.match(it, /Already allowed[\s\S]*New: please review/i, 'IT page: the two request tables');
+  assert.match(it, /No security certification[^.]*is claimed/i, 'IT page: no certification claim, said plainly');
+  assert.doesNotMatch(it.replace(/No security certification[^.]*\./i, ''), /certified|compliant|SOC 2|ISO 27001|pre-approved|IT-approved/i, 'IT page: no certification or approval claim');
+  assert.doesNotMatch(it, /AI-generated|writes (your|the|each) Blueprint|Blueprint is (written|generated|made) by|model writes/i, 'IT page never says how a Blueprint is made');
+  assert.match(itHtml, /href="\/privacy"/, 'IT page: every data statement links to the privacy page');
+  assert.match(readFileSync('assets/style.css', 'utf8'), /@media print\{body:has\(\.it-page\)/, 'IT page prints cleanly (save as PDF)');
+  if (!FLAGS.privacyBlock) assert.doesNotMatch(it, /14 days|files 14|contents-free order record/i, 'IT page: no day-14 or record claim while the file deletion is not live');
+}
+
 // 3. The privacy block (PD149) and the day-14 sentences stay hidden while the switch is off.
 assert.equal(FLAGS.privacyBlock, false, 'privacyBlock stays off until the 14-day file deletion is live');
 const PRIVACY = /never for your customers' records|once your 14-day download window|download for 14 days, then we delete|on day 14/i;
