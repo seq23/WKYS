@@ -57,12 +57,16 @@ export function partPrompt(ids,n,today=isoToday()){
 }
 
 // The overview call's own shape: its sections, the plan's ranking, and the first-use record rules.
-export function checkOverview(raw,ids,answers,unplanned=false){
+// fix(sections): the code that writes what the model must not (finishProse), applied before the record rules are read:
+// replay of champion on 8d9dac2 (11 Dec 2026) refused the overview on "First five weeks needs exactly 5 records", the
+// records code rebuilds from the plan anyway (firstWeeks), and the run ended before code could write them.
+export function checkOverview(raw,ids,answers,unplanned=false,fix=s=>s){
  const doc=json(raw);
  if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,overviewSections(ids.length,unplanned)))fail('Unexpected version or section set.');
  for(const h of ['Workflow inventory','Prioritized opportunities']){const got=(Array.isArray(doc.sections[h])?doc.sections[h]:[]).map(r=>r?.workflow_id);if(JSON.stringify(got)!==JSON.stringify(ids))fail(h+' must carry the approved workflows '+ids.join(', ')+' in that order');}
- for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r)))fail(`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`);}
- const issue=elevationIssue({...doc.sections,'Security and permissions':[]},ids,answers);if(issue)fail(issue);
+ const fixed=fix(doc.sections);
+ for(const h of FINISH_SECTIONS){const rows=fixed[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r)))fail(`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`);}
+ const issue=elevationIssue({...fixed,'Security and permissions':[]},ids,answers);if(issue)fail(issue);
  return doc;
 }
 export function checkPart(raw,ids,n){
@@ -127,7 +131,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{approved,
  };
  const family=buyerFamily(answers),batches=partPlan(ids);
  // The overview first; then every workflow call at once, each given the overview's admitted text.
- const overview=await once('overview',[{role:'system',content:overviewPrompt(ids,family,unplanned,today)+system},{role:'user',content:context}],raw=>checkOverview(raw,ids,answers,unplanned));
+ const overview=await once('overview',[{role:'system',content:overviewPrompt(ids,family,unplanned,today)+system},{role:'user',content:context}],raw=>checkOverview(raw,ids,answers,unplanned,sections=>finishProse(sections,{plan,computed})));
  const partContext=JSON.stringify({...JSON.parse(context),overview_written:finishProse(overview.sections,{plan,computed})});
  const jobs=batches.map(b=>['part:'+b.join(','),[{role:'system',content:partPrompt(b,ids.length,today)+system},{role:'user',content:partContext}],raw=>checkPart(raw,b,ids.length)]);
  const parts=await pool(jobs,jobs.length,([key,messages,shape])=>once(key,messages,shape));

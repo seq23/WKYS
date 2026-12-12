@@ -211,4 +211,13 @@ const departs=d=>{const x=structuredClone(d);x.sections['Executive summary'][0].
  const ap=recompute(plan);assert.deepEqual(approvedFacts(ap.plan,ap.computed).workflows[0].setup_hours_by_week,{2:6.5});
  const sec=finishProse({'Executive summary':[{team_roles:'x'}],'First five weeks':[]},ap);assert.ok(sec['First five weeks'].every(r=>sec['Executive summary'][0].team_roles.toLowerCase().split('; ').includes(r.owner.toLowerCase())),'every week owner is in team_roles');}
 
+// The overview's First five weeks are rebuilt by code before its record rules are read: four weeks from the model do not
+// refuse the call (replay of champion on 8d9dac2), and the Blueprint carries the five weeks code writes.
+{const out=await writeBlueprint(async m=>{const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n'),r=writerReply(doc,m);if(!/OVERVIEW CALL/.test(sys))return r;const o=JSON.parse(r);o.sections['First five weeks']=o.sections['First five weeks'].slice(0,4);return JSON.stringify(o);},' R',JSON.stringify({answers}),{left:0},{retryDelayMs:0,today,approved:base});
+ assert.deepEqual(JSON.parse(out.raw).sections['First five weeks'].map(r=>r.week),['1','2','3','4','5']);}
+
+// cost_per_run: a result shown right after "= " is the sum's own (arithmetic checks it); a price nobody supplied is not.
+{const cpr=body=>numberFindings({'For your situation':[{kind:'cost_per_run',body}]},{...base,answers,evidence:[]});
+ assert.deepEqual(cpr('1,000 runs x USD 2 = USD 2,000 a month.'),[]);assert.match(cpr('Each run costs USD 0.005.')[0].issue,/states "USD 0.005"/);}
+
 console.log('blueprint-prose-test: ok (first five weeks, accountable owner, cost fields, numbers, products, owners, internal lines, fixed text, estimate label, emergency reply, writer rewrite, PLAN_HELD never shown)');

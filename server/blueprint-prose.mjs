@@ -9,7 +9,7 @@
 import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE,planCalendar,unitNoun} from './blueprint-plan.mjs';
 import {dateFindings,planDateFindings,evidenceIdFindings,arithmeticFindings} from './plan-facts.mjs';
 import {VENDOR_PRICES} from './vendor-prices.mjs';
-import {fieldMax,FINISHED,FIRST_WEEKS,PROMPTS,planHours} from './assessment-structure.mjs';
+import {fieldMax,FINISHED,FIRST_WEEKS,PROMPTS,SITUATION,planHours} from './assessment-structure.mjs';
 import {OWNER_FIELDS} from './blueprint-consistency.mjs';
 import {priceOf} from './blueprint-plan.mjs';
 import {priceBasis} from './assessment-research.mjs';
@@ -221,7 +221,10 @@ export function numberFindings(sections,ctx){
   const seen=new Set();
   const check=(m,value)=>{const before=text.slice(Math.max(0,m.index-12),m.index),approx=/(?:about|roughly|around|~|up to|nearly|almost)\s*$/i.test(before);
    if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} states "${m[0].trim()}", which the approved plan and its computed numbers do not: use the plan's own figure or remove it.`});}};
-  for(const m of text.matchAll(MONEY)){const k=/[kK]/.test(m[2]||'')?1000:/[mM]/.test(m[2]||'')?1e6:1,v=Number(m[1].replaceAll(',',''))*k;check(m,k===1?m[1]:String(v));}
+  // An ai_leader or technology cost_per_run shows its arithmetic: an amount right after "= " is that sum's result, which
+  // arithmeticFindings checks (replay of technology on 8d9dac2: shown results were read as figures the plan lacks).
+  const shownResult=m=>section===SITUATION&&row.kind==='cost_per_run'&&/=\s*$/.test(text.slice(Math.max(0,m.index-3),m.index));
+  for(const m of text.matchAll(MONEY)){if(shownResult(m))continue;const k=/[kK]/.test(m[2]||'')?1000:/[mM]/.test(m[2]||'')?1e6:1,v=Number(m[1].replaceAll(',',''))*k;check(m,k===1?m[1]:String(v));}
   for(const m of text.matchAll(UNIT))check(m,m[1]);
  }
  return out;
