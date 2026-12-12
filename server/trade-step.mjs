@@ -88,6 +88,7 @@ export const questionCap=mode=>mode==='gap'?5:10;
 
 // ---- the seven fixed questions (PD36) ---------------------------------------------------------------------------------
 const MONTHS=[['jan','January'],['feb','February'],['mar','March'],['apr','April'],['may','May'],['jun','June'],['jul','July'],['aug','August'],['sep','September'],['oct','October'],['nov','November'],['dec','December'],['weather_events','Peaks follow weather or events, not months']];
+export const VOLUME_MAX=1000000;
 export const US_STATES=Object.freeze('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR'.split(' '));
 const opts=(...a)=>a.map(([id,label])=>({id,label}));
 export const FIXED_QUESTIONS=Object.freeze([
@@ -99,7 +100,13 @@ export const FIXED_QUESTIONS=Object.freeze([
  {id:'where',concept:'where',label:'Where you work: the states and the counties or cities that license or contract you',format:'where',states:US_STATES,line:120},
  {id:'network_limits',concept:'network',label:'Do contracts with companies that send you work limit how you contact their customers or use their data?',format:'pick',options:opts(['yes','Yes'],['no','No'],[NOT_SURE,'Not sure'])},
  {id:'pe_repeat',concept:'pe',label:'What you\'d repeat at other portfolio companies',format:'line',max:120},
+ // ⭐ design call 12 Dec 2026 (finance + intake experts): a trade with no industry pack of its own gets one optional
+ // "how many today" count in its own unit, so the every-unit cap (server/capacity-dollars.mjs) has a volume to count
+ // from. Numbers only; blank means hours only. The label names the normaliser's validated unit_noun once one exists.
+ {id:'volume',concept:'volume',label:'How many jobs, clients or sales do you handle in a month?',format:'number',maxNum:VOLUME_MAX},
 ].map(q=>Object.freeze(q)));
+/** The volume label in the trade's own unit (a validNoun, else the fixed fallback wording). */
+export function volumeLabel(unitNoun){const u=validNoun(unitNoun);return u?'How many do you handle in a month? Count each '+u+' as one.':FIXED_QUESTIONS.find(q=>q.id==='volume').label;}
 // PD36 synonym map: near-duplicate labels count as already asked.
 const CONCEPT=[['software',/\b(?:software|system|systems|platform|app)\b/i],['season',/\b(?:busiest|busy|peak|peaks|season|seasonal|seasons)\b/i],['licence',/\b(?:licen[cs]es?|permits?|registrations?)\b/i]];
 const conceptsOf=label=>CONCEPT.filter(([,rx])=>rx.test(label)).map(([c])=>c);
@@ -109,6 +116,7 @@ const packQuestionLabels=pack=>{const x=INDUSTRIES.find(i=>i.id===pack);return x
 export function fixedQuestionsFor(v={},block){
  const packConcepts=new Set(block?.mode==='gap'&&block.pack?packQuestionLabels(block.pack).flatMap(conceptsOf):[]);
  return FIXED_QUESTIONS.filter(q=>{
+  if(q.id==='volume')return !!block&&block.mode==='full'&&!block.pack; // unpacked trades only: a pack asks its own count
   if(q.id==='pe_repeat')return typeOf(v)==='pe'&&(v.p4_count===undefined||v.p4_count===''||v.p4_count===null);
   if(q.id==='software'&&Array.isArray(v.c10)&&v.c10.some(r=>r&&typeof r==='object'&&typeof r.tool==='string'&&r.tool.trim()))return false;
   return !packConcepts.has(q.concept);
@@ -288,6 +296,7 @@ function checkFixed(raw,v,block){
   if(!q)throw bad('Unknown trade question.');
   if(k.endsWith('_line')){if(!q.line)throw bad('Unknown trade question.');out[k]=checkLine(val,q.line,q.label);continue;}
   if(q.format==='line'){out[k]=checkLine(val,q.max,q.label);continue;}
+  if(q.format==='number'){if(!Number.isInteger(val)||val<0||val>q.maxNum)throw bad('Invalid answer: '+q.label+'.');out[k]=val;continue;}
   if(q.format==='where'){
    if(!Array.isArray(val)||val.length>q.states.length||val.some(s=>!q.states.includes(s))||new Set(val).size!==val.length)throw bad('Invalid answer: '+q.label+'.');
    out[k]=val;continue;
@@ -295,6 +304,28 @@ function checkFixed(raw,v,block){
   out[k]=checkChoice(q,val,q.label);
  }
  return out;
+}
+const BLOCK_KEY=/^(?:main|mv:\d{1,2})$/;
+const FIXED_IDS=new Set(FIXED_QUESTIONS.flatMap(q=>q.line?[q.id,q.id+'_line']:[q.id]));
+/**
+ * Drops what an earlier save kept but this intake no longer shows: a block whose business changed (the buyer switched
+ * industry or type, or removed a venture) and a fixed answer whose question is now hidden (c10 got a tool, p4_count was
+ * answered). Only well-formed keys are dropped this way, so an invented block, question or choice still reaches
+ * validateTradeAnswers and is a 400. Without this, one industry switch would refuse every later save.
+ */
+export function pruneStaleTrade(trade,v={}){
+ if(!trade||typeof trade!=='object'||Array.isArray(trade)||!trade.blocks||typeof trade.blocks!=='object'||Array.isArray(trade.blocks))return trade;
+ const live=new Map(tradeBlocks(v).map(b=>[b.key,b])),blocks={};
+ for(const [key,b] of Object.entries(trade.blocks)){
+  if(BLOCK_KEY.test(key)&&!live.has(key))continue;
+  if(live.has(key)&&b&&typeof b==='object'&&!Array.isArray(b)&&b.fixed&&typeof b.fixed==='object'&&!Array.isArray(b.fixed)){
+   const shownIds=new Set(fixedQuestionsFor(v,live.get(key)).map(q=>q.id));
+   const fixed=Object.fromEntries(Object.entries(b.fixed).filter(([k])=>!FIXED_IDS.has(k)||shownIds.has(k.replace(/_line$/,''))));
+   blocks[key]={...b,fixed};continue;
+  }
+  blocks[key]=b;
+ }
+ return {...trade,blocks};
 }
 /**
  * Validates `trade` = {blocks:{<key>:{set_id?, fixed?, answers?}}, note?} against the sets stored server-side for this
