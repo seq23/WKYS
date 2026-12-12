@@ -33,13 +33,15 @@ function makeMockDb(initial={}){
     return {state:'done',dry_run:false,checked:1,deleted:1,waiting:0,revisions_deleted:0,revisions_kept:1};
    }
    if(fn==='spry_delete_delivered_blueprint'){
+    if(state.publication.files_deleted_at)return {deleted:true,already_deleted:true,client_id:CLIENT,files_deleted_at:state.publication.files_deleted_at,preserved_legal_receipt:true,report_sha256:state.publication.report_sha256,published_at:state.publication.published_at};
+    state.publication.files_deleted_at=state.omitDeletedAt?undefined:new Date(NOW).toISOString();
     state.publication.report='[Deleted at customer request]';
     state.publication.export_json=null;
     state.publication.owner_notes=null;
     state.assessment.intake_purged_at=new Date(NOW).toISOString();
     const id=state.events.length+1;
     state.events.unshift({id,client_id:CLIENT,action:'delete_blueprint',reason:body.p_reason,preserved_legal_receipt:true,email_id:null,actor:body.p_actor,created_at:new Date(NOW).toISOString()});
-    return {deleted:true,client_id:CLIENT,event_id:id,preserved_legal_receipt:true,report_sha256:state.publication.report_sha256,published_at:state.publication.published_at};
+    return {deleted:true,client_id:CLIENT,event_id:id,files_deleted_at:state.publication.files_deleted_at,preserved_legal_receipt:true,report_sha256:state.publication.report_sha256,published_at:state.publication.published_at};
    }
    throw Error('Unexpected RPC: '+fn);
   }
@@ -88,7 +90,7 @@ await assert.rejects(()=>privacyControls({
  ownerRpc:denyOwner,call:makeMockDb().call,env,user:{id:ACTOR},now:()=>NOW
 }),/Blueprint owner access/);
 
-// 2. Status returns 90-day auto-delete countdown by default
+// 2. Status returns auto-delete countdown by default
 {
  const {call}=makeMockDb();
  const st=await privacyControls({
@@ -103,7 +105,7 @@ await assert.rejects(()=>privacyControls({
  assert.equal(st.blueprint_deleted,false);
 }
 
-// 3. Hold toggle: short reason rejected; hold ON pauses 90-day auto-delete & blocks early purge; hold OFF resumes
+// 3. Hold toggle: short reason rejected; hold ON pauses auto-delete & blocks early purge; hold OFF resumes
 {
  const {state,call}=makeMockDb();
  await assert.rejects(()=>privacyControls({
@@ -133,7 +135,7 @@ await assert.rejects(()=>privacyControls({
  // Turn hold OFF
  const off=await privacyControls({
   path:'admin/commercial/privacy-hold',method:'POST',
-  body:{client_id:CLIENT,hold:false,reason:'Follow-on window finished; resume 90-day auto-delete'},
+  body:{client_id:CLIENT,hold:false,reason:'Follow-on window finished; resume auto-delete'},
   ownerRpc:allowOwner,call,env,user:{id:ACTOR},now:()=>NOW
  });
  assert.equal(off.ok,true);
@@ -218,12 +220,54 @@ await assert.rejects(()=>privacyControls({
  assert.equal(sent.length,1);
  assert.equal(sent[0].body.reply_to,'hello@wekeepyouspry.com');
  assert.ok(sent[0].body.text.includes('https://wekeepyouspry.com/privacy'));
- assert.ok(sent[0].body.text.includes('billing, purchase agreement, and delivery verification records'));
+ // The early delete sends the files_deleted words (server/files-deleted-email.mjs): the date, the saved copy is the only
+ // copy, what is kept; no Blueprint text.
+ assert.equal(sent[0].body.subject,'Your Blueprint files have been deleted');
+ assert.match(sent[0].body.text,/As you asked/);
+ assert.match(sent[0].body.text,/deleted from our systems on December 7, 2026\. The copy you saved is the only copy/);
+ assert.match(sent[0].body.text,/record of your order with no contents/);
+ assert.ok(!sent[0].body.text.includes('Full Blueprint text'),'no Blueprint text in the email');
  assert.ok(!AI_VENDOR_RE.test(sent[0].body.subject+' '+sent[0].body.text),'Blueprint deletion confirmation email must not disclose AI vendors');
+ // Asking again: same receipt, nothing re-erased, no second email.
+ const again=await privacyControls({
+  path:'admin/commercial/privacy-delete-blueprint',method:'POST',
+  body:{client_id:CLIENT,reason:'Customer emailed formal deletion request'},
+  ownerRpc:allowOwner,call,env,user:{id:ACTOR},now:()=>NOW,request:mockRequest
+ });
+ assert.equal(again.deleted,true);
+ assert.equal(sent.length,1,'a repeat delete sent a second email');
+}
+
+// 6b. A legal hold stops the early delete (as it stops the 14-day job): refused before the database, nothing sent.
+{
+ const {call,rpcCalls}=makeMockDb({client:{retention_hold:true}});
+ const sent=[];
+ await assert.rejects(()=>privacyControls({
+  path:'admin/commercial/privacy-delete-blueprint',method:'POST',
+  body:{client_id:CLIENT,reason:'Customer emailed formal deletion request'},
+  ownerRpc:allowOwner,call,env,user:{id:ACTOR},now:()=>NOW,request:async(u,o)=>{sent.push(o);return {id:'x'};}
+ }),/Legal hold/);
+ assert.equal(rpcCalls.length,0,'the delete ran under a legal hold');
+ assert.equal(sent.length,0);
+}
+
+// 6c. No readable deletion date: the files are still deleted, but no email goes out with a blank date.
+{
+ const {state,call}=makeMockDb();
+ state.omitDeletedAt=true;
+ const sent=[];
+ const res=await privacyControls({
+  path:'admin/commercial/privacy-delete-blueprint',method:'POST',
+  body:{client_id:CLIENT,reason:'Customer emailed formal deletion request'},
+  ownerRpc:allowOwner,call,env,user:{id:ACTOR},now:()=>NOW,request:async(u,o)=>{sent.push(o);return {id:'x'};}
+ });
+ assert.equal(res.deleted,true);
+ assert.equal(sent.length,0,'an email went out without a deletion date');
+ assert.match(res.email_warning,/could not be delivered/);
 }
 
 // 7. Direct confirmation email template check
-for(const kind of ['purge_intake','delete_blueprint']){
+for(const kind of ['purge_intake']){
  const mail=privacyConfirmationEmail(kind,{name:'Alex Buyer',publishedAt:PUB_AT,reportSha256:SHA});
  assert.ok(!AI_VENDOR_RE.test(mail.subject+' '+mail.text),`AI vendor disclosure found in ${kind} email`);
  assert.ok(mail.text.includes('hello@wekeepyouspry.com'));
@@ -245,7 +289,7 @@ for(const marker of ['retention_hold','spry_privacy_deletion_events','spry_purge
 const uiJs=readFileSync('assets/privacy-controls-founder.js','utf8');
 assert.ok(!uiJs.includes('innerHTML'),'assets/privacy-controls-founder.js must not use innerHTML');
 assert.ok(!/\bconfirm\s*\(/.test(uiJs),'assets/privacy-controls-founder.js must not call window.confirm()');
-for(const label of ['Privacy & 90-Day Auto-Delete','Save Data (Pause 90-Day Auto-Delete)','Resume 90-Day Auto-Delete','Purge Intake & Working Copies Now','Delete Delivered Blueprint (On Request)','Preserves legal, billing & SHA-256 receipts']){
+for(const label of ['Privacy & Auto-Delete','Save Data (Pause Auto-Delete)','Resume Auto-Delete','Purge Intake & Working Copies Now','Delete Delivered Blueprint (On Request)','Preserves legal, billing & SHA-256 receipts']){
  assert.ok(uiJs.includes(label),'UI missing expected label: '+label);
 }
 

@@ -104,6 +104,78 @@ const siteOn=v=>v.site_has==='yes'||v.site_has==='want'||(Array.isArray(v.site_b
 const adsOn=v=>v.ads_run==='yes_me'||v.ads_run==='yes_team';
 const hasAddress=v=>!!(v.site_url&&String(v.site_url).trim())||(Array.isArray(v.site_competitors)&&v.site_competitors.some(r=>r.url))||(Array.isArray(v.site_by_venture)&&v.site_by_venture.some(r=>r.url));
 // ---- industry (C1b): one per buyer, or one per venture row for multi-venture; it loads the industry pack ----------
+// Design v7 dashboard homes and devices (PD118, PD125, IF90, IF114, IF123, IF128, IF153, IF161, IF162).
+const DASH_HOME_TYPES=['owner','solo','multi_venture','combined']; // owner, solo, multi-venture, combined business lane (IF123)
+export const INSIDE_COMPANY_TYPES=Object.freeze(['functional','ai_leader','technology','champion','division']);
+const REGULATED_REGIMES=['hipaa','tax_practice','legal_privilege','sec_adviser','state_adviser','broker_dealer','insurance']; // PD123
+export const regulatedBuyer=v=>Array.isArray(v?.c7b)&&v.c7b.some(x=>REGULATED_REGIMES.includes(x));
+export const healthSignal=v=>Array.isArray(v?.c7b)&&v.c7b.includes('hipaa');
+/** The phone or tablet path (PD88, IF90): `device` is a tablet or phone, or the live `i2_computer` says no computer. */
+export const phonePath=v=>v?.device==='tablet'||v?.device==='phone'||v?.i2_computer==='none';
+export const hasSite=v=>v?.site_has==='yes'||(Array.isArray(v?.site_by_venture)&&v.site_by_venture.some(r=>isObj(r)&&r.has==='yes'));
+/** Technical items ticked in C27 ("None of these yet" and "Not sure" count as none). */
+export const techCount=v=>Array.isArray(v?.c27)?v.c27.filter(x=>x!=='none').length:0;
+const ventureDomains=v=>(Array.isArray(v?.site_by_venture)?v.site_by_venture:[]).filter(r=>isObj(r)&&r.has==='yes'&&typeof r.venture==='string'&&r.venture.trim()).map(r=>r.venture.trim());
+/** IF130: the multi-venture venture whose site the dashboard lives on, or null ("A new domain", blank, or not one of theirs). */
+export const dashVenture=v=>{const n=typeof v?.mv_dash_domain==='string'?v.mv_dash_domain.trim():'';return n&&ventureDomains(v).includes(n)?n:null;};
+/** Whether the dashboard home has a site to keep or move: a multi-venture buyer who named the dashboard's domain is read
+ * from that pick (so "A new domain" means no site to keep), everyone else from their site answer. */
+export const siteForDash=v=>typeOf(v)==='multi_venture'&&typeof v?.mv_dash_domain==='string'&&v.mv_dash_domain.trim()?!!dashVenture(v):hasSite(v);
+/** IF110: the site-detail questions are asked about the one site the dashboard and its saving touch: an owner's, solo's or
+ * combined buyer's own site, or a multi-venture buyer's dashboard venture (asked once, never per venture again). */
+const siteDetails=v=>typeOf(v)==='multi_venture'?!!dashVenture(v):v.site_has==='yes';
+const forSite=label=>v=>{const d=typeOf(v)==='multi_venture'?dashVenture(v):null;return d?`For ${d}’s site: ${label[0].toLowerCase()}${label.slice(1)}`:typeOf(v)==='combined'?`For your business: ${label[0].toLowerCase()}${label.slice(1)}`:null;};
+/** PD118 home 2: never offered when the site has a store, bookings or scheduling, email campaigns, or a member area. */
+export const MOVE_BLOCKERS=Object.freeze(['store','bookings','email_campaigns','members']);
+export const moveSiteOffered=v=>siteForDash(v)&&v.site_platform!=='shopify'&&!(Array.isArray(v.site_features)&&v.site_features.some(x=>MOVE_BLOCKERS.includes(x)));
+/** IF160: the page count the home-2 rebuild time uses; a blank, "Not sure" or 0 uses 8. */
+export const SITE_PAGES_DEFAULT=8;
+export function sitePages(v={}){const n=Number(v.site_pages);return v.site_pages!==NOT_SURE&&Number.isInteger(n)&&n>=1?{pages:n,source:'given'}:{pages:SITE_PAGES_DEFAULT,source:'default'};}
+/** PD118's ordered `you_decide` rule for business dashboard homes, checked in this order. */
+export function decideBusinessHome(v={}){
+ if(phonePath(v))return {home:'email_only',reason:'We picked email only because you’ll set this up on a phone or tablet; you can choose a page instead.'};
+ if(techCount(v)<=2)return {home:'email_only',reason:'We picked email only because you’re new to these tools; you can choose a page instead.'};
+ if(siteForDash(v)&&v.domain_login==='me')return {home:'keep_site',reason:'We picked keeping your site and moving your domain’s DNS to Cloudflare, because you have a site and can sign in where your domain is registered.'};
+ if(!siteForDash(v))return {home:'new_domain',reason:'We picked a new domain just for the dashboard, because you don’t have a website yet.'};
+ return {home:'email_only',reason:'We picked email only because you didn’t tell us you can sign in where your domain is registered; you can choose a page once you have that login.'};
+}
+/** IF153's household rule: email only unless C27 ticks 4 or more (a higher bar on purpose: a household page is optional). */
+export function decideHouseholdHome(v={}){
+ return techCount(v)>=4?{home:'page',reason:'We picked the private page plus the morning email, because you already have most of the basics set up; you can choose email only instead.'}
+  :{home:'email_only',reason:'We picked the morning email only, because a page is optional and the email needs no extra setup; you can choose the page instead.'};
+}
+/** The dashboard home the buyer will get, with the reason when we picked it ("You decide"), or null when not asked. */
+export function homePick(v={}){
+ const t=typeOf(v);
+ if(DASH_HOME_TYPES.includes(t)&&v.dash_home!==undefined&&v.dash_home!==NOT_SURE)return v.dash_home==='you_decide'?{...decideBusinessHome(v),field:'dash_home',decided:true}:{home:v.dash_home,field:'dash_home',decided:false};
+ if(t==='individual'&&!phonePath(v)&&v.home_page!==undefined&&v.home_page!==NOT_SURE)return v.home_page==='you_decide'?{...decideHouseholdHome(v),field:'home_page',decided:true}:{home:v.home_page,field:'home_page',decided:false};
+ return null;
+}
+export const ICLOUD_NOTE='On iCloud: a page shows counts and dates, and your items arrive by email. Unless your AI plan can send a scheduled email, your morning email sends when you tap “Send my morning email” on your phone (one tap, about 5 seconds); it can’t send by itself.';
+export const OUTLOOK_NOTE='On Outlook.com: a page shows counts and dates, and your items arrive by email. If no automatic flow can update a page from a personal Outlook account, you get the morning email only.';
+/** IF153 / PD125: the platform notes printed before the household pick and again before submit (from c9 and I5). */
+export function householdNotes(v={}){
+ if(typeOf(v)!=='individual'||phonePath(v))return [];
+ const me=Array.isArray(v.i5)&&isObj(v.i5[0])?v.i5[0]:{},p=new Set([me.email,me.calendar]);
+ const out=[];if(v.c9==='apple'||p.has('icloud'))out.push(ICLOUD_NOTE);if(p.has('outlook_com'))out.push(OUTLOOK_NOTE);return out;
+}
+/** IF123 / PD123: the practice-software home is pre-selected when the health signal fires and no home is picked yet. */
+export function preselectHome(v={}){if(DASH_HOME_TYPES.includes(typeOf(v))&&v.dash_home===undefined&&healthSignal(v))v.dash_home='practice';return v;}
+export const OWN_SITE_LABEL='A private page at founder.yourdomain.com behind an email-code login (free Cloudflare plan; needs your domain on Cloudflare, which we walk you through)';
+export const PHONE_PATH_LINE='You’ll set this up on a phone or tablet, so your plan keeps to your phone’s own apps and a morning email, with nothing to host.';
+export const DASH_COST_LINE='Free Cloudflare plan. Cloudflare may ask for a card to turn on the login, and charges only for a domain if you buy one (about $10 a year for a .com at cost, as of December 2026).';
+// The domain questions (IF126, IF128, IF129) follow a home that keeps or moves the site.
+const domainStep=v=>siteForDash(v)&&['keep_site','move_site','you_decide'].includes(v.dash_home);
+const DASH_HOME_ALL=o(['practice','Inside my practice or firm software’s own dashboard and scheduled report (no new accounts)'],['keep_site','Keep my site, move my domain’s DNS to Cloudflare'],['move_site','Move my site to Cloudflare too'],['new_domain','A new domain just for the dashboard'],['email_only','Email only'],['you_decide','You decide (we’ll recommend one)']);
+function dashHomeOptions(t,v){
+ if(!v)return DASH_HOME_ALL;
+ const rec=healthSignal(v)?'practice':'keep_site';
+ return DASH_HOME_ALL.filter(x=>x.id==='practice'?regulatedBuyer(v):x.id==='keep_site'?siteForDash(v):x.id==='move_site'?moveSiteOffered(v):true)
+  .map(x=>x.id===rec?Object.freeze({...x,label:x.label+' (recommended)'}):x);
+}
+const DASH_HOME_HINTS={practice:'Uses your software’s own reports. No new accounts, nothing to buy.',keep_site:'About 20 minutes of clicks: a free Cloudflare account and a nameserver change where you bought your domain. Your site and email keep working.',move_site:'Adds about 4 hours for a typical 8-page site with one form. It can save your site builder’s monthly fee; your plan shows the math.',new_domain:'About 10 minutes, and about $10 a year for a .com. Safest if your business email runs on your current domain and you’d rather not touch it.',email_only:'No accounts, no domain, no card. Your dashboard arrives as a morning email.',you_decide:'We pick from your answers and show you which one, and why, before you submit.'};
+const HOME_PAGE_HINTS={page:'Free Cloudflare plan; a domain is about $10 a year for a .com. About 45 minutes of clicks, plus the domain.',email_only:'Nothing to set up beyond the email itself.',you_decide:'We pick the email only, unless you already have most of the basics set up.'};
+const DAILY_HOW_PHONE=o(['morning_email','A morning email'],['app_view','My phone’s own apps (calendar, reminders and to-dos)'],['you_decide','You decide']);
 export function industriesOf(v={}){const s=new Set();if(INDUSTRY_BY_ID.has(v.c1b)&&typeOf(v)!=='multi_venture')s.add(v.c1b);if(typeOf(v)==='multi_venture'&&Array.isArray(v.mv1))for(const r of v.mv1)if(isObj(r)&&INDUSTRY_BY_ID.has(r.industry))s.add(r.industry);return [...s];}
 /** Safety-critical (home services, property management): after-hours coverage becomes required. Code sets it from the
  * industry; nothing the buyer types can switch it off. */
@@ -188,6 +260,9 @@ export const CORE=Object.freeze([
  F('c9','Everyday suite','pick',{req:true,opts:()=>o(['google','Google Workspace'],['microsoft','Microsoft 365'],['apple','Apple'],['mixed','Mixed']),why:'Where your email, files and calendar live.'}),
  F('c10','Other software you use every day','rows',{req:true,cols:[['tool','Tool','line',60,true],['plan','Plan level (optional)','line',40,false]],why:'Each workflow’s plan starts from the tools you already pay for.'}),
  F('c27','What you have set up today','multi',{opts:()=>o(['ai_plan_work','An AI plan for work'],['password_manager','A password manager'],['two_factor','Two-factor login on email'],['separate_profile','A separate browser profile or computer login for AI'],['training_off','AI training switched off'],['facts_doc','A facts document the AI reads'],['task_board','A task board'],['handoff','A habit of handing off between sessions'],['backups','Backups'],['none','None of these yet']),why:'A beginner gets every setup step; you get only the gaps.'}),
+ // Design v7 IF162 (every type) and IF161 (inside-company types).
+ F('device','What will you set this up on?','pick',{opts:()=>o(['mac','Mac'],['windows','Windows PC'],['chromebook','Chromebook'],['tablet','iPad or tablet'],['phone','Phone only']),why:'Your setup steps are written for it. On a tablet or phone you get a simpler path that uses your phone’s own apps.'}),
+ F('it_modes','Which of these can you use on your work computer? Pick any','multi',{types:INSIDE_COMPANY_TYPES,opts:()=>o(['browser','An AI in your web browser'],['desktop_app','A desktop AI app'],['terminal','A terminal or code editor']),why:'Your setup uses only what your company lets you run. “Not sure” is fine: your IT request asks for you.'}),
  // Personal providers (design v3 E3/E6): devices, family accounts and each adult's email and calendar, for the
  // individual and the personal side of a combined buyer. Roles only, never names.
  F('i2_phone','Your phone','pick',{req:t=>t==='individual',types:['individual','combined'],opts:()=>o(['iphone','iPhone'],['android','Android'])}),
@@ -212,9 +287,14 @@ export const CORE=Object.freeze([
  // Owner, 11 Dec 2026: "we should have a bias toward building a dashboard for clients either in a daily email or somewhere
  // on their domain /founder ... maybe a section abut aesthetics ? how they want to reach their agent". Same ids for every
  // type; individuals get personal wording.
- F('daily_how','How would you like to see it? Pick any','multi',{opts:t=>t==='individual'?o(['morning_email','A morning email'],['own_site','A private page just for me (behind a login)'],['tool_page','A page in an app I already use'],['you_decide','You decide']):o(['morning_email','A morning email'],['own_site','A private page on my own website (e.g. /founder, behind a login)'],['tool_page','A page in a tool I already use'],['you_decide','You decide']),prefill:()=>['you_decide']}),
+ // IF125: for non-company types the page question is asked once, by dash_home (business) or home_page (household), so
+ // daily_how drops its own page option for them on the form; inside-company types and pe keep it in the new wording.
+ // Validation still accepts every option (allOptionIds), so an earlier saved answer is never refused.
+ F('daily_how','How would you like to see it? Pick any','multi',{opts:(t,v)=>t==='individual'&&v&&phonePath(v)?DAILY_HOW_PHONE:t==='individual'?o(...(v?[]:[['app_view',DAILY_HOW_PHONE[1].label]]),['morning_email','A morning email'],...(v?[]:[['own_site','A private page just for me (behind a login)']]),['tool_page','A page in an app I already use'],['you_decide','You decide']):o(['morning_email','A morning email'],...(v&&DASH_HOME_TYPES.includes(t)?[]:[['own_site',OWN_SITE_LABEL]]),['tool_page','A page in a tool I already use'],['you_decide','You decide']),prefill:()=>['you_decide']}),
  F('dash_look','How should it look?','pick',{opts:t=>o(['calm','Calm and minimal'],['numbers','Lots of numbers'],['charts','Charts and visuals'],['brand',t==='individual'?'Match my style':'Match my brand'],['you_decide','You decide']),prefill:()=>'you_decide',why:'Brand colours and logo come from your website when you’ve given one.'}),
  F('dash_like','A dashboard or app you like the look of (name or link)','line',{max:200}),
+ // IF153: households with a computer (no site, DNS or site-cost questions for them, IF152).
+ F('home_page','Would you like a private web page as well as the morning email?','pick',{types:['individual'],showIf:v=>!phonePath(v),opts:()=>o(['page','A private web page, plus the morning email'],['email_only','The morning email only'],['you_decide','You decide']),hints:HOME_PAGE_HINTS,why:'Only you can sign in to the page. You can change this before you submit.'}),
  F('reach_ai','How do you want to reach your AI assistant or agents? Pick any','multi',{labelFor:t=>t==='individual'?'How do you want to reach your AI assistant? Pick any':null,opts:t=>o(['email','Email'],['text','Text message'],...(t==='individual'?[]:[['slack_teams','Slack or Teams']]),['voice','Voice on my phone (Siri, Google Assistant or an AI app’s voice mode)'],['phone_app','A phone app'],['dashboard',t==='individual'?'My private page':'A dashboard page'],['you_decide','You decide']),prefill:()=>['you_decide']}),
  F('site_has','Do you have a website?','pick',{req:true,types:BIZ.filter(t=>t!=='multi_venture'),opts:()=>o(['yes','Yes'],['want','No, I want one'],['no_need','No, don’t need one']),why:'If yes or wanted, the plan adds a website and search module.'}),
  F('site_by_venture','Website per venture','rows',{req:true,types:['multi_venture'],cols:[['venture','Venture','line',60,true],['has','Website','pick',['yes','want','no_need'],false],['url','Address','line',200,false]]}),
@@ -222,12 +302,25 @@ export const CORE=Object.freeze([
  F('site_action','What should a visitor do?','pick',{req:true,types:BIZ,showIf:siteOn,opts:()=>o(['call','Call'],['book','Book'],['buy','Buy'],['form','Fill a form'],['visit','Visit'],['other','Other'])}),
  F('site_services','Your main services or products (up to 10)','rows',{req:true,types:BIZ,showIf:siteOn,maxRows:10,cols:[['item','Service or product','line',120,true]]}),
  F('site_areas','Areas you serve (cities, regions, or “online, anywhere”)','line',{types:BIZ,showIf:siteOn,max:200}),
- F('site_platform','Your site is built on','pick',{types:BIZ,showIf:v=>v.site_has==='yes',opts:()=>o(['wordpress','WordPress'],['squarespace','Squarespace'],['wix','Wix'],['shopify','Shopify'],['webflow','Webflow'],['custom','Custom'],['dont_know','Don’t know'])}),
+ // IF130 comes before the site details for multi-venture, so the site questions are asked once, about that venture.
+ F('mv_dash_domain','Which domain should the dashboard live on?','line',{types:['multi_venture'],showIf:v=>hasSite(v),max:80,listFor:v=>[...ventureDomains(v),'A new domain'],why:'Pick one of your ventures with a website, or type “A new domain”.'}),
+ F('site_platform','Your site is built on','pick',{types:BIZ,showIf:siteDetails,labelForV:forSite('Your site is built on'),opts:()=>o(['wordpress','WordPress'],['squarespace','Squarespace'],['wix','Wix'],['godaddy','GoDaddy'],['weebly','Weebly'],['google_sites','Google Sites'],['shopify','Shopify'],['webflow','Webflow'],['other_builder','Another site builder'],['custom','Custom'],['dont_know','Don’t know'])}),
+ // IF110 (PD118 home 2 and the saving): business site only; never individuals or the personal lane (IF152).
+ F('site_features','What does your site do? Pick any','multi',{types:DASH_HOME_TYPES,showIf:siteDetails,labelForV:forSite('What does your site do? Pick any'),opts:()=>o(['store','A store'],['bookings','Bookings or scheduling (Squarespace Scheduling, Acuity)'],['email_campaigns','Email campaigns'],['members','A member area or course'],['blog','A blog'],['forms_only','Forms only']),why:'It decides whether moving your site is offered: a store, bookings, email campaigns or a member area stay where they are.'}),
+ F('site_plan_cost','What does your site plan cost a month, roughly (US$)?','number',{types:DASH_HOME_TYPES,showIf:siteDetails,labelForV:forSite('What does your site plan cost a month, roughly (US$)?'),maxNum:100000,why:'A number only, never a statement or screenshot. Paid yearly? Divide by 12. Your plan shows any saving as the math.'}),
+ F('site_renewal','Which month does your site plan renew?','pick',{types:DASH_HOME_TYPES,showIf:siteDetails,labelForV:forSite('Which month does your site plan renew?'),opts:()=>o(...['January','February','March','April','May','June','July','August','September','October','November','December'].map(m=>[m.slice(0,3).toLowerCase(),m])),why:'So any move can be timed before you pay again.'}),
  F('site_competitors','Up to 3 competitors you lose work to (website addresses)','rows',{types:BIZ,showIf:siteOn,maxRows:3,cols:[['url','Website address','line',200,true]]}),
  F('content_publish','What you publish now and how often','multi',{types:BIZ,showIf:siteOn,opts:()=>o(['blog','Blog'],['newsletter','Newsletter'],['social','Social'],['video','Video'],['none','None'])}),
  F('content_cadence','How often','line',{types:BIZ,showIf:siteOn,max:80}),
  F('site_publisher','Who can publish on your site','pick',{types:BIZ,showIf:siteOn,opts:()=>o(['me','Me'],['staff','Staff'],['agency','An agency or freelancer'],['nobody','Nobody yet'])}),
  F('site_read_consent','You may read the public pages of my site and the competitor sites I listed','bool',{req:true,types:BIZ,showIf:v=>hasAddress(v),why:'Only public pages, only to write your plan.'}),
+ // IF123 / PD118: where the business dashboard page lives, each home with its time and cost; IF128 and IF130 feed it.
+ F('dash_home','Where should your daily dashboard live?','pick',{types:DASH_HOME_TYPES,labelFor:t=>t==='combined'?'For your business: where should your daily dashboard live?':null,opts:dashHomeOptions,hints:DASH_HOME_HINTS,why:DASH_COST_LINE}),
+ F('site_pages','About how many pages does your site have?','number',{types:DASH_HOME_TYPES,showIf:v=>v.dash_home==='move_site',maxNum:2000,why:'Not sure is fine: we plan for 8. The rebuild time is 60 minutes plus 20 minutes a page.'}),
+ F('dash_dns','Where did you buy your domain? (where you pay its yearly bill)','pick',{types:DASH_HOME_TYPES,showIf:domainStep,opts:()=>o(['squarespace','Squarespace'],['wix','Wix'],['godaddy','GoDaddy'],['google_squarespace','Google/Squarespace Domains'],['namecheap','Namecheap'],['cloudflare','Cloudflare'],['other','Another company'],['none','I don’t have one']),why:'Search your email for “domain renewal”. Not sure is fine: your plan starts with how to find it.'}),
+ F('domain_login','Who can sign in where your domain is registered?','pick',{types:DASH_HOME_TYPES,showIf:domainStep,opts:()=>o(['me','I have the login'],['designer','My web designer or agency'],['former_staff','A former staff member'],['someone_else','Someone else']),why:'Never enter a password or account number here. If it isn’t you, your plan starts with getting that login.'}),
+ F('domain_email','Does your business email use this domain?','pick',{types:DASH_HOME_TYPES,showIf:domainStep,opts:()=>o(['yes','Yes'],['no','No']),why:'Yes or not sure: your plan checks your email at each step, so it keeps working.'}),
+ F('dash_people','Who else should see the dashboard?','rows',{types:DASH_HOME_TYPES,maxRows:8,cols:[['role','Role (bookkeeper, office manager…)','line',60,true],['count','How many','number',4,false]],why:'Roles and a count only, never names or email addresses. Each adds their own address when they turn on two-step sign-in.'}),
  F('ads_run','Do you run paid ads?','pick',{req:true,types:BIZ,opts:()=>o(['no','No'],['yes_me','Yes, I run them'],['yes_team','Yes, staff or an agency']),why:'If yes, the plan adds an ads module.'}),
  F('ads_platforms','Which platforms?','multi',{req:true,types:BIZ,showIf:adsOn,opts:()=>o(['google','Google'],['meta','Meta'],['linkedin','LinkedIn'],['tiktok','TikTok'],['microsoft','Microsoft'],['amazon','Amazon'],['other','Other'])}),
  F('ads_spend_band','Monthly ad spend','pick',{req:true,types:BIZ,showIf:adsOn,opts:()=>o(['a1','Under $1,000'],['a2','$1,000-5,000'],['a3','$5,000-20,000'],['a4','$20,000-100,000'],['a5','$100,000+'])}),
@@ -249,7 +342,7 @@ export const CORE=Object.freeze([
  F('c18','Tried before and didn’t work?','line',{max:300,why:'So the plan doesn’t repeat it.'}),
  F('c19','Tools you’re considering or have been pitched','line',{max:300,why:'The plan says plainly whether each one fits.'}),
  F('c20','How you sound to customers','pick',{types:TYPE_IDS.filter(notIndividual),opts:()=>o(['formal','Formal'],['warm','Warm'],['direct','Straight to the point']),why:'Drafted messages match your voice.'}),
- F('c21','Tools you pay for now that you’d like to cut','rows',{cols:[['tool','Tool','line',60,true],['usd','$/month','number',12,false]],why:'Savings the plan can count.'}),
+ F('c21','Tools you pay for now that you’d like to cut','rows',{cols:[['tool','Tool','line',60,true],['usd','$/month','number',12,false],['lane','Business or personal','pick',o(['business','Business'],['personal','Personal']),false]],colsFor:t=>t==='combined'?null:2,whyFor:t=>t==='combined'?'Savings the plan can count, kept per side. Blank counts as business.':null,why:'Savings the plan can count.'}),
  // Owner, 11 Dec 2026: anything else, work or personal; each row can become a workflow card, or stay a one-line ask.
  F('extra_asks','Anything else you’d like AI to handle for you, work or personal? List as many as you like','rows',{maxRows:200,cols:[['item','What','line',200,true]],why:'One per row. Turn any into a workflow card, or leave it as a line: we read every one.'}),
  F('core_notes','Anything else about you or your goals?','text',{max:2000,note:true,why:NOTE_REMINDER})
@@ -509,7 +602,7 @@ function cleanValue(f,v,ref,t){
   case 'multi':{const ids=allOptionIds(f);if(!Array.isArray(v)||v.length>ids.size||new Set(v).size!==v.length||!v.every(x=>typeof x==='string'&&ids.has(x)))throw new IntakeError(ref,`${ref}: not one of the choices.`);if(f.max&&v.length>f.max)throw new IntakeError(ref,`${ref}: pick up to ${f.max}.`);return [...v];}
   case 'line':return cleanText(v,f.max||300,ref);
   case 'text':return cleanText(v,f.max||2000,ref);
-  case 'number':{if(typeof v!=='string'||!/^\d{1,9}(?:\.\d{1,2})?$/.test(v.trim()))throw new IntakeError(ref,`${ref}: a number, or Not sure.`);return v.trim();}
+  case 'number':{if(typeof v!=='string'||!/^\d{1,9}(?:\.\d{1,2})?$/.test(v.trim()))throw new IntakeError(ref,`${ref}: a number, or Not sure.`);if(f.maxNum&&Number(v)>f.maxNum)throw new IntakeError(ref,`${ref}: up to ${f.maxNum}.`);return v.trim();}
   case 'date':{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)throw new IntakeError(ref,`${ref}: a date.`);return v;}
   case 'tri':{const ids=allOptionIds(f),ch=new Set(f.choices.map(x=>x.id));if(!isObj(v)||!Object.entries(v).every(([k,x])=>ids.has(k)&&(ch.has(x)||x===NOT_SURE)))throw new IntakeError(ref,`${ref}: never, approved tools only, or fine, for each listed kind of information.`);return {...v};}
   case 'bool':if(typeof v!=='boolean')throw new IntakeError(ref,`${ref}: yes or no.`);return v;
@@ -532,6 +625,7 @@ export function normalizeIntakeV2(raw){
   if(!TOP_KEYS.has(k))throw new IntakeError(k,`${k}: unknown field.`);
  }
  if(out.c1b_sub!==undefined&&out.c1b_sub!==NOT_SURE&&!subsFor(out.c1b).some(x=>x.id===out.c1b_sub))throw new IntakeError('c1b_sub','c1b_sub: not part of the industry picked.');
+ if(Array.isArray(out.dash_people)&&out.dash_people.some(r=>typeof r.role==='string'&&r.role.includes('@')))throw new IntakeError('dash_people','dash_people: roles only, never an email address.');
  if(Array.isArray(out.c5)&&!out.c5.includes(LOCKED_APPROVAL))out.c5.push(LOCKED_APPROVAL); // locked on: never droppable by a caller
  if(raw.wf!==undefined){
   if(!Array.isArray(raw.wf)||raw.wf.length>MAX_WORKFLOWS)throw new IntakeError('wf',`Up to ${MAX_WORKFLOWS} workflows.`);
@@ -656,7 +750,7 @@ export function intakeSummary(answers={}){
   safety_critical:safetyCritical(v),after_hours:v.after_hours===undefined?null:pick('after_hours',v.after_hours),
   data:dataRule(v),approvals:approvalsOf(v).map(id=>pick('c5',id)||id),to_measure:tot.to_measure,
   unit_value:unitValue(v),
-  dashboard:{how:v.daily_how===undefined?'not given':many(ALL_FIELDS.get('daily_how'),t,v.daily_how),look:v.dash_look===undefined?null:pick('dash_look',v.dash_look),like:v.dash_like||null,reach:v.reach_ai===undefined?'not given':many(ALL_FIELDS.get('reach_ai'),t,v.reach_ai)},
+  dashboard:{home:homePick(v),how:v.daily_how===undefined?'not given':many(ALL_FIELDS.get('daily_how'),t,v.daily_how),look:v.dash_look===undefined?null:pick('dash_look',v.dash_look),like:v.dash_like||null,reach:v.reach_ai===undefined?'not given':many(ALL_FIELDS.get('reach_ai'),t,v.reach_ai)},
   starred:ranked.find(r=>r.starred)?.name||null,security:securityLevel(v),modules:{agents:pick('agents_pref',v.agents_pref),ads:v.ads_run===undefined?null:pick('ads_run',v.ads_run),website:t==='multi_venture'?(Array.isArray(v.site_by_venture)?v.site_by_venture.map(r=>`${r.venture}: ${r.has||'?'}`).join(', '):null):v.site_has===undefined?null:pick('site_has',v.site_has)},not_sure:notSureList(raw),contradictions:contradictions(raw),ack:answers.ack_record||null,
   notes:Object.fromEntries([['core_notes',v.core_notes],['pack_notes',v.pack_notes],['final_notes',v.final_notes]].filter(([,x])=>x)),
   extra_asks:Array.isArray(v.extra_asks)?v.extra_asks.map(r=>r.item).filter(Boolean):[],
@@ -684,12 +778,13 @@ export function legacyProjection(raw={}){
  const v=raw,t=typeOf(v),F_=id=>ALL_FIELDS.get(id),g=id=>v[id]===undefined||v[id]===''?'not given':typeof v[id]==='string'&&!F_(id).opts?v[id]:F_(id).kind==='multi'?many(F_(id),t,v[id]):F_(id).kind==='rows'?(v[id]===NOT_SURE?'not sure':v[id].map(r=>Object.values(r).join(' / ')).join('; ')):F_(id).kind==='tri'?(v[id]===NOT_SURE?'not sure':Object.entries(dataRule(v)).filter(([,l])=>l.length).map(([k,l])=>`${k}: ${l.join(', ')}`).join('; ')):F_(id).kind==='tags'||F_(id).kind==='order'?(v[id]===NOT_SURE?'not sure':v[id].join(', ')):lbl(F_(id),t,v[id]);
  const pack=[...(PACKS[t]||[]),...INDUSTRY_FIELDS.filter(f=>shown(f,v)&&v[f.id]!==undefined)].map(f=>`${f.label}: ${g(f.id)}`).join('. ');
  const shownCore=ids=>ids.map(id=>F_(id)).filter(f=>visibleFor(f,t)&&shown(f,v)&&v[f.id]!==undefined).map(f=>`${fieldLabel(f,t)}: ${g(f.id)}`).join('. ');
- const basics=shownCore(['c1b','c1b_sub','c1b_line','channels','billing','o3','after_hours','export_counts','lead_time','archive','c27','i2_phone','i2_computer','i4','i5','i6_ai','i_access']);
+ const basics=shownCore(['c1b','c1b_sub','c1b_line','channels','billing','o3','after_hours','export_counts','lead_time','archive','c27','device','it_modes','i2_phone','i2_computer','i4','i5','i6_ai','i_access','mv_dash_domain','site_platform','site_features','site_plan_cost','site_renewal','dash_home','site_pages','dash_dns','domain_login','domain_email','dash_people','home_page']);
+ const hp=homePick(v),homeLine=(hp&&hp.decided?` Dashboard home (we picked): ${lbl(F_(hp.field),t,hp.home)}. ${hp.reason}`:'')+(hp?.home==='move_site'&&sitePages(v).source==='default'?` Site pages: ${SITE_PAGES_DEFAULT} assumed (not given).`:'');
  const tot=totals(v),ranked=rankWorkflows(v);
  const wfText=ranked.map(r=>{const w=v.wf.find(x=>x.id===r.id);return `${r.rank}. ${w.name||'Workflow'} [${r.plan==='full'?'full plan':'ranked'}]: ${w.freq_per==='seasonal'?'a few times a year':w.freq_per===NOT_SURE||w.freq_n===NOT_SURE||!w.freq_n?'frequency not sure':`${w.freq_n} ${lbl(WF_BY_ID.get('freq_per'),t,w.freq_per)}`} in total, ${w.minutes===NOT_SURE||!w.minutes?'minutes not sure':lbl(WF_BY_ID.get('minutes'),t,w.minutes)+' minutes each'}, in ${w.tool||'?'}${w.who?`, done by ${w.who}`:''}${w.people?` (${w.people} people)`:''}; starts with ${lbl(WF_BY_ID.get('starts'),t,w.starts)}, ends as ${lbl(WF_BY_ID.get('ends'),t,w.ends)}${w.per_month?`; ${w.per_month} projects or bids a month`:''}${w.venture?`; venture ${w.venture}`:''}${w.lane?`; ${w.lane==='shared'?`both sides (business share ${w.biz_share&&w.biz_share!==NOT_SURE?w.biz_share+'%':'not given: no dollars'})`:w.lane+' side'}`:''}${w.win?`; would win: ${lbl(WF_BY_ID.get('win'),t,w.win)}`:''}${w.otherwise?`; otherwise needs: ${lbl(WF_BY_ID.get('otherwise'),t,w.otherwise)}`:''}${w.other_team?`; needs another team: ${w.other_team}`:''}${w.peak_weeks||w.peak_runs?`; peaks ${w.peak_runs?w.peak_runs+' a week':''} ${w.peak_weeks||''}`.trimEnd():''}${w.good?`; good result: ${w.good}`:''}${w.example?`; example: ${w.example}`:''}${w.notes?`; notes: ${w.notes}`:''}. ${r.measure?'Hours: '+MEASURE:'About '+r.hours+' h/week'}.`;}).join('\n');
  const scope=TYPE_SCOPE[t];
  const out={intake_version:2,buyer_family:t,automation_scope:scope,tracks:t==='individual'?['personal']:t==='combined'?['business','personal']:['business'],
-  profile:`${BUYER_TYPES.find(b=>b.id===t).label}, plan name ${g('c2')}, ${g('c3_country')}${v.c3_region?' '+v.c3_region:''}.${basics?' '+basics+'.':''}${safetyCritical(v)?' Safety-critical trade.':''} ${pack}`,
+  profile:`${BUYER_TYPES.find(b=>b.id===t).label}, plan name ${g('c2')}, ${g('c3_country')}${v.c3_region?' '+v.c3_region:''}.${basics?' '+basics+'.':''}${safetyCritical(v)?' Safety-critical trade.':''}${homeLine} ${pack}`,
   goals:`${many(F_('c4_goals'),t,v.c4_goals)}${v.c4_line?'. In their words: '+v.c4_line:''}${v.time_back!==undefined?`. With 10 hours a week back they would: ${many(F_('time_back'),t,v.time_back)}`:''}${v.time_back_line?' ('+v.time_back_line+')':''}`,
   tools:`AI: ${g('c8')}. Suite: ${g('c9')}. Daily software: ${g('c10')}. Considering: ${g('c19')}. Wants ${g('agents_pref')}; agents to keep: ${g('agents_keep')}. Daily view: ${g('daily_view')}${v.daily_view_line?' ('+v.daily_view_line+')':''}, looks today in ${g('daily_where')}, wants ${g('daily_how')}; look: ${g('dash_look')}${v.dash_like?' (likes '+v.dash_like+')':''}${v.dash_look==='brand'&&v.site_url?'; brand from '+v.site_url:''}. Reaches the AI by: ${g('reach_ai')}.${t==='individual'?'':` Paid ads: ${g('ads_run')}${adsOn(v)?` (${g('ads_platforms')}; spend ${g('ads_spend_band')}; result ${g('ads_result')}; margin ${g('ads_margin')}; sensitive ${g('ads_sensitive')}; computer ${g('ads_computer')})`:''}. Website: ${t==='multi_venture'?g('site_by_venture'):g('site_has')}${siteOn(v)?` (${g('site_url')}; visitors should ${g('site_action')}; services ${g('site_services')}; areas ${g('site_areas')}; built on ${g('site_platform')}; competitors ${g('site_competitors')}; publishes ${g('content_publish')} ${v.content_cadence||''}; publisher ${g('site_publisher')}; may read public pages: ${v.site_read_consent===true?'yes':'no'})`:''}.`}`,
   data:(()=>{const d=dataRule(v);return `Never into AI: ${d.never.join(', ')||'none'}. Only in approved tools under confidentiality terms: ${d.approved.join(', ')||'none'}. Fine: ${d.fine.join(', ')||'none'}.${d.open.length?' Not chosen: '+d.open.join(', ')+'.':''}${v.c7a_other?' Other: '+v.c7a_other+'.':''} Regulated by: ${g('c7b')}.`;})(),

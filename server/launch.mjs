@@ -1,3 +1,4 @@
+import {filesDeletedEmail,FILES_DELETED_SUBJECT} from './files-deleted-email.mjs';
 import {REPLY_TO} from './contact.mjs';
 import {ensureReferralCode,formatReferralBlock,renderBrandedEmailHtml,resolveMailingAddress,POST_PURCHASE_DRIP_KINDS} from './referral-codes.mjs';
 import {bindLifecyclePayload} from './conversion-experiments.mjs';
@@ -15,6 +16,23 @@ export function receiptLines(o){
  const cents=o.blueprint_test_promotion_id?0:o.amount;
  const money='$'+(cents/100).toLocaleString('en-US',{minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2})+(o.blueprint_test_promotion_id?' (test promotion)':'');
  return 'Receipt\nAmount paid: '+money+'\nDate: '+new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'America/Chicago'}).format(new Date(o.paid_at))+'\nReference: WKYS-'+o.id.slice(0,8).toUpperCase();
+}
+// "Buying for" (design v7 PD97, WKYS #114): a company or portfolio-company purchase prints the contracting customer's
+// legal name on the welcome receipt. The legal name lives only on the billing record (the Checkout Session metadata
+// buying_for / bill_to / po_number that checkout writes), so it is read from Stripe, never from the intake. An order
+// with no session, or paid before the choice existed (no buying_for), is "myself": no line. A session that can't be
+// read, doesn't match the order, or names a company without its legal name throws: the welcome waits, never guesses.
+export async function billToLines(o,env,get=remote){
+ if(!o?.stripe_session)return '';
+ need(/^cs_(test|live)_[A-Za-z0-9]+$/.test(o.stripe_session)&&/^(sk|rk)_(test|live)_/.test(env.SPRY_STRIPE_SECRET||''),503,'Billing record unavailable.');
+ const s=await get('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+ need(s&&s.id===o.stripe_session,502,'Billing record mismatch.');
+ const m=s.metadata||{},bf=m.buying_for;
+ if(bf===undefined||bf==='myself')return '';
+ const name=typeof m.bill_to==='string'?m.bill_to.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,160):'';
+ need((bf==='company'||bf==='portfolio')&&name.length>=2,502,'Billing record incomplete.');
+ const po=typeof m.po_number==='string'?m.po_number.replace(/[^\w\-/ .#]/g,'').trim().slice(0,40):'';
+ return '\nBought for: '+name+(bf==='portfolio'?' (a portfolio company, for its PE sponsor)':' (your company)')+(po?'\nPO number: '+po:'');
 }
 export async function lifecycleTick(env,c){
  if(!env.SPRY_RESEND_WEBHOOK_SECRET||!env.SPRY_RESEND_KEY||!env.SPRY_EMAIL_FROM)return {processed:false};
@@ -48,7 +66,10 @@ export async function lifecycleTick(env,c){
   if(['p2_diagnostic','p2_sample'].includes(job.kind)){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',...(job.kind==='p2_sample'?{'payload->sample_engagement->>kind':'eq.requested_preview_followup'}:{'payload->diagnostic->>tool':'not.is.null'}),order:'created_at.desc,id.desc'});const advice=acquisitionAdvice(profile?.payload);if(advice)personalized='\n\n'+advice;}
   // Welcome emails carry the receipt facts from the paid order itself; no paid order means no welcome (fail closed).
   const paidKind={assessment_welcome:'assessment',implementation_welcome:'implementation'}[job.kind];
-  let body=t.body;if(paidKind){const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:eq(paidKind),status:'eq.paid',order:'paid_at.desc,id.desc'});const [first,...rest]=body.split('\n\n');body=[first,receiptLines(o),...rest].join('\n\n');}
+  let body=t.body;if(paidKind){const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:eq(paidKind),status:'eq.paid',order:'paid_at.desc,id.desc'});let bill='';if(paidKind==='assessment'){try{bill=await billToLines(o,env);}catch{return finish('failed',null,'BILLING_RECORD_UNREADABLE');}}const [first,...rest]=body.split('\n\n');body=[first,receiptLines(o)+bill,...rest].join('\n\n');}
+  // files_deleted (PD66): the words come from the deletion log and the portal's own sentence; no readable deletion
+  // record, no email. An early delete on request sends its own confirmation (server/privacy-controls.mjs), never this.
+  if(job.kind==='files_deleted'){const d=await one(c,'spry_file_deletions',{client_id:eq(contact.client_id),select:'deleted_at,requested'});if(!d)return finish('failed',null,'DELETION_RECORD_UNREADABLE');if(d.requested!==false)return finish('skipped',null,'REQUESTED_DELETE_CONFIRMED_ELSEWHERE');try{body=filesDeletedEmail({deletedAt:d.deleted_at,name:contact.name}).text;}catch{return finish('failed',null,'DELETION_RECORD_UNREADABLE');}}
   let referral={text:'',html:''};
   if(['blueprint_ready','blueprint_momentum_check'].includes(job.kind)){
    const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
@@ -62,9 +83,9 @@ export async function lifecycleTick(env,c){
   const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind);
   const text=bodyForText+personalized+'\n\n'+(link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:(postPurchase?'\n'+address:''));
   const ctaLabel=link===origin+'/client'?'Open My Private Workspace →':'Visit We Keep You Spry →';
-  const html=renderBrandedEmailHtml({subject:t.subject,bodyText:bodyForHtml+personalized,ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
+  const html=renderBrandedEmailHtml({subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:t.subject,bodyText:bodyForHtml+personalized,ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
   const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+p.unsubscribe_token+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
-  const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:t.subject,text,html,...(headers?{headers}:{})});
+  const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:t.subject,text,html,...(headers?{headers}:{})});
   // Fail closed if migration is missing, lease expired, eligibility changed, or a payload was previously bound.
   const bound=await bindLifecyclePayload(env,c,job,payload);
   const out=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':job.id},body:bound});need(typeof out?.id==='string',502,'Mail receipt missing.');return finish('done',out.id);

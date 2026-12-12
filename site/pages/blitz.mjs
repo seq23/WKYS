@@ -162,7 +162,7 @@ export default [
       {
         "h2": "Measure quality before volume",
         "p": [
-          "Test duplicates, missing consent, conflicting company names, stale opportunities, and partial input. Count correct field mappings and downstream manual corrections. The handover should include an edit trail, rollback to the original record, owner training, and a clear point at which an operator pauses an inaccurate automation. The Blueprint separates advisory design from any future approved live CRM mutation."
+          "Test duplicates, missing consent, conflicting company names, stale opportunities, and partial input. Count correct field mappings and downstream manual corrections. The handover should include an edit trail, rollback to the original record, owner training, and a clear point at which an operator pauses an inaccurate automation. The Blueprint separates the plan from any future approved live CRM change."
         ]
       }
     ],
@@ -593,7 +593,7 @@ export default [
     "description": "Practical guidance on implementation cost with evidence boundaries, implementation decisions, self-service Blueprint options and safe $10,000 or $25,000-plus routing.",
     "eyebrow": "SEARCH QUESTION / IMPLEMENTATION DECISION",
     "h1": "How much does AI implementation cost for a business?",
-    "answer": "AI implementation cost is not just the monthly model subscription. Compare discovery and design, software licenses, workflow configuration, integration, testing, training, support and ongoing monitoring. WKYS publishes a $1,500 advisory Blueprint and a separately eligible $10,000 bounded Transformation; larger custom Partnership starts at $25,000 without an automatic quote.",
+    "answer": "AI implementation cost is not just the monthly model subscription. Compare discovery and design, software licenses, workflow configuration, integration, testing, training, support and ongoing monitoring. WKYS publishes a $1,500 planning Blueprint and a separately eligible $10,000 bounded Transformation; larger custom Partnership starts at $25,000 without an automatic quote.",
     "sections": [
       {
         "h2": "Separate recurring tool charges from delivery labor",
@@ -604,7 +604,7 @@ export default [
       {
         "h2": "What the public WKYS prices include—and do not",
         "p": [
-          "The $1,500 standalone Blueprint provides researched advisory decisions and implementation specifications; it does not deliver working customer software. A $10,000 Transformation may build and hand over an independently approved bounded scope. Partnership from $25,000 is individually scoped and owner-approved. Third-party usage costs and unusual dependencies require explicit written treatment."
+          "The $1,500 standalone Blueprint is a planning deliverable: researched workflow plans and step-by-step setup you carry out yourself; it does not deliver working customer software. A $10,000 Transformation may build and hand over an independently approved bounded scope. Partnership from $25,000 is individually scoped and owner-approved. Third-party usage costs and unusual dependencies require explicit written treatment."
         ]
       },
       {

@@ -4,8 +4,11 @@
 // sprintPages: the readiness-sprint comparison pages (/ai-readiness-sprint-vs-ai-blueprint and
 // /what-does-an-ai-readiness-sprint-include). Off until the coordinator switches it on after the paid
 // TEST batch shows all 11 buyer types meet the checklist (wkys brain, lawyer line 10 Dec 2026).
+// privacyBlock: the PD149 privacy block and the day-14 file-deletion sentences (site/trust-blocks.mjs). On since
+// the 14-day file deletion shipped with it (WKYS PR #115); off, the pages state only the 7-day intake terms.
 export const FLAGS = Object.freeze({
   sprintPages: false,
+  privacyBlock: true,
 });
 
 // WKYS_FLAG_<NAME>=on|off overrides one switch for a single build (the switch test uses it); any other

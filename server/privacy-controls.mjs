@@ -1,8 +1,9 @@
-// Founder Privacy & 90-Day Auto-Delete Controls.
+// Founder Privacy & Auto-Delete Controls.
 // Auto-delete at 90 days stays ON by default; founders can manually save data
-// (pause 90-day auto-delete), purge intake early, or delete a delivered Blueprint
+// (pause auto-delete), purge intake early, or delete a delivered Blueprint
 // on customer request while preserving legal, billing & SHA-256 receipts.
 // Open Stripe disputes automatically enforce a Litigation Hold.
+import {filesDeletedEmail} from './files-deleted-email.mjs';
 import {uuid,need,rest,rpc,remote} from './funnel.mjs';
 import {REPLY_TO} from './contact.mjs';
 
@@ -24,27 +25,8 @@ function assertReason(v,min=8){
  return s;
 }
 
-export function privacyConfirmationEmail(kind,{name,publishedAt,reportSha256}={}){
+export function privacyConfirmationEmail(kind,{name}={}){
  const greeting=name&&typeof name==='string'&&name.trim()?`Hi ${name.trim()},`:'Hello,';
- const receiptLine=publishedAt||reportSha256
-  ?`\nVerification receipt retained: ${publishedAt?`delivered ${String(publishedAt).slice(0,10)}`:''}${publishedAt&&reportSha256?' · ':''}${reportSha256?`SHA-256 ${String(reportSha256).slice(0,16)}…`:''}\n`
-  :'';
- if(kind==='delete_blueprint'){
-  return {
-   subject:'Confirmation: Your SPRY AI Blueprint has been deleted',
-   text:[
-    greeting,
-    '',
-    'This confirms that your delivered SPRY AI Blueprint, intake responses, and working copies have been deleted at your request.',
-    receiptLine.trim(),
-    'As described in our Privacy Notice (https://wekeepyouspry.com/privacy), we retain only the minimum billing, purchase agreement, and delivery verification records required for legal, tax, and accounting compliance.',
-    '',
-    'If you have any questions, reply to hello@wekeepyouspry.com.',
-    '',
-    'We Keep You Spry'
-   ].filter(Boolean).join('\n')
-  };
- }
  return {
   subject:'Confirmation: Your SPRY intake responses have been deleted',
   text:[
@@ -165,7 +147,7 @@ export async function privacyControls({path,method,body={},query=new URLSearchPa
   const client=await one(call,'spry_clients',{id:'eq.'+clientId,select:'id,retention_hold'});
   need(client,404,'Workspace not found.');
   need(!(await hasOpenDispute(call,clientId)),409,'Litigation Hold: cannot purge while a dispute is open.');
-  need(!client.retention_hold,409,'Manual retention hold is active. Resume 90-day auto-delete before purging.');
+  need(!client.retention_hold,409,'Manual retention hold is active. Resume auto-delete before purging.');
   const result=await rpc(call,'spry_purge_intake',{p_client:clientId,p_dry_run:false});
   let emailId=null,emailWarning=null;
   if(body.send_email===true){
@@ -193,24 +175,24 @@ export async function privacyControls({path,method,body={},query=new URLSearchPa
  if(path==='admin/commercial/privacy-delete-blueprint'&&method==='POST'){
   const clientId=assertClientId(body.client_id);
   const reason=assertReason(body.reason,8);
-  const client=await one(call,'spry_clients',{id:'eq.'+clientId,select:'id'});
+  const client=await one(call,'spry_clients',{id:'eq.'+clientId,select:'id,retention_hold'});
   need(client,404,'Workspace not found.');
   need(!(await hasOpenDispute(call,clientId)),409,'Litigation Hold: cannot delete while a dispute is open.');
+  // A legal hold stops the early delete as it stops the 14-day job (the database refuses too).
+  need(client.retention_hold!==true,409,'Legal hold: release the hold before deleting this order.');
   const result=await rpc(call,'spry_delete_delivered_blueprint',{
    p_client:clientId,
    p_reason:reason,
    p_actor:user?.id||null
   });
   let emailId=null,emailWarning=null;
-  if(body.send_email!==false){
+  // Asking again after the files are gone changes nothing and sends nothing: the first delete already confirmed it.
+  if(body.send_email!==false&&result?.already_deleted!==true){
    const contact=await primaryContact(call,clientId);
    if(contact?.email){
     try{
-     const email=privacyConfirmationEmail('delete_blueprint',{
-      name:contact.name,
-      publishedAt:result?.published_at,
-      reportSha256:result?.report_sha256
-     });
+     const email=filesDeletedEmail({deletedAt:result?.files_deleted_at,requested:true,name:contact.name});
+     email.text+='\n\nIf you have any questions, reply to hello@wekeepyouspry.com.\n\nWe Keep You Spry';
      emailId=await sendPrivacyEmail(env,contact.email,email,`wkys-privacy-delete-${clientId}-${result?.event_id||Math.floor(now()/1000)}`,request);
      if(emailId&&result?.event_id){
       await patch(call,'spry_privacy_deletion_events',{id:'eq.'+result.event_id},{email_id:emailId});

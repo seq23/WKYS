@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {sampleCases,core19,v4Sections,previewSections} from '../site/sample-preview.mjs';
+import {sampleCases,previewSections,sectionsFor} from '../site/sample-preview.mjs';
 import {schema,parseStructure,intakeFacts} from '../server/assessment-structure.mjs';
 import {diagnosticContext,informationalTools} from '../assets/diagnostic-context.js';
 import {scopes,buyers,allowedIntakeKeys,optionalIntakeQuestions,missingIntake} from '../assets/assessment-questions.js';
@@ -16,32 +16,33 @@ import {structureFixture,answersFixture} from './assessment-structure-fixture.mj
 assert.equal(schema.filter(x=>!x.optional&&x.since===1).length,19,'Contract must remain exactly 19 required sections in every version');
 assert.deepEqual(schema.filter(x=>!x.optional&&x.since>1).map(x=>[x.heading,x.since]),[['Finished work',4],['What we would skip',4],['First five weeks',4],['For your situation',4]],'Version 4 adds exactly the four finishing sections');
 assert.deepEqual(schema.filter(x=>x.optional).map(x=>x.heading),['Suggested next workflows','Workflows we ranked but did not plan in detail'],'The only optional sections: suggestions under 3 workflows, the ranked list past 20');
-assert.deepEqual(core19,schema.filter(x=>!x.optional&&x.since===1).map(x=>x.heading));
-assert.deepEqual(v4Sections,['Finished work','What we would skip','First five weeks','For your situation']);
-assert.equal(previewSections.length,23,'Public previews cover all 23 v4 Blueprint sections');
-assert.equal(sampleCases.length,4);
 const root=resolve('public');
 const home=readFileSync(resolve(root,'index.html'),'utf8');
 const price=readFileSync(resolve(root,'ai-opportunity-assessment.html'),'utf8');
 for(const page of [home,price])assert.match(page,/href="\/sample-blueprint"/);
-const previews=[resolve(root,'sample-blueprint.html'),...sampleCases.map(c=>resolve(root,`sample-blueprint-${c.id}.html`))];
-for(const p of previews){
+// Public previews follow the frozen v7 design (12 Dec 2026), judged by meaning, never by a section count:
+// the two volumes, the pages a buyer meets first, the AI system kit, team approval, fictional and blurred, and
+// none of the earlier edition's removed sections. A personal-only sample leaves out the business-only sections.
+const FROZEN=[[/plan on one page/i,'page 1'],[/setup[^<]{0,40}first 30 days/i,'setup then first 30 days'],[/finished work/i,'finished work'],[/daily dashboard/i,'dashboard'],[/expert lens/i,'expert-lens plans'],[/your AI system, from zero/i,'AI system kit'],[/the Workbook/i,'second volume']];
+const OLD=/Conservative|Financial scenarios|payback|First five weeks|five-week|30\/60\/90|Bring Your Own AI|Answer-on-One-Page|Build specifications|AI workforce blueprint|advisory|setup file/i;
+const previews=[['overview',resolve(root,'sample-blueprint.html')],...sampleCases.map(c=>[c.id,resolve(root,`sample-blueprint-${c.id}.html`)])];
+for(const [id,p] of previews){
  assert.ok(existsSync(p),`Preview missing: ${p}`);
  const html=readFileSync(p,'utf8');
- assert.equal((html.match(/class="sample-section-card"/g)||[]).length,previewSections.length,`Must preview all ${previewSections.length} sections: ${p}`);
- assert.doesNotMatch(html,/\b(19|23)[- ]sections?\b/i,`Public preview must not hardcode a section count: ${p}`);
- assert.match(html,/Bring Your Own AI implementation handoff/);
+ for(const [re,what] of FROZEN)assert.match(html,re,`${id} preview shows ${what}`);
+ assert.doesNotMatch(html,OLD,`${id} preview names a section the frozen design removed`);
+ assert.doesNotMatch(html,/\b\d+[- ]sections?\b/i,`Public preview must not hardcode a section count: ${p}`);
  assert.match(html,/approved by our team before release/,'the preview says the team approves every Blueprint');assert.doesNotMatch(html,/AI QA/,"public copy never says how a Blueprint is made");
  assert.match(html,/Fictional example:/);
  assert.match(html,/class="sample-blur-line"/);
  assert.doesNotMatch(html,/<a[^>]+href="[^"]*sample-fixtures/);
- for(const h of previewSections)assert.ok(html.includes(`<h3>${h}</h3>`),`Missing ${h}`);for(const h of schema.filter(x=>x.optional))assert.ok(!html.includes(`<h3>${h.heading}</h3>`),'previews do not show optional sections');
+ const c=sampleCases.find(x=>x.id===id);
+ if(c)for(const s of previewSections){const shown=html.includes(`<h3>${s.title}</h3>`);assert.equal(shown,sectionsFor(c).includes(s),`${id}: ${s.title} ${shown?'shown':'missing'}`);}
 }
-for(const c of sampleCases){const data=JSON.parse(readFileSync(`site/sample-fixtures/${c.id}/blueprint.json`,'utf8'));
- assert.equal(data.format,'structured');assert.equal(Object.keys(data.sections).length,18);assert.equal(data.report_sha256.length,64);
- const html=readFileSync(`public/sample-blueprint-${c.id}.html`,'utf8');
- assert.ok(html.length<data.report.length+15000,'Public preview must not reproduce the entire private sample report');
-}
+{const personal=readFileSync(resolve(root,'sample-blueprint-personal-planning.html'),'utf8');
+ assert.doesNotMatch(personal,/<h3>(Grow the business|Website kit|Marketing channels|Money you can keep)<\/h3>/,'a household sample shows no business-only section');
+ assert.doesNotMatch(personal.replace(/\$1,500/g,''),/\$\d/,'the household sample shows no dollar figure besides the price');
+ assert.match(readFileSync(resolve(root,'sample-blueprint-combined-executive.html'),'utf8'),/lanes?[^<]{0,80}apart|kept apart|never mixed/i,'the combined sample keeps the two lanes apart');}
 for(const scope of Object.keys(scopes))for(const tool of informationalTools){
  const c=diagnosticContext({scope,buyer:'unknown',tool});assert.equal(c.scope,scope);assert(c.boundaries.length>=3);assert(c.next);assert.equal(c.notCertification,true);
 }

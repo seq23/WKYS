@@ -90,6 +90,8 @@ export function parseBlueprint(text,{firstStepEarly=false}={}){
 // and the appendix gives what a reader needs: vendor, link, date checked, the price the page showed and what this
 // Blueprint used it for. Display only: the stored, hashed text and every other export keep the IDs.
 export const plainDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(v)||!Number.isFinite(Date.parse(v)))return v||'Date not recorded';return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',day:'numeric',month:'long',year:'numeric'}).format(new Date(v));};
+// PD65 step 3 / PD66: what the portal says once the 14-day download window has closed and the files are deleted.
+export const filesDeletedNotice=v=>({title:'Your files were deleted',status:'Delivered, files deleted',deleted:`Your files were deleted from our systems on ${plainDate(v)}. The copy you saved is the only copy.`,kept:'What we still keep: a record of your order with no contents (the order and delivery dates, fingerprints of the Blueprint we delivered and the terms you accepted), for tax and legal claims. Payment records stay with Stripe.'});
 const CITE=/^(E[1-9][0-9]*): (.+)$/,SOURCE_TITLE=/^(E[1-9][0-9]*) — (.+)$/;
 const NO_SOURCE='We found no public vendor page to cite for this Blueprint, so no price or feature in it rests on one. Confirm costs and features with each vendor before you buy.';
 const SOURCES_NOTE='The public vendor pages our team read for this Blueprint, numbered in the order the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.';

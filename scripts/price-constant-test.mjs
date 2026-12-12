@@ -37,7 +37,9 @@ assert.deepEqual(implementationPrice({kind:'implementation',amount:850000}),{cre
 const h=s=>createHash('sha256').update(s).digest('hex').slice(0,16);
 // Re-pinned 7 Dec 2026: Blueprint 24-hour pre-delivery cancellation refund updated to $1,450 ($1,500 less a flat $50
 // administrative and workspace-provisioning fee, POLICY 2026-12-07-v5, Option 2 approved 7 Dec 2026); any other change to the library text still turns this red.
-assert.equal(h(JSON.stringify(contractLibrary)),'398b8ea26a129149','contract library text unchanged');
+// Re-pinned 12 Dec 2026: POLICY 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, IF45: deletion windows, planning
+// deliverable, team approval, Buying for, licence, template indemnity, Blueprint disputes); prices unchanged.
+assert.equal(h(JSON.stringify(contractLibrary)),'29ce4edf764f1699','contract library text unchanged');
 assert.equal(h(JSON.stringify(implementationPrice({kind:'implementation',amount:1000000}))),'e2dab666fabbc652','direct price unchanged');
 let system='';try{await reviewReport(async m=>{system=m[0].content;throw Error('captured');},{},{},[],null,'report','2026-12-10');}catch{}
 // 10 Dec 2026 (buyer read of five paid TEST Blueprints, none worth $1,500): REVIEW_BAR names seven buyer-harming defects (AI that

@@ -1,0 +1,60 @@
+// "Buying for" at checkout (design v7 PD97, IF31, IF56, V5): who the contracting customer is. Shared by the checkout
+// page, the intake's first-screen switch and the server, so the three never drift. Every caller is treated as lying:
+// cleanBuyingFor() is the only way a choice is accepted, on the server, whatever the page sent.
+export const BUYING_FOR=Object.freeze([
+ Object.freeze({id:'myself',label:'Myself'}),
+ Object.freeze({id:'company',label:'My company (I’m authorised to approve this)'}),
+ Object.freeze({id:'portfolio',label:'A portfolio company, for its PE sponsor'})
+]);
+export const BUYING_FOR_DEFAULT='myself';
+// Pinned wording (V5: "Under the third, PE reads exactly").
+export const PE_LINE='Bill to: the portfolio company. I’m authorised to approve this purchase for it.';
+export const COMPANY_AUTHORITY='I’m authorised to approve this purchase for my company.';
+export const NO_AUTHORITY_LINE='Can’t approve it yourself? Send your company a purchase request instead, and the person who can approve it accepts the terms.';
+export const PURCHASE_REQUEST_URL='/client.html';
+export const MYSELF_EMPLOYEE_LINE='You’re buying this yourself: enter only what your employer lets you share.';
+export const PE_BLOCK_MESSAGE='A PE purchase is made for the portfolio company, not for you personally. Record it for the portfolio company at the top of this form, then submit.';
+// Buyer types that get the first-screen switch when checkout said "myself" (PD97: inside-company types and pe).
+export const SWITCH_TYPES=Object.freeze(['functional','ai_leader','technology','champion','division','pe']);
+const CTRL=/[\u0000-\u001f\u007f]/;
+export class BuyingForError extends Error{constructor(message){super(message);this.status=400;}}
+const cleanName=s=>typeof s==='string'?s.trim().replace(/\s+/g,' '):'';
+
+/** The one accepted shape: {buying_for, bill_to?, po?}. Missing choice = "myself" (the default); any other value,
+ * a company or portfolio choice without a legal name, or without the authority tick, is refused. */
+export function cleanBuyingFor(b={}){
+ const id=b.buying_for===undefined||b.buying_for===null||b.buying_for===''?BUYING_FOR_DEFAULT:b.buying_for;
+ if(!BUYING_FOR.some(x=>x.id===id))throw new BuyingForError('Choose who you’re buying for.');
+ if(id==='myself')return {buying_for:'myself'};
+ const name=cleanName(b.legal_name);
+ if(name.length<2||name.length>160||CTRL.test(name))throw new BuyingForError(id==='portfolio'?'Enter the portfolio company’s legal name.':'Enter your company’s legal name.');
+ if(b.authority!==true)throw new BuyingForError(id==='portfolio'?'Confirm you’re authorised to approve this purchase for the portfolio company.':'Confirm you’re authorised to approve this purchase, or send a purchase request instead.');
+ const out={buying_for:id,bill_to:name};
+ const po=cleanName(b.po);
+ if(po){if(po.length>40||!/^[\w\-/ .#]+$/.test(po))throw new BuyingForError('PO number: up to 40 letters, numbers, spaces or - / . #');out.po=po;}
+ return out;
+}
+/** Stripe metadata for the billing record ("the legal name lives only on the billing record", V5). */
+export function buyingForMetadata(p){const m={buying_for:p.buying_for};if(p.bill_to)m.bill_to=p.bill_to;if(p.po)m.po_number=p.po;return m;}
+/** A `pe` intake can't be submitted while the purchase is recorded as "myself", or while it can't be read (PD97). */
+export function peSubmitBlocked(type,buyingFor){return type==='pe'&&buyingFor!=='portfolio'&&buyingFor!=='company';}
+/** The switch is offered to inside-company types and pe whose purchase is recorded as "myself". */
+export function offersSwitch(type,buyingFor){return SWITCH_TYPES.includes(type)&&buyingFor==='myself';}
+/** The page side, shared by checkout and the assessment start page (one wiring, so the two never drift): shows the
+ * detail only for a company or portfolio choice, swaps in the PE line and the portfolio wording, and returns the body
+ * the server's cleanBuyingFor() reads. `root` holds the #buying-for fieldset; nothing runs until a page calls it. */
+export function wireBuyingFor(root){
+ const q=s=>root.querySelector(s),detail=q('#buying-for-detail'),name=q('#buying-for-name'),auth=q('#buying-for-authority'),po=q('[name="po"]');
+ const choice=()=>root.querySelector('input[name="buying_for"]:checked')?.value||BUYING_FOR_DEFAULT;
+ function sync(){
+  if(!detail)return;
+  const v=choice(),pe=v==='portfolio';
+  detail.hidden=v==='myself';name.required=auth.required=v!=='myself';
+  q('#buying-for-pe').hidden=!pe;q('#buying-for-request').hidden=pe;
+  q('#buying-for-name-label').textContent=pe?'The portfolio company’s legal name':'Your company’s legal name';
+  q('#buying-for-authority-text').textContent=pe?'I’m authorised to approve this purchase for the portfolio company.':COMPANY_AUTHORITY;
+ }
+ root.addEventListener('change',e=>{if(e.target?.name==='buying_for')sync();});
+ sync();
+ return {sync,body(){const v=choice();return v==='myself'?{buying_for:'myself'}:{buying_for:v,legal_name:(name?.value||'').trim(),authority:!!auth?.checked,po:(po?.value||'').trim()};}};
+}

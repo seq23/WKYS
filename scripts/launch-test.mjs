@@ -28,6 +28,28 @@ assert.match(await twoPart(),/^Thank you\.\n\nReceipt\nAmount paid: \$1,500\n[^]
 order={...order,amount:150050};text=await sent();assert.match(text,/Amount paid: \$1,500\.50\n/);
 order={...order,amount:150000,blueprint_test_promotion_id:'promo_x'};text=await sent();assert.match(text,/Amount paid: \$0 \(test promotion\)\n/);
 const before=send;for(const bad of [null,{...order,blueprint_test_promotion_id:null,amount:0},{...order,amount:'150000'},{...order,paid_at:null},{...order,id:'not-a-uuid'}]){order=bad;assert.equal((await lifecycleTick(env,paidCall)).state,'failed');}assert.equal(send,before,'a welcome went out with missing receipt facts');
+// "Buying for" a company or portfolio company (PD97, #114): the welcome receipt prints the legal name from the billing
+// record (Stripe Checkout Session metadata), read on the real send path; an unreadable record holds the welcome.
+{
+ const sid='cs_test_abc123',realFetch=globalThis.fetch;let meta={},stripeOk=true,stripeAuth='';
+ globalThis.fetch=async(u,o)=>{if(String(u).startsWith('https://api.stripe.com/')){stripeAuth=o.headers.Authorization;assert.equal(u,'https://api.stripe.com/v1/checkout/sessions/'+sid);return stripeOk?Response.json({id:sid,metadata:meta}):new Response('{"error":{}}',{status:500});}return realFetch(u,o);};
+ const env2={...env,SPRY_STRIPE_SECRET:'sk_test_mock'};
+ const welcome=async()=>{const r=await lifecycleTick(env2,paidCall);return [r.state,r.state==='done'?JSON.parse(bound).text:''];};
+ job.kind='assessment_welcome';order={id:'abcdef12-3456-4789-8abc-def012345678',amount:150000,paid_at:'2026-12-04T18:00:00Z',stripe_session:sid};
+ meta={buying_for:'company',bill_to:'Harbor Lane Bookkeeping LLC',po_number:'PO-2291'};let [st,tx]=await welcome();
+ assert.equal(st,'done');assert.equal(stripeAuth,'Bearer sk_test_mock');
+ assert.match(tx,/Reference: WKYS-ABCDEF12\nBought for: Harbor Lane Bookkeeping LLC \(your company\)\nPO number: PO-2291\n/,'company purchase prints the legal name and PO on the receipt');
+ meta={buying_for:'portfolio',bill_to:'Cypress Air Comfort Inc.'};[st,tx]=await welcome();
+ assert.match(tx,/Bought for: Cypress Air Comfort Inc\. \(a portfolio company, for its PE sponsor\)\n/,'portfolio purchase prints the portfolio company');assert.doesNotMatch(tx,/PO number/);
+ for(const m of [{buying_for:'myself'},{}]){meta=m;[st,tx]=await welcome();assert.equal(st,'done');assert.doesNotMatch(tx,/Bought for/,'a purchase for myself (or before the choice existed) prints no company');}
+ const sentBefore=send;
+ meta={buying_for:'company'};assert.equal((await welcome())[0],'failed','a company purchase with no legal name on the billing record is held, never sent without it');
+ meta={buying_for:'someone'};assert.equal((await welcome())[0],'failed','an unknown buying_for is held');
+ meta={buying_for:'company',bill_to:'Harbor Lane Bookkeeping LLC'};stripeOk=false;assert.equal((await welcome())[0],'failed','an unreadable billing record holds the welcome');stripeOk=true;
+ assert.equal((await lifecycleTick(env,paidCall)).state,'failed','no Stripe key: the billing record is unknown, the welcome is held');
+ assert.equal(send,sentBefore,'a held welcome sent nothing');
+ globalThis.fetch=realFetch;delete order.stripe_session;
+}
 send=3;
 job.kind='proposal_followup_1';
 let snapshot={name:'Example',email:'example@example.invalid',company:'',goals:'Test',budget:'Exploring options',consent:true},attempt=1;

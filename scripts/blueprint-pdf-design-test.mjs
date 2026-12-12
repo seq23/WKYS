@@ -149,7 +149,7 @@ for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]
  // The closing page (second-to-last) says what happens next; the final page is the 1-page legal notices & privacy back page.
  const last=pg.at(-2).join(' '),notices=pg.at(-1).join(' ');
  for(const w of ['What happens next','hello@wekeepyouspry.com','$1,500','$10,000 30-day installation for eligible customers','45-minute call'])assert.ok(last.includes(w),name+': closing page says '+w);
- for(const w of ['Important notices, disclosures & privacy','Redwood Reserve Holdings LLC','2026-12-07-v5','No third-party reliance'])assert.ok(notices.includes(w),name+': legal back page says '+w);
+ for(const w of ['Important notices, disclosures & privacy','Redwood Reserve Holdings LLC','2026-12-12-v6','No third-party reliance'])assert.ok(notices.includes(w),name+': legal back page says '+w);
  const step=Number(pg[1][pg[1].indexOf('Your first step this week')+1]);assert.ok(step>2&&pg[step-1].includes('Your first step this week')&&last.includes(`Your first step this week: page ${step}.`),name+': closing page points at the first step');
  // No page carries only a few lines (the cover aside): a page held only "What this does not do", then an orphaned note.
  pg.forEach((p,i)=>{if(i===0)return;const content=p.slice(0,p.findLastIndex(t=>t.startsWith('SPRY AI BLUEPRINT')));assert.ok(content.length>=6,`${name}: page ${i+1} of ${pg.length} holds only ${content.length} lines: ${content.join(' | ').slice(0,120)}`);});

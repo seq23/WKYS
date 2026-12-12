@@ -1,6 +1,7 @@
 import {spryAttribution,installAttribution} from './acquisition-attribution.js';
 installAttribution();
 import {checkoutRecoveryToken} from './checkout-recovery.js';
+import {wireBuyingFor} from './buying-for.js';
 const form=document.querySelector('#direct-purchase'), status=document.querySelector('#purchase-status'), button=form.querySelector('button'), terms=document.querySelector('#purchase-terms');
 {const ref=(new URLSearchParams(location.search).get('ref')||'').trim().toUpperCase();const disc=form?.querySelector('input[name="discount_code"]');if(ref&&/^[A-Z0-9_-]{4,32}$/.test(ref)&&disc&&!disc.value)disc.value=ref;}
 let agreement=null, requestId=crypto.randomUUID();
@@ -34,7 +35,9 @@ async function load(){
   }
 }
 form.addEventListener('input',()=>{requestId=crypto.randomUUID();});
-form.addEventListener('submit',async e=>{e.preventDefault();if(!agreement||button.disabled)return;button.disabled=true;status.textContent='Preparing secure payment…';try{const f=new FormData(form), attribution=spryAttribution();const r=await fetch('/api/funnel/direct-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:requestId,checkout_recovery_token:checkoutRecoveryToken(),name:f.get('name'),email:f.get('email'),company:f.get('company'),consent:f.has('terms'),terms_accept:f.has('terms'),terms_id:agreement.id,marketing:f.has('marketing'),discount_code:(f.get('discount_code')||'').trim(),attribution})});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to prepare checkout');const url=new URL(d.url);if(url.origin!=='https://checkout.stripe.com')throw Error('Invalid checkout URL');location.assign(url.href);}catch(e){status.textContent=e.message;button.disabled=false;}});
+form.addEventListener('submit',async e=>{e.preventDefault();if(!agreement||button.disabled)return;button.disabled=true;status.textContent='Preparing secure payment…';try{const f=new FormData(form), attribution=spryAttribution();const r=await fetch('/api/funnel/direct-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:requestId,checkout_recovery_token:checkoutRecoveryToken(),name:f.get('name'),email:f.get('email'),company:f.get('company'),consent:f.has('terms'),terms_accept:f.has('terms'),terms_id:agreement.id,marketing:f.has('marketing'),discount_code:(f.get('discount_code')||'').trim(),...buyingFor.body(),attribution})});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to prepare checkout');const url=new URL(d.url);if(url.origin!=='https://checkout.stripe.com')throw Error('Invalid checkout URL');location.assign(url.href);}catch(e){status.textContent=e.message;button.disabled=false;}});
+// "Buying for" (PD97, IF31, IF56): one wiring shared with the assessment start page (assets/buying-for.js).
+const buyingFor=wireBuyingFor(form);
 load();
 
 // Progressive enhancement: 2-Step Micro-Commitment Checkout Card (#micro-checkout)

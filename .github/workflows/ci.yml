@@ -51,6 +51,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Intake accessibility in Chromium (320 and 390 px)
         run: node scripts/intake-a11y-browser-test.mjs
+      - name: Build the site
+        run: npm run build
+      - name: Sales pages never scroll sideways in Chromium (320 and 390 px)
+        run: node scripts/phone-width-browser-test.mjs
 
   database:
     # Disposable local Supabase (Postgres + auth + storage) on the runner; never a hosted project.

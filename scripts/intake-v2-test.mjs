@@ -358,13 +358,13 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  for(const t of TYPES)for(const id of ['daily_how','dash_look','dash_like','reach_ai'])assert.ok(vis(t,id),`${t} sees ${id}`);
  for(const id of ['daily_how','dash_look','reach_ai']){const p=I.ALL_FIELDS.get(id).prefill();assert.ok(p==='you_decide'||(Array.isArray(p)&&p.join()==='you_decide'),id+' pre-set to you decide');}
  assert.ok(!I.missingIntakeV2({...own,daily_how:undefined,dash_look:undefined,reach_ai:undefined}).some(([k])=>['daily_how','dash_look','dash_like','reach_ai'].includes(k)),'all optional');
- assert.ok(opt('owner','daily_how').some(o=>o.id==='own_site'&&/own website.*\/founder.*login/.test(o.label)),'a private page on their own site');
+ assert.ok(opt('pe','daily_how').some(o=>o.id==='own_site'&&/founder\..*email-code login/.test(o.label)),'a private page at founder.<their domain> behind a login (IF125 wording)');
  assert.ok(['morning_email','own_site','tool_page','you_decide'].every(x=>opt('owner','daily_how').some(o=>o.id===x)));
  assert.ok(['email','text','slack_teams','voice','phone_app','dashboard','you_decide'].every(x=>opt('owner','reach_ai').some(o=>o.id===x))&&/Siri/.test(opt('owner','reach_ai').find(o=>o.id==='voice').label));
  assert.doesNotMatch([...opt('individual','daily_how'),...opt('individual','dash_look'),...opt('individual','reach_ai')].map(o=>o.label).join('|'),/website|brand|Slack|Teams|tool I/i,'individuals: personal wording');
  assert.equal(status(()=>I.normalizeIntakeV2({...own,reach_ai:['carrier_pigeon']})),400);assert.equal(status(()=>I.normalizeIntakeV2({...own,daily_how:'morning'})),400,'the old single pick is refused');
  const n=I.normalizeIntakeV2({...own,site_has:'yes',site_url:'example.com',site_action:'book',site_services:[{item:'Repairs'}],site_read_consent:true,daily_how:['morning_email','own_site'],dash_look:'brand',dash_like:'Linear',reach_ai:['voice','text']});
- const p=I.legacyProjection(n).tools;assert.match(p,/A morning email, A private page on my own website/);assert.match(p,/look: Match my brand \(likes Linear\); brand from example\.com/);assert.match(p,/Reaches the AI by: Voice on my phone.*Text message/);
+ const p=I.legacyProjection(n).tools;assert.match(p,/A morning email, A private page at founder\.yourdomain\.com/);assert.match(p,/look: Match my brand \(likes Linear\); brand from example\.com/);assert.match(p,/Reaches the AI by: Voice on my phone.*Text message/);
  const d=I.intakeSummary({intake_version:2,v2:n}).dashboard;assert.equal(d.look,'Match my brand');assert.equal(d.like,'Linear');assert.match(d.how,/morning email/);assert.match(d.reach,/Voice/);
  assert.equal(I.intakeSummary({intake_version:2,v2:{...ind,daily_how:['own_site']}}).dashboard.how,'A private page just for me (behind a login)');
  assert.match(readFileSync(new URL('../assets/intake-summary-founder.js',import.meta.url),'utf8'),/s\.dashboard/,'on the founder summary card');}

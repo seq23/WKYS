@@ -48,16 +48,22 @@ try {
  tier='suspended';assert.equal((await run()).status,404);assert.equal(reads,0);tier='assessment';
  status='review';assert.equal((await run('leadership-pptx')).status,404);assert.equal((await run()).status,404);assert.equal(reads,0);status='published';
  assert.equal((await run('json',true,'bad')).status,400);assert.equal(reads,0);
+ // PD66: once the files are deleted nothing is re-rendered from any copy, in any format, and the portal shows the date.
+ {const kept=publication;publication={...structured,report:'[Deleted when the download window closed]',export_json:null,files_deleted_at:'2026-12-01T15:00:00Z'};
+  for(const f of ['json','pdf','handoff-zip','llm-handoff','decision-zip','xlsx']){const r=await run(f);assert.equal(r.status,410,f);assert.match((await r.json()).error,/deleted/);}
+  const view=await (await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment']}})).json();
+  assert.equal(view.files_deleted_at,'2026-12-01T15:00:00Z');assert.equal(view.report,'');assert.equal(view.decision_packet_available,false);
+  publication=kept;}
  for(const format of ['json','pdf','xlsx','decision-zip','leadership-pptx']){const r=await run(format);assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);}
  assert.equal((await run('html')).status,400);
  publication=null;assert.equal((await run()).status,404);
 }finally{globalThis.fetch=originalFetch;}
 console.log('Export route: authenticated membership, suspension, draft denial, user-scoped publication reads and all five formats.');
 
-// Legal page (POLICY 2026-12-07-v5, pinned word for word): TEST100 is named only on a TEST100 order. A paid order omits it;
+// Legal page (POLICY 2026-12-12-v6, pinned word for word): TEST100 is named only on a TEST100 order. A paid order omits it;
 // a failed contact or order read keeps it (the legal text wins over a cleaner page).
 {const {pdfPages}=await import('./pdf-read.mjs');
- const refundLine='Under Policy 2026-12-07-v5 (wekeepyouspry.com/refund-policy), cancellations within 24 hours of purchase before delivery are refunded $1,450 ($1,500 less a flat $50 administrative and workspace-provisioning fee); personalized Blueprints are otherwise non-refundable. Email hello@wekeepyouspry.com within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error.';
+ const refundLine='Under Policy 2026-12-12-v6 (wekeepyouspry.com/refund-policy), cancellations within 24 hours of purchase before delivery are refunded $1,450 ($1,500 less a flat $50 administrative and workspace-provisioning fee); personalized Blueprints are otherwise non-refundable. Email hello@wekeepyouspry.com within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error. We delete our working copy of your answers on day 7; the copy inside your download files is deleted with them on day 14. To fix an error after day 7, send us the your-answers.json from your files.';
  const test100='Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.';
  const flat=t=>t.replace(/\s+/g,' ');
  let order='paid',orderReads=0;

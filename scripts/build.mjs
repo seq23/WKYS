@@ -12,6 +12,7 @@ import { industryCards } from '../site/pages/industries.mjs';
 import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs';
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
 import { SCENARIOS, scenarioHubBody, scenarioDetailBody } from '../site/scenarios.mjs';
+import { trustBlock, trustFaq } from '../site/trust-blocks.mjs';
 
 await rm('public', { recursive: true, force: true });
 await mkdir('public');
@@ -31,6 +32,8 @@ const fill = (html, hasForm) => html
   .replace('<!--@industry-cards-->', industryCards(LANDING))
   .replace('<!--@scenarios-hub-->', scenarioHubBody())
   .replace('<!--@resources-library-->', resourcesLibrary(LANDING)+acceptedLibrary)
+  .replace('<!--@trust:faq-->', trustFaq())
+  .replace(/<!--@trust:([a-z]+)-->/g, (_, id) => trustBlock(id))
   .replace(/<!--@price:(assessment|install|engagement)-->/g, (_, id) => OFFERS.find(o => o.id === id).display);
 
 const sitemap = [];
@@ -51,7 +54,14 @@ for (const page of PAGES) {
 }
 
 for (const page of LANDING) {
-  const { body, faq } = landing(page, LANDING);
+  const rendered = landing(page, LANDING);
+  // The shared trust blocks (site/trust-blocks.mjs) on the pricing block and /ai-assessment, after the
+  // pricing cards or at the top of the body.
+  const trust = ['setup','needs','company','privacy'].map(trustBlock).join('');
+  const body = page.slug === 'pricing' ? rendered.body.replace(/(<section class="pricing-cards"[\s\S]*?<\/section>)/, `$1${trust}`)
+    : page.slug === 'ai-assessment' ? rendered.body.replace('<article class="lp-body">', `<article class="lp-body">${trust}`) : rendered.body;
+  if ((page.slug === 'pricing' || page.slug === 'ai-assessment') && !body.includes('id="trust-company"')) throw Error(`${page.slug}: trust blocks not placed`);
+  const { faq } = rendered;
   const path = '/' + page.slug;
   const ld = jsonld({ path, title: page.title, description: page.description, faq, offers: page.kind === 'offer', article: page.kind !== 'offer', published: page.published, updated: page.updated, crumb: page.h1, speakable: true });
   const html = `<!doctype html><html lang="en"><head>${head({ title: page.title, description: page.description, path, clarity: true, jsonld: ld, type: page.kind === 'offer' ? 'website' : 'article' })}</head><body>${header({ hasForm: true })}${body}${foot}</body></html>`;
@@ -59,18 +69,12 @@ for (const page of LANDING) {
   sitemap.push({ loc: abs(path), lastmod: page.updated });
 }
 
-// Public P1.8 previews are curated from local, fictional fixture data at BUILD time.
-// Never expose complete sample exports, private reports or any fixture directory.
-const publicSamples=new Map();
-for(const c of sampleCases){
- const data=JSON.parse(await readFile(`site/sample-fixtures/${c.id}/blueprint.json`,'utf8'));
- if(data.format!=='structured'||!data.sections||!data.financial_model||!data.report_sha256)throw Error(`Synthetic sample ${c.id} lacks verified structured data`);
- publicSamples.set(c.id,data);
-}
+// Public previews are written from the frozen design's section list (site/sample-preview.mjs); no sample
+// fixture is read at build time, and no fixture directory is ever copied to public/.
 // The page-by-page preview reads only its manifest and pre-rendered images (scripts/sample-blueprint-preview.mjs).
 const pdfSample=JSON.parse(await readFile('data/sample-blueprint-manufacturing.json','utf8'));
-if(!pdfSample.pages?.length||pdfSample.pages.length!==pdfSample.page_count)throw Error('sample Blueprint preview manifest is incomplete');
-const samplePages=[{path:'/sample-blueprint',body:sampleIndexBody(publicSamples),title:'Preview a SPRY AI Blueprint | We Keep You Spry',description:'Blurred-detail fictional previews of the $1,500 SPRY AI Blueprint: Page 1 executive answer, ready-to-use finished work, five-week plan, and Bring Your Own AI handoff.'},{path:'/sample-blueprint-manufacturing',body:samplePdfBody(pdfSample),css:'/assets/sample-pdf.css',title:'A Whole SPRY AI Blueprint, Page by Page (Fictional Sample) | We Keep You Spry',description:`See the full ${pdfSample.page_count}-page $1,500 SPRY AI Blueprint for a fictional manufacturer: cover, contents, executive summary and first step in full, the rest blurred.`},...sampleCases.map(c=>({path:'/sample-blueprint-'+c.id,body:sampleDetailBody(c,publicSamples.get(c.id)),title:`${c.title} · SPRY AI Blueprint Preview | We Keep You Spry`,description:`Blurred-detail fictional section-by-section $1,500 SPRY AI Blueprint preview for ${c.title.toLowerCase()}; no complete public report.`}))];
+if(!pdfSample.pages?.length||pdfSample.pages.length+(pdfSample.withheld||[]).length!==pdfSample.page_count)throw Error('sample Blueprint preview manifest is incomplete');
+const samplePages=[{path:'/sample-blueprint',body:sampleIndexBody(),title:'Preview a SPRY AI Blueprint | We Keep You Spry',description:'Blurred-detail fictional previews of the $1,500 SPRY AI Blueprint: your plan on one page, your setup and first 30 days, finished work, a daily dashboard and your AI system kit.'},{path:'/sample-blueprint-manufacturing',body:samplePdfBody(pdfSample),css:'/assets/sample-pdf.css',title:'A Fictional Sample From an Earlier Edition | SPRY AI Blueprint | We Keep You Spry',description:'A few pages of a fictional sample from an earlier edition of the SPRY AI Blueprint, written for a fictional manufacturer; the rest blurred.'},...sampleCases.map(c=>({path:'/sample-blueprint-'+c.id,body:sampleDetailBody(c),title:`${c.title} · SPRY AI Blueprint Preview | We Keep You Spry`,description:`Blurred-detail fictional section-by-section $1,500 SPRY AI Blueprint preview for ${c.title.toLowerCase()}; no complete public report.`}))];
 for(const page of samplePages){
  const metadata={...page,clarity:false,jsonld:jsonld({path:page.path,title:page.title,description:page.description,crumb:'Blueprint preview',speakable:true})};
  await writeFile(`public/${page.path.slice(1)}.html`,`<!doctype html><html lang="en"><head>${head(metadata)}</head><body>${header({hasForm:false})}${page.body}${foot}</body></html>`);
@@ -97,9 +101,13 @@ for (const scenario of SCENARIOS) {
 }
 
 // Copied as they are. client.html and founder.html are the signed-in apps: never re-rendered.
+// assessment-start.html is copied with only its trust markers filled (the checkout acceptance block, what you'll need).
+{ const src = await readFile('assessment-start.html', 'utf8'), out = src.replace(/<!--@trust:([a-z]+)-->/g, (_, id) => trustBlock(id));
+  if (/<!--@[a-z:]+-->/.test(out) || !out.includes('id="checkout-acceptance"')) throw Error('assessment-start.html: checkout block not placed');
+  await writeFile('public/assessment-start.html', out); }
 const indexNowKey = (await readdir('.')).filter(f => /^[a-f0-9]{32}\.txt$/.test(f));
 if (indexNowKey.length !== 1) throw Error(`expected one IndexNow key file at the root, found ${indexNowKey.length}`);
-for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-start.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
+for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
 
 // Search loop question pages (questions/<slug>/index.html), when the engine has written any.
 for (const page of accepted) {
