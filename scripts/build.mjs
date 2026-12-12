@@ -100,6 +100,13 @@ for (const scenario of SCENARIOS) {
 const indexNowKey = (await readdir('.')).filter(f => /^[a-f0-9]{32}\.txt$/.test(f));
 if (indexNowKey.length !== 1) throw Error(`expected one IndexNow key file at the root, found ${indexNowKey.length}`);
 for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-start.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
+for (const icon of ['favicon.ico', 'apple-touch-icon.png']) await cp(`assets/${icon}`, `public/${icon}`);
+await writeFile('public/site.webmanifest', JSON.stringify({
+  name: SITE.name,
+  short_name: SITE.short,
+  start_url: '/',
+  icons: [{ src: '/assets/mark.svg', sizes: 'any', type: 'image/svg+xml' }],
+}));
 
 // Search loop question pages (questions/<slug>/index.html), when the engine has written any.
 for (const page of accepted) {
