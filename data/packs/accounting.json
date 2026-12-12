@@ -1,0 +1,164 @@
+{
+ "id": "accounting",
+ "design_ref": "B5",
+ "label": "Accounting and CPA",
+ "subs": [
+  "tax",
+  "CAS/bookkeeping",
+  "attest",
+  "advisory",
+  "mixed"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "clients"
+ ],
+ "patterns": [
+  "credit_decision",
+  "legal_advice",
+  "citation",
+  "deadline_of_record",
+  "certified_figure",
+  "financial_schedule"
+ ],
+ "line_sets": [
+  "tax_circular_230",
+  "financial_schedule",
+  "review_requests"
+ ],
+ "lines": [
+  "citation_line",
+  "cpa_deadline_line",
+  "cpa_sqms",
+  "cpa_attest_not_for",
+  "cpa_mobility",
+  "i2_accounting"
+ ],
+ "starter_workflows": [
+  "organizer and document chase",
+  "engagement letters",
+  "e-file reject handling",
+  "IRS notice response (CP2000 etc.)",
+  "categorisation and month-end close",
+  "1099 season",
+  "review-note cleanup",
+  "client email drafts",
+  "tax research with citations",
+  "extension tracking",
+  "client onboarding"
+ ],
+ "software": [
+  "Karbon",
+  "Canopy",
+  "TaxDome",
+  "Financial Cents",
+  "Jetpack Workflow",
+  "CCH Axcess",
+  "UltraTax CS",
+  "Lacerte",
+  "ProConnect",
+  "Drake",
+  "SurePrep",
+  "Onvio",
+  "QuickBooks Online Accountant",
+  "Xero",
+  "Liscio",
+  "SmartVault",
+  "Ignition",
+  "Gusto / ADP"
+ ],
+ "page1_unit": "\"about N more returns (or clients) per season at your current minutes per return\"",
+ "capacity_role": "preparer (tax) or bookkeeper (CAS); a mixed firm converts each card against its own `who`",
+ "dashboard": [
+  "returns by status",
+  "organizers/docs outstanding",
+  "e-file rejects",
+  "extensions filed",
+  "WIP and AR days",
+  "deadlines in the next 14 days. Writer: the practice software's own status and summary reports or its own dashboard only, never client records read to count them (PD123)"
+ ],
+ "stays_with_person": [
+  "signing and filing",
+  "tax positions and written advice",
+  "attest judgements",
+  "deadlines of record",
+  "client money"
+ ],
+ "blackouts": "15 Jan–15 Apr · 1–15 Sep · 1–15 Oct (extension deadlines); scheduler front-loads go-lives before 15 Jan, turns blackout weeks into \"Light: practice only\", and moves day-60/90 checkpoints to the first week after (both dates printed)",
+ "website_ads": "M2: Circular 230 §10.30 advertising rule noted; no \"best\" claims; comparison pages off. M3 standard",
+ "security_rows": [
+  "return data approved-only (vertical tools inside the practice software first)",
+  "FTC Safeguards (qualified individual, MFA, vendor oversight, breach notice at 500+; to confirm)",
+  "any record-level connector goes live only on the `reg_lead` clock",
+  "offshore staff consent row"
+ ],
+ "pack_questions": "services mix · returns/clients per season band · billing model (`billing`: fixed · hourly · mixed; drives §8 capacity versus margin) · PM, tax and ledger software · offshore staff (yes · no) · busy-season dates (pre-filled) · WISP exists (yes · no · not sure) · attest clients (yes · no) · `reg_lead`",
+ "expert_table": {
+  "season capacity": "a tax-practice operations partner",
+  "advisory and CAS offers": "a CAS practice leader",
+  "scope and pricing": "a CPA-firm pricing consultant (value pricing)",
+  "niche positioning": "a CPA-firm marketing director"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "More returns or clients per season from capacity",
+   "worth": "returns per season (`acc_volume` → target)",
+   "ai_piece": "organizer chase, document intake, reject handling",
+   "diy_kit": "season capacity plan, chase sequence"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Advisory or CAS offers to existing clients",
+   "worth": "clients on an advisory or CAS package",
+   "ai_piece": "drafts the offer; flags fit only from data the client consented to use",
+   "diy_kit": "package menu, engagement-letter template; §7216 consent line (G2.6) pinned"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Scope-creep capture and repricing",
+   "worth": "out-of-scope work billed; realisation",
+   "ai_piece": "scope-change letter drafts from time and notes",
+   "diy_kit": "change-letter template, engagement review checklist"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Year-round planning touchpoints",
+   "worth": "planning engagements off-season",
+   "ai_piece": "planning agenda drafts (credentialed review)",
+   "diy_kit": "off-season calendar; Circular 230 line"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Niche positioning (one industry served)",
+   "worth": "leads from the niche",
+   "ai_piece": "niche page drafts (§10.30 advertising rule)",
+   "diy_kit": "niche page outline, referral-partner letter"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Faster proposal to engaged",
+   "worth": "days from yes to engaged",
+   "ai_piece": "proposal and onboarding drafts",
+   "diy_kit": "proposal tool configure steps, onboarding checklist"
+  },
+  {
+   "rank": 7,
+   "lead": false,
+   "opportunity": "Banker and attorney referral partners",
+   "worth": "referrals a quarter",
+   "ai_piece": "partner update drafts",
+   "diy_kit": "partner kit"
+  }
+ ],
+ "design_notes": {
+  "WISP addendum": "when the tax/GLBA regime is on, §12 adds a one-page AI addendum to your WISP (AI vendors, plus the dashboard's Cloudflare account, GitHub and mail script, as service providers, MFA, training-off, access table, incident steps); `13-security.md` is in that shape. It is the lead Finished-work piece for this buyer"
+ }
+}

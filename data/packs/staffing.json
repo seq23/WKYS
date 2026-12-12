@@ -1,0 +1,145 @@
+{
+ "id": "staffing",
+ "design_ref": "B13",
+ "label": "Recruiting and staffing",
+ "subs": [
+  "light industrial",
+  "IT",
+  "healthcare/travel",
+  "professional",
+  "executive search"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "clients",
+  "candidates"
+ ],
+ "patterns": [
+  "candidate_decision"
+ ],
+ "line_sets": [
+  "employment_decisions",
+  "recording_consent",
+  "business_texting",
+  "consequential_decisions"
+ ],
+ "lines": [
+  "staffing_fair_chance",
+  "staffing_pay_range",
+  "staffing_ca_adm_suffix",
+  "staffing_credentialing",
+  "candidate_ranking_duty"
+ ],
+ "lines_by_sub": {
+  "healthcare/travel": [
+   "staffing_healthcare_records"
+  ]
+ },
+ "starter_workflows": [
+  "resume summaries against stated must-haves (no score)",
+  "boolean string writing",
+  "candidate outreach and scheduling",
+  "submittal write-ups",
+  "interview notes (consent)",
+  "job ads with pay range",
+  "client status updates",
+  "timesheet and onboarding chase",
+  "redeployment lists",
+  "VMS response prep"
+ ],
+ "software": [
+  "Bullhorn (and its AI matching)",
+  "JobAdder",
+  "Avionté",
+  "Crelate",
+  "Loxo",
+  "Beeline",
+  "SAP Fieldglass",
+  "LinkedIn Recruiter (`automation_allowed = no`)",
+  "background-check vendors",
+  "texting platforms"
+ ],
+ "page1_unit": "\"about N more submittals per recruiter a week\"",
+ "capacity_role": "recruiter",
+ "dashboard": [
+  "submittals per recruiter per week",
+  "time to submit",
+  "submit-to-interview ratio",
+  "time to fill",
+  "fill rate",
+  "spread/margin"
+ ],
+ "stays_with_person": [
+  "every candidate decision (`candidate_decision`)",
+  "offers and pay",
+  "adverse action",
+  "any use of criminal history",
+  "candidate medical, drug-test and immunisation records"
+ ],
+ "blackouts": "Q4 hiring freeze weeks (light) · Jan ramp (editable)",
+ "website_ads": "M2: employment joins the person-review gate; job pages carry pay ranges where required",
+ "security_rows": [
+  "resumes approved-only (business tier, training off)",
+  "built-in ATS matching flagged as a hiring-tool question",
+  "LinkedIn never automated"
+ ],
+ "pack_questions": "segment and contract/direct · candidate and role locations · ATS and VMS · built-in AI matching on · sourcing channels and LinkedIn seats · texting platform · background-check vendor · call recording · open reqs per recruiter · commission (yes · no)",
+ "expert_table": {
+  "submittals": "a staffing delivery lead for {segment}",
+  "redeployment": "a contract-staffing account manager",
+  "business development": "a staffing sales director",
+  "candidate nurture": "a talent-community manager"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Faster submittals → higher fill rate",
+   "worth": "submittals per recruiter (`st_reqs`); fill rate",
+   "ai_piece": "summaries against stated must-haves (no score)",
+   "diy_kit": "submittal template"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Redeploy ending contractors (contract)",
+   "worth": "redeployment rate",
+   "ai_piece": "ending-assignment list and outreach drafts",
+   "diy_kit": "redeployment calendar"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "More reqs from current clients",
+   "worth": "reqs per client",
+   "ai_piece": "status updates with market notes",
+   "diy_kit": "client update template"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Business development to target accounts",
+   "worth": "new clients",
+   "ai_piece": "account research and first-touch drafts; LinkedIn never automated",
+   "diy_kit": "BD sequence, target-list method"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Candidate pool nurture (with consent)",
+   "worth": "placements from the existing pool",
+   "ai_piece": "consented nurture drafts",
+   "diy_kit": "nurture cadence, texting consent"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Job pages with pay ranges",
+   "worth": "applies per post",
+   "ai_piece": "job ad drafts with the `[pay range]` slot",
+   "diy_kit": "job ad template"
+  }
+ ],
+ "design_notes": {}
+}

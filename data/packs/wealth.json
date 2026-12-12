@@ -1,0 +1,139 @@
+{
+ "id": "wealth",
+ "design_ref": "B4",
+ "label": "Wealth management / RIA",
+ "subs": [
+  "RIA SEC",
+  "RIA state",
+  "hybrid / dual",
+  "broker-dealer"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "clients"
+ ],
+ "patterns": [
+  "investment_advice"
+ ],
+ "line_sets": [
+  "adviser_communication"
+ ],
+ "lines": [
+  "ria_reviews_cco",
+  "i2_wealth_insurance"
+ ],
+ "starter_workflows": [
+  "meeting prep and notes into the CRM",
+  "client follow-up drafts (sent from the archived email)",
+  "onboarding and NIGO checks",
+  "document intake for planning",
+  "quarterly report commentary drafts",
+  "RMD and year-end lists",
+  "CRM hygiene",
+  "compliance review queue",
+  "prospect research"
+ ],
+ "software": [
+  "Redtail",
+  "Wealthbox",
+  "Salesforce Financial Services Cloud",
+  "Orion",
+  "Black Diamond",
+  "Addepar",
+  "eMoney",
+  "MoneyGuidePro",
+  "RightCapital",
+  "custodians (Schwab, Fidelity, Pershing)",
+  "Smarsh",
+  "Global Relay",
+  "AI notetakers with CRM integration (e.g. Jump, Zocks)"
+ ],
+ "page1_unit": "\"meeting prep: {now} → {target} minutes\" / \"about N more households per adviser\"",
+ "capacity_role": "adviser",
+ "dashboard": [
+  "households per adviser",
+  "onboarding days to funded",
+  "NIGO rejections",
+  "meeting-prep minutes",
+  "days to send quarterly reports",
+  "items waiting on compliance review. Writer: the CRM's or portfolio system's own summary reports or its own dashboard only, never client records read to count them (PD123)"
+ ],
+ "stays_with_person": [
+  "investment advice and recommendations",
+  "anything sent to clients (archived channel)",
+  "marketing approval (CCO)",
+  "new vendors (CCO due diligence)"
+ ],
+ "blackouts": "quarter end +15 days (each quarter) · Nov–Dec (RMD and gifting) · Feb–15 Apr for tax-planning firms",
+ "website_ads": "M2: comparison pages off · every page is an advertisement, so it gets CCO approval and archiving · \"reviews to route to compliance\" replaces \"new reviews\" on the dashboard. M3: off by default unless AD1 = yes; then the same rules apply",
+ "security_rows": [
+  "client NPI approved-only",
+  "amended Reg S-P service-provider oversight and incident notification, in force for larger and smaller advisers (compliance dates fetched and dated in the library before freeze; Part L)",
+  "Cloudflare, GitHub and the mail script listed as service providers for the CCO's due diligence; any record-level connector goes live only on the `reg_lead` clock",
+  "off-channel: no client messages from AI chat interfaces"
+ ],
+ "pack_questions": "registration · archive vendor (`archive`) · CCO approves vendors (role) · custodians · meetings recorded today (with what) · `billing` (adds `aum` and `commission`) · `reg_lead`",
+ "expert_table": {
+  "meeting prep and service": "an RIA director of client service",
+  "COI partners": "an RIA growth director",
+  "next-gen": "a family-wealth adviser",
+  "onboarding": "an RIA operations director",
+  "marketing": "an RIA CCO (marketing-rule review)"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "More households per adviser from faster meeting prep",
+   "worth": "households per adviser → target",
+   "ai_piece": "meeting prep and notes into the CRM; follow-up drafts sent from the archive",
+   "diy_kit": "prep template, notes-to-CRM steps, archive rule"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Centres of influence (CPAs, estate attorneys)",
+   "worth": "introductions a quarter",
+   "ai_piece": "partner update and co-hosted content drafts for CCO approval",
+   "diy_kit": "COI letter set; Marketing Rule line on solicitation and testimonials"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Next-generation engagement with clients' heirs",
+   "worth": "heirs met",
+   "ai_piece": "family-meeting agenda and summary drafts",
+   "diy_kit": "family meeting kit, consent line"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Prospect follow-up discipline",
+   "worth": "prospects to second meeting",
+   "ai_piece": "CRM follow-up drafts and reminders",
+   "diy_kit": "prospect pipeline stages, sequence drafts"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Educational events and content",
+   "worth": "attendees to meetings",
+   "ai_piece": "outlines and recap drafts (CCO, archived)",
+   "diy_kit": "event kit, approval log"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Faster onboarding (time to funded)",
+   "worth": "onboarding days to funded; NIGO rejections",
+   "ai_piece": "NIGO pre-check against the custodian checklist",
+   "diy_kit": "NIGO checklist prompt, onboarding tracker"
+  }
+ ],
+ "design_notes": {
+  "System of record": "A6 applies: `archived` channels only; meeting notes are records",
+  "Regulator line": "§11 names the right regulator: SEC, the state securities regulator, or FINRA (Rules 2210 and 3110 for broker-dealers)",
+  "Compliance pack": "M10's compliance pack prints for every RIA and broker-dealer; its vendor table lists Cloudflare, GitHub and the mail script as service providers"
+ }
+}

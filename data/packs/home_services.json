@@ -1,0 +1,159 @@
+{
+ "id": "home_services",
+ "design_ref": "B1",
+ "label": "HVAC / home services",
+ "subs": [
+  "HVAC",
+  "plumbing",
+  "electrical",
+  "gas",
+  "roofing",
+  "restoration",
+  "other trade"
+ ],
+ "safety_critical": true,
+ "safety_critical_note": "true",
+ "counterparties": [
+  "customers"
+ ],
+ "patterns": [
+  "safety_document",
+  "insurance_claim_advocacy"
+ ],
+ "line_sets": [
+  "r5_safety",
+  "business_texting",
+  "review_requests",
+  "auto_renewal",
+  "financing",
+  "licence_number",
+  "public_adjuster",
+  "access_codes",
+  "deposits",
+  "consumer_money_reminders"
+ ],
+ "lines": [],
+ "starter_workflows": [
+  "after-hours call and text intake",
+  "dispatch board updates",
+  "maintenance-agreement renewals",
+  "estimate follow-up",
+  "review requests",
+  "membership conversion at the call",
+  "tech job notes cleanup",
+  "callback tracking",
+  "financing pre-qual handoff",
+  "parts ordering",
+  "permit and inspection scheduling",
+  "GBP posts and review replies"
+ ],
+ "software": [
+  "ServiceTitan (Titan Intelligence, Marketing Pro, AI voice, Contact Center)",
+  "Housecall Pro (CSR AI)",
+  "Jobber (Copilot, AI Receptionist)",
+  "FieldEdge",
+  "Successware",
+  "Service Fusion",
+  "Podium (AI Employee)",
+  "Avoca",
+  "CallRail",
+  "Google Business Profile",
+  "Local Services Ads",
+  "Angi / HomeAdvisor / Thumbtack / Yelp / Networx"
+ ],
+ "page1_unit": "\"about N more booked calls a week at your current minutes per call\"; tile 3 = card 1's tracked number (missed after-hours calls → target)",
+ "capacity_role": null,
+ "dashboard": [
+  "call booking rate",
+  "missed calls (after-hours split)",
+  "average ticket",
+  "membership conversion",
+  "active agreements",
+  "callbacks / recalls",
+  "cost per booked job",
+  "open estimates over 7 days"
+ ],
+ "stays_with_person": [
+  "emergency triage (never AI-first)",
+  "diagnosis and price on site",
+  "financing terms",
+  "any refund or credit",
+  "negotiating an insurance claim for the homeowner (roofing and restoration)"
+ ],
+ "blackouts": "from O3: peak heating months (default Dec–Feb in cold climates) and peak cooling months (Jun–Aug); customer-facing go-lives inside peak move to the first slow week, with a §10 row",
+ "website_ads": "M2 adds the Google Business Profile block to the basics: categories, service areas, NAP across the top citations, review cadence, an owner reply to every review (AI drafts, owner approves). llms.txt is relabelled \"optional, cheap, unproven\". M3: AD2 adds LSA and the lead sites; AD4 adds \"booked job\"; part 4 adds cost per booked job; LSA and lead sites get the monthly checklist (dispute bad leads, response time, booking rate), not the plugin",
+ "security_rows": [
+  "payment-detail change",
+  "write access to the FSM starts read-only",
+  "AI-voice not RECOMMENDED until the counsel voice rendering"
+ ],
+ "pack_questions": "O5 after-hours coverage (R): on-call tech · answering service · owner's cell · nobody. With \"nobody\", the template prints a red \"[pinned line: r5_after_hours_nobody_box]\" box, an after-hours coverage card is forced into ranks 1–3, and a §10 row is added. Hard check 7: no safety template with an unresolved `[your after-hours number]` is shown as ready. Also: FSM and plan tier (R for FSM tools); active agreements band; locations; field devices and signal",
+ "expert_table": {
+  "dispatch": "a veteran HVAC dispatcher",
+  "call booking and speed to lead": "a contact-centre manager for residential trades",
+  "agreements and memberships": "a service-agreement program manager",
+  "estimates and replacements": "a residential comfort-sales manager",
+  "commercial accounts": "a commercial service sales manager"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Capture missed calls and after-hours leads (speed to lead)",
+   "worth": "booked calls a week, from the week-1 missed-call count",
+   "ai_piece": "text-back and web-form reply drafts, booking handoff; R5 lines unconditional; never AI triage of an emergency",
+   "diy_kit": "text-back templates, CSR booking script, call-tracking report setup, 10DLC steps"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Grow maintenance agreements at the call and at renewal",
+   "worth": "active agreements (`hs_agreements`) → target",
+   "ai_piece": "tech talking-point card from job notes; renewal sequence drafts",
+   "diy_kit": "renewal email/text sequence, sign-up checklist, auto-renewal line"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Follow up unsold estimates",
+   "worth": "open estimates over 7 days → booked",
+   "ai_piece": "follow-up drafts from the estimate and tech notes",
+   "diy_kit": "3-touch sequence, financing placeholder, FSM open-estimate report"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Replacement and upgrade list from your own service history",
+   "worth": "replacement leads from existing customers",
+   "ai_piece": "reads job notes and equipment age to build the list; drafts the outreach",
+   "diy_kit": "export steps, list prompt, existing-customer-only outreach with consent"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Reviews and Google Business Profile",
+   "worth": "reviews a month; calls from GBP",
+   "ai_piece": "review-reply drafts (owner approves)",
+   "diy_kit": "ask-everyone review cadence, GBP checklist (links to M2 item 4)"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Fill the slow season (from O3)",
+   "worth": "booked jobs in slow weeks",
+   "ai_piece": "tune-up campaign drafts to existing customers",
+   "diy_kit": "slow-season calendar, campaign templates"
+  },
+  {
+   "rank": 7,
+   "lead": false,
+   "opportunity": "Commercial and property-manager service agreements (6+ staff)",
+   "worth": "commercial accounts",
+   "ai_piece": "proposal drafts from your service menu",
+   "diy_kit": "target-list method, proposal template, PM pitch one-pager"
+  }
+ ],
+ "design_notes": {
+  "Finished-work examples": "from a fixed code library of non-hazard cases (reschedule, quote request, filter question); the model never writes a hazard example"
+ }
+}

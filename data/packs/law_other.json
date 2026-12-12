@@ -1,0 +1,160 @@
+{
+ "id": "law_other",
+ "design_ref": "B7",
+ "label": "Law firm (other)",
+ "subs": [
+  "family",
+  "estate",
+  "immigration",
+  "business",
+  "litigation",
+  "criminal",
+  "other"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "prospective clients",
+  "clients",
+  "courts and opposing counsel"
+ ],
+ "counterparties_by_sub": {
+  "family": [
+   "prospective clients",
+   "clients",
+   "courts and opposing counsel",
+   "unrepresented parties"
+  ]
+ },
+ "patterns": [
+  "legal_advice",
+  "citation",
+  "deadline_of_record",
+  "money_held_for_others"
+ ],
+ "line_sets": [
+  "legal_intake"
+ ],
+ "lines": [
+  "pi_after_hours_intake_order",
+  "citation_line",
+  "law_other_client_ai",
+  "law_review_reply_rule",
+  "law_general_review_reply",
+  "i2_law"
+ ],
+ "lines_by_sub": {
+  "family": [
+   "family_child_support",
+   "family_not_your_lawyer",
+   "family_never_message_represented"
+  ],
+  "immigration": [
+   "law_immigration"
+  ]
+ },
+ "starter_workflows": [
+  "intake after the conflict check (names and contact details only until a person clears conflicts)",
+  "engagement letters",
+  "client status updates",
+  "document drafting from firm templates (attorney reviews)",
+  "research with citations",
+  "billing narrative cleanup (no billing for time AI saved, per ABA 512 fees guidance)",
+  "deadline reminders (person enters)"
+ ],
+ "software": [
+  "Clio",
+  "MyCase",
+  "PracticePanther",
+  "Smokeball",
+  "Lawmatics",
+  "LEAP",
+  "NetDocuments",
+  "iManage",
+  "legal research AI"
+ ],
+ "page1_unit": "\"about N more matters per attorney a month\"",
+ "capacity_role": "attorney",
+ "dashboard": [
+  "new matters",
+  "intake response time",
+  "unbilled time",
+  "AR days",
+  "deadlines in the next 30 days (person-entered)",
+  "client updates on time. Writer: the case system's own summary reports or its own dashboard only, never matter records read to count them (PD123)"
+ ],
+ "stays_with_person": [
+  "conflicts",
+  "advice",
+  "filings and deadlines",
+  "trust money",
+  "fee agreements"
+ ],
+ "blackouts": "none",
+ "website_ads": "M2: comparison pages off; the same attorney-advertising rules as B6; an attorney approves every page. M3: cost per signed matter",
+ "security_rows": [
+  "privilege approved-only",
+  "shadow AI use row"
+ ],
+ "pack_questions": "practice areas · states · case system · billing model · lawyers already using AI · `reg_lead`",
+ "expert_table": {
+  "intake": "a law-firm intake manager",
+  "flat-fee packages": "a legal-operations consultant",
+  "billing and realisation": "a law-firm billing manager",
+  "referral network": "a small-firm managing partner"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Intake response time to consults booked",
+   "worth": "consults booked",
+   "ai_piece": "intake replies after the conflict check",
+   "diy_kit": "intake flow, response-time report"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Flat-fee packages for routine matters",
+   "worth": "matters per attorney a month",
+   "ai_piece": "template-based first drafts (attorney reviews); contract or drafting AI sized to the firm",
+   "diy_kit": "package menu, fee-agreement checklist"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Former-client reviews (estate updates, annual reviews)",
+   "worth": "repeat matters",
+   "ai_piece": "review-reminder drafts",
+   "diy_kit": "review cadence, consent line"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Referral network (CPAs, advisers, other firms)",
+   "worth": "referred matters",
+   "ai_piece": "partner update drafts",
+   "diy_kit": "partner kit, Rule 7.2 line"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Practice-area pages",
+   "worth": "consult requests from the site",
+   "ai_piece": "page drafts (attorney approves; M2 rules)",
+   "diy_kit": "page outlines"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Unbilled time capture",
+   "worth": "unbilled time → billed; AR days",
+   "ai_piece": "billing narrative cleanup (never billing for time AI saved)",
+   "diy_kit": "time-capture checklist, ABA 512 line"
+  }
+ ],
+ "design_notes": {
+  "`family` sub": "starters (each attorney-reviewed): financial disclosure and affidavit prep from client documents into firm templates · discovery production index · parenting-plan drafts from firm templates · mediation brief drafts · client update cadence. Fixed lines: \"[pinned line: family_child_support]\" · counterparty `msg_unrepresented` with \"[pinned line: family_not_your_lawyer]\" and \"[pinned line: family_never_message_represented]\" The safe-contact rule also fires on custody, divorce, protective order and domestic violence keywords; texts never name the matter in a preview and never go to a shared family phone",
+  "Client-facing AI": "always \"limited\"; non-human agent names"
+ }
+}

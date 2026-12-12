@@ -1,0 +1,159 @@
+{
+ "id": "insurance",
+ "design_ref": "B3",
+ "label": "Insurance agency",
+ "subs": [
+  "P&C personal",
+  "commercial",
+  "benefits",
+  "life/health",
+  "Medicare"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "insureds",
+  "carriers"
+ ],
+ "patterns": [
+  "coverage_advice"
+ ],
+ "line_sets": [
+  "insurance_coverage",
+  "review_requests",
+  "business_texting",
+  "consequential_decisions"
+ ],
+ "line_sets_by_sub": {
+  "Medicare": [
+   "medicare_marketing"
+  ]
+ },
+ "lines": [
+  "insurance_carrier_agreements",
+  "insurance_referral_gifts",
+  "i2_wealth_insurance"
+ ],
+ "starter_workflows": [
+  "renewal remarketing from X-dates (60–120 days)",
+  "multi-carrier quoting and rater entry",
+  "COI (ACORD 25) and holder requests",
+  "endorsements and policy changes",
+  "policy checking against quote or binder",
+  "loss-run requests",
+  "FNOL intake",
+  "download exceptions",
+  "commission and direct-bill reconciliation",
+  "account rounding and cross-sell",
+  "onboarding and ACORD apps",
+  "non-renewal and cancellation notices",
+  "Medicare AEP (health lines)"
+ ],
+ "software": [
+  "Applied Epic",
+  "Vertafore AMS360",
+  "HawkSoft",
+  "EZLynx",
+  "QQCatalyst",
+  "NowCerts",
+  "PL Rating",
+  "EZLynx Rating Engine",
+  "Bold Penguin",
+  "IVANS",
+  "carrier portals (`automation_allowed = no` until confirmed)"
+ ],
+ "page1_unit": "\"renewals reviewed 60+ days out: {now} → all\" / \"about N more renewals touched a month\"",
+ "capacity_role": "account manager (commercial lines) or CSR (personal lines); a card converts only when its `who` is that role",
+ "dashboard": [
+  "retention rate",
+  "policies per household or account",
+  "quote-to-bind ratio",
+  "renewals touched before the X-date",
+  "COI turnaround",
+  "revenue per employee (labelled \"growth measure; never a staffing target\"). Writer: the AMS's own scheduled summary reports or its own dashboard only, never policy records read to count them (PD123)"
+ ],
+ "stays_with_person": [
+  "binding, coverage advice, claims advice and final premium (licensed person)",
+  "cancellations",
+  "a flag when the checker on a coverage card is unlicensed"
+ ],
+ "blackouts": "15 Dec–10 Jan (1/1 renewals) · AEP 15 Oct–7 Dec for health lines · 1/7 commercial renewals if picked",
+ "website_ads": "M2: carrier comparison pages off · \"check your state\" licence-line rule · no premium or savings claims unless sourced and current · a licensed agent approves every page. M3: AD6 gains \"insurance\" and \"investments\" chips; financial-services ad rules apply (to confirm)",
+ "security_rows": [
+  "NPI approved-only",
+  "state data-security rules for licensees (NAIC #668 where adopted, NY DFS Part 500; to confirm)",
+  "the dashboard's Cloudflare account, GitHub and the mail script are listed as service providers in the compliance pack; any record-level connector goes live only on the `reg_lead` clock",
+  "AMS seat for an agent = paid licence (to confirm)",
+  "carrier portals never browser-automated"
+ ],
+ "pack_questions": "lines · AMS · rater · states licensed · carrier count band · unlicensed CSRs (yes · no) · E&O carrier AI requirements (optional) · `billing` (adds `premium` and `insurance_pay`) · `reg_lead` (\"Before a new AI tool touches client data, who must sign off?\")",
+ "expert_table": {
+  "renewals": "an agency account manager",
+  "rounding and cross-sell": "a P&C agency sales manager",
+  "quoting": "a commercial lines CSR lead",
+  "niche programs": "a program-business underwriter-turned-producer",
+  "AEP": "a Medicare agency operations lead"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Account rounding: cross-sell to mono-line accounts",
+   "worth": "policies per household or account",
+   "ai_piece": "builds the list from the AMS export; drafts outreach for licensed review",
+   "diy_kit": "AMS report steps, rounding prompt, outreach drafts, coverage line"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Renewal retention: remarket 90–120 days out",
+   "worth": "retention rate; renewals touched before the X-date",
+   "ai_piece": "X-date list and remarketing drafts",
+   "diy_kit": "120/90/60-day sequence, rater checklist"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Speed to quote on inbound",
+   "worth": "quote-to-bind ratio",
+   "ai_piece": "intake summary into the rater fields (person enters)",
+   "diy_kit": "inbound reply set, quote checklist, TCPA line"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Re-market lost quotes at the next X-date",
+   "worth": "X-dates captured and re-quoted",
+   "ai_piece": "lost-quote list and timed drafts",
+   "diy_kit": "lost-quote log, X-date reminders"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Referral asks at the right moments",
+   "worth": "referred households",
+   "ai_piece": "ask drafts after a claim paid or a renewal saved",
+   "diy_kit": "referral script; \"check your state's rules on referral rewards (rebating)\""
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "One commercial niche program",
+   "worth": "new commercial accounts in the niche",
+   "ai_piece": "niche page and outreach drafts (licensed approval)",
+   "diy_kit": "niche page outline (M2 rules), target-list method"
+  },
+  {
+   "rank": 7,
+   "lead": false,
+   "opportunity": "AEP capacity (health lines only)",
+   "worth": "appointments in AEP",
+   "ai_piece": "appointment and reminder drafts",
+   "diy_kit": "AEP calendar; marketing-rule line (to confirm, counsel 4 Jan)"
+  }
+ ],
+ "design_notes": {
+  "System of record": "A6 applies: log in {AMS} on every client-touching card",
+  "Sponsor / compliance pack": "M10's compliance pack (vendor due-diligence table, procedures insert, staff AI-use page) prints for insurance; its vendor table lists Cloudflare, GitHub and the mail script as service providers"
+ }
+}

@@ -1,0 +1,123 @@
+{
+ "id": "health_practice",
+ "design_ref": "B18",
+ "label": "Health practice",
+ "subs": [
+  "dental",
+  "medical",
+  "behavioural",
+  "chiro/PT",
+  "optometry",
+  "med spa",
+  "veterinary",
+  "pharmacy",
+  "home health"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false for R5; the PD1 line set fires instead",
+ "counterparties": [
+  "patients",
+  "insurers",
+  "labs and referrers"
+ ],
+ "patterns": [
+  "clinical_decision",
+  "claim_coding"
+ ],
+ "line_sets": [
+  "health_privacy",
+  "review_requests"
+ ],
+ "lines": [
+  "cancellation_health_add"
+ ],
+ "starter_workflows": [
+  "insurance eligibility verification (de-identified until BAA)",
+  "claim narratives and attachments (`claim_coding`)",
+  "treatment-plan follow-up (unscheduled treatment)",
+  "recall and reactivation",
+  "new-patient phones and missed calls",
+  "morning huddle report (aggregates)",
+  "review asks (V6 health rules)",
+  "referral letters from templates",
+  "supply reorders"
+ ],
+ "software": [
+  "Dentrix",
+  "Eaglesoft",
+  "Open Dental",
+  "Curve",
+  "Denticon",
+  "athenahealth",
+  "eClinicalWorks",
+  "Tebra",
+  "DrChrono",
+  "Jane",
+  "WebPT",
+  "SimplePractice",
+  "Weave",
+  "RevenueWell",
+  "Lighthouse 360",
+  "NexHealth",
+  "each row with `baa_available` (PD91)"
+ ],
+ "page1_unit": "front-desk cards: \"about N more recall and unscheduled-treatment calls a week\". \"Patient visits\" prints only when the card's `who` is a hygienist or provider and the buyer gives open chair hours. TEST: a 3-chair dental render whose freed hours are all front desk prints no patient-visit figure",
+ "capacity_role": "front desk or treatment coordinator",
+ "dashboard": [
+  "production per hour",
+  "collections ratio",
+  "case acceptance",
+  "hygiene reappointment",
+  "unscheduled treatment",
+  "new patients",
+  "no-show rate (counts and rates only, never a patient). Recommended first: the practice software's own dashboard and scheduled reports. Any other writer reads only an aggregate or summary report that holds no PHI, proven on TEST; it never reads patient or appointment records (PD123). TEST: a dental render with the PD1 signal on prints no Worker reading the PMS patient or appointment API"
+ ],
+ "stays_with_person": [
+  "every clinical decision",
+  "codes and claim signatures",
+  "treatment plans",
+  "anything sent with clinical content"
+ ],
+ "blackouts": "O3; open-enrolment and year-end benefit weeks for dental (editable)",
+ "website_ads": "M2 kit with health-advertising limits (no testimonials implying outcomes; HIPAA-safe review replies)",
+ "security_rows": [
+  "PHI only on BAA-covered tiers (PD91's platform rule)",
+  "de-identified templates until the BAA is signed",
+  "minimum necessary",
+  "staff logins per person"
+ ],
+ "pack_questions": "new patients a month (number) · hygiene or provider chairs or rooms (number) · insurance mix (mostly insurance · mixed · mostly cash or membership) · the practice management system · the phone system · recall system today · `after_hours` with `clinical_on_call` \"A dentist or clinician on call\" (owner and solo)",
+ "expert_table": {
+  "operations": "a veteran dental practice operations manager",
+  "insurance billing": "a dental insurance-billing lead (process only)",
+  "operations (medical)": "a veteran practice administrator"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": false,
+   "opportunity": "reactivation of lapsed patients"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "membership plan for uninsured patients"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "referral relationships with specialists"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Google profile and review cadence (HIPAA-safe)"
+  }
+ ],
+ "design_notes": {
+  "Scheduled reports (dated library rows, to confirm)": "Dentrix: day sheet and production summary · Eaglesoft: day sheet and production summary · Open Dental: report endpoints. Most dental systems run on the practice's own server with no public API, so these reports are the data path",
+  "Finished work #1 (dental default)": "the morning huddle sheet (yesterday's production, today's unscheduled treatment, hygiene openings), all aggregates",
+  "Counterparties": "patients · insurers · labs and referrers",
+  "reading": "The PD1 signal fires from this pack (veterinary gets the pack's operations rows but not HIPAA lines, since animals' records are not PHI; its emergency line points to the emergency vet). A HIPAA tick on any other pack switches on only the BAA and minimum-necessary lines (PD91)."
+ }
+}
