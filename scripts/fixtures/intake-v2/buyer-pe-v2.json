@@ -1,0 +1,144 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "pe",
+  "c2": "Summit",
+  "c3_country": "not_sure",
+  "c4_goals": [
+   "reporting",
+   "faster_replies",
+   "repeatable"
+  ],
+  "c4_line": "Cut weekly board KPI pack preparation from 10 hours to 2, standardize freight claim responses in 24 hours, and build a repeatable playbook we can adapt to other portfolio companies later.",
+  "c5": [
+   "spending",
+   "msg_shippers",
+   "msg_carriers",
+   "msg_suppliers",
+   "pay_change"
+  ],
+  "c5_spend_over": "2500",
+  "c6": "draft",
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "employee_files": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "company_financials": "approved",
+   "fund_lp": "never",
+   "other": "never"
+  },
+  "c7a_other": "No cross-portfolio data sharing; no customer rate cards or bank details in personal AI accounts",
+  "c7b": "not_sure",
+  "c8": [
+   "chatgpt_business"
+  ],
+  "c9": "microsoft",
+  "c10": [
+   {
+    "tool": "NetSuite"
+   },
+   {
+    "tool": "McLeod TMS"
+   },
+   {
+    "tool": "Microsoft 365",
+    "plan": "Business Premium"
+   },
+   {
+    "tool": "Power BI"
+   },
+   {
+    "tool": "Excel"
+   }
+  ],
+  "c11": "company_team",
+  "c11b": "other",
+  "c11b_role": "Portco COO owns operating docs; portco IT manager owns tenant admin",
+  "c12": "not_sure",
+  "c13": "h4",
+  "c14": "m2",
+  "c15": "o2",
+  "c18": "Two finance analysts build Power BI dashboards; ops managers use Excel; nobody has deployed governed AI workflows yet.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: board KPI pack ready by Monday noon with zero manual copy errors, claim draft turnaround under 24 hours, and a documented handover playbook at day 100. Exact figures: about 920 staff hours a week, about 65 of them on these workflows; average hourly cost USD 95; about USD 800 a month avoidable cost; budget up to USD 12,000 setup and USD 1,200 a month for this company, subject to portco CFO sign-off. ChatGPT Team pilot seats (listed as ChatGPT Business). Shipment and claims data live in McLeod TMS; financials in NetSuite; weekly KPI workbook in SharePoint; only this company's staff see its data. Every board pack, customer claim response, spend over USD 2,500 and new software integration needs portco CFO or COO approval. No autonomous claim settlements or external sends.",
+  "p1_nick": "Summit",
+  "p1_sector": "logistics",
+  "p1_size": "201_1000",
+  "p1_months": "not_sure",
+  "p2": [
+   "reporting",
+   "margin"
+  ],
+  "p3": "coo",
+  "pack_notes": "Regional cold-chain freight company, 310 staff. 100-day value-creation mandate on dispatch, margin reporting and customer claims. I am the PE Operating Partner and advise without fund-level cross-sharing. Portco COO sponsors operations; portco CFO owns spend over USD 2,500 and approves budget and board packs; IT manager approves system access. Board reporting is weekly (not a choice offered). Repeat at other portfolio companies: wanted later, how many not stated. NetSuite and McLeod stay systems of record; strictly single-company data isolation. Out of scope: other fund portfolio companies, M&A diligence and payroll.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "c1b": "freight",
+  "c1b_sub": "non_asset",
+  "p5": "quarterly",
+  "p5_next": "2027-02-18",
+  "p7": [
+   "working_capital",
+   "cost_out"
+  ],
+  "lead_time": "30_60",
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Weekly KPI and variance pack for the COO and board",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "120plus",
+    "tool": "NetSuite, McLeod TMS, Excel",
+    "who": "Finance analyst",
+    "people": "not_sure",
+    "starts": "spreadsheet",
+    "ends": "document",
+    "wrong": [
+     "retyping",
+     "errors"
+    ],
+    "checker": "Portco CFO approves every board pack",
+    "good": "Ready by Monday noon with zero manual copy errors",
+    "notes": "About 10 hours a week today (goal 2). Finance analysts spend every Monday copying NetSuite and McLeod exports into the board KPI pack; the workbook lives in SharePoint."
+   },
+   {
+    "id": "w2",
+    "name": "Freight damage claim first-response and evidence checklist drafts",
+    "freq_n": "85",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "McLeod TMS",
+    "who": "Customer service",
+    "people": "not_sure",
+    "starts": "app_record",
+    "ends": "message",
+    "checker": "Claims lead reviews every claim draft; CFO approves every claim payout",
+    "good": "Claim draft turnaround under 24 hours",
+    "notes": "Drafted from TMS ticket notes; written from scratch today. No autonomous claim settlements or external sends."
+   },
+   {
+    "id": "w3",
+    "name": "Weekly 100-day value-creation tracker roll-up into one sponsor brief",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "not_sure",
+    "who": "not_sure",
+    "people": "not_sure",
+    "starts": "other",
+    "ends": "document",
+    "wrong": [
+     "chasing"
+    ],
+    "notes": "Rolled up from five department leads. The tracker goes stale today."
+   }
+  ],
+  "ack": true
+ }
+}

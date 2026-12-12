@@ -1,0 +1,187 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "multi_venture",
+  "c2": "Loop Labs and Fieldnote",
+  "c3_country": "not_sure",
+  "c4_goals": [
+   "hours_back",
+   "faster_replies",
+   "reporting"
+  ],
+  "c4_line": "Get my Monday metrics and investor update down from 5 hours to 1, answer sponsors within a day, and stop being the bottleneck in both teams.",
+  "c5": [
+   "customer_messages",
+   "prices",
+   "publishing",
+   "pay_change"
+  ],
+  "c6": "draft",
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "other": "never"
+  },
+  "c7a_other": "Investor names and cap table (outside Loop Labs' own workspace); member emails stay in Circle and Beehiiv",
+  "c7b": "not_sure",
+  "c8": [
+   "claude_pro"
+  ],
+  "c9": "google",
+  "c10": [
+   {
+    "tool": "HubSpot"
+   },
+   {
+    "tool": "Stripe"
+   },
+   {
+    "tool": "Notion"
+   },
+   {
+    "tool": "Slack"
+   },
+   {
+    "tool": "Beehiiv"
+   },
+   {
+    "tool": "Circle"
+   },
+   {
+    "tool": "Airtable"
+   }
+  ],
+  "c11": "not_sure",
+  "c12": "not_sure",
+  "c13": "h6",
+  "c14": "m3",
+  "c15": "o2",
+  "c18": "I use Claude daily for writing; the Loop Labs engineers use Copilot for code; nobody has built an automation.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: Monday pack ready by 9:00 with no manual pulls; sponsor replies within 24 hours; investor update drafted in under 1 hour. Exact figures: about 110 working hours a week, about 9 of them on these workflows; my hour is worth USD 150; budget up to USD 3,300 setup across both ventures (Loop Labs USD 2,500, Fieldnote USD 800) and USD 400 a month. Claude Pro is my personal account. Nothing is sent to investors or sponsors without a human send; Stripe is read-only and no tool may write to Stripe. Every investor update, sponsor price and member-wide post needs my approval.",
+  "mv1": [
+   {
+    "nick": "Loop Labs",
+    "does": "B2B scheduling SaaS, 9 people",
+    "runner": "COO",
+    "industry": "other",
+    "voice": "direct"
+   },
+   {
+    "nick": "Fieldnote",
+    "does": "Newsletter and paid community, 2 people",
+    "runner": "Editor (with me)",
+    "industry": "other",
+    "voice": "warm"
+   },
+   {
+    "nick": "Tidewater Capital Partners",
+    "does": "Angel syndicate, me plus a part-time analyst; excluded from this Blueprint",
+    "industry": "other",
+    "voice": "formal"
+   }
+  ],
+  "mv2": [
+   "Loop Labs",
+   "Fieldnote"
+  ],
+  "mv3": [
+   {
+    "nick": "Loop Labs",
+    "signoff": "COO approves anything sent to investors",
+    "card": "Loop Labs (billed to the venture)"
+   },
+   {
+    "nick": "Fieldnote",
+    "signoff": "Me (every sponsor reply and sponsor pricing)",
+    "card": "Fieldnote (billed to the venture)"
+   }
+  ],
+  "mv4_separate": [
+   "logins",
+   "billing",
+   "customer_data"
+  ],
+  "mv5": "Monday: Loop Labs. Tuesday: Fieldnote.",
+  "pack_notes": "Each venture has its own Google Workspace, Stripe and HubSpot; no customer or investor data crosses ventures; costs billed to each venture separately. Two small teams with separate Slack workspaces; each venture's team sees only its own tools. The Loop Labs COO owns Loop Labs accounts and documents, the Fieldnote editor owns Fieldnote's; I hold admin on both. Loop Labs revenue in Stripe, pipeline in HubSpot; Fieldnote subscribers in Beehiiv, members in Circle. Priority order follows the order the ventures were listed in. Out of scope: Tidewater and personal finances.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "site_by_venture": "not_sure",
+  "channels": [
+   "social",
+   "referrals"
+  ],
+  "billing": [
+   "subscription"
+  ],
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Weekly Loop Labs metrics roll-up into a one-page Monday pack",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "120plus",
+    "tool": "Stripe, HubSpot",
+    "who": "Me (founder)",
+    "people": "1",
+    "venture": "Loop Labs",
+    "starts": "app_record",
+    "ends": "document",
+    "wrong": [
+     "retyping"
+    ],
+    "good": "Monday pack ready by 9:00 with no manual pulls",
+    "notes": "Built by hand from four tools today. The Monday metrics and the investor update take about 5 hours together today; goal is 1 hour."
+   },
+   {
+    "id": "w2",
+    "name": "Monthly Loop Labs investor update draft",
+    "freq_n": "1",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "Notion",
+    "who": "Me (founder)",
+    "people": "1",
+    "venture": "Loop Labs",
+    "starts": "app_record",
+    "ends": "document",
+    "checker": "COO approves anything sent to investors",
+    "good": "Investor update drafted in under 1 hour",
+    "notes": "Drafted from the Monday packs and Notion notes. Investor names and cap table never enter an AI tool outside Loop Labs' own workspace."
+   },
+   {
+    "id": "w3",
+    "name": "Fieldnote sponsor inbox triage and first-reply drafts with our rate card",
+    "freq_per": "not_sure",
+    "minutes": "not_sure",
+    "tool": "Gmail, Airtable",
+    "who": "Me and the Fieldnote editor",
+    "people": "2",
+    "venture": "Fieldnote",
+    "starts": "email",
+    "ends": "message",
+    "checker": "Me (every sponsor reply)",
+    "good": "Sponsors answered within 24 hours"
+   },
+   {
+    "id": "w4",
+    "name": "Fieldnote weekly community digest from the top Circle threads",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "Circle, Beehiiv",
+    "who": "not_sure",
+    "people": "not_sure",
+    "venture": "Fieldnote",
+    "starts": "app_record",
+    "ends": "message",
+    "checker": "Me (member-wide posts)"
+   }
+  ],
+  "ack": true
+ }
+}

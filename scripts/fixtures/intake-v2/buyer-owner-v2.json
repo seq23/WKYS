@@ -1,0 +1,211 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "owner",
+  "c2": "Cypress Air Comfort",
+  "c3_country": "US",
+  "c3_region": "Tennessee",
+  "c4_goals": [
+   "faster_replies",
+   "renewals",
+   "hours_back"
+  ],
+  "c4_line": "Answer every inbound request within 15 minutes, raise maintenance-plan renewals from 61% to 80%, and get invoices out the same day as the job.",
+  "c5": [
+   "customer_messages",
+   "spending",
+   "prices",
+   "pay_change"
+  ],
+  "c5_spend_over": "500",
+  "c6": "draft",
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "employee_files": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "other": "never"
+  },
+  "c7a_other": "Home access codes; customers' personal details stay in ServiceTitan",
+  "c7b": "not_sure",
+  "c8": "not_sure",
+  "c9": "mixed",
+  "c10": [
+   {
+    "tool": "ServiceTitan"
+   },
+   {
+    "tool": "QuickBooks Online"
+   },
+   {
+    "tool": "RingCentral"
+   },
+   {
+    "tool": "Podium"
+   },
+   {
+    "tool": "Microsoft Excel"
+   }
+  ],
+  "c11": "my_team",
+  "c11b": "same",
+  "c11b_role": "Office manager",
+  "c12": "not_sure",
+  "c13": "h3",
+  "c14": "m4",
+  "c15": "o3",
+  "c18": "Two office staff use ChatGPT for emails; nobody has built anything with it.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: response time under 15 minutes, renewals at 80%, invoices out same day, measured monthly in ServiceTitan reports. Exact figures: about 1,520 staff hours a week in total, about 95 of them on these workflows; average hourly cost USD 42; about USD 350 a month of avoidable cost; budget up to USD 6,000 setup and USD 600 a month. Customer records, jobs and invoices live in ServiceTitan; books in QuickBooks; call recordings in RingCentral; the office team sees all customer records, technicians see their own jobs. Customers are never auto-booked without a rep confirming; anything sent to customers uses our approved wording; ServiceTitan stays the system of record. Any customer message template, price, refund or discount and any new paid tool needs my approval; reps approve each individual send. ChatGPT plan level for the office staff is not stated.",
+  "o1_does": "Residential HVAC service and installs in Memphis",
+  "o1_size": "16_50",
+  "o2": [
+   "office",
+   "service",
+   "field",
+   "managers"
+  ],
+  "o4": "Office manager",
+  "pack_notes": "38 people: 24 technicians, 6 office staff, 8 install crew. Team: office manager (scheduling, billing), 2 customer service reps, dispatcher, service manager (technicians), install manager, me as owner (I run sales and finance). Calls and web forms come to customer service, the dispatcher assigns technicians, the office manager invoices. The office manager owns the documentation; I own all accounts. Out of scope: payroll and HR files.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "c1b": "home_services",
+  "c1b_sub": "hvac",
+  "after_hours": "nobody",
+  "o6_locations": "1",
+  "channels": [
+   "search",
+   "maps",
+   "referrals",
+   "lead_sites"
+  ],
+  "billing": [
+   "per_job"
+  ],
+  "hs_fsm": "Housecall Pro, Essentials plan",
+  "hs_agreements": "100_500",
+  "export_counts": "yes",
+  "wf": [
+   {
+    "id": "w1",
+    "name": "After-hours and web-form lead replies with booking options",
+    "freq_n": "140",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "RingCentral, web forms, ServiceTitan",
+    "who": "Customer service reps",
+    "people": "2",
+    "starts": "form",
+    "ends": "message",
+    "o_after_hours": "yes",
+    "wrong": [
+     "waiting"
+    ],
+    "good": "A drafted reply and booking options within 15 minutes",
+    "checker": "A rep confirms before any booking or send",
+    "notes": "After-hours calls and web forms wait until morning today. Customers are never auto-booked without a rep confirming."
+   },
+   {
+    "id": "w2",
+    "name": "Maintenance-plan renewal reminders",
+    "freq_n": "150",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "Excel spreadsheet, ServiceTitan",
+    "who": "not_sure",
+    "people": "not_sure",
+    "starts": "spreadsheet",
+    "ends": "message",
+    "wrong": [
+     "chasing"
+    ],
+    "metric": "Renewal rate: 61% today, goal 80%",
+    "notes": "900 plans, renewal notices 30 and 7 days before expiry (900 x 2 a year is about 150 notices a month). Renewals are chased by hand from a spreadsheet."
+   },
+   {
+    "id": "w3",
+    "name": "Technician job notes to invoice-ready summaries",
+    "freq_n": "60",
+    "freq_per": "day",
+    "minutes": "not_sure",
+    "tool": "ServiceTitan",
+    "who": "Office staff",
+    "people": "not_sure",
+    "starts": "app_record",
+    "ends": "app_record",
+    "wrong": [
+     "waiting",
+     "errors"
+    ],
+    "good": "Invoices out the same day as the job",
+    "notes": "60 jobs a day. Technicians write poor job notes so invoices stall; the office cleans notes before invoicing."
+   },
+   {
+    "id": "w4",
+    "name": "Review requests after each completed job and drafting replies to reviews",
+    "freq_per": "not_sure",
+    "minutes": "not_sure",
+    "tool": "Podium",
+    "who": "not_sure",
+    "people": "not_sure",
+    "starts": "app_record",
+    "ends": "message",
+    "notes": "One request after each completed job (the business does about 60 jobs a day); how many reviews need replies is not stated."
+   },
+   {
+    "id": "w5",
+    "name": "Quote follow-ups for install estimates not accepted in 5 days",
+    "freq_n": "45",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "ServiceTitan",
+    "who": "not_sure",
+    "people": "not_sure",
+    "starts": "app_record",
+    "ends": "message"
+   },
+   {
+    "id": "w6",
+    "name": "Weekly KPI pack for the owner: revenue, close rate, callbacks",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "ServiceTitan, QuickBooks Online",
+    "who": "not_sure",
+    "people": "not_sure",
+    "starts": "app_record",
+    "ends": "document"
+   },
+   {
+    "id": "w7",
+    "name": "New-hire technician onboarding checklist and training quizzes",
+    "freq_n": "1",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "not_sure",
+    "who": "not_sure",
+    "people": "not_sure",
+    "starts": "not_sure",
+    "ends": "document",
+    "notes": "About 1 hire a month."
+   },
+   {
+    "id": "w8",
+    "name": "Parts reorder suggestions from the weekly van inventory counts",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "not_sure",
+    "who": "not_sure",
+    "people": "not_sure",
+    "starts": "not_sure",
+    "ends": "document"
+   }
+  ],
+  "ack": true
+ }
+}

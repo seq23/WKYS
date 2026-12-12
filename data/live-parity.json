@@ -4,11 +4,11 @@
   "allowChanged": [
     {
       "path": "/assets/funnel-client.js",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Customer Portal P0/P1 polish (7 Dec 2026): 2.5s debounced autosave + beforeunload guard, top/bottom Delivery Action Bar with SPRY-AI-Blueprint.* filenames, 7-day free revision callout, 3-step post-submission waiting card, human-readable track labels, independent buyer_family persistence, Step 5 Review & Submit jump-list, unified required counts, and text Cal.com ref input."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Customer Portal P0/P1 polish (7 Dec 2026): 2.5s debounced autosave + beforeunload guard, top/bottom Delivery Action Bar with SPRY-AI-Blueprint.* filenames, 7-day free revision callout, 3-step post-submission waiting card, human-readable track labels, independent buyer_family persistence, Step 5 Review & Submit jump-list, unified required counts, and text Cal.com ref input. Also intake v2 (11 Dec 2026, owner + expert panel): the buyer-type intake page, its styles and the founder intake summary card."
     },
     {
       "path": "/assets/client.css",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14). Customer Portal P0/P1 polish styles for passwordless login, autosave badge, waiting tracker, delivery action bar, 7-day revision box, copy prompt, and mobile sticky Alex toggle (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): full-width 1360px workspace without 650px crush on cockpit/funnel/team panels, scoped button margins, inline red error alerts, readable Before/After diff grid, memo guard & PDF new-tab link. Order Financials, Notices & Refunds 3-strip editorial styles (.of-*) and Privacy & 90-Day Auto-Delete strip styles (7 Dec 2026)."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (phone shot of the $0 replay): the optional-reminder switch is a quiet text link, not a second dark button under the Blueprint; an empty list says \"Nothing here yet.\" (WKYS PR #14). Customer Portal P0/P1 polish styles for passwordless login, autosave badge, waiting tracker, delivery action bar, 7-day revision box, copy prompt, and mobile sticky Alex toggle (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): full-width 1360px workspace without 650px crush on cockpit/funnel/team panels, scoped button margins, inline red error alerts, readable Before/After diff grid, memo guard & PDF new-tab link. Order Financials, Notices & Refunds 3-strip editorial styles (.of-*) and Privacy & 90-Day Auto-Delete strip styles (7 Dec 2026). Also intake v2 (11 Dec 2026, owner + expert panel): the buyer-type intake page, its styles and the founder intake summary card."
     },
     {
       "path": "/ai-opportunity-assessment",
@@ -348,7 +348,7 @@
     },
     {
       "path": "/assets/blueprint-founder.js",
-      "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026). Founder Cockpit Phase 2: Client Revision Assistant, Team & Access UI, inline 2-click confirmations, and offline searchable Cockpit Help drawer (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): urgency-first queue sorting, inline validation/action errors, in-flight button busy lock, fixed double PDF render, refund-window and unsaved Founder Memo guardrails, clear Set +24h/+48h schedule presets, readable Before/After diffs, plain-English labels, refreshed QA flags, and Open PDF in new tab link. 2-way Proposal Tier toggle ($10K Transformation vs $25K+ Custom Partnership) defaulting to recommended_proposal_route without auto-quoting, Order Financials 3-strip console, and collapsible Privacy & 90-Day Auto-Delete strip per Blueprint (7 Dec 2026)."
+      "why": "Display saved REVIEW_UNRESOLVED flagged Blueprint drafts in the founder review queue with private review status (7 Dec 2026). Founder Cockpit Phase 2: Client Revision Assistant, Team & Access UI, inline 2-click confirmations, and offline searchable Cockpit Help drawer (7 Dec 2026). Founder Cockpit P0/P1 ease-of-use polish (7 Dec 2026): urgency-first queue sorting, inline validation/action errors, in-flight button busy lock, fixed double PDF render, refund-window and unsaved Founder Memo guardrails, clear Set +24h/+48h schedule presets, readable Before/After diffs, plain-English labels, refreshed QA flags, and Open PDF in new tab link. 2-way Proposal Tier toggle ($10K Transformation vs $25K+ Custom Partnership) defaulting to recommended_proposal_route without auto-quoting, Order Financials 3-strip console, and collapsible Privacy & 90-Day Auto-Delete strip per Blueprint (7 Dec 2026). Also intake v2 (11 Dec 2026, owner + expert panel): the buyer-type intake page, its styles and the founder intake summary card."
     },
     {
       "path": "/assets/founder.js",
@@ -715,6 +715,22 @@
     {
       "path": "/how-to-set-up-chatgpt-for-an-accounting-firm",
       "why": "New readiness price guide / blue-ocean setup question page (owner's ask 11 Dec 2026: comparison landing pages and SEO/AEO/GEO around the readiness sprint idea, plus blue ocean queries; WKYS PR wkys-sprint-pages)."
+    },
+    {
+      "path": "/assets/intake-v2.js",
+      "why": "Intake v2 (11 Dec 2026): the expert panel’s per-buyer-type questions, validation, ranking and contradiction flags, shared by the page, the server and the founder cockpit."
+    },
+    {
+      "path": "/assets/intake-v2-form.js",
+      "why": "Intake v2 (11 Dec 2026): the intake page itself (same card for every workflow, free-writing boxes, warnings and the required confirmation)."
+    },
+    {
+      "path": "/assets/intake-v2-industries.js",
+      "why": "Intake v2 (11 Dec 2026): the industry packs (sub-industries, safety-critical flag, approval recipients, tool suggestions, pack questions) loaded by the industry question."
+    },
+    {
+      "path": "/assets/intake-summary-founder.js",
+      "why": "Intake v2 (11 Dec 2026): the read-only intake summary card with contradiction flags in the founder Blueprint review."
     }
   ]
 }

@@ -1,0 +1,176 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "functional",
+  "c2": "Brightwell Home Goods support",
+  "c3_country": "not_sure",
+  "c4_goals": [
+   "faster_replies",
+   "more_without_hiring",
+   "reporting"
+  ],
+  "c4_line": "First reply under 2 hours (now 9), cost per ticket down 25%, and CSAT from 84% to 90% by next Q4.",
+  "c5": [
+   "customer_messages",
+   "spending",
+   "prices",
+   "sharing",
+   "pay_change"
+  ],
+  "c5_spend_over": "5000",
+  "c6": "draft",
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "employee_files": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "other": "never"
+  },
+  "c7a_other": "Payment data never leaves Shopify; no customer data in personal AI accounts",
+  "c7b": "not_sure",
+  "c8": [
+   "none"
+  ],
+  "c9": "google",
+  "c10": [
+   {
+    "tool": "Zendesk",
+    "plan": "Suite Professional"
+   },
+   {
+    "tool": "Shopify",
+    "plan": "Plus"
+   },
+   {
+    "tool": "Loop Returns"
+   },
+   {
+    "tool": "Slack"
+   },
+   {
+    "tool": "Looker Studio"
+   }
+  ],
+  "c11": "my_team",
+  "c11b": "other",
+  "c11b_role": "Support operations lead (owns documentation); IT owns admin access",
+  "c12": "not_sure",
+  "c13": "h2",
+  "c14": "m2",
+  "c15": "o2",
+  "c18": "Agents use Zendesk macros; two team leads have tried ChatGPT for drafting; no AI in Zendesk yet.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success, from Zendesk reports: first reply time, cost per ticket, CSAT, and percentage of tickets resolved without an agent. Exact figures: about 640 team hours a week, about 180 of them on these workflows; average hourly cost USD 32; about USD 1,200 a month avoidable cost; budget up to USD 15,000 setup and USD 2,000 a month, subject to COO approval. Approvals: the COO owns budget over USD 5,000; IT security approves any new tool that touches customer data; procurement handles contracts over USD 10,000. Customer-facing wording, refunds over USD 100, any new tool and any data export need approval. Tickets and customer contact details in Zendesk; orders in Shopify; returns in Loop; agents see tickets and orders.",
+  "f1_function": "Customer support",
+  "f1_size": "16_50",
+  "f1_roles": [
+   "rep",
+   "manager"
+  ],
+  "f2": [
+   "boss",
+   "it_security",
+   "procurement"
+  ],
+  "f3": [
+   "speed",
+   "cost"
+  ],
+  "f4": "Zendesk stays the system of record; any customer-facing AI reply goes through an agent for the first 60 days; must keep an audit trail; payment data never leaves Shopify; only team leads issue refunds over USD 100.",
+  "pack_notes": "Brightwell Home Goods is an online kitchenware retailer with 140 staff. Support is 16 agents, 2 team leads and me as Director of Customer Experience; I own the support team, the help centre, returns policy and reporting. \"My boss\" here means the COO, who approves budget. Leadership also measures CSAT. Tickets come by email, chat and web form into Zendesk; agents work queues by tag; team leads approve refunds and review quality. Out of scope: marketing email and the call centre vendor.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "yes",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "site_action": "buy",
+  "site_services": "not_sure",
+  "c1b": "other",
+  "c1b_line": "Home goods online retailer",
+  "lead_time": "30_60",
+  "f6_policy": "yes",
+  "f6_customer_data": "no",
+  "f6_tools": [
+   "Zendesk",
+   "ChatGPT Business"
+  ],
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Where-is-my-order replies from Shopify tracking",
+    "freq_n": "2100",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "Zendesk, Shopify",
+    "who": "Support agents",
+    "people": "16",
+    "starts": "email",
+    "ends": "message",
+    "checker": "An agent sends every AI reply for the first 60 days",
+    "variation": "mostly",
+    "notes": "Tickets arrive by email, chat and web form."
+   },
+   {
+    "id": "w2",
+    "name": "Return and exchange requests checked against policy and set up in Loop",
+    "freq_n": "900",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "Zendesk, Loop Returns",
+    "who": "Support agents; team leads for refunds over USD 100",
+    "people": "16",
+    "starts": "email",
+    "ends": "app_record",
+    "mistake": "money",
+    "notes": "Only team leads issue refunds over USD 100."
+   },
+   {
+    "id": "w3",
+    "name": "Ticket tagging and routing at intake",
+    "freq_n": "6500",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "Zendesk",
+    "who": "Support agents",
+    "people": "16",
+    "starts": "app_record",
+    "ends": "app_record",
+    "wrong": [
+     "waiting"
+    ],
+    "notes": "Every ticket. Tagging is slow today."
+   },
+   {
+    "id": "w4",
+    "name": "Weekly support insights report for the COO",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "Zendesk, Looker Studio",
+    "who": "Director of Customer Experience (me)",
+    "people": "1",
+    "starts": "app_record",
+    "ends": "document",
+    "wrong": [
+     "retyping"
+    ],
+    "notes": "Built by hand today."
+   },
+   {
+    "id": "w5",
+    "name": "Macro and help-centre article updates when policy changes",
+    "freq_n": "4",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "Zendesk",
+    "who": "not_sure",
+    "people": "not_sure",
+    "starts": "other",
+    "ends": "document",
+    "notes": "Starts with a policy change."
+   }
+  ],
+  "ack": true
+ }
+}

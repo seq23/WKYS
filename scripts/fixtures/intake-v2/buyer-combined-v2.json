@@ -1,0 +1,149 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "combined",
+  "c2": "Samira (Harbor Ridge Design)",
+  "c3_country": "not_sure",
+  "c4_goals": [
+   "hours_back",
+   "separation",
+   "faster_replies"
+  ],
+  "c4_line": "Cut studio client-update and vendor-chasing time in half, keep personal admin under 2 hours a week, and maintain an airtight firewall between personal and studio accounts.",
+  "c5": [
+   "customer_messages",
+   "spending",
+   "pay_change"
+  ],
+  "c6": "draft",
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "health": "never",
+   "children": "approved",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "other": "never"
+  },
+  "c7a_other": "Client addresses, budgets and vendor pricing stay in studio tools only",
+  "c7b": "not_sure",
+  "c8": [
+   "claude_pro"
+  ],
+  "c9": "mixed",
+  "c10": [
+   {
+    "tool": "HoneyBook"
+   },
+   {
+    "tool": "Notion"
+   },
+   {
+    "tool": "Slack"
+   },
+   {
+    "tool": "Apple Calendar"
+   }
+  ],
+  "c11": "me",
+  "c12": "not_sure",
+  "c13": "h5",
+  "c14": "m3",
+  "c15": "o2",
+  "c18": "I use Claude daily for client copy; my two junior designers use Notion and HoneyBook; no automations built yet.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: every active client gets a Friday update in 30 minutes total, vendor delays are flagged every Tuesday, and personal Sunday planning takes under 30 minutes. Exact figures: business about 120 hours a week, about 18 of them on these workflows, my hour worth USD 110, budget up to USD 2,000 setup and USD 250 a month; personal about 8 hours a week, about 4 on these workflows, budget up to USD 100 setup and USD 25 a month, billed separately. Client proposals and invoices live in HoneyBook and studio Notion; personal bills and family schedule in personal Gmail and Apple Calendar; junior designers see only studio Notion. Nothing sent externally without my approval; no autonomous emails or payments. I approve every client email, vendor order change, invoice, new tool spend and personal booking.",
+  "cb1_business": "Harbor Ridge Design: my 3-person residential interior design studio",
+  "cb1_personal": [
+   "calendar",
+   "money",
+   "household"
+  ],
+  "cb2": [
+   "logins",
+   "billing",
+   "data"
+  ],
+  "cb3": "business",
+  "pack_notes": "The studio uses its own Google Workspace, business bank card and Claude business login; personal life uses a separate Gmail, personal card and separate personal chat. No client files ever enter personal folders and personal hours are never billed or counted as business capacity. Team: 2 junior designers update Notion project notes (restricted studio Notion access only); a bookkeeper reconciles studio HoneyBook; I own all studio and personal accounts. Personal side also covers travel itineraries and weekend errands. Out of scope: the real estate side-project, investment properties and tax prep.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "i5": [
+   {
+    "role": "me",
+    "email": "icloud",
+    "calendar": "icloud"
+   },
+   {
+    "role": "partner",
+    "email": "gmail",
+    "calendar": "gmail"
+   }
+  ],
+  "c1b": "other",
+  "c1b_line": "Residential interior design studio",
+  "billing": [
+   "fixed",
+   "hourly"
+  ],
+  "channels": [
+   "referrals",
+   "social"
+  ],
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Weekly client project-status email drafts",
+    "freq_n": "12",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "Notion, Gmail (studio Google Workspace)",
+    "who": "Owner (me)",
+    "people": "1",
+    "lane": "business",
+    "starts": "app_record",
+    "ends": "message",
+    "checker": "Me (every client email)",
+    "good": "Every active client gets a Friday update, 30 minutes total",
+    "notes": "12 active clients every Friday, drafted from studio Notion updates."
+   },
+   {
+    "id": "w2",
+    "name": "Vendor order-delay follow-up drafts",
+    "freq_n": "20",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "Notion",
+    "who": "not_sure",
+    "people": "not_sure",
+    "lane": "business",
+    "starts": "app_record",
+    "ends": "message",
+    "wrong": [
+     "chasing"
+    ],
+    "good": "Vendor delays flagged every Tuesday",
+    "notes": "About 20 orders a week, from the Notion procurement table; chasing furniture vendor lead-time updates."
+   },
+   {
+    "id": "w3",
+    "name": "Personal weekly household schedule and bill-reminder digest",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "Personal chat account, Apple Calendar",
+    "who": "Me",
+    "people": "1",
+    "lane": "personal",
+    "starts": "other",
+    "ends": "document",
+    "good": "Personal Sunday planning under 30 minutes",
+    "notes": "From pasted personal notes, kept in my personal account only. Errands pile up on weekends today."
+   }
+  ],
+  "ack": true
+ }
+}
