@@ -37,6 +37,11 @@ import {parse,query,census} from './intake-retention.mjs';
   const logs=[];const missing=Object.assign(Error('not found'),{status:404});
   assert.equal(await retentionSweep(async(path)=>{if(path.endsWith('spry_purge_files'))throw missing;return {state:'not_due'};},{log:l=>logs.push(l)}),'not_due');
   assert.ok(logs.some(l=>l.startsWith('WKYS_FILE_DELETION_NOT_MIGRATED')),'the missing migration is said out loud');
+  // The real database caller wraps the 404 as a 502 'Provider request failed (404).': the same missing function.
+  const wrapped=Object.assign(Error('Provider request failed (404).'),{status:502});const logs2=[];
+  assert.equal(await retentionSweep(async(path)=>{if(path.endsWith('spry_purge_files'))throw wrapped;return {state:'not_due'};},{log:l=>logs2.push(l)}),'not_due');
+  assert.ok(logs2.some(l=>l.startsWith('WKYS_FILE_DELETION_NOT_MIGRATED')),'the wrapped 404 is the missing migration too');
+  await assert.rejects(retentionSweep(async(path)=>{if(path.endsWith('spry_purge_files'))throw Object.assign(Error('Provider request failed (500).'),{status:502});return {state:'not_due'};},{log:()=>{}}),/500/);
   await assert.rejects(retentionSweep(async(path)=>{if(path.endsWith('spry_purge_files'))throw Object.assign(Error('boom'),{status:500});return {state:'not_due'};},{log:()=>{}}),/boom/);
  }
 }
