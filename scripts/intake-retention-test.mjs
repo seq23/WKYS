@@ -69,10 +69,11 @@ import {parse,query,census} from './intake-retention.mjs';
   assert.match(html,/download for 14 days, then we delete them/i,name+' states the day-14 file deletion');
   assert.doesNotMatch(html,/Blueprint stays in your private workspace/i,name+' no longer says the delivered Blueprint is kept until asked');
  }
- assert.match(privacy,/90 days/i,'privacy.html states its deletion window (contract version build rewrites it)');
+ assert.match(privacy,/intake answers and our AI working copies:<\/strong> deleted 7 days after delivery/i,'privacy.html states the 7-day window for new orders (policy v6)');
+ assert.match(privacy,/before policy version [^<]*keep what they were told: intake answers and AI working copies are deleted 90 days after delivery/i,'privacy.html keeps the 90 days for orders delivered before the change');
  assert.match(privacy,/never sell/i,'privacy.html states never sold');
  assert.match(privacy,/train.*AI|AI.*train|train models/i,'privacy.html states no AI training');
- assert.match(privacy,/stays in your private workspace until you ask/i,'privacy.html states delivered Blueprint stays until asked');
+ assert.match(privacy,/14 days after the latest delivery, then deleted/i,'privacy.html states the 14-day file deletion for new orders (policy v6)');
  assert.ok(!privacy.includes('do not assume all providers follow the same data policies'),'old disclaimer replaced in privacy.html');
  for(const p of ['Anthropic','OpenAI','Google Gemini','Cloudflare Workers AI'])assert.ok(doc.includes(p),'provider check covers '+p);
 }

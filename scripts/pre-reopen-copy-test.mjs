@@ -49,7 +49,8 @@ const EXEMPT = [
   ['ai-transformation-roadmap-for-a-department', 'independent or senior review claim', 'guide advice to the reader, not a claim about us'],
   ['is-an-ai-automation-agency-worth-it', 'single-session setup', 'about setting up one outside tool, not the Blueprint'],
   ['why-do-ai-implementations-fail', 'IT bypass wording', '"without its own engineers", not IT bypass'],
-  ['terms', 'advisory product wording', 'held for the one contract-version build (PD101, IF45)'],
+  ['terms-2026-12-07-v2', 'advisory product wording', 'the replaced website terms, kept exactly as published (policy v6 archive)'],
+  ['privacy', 'old 90-day deletion window', 'the older-orders sentence: orders delivered before policy v6 keep the 90 days they were told (new-order windows pinned in policy-v7-test)'],
 ];
 const walk = d => readdirSync(d).flatMap(f => { const q = join(d, f); return statSync(q).isDirectory() ? walk(q) : q.endsWith('.html') ? [q] : []; });
 const all = walk('public'), wide = [];

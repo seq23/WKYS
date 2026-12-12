@@ -49,7 +49,7 @@ export const PRIVACY = {
 // windows line and the PD149 privacy line name the day-14 file deletion, so they print only while privacyBlock is on;
 // off, the data line says what is true today (dataWindow()).
 export const CHECKOUT = {
-  cap: 'As the Blueprint agreement says, our total liability for this order is capped at the net fees we actually receive and keep for it.',
+  cap: 'As the Blueprint agreement says, our total liability for this order is capped at the net fees we actually receive and keep for it, less card-processing fees and third-party pass-through costs, and indirect or consequential losses are excluded, except where the law does not allow it.',
   windows: 'Your Blueprint is yours to keep. Download it within 14 days, and ask for your free revision within 7. After that we delete your answers and your files, by design, so the copy you save is the only one.',
   portfolio: 'Buying for a portfolio company? Pick it under Buying for: the portfolio company is billed, and you confirm you can approve the purchase for it.',
 };
@@ -79,7 +79,7 @@ export const needsItems = () => [
 // The data sentences: today's truth while the switch is off, PD70's meaning (without the unproven backup
 // sentence) once the 14-day file deletion is live.
 export function dataWindow() {
-  if (flagOn('privacyBlock')) return `We delete your intake answers 7 days after delivery, once the free-revision window closes. Your files, including your own copy of your answers, stay available for you to download for 14 days, then we delete them. We keep a record of your order with no contents for 7 years, for tax and legal claims, then delete it. ${PRIVACY.newOrders}`;
+  if (flagOn('privacyBlock')) return `We delete your intake answers 7 days after delivery, once the free-revision window closes. Your files, including your own copy of your answers, stay available for you to download for 14 days, then we delete them. We keep a record of your order with no contents, for tax and legal claims. ${PRIVACY.newOrders}`;
   return 'For new orders, we delete your intake answers 7 days after delivery, once the free-revision window closes; orders delivered before this change keep the 90 days they were told. Your delivered Blueprint stays in your private workspace for you to download; email us any time and we delete it.';
 }
 

@@ -11,7 +11,7 @@ import {researchAppendix} from '../server/assessment-research.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pdfExport} from '../server/assessment-exports.mjs';
 import {parseBlueprint} from '../assets/blueprint-view.js';
-import {contractLibrary} from '../server/contract-library.mjs';
+import {contractLibrary,POLICY_VERSION,PRIOR_POLICY_VERSION} from '../server/contract-library.mjs';
 import {pdfPages} from './pdf-read.mjs';
 
 const read=p=>readFile(p,'utf8');
@@ -22,14 +22,18 @@ const PROMISE="If anything in your Blueprint is unclear or doesn't fit your busi
 const agreement=contractLibrary.find(d=>d.kind==='assessment').body;
 assert.match(agreement,/FREE REVISION\. If anything in the delivered Blueprint is unclear or does not fit the customer's business, the customer may say so by email to hello@wekeepyouspry\.com within seven calendar days \(one week\) after delivery, and SPRY will revise the Blueprint at no charge; delivery means the day the Blueprint is published in the customer's private workspace\./,'agreement: free revision with its start point');
 assert.match(agreement,/It does not plan additional workflows: workflows the Blueprint lists by rank without a full plan \(a Blueprint plans at most 15 workflows in full\) are covered only by a separately purchased Blueprint\./,'agreement: over-15 workflows are not a revision');
-assert.match(agreement,/POLICY 2026-12-07-v5/,'agreement cites the policy version that carries the 24-hour pre-delivery refund and free revision');
+assert.ok(agreement.includes('POLICY '+POLICY_VERSION),'agreement cites the policy version that carries the 24-hour pre-delivery refund and free revision');
 assert.doesNotMatch(agreement,/Cal\.com/,'agreement: the call is requested by email, never only through a scheduler that may be off');
 const policy=text(await read('public/refund-policy.html'));
 assert.ok(policy.includes(PROMISE+', tell us and we revise it free, within one week.'),'policy: the owner sentence');
 assert.ok(policy.includes('The week starts the day your Blueprint is delivered to your private workspace'),'policy: start point');
 assert.ok(policy.includes('a Blueprint plans at most 15 workflows in full, and any workflows it lists by rank beyond those need a separate Blueprint'),'policy: over-15 excluded');
-assert.ok(policy.includes('Policy version: 2026-12-07-v5'),'policy: new version');
+assert.ok(policy.includes('Policy version: '+POLICY_VERSION),'policy: the version the agreement cites');
 // Additive: the replaced versions stay readable, unchanged below their banners.
+const v5=await read('public/refund-policy-'+PRIOR_POLICY_VERSION+'.html');
+assert.ok(text(v5).includes('Policy version: '+PRIOR_POLICY_VERSION+'. It updates the 24-hour pre-delivery Blueprint cancellation refund'),'v5 kept as published');
+assert.ok(text(v5).includes('The Blueprint is an advisory design and decision document'),'v5 is not rewritten');
+assert.match(v5,/<meta name="robots" content="noindex/,'the replaced v5 version is not indexed');
 const v2=await read('public/refund-policy-2026-12-01-v2.html');
 assert.ok(text(v2).includes('Policy version: 2026-12-01-v2. These are the published standard refund terms'),'v2 kept as published');
 assert.ok(!text(v2).includes('Free revision within one week'),'v2 is not rewritten');
@@ -43,6 +47,7 @@ assert.ok(text(v4).includes('Policy version: 2026-12-06-v4. It updates the Bluep
 assert.ok(text(v4).includes('Within 24 hours of purchase (before delivery): You may request cancellation and a full refund'),'v4 is not rewritten');
 assert.match(v4,/<meta name="robots" content="noindex/,'the replaced v4 version is not indexed');
 const rawPolicy=await read('public/refund-policy.html');
+assert.ok(rawPolicy.includes('href="/refund-policy-'+PRIOR_POLICY_VERSION+'"'),'current policy links the replaced v5 version');
 assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-06-v4"'),'current policy links the replaced v4 version');
 assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-06-v3"'),'current policy links the replaced v3 version');
 assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-01-v2"'),'current policy links the replaced v2 version');
