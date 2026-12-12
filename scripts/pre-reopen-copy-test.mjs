@@ -12,7 +12,7 @@ import { FLAGS } from '../site/flags.mjs';
 
 const page = p => readFileSync(`public/${p}.html`, 'utf8');
 const text = h => h.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;|’/g, "'").replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ');
-const SALES = ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing', 'faq', 'approach', 'intake-questions', 'solutions'];
+const SALES = ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing', 'faq', 'approach', 'intake-questions', 'solutions', 'assessment-start'];
 const built = Object.fromEntries(SALES.map(p => [p, text(page(p))]));
 // Alex's knowledge rows are [retrieval keywords, answer]: only the answers are copy a person reads.
 const alex = text(readFileSync('assets/concierge-sales.js', 'utf8') + readFileSync('assets/concierge-knowledge.js', 'utf8').replace(/\[\s*'[^']*',/g, '['));
@@ -74,8 +74,8 @@ const { EMERGENCY_LINE } = await import('../server/blueprint-plan.mjs');
 assert.ok(scenario('cypress-air-comfort').includes(EMERGENCY_LINE), 'home-services scenario carries the pinned emergency line word for word');
 assert.match(scenario('meridian-regional-health'), /not monitored for emergencies[^.]*911[^.]*988/i, 'health scenario carries the emergency line with 911 and 988');
 assert.match(scenario('meridian-regional-health'), /planning deliverable/i, 'health scenario: planning deliverable');
-const household = text(readFileSync('public/scenarios/busy-family-of-four/index.html', 'utf8').replace(/<div class="site-cta[\s\S]*$/, ''));
-assert.doesNotMatch(household, /\$\s?\d/, 'the household scenario shows no dollar figure (the price sits only in the closing call to action)');
+const household = text(readFileSync('public/scenarios/busy-family-of-four/index.html', 'utf8').replace(/<section class="scenario-section scenario-related[\s\S]*$/, ''));
+assert.doesNotMatch(household, /\$\s?\d/, 'the household scenario shows no dollar figure (the price sits only in the closing call to action, after the other walkthroughs)');
 assert.doesNotMatch(scenario('busy-family-of-four'), /Grow the business/i, 'a household gets no Grow the business block');
 assert.match(scenario('loop-labs-fieldnote'), /covering both ventures|one Blueprint covering/i, 'multi-venture scenario: one Blueprint covering both ventures');
 assert.match(scenario('harbor-lane-bookkeeping'), /morning email/i, 'solo scenario: the email path');
@@ -104,6 +104,25 @@ has('ai-opportunity-assessment', /keeps the two lanes apart/i, 'combined buyer: 
 has('ai-opportunity-assessment', /portfolio company/i, 'PE: the portfolio-company purchase');
 has('ai-opportunity-assessment', /No dollar figures/i, 'individual: no dollars');
 
+// 2b. The checkout acceptance block sits inside each checkout, above its pay button (V4 "Checkout", PD25, PD116,
+// PD148): the AI planning line, the cap sentence, the setup time with its qualifier and the data line with its link.
+for (const [p, button] of [['ai-opportunity-assessment', 'purchase-submit'], ['assessment-start', 'id="checkout"']]) {
+  const html = page(p), at = html.indexOf('id="checkout-acceptance"'), pay = html.indexOf(button, at);
+  assert.ok(at > 0 && pay > at, `${p}: the acceptance block sits above the pay button`);
+  const block = text(html.slice(at, html.indexOf('</div>', at)));
+  assert.match(block, /AI-generated planning/i, `${p}: the AI planning line at checkout (PD25)`);
+  assert.match(block, /professional review before acting/i, `${p}: the professional-review half of the AI planning line`);
+  assert.match(block, /liability[^.]*capped[^.]*net fees/i, `${p}: the cap sentence`);
+  assert.match(block, /one to two working days[^.]*\.[^.]*someone else's sign-off/i, `${p}: the setup time with its qualifier (PD116)`);
+  assert.match(html.slice(at, html.indexOf('</div>', at)), /href="\/privacy"/, `${p}: the data line links to the qualifiers`);
+  assert.doesNotMatch(block, /\d+\s*(to|–|-)\s*\d+\s*hours/i, `${p}: no per-type hours range while V22 is unproven`);
+  assert.match(text(html), /portfolio company is billed/i, `${p}: the portfolio purchase line (PE)`);
+}
+has('assessment-start', /an email you control/i, "assessment-start: What you'll need");
+has('faq', /Buying for: my company[^.]*PO number/i, 'FAQ: an approver picks Buying for: my company and adds a PO');
+has('faq', /If you can't, send a company purchase request/i, 'FAQ: no authority routes to the company purchase request');
+assert.match(page('faq'), /<a href="\/client.html">send a company purchase request<\/a>/, 'FAQ: the purchase request is a link');
+
 // 3. The privacy block (PD149) and the day-14 sentences stay hidden while the switch is off.
 assert.equal(FLAGS.privacyBlock, false, 'privacyBlock stays off until the 14-day file deletion is live');
 const PRIVACY = /never for your customers' records|once your 14-day download window|download for 14 days, then we delete|on day 14/i;
@@ -121,8 +140,13 @@ assert.doesNotMatch(on, /we keep (a |the )?payment record|nothing is kept|zero d
 assert.match(dataWindow(), /14 days, then we delete/, 'on: the data sentences name the 14-day deletion');
 assert.doesNotMatch(dataWindow(), /backups? expire/i, 'on: the unproven backup window is never printed');
 assert.match(trustFaq(), /If a dispute about an order is open/, 'on: the FAQ keeps the full qualifier');
+const { CHECKOUT } = await import('../site/trust-blocks.mjs');
+const pay = trustBlock('checkout');
+assert.ok(pay.includes(CHECKOUT.windows), 'on: the PD148 windows line prints word for word at checkout');
+assert.match(pay, /If a dispute about an order is open[\s\S]*href="\/privacy"/, 'on: the pay-button privacy line keeps the full qualifier and its link (PD149)');
 process.env.WKYS_FLAG_PRIVACY_BLOCK = 'off';
 assert.equal(trustBlock('privacy'), '', 'off: privacy block renders nothing');
+assert.ok(!trustBlock('checkout').includes(CHECKOUT.windows), 'off: no day-14 windows line at checkout');
 delete process.env.WKYS_FLAG_PRIVACY_BLOCK;
 
 console.log(`PRE_REOPEN_COPY_PASS ${SALES.length} built pages + Alex: ${BANNED.length} removed claims absent, trust blocks placed, privacy block hidden while off`);

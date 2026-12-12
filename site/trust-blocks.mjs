@@ -9,6 +9,7 @@
 // The switch goes on only when the 14-day file deletion is live (a separate build).
 import { flagOn } from './flags.mjs';
 import { VENDOR_PRICES } from '../server/vendor-prices.mjs';
+import { AI_PLANNING_LINE } from '../assets/intake-v2.js';
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -35,13 +36,31 @@ export const MONEY_LINE = 'Includes a money check: what you can stop paying for,
 export const COMPANY = {
   block: 'Work inside a company? The Blueprint is built for middle managers handed AI for their team, for champions and for intrapreneurs. It works with the tools your company already licenses and comes with a ready-to-send request for your IT and security team, so you can move fast and stay inside your company’s rules.',
   rules: 'Check your employer’s rules before entering company information.',
-  pay: 'Want your company to pay? Send a company purchase request and we’ll reply with how your company can pay. A request is not a purchase or a quote.',
+  pay: 'Want your company to pay? If you can approve the purchase, pick “Buying for: my company” at checkout and add a PO number. If you can’t, send a company purchase request instead and we’ll reply with how your company can pay; the person who can approve it accepts the terms. A request is not a purchase or a quote.',
 };
 export const PRIVACY = {
   short: 'We ask how your business runs, never for your customers’ records. After delivery we delete your answers once your 7-day revision window closes, and your Blueprint once your 14-day download window does. We keep only a record of your order with no contents; our payment processor keeps the payment record.',
   dispute: 'If a dispute about an order is open, we keep that order’s files, locked, until it is resolved.',
   newOrders: 'These windows apply to new orders; earlier orders keep the terms they were given.',
 };
+// The checkout acceptance block, above the pay button (V4 "Checkout", PD25, PD116, PD148, PD149): the AI planning
+// line (one source: the intake's AI_PLANNING_LINE), the cap sentence (the agreement's own cap, in short), the setup
+// time with its qualifier (no per-type range: V22 is SUSPECTED until TEST timing), and the data line. The PD148
+// windows line and the PD149 privacy line name the day-14 file deletion, so they print only while privacyBlock is on;
+// off, the data line says what is true today (dataWindow()).
+export const CHECKOUT = {
+  cap: 'As the Blueprint agreement says, our total liability for this order is capped at the net fees we actually receive and keep for it.',
+  windows: 'Your Blueprint is yours to keep. Download it within 14 days, and ask for your free revision within 7. After that we delete your answers and your files, by design, so the copy you save is the only one.',
+  portfolio: 'Buying for a portfolio company? Pick it under Buying for: the portfolio company is billed, and you confirm you can approve the purchase for it.',
+};
+function checkoutBlock() {
+  const data = flagOn('privacyBlock')
+    ? `<p>${esc(CHECKOUT.windows)}</p><p>${esc(PRIVACY.short)} ${esc(PRIVACY.dispute)} <a href="/privacy">How we handle data →</a></p>`
+    : `<p>${esc(dataWindow())} <a href="/privacy">How we handle data →</a></p>`;
+  return `<div class="checkout-acceptance" id="checkout-acceptance"><p><strong>By continuing, you confirm:</strong> ${esc(AI_PLANNING_LINE)}</p><p>${esc(CHECKOUT.cap)}</p><p>${esc(SETUP.headline)} ${esc(SETUP.qualifier)}</p>${data}</div>`;
+}
+const needsList = () => `<div class="what-youll-need" id="what-youll-need"><h3>What you’ll need</h3><ul>${needsItems().map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`;
+
 // PD67's added revision sentence: true once the 7-day intake deletion runs.
 export const REVISION_WINDOW = 'Ask within 7 days of delivery; on day 7 we delete our working copy of your answers and can no longer make free changes. We still fix errors for 14 days (see below).';
 // PD67 pinned remedy sentence (V25): word for word. It names the day-14 file deletion, so it prints only
@@ -74,6 +93,9 @@ const BLOCKS = {
   datawindow: () => esc(dataWindow()),
   revision: () => esc(REVISION_WINDOW),
   remedy: () => flagOn('privacyBlock') ? ` ${esc(REMEDY)}` : '',
+  checkout: checkoutBlock,
+  needslist: needsList,
+  portfolio: () => `<p class="buying-for-note">${esc(CHECKOUT.portfolio)}</p>`,
 };
 
 export function trustBlock(id) {
@@ -94,5 +116,5 @@ export function trustFaq() {
   ];
   if (flagOn('privacyBlock')) qa.push(['Do you collect my customers’ data?', `${PRIVACY.short} ${PRIVACY.dispute}`]);
   // The anchor sits outside <details> so visibleFaq (site/render.mjs) still reads every pair into FAQPage.
-  return qa.map(([q, a]) => `${q.startsWith('Can I set it up') ? '<span id="inside-company"></span>' : ''}<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
+  return qa.map(([q, a]) => `${q.startsWith('Can I set it up') ? '<span id="inside-company"></span>' : ''}<details><summary>${esc(q)}</summary><p>${esc(a).replace('send a company purchase request', '<a href="/client.html">send a company purchase request</a>')}</p></details>`).join('');
 }

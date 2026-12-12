@@ -101,9 +101,13 @@ for (const scenario of SCENARIOS) {
 }
 
 // Copied as they are. client.html and founder.html are the signed-in apps: never re-rendered.
+// assessment-start.html is copied with only its trust markers filled (the checkout acceptance block, what you'll need).
+{ const src = await readFile('assessment-start.html', 'utf8'), out = src.replace(/<!--@trust:([a-z]+)-->/g, (_, id) => trustBlock(id));
+  if (/<!--@[a-z:]+-->/.test(out) || !out.includes('id="checkout-acceptance"')) throw Error('assessment-start.html: checkout block not placed');
+  await writeFile('public/assessment-start.html', out); }
 const indexNowKey = (await readdir('.')).filter(f => /^[a-f0-9]{32}\.txt$/.test(f));
 if (indexNowKey.length !== 1) throw Error(`expected one IndexNow key file at the root, found ${indexNowKey.length}`);
-for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-start.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
+for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
 
 // Search loop question pages (questions/<slug>/index.html), when the engine has written any.
 for (const page of accepted) {

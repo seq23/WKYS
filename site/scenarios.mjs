@@ -530,7 +530,7 @@ export const SCENARIOS = [
     },
     boundaries: {
       data: 'Zero cross-entity data sharing. SaaS customer transcripts, source code, and enterprise NDAs stay exclusively inside Loop Labs accounts; sponsor contracts and subscriber lists stay exclusively inside Fieldnote accounts.',
-      scope: "One $1,500 SPRY AI Blueprint covers one bounded business, team, division, venture or personal workflow set, or a founder’s paired ventures planned together, with up to 15 workflows planned in full. If each venture later needs its own done-for-you build, that is scoped separately under an eligible $10,000 SPRY AI Transformation or a custom SPRY AI Partnership starting at $25,000.",
+      scope: "This walkthrough is one Blueprint covering both ventures, each kept apart. One $1,500 SPRY AI Blueprint covers one bounded business, team, division, venture or personal workflow set, or a founder’s paired ventures planned together, with up to 15 workflows planned in full. If each venture later needs its own done-for-you build, that is scoped separately under an eligible $10,000 SPRY AI Transformation or a custom SPRY AI Partnership starting at $25,000.",
     },
     related: ['cypress-air-comfort', 'harbor-lane-bookkeeping', 'brightwell-home-goods'],
     cta: {

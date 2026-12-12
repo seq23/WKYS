@@ -483,7 +483,7 @@
               <legend>Buying for</legend>
               <label class="purchase-check"><input type="radio" name="buying_for" value="myself" checked required><span>Myself</span></label>
               <label class="purchase-check"><input type="radio" name="buying_for" value="company"><span>My company (I’m authorised to approve this)</span></label>
-              <label class="purchase-check"><input type="radio" name="buying_for" value="portfolio"><span>A portfolio company, for its PE sponsor</span></label>
+              <label class="purchase-check"><input type="radio" name="buying_for" value="portfolio"><span>A portfolio company, for its PE sponsor</span></label><!--@trust:portfolio-->
               <div class="buying-for-detail" id="buying-for-detail" hidden>
                 <p class="buying-for-pe" id="buying-for-pe" hidden>Bill to: the portfolio company. I’m authorised to approve this purchase for it.</p>
                 <label><span id="buying-for-name-label">Your company’s legal name</span><input name="legal_name" id="buying-for-name" maxlength="160" autocomplete="organization" aria-labelledby="buying-for-name-label"></label>
@@ -504,7 +504,7 @@
               <li><strong>24-hour cancellation</strong><span>$1,450 refund before delivery ($50 admin fee)</span></li>
               <li><strong>72-hour target</strong><span>+ team approval</span></li>
             </ul>
-            <button class="button lime cta-primary purchase-submit" disabled>Continue to secure payment</button>
+            <!--@trust:checkout--><button class="button lime cta-primary purchase-submit" disabled>Continue to secure payment</button>
           </form>
 
           <p class="purchase-recover">Returning to an unfinished checkout in a different tab or device? <a href="/client">Verify your email to recover it</a>.</p>
