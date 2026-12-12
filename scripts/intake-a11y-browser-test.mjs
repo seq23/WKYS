@@ -10,6 +10,7 @@ import {join,normalize} from 'node:path';
 import {viewTrade,runTradeStep,loadTradeSets} from '../server/trade-route.mjs';
 import {buildV2Answers} from '../server/intake-v2-save.mjs';
 import {HttpError} from '../server/funnel.mjs';
+import {line} from '../server/line-sets.mjs';
 import {keyFingerprint,PAID_GEMINI_FINGERPRINT} from '../server/client-text-lanes.mjs';
 
 const root=new URL('..',import.meta.url).pathname;
@@ -270,7 +271,7 @@ try{
   const order=await page.evaluate(()=>{const b=document.querySelector('[data-trade="main"]');return {inPack:!!b.closest('[data-sec="pack"]'),beforeWf:!!(b.compareDocumentPosition(document.querySelector('[data-sec="wf"]'))&Node.DOCUMENT_POSITION_FOLLOWING),afterIndustry:!document.querySelector('[data-field="pack_notes"]')||!!(b.compareDocumentPosition(document.querySelector('[data-field="pack_notes"]'))&Node.DOCUMENT_POSITION_FOLLOWING)};});
   assert.deepEqual(order,{inPack:true,beforeWf:true,afterIndustry:true},width+'px: in "Your situation", before the workflow cards');
   const text=await page.$eval('[data-trade="main"]',n=>n.textContent);
-  assert.match(text,/A few questions about your trade/);assert.match(text,/Optional\. Answer any you like/);assert.match(text,/paid accounts that don't train on your data/);
+  for(const id of ['trade_title','trade_optional_line','trade_consent_line'])assert.ok(text.includes(line(id)),'the pinned line '+id+' (from line-sets) is on the block');
   assert.match(text,/About how many jobs, clients or sales do you handle in a month\?/,'the unpacked volume question before the tap');
   const go=await page.$eval('[data-trade="main"] [data-fk="go"]',b=>{const r=b.getBoundingClientRect(),p=b.parentElement.getBoundingClientRect();return {h:r.height,w:r.width,pw:p.width,desc:b.getAttribute('aria-describedby')};});
   assert.ok(go.h>=44,width+'px: the button is at least 44 px tall ('+go.h+')');assert.ok(go.w>=go.pw-40,width+'px: the button is full width');assert.ok(go.desc,'the consent line names the button');

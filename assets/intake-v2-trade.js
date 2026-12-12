@@ -2,7 +2,7 @@
 // It sits right after "Your industry in your own words" (or the ventures list), before the workflow cards.
 //  - Every word on it comes from the server's view (POST assessment/trade {view:true}): the questions, the titles and
 //    the pinned lines live in server/trade-step.mjs and server/line-sets.mjs, never copied here.
-//  - No model call happens until the buyer taps "Write questions for my trade"; the view itself calls no model.
+//  - No model call happens until the buyer taps the trade button; the view itself calls no model.
 //  - Answers are saved by id only ({blocks:{<key>:{fixed, set_id, answers}}, note}); the page never sends question text,
 //    and the server checks every id against the sets it stored (a 400 for anything else).
 //  - Model-written labels, options, starters and KPI names are drawn as plain text (textContent), never as HTML.
@@ -58,7 +58,7 @@ export function createTradeBlock(ctx){
     if(t&&t.blocks)for(const k of Object.keys(t.blocks))if(!keys.has(k)){delete t.blocks[k];}
     tidy();
    }
-  }catch{if(ctx.isCurrent())view=null;}
+  }catch{if(ctx.isCurrent()){view=null;sig=null;}} // unknown, never a guess: no block now; the next redraw asks again
   finally{loading=false;}
   if(ctx.isCurrent())ctx.changed(true);
  }
