@@ -901,7 +901,7 @@ export const SCENARIOS = [
       },
       {
         "label": "New software",
-        "value": "$0/month"
+        "value": "None needed"
       },
       {
         "label": "Hard boundary",
@@ -1034,7 +1034,7 @@ export const SCENARIOS = [
     },
     boundaries: {
       data: 'Never paste children’s full names, school names, home addresses, medical records, SSNs, or bank/credit-card logins. Model training is switched OFF. Personal time recovered is treated strictly as personal life capacity—never monetized as an imaginary hourly wage.',
-      scope: "This illustrative walkthrough is complete inside the standalone $1,500 SPRY AI Blueprint: planned for a household to set up in about one to two working days with $0 in new software and no coding.",
+      scope: "This illustrative walkthrough is complete inside the standalone SPRY AI Blueprint: planned for a household to set up in about one to two working days with no new software and no coding.",
     },
     related: ['harbor-lane-bookkeeping', 'loop-labs-fieldnote', 'cypress-air-comfort'],
     cta: {

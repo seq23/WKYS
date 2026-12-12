@@ -51,7 +51,7 @@ function metroPage({
       {
         h2: 'What is included—and what is clearly bounded',
         p: [
-          `Every engagement starts with clear commercial boundaries. The standalone {assessment} [SPRY AI Blueprint](/ai-assessment) gives your ${city} team a prioritized implementation roadmap, buy-vs-configure-vs-build decisions, data-handling boundaries and a 30/60/90-day rollout plan—with zero obligation to hire us to build. Eligible bounded builds under the {install} [SPRY AI Transformation](/30-day-ai-implementation) require separate written scope and eligibility approval, and multi-system engagements are scoped individually under [SPRY AI Partnership](/90-day-ai-engagement) starting {engagement}. No financial return or timeline is guaranteed outside a signed agreement.`,
+          `Every engagement starts with clear commercial boundaries. The standalone {assessment} [SPRY AI Blueprint](/ai-assessment) gives your ${city} team prioritized workflow plans, buy-vs-configure-vs-build decisions, data-handling boundaries, a daily dashboard and your first 30 days after a setup of about one to two working days—with zero obligation to hire us to build. Eligible bounded builds under the {install} [SPRY AI Transformation](/30-day-ai-implementation) require separate written scope and eligibility approval, and multi-system engagements are scoped individually under [SPRY AI Partnership](/90-day-ai-engagement) starting {engagement}. No financial return or timeline is guaranteed outside a signed agreement.`,
         ],
       },
     ],
@@ -164,7 +164,7 @@ export default [
       '[AI for search funds](/ai-for-search-funds) — Practical post-close automation without disrupting core staff',
       '[AI for freight brokerage](/ai-for-freight-brokerage) — Carrier check-ins, POD collection and load-status updates',
     ],
-    localCompareNote: 'Midwest operators value clear payback and clean ownership over consulting theater. Here is how our fixed-price structure contrasts with traditional Chicago consulting retainers:',
+    localCompareNote: 'Midwest operators value clear costs and clean ownership over consulting theater. Here is how our fixed-price structure contrasts with traditional Chicago consulting retainers:',
     faqs: [
       { q: 'Can you integrate around existing ERP, WMS or TMS software used by Chicago distributors?', a: 'Before touching any integration, the {assessment} Blueprint evaluates whether to configure AI inside software you already pay for, connect via approved APIs, or keep a human-in-the-loop workflow—so you never buy redundant tools.' },
       { q: 'How fast can a Chicago manufacturer get an actionable AI plan?', a: 'The standalone {assessment} SPRY AI Blueprint is delivered within 72 hours of completing your private intake—no multi-week discovery retainer required.' },

@@ -11,7 +11,7 @@ const INDUSTRIES = [
     published: D,
     updated: D,
     title: 'AI Automation for Wholesale Distribution | We Keep You Spry',
-    description: 'Practical AI workflows for wholesale distributors: purchase order entry, quote preparation, ERP controls, illustrative ROI and the SPRY AI Blueprint.',
+    description: 'Practical AI workflows for wholesale distributors: purchase order entry, quote preparation, ERP controls, illustrative time math and the SPRY AI Blueprint.',
     eyebrow: 'FOR WHOLESALE DISTRIBUTION',
     h1: 'AI automation for wholesale distribution',
     answer: 'AI automation for wholesale distribution starts by removing repetitive order entry, quote assembly and exception routing without replacing your existing ERP. We Keep You Spry begins with a standalone SPRY AI Blueprint that maps one agreed function, verifies integration and master-data boundaries, and compares buy, configure, build and hybrid options before any implementation.',
@@ -77,7 +77,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'Start with the standalone {assessment} SPRY AI Blueprint for one agreed business function: a decision packet, four-way buy/configure/build/hybrid comparison, cost assumptions and a prioritized implementation roadmap delivered within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your business.',
+          'Start with the standalone {assessment} SPRY AI Blueprint for one agreed business function: prioritized workflow plans with the buy/configure/build/hybrid choice for each, running costs, a daily dashboard and your first 30 days after a setup of about one to two working days, which we aim to deliver within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your business.',
           'Implementation is optional and priced separately: an eligible bounded SPRY AI Transformation is {install} (with eligible Blueprint credit applied under the agreement), and broader multi-team or custom ERP work is scoped as a SPRY AI Partnership {engagement}. You may use the Blueprint with your own team or inquire directly about implementation.'
         ]
       }
@@ -87,7 +87,7 @@ const INDUSTRIES = [
       { q: 'How can a wholesale distributor speed up customer quotes?', a: 'Retrieve approved price lists, inventory levels and lead times from the ERP, assemble a draft quote for the rep, and require human approval for discounts, substitutions or credit exceptions.' },
       { q: 'Can AI integrate with an existing distribution ERP without replacing it?', a: 'Often yes, through supported APIs, EDI or controlled file import. The SPRY AI Blueprint evaluates your current ERP permissions, master-data quality and sandbox access before recommending any build.' },
       { q: 'What is the difference between EDI and AI order entry?', a: 'EDI works best for standardized, high-volume trading partners. Document extraction handles less structured email and PDF orders from smaller or irregular buyers. Use EDI where available and route uncertain extractions to an exception queue.' },
-      { q: 'Does the Blueprint include building the AI system or guarantee savings?', a: 'No. The {assessment} SPRY AI Blueprint is a standalone advisory plan—no software is built under that fee and no savings are guaranteed. Implementation is separately scoped and optional, and you are never required to hire We Keep You Spry afterward.' },
+      { q: 'Does the Blueprint include building the AI system or guarantee savings?', a: 'No. The {assessment} SPRY AI Blueprint is a standalone planning deliverable—no software is built under that fee and no savings are guaranteed. Implementation is separately scoped and optional, and you are never required to hire We Keep You Spry afterward.' },
       { q: 'How much do assessment and implementation cost?', a: 'The standalone SPRY AI Blueprint is {assessment} for one agreed function. An eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and custom multi-system SPRY AI Partnership starts {engagement}.' }
     ],
     related: ['ai-for-manufacturing', 'ai-for-freight-brokerage', 'ai-for-private-equity-portfolio-operations', 'pricing', 'ai-assessment'],
@@ -101,7 +101,7 @@ const INDUSTRIES = [
     published: D,
     updated: D,
     title: 'AI Automation for Manufacturing and Machine Shops | We Keep You Spry',
-    description: 'Practical AI workflows for manufacturers and machine shops: RFQ intake, estimator-assisted quoting, ERP boundaries, illustrative ROI and Blueprint planning.',
+    description: 'Practical AI workflows for manufacturers and machine shops: RFQ intake, estimator-assisted quoting, ERP boundaries, illustrative time math and Blueprint planning.',
     eyebrow: 'FOR MANUFACTURING AND MACHINE SHOPS',
     h1: 'AI automation for manufacturing and machine shops',
     answer: 'AI automation for manufacturing helps machine shops and mid-market producers cut RFQ bottlenecks, organize drawings and specifications, and draft customer status updates while keeping qualified estimators in charge of every price. We Keep You Spry starts with a standalone SPRY AI Blueprint covering one agreed function before any separately scoped implementation.',
@@ -178,7 +178,7 @@ const INDUSTRIES = [
       { q: 'How can a machine shop automate quoting without replacing its ERP?', a: 'Use approved ERP exports or supported APIs to connect historical job and cost data to a reviewable quoting workflow while keeping your existing ERP as the system of record.' },
       { q: 'How can manufacturers improve production scheduling with AI?', a: 'Use validated machine capacity, job priorities and due dates to surface scheduling conflicts and draft options for a production planner to approve.' },
       { q: 'How do I measure ROI on AI quoting?', a: 'Track quote turnaround time, estimator hours per quote, rework and win rate on comparable RFQs before and after a controlled pilot, and deduct all implementation and ongoing costs.' },
-      { q: 'Does the Blueprint include building the system or require hiring We Keep You Spry afterward?', a: 'No. The {assessment} SPRY AI Blueprint is a standalone advisory plan. You can implement it with your own team or discuss a separately scoped SPRY AI Transformation ({install}) or SPRY AI Partnership ({engagement}).' }
+      { q: 'Does the Blueprint include building the system or require hiring We Keep You Spry afterward?', a: 'No. The {assessment} SPRY AI Blueprint is a standalone planning deliverable. You can implement it with your own team or discuss a separately scoped SPRY AI Transformation ({install}) or SPRY AI Partnership ({engagement}).' }
     ],
     related: ['ai-for-wholesale-distribution', 'ai-for-construction', 'ai-for-private-equity-portfolio-operations', 'pricing', 'ai-assessment'],
     formHeading: 'Discuss your manufacturing workflows.'
@@ -281,7 +281,7 @@ const INDUSTRIES = [
     published: D,
     updated: D,
     title: 'AI Automation for Construction and General Contractors | We Keep You Spry',
-    description: 'Practical AI workflows for construction firms and GCs: bid package review, RFI and submittal tracking, change orders, illustrative ROI and Blueprint planning.',
+    description: 'Practical AI workflows for construction firms and GCs: bid package review, RFI and submittal tracking, change orders, illustrative time math and Blueprint planning.',
     eyebrow: 'FOR CONSTRUCTION AND GENERAL CONTRACTORS',
     h1: 'AI automation for construction and general contractors',
     answer: 'AI automation for construction and general contractors reduces the manual effort of reviewing lengthy bid packages, tracking RFIs and submittals, and routing change orders while keeping estimators and project managers responsible for every bid and contract decision. We Keep You Spry starts with a standalone SPRY AI Blueprint for one agreed function.',
@@ -358,7 +358,7 @@ const INDUSTRIES = [
       { q: 'How can construction companies track RFIs and submittals automatically?', a: 'Connect approved project records, detect missing responses and approaching contractual deadlines, and draft status reminders for project managers to review and send.' },
       { q: 'Can AI integrate with existing construction project management software?', a: 'Often through supported APIs or controlled exports. The SPRY AI Blueprint checks vendor permissions, project identifiers and document version controls before recommending any integration.' },
       { q: 'How do contractors calculate ROI on AI estimating workflows?', a: 'Measure baseline review hours, bid turnaround and rework on comparable packages, deduct implementation and software costs, and model any incremental bids conservatively using real win rates and contribution margin.' },
-      { q: 'Does the Blueprint build the system or guarantee savings?', a: 'No. The {assessment} SPRY AI Blueprint is an independent advisory plan with no guaranteed savings. Implementation is separately priced and optional.' }
+      { q: 'Does the Blueprint build the system or guarantee savings?', a: 'No. The {assessment} SPRY AI Blueprint is a standalone planning deliverable with no guaranteed savings. Implementation is separately priced and optional.' }
     ],
     related: ['ai-for-manufacturing', 'ai-for-wholesale-distribution', 'ai-for-property-management', 'pricing', 'ai-assessment'],
     formHeading: 'Discuss your construction workflows.'
@@ -551,7 +551,7 @@ const INDUSTRIES = [
     published: D,
     updated: D,
     title: 'AI Automation for Freight Brokerages | We Keep You Spry',
-    description: 'Practical AI workflows for freight brokerages: email quote intake, carrier verification checks, TMS integration, illustrative ROI and SPRY AI Blueprint planning.',
+    description: 'Practical AI workflows for freight brokerages: email quote intake, carrier verification checks, TMS integration, illustrative time math and SPRY AI Blueprint planning.',
     eyebrow: 'FOR FREIGHT BROKERAGES',
     h1: 'AI automation for freight brokerages',
     answer: 'AI automation for freight brokerages cuts repetitive email quote entry, carrier verification checks and routine shipment status updates so reps spend more time covering loads and managing exceptions. We Keep You Spry starts with a standalone SPRY AI Blueprint for one agreed desk workflow before any separately scoped TMS integration.',
@@ -641,7 +641,7 @@ const INDUSTRIES = [
     published: D,
     updated: D,
     title: 'AI Automation for Recruiting and Staffing Agencies | We Keep You Spry',
-    description: 'Practical AI workflows for recruiting and staffing agencies: interview scheduling, ATS administration, bias and privacy controls, illustrative ROI and Blueprint planning.',
+    description: 'Practical AI workflows for recruiting and staffing agencies: interview scheduling, ATS administration, bias and privacy controls, illustrative time math and Blueprint planning.',
     eyebrow: 'FOR RECRUITING AND STAFFING AGENCIES',
     h1: 'AI automation for recruiting and staffing agencies',
     answer: 'AI automation for recruiting and staffing agencies streamlines application organization, interview scheduling, candidate outreach drafts and ATS hygiene so recruiters spend more time speaking with candidates and clients. We Keep You Spry starts with a standalone SPRY AI Blueprint that keeps human judgment, bias safeguards and candidate privacy intact.',
@@ -731,7 +731,7 @@ const INDUSTRIES = [
     published: D,
     updated: D,
     title: 'AI Automation for MSPs and IT Services | We Keep You Spry',
-    description: 'Practical AI workflows for MSPs and IT service providers: help-desk ticket triage, tenant isolation controls, PSA/RMM boundaries, illustrative ROI and Blueprint planning.',
+    description: 'Practical AI workflows for MSPs and IT service providers: help-desk ticket triage, tenant isolation controls, PSA/RMM boundaries, illustrative time math and Blueprint planning.',
     eyebrow: 'FOR MSPS AND IT SERVICE PROVIDERS',
     h1: 'AI automation for MSPs and IT services',
     answer: 'AI automation for MSPs and IT service providers reduces help-desk ticket triage time, streamlines client onboarding and reporting, and helps leaders evaluate repeatable AI service lines without hiring an internal AI engineering team. We Keep You Spry begins with a standalone SPRY AI Blueprint enforcing strict tenant isolation and least-privilege controls.',

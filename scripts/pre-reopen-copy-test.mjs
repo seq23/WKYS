@@ -6,7 +6,8 @@
 // 3. the privacy block and every day-14 file-deletion sentence stay off the pages while the privacyBlock
 //    switch is off (the 14-day file deletion is not live), and render with their link when it is on.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { FLAGS } from '../site/flags.mjs';
 
 const page = p => readFileSync(`public/${p}.html`, 'utf8');
@@ -37,6 +38,47 @@ const hits = [];
 for (const [name, txt] of [...Object.entries(built), ['alex', alex]])
   for (const [claim, re] of BANNED) { const m = txt.match(re); if (m) hits.push(`${name}: ${claim}: "…${txt.slice(Math.max(0, m.index - 60), m.index + 60)}…"`); }
 assert.deepEqual(hits, [], `removed claims still on the pages:\n${hits.join('\n')}`);
+
+// 1b. The same claims on EVERY built page (samples, scenarios, guides, city pages), not only the sales pages.
+// Each exemption is a page whose match is not a Blueprint claim, or a surface held for a later build.
+const EXEMPT = [
+  ['ai-implementation-boston', 'advisory product wording', 'an industry name ("advisory workpaper")'],
+  ['ai-readiness-assessment-cost', 'ROI as Blueprint content', "a competitor's published engagement, not the Blueprint"],
+  ['ai-transformation-roadmap-for-a-department', 'independent or senior review claim', 'guide advice to the reader, not a claim about us'],
+  ['is-an-ai-automation-agency-worth-it', 'single-session setup', 'about setting up one outside tool, not the Blueprint'],
+  ['why-do-ai-implementations-fail', 'IT bypass wording', '"without its own engineers", not IT bypass'],
+  ['terms', 'advisory product wording', 'held for the one contract-version build (PD101, IF45)'],
+];
+const walk = d => readdirSync(d).flatMap(f => { const q = join(d, f); return statSync(q).isDirectory() ? walk(q) : q.endsWith('.html') ? [q] : []; });
+const all = walk('public'), wide = [];
+for (const f of all) {
+  const name = f.slice('public/'.length).replace(/(\/index)?\.html$/, ''), txt = text(readFileSync(f, 'utf8'));
+  for (const [claim, re] of BANNED) { const m = txt.match(re); if (m && !EXEMPT.some(([p, c]) => p === name && c === claim)) wide.push(`${name}: ${claim}: "…${txt.slice(Math.max(0, m.index - 60), m.index + 60)}…"`); }
+}
+assert.ok(all.length >= 100, `scanned only ${all.length} built pages`);
+assert.deepEqual(wide, [], `removed claims on built pages:\n${wide.join('\n')}`);
+
+// 1c. Previews show what the frozen design delivers (meaning, never counts).
+const scen = readdirSync('public/scenarios', { withFileTypes: true }).filter(d => d.isDirectory()).map(d => [d.name, text(readFileSync(`public/scenarios/${d.name}/index.html`, 'utf8'))]);
+assert.ok(scen.length >= 6, 'every scenario page built');
+for (const [slug, t] of scen) {
+  assert.match(t, /one to two working days/i, `${slug}: the honest setup time`);
+  assert.match(t, /first 30 days/i, `${slug}: the first 30 days`);
+  assert.match(t, /daily dashboard/i, `${slug}: the daily dashboard`);
+  assert.match(t, /AI system, from zero/i, `${slug}: the AI system kit`);
+  assert.match(t, /veteran|professional [a-z ]+'s lens/i, `${slug}: the expert lens`);
+  assert.doesNotMatch(t, /\bweek 5\b|delivered within 72 hours/i, `${slug}: the old staged weeks or a 72-hour promise`);
+}
+const scenario = slug => scen.find(([s]) => s === slug)[1];
+const { EMERGENCY_LINE } = await import('../server/blueprint-plan.mjs');
+assert.ok(scenario('cypress-air-comfort').includes(EMERGENCY_LINE), 'home-services scenario carries the pinned emergency line word for word');
+assert.match(scenario('meridian-regional-health'), /not monitored for emergencies[^.]*911[^.]*988/i, 'health scenario carries the emergency line with 911 and 988');
+assert.match(scenario('meridian-regional-health'), /planning deliverable/i, 'health scenario: planning deliverable');
+const household = text(readFileSync('public/scenarios/busy-family-of-four/index.html', 'utf8').replace(/<div class="site-cta[\s\S]*$/, ''));
+assert.doesNotMatch(household, /\$\s?\d/, 'the household scenario shows no dollar figure (the price sits only in the closing call to action)');
+assert.doesNotMatch(scenario('busy-family-of-four'), /Grow the business/i, 'a household gets no Grow the business block');
+assert.match(scenario('loop-labs-fieldnote'), /covering both ventures|one Blueprint covering/i, 'multi-venture scenario: one Blueprint covering both ventures');
+assert.match(scenario('harbor-lane-bookkeeping'), /morning email/i, 'solo scenario: the email path');
 
 // 2. Placement (design rows: PD116 offer pages + FAQ; PD150 home, offer pages, pricing; PD157 offer page + FAQ).
 const has = (p, re, what) => assert.match(built[p], re, `${p}: ${what}`);
