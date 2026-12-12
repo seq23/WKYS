@@ -1,0 +1,177 @@
+#!/usr/bin/env node
+// The live intake (assets/intake-v2-form.js) in real Chromium at 320 and 390 px: keyboard focus stays on the pressed
+// chip (no jump to the top), every chip group has a name, required answers are announced, a refused submit moves focus
+// to the first missing answer, and children's details start unanswered for individual and combined buyers.
+// Needs Chromium (npx playwright install chromium); without it this is a red named stop, never a skip.
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {join,normalize} from 'node:path';
+
+const root=new URL('..',import.meta.url).pathname;
+let chromium;
+try{({chromium}=await import('playwright'));}catch{console.error('NAMED STOP DEPS_MISSING: playwright (run npm ci)');process.exit(2);}
+
+const PAGE=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/client.css"></head>
+<body><main><section id="assessment-panel" class="panel"></section></main><script type="module">
+import {renderIntakeV2} from '/assets/intake-v2-form.js';
+const q=new URLSearchParams(location.search),v2=q.get('v2')?JSON.parse(q.get('v2')):null;
+window.saved=[];
+window.intake=renderIntakeV2(document.getElementById('assessment-panel'),{answers:v2?{intake_version:2,v2}:{},revision:1,isCurrent:()=>true,
+ request:async b=>{window.saved.push(b);return {revision:b.revision+1};},onSubmitted:async()=>{}});
+window.ready=true;
+</script></body></html>`;
+const TYPES={'.js':'text/javascript','.css':'text/css'};
+const server=createServer(async(req,res)=>{
+ const path=new URL(req.url,'http://x').pathname;
+ if(path==='/')return res.writeHead(200,{'content-type':'text/html'}).end(PAGE);
+ const file=normalize(join(root,path));
+ if(!file.startsWith(join(root,'assets'))){res.writeHead(404).end();return;}
+ try{res.writeHead(200,{'content-type':TYPES[file.slice(file.lastIndexOf('.'))]||'application/octet-stream'}).end(await readFile(file));}catch{res.writeHead(404).end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base=`http://127.0.0.1:${server.address().port}/`;
+let browser;
+try{browser=await chromium.launch();}catch(e){console.error('NAMED STOP BROWSER_MISSING: '+String(e.message).split('\n')[0]+' (run npx playwright install chromium)');server.close();process.exit(2);}
+
+async function open(width,v2){
+ const page=await browser.newPage({viewport:{width,height:800}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
+ await page.goto(base+(v2?'?v2='+encodeURIComponent(JSON.stringify(v2)):''));
+ await page.waitForFunction(()=>window.ready===true);
+ assert.deepEqual(errors,[],'the intake loads with no script error');
+ page.errors=errors;return page;
+}
+// Where focus is: the question it sits in and the control's focus key.
+const focusOf=page=>page.evaluate(()=>{const a=document.activeElement;return {tag:a.tagName,fk:a.dataset?.fk||null,field:a.closest('[data-field]')?.dataset.field||null,wf:a.closest('[data-wf]')?.dataset.wf||null};});
+const topOf=(page,sel)=>page.$eval(sel,n=>n.getBoundingClientRect().top);
+let checks=0;const ok=()=>checks++;
+// The question's name, its "Answer needed" line and the focused choice are all on screen (a long list scrolls to its top).
+const onScreen=(page,ref,width)=>page.waitForFunction(r=>{const b=document.querySelector(`[data-field="${r}"]`),parts=[b.querySelector('.intake-q-head'),b.querySelector('.iv2-error'),document.activeElement];return parts.every(n=>{const x=n.getBoundingClientRect();return x.top>=0&&x.bottom<=innerHeight;});},ref,{timeout:3000}).catch(()=>{throw new assert.AssertionError({message:`${width}px: ${ref}, the first missing question, is not on screen after a refused submit`});});
+
+try{
+ // 1. Children's details start unanswered: pick the buyer type with the keyboard, the way a buyer does.
+ for(const t of ['individual','combined']){
+  const page=await open(390);
+  await page.focus(`[data-field="c1"] [data-fk="opt:${t}"]`);await page.keyboard.press('Space');
+  assert.equal((await focusOf(page)).fk,`opt:${t}`,`${t}: focus stays on the picked buyer type`);
+  const kids=await page.$$eval('[data-fk^="tri:children:"]',bs=>bs.map(b=>[b.dataset.fk,b.getAttribute('aria-checked')]));
+  assert.equal(kids.length,3,`${t}: asked about children's details (never, approved tools only, fine)`);
+  assert.ok(kids.every(([,c])=>c==='false'),`${t}: no children's choice is pre-ticked: ${JSON.stringify(kids)}`);
+  const v=await page.evaluate(()=>window.intake.getIntake());
+  assert.equal(v.c7a.children,undefined,`${t}: nothing stored for children's details`);
+  assert.equal(v.c7a.health,'never',`${t}: the rest of the safe default stays`);
+  await page.close();ok();
+ }
+
+ for(const width of [320,390]){
+  // 2. A keyboard press on a chip far down a long page keeps focus on that chip, at the same place on screen.
+  const page=await open(width,{c1:'owner'});
+  const h=await page.evaluate(()=>document.documentElement.scrollHeight);assert.ok(h>4000,`a long page to lose your place on (${h}px)`);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width}px: no sideways scroll`);
+  // a multi pick (toggle buttons) deep in the page
+  const multi=await page.$$eval('[role=group].iv2-chips [data-fk^="opt:"]:not([disabled])',bs=>bs.map(b=>({field:b.closest('[data-field]').dataset.field,fk:b.dataset.fk,top:b.getBoundingClientRect().top+scrollY})));
+  const target=multi.filter(x=>x.top>2000)[0];assert.ok(target,'a multi pick below the first screen');
+  const sel=`[data-field="${target.field}"] [data-fk="${target.fk}"]`;
+  await page.$eval(sel,n=>n.scrollIntoView({block:'center'}));await page.focus(sel);
+  const before=await topOf(page,sel),pressed=await page.$eval(sel,b=>b.getAttribute('aria-pressed')),y0=await page.evaluate(()=>scrollY);
+  await page.keyboard.press('Space');
+  const f=await focusOf(page);
+  assert.deepEqual([f.field,f.fk],[target.field,target.fk],`${width}px: focus stays on the pressed chip, saw ${JSON.stringify(f)}`);
+  assert.notEqual(await page.$eval(sel,b=>b.getAttribute('aria-pressed')),pressed,'the press counted');
+  assert.ok(Math.abs(await topOf(page,sel)-before)<=2,`${width}px: the chip stays where it was on screen`);
+  assert.ok(await page.evaluate(()=>scrollY)>y0-5&&y0>1000,`${width}px: no jump to the top`);
+  ok();
+  // a single pick (radio group): Enter picks and focus stays; arrows move focus without picking
+  const radio=await page.$$eval('[role=radiogroup].iv2-chips',gs=>gs.map(g=>({field:g.closest('[data-field]').dataset.field,top:g.getBoundingClientRect().top+scrollY,n:g.querySelectorAll('[role=radio]').length})).filter(g=>g.top>1500&&g.n>2&&!g.field.startsWith('wf.'))[0]);
+  assert.ok(radio,'a single pick below the first screen');
+  const first=`[data-field="${radio.field}"] [role=radio]:not([disabled])`;
+  const ids=await page.$$eval(first,bs=>bs.map(b=>b.dataset.fk));
+  await page.$eval(first,n=>n.scrollIntoView({block:'center'}));
+  const tabStops=await page.$$eval(first,bs=>bs.filter(b=>b.tabIndex===0).length);assert.equal(tabStops,1,'one Tab stop per radio group');
+  await page.focus(`[data-field="${radio.field}"] [tabindex="0"][role=radio]`);
+  const startFk=(await focusOf(page)).fk,startIdx=ids.indexOf(startFk);
+  await page.keyboard.press('ArrowRight');
+  const moved=await focusOf(page);assert.equal(moved.fk,ids[(startIdx+1)%ids.length],'ArrowRight moves to the next choice');
+  assert.equal(await page.$eval(`[data-field="${radio.field}"] [data-fk="${moved.fk}"]`,b=>b.getAttribute('aria-checked')),'false','an arrow alone never picks');
+  await page.keyboard.press('Enter');
+  const after=await focusOf(page);assert.deepEqual([after.field,after.fk],[radio.field,moved.fk],`${width}px: focus stays on the picked radio`);
+  assert.equal(await page.$eval(`[data-field="${radio.field}"] [data-fk="${moved.fk}"]`,b=>[b.getAttribute('aria-checked'),b.tabIndex].join()),'true,0','picked and is the group\'s Tab stop');
+  ok();
+
+  // 3. Every chip group, row list and order list has a name a screen reader can announce.
+  const unnamed=await page.$$eval('#assessment-panel [role=group],#assessment-panel [role=radiogroup],#assessment-panel ol.iv2-order',gs=>gs.filter(g=>{const l=g.getAttribute('aria-labelledby');const t=(l?l.split(' ').map(id=>document.getElementById(id)?.textContent||'').join(' '):g.getAttribute('aria-label')||'').trim();return !t;}).map(g=>g.closest('[data-field]')?.dataset.field));
+  const groups=await page.$$eval('#assessment-panel [role=group],#assessment-panel [role=radiogroup]',gs=>gs.length);
+  assert.ok(groups>20,`groups found (${groups})`);assert.deepEqual(unnamed,[],'every group is named');
+  ok();
+
+  // 4. Required answers are announced: every question not marked "(optional)" carries aria-required or a
+  //    screen-reader "(required)" in its name.
+  const silent=await page.$$eval('#assessment-panel .iv2-q',qs=>qs.filter(q=>{const lab=q.querySelector(':scope > .intake-q-head > label');if(!lab||/\(optional\)\s*$/.test(lab.textContent))return false;return !q.querySelector('[aria-required=true]')&&!lab.querySelector('.iv2-sr');}).map(q=>q.dataset.field));
+  assert.deepEqual(silent,[],'every required question is announced as required');
+  assert.ok(await page.$$eval('#assessment-panel [aria-required=true]',n=>n.length)>5,'aria-required is set');
+  ok();
+
+  // 5. A refused submit moves focus to the first missing answer, marks each one, and lists every one.
+  await page.click('text=Submit for my Blueprint');
+  const missing=await page.evaluate(()=>[...document.querySelectorAll('.iv2-missing li')].length);
+  const firstRef=await page.$eval('.iv2-q.is-invalid, [data-field].is-invalid',n=>n.dataset.field);
+  const fe=await focusOf(page);assert.equal(fe.field,firstRef,`focus moved to the first missing answer, saw ${JSON.stringify(fe)}`);
+  await onScreen(page,firstRef,width);
+  const described=await page.$$eval('[aria-invalid=true]',ns=>ns.map(n=>(n.getAttribute('aria-describedby')||'').split(' ').map(id=>document.getElementById(id)?.textContent||'').join(' ')));
+  const bare=await page.$$eval('[aria-invalid=true]',ns=>ns.filter(n=>!(n.getAttribute('aria-describedby')||'').split(' ').some(id=>document.getElementById(id)?.textContent.trim())).map(n=>n.closest('[data-field]')?.dataset.field||n.outerHTML.slice(0,80)));
+  assert.ok(described.length>3,'missing answers are marked');assert.deepEqual(bare,[],'each missing answer points at its own message');
+  assert.equal(missing,await page.$$eval('.is-invalid',n=>n.length)+(await page.$('[data-field="wf"][aria-invalid=true]')?1:0),'the list names every missing answer');
+  assert.equal(await page.evaluate(()=>window.saved.filter(b=>b.submit).length),0,'nothing submitted');
+  // answering the focused question clears its mark
+  if(['INPUT','TEXTAREA'].includes(fe.tag))await page.keyboard.type('TEST answer');else await page.keyboard.press('Space');
+  await page.waitForTimeout(50);
+  assert.equal(await page.$(`[data-field="${firstRef}"].is-invalid`),null,`${firstRef}: the mark clears once answered`);
+  ok();
+
+  // 6. Adding a workflow puts focus in the new card; removing one puts it on the next card or the add button.
+  await page.click('[data-field="wf"]');
+  const w1=await focusOf(page);assert.ok(w1.wf&&w1.field?.startsWith(`wf.${w1.wf}.`),`focus is in the new card, saw ${JSON.stringify(w1)}`);
+  await page.click('[data-field="wf"]');const w2=await focusOf(page);assert.notEqual(w2.wf,w1.wf,'a second card takes focus');
+  await page.click(`[data-wf="${w1.wf}"] [data-fk="rm"]`);
+  const gone=await focusOf(page);assert.equal(gone.wf,w2.wf,'after Remove, focus is on the next card');
+  await page.click(`[data-wf="${w2.wf}"] [data-fk="rm"]`);
+  assert.equal((await focusOf(page)).field,'wf','after the last Remove, focus is on Add a workflow');
+  ok();
+  assert.deepEqual(page.errors,[],'no script error during the walk');
+  await page.close();
+ }
+
+ // 7. Multi-venture: the venture questions are named groups.
+ {const page=await open(390,{c1:'multi_venture'});
+  for(const id of ['mv1','mv2','mv4_separate']){const name=await page.$eval(`[data-field="${id}"] [aria-labelledby]`,g=>document.getElementById(g.getAttribute('aria-labelledby')).textContent.trim());assert.ok(name.length>5,`${id} is named: ${name}`);}
+  await page.close();ok();}
+ // 8. Moving a venture to the end keeps focus in its row (the pressed button is now disabled, so its other button).
+ {const page=await open(390,{c1:'multi_venture',mv1:[{nick:'Alpha'},{nick:'Beta'}]});
+  await page.focus('[data-fk="mv:Alpha:1"]');await page.keyboard.press('Enter');
+  assert.deepEqual(await page.evaluate(()=>window.intake.getIntake().mv2),['Beta','Alpha'],'the order changed');
+  assert.equal((await focusOf(page)).fk,'mv:Alpha:-1','focus stays on Alpha\'s row');
+  await page.close();ok();}
+ // 8b. "+ Add a row" puts focus in the new row's first box; Remove puts it on the next row's Remove.
+ {const page=await open(390,{c1:'owner'});
+  await page.focus('[data-field="c10"] [data-fk="add"]');await page.keyboard.press('Enter');
+  assert.equal((await focusOf(page)).fk,'r0:'+await page.$eval('[data-field="c10"] [data-fk^="r0:"]',n=>n.dataset.fk.slice(3)),'focus is in the new row');
+  await page.keyboard.type('TEST tool');await page.focus('[data-field="c10"] [data-fk="add"]');await page.keyboard.press('Enter');
+  await page.focus('[data-field="c10"] [data-fk="r0:x"]');await page.keyboard.press('Enter');
+  const f=await focusOf(page);assert.deepEqual([f.field,f.fk],['c10','r0:x'],'after Remove, focus is on the row that moved up');
+  await page.close();ok();}
+ // 8c. A refused submit on a fresh page: the first missing question is the long industry list, shown from its top.
+ for(const width of [320,390]){const page=await open(width,{c1:'owner'});await page.click('text=Submit for my Blueprint');
+  const ref=(await focusOf(page)).field;assert.equal(ref,'c1b','the industry list is first');await onScreen(page,ref,width);await page.close();ok();}
+ // 9. The health-admin tick: a refused submit marks it; ticking it clears the mark without a redraw.
+ {const page=await open(390,{c1:'individual',i1:['health']});
+  await page.click('text=Submit for my Blueprint');
+  const box='[data-field="health_consent"] input';
+  assert.equal(await page.$eval(box,c=>c.getAttribute('aria-invalid')),'true','marked when missing');
+  assert.ok(await page.$('#iv2err-health_consent'),'its message is shown');
+  await page.check(box);
+  assert.equal(await page.$eval(box,c=>c.getAttribute('aria-invalid')),null,'mark cleared once ticked');
+  assert.equal(await page.$('#iv2err-health_consent'),null,'message gone once ticked');
+  await page.close();ok();}
+ console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus`);
+}finally{await browser.close();server.close();}

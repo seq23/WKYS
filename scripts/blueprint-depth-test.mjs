@@ -179,7 +179,7 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  for(const t of Object.keys(STARTERS)){assert.ok(STARTERS[t].length>=12&&STARTERS[t].length<=15,t);}
  assert.notEqual(STARTERS.owner.join(),STARTERS.individual.join(),'starters differ by type');
  const form=readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url),'utf8');
- assert.match(form,/STARTERS\[t\]/);assert.match(form,/changed\(true\);\s*\}\);/);assert.match(form,/if\(structural\)draw\(\)/);}
+ assert.match(form,/STARTERS\[t\]/);assert.match(form,/changed\(true\);\s*\}\);/);assert.match(form,/if\(structural\)redraw\(\)/);assert.match(form,/function redraw\(\)\{[^]*?\n  draw\(\);/,"redraw draws the whole page, then puts focus back");}
 // D13 writer-to-reviewer rubric alignment (7 Dec 2026): REVIEW_BAR matches top-3 flow schema (no W4 Catch-22),
 // and writer prompts receive the ranking, quick-wins, AI-vs-formula, Finished-work parity, and solo-tonight rules upfront.
 {assert.doesNotMatch(REVIEW_BAR,/a flow per workflow/,'REVIEW_BAR must not contradict top-3 flow schema');

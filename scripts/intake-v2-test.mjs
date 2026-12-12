@@ -390,4 +390,17 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  for(const t of ['functional','ai_leader','technology','champion'])assert.equal(I.timeBackOptions(t).find(x=>x.id==='grow').label,'Grow my area',t);
  assert.equal(I.timeBackOptions('owner').find(x=>x.id==='grow').label,'Grow the business');assert.ok(I.timeBackOptions('individual').some(x=>x.id==='career'));}
 
+// IF4: children's details are never pre-answered for any buyer, individual and combined included; the buyer must pick.
+{const c7a=I.CORE.find(f=>f.id==='c7a');
+ for(const {id:t} of I.BUYER_TYPES){const m=c7a.prefill(t);assert.equal(m.children,undefined,`${t}: children's details start unanswered`);}
+ for(const t of ['individual','combined']){const v={c1:t};
+  // the real load path: the form fills pre-ticked answers through applyPrefill on a fresh intake
+  const {applyPrefill}=await import('../assets/intake-v2-form.js');applyPrefill(v);
+  assert.equal(v.c7a.children,undefined,`${t}: not pre-approved after the form's prefill`);
+  assert.equal(v.c7a.health,'never',`${t}: the rest of the safe default stays`);
+  const kids=I.optionsFor(c7a,t).find(x=>x.id==='children');assert.ok(kids,`${t} is asked about children's details`);
+  assert.ok(I.dataRule(v).open.includes(kids.label),`${t}: summarised as not chosen until the buyer picks`);
+  assert.ok(!I.dataRule(v).approved.includes(kids.label)&&!I.dataRule(v).fine.includes(kids.label),`${t}: never counted as allowed`);}
+ const chose={c1:'individual',c7a:{children:'approved'}};const {applyPrefill}=await import('../assets/intake-v2-form.js');applyPrefill(chose);assert.equal(chose.c7a.children,'approved','a buyer\'s own pick is never overwritten');}
+
 console.log('intake-v2: 11 buyers, packs per type, required/optional, Not sure, uncapped same-minimum cards, free-writing boxes, warnings + timestamped confirmation, v1 load, stable IDs, contradictions, real save route, agents/ads/website, personal lane + extra asks, security level: PASS');
