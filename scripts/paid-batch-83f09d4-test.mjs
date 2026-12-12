@@ -15,7 +15,7 @@ import {answersFixture,multiAnswersFixture,structureFixtureV3,writerReply} from 
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 import {failureCause} from './e2e/failure-site.mjs';
 
-const admit=(doc,answers,evidence=[])=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,evidence);
+const admit=(doc,answers,evidence=[])=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:5}),answers,evidence);
 const refusal=(doc,answers,evidence=[])=>{try{admit(doc,answers,evidence);}catch(e){return e;}assert.fail('admitted');};
 const pass='{"version":1,"verdict":"pass","findings":[]}';
 

@@ -37,9 +37,9 @@ export function classify(raw){
  let doc;try{doc=parse(raw);}catch{return {kind:'unreadable'};}
  if(!doc||typeof doc!=='object'||!doc.sections||typeof doc.sections!=='object')return {kind:'unreadable'};
  const keys=Object.keys(doc.sections);
- if(doc.version===4&&keys.includes('Workflow inventory'))return {kind:'shared',doc,ids:(doc.sections['Workflow inventory']||[]).map(r=>r?.workflow_id)};
- if(doc.version===4&&keysEqual(doc.sections,PART_SECTIONS))return {kind:'part',doc,ids:[...new Set(Object.values(doc.sections).flat().map(r=>r?.workflow_id).filter(Boolean))]};
- if(doc.version===4&&keysEqual(doc.sections,FINISH_SECTIONS))return {kind:'finish',doc};
+ if(doc.version>=4&&keys.includes('Workflow inventory'))return {kind:'shared',doc,ids:(doc.sections['Workflow inventory']||[]).map(r=>r?.workflow_id)};
+ if(doc.version>=4&&keysEqual(doc.sections,PART_SECTIONS))return {kind:'part',doc,ids:[...new Set(Object.values(doc.sections).flat().map(r=>r?.workflow_id).filter(Boolean))]};
+ if(doc.version>=4&&keysEqual(doc.sections,FINISH_SECTIONS))return {kind:'finish',doc};
  if(doc.version===1)return {kind:'repair',doc,sections:keys};
  return {kind:'unreadable'};
 }
@@ -111,7 +111,9 @@ const userOf=messages=>messages.filter(m=>m.role==='user').map(m=>m.content).joi
 // twoReads: the check runs twice and only findings both reads file in the same section count (confirmedFindings).
 export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false}={}){
  const usedRepairs=new Set();
- const partFor=ids=>JSON.stringify({version:4,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,ids.flatMap(id=>{const r=draft.byWorkflow[id];return r?(r.doc.sections[h]||[]).filter(x=>x?.workflow_id===id):[];})]))});
+ // Each part keeps the version its saved reply carried: a saved version 4 draft has no Workflow card and fails the
+ // current (version 5) writer, so it is rewritten, never passed.
+ const partFor=ids=>JSON.stringify({version:draft.byWorkflow[ids[0]]?.doc?.version??4,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,ids.flatMap(id=>{const r=draft.byWorkflow[id];return r?(r.doc.sections[h]||[]).filter(x=>x?.workflow_id===id):[];})]))});
  // The first call no saved reply answered is kept on the responder: the provider layer may wrap or retry a thrown error,
  // so the replay reads the cause from here, never from whatever error reaches the job.
  const answer=async(messages,vendor)=>{

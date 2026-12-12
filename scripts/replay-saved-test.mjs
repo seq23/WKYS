@@ -17,7 +17,7 @@ import {UNPLANNED} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {parseStructure} from '../server/assessment-structure.mjs';
 // The admission path exactly as scripts/blueprint-elevation-test.mjs admits a family fixture.
-const admit=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,[]);
+const admit=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:5}),answers,[]);
 import {scenarioCashNote} from '../server/assessment-financial.mjs';
 
 const RUN='ab'.repeat(12);
@@ -25,10 +25,10 @@ const RUN='ab'.repeat(12);
 function savedRun(root,batch,buyer,doc,{dropFinish=false,breakPart=false,extra=[]}={}){
  const dir=join(root,batch,'p1-'+buyer);mkdirSync(dir,{recursive:true});
  const ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id),n=ids.length,pick=hs=>Object.fromEntries(hs.map(h=>[h,doc.sections[h]]));
- const replies=[JSON.stringify({version:4,sections:pick(sharedSections(n,UNPLANNED in doc.sections))})];
- for(const batchIds of partPlan(ids)){const part={version:4,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>batchIds.includes(r.workflow_id))]))};
+ const replies=[JSON.stringify({version:5,sections:pick(sharedSections(n,UNPLANNED in doc.sections))})];
+ for(const batchIds of partPlan(ids)){const part={version:5,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>batchIds.includes(r.workflow_id))]))};
   if(breakPart)part.sections[PART_SECTIONS[0]]=[];replies.push(JSON.stringify(part));}
- if(!dropFinish)replies.push(JSON.stringify({version:4,sections:pick(FINISH_SECTIONS)}));
+ if(!dropFinish)replies.push(JSON.stringify({version:5,sections:pick(FINISH_SECTIONS)}));
  replies.push(...extra);
  replies.forEach((t,i)=>writeFileSync(join(dir,`claude-${RUN}-${i+1}.txt`),t));
  return dir;

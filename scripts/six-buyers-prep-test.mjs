@@ -62,7 +62,7 @@ function buildV4Fixture(profile){
  }
  const wfLines=answers.workflows.split('\n').map(s=>s.trim()).filter(Boolean);
  const n=wfLines.length;
- const doc=structureFixtureV3(answers,{n,version:4});
+ const doc=structureFixtureV3(answers,{n});
  const wfQuotes=wfLines.map(l=>l.slice(0,Math.min(48,l.length)).trim());
  doc.sections['Workflow inventory'].forEach((r,i)=>{
   r.fact_key='workflows';
@@ -135,9 +135,9 @@ try{
   }
 
   // 2. v4 structure admission + deterministic QA
-  const parsed=parseStructure(JSON.stringify(doc),answers,{version:4});
+  const parsed=parseStructure(JSON.stringify(doc),answers,{version:5});
   const checked=validateAssessmentQuality(parsed,answers,[]);
-  assert.equal(checked.version,4,p.id+': validated v4');
+  assert.equal(checked.version,5,p.id+': validated v5');
   const kinds=new Set(checked.sections[SITUATION].map(r=>r.kind));
   assert.deepEqual([...kinds].sort(),Object.keys(SITUATION_KINDS[spec.family]).sort(),p.id+': exact situation kinds');
 
