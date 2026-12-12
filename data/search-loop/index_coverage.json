@@ -1,0 +1,430 @@
+{
+  "property": "sc-domain:wekeepyouspry.com",
+  "collected_at": "2026-12-12T04:51:23.053Z",
+  "sitemap_total": 104,
+  "inspected": 104,
+  "failed": 0,
+  "counts": {
+    "indexed": 99,
+    "unknown": 4,
+    "crawled-not-indexed": 1
+  },
+  "pages": {
+    "https://wekeepyouspry.com/ai-opportunity-assessment": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/intake-questions": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/free-ai-tools": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-readiness-assessment": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-roi-calculator": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/build-your-ai-team": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-ecosystem-builder": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-time-savings-audit": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/industry-ai-opportunity-audit": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/resources": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/approach": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/experiences": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/industries": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/scenarios": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/faq": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/solutions": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/discover": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/terms": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/refund-policy": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/privacy": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-holding-companies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-search-funds": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-independent-sponsors": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-home-service-companies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-insurance-agencies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-bail-bond-agencies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-property-management": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/pricing": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-assessment": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/30-day-ai-implementation": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/90-day-ai-engagement": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-roadmap": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-consultant-vs-hiring-in-house": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/how-long-does-an-ai-implementation-take": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/is-it-safe-to-put-client-data-into-ai-tools": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/will-ai-replace-my-staff": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/should-a-small-business-use-an-ai-receptionist": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/why-do-ai-implementations-fail": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/how-much-do-ai-tools-cost-per-month": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/who-owns-the-ai-systems-after-a-consultant-leaves": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/what-should-an-ai-install-leave-running-at-a-home-service-company": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/how-to-get-staff-to-keep-using-ai-tools": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/charleston-ai-online-alternative": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/is-charleston-ai-real-16-million-and-pricing": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/hourly-ai-coaching-vs-fixed-price-ai-implementation": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/local-ai-consultant-near-me-vs-remote-ai-setup": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/fixed-scope-ai-implementation-vs-agency-retainers": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/diy-ai-roadmap-vs-hiring-an-ai-consultant": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-readiness-assessment-cost": {
+      "status": "unknown",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/how-to-set-up-chatgpt-or-claude-for-an-insurance-agency": {
+      "status": "unknown",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-acceptable-use-policy-template-for-a-small-business": {
+      "status": "unknown",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/how-to-set-up-chatgpt-for-an-accounting-firm": {
+      "status": "unknown",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-partners-for-bail-bond-agencies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-partners-for-property-management": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-partners-for-holding-companies": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-operations-directors": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-finance-directors": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-revenue-operations": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-customer-support-leaders": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-transformation-leaders": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-private-equity-portfolio-operations": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-it-leaders": {
+      "status": "crawled-not-indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-hr-people-operations": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-transformation-roadmap-for-a-department": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/how-much-does-ai-implementation-cost": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-build-vs-buy-vs-configure": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/how-to-write-an-ai-business-case-for-cfo": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-wholesale-distribution": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-manufacturing": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-accounting-cpa-firms": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-construction": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-wealth-management": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-personal-injury-law": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-freight-brokerage": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-recruiting-staffing": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-for-msp-it-services": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/locations": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-new-york": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-chicago": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-dallas-fort-worth": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-atlanta": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-houston": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-miami": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-boston": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-phoenix": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-charlotte": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/ai-implementation-memphis": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/sample-blueprint": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/sample-blueprint-manufacturing": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/sample-blueprint-solo-consultant": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/sample-blueprint-personal-planning": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/sample-blueprint-multi-startup-operator": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/sample-blueprint-combined-executive": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/scenarios/harbor-lane-bookkeeping/": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/scenarios/cypress-air-comfort/": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/scenarios/loop-labs-fieldnote/": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/scenarios/brightwell-home-goods/": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/scenarios/meridian-regional-health/": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    },
+    "https://wekeepyouspry.com/scenarios/busy-family-of-four/": {
+      "status": "indexed",
+      "inspected_at": "2026-12-12T04:51:23.053Z"
+    }
+  }
+}

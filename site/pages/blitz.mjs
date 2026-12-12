@@ -8,7 +8,7 @@ export default [
     "published": "2026-12-01",
     "updated": "2026-12-01",
     "title": "AI for operations directors | We Keep You Spry",
-    "description": "A practical, decision-ready guide for operations directors: workflow boundaries, four-way AI options, data permissions, pilot acceptance, and the $1,500 Blueprint starting point.",
+    "description": "Choose an AI pilot for operations. Define one workflow, set data permissions, assign an owner and decide how you will measure the result.",
     "eyebrow": "WHO THIS IS FOR",
     "h1": "AI for operations directors",
     "answer": "Operations directors can use an AI Blueprint to prioritize recurring coordination, reporting, and handoff bottlenecks without trying to automate every function. The most useful starting point is one bounded operational workflow with a measurable baseline, an accountable process owner, and a clear exception path. Implementation may be self-service or separately scoped for WKYS to build and hand over.",
@@ -589,8 +589,8 @@ export default [
     "nav": "Implementation cost",
     "published": "2026-12-01",
     "updated": "2026-12-01",
-    "title": "How much does AI implementation cost for a business? | We Keep You Spry",
-    "description": "Practical guidance on implementation cost with evidence boundaries, implementation decisions, self-service Blueprint options and safe $10,000 or $25,000-plus routing.",
+    "title": "How Much Does AI Implementation Cost? | We Keep You Spry",
+    "description": "Compare the costs of AI planning, software, integration, testing, training and ongoing support. See which costs belong in your implementation budget.",
     "eyebrow": "SEARCH QUESTION / IMPLEMENTATION DECISION",
     "h1": "How much does AI implementation cost for a business?",
     "answer": "AI implementation cost is not just the monthly model subscription. Compare discovery and design, software licenses, workflow configuration, integration, testing, training, support and ongoing monitoring. WKYS publishes a $1,500 advisory Blueprint and a separately eligible $10,000 bounded Transformation; larger custom Partnership starts at $25,000 without an automatic quote.",
@@ -650,12 +650,24 @@ export default [
     "nav": "Build vs buy analysis",
     "published": "2026-12-01",
     "updated": "2026-12-01",
-    "title": "Should you buy, configure, build or combine AI tools? | We Keep You Spry",
-    "description": "Practical guidance on build vs buy analysis with evidence boundaries, implementation decisions, self-service Blueprint options and safe $10,000 or $25,000-plus routing.",
+    "title": "AI Tools: Buy, Configure, Build or Combine? | We Keep You Spry",
+    "description": "Compare four ways to implement AI, from buying an existing product to building a custom component. Weigh fit, cost, ownership and upkeep.",
     "eyebrow": "SEARCH QUESTION / IMPLEMENTATION DECISION",
     "h1": "Should you buy, configure, build or combine AI tools?",
     "answer": "Buying software is often faster than building, but the right answer depends on actual workflow needs, access rights and ongoing maintenance. Compare four paths: BUY an existing product, CONFIGURE software already owned, BUILD a custom component, or HYBRIDIZE tested components. A Blueprint should document when each path is unsuitable rather than always proposing custom development.",
     "sections": [
+      {
+        "h2": "Compare four implementation paths",
+        "table": {
+          "head": ["Path", "When it fits", "What to check first"],
+          "rows": [
+            ["Buy", "An existing product already supports the workflow.", "Confirm that your plan includes the feature, permissions and data export."],
+            ["Configure", "Your current tools can handle routing, templates and approvals.", "Test the full workflow, including a reversal and an error."],
+            ["Build", "A requirement is missing and your team can own a custom component.", "Assign a maintenance owner and verify costs, updates and recovery."],
+            ["Combine", "Existing software can run the workflow, with AI handling a bounded step.", "Test how the workflow handles failed calls, stale data and approval boundaries."]
+          ]
+        }
+      },
       {
         "h2": "BUY: prefer established fit over clever demos",
         "p": [

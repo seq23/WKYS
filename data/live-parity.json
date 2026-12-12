@@ -385,6 +385,30 @@
   ],
   "allowNew": [
     {
+      "path": "/about",
+      "why": "Search Readiness c6. Identifies the publisher using the approved team voice and links to the existing approach."
+    },
+    {
+      "path": "/favicon.ico",
+      "why": "Search Readiness a9. Serves the WKYS mark at the standard favicon URL."
+    },
+    {
+      "path": "/apple-touch-icon.png",
+      "why": "Search Readiness a9. Serves the WKYS mark for Apple bookmarks."
+    },
+    {
+      "path": "/assets/favicon.ico",
+      "why": "Search Readiness a9. Source asset for the root favicon."
+    },
+    {
+      "path": "/assets/apple-touch-icon.png",
+      "why": "Search Readiness a9. Source asset for the root Apple touch icon."
+    },
+    {
+      "path": "/site.webmanifest",
+      "why": "Search Readiness a9. Publishes the site's name, start URL and brand icon."
+    },
+    {
       "path": "/assets/blueprint-view.js",
       "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Customer Portal P0/P1 polish (7 Dec 2026): clickable https:// source links and Copy prompt buttons on .bp-prompt blocks."
     },

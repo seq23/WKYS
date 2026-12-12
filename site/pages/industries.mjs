@@ -551,7 +551,7 @@ const INDUSTRIES = [
     published: D,
     updated: D,
     title: 'AI Automation for Freight Brokerages | We Keep You Spry',
-    description: 'Practical AI workflows for freight brokerages: email quote intake, carrier verification checks, TMS integration, illustrative ROI and SPRY AI Blueprint planning.',
+    description: 'Explore AI workflows for freight brokerages, including email quote intake, carrier verification and shipment updates in your transportation system.',
     eyebrow: 'FOR FREIGHT BROKERAGES',
     h1: 'AI automation for freight brokerages',
     answer: 'AI automation for freight brokerages cuts repetitive email quote entry, carrier verification checks and routine shipment status updates so reps spend more time covering loads and managing exceptions. We Keep You Spry starts with a standalone SPRY AI Blueprint for one agreed desk workflow before any separately scoped TMS integration.',
