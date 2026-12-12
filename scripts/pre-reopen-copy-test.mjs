@@ -25,7 +25,8 @@ const BANNED = [
   ['financial model or workbook', /financial (model|workbook)/i],
   ['audited plan', /\baudited\s+(30|roadmap|plan|financial|blueprint)/i],
   ['independent or senior review claim', /independent (quality )?review|senior (partner|consultant)s? review/i],
-  ['advisory product wording', /advisory (deliverable|package|product|blueprint|work)/i],
+  ['advisory product wording', /advisory (deliverable|package|product|blueprint|work|plan|proposal|decisions|governance plan|implementation proposal)/i],
+  ['ROI next to the Blueprint', /ROI and (the )?(SPRY AI )?Blueprint/i],
   ['section or page count', /\b\d+-section|\b\d+-page (executive|blueprint|pdf|document|report)|20[–-]25\+? page/i],
   ['old roadmap name', /first five weeks|five-week|30\/60\/90/i],
   ['single setup file', /setup file/i],
@@ -76,6 +77,9 @@ assert.match(scenario('meridian-regional-health'), /not monitored for emergencie
 assert.match(scenario('meridian-regional-health'), /planning deliverable/i, 'health scenario: planning deliverable');
 const household = text(readFileSync('public/scenarios/busy-family-of-four/index.html', 'utf8').replace(/<section class="scenario-section scenario-related[\s\S]*$/, ''));
 assert.doesNotMatch(household, /\$\s?\d/, 'the household scenario shows no dollar figure (the price sits only in the closing call to action, after the other walkthroughs)');
+{ const hub = readFileSync('public/scenarios.html', 'utf8'), at = hub.indexOf('<article class="scenario-dossier" data-scenario-card data-role="personal">');
+  assert.ok(at > 0, 'the household card is on the scenarios hub');
+  assert.doesNotMatch(text(hub.slice(at, hub.indexOf('</article>', at))), /\$\s?\d/, 'the household card on the hub shows no dollar figure'); }
 assert.doesNotMatch(scenario('busy-family-of-four'), /Grow the business/i, 'a household gets no Grow the business block');
 assert.match(scenario('loop-labs-fieldnote'), /covering both ventures|one Blueprint covering/i, 'multi-venture scenario: one Blueprint covering both ventures');
 assert.match(scenario('harbor-lane-bookkeeping'), /morning email/i, 'solo scenario: the email path');

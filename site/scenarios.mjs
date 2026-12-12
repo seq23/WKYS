@@ -799,7 +799,7 @@ export const SCENARIOS = [
     situation: {
       intro: [
         'In a regional healthcare system, the hardest part of AI adoption is not finding use cases—it is earning durable trust from the Privacy Officer, CISO, Legal, and Revenue Cycle leadership. Staff are already tempted to paste payer denial language into shadow consumer tools while formal pilots stall in committee.',
-        'Meridian Regional Health Partners needs an auditable, non-clinical starting point that proves measurable administrative value without touching live EHR records, introducing unvetted vendors, or claiming regulatory certifications an advisory plan cannot grant.'
+        'Meridian Regional Health Partners needs an auditable, non-clinical starting point that proves measurable administrative value without touching live EHR records, introducing unvetted vendors, or claiming regulatory certifications a planning deliverable cannot grant.'
       ],
       painPoints: [
         {
