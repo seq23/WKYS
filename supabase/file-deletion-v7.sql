@@ -188,14 +188,5 @@ end $$;
 revoke all on function public.spry_purge_files(boolean) from public,anon,authenticated;
 grant execute on function public.spry_purge_files(boolean) to service_role;
 
--- The buyer's own deletion date, read by the portal through the buyer's session (their workspace only).
-create or replace function public.spry_my_files_deleted(p_client uuid) returns timestamptz
-language sql stable security definer set search_path='' as $$
- select d.deleted_at from public.spry_file_deletions d
- where d.client_id=p_client and exists(select 1 from public.spry_memberships m where m.client_id=p_client and m.user_id=(select auth.uid()))
-$$;
-revoke all on function public.spry_my_files_deleted(uuid) from public,anon;
-grant execute on function public.spry_my_files_deleted(uuid) to authenticated,service_role;
-
 insert into public.spry_schema_version(migration) values('file-deletion-v7') on conflict do nothing;
 commit;

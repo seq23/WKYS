@@ -74,13 +74,13 @@ do $$ begin
  perform set_config('spry.file_purge','',true);
 end $$;
 
--- The buyer sees their own deletion date and nobody else's.
+-- The republish lock holds on its own, even if a release passed every approval guard (those guards are set aside here).
+alter table public.spry_assessment_publications disable trigger spry_guard_publication_binding,disable trigger spry_p18_human_publication_update,
+ disable trigger spry_p18_a_copy_owner_note,disable trigger spry_p18_owner_note_snapshot_immutable;
 do $$ begin
- perform set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-0000000000aa","role":"authenticated"}',true);
- if public.spry_my_files_deleted('a1000000-0000-4000-8000-00000000000a') is null then raise exception 'buyer cannot see deletion date'; end if;
- if public.spry_my_files_deleted('a1000000-0000-4000-8000-00000000000b') is not null then raise exception 'B shown deleted'; end if;
- perform set_config('request.jwt.claims','{"sub":"a1000000-0000-4000-8000-0000000000ab","role":"authenticated"}',true);
- if public.spry_my_files_deleted('a1000000-0000-4000-8000-00000000000a') is not null then raise exception 'stranger sees deletion date'; end if;
+ begin update public.spry_assessment_publications set report='TEST republish',files_deleted_at=null where client_id='a1000000-0000-4000-8000-00000000000a';
+  raise exception 'LEAK lock'; exception when others then if sqlerrm like 'LEAK%' then raise; end if; end;
+ update public.spry_assessment_publications set report='TEST still editable before deletion' where client_id='a1000000-0000-4000-8000-00000000000b';
 end $$;
 do $$ begin if has_table_privilege('authenticated','public.spry_file_deletions','select') or has_function_privilege('anon','public.spry_purge_files(boolean)','execute') or has_function_privilege('authenticated','public.spry_purge_files(boolean)','execute') then raise exception 'deletion path open to callers'; end if; end $$;
 rollback;

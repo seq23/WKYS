@@ -88,3 +88,9 @@ console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical vari
  const shown=renderBlueprint(attachFinancialModel(t,answersFixture,{draft:true})).textContent;
  assert.ok(shown.includes('Quote needed: no public price was found'),'the buyer reads "Quote needed: no public price was found"');
  assert.ok(!/Setup cost\s*Unknown|Recurring cost\s*Unknown/.test(shown),'never a bare Unknown cost');}
+
+// PD66: after deletion the portal names the deletion date (Central), says the buyer's copy is the only one, and what we keep.
+{const {filesDeletedNotice}=await import('../assets/blueprint-view.js');const n=filesDeletedNotice('2026-12-01T15:00:00Z');
+ assert.match(n.deleted,/December 1, 2026/);assert.match(n.deleted,/deleted from our systems/);assert.match(n.deleted,/only copy/);
+ assert.match(n.kept,/no contents/);assert.doesNotMatch(n.kept+n.deleted,/7 years|zero|nothing is kept|instantly/i);
+ console.log('Files-deleted notice: date, only-copy line and content-free record.');}

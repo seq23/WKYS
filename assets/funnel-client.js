@@ -1,4 +1,4 @@
-import {renderBlueprint,plainDate} from './blueprint-view.js';
+import {renderBlueprint,plainDate,filesDeletedNotice} from './blueprint-view.js';
 import {createIntakeCoach} from './intake-coach.js';
 import {renderIntakeV2} from './intake-v2-form.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n;};
@@ -44,7 +44,13 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    finally{action.disabled=false;intake.setBusy(false);}
   });root.append(panel);
  }
- }else if(!a.report){
+ }else if(a.files_deleted_at){
+  // PD65 step 3 / PD66: after the 14-day download window the portal shows the deletion date and what we still keep.
+  const gone=el('section',undefined,'waiting-card');gone.id='files-deleted';
+  const notice=filesDeletedNotice(a.files_deleted_at);
+  gone.append(el('h3',notice.title),el('p',notice.deleted),el('p',notice.kept,'muted'));
+  root.append(gone);
+}else if(!a.report){
   const waitCard=el('section',undefined,'waiting-card');
   waitCard.append(el('h3','Your Blueprint is in progress'));
   const stepsList=el('ol',undefined,'waiting-steps');
