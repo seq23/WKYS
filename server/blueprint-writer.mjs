@@ -13,10 +13,13 @@
 //    2026, from the champion replay on 48fdca4: the RFP checklist was columns in Build specifications and rows in
 //    Finished work, and the prompt library reworded the Finished work prompt, because the calls ran blind to each other).
 // Code then checks every number, date, product and owner against the plan (server/blueprint-prose.mjs proseFindings);
-// a call whose prose departs from it is rewritten once while the rewrite budget lasts, and code inserts the fixed text.
+// code fixes what it can with no call (finishProse: owners, cost fields, hours, weeks, money outside the cost fields), then a call whose prose still departs from the plan is rewritten again and again while findings
+// remain and the job has calls left under its 30-call ceiling (her ask 11 Dec 2026: "go with 30 calls"; it replaces the
+// one-rewrite limit: "each attempt gets only one rewrite. why cant we let it go and do what it needs to do to finish?").
 import {need,HttpError} from './funnel.mjs';
 import {calendarLine} from './plan-facts.mjs';
 import {approvedFacts,proseFindings,finishProse,PLAN_RULE} from './blueprint-prose.mjs';
+import {AssessmentJobError} from './assessment-jobs.mjs';
 import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
 export const VERSION=4,PART_SIZE=3,PARTS_MAX=4;
@@ -95,10 +98,26 @@ export async function pool(items,limit,fn){const out=new Array(items.length);let
  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(!failed&&next<items.length){const i=next++;try{out[i]=await fn(items[i],i);}catch(e){failed=failed||{e};}}}));
  if(failed)throw failed.e;return out;}
 
+// The job's model calls (her ask 11 Dec 2026: "go with 30 calls"): every call of a draft job counts against one ceiling
+// of 30 (JOB_CALLS_MAX; the database's own job and attempt caps stay as they are and still refuse past theirs). used: the
+// calls the job has made; reserve: first calls the draft still needs (the writer's own calls and the draft check), held
+// back so fixing never starves them; stopped: set when the database refused a call, which ends fixing. left: calls still
+// free for fixing. Assigning left is ignored: only spend() and first() move it.
+export const JOB_CALLS_MAX=30;
+export function callBudget(used=0,max=JOB_CALLS_MAX){
+ const b={used:Math.max(0,Number.isSafeInteger(used)?used:0),max,reserve:0,stopped:false,
+  get left(){return b.stopped?0:Math.max(0,b.max-b.used-b.reserve);},set left(_){},
+  spend(){b.used++;},first(){b.used++;if(b.reserve>0)b.reserve--;},refused(){b.stopped=true;}};
+ return b;
+}
+// The database refused a call (its job or attempt cap, or the daily budget): no more fixing this attempt.
+export const capRefused=e=>e instanceof AssessmentJobError&&e.code==='BUDGET_OR_LEASE_BLOCKED';
+
 // run(messages,purpose) -> the model's text. approved: {plan, computed} from decidePlan (required: the writer only
-// describes an approved plan). budget.left: single-call rewrites this attempt may spend (the database's 'repair' cap is
-// shared with admission and review). steps: saved writer steps (server/writer-steps.mjs); a saved step is never paid again.
-export async function writeBlueprint(run,system,input,budget={left:1},{approved,today=isoToday(),transientRetries=1,retryDelayMs=4000,steps=null}={}){
+// describes an approved plan). budget: callBudget() above (or {left:n}, a fixed number of rewrites, in tests); the writer
+// rewrites while findings remain and budget.left lasts, and a rewrite the database refuses ends fixing with the best
+// output kept. steps: saved writer steps (server/writer-steps.mjs); a saved step is never paid again.
+export async function writeBlueprint(run,system,input,budget=callBudget(),{approved,today=isoToday(),transientRetries=1,retryDelayMs=4000,steps=null}={}){
  need(approved?.plan&&approved?.computed,502,'Blueprint writer needs an approved plan.');
  const {plan,computed}=approved,parsed=JSON.parse(input),answers=parsed.answers||{},evidence=parsed.public_vendor_evidence||[];
  const all=plan.workflows.map(w=>w.id),ids=all.slice(0,WORKFLOW_MAX),unplanned=all.length>WORKFLOW_MAX;
@@ -109,34 +128,40 @@ export async function writeBlueprint(run,system,input,budget={left:1},{approved,
   if((e?.code==='MODEL_TRANSIENT'||e?.upstream_transient===true)&&transientLeft>0){transientLeft--;if(retryDelayMs>0)await new Promise(r=>setTimeout(r,retryDelayMs));return await run(messages,purpose);}throw e;}};
  const named=[parsed.unverified_vendor_candidates||[],parsed.live_tool_notes||[]];
  const check=sections=>proseFindings(sections,{plan,computed,answers,evidence,named,today});
- // One call: its shape admitted (one rewrite on a shape refusal), then its prose checked against the plan (one rewrite
- // while the budget lasts); a rewrite that fails its shape keeps the admitted first output.
+ const finish=sections=>finishProse(sections,{plan,computed,answers});
+ // One call, then fixed until clean: a shape refusal is rewritten with its rule, and prose that departs from the plan
+ // (after code's own fixes) is rewritten with its findings, again and again while findings remain and budget.left
+ // lasts. The output kept is the admitted one with the fewest findings; a rewrite that fails its shape or is refused by
+ // the database never replaces it. No admitted output at all when fixing ends: the shape refusal stands.
  const once=async(key,messages,shape)=>{
   const saved=steps?.get(key);
-  if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;budget.left-=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);return saved.value;}
-  const mine={repairs:0,rewrites:[]};let doc;
-  const raw=await call(messages,'generation_part');
-  try{doc=shape(raw);}catch(e){
-   if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message)||budget.left<1)throw e;
-   budget.left--;repairs++;mine.repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named){rewrites.push(rule);mine.rewrites.push(rule);}
-   doc=shape(await call([...messages,{role:'system',content:'The first output failed structure admission: '+(named?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
-  }
-  const issues=check(finishProse(doc.sections,{plan,computed}));
-  if(issues.length&&budget.left>=1){budget.left--;repairs++;mine.repairs++;
-   const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
-   try{doc=shape(await call([...messages,{role:'assistant',content:JSON.stringify(doc)},{role:'system',content:'The output departs from the approved plan in code checks: '+list+' Return the same part again, complete and in the required shape, stating only what approved_plan states. Return only the JSON.'}],'repair'));}catch(e){if(!(e instanceof HttpError))throw e;}
+  if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);return saved.value;}
+  const mine={repairs:0,rewrites:[]};let doc=null,issues=null,raw=await call(messages,'generation_part');
+  for(;;){
+   let next=null,refusal=null;
+   try{next=shape(raw);}catch(e){if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message))throw e;refusal=e;}
+   if(next){const found=check(finish(next.sections));if(!doc||found.length<issues.length){doc=next;issues=found;}}
+   if(doc&&!issues.length)break;
+   if(budget.left<1){if(!doc)throw refusal;break;}
+   budget.left--;repairs++;mine.repairs++;
+   let prompt;
+   if(refusal&&!doc){const rule=refusal.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named&&!mine.rewrites.includes(rule)){rewrites.push(rule);mine.rewrites.push(rule);}
+    prompt=[...messages,{role:'system',content:'The first output failed structure admission: '+(named?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}];}
+   else{const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
+    prompt=[...messages,{role:'assistant',content:JSON.stringify(doc)},{role:'system',content:'The output departs from the approved plan in code checks: '+list+' Return the same part again, complete and in the required shape, stating only what approved_plan states. Return only the JSON.'}];}
+   try{raw=await call(prompt,'repair');}catch(e){if(!capRefused(e))throw e;budget.refused?.();if(!doc)throw refusal;break;}
   }
   if(steps)await steps.put(key,{value:doc,...mine});
   return doc;
  };
  const family=buyerFamily(answers),batches=partPlan(ids);
  // The overview first; then every workflow call at once, each given the overview's admitted text.
- const overview=await once('overview',[{role:'system',content:overviewPrompt(ids,family,unplanned,today)+system},{role:'user',content:context}],raw=>checkOverview(raw,ids,answers,unplanned,sections=>finishProse(sections,{plan,computed})));
- const partContext=JSON.stringify({...JSON.parse(context),overview_written:finishProse(overview.sections,{plan,computed})});
+ const overview=await once('overview',[{role:'system',content:overviewPrompt(ids,family,unplanned,today)+system},{role:'user',content:context}],raw=>checkOverview(raw,ids,answers,unplanned,finish));
+ const partContext=JSON.stringify({...JSON.parse(context),overview_written:finish(overview.sections)});
  const jobs=batches.map(b=>['part:'+b.join(','),[{role:'system',content:partPrompt(b,ids.length,today)+system},{role:'user',content:partContext}],raw=>checkPart(raw,b,ids.length)]);
  const parts=await pool(jobs,jobs.length,([key,messages,shape])=>once(key,messages,shape));
  const merged=mergeParts(overview,parts,ids,unplanned);
- merged.sections=finishProse(merged.sections,{plan,computed});
+ merged.sections=finish(merged.sections);
  alignIntakeEvidence(merged.sections,answers);
  return {raw:JSON.stringify(merged),repairs,rewrites,calls:1+jobs.length,suggested:ids.length<SUGGEST_TO,findings:check(merged.sections)};
 }

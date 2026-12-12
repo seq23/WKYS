@@ -80,17 +80,18 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
  // Two rules in two sections: two repairs, the second carries the first rule, then the checker passes it.
  const ok=await run(bad,fix);assert.ok(ok.r,'two-rule draft admitted: '+ok.e?.message);
  assert.equal(ok.repairs.length,2);assert.equal(JSON.parse(ok.r.review).repairs,2);
- assert.equal(ok.reservations.filter(x=>x.purpose==='repair').length,2,'two metered repair calls, the cap');
+ assert.equal(ok.reservations.filter(x=>x.purpose==='repair').length,2,'two metered repair calls, no more than it needed');
  const [r1,r2]=ok.repairs.map(m=>JSON.parse(m[1].content));
  assert.notDeepEqual(r1.targets,r2.targets,'the second round rewrites the newly named section');
  assert.match(r2.findings[0].issue,/Keep these earlier admission fixes: Assessment QA/,'the second round carries the first rule');
- // A rule refused again after its rewrite stops: the same section comes back unchanged, no second rewrite of it.
+ // A rule refused again after its rewrite is rewritten again while the job has calls (her ask 11 Dec 2026, "go with 30
+ // calls"); still refused at the ceiling, the draft is held for the founder with the rule, never refused and lost.
  const same=await run(bad,(targets)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,bad.sections[t]]))}));
- assert.ok(same.e,'a repeated rule is not admitted');assert.equal(same.repairs.length,1,'a rewrite that already failed is not repeated');
- // A third rule after two repairs: the cap holds (no third 'repair' call) and the refusal is named.
+ assert.equal(same.e?.code,'REVIEW_UNRESOLVED','a rule never fixed is held, not admitted');assert.ok(same.e.report.length>=100,'with its draft');assert.ok(same.repairs.length>1,'rewritten again past one repair');assert.ok(same.reservations.length<=30,'never past the 30-call ceiling');
+ // A third rule after two repairs is rewritten too; never fixed, it is held at the ceiling with the rule named.
  const three=structuredClone(bad);three.sections['Implementation options'][0].approach='Leverage '+three.sections['Implementation options'][0].approach;
  const capped=await run(three,targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,(t==='Implementation options'?three:good).sections[t]]))}));
- assert.ok(capped.e,'third rule refused');assert.equal(capped.repairs.length,2,'never a third repair call');assert.equal(capped.reservations.filter(x=>x.purpose==='repair').length,2);assert.match(admissionCode(capped.e),/^QA_/);}
+ assert.equal(capped.e?.code,'REVIEW_UNRESOLVED','third rule never fixed: held');assert.ok(capped.repairs.length>2,'a third repair call runs');assert.ok(capped.reservations.length<=30);assert.match(capped.e.findings.map(f=>f.issue).join(' '),/Assessment QA/,'the held draft names the rule');}
 
 // p2 end to end, decide first (replay of division on 48fdca4, 11 Dec 2026): a cost field the writer gets wrong never
 // reaches admission, because code writes every cost field from the computed plan; no repair call is spent on it. The

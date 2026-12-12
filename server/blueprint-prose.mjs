@@ -140,13 +140,16 @@ const GLUE=new Set(['per','a','an','each','every','of','hour','hours','minute','
 function countsBefore(text,noun){const out=[];const re=new RegExp(`(?<![Ww]eek[ -]|[Dd]ay[ -]|W|[\\d.,])\\b(\\d+|${Object.keys(WORD_NUM).join('|')})\\s+((?:[A-Za-z-]+\\s+){0,2}?)${esc(noun)}(?:s|es)?\\b`,'gi');
  for(const m of str(text).matchAll(re)){if(m[2].trim().split(/\s+/).filter(Boolean).some(w=>GLUE.has(w.toLowerCase())))continue;const v=/^\d+$/.test(m[1])?Number(m[1]):WORD_NUM[m[1].toLowerCase()];out.push({value:v,shown:m[0].trim()});}
  return out;}
+// The cost fields are code's (costFields): their "N build hours" is the plan's own setup-hour sum, never a milestone
+// count (round 2 replay on d2dd05d, 11 Dec 2026: multi-venture and PE were held on "W1 setup_cost says 8 build hours").
+const CODE_COST_FIELDS=new Set(['setup_cost','recurring_cost']);
 export function countFindings(sections,{plan,answers={}}={}){
  const nouns=new Map();for(const w of arr(plan?.workflows))for(const m of arr(w.milestones))if(m?.count!=null&&Number(m.count)>0&&str(m.unit)){const k=unitNoun(m.unit);if(k.length>=3){if(!nouns.has(k))nouns.set(k,new Set());nouns.get(k).add(Number(m.count));}}
  if(!nouns.size)return [];
  for(const w of arr(plan?.workflows))if(Number(w?.volume?.count)>0)for(const set of nouns.values())set.add(Number(w.volume.count));
  for(const [k,set] of nouns)for(const v of Object.values(answers||{}))for(const c of countsBefore(typeof v==='string'?v:JSON.stringify(v??''),k))set.add(c.value);
  const out=[];
- for(const {section,row,field,text} of fields(sections)){if(SAMPLE_FIELDS.has(field))continue;
+ for(const {section,row,field,text} of fields(sections)){if(SAMPLE_FIELDS.has(field)||CODE_COST_FIELDS.has(field))continue;
   for(const [k,set] of nouns)for(const c of countsBefore(text,k))if(!set.has(c.value))out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} says "${c.shown}", but approved_plan's milestones count ${[...set].join(' or ')} for that: use a milestone's own count or remove it.`});}
  return out;
 }
@@ -323,8 +326,9 @@ const lead=(heading,key,v,line)=>{const t=str(v);if(t.startsWith(line))return t;
 const tail=(heading,key,v,line)=>{const t=str(v);if(t.includes(line))return t;const out=(t+(/[.!?]$/.test(t)?' ':'. ')+line).trim();return fits(heading,key,out)?out:t;};
 const strip=v=>str(v).replace(/(?:^|(?<=[.;!?])\s+)CHECK:[^.;!?]*[.;!?]?/g,'').replace(/(?:^|(?<=[.;!?])\s+)Facts used\b[^.;!?]*[.;!?]?/gi,'').replace(/\s*[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/g,'').replace(/\s{2,}/g,' ').trim();
 const hoursText=h=>String(round(h,2));
-export function finishProse(sections={},{plan,computed}={}){
+export function finishProse(sections={},{plan,computed,answers=null}={}){
  const out=structuredClone(sections);if(!plan||!computed)return out;
+ if(answers)stripMoney(out,answers);
  for(const rows of Object.values(out))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP_FIELDS.has(k)){const s=strip(v);if(s)r[k]=s;}
  const wf=arr(plan.workflows),byId=new Map(wf.map((w,i)=>[w.id,[w,computed.workflows[i]||{}]]));
  // The accountable owner and the cost fields are code's (accountableOwners, costFields above): the three owner fields
@@ -363,4 +367,19 @@ export function finishProse(sections={},{plan,computed}={}){
   const lib=arr(out[PROMPTS]).filter(r=>r&&typeof r==='object'&&r.workflow_id===f.workflow_id);
   if(lib.length&&!lib.some(r=>str(r.prompt).trim()===p))lib[0].prompt=p;}
  return out;
+}
+
+// ---- mechanical faults code fixes with no model call (her ask 11 Dec 2026: "go with 30 calls") ----
+// A money amount outside the two cost fields is refused by admission (assessment-qa financialClaim). Round 2 replay of
+// division on d2dd05d: a Current technology gap carried a dollar figure and the draft was refused. Code drops each
+// sentence the same guard refuses, before any check, so no call is spent on it; a field that would be left empty keeps
+// its text and the guard still names it.
+const sentences=v=>str(v).match(/[^.!?;]+(?:[.!?;]+|$)/g)||[];
+export function stripMoney(sections={},answers={}){
+ const thresholds=intakeThresholds(answers);
+ for(const [h,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){
+  if(typeof v!=='string'||MONEY_FREE.has(k)||!financialClaim(h,k,r,v,thresholds))continue;
+  const kept=sentences(v).filter(x=>!financialClaim(h,k,r,x,thresholds)).join(' ').replace(/\s{2,}/g,' ').trim();
+  if(kept&&!financialClaim(h,k,r,kept,thresholds))r[k]=kept;}
+ return sections;
 }

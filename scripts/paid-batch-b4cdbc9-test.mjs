@@ -24,7 +24,7 @@ import {ADMISSION_REFUSALS,refusalKey,repairableRefusal} from '../server/assessm
 import {renderedFindings} from '../server/blueprint-buyer-read.mjs';
 import {costCitation,priceListRow} from '../server/assessment-research.mjs';
 import {priceListEntry} from '../server/vendor-prices.mjs';
-import {writeBlueprint} from '../server/blueprint-writer.mjs';
+import {JOB_CALLS_MAX,writeBlueprint} from '../server/blueprint-writer.mjs';
 import {PLAN_RULE} from '../server/blueprint-prose.mjs';
 import {tradeoffRows,pdfExport} from '../server/assessment-pdf.mjs';
 import {pdfPages} from './pdf-read.mjs';
@@ -83,7 +83,8 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
 
 // p1 solo, end to end: the writer's own rewrite cut 3 tonight records to 2, admission refused a [paste ...] slot, and
 // the admission repair brought back 3 tonight records. The repair now carries the writer's rule; a repair that still
-// breaks it ends inside the cap of two 'repair' calls with the rule's name, never the catch-all.
+// breaks it is rewritten again while the job has calls (her ask 11 Dec 2026, "go with 30 calls"), and still broken at
+// the ceiling it is held for the founder with the draft and the rule's name, never refused and thrown away.
 {const a={...answersFixture,automation_scope:'business',buyer_family:'solo'},good=structureFixtureV3(a);
  const tonight=good.sections[SITUATION][0],three=structuredClone(good),slot=structuredClone(good);
  three.sections[SITUATION]=[1,2,3].map(i=>({...tonight,title:tonight.title+' '+i}));
@@ -95,12 +96,12 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
    try{return {r:await advancedDraft(jenv,{answers:a},[],h.call,h.job),repairs,reservations:h.reservations};}catch(e){return {e,repairs,reservations:h.reservations};}}
   finally{globalThis.fetch=original;}};
  const lost=await run(three);
- assert.ok(lost.e,'3 tonight records are still refused');assert.equal(lost.repairs.length,1,'one admission repair: the writer spent the other');
- assert.equal(lost.reservations.filter(x=>x.purpose==='repair').length,2,'two metered repair calls, the cap');
+ assert.equal(lost.e?.code,'REVIEW_UNRESOLVED','3 tonight records still broken at the ceiling: held for the founder');assert.ok(lost.e.report.length>=100,'the held draft is kept');
+ assert.ok(lost.repairs.length>1,'admission keeps rewriting past one repair ('+lost.repairs.length+')');assert.ok(lost.reservations.length<=JOB_CALLS_MAX,'never past the 30-call ceiling ('+lost.reservations.length+')');
  const sent=JSON.parse(lost.repairs[0][1].content);assert.deepEqual(sent.targets,[SITUATION]);
  assert.match(sent.findings[0].issue,/TEMPLATE_PLACEHOLDER/,'the repair is told the rule it is for');
  assert.match(sent.findings[0].issue,/Keep these earlier admission fixes: Structured assessment: For your situation needs 1 to 2 tonight records/,'the writer\'s own rewrite rides into the repair');
- const code=admissionCode(lost.e);assert.match(code,/^STRUCTURE_FOR_YOUR_SITUATION_NEEDS/,'named, never the catch-all: '+code);
+ assert.match(lost.e.findings.map(f=>f.issue).join(' '),/For your situation needs 1 to 2 tonight records|TEMPLATE_PLACEHOLDER/,'the held draft names its rule, never the catch-all');
  const kept=await run(good);assert.ok(kept.r,'a repair that keeps both rules is admitted: '+kept.e?.message);}
 // p2 owner: the Blueprint passed, then owner QA refused the proposal: "The office manager approves each stage, signs
 // acceptance" against the buyer's "I sign off on any spend over USD 500 and any change to how we talk to customers".
@@ -267,12 +268,12 @@ const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEn
  assert.deepEqual(renderedFindings(shown(row)).filter(f=>/pipes/.test(f.issue)),[],'the pasted sample row is no table');}
 
 // p10 division: the second check flagged a section the first repair had rewritten (for a new reason), and the loop
-// stopped after 1 of its 2 repairs. The second round runs; the cap alone bounds the loop.
+// stopped after 1 of its 2 repairs. Every round runs while the job has calls; the 30-call ceiling alone bounds the loop.
 {const a=answersFixture,good=structureFixtureV3(a),fail=issue=>JSON.stringify({version:1,verdict:'fail',findings:[{section:'Executive summary',issue}]});
  const two=await draftRun(a,{reviews:[fail('The summary names a week-5 publish date the roadmap does not have.'),fail('The summary repeats the scope boundary stated again in another section.'),pass],repair:req=>sectionsOf(good,req.targets)});
- assert.ok(two.r,'the second repair round runs and its check passes: '+two.e?.message);assert.equal(two.reservations.filter(x=>x.purpose==='repair').length,2,'two repair calls, the cap');
+ assert.ok(two.r,'the second repair round runs and its check passes: '+two.e?.message);assert.equal(two.reservations.filter(x=>x.purpose==='repair').length,2,'two repair calls, as many as it needed');
  const three=await draftRun(a,{reviews:[fail('The summary names a week-5 publish date the roadmap does not have.')],repair:req=>sectionsOf(good,req.targets)});
- assert.ok(three.e,'still failing after the cap is held for the founder, never passed');assert.equal(three.e.code,'REVIEW_UNRESOLVED');assert.equal(three.reservations.filter(x=>x.purpose==='repair').length,2,'never a third repair');}
+ assert.ok(three.e,'still failing after the cap is held for the founder, never passed');assert.equal(three.e.code,'REVIEW_UNRESOLVED');assert.ok(three.reservations.filter(x=>x.purpose==='repair').length>2,'a third repair runs');assert.ok(three.reservations.length<=30,'never past the 30-call ceiling');}
 
 // p8 individual: maintenance "scoped to your systems and team size ... as your business changes" offered to one person
 // with no business. The words that depend on who is buying come from one table, by buyer family.

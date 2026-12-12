@@ -94,7 +94,7 @@ export async function repairSections(run,doc,review,answers,evidence=[],today=un
  need(exact(v,['version','sections'])&&v.version===1&&exact(v.sections,targets),502,'Assessment repair changed unauthorized sections.');
  const merged={version:doc.version,sections:{...doc.sections,...v.sections}};
  // Code re-inserts the fixed text and computed hours a repair may have dropped (server/blueprint-prose.mjs).
- if(approved?.plan)merged.sections=finishProse(merged.sections,approved);
+ if(approved?.plan)merged.sections=finishProse(merged.sections,{...approved,answers});
  alignIntakeEvidence(merged.sections,answers);
  // The merged draft rides on an admission refusal (never past this process), so the admission loop in automation.mjs can
  // repair a NEW rule on the draft that already holds the earlier fix (paid TEST batch on 83f09d4, 10 Dec 2026).
