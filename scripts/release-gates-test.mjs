@@ -43,7 +43,7 @@ await refused(verifyLaunchAuthorization({...ok,fetchImpl:async()=>new Response('
 // 4. The real script, run from a clean throwaway commit of this working tree (so the checked-out-commit rule is real).
 const dir=mkdtempSync(join(tmpdir(),'wkys-gates-')),repo=join(dir,'repo'),log=join(dir,'calls.jsonl'),ghLog=join(dir,'gh.jsonl'),state=join(dir,'pages.json');
 try{
- for(const d of ['scripts','server','supabase','assets','package.json'])cpSync(resolve(d),join(repo,d),{recursive:true});
+ for(const d of ['scripts','server','supabase','assets','data','package.json'])cpSync(resolve(d),join(repo,d),{recursive:true});
  const git=(...a)=>{const r=spawnSync('git',['-c','user.email=test@example.invalid','-c','user.name=test',...a],{cwd:repo,encoding:'utf8'});assert.equal(r.status,0,r.stderr);return r.stdout.trim();};
  git('init','-q');git('add','-A');git('commit','-qm','fixture');const HEAD=git('rev-parse','HEAD');
  const probe=Object.fromEntries([...schemaProbeSQL.matchAll(/ as ([a-z0-9_]+)/g)].map(m=>[m[1],true]));

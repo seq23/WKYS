@@ -13,6 +13,12 @@ export const LINES=Object.freeze([
  L("r5_urgent_line","r5_safety","If this is urgent, like no heat with someone at risk, call us now at [your after-hours number]. If anyone is in danger, call 911.","R5; counsel panel 11 Dec 2026","every inbound auto-reply when safety_critical (home_services, property_mgmt)"),
  L("r5_urgent_go_live","r5_safety","Do not turn this auto-reply on until [your after-hours number] is replaced with a number a person answers after hours.","V13","go-live checklist of the R5 urgent auto-reply; fails while bracket remains"),
  L("r5_after_hours_nobody_box","r5_safety","Fill before use: this line needs a number someone answers 24/7","B1; B2","red box on the safety template when after-hours coverage = nobody"),
+ L("r5_template_note","r5_safety","Review and approve every customer message before you turn it on; your business is responsible for what it sends. Check the emergency wording against your gas utility's safety guidance and your local code. When you pick Spanish as a customer language, each safety line is sent in English first with the Spanish right after it, never Spanish alone. Have a fluent Spanish speaker on your team, or a qualified translator, read the Spanish lines before you turn them on. In a text message both versions are sent in full and never shortened. No emergency ever waits on a reply, a callback or an automated message.","p1b copy expert; counsel panel 12 Dec 2026","printed to the buyer beside every R5 template (home_services, property_mgmt)"),
+ // Spanish R5 lines (p1b copy, 12 Dec 2026): printed only after a native-speaker check is logged with a date
+ // (SPANISH_NATIVE_CHECK below), only when the languages chip includes Spanish, and always right after their English line.
+ L("r5_gas_co_line_es","r5_safety","Si huele a gas o su alarma de monóxido de carbono está sonando, salga del edificio ahora mismo y llame al 911 o a su compañía de gas desde afuera. No espere una respuesta a este mensaje.","p1b copy expert; counsel panel 12 Dec 2026; native-speaker check pending","Spanish, right after r5_gas_co_line; SMS: never truncated"),
+ L("r5_urgent_line_es","r5_safety","Si es urgente, por ejemplo, si no hay calefacción y alguien está en riesgo, llámenos ahora al [su número fuera de horario]. Si alguien está en peligro, llame al 911.","p1b copy expert; counsel panel 12 Dec 2026; native-speaker check pending","Spanish, right after r5_urgent_line; same after-hours number field"),
+ L("automated_reply_opener_es","automated_reply","Esta es una respuesta automática.","p1b copy expert; counsel panel 12 Dec 2026; native-speaker check pending","Spanish, right after automated_reply_opener"),
  L("emergency_line_translator_go_live","r5_safety","Have a qualified human translator translate this line before you turn the reply on; never use machine translation for an emergency line.","PD7","go-live block when a non-English, non-Spanish language is picked"),
  L("danger_911_voice","danger_911","If you or anyone is in danger or hurt, hang up and call 911 now. This line is not for emergencies.","A3; PD84","every AI voice answer / voicemail for safety_flag orders outside the two R5 packs"),
  L("danger_911_text","danger_911","If you or anyone is in danger or hurt, call 911 now. This number is not for emergencies.","A3; PD84","every text, chat and email auto-reply for safety_flag orders outside the two R5 packs"),
@@ -362,6 +368,10 @@ export const LINES=Object.freeze([
  L("website_privacy_policy_line","website_kit","Your site needs a privacy policy that matches what it really collects. Use a privacy-policy tool or your lawyer; this kit lists what it must cover but does not write it for you.","V15","website kit legal block"),
  L("website_tracking_consent_line","website_kit","If your site uses a chat widget, call recording, session replay or ad pixels, say so in your privacy policy and get consent before they load where the law requires it (for example California). Never put a pixel or session replay on a page where people enter health, financial or legal details.","V15","website kit legal block"),
  L("website_accessibility_line","website_kit","This checklist covers accessibility basics. Passing it does not make your site ADA or WCAG compliant.","V15","website kit legal block"),
+ // A vendor that publishes no price (p1b copy, 12 Dec 2026): no figure, who to ask and what to ask for; out of every total.
+ L("vendor_quote_only","vendor_price","Priced on request: [Vendor] does not publish a price. Ask [Vendor]'s sales team (or the [Vendor] partner that serves your area) for a written quote for [N] users on [plan or modules]. Ask for the same items in every quote so you can compare them: the yearly total, the price per user, one-time setup, training and data-move fees, whether the AI and API features this plan uses are included or cost extra, the minimum term and seat count, and how much the price can rise at renewal.","p1b copy expert; counsel panel 12 Dec 2026","every tool card whose library row is quote-only"),
+ L("vendor_quote_only_short","vendor_price","Priced on request. Ask [Vendor] for a written quote for [N] users: yearly total, setup fees, and whether AI and API access are included.","p1b copy expert; counsel panel 12 Dec 2026","tables, tiles and short places for a quote-only tool"),
+ L("vendor_quote_only_total","vendor_price","not counting [Vendor], priced on request","p1b copy expert; counsel panel 12 Dec 2026","beside every total that leaves a quote-only tool out"),
  L("regulated_card_record_line","security","Keep the record of who decided and why","A2","every regulated card"),
 ]);
 const BY_ID=new Map(LINES.map(l=>[l.id,l]));
@@ -369,12 +379,7 @@ if(BY_ID.size!==LINES.length)throw new Error('LINE_ID_DUPLICATE');
 export const LINE_IDS=Object.freeze([...BY_ID.keys()]);
 // The words of one pinned line. An unknown id throws: a caller can never print a line that is not here.
 export function line(id){const l=BY_ID.get(id);if(!l)throw new Error(`UNKNOWN_LINE ${id}`);return l.text;}
-export const MISSING_WORDING=Object.freeze([
- "r5_template_note",
- "r5_gas_co_line_es",
- "r5_urgent_line_es",
- "automated_reply_opener_es",
-]);
+export const MISSING_WORDING=Object.freeze([]);
 export const SUPERSEDED_VARIANTS=Object.freeze({
  health_review_reply_pd8:"health_privacy_review_reply",
  health_b18_baa_on_plan:"health_privacy_baa",
@@ -386,7 +391,7 @@ export const SUPERSEDED_VARIANTS=Object.freeze({
 // A3 line sets: the enum the packs, the c7b boxes and the PD79 normaliser switch on (on, never off).
 export const A3_SETS=Object.freeze(Object.fromEntries(Object.entries({
  automated_reply:['automated_reply_opener'],
- r5_safety:['r5_gas_co_line','r5_urgent_line','r5_after_hours_nobody_box','r5_urgent_go_live'],
+ r5_safety:['r5_gas_co_line','r5_urgent_line','r5_after_hours_nobody_box','r5_urgent_go_live','r5_template_note'],
  danger_911:['danger_911_voice','danger_911_text'],
  health_privacy:['health_emergency_en','health_template_note','health_privacy_baa','health_privacy_consumer_ai','health_privacy_reminders','health_privacy_review_reply','patient_line','claim_coding','clinical_decision_shape'],
  cash_investment:['cash_card_line'],
@@ -429,10 +434,34 @@ const GUARD=Object.freeze({r5_safety:p=>p?.safety_critical===true,health_privacy
 const HEALTH_SUB_ADD=Object.freeze({behavioural:'health_emergency_behavioural_add_en',pharmacy:'health_emergency_pharmacy_add_en'});
 const HIPAA_ONLY=Object.freeze(['health_privacy_baa','health_privacy_consumer_ai','health_privacy_reminders','health_privacy_review_reply','patient_line']);
 const list=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
+// English -> Spanish pairs for ids with no _en suffix (the _en -> _es rule covers the rest).
+export const ES_PAIR=Object.freeze({automated_reply_opener:'automated_reply_opener_es',r5_gas_co_line:'r5_gas_co_line_es',r5_urgent_line:'r5_urgent_line_es'});
+// The Spanish lines that print only once a native speaker has checked them (counsel panel, 12 Dec 2026). Fill
+// native_check_date (YYYY-MM-DD) and checked_by when the check is done; while the date is empty or in the future the
+// flag stays off and these lines never print. English ships either way.
+export const SPANISH_NATIVE_CHECK=Object.freeze({native_check_date:'',checked_by:'',lines:Object.freeze(['r5_gas_co_line_es','r5_urgent_line_es','automated_reply_opener_es'])});
+const NATIVE_CHECK_LINES=SPANISH_NATIVE_CHECK.lines;
+export function spanishChecked(now=Date.now(),check=SPANISH_NATIVE_CHECK){
+ const d=String(check?.native_check_date||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!String(check?.checked_by||'').trim())return false;
+ const t=Date.parse(d+'T00:00:00Z');return Number.isFinite(t)&&t<=now;
+}
+// The after-hours number: one field fills the English and the Spanish bracket alike.
+export const AFTER_HOURS_BRACKETS=Object.freeze(['[your after-hours number]','[su número fuera de horario]']);
+const phoneOk=v=>String(v||'').replace(/\D/g,'').length>=10;
+export function fillAfterHours(text,afterHoursNumber){
+ if(!phoneOk(afterHoursNumber))return String(text);
+ let t=String(text);for(const b of AFTER_HOURS_BRACKETS)t=t.split(b).join(String(afterHoursNumber).trim());return t;
+}
+// The R5 go-live check (V13): an auto-reply never turns on while any after-hours bracket, English or Spanish, is unfilled.
+// Returns {ok, issues}; the issue reads as the r5_urgent_go_live line.
+export function r5GoLive(texts){
+ const left=(Array.isArray(texts)?texts:[texts]).map(String).filter(t=>AFTER_HOURS_BRACKETS.some(b=>t.includes(b)));
+ return {ok:left.length===0,issues:left.length?[line('r5_urgent_go_live')]:[],unfilled:left};
+}
 // The pinned lines one pack (one venture, one lane) prints. Returns {ids, lines, refused}: refused names each set that
 // was asked for and not switched on, with who asked, for the founder digest. Every business lane opens with the
 // automated-reply line; a safety flag outside the two R5 packs adds danger_911, never R5 (PD59, PD84).
-export function linesFor(pack,{sub=null,c7bSets=[],normaliserSets=[],safetyFlag=false,hipaaTick=false,clinicalOnCall=false,spanish=false}={}){
+export function linesFor(pack,{sub=null,c7bSets=[],normaliserSets=[],safetyFlag=false,hipaaTick=false,clinicalOnCall=false,spanish=false,now=Date.now(),nativeCheck=SPANISH_NATIVE_CHECK}={}){
  if(!pack||typeof pack!=='object'||typeof pack.id!=='string')throw new TypeError('linesFor needs a pack');
  const ids=[],refused=[],add=id=>{if(!BY_ID.has(id))throw new Error(`UNKNOWN_LINE ${id}`);if(!ids.includes(id))ids.push(id);};
  const want=[...list(pack.line_sets).map(set=>({set,from:'pack'})),...list(pack.line_sets_by_sub?.[sub]).map(set=>({set,from:'pack'})),
@@ -453,7 +482,16 @@ export function linesFor(pack,{sub=null,c7bSets=[],normaliserSets=[],safetyFlag=
  }
  // A line that already opens with the automated-reply words (the health emergency lines) replaces the separate opener.
  if(ids.some(id=>id!=='automated_reply_opener'&&BY_ID.get(id).text.startsWith(line('automated_reply_opener'))))ids.splice(ids.indexOf('automated_reply_opener'),1);
- if(spanish)for(const id of [...ids]){const es=id.replace(/_en$/,'_es');if(es!==id&&BY_ID.has(es)&&!ids.includes(es))ids.splice(ids.indexOf(id)+1,0,es);}
+ // Spanish: each line's Spanish goes right after its English line, never alone. The R5 Spanish lines and the Spanish
+ // opener wait for the native-speaker check (SPANISH_NATIVE_CHECK); until then a Spanish pick on an R5 pack gets the
+ // translator go-live line instead, as any other language does (PD7).
+ for(const id of [...ids])if(id.endsWith('_es'))ids.splice(ids.indexOf(id),1);
+ const esOn=spanishChecked(now,nativeCheck);
+ if(spanish)for(const id of [...ids]){const es=ES_PAIR[id]||id.replace(/_en$/,'_es');
+  if(es===id||!BY_ID.has(es)||ids.includes(es))continue;
+  if(NATIVE_CHECK_LINES.includes(es)&&!esOn)continue;
+  ids.splice(ids.indexOf(id)+1,0,es);}
+ if(spanish&&!esOn&&ids.includes('r5_gas_co_line'))add('emergency_line_translator_go_live');
  return {ids,lines:ids.map(id=>BY_ID.get(id)),refused};
 }
 // The expert lens label (PD2, PD108): "EXPERT LENS: a veteran {role}'s lens", plus "(process only)" for roles naming

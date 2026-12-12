@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {VENDOR_PRICES,datedRow} from '../server/vendor-prices.mjs';
+import {VENDOR_LIBRARY,datedRow} from '../server/vendor-prices.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 // PD23: the packs outreach targets first; the PE overlay is read through its sector pack.
@@ -21,25 +21,47 @@ export const toolName=s=>String(s).replace(/\s*\(.*$/,'').trim();
 export function loadPackFiles(dir=path.join(ROOT,'data','packs')){
  return fs.readdirSync(dir).filter(f=>/^[a-z][a-z_]*\.json$/.test(f)).map(f=>JSON.parse(fs.readFileSync(path.join(dir,f),'utf8')));
 }
-export function coverage(packs,now=Date.now(),rows=VENDOR_PRICES){
+export function coverage(packs,now=Date.now(),rows=VENDOR_LIBRARY){
  return packs.filter(p=>Array.isArray(p.software)).map(p=>{
   const top=p.software.slice(0,TOP_N).map(toolName).filter(Boolean);
   const dated=top.filter(t=>datedRow(t,now,rows));
   return {id:p.id,top,dated,undated:top.filter(t=>!dated.includes(t)),outreach:OUTREACH_PACKS.includes(p.id)};
  });
 }
-const norm=s=>String(s).replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').toLowerCase();
-export async function recheck(rows=VENDOR_PRICES,{fetchImpl=fetch,now=Date.now(),timeoutMs=15000}={}){
+// Page text as words: tags, entities, curly quotes and spacing aside, a quote must appear word for word. "..." (or …)
+// inside a quote marks a cut: each piece must appear, in order.
+export const norm=s=>String(s).replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;|\u00a0/g,' ').replace(/&amp;/g,'&').replace(/&#39;|&#x27;|&rsquo;|&lsquo;|&#8217;|[\u2018\u2019]/g,"'")
+ .replace(/&quot;|&ldquo;|&rdquo;|[\u201c\u201d]/g,'"').replace(/[\u200b\u200c\u200d\ufeff]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+export function pageHas(page,quote){
+ // Spacing is aside entirely: a page's cells and tags break lines where a reader sees none, so both sides drop it.
+ const sq=x=>x.replace(/\s+/g,''),t=sq(norm(page)),parts=norm(quote).split(/\s*(?:\.\.\.|\u2026)\s*/).map(sq).filter(Boolean);
+ if(!parts.length)return false;
+ let at=0;for(const p of parts){const i=t.indexOf(p,at);if(i<0)return false;at=i+p.length;}
+ return true;
+}
+// Every page a row quotes and the quotes credited to it: its source page, the extra price pages (evidence) and each
+// sourced fact's page (native_ai, api_on_plan, automation_allowed).
+export function rowQuotes(e){
+ const by=new Map(),put=(u,ws)=>{if(!u)return;const l=by.get(u)||[];for(const w of ws||[])if(!l.includes(w))l.push(w);by.set(u,l);};
+ put(e.source_url,e.page_words);
+ for(const x of e.evidence||[])put(x.url,x.page_words);
+ for(const f of Object.values(e.facts||{}))if(f)put(f.source_url,f.page_words);
+ return [...by].map(([url,words])=>({url,words}));
+}
+export async function recheck(rows=VENDOR_LIBRARY,{fetchImpl=fetch,now=Date.now(),timeoutMs=15000}={}){
  const out=[];
  for(const e of rows){
-  let status='unknown',missing=[],reason='';
+  let status='unknown',missing=[],reason='';const pages=rowQuotes(e);
   try{
-   const res=await fetchImpl(e.source_url,{signal:AbortSignal.timeout(timeoutMs),headers:{'user-agent':'vendor-price-check'}});
-   if(!res||!res.ok){reason=`HTTP ${res?.status??'no response'}`;}
-   else{const page=norm(await res.text());missing=(e.page_words||[]).filter(w=>!page.includes(norm(w)));
-    if(!(e.page_words||[]).length)reason='row has no page_words to check';
-    else status=missing.length?'drifted':'confirmed';}
-  }catch(err){reason=String(err?.name||err);}
+   if(!pages.some(p=>p.words.length))reason='row has no page_words to check';
+   else{
+    for(const p of pages){if(!p.words.length)continue;
+     const res=await fetchImpl(p.url,{signal:AbortSignal.timeout(timeoutMs),headers:{'user-agent':'vendor-price-check'}});
+     if(!res||!res.ok){reason=`HTTP ${res?.status??'no response'} on ${p.url}`;missing=[];break;}
+     const page=await res.text();missing.push(...p.words.filter(w=>!pageHas(page,w)));}
+    if(!reason)status=missing.length?'drifted':'confirmed';
+   }
+  }catch(err){reason=String(err?.name||err);missing=[];}
   out.push({product:e.product,source_url:e.source_url,status,missing,reason,...(status==='confirmed'?{checked_at:new Date(now).toISOString(),checked_by:'scripts/vendor-library.mjs'}:{})});
  }
  return out;

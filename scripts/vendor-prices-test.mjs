@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {VENDOR_PRICES,PRICE_LIST_MAX_AGE_DAYS,priceListEvidence} from '../server/vendor-prices.mjs';
 import {durableAssessmentResearch,withPriceList,priceListRow,explicitPriceLines,priceBasis,evidenceIdentity,validateEvidenceIndex,publicProvenance,explicitCapabilityLines,researchAppendix,publicationResearch,discoveryPlan} from '../server/assessment-research.mjs';
 
-const day=86400000,listed=Date.parse(VENDOR_PRICES[0].checked_at),now=listed+day;
+// now: the day after the newest row was read (the imported library rows are newer than the hand rows).
+const day=86400000,listed=Date.parse(VENDOR_PRICES[0].checked_at),now=Math.max(...VENDOR_PRICES.map(e=>Date.parse(e.checked_at)))+day;
 // V1 every entry's price lines are admitted by the same extractor research uses, each a recurring price, and the page
 // words are kept beside them so a reader can check the transcription.
 for(const e of VENDOR_PRICES){

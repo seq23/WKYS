@@ -31,7 +31,7 @@ for(const alias of [
 ]){
  assert.equal(isIndexedTool(alias),true,'Tier 1 alias/band indexed: '+alias);
 }
-assert.equal(VENDOR_PRICES.length,50);
+for(const e of VENDOR_PRICES)assert.equal(isIndexedTool(e.product),true,'Tier 1 library row indexed: '+e.product);
 assert.equal(PLANNING_BANDS.length,13);
 assert.equal(isIndexedTool('ClickUp'),false);
 assert.equal(isIndexedTool('Dubsado'),false);
