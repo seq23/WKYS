@@ -6,6 +6,7 @@ import {buyerGuides,buyers} from './assessment-questions.js';
 import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,MONEY,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
  AI_PLANNING_LINE,CHAMPION_VENDOR_LINE,OTHER_ADULTS_LINE,EMPLOYER_AI_LINE,INDUSTRY_FIELDS,DATA_CHOICES,MEASURE,
  typeOf,visibleFor,shown,requiredFor,homePick,householdNotes,phonePath,preselectHome,PHONE_PATH_LINE,ALL_FIELDS,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType,DATA_HELP,ALWAYS_PREFILLED,INDUSTRY_UPDATED_NOTE,retireIndustries} from './intake-v2.js';
+import {createTradeBlock} from './intake-v2-trade.js';
 import {BUYING_FOR,PE_LINE,COMPANY_AUTHORITY,NO_AUTHORITY_LINE,PURCHASE_REQUEST_URL,MYSELF_EMPLOYEE_LINE,PE_BLOCK_MESSAGE,offersSwitch,peSubmitBlocked} from './buying-for.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined&&v!==null)n.textContent=v;if(c)n.className=c;return n;};
 const TEXT_KINDS=new Set(['line','text']);
@@ -36,7 +37,7 @@ export function applyPrefill(v){const t=typeOf(v);for(const f of [...CORE,...(PA
  if(v.c7a&&typeof v.c7a==='object'){const ids=new Set(optionsFor(ALL_FIELDS.get('c7a'),t).map(x=>x.id));for(const [k,x] of Object.entries(ALWAYS_PREFILLED))if(ids.has(k)&&v.c7a[k]===undefined)v.c7a={...v.c7a,[k]:x};}
  return preselectHome(v);}
 
-export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onSubmitted,coachFactory,purchase:purchase0}){
+export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tradeRequest=null,onSubmitted,coachFactory,purchase:purchase0}){
  let purchase=purchase0&&typeof purchase0.buying_for==='string'?{buying_for:purchase0.buying_for}:{buying_for:'unknown'};
  let {v,fromV1,industryUpdated}=initialIntake(answers);if(v.c1)applyPrefill(v);
  let revision=rev0,saved=JSON.stringify(v),timer=null,inFlight=false,again=false,showErrors=false,invalid=new Set(),nextFocus=null;
@@ -199,6 +200,12 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  for(const [n,k] of [[sAbout,'about'],[sPack,'pack'],[sWf,'wf'],[sMoney,'money'],[sEnd,'end'],[sReview,'review']])n.dataset.sec=k;
  const h3=t=>{const h=el('h3',t);h.tabIndex=-1;return h;};
  const hoursLive=el('p',null,'iv2-hours');hoursLive.setAttribute('aria-live','polite');
+ // V20 trade block (assets/intake-v2-trade.js): one persistent polite line, so a redraw never drops an announcement.
+ const tradeLive=el('p',null,'iv2-why iv2-trade-live');tradeLive.setAttribute('role','status');tradeLive.setAttribute('aria-live','polite');
+ const tradeBadge=fk(el('button',null,'quiet iv2-trade-badge'),'tradebadge');tradeBadge.type='button';tradeBadge.hidden=true;
+ const trade=typeof tradeRequest==='function'?createTradeBlock({el,fk,domId,roving,getV:()=>v,changed,tradeRequest,isCurrent,live:tradeLive,
+  saveFirst:async()=>{clearTimeout(timer);for(let i=0;i<40&&inFlight;i++)await new Promise(r=>setTimeout(r,150));return isDirty()?write(false,{autosave:true}):true;}}):null;
+ tradeBadge.addEventListener('click',()=>{const b=wrap.querySelector('[data-trade]');if(!b)return;trade.open(b.dataset.trade);nextFocus=()=>wrap.querySelector(`[data-trade="${CSS.escape(b.dataset.trade)}"] .iv2-trade-show`);redraw();});
  function drawAbout(){
   const t=typeOf(v);sAbout.replaceChildren(h3('1. About you'));const sw=drawSwitch(t);if(sw)sAbout.append(sw);
   for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;if(f.id==='home_page')for(const n of householdNotes(v))sAbout.append(el('p',n,'intake-reminder intake-reminder-tip'));sAbout.append(top(f));if(f.id==='c1b'&&industryUpdated){const n=el('p',INDUSTRY_UPDATED_NOTE,'intake-reminder intake-reminder-tip');n.setAttribute('role','status');sAbout.append(n);}if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
@@ -214,6 +221,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   const ind=INDUSTRY_FIELDS.filter(f=>visibleFor(f,t)&&shown(f,v));
   if(ind.length){sPack.append(el('h4','Your industry'));for(const f of ind)sPack.append(top(f));}
   if(needsHealthConsent(v)){const l=el('label',' '+HEALTH_CONSENT,'intake-consent'),c=fk(el('input'),'hc');l.dataset.field='health_consent';c.setAttribute('aria-required','true');if(invalid.has('health_consent')){const err=el('p','Answer needed','iv2-error');err.id='iv2err-health_consent';sPack.append(err);c.setAttribute('aria-invalid','true');c.setAttribute('aria-describedby',err.id);}c.type='checkbox';c.checked=v.health_consent===true;c.addEventListener('change',()=>{if(c.checked)v.health_consent=true;else delete v.health_consent;changed(false);});l.prepend(c);sPack.append(l);}
+  if(trade&&typeOf(v)!=='individual')for(const n of trade.blocks())sPack.append(n);
   sPack.append(top(PACK_NOTES));
  }
  function toolList(){const s=new Set();for(const id of [].concat(v.c8||[]))if(id!==NOT_SURE)s.add(optionsFor(CORE.find(f=>f.id==='c8'),'').find(o=>o.id===id)?.label);const suite={google:'Google Workspace',microsoft:'Microsoft 365',apple:'Apple'}[v.c9];if(suite)s.add(suite);for(const r of Array.isArray(v.c10)?v.c10:[])if(r.tool)s.add(r.tool);for(const x of industryTools(v))s.add(x);s.delete(undefined);return [...s];}
@@ -246,6 +254,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   sWf.append(el('p',`List every recurring piece of work you'd like help with: three or more gives the strongest plan, and there is no limit. The top ${FULL_PLANS} get full plans; the rest are ranked. Count how often in total across everyone, not per person.`,'muted'));
   const lib=el('div',null,'iv2-chips iv2-starters');lib.append(el('span','Quick add: ','muted'));
   for(const s of STARTERS[t]||STARTERS.unknown){const b=fk(el('button','+ '+s,'iv2-chip'),'starter:'+s);b.type='button';b.addEventListener('click',()=>{addCard(s);changed(true);});lib.append(b);}
+  for(const s of trade?trade.starters():[]){const b=fk(el('button',null,'iv2-chip'),'tstarter:'+s.name);b.type='button';b.append(el('span','+ '+s.name),el('small',s.tag));b.addEventListener('click',()=>{addCard(s.name);changed(true);});lib.append(b);}
   sWf.append(lib);
   const paste=el('details',null,'iv2-paste');paste.append(el('summary','Paste a list (one per line)'));const ta=el('textarea');ta.rows=4;ta.setAttribute('aria-label','Workflows, one per line');const go=fk(el('button','Add these','quiet'),'paste');go.type='button';go.addEventListener('click',()=>{const lines=ta.value.split(/\n+/).map(s=>s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').trim()).filter(Boolean);for(const l of lines)addCard(l);ta.value='';changed(true);});paste.append(ta,el('p',NOTE_REMINDER,'iv2-reminder'),go);sWf.append(paste);
   (v.wf||[]).forEach((w,i)=>sWf.append(card(w,i)));
@@ -255,7 +264,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  function drawMoney(){const t=typeOf(v);sMoney.replaceChildren(h3('4. Money and tools'));sMoney.hidden=!v.c1;if(!v.c1)return;
   sMoney.append(el('p','All optional, and “Not sure” is fine. Numbers only: never a statement, screenshot or account number.','muted'));
   for(const f of MONEY){if(!visibleFor(f,t)||!shown(f,v))continue;sMoney.append(top(f));}}
- function drawEnd(){sEnd.replaceChildren(h3('5. Anything else'));sEnd.hidden=!v.c1;if(v.c1)sEnd.append(top(FINAL_NOTES));}
+ function drawEnd(){sEnd.replaceChildren(h3('5. Anything else'));sEnd.hidden=!v.c1;if(!v.c1)return;const tn=trade&&typeOf(v)!=='individual'?trade.note():null;if(tn)sEnd.append(tn);sEnd.append(top(FINAL_NOTES));}
  const ack=el('input');ack.type='checkbox';const consent=el('input');consent.type='checkbox';
  ack.addEventListener('change',()=>{if(ack.checked)v.ack=true;else delete v.ack;changed(false);});
  const save=el('button','Save and finish later','quiet'),submit=el('button','Submit for my Blueprint');save.type=submit.type='button';
@@ -282,6 +291,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
    if(hp.decided){d.append(el('p',hp.reason));d.append(fieldBox(f,typeOf(v),()=>v[f.id],x=>{if(x===undefined)delete v[f.id];else v[f.id]=x;},{ref:'review-'+f.id,compact:true}));}
    sReview.append(d);}
   for(const n of householdNotes(v))sReview.append(el('p',n,'intake-reminder intake-reminder-tip'));
+  const tr=trade?trade.reviewReady():null;
+  if(tr){const p=el('p',null,'intake-reminder intake-reminder-tip'),a=el('a',tr.text);a.href='#';a.addEventListener('click',e=>{e.preventDefault();trade.open(tr.key);nextFocus=()=>wrap.querySelector(`[data-trade="${CSS.escape(tr.key)}"] .iv2-trade-show`);redraw();});p.append(a);sReview.append(p);}
   if(phonePath(v))sReview.append(el('p',PHONE_PATH_LINE,'intake-reminder intake-reminder-tip'));
   if(peSubmitBlocked(typeOf(v),purchase.buying_for))sReview.append(el('p',PE_BLOCK_MESSAGE,'intake-reminder intake-reminder-privacy'));
   const missing=missingIntakeV2(v);
@@ -298,7 +309,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   drawReviewSoon();
  }
  let reviewTimer=null;function drawReviewSoon(){clearTimeout(reviewTimer);reviewTimer=setTimeout(()=>{if(isCurrent()&&!sReview.contains(document.activeElement))drawReview();},400);}
- function draw(){if(showErrors)invalid=new Set(missingIntakeV2(v).map(([r])=>r));drawAbout();drawPack();drawWf();drawMoney();drawEnd();drawReview();refreshLiveText();coach?.refreshQuestions();}
+ function draw(){if(showErrors)invalid=new Set(missingIntakeV2(v).map(([r])=>r));drawAbout();drawPack();drawWf();drawMoney();drawEnd();drawReview();refreshLiveText();if(trade){const b=trade.badge();tradeBadge.textContent=b;tradeBadge.hidden=!b;}coach?.refreshQuestions();}
  // A pick, add or remove redraws the form; focus comes back to the same control at the same place on screen.
  function redraw(){
   const a=document.activeElement,k=a&&wrap.contains(a)?a.dataset.fk:undefined,scope=k!==undefined?a.closest('[data-field],[data-wf],[data-sec]'):null;
@@ -343,7 +354,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   finally{inFlight=false;if(!autosave)save.disabled=submit.disabled=false;if(again&&isDirty()&&isCurrent()){again=false;changed(false);}}
  }
  save.addEventListener('click',()=>write(false));submit.addEventListener('click',()=>write(true));
- function cleanup(){clearTimeout(timer);clearTimeout(reviewTimer);window.removeEventListener('beforeunload',onUnload);document.removeEventListener('visibilitychange',onHide);}
+ function cleanup(){clearTimeout(timer);clearTimeout(reviewTimer);trade?.cleanup();window.removeEventListener('beforeunload',onUnload);document.removeEventListener('visibilitychange',onHide);}
 
  const layout=el('div',null,'intake-layout');
  const coach=coachFactory?coachFactory({
@@ -360,7 +371,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  const warn=el('div',null,'intake-reminder intake-reminder-privacy');warn.append(el('strong','Before you start: '),document.createTextNode(FIRST_SCREEN_WARNING));
  const advice=el('div',null,'intake-reminder intake-reminder-privacy');advice.append(el('strong','Please note: '),document.createTextNode(AI_PLANNING_LINE));
  intro.append(tip,warn,advice);
- const head=el('div',null,'intake-progress iv2-head');head.append(badge);
+ const head=el('div',null,'intake-progress iv2-head');head.append(badge);if(trade)head.append(tradeBadge,tradeLive);
  if(coach){const t=el('button','Open Alex (Intake Coach)','quiet intake-coach-open-btn');t.type='button';t.addEventListener('click',()=>coach.toggle());head.append(t);}
  if(fromV1)wrap.append(el('p','We moved your earlier answers into this new form. Your workflows are listed as cards and your other answers are in “Anything else”; please check each part.','intake-reminder intake-reminder-tip'));
  const form=el('form',null,'intake-form');form.addEventListener('submit',e=>e.preventDefault());form.append(sAbout,sPack,sWf,sMoney,sEnd,sReview);

@@ -10,7 +10,7 @@ import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {callCoachProvider,DEFAULT_ANTHROPIC_MODEL,DEFAULT_GEMINI_MODEL} from './intake-coach.mjs';
 import {line,NORMALISER_SETS} from './line-sets.mjs';
 import {defaultLog} from './safe-fetch.mjs';
-import {typeOf,ALL_FIELDS,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
+import {typeOf,ALL_FIELDS,INSIDE_COMPANY_TYPES,INDUSTRIES} from '../assets/intake-v2.js';
 import {tradeBlocks,fixedQuestionsFor,volumeLabel,validateQuestions,validateNames,validateNormaliser,questionCap,askedLabels,MAX_SETS,TRADE_COPY,
  validNoun,REGULATED_ACTS,COUNTERPARTIES,OPERATES,DATA_SOURCES,RESTRICTED_COMMERCE,CONSTRAINTS,CAPACITY_ROLES,REGULATED_FLAGS} from './trade-step.mjs';
 import {INDUSTRY_PACK_IDS,REGULATED_PATTERNS} from './packs.mjs';
@@ -201,6 +201,6 @@ export async function runTradeStep({env,request=null,call,clientId,assessment,bo
   noun:norm.trade_noun,noun_echo:TRADE_COPY.noun_echo.replace('{trade}',trade),
   questions:qs.questions,starters:starters.names,kpis:kpis.names,
   counterparties:norm.counterparties,
-  ...(SWITCH_PACKS.includes(norm.closest_pack)&&norm.confidence==='high'&&block.pack!==norm.closest_pack?{switch_offer:{pack:norm.closest_pack}}:{}),
+  ...(SWITCH_PACKS.includes(norm.closest_pack)&&norm.confidence==='high'&&block.pack!==norm.closest_pack?{switch_offer:{pack:norm.closest_pack,label:INDUSTRIES.find(x=>x.id===norm.closest_pack)?.label||norm.closest_pack}}:{}),
   rewrites_left:left,tag:line('trade_tag')};
 }

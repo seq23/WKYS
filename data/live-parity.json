@@ -744,6 +744,7 @@
       "path": "/assets/buying-for.js",
       "why": "\"Buying for\" choices shared by checkout, the intake switch and the server (design v7 PD97, IF56; WKYS #114, 12 Dec 2026)."
     },
+      {"path":"/assets/intake-v2-trade.js","why":"The intake trade block (V20, PD50): draws the server's trade questions after Your situation, with no model call before the tap (WKYS engine P3b, 12 Dec 2026)."},
     {
       "path": "/for-your-it-and-security-team",
       "why": "New public page \"For your IT and security team\" (frozen v7 design PD150, public-pages table row \"before reopen\"; WKYS PR #113, 12 Dec 2026): what the intake asks, what never to enter, processors, deletion schedule, what touches company systems, the three setup modes, what we do not claim and a sample request for a made-up company; linked from the Inside a company? block and the FAQ. 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print. Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; WKYS policy-v7 PR, 12 Dec 2026, counsel panel with personal counsel last): AI providers are no longer named here (named on the privacy notice, where the disclosure belongs); PD145 provider sentence instead."
