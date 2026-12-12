@@ -159,6 +159,6 @@
   }
  ],
  "design_notes": {
-  "WISP addendum": "when the tax/GLBA regime is on, §12 adds a one-page **AI addendum to your WISP** (AI vendors, plus the dashboard's Cloudflare account, GitHub and mail script, as service providers, MFA, training-off, access table, incident steps); `13-security.md` is in that shape. It is the lead Finished-work piece for this buyer"
+  "WISP addendum": "when the tax/GLBA regime is on, §12 adds a one-page AI addendum to your WISP (AI vendors, plus the dashboard's Cloudflare account, GitHub and mail script, as service providers, MFA, training-off, access table, incident steps); `13-security.md` is in that shape. It is the lead Finished-work piece for this buyer"
  }
 }

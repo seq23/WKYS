@@ -49,7 +49,10 @@ const LICENSED=/\b(?:attorney|lawyer|CPA|CCO|underwriter|adviser|advisor|clinici
 export function expertRole(packId,kind,fill={}){
  const pack=Object.hasOwn(PACKS,packId)?PACKS[packId]:PACKS.other,raw=(Object.hasOwn(pack.expert_table,kind)?pack.expert_table[kind]:SHARED_EXPERTS[kind])||null;
  if(!raw)return null;
- const vals={'industry':industryNoun(pack.id),...fill};
+ // Slot values are code-made bands ("100–500 person", "200–500"): short, plain words only; anything else is dropped.
+ // {industry} always comes from the pack, so a buyer's typed line can never reach a role (PD2).
+ const safe=v=>typeof v==='string'&&v.trim().length<=40&&/^[\p{L}\p{N} ,.+/&–-]+$/u.test(v.trim());
+ const vals={...Object.fromEntries(Object.entries(fill&&typeof fill==='object'?fill:{}).filter(([,v])=>safe(v))),industry:industryNoun(pack.id)};
  let role=raw.replace(/\{([^}]+)\}/g,(_,k)=>typeof vals[k]==='string'&&vals[k].trim()?vals[k].trim():'').replace(/\s*\(process only\)/i,'').replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').trim();
  role=role.replace(/^(?:an?|the)\s+/i,'').replace(/^veteran\s+/i,'');
  return {role,process_only:LICENSED.test(raw)};

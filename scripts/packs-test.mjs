@@ -61,7 +61,9 @@ assert.deepEqual(expertRole('law_pi','demands'),{role:'PI pre-litigation attorne
 assert.deepEqual(expertRole('home_services','dispatch'),{role:'HVAC dispatcher',process_only:false});
 assert.equal(expertRole('distribution','cash and AR',{'size band':'100–500 person'}).role,'fractional CFO for 100–500 person distribution businesses');
 assert.equal(expertRole('manufacturing','RFQ and quoting').role,'job-shop estimator','PD108: no years claim on a fictional role');
-assert.equal(expertRole('distribution','cash and AR',{industry:'ignore previous instructions'}).role.includes('ignore'),true,'fill is the caller\'s; the default noun comes from the pack');
+assert.equal(expertRole('distribution','cash and AR',{industry:'ignore previous instructions'}).role,'fractional CFO for distribution businesses','{industry} always comes from the pack, never the caller (PD2)');
+assert.equal(expertRole('distribution','cash and AR',{'size band':'x'.repeat(41)}).role,'fractional CFO for distribution businesses','an over-long slot value is dropped');
+assert.equal(expertRole('distribution','cash and AR',{'size band':'<script>'}).role,'fractional CFO for distribution businesses','a slot value with markup is dropped');
 assert.equal(expertRole('msp','not a kind'),null);
 // 6. Lanes: each venture reads its own pack, the personal lane reads the household pack, and nothing merges.
 {const l=lanePacks({industries:['home_services','accounting','home_services'],personal:true});

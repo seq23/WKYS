@@ -71,7 +71,7 @@
  "blackouts": "month end (billing and true-ups) · Patch Tuesday week (editable)",
  "website_ads": "M2 standard, plus service and compliance-capability pages (claims you can prove)",
  "security_rows": [
-  "**Your clients' data** (never relaxes): strict = one AI workspace or Project per client, nothing from client A in client B's prompt, client data only on tools the MSA and any BAA allow; balanced = one workspace with per-client folders and ticket-level prompts that never pull more than one client",
+  "Your clients' data (never relaxes): strict = one AI workspace or Project per client, nothing from client A in client B's prompt, client data only on tools the MSA and any BAA allow; balanced = one workspace with per-client folders and ticket-level prompts that never pull more than one client",
   "`blast_radius = multi_tenant` (RMM, PSA admin, GDAP, vaults) forces workflow plus draft",
   "`holds_credentials` exclusion as a hard plan check",
   "customer-visible ticket notes: approval on by default",

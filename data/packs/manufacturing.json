@@ -82,11 +82,11 @@
  "blackouts": "physical inventory count · annual shutdown weeks · quarter-end shipping push · audit weeks (AS9100/ISO), all editable",
  "website_ads": "M2 page types switch to capabilities · materials · industries served · certifications · equipment; location pages only where W4 says local",
  "security_rows": [
-  "**export control never relaxes** (no Business-tier relax cell; drawing-input cards go suggest-only on de-identified data or are marked \"not AI here\")",
+  "export control never relaxes (no Business-tier relax cell; drawing-input cards go suggest-only on de-identified data or are marked \"not AI here\")",
   "customer drawings and CAD as a C7a category",
   "machine-network isolation"
  ],
- "pack_questions": "ERP/MRP and QMS location · certifications · export-control or CUI markings (**R**) · RFQs a month and turnaround · CAD/CAM tools · union / CBA (owner and division)",
+ "pack_questions": "ERP/MRP and QMS location · certifications · export-control or CUI markings (R) · RFQs a month and turnaround · CAD/CAM tools · union / CBA (owner and division)",
  "expert_table": {
   "RFQ and quoting": "a job-shop estimator",
   "win rate and follow-up": "a contract-manufacturing sales manager",

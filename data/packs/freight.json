@@ -74,7 +74,7 @@
  "blackouts": "quarter end · produce season for reefer · peak (Oct–Dec), all editable",
  "website_ads": "M2 standard plus a carrier-setup page; comparison pages allowed (no regulated-marketing rule)",
  "security_rows": [
-  "**payment and identity changes** (lead row for this industry: no relax column)",
+  "payment and identity changes (lead row for this industry: no relax column)",
   "load boards and shipper portals `automation_allowed = no` until confirmed",
   "TMS API reality (exports or EDI when no API)"
  ],

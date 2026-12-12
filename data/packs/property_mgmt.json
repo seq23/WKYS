@@ -97,7 +97,7 @@
   "tenant data approved-only",
   "screening reports never in a general AI tool"
  ],
- "pack_questions": "portfolio type · doors band and states · PMS, plan tier, and which AI features are on · after-hours setup (**R**, same \"nobody\" handling as B1) · screening provider · owner reporting cadence and approval limit · revenue-management tool (yes · no) · local rules known (rent control · source-of-income · entry notice)",
+ "pack_questions": "portfolio type · doors band and states · PMS, plan tier, and which AI features are on · after-hours setup (R, same \"nobody\" handling as B1) · screening provider · owner reporting cadence and approval limit · revenue-management tool (yes · no) · local rules known (rent control · source-of-income · entry notice)",
  "expert_table": {
   "owner acquisition": "a PM business-development director",
   "owner reporting": "a portfolio manager for {doors band} doors",
@@ -157,6 +157,6 @@
  ],
  "design_notes": {
   "Emergency keyword routing": "code list on the maintenance card (water, leak, flood, sewage, fire, smoke, gas, no heat, no power, locked out, break-in) → the existing urgent line plus the after-hours number; never AI triage first",
-  "Options rule (R14)": "**Configure in your PMS** is first on every card; a Buy of a new tool is never RECOMMENDED and shows only as the buyer's option with its tradeoff"
+  "Options rule (R14)": "Configure in your PMS is first on every card; a Buy of a new tool is never RECOMMENDED and shows only as the buyer's option with its tradeoff"
  }
 }

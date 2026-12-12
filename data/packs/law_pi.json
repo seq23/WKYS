@@ -79,7 +79,7 @@
   "fee agreements"
  ],
  "blackouts": "none by default; trial weeks (editable)",
- "website_ads": "M2: competitor comparison pages **off** · no \"best/expert/specialist\" unless certified · past-results disclaimer · state ad-filing check (e.g. TX, FL; NY \"Attorney Advertising\" label; to confirm) · an attorney approves every page · content-engine auto-publish never offered. M3: PI metric set replaces break-even ROAS (cost per lead, cost per signed case, lead-to-sign rate, expected fee per signed case from your own fee and case-outcome figures only, under the G2.6 worth footer, payback lag in months; no fee forecast is computed); AD3 adds $25k–100k and $100k+; \"buying leads or paying for referrals: check Rule 7.2 and your state's rules\"",
+ "website_ads": "M2: competitor comparison pages off · no \"best/expert/specialist\" unless certified · past-results disclaimer · state ad-filing check (e.g. TX, FL; NY \"Attorney Advertising\" label; to confirm) · an attorney approves every page · content-engine auto-publish never offered. M3: PI metric set replaces break-even ROAS (cost per lead, cost per signed case, lead-to-sign rate, expected fee per signed case from your own fee and case-outcome figures only, under the G2.6 worth footer, payback lag in months; no fee forecast is computed); AD3 adds $25k–100k and $100k+; \"buying leads or paying for referrals: check Rule 7.2 and your state's rules\"",
  "security_rows": [
   "privilege: case facts approved-only (vertical tools first)",
   "shadow AI use (Rule 5.1/5.3 supervision row)",
