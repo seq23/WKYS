@@ -459,7 +459,7 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
   {const serving=await servingState(call);need(serving!=='refuse',503,'Downloads are paused for a moment. Please try again shortly.');need(serving!=='reload',409,'Please reload the page and try again.');}
   const pub=await one(userCall,'spry_assessment_publications',{client_id:'eq.'+id});const format=u.searchParams.get('format');
   // PD66: 14 days after the latest delivery the files are deleted (supabase/file-deletion-v7.sql); nothing is re-rendered.
-  need(!pub?.files_deleted_at,410,'Your files were deleted from our systems. The copy you saved is the only copy.');
+  need(!pub?.files_deleted_at,410,'Your files were deleted from the live system; backup copies expire within 7 days. The copy you saved is the only copy we can give you.');
   // The Blueprint PDF cover names the buyer's company when they gave one (decision-packet PDFs stay byte-identical to
   // their re-derivation from the JSON export, scripts/activation/p1-decision-artifacts.mjs, so they print the scope); a failed read only drops the name (the scope is printed instead).
   const contact=['pdf','llm-handoff','handoff-zip'].includes(format)?await one(call,'spry_contacts',{client_id:'eq.'+id,select:'id,company'}).catch(()=>null):null;

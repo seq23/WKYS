@@ -90,8 +90,10 @@ export function parseBlueprint(text,{firstStepEarly=false}={}){
 // and the appendix gives what a reader needs: vendor, link, date checked, the price the page showed and what this
 // Blueprint used it for. Display only: the stored, hashed text and every other export keep the IDs.
 export const plainDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(v)||!Number.isFinite(Date.parse(v)))return v||'Date not recorded';return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',day:'numeric',month:'long',year:'numeric'}).format(new Date(v));};
-// PD65 step 3 / PD66: what the portal says once the 14-day download window has closed and the files are deleted.
-export const filesDeletedNotice=v=>({title:'Your files were deleted',status:'Delivered, files deleted',deleted:`Your files were deleted from our systems on ${plainDate(v)}. The copy you saved is the only copy.`,kept:'What we still keep: a record of your order with no contents (the order and delivery dates, fingerprints of the Blueprint we delivered and the terms you accepted), for tax and legal claims. Payment records stay with Stripe.'});
+// PD65 step 3 / PD66: what the portal says once the 14-day download window has closed and the files are deleted. Literally
+// true about backups (counsel, 12 Dec 2026): the nightly database backups expire within 7 days (docs/DB-BACKUP.md), so
+// the line never says the files are gone from everywhere, only from the live system, and never offers a restore.
+export const filesDeletedNotice=v=>({title:'Your files were deleted',status:'Delivered, files deleted',deleted:`Your files were deleted from the live system on ${plainDate(v)}; backup copies expire within 7 days. The copy you saved is the only copy we can give you.`,kept:'What we still keep: a record of your order with no contents (the order and delivery dates, fingerprints of the Blueprint we delivered and the terms you accepted), for tax and legal claims. Payment records stay with Stripe.'});
 // PD66/PD67/PD144/V27: what the portal says about a delivered order's dates, from spry_order_windows only (null before
 // the deletion routine is in the database, so no date is promised until the job that keeps it runs). The pinned lines
 // (the tick, its warning, the hold notice) come from the server (server/line-sets.mjs); without them there is no card.
@@ -103,7 +105,7 @@ export function downloadWindowCopy(w,lines,now=Date.now()){
  if(!lines||!['early_delete_tick','early_delete_warning','legal_hold_notice'].every(k=>typeof lines[k]==='string'&&lines[k]))return null;
  if(w.waiting==='revision in progress'||w.waiting==='assessment job pending')return {title:'Your revised Blueprint is on its way',lines:['When it arrives, it gets its own 14 days to download, starting that day.'],tick:null};
  if(w.waiting)return {title:'Your files are kept for now',lines:[lines.legal_hold_notice],tick:null};
- const files=plainDate(w.files_delete_on),out=[`Your files stay available to download until ${files}. Then we delete them, and the copy you saved is the only copy.`];
+ const files=plainDate(w.files_delete_on),out=[`Your files stay available to download until ${files}. Then we delete them from the live system (backup copies expire within 7 days), and the copy you saved is the only copy we can give you.`];
  if(typeof w.revision_until==='string')out.push(Date.parse(w.revision_until)>now?`Ask for your free revision by ${plainDate(w.revision_until)}.`:`Your free-revision window closed on ${plainDate(w.revision_until)}.`);
  if(typeof w.intake_deleted_at==='string')out.push(`We deleted your intake answers on ${plainDate(w.intake_deleted_at)}.`);
  else if(typeof w.intake_delete_on==='string')out.push(`We delete your intake answers on ${plainDate(w.intake_delete_on)}.`);
