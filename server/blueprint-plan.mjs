@@ -368,8 +368,10 @@ export function capacity(answers={},ranked=rankCards(answers)){
   out.line=line('capacity_limit_line').replace('{physical noun}',noun).replace('{time_back pick}',timeBack);
   return out;
  }
- const roleCards=cards.filter(r=>spec.roles.includes(byId.get(r.id)?.who_role));
+ // A solo is the only person, so every business card is the owner's own work (the intake asks who_role of teams only).
+ const roleCards=spec.solo?cards:cards.filter(r=>spec.roles.includes(byId.get(r.id)?.who_role));
  out.role_hours_week=r1(roleCards.reduce((a,r)=>a+r.hours,0));out.role_cards=roleCards.map(r=>r.id);
+ out.role_card_hours=Object.fromEntries(roleCards.map(r=>[r.id,r.hours])); // per card, so each money row converts only its own cards' hours
  out.hire_counts=out.role_hours_week>=HIRE_HOURS;
  if(spec.solo){
   // Solo: "more clients" only with the optional hours per client a month; otherwise hours.

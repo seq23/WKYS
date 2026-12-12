@@ -74,4 +74,22 @@ for(const x of ['31_60','60_plus'])assert.ok(ids('days_to_paid').includes(x));
 for(const x of ['2500_10k','10k_plus'])assert.ok(ids('invoice_size').includes(x));
 assert.ok(ids('phone_setup').includes('landline'));for(const x of ['nonprofit','school'])assert.ok(ids('org_status').includes(x));
 
+// P2d money rows (PD90): up to 4 {usd, kind, label} rows; each card picks one; the server refuses bad rows with 400.
+{const rows=[{usd:'180',label:'Service calls'},{usd:'9000',kind:'sales',label:'Installs'}];
+ const mv={c1:'multi_venture',unit_value:rows,wf:[{id:'w1',name:'Calls',unit_row:'2'}]};
+ assert.equal(save(mv),200,'two rows and a card picking row 2 save');
+ assert.equal(buildV2Answers({answers:{intake_version:2,v2:{c1:'owner',unit_value:'250'}}}).v2.unit_value[0].usd,'250','an old single number loads as one row');
+ // MUTATION TARGET: bad rows and picks are refused.
+ const badRows=[[...rows,rows[0],rows[0],rows[0]],[{usd:'lots'}],[{usd:'-5'}],[{usd:'100',kind:'profit'}],[{usd:'100',margin:'40'}],[{usd:'100',label:'x\u0007'}],[{usd:'100',label:'x'.repeat(61)}],'1e9','not a number'];
+ for(const x of badRows)assert.equal(save({c1:'owner',unit_value:x}),400,`unit_value=${JSON.stringify(x).slice(0,60)} is refused`);
+ for(const r of ['3','0','5','first'])assert.equal(save({...mv,wf:[{id:'w1',name:'Calls',unit_row:r}]}),400,`unit_row ${r} with 2 rows is refused`);
+ assert.equal(save({...mv,unit_value:[{label:'Empty'},rows[1]],wf:[{id:'w1',name:'Calls',unit_row:'1'}]}),400,'a pick of a row with no figure is refused');
+ const f=I.ALL_FIELDS.get('unit_value');
+ assert.equal(f.maxRowsFor('owner'),4);assert.equal(f.maxRowsFor('solo'),4);assert.equal(f.maxRowsFor('multi_venture'),4);assert.equal(f.maxRowsFor('functional'),1,'other buyers give one figure');
+ assert.ok(!I.visibleFor(f,'individual'),'an individual is never asked business money questions');
+ const pick=I.WF_FIELDS.find(x=>x.id==='unit_row');
+ assert.deepEqual([...pick.types].sort(),['multi_venture','owner','solo']);
+ assert.ok(!I.wfFieldsFor('owner',{},{c1:'owner',unit_value:[rows[0]]}).includes(pick),'one row: no pick asked');
+ assert.ok(I.wfFieldsFor('owner',{},{c1:'owner',unit_value:rows}).includes(pick),'two rows: each card picks');
+ assert.deepEqual(I.unitRowOptions({unit_value:rows}).map(o=>o.label),['Service calls','Installs']);}
 console.log('money-screen-test: ok');

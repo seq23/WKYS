@@ -14,7 +14,7 @@ export function intakeSummaryCard(s){
  row('Buyer',`${s.type_label} · ${s.alias||'no alias'} · ${s.country||'country not given'}`);
  row('Industry',s.industry?`${s.industry}${s.safety_critical?' · safety-critical':''}`:null);
  if(s.safety_critical||s.after_hours)row('After hours',s.after_hours||'not answered');
- if(s.unit_value)row('One more unit',`${usd(s.unit_value.usd)} per ${s.unit_value.unit}`);
+ for(const r of s.unit_values||[])row(r.label?`One more unit · ${r.label}`:'One more unit',`${usd(r.usd)} per ${r.unit}, ${r.kind==='sales'?'sales before costs':'gross profit'}`);
  row('Top goals',[...s.goals,s.goal_line?`“${s.goal_line}”`:''].filter(Boolean).join(' · ')||'none picked');
  row('With 10 h back',[...(s.time_back||[]),s.time_back_line?`“${s.time_back_line}”`:''].filter(Boolean).join(' · ')||null);
  row('Hours',`${s.hours_week} h/week across ${s.workflow_count} workflow${s.workflow_count===1?'':'s'}${s.to_measure?` · ${s.to_measure} at 0 until measured in week 1`:''}`);

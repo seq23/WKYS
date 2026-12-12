@@ -75,4 +75,38 @@ assert.ok(!/payback|pays? (?:for itself|back)/i.test(JSON.stringify(pageOneFacts
 const t=pageOneFacts({answers:{...hvac,c13:'h3',unit_value:undefined}});
 assert.equal(t.tiles.tile2.label,'time value, not cash');assert.equal(t.capacity_dollars.usd,null);
 
+// P2d money rows (PD90): up to 4 figures, each card picks its row, and a figure is one row's maths only.
+{const two={c1:'owner',c1b:'home_services',hs_csrs:3,unit_value:[{usd:'180',label:'Service calls'},{usd:'9000',kind:'sales',label:'Installs'}],
+  wf:[card('a',{freq_n:60,minutes:'5',who_role:'csr',unit_row:'1'}),card('b',{freq_n:30,minutes:'5',who_role:'csr',unit_row:'2'})]};
+ const cap=capacity(two,rankCards(two)),d=dollars(two);
+ assert.deepEqual(cap.role_card_hours,{a:5,b:2.5},'each card keeps its own freed hours');
+ // MUTATION TARGET: two rows never add into one figure; each row converts only its own cards' hours.
+ assert.equal(d.usd,null,'two rows: no top-level total');assert.equal(d.reason,'per_row');assert.equal(d.line,null);
+ assert.equal(d.figures.length,2,'one figure per row');
+ const [f1,f2]=d.figures;
+ assert.equal(f1.inputs.units_month,Math.floor(5*52/12*60/5),'row 1 converts only card a\'s 5 hours');
+ assert.equal(f2.inputs.units_month,Math.floor(2.5*52/12*60/5),'row 2 converts only card b\'s 2.5 hours');
+ assert.equal(f1.usd,f1.inputs.units_month*180);assert.equal(f2.usd,f2.inputs.units_month*9000);
+ assert.match(f1.line,/\(Service calls\)/);assert.match(f2.line,/\(Installs\)/);
+ assert.ok(d.figures.every(f=>!d.figures.some(g=>g!==f&&f.line.includes(String(g.usd.toLocaleString('en-US'))))),'no figure carries another row\'s dollars');
+ assert.deepEqual(capacityDollarFindings(d),[],'each row traces to its own inputs');
+ assert.deepEqual(capacityDollarFindings({...d,usd:f1.usd+f2.usd}),['a capacity dollar figure adds two money rows together'],'a blended total is refused');
+ // MUTATION TARGET: sales never reads as profit (PD15).
+ assert.match(f2.line,/in sales, before your costs/);assert.doesNotMatch(f2.line,/gross profit|\bkeep\b/i,'a sales row never says gross profit or keep');
+ assert.match(f1.line,/gross profit/);
+ assert.deepEqual(capacityDollarFindings({...f2,line:f2.line.replace('in sales, before your costs','in gross profit')}),['a sales figure is worded as profit']);
+ // Several rows and a card with no pick: that card adds no dollars (its hours still count as hours).
+ const unpicked={...two,wf:[card('a',{freq_n:60,minutes:'5',who_role:'csr'})]};
+ const u=dollars(unpicked);assert.equal(u.usd,null);assert.equal(u.reason,'no_unit_row');assert.deepEqual(u.inputs.unrowed,['a']);
+ // One row picked by both cards: one figure from both cards' hours.
+ const same={...two,wf:two.wf.map(w=>({...w,unit_row:'1'}))},s1=dollars(same);
+ assert.equal(s1.figures.length,1);assert.equal(s1.inputs.units_month,Math.floor(7.5*52/12*60/5));assert.equal(s1.usd,s1.inputs.units_month*180);}
+// A single sales row, and "not sure" of the kind, both print sales words (never profit).
+for(const kind of ['sales','not_sure']){const d=dollars({...hvac,unit_value:[{usd:'900',kind}]});
+ assert.match(d.line,/× \$900 in sales from each = about \$[\d,]+ a month in sales, before your costs/,kind);assert.doesNotMatch(d.line,/gross profit|\bkeep\b/i,kind);}
+// An old single-number answer is one gross-profit row.
+assert.deepEqual(dollars(hvac).figures.map(f=>[f.row,f.kind]),[[1,'gross_profit']]);
+// Solo: every business card is the owner's own work (solo cards are never asked who_role).
+{const s={c1:'solo',c1b:'pro_services',unit_value:'2000',hours_per_client_month:'10',wf:[card('s',{freq_n:20,minutes:'30'})]};
+ const d=dollars(s);assert.equal(d.reason,null,'a solo card with no who_role still converts');assert.match(d.line,/more clients? a month at 10 hours each/);}
 console.log('capacity-dollars-test: ok');
