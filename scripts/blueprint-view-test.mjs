@@ -93,4 +93,7 @@ console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical vari
 {const {filesDeletedNotice}=await import('../assets/blueprint-view.js');const n=filesDeletedNotice('2026-12-01T15:00:00Z');
  assert.match(n.deleted,/December 1, 2026/);assert.match(n.deleted,/deleted from our systems/);assert.match(n.deleted,/only copy/);
  assert.match(n.kept,/no contents/);assert.doesNotMatch(n.kept+n.deleted,/7 years|zero|nothing is kept|instantly/i);
+ // The status line above the card never says Ready once the files are gone (funnel-client.js renderAssessment).
+ assert.match(n.status,/deleted/i);assert.doesNotMatch(n.status,/ready/i);
+ assert.match((await import('node:fs')).readFileSync('assets/funnel-client.js','utf8'),/'Status: '\+\(a\.files_deleted_at\?filesDeletedNotice\(a\.files_deleted_at\)\.status:/,'portal status line reads the deletion first');
  console.log('Files-deleted notice: date, only-copy line and content-free record.');}
