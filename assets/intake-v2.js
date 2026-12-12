@@ -110,7 +110,8 @@ export function industriesOf(v={}){const s=new Set();if(INDUSTRY_BY_ID.has(v.c1b
 export function safetyCritical(v={}){return typeOf(v)!=='individual'&&industriesOf(v).some(i=>SAFETY_CRITICAL.includes(i));}
 // What one more unit of work is worth (Grow-the-business panel, 11 Dec 2026): worded in the industry's unit; freight
 // reuses its margin question. "Not sure" or blank is no value at all, never a default.
-const UNIT_WORD={home_services:'job',property_mgmt:'door',insurance:'policy',wealth:'client',accounting:'return or client',law_pi:'signed case',law_other:'matter',msp:'client',manufacturing:'order',construction:'project',distribution:'order',staffing:'placement'};
+const UNIT_WORD={home_services:'job',property_mgmt:'door',insurance:'policy',wealth:'client',accounting:'return or client',law_pi:'signed case',law_other:'matter',msp:'client',manufacturing:'order',construction:'project',distribution:'order',staffing:'placement',freight:'load'};
+const GROSS_PROFIT=['freight','distribution'];
 export function unitWord(v={}){const i=industriesOf(v);return i.length===1&&UNIT_WORD[i[0]]?UNIT_WORD[i[0]]:'job, client or sale';}
 export function unitValue(v={}){const n=typeof v.unit_value==='string'&&v.unit_value!==NOT_SURE?Number(v.unit_value):NaN;return n>0?{usd:n,unit:unitWord(v)}:null;}
 export function industryTools(v={}){return [...new Set(industriesOf(v).flatMap(i=>INDUSTRY_BY_ID.get(i).tools))];}
@@ -170,7 +171,7 @@ export const CORE=Object.freeze([
  // matters". Optional; individuals get personal picks only.
  F('time_back','If AI took 10 hours a week off your plate, what would you do with them? Pick up to 2','multi',{max:2,opts:timeBackOptions,why:'The plan points the time it frees at what matters to you.'}),
  F('time_back_line','The same, in your own words','line',{max:300}),
- F('unit_value','What is one more job, client or sale worth to you, roughly (US$)?','number',{types:TYPE_IDS.filter(t=>t!=='individual'),labelForV:v=>`What is one more ${unitWord(v)} worth to you, roughly (US$)?`,showIf:v=>{const i=industriesOf(v);return !(i.length===1&&i[0]==='freight');},why:'Blank or “not sure” is fine: we never fill in a number for you.'}),
+ F('unit_value','What is one more job, client or sale worth to you, roughly (US$)?','number',{types:TYPE_IDS.filter(t=>t!=='individual'),labelForV:v=>{const i=industriesOf(v);return i.length===1&&GROSS_PROFIT.includes(i[0])?`What is the gross profit on one more ${unitWord(v)}, roughly (US$)?`:`What is one more ${unitWord(v)} worth to you, roughly (US$)?`;},why:'Blank or “not sure” is fine: we never fill in a number for you.'}),
  F('c5','Nothing happens without your OK on','multi',{req:true,labelFor:t=>t==='champion'?'What your company requires a yes on':null,opts:(t,v)=>[...(v?recipientsFor(v):t==='individual'?PERSONAL_RECIPIENTS:ALL_RECIPIENTS),...(t==='individual'?C5_REST.filter(x=>x.id!=='prices'):C5_REST)],locked:[LOCKED_APPROVAL],prefill:t=>t==='individual'?['msg_personal','spending','publishing','deleting','access','sharing',LOCKED_APPROVAL]:['customer_messages','msg_suppliers','spending','prices','publishing','deleting','access','sharing',LOCKED_APPROVAL],why:'Every step that touches these keeps a person approving it. A change to bank or payment details always needs a person: it is verified by phone to a number already on file.'}),
  F('c5_spend_over','Spending over (US$)','number',{why:'The amount above which a person must approve.'}),
  F('c6','How far should AI go?','pick',{req:true,opts:()=>o(['suggest','Suggest only'],['draft','Draft for me to send'],['act_small','Act on small, reversible things']),why:'It sets how far each workflow is automated.'}),
@@ -274,7 +275,7 @@ export const PACKS=Object.freeze({
   F('f1_size','Team size','pick',{req:true,opts:()=>HEADCOUNT}),
   F('f1_roles','Roles on the team','multi',{req:true,opts:()=>o(['analyst','Analysts'],['coordinator','Coordinators'],['specialist','Specialists'],['rep','Reps'],['admin','Admins'],['manager','Managers'],['other','Other']),why:'Workflow owners are picked from these.'}),
   F('f2','Who must say yes','multi',{req:true,opts:()=>o(['boss','My boss'],['it_security','IT or security'],['procurement','Procurement'],['legal','Legal'],['finance','Finance'],['nobody','Nobody else']),why:'The plan includes a ready request for each approver.'}),
-  F('f3','What leadership measures you on (pick 1-2)','multi',{max:2,opts:()=>o(['cost','Cost'],['speed','Speed'],['quality','Quality'],['headcount','Headcount'],['satisfaction','Customer satisfaction'],['compliance','Compliance'])}),
+  F('f3','What leadership measures you on (pick 1-2)','multi',{max:2,opts:()=>o(['cost','Cost'],['speed','Speed'],['quality','Quality'],['headcount','Capacity without hiring'],['satisfaction','Customer satisfaction'],['compliance','Compliance'])}),
   F('f4','Off limits (systems you can’t change, policy, union rules)','line',{max:300}),
   F('f6_policy','Does your company have an AI policy?','pick',{opts:()=>YESNO}),
   F('f6_customer_data','Does it allow customer data in AI tools?','pick',{opts:()=>YESNO}),
@@ -310,7 +311,7 @@ export const PACKS=Object.freeze({
   F('p4_rows','Each other company’s systems (nicknames only)','rows',{cols:[['nick','Company nickname','line',60,true],['erp','ERP or CRM','line',80,false],['ai','AI tool','line',80,false]],why:'The switch sheet marks each workflow copy as is, re-point, or not a fit.'}),
   F('p5','Board reporting cadence','pick',{req:true,opts:()=>o(['monthly','Monthly'],['quarterly','Quarterly'],['other','Other'])}),
   F('p5_next','Next board meeting','date',{why:'The board update is dated to it.'}),
-  F('p7','Value creation levers this year (pick up to 2)','multi',{max:2,opts:()=>o(['revenue','Revenue growth'],['margin','Margin'],['working_capital','Working capital'],['cost_out','Cost out'],['ma_integration','M&A integration'],['exit','Exit readiness'])}),
+  F('p7','Value creation levers this year (pick up to 2)','multi',{max:2,opts:()=>o(['revenue','Revenue growth'],['margin','Margin'],['working_capital','Working capital'],['cost_out','Lower operating costs'],['ma_integration','M&A integration'],['exit','Exit readiness'])}),
   F('p6','Management mood on AI','pick',{opts:()=>MOOD})]),
  champion:P('champion',[
   F('ch1_role','Your role','line',{req:true,max:80}),
@@ -399,7 +400,7 @@ export const WF_FIELDS=Object.freeze([
  // Owner, 11 Dec 2026: any buyer may add personal items; every card can be tagged personal (required only for the
  // combined type; blank means work). Personal-lane hours are time back, never dollars.
  F('lane','Work or personal','pick',{req:t=>t==='combined',opts:()=>o(['business','Work'],['personal','Personal'],['shared','Both (one inbox or calendar for both)'])}),
- F('biz_share','Business share of it (%)','number',{showIfW:w=>w.lane==='shared',why:'Only the business share is valued in dollars. Blank means 50%.'}),
+ F('biz_share','Business share of it (%)','number',{showIfW:w=>w.lane==='shared',why:'Only the business share is valued in dollars. Blank counts no dollars until you give it.'}),
  F('win','What would this win you','pick',{opts:()=>o(['win_work','Win more work'],['bill_more','Bill more'],['fewer_mistakes','Fewer mistakes'],['time_only','Time back only'])}),
  F('otherwise','If it doesn’t get faster, you’d need','pick',{opts:()=>o(['hire','A new hire'],['overtime','Overtime or temps'],['outside','An outside service'],['nothing','Nothing, we’d absorb it'])}),
  F('other_team','Needs another team to change (which)','line',{max:120,why:'Work that needs another team becomes a sponsor decision, not a week-1 task.'}),
@@ -569,8 +570,9 @@ export function workflowHours(v,w){
  if(perWeek===null||!min)return {hours:0,assumptions,measure:true};
  return {hours:Math.round(perWeek*min/60*(REWORK[w.redo]||1)*100)/100,assumptions,measure:false};
 }
-/** The business share of a card's hours: all of a work card, none of a personal one, biz_share% (default 50) of a shared one. */
-export function businessShare(t,w){if(personalLane(t,w))return 0;if(w?.lane==='shared'){const p=num(w.biz_share);return p?Math.min(p,100)/100:0.5;}return 1;}
+/** The business share of a card's hours: all of a work card, none of a personal one, biz_share% of a shared one (blank or
+ * "not sure" is 0: no dollars from a default). */
+export function businessShare(t,w){if(personalLane(t,w))return 0;if(w?.lane==='shared'){const p=num(w.biz_share);return p?Math.min(p,100)/100:0;}return 1;}
 /** The security level the plan uses: the buyer's pick, or Balanced (labelled) for "Not sure" or blank. */
 export function securityLevel(v={}){return ['strict','balanced','convenience'].includes(v.security_level)?{level:v.security_level,source:'given'}:{level:'balanced',source:v.security_level===NOT_SURE?'not sure: planned as Balanced':'default: Balanced'};}
 export function hourlyRate(v){
@@ -683,7 +685,7 @@ export function legacyProjection(raw={}){
  const shownCore=ids=>ids.map(id=>F_(id)).filter(f=>visibleFor(f,t)&&shown(f,v)&&v[f.id]!==undefined).map(f=>`${fieldLabel(f,t)}: ${g(f.id)}`).join('. ');
  const basics=shownCore(['c1b','c1b_sub','c1b_line','channels','billing','o3','after_hours','export_counts','lead_time','archive','c27','i2_phone','i2_computer','i4','i5','i6_ai','i_access']);
  const tot=totals(v),ranked=rankWorkflows(v);
- const wfText=ranked.map(r=>{const w=v.wf.find(x=>x.id===r.id);return `${r.rank}. ${w.name||'Workflow'} [${r.plan==='full'?'full plan':'ranked'}]: ${w.freq_per==='seasonal'?'a few times a year':w.freq_per===NOT_SURE||w.freq_n===NOT_SURE||!w.freq_n?'frequency not sure':`${w.freq_n} ${lbl(WF_BY_ID.get('freq_per'),t,w.freq_per)}`} in total, ${w.minutes===NOT_SURE||!w.minutes?'minutes not sure':lbl(WF_BY_ID.get('minutes'),t,w.minutes)+' minutes each'}, in ${w.tool||'?'}${w.who?`, done by ${w.who}`:''}${w.people?` (${w.people} people)`:''}; starts with ${lbl(WF_BY_ID.get('starts'),t,w.starts)}, ends as ${lbl(WF_BY_ID.get('ends'),t,w.ends)}${w.per_month?`; ${w.per_month} projects or bids a month`:''}${w.venture?`; venture ${w.venture}`:''}${w.lane?`; ${w.lane==='shared'?`both sides (business share ${w.biz_share||50}%)`:w.lane+' side'}`:''}${w.win?`; would win: ${lbl(WF_BY_ID.get('win'),t,w.win)}`:''}${w.otherwise?`; otherwise needs: ${lbl(WF_BY_ID.get('otherwise'),t,w.otherwise)}`:''}${w.other_team?`; needs another team: ${w.other_team}`:''}${w.peak_weeks||w.peak_runs?`; peaks ${w.peak_runs?w.peak_runs+' a week':''} ${w.peak_weeks||''}`.trimEnd():''}${w.good?`; good result: ${w.good}`:''}${w.example?`; example: ${w.example}`:''}${w.notes?`; notes: ${w.notes}`:''}. ${r.measure?'Hours: '+MEASURE:'About '+r.hours+' h/week'}.`;}).join('\n');
+ const wfText=ranked.map(r=>{const w=v.wf.find(x=>x.id===r.id);return `${r.rank}. ${w.name||'Workflow'} [${r.plan==='full'?'full plan':'ranked'}]: ${w.freq_per==='seasonal'?'a few times a year':w.freq_per===NOT_SURE||w.freq_n===NOT_SURE||!w.freq_n?'frequency not sure':`${w.freq_n} ${lbl(WF_BY_ID.get('freq_per'),t,w.freq_per)}`} in total, ${w.minutes===NOT_SURE||!w.minutes?'minutes not sure':lbl(WF_BY_ID.get('minutes'),t,w.minutes)+' minutes each'}, in ${w.tool||'?'}${w.who?`, done by ${w.who}`:''}${w.people?` (${w.people} people)`:''}; starts with ${lbl(WF_BY_ID.get('starts'),t,w.starts)}, ends as ${lbl(WF_BY_ID.get('ends'),t,w.ends)}${w.per_month?`; ${w.per_month} projects or bids a month`:''}${w.venture?`; venture ${w.venture}`:''}${w.lane?`; ${w.lane==='shared'?`both sides (business share ${w.biz_share&&w.biz_share!==NOT_SURE?w.biz_share+'%':'not given: no dollars'})`:w.lane+' side'}`:''}${w.win?`; would win: ${lbl(WF_BY_ID.get('win'),t,w.win)}`:''}${w.otherwise?`; otherwise needs: ${lbl(WF_BY_ID.get('otherwise'),t,w.otherwise)}`:''}${w.other_team?`; needs another team: ${w.other_team}`:''}${w.peak_weeks||w.peak_runs?`; peaks ${w.peak_runs?w.peak_runs+' a week':''} ${w.peak_weeks||''}`.trimEnd():''}${w.good?`; good result: ${w.good}`:''}${w.example?`; example: ${w.example}`:''}${w.notes?`; notes: ${w.notes}`:''}. ${r.measure?'Hours: '+MEASURE:'About '+r.hours+' h/week'}.`;}).join('\n');
  const scope=TYPE_SCOPE[t];
  const out={intake_version:2,buyer_family:t,automation_scope:scope,tracks:t==='individual'?['personal']:t==='combined'?['business','personal']:['business'],
   profile:`${BUYER_TYPES.find(b=>b.id===t).label}, plan name ${g('c2')}, ${g('c3_country')}${v.c3_region?' '+v.c3_region:''}.${basics?' '+basics+'.':''}${safetyCritical(v)?' Safety-critical trade.':''} ${pack}`,

@@ -66,7 +66,7 @@ export const INDUSTRIES=Object.freeze([
    q('pi_states','States you’re licensed in','line',{max:120}),
    q('pi_case_system','Case management system','line',{max:80}),
    q('pi_intake','How intake and after-hours calls are handled today','line',{max:200}),
-   q('pi_leads','New leads a month','pick',{opts:o(['lt25','Under 25'],['25_100','25-100'],['100_300','100-300'],['300_plus','300+'])}),
+   q('pi_leads','New leads a month (a number)','number'),
    q('pi_sign_rate','Share of leads you sign (rough %)','number'),
    q('pi_caseload','Cases per case manager','number'),
    q('pi_buys_leads','Do you buy leads or pay referral fees?','pick',{opts:YN}),

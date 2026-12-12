@@ -243,7 +243,8 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  owner.wf[0].minutes='15';const before=I.totals(I.normalizeIntakeV2(owner));const counted=owner.wf[0];counted.lane='personal';const after=I.totals(I.normalizeIntakeV2(owner));
  assert.equal(after.hours_week,before.hours_week);assert.ok(after.business_hours_week<before.business_hours_week&&after.value_week_usd<before.value_week_usd,'a personal card is time back, never dollars');
  counted.lane='shared';const half=I.totals(I.normalizeIntakeV2(owner));const h=I.workflowHours(owner,counted).hours;
- assert.ok(Math.abs(half.business_hours_week-(before.business_hours_week-h/2))<0.11,'a shared card counts half for business by default');
+ assert.ok(Math.abs(half.business_hours_week-(before.business_hours_week-h))<0.11,'a shared card with no business share counts no dollars, never a default');
+ counted.biz_share=I.NOT_SURE;assert.ok(Math.abs(I.totals(I.normalizeIntakeV2(owner)).business_hours_week-(before.business_hours_week-h))<0.11,'not sure share: no dollars');
  counted.biz_share='80';assert.ok(Math.abs(I.totals(I.normalizeIntakeV2(owner)).business_hours_week-(before.business_hours_week-h*0.2))<0.11,'biz_share sets the business part');
  const asks=Array.from({length:120},(_,i)=>({item:'Daily industry and market briefing '+i}));
  const n=I.normalizeIntakeV2({...owner,extra_asks:asks});assert.deepEqual(n.extra_asks,asks,'extra asks round-trip, uncapped in practice');
@@ -378,7 +379,10 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  assert.ok(vis('owner','unit_value')&&!vis('individual','unit_value'));
  assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',own),/one more job worth/);assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',{c1:'owner',c1b:'property_mgmt'}),/one more door/);
  assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'staffing',{c1:'owner',c1b:'staffing'}),/placement/);
- const show=v=>I.shown(I.ALL_FIELDS.get('unit_value'),v);assert.ok(!show({c1:'owner',c1b:'freight'})&&show(own),'freight reuses its margin question');
+ assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'pe',{c1:'pe',c1b:'freight'}),/gross profit on one more load/,'freight: dollars per load, not a % band');
+ assert.equal(I.INDUSTRY_FIELDS.find(f=>f.id==='pi_leads').kind,'number','PI leads a month is a number');
+ {const opts=[];for(const t of TYPES)for(const f of [...I.visibleFields(t),...I.WF_FIELDS])for(const x of I.optionsFor(f,t))opts.push(x.label);for(const t of TYPES)for(const g of I.goalOptions(t))opts.push(g.label);
+  assert.ok(!opts.some(l=>/headcount|layoff|lay off|cut staff|reduce staff|fewer staff|fewer people|cost out/i.test(l)),'no option suggests cutting staff');}
  assert.ok(!I.missingIntakeV2(own).some(([k])=>k==='unit_value'),'optional');assert.equal(I.unitValue(own),null,'blank: no value');
  assert.equal(I.unitValue({...own,unit_value:I.NOT_SURE}),null,'not sure: no value, never a default');assert.equal(I.intakeSummary({intake_version:2,v2:{...own,unit_value:I.NOT_SURE}}).unit_value,null);
  const n=I.normalizeIntakeV2({...own,unit_value:'450'});assert.deepEqual(I.unitValue(n),{usd:450,unit:'job'});assert.match(I.legacyProjection(n).economics,/One more job is worth about \$450/);
