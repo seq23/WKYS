@@ -117,7 +117,7 @@ for(const [id,f] of Object.entries(fixtures)){
 
 // 7. Warnings and the confirmation (owner, 11 Dec 2026: burden on the buyer). Safety texts are pinned word for word.
 assert.equal(I.FIRST_SCREEN_WARNING,'Don’t enter real customer names, contact details, payment or bank details, passwords, health or patient information, or anything you’re under an NDA or company policy not to share. Use nicknames and made-up examples. You’re responsible for what you enter.');
-assert.equal(I.NOTE_REMINDER,'No real customer names or details. Use nicknames and made-up examples.');
+assert.equal(I.NOTE_REMINDER,'No real customer names or details. Use nicknames and made-up examples. Use first names or roles; no account numbers, passwords or door codes.');
 assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-party personal data, payment details, passwords, regulated records or confidential information I’m not allowed to share, and I’m responsible for what I entered under the Blueprint agreement. '+I.AI_PLANNING_LINE);
 // Legal line (owner, 11 Dec 2026), pinned word for word: on the first screen and in the required confirmation.
 assert.equal(I.AI_PLANNING_LINE,'I understand the Blueprint is AI-generated planning, not advice from a lawyer, CPA, tax or financial adviser, and I’ll get professional review before acting on legal, tax or financial matters.');
@@ -266,14 +266,14 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
 // 15. Hostile-review batches 1-6 and the design-v3 intake additions (11 Dec 2026).
 {const own=fixtures['buyer-owner'].v2,miss=v=>I.missingIntakeV2(I.normalizeIntakeV2(v)).map(([k])=>k),show=(v,id)=>{const f=I.ALL_FIELDS.get(id);return I.visibleFor(f,I.typeOf(v))&&I.shown(f,v);};
  // Industry: 13 industries plus law (other practice) and other; required for every business buyer; loads its pack.
- const inds=I.INDUSTRIES.map(x=>x.id);assert.equal(inds.length,15);for(const id of ['home_services','property_mgmt','insurance','wealth','accounting','law_pi','law_other','msp','manufacturing','construction','distribution','freight','staffing','pe_portfolio','other'])assert.ok(inds.includes(id),id);
+ const inds=I.INDUSTRIES.map(x=>x.id);assert.equal(inds.length,14);assert.ok(!inds.includes('pe_portfolio'),'IF61: PE is a role, never an industry');for(const id of ['home_services','property_mgmt','insurance','wealth','accounting','law_pi','law_other','msp','manufacturing','construction','distribution','freight','staffing','other'])assert.ok(inds.includes(id),id);
  for(const t of TYPES)assert.equal(vis(t,'c1b'),!['individual','multi_venture'].includes(t),t+' industry');
  {const v=structuredClone(own);delete v.c1b;delete v.c1b_sub;delete v.hs_fsm;delete v.hs_agreements;assert.ok(miss(v).includes('c1b'),'industry required');}
  assert.ok(miss({...own,c1b:'other',c1b_sub:undefined,c1b_line:undefined}).includes('c1b_line'),'“other” asks for it in their words');
  assert.equal(status(()=>I.normalizeIntakeV2({...own,c1b:'msp',c1b_sub:'hvac'})),400,'a sub-industry from another industry is refused');
  for(const x of I.INDUSTRIES){const v={...own,c1b:x.id};delete v.c1b_sub;
   assert.equal(I.safetyCritical(v),['home_services','property_mgmt'].includes(x.id),x.id+' safety_critical');
-  for(const f of I.INDUSTRY_FIELDS)assert.equal(show(v,f.id),f.industry===x.id,`${x.id} shows ${f.id}: ${f.industry===x.id}`);}
+  for(const f of I.INDUSTRY_FIELDS)assert.equal(show(v,f.id),f.packs.includes(x.id),`${x.id} shows ${f.id}: ${f.packs.includes(x.id)}`);}
  for(const id of ['msp','manufacturing','property_mgmt'])assert.ok(I.INDUSTRY_FIELDS.filter(f=>f.industry===id).length>=5,id+' pack has its questions');
  assert.ok(I.industryTools({...own,c1b:'msp'}).includes('IT Glue'),'the pack loads that trade’s tools as suggestions');
  assert.ok(miss({...own,c1b:'manufacturing',c1b_sub:undefined}).includes('mf_export'),'manufacturing: export-control marking required');
@@ -296,7 +296,7 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  const c7a=I.ALL_FIELDS.get('c7a');assert.deepEqual(I.DATA_CHOICES.map(x=>x.id),['never','approved','fine']);
  assert.equal(c7a.prefill('owner').passwords,'never');assert.equal(c7a.prefill('pe').fund_lp,'never');assert.equal(c7a.prefill('pe').company_financials,'approved');
  assert.equal(status(()=>I.normalizeIntakeV2({...own,c7a:{passwords:'sometimes'}})),400);assert.equal(status(()=>I.normalizeIntakeV2({...own,c7a:{secrets:'never'}})),400);assert.equal(status(()=>I.normalizeIntakeV2({...own,c7a:['passwords']})),400,'the old one-choice list is refused');
- assert.match(I.legacyProjection(I.normalizeIntakeV2({...own,c7a:{passwords:'never',client_contracts:'approved',customer_records:'fine'}})).data,/Never into AI: Passwords\. Only in approved tools under confidentiality terms: Client contracts and pricing\. Fine: Customer records/);
+ assert.match(I.legacyProjection(I.normalizeIntakeV2({...own,c7a:{passwords:'never',client_contracts:'approved',customer_records:'fine'}})).data,/Never into AI: Passwords, Door, lockbox, gate and alarm codes\. Only in approved tools under confidentiality terms: Client contracts and pricing\. Fine: Customer records/);
  // Regulated work split; comms archive for regulated firms.
  for(const id of ['employment','housing','export_control','sec_adviser','state_adviser','broker_dealer','insurance'])assert.ok(opt(own,'c7b').includes(id),id);
  assert.equal(status(()=>I.normalizeIntakeV2({...own,c7b:['sec_finra']})),400,'the merged SEC/FINRA option is gone');

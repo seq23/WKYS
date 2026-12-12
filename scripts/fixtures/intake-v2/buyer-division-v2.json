@@ -148,6 +148,7 @@
     "notes": "Quarterly, from Power BI cost-center tables. Takes a 3-day analyst scramble today. 2h+ is the top choice."
    }
   ],
-  "ack": true
+  "ack": true,
+  "spend": "with_approval"
  }
 }

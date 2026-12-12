@@ -276,4 +276,84 @@ let startPageMeta;
   seen=[];assert.equal((await buy({buying_for:'fund'})).status,400,'no fund option');
  }finally{globalThis.fetch=original;}
 }
-console.log('intake-v7: device, dash_home + You decide (4 branches), domain login, venture domain, household page + platform notes, it_modes, c21 lane, phone path, Buying for (checkout refusal, metadata, switch, pe block, outage refused): PASS');
+
+// ---- P2e (12 Dec 2026): the 23 design fields the live intake lacked, IF61 and IF150. Real save route (buildV2Answers). ----
+{const {buildV2Answers}=await import('../server/intake-v2-save.mjs'),{moneyKeep,INSURANCE_SCRIPT_LINE}=await import('../server/money-keep.mjs');
+ const {applyPrefill,initialIntake}=await import('../assets/intake-v2-form.js');
+ const save=v2=>status(()=>buildV2Answers({answers:{intake_version:2,v2}}));
+ const show=(v,id)=>{const f=F(id);return I.visibleFor(f,I.typeOf(v))&&I.shown(f,v);};
+ const INSIDE=['functional','champion','division','ai_leader'];
+ // Who sees each top-level field (types), exactly as the design names them.
+ const who={inside_limits:INSIDE,spend:INSIDE,a8_users:['ai_leader'],t_cf:['technology','ai_leader'],dash_who:['ai_leader','technology'],ai_mode:TYPES,
+  c11_personal:['combined'],daily_view_personal:['combined'],daily_how_personal:['combined'],reg_lead:TYPES.filter(t=>t!=='individual'),i_bills_script:['individual','combined']};
+ for(const [id,ts] of Object.entries(who))for(const t of TYPES)assert.equal(vis(t,id),ts.includes(t),`${id} for ${t}: ${ts.includes(t)}`);
+ for(const t of TYPES)assert.equal(I.visibleFor(I.WF_FIELDS.find(f=>f.id==='numbers_from'),t),['pe','division','champion'].includes(t),'numbers_from card chip for '+t);
+ assert.equal(I.requiredFor(F('spend'),{c1:'ai_leader'}),true,'spend required for the four inside-company types');assert.equal(I.requiredFor(F('spend'),{c1:'technology'}),false);
+ assert.equal(I.requiredFor(F('c11_personal'),{c1:'combined'}),true);assert.equal(I.fieldLabel(F('c11'),'combined'),'Business side: who will set this up?');
+ // Pack counts: shown only to the trades the design names (and the sub-industries, where it says so).
+ const packOf={hs_csrs:['home_services'],pm_managers:['property_mgmt'],wm_households:['wealth'],wm_advisers:['wealth'],ins_volume:['insurance'],acc_cas_clients:['accounting'],
+  law_matters:['law_pi','law_other'],law_attorneys:['law_pi','law_other'],dist_csrs:['distribution'],con_bid_days:['construction'],con_union:['construction'],con_pm_hours:['construction']};
+ for(const [id,ps] of Object.entries(packOf))for(const x of I.INDUSTRIES)assert.equal(show({c1:'owner',c1b:x.id},id),ps.includes(x.id),`${id} in ${x.id}`);
+ assert.equal(show({c1:'owner',c1b:'accounting',c1b_sub:'tax'},'acc_cas_clients'),false,'CAS clients hidden for a tax-only firm');
+ assert.equal(show({c1:'owner',c1b:'accounting',c1b_sub:'cas'},'acc_cas_clients'),true);assert.equal(show({c1:'owner',c1b:'accounting',c1b_sub:'mixed'},'acc_cas_clients'),true);
+ assert.equal(show({c1:'individual'},'hs_csrs'),false,'an individual never sees a trade count');
+ assert.equal(show({c1:'owner',c7b:['none']},'reg_lead'),false);assert.equal(show({c1:'owner',c7b:['tax_practice']},'reg_lead'),true,'reg_lead once a regime is ticked');
+ assert.equal(show({c1:'individual',i_bills:['internet']},'i_bills_script'),true);assert.equal(show({c1:'individual'},'i_bills_script'),false,'the script question waits for a bill pick');
+ assert.equal(I.fieldLabel(F('c1b'),'pe'),'The company’s industry');assert.equal(F('c1b').whyFor('pe'),I.PE_INDUSTRY_HINT);assert.equal(F('c1b').whyFor('owner'),null);
+ // No new field collects a secret, a code, a file or free text: picks, numbers and rule rows only.
+ const NEW=[...Object.keys(who),...Object.keys(packOf)];for(const id of NEW)assert.ok(['pick','multi','number'].includes(F(id).kind),id+' is a pick or a number, never free text');
+ assert.ok(!NEW.some(id=>/upload|file|password|code/i.test(F(id).kind)),'no upload control');
+ // Good values save through the real route.
+ const good={c1:'ai_leader',inside_limits:['flows','forms'],spend:'with_approval',a8_users:'120',t_cf:'dont_know',dash_who:'managers',ai_mode:'desktop_app',reg_lead:['cco','carrier'],c7b:['sec_adviser']};
+ assert.equal(save(good),200,'the inside-company fields save');assert.equal(save({c1:'ai_leader',inside_limits:I.NOT_SURE,spend:I.NOT_SURE}),200,'Not sure is an answer');
+ const gc={c1:'owner',c1b:'construction',con_bid_days:'10',con_union:'some',con_pm_hours:'300'};assert.equal(save(gc),200);
+ for(const [c1b,k,x] of [['home_services','hs_csrs','3'],['property_mgmt','pm_managers','4'],['wealth','wm_households','180'],['wealth','wm_advisers','2'],['insurance','ins_volume','2400'],['accounting','acc_cas_clients','40'],['law_pi','law_matters','150'],['law_other','law_attorneys','6'],['distribution','dist_csrs','5']])
+  assert.equal(save({c1:'owner',c1b,[k]:x}),200,k);
+ assert.equal(save({c1:'combined',c11_personal:'household',daily_view_personal:['bills_due'],daily_how_personal:['morning_email'],i_bills:['insurance'],i_bills_script:'no'}),200);
+ assert.equal(save({c1:'pe',wf:[{id:'w1',name:'KPI pack',numbers_from:'management'}]}),200);
+ // MUTATION TARGET: a bad value in any new field is refused by the server with 400, never stored.
+ const bad=[['inside_limits',['flows','none']],['inside_limits',['ftp']],['spend','maybe'],['a8_users','0'],['a8_users','12.5'],['a8_users','2000000'],['t_cf','sometimes'],
+  ['dash_who','alice@example.com'],['ai_mode','vim'],['reg_lead',['nobody','cco']],['reg_lead',['the cfo']],['c11_personal','nanny'],['daily_view_personal',['stocks']],
+  ['daily_how_personal',['sms']],['hs_csrs','2.5'],['hs_csrs','three'],['con_bid_days','0'],['con_bid_days','400'],['con_union','maybe'],['con_pm_hours','0'],['wm_households','-4'],
+  ['ins_volume','1,200'],['law_matters','Smith v Jones'],['dist_csrs','5 reps'],['i_bills_script','maybe'],['c7a',{access_codes:'1234'}],['c7a',{client_files:'upload'}]];
+ for(const [k,x] of bad)assert.equal(save({c1:'owner',c1b:'construction',[k]:x}),400,`${k}=${JSON.stringify(x)} refused`);
+ assert.equal(save({c1:'pe',wf:[{id:'w1',name:'KPI pack',numbers_from:'my gut'}]}),400,'numbers_from refused off its list');
+ // Data-rule rows: access_codes for every type (individuals too), prefilled Never; client_files for business types only, never prefilled.
+ for(const t of TYPES){const ids=opts('c7a',t);assert.ok(ids.includes('access_codes'),t+' sees the access-codes row');assert.equal(ids.includes('client_files'),t!=='individual',t+' client_files');
+  const v={c1:t};applyPrefill(v);assert.equal(v.c7a.access_codes,'never',t+': access codes start at Never');assert.equal(v.c7a.client_files,undefined,t+': client files never pre-answered');}
+ {const old={c1:'owner',c7a:{card_bank:'never'}};applyPrefill(old);assert.equal(old.c7a.access_codes,'never','an intake saved before the row gets Never');assert.equal(old.c7a.card_bank,'never');}
+ // MUTATION TARGET: a relaxed access-codes answer raises the founder flag and changes no card (the plan's rule stays Never).
+ for(const x of ['approved','fine']){const v={c1:'owner',c7a:{access_codes:x}};assert.ok(I.contradictions(v).some(c=>c.code==='codes_relaxed'),x+' raises codes_relaxed');
+  const d=I.dataRule(v);assert.ok(d.never.includes('Door, lockbox, gate and alarm codes')&&!d[x].includes('Door, lockbox, gate and alarm codes'),x+': the plan still says never');}
+ assert.ok(!I.contradictions({c1:'owner',c7a:{access_codes:'never'}}).some(c=>c.code==='codes_relaxed'));
+ assert.ok(I.dataRule({c1:'owner',c7a:I.NOT_SURE}).never.includes('Door, lockbox, gate and alarm codes'),'Not sure on the grid keeps codes at never');
+ // MUTATION TARGET: a regulated buyer whose client files are Fine (or left open) raises regime_unprotected.
+ for(const r of ['tax_practice','sec_adviser','state_adviser','broker_dealer','insurance','legal_privilege']){
+  const base={c1:'owner',c7b:[r],c7a:{client_contracts:'approved',client_files:'fine'}};assert.ok(I.contradictions(base).some(c=>c.code==='regime_unprotected'),r+': client files fine is flagged');
+  assert.ok(!I.contradictions({...base,c7a:{client_contracts:'approved',client_files:'never'}}).some(c=>c.code==='regime_unprotected'),r+': client files never is fine');}
+ assert.ok(I.contradictions({c1:'owner',c7b:['legal_privilege'],c7a:{client_files:'never',client_contracts:'fine'}}).some(c=>c.code==='regime_unprotected'),'legal privilege still guards client contracts');
+ assert.match(I.NOTE_REMINDER,/door codes/,'the free-text reminder names door codes');
+ // PD124 order: with several ticks the strongest setup wins (flows, scheduled reports, forms, shared sheets).
+ assert.equal(I.insideStack({inside_limits:['shared_sheets','forms','scheduled_reports']}),'scheduled_reports');assert.equal(I.insideStack({inside_limits:['forms','flows']}),'flows');
+ assert.equal(I.insideStack({inside_limits:I.NOT_SURE}),null);assert.equal(I.spendPath({spend:I.NOT_SURE}),'with_approval','PD136: not sure plans as with approval');
+ assert.equal(I.aiMode({}),'you_decide');assert.equal(I.numbersFrom({}),'estimate','blank numbers_from is the conservative estimate');
+ {const v={c1:'ai_leader'};applyPrefill(v);assert.equal(v.inside_limits,I.NOT_SURE,'inside_limits prefilled Not sure');}
+ // IF61: the PE-portfolio industry is gone; a saved answer loads as Other with its label kept, and saves.
+ assert.ok(!opts('c1b','owner').includes('pe_portfolio'),'no PE-portfolio industry choice');
+ const oldPe={c1:'pe',c1b:'pe_portfolio'};assert.equal(save(oldPe),200,'an intake saved with the old choice still saves');
+ const n=I.normalizeIntakeV2(oldPe);assert.equal(n.c1b,'other');assert.equal(n.c1b_line,'PE-backed portfolio company','the old label kept in their words');
+ assert.equal(I.normalizeIntakeV2({c1:'pe',c1b:'pe_portfolio',c1b_line:'Dental roll-up'}).c1b_line,'Dental roll-up','their own words are never overwritten');
+ assert.equal(I.normalizeIntakeV2({c1:'multi_venture',mv1:[{nick:'A',industry:'pe_portfolio'}]}).mv1[0].industry,'other');
+ {const r=initialIntake({intake_version:2,v2:oldPe});assert.equal(r.industryUpdated,true,'the resume note shows');assert.equal(r.v.c1b,'other');
+  assert.equal(initialIntake({intake_version:2,v2:{c1:'pe',c1b:'wealth'}}).industryUpdated,false,'no note for a current industry');}
+ // IF150: the buyer chooses the call script; the insurance script carries counsel's line.
+ const hh={c1:'individual',i_bills:['internet','insurance']};const rows=a=>moneyKeep({answers:a,pack:'household'}).rows.filter(r=>r.from==='i_bills');
+ {const v={...hh};applyPrefill(v);assert.equal(v.i_bills_script,'yes','prefilled Yes');}
+ assert.equal(rows(hh).length,2,'blank means Yes: one script per bill');assert.equal(rows({...hh,i_bills_script:'yes'}).length,2);
+ assert.equal(rows({...hh,i_bills_script:'no'}).length,0,'No thanks: no scripts');
+ assert.ok(rows(hh).find(r=>/insurance/.test(r.what)).what.includes(INSURANCE_SCRIPT_LINE),'the insurance script carries the fixed line');
+ assert.match(INSURANCE_SCRIPT_LINE,/Don’t cancel or drop coverage until a new policy is in place\./);
+ assert.ok(!rows(hh).find(r=>/internet/.test(r.what)).what.includes('coverage'),'only the insurance script carries it');
+ assert.equal(F('i_bills').why,'Pick the kinds of bills only. No account numbers or logins.');
+}
+console.log('intake-v7: device, dash_home + You decide (4 branches), domain login, venture domain, household page + platform notes, it_modes, c21 lane, phone path, Buying for (checkout refusal, metadata, switch, pe block, outage refused), P2e fields + IF61 + IF150: PASS');

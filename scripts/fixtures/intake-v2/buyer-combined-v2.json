@@ -144,6 +144,11 @@
     "notes": "From pasted personal notes, kept in my personal account only. Errands pile up on weekends today."
    }
   ],
-  "ack": true
+  "ack": true,
+  "c11_personal": "me",
+  "daily_view_personal": [
+   "today",
+   "bills_due"
+  ]
  }
 }

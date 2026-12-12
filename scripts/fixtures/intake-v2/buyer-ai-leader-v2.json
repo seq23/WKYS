@@ -141,6 +141,7 @@
     "ends": "document"
    }
   ],
-  "ack": true
+  "ack": true,
+  "spend": "with_approval"
  }
 }
