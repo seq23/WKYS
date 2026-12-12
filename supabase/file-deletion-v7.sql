@@ -5,9 +5,10 @@ begin;
 -- accepted terms, orders and payments (PD68), plus one deletion-log row per order (PD144).
 -- Orders first delivered before this migration ran keep the terms they bought under (counsel: no notice needed),
 -- so the routine never touches them.
--- Additive: two columns, two tables, one guarded marker swap, and one named deletion path. The immutability locks stay
--- on for every other writer: they open only inside public.spry_purge_files, for the one order it is deleting, after
--- that order's deletion-log row is written in the same transaction.
+-- Additive: two columns, two tables, one guarded marker swap, one erasure (spry_private.erase_order_files) with two
+-- callers (the daily public.spry_purge_files and the on-request public.spry_delete_delivered_blueprint), and the
+-- files_deleted email. The immutability locks stay on for every other writer: they open only inside the erasure, for
+-- the one order it is deleting, after that order's deletion-log row is written in the same transaction.
 
 create table if not exists public.spry_schema_version(migration text primary key,applied_at timestamptz not null default now());
 alter table public.spry_schema_version enable row level security;
@@ -27,7 +28,8 @@ create table if not exists public.spry_file_deletions(
  report_sha256 text,
  revisions_erased integer not null,
  history_erased integer not null,
- rows_deleted integer not null
+ rows_deleted integer not null,
+ requested boolean not null default false -- true: an early delete on the buyer's request; false: the 14-day window closed
 );
 create table if not exists public.spry_file_purge_runs(
  id bigint generated always as identity primary key,
@@ -115,12 +117,68 @@ end $$;
 create or replace trigger spry_files_deleted_lock before update on public.spry_assessment_publications
  for each row execute function public.spry_files_deleted_lock();
 
+-- What makes an order wait, for both deletion paths (the daily job and the early delete on request): a legal hold, an
+-- open card dispute, an assessment job still running, or a revision still in progress. Null means nothing does.
+create or replace function spry_private.file_deletion_blocked(p_client uuid) returns text
+language sql stable security definer set search_path='' as $$
+ select case
+  when coalesce((select cl.retention_hold from public.spry_clients cl where cl.id=p_client),false) then 'legal hold'
+  when exists(select 1 from public.spry_contacts sc join public.spry_orders o on o.contact_id=sc.id
+    join public.spry_financial_observations f on f.order_id=o.id where sc.client_id=p_client and f.dispute_state='open') then 'open dispute'
+  when exists(select 1 from public.spry_automation_jobs j join public.spry_contacts sc on sc.id=j.contact_id
+    where sc.client_id=p_client and j.kind='assessment_draft' and j.state in ('queued','running')) then 'assessment job pending'
+  when exists(select 1 from public.spry_blueprint_revisions r where r.client_id=p_client
+    and r.state in ('needs_qa','ready_for_founder_review','held','approved','releasing')
+    and r.revision>coalesce((select max(x.revision) from public.spry_blueprint_revisions x where x.client_id=p_client and x.state='published'),0)) then 'revision in progress'
+ end
+$$;
+revoke all on function spry_private.file_deletion_blocked(uuid) from public,anon,authenticated;
+
+-- The one erasure both paths run, so an early delete removes exactly what the 14-day job removes: every stored copy of
+-- the Blueprint, its revisions and publication history text, owner notes, support requests, writer steps and working
+-- copies. Kept: orders, payments, approvals, hashes (fingerprints), dates, accepted terms and the deletion log.
+-- Callers check file_deletion_blocked first; this writes the log row that opens the locks for this order only.
+create or replace function spry_private.erase_order_files(p_client uuid,p_requested boolean) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare v_latest timestamptz; v_first timestamptz; v_sha text; revs integer; hist integer; rows_gone integer; k integer;
+ tomb constant text:=case when p_requested then '[Deleted at customer request]' else '[Deleted when the download window closed]' end;
+begin
+ if p_client is null or p_requested is null then raise exception 'order and path required'; end if;
+ select p.published_at,p.report_sha256 into v_latest,v_sha from public.spry_assessment_publications p
+  where p.client_id=p_client and p.files_deleted_at is null for update;
+ if not found then raise exception 'No delivered Blueprint to delete'; end if;
+ select coalesce(min(h.published_at),v_latest) into v_first from public.spry_blueprint_publication_history h where h.client_id=p_client;
+ insert into public.spry_file_deletions(client_id,first_delivered_at,latest_delivered_at,report_sha256,revisions_erased,history_erased,rows_deleted,requested)
+ values(p_client,v_first,v_latest,v_sha,0,0,0,p_requested);
+ perform set_config('spry.file_purge',p_client::text,true);
+ perform set_config('spry.privacy_erasure','on',true);
+ update public.spry_assessment_publications set report=tomb,export_json=null,owner_notes=null,proposal='',files_deleted_at=now() where client_id=p_client;
+ update public.spry_assessments set answers='{}',draft='',ai_review='',draft_error='',ai_consent_at=null,report=tomb,proposal='',
+  intake_purged_at=coalesce(intake_purged_at,now()) where client_id=p_client;
+ perform set_config('spry.privacy_erasure','',true);
+ update public.spry_blueprint_revisions set report='',export_json='{}',proposal='',change_note='' where client_id=p_client and report<>'';
+ get diagnostics revs=row_count;
+ update public.spry_blueprint_publication_history set report='',export_json='{}',proposal='',owner_notes=null where client_id=p_client and report<>'';
+ get diagnostics hist=row_count;
+ update public.spry_blueprint_owner_note_events set note=null where client_id=p_client and note is not null;
+ delete from public.spry_blueprint_owner_notes where client_id=p_client; get diagnostics k=row_count; rows_gone:=k;
+ delete from public.spry_portal_requests where client_id=p_client; get diagnostics k=row_count; rows_gone:=rows_gone+k;
+ delete from public.spry_founder_flag_feedback where client_id=p_client; get diagnostics k=row_count; rows_gone:=rows_gone+k;
+ delete from public.spry_blueprint_writer_steps w using public.spry_automation_jobs j,public.spry_contacts sc
+  where w.job_id=j.id and j.contact_id=sc.id and sc.client_id=p_client; get diagnostics k=row_count; rows_gone:=rows_gone+k;
+ update public.spry_assessment_research_snapshots set source_records='[]' where client_id=p_client;
+ update public.spry_diagnostic_imports set source_snapshot='{}' where client_id=p_client;
+ update public.spry_assessment_reviews set verdict='{}' where client_id=p_client;
+ perform set_config('spry.file_purge','',true);
+ update public.spry_file_deletions set revisions_erased=revs,history_erased=hist,rows_deleted=rows_gone where client_id=p_client;
+ return jsonb_build_object('revisions_erased',revs,'history_erased',hist,'rows_deleted',rows_gone,'report_sha256',v_sha,'published_at',v_latest);
+end $$;
+revoke all on function spry_private.erase_order_files(uuid,boolean) from public,anon,authenticated;
+
 -- The daily routine. Scheduled only (no per-order entry point), service_role only, at most one real run per 20 hours.
 create or replace function public.spry_purge_files(p_dry_run boolean)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare cut timestamptz; c record; n_checked integer:=0; n_deleted integer:=0; n_waiting integer:=0; n_old integer:=0;
- revs integer; hist integer; rows_gone integer; k integer; left_over integer;
- tomb constant text:='[Deleted when the download window closed]';
+declare cut timestamptz; c record; n_checked integer:=0; n_deleted integer:=0; n_waiting integer:=0; n_old integer:=0; left_over integer;
 begin
  if p_dry_run is null then raise exception 'dry run flag required'; end if;
  if not p_dry_run and exists(select 1 from public.spry_file_purge_runs where not dry_run and ran_at>now()-interval '20 hours') then
@@ -129,17 +187,10 @@ begin
  select files_cutover_at into cut from public.spry_retention_policy where id;
  if cut is null then raise exception 'retention policy missing'; end if;
  for c in
-  select p.client_id,p.published_at latest,p.report_sha256,
+  select p.client_id,p.published_at latest,
    coalesce((select min(h.published_at) from public.spry_blueprint_publication_history h where h.client_id=p.client_id),p.published_at) first,
-   cl.retention_hold
-   or exists(select 1 from public.spry_contacts sc join public.spry_orders o on o.contact_id=sc.id
-     join public.spry_financial_observations f on f.order_id=o.id where sc.client_id=p.client_id and f.dispute_state='open')
-   or exists(select 1 from public.spry_automation_jobs j join public.spry_contacts sc on sc.id=j.contact_id
-     where sc.client_id=p.client_id and j.kind='assessment_draft' and j.state in ('queued','running'))
-   or exists(select 1 from public.spry_blueprint_revisions r where r.client_id=p.client_id
-     and r.state in ('needs_qa','ready_for_founder_review','held','approved','releasing')
-     and r.revision>coalesce((select max(x.revision) from public.spry_blueprint_revisions x where x.client_id=p.client_id and x.state='published'),0)) as blocked
-  from public.spry_assessment_publications p join public.spry_clients cl on cl.id=p.client_id
+   spry_private.file_deletion_blocked(p.client_id) is not null as blocked
+  from public.spry_assessment_publications p
   where p.files_deleted_at is null
  loop
   n_checked:=n_checked+1;
@@ -148,35 +199,13 @@ begin
   if c.blocked then n_waiting:=n_waiting+1; continue; end if;
   n_deleted:=n_deleted+1;
   if p_dry_run then continue; end if;
-  insert into public.spry_file_deletions(client_id,first_delivered_at,latest_delivered_at,report_sha256,revisions_erased,history_erased,rows_deleted)
-  values(c.client_id,c.first,c.latest,c.report_sha256,0,0,0);
-  perform set_config('spry.file_purge',c.client_id::text,true);
-  perform set_config('spry.privacy_erasure','on',true);
-  update public.spry_assessment_publications set report=tomb,export_json=null,owner_notes=null,proposal='',files_deleted_at=now() where client_id=c.client_id;
-  update public.spry_assessments set answers='{}',draft='',ai_review='',draft_error='',ai_consent_at=null,report=tomb,proposal='',
-   intake_purged_at=coalesce(intake_purged_at,now()) where client_id=c.client_id;
-  perform set_config('spry.privacy_erasure','',true);
-  update public.spry_blueprint_revisions set report='',export_json='{}',proposal='',change_note='' where client_id=c.client_id and report<>'';
-  get diagnostics revs=row_count;
-  update public.spry_blueprint_publication_history set report='',export_json='{}',proposal='',owner_notes=null where client_id=c.client_id and report<>'';
-  get diagnostics hist=row_count;
-  update public.spry_blueprint_owner_note_events set note=null where client_id=c.client_id and note is not null;
-  delete from public.spry_blueprint_owner_notes where client_id=c.client_id; get diagnostics k=row_count; rows_gone:=k;
-  delete from public.spry_portal_requests where client_id=c.client_id; get diagnostics k=row_count; rows_gone:=rows_gone+k;
-  delete from public.spry_founder_flag_feedback where client_id=c.client_id; get diagnostics k=row_count; rows_gone:=rows_gone+k;
-  delete from public.spry_blueprint_writer_steps w using public.spry_automation_jobs j,public.spry_contacts sc
-   where w.job_id=j.id and j.contact_id=sc.id and sc.client_id=c.client_id; get diagnostics k=row_count; rows_gone:=rows_gone+k;
-  update public.spry_assessment_research_snapshots set source_records='[]' where client_id=c.client_id;
-  update public.spry_diagnostic_imports set source_snapshot='{}' where client_id=c.client_id;
-  update public.spry_assessment_reviews set verdict='{}' where client_id=c.client_id;
-  perform set_config('spry.file_purge','',true);
-  update public.spry_file_deletions set revisions_erased=revs,history_erased=hist,rows_deleted=rows_gone where client_id=c.client_id;
+  perform spry_private.erase_order_files(c.client_id,false);
   insert into public.spry_privacy_deletion_events(client_id,action,reason,preserved_legal_receipt)
   values(c.client_id,'delete_blueprint','PD66: download window closed 14 days after the latest delivery',true);
  end loop;
  if not p_dry_run then
   -- Rule 0: an order past its window with nothing making it wait must not survive a real run.
-  select count(*) into left_over from public.spry_assessment_publications p join public.spry_clients cl on cl.id=p.client_id
+  select count(*) into left_over from public.spry_assessment_publications p
    where p.files_deleted_at is null and p.published_at<=now()-interval '14 days'
    and coalesce((select min(h.published_at) from public.spry_blueprint_publication_history h where h.client_id=p.client_id),p.published_at)>=cut
    and p.client_id not in (select client_id from public.spry_file_deletions);
@@ -187,6 +216,64 @@ begin
 end $$;
 revoke all on function public.spry_purge_files(boolean) from public,anon,authenticated;
 grant execute on function public.spry_purge_files(boolean) to service_role;
+
+-- The early delete on request (PD66): the same erasure as the 14-day job, and the same things make it wait. A legal
+-- hold now refuses it (it used to clear the hold and delete); a revision in progress refuses it too. Asking again
+-- after the files are gone returns the same receipt and changes nothing.
+create or replace function public.spry_delete_delivered_blueprint(p_client uuid,p_reason text,p_actor uuid)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare clean_reason text:=btrim(coalesce(p_reason,'')); v_sha text; v_pub_at timestamptz; v_deleted timestamptz; v_event_id bigint; why text;
+begin
+ if p_client is null or not exists(select 1 from public.spry_clients where id=p_client) then raise exception 'unknown workspace'; end if;
+ if length(clean_reason)<8 or length(clean_reason)>500 or clean_reason ~ '[<>\u0000-\u001f]' then
+  raise exception 'Deletion reason of 8-500 safe characters is required';
+ end if;
+ select report_sha256,published_at,files_deleted_at into v_sha,v_pub_at,v_deleted from public.spry_assessment_publications where client_id=p_client;
+ if not found then raise exception 'No delivered Blueprint to delete'; end if;
+ if v_deleted is not null then
+  return jsonb_build_object('deleted',true,'already_deleted',true,'client_id',p_client,'files_deleted_at',v_deleted,
+   'preserved_legal_receipt',true,'report_sha256',v_sha,'published_at',v_pub_at);
+ end if;
+ why:=spry_private.file_deletion_blocked(p_client);
+ if why='open dispute' then raise exception 'Litigation Hold: cannot delete while a dispute is open'; end if;
+ if why='legal hold' then raise exception 'Legal hold: release the hold before deleting this order'; end if;
+ if why is not null then raise exception '%: delete after it finishes',why; end if;
+ perform spry_private.erase_order_files(p_client,true);
+ insert into public.spry_privacy_deletion_events(client_id,action,reason,preserved_legal_receipt,actor)
+ values(p_client,'delete_blueprint',clean_reason,true,p_actor) returning id into v_event_id;
+ return jsonb_build_object('deleted',true,'client_id',p_client,'event_id',v_event_id,'files_deleted_at',now(),
+  'preserved_legal_receipt',true,'report_sha256',v_sha,'published_at',v_pub_at);
+end $$;
+revoke all on function public.spry_delete_delivered_blueprint(uuid,text,uuid) from public,anon,authenticated;
+grant execute on function public.spry_delete_delivered_blueprint(uuid,text,uuid) to service_role;
+
+-- The files_deleted email (PD66: the final "deleted" email always goes): one per order, to each paid buyer contact on
+-- it, through the existing lifecycle sender (spry_lifecycle_jobs: one row per dedupe key, Resend idempotency on the
+-- job id). The 14-day job queues it here; an early delete on request sends the same words as its confirmation
+-- (server/privacy-controls.mjs), so each deletion sends one email. The words are built in code from the
+-- same sentence the portal shows (server/files-deleted-email.mjs); this row only switches the kind on.
+insert into public.spry_campaign_templates(kind,marketing,subject,body,enabled)
+values('files_deleted',false,'Your Blueprint files have been deleted','Built by server/files-deleted-email.mjs from the deletion log.',true)
+on conflict(kind) do nothing;
+create or replace view public.spry_files_deleted_eligible with (security_invoker=true) as
+select sc.id contact_id,'files_deleted'::text kind,sc.id::text||':files_deleted:'||d.client_id::text dedupe_key,d.deleted_at due_at
+from public.spry_file_deletions d
+join public.spry_contacts sc on sc.client_id=d.client_id
+join public.spry_campaign_templates t on t.kind='files_deleted' and t.enabled and not t.marketing
+cross join public.spry_launch_settings s
+left join public.spry_marketing_preferences mp on mp.contact_id=sc.id
+where s.id and not d.requested and d.deleted_at>=s.started_at and d.deleted_at<=now()
+ and not sc.service_email_opt_out and mp.suppressed_at is null
+ and exists(select 1 from public.spry_orders o where o.contact_id=sc.id and o.kind='assessment' and o.status='paid');
+revoke all on public.spry_files_deleted_eligible from public,anon,authenticated;
+grant select on public.spry_files_deleted_eligible to service_role;
+do $$ declare prior text; begin
+ prior:=regexp_replace(pg_get_viewdef('public.spry_lifecycle_eligible'::regclass,true),';[[:space:]]*$','');
+ if prior is null then raise exception 'Existing lifecycle eligibility view required'; end if;
+ if position('spry_files_deleted_eligible' in prior)=0 then
+  execute 'create or replace view public.spry_lifecycle_eligible with (security_invoker=true) as select e.* from ('||prior||') e union all select * from public.spry_files_deleted_eligible';
+ end if;
+end $$;
 
 insert into public.spry_schema_version(migration) values('file-deletion-v7') on conflict do nothing;
 commit;

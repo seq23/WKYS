@@ -6,8 +6,9 @@ Checked and documented: **6 Dec 2026**.
 - Only our team sees paid Blueprint intake answers.
 - We never sell customer information.
 - Paid Blueprint intake is never used to train AI models and is never sent to free-tier model endpoints.
-- Intake answers and AI working copies (drafts, AI review notes/verdicts, unpublished unreferenced Blueprint revisions, imported diagnostic snapshots) are deleted automatically **90 days after Blueprint delivery**, or sooner on request to `hello@wekeepyouspry.com`.
-- The **delivered Blueprint** stays in the customer's private workspace until the customer asks us to delete it. Payment, contract and accounting records are retained as required for billing and legal obligations.
+- Intake answers and AI working copies are deleted **7 days after Blueprint delivery** for new orders (`supabase/retention-v7.sql`); orders delivered before that change keep the 90 days they were told.
+- The **delivered Blueprint files** are deleted **14 days after the latest delivery** (`supabase/file-deletion-v7.sql`, PD66/V24), or earlier when the buyer asks. What is kept: orders, payments, approvals, hashes, dates, accepted terms and one deletion-log row (`spry_file_deletions`). Orders first delivered before that change keep the terms they were given.
+- A legal hold (`spry_clients.retention_hold`), an open card dispute, an assessment job still running or a revision in progress makes both the 14-day job and an early delete wait.
 
 ## 2. Dated Check of AI Provider Data-Use Terms (checked 6 Dec 2026)
 
@@ -26,6 +27,12 @@ Recheck provider terms quarterly or before adding any new model provider.
 - **Schedule:** Called by `server/retention.mjs` (`retentionSweep`) from the business lane in `functions/api/funnel/[[path]].js` (triggered by `scheduler/worker.mjs`). The database enforces at most one real scheduled sweep per 20 hours; subsequent ticks return `not_due`.
 - **Safety:** Workspaces with an active/queued `assessment_draft` job or an unreleased revision in flight are skipped (`waiting`) rather than interrupted.
 - **Logging:** Every real sweep logs `WKYS_RETENTION <N> deleted, <M> checked, <W> waiting, <R> draft versions deleted, <K> kept`.
+
+## 3b. The 14-day file deletion and the early delete
+- **One erasure, two callers:** `spry_private.erase_order_files` is run by the daily `public.spry_purge_files(p_dry_run)` (from `retentionSweep`, logs `WKYS_FILE_DELETION ...`) and by the founder's on-request `public.spry_delete_delivered_blueprint` (cockpit: Delete Delivered Blueprint). Both remove the same content: the publication, the assessment copy, every revision's and every publication-history row's text, owner notes, support requests, writer steps and working copies.
+- **What waits:** `spry_private.file_deletion_blocked` (legal hold, open dispute, job running, revision in progress). The early delete refuses while any of these holds; release a hold first.
+- **Email:** the 14-day job queues one `files_deleted` lifecycle email per order to its paid buyer (`spry_files_deleted_eligible`); an early delete sends the same words as its confirmation (`server/files-deleted-email.mjs`). A second early delete on the same order changes nothing and sends nothing.
+- **Portal:** after deletion the workspace shows "Your files were deleted from our systems on {date}" and exports return 410.
 
 ## 4. Operator Path: Delete One Customer's Intake on Request
 Run from the WKYS repo root (vault injects `SUPABASE_WKYS_ACCESS_TOKEN` automatically):
