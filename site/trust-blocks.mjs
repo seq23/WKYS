@@ -6,7 +6,7 @@
 // The privacy block and the file-deletion sentences sit behind the `privacyBlock` switch (site/flags.mjs).
 // Off, the block renders nothing and the data sentences say what is true today: intake answers deleted
 // 7 days after delivery (supabase/retention-v7.sql), the delivered Blueprint kept until the buyer asks.
-// The switch goes on only when the 14-day file deletion is live (a separate build).
+// The switch is on: the 14-day file deletion (supabase/file-deletion-v7.sql) shipped with it in WKYS PR #115.
 import { flagOn } from './flags.mjs';
 import { VENDOR_PRICES } from '../server/vendor-prices.mjs';
 import { AI_PLANNING_LINE } from '../assets/intake-v2.js';

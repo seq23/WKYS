@@ -3,8 +3,8 @@
 // 1. no sales page claims what the frozen design removed (payback, scenarios, audited, advisory, page or
 //    section counts, a setup file, the old roadmap name, a single-session setup, usage claims);
 // 2. the shared trust blocks are where the design puts them (setup time, what you'll need, Inside a company?);
-// 3. the privacy block and every day-14 file-deletion sentence stay off the pages while the privacyBlock
-//    switch is off (the 14-day file deletion is not live), and render with their link when it is on.
+// 3. the privacy block and every day-14 file-deletion sentence are on the pages now that the privacyBlock
+//    switch is on (the 14-day file deletion ships in the same change), and go away again when it is turned off.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -146,15 +146,29 @@ assert.match(page('faq'), /<a href="\/client.html">send a company purchase reque
   assert.doesNotMatch(it, /AI-generated|writes (your|the|each) Blueprint|Blueprint is (written|generated|made) by|model writes/i, 'IT page never says how a Blueprint is made');
   assert.match(itHtml, /href="\/privacy"/, 'IT page: every data statement links to the privacy page');
   assert.match(readFileSync('assets/style.css', 'utf8'), /@media print\{body:has\(\.it-page\)/, 'IT page prints cleanly (save as PDF)');
-  if (!FLAGS.privacyBlock) assert.doesNotMatch(it, /14 days|files 14|contents-free order record/i, 'IT page: no day-14 or record claim while the file deletion is not live');
+  assert.match(it, /deletes intake answers 7 days and files 14 days after delivery, and keeps a contents-free order record/i, 'IT page: the day-14 file line and the contents-free record (switch on)');
 }
 
-// 3. The privacy block (PD149) and the day-14 sentences stay hidden while the switch is off.
-assert.equal(FLAGS.privacyBlock, false, 'privacyBlock stays off until the 14-day file deletion is live');
-const PRIVACY = /never for your customers' records|once your 14-day download window|download for 14 days, then we delete|on day 14/i;
-for (const [p, txt] of Object.entries(built)) assert.doesNotMatch(txt, PRIVACY, `${p}: privacy block or day-14 deletion shown while the switch is off`);
-for (const p of ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing', 'faq'])
-  assert.ok(!page(p).includes('id="trust-privacy"'), `${p}: privacy block element rendered while off`);
+// 3. The 14-day file deletion is live in this same change (supabase/file-deletion-v7.sql), so the switch is on: the
+// privacy block (PD149), the PD148 windows line and PD149's line above both pay buttons, and the day-14 sentences.
+assert.equal(FLAGS.privacyBlock, true, 'privacyBlock is on: the 14-day file deletion ships with it');
+for (const p of ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing']) {
+  const html = page(p), at = html.indexOf('id="trust-privacy"');
+  assert.ok(at > 0, `${p}: the privacy block renders`);
+  const block = html.slice(at, html.indexOf('</section>', at));
+  assert.match(text(block), /never for your customers' records[\s\S]*14-day download window/i, `${p}: the privacy block names the 7- and 14-day windows`);
+  assert.match(block, /href="\/privacy"/, `${p}: the privacy block links to the qualifiers`);
+}
+for (const [p, button] of [['ai-opportunity-assessment', 'purchase-submit'], ['assessment-start', 'id="checkout"']]) {
+  const html = page(p), at = html.indexOf('id="checkout-acceptance"'), end = html.indexOf('</div>', at), block = text(html.slice(at, end));
+  assert.ok(html.indexOf(button, at) > end, `${p}: the windows and privacy lines sit above the pay button`);
+  assert.match(block, /Download it within 14 days, and ask for your free revision within 7/, `${p}: the PD148 windows line at checkout`);
+  assert.match(block, /once your 14-day download window does[\s\S]*If a dispute about an order is open/, `${p}: the PD149 privacy line with its dispute qualifier above the pay button`);
+}
+has('ai-opportunity-assessment', /download for 14 days, then we delete them/i, 'the day-14 data sentence');
+has('ai-opportunity-assessment', /copy inside your download files is deleted with them on day 14/i, 'the PD67 remedy sentence in the FAQ');
+for (const [p, txt] of Object.entries(built)) assert.doesNotMatch(txt, /Blueprint stays in your private workspace|kept until you ask/i, `${p}: no "kept until asked" sentence beside the 14-day deletion`);
+for (const [p, txt] of Object.entries(built)) assert.doesNotMatch(txt, /backups? expire|nothing is kept|zero (data|retention)|deleted (instantly|immediately)/i, `${p}: counsel limits (PD70) on every built page`);
 
 // With the switch on (the WKYS_FLAG_ override flagOn reads per call), the block renders with its link.
 process.env.WKYS_FLAG_PRIVACY_BLOCK = 'on';
@@ -175,4 +189,4 @@ assert.equal(trustBlock('privacy'), '', 'off: privacy block renders nothing');
 assert.ok(!trustBlock('checkout').includes(CHECKOUT.windows), 'off: no day-14 windows line at checkout');
 delete process.env.WKYS_FLAG_PRIVACY_BLOCK;
 
-console.log(`PRE_REOPEN_COPY_PASS ${SALES.length} built pages + Alex: ${BANNED.length} removed claims absent, trust blocks placed, privacy block hidden while off`);
+console.log(`PRE_REOPEN_COPY_PASS ${SALES.length} built pages + Alex: ${BANNED.length} removed claims absent, trust blocks placed, privacy block and day-14 lines on, and off again under the override`);

@@ -62,12 +62,12 @@ import {parse,query,census} from './intake-retention.mjs';
  for(const [name,html] of [['ai-opportunity-assessment',assess],['faq',faq]]){
   // supabase/retention-v7.sql: new orders' intake answers go 7 days after delivery; earlier deliveries keep 90.
   assert.match(html,/intake answers 7 days after delivery/i,name+' states the 7-day intake deletion');
-  assert.match(html,/before this change keep the 90 days/i,name+' keeps earlier orders on the 90 days they were told');
+  assert.match(html,/earlier orders keep the terms they were given/i,name+' keeps earlier orders on the terms they were told');
   assert.match(html,/never sell/i,name+' states never sold');
   assert.match(html,/train.*AI|AI.*train|train models/i,name+' states no AI training');
-  // The 14-day file deletion is not built: while privacyBlock is off the delivered Blueprint is kept until asked.
-  assert.match(html,/Blueprint stays in your private workspace/i,name+' states the delivered Blueprint is kept');
-  assert.doesNotMatch(html,/download for 14 days, then we delete|on day 14/i,name+' never promises the day-14 file deletion while it is not built');
+  // supabase/file-deletion-v7.sql: the files go 14 days after the latest delivery, so the privacyBlock switch is on.
+  assert.match(html,/download for 14 days, then we delete them/i,name+' states the day-14 file deletion');
+  assert.doesNotMatch(html,/Blueprint stays in your private workspace/i,name+' no longer says the delivered Blueprint is kept until asked');
  }
  assert.match(privacy,/90 days/i,'privacy.html states its deletion window (contract version build rewrites it)');
  assert.match(privacy,/never sell/i,'privacy.html states never sold');

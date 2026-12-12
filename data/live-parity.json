@@ -4,7 +4,7 @@
   "allowChanged": [
     {
       "path": "/assets/funnel-client.js",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Customer Portal P0/P1 polish (7 Dec 2026): 2.5s debounced autosave + beforeunload guard, top/bottom Delivery Action Bar with SPRY-AI-Blueprint.* filenames, 7-day free revision callout, 3-step post-submission waiting card, human-readable track labels, independent buyer_family persistence, Step 5 Review & Submit jump-list, unified required counts, and text Cal.com ref input. Also intake v2 (11 Dec 2026, owner + expert panel): the buyer-type intake page, its styles and the founder intake summary card."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Customer Portal P0/P1 polish (7 Dec 2026): 2.5s debounced autosave + beforeunload guard, top/bottom Delivery Action Bar with SPRY-AI-Blueprint.* filenames, 7-day free revision callout, 3-step post-submission waiting card, human-readable track labels, independent buyer_family persistence, Step 5 Review & Submit jump-list, unified required counts, and text Cal.com ref input. Also intake v2 (11 Dec 2026, owner + expert panel): the buyer-type intake page, its styles and the founder intake summary card. 14-day file deletion (12 Dec 2026, WKYS PR #115, PD65 step 3): the portal shows \"Your files were deleted from our systems on {date}\" with what is kept, and downloads are refused after deletion."
     },
     {
       "path": "/assets/client.css",
@@ -12,11 +12,11 @@
     },
     {
       "path": "/ai-opportunity-assessment",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16). Added link to /scenarios inside the Inside the Blueprint preview strip (7 Dec 2026). Clarified in the installation FAQ that the Blueprint includes a ready-to-paste setup for your own AI assistant (7 Dec 2026). No-Phone Offer conversion upgrades (7 Dec 2026): above-the-fold no-sales-call signal, 3-step First 72 Hours visual strip, The Short Version ($1,500 summary card), and progressive-enhancement 2-step micro-commitment checkout card. 11 Dec 2026: one added link to /ai-readiness-assessment-cost (owner's ask: SEO/AEO/GEO pages around the readiness sprint idea). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block)."
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Fictional sample Blueprint preview, page by page (her ask 5 Dec 2026: \"build the blurred preview from it\"): the before-you-pay box links to it beside the existing sample link (WKYS PR #16). Added link to /scenarios inside the Inside the Blueprint preview strip (7 Dec 2026). Clarified in the installation FAQ that the Blueprint includes a ready-to-paste setup for your own AI assistant (7 Dec 2026). No-Phone Offer conversion upgrades (7 Dec 2026): above-the-fold no-sales-call signal, 3-step First 72 Hours visual strip, The Short Version ($1,500 summary card), and progressive-enhancement 2-step micro-commitment checkout card. 11 Dec 2026: one added link to /ai-readiness-assessment-cost (owner's ask: SEO/AEO/GEO pages around the readiness sprint idea). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print."
     },
     {
       "path": "/assessment-start",
-      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block)."
+      "why": "The SPRY AI Blueprint delivery promise (her words 5 Dec 2026: \"let customers know their blueprint will be available in up to 72 hours\"): one line on each checkout page and the post-payment page; copy only, forms and handlers unchanged (WKYS PR #10) Buyer walk 5 Dec 2026 (her ask: \"make sure that a person who buys a blue print has a good flow e2e\"): plain next steps and the Blueprint name on the purchase path. Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print."
     },
     {
       "path": "/assessment-return",
@@ -36,7 +36,7 @@
     },
     {
       "path": "/",
-      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026). No-Phone Offer above-the-fold signal added in hero outside protected sections 02–03 (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block)."
+      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026). No-Phone Offer above-the-fold signal added in hero outside protected sections 02–03 (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print."
     },
     {
       "path": "/assets/purchase.css",
@@ -72,7 +72,7 @@
     },
     {
       "path": "/faq",
-      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only. 11 Dec 2026: one added link to /ai-readiness-assessment-cost (owner's ask: SEO/AEO/GEO pages around the readiness sprint idea). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block)."
+      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only. 11 Dec 2026: one added link to /ai-readiness-assessment-cost (owner's ask: SEO/AEO/GEO pages around the readiness sprint idea). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print."
     },
     {
       "path": "/client",
@@ -164,7 +164,7 @@
     },
     {
       "path": "/ai-assessment",
-      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block)."
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print."
     },
     {
       "path": "/ai-build-vs-buy-vs-configure",
@@ -304,7 +304,7 @@
     },
     {
       "path": "/pricing",
-      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block)."
+      "why": "Added Sample Case Studies (/scenarios) link to global main navigation and footer (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print."
     },
     {
       "path": "/should-a-small-business-use-an-ai-receptionist",
@@ -394,7 +394,7 @@
   "allowNew": [
     {
       "path": "/assets/blueprint-view.js",
-      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Customer Portal P0/P1 polish (7 Dec 2026): clickable https:// source links and Copy prompt buttons on .bp-prompt blocks."
+      "why": "Released Blueprint in the buyer's private /client workspace laid out as a readable deliverable (sections, cards, human labels); display only, stored text and exports unchanged (WKYS PR #6, 4 Dec 2026). Customer Portal P0/P1 polish (7 Dec 2026): clickable https:// source links and Copy prompt buttons on .bp-prompt blocks. 14-day file deletion (12 Dec 2026, WKYS PR #115, PD65 step 3): the portal shows \"Your files were deleted from our systems on {date}\" with what is kept, and downloads are refused after deletion."
     },
     {
       "path": "/assets/intake-steps.js",
@@ -746,7 +746,7 @@
     },
     {
       "path": "/for-your-it-and-security-team",
-      "why": "New public page \"For your IT and security team\" (frozen v7 design PD150, public-pages table row \"before reopen\"; WKYS PR #113, 12 Dec 2026): what the intake asks, what never to enter, processors, deletion schedule, what touches company systems, the three setup modes, what we do not claim and a sample request for a made-up company; linked from the Inside a company? block and the FAQ."
+      "why": "New public page \"For your IT and security team\" (frozen v7 design PD150, public-pages table row \"before reopen\"; WKYS PR #113, 12 Dec 2026): what the intake asks, what never to enter, processors, deletion schedule, what touches company systems, the three setup modes, what we do not claim and a sample request for a made-up company; linked from the Inside a company? block and the FAQ. 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print."
     }
   ]
 }
