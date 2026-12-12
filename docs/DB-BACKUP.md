@@ -24,6 +24,8 @@ GitHub cron runs on UTC and ignores daylight saving time. The Central times belo
 
 A red run is the alert: GitHub emails the failure, and the Boss OS CI sweep reads the newest run of each workflow on main.
 
+One failure no job here can catch: GitHub turns off scheduled workflows in a public repo after 60 days with no commits, and then no run happens at all. The outside check for that is the Boss OS schedule manifest entry `wkys-db-backup`, which watches for the runs.
+
 ## Restore (a real loss)
 
 1. Create the new Supabase project (or use the recovered one). Do not open checkout or the portal yet.
