@@ -2,7 +2,7 @@
 // plan; code checks every number, product and owner the prose states, strips internal lines, inserts the fixed safety,
 // consent and tax text and the estimate label, and a held plan is replanned, never shown. One pass and one fail per check.
 import assert from 'node:assert/strict';
-import {accountableOwners,costFields,approvedFacts,proseFindings,finishProse,numberFindings,productFindings,ownerFindings,internalFindings,fixedTextFindings,emergencyReplyFindings,ESTIMATE_MINUTES,PLAN_RULE} from '../server/blueprint-prose.mjs';
+import {firstWeeks,accountableOwners,costFields,approvedFacts,proseFindings,finishProse,numberFindings,productFindings,ownerFindings,internalFindings,fixedTextFindings,emergencyReplyFindings,ESTIMATE_MINUTES,PLAN_RULE} from '../server/blueprint-prose.mjs';
 import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE,computePlan} from '../server/blueprint-plan.mjs';
 import {writeBlueprint,planFixBudget} from '../server/blueprint-writer.mjs';
 import {approvedPlan} from '../server/automation.mjs';
@@ -163,4 +163,18 @@ const departs=d=>{const x=structuredClone(d);x.sections['Executive summary'][0].
  assert.deepEqual(productFindings({'Current technology':[{tool:'Excel',use:'Bids',gap}]},ctx),[],'a gap may name what the buyer lacks');
  assert.ok(productFindings({'Current technology':[{tool:'Excel',use:'Bids with Microsoft 365 Copilot drafting',gap:'none'}]},ctx).some(f=>/names Microsoft 365 Copilot,/.test(f.issue)),'the same product in another field is a finding');}
 
-console.log('blueprint-prose-test: ok (accountable owner, cost fields, numbers, products, owners, internal lines, fixed text, estimate label, emergency reply, writer rewrite, PLAN_HELD never shown)');
+
+// First five weeks (replay of solo on 48fdca4: not exactly 5 records, week 1 to 5 in order): code builds the five week
+// records from the plan; the model's actions are kept for the weeks it wrote; a week it skipped is written from the plan.
+{const plan=structuredClone(base.plan);plan.workflows[0].build_hours=[{role:'operations manager',hours:2,week:1},{role:'studio owner',hours:0.5,week:1}];plan.workflows[1].build_hours=[{role:'studio owner',hours:1.5,week:3}];
+ plan.workflows[1].steps=[{id:'S1',owner_role:'studio owner',action:'set up the invoice template',build_week:3,removes_minutes_per_item:60}];
+ const row=(week,actions,hours='3')=>({week,actions,hours,owner:'Studio Owner',fact_key:'k',fact_quote:'q',unknowns_or_assumptions:'u'});
+ const model=[row('1','Time five invoices by hand.'),row('2','Draft the first prompt.'),row('2','A second week 2.'),row('5','Review the month.'),row('4','Run it live.','x')];
+ const weeks=firstWeeks(model,plan);
+ assert.deepEqual(weeks.map(w=>w.week),['1','2','3','4','5'],'exactly five weeks in order');
+ assert.equal(weeks[0].actions,'Time five invoices by hand.');assert.equal(weeks[0].hours,'2.5','week 1 hours are the plan\'s build hours that week');assert.equal(weeks[0].owner,'operations manager','the role with the most build hours that week');
+ assert.match(weeks[2].actions,/W2 .*set up the invoice template/,'a skipped week is written from the plan');assert.equal(weeks[2].hours,'1.5');
+ assert.equal(weeks[1].hours,'3','a week with no build hours keeps the model\'s own plain number');assert.equal(weeks[3].actions,'Run it live.');
+ const sections=finishProse({'First five weeks':model},recompute(plan));assert.deepEqual(sections['First five weeks'].map(w=>w.week),['1','2','3','4','5'],'finishProse writes them');}
+
+console.log('blueprint-prose-test: ok (first five weeks, accountable owner, cost fields, numbers, products, owners, internal lines, fixed text, estimate label, emergency reply, writer rewrite, PLAN_HELD never shown)');

@@ -9,7 +9,7 @@
 import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE,planCalendar} from './blueprint-plan.mjs';
 import {dateFindings,evidenceIdFindings,arithmeticFindings} from './plan-facts.mjs';
 import {VENDOR_PRICES} from './vendor-prices.mjs';
-import {fieldMax,FINISHED} from './assessment-structure.mjs';
+import {fieldMax,FINISHED,FIRST_WEEKS,planHours} from './assessment-structure.mjs';
 import {OWNER_FIELDS} from './blueprint-consistency.mjs';
 import {priceOf} from './blueprint-plan.mjs';
 import {priceBasis} from './assessment-research.mjs';
@@ -72,6 +72,28 @@ function pricedText(t,c){
 function bandOf(t,c){
  if(c.basis==='quote'){const [lo,hi]=arr(t.quote_band_usd_month).map(num);return [wholeUsd(lo>0?lo:hi),wholeUsd(hi)];}
  return Number.isFinite(c.usd_month)&&c.usd_month>0?[wholeUsd(c.usd_month),wholeUsd(c.usd_month)]:null;
+}
+// Replay of solo on 48fdca4 (11 Dec 2026): First five weeks did not have exactly 5 records for weeks 1 to 5 in order.
+// The records are structure, so code builds them: week 1 to 5 in order, each week's hours the plan's build hours that
+// week (the model's own hours for a week with none, when they are a plain number), its owner the plan role with the most
+// build hours that week (else the plan role the model named, else W1's accountable owner); the model only writes the
+// actions inside. A week the model left out is written from the plan (what is built, goes live or is first measured).
+export function firstWeeks(rows,plan,owners=accountableOwners(plan)){
+ const wf=arr(plan?.workflows),roles=planRoles(plan),list=arr(rows).filter(r=>r&&typeof r==='object'),used=new Set(),out=[];
+ const weekOf=r=>{const m=/\d+/.exec(String(r?.week??''));return m?Number(m[0]):null;};
+ for(let k=1;k<=5;k++){
+  let i=list.findIndex((r,j)=>!used.has(j)&&weekOf(r)===k);if(i<0)i=list.findIndex((r,j)=>!used.has(j)&&!(weekOf(r)>=1&&weekOf(r)<=5));
+  const by=new Map();for(const w of wf)for(const b of arr(w.build_hours))if(num(b.week)===k){const r=roleOf(b.role,roles)||str(b.role).trim();if(r)by.set(r,(by.get(r)||0)+num(b.hours));}
+  const built=round([...by.values()].reduce((a,b)=>a+b,0),2),lead=by.size?[...by].reduce((a,b)=>b[1]>a[1]?b:a)[0]:null;
+  let r;
+  if(i>=0){used.add(i);r={...list[i]};}
+  else{const did=[...wf.flatMap(w=>arr(w.steps).filter(x=>num(x.build_week)===k).map(x=>`${w.id} ${str(w.name)}: ${str(x.action)}`)),...wf.filter(w=>num(w.go_live_week)===k).map(w=>`${w.id} ${str(w.name)} goes live`),...wf.filter(w=>num(w.first_measure_week)===k).map(w=>`${w.id} ${str(w.name)}: first measurement against the week-1 baseline`)];
+   r={...(list[0]||{}),actions:(did.length?did.join('; '):'Run the workflows already built and log the time each one takes')+'; done when this week\'s log is filled in.'};}
+  r.week=String(k);
+  if(built>0)r.hours=String(built);else if(!(planHours(r.hours)>0)&&i<0)r.hours=String(round(Math.max(0.5,...out.map(x=>planHours(x.hours)).filter(v=>v>0).slice(-1)),2));
+  r.owner=lead||namedRole(r.owner,roles)||owners.get(wf[0]?.id)||r.owner;
+  out.push(r);}
+ return out;
 }
 export function costFields(plan,computed){
  const wf=arr(plan?.workflows),home=new Map();
@@ -268,6 +290,7 @@ export function finishProse(sections={},{plan,computed}={}){
  const es=arr(out['Executive summary'])[0];
  if(es&&typeof es==='object'){const seen=new Set(),team=[];for(const r of [...named,...extra,...roles]){const k=r.toLowerCase();if(r.length<=60&&!seen.has(k)&&team.length<12){seen.add(k);team.push(r);}}if(team.length)es.team_roles=team.join('; ');}
  for(const r of arr(out['Cost assumptions'])){const c=costs.get(r?.workflow_id);if(c)Object.assign(r,c);}
+ if(Array.isArray(out[FIRST_WEEKS]))out[FIRST_WEEKS]=firstWeeks(out[FIRST_WEEKS],plan,owners);
  // Hours a week come from the computed plan: the net hours, or for a workflow measured in week 1 the estimate from its
  // estimated count (labelled). A workflow with neither above 0 keeps what was written, which the number check reads.
  for(const r of arr(out['Prioritized opportunities'])){const [w,c]=byId.get(r?.workflow_id)||[];if(!w)continue;
