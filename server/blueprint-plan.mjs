@@ -12,6 +12,7 @@ import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
 import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,NOT_SURE} from '../assets/intake-v2.js';
 import {MONEY_BANS} from './money-keep.mjs';
+import {capacityDollars} from './capacity-dollars.mjs';
 
 const DAY=86400000;
 // Fixed text, inserted by code, never written by the model (safety, consent and tax wording is pinned word for word).
@@ -332,20 +333,23 @@ export function rankCards(answers={},{goalLabels={}}={}){
 // for the capacity role, capped so N x minutes per unit never exceeds them. A card counts only when its `who_role` is
 // the capacity role (PD90 makes `who` a pick from the pack's role list; a free-text `who` never counts, so no keyword
 // decides who a person meant). count: the intake field holding how many people do that role (no count: hours only).
+// priced: the buyer's `unit_value` prices this same unit (PD90 unit words), so G2.2 may turn the count into dollars;
+// bid: the unit is bids out, so dollars also need the buyer's own `hit_rate` (PD15). Neither flag: units, never dollars.
+// A solo is always priced: hours per client and unit_value both describe the solo's own unit of work.
 export const CAPACITY=Object.freeze({
- home_services:{constraint:'role',roles:['csr','dispatcher'],unit:'booked calls',count:'hs_csrs'},
- property_mgmt:{constraint:'role',roles:['property_manager'],unit:'doors',count:'pm_managers'},
- construction:{constraint:'role',roles:['estimator','bid_coordinator'],unit:'bids out',count:null},
+ home_services:{constraint:'role',roles:['csr','dispatcher'],unit:'booked calls',count:'hs_csrs',priced:true},
+ property_mgmt:{constraint:'role',roles:['property_manager'],unit:'doors',count:'pm_managers',priced:true},
+ construction:{constraint:'role',roles:['estimator','bid_coordinator'],unit:'bids out',count:null,bid:true},
  distribution:{constraint:'role',roles:['inside_sales','csr'],unit:'order lines',count:'dist_csrs'},
  staffing:{constraint:'role',roles:['recruiter'],unit:'submittals',count:null},
  health_practice:{constraint:'role',roles:['front_desk','treatment_coordinator'],unit:'recall and unscheduled-treatment calls',count:null},
  law_pi:{constraint:'role',roles:['case_manager'],unit:'files',count:null},
- law_other:{constraint:'role',roles:['attorney'],unit:'matters',count:'law_attorneys'},
- accounting:{constraint:'role',roles:['preparer','bookkeeper'],unit:'returns or clients',count:null},
- insurance:{constraint:'role',roles:['account_manager','csr'],unit:'policies',count:null},
+ law_other:{constraint:'role',roles:['attorney'],unit:'matters',count:'law_attorneys',priced:true},
+ accounting:{constraint:'role',roles:['preparer','bookkeeper'],unit:'returns or clients',count:null,priced:true},
+ insurance:{constraint:'role',roles:['account_manager','csr'],unit:'policies',count:null,priced:true},
  wealth:{constraint:'role',roles:['adviser'],unit:'households',count:'wm_advisers'},
  bail_bonds:{constraint:'role',roles:['agent'],unit:'bonds',count:'bail_agents'},
- freight:{constraint:'role',roles:['rep'],unit:'loads',count:null},
+ freight:{constraint:'role',roles:['rep'],unit:'loads',count:null,priced:true},
  msp:{constraint:'role',roles:['tech'],unit:'tickets closed',count:null},
 });
 export const HIRE_HOURS=20;
@@ -357,7 +361,7 @@ export function capacity(answers={},ranked=rankCards(answers)){
  const cards=ranked.full.filter(r=>r.lane==='business'),byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const hours=r1(cards.reduce((a,r)=>a+r.hours,0));
  const timeBack=arr(answers.time_back).find(x=>x&&x!==NOT_SURE)||TIME_BACK_DEFAULT;
- const out={constraint:spec.constraint,hours_week:hours,unit:spec.unit||null,role_hours_week:0,units:null,line:null,hire_counts:false,fte:null};
+ const out={constraint:spec.constraint,hours_week:hours,unit:spec.unit||null,role_hours_week:0,units:null,unit_minutes:null,role_cards:[],priced:spec.priced===true||spec.solo===true,bid:spec.bid===true,solo:spec.solo===true,line:null,hire_counts:false,fte:null};
  if(spec.constraint!=='role'){
   // A physical or demand limit prints hours only, with the fixed line; never a unit count or dollars from freed hours.
   const noun=spec.constraint==='demand'?'customer demand':str(trade.physical_noun)||'space';
@@ -365,15 +369,15 @@ export function capacity(answers={},ranked=rankCards(answers)){
   return out;
  }
  const roleCards=cards.filter(r=>spec.roles.includes(byId.get(r.id)?.who_role));
- out.role_hours_week=r1(roleCards.reduce((a,r)=>a+r.hours,0));
+ out.role_hours_week=r1(roleCards.reduce((a,r)=>a+r.hours,0));out.role_cards=roleCards.map(r=>r.id);
  out.hire_counts=out.role_hours_week>=HIRE_HOURS;
  if(spec.solo){
   // Solo: "more clients" only with the optional hours per client a month; otherwise hours.
   const perClient=nn(answers.hours_per_client_month);
-  if(perClient&&out.role_hours_week>0){out.units=Math.floor(out.role_hours_week*52/12/perClient);if(out.units>0)out.line=`about ${out.units} more clients a month at your current hours per client`;}
+  if(perClient&&out.role_hours_week>0){out.hours_per_client=perClient;out.units=Math.floor(out.role_hours_week*52/12/perClient);if(out.units>0)out.line=`about ${out.units} more clients a month at your current hours per client`;}
  } else if(roleCards.length&&(!spec.count||nn(answers[spec.count]))){
   const unitMinutes=nn(answers.unit_minutes)||Math.max(...roleCards.map(r=>CARD_MINUTES[byId.get(r.id)?.minutes]||0));
-  if(unitMinutes>0){out.units=Math.floor(out.role_hours_week*60/unitMinutes);if(out.units>0)out.line=`about ${out.units} more ${spec.unit} a week at your current minutes each`;}
+  if(unitMinutes>0){out.unit_minutes=unitMinutes;out.units=Math.floor(out.role_hours_week*60/unitMinutes);if(out.units>0)out.line=`about ${out.units} more ${spec.unit} a week at your current minutes each`;}
  }
  // Divisions: people's weeks of capacity, dropped when d7 = yes or d6/f5 = wary (and never in the sponsor edition).
  if(t==='division'&&answers.d7!=='yes'&&answers.d6!=='wary'&&answers.f5!=='wary'&&hours>=40)out.fte=`about ${Math.floor(hours/40)} people's weeks of capacity, for ${line('capacity_growth_line')}`;
@@ -408,7 +412,9 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
  return {blueprint_id,tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,tile2,tile3},
   options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line??null,setup_line:setup?.line??null,
-  one_call:oneCall,stop_box:money?.stop_box||[],cards:cards.map(r=>r.id)};
+  one_call:oneCall,stop_box:money?.stop_box||[],cards:cards.map(r=>r.id),
+  // G2.2: the one dollar figure freed time may carry, from the buyer's own unit_value (and hit_rate on bid work).
+  capacity_dollars:individual?null:capacityDollars(answers,cap)};
 }
 // The settled page-1 bans (C4) and the money bans (PD127), as code. Headcount wording is judged by meaning in the
 // writer's checks; these are the literal phrases the design bans outright.
