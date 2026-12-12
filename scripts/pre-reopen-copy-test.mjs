@@ -20,6 +20,7 @@ const alex = text(readFileSync('assets/concierge-sales.js', 'utf8') + readFileSy
 // 1. Claims the design removed (design decision 2, PD3, PD4, PD101, PD116, PD150).
 const BANNED = [
   ['payback or pays-for-itself promise', /payback|pays for itself/i],
+  ['old 90-day deletion window', /(deleted|delete) 90 days after delivery/i],
   ['ROI as Blueprint content', /\bROI (assumptions|math|model|scenarios)/i],
   ['three-case financial scenarios', /conservative\s*\/\s*base|optimistic (payback|scenario)|cost scenarios/i],
   ['financial model or workbook', /financial (model|workbook)/i],
