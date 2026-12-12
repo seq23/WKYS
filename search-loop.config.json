@@ -211,6 +211,30 @@
         "refund",
         "acceptance criteria"
       ]
+    },
+    {
+      "query": "what should an ai readiness assessment deliver for a small business",
+      "wants": [
+        "roadmap",
+        "standalone plan",
+        "vendor neutral"
+      ]
+    },
+    {
+      "query": "ai implementation handover checklist so staff can run tools themselves",
+      "wants": [
+        "documentation",
+        "training",
+        "runbook"
+      ]
+    },
+    {
+      "query": "which property management tasks to automate with ai first",
+      "wants": [
+        "tenant messages",
+        "maintenance requests",
+        "human escalation"
+      ]
     }
   ],
   "product": {
