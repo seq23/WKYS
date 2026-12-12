@@ -6,6 +6,14 @@ on:
     # Quarterly is the PD23 90-day vendor re-check: rows past 180 days fail it as VENDOR_RECHECK_DUE.
     - cron: '0 14 1 1,4,7,10 *'
   workflow_dispatch:
+  # Also when the library or the check itself changes on main, so a change is checked the day it lands.
+  push:
+    branches: [main]
+    paths:
+      - 'server/vendor-prices.mjs'
+      - 'scripts/vendor-prices-freshness.mjs'
+      - 'scripts/vendor-prices-freshness-test.mjs'
+      - '.github/workflows/vendor-prices-check.yml'
 
 permissions:
   contents: read
