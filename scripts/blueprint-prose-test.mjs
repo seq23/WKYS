@@ -220,4 +220,12 @@ const departs=d=>{const x=structuredClone(d);x.sections['Executive summary'][0].
 {const cpr=body=>numberFindings({'For your situation':[{kind:'cost_per_run',body}]},{...base,answers,evidence:[]});
  assert.deepEqual(cpr('1,000 runs x USD 2 = USD 2,000 a month.'),[]);assert.match(cpr('Each run costs USD 0.005.')[0].issue,/states "USD 0.005"/);}
 
+// A week with no setup hours and no plain model hours takes the last week's hours (division replay on ad76c63).
+{const plan=structuredClone(base.plan);for(const w of plan.workflows){w.build_hours=[];w.approvals=[];}plan.workflows[0].build_hours=[{role:'studio owner',hours:2,week:1}];
+ const wk=firstWeeks([1,2,3,4,5].map(k=>({week:String(k),actions:'a',hours:k===3?'x':'0',owner:'studio owner'})),plan);assert.deepEqual(wk.map(w=>w.hours),['2','2','2','2','2']);}
+
+// A tool priced under an earlier workflow is pointed to by that workflow's name, never its code alone.
+{const plan=structuredClone(base.plan),t={product:'Notion',already_owned:false,evidence_id:null,price_line:null,seats:2,workspace_members:0,runs_per_item:1,quote_band_usd_month:[10,20]};plan.workflows[0].tools=[t];plan.workflows[1].tools=[{...t}];
+ const ap=recompute(plan),rc=costFields(ap.plan,ap.computed).get('W2').recurring_cost;assert.ok(rc.includes('priced under the '+plan.workflows[0].name+' workflow'),rc);}
+
 console.log('blueprint-prose-test: ok (first five weeks, accountable owner, cost fields, numbers, products, owners, internal lines, fixed text, estimate label, emergency reply, writer rewrite, PLAN_HELD never shown)');

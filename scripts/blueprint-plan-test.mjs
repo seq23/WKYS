@@ -114,7 +114,7 @@ assert.equal(TEXT_CONSENT_LINE,'Reply STOP to opt out.');assert.match(TAX_LINE,/
 {const f=run(good({volume:{count:0,per:'month',source:'measure_week1'}})).f,x=f.find(x=>/measured in week 1 but shows no hours/.test(x.issue));assert.ok(x&&x.hold===true,'zero hours: held');
  assert.ok(!run(good({volume:{count:140,per:'month',source:'measure_week1'}})).f.some(x=>/shows no hours/.test(x.issue)),'an estimated count passes');}
 // Milestones: each in a plan week, owned by a plan role, one count per unit per week, and W1 has a week-1 count.
-{const m=over=>({what:'pilot sign-off',owner_role:'Owner',week:3,count:null,unit:null,...over});
+{const m=over=>({what:'pilot sign-off',owner_role:'Owner',week:4,count:null,unit:null,...over});
  const ms=list=>checks(run(good({milestones:[{what:'first requests drafted',owner_role:'Customer service rep',week:1,count:10,unit:'requests'},...list]})).f).join('\n');
  assert.match(ms([m({week:20})]),/needs a plan week/);assert.match(ms([m({owner_role:'Chief Wizard'})]),/not one of people/);
  assert.match(ms([m({week:1,count:12,unit:'live requests'})]),/Two milestones count live requests in week 1 \(10 and 12\)/);
@@ -123,4 +123,8 @@ assert.equal(TEXT_CONSENT_LINE,'Reply STOP to opt out.');assert.match(TAX_LINE,/
 // Each week's setup hours (build plus approvals) fit the eligible hours a week: over them, the plan is held.
 {const f=run(good({build_hours:[{role:'Office manager',hours:120,week:2}]})).f,x=f.find(x=>/Week 2 plans 120 setup hours/.test(x.issue));assert.ok(x&&x.hold===true,'over the eligible hours: held');
  assert.ok(!run(good()).f.some(x=>/setup hours \(build and approvals/.test(x.issue)),'inside them passes');}
+// A sign-off in a blocked week is moved; a per-seat tool covers everyone whose steps use it.
+{assert.match(checks(run(good({milestones:[{what:'first requests drafted',owner_role:'Customer service rep',week:1,count:10,unit:'requests'},{what:'pilot sign-off',owner_role:'Owner',week:3,count:null,unit:null}]})).f).join('\n'),/falls in a blocked week \(week 3/);
+ const short=good({tools:[{product:'Podium',already_owned:true},{product:'ChatGPT Business',already_owned:false,evidence_id:'E1',price_line:'ChatGPT Business standard seat on the monthly plan: USD 25 per user per month',seats:1}]});
+ assert.match(checks(run(short).f).join('\n'),/has 1 seats while 2 people's steps use it/);assert.doesNotMatch(checks(run(good()).f).join('\n'),/people's steps use it/);}
 console.log('blueprint plan tests passed');

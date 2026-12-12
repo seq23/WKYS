@@ -181,6 +181,11 @@ export function planFindings(plan,computed,answers={}){
    if(!roles.has(norm(m.owner_role)))add('consistency',id,`Milestone "${what}" has owner_role "${str(m.owner_role)}", which is not one of people or this workflow's step owners or approvers.`);
    if(m.count!=null){if(!(Number.isInteger(Number(m.count))&&Number(m.count)>0)||!str(m.unit).trim())add('consistency',id,`Milestone "${what}" counts something: count is a whole number above 0 and unit names what is counted.`);
     else{const k=wk+' '+unitNoun(m.unit),was=seenCount.get(k);if(was!=null&&was!==Number(m.count))add('consistency',id,`Two milestones count ${str(m.unit)} in week ${wk} (${was} and ${Number(m.count)}): one commitment per count.`);seenCount.set(k,Number(m.count));}}}
+  for(const m of arr(w.milestones)){const b=cal?.weeks?.[Number(m.week)-1]?.blocked;if(b&&m.count==null)add('calendar',id,`Milestone "${str(m.what)}" falls in a blocked week (week ${Number(m.week)}: ${b}): move it to an open week.`);}
+  // Seats: a per-seat tool covers everyone whose steps use it (replay of division on ad76c63: 2 seats priced while four
+  // roles' steps used ChatGPT Business).
+  arr(w.tools).forEach((t,k)=>{if(c.tools[k]?.basis!=='per_seat')return;const users=new Set(arr(w.steps).filter(s=>norm(s.tool)===norm(t.product)).map(s=>norm(s.owner_role)));
+   const need=[...users].reduce((a,r)=>a+(n(computed.people[r]?.count)||1),0);if(need>n(t.seats))add('costs',id,`${t.product} bills per seat but has ${n(t.seats)} seats while ${need} people's steps use it (${[...users].join(', ')}): give the seats they need, or move those steps to a tool they already have.`);});
   if(i===0&&!arr(w.milestones).some(m=>Number(m.week)===1&&Number(m.count)>0))add('consistency',id,'W1 has no week-1 count milestone: decide how many items are run or timed in week 1.');
   for(const s of arr(w.steps))if(s.ai_does_model_work===true&&!str(s.tool))add('consistency',id,`Step ${s.id} says AI does model work but names no tool.`);
   // Costs: every tool a step uses is in the workflow's tools; every new tool has a priced line or a quote band.
