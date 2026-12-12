@@ -48,7 +48,8 @@ export const FIXES=Object.freeze({
  // is about HawkLink, a browser extension, not the API, so it never backs the API or automation facts.
  'n8n Cloud':{price_lines:['n8n Cloud Starter: USD 20 per month, billed annually, 2.5K workflow executions',
   'n8n Cloud Pro: USD 50 per month, billed annually'],
-  free_runs_month:{free:0,unit:'executions',note:'no free cloud tier; trial of 1,000 executions; self-hosted Community edition on GitHub (price not stated)',first_paid:'Starter USD 20/mo billed annually, 2.5K executions'}},
+  free_runs_month:{free:0,unit:'executions',note:'no free cloud tier; trial of 1,000 executions; self-hosted Community edition on GitHub (price not stated)',first_paid:'Starter USD 20/mo billed annually, 2.5K executions'},
+  note:'A US read of the pricing page shows USD $20 and $50 (pass 3, 12 Dec 2026).'},
  Zapier:{price_lines:['Zapier Free: USD 0 per month, 100 tasks','Zapier Professional: from USD 19.99 per month on the yearly plan, 750 tasks',
   'Zapier Team: from USD 69 per month on the yearly plan, 2,000 tasks'],
   free_runs_month:{free:100,unit:'tasks',first_paid:'Professional 750 tasks, from USD 19.99/mo on the yearly plan'}},

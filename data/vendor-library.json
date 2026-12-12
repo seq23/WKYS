@@ -1,7 +1,7 @@
 {
  "read": "2026-12-12",
  "checked_by": "scripts/vendor-library-import.mjs",
- "from": "p1b-vendor-rows-2026-12-12-pass2.json",
+ "from": "p1b-vendor-rows-2026-12-12-pass2.json + p1b-vendor-rows-2026-12-12-pass3.json + p1b-vendor-rows-2026-12-12-pass3b.json",
  "rows": [
   {
    "product": "Karbon",
@@ -12,9 +12,18 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "**Team** | Essential workflow and collaboration tools for small accounting firms. | $59 / user / mo | $79 / user / mo",
+    "| Plan | Best for | USD annual (billed yearly) | USD monthly (billed monthly) |",
+    "Workflow automation and integrations for growing practices. | $89 / user / mo | $99 / user / mo |",
+    "Collaboration, security, and reporting for large firms. | Custom pricing | Custom pricing |",
     "Karbon API | — | ✓ | ✓"
    ],
-   "price_lines": [],
+   "price_lines": [
+    "Karbon Team on annual plan: USD 59 per user per month",
+    "Karbon Team on monthly plan: USD 79 per user per month",
+    "Karbon Business on annual plan: USD 89 per user per month",
+    "Karbon Business on monthly plan: USD 99 per user per month"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [
@@ -38,12 +47,16 @@
      "value": "tier Business",
      "source_url": "https://karbonhq.com/pricing.md",
      "page_words": [
+      "**Team** | Essential workflow and collaboration tools for small accounting firms. | $59 / user / mo | $79 / user / mo",
+      "| Plan | Best for | USD annual (billed yearly) | USD monthly (billed monthly) |",
+      "Workflow automation and integrations for growing practices. | $89 / user / mo | $99 / user / mo |",
+      "Collaboration, security, and reporting for large firms. | Custom pricing | Custom pricing |",
       "Karbon API | — | ✓ | ✓"
      ]
     },
     "automation_allowed": null
    },
-   "research_evidence": false,
+   "research_evidence": true,
    "research_note": "Monthly billing only for teams of 4+ (karbonhq.com/pricing). Karbon AI plan placement not stated on any Karbon page read; only third-party pages claim it is included for all. Zapier/webhooks not stated: automation_allowed = api via the Business-plan Karbon API."
   },
   {
@@ -57,7 +70,8 @@
    "page_words": [
     "Standard $74 user/month billed annually",
     "Plus $109 user/month billed annually",
-    "Premium $149 user/month billed annually"
+    "Premium $149 user/month billed annually",
+    "It's included in every plan, with monthly AI credits for every user"
    ],
    "price_lines": [
     "Canopy Standard on annual plan: USD 74 per user per month",
@@ -74,7 +88,8 @@
      "page_words": [
       "Standard $74 user/month billed annually",
       "Plus $109 user/month billed annually",
-      "Premium $149 user/month billed annually"
+      "Premium $149 user/month billed annually",
+      "It's included in every plan, with monthly AI credits for every user"
      ]
     },
     "api_on_plan": null,
@@ -170,6 +185,8 @@
    "page_words": [
     "Solo $19 /month Billed annually",
     "Team $49 /month (per user) Billed annually",
+    "Team ($49/mo annual, $69/mo monthly)",
+    "Scale ($69/mo annual, $89/mo monthly)",
     "Open API",
     "Zapier (5,000+ Integrations)",
     "Webhooks"
@@ -185,6 +202,8 @@
      "page_words": [
       "Solo $19 /month Billed annually",
       "Team $49 /month (per user) Billed annually",
+      "Team ($49/mo annual, $69/mo monthly)",
+      "Scale ($69/mo annual, $89/mo monthly)",
       "Open API",
       "Zapier (5,000+ Integrations)",
       "Webhooks"
@@ -196,6 +215,8 @@
      "page_words": [
       "Solo $19 /month Billed annually",
       "Team $49 /month (per user) Billed annually",
+      "Team ($49/mo annual, $69/mo monthly)",
+      "Scale ($69/mo annual, $89/mo monthly)",
       "Open API",
       "Zapier (5,000+ Integrations)",
       "Webhooks"
@@ -207,6 +228,8 @@
      "page_words": [
       "Solo $19 /month Billed annually",
       "Team $49 /month (per user) Billed annually",
+      "Team ($49/mo annual, $69/mo monthly)",
+      "Scale ($69/mo annual, $89/mo monthly)",
       "Open API",
       "Zapier (5,000+ Integrations)",
       "Webhooks"
@@ -223,8 +246,15 @@
    "checked_at": "2026-12-12T12:00:00.000Z",
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
-   "page_words": [],
-   "price_lines": [],
+   "page_words": [
+    "Starter Plan For firms putting their recurring client work on one system with unlimited projects. $49 /per seat",
+    "Premium Plan For firms requiring heavy communication w/ a focus on firm member availability & profit $59 /per seat",
+    "Enterprise For large firms w/ security requirements and heavy customizations Custom Pricing"
+   ],
+   "price_lines": [
+    "Jetpack Workflow Starter on monthly plan: USD 49 per seat per month",
+    "Jetpack Workflow Premium on monthly plan: USD 59 per seat per month"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [
@@ -246,7 +276,7 @@
      ]
     }
    },
-   "research_evidence": false,
+   "research_evidence": true,
    "research_note": "Zapier source is from a search result listing (Zapier app page and Jetpack help article on Zapier), not a page read in full. No public API docs found. Schema markup suggests annual $40/$50 but not visible text: not used."
   },
   {
@@ -306,7 +336,10 @@
    "checked_at": "2026-12-12T12:00:00.000Z",
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
-   "page_words": [],
+   "page_words": [
+    "The Epicor Eclipse API is a modern, high‑performance integration layer built on a .NET Core engine that exposes secure REST endpoints",
+    "Premium API bundles extend the standard offering to support high‑value use cases such as automated purchasing, invoice processing, accounts receivable workflows"
+   ],
    "price_lines": [],
    "quote_only": true,
    "sells_through_partners": true,
@@ -320,7 +353,14 @@
    ],
    "facts": {
     "native_ai": null,
-    "api_on_plan": null,
+    "api_on_plan": {
+     "value": "yes (standard REST API; premium API bundles for PO, AP, AR, WMS, price matrix, sales order)",
+     "source_url": "https://www.epicor.com/en-us/products/enterprise-resource-planning-erp/eclipse/ptw-api/",
+     "page_words": [
+      "The Epicor Eclipse API is a modern, high‑performance integration layer built on a .NET Core engine that exposes secure REST endpoints",
+      "Premium API bundles extend the standard offering to support high‑value use cases such as automated purchasing, invoice processing, accounts receivable workflows"
+     ]
+    },
     "automation_allowed": null
    },
    "research_evidence": false,
@@ -335,6 +375,7 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "The Infor™ GenAI Assistant is now the default landing page of the Infor Operating Service (OS) portal",
     "GenAI Assistant Knowledge Hub"
    ],
    "price_lines": [],
@@ -353,6 +394,7 @@
      "value": "yes: Infor GenAI Assistant, GenAI in global search, Knowledge Hub, Agent2Agent to Microsoft Copilot (post dated Nov 4, 2026)",
      "source_url": "https://www.infor.com/blog/infor-cloudsuites-distribution-ai-october-2026",
      "page_words": [
+      "The Infor™ GenAI Assistant is now the default landing page of the Infor Operating Service (OS) portal",
       "GenAI Assistant Knowledge Hub"
      ]
     },
@@ -455,9 +497,12 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "Starter Starting at $18,000 per year",
     "Rossum Aurora Document AI"
    ],
-   "price_lines": [],
+   "price_lines": [
+    "Rossum Starter: from USD 18,000 per year, one-year minimum"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [],
@@ -466,6 +511,7 @@
      "value": "yes, all plans (Aurora Document AI)",
      "source_url": "https://rossum.ai/pricing/",
      "page_words": [
+      "Starter Starting at $18,000 per year",
       "Rossum Aurora Document AI"
      ]
     },
@@ -473,6 +519,7 @@
      "value": "yes (Starter and up; API and SFTP)",
      "source_url": "https://rossum.ai/pricing/",
      "page_words": [
+      "Starter Starting at $18,000 per year",
       "Rossum Aurora Document AI"
      ]
     },
@@ -480,6 +527,7 @@
      "value": "api",
      "source_url": "https://rossum.ai/pricing/",
      "page_words": [
+      "Starter Starting at $18,000 per year",
       "Rossum Aurora Document AI"
      ]
     }
@@ -938,6 +986,7 @@
     {
      "url": "https://www.globalshopsolutions.com/ai-integrated-erp",
      "page_words": [
+      "AI Accounts Payable Automation, which extracts invoice information and matches it with purchase order receipts",
       "AI Sales Order Entry, which reads customer purchase orders and prepares information for ERP entry."
      ]
     },
@@ -953,6 +1002,7 @@
      "value": "yes (AI AP Automation, AI Sales Order Entry)",
      "source_url": "https://www.globalshopsolutions.com/ai-integrated-erp",
      "page_words": [
+      "AI Accounts Payable Automation, which extracts invoice information and matches it with purchase order receipts",
       "AI Sales Order Entry, which reads customer purchase orders and prepares information for ERP entry."
      ]
     },
@@ -983,12 +1033,19 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "Purchase Orders & Inventory Tracking Standard Support Starting at $1.49* Per Unit/Per Month",
     "Minimum spend and 50 unit minimum apply.",
+    "Accounting Performer (Bill Entry & Financial Close) Starting at $3.20* Per Unit/Per Month",
+    "Accounting Performer (Budgeting) Starting at $5.00* Per Unit/Per Month",
     "AppFolio API (read only)",
     "AppFolio API (read/write)",
     "Realm-X"
    ],
-   "price_lines": [],
+   "price_lines": [
+    "AppFolio Core: from USD 1.49 per unit per month, 50-unit minimum and minimum spend",
+    "AppFolio Plus: from USD 3.20 per unit per month, minimums apply",
+    "AppFolio Max: from USD 5.00 per unit per month, minimums apply"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [],
@@ -997,7 +1054,10 @@
      "value": "yes: Realm-X on Core; Realm-X Flows on Plus; Leasing Signals/CRM on Max",
      "source_url": "https://www.appfolio.com/pricing",
      "page_words": [
+      "Purchase Orders & Inventory Tracking Standard Support Starting at $1.49* Per Unit/Per Month",
       "Minimum spend and 50 unit minimum apply.",
+      "Accounting Performer (Bill Entry & Financial Close) Starting at $3.20* Per Unit/Per Month",
+      "Accounting Performer (Budgeting) Starting at $5.00* Per Unit/Per Month",
       "AppFolio API (read only)",
       "AppFolio API (read/write)",
       "Realm-X"
@@ -1007,7 +1067,10 @@
      "value": "tier Plus (read only); read/write on Max",
      "source_url": "https://www.appfolio.com/pricing",
      "page_words": [
+      "Purchase Orders & Inventory Tracking Standard Support Starting at $1.49* Per Unit/Per Month",
       "Minimum spend and 50 unit minimum apply.",
+      "Accounting Performer (Bill Entry & Financial Close) Starting at $3.20* Per Unit/Per Month",
+      "Accounting Performer (Budgeting) Starting at $5.00* Per Unit/Per Month",
       "AppFolio API (read only)",
       "AppFolio API (read/write)",
       "Realm-X"
@@ -1017,7 +1080,10 @@
      "value": "api (Zapier/webhooks not mentioned)",
      "source_url": "https://www.appfolio.com/pricing",
      "page_words": [
+      "Purchase Orders & Inventory Tracking Standard Support Starting at $1.49* Per Unit/Per Month",
       "Minimum spend and 50 unit minimum apply.",
+      "Accounting Performer (Bill Entry & Financial Close) Starting at $3.20* Per Unit/Per Month",
+      "Accounting Performer (Budgeting) Starting at $5.00* Per Unit/Per Month",
       "AppFolio API (read only)",
       "AppFolio API (read/write)",
       "Realm-X"
@@ -1155,7 +1221,9 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
-    "paid suite"
+    "AI assistant (included across OS)",
+    "paid suite",
+    "ELI+ natively layers on top of Entrata's product suites"
    ],
    "price_lines": [],
    "quote_only": true,
@@ -1179,7 +1247,9 @@
      "value": "yes: AI assistant included across OS",
      "source_url": "https://entrata.com/platforms/eli",
      "page_words": [
-      "paid suite"
+      "AI assistant (included across OS)",
+      "paid suite",
+      "ELI+ natively layers on top of Entrata's product suites"
      ]
     },
     "api_on_plan": {
@@ -1209,6 +1279,7 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "Basic Bring your accounting, operations, and leasing into one system ... Essential tools for portfolios managing up to 100 units.",
     "AI-Powered Call Summaries",
     "AI-Powered Writing Assistant",
     "AI-Powered Report Analysis",
@@ -1223,6 +1294,7 @@
      "value": "yes: Basic (AI call summaries*, AI help); Plus (AI writing, AR/AP, voicemail, banking insights); Premium (report analysis, script builder, MCP connector). *needs NDT phone service",
      "source_url": "https://www.rentmanager.com/pricing/",
      "page_words": [
+      "Basic Bring your accounting, operations, and leasing into one system ... Essential tools for portfolios managing up to 100 units.",
       "AI-Powered Call Summaries",
       "AI-Powered Writing Assistant",
       "AI-Powered Report Analysis",
@@ -1233,6 +1305,7 @@
      "value": "add-on on any bundle (Open API, read and write)",
      "source_url": "https://www.rentmanager.com/pricing/",
      "page_words": [
+      "Basic Bring your accounting, operations, and leasing into one system ... Essential tools for portfolios managing up to 100 units.",
       "AI-Powered Call Summaries",
       "AI-Powered Writing Assistant",
       "AI-Powered Report Analysis",
@@ -1243,6 +1316,7 @@
      "value": "api",
      "source_url": "https://www.rentmanager.com/pricing/",
      "page_words": [
+      "Basic Bring your accounting, operations, and leasing into one system ... Essential tools for portfolios managing up to 100 units.",
       "AI-Powered Call Summaries",
       "AI-Powered Writing Assistant",
       "AI-Powered Report Analysis",
@@ -1289,6 +1363,7 @@
    "page_words": [
     "Annual plan: $20 per user per month, billed annually",
     "Monthly plan: $25 per user per month",
+    "Premium seats cost $100 per user per month when billed annually, or $125 per user per month when billed monthly.",
     "Monthly plan: $125 per user per month",
     "You can start a new ChatGPT Business workspace with 1 paid Standard or Premium seat.",
     "OpenAI won’t train on your workspace’s data."
@@ -1361,8 +1436,14 @@
    "checked_at": "2026-12-12T12:00:00.000Z",
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
-   "page_words": [],
-   "price_lines": [],
+   "page_words": [
+    "Max For all-day work $100 Per month",
+    "Ultra For your longest tasks $200 Per month"
+   ],
+   "price_lines": [
+    "Claude Max: USD 100 per month",
+    "Claude top individual tier (page label \"Ultra\"): USD 200 per month"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [],
@@ -1371,7 +1452,7 @@
     "api_on_plan": null,
     "automation_allowed": null
    },
-   "research_evidence": false,
+   "research_evidence": true,
    "research_note": "The pricing page labels the USD 200 tier \"Ultra\"; confirm naming before printing."
   },
   {
@@ -1382,15 +1463,31 @@
    "checked_at": "2026-12-12T12:00:00.000Z",
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
-   "page_words": [],
-   "price_lines": [],
+   "page_words": [
+    "Standard seat All Claude features, plus more usage than Pro* $20 Per seat / month if billed annually. $25 if billed monthly.",
+    "Premium seat 5x more usage than standard seats* $100 Per seat / month if billed annually. $125 if billed monthly.",
+    "No model training on your content by default"
+   ],
+   "price_lines": [
+    "Claude Team standard seat: USD 20 annual, USD 25 monthly per seat per month",
+    "Claude Team premium seat: USD 100 annual, USD 125 monthly per seat per month"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [],
    "facts": {
     "native_ai": null,
     "api_on_plan": null,
-    "automation_allowed": null
+    "automation_allowed": null,
+    "training_default": {
+     "value": "excluded by default",
+     "source_url": "https://claude.com/pricing",
+     "page_words": [
+      "Standard seat All Claude features, plus more usage than Pro* $20 Per seat / month if billed annually. $25 if billed monthly.",
+      "Premium seat 5x more usage than standard seats* $100 Per seat / month if billed annually. $125 if billed monthly.",
+      "No model training on your content by default"
+     ]
+    }
    },
    "research_evidence": false
   },
@@ -1464,9 +1561,16 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "Starter 50% off for 3 months help $3.50$7** / user per month",
+    "Standard 50% off for 3 months help $7$14** / user per month",
+    "Plus 50% off for 3 months help $11$22** / user per month",
     "your company data is not used to train models"
    ],
-   "price_lines": [],
+   "price_lines": [
+    "Google Workspace Business Starter: USD 7 per user per month (annual)",
+    "Business Standard: USD 14",
+    "Business Plus: USD 22"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [
@@ -1500,7 +1604,9 @@
    "checked_at": "2026-12-12T12:00:00.000Z",
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
-   "page_words": [],
+   "page_words": [
+    "Microsoft 365 Copilot Business Originally starting from $21.00 now starting from $18.00 $21.00 $18.00 user/month, paid yearly"
+   ],
    "price_lines": [],
    "quote_only": false,
    "sells_through_partners": false,
@@ -1610,6 +1716,7 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "Business Starter includes 30 GB pooled storage per user, Business Standard includes 2 TB",
     "Video meetings with recording, noise cancellation, 150 participants",
     "eSignature with Docs and PDFs",
     "appointment booking pages"
@@ -1636,6 +1743,7 @@
      },
      "source_url": "https://workspace.google.com/pricing",
      "page_words": [
+      "Business Starter includes 30 GB pooled storage per user, Business Standard includes 2 TB",
       "Video meetings with recording, noise cancellation, 150 participants",
       "eSignature with Docs and PDFs",
       "appointment booking pages"
@@ -1653,9 +1761,16 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
-    "Two-step"
+    "Free Free forever $0 /month 100 tasks",
+    "Two-step",
+    "Professional Starting from $19.99 /month 750 tasks",
+    "Team Starting from $69 /month 2,000 tasks"
    ],
-   "price_lines": [],
+   "price_lines": [
+    "Zapier Free: USD 0 per month, 100 tasks",
+    "Zapier Professional: from USD 19.99 per month on the yearly plan, 750 tasks",
+    "Zapier Team: from USD 69 per month on the yearly plan, 2,000 tasks"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [],
@@ -1667,11 +1782,14 @@
      "value": {
       "free": "100",
       "unit": "tasks",
-      "first_paid": "Professional 750 tasks, USD 19.99/mo annual, USD 29.99 monthly"
+      "first_paid": "Professional 750 tasks, from USD 19.99/mo on the yearly plan"
      },
      "source_url": "https://zapier.com/pricing",
      "page_words": [
-      "Two-step"
+      "Free Free forever $0 /month 100 tasks",
+      "Two-step",
+      "Professional Starting from $19.99 /month 750 tasks",
+      "Team Starting from $69 /month 2,000 tasks"
      ]
     }
    },
@@ -1688,7 +1806,10 @@
    "page_words": [
     "1,000 credits/month",
     "15-minute minimum interval between runs",
-    "10,000 credits/mo"
+    "Core Save 25% $12 /mo Automating fundamental use cases $1.20 /1,000 credits",
+    "10,000 credits/mo",
+    "Pro Save 25% Popular $21 /mo Automating advanced use cases",
+    "Teams Save 25% $38 /mo Automating & collaborating across teams"
    ],
    "price_lines": [],
    "quote_only": false,
@@ -1708,7 +1829,10 @@
      "page_words": [
       "1,000 credits/month",
       "15-minute minimum interval between runs",
-      "10,000 credits/mo"
+      "Core Save 25% $12 /mo Automating fundamental use cases $1.20 /1,000 credits",
+      "10,000 credits/mo",
+      "Pro Save 25% Popular $21 /mo Automating advanced use cases",
+      "Teams Save 25% $38 /mo Automating & collaborating across teams"
      ]
     }
    },
@@ -1726,10 +1850,15 @@
    "page_words": [
     "Trial limits: 1,000 executions, 5 concurrent executions",
     "No credit card is required for the n8n Cloud trial.",
+    "Starter Build and run your first workflows and agents. $20 /mo, billed annually",
     "2.5K workflow executions with unlimited steps",
+    "Pro For solo builders and small teams running automations in production. $50 /mo, billed annually",
     "A standard, self-hosted version of n8n is available on GitHub."
    ],
-   "price_lines": [],
+   "price_lines": [
+    "n8n Cloud Starter: USD 20 per month, billed annually, 2.5K workflow executions",
+    "n8n Cloud Pro: USD 50 per month, billed annually"
+   ],
    "quote_only": false,
    "sells_through_partners": false,
    "evidence": [],
@@ -1741,19 +1870,21 @@
      "value": {
       "unit": "executions",
       "note": "no free cloud tier; trial of 1,000 executions; self-hosted Community edition on GitHub (price not stated)",
-      "first_paid": "Starter EUR 20/mo annual, 2,500 executions"
+      "first_paid": "Starter USD 20/mo billed annually, 2.5K executions"
      },
      "source_url": "https://n8n.io/pricing/",
      "page_words": [
       "Trial limits: 1,000 executions, 5 concurrent executions",
       "No credit card is required for the n8n Cloud trial.",
+      "Starter Build and run your first workflows and agents. $20 /mo, billed annually",
       "2.5K workflow executions with unlimited steps",
+      "Pro For solo builders and small teams running automations in production. $50 /mo, billed annually",
       "A standard, self-hosted version of n8n is available on GitHub."
      ]
     }
    },
    "research_evidence": false,
-   "research_note": "Prices in EUR on the page; no USD price shown."
+   "research_note": "A US read of the pricing page shows USD $20 and $50 (pass 3, 12 Dec 2026)."
   },
   {
    "product": "Microsoft Power Automate",
@@ -2005,7 +2136,11 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "Long codes A 10-digit number for SMS and voice calls with localized identity. $0.0083 $0.0083",
+    "Toll-free Business messaging phone number with a 3-digit prefix (Ex: 887) for high-throughput SMS and voice calls. $0.0083 $0.0083",
+    "There are additional carrier fees per message that are automatically applied",
     "AT&T $0.0035",
+    "Long code Carrier SMS Outbound* SMS Inbound* MMS Outbound* MMS Inbound* AT&T $0.0035 $0.0035 $0.009 $0.009 T-Mobile $0.0045 $0.0025",
     "Verizon $0.005"
    ],
    "price_lines": [],
@@ -2017,7 +2152,11 @@
      "value": "n/a",
      "source_url": "https://www.twilio.com/en-us/sms/pricing/us",
      "page_words": [
+      "Long codes A 10-digit number for SMS and voice calls with localized identity. $0.0083 $0.0083",
+      "Toll-free Business messaging phone number with a 3-digit prefix (Ex: 887) for high-throughput SMS and voice calls. $0.0083 $0.0083",
+      "There are additional carrier fees per message that are automatically applied",
       "AT&T $0.0035",
+      "Long code Carrier SMS Outbound* SMS Inbound* MMS Outbound* MMS Inbound* AT&T $0.0035 $0.0035 $0.009 $0.009 T-Mobile $0.0045 $0.0025",
       "Verizon $0.005"
      ]
     },
@@ -2025,7 +2164,11 @@
      "value": "yes",
      "source_url": "https://www.twilio.com/en-us/sms/pricing/us",
      "page_words": [
+      "Long codes A 10-digit number for SMS and voice calls with localized identity. $0.0083 $0.0083",
+      "Toll-free Business messaging phone number with a 3-digit prefix (Ex: 887) for high-throughput SMS and voice calls. $0.0083 $0.0083",
+      "There are additional carrier fees per message that are automatically applied",
       "AT&T $0.0035",
+      "Long code Carrier SMS Outbound* SMS Inbound* MMS Outbound* MMS Inbound* AT&T $0.0035 $0.0035 $0.009 $0.009 T-Mobile $0.0045 $0.0025",
       "Verizon $0.005"
      ]
     },
@@ -2033,7 +2176,11 @@
      "value": "api",
      "source_url": "https://www.twilio.com/en-us/sms/pricing/us",
      "page_words": [
+      "Long codes A 10-digit number for SMS and voice calls with localized identity. $0.0083 $0.0083",
+      "Toll-free Business messaging phone number with a 3-digit prefix (Ex: 887) for high-throughput SMS and voice calls. $0.0083 $0.0083",
+      "There are additional carrier fees per message that are automatically applied",
       "AT&T $0.0035",
+      "Long code Carrier SMS Outbound* SMS Inbound* MMS Outbound* MMS Inbound* AT&T $0.0035 $0.0035 $0.009 $0.009 T-Mobile $0.0045 $0.0025",
       "Verizon $0.005"
      ]
     }
@@ -2081,7 +2228,12 @@
    "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
    "paid_relationship": false,
    "page_words": [
+    "Starter Save $48/year The essentials to get you and your team up and running $15 Per user/per month Billed annually at $180",
+    "Business For businesses looking for more call handling and automation features $33 Per user/per month",
+    "Scale Boost team efficiency with advanced automations and AI support $47 Per user/per month",
+    "you'll need to register your business with The Campaign Registry (TCR). Unlimited* Unlimited* Unlimited*",
     "$19.50 one-time",
+    "$1.50 - $3/month",
     "1c per segment"
    ],
    "price_lines": [],
@@ -2093,7 +2245,12 @@
      "value": "yes, all plans (Sona AI agent, 1,000 automation credits; AI call summaries on Business/Scale)",
      "source_url": "https://www.quo.com/pricing",
      "page_words": [
+      "Starter Save $48/year The essentials to get you and your team up and running $15 Per user/per month Billed annually at $180",
+      "Business For businesses looking for more call handling and automation features $33 Per user/per month",
+      "Scale Boost team efficiency with advanced automations and AI support $47 Per user/per month",
+      "you'll need to register your business with The Campaign Registry (TCR). Unlimited* Unlimited* Unlimited*",
       "$19.50 one-time",
+      "$1.50 - $3/month",
       "1c per segment"
      ]
     },
@@ -2101,7 +2258,12 @@
      "value": "yes, all plans",
      "source_url": "https://www.quo.com/pricing",
      "page_words": [
+      "Starter Save $48/year The essentials to get you and your team up and running $15 Per user/per month Billed annually at $180",
+      "Business For businesses looking for more call handling and automation features $33 Per user/per month",
+      "Scale Boost team efficiency with advanced automations and AI support $47 Per user/per month",
+      "you'll need to register your business with The Campaign Registry (TCR). Unlimited* Unlimited* Unlimited*",
       "$19.50 one-time",
+      "$1.50 - $3/month",
       "1c per segment"
      ]
     },
@@ -2109,7 +2271,12 @@
      "value": "api (API, webhooks, Zapier, Make on all plans)",
      "source_url": "https://www.quo.com/pricing",
      "page_words": [
+      "Starter Save $48/year The essentials to get you and your team up and running $15 Per user/per month Billed annually at $180",
+      "Business For businesses looking for more call handling and automation features $33 Per user/per month",
+      "Scale Boost team efficiency with advanced automations and AI support $47 Per user/per month",
+      "you'll need to register your business with The Campaign Registry (TCR). Unlimited* Unlimited* Unlimited*",
       "$19.50 one-time",
+      "$1.50 - $3/month",
       "1c per segment"
      ]
     }
@@ -2188,114 +2355,139 @@
    },
    "research_evidence": false,
    "research_note": "Per-message and 10DLC fees not stated."
+  },
+  {
+   "product": "ServiceTitan",
+   "category": "field_service_mgmt",
+   "pack": "home_services",
+   "source_url": "https://www.servicetitan.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Our pricing is built to drive ROI for your individual business.",
+    "Packages to automate impact throughout your business FEATURES Core Demand AI Field AI MAX",
+    "Field Automations: AI sales coaching, equipment intelligence, AI estimates and presentations, multi-modal job assistance, and AI job prep."
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://help.servicetitan.com/docs/understand-approved-integration-paths-in-servicetitan",
+     "page_words": [
+      "Customers on The Works or Enterprise Plus package can create Customer-Built Apps.",
+      "Tunneling apps are prohibited. ServiceTitan does not allow third parties to use your App Key to access your account."
+     ]
+    },
+    {
+     "url": "https://www.servicetitan.com/features/atlas",
+     "page_words": [
+      "Meet Atlas: Your AI Sidekick"
+     ]
+    },
+    {
+     "url": "https://developer.servicetitan.io/",
+     "page_words": [
+      "ServiceTitan’s V2 APIs provide enhanced security, performance, and self-service access to developer tools and resources."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": {
+     "value": "tier The Works or Enterprise Plus (Customer-Built Apps with own App Keys); certified Marketplace apps otherwise",
+     "source_url": "https://help.servicetitan.com/docs/understand-approved-integration-paths-in-servicetitan",
+     "page_words": [
+      "Customers on The Works or Enterprise Plus package can create Customer-Built Apps."
+     ]
+    },
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "research_note": "Quote-only (Get Pricing). Help page: tunneling apps (third party using your App Key) are prohibited."
+  },
+  {
+   "product": "FieldEdge",
+   "category": "field_service_mgmt",
+   "pack": "home_services",
+   "source_url": "https://fieldedge.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Our three plans allow you to customize the software and add-ons based on the specific features you need, so pricing can vary!",
+    "FieldEdge integrates with numerous popular solutions that field service businesses love."
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://docs.api.fieldedge.com/",
+     "page_words": [
+      "Providing API access to our integrated partners"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": {
+     "value": "partners only (FieldEdge API is for integrated partners; no customer API on any plan stated)",
+     "source_url": "https://docs.api.fieldedge.com/",
+     "page_words": [
+      "Providing API access to our integrated partners"
+     ]
+    },
+    "automation_allowed": {
+     "value": "partner integrations only (QuickBooks, Intacct, FleetSharp, Trane named)",
+     "source_url": "https://fieldedge.com/pricing/",
+     "page_words": [
+      "FieldEdge integrates with numerous popular solutions that field service businesses love."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "research_note": "Plans Select / Premier / Elite, each \"Request Pricing\". AI: third-party pages say no native AI; not used as a fact."
+  },
+  {
+   "product": "Successware",
+   "category": "field_service_mgmt",
+   "pack": "home_services",
+   "source_url": "https://www.successware.com/faqs/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Please contact your Account Manager or Account Executive for your new Successware Platform pricing."
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://successware.com/about-us/integrations/",
+     "page_words": [
+      "At Successware, we partner with best-in-class providers across the tech community to extend the features of Successware"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": {
+     "value": "partner integrations only (ADP, CompanyCam, Schedule Engine, PulseM named)",
+     "source_url": "https://successware.com/about-us/integrations/",
+     "page_words": [
+      "At Successware, we partner with best-in-class providers across the tech community to extend the features of Successware"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "research_note": "successware.com sits behind a Cloudflare challenge; Playwright got through on 2026-12-12 but a re-read may be blocked (never pushed past). Third-party API claims conflict; not used."
   }
  ],
  "failed_quotes": [
-  {
-   "product": "Karbon",
-   "field": "page_words",
-   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
-   "words": "Team $59 / user / mo billed annually",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Karbon",
-   "field": "page_words",
-   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
-   "words": "$79 / user / mo billed monthly",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Karbon",
-   "field": "page_words",
-   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
-   "words": "Business $89 / user / mo billed annually",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Karbon",
-   "field": "page_words",
-   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
-   "words": "$99 / user / mo billed monthly",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Karbon",
-   "field": "page_words",
-   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
-   "words": "Enterprise Custom pricing",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Canopy",
-   "field": "page_words",
-   "url": "https://www.getcanopy.com/pricing https://www.getcanopy.com/integrations",
-   "words": "It's included in every plan, with monthly AI credits for every user.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Financial Cents",
-   "field": "page_words",
-   "url": "https://financial-cents.com/pricing/",
-   "words": "$69 /month (per user) [monthly]",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Financial Cents",
-   "field": "page_words",
-   "url": "https://financial-cents.com/pricing/",
-   "words": "Scale $69 /month (per user) Billed annually",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Financial Cents",
-   "field": "page_words",
-   "url": "https://financial-cents.com/pricing/",
-   "words": "$89 /month (per user) [monthly]",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Jetpack Workflow",
-   "field": "page_words",
-   "url": "https://jetpackworkflow.com/pricing/ https://jetpackworkflow.com/blog/zapier-integration/",
-   "words": "Starter Plan $49 /per seat",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Jetpack Workflow",
-   "field": "page_words",
-   "url": "https://jetpackworkflow.com/pricing/ https://jetpackworkflow.com/blog/zapier-integration/",
-   "words": "Premium Plan $59 /per seat",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Jetpack Workflow",
-   "field": "page_words",
-   "url": "https://jetpackworkflow.com/pricing/ https://jetpackworkflow.com/blog/zapier-integration/",
-   "words": "Enterprise Custom Pricing",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Epicor Eclipse",
-   "field": "page_words",
-   "url": "https://www.epicor.com/en-us/products/enterprise-resource-planning-erp/eclipse/ptw-api/ https://www.epicor.com/en/blog/technology-and-data/extend-your-erp-expand-your-potential/",
-   "words": "The Epicor Eclipse API is a modern, high-performance integration layer built on a .NET Core engine that exposes secure REST endpoints",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Epicor Eclipse",
-   "field": "page_words",
-   "url": "https://www.epicor.com/en-us/products/enterprise-resource-planning-erp/eclipse/ptw-api/ https://www.epicor.com/en/blog/technology-and-data/extend-your-erp-expand-your-potential/",
-   "words": "Premium API bundles extend the standard offering to support high-value use cases such as automated purchasing, invoice processing, accounts receivable workflows, WMS integrations, price matrix updates, and sales order creation.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Infor CloudSuite Distribution (SX.e)",
-   "field": "page_words",
-   "url": "https://www.infor.com/blog/infor-cloudsuites-distribution-ai-october-2026 https://developer.infor.com/hub/apis",
-   "words": "The Infor GenAI Assistant is now the default landing page of the Infor Operating Service (OS) portal.",
-   "reason": "not on the page"
-  },
   {
    "product": "NetSuite",
    "field": "page_words",
@@ -2325,167 +2517,6 @@
    "reason": "not on the page"
   },
   {
-   "product": "Rossum",
-   "field": "page_words",
-   "url": "https://rossum.ai/pricing/",
-   "words": "Starter Starting at $18,000 per year.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "HawkSoft",
-   "field": "page_words",
-   "url": "https://hawksoft.com/partners/ https://blog.hawksoft.com/partner-api-3.0",
-   "words": "HawkLink: Included in your HawkSoft subscription.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Global Shop Solutions",
-   "field": "page_words",
-   "url": "https://www.globalshopsolutions.com/pricing https://www.globalshopsolutions.com/ai-integrated-erp https://www.globalshopsolutions.com/blog/the-secret-to-successful-integration-starts-here",
-   "words": "AI Accounts Payable Automation, which extracts invoice information and matches it with purchase order receipts.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "AppFolio",
-   "field": "page_words",
-   "url": "https://www.appfolio.com/pricing",
-   "words": "Core $1.49* per unit/month",
-   "reason": "not on the page"
-  },
-  {
-   "product": "AppFolio",
-   "field": "page_words",
-   "url": "https://www.appfolio.com/pricing",
-   "words": "Plus $3.20*",
-   "reason": "not on the page"
-  },
-  {
-   "product": "AppFolio",
-   "field": "page_words",
-   "url": "https://www.appfolio.com/pricing",
-   "words": "Max $5.00*",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Entrata",
-   "field": "page_words",
-   "url": "https://entrata.com/platforms/eli https://docs.entrata.com/api/v1/documentation https://www.entrata.com/partners",
-   "words": "AI assistant included across OS",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Entrata",
-   "field": "page_words",
-   "url": "https://entrata.com/platforms/eli https://docs.entrata.com/api/v1/documentation https://www.entrata.com/partners",
-   "words": "ELI+ natively layers on top of Entrata's product suites.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Rent Manager",
-   "field": "page_words",
-   "url": "https://www.rentmanager.com/pricing/",
-   "words": "Basic Essential tools for portfolios managing up to 100 units.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "ChatGPT Business",
-   "field": "page_words",
-   "url": "https://help.openai.com/en/articles/8792828-what-is-chatgpt-business https://openai.com/enterprise-privacy/",
-   "words": "Premium seat Annual plan: $100 per user per month, billed annually",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Claude Max",
-   "field": "page_words",
-   "url": "https://claude.com/pricing",
-   "words": "Max $100 Per month",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Claude Max",
-   "field": "page_words",
-   "url": "https://claude.com/pricing",
-   "words": "Ultra $200 Per month",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Claude Team",
-   "field": "page_words",
-   "url": "https://claude.com/pricing",
-   "words": "Standard seat $20 per seat per month if billed annually; $25 if billed monthly",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Claude Team",
-   "field": "page_words",
-   "url": "https://claude.com/pricing",
-   "words": "Premium seat $100 if billed annually; $125 if billed monthly",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Claude Team",
-   "field": "page_words",
-   "url": "https://claude.com/pricing",
-   "words": "No model training on your content by default.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Google Workspace with Gemini",
-   "field": "page_words",
-   "url": "https://workspace.google.com/pricing https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
-   "words": "Starter $7.00",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Google Workspace with Gemini",
-   "field": "page_words",
-   "url": "https://workspace.google.com/pricing https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
-   "words": "Standard $14.00",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Google Workspace with Gemini",
-   "field": "page_words",
-   "url": "https://workspace.google.com/pricing https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
-   "words": "Plus $22.00",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Microsoft 365 Copilot Business",
-   "field": "page_words",
-   "url": "https://www.microsoft.com/en-us/copilot/solutions/business https://learn.microsoft.com/en-us/copilot/microsoft-365/enterprise-data-protection",
-   "words": "Microsoft 365 Copilot Business Originally starting from $21.00 now starting from $18.00 user/month, paid yearly",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Google Workspace Business Starter/Standard",
-   "field": "page_words",
-   "url": "https://workspace.google.com/pricing https://developers.google.com/apps-script/guides/services/quotas",
-   "words": "Starter 30 GB",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Google Workspace Business Starter/Standard",
-   "field": "page_words",
-   "url": "https://workspace.google.com/pricing https://developers.google.com/apps-script/guides/services/quotas",
-   "words": "Standard 2 TB",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Zapier",
-   "field": "page_words",
-   "url": "https://zapier.com/pricing",
-   "words": "Free includes 100 tasks/month.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Zapier",
-   "field": "page_words",
-   "url": "https://zapier.com/pricing",
-   "words": "750 tasks/mo $19.99/mo billed annually",
-   "reason": "not on the page"
-  },
-  {
    "product": "Zapier",
    "field": "page_words",
    "url": "https://zapier.com/pricing",
@@ -2496,128 +2527,11 @@
    "product": "Zapier",
    "field": "page_words",
    "url": "https://zapier.com/pricing",
-   "words": "2,000 tasks/mo $69.00/mo billed annually",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Zapier",
-   "field": "page_words",
-   "url": "https://zapier.com/pricing",
    "words": "$103.50/mo billed monthly",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Make",
-   "field": "page_words",
-   "url": "https://www.make.com/en/pricing",
-   "words": "Core $12/mo",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Make",
-   "field": "page_words",
-   "url": "https://www.make.com/en/pricing",
-   "words": "$1.20 per 1,000 credits",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Make",
-   "field": "page_words",
-   "url": "https://www.make.com/en/pricing",
-   "words": "Pro $21/mo",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Make",
-   "field": "page_words",
-   "url": "https://www.make.com/en/pricing",
-   "words": "Teams $38/mo",
-   "reason": "not on the page"
-  },
-  {
-   "product": "n8n Cloud",
-   "field": "page_words",
-   "url": "https://n8n.io/pricing/",
-   "words": "Starter 20€/mo, billed annually",
-   "reason": "not on the page"
-  },
-  {
-   "product": "n8n Cloud",
-   "field": "page_words",
-   "url": "https://n8n.io/pricing/",
-   "words": "Pro 50€/mo, billed annually",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Twilio SMS (US)",
-   "field": "page_words",
-   "url": "https://www.twilio.com/en-us/sms/pricing/us",
-   "words": "Long code $0.0083 / $0.0083",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Twilio SMS (US)",
-   "field": "page_words",
-   "url": "https://www.twilio.com/en-us/sms/pricing/us",
-   "words": "Toll-free $0.0083 / $0.0083",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Twilio SMS (US)",
-   "field": "page_words",
-   "url": "https://www.twilio.com/en-us/sms/pricing/us",
-   "words": "There are additional carrier fees per message that are automatically applied.",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Twilio SMS (US)",
-   "field": "page_words",
-   "url": "https://www.twilio.com/en-us/sms/pricing/us",
-   "words": "T-Mobile $0.0045 / $0.0025",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Quo (formerly OpenPhone)",
-   "field": "page_words",
-   "url": "https://www.quo.com/pricing",
-   "words": "Starter $19 [monthly] $15 [annual]",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Quo (formerly OpenPhone)",
-   "field": "page_words",
-   "url": "https://www.quo.com/pricing",
-   "words": "Business $33 / $23",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Quo (formerly OpenPhone)",
-   "field": "page_words",
-   "url": "https://www.quo.com/pricing",
-   "words": "Scale $47 / $35",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Quo (formerly OpenPhone)",
-   "field": "page_words",
-   "url": "https://www.quo.com/pricing",
-   "words": "Unlimited* Subject to our Fair Usage Policy",
-   "reason": "not on the page"
-  },
-  {
-   "product": "Quo (formerly OpenPhone)",
-   "field": "page_words",
-   "url": "https://www.quo.com/pricing",
-   "words": "$1.50 to $3/month",
    "reason": "not on the page"
   }
  ],
  "unsourced": [
-  {
-   "product": "Karbon",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
-  },
   {
    "product": "Karbon",
    "field": "automation_allowed",
@@ -2635,11 +2549,6 @@
   },
   {
    "product": "Financial Cents",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
-  },
-  {
-   "product": "Jetpack Workflow",
    "field": "price",
    "why": "a price line has a figure that no quote found on the page shows"
   },
@@ -2667,11 +2576,6 @@
    "product": "Epicor Eclipse",
    "field": "native_ai",
    "why": "no vendor page read states it"
-  },
-  {
-   "product": "Epicor Eclipse",
-   "field": "api_on_plan",
-   "why": "its quote is not on the page"
   },
   {
    "product": "Epicor Eclipse",
@@ -2712,11 +2616,6 @@
    "product": "Acumatica",
    "field": "automation_allowed",
    "why": "its quote is not on the page"
-  },
-  {
-   "product": "Rossum",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
   },
   {
    "product": "Conexiom",
@@ -2809,11 +2708,6 @@
    "why": "quote-only: the vendor publishes no price"
   },
   {
-   "product": "AppFolio",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
-  },
-  {
    "product": "Entrata",
    "field": "price",
    "why": "quote-only: the vendor publishes no price"
@@ -2915,11 +2809,6 @@
   },
   {
    "product": "Claude Max",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
-  },
-  {
-   "product": "Claude Max",
    "field": "native_ai",
    "why": "no vendor page read states it"
   },
@@ -2940,11 +2829,6 @@
   },
   {
    "product": "Claude Team",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
-  },
-  {
-   "product": "Claude Team",
    "field": "native_ai",
    "why": "no vendor page read states it"
   },
@@ -2957,11 +2841,6 @@
    "product": "Claude Team",
    "field": "automation_allowed",
    "why": "no vendor page read states it"
-  },
-  {
-   "product": "Claude Team",
-   "field": "training_default",
-   "why": "no quote found on its page"
   },
   {
    "product": "Claude Enterprise",
@@ -2997,11 +2876,6 @@
    "product": "Google AI Pro",
    "field": "training_default",
    "why": "no source page named for it"
-  },
-  {
-   "product": "Google Workspace with Gemini",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
   },
   {
    "product": "Google Workspace with Gemini",
@@ -3070,11 +2944,6 @@
   },
   {
    "product": "Zapier",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
-  },
-  {
-   "product": "Zapier",
    "field": "native_ai",
    "why": "no vendor page read states it"
   },
@@ -3107,11 +2976,6 @@
    "product": "Make",
    "field": "automation_allowed",
    "why": "no vendor page read states it"
-  },
-  {
-   "product": "n8n Cloud",
-   "field": "price",
-   "why": "a price line has a figure that no quote found on the page shows"
   },
   {
    "product": "n8n Cloud",
@@ -3311,6 +3175,46 @@
   {
    "product": "Weave",
    "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ServiceTitan",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "ServiceTitan",
+   "field": "native_ai",
+   "why": "its quote is not on the page"
+  },
+  {
+   "product": "ServiceTitan",
+   "field": "automation_allowed",
+   "why": "its quote is not on the page"
+  },
+  {
+   "product": "FieldEdge",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "FieldEdge",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Successware",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "Successware",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Successware",
+   "field": "api_on_plan",
    "why": "no vendor page read states it"
   }
  ]
