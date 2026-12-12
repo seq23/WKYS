@@ -20,7 +20,19 @@
   "safety_document",
   "insurance_claim_advocacy"
  ],
- "line_sets": [],
+ "line_sets": [
+  "r5_safety",
+  "business_texting",
+  "review_requests",
+  "auto_renewal",
+  "financing",
+  "licence_number",
+  "public_adjuster",
+  "access_codes",
+  "deposits",
+  "consumer_money_reminders"
+ ],
+ "lines": [],
  "starter_workflows": [
   "after-hours call and text intake",
   "dispatch board updates",
@@ -75,7 +87,7 @@
   "write access to the FSM starts read-only",
   "AI-voice not RECOMMENDED until the counsel voice rendering"
  ],
- "pack_questions": "O5 after-hours coverage (**R**): on-call tech · answering service · owner's cell · nobody. With \"nobody\", the template prints a red \"Fill before use: this line needs a number someone answers 24/7\" box, an after-hours coverage card is forced into ranks 1–3, and a §10 row is added. Hard check 7: no safety template with an unresolved `[your after-hours number]` is shown as ready. Also: FSM and plan tier (**R** for FSM tools); active agreements band; locations; field devices and signal",
+ "pack_questions": "O5 after-hours coverage (**R**): on-call tech · answering service · owner's cell · nobody. With \"nobody\", the template prints a red \"[pinned line: r5_after_hours_nobody_box]\" box, an after-hours coverage card is forced into ranks 1–3, and a §10 row is added. Hard check 7: no safety template with an unresolved `[your after-hours number]` is shown as ready. Also: FSM and plan tier (**R** for FSM tools); active agreements band; locations; field devices and signal",
  "expert_table": {
   "dispatch": "a veteran HVAC dispatcher",
   "call booking and speed to lead": "a contact-centre manager for residential trades",

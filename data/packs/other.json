@@ -9,7 +9,11 @@
   "customers"
  ],
  "patterns": [],
- "line_sets": [],
+ "line_sets": [
+  "business_texting",
+  "review_requests"
+ ],
+ "lines": [],
  "starter_workflows": [
   "the buyer type's starter library, the pack starters where a draft pack exists, plus the 8 to 12 starter names the trade question call returns (\"written for your trade\", lexicon-checked; PD79). Research runs after submit and never feeds the starters"
  ],
@@ -20,7 +24,7 @@
   "the buyer-type examples, plus the up to 8 KPI names from the trade question call, plus `kpi` rows admitted by research after submit (each with \"your count\"); `benchmark` figures follow PD3"
  ],
  "stays_with_person": [
-  "C5 picks, plus each `regulated_acts[]` id from the PD80 enum in its fixed wording (unknown ids dropped and flagged); a model-written act prints only inside \"A person decides: {label}.\""
+  "C5 picks, plus each `regulated_acts[]` id from the PD80 enum in its fixed wording (unknown ids dropped and flagged); a model-written act prints only inside \"[pinned line: act_other_frame]\""
  ],
  "blackouts": "O3 / S3 busy months",
  "website_ads": "the standard M2 kit, with comparison pages on unless C7b picks a regulated regime; PD61's solicitation check for its noun classes",
@@ -90,7 +94,7 @@
   }
  ],
  "design_notes": {
-  "Trade step": "the seven fixed questions, the noun echo and \"Write questions for my trade\" sit at the end of \"Your situation\", directly after `c1b` and `c1b_line`, before the workflow cards (PD79); the trade questions run on their own cap outside the writer's calls (PD82)",
+  "Trade step": "the seven fixed questions, the noun echo and \"[pinned line: trade_button]\" sit at the end of \"Your situation\", directly after `c1b` and `c1b_line`, before the workflow cards (PD79); the trade questions run on their own cap outside the writer's calls (PD82)",
   "Normaliser outputs (all printed in the founder's Trade block with the line or approval each inserted)": "`patterns[]` · `regulated_acts[]` · `counterparties[]` (rendered as `c5` chips) · `capacity_role` · `data_sources[]` · `roles[]` · `line_sets[]` · `unit_noun`",
   "software": "free entry; the model maps names to library rows where they exist, otherwise \"to confirm\""
  }

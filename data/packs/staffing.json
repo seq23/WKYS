@@ -18,7 +18,24 @@
  "patterns": [
   "candidate_decision"
  ],
- "line_sets": [],
+ "line_sets": [
+  "employment_decisions",
+  "recording_consent",
+  "business_texting",
+  "consequential_decisions"
+ ],
+ "lines": [
+  "staffing_fair_chance",
+  "staffing_pay_range",
+  "staffing_ca_adm_suffix",
+  "staffing_credentialing",
+  "candidate_ranking_duty"
+ ],
+ "lines_by_sub": {
+  "healthcare/travel": [
+   "staffing_healthcare_records"
+  ]
+ },
  "starter_workflows": [
   "resume summaries against stated must-haves (no score)",
   "boolean string writing",

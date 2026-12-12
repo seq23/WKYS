@@ -22,7 +22,19 @@
   "certified_figure",
   "financial_schedule"
  ],
- "line_sets": [],
+ "line_sets": [
+  "tax_circular_230",
+  "financial_schedule",
+  "review_requests"
+ ],
+ "lines": [
+  "citation_line",
+  "cpa_deadline_line",
+  "cpa_sqms",
+  "cpa_attest_not_for",
+  "cpa_mobility",
+  "i2_accounting"
+ ],
  "starter_workflows": [
   "organizer and document chase",
   "engagement letters",

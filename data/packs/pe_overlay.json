@@ -12,7 +12,20 @@
  "patterns": [
   "financial_schedule"
  ],
- "line_sets": [],
+ "line_sets": [
+  "financial_schedule"
+ ],
+ "lines": [
+  "pe_board_header",
+  "pe_board_footer",
+  "pe_m8_financial_statements",
+  "pe_m8_target_company",
+  "pe_company_account_line",
+  "pe_portco_firewall",
+  "pe_billing_line",
+  "pe_revenue_per_employee_label",
+  "pe_operating_partner_line"
+ ],
  "starter_workflows": [
   "the sector pack's starters, plus: monthly reporting pack",
   "board update draft (unbranded, adopted by the OP)",
@@ -124,7 +137,7 @@
  ],
  "design_notes": {
   "Dashboard path": "inside-company (PD124): the portco's licensed tool behind its company login, plus `ready-to-send/it-security-request.md`",
-  "Billing": "\"Bill to: the portfolio company. I'm authorised to approve this purchase for it.\"; a fund that pays is bound as payer and permitted user (PD95)",
+  "Billing": "\"[pinned line: pe_billing_line]\"; a fund that pays is bound as payer and permitted user (PD95)",
   "Switch sheet": "a one-line portfolio rollout order ranked by `p4_rows` system match",
   "software": "the sector pack's, plus the portco's reporting tools · data rooms",
   "G2 rows": "adds \"Cost out without touching headcount: outside services, overtime and temps, tool consolidation, vendor spend\" (signal: `otherwise` ≠ nothing plus C21 cut tools; AI piece: spend and overtime review from their own reports; kit: vendor-spend review steps); hard check: `p7` = cost_out prints it",

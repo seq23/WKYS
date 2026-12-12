@@ -24,7 +24,15 @@
   "pricing",
   "financial_schedule"
  ],
- "line_sets": [],
+ "line_sets": [
+  "distribution_price_unit",
+  "pricing",
+  "financial_schedule"
+ ],
+ "lines": [],
+ "conditional": {
+  "export_control": "regime pick: export control"
+ },
  "starter_workflows": [
   "order entry from emailed POs and PDFs",
   "RFQ/quote turnaround",

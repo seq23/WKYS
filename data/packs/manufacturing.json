@@ -20,7 +20,20 @@
   "controlled_document",
   "financial_schedule"
  ],
- "line_sets": [],
+ "line_sets": [
+  "manufacturing_machine_safety",
+  "financial_schedule"
+ ],
+ "lines": [
+  "mfg_qms_doc_control",
+  "mfg_certifications",
+  "qms_line",
+  "iatf_line"
+ ],
+ "conditional": {
+  "export_control": "MF3 = yes or not sure, or c7b export control",
+  "union_line": "mf union/CBA pick"
+ },
  "starter_workflows": [
   "RFQ intake and quote prep",
   "quote follow-up",

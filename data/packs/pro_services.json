@@ -16,7 +16,16 @@
   "clients"
  ],
  "patterns": [],
- "line_sets": [],
+ "line_sets": [
+  "review_requests"
+ ],
+ "lines": [
+  "per_client_wall",
+  "consultant_nda",
+  "consultant_sow_ai",
+  "consultant_case_studies",
+  "testimonials_line_v6"
+ ],
  "starter_workflows": [
   "proposal drafts from your past wins",
   "SOW from a scoping call's notes (you review)",

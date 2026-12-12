@@ -18,7 +18,22 @@
  "patterns": [
   "coverage_advice"
  ],
- "line_sets": [],
+ "line_sets": [
+  "insurance_coverage",
+  "review_requests",
+  "business_texting",
+  "consequential_decisions"
+ ],
+ "line_sets_by_sub": {
+  "Medicare": [
+   "medicare_marketing"
+  ]
+ },
+ "lines": [
+  "insurance_carrier_agreements",
+  "insurance_referral_gifts",
+  "i2_wealth_insurance"
+ ],
  "starter_workflows": [
   "renewal remarketing from X-dates (60–120 days)",
   "multi-carrier quoting and rater entry",

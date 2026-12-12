@@ -9,7 +9,19 @@
   "client end users"
  ],
  "patterns": [],
- "line_sets": [],
+ "line_sets": [
+  "review_requests"
+ ],
+ "lines": [
+  "msp_rmm_never_relax",
+  "msp_multi_tenant",
+  "msp_password_fields",
+  "msp_security_policy",
+  "msp_strict_line",
+  "msp_rmm_intake_line",
+  "msp_rmm_psa_ai_features",
+  "msp_tickets_data"
+ ],
  "starter_workflows": [
   "ticket triage and categorisation",
   "time-entry note cleanup",

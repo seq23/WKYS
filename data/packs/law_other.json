@@ -32,7 +32,27 @@
   "deadline_of_record",
   "money_held_for_others"
  ],
- "line_sets": [],
+ "line_sets": [
+  "legal_intake"
+ ],
+ "lines": [
+  "pi_after_hours_intake_order",
+  "citation_line",
+  "law_other_client_ai",
+  "law_review_reply_rule",
+  "law_general_review_reply",
+  "i2_law"
+ ],
+ "lines_by_sub": {
+  "family": [
+   "family_child_support",
+   "family_not_your_lawyer",
+   "family_never_message_represented"
+  ],
+  "immigration": [
+   "law_immigration"
+  ]
+ },
  "starter_workflows": [
   "intake after the conflict check (names and contact details only until a person clears conflicts)",
   "engagement letters",
@@ -134,7 +154,7 @@
   }
  ],
  "design_notes": {
-  "`family` sub": "starters (each attorney-reviewed): financial disclosure and affidavit prep from client documents into firm templates · discovery production index · parenting-plan drafts from firm templates · mediation brief drafts · client update cadence. Fixed lines: \"Child support and maintenance figures come only from your state's guideline calculator, run by a person; AI never computes or estimates them.\" · counterparty `msg_unrepresented` with \"I'm not your lawyer and can't give you legal advice.\" and \"Never message a party who has a lawyer.\" The safe-contact rule also fires on custody, divorce, protective order and domestic violence keywords; texts never name the matter in a preview and never go to a shared family phone",
+  "`family` sub": "starters (each attorney-reviewed): financial disclosure and affidavit prep from client documents into firm templates · discovery production index · parenting-plan drafts from firm templates · mediation brief drafts · client update cadence. Fixed lines: \"[pinned line: family_child_support]\" · counterparty `msg_unrepresented` with \"[pinned line: family_not_your_lawyer]\" and \"[pinned line: family_never_message_represented]\" The safe-contact rule also fires on custody, divorce, protective order and domestic violence keywords; texts never name the matter in a preview and never go to a shared family phone",
   "Client-facing AI": "always \"limited\"; non-human agent names"
  }
 }

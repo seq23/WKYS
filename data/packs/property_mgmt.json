@@ -23,7 +23,29 @@
   "pricing",
   "money_held_for_others"
  ],
- "line_sets": [],
+ "line_sets": [
+  "r5_safety",
+  "fair_housing",
+  "entry_notice",
+  "pricing",
+  "access_codes",
+  "consumer_money_reminders",
+  "business_texting",
+  "review_requests",
+  "consequential_decisions"
+ ],
+ "lines": [
+  "pm_delinquency_line",
+  "brokerage_licence_placeholder",
+  "pm_rent_tools_line",
+  "trust_money_line",
+  "pm_licence_check_line"
+ ],
+ "lines_by_sub": {
+  "affordable/subsidised": [
+   "eiv_line"
+  ]
+ },
  "starter_workflows": [
   "maintenance request intake and work orders",
   "after-hours emergency routing",

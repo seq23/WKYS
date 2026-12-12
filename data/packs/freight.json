@@ -18,7 +18,14 @@
   "credit_decision",
   "pricing"
  ],
- "line_sets": [],
+ "line_sets": [
+  "business_texting"
+ ],
+ "lines": [
+  "freight_carrier_approval",
+  "freight_voice_consent",
+  "carrier_vetting_line"
+ ],
  "starter_workflows": [
   "check calls and tracking updates",
   "load posting (through the board's API only)",

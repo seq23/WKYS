@@ -28,7 +28,30 @@
   "financial_schedule",
   "insurance_claim_advocacy"
  ],
- "line_sets": [],
+ "line_sets": [
+  "lien_waivers",
+  "construction_safety_deadlines",
+  "financial_schedule",
+  "public_adjuster",
+  "licence_number",
+  "deposits"
+ ],
+ "lines": [
+  "public_works_payroll",
+  "bid_documents_line",
+  "price_hold_line",
+  "aia_licensed_copy"
+ ],
+ "lines_by_sub": {
+  "specialty sub": [
+   "specialty_sub_exclusions",
+   "bid_shopping_line",
+   "sub_bid_confidentiality"
+  ]
+ },
+ "conditional": {
+  "union_line": "con_union is not no"
+ },
  "starter_workflows": [
   "bid go/no-go on your criteria, then turnaround",
   "RFI drafting",
@@ -43,7 +66,7 @@
   "toolbox talks and JHAs (competent person signs)",
   "conditional lien waivers from the statutory or owner form (`lien_waiver`)",
   "owner and homeowner updates",
-  "WIP check: the AI compares this month's job-cost export with last month's WIP and lists jobs whose fade or over/under moved more than your threshold, for the PM and controller; the PM gives every estimate to complete; the controller prepares and signs the WIP schedule (`financial_schedule`)"
+  "[pinned line: wip_starter] (`financial_schedule`)"
  ],
  "starter_workflows_by_sub": {
   "specialty sub": [
@@ -180,7 +203,7 @@
    "lead": false,
    "opportunity": "Surety-ready WIP",
    "worth": "the WIP schedule on time each month; bonding capacity kept",
-   "ai_piece": "WIP check: the AI compares this month's job-cost export with last month's WIP and lists jobs whose fade or over/under moved more than your threshold, for the PM and controller; the PM gives every estimate to complete; the controller prepares and signs the WIP schedule. Pinned: \"AI never estimates cost to complete or prepares the WIP schedule or any figure for your surety, lender or auditor; it lists changes for your PM and controller to review.\"",
+   "ai_piece": "[pinned line: wip_starter]. Pinned: \"[pinned line: wip_line]\"",
    "diy_kit": "WIP review checklist, surety checklist"
   }
  ],

@@ -1,0 +1,91 @@
+// Pinned line sets (design v7 A3, PD2, PD59, PD91, PD108, V25): one source for every pinned line; R5 only for the two
+// safety-critical packs whoever asks; health lines only for health practices; danger_911 from a safety flag; the
+// expert lens in its one form.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {LINES,LINE_IDS,line,linesFor,A3_SETS,NORMALISER_SETS,PACK_ONLY_SETS,MISSING_WORDING,SUPERSEDED_VARIANTS,expertLens} from '../server/line-sets.mjs';
+import {PACKS,PACK_IDS,expertRole} from '../server/packs.mjs';
+
+const R5=A3_SETS.r5_safety,HEALTH=A3_SETS.health_privacy;
+const has=(r,ids)=>ids.some(id=>r.ids.includes(id));
+// 1. R5 prints only for home services and property management, whoever asks: a health (or any other) pack given R5
+//    by its own pack row, a c7b box or the normaliser gets no R5 line, and the refusal is reported for the digest.
+for(const id of PACK_IDS){
+ const p=PACKS[id],forged={...p,line_sets:[...p.line_sets,'r5_safety']};
+ const r=linesFor(forged,{c7bSets:['r5_safety'],normaliserSets:['r5_safety']});
+ if(p.safety_critical){assert.ok(R5.every(x=>r.ids.includes(x)),`${id}: R5 lines`);assert.deepEqual(r.ids.slice(0,2),['automated_reply_opener','r5_gas_co_line'],`${id}: opener, then the gas line first`);}
+ else{assert.equal(has(r,R5),false,`${id}: R5 printed outside the safety-critical packs`);assert.ok(r.refused.some(x=>x.set==='r5_safety'),`${id}: R5 refusal reported`);}
+}
+assert.deepEqual(PACK_IDS.filter(id=>has(linesFor(PACKS[id]),R5)).sort(),['home_services','property_mgmt']);
+assert.ok(!NORMALISER_SETS.includes('r5_safety')&&PACK_ONLY_SETS.includes('r5_safety'));
+// 2. Health lines only for health practices; a HIPAA tick elsewhere adds only the BAA and minimum-necessary lines (PD91).
+for(const id of PACK_IDS.filter(id=>id!=='health_practice')){
+ const p=PACKS[id],r=linesFor({...p,line_sets:[...p.line_sets,'health_privacy']},{c7bSets:['health_privacy'],normaliserSets:['health_privacy']});
+ assert.equal(has(r,HEALTH),false,`${id}: health lines printed outside health`);
+ const t=linesFor(p,{hipaaTick:true});assert.deepEqual(t.ids.filter(x=>x.startsWith('health_')||x==='patient_line'),['health_privacy_baa','health_privacy_reminders'],`${id}: HIPAA tick`);
+}
+{const h=linesFor(PACKS.health_practice);assert.ok(HEALTH.filter(x=>x!=='health_emergency_en').every(x=>h.ids.includes(x)));
+ assert.equal(h.ids[0],'health_emergency_en','the health emergency line opens with the automated-reply words, so it replaces the separate opener');
+ assert.match(line('health_emergency_en'),new RegExp('^'+line('automated_reply_opener').replace('.','\\.')));
+ const v=linesFor(PACKS.health_practice,{sub:'veterinary'});
+ assert.ok(v.ids.includes('health_emergency_vet_en')&&!v.ids.includes('health_emergency_en'));
+ assert.equal(v.ids.some(x=>['health_privacy_baa','patient_line','health_privacy_consumer_ai'].includes(x)),false,'veterinary records are not PHI: no HIPAA lines');
+ const b=linesFor(PACKS.health_practice,{sub:'behavioural',spanish:true});
+ assert.deepEqual(b.ids.slice(0,4),['health_emergency_en','health_emergency_es','health_emergency_behavioural_add_en','health_emergency_behavioural_add_es']);}
+// 3. A safety flag outside the R5 packs adds danger_911, never R5; an R5 pack keeps R5 and gets no danger_911.
+{const o=linesFor(PACKS.other,{safetyFlag:true});assert.ok(A3_SETS.danger_911.every(x=>o.ids.includes(x))&&!has(o,R5));
+ assert.equal(has(linesFor(PACKS.home_services,{safetyFlag:true}),A3_SETS.danger_911),false);
+ assert.equal(has(linesFor(PACKS.other),A3_SETS.danger_911),false);}
+// 4. The normaliser switches A3 sets on (never off), unknown ids are refused not thrown, and code-only sets stay code's.
+{const r=linesFor(PACKS.other,{normaliserSets:['environmental','auto_renewal','not_a_set','danger_911',42]});
+ assert.ok(['environmental_readings_log','environmental_spill_report','auto_renewal_line'].every(x=>r.ids.includes(x)));
+ assert.deepEqual(r.refused.map(x=>x.set),['not_a_set','danger_911']);
+ assert.ok(linesFor(PACKS.freight,{normaliserSets:[]}).ids.includes('freight_carrier_approval'),'normaliser never switches a pack line off');}
+// 5. Every business lane opens with the automated-reply line; the household lane has no auto-reply and no business set.
+for(const id of PACK_IDS.filter(id=>id!=='health_practice'&&id!=='household'))assert.equal(linesFor(PACKS[id]).ids[0],'automated_reply_opener',id);
+{const h=linesFor(PACKS.household);assert.ok(!h.ids.includes('automated_reply_opener')&&h.ids.includes('notice_6_household')&&h.ids.includes('childrens_rule'));}
+// 6. Packs name line ids, never words; every id a pack or set names exists; superseded and missing wording never prints.
+for(const id of PACK_IDS)for(const sub of [null,...PACKS[id].subs])linesFor(PACKS[id],{sub});
+for(const id of [...MISSING_WORDING,...Object.keys(SUPERSEDED_VARIANTS)]){assert.ok(!LINE_IDS.includes(id),id);assert.throws(()=>line(id),/UNKNOWN_LINE/);}
+for(const t of Object.values(SUPERSEDED_VARIANTS))assert.ok(LINE_IDS.includes(t));
+// 7. The safety words, pinned word for word (counsel panel, 11 Dec 2026).
+assert.equal(line('r5_gas_co_line'),'If you smell gas or your carbon monoxide alarm is sounding, leave the building now and call 911 or your gas company from outside. Do not wait for a reply to this message.');
+assert.equal(line('r5_urgent_line'),'If this is urgent, like no heat with someone at risk, call us now at [your after-hours number]. If anyone is in danger, call 911.');
+assert.equal(line('automated_reply_opener'),'This is an automated reply.');
+// 8. The expert lens (PD2, PD108): one form, process only for licensed roles, never an authorship or years claim.
+assert.equal(expertLens('HVAC dispatcher'),"EXPERT LENS: a veteran HVAC dispatcher's lens");
+assert.equal(expertLens('PI pre-litigation attorney',true),"EXPERT LENS: a veteran PI pre-litigation attorney's lens (process only)");
+for(const id of PACK_IDS)for(const kind of Object.keys(PACKS[id].expert_table)){const r=expertRole(id,kind);const l=expertLens(r.role,r.process_only);
+ assert.doesNotMatch(l,/designed by|our expert|reviewed by a|\bcertified\b|\blicensed\b|from the expert's experience|\d+\s*years?/i,l);
+ assert.match(l,/^EXPERT LENS: a veteran .+ lens( \(process only\))?$/,l);}
+assert.throws(()=>expertLens(''),TypeError);
+// 9. One source: no two lines share words, and a line's words appear in no other file except the older live homes
+//    below, which each move to an import in the phase that owns that file (Not built in P1). A new copy anywhere, or a
+//    home that no longer holds the words, fails here.
+{const texts=LINES.map(l=>l.text);assert.equal(new Set(texts).size,texts.length,'a pinned line is defined twice in line-sets.mjs');
+ const ROOT=path.join(path.dirname(new URL(import.meta.url).pathname),'..'),files=[];
+ const walk=d=>{for(const f of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,f.name);if(f.isDirectory()){if(!['node_modules','.git'].includes(f.name))walk(p);}else if(/\.(mjs|js|json|html|md|sql|txt|toml)$/.test(f.name))files.push(path.relative(ROOT,p));}};
+ for(const d of ['server','functions','assets','site','data','scripts','supabase','docs','templates','scheduler','google-apps-script'])if(fs.existsSync(path.join(ROOT,d)))walk(path.join(ROOT,d));
+ for(const f of fs.readdirSync(ROOT))if(/\.html$/.test(f))files.push(f);
+ const SELF=new Set(['server/line-sets.mjs','scripts/line-sets-test.mjs']);
+ const LIVE_ELSEWHERE={
+  'server/contract-library.mjs':['approach_planning_deliverable','ai_provider_retention_pd145','revision_sentence_pd67','revision_14_day_remedy','pe_fund_payer_clause','indemnity_my_company','indemnity_myself','indemnity_spry_fault_carveout','indemnity_household_limit','no_reliance_clause','own_business_use_phrase','licence_pd13','licence_client_delivery_sentence','assessment_clause','approval_definition','ai_consent_providers'],
+  'server/assessment-pdf.mjs':['approach_planning_deliverable'],
+  'site/pages/industries.mjs':['approach_planning_deliverable'],'site/pages/offer.mjs':['approach_planning_deliverable'],
+  'site/trust-blocks.mjs':['revision_sentence_pd67','revision_14_day_remedy','setup_headline','checkout_windows_line','setup_support_line','setup_inside_company_line'],
+  'site/sample-preview.mjs':['setup_headline'],
+  'assets/intake-v2.js':['champion_pre_intake_line'],
+  'supabase/email-claims-v7.sql':['email_assessment_welcome','email_drip_521','email_in_review_subject'],
+  'scripts/policy-v7-test.mjs':['approach_planning_deliverable','ai_provider_retention_pd145','revision_sentence_pd67','revision_14_day_remedy','pe_fund_payer_clause','indemnity_my_company','indemnity_myself','indemnity_spry_fault_carveout','indemnity_household_limit','no_reliance_clause','licence_client_delivery_sentence','approval_definition','terms_planning_deliverable'],
+  'scripts/assessment-export-test.mjs':['revision_14_day_remedy'],'scripts/intake-v2-test.mjs':['champion_pre_intake_line'],'scripts/review-claim-test.mjs':['email_assessment_welcome'],
+  'approach.html':['approach_planning_deliverable'],'index.html':['approach_planning_deliverable'],'privacy.html':['ai_provider_retention_pd145','parent_line','health_admin_only_line'],
+  'for-your-it-and-security-team.html':['ai_provider_retention_pd145','pd150_it_doc_already_allowed'],'refund-policy.html':['revision_sentence_pd67','revision_14_day_remedy','terms_planning_deliverable'],
+  'terms.html':['terms_planning_deliverable'],'ai-opportunity-assessment.html':['email_assessment_welcome'],
+ };
+ const found={};
+ for(const f of files){if(SELF.has(f))continue;const t=fs.readFileSync(path.join(ROOT,f),'utf8');for(const l of LINES)if(l.text.length>=24&&t.includes(l.text))(found[f]??=[]).push(l.id);}
+ for(const [f,ids] of Object.entries(found))assert.deepEqual(ids.sort(),[...(LIVE_ELSEWHERE[f]||[])].sort(),`pinned words copied outside server/line-sets.mjs in ${f}`);
+ for(const f of Object.keys(LIVE_ELSEWHERE))assert.ok(found[f],`${f} no longer holds its pinned words: remove it from LIVE_ELSEWHERE`);
+}
+console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside the known live homes.`);

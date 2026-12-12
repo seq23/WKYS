@@ -24,7 +24,13 @@
   "clinical_decision",
   "claim_coding"
  ],
- "line_sets": [],
+ "line_sets": [
+  "health_privacy",
+  "review_requests"
+ ],
+ "lines": [
+  "cancellation_health_add"
+ ],
  "starter_workflows": [
   "insurance eligibility verification (de-identified until BAA)",
   "claim narratives and attachments (`claim_coding`)",

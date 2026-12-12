@@ -13,7 +13,20 @@
   "defendants and indemnitors"
  ],
  "patterns": [],
- "line_sets": [],
+ "line_sets": [
+  "bail_no_skip_trace",
+  "licence_number",
+  "business_texting"
+ ],
+ "lines": [
+  "bail_premium_line",
+  "bail_attorney_referral",
+  "bail_credit_report",
+  "bail_texting",
+  "bail_solicitation",
+  "bail_security_row",
+  "act_write_bond"
+ ],
  "starter_workflows": [
   "court-date reminders with consent, sent from your bail system",
   "check-in tracking",
@@ -46,7 +59,7 @@
  "blackouts": "none by default; O3 if given",
  "website_ads": "licence number line; no comparison pages; state advertising and solicitation rules checked (PD61)",
  "security_rows": [
-  "\"Defendant and indemnitor applications, IDs, case numbers and collateral records stay in your bail management system and e-sign tool; AI drafts templates and checklists and reads only first name, date and amount for reminders sent from that system.\"",
+  "\"[pinned line: bail_security_row].\"",
   "indemnitor nonpublic personal information under GLBA and your state's insurance privacy rules (NAIC Model 672 where adopted)",
   "payment and collateral changes (never-relax money move)"
  ],

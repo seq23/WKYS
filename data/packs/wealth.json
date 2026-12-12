@@ -16,7 +16,13 @@
  "patterns": [
   "investment_advice"
  ],
- "line_sets": [],
+ "line_sets": [
+  "adviser_communication"
+ ],
+ "lines": [
+  "ria_reviews_cco",
+  "i2_wealth_insurance"
+ ],
  "starter_workflows": [
   "meeting prep and notes into the CRM",
   "client follow-up drafts (sent from the archived email)",

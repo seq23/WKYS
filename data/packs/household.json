@@ -10,9 +10,35 @@
  "counterparties": [],
  "patterns": [],
  "line_sets": [],
- "starter_workflows": ["school and activities logistics", "school-message digest", "family calendar", "travel", "job search and career", "caregiving for a parent", "household money"],
- "option_labels": {"buy": "Use an app", "configure": "Set up what you have", "build": "Build (rare)", "hybrid": "Mix"},
- "field_labels": {"owner": "Who does it", "stop_rule": "When to stop using it", "checked_by": "Who double-checks", "seat": "plan"},
+ "lines": [
+  "notice_6_household",
+  "notice_7_household",
+  "childrens_rule",
+  "other_adults_consent",
+  "employer_ai_family_line",
+  "personal_events_box"
+ ],
+ "starter_workflows": [
+  "school and activities logistics",
+  "school-message digest",
+  "family calendar",
+  "travel",
+  "job search and career",
+  "caregiving for a parent",
+  "household money"
+ ],
+ "option_labels": {
+  "buy": "Use an app",
+  "configure": "Set up what you have",
+  "build": "Build (rare)",
+  "hybrid": "Mix"
+ },
+ "field_labels": {
+  "owner": "Who does it",
+  "stop_rule": "When to stop using it",
+  "checked_by": "Who double-checks",
+  "seat": "plan"
+ },
  "software": [],
  "page1_unit": null,
  "capacity_role": null,
@@ -21,10 +47,20 @@
  "stays_with_person": [],
  "blackouts": null,
  "website_ads": null,
- "security_rows": ["the household version of §12: no agent accounts or logs unless M1 is on", "children's row: Strict, Balanced or Convenience-first (Part E2); a recommended item, never a never-relax item"],
+ "security_rows": [
+  "the household version of §12: no agent accounts or logs unless M1 is on",
+  "children's row: Strict, Balanced or Convenience-first (Part E2); a recommended item, never a never-relax item"
+ ],
  "pack_questions": "I1 chips (travel · job search and career · caregiving for a parent · school and activities logistics); I3 household roles (roles only, required); I5 personal email and calendar per adult role; AI used for personal things; C12 default 1–2 hours a week",
  "money": "Household money row (§8b, PD139): every c21 subscription by name with \"cancel during setup\"; the family-plan check when i4 is Apple or Google Family; a call script per i_bills pick (the AI drafts it, the buyer calls); a renewal list from renewals. The AI sees only exported totals (Part E5). No investment, credit or tax advice. Budgeting apps connect through the bank's own link.",
- "expert_table": {"time": "a time-management coach", "learning": "a learning designer", "family logistics": "a family-logistics planner"},
+ "expert_table": {
+  "time": "a time-management coach",
+  "learning": "a learning designer",
+  "family logistics": "a family-logistics planner"
+ },
  "growth_library": [],
- "design_notes": {"kit": "The from-zero track sizes down; no env.example, no git pipeline and no key files unless an option needs a key; a README, a plain \"my AI's rules\" file and one platform file per C8 tool (Part E8).", "combined": "Business and personal lanes stay separate: rules-personal.md is written apart from rules.md, a shared lane splits each item into business or personal before either lane's tools see it, and only the business share counts in §8 (Part E9)."}
+ "design_notes": {
+  "kit": "The from-zero track sizes down; no env.example, no git pipeline and no key files unless an option needs a key; a README, a plain \"my AI's rules\" file and one platform file per C8 tool (Part E8).",
+  "combined": "Business and personal lanes stay separate: rules-personal.md is written apart from rules.md, a shared lane splits each item into business or personal before either lane's tools see it, and only the business share counts in §8 (Part E9)."
+ }
 }

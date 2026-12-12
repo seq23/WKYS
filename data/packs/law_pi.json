@@ -16,7 +16,20 @@
   "deadline_of_record",
   "money_held_for_others"
  ],
- "line_sets": [],
+ "line_sets": [
+  "legal_intake"
+ ],
+ "lines": [
+  "legal_intake_medical",
+  "law_demand_review",
+  "citation_line",
+  "pi_after_hours_intake_order",
+  "pi_follow_up_line",
+  "pi_waiting_periods",
+  "law_review_reply_rule",
+  "law_general_review_reply",
+  "i2_law"
+ ],
  "starter_workflows": [
   "after-hours intake and speed to lead (names and contact details only, for the conflict check; facts only after a person clears conflicts)",
   "client status updates",
