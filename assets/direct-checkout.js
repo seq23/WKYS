@@ -18,7 +18,13 @@ async function load(){
       throw Error('Online checkout is temporarily unavailable. Please email hello@wekeepyouspry.com.');
     }
     if(!d.checkout_enabled){
-      status.textContent='Online checkout opens shortly. You can review the full Blueprint agreement above or email hello@wekeepyouspry.com.';
+      // One switch: the notice shows whenever online checkout is closed (checkout_enabled from the server), and goes
+      // away by itself when checkout reopens. Nothing on any page is hard-coded (her words 11 Dec 2026: "easy to switch
+      // on and off ... it needs to just be at the checkout form for the blueprint").
+      const notice=document.createElement('p');notice.className='maintenance-notice';notice.setAttribute('role','status');
+      notice.textContent='Down for maintenance: new SPRY AI Blueprint orders are paused while we make improvements. Questions? Email hello@wekeepyouspry.com.';
+      form.before(notice);
+      status.textContent='';
       return;
     }
     button.disabled=false;
