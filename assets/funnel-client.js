@@ -50,7 +50,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   const stepsList=el('ol',undefined,'waiting-steps');
   const stepItems=[
    {num:'1',label:'Intake received ✓',state:'is-done'},
-   {num:'2',label:'Senior team review',state:'is-active'},
+   {num:'2',label:'Team approval',state:'is-active'},
    {num:'3',label:'Delivered here & by email within 72 hours',state:'is-upcoming'}
   ];
   for(const st of stepItems){
