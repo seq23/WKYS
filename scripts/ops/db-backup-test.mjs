@@ -52,7 +52,7 @@ assert.equal(stopOf(() => B.compareCounts({'public.a': 2, 'public.b': 0}, {'publ
 assert.equal(stopOf(() => B.compareCounts({'public.a': 2}, {})), 'DB_RESTORE_MISMATCH:1', 'a table missing after restore');
 assert.equal(stopOf(() => B.compareCounts({'public.a': 0}, {'public.a': 0})), 'DB_RESTORE_EMPTY:1');
 assert.equal(B.compareCounts({'public.a': 2, 'auth.users': 1}, {'public.a': 2, 'auth.users': 1}), 3);
-assert.equal(stopOf(() => B.judgeGate('{"state":"clean"}')), 'DB_RESTORE_GATE_FAILED:1', 'clean on a new cluster = the guard is blind');
+assert.equal(stopOf(() => B.judgeGate('{"state":"clean","checked":0,"reerased":0,"keys_destroyed":0}')), 'DB_RESTORE_GATE_FAILED:1', 'clean on a new cluster = the guard is blind');
 assert.equal(stopOf(() => B.judgeGate('{"state":"unknown"}')), 'DB_RESTORE_GATE_FAILED:1');
 assert.equal(stopOf(() => B.judgeGate('not json')), 'DB_RESTORE_GATE_FAILED:1');
 assert.equal(stopOf(() => B.judgeGate('{"state":"repurged","checked":1}')), 'DB_RESTORE_GATE_FAILED:1', 'counts must be present');
