@@ -16,7 +16,7 @@ import {askedVersion} from '../assessment-structure-fixture.mjs';
 const ANTHROPIC='https://api.anthropic.com',GEMINI='https://generativelanguage.googleapis.com';
 export function replayFetcher(dir){
  if(typeof dir!=='string'||!isAbsolute(dir))throw Error('AI_REPLAY_DIR_INVALID: an absolute fixture folder is required');
- // The staged writer (version 4) asks once for the shared sections, then once per batch of workflows and once for the
+ // The staged writer (version 5 since the R4c Workflow card; the file keeps its v4 name) asks once for the shared sections, then once per batch of workflows and once for the
  // finishing sections; each call gets its own slice of one saved version-4 document (claude-blueprint-v4.json), so CI
  // runs the same admission per call.
  const claude=readFileSync(join(dir,'claude-blueprint-v4.json'),'utf8'),gemini=readFileSync(join(dir,'gemini-pass.json'),'utf8');
