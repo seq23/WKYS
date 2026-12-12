@@ -8,6 +8,7 @@ import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../a
 import {soloBuyer,buyerSourceCitations,citeDeep,maskLicenseSkus} from './buyer-voice.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {notices,neverRelaxLines} from './blueprint-notices.mjs';
+import {line} from './line-sets.mjs';
 import {pageOneFigures,pageOneBusiness,scenarioCashNote,isFinancialHeading,financialBlockOf,FINANCIAL_HEADING} from './assessment-financial.mjs';
 export {soloBuyer,buyerSourceCitations};
 
@@ -513,7 +514,7 @@ function cashChart(L,model){
 const LOSS_LABEL='in plain words',NO_CASH_ROWS=['year-one cash roi','cash payback','monthly net cash','year-one net cash'];
 const SCENARIO_LABELS={'monthly avoidable cash':'Monthly avoidable cash (your estimate)','annual avoidable cash':'Annual avoidable cash (your estimate)','year-one cash roi':'Year-one cash ROI (on your cash estimate)'};
 // One wording for this note in the PDF and the stored block (wording 2); the PDF rounds to whole dollars.
-const cashNote=(model,quote=false)=>scenarioCashNote(model,money,{quote:!!quote,bands:quote&&typeof quote==='object'?quote:null});
+const cashNote=(model,quote=false)=>scenarioCashNote(model,money,{quote:!!quote});
 function scenarioTable(L,items,model,quote=false){
  const groups=[];let g=null;
  for(const it of items){if(it.kind==='scenario'){g={name:it.text,pairs:[]};groups.push(g);continue;}if(it.kind==='gap'){g=null;continue;}if(g){const line=it.kind==='pair'?it.label+': '+it.text:it.text;for(const piece of line.split(/;\s+|\.\s+(?=[A-Z][^:]{0,60}: )/)){const m=/^([^:]{2,60}): (.+?)\.?$/.exec(piece.trim());if(!m)return false;if(m[1].toLowerCase()!==LOSS_LABEL)g.pairs.push([m[1],m[2]]);}}}
@@ -556,7 +557,7 @@ function financial(L,section,model,{quote=false}={}){
  if(chartLater){L.y-=4;cashChart(L,model);L.y-=12;}
  L.need(60);L.caps(M,L.y-8,'How these figures were calculated',{color:C.forest});L.y-=20;
  // A wording-2 block carries the same note in cents; it is already said under the table, so it is not said twice.
- const blockNote=scenarioCashNote(model,undefined,{quote:!!quote,bands:quote&&typeof quote==='object'?quote:null});
+ const blockNote=scenarioCashNote(model,undefined,{quote:!!quote});
  flow(L,[...before.filter(i=>i!==lead),...after.filter(i=>!blockNote||i.text!==blockNote)]);
 }
 // Financial items (pairs / text / scenario headings) or plain lines, laid out generically.
@@ -700,13 +701,10 @@ function pageOne(L,{fig,answers,top,monday,title,contents,solo,isPersonal=false,
   L.y=t-h-gap;
  }else if(fig){
   const rate=Number(answers?.finance_hourly_value_usd);
-  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits a vendor quote. Next step: ask each vendor in Cost assumptions for its quote.'}:fig.quote_needed&&fig.new_cost_month_usd>0?{value:usd(fig.new_cost_month_usd)+' a month + quote needed',unit:'',note:'Priced subscriptions plus items awaiting a vendor quote. Next step: ask each vendor in Cost assumptions for its quote.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
+  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Priced on request',unit:'',note:'These tools publish no price; ask each vendor for a written quote. Next step: ask each vendor in Cost assumptions for its quote.'}:fig.quote_needed&&fig.new_cost_month_usd>0?{value:usd(fig.new_cost_month_usd)+' a month + priced on request',unit:'',note:'Priced subscriptions, not counting the tools priced on request. Next step: ask each vendor in Cost assumptions for its quote.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
   // No payback or fee-covered tile (frozen v7 design, 12 Dec 2026). The hours note keeps the base realization.
   const pct=Number(fig.realization_percent)||50;
-  // p4/p11 (10 Dec 2026): a quoted item is shown at its published planning band, as a range with the next step; never
-  // "Pending quote". A quote with no band is sent back before delivery, so the last fallback still names what to do.
-  const bandCost=fig.new_cost_month_range_usd;
-  if(fig.quote_needed&&bandCost)Object.assign(cost,{value:bandCost[0]===bandCost[1]?usd(bandCost[0]):usd(bandCost[0])+'–'+usd(bandCost[1]),unit:'a month',note:'Includes the quoted items at their published planning band. Next step: ask each vendor in Cost assumptions for its quote.'});
+  // Quote-only items (design v7, p1b): priced on request, never a band or range; the cost tile names them, no figure for them.
   // The hours are the plan's own estimate (the hours a week its workflows free, at the base realization), never "the
   // eligible hours you entered" when the plan frees fewer (buyer read 10 Dec 2026: 17 hours from 40 eligible a week).
   const ph=Number(fig.plan_hours_week),eh=Number(fig.eligible_hours_week),hn=v=>Number.isFinite(v)?String(Math.round(v*10)/10):'';
@@ -761,8 +759,7 @@ function casePage(L,{family,sections,fig,top,contents}){
  L.newPage();sectionOpen(L,spec[1],{eyebrow:spec[2],dek:spec[3],contents,entry:spec[1]});
  if(fig&&!fig.personal){
   const lines=[['Hours back each month',hoursText(fig.hours_month)+' hours'],['What those hours are worth',usd(fig.value_month_usd)+' a month in freed time']];
-  const band=fig.new_cost_month_range_usd;
-  lines.push(['New cost each month',fig.nothing_to_buy?'No new spending':fig.quote_needed&&band?usd(band[0])+(band[1]!==band[0]?'–'+usd(band[1]):'')+' a month (planning band; quotes to confirm)':usd(fig.new_cost_month_usd)+' a month']);
+  lines.push(['New cost each month',fig.nothing_to_buy?'No new spending':fig.quote_needed?usd(fig.new_cost_month_usd)+' a month, '+line('vendor_quote_only_total').replace('[Vendor]','the quote-only tools'):usd(fig.new_cost_month_usd)+' a month']);
   for(const [k,v] of lines)row(L,k,v);L.y-=6;
  }
  if(top.length){L.caps(M,L.y-8,'The order of work',{color:C.forest});L.y-=18;top.forEach((name,i)=>{L.para((i+1)+'. '+name,{x:M+10,width:CW-10,size:10,leading:14});});L.y-=8;}
@@ -1014,7 +1011,7 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
    const relax=()=>{if(s.heading==='Security and permissions'){neverRelax(L);inline.neverRelax=true;}};
    if(tableFits(s)){sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});fieldTable(L,s,workflowNames,TABLES[s.heading]);relax();continue;}
    sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});
-   if(s.financial){financial(L,s,data.financial_model,{quote:fig?.quote_needed?(fig.quote_bands||true):false});}
+   if(s.financial){financial(L,s,data.financial_model,{quote:!!fig?.quote_needed});}
    if(s===roadmap&&s.records.length>=2){timeline(L,s.records);L.y-=4;}
    const notes=[];for(const r of s.records){const out=record(L,r,s,workflowNames);for(const t of out.unknowns)notes.push({title:s.records.length>1?out.title:null,text:t});}
    confirmNote(L,notes);relax();

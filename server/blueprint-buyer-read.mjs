@@ -9,6 +9,7 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pageOneFigures,personalHours,planHoursFromSections} from './assessment-financial.mjs';
 import {parseBlueprint} from '../assets/blueprint-view.js';
 import {factsFindings} from './plan-facts.mjs';
+import {quoteOnlyFindings} from './vendor-prices.mjs';
 
 // The peer in the buyer's own seat, per buyer family (server/assessment-structure.mjs buyerFamily), and what that peer
 // would check first. Every family has its line; one missing is a test failure (scripts/blueprint-buyer-read-test.mjs).
@@ -55,7 +56,7 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
    if(planHoursFromSections(sections)===null)findings.push({section:'Prioritized opportunities',issue:'A business workflow has no readable hours_week (a plain number of hours a week), so the hours back and what they are worth cannot be shown: give every planned business workflow its hours a week.'});
    const fig=pageOneFigures(answers,sections);
    if(!fig)findings.push({section:'Cost assumptions',issue:'The plan\'s own costs cannot be read, so the one-page answer has no cost: write every setup_cost and recurring_cost in the required shape.'});
-   else if(fig.quote_needed&&fig.quote_unbanded>0)findings.push({section:'Cost assumptions',issue:'A Quote needed cost carries no price range, so the cost would read as pending: give each Quote needed item its planning band in the field ("Quote needed: <what> (planning band USD <low>–<high>)", "a month" for a monthly cost) and name in verification who to ask for the quote, so the buyer has a range and a next step.'});
+
   }
   // A combined buyer's personal hours stay out of business value (p9, 10 Dec 2026): personal intake hours with no workflow
   // marked "N personal" means they were pooled into business hours.
@@ -64,6 +65,8 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  const main=Object.entries(sections||{}).filter(([h])=>!APPENDIX.has(h)).reduce((n,[,v])=>n+JSON.stringify(v??'').length,0);
  if(main>MAIN_READ_CHARS*1.1)warnings.push('MAIN_READ_LONG');
  if(facts)findings.push(...factsFindings(sections,facts));
+ // A figure beside a tool priced on request (design v7 quote-only line) goes back to its section for the rewrite.
+ findings.push(...quoteOnlyFindings(sections));
  if(report)findings.push(...renderedFindings(report));
  return {findings,warnings};
 }

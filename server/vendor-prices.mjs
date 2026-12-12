@@ -1,7 +1,6 @@
 // Dated vendor price & privacy index across all 11 WKYS buyer types (checked late 2026, refreshed quarterly).
 // Published list prices go into VENDOR_PRICES (admitted as priced evidence while under PRICE_LIST_MAX_AGE_DAYS old).
-// Custom/enterprise tools with no public list price carry realistic planning bands in PLANNING_BANDS (clearly labeled
-// as planning estimates so buyers are never left with a blank "Unknown").
+// Custom/enterprise tools with no public list price are QUOTE_ONLY_TOOLS: printed as priced on request, never a figure.
 import LIBRARY from '../data/vendor-library.json' with {type:'json'};
 import {line} from './line-sets.mjs';
 export const PRICE_LIST_MAX_AGE_DAYS=95;
@@ -193,23 +192,14 @@ export const VENDOR_PRICES=Object.freeze([...HAND_ROWS.filter(e=>!ready.has(e.pr
 export const VENDOR_LIBRARY=Object.freeze([...priced,...HAND_ROWS.filter(e=>!priced.some(r=>r.product===e.product)),
  ...IMPORTED.filter(r=>!r.price_lines.length&&!HAND_ROWS.some(e=>e.product===r.product))]);
 
-// Clearly labeled planning bands for custom/enterprise tools that do not publish a single public list price (checked late 2026).
-// Kept separate from VENDOR_PRICES so estimates are never confused with verified public list prices.
-export const PLANNING_BANDS=Object.freeze([
- 'Salesforce + Einstein / Agentforce (band, checked late 2026): typically $100–$300/user/month depending on edition and AI add-ons (confirm vendor quote).',
- 'ServiceTitan + add-ons (band, checked late 2026): typically $250–$500/tech/month depending on modules (confirm vendor quote).',
- 'Podium (band, checked late 2026): typically $399–$599/location/month depending on messaging and AI features (confirm vendor quote).',
- 'Shopify Plus + Loop Returns (band, checked late 2026): Shopify Plus from ~$2,300/month; Loop Returns typically $150–$600+/month by return volume (confirm vendor quote).',
- 'ServiceNow + Now Assist (band, checked late 2026): enterprise quote; typically $100–$200+/fulfiller/month plus AI add-on (confirm vendor quote).',
- 'NetSuite / Workday / SAP ERP (band, checked late 2026): enterprise quote; base platform typically $1,000–$5,000+/month plus user seats (confirm vendor quote).',
- 'Gong (band, checked late 2026): typically $100–$160/user/month plus annual platform fee (confirm vendor quote).',
- 'Workato / Tray.io (band, checked late 2026): enterprise integration quote; typically $10,000–$30,000+/year (confirm vendor quote).',
- 'Fivetran / Snowflake / BigQuery (band, checked late 2026): usage-based; SMB analytics pipelines typically $100–$1,000/month (confirm usage estimate).',
- 'McLeod TMS (band, checked late 2026): enterprise freight TMS quote; typically $5,000–$15,000+/month plus modules and onboarding (confirm vendor quote).',
- 'Procore (band, checked late 2026): annual construction-volume quote; typically $10,000–$50,000+/year depending on volume and modules (confirm vendor quote).',
- 'Slack Enterprise Grid (band, checked late 2026): enterprise quote; typically $30–$45+/user/month depending on seat volume and Slack AI add-on (confirm vendor quote).',
- 'Azure OpenAI / AWS Bedrock / Anthropic API / OpenAI API (band, checked late 2026): usage-based token billing; typical SMB drafting/triage runs $0.005–$0.05 per run ($20–$300/month at 1,000–5,000 runs).'
-]);
+// Tools that publish no list price (design v7, p1b quote-only line, counsel 12 Dec 2026): a Blueprint prints them as
+// "priced on request" (line-sets vendor_quote_only), never a price, a band or a range. The 13 planning bands that
+// carried guessed figures here are retired. A dated library row with quote_only (VENDOR_LIBRARY) joins this list by code.
+export const QUOTE_ONLY_TOOLS=Object.freeze(['Salesforce Einstein','Agentforce','ServiceTitan','Podium','Shopify Plus','Loop Returns','ServiceNow Now Assist','NetSuite','Workday','SAP ERP','Gong','Workato','Tray.io','McLeod TMS','Procore','Slack Enterprise Grid']);
+// Usage-billed platforms: the cost depends on the buyer's volume, so no figure prints unless a dated, sourced row and the
+// buyer's own volume give one (PD3, PD23).
+export const USAGE_BILLED_TOOLS=Object.freeze(['Fivetran','Snowflake','BigQuery','Azure OpenAI','AWS Bedrock','Anthropic API','OpenAI API']);
+export const quoteOnlyNames=(library=VENDOR_LIBRARY)=>[...new Set([...QUOTE_ONLY_TOOLS,...library.filter(r=>r?.quote_only===true).map(r=>r.product)])];
 
 // Dated tool privacy & model-training defaults (checked late 2026).
 export const TOOL_PRIVACY_CHECKED_AT='late 2026';
@@ -293,4 +283,19 @@ export function quoteOnlyLine(e,{seats=null,plan=null,short=false}={}){
  t=t.replaceAll('[Vendor]',vendor).replace('[N] users',n?`${n} ${n===1?'user':'users'}`:'the number of users you need')
   .replace('[plan or modules]',String(plan||'').trim()||'the plan or modules you need');
  return t;
+}
+
+// The writer-side check (design v7: quote-only tools print no invented figure): a sentence that names a tool priced on
+// request beside a currency amount, a band or a range is a finding for that call's rewrite. Code reads structure only:
+// a tool name and a figure in one sentence; whether the figure belongs to the tool is not judged, so the rewrite is
+// asked to move or drop it. Cost assumptions cost fields have their own shape check (assessment-financial costFieldIssue).
+const MONEY_NEAR=/(?:\$|\bUSD\s?)\d|\bplanning band\b/i;
+const escRe=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+export function quoteOnlyFindings(sections,names=quoteOnlyNames()){
+ const res=names.map(n=>[n,new RegExp('\\b'+escRe(n)+'\\b','i')]),out=[];
+ for(const [section,rows] of Object.entries(sections||{}))for(const r of Array.isArray(rows)?rows:[])if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){
+  if(typeof v!=='string'||(section==='Cost assumptions'&&(k==='setup_cost'||k==='recurring_cost')))continue;
+  for(const s of v.split(/(?<=[.;!?])\s+|\n+/))for(const [n,re] of res)if(re.test(s)&&MONEY_NEAR.test(s)){out.push({section,issue:`${r.workflow_id?r.workflow_id+' ':''}${k} prints a figure beside ${n}, which publishes no price: write that ${n} is priced on request (ask ${n} for a written quote) and give no price, band or range for it.`});break;}
+ }
+ return out;
 }

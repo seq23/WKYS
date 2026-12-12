@@ -24,9 +24,10 @@ for(const [value,code] of [['Save $500 each month','UNSUPPORTED_FINANCIAL_CLAIM'
   'Fallback: return to full manual reads within 24 hours if the queue stalls'
  ])assert.doesNotThrow(()=>verify(at(v)),'normal operational prose refused: '+v);
  for(const v of ['Save $50,000/yr with this automation','Reduce costs by 50% in Q1','Expect two thousand dollars in savings'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'hard financial stop admitted: '+v);}
-// Explicitly labeled planning bands in Cost assumptions verification/unknowns_or_assumptions are admitted; unlabeled currency is refused.
+// Planning bands are retired (design v7: a tool with no published price is priced on request): a labelled band is refused
+// like any unsourced currency.
 {const d=structureFixture();d.sections['Cost assumptions'][0].verification='Planning band only, not a vendor quote: AWS Bedrock token billing typically $20-$300/month at 1,000-5,000 runs; confirm vendor pricing page.';
- assert.doesNotThrow(()=>verify(d),'labeled planning band in Cost assumptions verification admitted');
+ assert.throws(()=>verify(d),/UNSUPPORTED_FINANCIAL_CLAIM/,'a labelled planning band in Cost assumptions verification is refused (priced on request)');
  const u=structureFixture();u.sections['Cost assumptions'][0].verification='AWS Bedrock costs $250/month for this workload.';
  assert.throws(()=>verify(u),/UNSUPPORTED_FINANCIAL_CLAIM/,'unlabeled currency in Cost assumptions verification refused');}
 // Numbered intake keys (venture_1, venture_2) round-trip cleanly through publicationDetails.

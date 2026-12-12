@@ -193,24 +193,24 @@ if(big.length)console.warn('WARN page count above the ~28 target (warning only, 
  assert.equal(cleanBuyerText('See Technology alternatives and Implementation options; price not in the supplied evidence and held as evidence source E1.'),'See Other tools we weighed and Options we weighed; price not yet verified and listed in source E1.');
  assert.ok(!/not in the supplied evidence|held as evidence source/i.test(all),'pipeline jargon scrubbed globally from PDF');
  assert.ok(all.includes('listed in source 1')&&all.includes('not yet verified'),'jargon replaced cleanly');
- // 8c. Page 1 Quote-needed combo ($49/mo + quote needed -> "$49 a month + quote needed" + "Pending quote")
+ // 8c. Page 1 with a priced tool plus a quote-only tool (design v7, p1b): "$49 a month + priced on request", no range.
  const fq=await familyFixture('owner',{cost:'priced',mutate:d=>{
   d.sections['Cost assumptions'].forEach((r,i)=>{
-   r.recurring_cost=i===0?'USD 49 a month: 1 Coupler.io Starter plan, source E1':i===1?'Quote needed: custom ServiceTitan integration add-on quote':'None: uses tools you already pay for';
+   r.recurring_cost=i===0?'USD 49 a month: 1 Coupler.io Starter plan, source E1':i===1?'Quote needed: ServiceTitan integration add-on for 2 technicians (priced on request)':'None: uses tools you already pay for';
   });
  }});
  const bq=pdfExport(fq.data,{preparedFor:'Brightside Plumbing & Heating',answers:fq.answers}),p1q=pdfPages(bq)[2].join(' ').replace(/\s+/g,' ');
- assert.ok(p1q.includes('$49 a month + quote needed'),'Page 1 shows "$49 a month + quote needed" when priced + quote needed: '+p1q);
- // 10 Dec 2026 (owner: a buyer is never left at "pending quote"): an unbanded quote names the next step; the internal gate
- // sends such a draft back for its planning band, and a banded quote prints the cost as a range (no payback, v7).
- assert.ok(!p1q.includes('Pending quote')&&/ask each vendor/i.test(p1q)&&!/payback|After the quotes/i.test(p1q),'Page 1 never says "Pending quote"; it names the next step: '+p1q);
+ assert.ok(p1q.includes('$49 a month + priced on request'),'Page 1 shows "$49 a month + priced on request" when priced + quote-only: '+p1q);
+ // A buyer is never left at "pending quote" (10 Dec 2026) and a quote-only tool never prints a figure, band or range.
+ assert.ok(!p1q.includes('Pending quote')&&/ask each vendor/i.test(p1q)&&!/payback|After the quotes|planning band|\$549/i.test(p1q),'Page 1 names the next step, with no range for the quote-only tool: '+p1q);
+ // A draft that still carries a band is refused at the cost shape, so it never prints (assessment-financial costFieldIssue).
  const fb=await familyFixture('owner',{cost:'priced',mutate:d=>{
   d.sections['Cost assumptions'].forEach((r,i)=>{
    r.recurring_cost=i===0?'USD 49 a month: 1 Coupler.io Starter plan, source E1':i===1?'Quote needed: ServiceTitan integration add-on for 2 technicians (planning band USD 500–1,000 a month)':'None: uses tools you already pay for';
   });
  }});
  const p1b=pdfPages(pdfExport(fb.data,{preparedFor:'Brightside Plumbing & Heating',answers:fb.answers}))[2].join(' ').replace(/\s+/g,' ');
- assert.ok(p1b.includes('$549–$1,049')&&!/PAYBACK/i.test(p1b)&&!p1b.includes('Pending quote')&&/next step/i.test(p1b),'a banded quote prints a cost range and the next step, never a payback range: '+p1b);
+ assert.ok(!p1b.includes('$549–$1,049')&&!/\$500|planning band/i.test(p1b),'a band on a quote-only tool never reaches page 1: '+p1b);
  // 8d. Multi-venture cover name combines both ventures
  assert.deepEqual(pageOneBusiness({automation_scope:'multi_venture',venture_1:'Loop Labs: B2B SaaS analytics',venture_2:'Fieldnote: boutique research consultancy'}),{business:'Loop Labs & Fieldnote',business_source:'venture_1 & venture_2 answers'});
  // 8e. Solo 2nd tonight card with "checklist" in title gets CHECKLIST eyebrow

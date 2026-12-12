@@ -28,7 +28,7 @@ const doc=()=>structureFixtureV3(answersFixture);
  for(const v of ['Unknown','E3: ChatGPT Business standard seat on the annual plan: USD 20 per user per month']){const x=structuredClone(d);x.sections['Cost assumptions'][0].recurring_cost=v;
   assert.throws(()=>parseStructure(JSON.stringify(x),solo),/recurring_cost must be exactly one of: "None: /,'refused in v3: '+v);}
  assert.doesNotThrow(()=>parseStructure(JSON.stringify(structureFixture()),answersFixture),'a v1 document keeps Unknown');}
-{const p=structurePrompt();assert.match(p,/"Quote needed: <what has to be quoted> \(planning band USD <low>–<high>\)"/);assert.match(p,/optional upgrade the plan does not need .* never goes in a cost field/);assert.match(p,/budget ceiling, never a cost/);assert.doesNotMatch(p,/written as Unknown only/);}
+{const p=structurePrompt();assert.match(p,/Quote needed: <what has to be quoted, with the seats or units the plan needs> \(priced on request\)/);assert.doesNotMatch(p,/planning band|\$\d[\d,]*–\$?\d/,'no planning band or price range reaches the writer (quote-only tools are priced on request)');assert.match(p,/optional upgrade the plan does not need .* never goes in a cost field/);assert.match(p,/budget ceiling, never a cost/);assert.doesNotMatch(p,/written as Unknown only/);}
 
 // 3. A $0-new-cost plan (the solo buyer: tools she already pays for).
 const zeroDoc=doc(solo);
@@ -64,7 +64,7 @@ const priced=(a,setup,monthly)=>{const d=doc(a);d.sections['Cost assumptions'][0
 {const d=priced(owner,'Quote needed: e-signature setup for 22 clients','USD 20 a month: 1 seat at USD 20, source E1');
  const a=withPlanFromSections(owner,d.sections),b=calculateFinancialModel(a).scenarios.find(s=>s.name==='base');
  assert.equal(b.upfront_cost_cents,0);assert.equal(b.year_one_total_cost_cents,24000);
- const block=renderFinancialModel(a);assert.match(block,/Quote needed, not in these totals: W1 setup: e-signature setup for 22 clients\./);
+ const block=renderFinancialModel(a);assert.match(block,/\/month, not counting e-signature setup for 22 clients, priced on request\./,'a quote-only item is named beside the total as priced on request (vendor_quote_only_total)');assert.doesNotMatch(block,/planning band/);
  assert.match(block,/\(priced items only; the items that need a quote are not counted\)/);assert.doesNotMatch(block,/Unknown/);}
 {const a=withPlanFromSections(solo,priced(solo,'Quote needed: e-signature setup for 22 clients','None: no new subscription is needed').sections);
  const block=renderFinancialModel(a,{wording:3});assert.match(block,/no cost is priced yet/,'the plan says its costs still need a quote');assert.doesNotMatch(block,/cash ROI[^:\n]*: (?!not calculated: the costs still need a quote)/i,'no cash ROI figure is stated while the costs wait on a quote');assert.doesNotMatch(block,/nothing to buy|no new spending/,'a plan waiting on a quote is never "no new spending"');}
@@ -108,6 +108,7 @@ assert.equal(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_c
   for(const k of ['payback_weeks','payback_covers_usd','payback_range_weeks'])assert.equal(p[k],undefined,'page 1 carries no '+k+' (frozen v7 design)');
  const pr=priced(owner,'USD 9,000: build and training package, source E2','USD 40 a month: 2 seats at USD 20 each, source E1');const q=pageOneFigures(owner,pr.sections);
  assert.equal(q.new_cost_month_usd,40);assert.equal(q.nothing_to_buy,false);assert.equal(q.payback_weeks,undefined,'a priced plan carries no payback either');
-  {const qq=pageOneFigures(owner,priced(owner,'Quote needed: CRM (planning band USD 20–60 a month)','USD 40 a month: 2 seats at USD 20 each, source E1').sections);assert.deepEqual(qq.new_cost_month_range_usd,[60,100],'a quoted band gives a cost range');assert.equal(qq.payback_range_weeks,undefined,'and never a payback range');}
+  {const qq=pageOneFigures(owner,priced(owner,'Quote needed: ServiceTitan for 4 technicians (priced on request)','USD 40 a month: 2 seats at USD 20 each, source E1').sections);assert.equal(qq.quote_needed,true);assert.equal(qq.new_cost_month_usd,40,'the priced items only');assert.equal(qq.new_cost_month_range_usd,undefined,'a quote-only item gives no range (priced on request)');assert.equal(qq.payback_range_weeks,undefined,'and never a payback range');
+   assert.equal(pageOneFigures(owner,priced(owner,'Quote needed: CRM (planning band USD 20–60 a month)','USD 40 a month: 2 seats at USD 20 each, source E1').sections),null,'a quote with a band is refused in the cost shape, so it never prints');}
  assert.equal(pageOneFigures({},d.sections),null,'incomplete figures: no page-1 numbers');}
 console.log('Blueprint money checks passed: plan-cost figures, one cost-field shape, $0 wording, quotes out of totals, hour plurals.');
