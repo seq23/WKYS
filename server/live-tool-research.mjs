@@ -1,12 +1,12 @@
 // Tier 2 live vendor price & privacy research via paid Gemini API with Google Search grounding.
-// Tier 1 (VENDOR_PRICES + PLANNING_BANDS) handles our 53 indexed tools at zero cost and latency.
+// Tier 1 (VENDOR_PRICES + QUOTE_ONLY_TOOLS + USAGE_BILLED_TOOLS) handles our 53 indexed tools at zero cost and latency.
 // Tier 2 runs only for unlisted customer tools or explicit software-recommendation intents,
 // sends ONLY sanitized tool names or allowlisted category phrases (never raw customer text/PII),
 // and fails closed (empty result) when GEMINI_API_KEY is not WKYS's billed key (server/client-text-lanes.mjs)
 // or any error occurs.
 import {remote} from './funnel.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
-import {VENDOR_PRICES,PLANNING_BANDS} from './vendor-prices.mjs';
+import {VENDOR_PRICES,QUOTE_ONLY_TOOLS,USAGE_BILLED_TOOLS} from './vendor-prices.mjs';
 
 export const MAX_LIVE_TOOLS=4;
 export const DEFAULT_LIVE_RESEARCH_MODEL='gemini-2.5-flash';
@@ -14,7 +14,7 @@ const LIVE_TIMEOUT_MS=20000;
 
 const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9.+ ]+/g,' ').replace(/\s+/g,' ').trim();
 
-// Build Tier 1 indexed tool set from VENDOR_PRICES (43) + PLANNING_BANDS (10) + common aliases.
+// Build Tier 1 indexed tool set from VENDOR_PRICES + the quote-only and usage-billed names + common aliases.
 const INDEXED_ALIASES=[
  'chatgpt','claude','openai','anthropic','perplexity','copilot','github','cursor','fathom','fireflies',
  'microsoft 365','office 365','m365','o365','outlook','excel','word','powerpoint','teams','sharepoint','onedrive',
@@ -38,13 +38,7 @@ const INDEXED_SET=(()=>{
   set.add(n);
   set.add(n.replace(/\s+(?:business|pro|plus|team|online|copilot|enterprise)$/,'').trim());
  }
- for(const band of PLANNING_BANDS){
-  const head=band.split('(',1)[0];
-  for(const part of head.split(/[+/]/)){
-   const n=norm(part);
-   if(n&&n!=='add ons')set.add(n);
-  }
- }
+ for(const name of [...QUOTE_ONLY_TOOLS,...USAGE_BILLED_TOOLS])set.add(norm(name));
  return set;
 })();
 
@@ -304,7 +298,7 @@ export async function liveToolResearch(env,answers,now=Date.now()){
   'You are a software pricing and data-privacy researcher.',
   'Use Google Search to verify official current USD pricing and default AI/model-training data privacy policies on each vendor\'s official website.',
   'Return ONLY a valid JSON array (no markdown fences, no commentary) of at most '+MAX_LIVE_TOOLS+' objects with exact keys:',
-  '[{"product":"string","official_url":"https://...","pricing_summary":"concise USD pricing or realistic planning band","is_estimate":false,"privacy_default":"concise default data-training/privacy policy","checked_date":"'+today+'"}]',
+  '[{"product":"string","official_url":"https://...","pricing_summary":"concise USD pricing from the page, or quote only when the vendor publishes no price","is_estimate":false,"privacy_default":"concise default data-training/privacy policy","checked_date":"'+today+'"}]',
   'Rules: official_url must be the vendor\'s official https:// pricing or product page; set is_estimate=true if the vendor requires a custom quote or has no single public list price; never include HTML, markdown, or unverified claims.'
  ].join(' ');
 

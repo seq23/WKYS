@@ -14,7 +14,9 @@ import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
 
 const priced=doc=>{for(const r of doc.sections['Cost assumptions']){r.setup_cost='None: uses tools the business already pays for';r.recurring_cost='USD 40 a month: two add-on seats, source E1';}return doc;};
-const unbanded=(doc,keep=false)=>{if(!keep)priced(doc);doc.sections['Cost assumptions'][0].recurring_cost='Quote needed: CRM integration add-on for the office team';return doc;};
+// Design v7 (p1b quote-only line): a tool that publishes no price is "Quote needed: <what> (priced on request)", with no
+// figure; a planning band is refused at the cost shape.
+const unbanded=(doc,keep=false)=>{if(!keep)priced(doc);doc.sections['Cost assumptions'][0].recurring_cost='Quote needed: CRM integration add-on for the office team (priced on request)';return doc;};
 const banded=(doc,keep=false)=>{if(!keep)priced(doc);doc.sections['Cost assumptions'][0].recurring_cost='Quote needed: CRM integration add-on for the office team (planning band USD 100–300 a month)';return doc;};
 const sec=f=>f.findings.map(x=>x.section);
 
@@ -41,23 +43,20 @@ for(const p of releaseProfiles){
  const good=priced(structuredClone(doc));
  if(family==='combined')good.sections['Prioritized opportunities'].at(-1).hours_week='2 personal';
  assert.deepEqual(structureFindings(answers,good.sections).findings,[],p.id+': a complete plan passes the code layer');
- assert.deepEqual(structureFindings(answers,banded(structuredClone(good)).sections).findings,[],p.id+': a quote with its planning band passes');
- const bad=structureFindings(answers,unbanded(structuredClone(good)).sections);
- assert.deepEqual(sec(bad),['Cost assumptions'],p.id+': a quote with no range is sent back to Cost assumptions');
- assert.match(bad.findings[0].issue,/planning band/,p.id+': the rewrite reason names what to add');
+ assert.deepEqual(structureFindings(answers,unbanded(structuredClone(good)).sections).findings,[],p.id+': a quote-only tool priced on request passes');
+ const bad=structureFindings(answers,banded(structuredClone(good)).sections);
+ assert.deepEqual(sec(bad),['Cost assumptions'],p.id+': a quote carrying a planning band is sent back to Cost assumptions');
  // Nothing is held over dollar value: a tiny plan (a quarter hour a week) with a readable payback passes the code layer.
  const tiny=structuredClone(good);for(const r of tiny.sections['Prioritized opportunities'])if(!/personal/.test(r.hours_week))r.hours_week='0.25';
  assert.deepEqual(structureFindings(answers,tiny.sections).findings,[],p.id+': a low-dollar plan is never sent back for its dollars');
  if(family==='combined')assert.deepEqual(sec(structureFindings(answers,priced(structuredClone(doc)).sections)),['Prioritized opportunities'],p.id+': personal hours pooled into business hours are sent back');
 }
 assert.equal(families.size,11,'the 11 profiles are 11 distinct buyer families: '+[...families]);
-// The money block never leaves a quoted plan at "confirmed once the vendor quotes are in": with each quoted item at its
-// planning band it states the payback range and the next step (wording 3); wording 2 keeps its published text.
-{const a=profileAnswers(releaseProfiles.find(p=>p.id==='buyer-owner')),d=banded(structureFixtureV3(a,{n:2,version:3}));
+// The money block names a quote-only item beside the total as priced on request and never prints a band or range.
+{const a=profileAnswers(releaseProfiles.find(p=>p.id==='buyer-owner')),d=unbanded(structureFixtureV3(a,{n:2,version:3}));
  const block=renderFinancialModel(withPlanFromSections(a,d.sections));
- assert.match(block,/planning band/,'the block names the band');assert.match(block,/Next step: ask each vendor/,'the block names the next step');
- assert.doesNotMatch(block,/confirmed once the vendor quotes are in/,'never pending');
- assert.doesNotMatch(renderFinancialModel(withPlanFromSections(a,d.sections),{wording:2}),/Next step: ask each vendor/,'wording 2 is frozen as published');}
+ assert.match(block,/not counting CRM integration add-on for the office team, priced on request/,'the block names the quote-only item beside the total');
+ assert.doesNotMatch(block,/planning band|\$\d[\d,.]* to \$\d/,'no band or range');}
 // withStructure: a code finding fails a passing verdict; no finding leaves it as the checker gave it.
 assert.deepEqual(withStructure({version:1,verdict:'pass',findings:[]},{findings:[]}),{version:1,verdict:'pass',findings:[]});
 assert.equal(withStructure({version:1,verdict:'pass',findings:[]},{findings:[{section:'Cost assumptions',issue:'a gap to rewrite'}]}).verdict,'fail');
@@ -80,14 +79,17 @@ const base=structureFixtureV3(answers);
  assert.equal(checker.length,1);assert.match(checker[0].sys,/BUYER READ/,'the checker reads the buyer read');
  assert.ok(writer.length&&writer.every(c=>!/BUYER READ/.test(c.sys+c.user)),'the writer never sees the internal read');
  assert.ok(!/BUYER READ|buyer read|internal gate/i.test(r.out.report),'the delivered Blueprint never mentions the gate');}
-{const fixed=banded(structuredClone(base),true);
- const r=await run(unbanded(structuredClone(base),true),[pass,{version:1,sections:{'Cost assumptions':fixed.sections['Cost assumptions']}},pass]);
- assert.ok(r.out,'a quote with no range is rewritten with its band and then filed: '+(r.error?.code||r.error?.message));
+// The gap: a business workflow whose hours a week cannot be read (the money cannot be shown). Admission refuses it before
+// the checker, and its one rewrite names the section (a band on a quote-only tool is refused the same way, at the cost shape).
+const hoursGap=doc=>{doc.sections['Prioritized opportunities'][0].hours_week='several hours';return doc;};
+{const fixed=structuredClone(base);
+ const r=await run(hoursGap(structuredClone(base)),[{version:1,sections:{'Prioritized opportunities':fixed.sections['Prioritized opportunities']}},pass]);
+ assert.ok(r.out,'a code-layer gap is rewritten and then filed: '+(r.error?.code||r.error?.message));
  const review=JSON.parse(r.out.review);assert.equal(review.repairs,1,'one rewrite');
- const repair=r.seen.find(c=>c.vendor==='anthropic'&&/REPAIR MODE/.test(c.sys));assert.match(repair.user,/planning band/,'the rewrite reason reaches the writer');}
-{const still=unbanded(structuredClone(base),true);
- const r=await run(unbanded(structuredClone(base),true),[pass,{version:1,sections:{'Cost assumptions':still.sections['Cost assumptions']}},pass]);
- assert.equal(r.error?.code,'REVIEW_UNRESOLVED','a gap still open after the rewrite is held for the founder, never delivered');}
+ const repair=r.seen.find(c=>c.vendor==='anthropic'&&/REPAIR MODE/.test(c.sys));assert.match(repair.user,/hours_week/,'the rewrite reason reaches the writer');}
+{const still=hoursGap(structuredClone(base));
+ const r=await run(hoursGap(structuredClone(base)),[{version:1,sections:{'Prioritized opportunities':still.sections['Prioritized opportunities']}},pass,pass]);
+ assert.ok(!r.out&&/hours_week/.test(r.error?.message||''),'a gap still open after the rewrite is refused by name, never delivered');}
 
 // 4. What the buyer reads (10 Dec 2026, "judge the presentation as well"): a clean draft has no rendered finding; a leaked
 // raw markdown or a pipe table is sent back under the section it sits in.

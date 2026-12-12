@@ -10,7 +10,7 @@ import {
  formatLiveToolNote,
  liveToolResearch
 } from '../server/live-tool-research.mjs';
-import {VENDOR_PRICES,PLANNING_BANDS} from '../server/vendor-prices.mjs';
+import {VENDOR_PRICES,QUOTE_ONLY_TOOLS,USAGE_BILLED_TOOLS} from '../server/vendor-prices.mjs';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
 import {durableAssessmentResearch,validateEvidenceIndex} from '../server/assessment-research.mjs';
 
@@ -20,7 +20,7 @@ const TEST_KEY='AIzaSyTestPaidKeyForUnitTestsOnly123456';
 // WKYS's billed Gemini key: the activation writes its fingerprint to SPRY_GEMINI_PAID_KEY_SHA256 (server/client-text-lanes.mjs).
 const PAID={GEMINI_API_KEY:TEST_KEY,SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint(TEST_KEY)};
 
-// 1. Tier 1 index coverage: all 50 VENDOR_PRICES + all 13 PLANNING_BANDS + aliases are skipped.
+// 1. Tier 1 index coverage: every VENDOR_PRICES row, every quote-only and usage-billed name, and the aliases are skipped.
 for(const entry of VENDOR_PRICES){
  assert.equal(isIndexedTool(entry.product),true,'VENDOR_PRICES tool indexed: '+entry.product);
 }
@@ -32,7 +32,7 @@ for(const alias of [
  assert.equal(isIndexedTool(alias),true,'Tier 1 alias/band indexed: '+alias);
 }
 for(const e of VENDOR_PRICES)assert.equal(isIndexedTool(e.product),true,'Tier 1 library row indexed: '+e.product);
-assert.equal(PLANNING_BANDS.length,13);
+for(const n of [...QUOTE_ONLY_TOOLS,...USAGE_BILLED_TOOLS])assert.equal(isIndexedTool(n),true,'quote-only or usage-billed name indexed: '+n);
 assert.equal(isIndexedTool('ClickUp'),false);
 assert.equal(isIndexedTool('Dubsado'),false);
 assert.equal(isIndexedTool('Clio'),false);

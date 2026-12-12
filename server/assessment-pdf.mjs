@@ -4,10 +4,11 @@
 // documents, legacy reports) is laid out line by line with the same type, cover, header and footer.
 // Standard PDF fonts only (WinAnsi). ActualText keeps the original Unicode of every customer line.
 import {REPLY_TO} from './contact.mjs';
-import {POLICY_VERSION,PROVIDER_SENTENCE,REMEDY_SENTENCE} from './contract-library.mjs';
 import {parseBlueprint,splitApproach,fieldLabel,plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
 import {soloBuyer,buyerSourceCitations,citeDeep,maskLicenseSkus} from './buyer-voice.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
+import {notices,neverRelaxLines} from './blueprint-notices.mjs';
+import {line} from './line-sets.mjs';
 import {pageOneFigures,pageOneBusiness,scenarioCashNote,isFinancialHeading,financialBlockOf,FINANCIAL_HEADING} from './assessment-financial.mjs';
 export {soloBuyer,buyerSourceCitations};
 
@@ -513,7 +514,7 @@ function cashChart(L,model){
 const LOSS_LABEL='in plain words',NO_CASH_ROWS=['year-one cash roi','cash payback','monthly net cash','year-one net cash'];
 const SCENARIO_LABELS={'monthly avoidable cash':'Monthly avoidable cash (your estimate)','annual avoidable cash':'Annual avoidable cash (your estimate)','year-one cash roi':'Year-one cash ROI (on your cash estimate)'};
 // One wording for this note in the PDF and the stored block (wording 2); the PDF rounds to whole dollars.
-const cashNote=(model,quote=false)=>scenarioCashNote(model,money,{quote:!!quote,bands:quote&&typeof quote==='object'?quote:null});
+const cashNote=(model,quote=false)=>scenarioCashNote(model,money,{quote:!!quote});
 function scenarioTable(L,items,model,quote=false){
  const groups=[];let g=null;
  for(const it of items){if(it.kind==='scenario'){g={name:it.text,pairs:[]};groups.push(g);continue;}if(it.kind==='gap'){g=null;continue;}if(g){const line=it.kind==='pair'?it.label+': '+it.text:it.text;for(const piece of line.split(/;\s+|\.\s+(?=[A-Z][^:]{0,60}: )/)){const m=/^([^:]{2,60}): (.+?)\.?$/.exec(piece.trim());if(!m)return false;if(m[1].toLowerCase()!==LOSS_LABEL)g.pairs.push([m[1],m[2]]);}}}
@@ -556,7 +557,7 @@ function financial(L,section,model,{quote=false}={}){
  if(chartLater){L.y-=4;cashChart(L,model);L.y-=12;}
  L.need(60);L.caps(M,L.y-8,'How these figures were calculated',{color:C.forest});L.y-=20;
  // A wording-2 block carries the same note in cents; it is already said under the table, so it is not said twice.
- const blockNote=scenarioCashNote(model,undefined,{quote:!!quote,bands:quote&&typeof quote==='object'?quote:null});
+ const blockNote=scenarioCashNote(model,undefined,{quote:!!quote});
  flow(L,[...before.filter(i=>i!==lead),...after.filter(i=>!blockNote||i.text!==blockNote)]);
 }
 // Financial items (pairs / text / scenario headings) or plain lines, laid out generically.
@@ -700,13 +701,10 @@ function pageOne(L,{fig,answers,top,monday,title,contents,solo,isPersonal=false,
   L.y=t-h-gap;
  }else if(fig){
   const rate=Number(answers?.finance_hourly_value_usd);
-  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Quote needed',unit:'',note:'Add-on pricing awaits a vendor quote. Next step: ask each vendor in Cost assumptions for its quote.'}:fig.quote_needed&&fig.new_cost_month_usd>0?{value:usd(fig.new_cost_month_usd)+' a month + quote needed',unit:'',note:'Priced subscriptions plus items awaiting a vendor quote. Next step: ask each vendor in Cost assumptions for its quote.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
+  const cost=fig.nothing_to_buy?{value:'No new spending',unit:'',note:'Uses tools you already pay for.'}:fig.quote_needed&&fig.new_cost_month_usd===0?{value:'Priced on request',unit:'',note:'These tools publish no price; ask each vendor for a written quote. Next step: ask each vendor in Cost assumptions for its quote.'}:fig.quote_needed&&fig.new_cost_month_usd>0?{value:usd(fig.new_cost_month_usd)+' a month + priced on request',unit:'',note:'Priced subscriptions, not counting the tools priced on request. Next step: ask each vendor in Cost assumptions for its quote.'}:{value:usd(fig.new_cost_month_usd),unit:'a month',note:fig.new_cost_month_usd>0?'What this plan adds in new subscriptions.':'Nothing new each month; any one-time setup is in Cost assumptions.'};
   // No payback or fee-covered tile (frozen v7 design, 12 Dec 2026). The hours note keeps the base realization.
   const pct=Number(fig.realization_percent)||50;
-  // p4/p11 (10 Dec 2026): a quoted item is shown at its published planning band, as a range with the next step; never
-  // "Pending quote". A quote with no band is sent back before delivery, so the last fallback still names what to do.
-  const bandCost=fig.new_cost_month_range_usd;
-  if(fig.quote_needed&&bandCost)Object.assign(cost,{value:bandCost[0]===bandCost[1]?usd(bandCost[0]):usd(bandCost[0])+'–'+usd(bandCost[1]),unit:'a month',note:'Includes the quoted items at their published planning band. Next step: ask each vendor in Cost assumptions for its quote.'});
+  // Quote-only items (design v7, p1b): priced on request, never a band or range; the cost tile names them, no figure for them.
   // The hours are the plan's own estimate (the hours a week its workflows free, at the base realization), never "the
   // eligible hours you entered" when the plan frees fewer (buyer read 10 Dec 2026: 17 hours from 40 eligible a week).
   const ph=Number(fig.plan_hours_week),eh=Number(fig.eligible_hours_week),hn=v=>Number.isFinite(v)?String(Math.round(v*10)/10):'';
@@ -761,8 +759,7 @@ function casePage(L,{family,sections,fig,top,contents}){
  L.newPage();sectionOpen(L,spec[1],{eyebrow:spec[2],dek:spec[3],contents,entry:spec[1]});
  if(fig&&!fig.personal){
   const lines=[['Hours back each month',hoursText(fig.hours_month)+' hours'],['What those hours are worth',usd(fig.value_month_usd)+' a month in freed time']];
-  const band=fig.new_cost_month_range_usd;
-  lines.push(['New cost each month',fig.nothing_to_buy?'No new spending':fig.quote_needed&&band?usd(band[0])+(band[1]!==band[0]?'–'+usd(band[1]):'')+' a month (planning band; quotes to confirm)':usd(fig.new_cost_month_usd)+' a month']);
+  lines.push(['New cost each month',fig.nothing_to_buy?'No new spending':fig.quote_needed?usd(fig.new_cost_month_usd)+' a month, '+line('vendor_quote_only_total').replace('[Vendor]','the quote-only tools'):usd(fig.new_cost_month_usd)+' a month']);
   for(const [k,v] of lines)row(L,k,v);L.y-=6;
  }
  if(top.length){L.caps(M,L.y-8,'The order of work',{color:C.forest});L.y-=18;top.forEach((name,i)=>{L.para((i+1)+'. '+name,{x:M+10,width:CW-10,size:10,leading:14});});L.y-=8;}
@@ -1011,12 +1008,13 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
    if(s===ranked&&block){rankedTable(L,s,workflowNames,eyebrow,contents);continue;}
    if(s===roadmap&&roadmapTable(L,s,workflowNames,eyebrow,contents))continue;
    if(s.heading==='Personalized prompt library'){promptLibrary(L,s,workflowNames,eyebrow,contents,at('Finished work'),solo);continue;}
-   if(tableFits(s)){sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});fieldTable(L,s,workflowNames,TABLES[s.heading]);continue;}
+   const relax=()=>{if(s.heading==='Security and permissions'){neverRelax(L);inline.neverRelax=true;}};
+   if(tableFits(s)){sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});fieldTable(L,s,workflowNames,TABLES[s.heading]);relax();continue;}
    sectionOpen(L,s.heading,{eyebrow,dek:dekFor(s.heading,solo),contents});
-   if(s.financial){financial(L,s,data.financial_model,{quote:fig?.quote_needed?(fig.quote_bands||true):false});}
+   if(s.financial){financial(L,s,data.financial_model,{quote:!!fig?.quote_needed});}
    if(s===roadmap&&s.records.length>=2){timeline(L,s.records);L.y-=4;}
    const notes=[];for(const r of s.records){const out=record(L,r,s,workflowNames);for(const t of out.unknowns)notes.push({title:s.records.length>1?out.title:null,text:t});}
-   confirmNote(L,notes);
+   confirmNote(L,notes);relax();
   }
   // The AI handoff is its own download; the PDF says what it is and how to use it on one page, never reprints it.
   if(data.llm_handoff)handoffPage(L,contents,solo);
@@ -1026,12 +1024,14 @@ export function pdfExport(data,{documentTitle=DEFAULT_TITLE,sectionHeadings=new 
   closing(L,contents,{proposal:!!data.proposal,isPersonal,selfPaced});
   // The optional proposal is last, after every page of value (buyer bar, 6 Dec 2026: no upsell before value is shown).
   if(data.proposal){L.newPage();proposalPages(L,data,contents,{refs:true});}
-  if(documentTitle===DEFAULT_TITLE)legalBackPage(L,contents,{complimentary});
+  if(documentTitle===DEFAULT_TITLE)legalBackPage(L,contents,{complimentary,neverRelaxFirst:!inline.neverRelax,notices:blueprintNotices(data,company,isPersonal)});
  }else{
   L.newPage();const heads=new Set(sectionHeadings);
   textFlow(L,data.report,{headings:heads,contents});
   if(data.llm_handoff)handoffPage(L,contents,solo);
   extras(L,data,contents);
+  // A stored report the structured reader cannot parse is still a Blueprint: it ends with the notices too (v7 R4).
+  if(documentTitle===DEFAULT_TITLE)legalBackPage(L,contents,{complimentary,neverRelaxFirst:true,notices:blueprintNotices(data,company,isPersonal)});
  }
  // Contents go in after the cover once every page is placed: 26 entries a page; none for a document with one heading.
  const per=26,k=contents.length>=2?Math.ceil(contents.length/per):0;
@@ -1130,23 +1130,30 @@ function proposalPages(L,data,contents,{refs=false}={}){
  textFlow(L,cleanBuyerText(text));
 }
 function ownerNote(L,data,contents){L.need(160);sectionOpen(L,'A note from our team',{eyebrow:'Personal memo',dek:'Direct guidance from our team for your Blueprint.',contents});L.panel(pad=>{for(const l of cleanBuyerText(buyerSourceCitations(data.owner_notes,data.report)).split('\n'))l?L.para(l,{x:M+pad,width:CW-pad*2,size:10.2,leading:14.8}):L.y-=7;},{fill:C.oat,pad:14,bar:C.forest});}
-function legalBackPage(L,contents,{complimentary=null}={}){
+// The notices section (design v7 R4, V4): the 11 numbered notices from server/line-sets.mjs, word for word, filled
+// by code (server/blueprint-notices.mjs), on their own pages at the end. A TEST100 order keeps its complimentary line.
+// scripts/blueprint-notices-test.mjs fails the build when a rendered Blueprint is missing any of them.
+export function blueprintNotices(data,company,isPersonal){
+ return notices({customer:company||(isPersonal?'you':'the customer named at checkout'),releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,contact:CONTACT,household:!!isPersonal});
+}
+// F1 never-relax list A, the lines for every buyer, as a code panel (never model text).
+function neverRelax(L){
+ const items=neverRelaxLines();L.need(60);
+ L.panel(pad=>{L.caps(M+pad,L.y-8,'Never relax, for everyone',{color:C.forest});L.y-=20;for(const l of items){L.para(l.text,{size:9.2,leading:12.8,x:M+pad,width:CW-2*pad});L.y-=4;}});
+ L.y-=8;
+}
+function legalBackPage(L,contents,{complimentary=null,neverRelaxFirst=false,notices:list}={}){
+ if(neverRelaxFirst){L.newPage();sectionOpen(L,'Never relax',{eyebrow:'Security',dek:'Lines that hold for every business, whatever else the plan changes.',contents});neverRelax(L);}
  L.newPage();
  sectionOpen(L,'Important notices, disclosures & privacy',{eyebrow:'Notices',dek:'Redwood Reserve Holdings LLC d/b/a Spry Labs (We Keep You Spry)  ·  '+CONTACT,contents});
- const blocks=[
-  ['1. Governing agreement, liability & dispute resolution.','This Blueprint is a standalone planning deliverable prepared solely for the named customer\u2019s internal use, relying exclusively on customer-provided facts and public sources (not a live audit). It is governed by the versioned SPRY AI Blueprint Agreement accepted at checkout \u2014 including Tennessee law, a mandatory 30-day informal cure notice, remote binding individual arbitration (AAA, class-action & jury waiver, 30-day opt-out, Shelby County venue if opted out), a 12-month claim deadline, customer indemnification for unauthorized/regulated data or misuse, and a cap limited to net fees actually received and retained by Spry Labs less non-refundable payment-processing and third-party pass-through costs (sole remedy: free cure/revision or refund of such net fees, indirect damages excluded, subject to non-waivable statutory rights) \u2014 which controls over this notice and wekeepyouspry.com/terms. Any implementation proposal or credit reference is non-binding until signed. Spry Labs retains its underlying methods, templates, and trademarks; no resale, white-labeling, or public redistribution without written consent.'],
-  ['2. Estimates, vendor independence & as-of date.','Time savings, costs, capacity, payback, and financial scenarios are planning estimates modeled from your inputs \u2014 not guarantees of ROI, savings, revenue, or uptime. Third-party tools are listed independently; We Keep You Spry receives no undisclosed commissions or referral fees for recommendations here. Vendor pricing, features, and laws change rapidly; this Blueprint speaks only as of its cover date with no duty to update. Verify all vendor terms directly before buying.'],
-  ['3. No professional advice & human oversight.','This Blueprint is operational planning \u2014 not legal, tax, accounting, investment, medical/clinical, security-audit, or HR/employment advice. Before deploying third-party AI tools in regulated or high-stakes decisions (hiring, credit, medical, legal, or financial), obtain specialist review and maintain accountable human-in-the-loop oversight.'],
-  ['4. Privacy, retention & your tool governance.','We never sell your data. We delete your intake answers 7 days after delivery and your files 14 days after the latest delivery (later while a legal hold, payment dispute or revision is open; sooner on request to '+CONTACT+') and keep only a record of your order with no intake answers or Blueprint text, for tax and legal claims; orders delivered before Policy '+POLICY_VERSION+' keep their terms (wekeepyouspry.com/privacy). '+PROVIDER_SENTENCE+' When adopting third-party AI tools, you remain responsible for vendor privacy settings, access controls, backups, and required compliance agreements (HIPAA BAAs, PCI, GLBA, FERPA, DPAs, client NDAs).'],
-  ['5. Revisions, defects & refunds.','Under Policy '+POLICY_VERSION+' (wekeepyouspry.com/refund-policy), cancellations within 24 hours of purchase before delivery are refunded $1,450 ($1,500 less a flat $50 administrative and workspace-provisioning fee); personalized Blueprints are otherwise non-refundable. Email '+CONTACT+' within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error. '+REMEDY_SENTENCE+(complimentary===false?'':' Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.')+' Statutory rights remain unaffected.'],
-  ['6. No third-party reliance.','Prepared exclusively for the named customer. No investor, LP, lender, board, or other recipient of a forwarded copy may rely on this Blueprint; Redwood Reserve Holdings LLC d/b/a Spry Labs owes no duty of care to third parties.'],
- ];
- for(const [lead,body] of blocks){
-  L.para(lead,{size:8.9,leading:11.8,font:'F2',color:C.forest});
+ for(const n of list){
+  L.need(40);
+  L.para(n.lead,{size:8.9,leading:11.8,font:'F2',color:C.forest});
   L.y-=1;
-  L.para(body,{size:8.6,leading:11.6,color:C.ink});
+  L.para(n.body,{size:8.6,leading:11.6,color:C.ink});
   L.y-=6;
  }
+ if(complimentary!==false){L.para('Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.',{size:8.6,leading:11.6,color:C.ink});}
 }
 function extras(L,data,contents){if(data.proposal)proposalPages(L,data,contents);if(data.owner_notes)ownerNote(L,data,contents);}
 

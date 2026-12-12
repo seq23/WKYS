@@ -15,6 +15,7 @@
 import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS} from './blueprint-limits.mjs';
 import {calendarLine,planFacts,factsFindings,FACTS_RULE} from './plan-facts.mjs';
+import {quoteOnlyFindings} from './vendor-prices.mjs';
 import {weekOne,weekLabel} from './assessment-pdf.mjs';
 import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
@@ -68,6 +69,9 @@ export function planCalendar(today=isoToday()){
 // Replay of 11 Dec 2026 (10 of 11 refused on cross-section contradictions): the rule is now the facts sheet rule
 // (server/plan-facts.mjs), written once and carried by every part, the finishing call and each repair with plan_facts.
 export const SAME_FACTS_RULE=FACTS_RULE;
+// The code checks one part or the finishing call must pass before it is kept (each failure is that call's one rewrite):
+// the facts sheet (plan-facts) and no figure beside a tool priced on request (design v7 quote-only line).
+export const writerFindings=(sections,ctx)=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections)];
 export function sharedPrompt(today=isoToday()){
  return structurePrompt()+planCalendar(today)+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') and the finishing sections ('+FINISH_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":4,"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking. RANKING RULE (locked after this call): put the workflow the buyer\'s goals answer names first as W1, and never rank an occasional or secondary workflow above a daily, blocking, or #1-goal workflow. QUICK WINS RULE: Three quick wins must give finished, ready-to-paste text (never tell the buyer to write Chase 1/2, draft a template, or build a checklist — write the actual words right there).';
 }
@@ -186,7 +190,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
  const answers=JSON.parse(input).answers||{},evidence=JSON.parse(input).public_vendor_evidence||[];
  // The facts sheet, decided once: the plan dates (server code) and what the shared sections decided per workflow.
- const plan_facts=planFacts(shared.sections,answers,evidence,today),facts=doc=>factsFindings(doc.sections,{evidence,today});
+ const plan_facts=planFacts(shared.sections,answers,evidence,today),facts=doc=>writerFindings(doc.sections,{evidence,today});
  const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,plan_facts});
  // Run workflow parts first so finishing receives exact roadmap windows and flag/sentinel markers (eliminating prompt-vs-workflow drift).
  const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length),facts));
