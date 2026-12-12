@@ -731,6 +731,10 @@
     {
       "path": "/assets/intake-summary-founder.js",
       "why": "Intake v2 (11 Dec 2026): the read-only intake summary card with contradiction flags in the founder Blueprint review."
+    },
+    {
+      "path": "/assets/buying-for.js",
+      "why": "\"Buying for\" choices shared by checkout, the intake switch and the server (design v7 PD97, IF56; WKYS #114, 12 Dec 2026)."
     }
   ]
 }
