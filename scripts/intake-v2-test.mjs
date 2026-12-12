@@ -377,7 +377,7 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  assert.ok(labels.length>500&&!labels.some(l=>/EBITDA/i.test(l)),'no option label says EBITDA');
  for(const t of TYPES)assert.equal(I.goalOptions(t).some(g=>g.id==='grow_revenue'),t!=='individual',t+' growth goal');
  assert.ok(vis('owner','unit_value')&&!vis('individual','unit_value'));
- assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',own),/one more job after direct costs \(gross profit\)/);assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',{c1:'owner',c1b:'property_mgmt'}),/one more door/);
+ assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',own),/one more booked call after direct costs \(gross profit\)/);assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',{c1:'owner',c1b:'property_mgmt'}),/one more door/);
  assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'staffing',{c1:'owner',c1b:'staffing'}),/placement/);
  assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'pe',{c1:'pe',c1b:'freight'}),/one more load after direct costs \(gross profit\)/,'freight: dollars per load, not a % band');
  assert.equal(I.INDUSTRY_FIELDS.find(f=>f.id==='pi_leads').kind,'number','PI leads a month is a number');
@@ -385,8 +385,8 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
   assert.ok(!opts.some(l=>/headcount|layoff|lay off|cut staff|reduce staff|fewer staff|fewer people|cost out/i.test(l)),'no option suggests cutting staff');}
  assert.ok(!I.missingIntakeV2(own).some(([k])=>k==='unit_value'),'optional');assert.deepEqual(I.unitRows(own),[],'blank: no value');
  assert.deepEqual(I.unitRows({...own,unit_value:I.NOT_SURE}),[],'not sure: no value, never a default');assert.deepEqual(I.intakeSummary({intake_version:2,v2:{...own,unit_value:I.NOT_SURE}}).unit_values,[]);
- const n=I.normalizeIntakeV2({...own,unit_value:'450'});assert.deepEqual(I.unitRows(n),[{row:1,usd:450,kind:'gross_profit',label:null,unit:'job'}]);assert.match(I.legacyProjection(n).economics,/\$450 kept after direct costs \(gross profit\) from one more job/i);
- const sales=I.normalizeIntakeV2({...own,unit_value:[{usd:'9000',kind:'sales'}]});assert.match(I.legacyProjection(sales).economics,/\$9000 in sales, before their costs, from one more job/);assert.doesNotMatch(I.legacyProjection(sales).economics,/gross profit/,'the writer is never told a sales figure is profit');
+ const n=I.normalizeIntakeV2({...own,unit_value:'450'});assert.deepEqual(I.unitRows(n),[{row:1,usd:450,kind:'gross_profit',label:null,unit:'booked call'}]);assert.match(I.legacyProjection(n).economics,/\$450 kept after direct costs \(gross profit\) from one more booked call/i);
+ const sales=I.normalizeIntakeV2({...own,unit_value:[{usd:'9000',kind:'sales'}]});assert.match(I.legacyProjection(sales).economics,/\$9000 in sales, before their costs, from one more booked call/);assert.doesNotMatch(I.legacyProjection(sales).economics,/gross profit/,'the writer is never told a sales figure is profit');
  assert.equal(status(()=>I.normalizeIntakeV2({...own,unit_value:'lots'})),400);
  for(const t of ['functional','ai_leader','technology','champion'])assert.equal(I.timeBackOptions(t).find(x=>x.id==='grow').label,'Grow my area',t);
  assert.equal(I.timeBackOptions('owner').find(x=>x.id==='grow').label,'Grow the business');assert.ok(I.timeBackOptions('individual').some(x=>x.id==='career'));}

@@ -92,4 +92,12 @@ assert.ok(ids('phone_setup').includes('landline'));for(const x of ['nonprofit','
  assert.ok(!I.wfFieldsFor('owner',{},{c1:'owner',unit_value:[rows[0]]}).includes(pick),'one row: no pick asked');
  assert.ok(I.wfFieldsFor('owner',{},{c1:'owner',unit_value:rows}).includes(pick),'two rows: each card picks');
  assert.deepEqual(I.unitRowOptions({unit_value:rows}).map(o=>o.label),['Service calls','Installs']);}
+// PD90 unit words: each industry counts its own unit of work in its own words.
+{const w=(c1b,x={})=>I.unitWord({c1:'owner',c1b,...x});
+ assert.equal(w('home_services'),'booked call');assert.equal(w('property_mgmt'),'door a month (your fee)');assert.equal(w('manufacturing'),'job');
+ assert.equal(w('law_pi'),'signed case (your fee, after case costs)');assert.equal(w('construction'),'project');assert.equal(w('construction',{c1b_sub:'specialty'}),'job');
+ assert.equal(w('accounting',{c1b_sub:'tax'}),'return');assert.equal(w('accounting',{c1b_sub:'cas'}),'client');assert.equal(w('accounting',{c1b_sub:'mixed'}),'return or client');
+ assert.equal(w('insurance',{ins_lines:['commercial','benefits']}),'account');assert.equal(w('insurance',{ins_lines:['pc_personal']}),'policy');
+ assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',{c1:'owner',c1b:'home_services'}),/one more booked call .*average across service calls and installs, after parts and labour/);
+ assert.equal(I.unitWord({c1:'multi_venture',mv1:[{industry:'property_mgmt'},{industry:'construction'}]}),'job, client or sale','two industries: no one pack\'s word');}
 console.log('money-screen-test: ok');

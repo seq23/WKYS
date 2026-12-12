@@ -21,6 +21,17 @@ const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
 const posInt=v=>{const n=typeof v==='string'&&v!==NOT_SURE?Number(v):typeof v==='number'?v:NaN;return Number.isFinite(n)&&n>=1?n:null;};
 const none=(reason,inputs={})=>({usd:null,period:null,line:null,reason,inputs,sources:[],figures:[]});
 const r1=n=>Math.round(n*10)/10;
+// PD15 bands: a band is counted at its lower bound, said as "at the low end of your range", never a midpoint; a band
+// starting at 0 gives no number (it is said in words). Monthly bid and RFQ volume (con_bids, mf_rfqs).
+export const VOLUME_BANDS=Object.freeze({
+ con_bids:{lt5:{low:0,words:'under 5'},'5_20':{low:5,words:'5 to 20'},'20_50':{low:20,words:'20 to 50'},'50_plus':{low:50,words:'50 or more'}},
+ mf_rfqs:{lt10:{low:0,words:'under 10'},'10_50':{low:10,words:'10 to 50'},'50_200':{low:50,words:'50 to 200'},'200_plus':{low:200,words:'200 or more'}}});
+// Plausibility cap (coordinator ruling, 12 Dec 2026, after a 1-in-6, $40,000, 8-hour case printed $1,360,000 a year):
+// added bids a year never exceed the bids the buyer says they send today (the low end of their range × 12). No stated
+// volume: hours only, with the reason said in words.
+const NO_VOLUME={con_bids:'No dollar figure for bids: you did not say how many bids you send a month, and this plan never counts more added bids than you send today.',
+ mf_rfqs:'No dollar figure for quotes: you did not say how many RFQs you get a month, and this plan never counts more added quotes than you send today.'};
+const lowWords=(field,b)=>field==='mf_rfqs'?`you get ${b.words} RFQs a month`:`you send ${b.words} bids a month`;
 // The money words of one row: what one more unit is worth, and what the total is.
 const each=(row,unit)=>row.kind==='sales'?`× ${usd(row.usd)} in sales from each${unit?' '+unit:''}`:`× ${usd(row.usd)} you keep from each${unit?' '+unit:''} (gross profit)`;
 const total=(row,D,period)=>row.kind==='sales'?`about ${usd(D)} a ${period} in sales, before your costs`:`about ${usd(D)} a ${period} in gross profit`;
@@ -59,12 +70,17 @@ function figure(answers,cap,g,hours,many){
  if(cap.bid){
   const N=posInt(answers.hit_rate);
   if(!(cap.unit_minutes>0))return {...none('no_unit_minutes'),...base};
-  const bids=Math.floor(hours*52*60/cap.unit_minutes),wins=Math.floor(bids/N);
-  const inputs={role_hours_week:hours,unit_minutes:cap.unit_minutes,bids_year:bids,hit_rate:N,wins_year:wins,unit_value:V};
+  const vf=cap.volume_field,band=vf?VOLUME_BANDS[vf]?.[answers[vf]]:null;
+  if(vf&&!band)return {...none('no_bid_volume'),...base,note:NO_VOLUME[vf]};
+  if(band&&band.low<1)return {...none('bid_volume_starts_at_zero',{band:answers[vf]}),...base,note:`No dollar figure for ${vf==='mf_rfqs'?'quotes':'bids'}: ${lowWords(vf,band)}, and a range that starts at 0 gives no number to count from.`};
+  const freed=Math.floor(hours*52*60/cap.unit_minutes),today=band?band.low*12:null,bids=today!=null?Math.min(freed,today):freed,wins=Math.floor(bids/N);
+  const inputs={role_hours_week:hours,unit_minutes:cap.unit_minutes,bids_freed_year:freed,bids_today_year:today,bids_year:bids,hit_rate:N,wins_year:wins,unit_value:V};
   if(wins<1)return {...none('under_one_win',inputs),...base};
-  const D=wins*V;
-  return {...base,usd:D,period:'year',reason:null,inputs,sources:['hit_rate',...refs],
-   line:`Your figures${label}: about ${bids} more bids out a year from the freed estimating time; at your own win rate of 1 in ${N}, about ${wins} more project${wins===1?'':'s'} a year ${each(row,'')} = ${total(row,D,'year')}, if the work is there to bid.`};
+  const D=wins*V,what=cap.unit||'bids out',win=cap.win_unit||'project',wins_=`${wins} more ${win}${wins===1?'':win.endsWith('s')?'':'s'}`;
+  const capped=today!=null&&freed>today;
+  const lead=capped?`the freed estimating time could send about ${freed} more ${what} a year, but this counts no more than you send today: ${today} a year (${band.low} a month, at the low end of your range)`:`about ${bids} more ${what} a year from the freed estimating time`;
+  return {...base,usd:D,period:'year',reason:null,inputs,sources:['hit_rate',...(vf?[vf]:[]),...refs],
+   line:`Your figures${label}: ${lead}; at your own win rate of 1 in ${N}, about ${wins_} a year ${each(row,'')} = ${total(row,D,'year')}, if the work is there to bid.`};
  }
  if(cap.solo){
   const per=cap.hours_per_client,units=per>0?Math.floor(hours*52/12/per):0;

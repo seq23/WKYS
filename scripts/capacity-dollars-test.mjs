@@ -34,7 +34,7 @@ assert.equal(pageOneFacts({answers:noRole}).tiles.hours_week,pageOneFacts({answe
 assert.equal(dollars({...hvac,wf:[card('calls',{freq_n:60,minutes:'5',who_role:'field'})]}).usd,null);
 
 // AI leader / construction: bid × hit_rate only when both inputs are given (PD15).
-const gc={c1:'owner',c1b:'construction',unit_value:'40000',hit_rate:'6',wf:[card('bids',{freq_n:4,freq_per:'week',minutes:'120plus',who_role:'estimator'})]};
+const gc={c1:'owner',c1b:'construction',con_bids:'50_plus',unit_value:'40000',hit_rate:'6',wf:[card('bids',{freq_n:4,freq_per:'week',minutes:'120plus',who_role:'estimator'})]};
 const g=dollars(gc),gcap=capacity(gc,rankCards(gc));
 const bids=Math.floor(gcap.role_hours_week*52*60/120),wins=Math.floor(bids/6);
 assert.equal(g.period,'year','bid work is stated a year, never a week');
@@ -47,6 +47,26 @@ for(const hr of [undefined,'','not_sure','0']){const d=dollars({...gc,hit_rate:h
 assert.equal(dollars({...gc,hit_rate:undefined}).reason,'no_hit_rate');
 assert.equal(dollars({...gc,unit_value:undefined}).usd,null);
 assert.equal(capacityDollarFindings({...g,sources:g.sources.filter(s=>s!=='hit_rate')}).length,1,'a bid figure with no hit_rate behind it is refused');
+// P2d plausibility cap (coordinator ruling 12 Dec 2026): the 1-in-6, $40,000, 8-hour case printed $1,360,000 a year.
+// MUTATION TARGET: added bids never exceed the bids the buyer sends today (the low end of con_bids, × 12).
+assert.equal(gcap.role_hours_week,8,'fixture: 8 freed estimator hours a week');assert.equal(g.usd,1360000,'fixture: uncapped, the old figure');
+{const c=dollars({...gc,con_bids:'5_20'});
+ assert.equal(c.inputs.bids_freed_year,208);assert.equal(c.inputs.bids_today_year,60);assert.equal(c.inputs.bids_year,60,'capped at today\'s 60 bids a year');
+ assert.equal(c.inputs.wins_year,10);assert.equal(c.usd,400000,'60 bids ÷ 6 = 10 projects × $40,000');assert.notEqual(c.usd,1360000);
+ assert.match(c.line,/could send about 208 more bids out a year, but this counts no more than you send today: 60 a year \(5 a month, at the low end of your range\)/);
+ assert.ok(c.sources.includes('con_bids'),'the cap traces to the buyer\'s own bid volume');assert.deepEqual(capacityDollarFindings(c),[]);}
+// MUTATION TARGET: no stated bid volume, or a range starting at 0: hours only, with the reason in words, never $0.
+{const n=dollars({...gc,con_bids:undefined});assert.equal(n.usd,null);assert.equal(n.line,null);assert.equal(n.reason,'no_bid_volume');
+ assert.match(n.note,/did not say how many bids you send a month/);assert.doesNotMatch(n.note,/\$/);
+ const z=dollars({...gc,con_bids:'lt5'});assert.equal(z.usd,null);assert.equal(z.reason,'bid_volume_starts_at_zero');
+ assert.match(z.note,/under 5 bids a month/);assert.doesNotMatch(z.note,/\b0 bids|\$0/,'a band starting at 0 is said in words, never 0');}
+// Manufacturing (PD15 RFQs, PD90 "job"): estimator hours send more quotes, capped at the RFQs a month the buyer gets.
+{const mf={c1:'owner',c1b:'manufacturing',mf_rfqs:'10_50',unit_value:'5000',hit_rate:'4',wf:[card('q',{freq_n:4,freq_per:'week',minutes:'120plus',who_role:'estimator'})]};
+ const m=dollars(mf);assert.equal(m.inputs.bids_year,120);assert.equal(m.inputs.wins_year,30);assert.equal(m.usd,150000);
+ assert.match(m.line,/208 more quotes out a year, but this counts no more than you send today: 120 a year \(10 a month, at the low end of your range\); at your own win rate of 1 in 4, about 30 more jobs a year/);
+ assert.equal(dollars({...mf,mf_rfqs:undefined}).reason,'no_bid_volume');assert.equal(dollars({...mf,hit_rate:undefined}).usd,null);}
+// A specialty sub counts jobs, not projects (PD90).
+assert.match(dollars({...gc,c1b_sub:'specialty'}).line,/more jobs a year/);
 // Under one more win a year: no dollar figure, never a fraction of a project.
 assert.equal(dollars({...gc,hit_rate:'500'}).usd,null);assert.equal(dollars({...gc,hit_rate:'500'}).reason,'under_one_win');
 
