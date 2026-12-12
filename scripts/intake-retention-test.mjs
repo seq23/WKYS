@@ -3,19 +3,36 @@ import {readFileSync} from 'node:fs';
 import {retentionSweep} from '../server/retention.mjs';
 import {parse,query,census} from './intake-retention.mjs';
 
-// 1. Scheduled retention sweep: logs "N deleted, M checked", handles not_due and dry-run, refuses bad receipts.
+// 1. Scheduled retention sweep: intake then files; logs each census, handles not_due and dry-run, refuses bad receipts.
 {
- const logs=[];
- const rpc=async(path,method,body)=>{assert.equal(path,'/rest/v1/rpc/spry_purge_intake');assert.equal(method,'POST');return {state:'done',dry_run:body.p_dry_run,checked:12,deleted:2,waiting:1,revisions_deleted:3,revisions_kept:4};};
+ const logs=[],calls=[];
+ const files=(body)=>({state:'done',dry_run:body.p_dry_run,checked:9,deleted:1,waiting:2,old_terms:3});
+ const rpc=async(path,method,body)=>{assert.equal(method,'POST');calls.push(path);
+  if(path==='/rest/v1/rpc/spry_purge_files')return files(body);
+  assert.equal(path,'/rest/v1/rpc/spry_purge_intake');return {state:'done',dry_run:body.p_dry_run,checked:12,deleted:2,waiting:1,revisions_deleted:3,revisions_kept:4};};
  assert.equal(await retentionSweep(rpc,{dryRun:false,log:l=>logs.push(l)}),'done');
  assert.match(logs[0],/WKYS_RETENTION 2 deleted, 12 checked/);
+ assert.match(logs[1],/WKYS_FILE_DELETION 1 deleted, 9 checked, 2 waiting, 3 on earlier terms/);
+ assert.deepEqual(calls,['/rest/v1/rpc/spry_purge_intake','/rest/v1/rpc/spry_purge_files']);
  assert.equal(await retentionSweep(rpc,{dryRun:true,log:l=>logs.push(l)}),'done');
- assert.match(logs[1],/WKYS_RETENTION dry-run 2 deleted, 12 checked/);
+ assert.match(logs[2],/WKYS_RETENTION dry-run 2 deleted, 12 checked/);
+ assert.match(logs[3],/WKYS_FILE_DELETION dry-run 1 deleted/);
  const notDue=async()=>({state:'not_due'});
  assert.equal(await retentionSweep(notDue,{log:l=>logs.push(l)}),'not_due');
- assert.equal(logs.length,2,'not_due logs nothing');
+ assert.equal(logs.length,4,'not_due logs nothing');
+ // Intake not due still runs the file sweep.
+ const filesOnly=async(path,m,body)=>path.endsWith('spry_purge_files')?files(body):{state:'not_due'};
+ assert.equal(await retentionSweep(filesOnly,{log:l=>logs.push(l)}),'done');
+ assert.match(logs[4],/WKYS_FILE_DELETION 1 deleted/);
  const bad=async()=>({state:'done',checked:-1});
  await assert.rejects(retentionSweep(bad,{log:()=>{}}),/RETENTION_BAD_RECEIPT/);
+ // A file receipt with a missing or broken count is refused, never logged as done.
+ for(const broken of [{state:'done',checked:1,deleted:1,waiting:0},{state:'done',checked:1,deleted:'1',waiting:0,old_terms:0},null,{state:'failed'}]){
+  const r=async(path)=>path.endsWith('spry_purge_files')?broken:{state:'not_due'};
+  await assert.rejects(retentionSweep(r,{log:()=>{}}),/RETENTION_BAD_RECEIPT/);
+ }
+ // A failed network read is a failure, never done.
+ await assert.rejects(retentionSweep(async(path)=>{if(path.endsWith('spry_purge_files'))throw Error('network down');return {state:'not_due'};},{log:()=>{}}),/network down/);
 }
 
 // 2. Operator CLI parser, SQL query builder and census formatting.
