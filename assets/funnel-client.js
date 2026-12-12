@@ -1,4 +1,4 @@
-import {renderBlueprint,plainDate,filesDeletedNotice} from './blueprint-view.js';
+import {renderBlueprint,plainDate,filesDeletedNotice,downloadWindowCopy,SUBMITTED_DELETION_LINE} from './blueprint-view.js';
 import {createIntakeCoach} from './intake-coach.js';
 import {renderIntakeV2} from './intake-v2-form.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n;};
@@ -48,7 +48,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   // PD65 step 3 / PD66: after the 14-day download window the portal shows the deletion date and what we still keep.
   const gone=el('section',undefined,'waiting-card');gone.id='files-deleted';
   const notice=filesDeletedNotice(a.files_deleted_at);
-  gone.append(el('h3',notice.title),el('p',notice.deleted),el('p',notice.kept,'muted'));
+  gone.append(el('h3',notice.title),el('p',notice.deleted),el('p',notice.kept,'muted'),...(typeof a.deletion_lines?.support_form_deleted_state==='string'?[el('p','Need help with a setup step? Use the help form. '+a.deletion_lines.support_form_deleted_state,'muted')]:[]));
   root.append(gone);
 }else if(!a.report){
   const waitCard=el('section',undefined,'waiting-card');
@@ -76,12 +76,32 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   ])ul.append(el('li',item));
   recvBox.append(ul);
   waitCard.append(recvBox);
+  // V27: said only once the deletion routine is in the database (deletion_live), so it is never a promise ahead of the job.
+  if(a.deletion_live===true)waitCard.append(el('p',SUBMITTED_DELETION_LINE,'waiting-deletion'));
   const refundFoot=el('p',undefined,'waiting-refund muted');
   const refundLink=el('a','Refund Policy');refundLink.href='/refund-policy';
   refundFoot.append(document.createTextNode('Cancel within 24 hours of purchase before your Blueprint is delivered for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee) — see our '),refundLink,document.createTextNode('.'));
   waitCard.append(refundFoot);
   root.append(waitCard);
  }if(a.report){
+  // PD66/PD67/PD144: this order's dates and the early delete, from spry_order_windows (null: no card, as before).
+  const w=downloadWindowCopy(a.windows,a.deletion_lines);
+  if(w){
+   const box=el('section',undefined,'waiting-card download-window');box.id='download-window';
+   box.append(el('h3',w.title));for(const line of w.lines)box.append(el('p',line));
+   if(w.tick){
+    const label=el('label'),tick=el('input'),go=el('button',w.tick.button),note=el('p',undefined,'muted');note.setAttribute('role','status');
+    tick.type='checkbox';tick.id='early-delete-tick';label.htmlFor=tick.id;label.append(tick,document.createTextNode(' '+w.tick.label));
+    go.type='button';go.disabled=true;tick.addEventListener('change',()=>{go.disabled=!tick.checked;});
+    go.addEventListener('click',async()=>{
+     if(!tick.checked)return;go.disabled=true;note.textContent='Deleting your files…';
+     try{await funnelRequest(token,'assessment/early-delete',{client_id:id,saved_files:true,no_revision:true});if(isCurrent())await renderAssessment(token,id,tier,isCurrent);}
+     catch(e){if(isCurrent()){note.textContent=e.message;go.disabled=!tick.checked;}}
+    });
+    box.append(label,el('p',w.tick.warning,'muted'),go,note);
+   }
+   root.append(box);
+  }
   const laidOut=renderBlueprint(a.report,{ownerNotes:a.owner_notes||''});
   let report=laidOut;
   if(!report){report=el('div',a.report);report.className='guide-body';}

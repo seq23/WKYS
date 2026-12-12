@@ -2,9 +2,18 @@ name: Quarterly Vendor Prices Check
 
 on:
   schedule:
-    # Runs at 14:00 UTC on the 1st of Jan, Apr, Jul, Oct (quarterly)
+    # 08:00 Central (CST; 09:00 CDT on 1 Apr and 1 Jul) on the 1st of Jan, Apr, Jul, Oct = 14:00 UTC.
+    # Quarterly is the PD23 90-day vendor re-check: rows past 180 days fail it as VENDOR_RECHECK_DUE.
     - cron: '0 14 1 1,4,7,10 *'
   workflow_dispatch:
+  # Also when the library or the check itself changes on main, so a change is checked the day it lands.
+  push:
+    branches: [main]
+    paths:
+      - 'server/vendor-prices.mjs'
+      - 'scripts/vendor-prices-freshness.mjs'
+      - 'scripts/vendor-prices-freshness-test.mjs'
+      - '.github/workflows/vendor-prices-check.yml'
 
 permissions:
   contents: read
@@ -18,5 +27,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check quarterly vendor price list freshness
+      - name: Test the quarterly check itself
+        run: node scripts/vendor-prices-freshness-test.mjs
+      - name: Flag vendor rows for re-check (past 180 days) and price list freshness
         run: node scripts/vendor-prices-freshness.mjs && node scripts/vendor-prices-test.mjs

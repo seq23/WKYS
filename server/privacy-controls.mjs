@@ -75,6 +75,49 @@ async function sendPrivacyEmail(env,to,email,idempotencyKey,request=remote){
  return typeof r?.id==='string'?r.id:null;
 }
 
+// The one early delete (PD66): the founder's on-request delete and the buyer's "I've saved my files" tick both run it,
+// so both make the same checks, run the same database erasure and send the same confirmation. Asking again after the
+// files are gone changes nothing and sends nothing.
+export async function deleteFilesNow({call,env={},clientId,reason,actor=null,sendEmail=true,request=remote,now=Date.now}){
+  const client=await one(call,'spry_clients',{id:'eq.'+clientId,select:'id,retention_hold'});
+  need(client,404,'Workspace not found.');
+  need(!(await hasOpenDispute(call,clientId)),409,'Litigation Hold: cannot delete while a dispute is open.');
+  // A legal hold stops the early delete as it stops the 14-day job (the database refuses too).
+  need(client.retention_hold!==true,409,'Legal hold: release the hold before deleting this order.');
+  const result=await rpc(call,'spry_delete_delivered_blueprint',{
+   p_client:clientId,
+   p_reason:reason,
+   p_actor:actor
+  });
+  let emailId=null,emailWarning=null;
+  // Asking again after the files are gone changes nothing and sends nothing: the first delete already confirmed it.
+  if(sendEmail&&result?.already_deleted!==true){
+   const contact=await primaryContact(call,clientId);
+   if(contact?.email){
+    try{
+     const email=filesDeletedEmail({deletedAt:result?.files_deleted_at,requested:true,name:contact.name});
+     email.text+='\n\nIf you have any questions, reply to hello@wekeepyouspry.com.\n\nWe Keep You Spry';
+     emailId=await sendPrivacyEmail(env,contact.email,email,`wkys-privacy-delete-${clientId}-${result?.event_id||Math.floor(now()/1000)}`,request);
+     if(emailId&&result?.event_id){
+      await patch(call,'spry_privacy_deletion_events',{id:'eq.'+result.event_id},{email_id:emailId});
+     }
+    }catch{
+     emailWarning='Blueprint deleted; confirmation email could not be delivered.';
+    }
+   }
+  }
+  return {
+   ok:true,
+   deleted:true,
+   preserved_legal_receipt:true,
+   report_sha256:result?.report_sha256||null,
+   published_at:result?.published_at||null,
+   event_id:result?.event_id||null,
+   email_id:emailId,
+   ...(emailWarning?{email_warning:emailWarning}:{})
+  };
+}
+
 export async function privacyControls({path,method,body={},query=new URLSearchParams(),ownerRpc,call,env={},user={},now=Date.now,request=remote}){
  need(await ownerRpc('spry_blueprint_owner_allowed',{})===true,403,'Blueprint owner access and MFA required.');
 
@@ -175,43 +218,7 @@ export async function privacyControls({path,method,body={},query=new URLSearchPa
  if(path==='admin/commercial/privacy-delete-blueprint'&&method==='POST'){
   const clientId=assertClientId(body.client_id);
   const reason=assertReason(body.reason,8);
-  const client=await one(call,'spry_clients',{id:'eq.'+clientId,select:'id,retention_hold'});
-  need(client,404,'Workspace not found.');
-  need(!(await hasOpenDispute(call,clientId)),409,'Litigation Hold: cannot delete while a dispute is open.');
-  // A legal hold stops the early delete as it stops the 14-day job (the database refuses too).
-  need(client.retention_hold!==true,409,'Legal hold: release the hold before deleting this order.');
-  const result=await rpc(call,'spry_delete_delivered_blueprint',{
-   p_client:clientId,
-   p_reason:reason,
-   p_actor:user?.id||null
-  });
-  let emailId=null,emailWarning=null;
-  // Asking again after the files are gone changes nothing and sends nothing: the first delete already confirmed it.
-  if(body.send_email!==false&&result?.already_deleted!==true){
-   const contact=await primaryContact(call,clientId);
-   if(contact?.email){
-    try{
-     const email=filesDeletedEmail({deletedAt:result?.files_deleted_at,requested:true,name:contact.name});
-     email.text+='\n\nIf you have any questions, reply to hello@wekeepyouspry.com.\n\nWe Keep You Spry';
-     emailId=await sendPrivacyEmail(env,contact.email,email,`wkys-privacy-delete-${clientId}-${result?.event_id||Math.floor(now()/1000)}`,request);
-     if(emailId&&result?.event_id){
-      await patch(call,'spry_privacy_deletion_events',{id:'eq.'+result.event_id},{email_id:emailId});
-     }
-    }catch{
-     emailWarning='Blueprint deleted; confirmation email could not be delivered.';
-    }
-   }
-  }
-  return {
-   ok:true,
-   deleted:true,
-   preserved_legal_receipt:true,
-   report_sha256:result?.report_sha256||null,
-   published_at:result?.published_at||null,
-   event_id:result?.event_id||null,
-   email_id:emailId,
-   ...(emailWarning?{email_warning:emailWarning}:{})
-  };
+  return deleteFilesNow({call,env,clientId,reason,actor:user?.id||null,sendEmail:body.send_email!==false,request,now});
  }
 
  need(false,404,'Unknown privacy control action.');

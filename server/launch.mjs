@@ -1,4 +1,5 @@
 import {filesDeletedEmail,FILES_DELETED_SUBJECT} from './files-deleted-email.mjs';
+import {deletionEmail,DELETION_EMAIL_KINDS,DELETION_EMAIL_SUBJECTS} from './deletion-emails.mjs';
 import {REPLY_TO} from './contact.mjs';
 import {ensureReferralCode,formatReferralBlock,renderBrandedEmailHtml,resolveMailingAddress,POST_PURCHASE_DRIP_KINDS} from './referral-codes.mjs';
 import {bindLifecyclePayload} from './conversion-experiments.mjs';
@@ -70,6 +71,23 @@ export async function lifecycleTick(env,c){
   // files_deleted (PD66): the words come from the deletion log and the portal's own sentence; no readable deletion
   // record, no email. An early delete on request sends its own confirmation (server/privacy-controls.mjs), never this.
   if(job.kind==='files_deleted'){const d=await one(c,'spry_file_deletions',{client_id:eq(contact.client_id),select:'deleted_at,requested'});if(!d)return finish('failed',null,'DELETION_RECORD_UNREADABLE');if(d.requested!==false)return finish('skipped',null,'REQUESTED_DELETE_CONFIRMED_ELSEWHERE');try{body=filesDeletedEmail({deletedAt:d.deleted_at,name:contact.name}).text;}catch{return finish('failed',null,'DELETION_RECORD_UNREADABLE');}}
+  // Deletion reminders and the unsubmitted-intake confirmation (PD65 step 4, PD66): dates only, read from columns that
+  // hold no content (server/deletion-emails.mjs). Already downloaded, already deleted or submitted: nothing is sent.
+  if(DELETION_EMAIL_KINDS.includes(job.kind)){
+   const facts={};
+   if(job.kind==='files_reminder_daily'){
+    const [pub,rec]=await Promise.all([one(c,'spry_assessment_publications',{client_id:eq(contact.client_id),select:'published_at,files_deleted_at'}),one(c,'spry_download_receipts',{client_id:eq(contact.client_id),select:'latest_at'})]);
+    if(!pub||pub.files_deleted_at)return finish('skipped',null,'FILES_ALREADY_DELETED');
+    if(rec&&Date.parse(rec.latest_at)>=Date.parse(pub.published_at))return finish('skipped',null,'ALREADY_DOWNLOADED');
+    facts.latestDeliveredAt=pub.published_at;facts.link=link;
+   }else{
+    const a=await one(c,'spry_assessments',{client_id:eq(contact.client_id),select:'status,updated_at,autosave_deleted_at'});
+    if(job.kind==='intake_autosave_reminder'&&(a?.status!=='intake'||a.autosave_deleted_at))return finish('skipped',null,'INTAKE_NOT_PENDING');
+    if(job.kind==='intake_autosave_deleted'&&!a?.autosave_deleted_at)return finish('failed',null,'DELETION_RECORD_UNREADABLE');
+    facts.lastEditAt=a?.updated_at;facts.deletedAt=a?.autosave_deleted_at;
+   }
+   try{body=deletionEmail(job.kind,facts).text;}catch(e){return finish(e?.message==='WINDOW_CLOSED'?'skipped':'failed',null,e?.message==='WINDOW_CLOSED'?'WINDOW_CLOSED':'DELETION_DATE_UNREADABLE');}
+  }
   let referral={text:'',html:''};
   if(['blueprint_ready','blueprint_momentum_check'].includes(job.kind)){
    const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
@@ -83,9 +101,9 @@ export async function lifecycleTick(env,c){
   const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind);
   const text=bodyForText+personalized+'\n\n'+(link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:(postPurchase?'\n'+address:''));
   const ctaLabel=link===origin+'/client'?'Open My Private Workspace →':'Visit We Keep You Spry →';
-  const html=renderBrandedEmailHtml({subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:t.subject,bodyText:bodyForHtml+personalized,ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
+  const html=renderBrandedEmailHtml({subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,bodyText:bodyForHtml+personalized,ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
   const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+p.unsubscribe_token+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
-  const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:t.subject,text,html,...(headers?{headers}:{})});
+  const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,text,html,...(headers?{headers}:{})});
   // Fail closed if migration is missing, lease expired, eligibility changed, or a payload was previously bound.
   const bound=await bindLifecyclePayload(env,c,job,payload);
   const out=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':job.id},body:bound});need(typeof out?.id==='string',502,'Mail receipt missing.');return finish('done',out.id);
