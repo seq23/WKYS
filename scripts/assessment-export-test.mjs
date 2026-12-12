@@ -53,7 +53,7 @@ try {
  assert.equal((await run('json',true,'bad')).status,400);assert.equal(reads,0);
  // PD66: once the files are deleted nothing is re-rendered from any copy, in any format, and the portal shows the date.
  {const kept=publication;publication={...structured,report:'[Deleted when the download window closed]',export_json:null,files_deleted_at:'2026-12-01T15:00:00Z'};
-  for(const f of ['json','pdf','handoff-zip','llm-handoff','decision-zip','xlsx']){const r=await run(f);assert.equal(r.status,410,f);assert.match((await r.json()).error,/deleted/);}
+  for(const f of ['json','pdf','handoff-zip','llm-handoff','decision-zip','xlsx']){const r=await run(f);assert.equal(r.status,410,f);const err=(await r.json()).error;assert.match(err,/deleted from the live system; backup copies expire within 7 days/,f);assert.doesNotMatch(err,/from our systems/,f);}
   const view=await (await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment']}})).json();
   assert.equal(view.files_deleted_at,'2026-12-01T15:00:00Z');assert.equal(view.report,'');assert.equal(view.decision_packet_available,false);
   publication=kept;}
