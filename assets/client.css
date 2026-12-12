@@ -353,3 +353,12 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .iv2-switch label:not(.intake-consent){display:block;font-weight:600;margin-top:8px}
 .iv2-switch input:not([type=checkbox]){display:block;width:100%;max-width:28rem;box-sizing:border-box;margin:4px 0 8px}
 .iv2-home p{margin:6px 0}
+
+/* "Buying for" on the assessment start page (PD97): the same choice as checkout */
+#readiness-result fieldset.buying-for{border:1px solid var(--line);border-radius:8px;background:#fffefa;padding:10px 14px 12px;margin:1rem 0;min-width:0}
+#readiness-result fieldset.buying-for legend{font-weight:700;padding:0 4px}
+#readiness-result label.purchase-check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:10px 0}
+#readiness-result label.purchase-check input{width:18px;height:18px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--ink)}
+#readiness-result .buying-for-detail:not([hidden]){display:grid;gap:4px;margin-top:10px;padding-top:6px;border-top:1px solid var(--line)}
+#readiness-result .buying-for-pe{margin:6px 0 0;font-weight:700}
+#readiness-result .buying-for-request{margin:4px 0 0;font-size:14px;color:var(--muted)}

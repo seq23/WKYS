@@ -40,3 +40,21 @@ export function buyingForMetadata(p){const m={buying_for:p.buying_for};if(p.bill
 export function peSubmitBlocked(type,buyingFor){return type==='pe'&&buyingFor!=='portfolio'&&buyingFor!=='company';}
 /** The switch is offered to inside-company types and pe whose purchase is recorded as "myself". */
 export function offersSwitch(type,buyingFor){return SWITCH_TYPES.includes(type)&&buyingFor==='myself';}
+/** The page side, shared by checkout and the assessment start page (one wiring, so the two never drift): shows the
+ * detail only for a company or portfolio choice, swaps in the PE line and the portfolio wording, and returns the body
+ * the server's cleanBuyingFor() reads. `root` holds the #buying-for fieldset; nothing runs until a page calls it. */
+export function wireBuyingFor(root){
+ const q=s=>root.querySelector(s),detail=q('#buying-for-detail'),name=q('#buying-for-name'),auth=q('#buying-for-authority'),po=q('[name="po"]');
+ const choice=()=>root.querySelector('input[name="buying_for"]:checked')?.value||BUYING_FOR_DEFAULT;
+ function sync(){
+  if(!detail)return;
+  const v=choice(),pe=v==='portfolio';
+  detail.hidden=v==='myself';name.required=auth.required=v!=='myself';
+  q('#buying-for-pe').hidden=!pe;q('#buying-for-request').hidden=pe;
+  q('#buying-for-name-label').textContent=pe?'The portfolio company’s legal name':'Your company’s legal name';
+  q('#buying-for-authority-text').textContent=pe?'I’m authorised to approve this purchase for the portfolio company.':COMPANY_AUTHORITY;
+ }
+ root.addEventListener('change',e=>{if(e.target?.name==='buying_for')sync();});
+ sync();
+ return {sync,body(){const v=choice();return v==='myself'?{buying_for:'myself'}:{buying_for:v,legal_name:(name?.value||'').trim(),authority:!!auth?.checked,po:(po?.value||'').trim()};}};
+}

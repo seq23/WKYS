@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as I from '../assets/intake-v2.js';
 import * as B from '../assets/buying-for.js';
-import {onRequest} from '../functions/api/funnel/[[path]].js';
+import {onRequest,checkoutRecoveryHash} from '../functions/api/funnel/[[path]].js';
+import {encryptProviderKey} from '../server/ai-providers.mjs';
+import {createHash} from 'node:crypto';
 import {commercialContractLibrary} from '../server/contract-library.mjs';
 import {hash} from '../server/commercial.mjs';
 const agreementBody=commercialContractLibrary.find(d=>d.kind==='assessment').body,AGREEMENT={id:'55555555-5555-4555-8555-555555555555',kind:'assessment',version:3,body:agreementBody,body_hash:await hash(agreementBody),counsel_reference:'owner approval 5 Dec 2026'};
@@ -137,6 +139,75 @@ const page=readFileSync(new URL('../ai-opportunity-assessment.html',import.meta.
 assert.match(page,/name="buying_for" value="myself" checked/);assert.ok(page.includes(B.PE_LINE),'PE line on the checkout page');
 for(const row of [/An email you control/,/paid AI plan for each person/,/A domain, about \$10 a year/,/tablet or phone works for the email-only path/,/One to two working days/,/Possibly paid tools you choose/])assert.match(page,row,'What you’ll need: '+row);
 
+// 5b. "Buying for" reaches Stripe through the real routes (the checkout page's /direct-checkout and the assessment start
+// page's /checkout), with only the network faked: the Stripe stub records the session form it is sent, returns a session,
+// and the test reads the metadata from that form. The legal name goes only to payment metadata, never an invoice.
+let startPageMeta;
+{const prod='https://wekeepyouspry.com',ORDER='66666666-6666-4666-8666-666666666666';
+ const env={SPRY_FUNNEL_ENABLED:'true',SPRY_COMMERCIAL_ENABLED:'true',SPRY_CHECKOUT_ENABLED:'true',SPRY_STRIPE_SECRET:'sk_live_fixture',SPRY_SUPABASE_URL:'https://fixture.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fixture',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',SPRY_AUTOMATION_ENABLED:'true',SPRY_STRIPE_WEBHOOK_SECRET:'whsec_fixture',SPRY_AUTOMATION_TOKEN:'a'.repeat(64),SPRY_PROVIDER_KEY_ENCRYPTION_SECRET:'b'.repeat(64)};
+ const sealed=async key=>{const v=await encryptProviderKey(env,key);return {ciphertext:v.ciphertext,nonce:v.nonce,account_id:null};};
+ const roles={blueprint_generation:{role:'blueprint_generation',provider:'anthropic',model:'claude-opus-5-5',enabled:true,input_rate:5,output_rate:20,version:1},independent_review:{role:'independent_review',provider:'gemini',model:'gemini-3.1-pro-preview',enabled:true,input_rate:4,output_rate:18,version:1}};
+ const geminiKey='AIza'+'g'.repeat(35),keys={anthropic:await sealed('sk-ant-'+'f'.repeat(40)),gemini:await sealed(geminiKey)};env.SPRY_GEMINI_PAID_KEY_SHA256=createHash('sha256').update(geminiKey).digest('hex');
+ const contact={id:'44444444-4444-4444-8444-444444444444',email:'test-buyer@example.invalid',name:'TEST buyer'};
+ let forms,seen,existing,stripeDown,row;const sessions=new Map(),original=globalThis.fetch,originalError=console.error;
+ const session=(id,f)=>{const metadata={};for(const [k,x] of f)if(k.startsWith('metadata['))metadata[k.slice(9,-1)]=x;return {id,object:'checkout.session',livemode:true,client_reference_id:f.get('client_reference_id'),metadata,currency:'usd',customer_email:f.get('customer_email'),amount_total:Number(f.get('line_items[0][price_data][unit_amount]')),status:'open',payment_status:'unpaid',payment_intent:null,url:'https://checkout.stripe.com/c/pay/'+id};};
+ globalThis.fetch=async(url,o={})=>{const u=new URL(url),m=(o.method||'GET').toUpperCase(),p=u.pathname.replace('/rest/v1/','');seen.push(m+' '+p);
+  if(u.hostname==='api.stripe.com'){if(stripeDown)return new Response('down',{status:503});
+   if(m==='POST'&&p==='/v1/checkout/sessions'){const f=new URLSearchParams(o.body);forms.push(f);const id='cs_live_fixture'+forms.length;sessions.set(id,session(id,f));return Response.json(sessions.get(id));}
+   if(m==='GET'&&p.startsWith('/v1/checkout/sessions/')&&sessions.has(p.split('/').pop()))return Response.json(sessions.get(p.split('/').pop()));
+   throw Error('Unexpected Stripe call '+m+' '+p);}
+  if(p==='spry_ai_model_roles'||p==='spry_ai_provider_keys'){const want=(u.searchParams.get('role')||u.searchParams.get('provider')||'').replace(/^eq\./,'');const row=p==='spry_ai_model_roles'?roles[want]:keys[want];return Response.json(row?[row]:[]);}
+  if(p==='spry_commercial_settings')return Response.json([{id:true,checkout_terms_required:true}]);
+  if(p==='spry_agreement_templates')return Response.json([AGREEMENT]);
+  if(p==='rpc/spry_public_rate'||p==='rpc/spry_accept_agreement')return Response.json(true);
+  if(p==='rpc/spry_capture')return Response.json(contact.id);
+  if(p==='spry_contacts')return Response.json([contact]);
+  if(p==='spry_orders'&&m==='GET')return Response.json(u.searchParams.get('id')?(row?[row]:[]):existing?[existing]:[]);
+  if(p==='spry_orders'&&m==='POST'){row={id:ORDER,status:'pending',stripe_session:null,created_at:new Date().toISOString(),...JSON.parse(o.body)};return Response.json([row]);}
+  if(p==='spry_orders'&&m==='PATCH'){row={...row,...JSON.parse(o.body)};return Response.json([row]);}
+  return Response.json([]);};
+ console.error=()=>{};
+ const call=(path,extra)=>onRequest({request:new Request(prod+'/api/funnel/'+path,{method:'POST',headers:{Origin:prod,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.9'},body:JSON.stringify({id:'77777777-7777-4777-8777-777777777777',name:'TEST buyer',email:contact.email,company:'',consent:true,marketing:false,terms_accept:true,terms_id:AGREEMENT.id,checkout_recovery_token:'c'.repeat(64),...(path==='checkout'?{goals:['Automate business workflows'],level:'beginner',duration:'30'}:{}),...extra})}),env,params:{path:[path]}});
+ const run=async(path,extra)=>{forms=[];seen=[];existing=null;row=null;stripeDown=false;const r=await call(path,extra);return {status:r.status,body:await r.json(),form:forms[0]};};
+ const metaOf=f=>Object.fromEntries([...f].filter(([k])=>/^metadata\[/.test(k)).map(([k,x])=>[k.slice(9,-1),x]));
+ const piMetaOf=f=>Object.fromEntries([...f].filter(([k])=>/^payment_intent_data\[metadata\]\[/.test(k)).map(([k,x])=>[k.slice(30,-1),x]));
+ try{
+  for(const path of ['direct-checkout','checkout']){
+   let r=await run(path,{buying_for:'company',legal_name:'  Acme   Supply LLC ',authority:true});
+   assert.equal(r.status,200,path+' company: '+JSON.stringify(r.body));assert.equal(new URL(r.body.url).origin,'https://checkout.stripe.com');
+   assert.equal(metaOf(r.form).buying_for,'company',path+': choice on the session');assert.equal(metaOf(r.form).bill_to,'Acme Supply LLC',path+': cleaned legal name on the session');
+   assert.equal(piMetaOf(r.form).bill_to,'Acme Supply LLC',path+': and on the payment');assert.equal(piMetaOf(r.form).buying_for,'company');
+   assert.ok(![...r.form.keys()].some(k=>k.startsWith('invoice_creation')),path+': never a Stripe invoice (no per-invoice fee)');
+   assert.ok([...r.form].every(([k,x])=>!x.includes('Acme')||/metadata\]?\[(bill_to)\]$/.test(k)),path+': the legal name is only in payment metadata');
+   r=await run(path,{buying_for:'portfolio',legal_name:'Acme Holdings LLC',authority:true,po:'PO-7'});
+   assert.equal(r.status,200,path+' portfolio');assert.deepEqual([metaOf(r.form).buying_for,metaOf(r.form).bill_to,metaOf(r.form).po_number,piMetaOf(r.form).po_number],['portfolio','Acme Holdings LLC','PO-7','PO-7'],path+': portfolio and PO');
+   r=await run(path,{});assert.equal(r.status,200,path+' default');assert.equal(metaOf(r.form).buying_for,'myself',path+': no choice sent = myself');assert.equal(metaOf(r.form).bill_to,undefined);
+   if(path==='checkout')startPageMeta={buying_for:metaOf(r.form).buying_for};
+   r=await run(path,{buying_for:'portfolio',legal_name:'Acme Holdings LLC'});assert.equal(r.status,400,path+': no authority tick, refused');assert.ok(!seen.includes('POST rpc/spry_capture')&&!r.form,path+': refused before any contact or session: '+seen.join());
+   r=await run(path,{buying_for:'company',authority:true});assert.equal(r.status,400,path+': no legal name, refused');assert.ok(!r.form);
+   r=await run(path,{buying_for:'fund',legal_name:'Acme Fund LP',authority:true});assert.equal(r.status,400,path+': no fund option');
+   // An open session keeps its own choice: a second try with a different choice is refused, the same choice resumes.
+   forms=[];seen=[];stripeDown=false;sessions.set('cs_live_open',{...session('cs_live_open',new URLSearchParams({client_reference_id:ORDER,customer_email:contact.email,'line_items[0][price_data][unit_amount]':'150000','metadata[order_id]':ORDER,'metadata[buying_for]':'myself'}))});
+   existing={id:ORDER,contact_id:contact.id,kind:'assessment',amount:150000,status:'pending',stripe_session:'cs_live_open',created_at:new Date().toISOString(),checkout_recovery_hash:await checkoutRecoveryHash(contact,'c'.repeat(64))};row={...existing};
+   let x=await call(path,{buying_for:'company',legal_name:'Acme Supply LLC',authority:true});assert.equal(x.status,409,path+': a different choice on an open session is refused');assert.equal(forms.length,0,'no new session');
+   x=await call(path,{});assert.equal(x.status,200,path+': the same choice resumes');existing=null;row=null;
+   // Stripe down: refused, never a checkout URL.
+   forms=[];stripeDown=true;x=await call(path,{buying_for:'company',legal_name:'Acme Supply LLC',authority:true});assert.ok(x.status>=500,path+': Stripe down is refused');assert.ok(!(await x.json()).url);stripeDown=false;
+  }
+ }finally{globalThis.fetch=original;console.error=originalError;}
+ assert.equal(startPageMeta?.buying_for,'myself');
+}
+// The start page offers the same choice as checkout: same default, PE line, legal name, authority tick and request link,
+// wired by the one shared module (never a second copy of the logic).
+{const start=readFileSync(new URL('../assessment-start.html',import.meta.url),'utf8'),js=readFileSync(new URL('../assets/assessment-start.js',import.meta.url),'utf8');
+ const checkoutPage=readFileSync(new URL('../ai-opportunity-assessment.html',import.meta.url),'utf8');
+ const fieldset=h=>h.match(/<fieldset class="buying-for" id="buying-for">[\s\S]*?<\/fieldset>/)?.[0].replace(/\s+/g,' ').replace(/> </g,'><');
+ assert.ok(fieldset(start),'Buying for on the start page');assert.equal(fieldset(start),fieldset(checkoutPage),'the same choice, wording and fields as checkout');
+ assert.match(start,/name="buying_for" value="myself" checked/);assert.ok(start.includes(B.PE_LINE));
+ assert.ok(start.indexOf('id="buying-for"')<start.indexOf('id="checkout"'),'asked before the purchase button');
+ assert.match(js,/import \{wireBuyingFor,cleanBuyingFor\} from '\.\/buying-for\.js'/);assert.match(js,/\.\.\.bf,/,'sent with the checkout request');
+ assert.match(readFileSync(new URL('../assets/direct-checkout.js',import.meta.url),'utf8'),/wireBuyingFor\(form\)/,'checkout uses the same wiring');}
+
 // 6. The real intake route: pe blocked under "myself" until switched; outage refused; the record is server-owned.
 {const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key',SPRY_STRIPE_SECRET:'sk_test_fixture'};
  const origin='https://wekeepyouspry.com',client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222',order='33333333-3333-4333-8333-333333333333';
@@ -164,8 +235,8 @@ for(const row of [/An email you control/,/paid AI plan for each person/,/A domai
  const get=()=>onRequest({request:new Request(origin+'/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value',Origin:origin}}),env,params:{path:['assessment']}});
  const submit=()=>post({answers:{intake_version:2,v2:pe},submit:true,ai_consent:true});
  try{
-  reset({buying_for:'myself'});
-  assert.equal((await (await get()).json()).purchase.buying_for,'myself','GET carries the checkout choice');
+  reset(startPageMeta);
+  assert.equal((await (await get()).json()).purchase.buying_for,'myself','GET carries the start page’s checkout choice');
   let r=await submit();assert.equal(r.status,409,'pe under "myself" is blocked at submit');assert.equal((await r.json()).error,B.PE_BLOCK_MESSAGE);assert.equal(patches,0,'nothing saved');
   reset({});r=await submit();assert.equal(r.status,409,'an order paid before the choice existed counts as "myself"');
   reset({buying_for:'myself'});stripeDown=true;r=await submit();assert.equal(r.status,503,'billing record unreadable: refused, never submitted');assert.equal(patches,0);
@@ -204,8 +275,5 @@ for(const row of [/An email you control/,/paid AI plan for each person/,/A domai
   seen=[];const r=await buy({buying_for:'portfolio',authority:true});assert.equal(r.status,400,'portfolio without the legal name refused');assert.ok(!seen.includes('rpc/spry_capture'),'refused before any contact is recorded: '+seen.join());
   seen=[];assert.equal((await buy({buying_for:'fund'})).status,400,'no fund option');
  }finally{globalThis.fetch=original;}
- const fn=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');
- assert.match(fn,/if\(order\.kind==='assessment'&&purchaser\)for\(const \[k,x\] of Object\.entries\(buyingForMetadata\(purchaser\)\)\)\{f\.set\(`metadata\[\$\{k\}\]`,x\);f\.set\(`payment_intent_data\[metadata\]\[\$\{k\}\]`,x\);\}/,'every Blueprint session carries the choice in its metadata');
- assert.match(fn,/need\(samePurchaser\(s\.metadata,purchaser\),409/,'an open session keeps its own choice');
 }
 console.log('intake-v7: device, dash_home + You decide (4 branches), domain login, venture domain, household page + platform notes, it_modes, c21 lane, phone path, Buying for (checkout refusal, metadata, switch, pe block, outage refused): PASS');
