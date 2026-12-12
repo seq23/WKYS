@@ -127,7 +127,7 @@ export function parseCoachResponse(rawText,fallbackQuestionKey=null){
  };
 }
 
-export async function callCoachProvider(route,{system,messages},fetcher=globalThis.fetch){
+export async function callCoachProvider(route,{system,messages,maxTokens=COACH_MAX_TOKENS},fetcher=globalThis.fetch){
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),COACH_TIMEOUT_MS);
  try{
@@ -142,7 +142,7 @@ export async function callCoachProvider(route,{system,messages},fetcher=globalTh
     },
     body:JSON.stringify({
      model:route.model,
-     max_tokens:COACH_MAX_TOKENS,
+     max_tokens:maxTokens,
      system,
      messages:messages.map(m=>({role:m.role,content:m.content}))
     }),
@@ -165,7 +165,7 @@ export async function callCoachProvider(route,{system,messages},fetcher=globalTh
     body:JSON.stringify({
      systemInstruction:{parts:[{text:system}]},
      contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),
-     generationConfig:{maxOutputTokens:COACH_MAX_TOKENS,responseMimeType:'application/json'}
+     generationConfig:{maxOutputTokens:maxTokens,responseMimeType:'application/json'}
     }),
     signal:controller.signal
    });

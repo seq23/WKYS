@@ -49,6 +49,7 @@
   "premium receivable",
   "collateral held"
  ],
+ "regulated_acts": ["write_bond", "release_property"],
  "stays_with_person": [
   "writing the bond",
   "collateral release (`release_property`)",
