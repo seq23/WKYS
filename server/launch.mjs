@@ -16,6 +16,23 @@ export function receiptLines(o){
  const money='$'+(cents/100).toLocaleString('en-US',{minimumFractionDigits:cents%100?2:0,maximumFractionDigits:2})+(o.blueprint_test_promotion_id?' (test promotion)':'');
  return 'Receipt\nAmount paid: '+money+'\nDate: '+new Intl.DateTimeFormat('en-US',{dateStyle:'long',timeZone:'America/Chicago'}).format(new Date(o.paid_at))+'\nReference: WKYS-'+o.id.slice(0,8).toUpperCase();
 }
+// "Buying for" (design v7 PD97, WKYS #114): a company or portfolio-company purchase prints the contracting customer's
+// legal name on the welcome receipt. The legal name lives only on the billing record (the Checkout Session metadata
+// buying_for / bill_to / po_number that checkout writes), so it is read from Stripe, never from the intake. An order
+// with no session, or paid before the choice existed (no buying_for), is "myself": no line. A session that can't be
+// read, doesn't match the order, or names a company without its legal name throws: the welcome waits, never guesses.
+export async function billToLines(o,env,get=remote){
+ if(!o?.stripe_session)return '';
+ need(/^cs_(test|live)_[A-Za-z0-9]+$/.test(o.stripe_session)&&/^(sk|rk)_(test|live)_/.test(env.SPRY_STRIPE_SECRET||''),503,'Billing record unavailable.');
+ const s=await get('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+ need(s&&s.id===o.stripe_session,502,'Billing record mismatch.');
+ const m=s.metadata||{},bf=m.buying_for;
+ if(bf===undefined||bf==='myself')return '';
+ const name=typeof m.bill_to==='string'?m.bill_to.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,160):'';
+ need((bf==='company'||bf==='portfolio')&&name.length>=2,502,'Billing record incomplete.');
+ const po=typeof m.po_number==='string'?m.po_number.replace(/[^\w\-/ .#]/g,'').trim().slice(0,40):'';
+ return '\nBought for: '+name+(bf==='portfolio'?' (a portfolio company, for its PE sponsor)':' (your company)')+(po?'\nPO number: '+po:'');
+}
 export async function lifecycleTick(env,c){
  if(!env.SPRY_RESEND_WEBHOOK_SECRET||!env.SPRY_RESEND_KEY||!env.SPRY_EMAIL_FROM)return {processed:false};
  const job=(await rpc(c,'spry_lifecycle_claim',{}))?.[0];if(!job)return {processed:false};
@@ -48,7 +65,7 @@ export async function lifecycleTick(env,c){
   if(['p2_diagnostic','p2_sample'].includes(job.kind)){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',...(job.kind==='p2_sample'?{'payload->sample_engagement->>kind':'eq.requested_preview_followup'}:{'payload->diagnostic->>tool':'not.is.null'}),order:'created_at.desc,id.desc'});const advice=acquisitionAdvice(profile?.payload);if(advice)personalized='\n\n'+advice;}
   // Welcome emails carry the receipt facts from the paid order itself; no paid order means no welcome (fail closed).
   const paidKind={assessment_welcome:'assessment',implementation_welcome:'implementation'}[job.kind];
-  let body=t.body;if(paidKind){const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:eq(paidKind),status:'eq.paid',order:'paid_at.desc,id.desc'});const [first,...rest]=body.split('\n\n');body=[first,receiptLines(o),...rest].join('\n\n');}
+  let body=t.body;if(paidKind){const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:eq(paidKind),status:'eq.paid',order:'paid_at.desc,id.desc'});let bill='';if(paidKind==='assessment'){try{bill=await billToLines(o,env);}catch{return finish('failed',null,'BILLING_RECORD_UNREADABLE');}}const [first,...rest]=body.split('\n\n');body=[first,receiptLines(o)+bill,...rest].join('\n\n');}
   let referral={text:'',html:''};
   if(['blueprint_ready','blueprint_momentum_check'].includes(job.kind)){
    const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
