@@ -148,7 +148,8 @@ const dataCatsFor=t=>t==='individual'?DATA_CATS.filter(x=>PERSONAL_CATS.includes
 const DATA_CATS=o(['card_bank','Card or bank numbers'],['id_numbers','ID numbers'],['passwords','Passwords'],['health','Health details'],['children','Children’s details'],['employee_files','Employee files'],['customer_records','Customer records and contact details'],['client_contracts','Client contracts and pricing'],['customer_drawings','Customer drawings, CAD and specs'],['company_financials','Company financials and board materials'],['fund_lp','Fund or LP information'],['other','Other (say below)']);
 function dataPrefill(t){
  const m={card_bank:'never',id_numbers:'never',passwords:'never'};
- if(['individual','combined'].includes(t)){m.health='never';m.children='approved';}
+ // Children's details are never pre-answered (IF4): the buyer picks never, approved tools only or fine themselves.
+ if(['individual','combined'].includes(t))m.health='never';
  if(['owner','functional','division','pe'].includes(t))m.employee_files='never';
  if(['solo','owner','pe','champion','functional','technology','multi_venture','division','ai_leader','combined','unknown'].includes(t)){m.client_contracts='approved';m.customer_records='approved';}
  if(['pe','division'].includes(t))m.company_financials='approved';

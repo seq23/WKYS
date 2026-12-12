@@ -8,6 +8,18 @@ import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,PACKS,PACK_NOTES,FINAL_
  typeOf,visibleFor,shown,requiredFor,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType} from './intake-v2.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined&&v!==null)n.textContent=v;if(c)n.className=c;return n;};
 const TEXT_KINDS=new Set(['line','text']);
+// Every control that can be pressed carries a focus key (data-fk), unique inside its question, card or section, so a
+// redraw puts focus back on the same control instead of dropping it to the top of the page (WCAG 2.4.3, 3.2.2).
+const fk=(n,k)=>{n.dataset.fk=k;return n;};
+const FOCUSABLE=':is(input,textarea,select,button,[tabindex="0"]):not([disabled]):not([tabindex="-1"]):not(.ask-alex-btn)';
+const domId=s=>String(s).replace(/[^\w-]/g,'-');
+// A single pick is a radio group: arrow keys, Home and End move focus; Space or Enter picks. Arrows never pick on their
+// own, because a pick redraws the form (the buyer-type pick changes every question below it).
+function roving(g){
+ const items=[...g.querySelectorAll('[role=radio]:not([disabled])')];if(!items.length)return;
+ const cur=items.find(b=>b.getAttribute('aria-checked')==='true')||items[0];for(const b of items)b.tabIndex=b===cur?0:-1;
+ g.addEventListener('keydown',e=>{const i=items.indexOf(e.target);if(i<0)return;const j={ArrowRight:i+1,ArrowDown:i+1,ArrowLeft:i-1,ArrowUp:i-1,Home:0,End:items.length-1}[e.key];if(j===undefined)return;e.preventDefault();const n=items[(j+items.length)%items.length];for(const b of items)b.tabIndex=-1;n.tabIndex=0;n.focus();});
+}
 const PROVIDER_LABEL={icloud:'iCloud',gmail:'Gmail',outlook_com:'Outlook.com',other:'Other',must_keep:'Must keep',open_to_change:'Open to change'};
 
 /** Loads stored answers into the v2 shape: a v2 intake as saved, a v1 intake mapped (and flagged), else empty. */
@@ -21,7 +33,7 @@ export function applyPrefill(v){const t=typeOf(v);for(const f of [...CORE,...(PA
 
 export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onSubmitted,coachFactory}){
  let {v,fromV1}=initialIntake(answers);if(v.c1)applyPrefill(v);
- let revision=rev0,saved=JSON.stringify(v),timer=null,inFlight=false,again=false;
+ let revision=rev0,saved=JSON.stringify(v),timer=null,inFlight=false,again=false,showErrors=false,invalid=new Set(),nextFocus=null;
  const wrap=el('div',null,'iv2');
  const badge=el('span','All changes saved','autosave-badge is-saved');badge.setAttribute('role','status');badge.setAttribute('aria-live','polite');
  const status=el('p',null,'intake-status');status.setAttribute('role','status');
@@ -29,7 +41,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  const setBadge=(s,t)=>{badge.className='autosave-badge is-'+s;badge.textContent=t;};
  function changed(structural){
   retickRecipients(v);
-  if(structural)draw();else refreshLive();
+  if(structural)redraw();else refreshLive();
   if(!isDirty()){clearTimeout(timer);if(!inFlight)setBadge('saved','All changes saved');return;}
   if(!inFlight)setBadge('dirty','Unsaved changes');
   clearTimeout(timer);timer=setTimeout(()=>{timer=null;if(isDirty()&&isCurrent())write(false,{autosave:true});},2500);
@@ -40,29 +52,32 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
 
  // ---- field widgets ----
  function why(f,box){if(f.why)box.append(el('p',f.why,'iv2-why'));}
- function notSureToggle(get,set,box){const l=el('label',' Not sure','iv2-notsure'),c=el('input');c.type='checkbox';c.checked=get()===NOT_SURE;c.addEventListener('change',()=>{set(c.checked?NOT_SURE:undefined);changed(true);});l.prepend(c);box.append(l);}
- function chips(f,t,get,set,{multi=false,max=0,hints=null}={}){
-  const box=el('div',null,'iv2-chips');box.setAttribute('role','group');
+ function notSureToggle(get,set,box){const l=el('label',' Not sure','iv2-notsure'),c=fk(el('input'),'notsure');c.type='checkbox';c.checked=get()===NOT_SURE;c.addEventListener('change',()=>{set(c.checked?NOT_SURE:undefined);changed(true);});l.prepend(c);box.append(l);}
+ function chips(f,t,get,set,{multi=false,max=0,hints=null,labelId=null,required=false}={}){
+  const box=el('div',null,'iv2-chips');box.setAttribute('role',multi?'group':'radiogroup');if(labelId)box.setAttribute('aria-labelledby',labelId);if(required&&!multi)box.setAttribute('aria-required','true');
+  const msg=el('p',null,'iv2-why iv2-group-msg');msg.setAttribute('aria-live','polite');msg.id=domId('iv2msg-'+(labelId||f.id));
   const opts=[...optionsFor(f,t,v),{id:NOT_SURE,label:'Not sure'}];const locked=new Set(f.locked||[]);
   for(const x of opts){
-   const b=el('button',null,'iv2-chip');b.type='button';b.append(el('span',x.label));
+   const b=fk(el('button',null,'iv2-chip'),'opt:'+x.id);b.type='button';b.append(el('span',x.label));
    if(hints&&hints[x.id])b.append(el('small',hints[x.id]));
    const cur=get();const on=multi?(x.id===NOT_SURE?cur===NOT_SURE:Array.isArray(cur)&&cur.includes(x.id)):cur===x.id;
-   b.setAttribute('aria-pressed',String(!!on||locked.has(x.id)));
+   if(multi)b.setAttribute('aria-pressed',String(!!on||locked.has(x.id)));else{b.setAttribute('role','radio');b.setAttribute('aria-checked',String(!!on));}
    if(locked.has(x.id)){b.disabled=true;box.append(b);continue;}
    b.addEventListener('click',()=>{
     let cur=get();
     if(!multi)set(cur===x.id?undefined:x.id);
     else if(x.id===NOT_SURE)set(cur===NOT_SURE?[]:NOT_SURE);
-    else{const s=new Set(Array.isArray(cur)?cur:[]);if(s.has(x.id))s.delete(x.id);else{if(max&&s.size>=max){status.textContent=`Pick up to ${max}.`;return;}s.add(x.id);}set([...s]);}
+    else{const s=new Set(Array.isArray(cur)?cur:[]);if(s.has(x.id))s.delete(x.id);else{if(max&&s.size>=max){msg.textContent=`Pick up to ${max}. Untick one to choose another.`;return;}s.add(x.id);}set([...s]);}
     changed(true);
    });
    box.append(b);
   }
-  return box;
+  if(!multi)roving(box);
+  if(max)box.setAttribute('aria-describedby',msg.id);
+  const out=document.createDocumentFragment();out.append(box,msg);return out;
  }
  function input(f,get,set,{list}={}){
-  const n=f.kind==='text'?el('textarea'):el('input');
+  const n=fk(f.kind==='text'?el('textarea'):el('input'),'in');
   if(f.kind==='text')n.rows=f.note?4:3;else n.type=f.kind==='number'?'text':f.kind==='date'?'date':'text';
   if(f.kind==='number')n.inputMode='decimal';
   if(f.max)n.maxLength=f.max;
@@ -71,67 +86,87 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   n.addEventListener('input',()=>{set(n.value===''?undefined:n.value);changed(false);});
   return n;
  }
- function rowsWidget(f,get,set){
-  const box=el('div',null,'iv2-rows'),rows=Array.isArray(get())?get():[];
+ function rowsWidget(f,get,set,labelId){
+  const box=el('div',null,'iv2-rows'),rows=Array.isArray(get())?get():[];box.setAttribute('role','group');if(labelId)box.setAttribute('aria-labelledby',labelId);
   rows.forEach((r,i)=>{const line=el('div',null,'iv2-row');
    for(const [c,label,kind,lim] of f.cols){
-    if(kind==='pick'){const s=el('select');s.setAttribute('aria-label',label);s.append(Object.assign(el('option',label),{value:''}));for(const o of [...lim,NOT_SURE]){const id=typeof o==='string'?o:o.id,txt=o===NOT_SURE?'Not sure':typeof o==='string'?(PROVIDER_LABEL[o]||o[0].toUpperCase()+o.slice(1).replace(/_/g,' ')):o.label;s.append(Object.assign(el('option',txt),{value:id}));}s.value=r[c]||'';s.addEventListener('change',()=>{r[c]=s.value||undefined;if(!s.value)delete r[c];set(rows);changed(false);});line.append(s);}
-    else{const n=el('input');n.placeholder=label;if(f.id==='c10'&&c===f.cols[0][0]){const tl=industryTools(v);if(tl.length){const id='iv2t-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const x of tl)dl.append(Object.assign(el('option'),{value:x}));n.setAttribute('list',id);line.append(dl);}}n.setAttribute('aria-label',label);n.maxLength=lim;if(kind==='number')n.inputMode='decimal';n.value=r[c]||'';n.addEventListener('input',()=>{if(n.value)r[c]=n.value;else delete r[c];set(rows);changed(false);});line.append(n);}
+    if(kind==='pick'){const s=fk(el('select'),`r${i}:${c}`);s.setAttribute('aria-label',label);s.append(Object.assign(el('option',label),{value:''}));for(const o of [...lim,NOT_SURE]){const id=typeof o==='string'?o:o.id,txt=o===NOT_SURE?'Not sure':typeof o==='string'?(PROVIDER_LABEL[o]||o[0].toUpperCase()+o.slice(1).replace(/_/g,' ')):o.label;s.append(Object.assign(el('option',txt),{value:id}));}s.value=r[c]||'';s.addEventListener('change',()=>{r[c]=s.value||undefined;if(!s.value)delete r[c];set(rows);changed(false);});line.append(s);}
+    else{const n=fk(el('input'),`r${i}:${c}`);n.placeholder=label;if(f.id==='c10'&&c===f.cols[0][0]){const tl=industryTools(v);if(tl.length){const id='iv2t-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const x of tl)dl.append(Object.assign(el('option'),{value:x}));n.setAttribute('list',id);line.append(dl);}}n.setAttribute('aria-label',label);n.maxLength=lim;if(kind==='number')n.inputMode='decimal';n.value=r[c]||'';n.addEventListener('input',()=>{if(n.value)r[c]=n.value;else delete r[c];set(rows);changed(false);});line.append(n);}
    }
-   const x=el('button','Remove','quiet iv2-x');x.type='button';x.addEventListener('click',()=>{rows.splice(i,1);set(rows.length?rows:undefined);changed(true);});line.append(x);box.append(line);});
-  const add=el('button','+ Add a row','quiet');add.type='button';add.addEventListener('click',()=>{rows.push({});set(rows);changed(true);});box.append(add);
+   const x=fk(el('button','Remove','quiet iv2-x'),`r${i}:x`);x.type='button';x.setAttribute('aria-label',`Remove row ${i+1}`);x.addEventListener('click',()=>{rows.splice(i,1);set(rows.length?rows:undefined);changed(true);});line.append(x);box.append(line);});
+  const add=fk(el('button','+ Add a row','quiet'),'add');add.type='button';add.addEventListener('click',()=>{rows.push({});set(rows);nextFocus=()=>wrap.querySelector(`[data-field="${CSS.escape(box.closest('[data-field]')?.dataset.field||'')}"] [data-fk^="r${rows.length-1}:"]`);changed(true);});box.append(add);
   return box;
  }
  // The three-choice data rule: one row per kind of information, three chips each (never / approved tools only / fine).
- function triWidget(f,t,get,set){
-  const box=el('div',null,'iv2-tri');
+ function triWidget(f,t,get,set,labelId){
+  const box=el('div',null,'iv2-tri');box.setAttribute('role','group');if(labelId)box.setAttribute('aria-labelledby',labelId);
   for(const c of optionsFor(f,t,v)){
    const row=el('div',null,'iv2-tri-row');row.append(el('span',c.label,'iv2-tri-label'));
-   const g=el('div',null,'iv2-chips');g.setAttribute('role','group');g.setAttribute('aria-label',c.label);
-   for(const ch of DATA_CHOICES){const b=el('button',ch.label,'iv2-chip');b.type='button';const cur=get();b.setAttribute('aria-pressed',String(!!cur&&cur!==NOT_SURE&&cur[c.id]===ch.id));
+   const g=el('div',null,'iv2-chips');g.setAttribute('role','radiogroup');g.setAttribute('aria-label',c.label);
+   for(const ch of DATA_CHOICES){const b=fk(el('button',ch.label,'iv2-chip'),`tri:${c.id}:${ch.id}`);b.type='button';b.setAttribute('role','radio');const cur=get();b.setAttribute('aria-checked',String(!!cur&&cur!==NOT_SURE&&cur[c.id]===ch.id));
     b.addEventListener('click',()=>{const cur=get();const m=cur&&cur!==NOT_SURE?{...cur}:{};if(m[c.id]===ch.id)delete m[c.id];else m[c.id]=ch.id;set(Object.keys(m).length?m:undefined);changed(true);});g.append(b);}
-   row.append(g);box.append(row);
+   roving(g);row.append(g);box.append(row);
   }
   return box;
  }
- function orderWidget(get,set){
+ function orderWidget(get,set,labelId){
   const nicks=(Array.isArray(v.mv1)?v.mv1:[]).map(r=>r.nick).filter(Boolean);
   let cur=Array.isArray(get())?get().filter(n=>nicks.includes(n)):[];for(const n of nicks)if(!cur.includes(n))cur.push(n);
   if(JSON.stringify(cur)!==JSON.stringify(get())&&get()!==NOT_SURE&&cur.length)set(cur);
-  const box=el('ol',null,'iv2-order');
+  const box=el('ol',null,'iv2-order');if(labelId)box.setAttribute('aria-labelledby',labelId);
   if(!nicks.length)box.append(el('li','Add your ventures above first.','muted'));
-  cur.forEach((n,i)=>{const li=el('li');li.append(el('span',n));for(const [lab,d] of [['↑ Up',-1],['↓ Down',1]]){const b=el('button',lab,'quiet');b.type='button';b.disabled=i+d<0||i+d>=cur.length;b.setAttribute('aria-label',`Move ${n} ${d<0?'up':'down'}`);b.addEventListener('click',()=>{const c=[...cur];[c[i],c[i+d]]=[c[i+d],c[i]];set(c);changed(true);});li.append(b);}box.append(li);});
+  cur.forEach((n,i)=>{const li=el('li');li.append(el('span',n));for(const [lab,d] of [['↑ Up',-1],['↓ Down',1]]){const b=fk(el('button',lab,'quiet'),`mv:${n}:${d}`);b.type='button';b.disabled=i+d<0||i+d>=cur.length;b.setAttribute('aria-label',`Move ${n} ${d<0?'up':'down'}`);b.addEventListener('click',()=>{const c=[...cur];[c[i],c[i+d]]=[c[i+d],c[i]];set(c);changed(true);});li.append(b);}box.append(li);});
   return box;
  }
  function fieldBox(f,t,get,set,opts={}){
-  const box=el('div',null,'intake-q iv2-q');box.dataset.field=opts.ref||f.id;
-  const head=el('div',null,'intake-q-head');const lab=el('label',fieldLabel(f,t,v)+(opts.required?'':' (optional)'));head.append(lab);
+  const ref=opts.ref||f.id,box=el('div',null,'intake-q iv2-q');box.dataset.field=ref;
+  const head=el('div',null,'intake-q-head');const lab=el('label',fieldLabel(f,t,v)+(opts.required?'':' (optional)'));lab.id=domId('iv2lab-'+ref);head.append(lab);
+  // Required is announced: aria-required where the role takes it (text boxes, radio groups, a checkbox), else a
+  // screen-reader-only word in the group's name (multi picks, rows, the data rule, the venture order).
+  const group=['multi','rows','tri','order'].includes(f.kind);
+  if(opts.required&&group)lab.append(el('span',' (required)','iv2-sr'));
   if(coach&&TEXT_KINDS.has(f.kind)&&!opts.ref){const ask=el('button','Ask Alex to help with this question','ask-alex-btn');ask.type='button';ask.addEventListener('click',()=>coach.focusQuestion(f.id,fieldLabel(f,t)));head.append(ask);}
   box.append(head);
-  if(f.kind==='pick')box.append(chips(f,t,get,set,{hints:f.id==='c1'?Object.fromEntries(BUYER_TYPES.map(b=>[b.id,b.hint])):f.hints||null}));
-  else if(f.kind==='multi')box.append(chips(f,t,get,set,{multi:true,max:f.max||0}));
-  else if(f.kind==='rows'){box.append(rowsWidget(f,get,set));if(opts.required)notSureToggle(get,set,box);if(f.id==='extra_asks'&&Array.isArray(get())&&get().some(r=>r.item)){const mk=el('button','Turn these into workflow cards','quiet');mk.type='button';mk.addEventListener('click',()=>{for(const r of get())if(r.item)addCard(r.item);delete v.extra_asks;changed(true);});box.append(mk);}}
-  else if(f.kind==='order')box.append(orderWidget(get,set));
-  else if(f.kind==='tri')box.append(triWidget(f,t,get,set));
-  else if(f.kind==='bool'){const l=el('label',' Yes','intake-consent'),c=el('input');c.type='checkbox';c.checked=get()===true;c.addEventListener('change',()=>{set(c.checked?true:undefined);changed(false);});l.prepend(c);box.append(l);}
-  else if(f.kind==='tags'){const n=el('input');n.placeholder='Separate with commas';const cur=get();n.value=Array.isArray(cur)?cur.join(', '):'';n.disabled=cur===NOT_SURE;n.addEventListener('input',()=>{const a=n.value.split(',').map(s=>s.trim()).filter(Boolean).map(s=>s.slice(0,80));set(a.length?a:undefined);changed(false);});box.append(n);if(opts.required)notSureToggle(get,set,box);}
-  else{const n=input(f,get,set,opts);lab.htmlFor=n.id='iv2-'+(opts.ref||f.id).replace(/\W/g,'-');box.append(n);if(n._dl)box.append(n._dl);if(opts.required&&f.kind!=='text')notSureToggle(get,set,box);}
+  let ctl=null;
+  if(f.kind==='pick'){box.append(chips(f,t,get,set,{hints:f.id==='c1'?Object.fromEntries(BUYER_TYPES.map(b=>[b.id,b.hint])):f.hints||null,labelId:lab.id,required:opts.required}));ctl=box.querySelector('[role=radiogroup]');}
+  else if(f.kind==='multi'){box.append(chips(f,t,get,set,{multi:true,max:f.max||0,labelId:lab.id}));ctl=box.querySelector('[role=group]');}
+  else if(f.kind==='rows'){ctl=rowsWidget(f,get,set,lab.id);box.append(ctl);if(opts.required)notSureToggle(get,set,box);if(f.id==='extra_asks'&&Array.isArray(get())&&get().some(r=>r.item)){const mk=fk(el('button','Turn these into workflow cards','quiet'),'mk');mk.type='button';mk.addEventListener('click',()=>{for(const r of get())if(r.item)addCard(r.item);delete v.extra_asks;changed(true);});box.append(mk);}}
+  else if(f.kind==='order'){ctl=orderWidget(get,set,lab.id);box.append(ctl);}
+  else if(f.kind==='tri'){ctl=triWidget(f,t,get,set,lab.id);box.append(ctl);}
+  else if(f.kind==='bool'){const l=el('label',' Yes','intake-consent'),c=fk(el('input'),'yes');c.type='checkbox';c.checked=get()===true;c.setAttribute('aria-labelledby',lab.id);if(opts.required)c.setAttribute('aria-required','true');c.addEventListener('change',()=>{set(c.checked?true:undefined);changed(false);});l.prepend(c);box.append(l);ctl=c;}
+  else if(f.kind==='tags'){const n=fk(el('input'),'in');n.placeholder='Separate with commas';n.setAttribute('aria-labelledby',lab.id);if(opts.required)n.setAttribute('aria-required','true');const cur=get();n.value=Array.isArray(cur)?cur.join(', '):'';n.disabled=cur===NOT_SURE;n.addEventListener('input',()=>{const a=n.value.split(',').map(s=>s.trim()).filter(Boolean).map(s=>s.slice(0,80));set(a.length?a:undefined);changed(false);});box.append(n);if(opts.required)notSureToggle(get,set,box);ctl=n;}
+  else{const n=input(f,get,set,opts);lab.htmlFor=n.id='iv2-'+domId(ref);if(opts.required)n.setAttribute('aria-required','true');box.append(n);if(n._dl)box.append(n._dl);if(opts.required&&f.kind!=='text')notSureToggle(get,set,box);ctl=n;}
   if(TEXT_KINDS.has(f.kind))box.append(el('p',NOTE_HINT,'iv2-why'),el('p',NOTE_REMINDER,'iv2-reminder'));
   if(!opts.compact)why(f,box);
+  if(invalid.has(ref))markInvalid(box,ctl);
   return box;
+ }
+ // After a refused submit: each missing answer says so next to the question, and its control points at that line.
+ function markInvalid(box,ctl){
+  const err=el('p','Answer needed','iv2-error');err.id=domId('iv2err-'+box.dataset.field);box.classList.add('is-invalid');const h=box.querySelector('.intake-q-head');if(h)h.after(err);else box.prepend(err);
+  if(ctl){ctl.setAttribute('aria-invalid','true');ctl.setAttribute('aria-describedby',[ctl.getAttribute('aria-describedby'),err.id].filter(Boolean).join(' '));}
+ }
+ function clearFixed(){
+  if(!showErrors)return;invalid=new Set(missingIntakeV2(v).map(([r])=>r));
+  for(const box of wrap.querySelectorAll('.is-invalid')){if(invalid.has(box.dataset.field))continue;box.classList.remove('is-invalid');const err=box.querySelector(':scope > .iv2-error');
+   for(const n of box.querySelectorAll('[aria-invalid]')){n.removeAttribute('aria-invalid');const d=(n.getAttribute('aria-describedby')||'').split(' ').filter(x=>x&&x!==err?.id).join(' ');if(d)n.setAttribute('aria-describedby',d);else n.removeAttribute('aria-describedby');}
+   err?.remove();}
+  for(const r of ['wf','health_consent'])if(!invalid.has(r)){wrap.querySelector('#iv2err-'+r)?.remove();const c=r==='wf'?wrap.querySelector('[data-field="wf"]'):wrap.querySelector('[data-field="health_consent"] input');if(c){c.removeAttribute('aria-invalid');c.removeAttribute('aria-describedby');}}
  }
  const top=f=>fieldBox(f,typeOf(v),()=>v[f.id],x=>{if(x===undefined)delete v[f.id];else v[f.id]=x;if(f.id==='c1'){applyPrefill(v);}if(f.id==='c1b'&&v.c1b_sub!==undefined)delete v.c1b_sub;},{required:requiredFor(f,v)});
 
  // ---- sections ----
  const sAbout=el('section',null,'iv2-section'),sPack=el('section',null,'iv2-section'),sWf=el('section',null,'iv2-section'),sEnd=el('section',null,'iv2-section'),sReview=el('section',null,'iv2-section iv2-review');
+ for(const [n,k] of [[sAbout,'about'],[sPack,'pack'],[sWf,'wf'],[sEnd,'end'],[sReview,'review']])n.dataset.sec=k;
+ const h3=t=>{const h=el('h3',t);h.tabIndex=-1;return h;};
  const hoursLive=el('p',null,'iv2-hours');hoursLive.setAttribute('aria-live','polite');
  function drawAbout(){
-  const t=typeOf(v);sAbout.replaceChildren(el('h3','1. About you'));
+  const t=typeOf(v);sAbout.replaceChildren(h3('1. About you'));
   for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;sAbout.append(top(f));if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
   if(!v.c1)sAbout.append(el('p','Pick the tile that fits best; the rest of the questions follow from it. You can change it later without losing answers.','muted'));
  }
  function drawPack(){
-  const t=typeOf(v);sPack.replaceChildren(el('h3','2. Your situation'));sPack.hidden=!v.c1;if(!v.c1)return;
+  const t=typeOf(v);sPack.replaceChildren(h3('2. Your situation'));sPack.hidden=!v.c1;if(!v.c1)return;
   if(t==='champion')sPack.append(el('p',CHAMPION_VENDOR_LINE,'intake-reminder intake-reminder-privacy'));
   if(showsNdaLine(t))sPack.append(el('p',NDA_LINE,'intake-reminder intake-reminder-privacy'));
   if(showsPatientLine(v))sPack.append(el('p',PATIENT_LINE,'intake-reminder intake-reminder-privacy'));
@@ -139,17 +174,17 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   if(t==='individual'&&typeof v.i3==='string'&&v.i3.trim())sPack.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));
   const ind=INDUSTRY_FIELDS.filter(f=>visibleFor(f,t)&&shown(f,v));
   if(ind.length){sPack.append(el('h4','Your industry'));for(const f of ind)sPack.append(top(f));}
-  if(needsHealthConsent(v)){const l=el('label',' '+HEALTH_CONSENT,'intake-consent'),c=el('input');c.type='checkbox';c.checked=v.health_consent===true;c.addEventListener('change',()=>{if(c.checked)v.health_consent=true;else delete v.health_consent;changed(false);});l.prepend(c);sPack.append(l);}
+  if(needsHealthConsent(v)){const l=el('label',' '+HEALTH_CONSENT,'intake-consent'),c=fk(el('input'),'hc');l.dataset.field='health_consent';c.setAttribute('aria-required','true');if(invalid.has('health_consent')){const err=el('p','Answer needed','iv2-error');err.id='iv2err-health_consent';sPack.append(err);c.setAttribute('aria-invalid','true');c.setAttribute('aria-describedby',err.id);}c.type='checkbox';c.checked=v.health_consent===true;c.addEventListener('change',()=>{if(c.checked)v.health_consent=true;else delete v.health_consent;changed(false);});l.prepend(c);sPack.append(l);}
   sPack.append(top(PACK_NOTES));
  }
  function toolList(){const s=new Set();for(const id of [].concat(v.c8||[]))if(id!==NOT_SURE)s.add(optionsFor(CORE.find(f=>f.id==='c8'),'').find(o=>o.id===id)?.label);const suite={google:'Google Workspace',microsoft:'Microsoft 365',apple:'Apple'}[v.c9];if(suite)s.add(suite);for(const r of Array.isArray(v.c10)?v.c10:[])if(r.tool)s.add(r.tool);for(const x of industryTools(v))s.add(x);s.delete(undefined);return [...s];}
  function roleList(){const t=typeOf(v),ids=t==='owner'?v.o2:t==='functional'?v.f1_roles:null,f=t==='owner'?PACKS.owner.find(x=>x.id==='o2'):t==='functional'?PACKS.functional.find(x=>x.id==='f1_roles'):null;return Array.isArray(ids)&&f?ids.map(i=>optionsFor(f,t).find(o=>o.id===i)?.label).filter(Boolean):[];}
  function card(w,i){
   const t=typeOf(v),box=el('article',null,'iv2-card');box.dataset.wf=w.id;
-  const head=el('div',null,'iv2-card-head');head.append(el('h4',`Workflow ${i+1}${w.name?': '+w.name:''}`));
+  const head=el('div',null,'iv2-card-head');const h4=el('h4',`Workflow ${i+1}${w.name?': '+w.name:''}`);h4.tabIndex=-1;head.append(h4);
   head.append(el('span',hoursText(w),'iv2-card-hours'));
-  const dup=el('button','Duplicate','quiet');dup.type='button';dup.addEventListener('click',()=>{const c={...structuredClone(w),id:newWorkflowId(),name:(w.name||'')+' (copy)'};v.wf.splice(i+1,0,c);changed(true);});
-  const rm=el('button','Remove','quiet');rm.type='button';rm.addEventListener('click',()=>{if(!confirm(`Remove “${w.name||'this workflow'}”?`))return;v.wf.splice(i,1);if(v.star===w.id)delete v.star;if(Array.isArray(v.order)){v.order=v.order.filter(x=>x!==w.id);if(!v.order.length)delete v.order;}changed(true);});
+  const dup=fk(el('button','Duplicate','quiet'),'dup');dup.type='button';dup.setAttribute('aria-label',`Duplicate workflow ${i+1}`);dup.addEventListener('click',()=>{const c={...structuredClone(w),id:newWorkflowId(),name:(w.name||'')+' (copy)'};v.wf.splice(i+1,0,c);nextFocus=()=>cardHeading(c.id);changed(true);});
+  const rm=fk(el('button','Remove','quiet'),'rm');rm.type='button';rm.setAttribute('aria-label',`Remove workflow ${i+1}`);rm.addEventListener('click',()=>{if(!confirm(`Remove “${w.name||'this workflow'}”?`))return;v.wf.splice(i,1);const next=v.wf[i]||v.wf[i-1];nextFocus=()=>next?cardHeading(next.id):wrap.querySelector('[data-field="wf"]');if(v.star===w.id)delete v.star;if(Array.isArray(v.order)){v.order=v.order.filter(x=>x!==w.id);if(!v.order.length)delete v.order;}changed(true);});
   head.append(dup,rm);box.append(head);
   const fields=wfFieldsFor(t,w),req=fields.filter(f=>typeof f.req==='function'?f.req(t,w):f.req),opt=fields.filter(f=>!req.includes(f));
   const reqBox=el('div',null,'iv2-card-req');
@@ -168,38 +203,38 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  function hoursText(w){const x=workflowHours(v,w);return x.measure?`hours: ${MEASURE}`:`about ${x.hours} h/week`;}
  function addCard(name){v.wf=Array.isArray(v.wf)?v.wf:[];const w={id:newWorkflowId()};if(name)w.name=name.slice(0,120);if(name===BRIEFING_STARTER)w.pattern='briefing';if(name===CALENDAR_STARTER)w.pattern='calendar';if(typeOf(v)==='combined'&&lastLane)w.lane=lastLane;v.wf.push(w);}
  function drawWf(){
-  const t=typeOf(v);sWf.replaceChildren(el('h3','3. Your workflows'));sWf.hidden=!v.c1;if(!v.c1)return;
+  const t=typeOf(v);sWf.replaceChildren(h3('3. Your workflows'));sWf.hidden=!v.c1;if(!v.c1)return;
   sWf.append(el('p',`List every recurring piece of work you'd like help with: three or more gives the strongest plan, and there is no limit. The top ${FULL_PLANS} get full plans; the rest are ranked. Count how often in total across everyone, not per person.`,'muted'));
   const lib=el('div',null,'iv2-chips iv2-starters');lib.append(el('span','Quick add: ','muted'));
-  for(const s of STARTERS[t]||STARTERS.unknown){const b=el('button','+ '+s,'iv2-chip');b.type='button';b.addEventListener('click',()=>{addCard(s);changed(true);});lib.append(b);}
+  for(const s of STARTERS[t]||STARTERS.unknown){const b=fk(el('button','+ '+s,'iv2-chip'),'starter:'+s);b.type='button';b.addEventListener('click',()=>{addCard(s);changed(true);});lib.append(b);}
   sWf.append(lib);
-  const paste=el('details',null,'iv2-paste');paste.append(el('summary','Paste a list (one per line)'));const ta=el('textarea');ta.rows=4;const go=el('button','Add these','quiet');go.type='button';go.addEventListener('click',()=>{const lines=ta.value.split(/\n+/).map(s=>s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').trim()).filter(Boolean);for(const l of lines)addCard(l);ta.value='';changed(true);});paste.append(ta,el('p',NOTE_REMINDER,'iv2-reminder'),go);sWf.append(paste);
+  const paste=el('details',null,'iv2-paste');paste.append(el('summary','Paste a list (one per line)'));const ta=el('textarea');ta.rows=4;ta.setAttribute('aria-label','Workflows, one per line');const go=fk(el('button','Add these','quiet'),'paste');go.type='button';go.addEventListener('click',()=>{const lines=ta.value.split(/\n+/).map(s=>s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').trim()).filter(Boolean);for(const l of lines)addCard(l);ta.value='';changed(true);});paste.append(ta,el('p',NOTE_REMINDER,'iv2-reminder'),go);sWf.append(paste);
   (v.wf||[]).forEach((w,i)=>sWf.append(card(w,i)));
-  const add=el('button','+ Add a workflow');add.type='button';add.addEventListener('click',()=>{addCard();changed(true);});sWf.append(add,hoursLive);
+  const add=fk(el('button','+ Add a workflow'),'addwf');add.type='button';add.dataset.field='wf';if(invalid.has('wf')){const err=el('p','Answer needed: add at least one workflow','iv2-error');err.id='iv2err-wf';sWf.append(err);add.setAttribute('aria-invalid','true');add.setAttribute('aria-describedby',err.id);}add.addEventListener('click',()=>{addCard();const id=v.wf[v.wf.length-1].id;nextFocus=()=>wrap.querySelector(`[data-wf="${CSS.escape(id)}"] .iv2-card-req ${FOCUSABLE}`);changed(true);});sWf.append(add,hoursLive);
  }
- function drawEnd(){sEnd.replaceChildren(el('h3','4. Anything else'));sEnd.hidden=!v.c1;if(v.c1)sEnd.append(top(FINAL_NOTES));}
+ function drawEnd(){sEnd.replaceChildren(h3('4. Anything else'));sEnd.hidden=!v.c1;if(v.c1)sEnd.append(top(FINAL_NOTES));}
  const ack=el('input');ack.type='checkbox';const consent=el('input');consent.type='checkbox';
  ack.addEventListener('change',()=>{if(ack.checked)v.ack=true;else delete v.ack;changed(false);});
  const save=el('button','Save and finish later','quiet'),submit=el('button','Submit for my Blueprint');save.type=submit.type='button';
  function drawReview(){
-  sReview.replaceChildren(el('h3','5. Review and submit'));sReview.hidden=!v.c1;if(!v.c1)return;
+  sReview.replaceChildren(h3('5. Review and submit'));sReview.hidden=!v.c1;if(!v.c1)return;
   const ranked=rankWorkflows(v);
   if(ranked.length){
    const ol=el('ol',null,'iv2-ranked');
    ranked.forEach((r,i)=>{const li=el('li');li.append(el('span',`${r.name||'Unnamed workflow'} · ${r.measure?'hours: '+MEASURE:r.hours+' h/week'}`),el('span',r.plan==='full'?'Full plan':'Ranked','iv2-badge is-'+r.plan));
-    const star=el('button',r.starred?'★ Most want gone':'☆ Star','quiet');star.type='button';star.setAttribute('aria-pressed',String(r.starred));star.addEventListener('click',()=>{if(v.star===r.id)delete v.star;else v.star=r.id;changed(true);});li.append(star);
-    for(const [lab,d] of [['↑',-1],['↓',1]]){const b=el('button',lab,'quiet');b.type='button';b.setAttribute('aria-label',`Move ${r.name||'workflow'} ${d<0?'up':'down'}`);b.disabled=i+d<0||i+d>=ranked.length;b.addEventListener('click',()=>{const ids=ranked.map(x=>x.id);[ids[i],ids[i+d]]=[ids[i+d],ids[i]];v.order=ids;changed(true);});li.append(b);}
+    const star=fk(el('button',r.starred?'★ Most want gone':'☆ Star','quiet'),'star:'+r.id);star.type='button';star.setAttribute('aria-pressed',String(r.starred));star.addEventListener('click',()=>{if(v.star===r.id)delete v.star;else v.star=r.id;changed(true);});li.append(star);
+    for(const [lab,d] of [['↑',-1],['↓',1]]){const b=fk(el('button',lab,'quiet'),`rk:${r.id}:${d}`);b.type='button';b.setAttribute('aria-label',`Move ${r.name||'workflow'} ${d<0?'up':'down'}`);b.disabled=i+d<0||i+d>=ranked.length;b.addEventListener('click',()=>{const ids=ranked.map(x=>x.id);[ids[i],ids[i+d]]=[ids[i+d],ids[i]];v.order=ids;changed(true);});li.append(b);}
     ol.append(li);});
    sReview.append(ol);
-   if(Array.isArray(v.order)){const reset=el('button','Go back to ranking by hours','quiet');reset.type='button';reset.addEventListener('click',()=>{delete v.order;changed(true);});sReview.append(reset);}
+   if(Array.isArray(v.order)){const reset=fk(el('button','Go back to ranking by hours','quiet'),'reset');reset.type='button';reset.addEventListener('click',()=>{delete v.order;changed(true);});sReview.append(reset);}
   }
   const tot=totals(v);
   sReview.append(el('p',`About ${tot.hours_week} hours a week across your workflows.${tot.to_measure?` ${tot.to_measure} workflow${tot.to_measure===1?'':'s'} count 0 hours until you measure them in week 1.`:''}`+(tot.rate?` Valued at about $${tot.value_week_usd.toLocaleString('en-US')} a week${tot.annualised?` ($${tot.value_year_usd.toLocaleString('en-US')} a year)`:''} using ${tot.rate.source==='given'?'your hourly band':'the '+tot.rate.label}.`:' Shown as your time back, never dollars.'),'iv2-totals'));
   const ns=notSureList(v);
-  if(ns.length){const d=el('details');d.append(el('summary',`${ns.length} “Not sure” answer${ns.length===1?'':'s'}: we plan around them and never guess hours up; fix any you can`));const ul=el('ul');for(const ref of ns){const li=el('li'),a=el('a',ref);a.href='#';a.addEventListener('click',e=>{e.preventDefault();wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});});li.append(a);ul.append(li);}d.append(ul);sReview.append(d);}
+  if(ns.length){const d=el('details');d.append(el('summary',`${ns.length} “Not sure” answer${ns.length===1?'':'s'}: we plan around them and never guess hours up; fix any you can`));const ul=el('ul');for(const ref of ns){const li=el('li'),a=el('a',ref);a.href='#';a.addEventListener('click',e=>{e.preventDefault();focusField(ref);});li.append(a);ul.append(li);}d.append(ul);sReview.append(d);}
   if(topFiveNotSureShare(v)>0.4)sReview.append(el('p','Your top five workflows are mostly “Not sure”. Rough guesses for how often and how long make the plan much sharper.','intake-reminder intake-reminder-tip'));
   const missing=missingIntakeV2(v);
-  if(missing.length){const d=el('div',null,'iv2-missing');d.append(el('strong',`${missing.length} required answer${missing.length===1?'':'s'} left`));const ul=el('ul');for(const [ref,label] of missing.slice(0,12)){const li=el('li'),a=el('a',label);a.href='#';a.addEventListener('click',e=>{e.preventDefault();wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});});li.append(a);ul.append(li);}d.append(ul);sReview.append(d);}
+  if(missing.length){const d=el('div',null,'iv2-missing');d.id='iv2-missing';d.append(el('strong',`${missing.length} required answer${missing.length===1?'':'s'} left`));const ul=el('ul');for(const [ref,label] of showErrors?missing:missing.slice(0,12)){const li=el('li'),a=el('a',label);a.href='#';a.addEventListener('click',e=>{e.preventDefault();focusField(ref);});li.append(a);ul.append(li);}d.append(ul);if(!showErrors&&missing.length>12)d.append(el('p',`and ${missing.length-12} more; pressing Submit lists them all.`,'muted'));sReview.append(d);}
   sReview.append(el('p',ADVICE_LINE,'muted'));
   ack.checked=v.ack===true;const al=el('label',' '+SUBMIT_ACK,'intake-consent');al.prepend(ack);
   const cl=el('label',' I consent to AI processing of these answers for this assessment.','intake-consent');cl.prepend(consent);
@@ -207,19 +242,41 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   sReview.append(al,cl,bar,status);
  }
  function refreshLive(){
-  refreshLiveText();
+  refreshLiveText();clearFixed();
   for(const w of v.wf||[]){const c=wrap.querySelector(`[data-wf="${CSS.escape(w.id)}"]`);if(!c)continue;c.querySelector('.iv2-card-hours').textContent=hoursText(w);const d=detailScore(v,w);c.querySelector('.iv2-detail').textContent=`${d.filled} of ${d.of} details added. ${WF_DETAIL_HINT}`;}
   drawReviewSoon();
  }
  let reviewTimer=null;function drawReviewSoon(){clearTimeout(reviewTimer);reviewTimer=setTimeout(()=>{if(isCurrent()&&!sReview.contains(document.activeElement))drawReview();},400);}
- function draw(){drawAbout();drawPack();drawWf();drawEnd();drawReview();refreshLiveText();coach?.refreshQuestions();}
+ function draw(){if(showErrors)invalid=new Set(missingIntakeV2(v).map(([r])=>r));drawAbout();drawPack();drawWf();drawEnd();drawReview();refreshLiveText();coach?.refreshQuestions();}
+ // A pick, add or remove redraws the form; focus comes back to the same control at the same place on screen.
+ function redraw(){
+  const a=document.activeElement,k=a&&wrap.contains(a)?a.dataset.fk:undefined,scope=k!==undefined?a.closest('[data-field],[data-wf],[data-sec]'):null;
+  const key=scope?{sel:scope.dataset.field!==undefined?`[data-field="${CSS.escape(scope.dataset.field)}"]`:scope.dataset.wf!==undefined?`[data-wf="${CSS.escape(scope.dataset.wf)}"]`:`[data-sec="${scope.dataset.sec}"]`,sec:a.closest('[data-sec]')?.dataset.sec,k,top:a.getBoundingClientRect().top}:null;
+  const want=nextFocus;nextFocus=null;
+  draw();
+  let n=want?want():null;const keep=!n&&key;
+  if(keep){const s=wrap.querySelector(key.sel),fkSel=`[data-fk="${CSS.escape(key.k)}"]`;n=s?(s.matches(fkSel)?s:s.querySelector(fkSel)):null;
+   if(n&&n.disabled)n=n.parentElement.querySelector('button:not([disabled])');
+   if(!n&&s)n=s.matches(FOCUSABLE)?s:s.querySelector(FOCUSABLE);
+   if(!n)n=wrap.querySelector(`[data-sec="${key.sec}"] h3`);}
+  if(!n)return;
+  if(n.getAttribute('role')==='radio'){for(const b of n.parentElement.querySelectorAll('[role=radio]'))b.tabIndex=-1;n.tabIndex=0;}
+  n.focus({preventScroll:true});
+  if(keep&&n.dataset.fk===key.k){const dy=n.getBoundingClientRect().top-key.top;if(dy)window.scrollBy(0,dy);}else n.scrollIntoView({block:'nearest'});
+ }
+ function cardHeading(id){return wrap.querySelector(`[data-wf="${CSS.escape(id)}"] h4`);}
+ function focusField(ref){
+  const box=wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`);if(!box)return false;
+  const n=box.matches(FOCUSABLE)?box:box.querySelector(FOCUSABLE)||box.querySelector('input,button');
+  if(!n)return false;n.focus({preventScroll:true});box.scrollIntoView({behavior:'smooth',block:'center'});return true;
+ }
  function refreshLiveText(){const tot=totals(v);hoursLive.textContent=(v.wf||[]).length?`${v.wf.length} workflow${v.wf.length===1?'':'s'} · about ${tot.hours_week} hours a week so far`:'';}
 
  async function write(final,{autosave=false,keepalive=false}={}){
   if(inFlight){if(!final)again=true;return false;}
   if(final){
    const missing=missingIntakeV2(v);
-   if(missing.length){status.textContent='Please complete: '+missing.slice(0,6).map(([,q])=>q).join(' • ')+(missing.length>6?` and ${missing.length-6} more`:'');wrap.querySelector(`[data-field="${CSS.escape(missing[0][0])}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});return false;}
+   if(missing.length){showErrors=true;draw();status.textContent=`${missing.length} required answer${missing.length===1?'':'s'} left. Each one says “Answer needed” and is linked in the list above.`;focusField(missing[0][0]);return false;}
    if(v.ack!==true){status.textContent='Tick the confirmation before submitting.';ack.focus();return false;}
    if(!consent.checked){status.textContent='Consent to AI processing before submitting.';consent.focus();return false;}
   }

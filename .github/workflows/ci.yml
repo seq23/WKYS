@@ -35,6 +35,23 @@ jobs:
       - name: Live parity (every built file equals the owner's live upload; no live page lost)
         run: node scripts/live-parity.mjs
 
+  intake-browser:
+    # The live intake in real Chromium at 320 and 390 px: focus kept after a chip press, named chip groups, required
+    # announced, refused submit focuses the first missing answer, children's details start unanswered.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Chromium for the intake check
+        run: npx playwright install --with-deps chromium
+      - name: Intake accessibility in Chromium (320 and 390 px)
+        run: node scripts/intake-a11y-browser-test.mjs
+
   database:
     # Disposable local Supabase (Postgres + auth + storage) on the runner; never a hosted project.
     runs-on: ubuntu-latest
