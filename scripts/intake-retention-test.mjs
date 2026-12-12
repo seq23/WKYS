@@ -36,17 +36,26 @@ import {parse,query,census} from './intake-retention.mjs';
 
 // 3. Public copy promises match what the code does, and never say how a Blueprint is made.
 {
- const assess=readFileSync('ai-opportunity-assessment.html','utf8');
- const faq=readFileSync('faq.html','utf8');
+ // The offer page and the FAQ print the shared data sentences (site/trust-blocks.mjs), so read the built pages.
+ const assess=readFileSync('public/ai-opportunity-assessment.html','utf8');
+ const faq=readFileSync('public/faq.html','utf8');
  const privacy=readFileSync('privacy.html','utf8');
  const doc=readFileSync('docs/PRIVACY-RETENTION.md','utf8');
  assert.ok(assess.includes('Your information stays private'),'before-you-pay box carries privacy promise');
- for(const [name,html] of [['ai-opportunity-assessment.html',assess],['faq.html',faq],['privacy.html',privacy]]){
-  assert.match(html,/90 days/i,name+' states 90-day deletion');
+ for(const [name,html] of [['ai-opportunity-assessment',assess],['faq',faq]]){
+  // supabase/retention-v7.sql: new orders' intake answers go 7 days after delivery; earlier deliveries keep 90.
+  assert.match(html,/intake answers 7 days after delivery/i,name+' states the 7-day intake deletion');
+  assert.match(html,/before this change keep the 90 days/i,name+' keeps earlier orders on the 90 days they were told');
   assert.match(html,/never sell/i,name+' states never sold');
   assert.match(html,/train.*AI|AI.*train|train models/i,name+' states no AI training');
-  assert.match(html,/stays in your private workspace until you ask/i,name+' states delivered Blueprint stays until asked');
+  // The 14-day file deletion is not built: while privacyBlock is off the delivered Blueprint is kept until asked.
+  assert.match(html,/Blueprint stays in your private workspace/i,name+' states the delivered Blueprint is kept');
+  assert.doesNotMatch(html,/download for 14 days, then we delete|on day 14/i,name+' never promises the day-14 file deletion while it is not built');
  }
+ assert.match(privacy,/90 days/i,'privacy.html states its deletion window (contract version build rewrites it)');
+ assert.match(privacy,/never sell/i,'privacy.html states never sold');
+ assert.match(privacy,/train.*AI|AI.*train|train models/i,'privacy.html states no AI training');
+ assert.match(privacy,/stays in your private workspace until you ask/i,'privacy.html states delivered Blueprint stays until asked');
  assert.ok(!privacy.includes('do not assume all providers follow the same data policies'),'old disclaimer replaced in privacy.html');
  for(const p of ['Anthropic','OpenAI','Google Gemini','Cloudflare Workers AI'])assert.ok(doc.includes(p),'provider check covers '+p);
 }

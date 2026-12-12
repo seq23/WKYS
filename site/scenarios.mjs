@@ -815,7 +815,7 @@ export const SCENARIOS = [
       'A concise steering-committee summary format built for executive oversight.',
     ],
     boundaries: {
-      data: 'BAA-covered tenant only. Zero live PHI enters any test environment before written Privacy Officer and CISO approval. Epic remains the untouched system of record. Advisory Blueprint only—never a HIPAA certification, legal opinion, or live clinical/EHR integration.',
+      data: 'BAA-covered tenant only. Zero live PHI enters any test environment before written Privacy Officer and CISO approval. Epic remains the untouched system of record. Planning Blueprint only—never a HIPAA certification, legal opinion, or live clinical/EHR integration.',
       scope: 'The standalone $1,500 SPRY AI Blueprint provides the advisory governance plan, evaluation design, and rollout structure for internal leadership. Larger multi-department or enterprise implementation work requires a separately scoped, owner-approved SPRY AI Partnership starting at $25,000.',
     },
     aiSetup: {

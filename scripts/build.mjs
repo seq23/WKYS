@@ -12,6 +12,7 @@ import { industryCards } from '../site/pages/industries.mjs';
 import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs';
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
 import { SCENARIOS, scenarioHubBody, scenarioDetailBody } from '../site/scenarios.mjs';
+import { trustBlock, trustFaq } from '../site/trust-blocks.mjs';
 
 await rm('public', { recursive: true, force: true });
 await mkdir('public');
@@ -31,6 +32,8 @@ const fill = (html, hasForm) => html
   .replace('<!--@industry-cards-->', industryCards(LANDING))
   .replace('<!--@scenarios-hub-->', scenarioHubBody())
   .replace('<!--@resources-library-->', resourcesLibrary(LANDING)+acceptedLibrary)
+  .replace('<!--@trust:faq-->', trustFaq())
+  .replace(/<!--@trust:([a-z]+)-->/g, (_, id) => trustBlock(id))
   .replace(/<!--@price:(assessment|install|engagement)-->/g, (_, id) => OFFERS.find(o => o.id === id).display);
 
 const sitemap = [];
@@ -51,7 +54,14 @@ for (const page of PAGES) {
 }
 
 for (const page of LANDING) {
-  const { body, faq } = landing(page, LANDING);
+  const rendered = landing(page, LANDING);
+  // The shared trust blocks (site/trust-blocks.mjs) on the pricing block and /ai-assessment, after the
+  // pricing cards or at the top of the body.
+  const trust = ['setup','needs','company','privacy'].map(trustBlock).join('');
+  const body = page.slug === 'pricing' ? rendered.body.replace(/(<section class="pricing-cards"[\s\S]*?<\/section>)/, `$1${trust}`)
+    : page.slug === 'ai-assessment' ? rendered.body.replace('<article class="lp-body">', `<article class="lp-body">${trust}`) : rendered.body;
+  if ((page.slug === 'pricing' || page.slug === 'ai-assessment') && !body.includes('id="trust-company"')) throw Error(`${page.slug}: trust blocks not placed`);
+  const { faq } = rendered;
   const path = '/' + page.slug;
   const ld = jsonld({ path, title: page.title, description: page.description, faq, offers: page.kind === 'offer', article: page.kind !== 'offer', published: page.published, updated: page.updated, crumb: page.h1, speakable: true });
   const html = `<!doctype html><html lang="en"><head>${head({ title: page.title, description: page.description, path, clarity: true, jsonld: ld, type: page.kind === 'offer' ? 'website' : 'article' })}</head><body>${header({ hasForm: true })}${body}${foot}</body></html>`;

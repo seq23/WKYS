@@ -593,7 +593,7 @@ export default [
     "description": "Practical guidance on implementation cost with evidence boundaries, implementation decisions, self-service Blueprint options and safe $10,000 or $25,000-plus routing.",
     "eyebrow": "SEARCH QUESTION / IMPLEMENTATION DECISION",
     "h1": "How much does AI implementation cost for a business?",
-    "answer": "AI implementation cost is not just the monthly model subscription. Compare discovery and design, software licenses, workflow configuration, integration, testing, training, support and ongoing monitoring. WKYS publishes a $1,500 advisory Blueprint and a separately eligible $10,000 bounded Transformation; larger custom Partnership starts at $25,000 without an automatic quote.",
+    "answer": "AI implementation cost is not just the monthly model subscription. Compare discovery and design, software licenses, workflow configuration, integration, testing, training, support and ongoing monitoring. WKYS publishes a $1,500 planning Blueprint and a separately eligible $10,000 bounded Transformation; larger custom Partnership starts at $25,000 without an automatic quote.",
     "sections": [
       {
         "h2": "Separate recurring tool charges from delivery labor",

@@ -753,7 +753,7 @@ export default [
         ['Custom multi-system consulting (Partnership {engagement})', 'Starts {engagement} (custom owner-approved SOW)', 'Shared governance across departments or entities', 'Managed through staged milestones and sign-offs', 'Multi-department, regulated or portfolio-wide rollouts'],
       ] } },
       { h2: 'A simple 3-question test to pick your starting lane', p: ['Answer honestly based on the next 30 days, not an idealized future quarter.'], list: { type: 'ol', items: [
-        'Do you have one person who can spend 4–6 focused hours a week configuring and testing workflows? If yes, a standalone {assessment} Blueprint often pays for itself fastest.',
+        'Do you have one person who can spend 4–6 focused hours a week configuring and testing workflows? If yes, a standalone {assessment} Blueprint is usually the best fit: it arrives complete and you set it up in about one to two working days.',
         'Do you already know which bottleneck hurts most, have approvals ready, and simply need a working system built and handed over? Inquire directly about an eligible {install} Transformation.',
         'Are you unsure whether to buy off-the-shelf software, configure tools you already pay for, or build something custom? Start with the Blueprint so you do not overpay a consultant to build what your current software already includes.',
       ] } },
