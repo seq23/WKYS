@@ -39,9 +39,12 @@ const {onRequest}=await import('../functions/api/funnel/[[path]].js');
 const client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222';
 const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
 let member=true,tier='assessment',status='published',publication=structured,reads=0;
+// PD144/PD66 (server/restore-gate.mjs): the restore guard answer and the download receipts the route records.
+let gate={state:'clean'},downloads=0,receiptStatus=200;
+const p7=p=>p.endsWith('/rpc/spry_restore_gate')?(typeof gate==='number'?new Response('{}',{status:gate}):Response.json(gate)):p.endsWith('/rpc/spry_record_download')?(receiptStatus===200?(downloads++,Response.json({downloads})):new Response('{}',{status:receiptStatus})):null;
 const originalFetch=globalThis.fetch;
 try {
- globalThis.fetch=async(url,opts)=>{const u=new URL(url),p=u.pathname;if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json(member?[{client_id:client,user_id:user}]:[]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:tier}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status,answers}]);if(p.endsWith('/spry_assessment_publications')){reads++;assert.equal(u.searchParams.get('client_id'),'eq.'+client);assert.equal(new Headers(opts.headers).get('Authorization'),'Bearer mock.jwt.value');return Response.json(publication?[publication]:[]);}throw Error('Unexpected '+p);};
+ globalThis.fetch=async(url,opts)=>{const u=new URL(url),p=u.pathname;{const r7=p7(p);if(r7)return r7;}if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json(member?[{client_id:client,user_id:user}]:[]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:tier}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status,answers}]);if(p.endsWith('/spry_assessment_publications')){reads++;assert.equal(u.searchParams.get('client_id'),'eq.'+client);assert.equal(new Headers(opts.headers).get('Authorization'),'Bearer mock.jwt.value');return Response.json(publication?[publication]:[]);}throw Error('Unexpected '+p);};
  const run=(format='json',auth=true,id=client)=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/export?'+new URLSearchParams({client:id,format}),{headers:auth?{Authorization:'Bearer mock.jwt.value'}:{}}),env,params:{path:['assessment','export']}});
  assert.equal((await run('json',false)).status,401);assert.equal(reads,0);
  member=false;assert.equal((await run('decision-zip')).status,404);assert.equal((await run()).status,404);assert.equal(reads,0);member=true;
@@ -56,6 +59,19 @@ try {
   publication=kept;}
  for(const format of ['json','pdf','xlsx','decision-zip','leadership-pptx']){const r=await run(format);assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);}
  assert.equal((await run('html')).status,400);
+ // PD66/PD68: each served download is recorded once; a refused one never is; a failed receipt never blocks the file.
+ {downloads=0;assert.equal((await run('json')).status,200);assert.equal(downloads,1);assert.equal((await run('html')).status,400);assert.equal(downloads,1);
+  receiptStatus=500;assert.equal((await run('json')).status,200,'a failed receipt still serves');receiptStatus=404;assert.equal((await run('json')).status,200,'receipts not migrated still serve');receiptStatus=200;}
+ // PD144: after a restore nothing is served until the deletion log is re-applied. Unreadable identity or a failed check
+ // refuses (503) before the publication is read; a repurge that just ran asks for a reload; not migrated serves as today.
+ {const view=()=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment']}});
+  for(const [g,code] of [[{state:'unknown'},503],[null,503],[500,503],[{state:'repurged',checked:1,reerased:1,keys_destroyed:1},409],[404,200],[{state:'clean'},200]]){
+   gate=g;const before=reads;downloads=0;
+   const r=await run('pdf');assert.equal(r.status,code,'export with gate '+JSON.stringify(g));
+   if(code!==200){assert.equal(reads,before,'nothing read before the gate allows it');assert.equal(downloads,0);}
+   assert.equal((await view()).status,code,'portal view with gate '+JSON.stringify(g));
+  }
+  gate={state:'clean'};}
  publication=null;assert.equal((await run()).status,404);
 }finally{globalThis.fetch=originalFetch;}
 console.log('Export route: authenticated membership, suspension, draft denial, user-scoped publication reads and all five formats.');
@@ -67,7 +83,7 @@ console.log('Export route: authenticated membership, suspension, draft denial, u
  const test100='Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.';
  const flat=t=>t.replace(/\s+/g,' ');
  let order='paid',orderReads=0;
- globalThis.fetch=async(url)=>{const p=new URL(url).pathname;if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([structured]);
+ globalThis.fetch=async(url)=>{const p=new URL(url).pathname;{const r7=p7(p);if(r7)return r7;}if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([structured]);
   if(p.endsWith('/spry_contacts'))return Response.json([{id:'33333333-3333-4333-8333-333333333333',company:'Fixture Co'}]);
   if(p.endsWith('/spry_orders')){orderReads++;if(order==='down')return new Response('down',{status:503});return Response.json([{blueprint_test_promotion_id:order==='test100'?'promo_Fixture1':null}]);}throw Error('Unexpected '+p);};
  const legal=async()=>{const r=await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/export?'+new URLSearchParams({client,format:'pdf'}),{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment','export']}});assert.equal(r.status,200);const pg=pdfPages(Buffer.from(await r.arrayBuffer()));return flat(pg[pg.length-1].join(' '));};
