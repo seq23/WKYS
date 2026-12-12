@@ -90,7 +90,7 @@ const logs=[];const log=e=>logs.push(e);
  const s=store(),p=provider();
  const r=await runTradeStep({env:{GEMINI_API_KEY:FREE,[PAID_GEMINI_FINGERPRINT]:await keyFingerprint(PAID)},call:s.call,clientId:CLIENT,assessment:intake(),body:{block:'main',tap:true},fetcher:p.fetcher,log});
  assert.deepEqual([r.fallback,r.reason,r.message],[true,'route',line('trade_failure')],'no open route: the seven fixed questions only');
- assert.equal(r.fixed.length,7);
+ assert.equal(r.fixed.length,8,'the seven plus the unpacked-trade volume count');
  assert.equal(p.requests.length,0,'no request is built for a refused route');
  assert.equal(s.rows.length,0,'a refused route spends no attempt');
  assert.ok(logs.some(e=>e.event==='TRADE_ROUTE_REFUSED'&&e.provider==='gemini'));
@@ -123,7 +123,7 @@ const logs=[];const log=e=>logs.push(e);
 // 6. The route is wired behind the workspace membership check, and the door runs before every provider call.
 {
  const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');
- assert.match(route,/path==='assessment\/trade'&&method==='POST'\)return reply\(await runTradeStep\(\{env,request,call,clientId:id,assessment:a,body:b\}\)\)/);
+ assert.match(route,/path==='assessment\/trade'&&method==='POST'\)return reply\(await \(b&&b\.view===true\?viewTrade\(\{call,clientId:id,assessment:a,body:b\}\):runTradeStep\(\{env,request,call,clientId:id,assessment:a,body:b\}\)\)\)/,'a tap reaches runTradeStep; only view:true reads the screen (no model call)');
  const src=readFileSync(new URL('../server/trade-route.mjs',import.meta.url),'utf8');
  assert.ok(src.indexOf('await assertClientTextRoute(route,env);\n   const raw=await callCoachProvider')>-1,'the client-text door runs right before each provider call');
 }

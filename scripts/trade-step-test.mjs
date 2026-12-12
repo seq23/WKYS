@@ -30,7 +30,7 @@ assert.equal(mv[0].title,line('trade_title_venture').replace('{venture nickname}
 
 // ---- PD36: the seven fixed questions and the CORE duplicate map ----
 const ids=b=>fixedQuestionsFor(b.v,tradeBlocks(b.v)[0]).map(q=>q.id);
-assert.deepEqual(ids({v:{c1:'owner',c1b:'other'}}),['licences','software','unit','busy_months','payers','where','network_limits'],'seven fixed questions for an unpacked trade');
+assert.deepEqual(ids({v:{c1:'owner',c1b:'other'}}),['licences','software','unit','busy_months','payers','where','network_limits','volume'],'seven fixed questions plus the volume count (⭐ 12 Dec) for an unpacked trade');
 assert.ok(!ids({v:{c1:'owner',c1b:'home_services'}}).includes('software'),'home services already asks its field-service software');
 assert.ok(!ids({v:{c1:'owner',c1b:'other',c10:[{tool:'Bail Books'}]}}).includes('software'),'software hides when c10 has rows');
 assert.ok(ids({v:{c1:'pe',c1b:'other'}}).includes('pe_repeat'),'PE adds the repeat question when p4_count is unanswered');
@@ -127,5 +127,5 @@ for(const [name,mut] of [
 ]){const t=structuredClone(ok);mut(t);assert.equal(status(()=>validateTradeAnswers(t,{v:other,sets})),400,name+' must be a 400');}
 assert.equal(status(()=>validateTradeAnswers(ok,{v:other,sets:{s1:{block:'mv:0',questions:r1.questions}}})),400,'a set from another block is refused');
 assert.equal(status(()=>validateTradeAnswers(ok,{v:{c1:'individual',c1b:'other'},sets})),400,'an individual has no trade block');
-assert.equal(FIXED_QUESTIONS.length,8,'seven fixed questions plus the PE one');
+assert.equal(FIXED_QUESTIONS.length,9,'seven fixed questions plus the PE one and the unpacked-trade volume');
 console.log('Trade step: blocks per buyer type, fixed questions, nouns, lexicon, normaliser enums, bail approval, lines, flags, answers 400');

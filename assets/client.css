@@ -363,3 +363,13 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 #readiness-result .buying-for-detail:not([hidden]){display:grid;gap:4px;margin-top:10px;padding-top:6px;border-top:1px solid var(--line)}
 #readiness-result .buying-for-pe{margin:6px 0 0;font-weight:700}
 #readiness-result .buying-for-request{margin:4px 0 0;font-size:14px;color:var(--muted)}
+/* V20 trade block (assets/intake-v2-trade.js): one question per card at 320 px, chips wrap, nothing scrolls sideways. */
+#assessment-panel .iv2-trade{margin:20px 0;padding:14px;border:1px solid var(--line);border-radius:12px;max-width:100%;overflow-wrap:anywhere}
+#assessment-panel .iv2-trade h4{margin:0 0 4px}
+#assessment-panel .iv2-trade-go{display:block;width:100%;min-height:44px;margin:12px 0 4px}
+#assessment-panel .iv2-trade-show{min-height:44px;margin:8px 0}
+#assessment-panel .iv2-trade-badge{min-height:44px}
+#assessment-panel .iv2-trade-words{display:block;margin:8px 0 12px}
+#assessment-panel .iv2-trade-words input,#assessment-panel .iv2-trade-q input:not([type=checkbox]){display:block;width:100%;max-width:100%;min-height:44px;box-sizing:border-box}
+#assessment-panel .iv2-trade-tag{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;font-weight:400;color:var(--muted)}
+#assessment-panel .iv2-trade .iv2-chips{flex-wrap:wrap}
