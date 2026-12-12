@@ -279,3 +279,13 @@
   .alex-interactive{padding:18px 14px}
 }
 .maintenance-notice{margin:0 0 16px;padding:13px 15px;background:#101418;color:#fff;border-radius:4px;font-weight:600;font-size:15px;line-height:1.45}
+/* "Buying for" (PD97) and "What you'll need" (PD157) */
+#direct-purchase fieldset.buying-for{border:1px solid #cdd6ca;border-radius:6px;background:#fff;padding:10px 14px 12px;margin:0;min-width:0}
+#direct-purchase fieldset.buying-for legend{font-size:14px;font-weight:700;color:#14251e;padding:0 4px}
+#direct-purchase label.purchase-check input[type=radio]{width:18px;height:18px;margin:2px 0 0;flex:0 0 auto;accent-color:#14251e}
+.buying-for-detail:not([hidden]){display:grid;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #dce3d8}
+.buying-for-pe{margin:0;font-weight:700;font-size:13.5px;color:#14251e}
+.buying-for-request{margin:0;font-size:13px;color:#34443c}
+.what-youll-need{margin:20px 0 8px;padding-top:14px;border-top:1px solid #dce3d8}
+.what-youll-need h3{font-size:18px;margin:0 0 8px;padding:0;border:0}
+.what-youll-need ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;line-height:1.5;color:#26362e}

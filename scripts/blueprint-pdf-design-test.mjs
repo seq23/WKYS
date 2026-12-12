@@ -51,7 +51,7 @@ const sourcesAt=expectEntry('Appendix: Sources we checked');assert.ok(pages[sour
 // Executive summary: one page, with three headline figures each labelled as an estimate.
 const exec=expectEntry('Executive summary');
 assert.equal(pages[exec-1].filter(t=>t==='ESTIMATE · BASE CASE').length,3,'three estimate-labelled figures');
-assert.ok(/not\s+guaranteed\s+savings/.test(pages[exec-1].join(' ')),'figures carry the estimate caveat');
+assert.ok(/estimates[\s\S]{0,80}not\s+a\s+forecast/i.test(pages[exec-1].join(' ')),'figures carry the estimate caveat');assert.doesNotMatch(pages[exec-1].join(' '),/payback/i,'no payback figure on the summary');
 assert.ok(pages[exec].includes('Your first step this week'),'the summary fits on one page; the first step follows it');
 
 // First step: the first quick win, with its steps.
@@ -84,7 +84,9 @@ for(const m of block.matchAll(/-?\$[\d,]+\.\d{2}|-?\d[\d,]*(?:\.\d+)?%|[\d,]+ ho
 // Drawn graphics: the 30/60/90 timeline and the cash chart are on their sections' pages.
 // Windows read as real dates from the Blueprint date (5 Dec 2026, so day 1 is Monday 7 Dec), never "Days 1–30".
 const roadmap=expectEntry('30/60/90 roadmap');assert.ok(['7 DEC – 5 JAN 2027','6 JAN – 4 FEB 2027','5 FEB – 6 MAR 2027'].every(l=>pages[roadmap-1].includes(l)),'timeline drawn with dates: '+pages[roadmap-1].filter(t=>/ – /.test(t)).join(' | '));assert.ok(!/\bDays? 1\b/i.test(all.join('\n')),'no "Day 1"');
-const fin=expectEntry('Financial scenarios');assert.ok([pages[fin-1],pages[fin]].some(p=>p.includes('Year one, in cash')&&p.includes('Hours freed a year')),'cash chart drawn with its section');
+// A new order (wording 4, frozen v7 design): the money section has no scenario chart and no payback anywhere in the PDF.
+const fin=expectEntry('Costs and capacity');assert.ok(![pages[fin-1],pages[fin]].some(p=>p.includes('Year one, in cash')),'no scenario cash chart');// A payback FIGURE or tile (notice 2's disclaimer wording moves with the P6 notices rewrite; see the PR's Not built).
+{const t=all.join('\n'),m=/.{0,80}(?:pays? back in|payback range|fee covered|cash payback|payback[^.\n]{0,40}\d|\d[^.\n]{0,40}(?:to pay back|payback)|pays? for itself).{0,40}/i.exec(t);assert.equal(m,null,'no payback figure anywhere in a new PDF: '+(m&&m[0]));}
 
 // A failed or missing model: no figures and no chart are invented; the document still renders.
 const noModel=pdfPages(pdfExport({...data,financial_model:null}));
@@ -115,7 +117,7 @@ assert.ok(!legacy.flat().includes('CONTENTS')&&legacy.length===2,'no empty conte
  const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
  const pub={report,report_sha256:sha,published_at:data.published_at,proposal:''};let contacts='ok',contactQuery=null;const original=globalThis.fetch;
  try{
-  globalThis.fetch=async(url,opts)=>{const u=new URL(url),p=u.pathname;if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers:ready}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([pub]);
+  globalThis.fetch=async(url,opts)=>{const u=new URL(url),p=u.pathname;if(p.endsWith('/rpc/spry_restore_gate'))return Response.json({state:'clean'});if(p.endsWith('/rpc/spry_record_download'))return Response.json({downloads:1});if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers:ready}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([pub]);
    if(p.endsWith('/spry_contacts')){contactQuery=u.searchParams;if(contacts==='down')return new Response('upstream down',{status:503});return Response.json([{company:'Route Fixture Co'}]);}throw Error('Unexpected '+p);};
   const run=format=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/export?'+new URLSearchParams({client,format}),{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment','export']}});
   let r=await run('pdf');assert.equal(r.status,200);let cover=pdfPages(await r.arrayBuffer())[0];
@@ -149,7 +151,7 @@ for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]
  // The closing page (second-to-last) says what happens next; the final page is the 1-page legal notices & privacy back page.
  const last=pg.at(-2).join(' '),notices=pg.at(-1).join(' ');
  for(const w of ['What happens next','hello@wekeepyouspry.com','$1,500','$10,000 30-day installation for eligible customers','45-minute call'])assert.ok(last.includes(w),name+': closing page says '+w);
- for(const w of ['Important notices, disclosures & privacy','Redwood Reserve Holdings LLC','2026-12-07-v5','No third-party reliance'])assert.ok(notices.includes(w),name+': legal back page says '+w);
+ for(const w of ['Important notices, disclosures & privacy','Redwood Reserve Holdings LLC','2026-12-12-v6','No third-party reliance'])assert.ok(notices.includes(w),name+': legal back page says '+w);
  const step=Number(pg[1][pg[1].indexOf('Your first step this week')+1]);assert.ok(step>2&&pg[step-1].includes('Your first step this week')&&last.includes(`Your first step this week: page ${step}.`),name+': closing page points at the first step');
  // No page carries only a few lines (the cover aside): a page held only "What this does not do", then an orphaned note.
  pg.forEach((p,i)=>{if(i===0)return;const content=p.slice(0,p.findLastIndex(t=>t.startsWith('SPRY AI BLUEPRINT')));assert.ok(content.length>=6,`${name}: page ${i+1} of ${pg.length} holds only ${content.length} lines: ${content.join(' | ').slice(0,120)}`);});

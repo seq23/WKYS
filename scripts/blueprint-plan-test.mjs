@@ -41,7 +41,7 @@ assert.deepEqual(priceOf('USD 0.99 per resolution'),{usd_month:0.99,basis:'per_r
  assert.equal(w.items_week,32.31);assert.equal(w.baseline_hours_week,5.38);assert.equal(w.added_hours_week,0.5);
  assert.deepEqual(w.credit.map(x=>x.step),['S1','S2'],'quick wins are credited first');assert.equal(w.credit[0].hours_week,1.08);assert.equal(w.removed_hours_week,3.77);assert.equal(w.net_hours_week,3.27);
  assert.equal(w.recurring_usd_month,75);assert.equal(w.setup_hours,7);assert.equal(w.setup_usd,294,'setup = build and approval hours x the hourly value');
- assert.equal(c.totals.capacity_usd_month,595.14);assert.match(c.totals.label,/capacity, not cash/);assert.equal(c.totals.roi_blocked,false);}
+ assert.equal(c.totals.capacity_usd_month,595.14);assert.match(c.totals.label,/capacity, not cash/);assert.equal(c.totals.cost_unknown,false);assert.ok(!('payback_months' in c.totals),'no payback is worked out');}
 
 // Coverage: a goal clause neither covered nor skipped.
 assert.ok(has(run(good({},{skipped:[]})).f,'coverage',/raise renewals/));
@@ -66,7 +66,7 @@ assert.ok(has(run(good({tools:[...wf().tools,{product:'Zapier',already_owned:fal
 assert.ok(has(run(good({tools:[...wf().tools,{product:'Notion',already_owned:false,evidence_id:'E2',price_line:'Notion Plus: USD 12 per member per month',seats:2}]})).f,'costs',/workspace member/));
 {const {c}=run(good({tools:[...wf().tools,{product:'Fin',already_owned:false,evidence_id:'E3',price_line:'Fin: USD 0.99 per resolution'}]}));assert.equal(c.workflows[0].tools[2].usd_month,138.6,'per run priced on this workflow\'s volume');}
 {const {c}=run(good({tools:[...wf().tools,{product:'Answering service',already_owned:false,quote_band_usd_month:[100,300]}]}));assert.equal(c.workflows[0].tools[2].usd_month,300,'a quote counts at the top of its band');}
-{const {c}=run(good({tools:[...wf().tools,{product:'Zapier',already_owned:false}]}));assert.equal(c.totals.roi_blocked,true);assert.equal(c.totals.payback_months,null,'no payback while a cost is unknown');}
+{const {c}=run(good({tools:[...wf().tools,{product:'Zapier',already_owned:false}]}));assert.equal(c.totals.cost_unknown,true);}
 assert.ok(has(run(good({build_hours:[],approvals:[]})).f,'costs',/build_hours is empty/));
 assert.ok(has(run(good({},{}),{...answers,finance_setup_usd:'100'}).f,'costs',/over the buyer's setup budget/));
 assert.ok(has(run(good({},{avoidable:[{item:'printer lease',usd_month:200,quote:'printer lease'}]})).f,'costs',/counts as 0/));

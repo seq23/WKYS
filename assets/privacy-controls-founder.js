@@ -71,14 +71,14 @@ export function computePrivacyBadge(s){
   const days=Number.isFinite(s.days_remaining)?s.days_remaining:0;
   return {label:`Auto-delete in ${days} days (${dateStr})`,cls:'pill-good'};
  }
- return {label:'Auto-delete starts on delivery (90 days)',cls:'pill-muted'};
+ return {label:'Auto-delete starts on delivery (7 days answers, 14 days files; older orders keep their terms)',cls:'pill-muted'};
 }
 
 export function renderPrivacyControls(root,token,clientId,customerName,isCurrent){
  const box=el('details',null,'cockpit-privacy');
  box.dataset.helpTarget='privacy';
  const sum=el('summary',null,'cockpit-privacy-summary');
- const title=el('span','Privacy & 90-Day Auto-Delete');
+ const title=el('span','Privacy & Auto-Delete');
  const pill=el('span','Checking…','cockpit-pill pill-muted');
  sum.append(title,pill);
  const body=el('div',null,'cockpit-privacy-body');
@@ -138,40 +138,40 @@ export function renderPrivacyControls(root,token,clientId,customerName,isCurrent
    :s.intake_purged_at
     ?`Intake answers and working copies were purged on ${String(s.intake_purged_at).slice(0,10)}. The delivered Blueprint and legal receipts remain intact.`
     :s.retention_hold
-     ?`Manual hold is ON — 90-day auto-delete is paused so data stays saved. Reason: ${s.retention_hold_reason||'Saved by founder'}.`
+     ?`Manual hold is ON — auto-delete is paused so data stays saved. Reason: ${s.retention_hold_reason||'Saved by founder'}.`
      :dateStr
-      ?`90-day auto-delete is ON by default. Intake answers and working copies will auto-delete on ${dateStr} (${s.days_remaining} days left) unless you save them manually.`
-      :'90-day auto-delete is ON by default and starts automatically when the Blueprint is delivered.';
+      ?`Auto-delete is ON by default. Intake answers and working copies will auto-delete on ${dateStr} (${s.days_remaining} days left) unless you save them manually.`
+      :'Auto-delete is ON by default and starts automatically when the Blueprint is delivered.';
   statusLine.textContent=desc;
 
   if(s.open_dispute){
-   content.append(el('p','Litigation Hold active: an open payment dispute exists on this workspace. Scheduled 90-day auto-delete, manual intake purge, and Blueprint deletion are blocked until the dispute is resolved.','cockpit-alert alert-danger'));
+   content.append(el('p','Litigation Hold active: an open payment dispute exists on this workspace. Scheduled auto-delete, manual intake purge, and Blueprint deletion are blocked until the dispute is resolved.','cockpit-alert alert-danger'));
   }
 
-  // 1. Manual Hold Toggle (Save Data / Resume 90-Day Auto-Delete)
+  // 1. Manual Hold Toggle (Save Data / Resume Auto-Delete)
   const holdBox=el('div',null,'cockpit-privacy-section');
   holdBox.append(el('strong',s.retention_hold?'Manual Save Hold (Active)':'Save Data Manually (Optional)'));
   const holdReason=el('input');
   holdReason.type='text';
   holdReason.maxLength=500;
   holdReason.placeholder=s.retention_hold
-   ?'Reason to resume 90-day auto-delete (8+ characters)'
-   :'Reason to save data / pause 90-day auto-delete (8+ characters)';
+   ?'Reason to resume auto-delete (8+ characters)'
+   :'Reason to save data / pause auto-delete (8+ characters)';
   const holdCtrl=createInlineConfirm({
-   label:s.retention_hold?'Resume 90-Day Auto-Delete':'Save Data (Pause 90-Day Auto-Delete)',
+   label:s.retention_hold?'Resume Auto-Delete':'Save Data (Pause Auto-Delete)',
    cls:s.retention_hold?'btn-secondary':'btn-primary',
    errNode,
    statusNode:statusLine,
    getConfirmText:()=>{
     if(holdReason.value.trim().length<8)throw Error('Provide a reason of at least 8 characters.');
     return s.retention_hold
-     ?`Confirm: Resume 90-day auto-delete for ${who}?`
-     :`Confirm: Pause 90-day auto-delete and manually save ${who}'s data?`;
+     ?`Confirm: Resume auto-delete for ${who}?`
+     :`Confirm: Pause auto-delete and manually save ${who}'s data?`;
    },
    onConfirm:()=>runAction(
     'admin/commercial/privacy-hold',
     {client_id:clientId,hold:!s.retention_hold,reason:holdReason.value.trim()},
-    s.retention_hold?'90-day auto-delete resumed.':'Manual hold ON — data saved (90-day auto-delete paused).'
+    s.retention_hold?'auto-delete resumed.':'Manual hold ON — data saved (auto-delete paused).'
    )
   });
   holdCtrl.setDisabled(Boolean(s.blueprint_deleted));
@@ -200,7 +200,7 @@ export function renderPrivacyControls(root,token,clientId,customerName,isCurrent
    statusNode:statusLine,
    getConfirmText:()=>{
     if(s.open_dispute)throw Error('Litigation Hold: cannot purge while a dispute is open.');
-    if(s.retention_hold)throw Error('Resume 90-day auto-delete before purging intake.');
+    if(s.retention_hold)throw Error('Resume auto-delete before purging intake.');
     return `Confirm: Permanently purge intake answers and working copies for ${who}? Delivered Blueprint stays intact.`;
    },
    onConfirm:()=>runAction(

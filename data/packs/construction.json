@@ -1,0 +1,217 @@
+{
+ "id": "construction",
+ "design_ref": "B10",
+ "label": "Construction and GCs",
+ "subs": [
+  "commercial GC",
+  "residential builder",
+  "specialty sub (with `con_trade`)",
+  "design-build"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false (gas/CO lines don't print; the safety-document set does)",
+ "counterparties": [
+  "owners and architects",
+  "subcontractors",
+  "homeowners"
+ ],
+ "counterparties_by_sub": {
+  "specialty sub": [
+   "general contractors",
+   "suppliers and manufacturers"
+  ]
+ },
+ "patterns": [
+  "deadline_of_record",
+  "safety_document",
+  "certified_figure",
+  "financial_schedule",
+  "insurance_claim_advocacy"
+ ],
+ "line_sets": [
+  "lien_waivers",
+  "construction_safety_deadlines",
+  "financial_schedule",
+  "public_adjuster",
+  "licence_number",
+  "deposits"
+ ],
+ "lines": [
+  "public_works_payroll",
+  "bid_documents_line",
+  "price_hold_line",
+  "aia_licensed_copy"
+ ],
+ "lines_by_sub": {
+  "specialty sub": [
+   "specialty_sub_exclusions",
+   "bid_shopping_line",
+   "sub_bid_confidentiality"
+  ]
+ },
+ "conditional": {
+  "union_line": "con_union is not no"
+ },
+ "starter_workflows": [
+  "bid go/no-go on your criteria, then turnaround",
+  "RFI drafting",
+  "submittal log",
+  "daily logs by voice (A6 rule in the first line of the prompt)",
+  "change-order drafts (pricing stays with a person)",
+  "pay apps (`certified_figure`)",
+  "bid leveling (approved-only pricing)",
+  "scope-gap and exclusions check",
+  "sub prequal",
+  "closeout packages",
+  "toolbox talks and JHAs (competent person signs)",
+  "conditional lien waivers from the statutory or owner form (`lien_waiver`)",
+  "owner and homeowner updates",
+  "[pinned line: wip_starter] (`financial_schedule`)"
+ ],
+ "starter_workflows_by_sub": {
+  "specialty sub": [
+   "ITB triage and go/no-go",
+   "spec-section review by `con_trade`",
+   "supplier quote requests",
+   "proposal letter with exclusions and qualifications",
+   "price-hold and escalation line",
+   "manufacturer warranty submittals",
+   "pay apps to the GC",
+   "bid-day checklist (addenda acknowledged, bond form, unit prices, alternates, exclusions; bid-shopping: never share one GC's number with another)"
+  ]
+ },
+ "software": [
+  "Procore",
+  "Autodesk Construction Cloud",
+  "Buildertrend",
+  "Sage 300 CRE",
+  "Sage Intacct Construction",
+  "Trimble Viewpoint Vista / Spectrum",
+  "Foundation",
+  "Bluebeam",
+  "STACK",
+  "PlanSwift",
+  "BuildingConnected",
+  "PlanHub",
+  "ConstructConnect",
+  "CompanyCam",
+  "Raken",
+  "HammerTech",
+  "SafetyCulture",
+  "EagleView",
+  "Hover",
+  "RoofSnap",
+  "AccuLynx",
+  "JobNimbus",
+  "Roofr",
+  "Xactimate (residential insurance work, under the public-adjuster line)"
+ ],
+ "page1_unit": "\"bid turnaround: {now} → {target}\" first, for every sub, where {now} = `con_bid_days` and {target} = {now} minus the freed estimator hours per bid converted at the buyer's working day, floored at 1 day (\"measure in week 1\" when `con_bid_days` is blank; never a minutes figure); \"PM hours back ≈ N more projects per PM, if supers, bonding and estimating keep up\" only when the PM card has `win` = win_work and `otherwise` = hire; dollars only from added bids × `hit_rate` × gross profit per project (`unit_value`), printed \"by your answers\"",
+ "capacity_role": "two roles, by unit: estimator or bid coordinator for bids (unit: bids out, then `hit_rate` × gross profit); PM for projects (the conditional PM line above). Each card converts against the role in its `who`, with the same cap; estimator and bid coordinator are on the pack's role list",
+ "dashboard": [
+  "bids out and hit rate (weekly)",
+  "open RFIs and days open (daily)",
+  "submittals overdue (daily)",
+  "change orders pending (weekly)",
+  "pay apps out on time (monthly)",
+  "backlog (monthly)",
+  "WIP over/under billing (monthly, from your close)",
+  "GP fade by job (monthly, from your close)",
+  "retainage receivable (monthly)",
+  "AR days (weekly)",
+  "cash (weekly)",
+  "safety observations (weekly). WIP and fade never print as daily tiles"
+ ],
+ "stays_with_person": [
+  "safety documents",
+  "notice and lien dates",
+  "lien waivers",
+  "formal notices to owners, architects and GCs",
+  "certified payroll",
+  "bid price and price holds",
+  "estimates to complete (PM) and the WIP schedule (controller)",
+  "negotiating an insurance claim for the homeowner"
+ ],
+ "blackouts": "from O3; month-end pay-app week; bid-day crunches (editable)",
+ "website_ads": "M2 half-page version (basics plus a prequal-ready project portfolio page) unless search and Maps are real channels",
+ "security_rows": [
+  "pricing approved-only",
+  "owner drawings under NDA",
+  "field devices on patchy signal",
+  "`con_accounting_server` = yes means the CSV path, decided by code"
+ ],
+ "pack_questions": "projects running at once · `con_starts` \"Projects you start a year\" · bids a month · `con_bid_days` \"Days from invitation to bid out today, typical (number)\" · `hit_rate` \"Of the bids you send, how many do you win? (1 in __)\" · `con_trade` (specialty) · `con_union` \"Union crews or a project labor agreement on any jobs? (yes · no · some)\" · public works (yes · no) · field devices and signal · `con_accounting` \"Accounting and job-cost system\" (line) plus `con_accounting_server` \"Runs on your own server? (yes · no · not sure)\" · languages \"Languages your customers or crews use\"",
+ "expert_table": {
+  "bidding": "a chief estimator for {sub-industry}",
+  "bid/no-bid": "a preconstruction director",
+  "prequal": "a subcontractor business-development manager",
+  "change orders and closeout": "a senior project manager",
+  "residential referrals": "a custom-builder sales lead",
+  "bidding (specialty sub)": "a specialty-contractor chief estimator ({con_trade})"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Bid the right jobs faster (go/no-go, then turnaround)",
+   "worth": "`hit_rate` × gross profit per project (`unit_value`), on bids out (`con_bids`, `con_bid_days`)",
+   "ai_piece": "go/no-go summary against your own criteria, then scope-gap and exclusions check and bid-leveling drafts (pricing approved-only)",
+   "diy_kit": "go/no-go scorecard (your criteria, your decision), bid checklist, leveling sheet"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Prequal-ready package (subs)",
+   "worth": "prequals passed; invitations to bid",
+   "ai_piece": "prequal answer drafts from your records",
+   "diy_kit": "prequal answer library"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Change-order capture",
+   "worth": "change orders submitted on time",
+   "ai_piece": "CO drafts from daily logs",
+   "diy_kit": "CO template, notice line"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Faster closeout and retainage",
+   "worth": "days to retainage collected",
+   "ai_piece": "closeout package assembly",
+   "diy_kit": "closeout checklist"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Homeowner updates → referrals (residential)",
+   "worth": "referrals and reviews",
+   "ai_piece": "update drafts",
+   "diy_kit": "update cadence, review ask"
+  },
+  {
+   "rank": 7,
+   "lead": false,
+   "opportunity": "Repeat owners and architects",
+   "worth": "repeat invitations",
+   "ai_piece": "relationship touch drafts",
+   "diy_kit": "account plan one-pager"
+  },
+  {
+   "rank": 8,
+   "lead": false,
+   "opportunity": "Surety-ready WIP",
+   "worth": "the WIP schedule on time each month; bonding capacity kept",
+   "ai_piece": "[pinned line: wip_starter]. Pinned: \"[pinned line: wip_line]\"",
+   "diy_kit": "WIP review checklist, surety checklist"
+  }
+ ],
+ "design_notes": {
+  "Card fields": "frequency units \"per project\" (new projects started) and \"per bid\", converted to weekly for ranking and shown per project on the card; the dynamic `per_month` label and hint (PD90)",
+  "Expert table adds": "\"a specialty-contractor chief estimator ({con_trade})\" beside the GC chief estimator",
+  "G2 rows": "row 1★ \"Bid the right jobs faster (go/no-go, then turnaround)\" (worth = `hit_rate` × gross profit per project) · row 8 \"Surety-ready WIP\" (worth: the WIP schedule on time each month; AI piece: the WIP check above, with the controller preparing and signing the schedule; kit: WIP review checklist, surety checklist). Full rows in G2.3a",
+  "Counterparties": "GC and design-build: owners and architects · subcontractors (`msg_subs`) · homeowners; specialty sub: general contractors (`msg_gcs` \"Bids, RFIs, pay apps and change orders to general contractors\") · suppliers and manufacturers (`msg_suppliers`)",
+  "reading": "Read by a commercial GC owner, a roofing specialty-sub bid coordinator and a PE veteran. Commercial or bid work picks Construction; service calls to homes pick Home services (`c1b` hint). Roof replacement for homeowners, including insurance work, picks Construction → residential builder."
+ }
+}

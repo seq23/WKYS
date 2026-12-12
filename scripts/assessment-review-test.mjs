@@ -79,18 +79,18 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
 // Honest "unavailable" financial block (run 33): the checker is told it is not
 // a finding, while every other financial finding still goes to the owner.
 {
- const honest='quantitative scenarios are unavailable and lists the missing inputs, that is the correct, honest output: it is not a finding';
+ const honest='its figures are unavailable and lists the missing inputs, that is the correct, honest output: it is not a finding';
  const stillEscalates=/Every other financial problem is still a finding that escalates: a return, saving, payback or cost figure the block does not support, a figure that contradicts the block, an unavailable block that names no missing inputs, or any section that implies a return the block calls unavailable/;
- const moneyFinding={version:1,verdict:'fail',findings:[{section:'Financial scenarios',issue:'Roadmap promises a 6 month payback that the server model marks unavailable'}]};
+ const moneyFinding={version:1,verdict:'fail',findings:[{section:'Costs and capacity',issue:'Roadmap promises a 6 month payback that the server model marks unavailable'}]};
  let seen=0;const original=globalThis.fetch;
  try{
   const h=await blueprintJob(env,m=>{const w=writerReply(doc3,m);if(w!==undefined){seen=1;return w;}seen++;
    assert(seen===2,'no repair call may follow a Financial scenarios finding');
    assert(m[0].content.includes(honest),'checker is told the honest unavailable block is not a finding');
    assert.match(m[0].content,stillEscalates);
-   assert.match(m[0].content,/Financial scenarios and Global findings require escalation, not AI edits\./);
+   assert.match(m[0].content,/Costs and capacity and Global findings require escalation, not AI edits\./);
    assert.match(m[0].content,/misleading financial claims/);
-   const sent=JSON.parse(m[1].content).report;assert.match(sent,/Status: quantitative financial scenarios unavailable\./);assert.match(sent,/Missing inputs: /);
+   const sent=JSON.parse(m[1].content).report;assert.match(sent,/Status: costs and capacity figures unavailable\./);assert.match(sent,/Missing inputs: /);
    return JSON.stringify(moneyFinding);});
   const noFinance=Object.fromEntries(Object.entries(answersFixture).filter(([k])=>!k.startsWith('finance_')));
   await assert.rejects(advancedDraft(env,{answers:noFinance},[],h.call,h.job),/founder resolution/);
@@ -140,5 +140,6 @@ console.log('Fenced model replies: one fence accepted at both parse sites; the r
 // sections it names (report order, deduplicated); naming none, or a Financial scenarios finding, escalates to the founder.
 assert.deepEqual(repairTargets([{section:'Global',issue:"'Cost assumptions' prices two seats; 'For your situation' and 'Cost assumptions' say one."},{section:'Architecture',issue:'Names no owner'}]),['For your situation','Architecture','Cost assumptions']);
 assert.equal(repairTargets([{section:'Global',issue:'Material claims require independent verification'}]),null);
-assert.equal(repairTargets([{section:'Architecture',issue:'Names no owner'},{section:'Financial scenarios',issue:'Cost assumptions disagree with these figures'}]),null);
+assert.equal(repairTargets([{section:'Architecture',issue:'Names no owner'},{section:'Costs and capacity',issue:'Cost assumptions disagree with these figures'}]),null);
+assert.equal(repairTargets([{section:'Financial scenarios',issue:'A stored report names the old heading'}]),null,'the old heading still escalates, never repaired');
 assert.equal(repairTargets([]),null);

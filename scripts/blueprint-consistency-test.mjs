@@ -40,7 +40,10 @@ assert.ok(allowedFigures({finance_setup_usd:'2000'}).dollars.has(200000),'a bare
  const planned=withPlanFromSections(answers,d.sections);assert.equal(planned.plan_hours_week,'8.00');assert.equal(planned.plan_setup_usd,'10000.00');assert.equal(planned.plan_recurring_usd,'500.00');
  const base=calculateFinancialModel(planned).scenarios.find(s=>s.name==='base');assert.equal(base.annual_freed_hours_hundredths,8*52*50,'base hours = 8 a week x 52 x 50%');
  assert.equal(base.annual_capacity_value_cents,8*52*50*50,'base value = plan hours x your hourly value');
- const block=renderFinancialModel(planned);assert.match(block,/Hours the planned workflows free, used below: 8 hours\/week\./);
+ // A new order (wording 4) states the plan's 8 hours and never a payback or pay-for-itself verdict.
+ {const w4=renderFinancialModel(planned);assert.match(w4,/planned workflows free \(Prioritized opportunities\): 8 hours\./);assert.doesNotMatch(w4,/pay for itself|payback|\bROI\b/i);}
+ // The legacy wording (stored blocks only) keeps its own lines.
+ const block=renderFinancialModel(planned,{wording:3});assert.match(block,/Hours the planned workflows free, used below: 8 hours\/week\./);
  assert.match(block,/Plain verdict: at these figures the plan does not pay for itself in year one/,'a loss even counting staff time says so plainly');
  // Wording 2 (buyer read 10 Dec 2026): with no avoidable cash entered, the return is said once to be freed time, not cash,
  // and no case prints a -100% cash ROI or a loss line.
@@ -49,6 +52,6 @@ assert.ok(allowedFigures({finance_setup_usd:'2000'}).dollars.has(200000),'a bare
  assert.doesNotMatch(block,/-100(\.00)?%|cash ROI[^:\n]*:/,'no -100% cash ROI line');
  assert.doesNotMatch(block,/loses cash/,'no per-case loss line');
  assert.equal((renderFinancialModel(planned,{wording:1}).match(/In plain words: this case loses cash in year one\./g)||[]).length,sc.length,'wording 1, frozen for published Blueprints, still says it per case');}
-{const rich={...answers,finance_hourly_value_usd:'500'};const block=renderFinancialModel(withPlanHours(rich,800n));assert.match(block,/Plain verdict: no cash comes back in year one/,'a time-only return says so plainly');}
+{const rich={...answers,finance_hourly_value_usd:'500'};const block=renderFinancialModel(withPlanHours(rich,800n),{wording:3});assert.match(block,/Plain verdict: no cash comes back in year one/,'a time-only return says so plainly');}
 {const capped=calculateFinancialModel({...answers,plan_hours_week:'90'});assert.equal(capped.modeled_hours_week_hundredths,4000,'plan hours never exceed the eligible hours entered');}
 console.log('Blueprint consistency and money reconciliation checks passed.');

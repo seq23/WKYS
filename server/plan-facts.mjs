@@ -35,12 +35,23 @@ export function calendarLine(today=isoToday()){
  return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`;
 }
 
+// PD142: page 1 carries a Blueprint ID: random and order-specific, never derived from content (the PDF's fingerprint
+// lives outside the PDF). 12 characters from an alphabet with no look-alikes (no 0/O, 1/I/L), from the platform's CSPRNG.
+const ID_ALPHABET='23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const BLUEPRINT_ID_RE=/^BP-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/;
+export function newBlueprintId(rand=n=>crypto.getRandomValues(new Uint8Array(n))){
+ const out=[];
+ while(out.length<12){for(const b of rand(24)){if(b<ID_ALPHABET.length*8&&out.length<12)out.push(ID_ALPHABET[b%ID_ALPHABET.length]);}}
+ const s=out.join('');return `BP-${s.slice(0,4)}-${s.slice(4,8)}-${s.slice(8)}`;
+}
 const text=v=>typeof v==='string'?v:'';
 // What the shared sections decided, per workflow, for every later call (the facts sheet).
-export function planFacts(sections={},answers={},evidence=[],today=isoToday()){
+export function planFacts(sections={},answers={},evidence=[],today=isoToday(),pageOne=null){
  const inv=Object.fromEntries((sections['Workflow inventory']||[]).map(r=>[r?.workflow_id,r]));
  return {
   calendar:calendarFacts(today),
+  // Page 1's facts, worked out in code (blueprint-plan.mjs pageOneFacts); the writer restates them, never recomputes.
+  ...(pageOne?{page_one:pageOne}:{}),
   eligible_hours_week:text(String(answers.finance_eligible_hours_week??''))||null,
   tools_already_owned:text(answers.tools)||null,
   evidence_products:evidence.map(e=>({id:e.id,product:e.product})),

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
+import {publicationExport,exportResponse,withoutReturns} from '../server/assessment-exports.mjs';
 import {hash} from '../server/commercial.mjs';
 import {writeFileSync} from 'node:fs';
 const report='Executive summary\nPrivate assessment (fixture).\n=HYPERLINK("https://example.com")';
@@ -21,7 +21,7 @@ doc.sections['Executive summary'][0].strategy='Prepare draft invoices — café,
 const structuredReport=attachFinancialModel(renderStructure(doc),answers,{draft:true});
 const digest=await hash(structuredReport);
 const structured={report:structuredReport,report_sha256:digest,published_at:pub.published_at,proposal:'Approved sample implementation scope.',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:calculateFinancialModel(answers),evidence:[]}};
-const verified=await publicationExport(structured,{});assert.equal(verified.format,'structured');assert.deepEqual(verified.financial_model,calculateFinancialModel(answers));
+const verified=await publicationExport(structured,{});assert.equal(verified.format,'structured');assert.deepEqual(verified.financial_model,withoutReturns(calculateFinancialModel(answers)),'the export carries the model without ROI or payback');
 for(const mutate of [x=>x.sections['Executive summary'][0].strategy='Altered',x=>x.sections['Executive summary'][0].hidden='Hidden cell',x=>x.financial_model.scenarios[1].year_one_net_cash_cents=999999,x=>x.evidence.push({id:'fake',product:'Fake',price_lines:[]})]){const copy=structuredClone(structured);mutate(copy.export_json);await assert.rejects(publicationExport(copy,{}),/integrity/);}
 for(const format of ['pdf','xlsx','json']){const r=await exportResponse(structured,{},format);const b=Buffer.from(await r.arrayBuffer());if(format==='json'){const j=JSON.parse(b);assert.equal(j.report,structuredReport);assert.match(j.report,/東京 and 😀/);assert.equal(j.financial_model.scenarios[1].year_one_net_cash_cents,-400000);}if(process.env.EXPORT_FIXTURE_DIR)writeFileSync(process.env.EXPORT_FIXTURE_DIR+'/structured.'+format,b);}
 console.log('Structured export: immutable snapshot reconstruction, financial tamper rejection, exact Unicode JSON, hidden field rejection.');
@@ -39,29 +39,51 @@ const {onRequest}=await import('../functions/api/funnel/[[path]].js');
 const client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222';
 const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
 let member=true,tier='assessment',status='published',publication=structured,reads=0;
+// PD144/PD66 (server/restore-gate.mjs): the restore guard answer and the download receipts the route records.
+let gate={state:'clean'},downloads=0,receiptStatus=200;
+const p7=p=>p.endsWith('/rpc/spry_restore_gate')?(typeof gate==='number'?new Response('{}',{status:gate}):Response.json(gate)):p.endsWith('/rpc/spry_record_download')?(receiptStatus===200?(downloads++,Response.json({downloads})):new Response('{}',{status:receiptStatus})):null;
 const originalFetch=globalThis.fetch;
 try {
- globalThis.fetch=async(url,opts)=>{const u=new URL(url),p=u.pathname;if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json(member?[{client_id:client,user_id:user}]:[]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:tier}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status,answers}]);if(p.endsWith('/spry_assessment_publications')){reads++;assert.equal(u.searchParams.get('client_id'),'eq.'+client);assert.equal(new Headers(opts.headers).get('Authorization'),'Bearer mock.jwt.value');return Response.json(publication?[publication]:[]);}throw Error('Unexpected '+p);};
+ globalThis.fetch=async(url,opts)=>{const u=new URL(url),p=u.pathname;{const r7=p7(p);if(r7)return r7;}if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json(member?[{client_id:client,user_id:user}]:[]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:tier}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status,answers}]);if(p.endsWith('/spry_assessment_publications')){reads++;assert.equal(u.searchParams.get('client_id'),'eq.'+client);assert.equal(new Headers(opts.headers).get('Authorization'),'Bearer mock.jwt.value');return Response.json(publication?[publication]:[]);}throw Error('Unexpected '+p);};
  const run=(format='json',auth=true,id=client)=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/export?'+new URLSearchParams({client:id,format}),{headers:auth?{Authorization:'Bearer mock.jwt.value'}:{}}),env,params:{path:['assessment','export']}});
  assert.equal((await run('json',false)).status,401);assert.equal(reads,0);
  member=false;assert.equal((await run('decision-zip')).status,404);assert.equal((await run()).status,404);assert.equal(reads,0);member=true;
  tier='suspended';assert.equal((await run()).status,404);assert.equal(reads,0);tier='assessment';
  status='review';assert.equal((await run('leadership-pptx')).status,404);assert.equal((await run()).status,404);assert.equal(reads,0);status='published';
  assert.equal((await run('json',true,'bad')).status,400);assert.equal(reads,0);
+ // PD66: once the files are deleted nothing is re-rendered from any copy, in any format, and the portal shows the date.
+ {const kept=publication;publication={...structured,report:'[Deleted when the download window closed]',export_json:null,files_deleted_at:'2026-12-01T15:00:00Z'};
+  for(const f of ['json','pdf','handoff-zip','llm-handoff','decision-zip','xlsx']){const r=await run(f);assert.equal(r.status,410,f);assert.match((await r.json()).error,/deleted/);}
+  const view=await (await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment']}})).json();
+  assert.equal(view.files_deleted_at,'2026-12-01T15:00:00Z');assert.equal(view.report,'');assert.equal(view.decision_packet_available,false);
+  publication=kept;}
  for(const format of ['json','pdf','xlsx','decision-zip','leadership-pptx']){const r=await run(format);assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);}
  assert.equal((await run('html')).status,400);
+ // PD66/PD68: each served download is recorded once; a refused one never is; a failed receipt never blocks the file.
+ {downloads=0;assert.equal((await run('json')).status,200);assert.equal(downloads,1);assert.equal((await run('html')).status,400);assert.equal(downloads,1);
+  receiptStatus=500;assert.equal((await run('json')).status,200,'a failed receipt still serves');receiptStatus=404;assert.equal((await run('json')).status,200,'receipts not migrated still serve');receiptStatus=200;}
+ // PD144: after a restore nothing is served until the deletion log is re-applied. Unreadable identity or a failed check
+ // refuses (503) before the publication is read; a repurge that just ran asks for a reload; not migrated serves as today.
+ {const view=()=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment']}});
+  for(const [g,code] of [[{state:'unknown'},503],[null,503],[500,503],[{state:'repurged',checked:1,reerased:1,keys_destroyed:1},409],[404,200],[{state:'clean'},200]]){
+   gate=g;const before=reads;downloads=0;
+   const r=await run('pdf');assert.equal(r.status,code,'export with gate '+JSON.stringify(g));
+   if(code!==200){assert.equal(reads,before,'nothing read before the gate allows it');assert.equal(downloads,0);}
+   assert.equal((await view()).status,code,'portal view with gate '+JSON.stringify(g));
+  }
+  gate={state:'clean'};}
  publication=null;assert.equal((await run()).status,404);
 }finally{globalThis.fetch=originalFetch;}
 console.log('Export route: authenticated membership, suspension, draft denial, user-scoped publication reads and all five formats.');
 
-// Legal page (POLICY 2026-12-07-v5, pinned word for word): TEST100 is named only on a TEST100 order. A paid order omits it;
+// Legal page (POLICY 2026-12-12-v6, pinned word for word): TEST100 is named only on a TEST100 order. A paid order omits it;
 // a failed contact or order read keeps it (the legal text wins over a cleaner page).
 {const {pdfPages}=await import('./pdf-read.mjs');
- const refundLine='Under Policy 2026-12-07-v5 (wekeepyouspry.com/refund-policy), cancellations within 24 hours of purchase before delivery are refunded $1,450 ($1,500 less a flat $50 administrative and workspace-provisioning fee); personalized Blueprints are otherwise non-refundable. Email hello@wekeepyouspry.com within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error.';
+ const refundLine='Under Policy 2026-12-12-v6 (wekeepyouspry.com/refund-policy), cancellations within 24 hours of purchase before delivery are refunded $1,450 ($1,500 less a flat $50 administrative and workspace-provisioning fee); personalized Blueprints are otherwise non-refundable. Email hello@wekeepyouspry.com within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error. We delete our working copy of your answers on day 7; the copy inside your download files is deleted with them on day 14. To fix an error after day 7, send us the your-answers.json from your files.';
  const test100='Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.';
  const flat=t=>t.replace(/\s+/g,' ');
  let order='paid',orderReads=0;
- globalThis.fetch=async(url)=>{const p=new URL(url).pathname;if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([structured]);
+ globalThis.fetch=async(url)=>{const p=new URL(url).pathname;{const r7=p7(p);if(r7)return r7;}if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([structured]);
   if(p.endsWith('/spry_contacts'))return Response.json([{id:'33333333-3333-4333-8333-333333333333',company:'Fixture Co'}]);
   if(p.endsWith('/spry_orders')){orderReads++;if(order==='down')return new Response('down',{status:503});return Response.json([{blueprint_test_promotion_id:order==='test100'?'promo_Fixture1':null}]);}throw Error('Unexpected '+p);};
  const legal=async()=>{const r=await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/export?'+new URLSearchParams({client,format:'pdf'}),{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment','export']}});assert.equal(r.status,200);const pg=pdfPages(Buffer.from(await r.arrayBuffer()));return flat(pg[pg.length-1].join(' '));};

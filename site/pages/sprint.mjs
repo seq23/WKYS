@@ -24,6 +24,12 @@ export const EIGHT = [
   ['Business case per workflow', 'Estimated hours and cost each change could save, stated as estimates', 'Which numbers are measured and which are assumptions?'],
   ['Tool picks with setup', 'Which tools to use and how they are set up', 'Do we get setup steps, or only names of products?'],
 ];
+// What the Blueprint gives for a sprint deliverable whose name it does not use (frozen v7 design).
+const BLUEPRINT_COL = {
+  '30/60/90-day roadmap': 'Included as your setup, your first 30 days, then days 31 to 90',
+  'Business case per workflow': 'Included as hours back and running costs, from your own figures',
+  'Tool picks with setup': 'Included, with your AI system kit',
+};
 if (EIGHT.length !== SPRINT.length) throw Error(`sprint pages list ${EIGHT.length} deliverables, SPRINT has ${SPRINT.length}`);
 
 export default [
@@ -34,20 +40,22 @@ export default [
     eyebrow: 'QUESTIONS · COMPARISON',
     h1: 'AI readiness sprint vs the SPRY AI Blueprint',
     heroAnswer: 'A readiness sprint gives you weeks of live interviews and workshops with a consultant; the SPRY AI Blueprint gives you the written plan and the install steps to carry it out yourself. Price, what each delivers and how fast are directly below.',
-    answer: 'A readiness sprint is a multi-week consulting engagement, published at $10,000–$50,000, built around live interviews and workshops with your team. The SPRY AI Blueprint is {assessment} one time, delivered within 72 hours of receiving your intake answers, and covers the same eight deliverables in writing plus step-by-step install steps for each workflow; it has no live interviews or workshops.',
+    answer: 'A readiness sprint is a multi-week consulting engagement, published at $10,000–$50,000, built around live interviews and workshops with your team. The SPRY AI Blueprint is {assessment} one time, which we aim to deliver within 72 hours of receiving your intake answers, and covers the same eight deliverables in writing plus step-by-step install steps for each workflow; it has no live interviews or workshops.',
     sections: [
-      { h2: 'Price, what you get and how fast', p: ['A readiness sprint is a multi-week consulting engagement, published at $10,000–$50,000, built around live interviews and workshops with your team. The SPRY AI Blueprint is {assessment} one time, delivered within 72 hours of receiving your intake answers, and covers the same eight deliverables in writing plus step-by-step install steps for each workflow; it has no live interviews or workshops.'] },
+      { h2: 'Price, what you get and how fast', p: ['A readiness sprint is a multi-week consulting engagement, published at $10,000–$50,000, built around live interviews and workshops with your team. The SPRY AI Blueprint is {assessment} one time, which we aim to deliver within 72 hours of receiving your intake answers, and covers the same eight deliverables in writing plus step-by-step install steps for each workflow; it has no live interviews or workshops.'] },
       { h2: 'Side by side', p: ['This compares what you receive, not how either is produced.'], table: { head: ['What you get', 'Readiness sprint', 'SPRY AI Blueprint'], rows: [
-        ...EIGHT.map(([name]) => [name, 'Usually included', 'Included, in writing']),
+        ...EIGHT.map(([name]) => [name, 'Usually included', BLUEPRINT_COL[name] || 'Included, in writing']),
         ['Step-by-step install and configuration for each workflow, to do yourself', 'Not usually; the build is a separate project', 'Included'],
-        ['A setup file for your own AI, with ready-to-paste setup for ChatGPT and Claude Projects, Gemini, Claude Code, Codex and Cursor', 'Not usually', 'Included'],
+        ['Your AI system kit: rules files for Claude, ChatGPT or Gemini and one skill per top workflow, set up in your web browser, a desktop AI app or a terminal', 'Not usually', 'Included'],
+        ['A daily dashboard: a morning email and a private page with your numbers', 'Not usually', 'Included'],
+        ['A website kit, marketing channels and Grow the business, for business buyers', 'Not usually', 'Included'],
         ['Live interviews and workshops with your team', 'Included', 'Not included: the Blueprint works from your written intake answers'],
         ['Price', `$10,000–$50,000 published (${SPRINT_PRICE_SOURCES})`, '{assessment} one time'],
-        ['Time to delivery', '2–5 weeks published', 'Within 72 hours of receiving your intake answers'],
+        ['Time to delivery', '2–5 weeks published', 'We aim for 72 hours from your intake answers (a target, not a guarantee); then a setup of about one to two working days'],
       ] } },
       { h2: 'When a sprint is the better buy', p: ['Choose the sprint if you want a consultant in the room: live workshops to build agreement among leaders, interviews across several departments, or someone to facilitate decisions your team has not been able to make. The Blueprint does none of that. It suits a buyer who can describe the work in writing and wants a plan to carry out.'] },
       { h2: 'What each kind of buyer checks first', list: { items: [
-        'Running it yourself: the Blueprint ends with a setup file for the AI chat you already pay for, so you can follow it without hiring anyone.',
+        'Running it yourself: the Blueprint comes with your AI system kit for the AI you already pay for, so you can set it up without hiring anyone.',
         'Running several businesses: one Blueprint can plan across the ventures you run, with each kept separate.',
         'Leading a function: each step names its owner, and the Blueprint includes an approval request ready to send.',
         'Leading AI or IT: each tool fact cites its source and the date it was checked, and each workflow comes with the acceptance test that shows it works.',
@@ -55,7 +63,7 @@ export default [
       ] } },
     ],
     faq: [
-      { q: 'How do an AI readiness sprint and the SPRY AI Blueprint compare on price and time?', a: 'A readiness sprint is a multi-week consulting engagement, published at $10,000–$50,000, built around live interviews and workshops with your team. The SPRY AI Blueprint is {assessment} one time, delivered within 72 hours of receiving your intake answers, and covers the same eight deliverables in writing plus step-by-step install steps for each workflow; it has no live interviews or workshops.' },
+      { q: 'How do an AI readiness sprint and the SPRY AI Blueprint compare on price and time?', a: 'A readiness sprint is a multi-week consulting engagement, published at $10,000–$50,000, built around live interviews and workshops with your team. The SPRY AI Blueprint is {assessment} one time, which we aim to deliver within 72 hours of receiving your intake answers, and covers the same eight deliverables in writing plus step-by-step install steps for each workflow; it has no live interviews or workshops.' },
       { q: 'Does the Blueprint replace a readiness sprint?', a: 'Not for everyone. It covers the same eight deliverables in writing and adds step-by-step install steps for each workflow, but it has no live interviews or workshops, and it does not inspect your systems.' },
       { q: 'Where do the sprint prices come from?', a: `From the sellers' and publishers' own published prices, read on ${READ}; the [AI readiness assessment price guide](/ai-readiness-assessment-cost) lists each source.` },
       { q: 'Does the Blueprint include installation?', a: 'No. It gives you the steps to install and configure each workflow yourself. A separately approved {install} Transformation is the option if you want it built for you.' },
@@ -76,7 +84,7 @@ export default [
       { h2: 'The short answer', p: ['An AI readiness sprint is a multi-week engagement, published at $10,000–$50,000, that should leave you with eight things: a current-state read of your work, tools and data; ranked use cases; data and tool readiness for each; risks and an AI use policy; owners and an adoption plan; a 30/60/90-day roadmap; a business case per workflow, stated as estimates; and tool picks with their setup.'] },
       { h2: 'The eight deliverables', table: { head: ['Deliverable', 'What it answers for you', 'Ask the vendor'], rows: EIGHT } },
       { h2: 'What else a sprint usually includes', p: ['Live interviews with your staff and workshops with your leaders, usually over two to five weeks. That time with your people is much of what the price pays for. Installation is usually a separate project.'] },
-      { h2: 'Where the SPRY AI Blueprint fits', p: ['The [SPRY AI Blueprint](/ai-assessment) covers the same eight deliverables in writing for {assessment}, delivered within 72 hours of receiving your intake answers, and adds step-by-step install steps for each workflow. It has no live interviews or workshops. [See the two side by side](/ai-readiness-sprint-vs-ai-blueprint).'] },
+      { h2: 'Where the SPRY AI Blueprint fits', p: ['The [SPRY AI Blueprint](/ai-assessment) covers the same eight deliverables in writing for {assessment}, which we aim to deliver within 72 hours of receiving your intake answers, and adds step-by-step install steps for each workflow. It has no live interviews or workshops. [See the two side by side](/ai-readiness-sprint-vs-ai-blueprint).'] },
     ],
     faq: [
       { q: 'What should an AI readiness sprint leave you with?', a: 'An AI readiness sprint is a multi-week engagement, published at $10,000–$50,000, that should leave you with eight things: a current-state read of your work, tools and data; ranked use cases; data and tool readiness for each; risks and an AI use policy; owners and an adoption plan; a 30/60/90-day roadmap; a business case per workflow, stated as estimates; and tool picks with their setup.' },

@@ -1,4 +1,4 @@
-import {renderBlueprint,plainDate} from './blueprint-view.js';
+import {renderBlueprint,plainDate,filesDeletedNotice,downloadWindowCopy,SUBMITTED_DELETION_LINE} from './blueprint-view.js';
 import {createIntakeCoach} from './intake-coach.js';
 import {renderIntakeV2} from './intake-v2-form.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n;};
@@ -10,10 +10,10 @@ export async function saveIntakeNow(opts){return activeIntakeController?activeIn
 export async function funnelRequest(token,path,body,opts={}){const r=await fetch('/api/funnel/'+path,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store',...(opts.keepalive?{keepalive:true}:{})});let d;try{d=await r.json()}catch{throw Error('Assessment service unavailable.');}if(!r.ok){const e=Error(d.error||'Request failed.');e.status=r.status;throw e;}return d;}
 export function resetAssessment(){if(activeIntakeController){activeIntakeController.cleanup();activeIntakeController=null;}const root=document.getElementById('assessment-panel');root.hidden=true;root.classList.remove('has-blueprint','has-intake');root.replaceChildren();}
 export async function renderAssessment(token,id,tier,isCurrent){const root=document.getElementById('assessment-panel');resetAssessment();let a;try{a=await funnelRequest(token,'assessment?client='+encodeURIComponent(id));}catch(e){if(!isCurrent())return;if(tier==='assessment'){root.hidden=false;root.append(el('p',e.message));}else if(tier==='implementation'&&e.status===404){root.hidden=false;root.append(el('h2','Your Transformation agreement'));await renderSignedArchives(root,token,id,isCurrent);
- if(isCurrent()){const panel=el('section');root.append(panel);void import('./conversion-measurement.js').then(({renderFeedback})=>renderFeedback(panel,token,id,isCurrent)).catch(()=>{});}if(isCurrent())await renderKickoff(root,token,id,isCurrent);}return;}if(!isCurrent())return;root.hidden=false;root.append(el('h2','Your SPRY AI Blueprint'),el('p','Status: '+(BLUEPRINT_STATUS[a.status]||'In progress')));if(tier==='implementation')await renderKickoff(root,token,id,isCurrent);if(!isCurrent())return;if(tier==='assessment'||tier==='implementation'){const receipt=el('button','Download your Blueprint agreement'),receiptStatus=el('p');receipt.type='button';receiptStatus.setAttribute('role','status');receipt.addEventListener('click',async()=>{receipt.disabled=true;try{const r=await funnelRequest(token,'assessment/agreement?client='+encodeURIComponent(id));if(!isCurrent())return;const content=['SPRY assessment agreement receipt','Receipt: '+r.receipt_id,'Order: '+r.order_id,'Version: '+r.version,'Accepted: '+r.accepted_at,'Signer: '+r.signer_name+' ('+r.signer_email+')','Agreement SHA-256: '+r.sha256,'',r.body].join('\n');const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));const link=el('a');link.href=url;link.download='SPRY-assessment-agreement.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);receiptStatus.textContent='Agreement receipt prepared.';}catch(e){if(isCurrent())receiptStatus.textContent=e.status===404?'No agreement receipt is available for this account.':e.message;}finally{receipt.disabled=false;}});root.append(receipt,receiptStatus);}if(typeof a.service_email_opt_out==='boolean'){const pref=el('button',a.service_email_opt_out?'Enable optional service reminders':'Stop optional service reminders');pref.className='text-button';const status=el('p');pref.addEventListener('click',async()=>{pref.disabled=true;try{await funnelRequest(token,'email-preference',{client_id:id,opt_out:!a.service_email_opt_out});if(isCurrent())await renderAssessment(token,id,tier,isCurrent);}catch(e){status.textContent=e.message;pref.disabled=false;}});root.append(pref,status);}if(a.status==='intake'){
+ if(isCurrent()){const panel=el('section');root.append(panel);void import('./conversion-measurement.js').then(({renderFeedback})=>renderFeedback(panel,token,id,isCurrent)).catch(()=>{});}if(isCurrent())await renderKickoff(root,token,id,isCurrent);}return;}if(!isCurrent())return;root.hidden=false;root.append(el('h2','Your SPRY AI Blueprint'),el('p','Status: '+(a.files_deleted_at?filesDeletedNotice(a.files_deleted_at).status:(BLUEPRINT_STATUS[a.status]||'In progress'))));if(tier==='implementation')await renderKickoff(root,token,id,isCurrent);if(!isCurrent())return;if(tier==='assessment'||tier==='implementation'){const receipt=el('button','Download your Blueprint agreement'),receiptStatus=el('p');receipt.type='button';receiptStatus.setAttribute('role','status');receipt.addEventListener('click',async()=>{receipt.disabled=true;try{const r=await funnelRequest(token,'assessment/agreement?client='+encodeURIComponent(id));if(!isCurrent())return;const content=['SPRY assessment agreement receipt','Receipt: '+r.receipt_id,'Order: '+r.order_id,'Version: '+r.version,'Accepted: '+r.accepted_at,'Signer: '+r.signer_name+' ('+r.signer_email+')','Agreement SHA-256: '+r.sha256,'',r.body].join('\n');const url=URL.createObjectURL(new Blob([content],{type:'text/plain;charset=utf-8'}));const link=el('a');link.href=url;link.download='SPRY-assessment-agreement.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);receiptStatus.textContent='Agreement receipt prepared.';}catch(e){if(isCurrent())receiptStatus.textContent=e.status===404?'No agreement receipt is available for this account.':e.message;}finally{receipt.disabled=false;}});root.append(receipt,receiptStatus);}if(typeof a.service_email_opt_out==='boolean'){const pref=el('button',a.service_email_opt_out?'Enable optional service reminders':'Stop optional service reminders');pref.className='text-button';const status=el('p');pref.addEventListener('click',async()=>{pref.disabled=true;try{await funnelRequest(token,'email-preference',{client_id:id,opt_out:!a.service_email_opt_out});if(isCurrent())await renderAssessment(token,id,tier,isCurrent);}catch(e){status.textContent=e.message;pref.disabled=false;}});root.append(pref,status);}if(a.status==='intake'){
  root.classList.add('has-intake');
  // Intake v2 (11 Dec 2026): assets/intake-v2-form.js draws the page; assets/intake-v2.js holds the questions and rules.
- const intake=renderIntakeV2(root,{answers:a.answers||{},revision:a.revision,isCurrent,
+ const intake=renderIntakeV2(root,{answers:a.answers||{},revision:a.revision,isCurrent,purchase:a.purchase,
   request:(payload,opts)=>funnelRequest(token,'assessment',{client_id:id,...payload},opts),
   onSubmitted:async()=>{activeIntakeController=null;await renderAssessment(token,id,tier,isCurrent);},
   coachFactory:hooks=>createIntakeCoach({token,clientId:id,funnelRequest,isCurrent,...hooks})});
@@ -44,13 +44,19 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    finally{action.disabled=false;intake.setBusy(false);}
   });root.append(panel);
  }
- }else if(!a.report){
+ }else if(a.files_deleted_at){
+  // PD65 step 3 / PD66: after the 14-day download window the portal shows the deletion date and what we still keep.
+  const gone=el('section',undefined,'waiting-card');gone.id='files-deleted';
+  const notice=filesDeletedNotice(a.files_deleted_at);
+  gone.append(el('h3',notice.title),el('p',notice.deleted),el('p',notice.kept,'muted'),...(typeof a.deletion_lines?.support_form_deleted_state==='string'?[el('p','Need help with a setup step? Use the help form. '+a.deletion_lines.support_form_deleted_state,'muted')]:[]));
+  root.append(gone);
+}else if(!a.report){
   const waitCard=el('section',undefined,'waiting-card');
   waitCard.append(el('h3','Your Blueprint is in progress'));
   const stepsList=el('ol',undefined,'waiting-steps');
   const stepItems=[
    {num:'1',label:'Intake received ✓',state:'is-done'},
-   {num:'2',label:'Senior team review',state:'is-active'},
+   {num:'2',label:'Team approval',state:'is-active'},
    {num:'3',label:'Delivered here & by email within 72 hours',state:'is-upcoming'}
   ];
   for(const st of stepItems){
@@ -70,12 +76,32 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   ])ul.append(el('li',item));
   recvBox.append(ul);
   waitCard.append(recvBox);
+  // V27: said only once the deletion routine is in the database (deletion_live), so it is never a promise ahead of the job.
+  if(a.deletion_live===true)waitCard.append(el('p',SUBMITTED_DELETION_LINE,'waiting-deletion'));
   const refundFoot=el('p',undefined,'waiting-refund muted');
   const refundLink=el('a','Refund Policy');refundLink.href='/refund-policy';
   refundFoot.append(document.createTextNode('Cancel within 24 hours of purchase before your Blueprint is delivered for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee) — see our '),refundLink,document.createTextNode('.'));
   waitCard.append(refundFoot);
   root.append(waitCard);
  }if(a.report){
+  // PD66/PD67/PD144: this order's dates and the early delete, from spry_order_windows (null: no card, as before).
+  const w=downloadWindowCopy(a.windows,a.deletion_lines);
+  if(w){
+   const box=el('section',undefined,'waiting-card download-window');box.id='download-window';
+   box.append(el('h3',w.title));for(const line of w.lines)box.append(el('p',line));
+   if(w.tick){
+    const label=el('label'),tick=el('input'),go=el('button',w.tick.button),note=el('p',undefined,'muted');note.setAttribute('role','status');
+    tick.type='checkbox';tick.id='early-delete-tick';label.htmlFor=tick.id;label.append(tick,document.createTextNode(' '+w.tick.label));
+    go.type='button';go.disabled=true;tick.addEventListener('change',()=>{go.disabled=!tick.checked;});
+    go.addEventListener('click',async()=>{
+     if(!tick.checked)return;go.disabled=true;note.textContent='Deleting your files…';
+     try{await funnelRequest(token,'assessment/early-delete',{client_id:id,saved_files:true,no_revision:true});if(isCurrent())await renderAssessment(token,id,tier,isCurrent);}
+     catch(e){if(isCurrent()){note.textContent=e.message;go.disabled=!tick.checked;}}
+    });
+    box.append(label,el('p',w.tick.warning,'muted'),go,note);
+   }
+   root.append(box);
+  }
   const laidOut=renderBlueprint(a.report,{ownerNotes:a.owner_notes||''});
   let report=laidOut;
   if(!report){report=el('div',a.report);report.className='guide-body';}

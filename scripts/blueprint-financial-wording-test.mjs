@@ -13,7 +13,7 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {exportResponse,publicationExport} from '../server/assessment-exports.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
 
-const BLOCK=/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m;
+const BLOCK=/^(?:Costs and capacity|Financial scenarios)\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m;
 const count=(s,re)=>(s.match(new RegExp(re.source,'g'+re.flags.replace('g','')))||[]).length;
 const sha=t=>createHash('sha256').update(t).digest('hex');
 const NO_CASH={answers:{finance_avoidable_cash_month_usd:'0'}},SHORT={answers:{finance_avoidable_cash_month_usd:'50',finance_setup_usd:'6000',finance_recurring_usd:'600'}};
@@ -32,10 +32,21 @@ async function downloads(pub){const out={};
  return out;}
 
 assert.equal(FINANCIAL_WORDING,FINANCIAL_WORDINGS[0],'new Blueprints print the newest wording');
-assert.throws(()=>renderFinancialModel({},{wording:4}),/Unknown/,'an unknown wording is refused, never guessed');
+assert.throws(()=>renderFinancialModel({},{wording:6}),/Unknown/,'an unknown wording is refused, never guessed');
 
-// No avoidable cash entered: every case's cash ROI is -100%. New wording: no cash ROI, payback or loss line, said once.
-{const n=await publication('owner',NO_CASH,FINANCIAL_WORDING);
+// A new order (wording 4, frozen v7 design): no payback, ROI, fee-covered or scenario line in the block or in any
+// download a buyer gets (decision packet text files, JSON, AI handoff), whatever cash was entered.
+const PAYBACK=/payback|\bROI\b|pays? for itself|fee covered|months at steady state|cash_payback|roi_basis/i;
+for(const opts of [NO_CASH,SHORT]){const n=await publication('owner',opts,FINANCIAL_WORDING);
+ assert.match(n.block,/^Costs and capacity\n--- SPRY FINANCIAL MODEL v1 ---\nEach figure below is your own answer restated/,'a new order prints under the Costs and capacity heading');
+ assert.doesNotMatch(n.block,/Financial scenarios/i,'a new order never prints the old heading');
+ assert.doesNotMatch(n.block,PAYBACK,'the new block states no payback or ROI');
+ const d=await downloads(n.pub);assert.ok(Object.keys(d).length>=6,'decision packet text files, JSON and handoff were read');
+ for(const [name,text] of Object.entries(d))assert.doesNotMatch(text,PAYBACK,name+': no payback or ROI figure in a new download');}
+
+// Legacy wording 3 (stored published blocks only). No avoidable cash entered: every case's cash ROI is -100%; wording 2
+// and 3 print no cash ROI, payback or loss line, and say once that the return is freed time.
+{const n=await publication('owner',NO_CASH,3);
  const sc=n.pub.export_json.financial_model.scenarios;
  assert.ok(sc.length===3&&sc.every(s=>s.annual_avoidable_cash_cents===0&&s.year_one_cash_roi_basis_points===-10000),'fixture: no cash, -100% cash ROI in every case');
  assert.ok(!LOSS.test(n.block)&&!MINUS100.test(n.block)&&!CASH_ROI.test(n.block)&&!/not reached/i.test(n.block),'the new block prints no loss, no -100% and no cash ROI line');
@@ -47,7 +58,7 @@ assert.throws(()=>renderFinancialModel({},{wording:4}),/Unknown/,'an unknown wor
  assert.ok(d['business-case.txt'].includes(n.block.split('\n').find(l=>STAFF_TIME.test(l))),'the decision packet carries the staff-time line');}
 
 // Cash saved but less than the year-one cost in every case: the shortfall is said once, naming the cases.
-{const n=await publication('owner',SHORT,FINANCIAL_WORDING),sc=n.pub.export_json.financial_model.scenarios;
+{const n=await publication('owner',SHORT,3),sc=n.pub.export_json.financial_model.scenarios;
  assert.ok(sc.every(s=>s.annual_avoidable_cash_cents>0&&s.year_one_net_cash_cents<0),'fixture: cash saved, but short of the cost in every case');
  assert.ok(!LOSS.test(n.block)&&!/In plain words/.test(n.block),'no per-scenario loss line');
  const short=n.block.split('\n').filter(l=>/does not cover the year-one cost/.test(l)&&/conservative/.test(l)&&/base/.test(l)&&/optimistic/.test(l));
@@ -68,5 +79,15 @@ for(const [opts,losses] of [[NO_CASH,3],[SHORT,3]]){
  // A block in no known wording is refused, never exported as if verified.
  const forged=structuredClone(o.pub);forged.report=forged.report.replace('In plain words: this case loses cash in year one.','In plain words: this case makes cash in year one.');forged.report_sha256=forged.export_json.report_sha256=sha(forged.report);
  await assert.rejects(publicationExport(forged,{}),/integrity/,'an edited money block fails verification');}
+
+// P2d heading rename: a Blueprint published under the old heading (wording 4, "Financial scenarios") still verifies and
+// exports byte for byte, and the structured render rebuilds it under its own stored heading.
+for(const opts of [NO_CASH,SHORT]){const o=await publication('owner',opts,4);
+ assert.match(o.block,/^Financial scenarios\n/,'fixture: wording 4 printed the old heading');
+ const data=await publicationExport(o.pub,{});assert.equal(data.format,'structured','an old-heading publication still verifies');
+ assert.equal(data.report,o.pub.report,'its report is exported byte for byte');
+ const d=await downloads(o.pub);assert.ok(d['business-case.txt'].includes(o.block),'the decision packet quotes the old-heading block exactly');
+ const swapped=structuredClone(o.pub);swapped.report=swapped.report.replace(/^Financial scenarios\n/m,'Costs and capacity\n');swapped.report_sha256=swapped.export_json.report_sha256=sha(swapped.report);
+ await assert.rejects(publicationExport(swapped,{}),/integrity/,'an old block relabelled with the new heading is no known wording and fails verification');}
 
 console.log('blueprint financial wording checks passed');

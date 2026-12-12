@@ -43,7 +43,7 @@ export default [
         'Are you paid by any software you might recommend?',
         'What exactly do we own at the end, and in what format?',
       ] } },
-      { h2: 'Where the SPRY AI Blueprint fits', p: ['One more option to put beside your quotes: our [SPRY AI Blueprint](/ai-assessment) is {assessment} one time, delivered within 72 hours of receiving your intake answers. It is a written plan you carry out yourself: prioritised workflows, tool choices, cost assumptions and implementation steps, plus a setup file for the AI chat you already use. It works from your written intake answers. It has no live interviews or workshops, it does not inspect your systems, and it does not include installation.'] },
+      { h2: 'Where the SPRY AI Blueprint fits', p: ['One more option to put beside your quotes: our [SPRY AI Blueprint](/ai-assessment) is {assessment} one time, which we aim to deliver within 72 hours of receiving your intake answers. It is a written plan you set up yourself in about one to two working days: prioritised workflows, tool choices, running costs and step-by-step setup, a daily dashboard, and your AI system kit for the AI you already use. It works from your written intake answers. It has no live interviews or workshops, it does not inspect your systems, and it does not include installation.'] },
     ],
     faq: [
       { q: 'How much does an AI readiness assessment cost in 2026?', a: 'Published 2026 prices run from about $750 for a one-week solo audit to $3,500–$8,500 for an agency audit, and $10,000–$50,000 for a multi-week, consultant-led readiness engagement. The price follows the scope (how many workflows, interviews, systems and weeks), not whether the proposal calls it an audit, an assessment or a sprint.' },

@@ -4,9 +4,14 @@
 // only; every vendor row stays "to confirm" until it carries a dated source), and the pack's own follow-up questions.
 // Data only: assets/intake-v2.js turns `questions` into fields shown when the buyer (or one of their ventures) picks
 // that industry. Every pack question is optional except where the design marks it required.
+// Counts (P2e, design v7 IF11, IF50, IF55, IF73, IF76, IF77, IF138, PD90, PD94): whole numbers only, never a name; with
+// no count the capacity line prints hours only. `packs` puts one question in several packs (law_matters, law_attorneys);
+// `subs` limits it to those sub-industries (shown too while no sub is picked).
 const o=(...pairs)=>pairs.map(([id,label])=>Object.freeze({id,label}));
 const YN=o(['yes','Yes'],['no','No']);
 const q=(id,label,kind,x={})=>({id,label,kind,...x});
+const NUM='A number only.';
+const count=(id,label,why,x={})=>q(id,label,'number',{int:true,maxNum:1000000,why,...x,help:x.help?NUM+' '+x.help:NUM});
 
 export const INDUSTRIES=Object.freeze([
  {id:'home_services',label:'Home services (HVAC, plumbing, electrical and other trades)',safety:true,
@@ -15,13 +20,15 @@ export const INDUSTRIES=Object.freeze([
   questions:[
    q('hs_fsm','Field-service software and plan tier','line',{max:120}),
    q('hs_agreements','Active maintenance agreements','pick',{opts:o(['none','None'],['lt100','Under 100'],['100_500','100-500'],['500_2000','500-2,000'],['2000_plus','2,000+'])}),
-   q('hs_signal','Phone signal where your techs work','pick',{opts:o(['good','Good'],['patchy','Patchy'],['poor','Often none'])})]},
+   q('hs_signal','Phone signal where your techs work','pick',{opts:o(['good','Good'],['patchy','Patchy'],['poor','Often none'])}),
+   count('hs_csrs','How many people answer phones and book jobs?','This turns hours saved into more calls each person can take.')]},
  {id:'property_mgmt',label:'Property management',safety:true,
   subs:o(['single_family','Single-family'],['multifamily','Multifamily'],['hoa','HOA'],['commercial','Commercial'],['student','Student'],['affordable','Affordable or subsidised']),
   counterparties:o(['msg_tenants','Messages to tenants'],['msg_owners','Messages to owners'],['msg_vendors','Messages to vendors']),
   tools:['AppFolio','Buildium','Yardi Breeze','Yardi Voyager','Entrata','Rent Manager','Propertyware','Rentvine'],
   questions:[
    q('pm_doors','Doors you manage','pick',{opts:o(['lt100','Under 100'],['100_500','100-500'],['500_2000','500-2,000'],['2000_plus','2,000+'])}),
+   count('pm_managers','How many property managers are on your team?','This turns hours saved into more doors each manager can handle.',{hideSubs:['self_managed']}),
    q('pm_states','States you manage in','line',{max:120}),
    q('pm_system','Property management software, plan tier, and which of its AI features are on','line',{max:200}),
    q('pm_screening','Tenant screening provider','line',{max:80}),
@@ -40,7 +47,8 @@ export const INDUSTRIES=Object.freeze([
    q('ins_states','States you’re licensed in','line',{max:120}),
    q('ins_carriers','Carriers you’re appointed with','pick',{opts:o(['1_5','1-5'],['6_15','6-15'],['16_40','16-40'],['40_plus','40+'])}),
    q('ins_unlicensed','Do unlicensed CSRs talk to customers?','pick',{opts:YN}),
-   q('ins_eo','What your E&O carrier asks about AI','line',{max:300})]},
+   q('ins_eo','What your E&O carrier asks about AI','line',{max:300}),
+   count('ins_volume','About how many policies does your agency service?','This turns hours saved into more policies or accounts each person can service.',{help:'Commercial lines: count accounts, not policies.'})]},
  {id:'wealth',label:'Wealth management or RIA',
   subs:o(['ria_sec','RIA, SEC-registered'],['ria_state','RIA, state-registered'],['hybrid','Hybrid or dual registrant'],['bd','Broker-dealer']),
   counterparties:o(['customer_messages','Messages to clients']),
@@ -48,17 +56,20 @@ export const INDUSTRIES=Object.freeze([
   questions:[
    q('wm_cco','Who approves new vendors (role, e.g. CCO)','line',{max:80}),
    q('wm_custodians','Custodians','line',{max:120}),
-   q('wm_recorded','Are client meetings recorded today? With what','line',{max:120})]},
+   q('wm_recorded','Are client meetings recorded today? With what','line',{max:120}),
+   count('wm_households','How many client households do you serve?','Together with your fee per household, this puts a value on hours saved.'),
+   count('wm_advisers','How many advisers serve clients?','This shows how many more households each adviser could serve.')]},
  {id:'accounting',label:'Accounting or CPA firm',pro:true,
   subs:o(['tax','Tax'],['cas','Client accounting or bookkeeping'],['attest','Attest'],['advisory','Advisory'],['mixed','Mixed']),
   counterparties:o(['customer_messages','Messages to clients']),
   tools:['Karbon','Canopy','TaxDome','Financial Cents','CCH Axcess','UltraTax CS','Lacerte','ProConnect','Drake','SurePrep','QuickBooks Online Accountant','Xero','Liscio','SmartVault','Ignition'],
   questions:[
-   q('acc_volume','Returns or clients in a season','pick',{opts:o(['lt100','Under 100'],['100_500','100-500'],['500_1500','500-1,500'],['1500_plus','1,500+'])}),
+   q('acc_volume','Returns in a season','pick',{opts:o(['lt100','Under 100'],['100_500','100-500'],['500_1500','500-1,500'],['1500_plus','1,500+'])}),
    q('acc_software','Practice management, tax and ledger software','line',{max:200}),
    q('acc_offshore','Do you use offshore staff?','pick',{opts:YN}),
    q('acc_wisp','Do you have a written information security plan (WISP)?','pick',{opts:YN}),
-   q('acc_attest','Do you have attest clients?','pick',{opts:YN})]},
+   q('acc_attest','Do you have attest clients?','pick',{opts:YN}),
+   count('acc_cas_clients','How many monthly bookkeeping or client accounting clients?','This shows how many more monthly clients your team could take on.',{subs:['cas','mixed']})]},
  {id:'law_pi',label:'Personal injury law',pro:true,
   counterparties:o(['msg_prospects','Messages to prospective clients'],['msg_clients','Messages to clients'],['msg_courts','Messages to courts and opposing counsel']),
   tools:['Filevine','Clio Manage','Clio Grow','CASEpeer','Litify','SmartAdvocate','Needles','MyCase','Lawmatics','Lead Docket','CallRail','Intaker','Smith.ai','Ruby'],
@@ -71,7 +82,9 @@ export const INDUSTRIES=Object.freeze([
    q('pi_caseload','Cases per case manager','number'),
    q('pi_buys_leads','Do you buy leads or pay referral fees?','pick',{opts:YN}),
    q('pi_ai_now','Are lawyers at the firm already using AI?','pick',{opts:YN}),
-   q('pi_carrier','What your malpractice carrier asks about AI','line',{max:300})]},
+   q('pi_carrier','What your malpractice carrier asks about AI','line',{max:300}),
+   count('law_matters','About how many open matters right now?','This shows how many more matters each attorney could carry.',{help:'A count only, never client or matter names.',packs:['law_pi','law_other']}),
+   count('law_attorneys','How many attorneys carry those matters?','This shows how many more matters each attorney could carry.',{help:'A count only, never names.',packs:['law_pi','law_other']})]},
  {id:'law_other',label:'Law firm (other practice)',pro:true,
   subs:o(['family','Family'],['estate','Estate'],['immigration','Immigration'],['business','Business'],['litigation','Litigation'],['criminal','Criminal'],['other','Other']),
   counterparties:o(['msg_prospects','Messages to prospective clients'],['msg_clients','Messages to clients'],['msg_courts','Messages to courts and opposing counsel']),
@@ -111,7 +124,10 @@ export const INDUSTRIES=Object.freeze([
    q('con_bids','Bids a month','pick',{opts:o(['lt5','Under 5'],['5_20','5-20'],['20_50','20-50'],['50_plus','50+'])}),
    q('con_public','Public works projects?','pick',{opts:YN}),
    q('con_signal','Phone signal on site','pick',{opts:o(['good','Good'],['patchy','Patchy'],['poor','Often none'])}),
-   q('con_accounting','Accounting system (and whether it runs on your own server)','line',{max:120})]},
+   q('con_accounting','Accounting system (and whether it runs on your own server)','line',{max:120}),
+   count('con_bid_days','Typical days from bid invitation to submitting your bid','This sets the bid turnaround goal on page 1. Not sure is fine: you measure it in week 1.',{minNum:1,maxNum:365}),
+   q('con_union','Are your field crews union?','pick',{opts:o(['yes','Yes'],['some','Some crews'],['no','No']),why:'Union agreements can set rules on new tools and tracking, and your plan marks where to check yours.'}),
+   count('con_pm_hours','About how many hours does a PM spend on one project?','This shows how many more projects each project manager could run.',{minNum:1})]},
  {id:'distribution',label:'Wholesale distribution',
   subs:o(['industrial','Industrial or MRO'],['electrical','Electrical'],['plumbing_hvac','Plumbing or HVAC'],['building','Building products'],['foodservice','Foodservice'],['chemicals','Chemicals'],['medical','Medical, dental or pharma'],['auto','Auto parts'],['packaging','Packaging'],['other','Other']),
   tools:['Prophet 21','Epicor Eclipse','Infor SX.e','NetSuite','Acumatica','SAP Business One','DDI Inform','Spruce','Sage 100','Dynamics 365 Business Central','SPS Commerce','TrueCommerce','Cleo'],
@@ -119,7 +135,8 @@ export const INDUSTRIES=Object.freeze([
    q('dist_erp','ERP','line',{max:80}),
    q('dist_edi','EDI trading partners','pick',{opts:o(['none','None'],['1_10','1-10'],['11_50','11-50'],['50_plus','50+'])}),
    q('dist_portal','Do customers order through a B2B portal?','pick',{opts:YN}),
-   q('dist_regulated','Regulated items you carry','multi',{opts:o(['hazmat','Hazmat'],['controlled','Controlled substances'],['food_safety','Food safety'],['medical','Medical devices'],['none','None'])})]},
+   q('dist_regulated','Regulated items you carry','multi',{opts:o(['hazmat','Hazmat'],['controlled','Controlled substances'],['food_safety','Food safety'],['medical','Medical devices'],['none','None'])}),
+   count('dist_csrs','How many people take orders or quotes?','Page 1 shows order lines per rep a day. If blank, you measure it in week 1.',{help:'Inside sales and customer service reps.'})]},
  {id:'freight',label:'Freight brokerage',
   subs:o(['non_asset','Non-asset'],['asset','Asset-based'],['both','Both']),
   counterparties:o(['msg_shippers','Messages to shippers'],['msg_carriers','Messages to carriers and drivers']),
@@ -152,9 +169,11 @@ export const INDUSTRIES=Object.freeze([
    q('st_recording','Are calls recorded?','pick',{opts:YN}),
    q('st_reqs','Open reqs per recruiter','number'),
    q('st_commission','Are recruiters paid commission?','pick',{opts:YN})]},
- {id:'pe_portfolio',label:'PE-backed portfolio company',tools:[],questions:[]},
  {id:'other',label:'Other',tools:[],questions:[]}
 ].map(x=>Object.freeze({subs:[],counterparties:null,tools:[],questions:[],safety:false,pro:false,...x})));
 export const INDUSTRY_BY_ID=new Map(INDUSTRIES.map(x=>[x.id,x]));
+// IF61 (PD95): private equity is a role (the PE operating partner tile), never an industry. An intake saved with the old
+// choice reads as Other with the old label kept in the buyer's own words, until they pick the company's own industry.
+export const RETIRED_INDUSTRIES=Object.freeze({pe_portfolio:'PE-backed portfolio company'});
 /** Safety-critical industries: only these get the after-hours requirement (and, in the Blueprint, the gas/CO lines). */
 export const SAFETY_CRITICAL=Object.freeze(INDUSTRIES.filter(x=>x.safety).map(x=>x.id));

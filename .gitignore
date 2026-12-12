@@ -26,3 +26,4 @@ stage-a-receipt.json
 
 # Supabase CLI scratch (version cache); never committed
 supabase/.temp/
+.vendor-pages/

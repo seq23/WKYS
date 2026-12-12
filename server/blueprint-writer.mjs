@@ -4,30 +4,28 @@
 // stages inside one lease:
 //  1. one shared call ranks every listed workflow (Workflow inventory W1..Wn, Prioritized opportunities) and writes
 //     the cross-workflow sections;
-//  2. per-workflow calls, in batches of up to PART_SIZE workflows and at most PART_PARALLEL at once (one round, so
-//     the job's wall time does not grow with the workflow count), write each workflow's own plan;
-//  3. in the same round, one finishing call writes the version 4 sections that serve the buyer directly (Finished work
+//  2. per-workflow calls of PART_SIZE (2) workflows, at most PART_PARALLEL (5) at once: 15 workflows are 8 parts in two
+//     rounds (v7 PD21; plan ambiguity 1). A round that does not fit the run resumes next run from saved steps;
+//  3. after the parts, one finishing call writes the version 4 sections that serve the buyer directly (Finished work
 //     for the top three, What we would skip, First five weeks, For your situation) from the shared sections.
-// Calls per Blueprint (elevation, 6 Dec 2026): before 1 + parts (2 to 6), now 2 + parts (3 to 7). Parts stay at most three
-// workflows: the paid TEST replies of 5 Dec 2026 measured a three-workflow part at up to 53,897 of 64,000 output tokens
-// (adaptive thinking is most of it), so a fourth workflow plus the version 4 fields would reach the cap. WORKFLOW_MAX (15)
-// fits one round as five parts of three; the finishing call is the sixth 'generation_part' call of the attempt, which
-// supabase/blueprint-finishing-part.sql allows (before it, five).
+// Calls per Blueprint: 2 + parts (3 to 10). The database caps live in server/blueprint-limits.mjs CALL_CAPS and
+// supabase/blueprint-writer-v7.sql.
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
+import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS} from './blueprint-limits.mjs';
 import {calendarLine,planFacts,factsFindings,FACTS_RULE} from './plan-facts.mjs';
 import {weekOne,weekLabel} from './assessment-pdf.mjs';
 import {schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
-export const PART_SIZE=3,PART_SIZE_MAX=3,PART_PARALLEL=5,VERSION=4;
-// The database's per-attempt cap on 'generation_part' calls (supabase/blueprint-finishing-part.sql): every part plus the
-// finishing call.
-export const PART_CALLS_MAX=6;
-if(PART_PARALLEL+1>PART_CALLS_MAX)throw new Error('Parts and the finishing call exceed the database part-call cap');
-// The most workflows one Blueprint plans in full (blueprint-limits.mjs) must fit one round of parts inside one lease.
+// v7 (PD21, plan ambiguity 1): two workflows per part call, at most PART_PARALLEL at once, so 15 workflows are 8 parts
+// in two rounds (server/blueprint-limits.mjs). Any call that nears the output cap splits again, never shortens.
+export const PART_SIZE=PART_SIZE_V7,PART_SIZE_MAX=PART_SIZE_V7,PART_PARALLEL=PART_PARALLEL_V7,VERSION=4;
+// The database's per-attempt cap on 'generation_part' calls (supabase/blueprint-writer-v7.sql): every part, the growth,
+// sponsor and finishing calls, and one inline retry.
+export const PART_CALLS_MAX=CALL_CAPS.generation_part;
+if(PARTS_MAX+EXTRA_PART_CALLS.length+PART_TRANSIENT_RETRIES>PART_CALLS_MAX)throw new Error('Parts and the extra calls exceed the database part-call cap');
 export {WORKFLOW_MAX};
-if(PART_PARALLEL*PART_SIZE_MAX<WORKFLOW_MAX)throw new Error('WORKFLOW_MAX does not fit one round of part calls');
 const hasWorkflow=s=>s.fields.includes('workflow_id');
 // Each workflow's own plan. Workflow inventory and Prioritized opportunities carry workflow IDs too, but they are the
 // ranking itself, so the shared call writes them; Three quick wins pick across workflows.
@@ -35,12 +33,11 @@ export const FINISH_SECTIONS=Object.freeze([FINISHED,SKIP,FIRST_WEEKS,SITUATION]
 export const PART_SECTIONS=Object.freeze(schema.filter(s=>s.min&&hasWorkflow(s)&&!['Workflow inventory','Prioritized opportunities','Three quick wins',...FINISH_SECTIONS].includes(s.heading)).map(s=>s.heading));
 export const sharedSections=(n,unplanned=false)=>writtenSections(VERSION,n,unplanned).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h)&&!FINISH_SECTIONS.includes(h));
 
-// Batches of workflow IDs in rank order: PART_SIZE each, grown (never past PART_SIZE_MAX) so all parts run in one round.
+// Batches of workflow IDs in rank order, PART_SIZE each; the pool runs at most PART_PARALLEL at once (two rounds for 15).
 // checkShared has already refused more than WORKFLOW_MAX planned workflows (the rest are ranked, not planned).
 export function partPlan(ids){
- const n=ids.length;
- const size=Math.max(PART_SIZE,Math.ceil(n/PART_PARALLEL)),out=[];
- for(let i=0;i<n;i+=size)out.push(ids.slice(i,i+size));
+ const out=[];
+ for(let i=0;i<ids.length;i+=PART_SIZE)out.push(ids.slice(i,i+PART_SIZE));
  return out;
 }
 // Prompts per workflow so the merged library meets its floor (at least 5, at least 2 each) and ceiling (the larger of 9 and 3n).

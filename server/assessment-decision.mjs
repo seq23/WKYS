@@ -2,6 +2,7 @@
 // No current intake, new AI call, provider access or authority to act.
 import {need} from './funnel.mjs';
 import {implementationProposal} from './implementation-proposal.mjs';
+import {financialBlockOf} from './assessment-financial.mjs';
 const scopeNames=Object.freeze({personal:'Personal automation',business:'One-business / solopreneur automation',multi_venture:'Multi-venture automation',combined:'Combined personal and business automation',department:'Department transformation',division:'Division transformation',initiative:'AI initiative',portfolio_company:'Portfolio-company transformation'});
 const gates=Object.freeze({personal:'Account owner: confirm permissions, personal costs and approval for external actions.',business:'Business owner: confirm workflow ownership, spending limits and customer-facing approvals.',multi_venture:'Confirm each venture separately: owner, account, budget, data, deployment and rollback. Do not pool estimates or permissions.',combined:'Confirm separate personal and business owners, permissions and costs. Cross-sharing requires explicit authorization.',department:'Confirm department sponsor, workflow owner, finance, IT/security and procurement as applicable.',division:'Confirm division sponsor and budget owner; obtain upstream/downstream interface approvals.',initiative:'Confirm mandate sponsor, pilot owner, acceptance and stop criteria, IT/security and funding approvals.',portfolio_company:'Confirm the individual portfolio-company sponsor, company management, technology and funding approvals; no cross-company sharing.'});
 const label=k=>k.replaceAll('_',' ');
@@ -16,7 +17,7 @@ function roadmapGroups(d,fields){const names=Object.fromEntries((d.sections['Wor
 // The optional lists (suggested next workflows under 3 listed; workflows ranked but not planned past 15) when present.
 const optional=(d,s,...fields)=>d.sections[s]?select(d,s,fields):[];
 const flatten=groups=>groups.flat();
-const financialBlock=d=>/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m.exec(d.report)?.[0];
+const financialBlock=d=>financialBlockOf(d.report);
 function scenarioBlocks(m){const rows=[];const lane=(title,model,kind)=>{if(!model)return;rows.push({title,lines:model.status!=='ready'?[`Status: ${model.status}. No scenario available; confirm missing or invalid inputs.`]:model.scenarios.map(s=>`${s.name} (${s.realization_percent}%): ${kind==='time'?hours(s.annual_recovered_hours_hundredths)+' personal time, not money':`${kind==='business'?hours(s.annual_freed_hours_hundredths)+' capacity; ':''}monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}`}`)});};
  const c=m.scope_economics;if(c?.status==='invalid'){rows.push({title:'Economics unavailable',lines:['Invalid or conflicting scoped inputs; no modeled scenarios may be used.']});return rows;}
  if(c?.personal){lane('Personal time (not monetized)',c.personal.time,'time');lane('Personal cash costs',c.personal.cash,'cash');}
@@ -34,7 +35,7 @@ export function decisionDocuments(data){
  const options=get(data,'Implementation options','workflow_id','approach','tradeoff','scope','exclusion');
  const evidence=(data.evidence||[]).map(e=>({title:`Source ${e.id} — ${e.product}`,lines:[`URL: ${e.source_url}`,`Observed: ${e.checked_at}`,`Evidence digest: ${e.evidence_hash}`,`Price observations: ${(e.price_lines||[]).join('; ')||'None'}`,`Capability observations: ${(e.capability_lines||[]).join('; ')||'None'}`]}));
  const boundary={title:'Decision and authorization boundary',lines:[gate,...(['multi_venture','combined'].includes(scope)?['This packet includes multiple private lanes; review and redact separately for each recipient. No cross-lane data sharing is authorized.']:[]),'Proposed decision: approve only a bounded pilot after confirming prerequisites, actual costs, authorization and acceptance criteria. No approval, purchase, implementation or guarantee is recorded by this document.']};
- const finance={title:'Canonical financial scenarios — exact published block',lines:financialBlock(data).split('\n')};
+ const finance={title:'Costs and capacity — exact published block',lines:financialBlock(data).split('\n')};
  const limits={title:'Financial interpretation',lines:['Customer-entered assumptions, not independently verified results. Capacity is not cash; personal time has no assigned wage. Do not add separate venture estimates. Confirm actual quotes, non-overlap and realized savings before committing funds.']};
  const derived=implementationProposal(data);
  const proposalGroups=derived.options.map(o=>({title:`Proposed implementation scope — ${o.workflow_id} (${o.approach})`,lines:[

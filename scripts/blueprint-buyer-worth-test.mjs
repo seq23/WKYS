@@ -61,7 +61,7 @@ every(checker,/\(7\) one disclaimer or scope boundary repeated in record after r
 every([...writer,...repair],/When the intake counts days of its own cycle[^.]*give a plan day as its date[^.]*never as a bare day number beside them/,'P1 writer: plan days vs the buyer\'s close days');
 every([...writer,...repair],/Never assume anyone's gender: address the buyer as you/,'P1 writer: no assumed gender');
 every([...writer,...repair],/A prompt the buyer runs is printed in the same words everywhere it appears/,'P1 writer: one day-1 prompt');
-every([...writer,...repair],/count every step of that workflow the plan changes[^:]*: Financial scenarios applies its own 25\/50\/75% realization to this number, so never discount it twice/,'P1 writer: hours not undersold');
+every([...writer,...repair],/count every step of that workflow the plan changes[^:]*: Costs and capacity applies its own 25\/50\/75% realization to this number, so never discount it twice/,'P1 writer: hours not undersold');
 every([...writer,...repair],/The buyer's stated goal[^.]*is sized once in Executive summary outcome in hours, from intake numbers only and with its arithmetic/,'P1 writer: goal sized from intake numbers');
 every([...writer,...repair],/a personal-lane workflow writes its hours as a number plus the word personal \(2 personal\) and those hours stay out of every business figure/,'P9 writer: personal hours marked');
 every(checker,/\(8\) a pronoun that gives the buyer or anyone else a gender the intake never stated/,'P1 checker: gender');

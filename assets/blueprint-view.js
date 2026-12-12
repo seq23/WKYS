@@ -26,8 +26,8 @@ const TITLE_FIELDS=['name','role','skill','asset','tool','option','system','purp
 const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'};
 
 // A cost the writer had to leave as Unknown (no vendor price verified). Read of the on-ddf341c batch: "Not yet quoted"
-// beside a Financial scenarios cost read as a contradiction to 4 of 4 buyers. One wording for the web view and the PDF.
-export const NOT_QUOTED='Quote needed: no public price was found, so it is not in the totals; Financial scenarios use the budget you entered';
+// beside a Costs and capacity (formerly Financial scenarios) cost read as a contradiction to 4 of 4 buyers. One wording for the web view and the PDF.
+export const NOT_QUOTED='Quote needed: no public price was found, so it is not in the totals; the costs and capacity figures use the budget you entered';
 export const fieldLabel=key=>LABELS[key]||key.charAt(0).toUpperCase()+key.slice(1);
 const slug=s=>'bp-'+s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
@@ -90,6 +90,26 @@ export function parseBlueprint(text,{firstStepEarly=false}={}){
 // and the appendix gives what a reader needs: vendor, link, date checked, the price the page showed and what this
 // Blueprint used it for. Display only: the stored, hashed text and every other export keep the IDs.
 export const plainDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(v)||!Number.isFinite(Date.parse(v)))return v||'Date not recorded';return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',day:'numeric',month:'long',year:'numeric'}).format(new Date(v));};
+// PD65 step 3 / PD66: what the portal says once the 14-day download window has closed and the files are deleted.
+export const filesDeletedNotice=v=>({title:'Your files were deleted',status:'Delivered, files deleted',deleted:`Your files were deleted from our systems on ${plainDate(v)}. The copy you saved is the only copy.`,kept:'What we still keep: a record of your order with no contents (the order and delivery dates, fingerprints of the Blueprint we delivered and the terms you accepted), for tax and legal claims. Payment records stay with Stripe.'});
+// PD66/PD67/PD144/V27: what the portal says about a delivered order's dates, from spry_order_windows only (null before
+// the deletion routine is in the database, so no date is promised until the job that keeps it runs). The pinned lines
+// (the tick, its warning, the hold notice) come from the server (server/line-sets.mjs); without them there is no card.
+// Earlier-terms orders get no card. While something makes the order wait, no deletion date shows and no early delete.
+export const SUBMITTED_DELETION_LINE='We delete your answers 7 days after delivery and your files 14 days after delivery; save your files when they arrive.';
+export const EARLY_DELETE_BUTTON='Delete my files now';
+export function downloadWindowCopy(w,lines,now=Date.now()){
+ if(!w||w.applies!==true||typeof w.files_delete_on!=='string')return null;
+ if(!lines||!['early_delete_tick','early_delete_warning','legal_hold_notice'].every(k=>typeof lines[k]==='string'&&lines[k]))return null;
+ if(w.waiting==='revision in progress'||w.waiting==='assessment job pending')return {title:'Your revised Blueprint is on its way',lines:['When it arrives, it gets its own 14 days to download, starting that day.'],tick:null};
+ if(w.waiting)return {title:'Your files are kept for now',lines:[lines.legal_hold_notice],tick:null};
+ const files=plainDate(w.files_delete_on),out=[`Your files stay available to download until ${files}. Then we delete them, and the copy you saved is the only copy.`];
+ if(typeof w.revision_until==='string')out.push(Date.parse(w.revision_until)>now?`Ask for your free revision by ${plainDate(w.revision_until)}.`:`Your free-revision window closed on ${plainDate(w.revision_until)}.`);
+ if(typeof w.intake_deleted_at==='string')out.push(`We deleted your intake answers on ${plainDate(w.intake_deleted_at)}.`);
+ else if(typeof w.intake_delete_on==='string')out.push(`We delete your intake answers on ${plainDate(w.intake_delete_on)}.`);
+ if(typeof w.downloaded_at==='string')out.push(`You downloaded your files on ${plainDate(w.downloaded_at)}.`);
+ return {title:`Save your files by ${files}`,lines:out,tick:{label:lines.early_delete_tick,warning:lines.early_delete_warning,button:EARLY_DELETE_BUTTON}};
+}
 const CITE=/^(E[1-9][0-9]*): (.+)$/,SOURCE_TITLE=/^(E[1-9][0-9]*) — (.+)$/;
 const NO_SOURCE='We found no public vendor page to cite for this Blueprint, so no price or feature in it rests on one. Confirm costs and features with each vendor before you buy.';
 const SOURCES_NOTE='The public vendor pages our team read for this Blueprint, numbered in the order the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.';

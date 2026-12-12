@@ -1227,7 +1227,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   }
   mainPane.append(delivery);
 
-  // 10B. Privacy & 90-Day Auto-Delete Strip (collapsible)
+  // 10B. Privacy & Auto-Delete Strip (collapsible)
   renderPrivacyControls(mainPane,token,c.client_id,customerName,()=>isCurrent()&&selected===c.client_id);
 
   // 11. Collapsed Evidence, Commercial Scope & Private Cost Evidence Drawers

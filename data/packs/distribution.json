@@ -1,0 +1,172 @@
+{
+ "id": "distribution",
+ "design_ref": "B11",
+ "label": "Wholesale distribution",
+ "subs": [
+  "industrial/MRO",
+  "electrical",
+  "plumbing/HVAC",
+  "building products",
+  "foodservice",
+  "chemicals",
+  "medical/dental/pharma",
+  "auto parts",
+  "packaging",
+  "other"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "customers"
+ ],
+ "patterns": [
+  "credit_decision",
+  "pricing",
+  "financial_schedule"
+ ],
+ "line_sets": [
+  "distribution_price_unit",
+  "pricing",
+  "financial_schedule"
+ ],
+ "lines": [],
+ "conditional": {
+  "export_control": "regime pick: export control"
+ },
+ "starter_workflows": [
+  "order entry from emailed POs and PDFs",
+  "RFQ/quote turnaround",
+  "price and availability questions",
+  "competitor part-number cross-reference",
+  "3-way match",
+  "cash application",
+  "deductions and short-pays",
+  "rebate and SPA claims",
+  "returns/RMA",
+  "open-quote follow-up",
+  "item master cleanup",
+  "backorder and ETA notices",
+  "EDI exceptions (850/855/856/810)",
+  "LTL quotes and POD",
+  "credit holds"
+ ],
+ "software": [
+  "Epicor Prophet 21",
+  "Epicor Eclipse",
+  "Infor CloudSuite Distribution (SX.e)",
+  "NetSuite",
+  "Acumatica",
+  "SAP Business One",
+  "DDI Inform",
+  "Spruce",
+  "Sage 100/X3",
+  "Dynamics 365 BC",
+  "SPS Commerce",
+  "TrueCommerce",
+  "Cleo",
+  "B2B commerce (Optimizely, BigCommerce B2B, Unilog, DCKAP, OroCommerce, Epicor Commerce Connect, Shopify Plus B2B)"
+ ],
+ "page1_unit": "\"about N more order lines per CSR a day\" / \"quote turnaround: {now} → {target} hours\"",
+ "capacity_role": null,
+ "dashboard": [
+  "order lines per CSR per day",
+  "cost per order line",
+  "quote turnaround",
+  "quote-to-order rate",
+  "order error rate / credit memos",
+  "fill rate / OTIF",
+  "DSO",
+  "unapplied cash",
+  "rebates claimed vs earned",
+  "EDI chargebacks"
+ ],
+ "stays_with_person": [
+  "posting orders (read-only start, whatever C26 says)",
+  "prices and credit",
+  "substitutions"
+ ],
+ "blackouts": "month-end close · physical inventory · price-increase season · rebate year-end · peak season (from O3)",
+ "website_ads": "M2: product data quality on the top 500 SKUs by revenue, category and application pages, B2B portal adoption metric, punchout noted; location pages only where W4 is local; \"thin pages\" warning not applied to real SKU pages",
+ "security_rows": [
+  "pricing approved-only, looked up by the ERP at the step and never pasted into a prompt",
+  "payment-detail change (vendor remit)"
+ ],
+ "pack_questions": "branches or warehouses (M7 at 2+) · ERP · EDI partners · B2B portal · regulated items",
+ "expert_table": {
+  "quoting and follow-up": "an inside-sales manager for {sub-industry} distribution",
+  "share of wallet": "a distribution account-management director",
+  "portal adoption": "a B2B e-commerce manager",
+  "product data": "a distribution PIM lead",
+  "rebates": "a supplier-programs analyst"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Quote turnaround and open-quote follow-up",
+   "worth": "quote-to-order rate; quote turnaround",
+   "ai_piece": "quote drafts (ERP price lookup at the step) and follow-ups",
+   "diy_kit": "quote follow-up sequence, open-quote report"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Share of wallet from order history",
+   "worth": "lines per order; categories per account",
+   "ai_piece": "gap list per account from history; outreach drafts",
+   "diy_kit": "gap report steps, account-review template"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Lapsed and declining account alerts",
+   "worth": "accounts reactivated",
+   "ai_piece": "weekly alert list and outreach drafts",
+   "diy_kit": "alert prompt, call plan"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Competitor cross-reference wins",
+   "worth": "quotes won on cross-references",
+   "ai_piece": "part-number cross-reference drafts (person checks)",
+   "diy_kit": "cross-ref checklist"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "B2B portal adoption",
+   "worth": "portal share of orders",
+   "ai_piece": "adoption email drafts, portal FAQ",
+   "diy_kit": "adoption campaign"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Product data on the top 500 SKUs",
+   "worth": "web and portal orders",
+   "ai_piece": "attribute and description drafts",
+   "diy_kit": "product data checklist (M2)"
+  },
+  {
+   "rank": 7,
+   "lead": false,
+   "opportunity": "Rebate and SPA claims captured",
+   "worth": "rebates claimed vs earned, from their own ERP report",
+   "ai_piece": "claim prep from invoices",
+   "diy_kit": "claim checklist"
+  },
+  {
+   "rank": 8,
+   "lead": false,
+   "opportunity": "Inside sales capacity → new accounts per rep (16+ staff)",
+   "worth": "new accounts per rep",
+   "ai_piece": "prospect research and first-touch drafts",
+   "diy_kit": "prospect research prompt, outreach rules"
+  }
+ ],
+ "design_notes": {
+  "Write path": "any card ending in an ERP record states the write path (API or middleware · staging/import file · EDI)",
+  "Card fields": "\"order lines\" as a frequency unit · \"wrong price or unit\" in what goes wrong"
+ }
+}

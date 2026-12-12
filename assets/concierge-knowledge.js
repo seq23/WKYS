@@ -212,7 +212,7 @@ export const objections=Object.freeze([
  ['accuracy hallucination trust','Use representative evaluation examples, approved sources and human review of uncertain or consequential outputs.'],
  ['time busy capacity','Select a small repeatable workflow with an accountable owner; distinguish planning from implementation capacity.'],
  ['vendor lock-in portability','Evaluate data export, contractual terms, integration dependencies and switching costs before committing.'],
- ['roi savings payback','Use measured task volume and time, loaded labor rates and recurring costs; distinguish capacity released from cash savings.'],
+ ['roi savings payback','A Blueprint shows hours back and costs from your own answers at the low end of the range; it promises no return. Distinguish capacity released from cash savings.'],
  ['compliance regulated audit','Identify applicable obligations with qualified reviewers and document approvals, access and monitoring.'],
  ['job loss replace employees','Prioritize repetitive work and assist staff; assess task-level changes rather than assuming entire jobs can be replaced.'],
  ['scale enterprise multi-site','Establish common evaluation and governance while keeping permissions and local workflow requirements distinct.'],

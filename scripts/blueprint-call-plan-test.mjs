@@ -1,0 +1,70 @@
+// WKYS engine P4 step 1: the v7 call plan (PD21, R10, plan ambiguity 1) and the per-Blueprint spend ceiling (PD22, R16).
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {CALL_CAPS,ATTEMPT_CALLS_MAX,JOB_CALLS_MAX,PARTS_MAX,PART_ROUNDS,WORKFLOW_MAX} from '../server/blueprint-limits.mjs';
+import {partPlan,pool,PART_CALLS_MAX,PART_PARALLEL} from '../server/blueprint-writer.mjs';
+import {worstCase,planCeilingUsd,ceilingUsd,ceilingMicrousd,storedCeilingFinding,assertUnderCeiling,RATES} from '../server/blueprint-spend.mjs';
+
+const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
+const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
+
+// 1. 15 cards: 8 part calls of at most 2 workflows, in two rounds of at most 5 at once.
+assert.equal(WORKFLOW_MAX,15);
+assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[2,2,2,2,2,2,2,1]);
+assert.equal(partPlan(ids(15)).length,PARTS_MAX);assert.equal(PARTS_MAX,8);
+assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(2)),[['W1','W2']]);assert.deepEqual(partPlan(ids(3)).map(b=>b.length),[2,1]);
+assert.equal(PART_ROUNDS(15),2);assert.equal(PART_ROUNDS(10),1);assert.equal(PART_ROUNDS(11),2);assert.equal(PART_ROUNDS(40),2);
+assert.ok(partPlan(ids(15)).every(b=>b.length<=2),'never more than 2 workflows a call');
+// The pool never runs more than PART_PARALLEL at once, so 8 parts take two rounds.
+{let live=0,peak=0;await pool(partPlan(ids(15)),PART_PARALLEL,async()=>{live++;peak=Math.max(peak,live);await new Promise(r=>setTimeout(r,5));live--;});
+ assert.equal(peak,5,'at most 5 part calls at once');}
+
+// 2. Caps: parts + growth + sponsor + finishing + one inline retry; the attempt cap is the sum; R10 job limit 30.
+assert.equal(CALL_CAPS.generation_part,12);assert.equal(PART_CALLS_MAX,12);
+assert.equal(ATTEMPT_CALLS_MAX,Object.values(CALL_CAPS).reduce((a,b)=>a+b,0));assert.equal(ATTEMPT_CALLS_MAX,22);
+assert.equal(JOB_CALLS_MAX,30);
+
+// 3. The migration holds the same numbers, is additive, re-runnable and carries its schema_version row.
+{const sql=read('supabase/blueprint-writer-v7.sql'),body=sql.replace(/--.*$/gm,'');
+ assert.ok(sql.includes(`$s$when 'generation_part' then ${CALL_CAPS.generation_part} when 'repair' then ${CALL_CAPS.repair} when 'draft_review' then ${CALL_CAPS.draft_review} when 'repair_review' then ${CALL_CAPS.repair_review} else 1 end)$s$`),'generation_part cap in the database equals CALL_CAPS');
+ assert.equal(sql.split(`$s$j.attempt_ai_calls>=${ATTEMPT_CALLS_MAX} or j.ai_calls>=${JOB_CALLS_MAX}$s$`).length-1,2,'attempt and job caps in both reserve functions');
+ // The old text it swaps is the text the earlier migrations leave (review-rounds for the part cap, richer-limits for the call caps).
+ assert.ok(read('supabase/blueprint-review-rounds.sql').includes("new_text constant text:=$s$when 'generation_part' then 7 when 'repair' then 2 when 'draft_review' then 2 when 'repair_review' then 4 else 1 end)$s$;"));
+ assert.ok(read('supabase/blueprint-richer-limits.sql').includes('j.attempt_ai_calls>=14 or j.ai_calls>=42'));
+ assert.match(sql,/insert into public\.spry_schema_version\(migration\) values\('blueprint-writer-v7'\) on conflict do nothing;/);
+ assert.match(sql,/if hits=0 and position\(s\.new_text in def\)>0 then continue;end if;/,'already applied is a no-op');
+ assert.doesNotMatch(body,/\b(drop |delete from|truncate|alter table (?!public\.spry_schema_version))/i,'no destructive SQL');
+ assert.doesNotMatch(read('scripts/activation/acceptance-inventory.mjs'),/blueprint-writer-v7/,'not applied by any switch-on script before AUTHORIZE');}
+
+// 4. Spend ceiling: computed from the caps; 2x the worst case by default; one setting; named stops.
+{const w=worstCase();
+ assert.equal(w.total_microusd,w.job_microusd+w.trade_microusd+w.research_microusd+w.revision_microusd);
+ // PD22: the worst case includes the trade step, research and one revision (a full job on its own cap).
+ assert.equal(w.revision_microusd,w.job_microusd);assert.ok(w.trade_microusd>0&&w.research_microusd>0);
+ assert.ok(w.job_microusd>=JOB_CALLS_MAX*(96000*RATES.checker.output),'every job call counted at its maximum output');
+ assert.equal(planCeilingUsd(),Math.ceil(2*w.total_microusd/1e6));
+ assert.equal(ceilingUsd({blueprint_spend_ceiling_usd:null}),planCeilingUsd(),'null = the plan reading');
+ assert.equal(ceilingUsd({}),planCeilingUsd());assert.equal(ceilingUsd({blueprint_spend_ceiling_usd:160}),160,'her amount replaces it');
+ for(const bad of [0,-1,'160',NaN,Infinity,1e9])assert.throws(()=>ceilingUsd({blueprint_spend_ceiling_usd:bad}),/ENGINE_SETTING_INVALID/);
+ assert.equal(JSON.parse(read('data/engine-settings.json')).blueprint_spend_ceiling_usd,null,'the shipped setting is the plan reading until her step-4 call');
+ // A stored database ceiling below the setting (2x the worst case by default) is named, never fine.
+ const want=ceilingMicrousd();
+ assert.deepEqual(storedCeilingFinding(want),{ok:true,code:null});
+ assert.equal(storedCeilingFinding(want-1).code,'SPEND_CEILING_BELOW_SETTING');
+ assert.equal(storedCeilingFinding(Math.floor(2*w.total_microusd)-1).ok,false,'below 2x the worst case is red');
+ assert.equal(storedCeilingFinding(80000000).code,'SPEND_CEILING_BELOW_SETTING','the current $80 database ceiling is short of the plan reading');
+ for(const unread of [null,undefined,'','abc'])assert.equal(storedCeilingFinding(unread).code,'SPEND_CEILING_UNREAD');
+ // The named stop before a reservation.
+ const s={blueprint_spend_ceiling_usd:10};
+ assert.equal(assertUnderCeiling(4e6,5e6,s),1e6);
+ assert.throws(()=>assertUnderCeiling(6e6,5e6,s),e=>e.code==='BLUEPRINT_SPEND_CEILING');
+ assert.throws(()=>assertUnderCeiling(NaN,1,s),e=>e.code==='BLUEPRINT_SPEND_CEILING','unknown spend stops, never passes');
+ assert.throws(()=>assertUnderCeiling(-1,1,s),e=>e.code==='BLUEPRINT_SPEND_CEILING');}
+
+// 5. The rates are the ones the switch-on script seals.
+{const src=read('scripts/activation/shared-wkys.mjs');
+ const m=/WRITER=\{provider:'anthropic',model:'claude-opus-5-5',input_rate:(\d+),output_rate:(\d+)[^}]*\},CHECKER=\{provider:'gemini',model:'[^']+',input_rate:(\d+),output_rate:(\d+)/.exec(src);
+ assert.ok(m,'switch-on script route rates found');
+ assert.deepEqual([RATES.writer.input,RATES.writer.output,RATES.checker.input,RATES.checker.output],m.slice(1).map(Number));}
+
+console.log(`blueprint call plan: PASS (8 parts in 2 rounds; ${CALL_CAPS.generation_part} part calls, ${ATTEMPT_CALLS_MAX} an attempt, ${JOB_CALLS_MAX} a job; worst case $${(worstCase().total_microusd/1e6).toFixed(2)}, plan ceiling $${planCeilingUsd()})`);

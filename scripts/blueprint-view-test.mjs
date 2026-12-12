@@ -74,9 +74,11 @@ assert.equal(splitApproach('Use the BUY: option later'),null,'only the canonical
  assert.deepEqual(s.map(o=>o.label+'='+o.recommended+'='+o.text),['Buy=false=Not needed; no tool was evaluated','Configure=true=Filter view in the existing sheet','Build=false=A script, only if allowed','Hybrid=false=A filter view plus a manual checklist']);
  const tags=renderBlueprint(variants.ready).all(n=>n.className==='bp-option-tag');assert.ok(tags.length>0&&tags.every(n=>n.textContent==='Recommended'),'recommended option is marked');}
 assert.equal(fieldLabel('failure path'),'If it fails');assert.equal(fieldLabel('data flow'),'Data flow');
-// Financial: ready model shows its scenarios as headings, missing model lists the inputs.
+// Financial: a ready model (wording 4, frozen v7 design) shows costs and capacity and no scenario cases or payback;
+// a missing model lists the inputs.
 const fin=renderBlueprint(variants.ready).all(n=>n.className==='bp-scenario').map(n=>n.textContent);
-assert.ok(fin.some(t=>/^Conservative \(25% assumed realization\)$/.test(t)),'scenario heading readable: '+fin.join('|'));
+assert.equal(fin.length,0,'no scenario headings: '+fin.join('|'));
+{const all=renderBlueprint(variants.ready).all(()=>true).map(n=>n.textContent||'').join(' ');assert.match(all,/Costs and capacity/,'the costs-and-capacity line is shown');assert.doesNotMatch(all,/payback|\bROI\b/i,'no payback or ROI in the view');}
 assert.ok(renderBlueprint(variants.missing).all(n=>n.className==='bp-list').length>=1,'missing inputs listed');
 // Unknown shape: no guessing, the caller shows the plain stored text.
 for(const odd of ['','Just a paragraph of text.','Executive summary\n1. Executive summary record\noutcome: x\nsome stray line',
@@ -88,3 +90,12 @@ console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical vari
  const shown=renderBlueprint(attachFinancialModel(t,answersFixture,{draft:true})).textContent;
  assert.ok(shown.includes('Quote needed: no public price was found'),'the buyer reads "Quote needed: no public price was found"');
  assert.ok(!/Setup cost\s*Unknown|Recurring cost\s*Unknown/.test(shown),'never a bare Unknown cost');}
+
+// PD66: after deletion the portal names the deletion date (Central), says the buyer's copy is the only one, and what we keep.
+{const {filesDeletedNotice}=await import('../assets/blueprint-view.js');const n=filesDeletedNotice('2026-12-01T15:00:00Z');
+ assert.match(n.deleted,/December 1, 2026/);assert.match(n.deleted,/deleted from our systems/);assert.match(n.deleted,/only copy/);
+ assert.match(n.kept,/no contents/);assert.doesNotMatch(n.kept+n.deleted,/7 years|zero|nothing is kept|instantly/i);
+ // The status line above the card never says Ready once the files are gone (funnel-client.js renderAssessment).
+ assert.match(n.status,/deleted/i);assert.doesNotMatch(n.status,/ready/i);
+ assert.match((await import('node:fs')).readFileSync('assets/funnel-client.js','utf8'),/'Status: '\+\(a\.files_deleted_at\?filesDeletedNotice\(a\.files_deleted_at\)\.status:/,'portal status line reads the deletion first');
+ console.log('Files-deleted notice: date, only-copy line and content-free record.');}

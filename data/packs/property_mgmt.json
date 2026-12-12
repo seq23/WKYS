@@ -1,0 +1,162 @@
+{
+ "id": "property_mgmt",
+ "design_ref": "B2",
+ "label": "Property management",
+ "subs": [
+  "single-family",
+  "multifamily",
+  "HOA",
+  "commercial",
+  "student",
+  "affordable/subsidised"
+ ],
+ "safety_critical": true,
+ "safety_critical_note": "true",
+ "counterparties": [
+  "tenants",
+  "owners",
+  "vendors"
+ ],
+ "patterns": [
+  "tenant_decision",
+  "credit_decision",
+  "pricing",
+  "money_held_for_others"
+ ],
+ "line_sets": [
+  "r5_safety",
+  "fair_housing",
+  "entry_notice",
+  "pricing",
+  "access_codes",
+  "consumer_money_reminders",
+  "business_texting",
+  "review_requests",
+  "consequential_decisions"
+ ],
+ "lines": [
+  "pm_delinquency_line",
+  "brokerage_licence_placeholder",
+  "pm_rent_tools_line",
+  "trust_money_line",
+  "pm_licence_check_line"
+ ],
+ "lines_by_sub": {
+  "affordable/subsidised": [
+   "eiv_line"
+  ]
+ },
+ "starter_workflows": [
+  "maintenance request intake and work orders",
+  "after-hours emergency routing",
+  "tenant FAQs and notices",
+  "leasing inquiry replies",
+  "showing scheduling",
+  "renewal offers (manager sets the rent)",
+  "delinquency reminders",
+  "owner statements and monthly reports",
+  "vendor COI tracking",
+  "move-in / move-out inspections",
+  "HOA violation letters"
+ ],
+ "software": [
+  "AppFolio",
+  "Buildium",
+  "Yardi (Breeze, Voyager)",
+  "Entrata",
+  "RentManager",
+  "Propertyware",
+  "Rentvine",
+  "their built-in AI leasing and maintenance features",
+  "screening providers",
+  "answering services"
+ ],
+ "page1_unit": "\"about N more doors per manager at your current minutes per door\"",
+ "capacity_role": null,
+ "dashboard": [
+  "doors per manager",
+  "work-order first response time",
+  "open work orders over 3 days",
+  "days vacant",
+  "delinquency %",
+  "renewal rate",
+  "owner statements out by day N"
+ ],
+ "stays_with_person": [
+  "tenant approval or denial (plus the adverse-action step)",
+  "accommodation requests",
+  "rent setting",
+  "evictions and legal notices",
+  "owner approvals over the limit",
+  "security-deposit deductions"
+ ],
+ "blackouts": "peak leasing season (May–Aug, editable), month start (days 1–5, rent and statements), student move-in for student housing",
+ "website_ads": "M2: listing and location pages go through a person's review (housing joins health, legal, financial); no \"perfect for\" language; comparison pages off. M3: housing ads follow the platforms' housing special-category rules (to confirm)",
+ "security_rows": [
+  "payment-detail change (owners and vendors)",
+  "tenant data approved-only",
+  "screening reports never in a general AI tool"
+ ],
+ "pack_questions": "portfolio type · doors band and states · PMS, plan tier, and which AI features are on · after-hours setup (R, same \"nobody\" handling as B1) · screening provider · owner reporting cadence and approval limit · revenue-management tool (yes · no) · local rules known (rent control · source-of-income · entry notice)",
+ "expert_table": {
+  "owner acquisition": "a PM business-development director",
+  "owner reporting": "a portfolio manager for {doors band} doors",
+  "leasing": "a leasing director (fair housing trained)",
+  "renewals": "a resident-retention manager",
+  "HOA and commercial RFPs": "a community-association management executive"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Win more owners: faster owner-lead replies and proposals",
+   "worth": "doors added (`pm_doors` → target)",
+   "ai_piece": "owner proposal draft from your templates; the rent number comes from the manager",
+   "diy_kit": "owner-lead reply set, proposal template, management-agreement checklist"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Keep owners: monthly reports with plain commentary",
+   "worth": "owner churn → target (doors kept)",
+   "ai_piece": "commentary draft from the PMS owner report; manager approves",
+   "diy_kit": "report commentary prompt, cadence (`pm_owner_reports`)"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Shorter vacancy: leasing replies and showing scheduling",
+   "worth": "days vacant",
+   "ai_piece": "inquiry replies within the fair-housing guard; scheduling",
+   "diy_kit": "leasing reply set (fair-housing line pinned), showing script"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Higher renewal rate",
+   "worth": "renewal rate",
+   "ai_piece": "renewal-offer notice drafts; the manager sets the rent (pricing pattern)",
+   "diy_kit": "90/60/30-day renewal sequence, entry and notice lines"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Owner and agent referral program",
+   "worth": "referred owners",
+   "ai_piece": "referral-ask and thank-you drafts",
+   "diy_kit": "referral program one-pager; \"check your state's rules on paying referral fees\""
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "New segment: HOA or commercial (by sub-industry)",
+   "worth": "associations or buildings added",
+   "ai_piece": "RFP response drafts from your past answers",
+   "diy_kit": "RFP answer library, capabilities page outline"
+  }
+ ],
+ "design_notes": {
+  "Emergency keyword routing": "code list on the maintenance card (water, leak, flood, sewage, fire, smoke, gas, no heat, no power, locked out, break-in) → the existing urgent line plus the after-hours number; never AI triage first",
+  "Options rule (R14)": "Configure in your PMS is first on every card; a Buy of a new tool is never RECOMMENDED and shows only as the buyer's option with its tradeoff"
+ }
+}

@@ -5,7 +5,7 @@ import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,buyerFami
 import {soloBuyer,maskLicenseSkus} from './buyer-voice.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
-import {attachFinancialModel,renderFinancialModel,withPlanFromSections,withPlanFromReport,pageOneFigures} from './assessment-financial.mjs';
+import {attachFinancialModel,renderFinancialModel,FINANCIAL_HEADING,withPlanFromSections,withPlanFromReport,pageOneFigures} from './assessment-financial.mjs';
 import {consistencyIssues,allowedFigures,pageOneIssues} from './blueprint-consistency.mjs';
 import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
 export const QA_VERSION='assessment-qa-v9';
@@ -106,7 +106,7 @@ export function qaPrompt(){return ' Voice QA, refused in code: never the words '
 const PAGE_ONE_SECTION=[[/^(?:hours_month|value_month_usd|top workflows)/,'Prioritized opportunities'],[/^first_monday/,'Executive summary']];
 export function pageOneFindings(page,block,sections){
  if(page===null)return []; // figures incomplete or not priced by the plan: page 1 prints no numbers, so nothing to match
- return pageOneIssues(page,block,sections).map(issue=>({section:PAGE_ONE_SECTION.find(([re])=>re.test(issue))?.[1]??'Cost assumptions',issue:'Page 1 differs from Financial scenarios: '+issue}));
+ return pageOneIssues(page,block,sections).map(issue=>({section:PAGE_ONE_SECTION.find(([re])=>re.test(issue))?.[1]??'Cost assumptions',issue:'Page 1 differs from '+FINANCIAL_HEADING+': '+issue}));
 }
 function crossSectionChecks(checked,answers,evidence,status,pageOne=pageOneFigures){
  const numAns=k=>/^\d+(?:\.\d+)?$/.test(String(answers[k]??'').trim())?Number(answers[k]):NaN;
@@ -187,7 +187,7 @@ export function validateModelInput(answers,evidence){validateIntakeSafety(answer
 // Financial figures are replaced from current persisted answers before parsing.
 export function publicationDetails(report,answers,evidence=[]){
  validateIntakeSafety(answers);
- if(typeof report!=='string'||!report.includes('\n--- SPRY FINANCIAL MODEL v1 ---\n')||!report.includes('\n--- END SPRY FINANCIAL MODEL ---'))reject('FINANCIAL_BOUNDARY','Financial scenarios');
+ if(typeof report!=='string'||!report.includes('\n--- SPRY FINANCIAL MODEL v1 ---\n')||!report.includes('\n--- END SPRY FINANCIAL MODEL ---'))reject('FINANCIAL_BOUNDARY',FINANCIAL_HEADING);
  const fixed=attachFinancialModel(report,answers);const lines=fixed.split('\n');let pos=0;const doc={version:1,sections:{}};
  const expect=(v,loc)=>{if(lines[pos++]!==v)reject('REPORT_FORMAT',loc);};
  for(const [index,s] of schema.entries()){

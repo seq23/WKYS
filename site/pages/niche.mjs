@@ -141,7 +141,7 @@ export default [
     description: 'AI installed in an independent insurance agency: carrier re-keying, policy comparison, renewals and the service desk, with a written AI-use policy.',
     eyebrow: 'FOR INDEPENDENT INSURANCE AGENCIES',
     h1: 'AI implementation for independent insurance agencies',
-    answer: 'AI implementation for an insurance agency is setting up AI tools so producers and account managers spend less time re-keying, comparing policies and answering routine service requests. We Keep You Spry starts with an advisory Blueprint of approved workflow options and relevant controls; any agency-system work requires separate authorization and implementation terms.',
+    answer: 'AI implementation for an insurance agency is setting up AI tools so producers and account managers spend less time re-keying, comparing policies and answering routine service requests. We Keep You Spry starts with a planning Blueprint of approved workflow options and relevant controls; any agency-system work requires separate authorization and implementation terms.',
     sections: [
       { h2: 'How many agencies use AI today?', p: ['Nearly half say they use it; fewer than one in ten use it well.'], list: { items: [
         'Agencies using AI rose from 15% in 2024 to 46% in 2026; the average agency has 9.9 staff ([Insurance Business](https://www.insurancebusinessmag.com/us/news/technology/independent-agency-revenue-rose-at-three-in-four-firms-as-ai-adoption-tripled-big-i-study-finds-590958.aspx)).',

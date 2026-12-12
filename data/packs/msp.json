@@ -1,0 +1,147 @@
+{
+ "id": "msp",
+ "design_ref": "B8",
+ "label": "MSP and IT services",
+ "subs": [],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "client end users"
+ ],
+ "patterns": [],
+ "line_sets": [
+  "review_requests"
+ ],
+ "lines": [
+  "msp_rmm_never_relax",
+  "msp_multi_tenant",
+  "msp_password_fields",
+  "msp_security_policy",
+  "msp_strict_line",
+  "msp_rmm_intake_line",
+  "msp_rmm_psa_ai_features",
+  "msp_tickets_data"
+ ],
+ "starter_workflows": [
+  "ticket triage and categorisation",
+  "time-entry note cleanup",
+  "escalation summaries",
+  "client onboarding checklist",
+  "offboarding across M365/PSA/docs",
+  "QBR / vCIO report prep",
+  "security alert triage (draft only)",
+  "SOP / KB drafting",
+  "quotes and proposals from the PSA",
+  "contract renewal and licence true-up"
+ ],
+ "software": [
+  "ConnectWise PSA / Automate / RMM",
+  "Autotask",
+  "Datto RMM",
+  "HaloPSA",
+  "Syncro",
+  "NinjaOne",
+  "N-able",
+  "Kaseya VSA",
+  "IT Glue",
+  "Hudu",
+  "Passportal",
+  "ConnectWise Sell",
+  "Quoter",
+  "Thread",
+  "Rewst",
+  "Pia",
+  "M365 Lighthouse / GDAP"
+ ],
+ "page1_unit": "\"about N more tickets closed per tech a week\"",
+ "capacity_role": null,
+ "dashboard": [
+  "tickets opened/closed",
+  "first-response and resolution SLA breaches",
+  "tickets per endpoint",
+  "hours logged vs billable",
+  "agreement effective hourly rate",
+  "open security alerts. Default: the PSA's own dashboard and scheduled report. A Worker may read the PSA only through an API member with a custom security role limited to the ticket fields the tiles count, created under the MSP's company Cloudflare account, never a personal one (PD121)"
+ ],
+ "stays_with_person": [
+  "script pushes, policy and access changes",
+  "anything touching the RMM or partner admin",
+  "client data scope decisions"
+ ],
+ "blackouts": "month end (billing and true-ups) · Patch Tuesday week (editable)",
+ "website_ads": "M2 standard, plus service and compliance-capability pages (claims you can prove)",
+ "security_rows": [
+  "Your clients' data (never relaxes): strict = one AI workspace or Project per client, nothing from client A in client B's prompt, client data only on tools the MSA and any BAA allow; balanced = one workspace with per-client folders and ticket-level prompts that never pull more than one client",
+  "`blast_radius = multi_tenant` (RMM, PSA admin, GDAP, vaults) forces workflow plus draft",
+  "`holds_credentials` exclusion as a hard plan check",
+  "customer-visible ticket notes: approval on by default",
+  "§12 D prints whatever the buyer type"
+ ],
+ "pack_questions": "PSA · RMM · documentation · M365 partner access · client organisations and endpoints bands · compliance carried for clients (HIPAA BAAs · CMMC · PCI · SOC 2) · client contracts restrict AI (yes or \"not sure\" forces the strict client-data row)",
+ "expert_table": {
+  "QBR and vCIO": "a vCIO for {client band} clients",
+  "security packaging": "an MSP security-services product manager",
+  "agreements and true-ups": "an MSP finance director",
+  "quoting": "an MSP sales engineer",
+  "onboarding": "an MSP service delivery manager"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "QBRs that surface projects",
+   "worth": "projects proposed and won per QBR",
+   "ai_piece": "QBR/vCIO report drafts from the PSA, with recommendations a tech checks",
+   "diy_kit": "QBR template, roadmap one-pager"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Security services package (claims you can prove)",
+   "worth": "clients on the security add-on",
+   "ai_piece": "gap summary drafts from your own assessment",
+   "diy_kit": "package sheet, proposal template, claims line"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Agreement repricing and licence true-ups",
+   "worth": "agreement effective hourly rate",
+   "ai_piece": "true-up reconciliation draft from PSA and licence data",
+   "diy_kit": "true-up checklist, repricing letter"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Faster quotes",
+   "worth": "quote turnaround; close rate",
+   "ai_piece": "quote drafts from the PSA catalogue",
+   "diy_kit": "quote template"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Onboarding capacity → more clients per tech",
+   "worth": "client organisations (`msp_clients` → target)",
+   "ai_piece": "onboarding checklist runs and documentation drafts",
+   "diy_kit": "onboarding runbook"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "One vertical (e.g. dental, legal)",
+   "worth": "leads in the vertical",
+   "ai_piece": "vertical page and outreach drafts",
+   "diy_kit": "vertical page outline, compliance-claims line"
+  },
+  {
+   "rank": 7,
+   "lead": false,
+   "opportunity": "Co-managed IT for larger firms (16+ staff)",
+   "worth": "co-managed clients",
+   "ai_piece": "proposal drafts",
+   "diy_kit": "co-managed offer sheet"
+  }
+ ],
+ "design_notes": {}
+}

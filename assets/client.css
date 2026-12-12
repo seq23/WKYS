@@ -322,9 +322,14 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .iv2-section h3{margin:0 0 12px}.iv2-q{margin:0 0 16px}.iv2-why,.iv2-reminder{font-size:13px;color:var(--muted);margin:4px 0 0}
 .iv2-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 #assessment-panel .iv2-chip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0;padding:8px 12px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fbfaf4;color:var(--ink);font-size:14px;text-align:left;max-width:100%}
-#assessment-panel .iv2-chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#assessment-panel .iv2-chip[aria-pressed=true],#assessment-panel .iv2-chip[aria-checked=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.iv2-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.iv2-group-msg:empty{display:none}
+.iv2-q,[data-field]{scroll-margin-top:16px}.iv2-q.is-invalid{border-left:3px solid #b42318;padding-left:10px}.iv2-error{color:#b42318;font-size:13px;font-weight:600;margin:4px 0 0}
+.iv2-section h3:focus,.iv2-card-head h4:focus{outline:none}
 #assessment-panel .iv2-chip small{font-size:12px;opacity:.8;font-weight:400}
 .iv2-tri-row{padding:8px 0;border-top:1px solid var(--line)}.iv2-tri-row:first-child{border-top:0}.iv2-tri-label{display:block;font-size:14px;font-weight:600}
+.iv2-tri-help{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:2px}
 #assessment-panel .iv2-chip:disabled{cursor:default;opacity:.85}
 .iv2-notsure{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin-top:6px}
 .iv2-q input:not([type=checkbox]),.iv2-q textarea,.iv2-q select,.iv2-paste textarea{width:100%;max-width:100%}
@@ -344,3 +349,17 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .intake-summary-facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}.intake-summary-facts dt{font-weight:600}.intake-summary-facts dd{margin:0;overflow-wrap:anywhere}
 .intake-summary-flags ul{margin:4px 0 0}.intake-summary-flags strong{color:#8a5a00}
 @media(max-width:520px){.intake-summary-facts{grid-template-columns:1fr}}
+/* "Buying for" switch (PD97) and the dashboard pick on the review screen (PD118) */
+.iv2-switch h4{margin:0 0 6px}
+.iv2-switch label:not(.intake-consent){display:block;font-weight:600;margin-top:8px}
+.iv2-switch input:not([type=checkbox]){display:block;width:100%;max-width:28rem;box-sizing:border-box;margin:4px 0 8px}
+.iv2-home p{margin:6px 0}
+
+/* "Buying for" on the assessment start page (PD97): the same choice as checkout */
+#readiness-result fieldset.buying-for{border:1px solid var(--line);border-radius:8px;background:#fffefa;padding:10px 14px 12px;margin:1rem 0;min-width:0}
+#readiness-result fieldset.buying-for legend{font-weight:700;padding:0 4px}
+#readiness-result label.purchase-check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin:10px 0}
+#readiness-result label.purchase-check input{width:18px;height:18px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--ink)}
+#readiness-result .buying-for-detail:not([hidden]){display:grid;gap:4px;margin-top:10px;padding-top:6px;border-top:1px solid var(--line)}
+#readiness-result .buying-for-pe{margin:6px 0 0;font-weight:700}
+#readiness-result .buying-for-request{margin:4px 0 0;font-size:14px;color:var(--muted)}

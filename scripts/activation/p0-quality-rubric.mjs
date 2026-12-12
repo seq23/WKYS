@@ -7,6 +7,7 @@ import {resolve,dirname} from 'node:path';
 import {profiles,profileById,profileAnswers,releaseProfiles} from './p0-quality-profiles.mjs';
 import {calculateFinancialModel} from '../../assets/assessment-financial.js';
 import {publicationDetails} from '../../server/assessment-qa.mjs';
+import {withoutReturns} from '../../server/assessment-exports.mjs';
 import {explicitPriceLines,explicitCapabilityLines,discoveryPlan,evidenceClaimMap} from '../../server/assessment-research.mjs';
 import {catalog} from '../../server/commercial.mjs';
 import {parseReview} from '../../server/assessment-review.mjs';
@@ -33,10 +34,10 @@ export function inspectReport(report,answers,rawSources){
  const evidence=rawSources.map((row,i)=>{
   const e=report.evidence[i];assert.equal(e.id,'E'+(i+1));assert.equal(e.product,row.product);assert.ok(candidates.includes(row.product));assert.equal(row.source_url,catalog[row.product]);assert.equal(e.source_url,row.source_url);assert.equal(e.checked_at,row.checked_at);assert.ok(Number.isFinite(Date.parse(e.checked_at)));assert.equal(e.evidence_hash,row.evidence_hash);assert.equal(digest(row.evidence),row.evidence_hash);assert.deepEqual(e.price_lines,explicitPriceLines(row.evidence));assert.deepEqual(e.capability_lines,explicitCapabilityLines(row.evidence));return {...e,excerpt:row.evidence.slice(0,1200)};
  });
- const result=publicationDetails(report.report,answers,evidence);assert.equal(result.report,report.report);assert.equal(stable(result.structured.sections),stable(report.sections));assert.equal(stable(calculateFinancialModel(answers)),stable(report.financial_model));assert.equal(report.financial_model.status,'ready');assert.equal(stable(evidenceClaimMap(result.structured,evidence)),stable(report.evidence_claims));
+ const result=publicationDetails(report.report,answers,evidence);assert.equal(result.report,report.report);assert.equal(stable(result.structured.sections),stable(report.sections));assert.equal(stable(withoutReturns(calculateFinancialModel(answers))),stable(report.financial_model));assert.equal(report.financial_model.status,'ready');assert.equal(stable(evidenceClaimMap(result.structured,evidence)),stable(report.evidence_claims));
  // Independent arithmetic for the fixed integer-valued acceptance inputs.
  const hours=Number(answers.finance_eligible_hours_week),hourly=Number(answers.finance_hourly_value_usd),cash=Number(answers.finance_avoidable_cash_month_usd),setup=Number(answers.finance_setup_usd),recurring=Number(answers.finance_recurring_usd);
- assert.deepEqual(report.financial_model.scenarios.map(s=>s.realization_percent),[25,50,75]);for(const s of report.financial_model.scenarios){const rate=s.realization_percent/100,monthly=Math.round(cash*100*rate)-recurring*100;assert.equal(s.annual_freed_hours_hundredths,Math.round(hours*52*rate*100));assert.equal(s.annual_capacity_value_cents,Math.round(hours*52*rate*hourly*100));assert.equal(s.monthly_net_cash_cents,monthly);assert.equal(s.year_one_net_cash_cents,monthly*12-setup*100);assert.equal(s.cash_payback_months_hundredths,monthly>0?Math.round(setup*10000/monthly):null);}
+ assert.deepEqual(report.financial_model.scenarios.map(s=>s.realization_percent),[25,50,75]);for(const s of report.financial_model.scenarios){const rate=s.realization_percent/100,monthly=Math.round(cash*100*rate)-recurring*100;assert.equal(s.annual_freed_hours_hundredths,Math.round(hours*52*rate*100));assert.equal(s.annual_capacity_value_cents,Math.round(hours*52*rate*hourly*100));assert.equal(s.monthly_net_cash_cents,monthly);assert.equal(s.year_one_net_cash_cents,monthly*12-setup*100);assert.ok(!('cash_payback_months_hundredths' in s)&&!('year_one_cash_roi_basis_points' in s),'no payback or ROI in the download');}
  return {reportSha256:report.report_sha256,sourceCount:evidence.length,scenarios:report.financial_model.scenarios.length,workflowCount:report.sections['Workflow inventory'].length};
 }
 // The Blueprint path (wkys brain, 4 Dec 2026): Claude writes (one generation per attempt, then its parts and any repair),

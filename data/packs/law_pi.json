@@ -1,0 +1,149 @@
+{
+ "id": "law_pi",
+ "design_ref": "B6",
+ "label": "Personal injury law",
+ "subs": [],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "prospective clients",
+  "clients",
+  "courts and opposing counsel"
+ ],
+ "patterns": [
+  "legal_advice",
+  "citation",
+  "deadline_of_record",
+  "money_held_for_others"
+ ],
+ "line_sets": [
+  "legal_intake"
+ ],
+ "lines": [
+  "legal_intake_medical",
+  "law_demand_review",
+  "citation_line",
+  "pi_after_hours_intake_order",
+  "pi_follow_up_line",
+  "pi_waiting_periods",
+  "law_review_reply_rule",
+  "law_general_review_reply",
+  "i2_law"
+ ],
+ "starter_workflows": [
+  "after-hours intake and speed to lead (names and contact details only, for the conflict check; facts only after a person clears conflicts)",
+  "client status updates",
+  "medical records requests and follow-up",
+  "medical chronologies (attorney reviews)",
+  "demand drafting (attorney reviews)",
+  "lien tracking",
+  "PIP and property-damage claims",
+  "SOL tracking (person enters)",
+  "settlement statements",
+  "lead-source reporting"
+ ],
+ "software": [
+  "Filevine",
+  "Clio Manage / Clio Grow",
+  "CASEpeer",
+  "Litify",
+  "SmartAdvocate",
+  "Needles/Neos",
+  "MyCase",
+  "Lawmatics",
+  "Lead Docket",
+  "CallRail",
+  "Intaker",
+  "Smith.ai",
+  "Ruby",
+  "demand and medical-chronology AI",
+  "legal research AI"
+ ],
+ "page1_unit": "\"case managers can carry about N more files each\" / \"lead response: {now} → under {target} minutes\"",
+ "capacity_role": "case manager",
+ "dashboard": [
+  "leads and sign rate",
+  "lead response time",
+  "cost per signed case",
+  "open files per case manager",
+  "records requests outstanding",
+  "SOL dates in the next 90 days (person-entered)",
+  "status updates sent on time. Writer: the case system's own summary reports or its own dashboard only, never matter records read to count them (PD123)"
+ ],
+ "stays_with_person": [
+  "conflict check from names and contact details only, before any facts are collected (Rule 1.18)",
+  "advice and case value",
+  "demands",
+  "SOL and court deadlines",
+  "trust disbursements (IOLTA, a never-relax money move)",
+  "fee agreements"
+ ],
+ "blackouts": "none by default; trial weeks (editable)",
+ "website_ads": "M2: competitor comparison pages off · no \"best/expert/specialist\" unless certified · past-results disclaimer · state ad-filing check (e.g. TX, FL; NY \"Attorney Advertising\" label; to confirm) · an attorney approves every page · content-engine auto-publish never offered. M3: PI metric set replaces break-even ROAS (cost per lead, cost per signed case, lead-to-sign rate, expected fee per signed case from your own fee and case-outcome figures only, under the G2.6 worth footer, payback lag in months; no fee forecast is computed); AD3 adds $25k–100k and $100k+; \"buying leads or paying for referrals: check Rule 7.2 and your state's rules\"",
+ "security_rows": [
+  "privilege: case facts approved-only (vertical tools first)",
+  "shadow AI use (Rule 5.1/5.3 supervision row)",
+  "malpractice carrier questions"
+ ],
+ "pack_questions": "states licensed · case system · intake setup and after-hours · monthly leads band and sign rate · fee model (`billing`: contingency · hourly · mixed) · caseload per case manager · buys leads or pays referral fees · lawyers already using AI · malpractice carrier AI questions · `pi_states` · `reg_lead`",
+ "expert_table": {
+  "intake and speed to lead": "a PI intake director",
+  "lead-source spend": "a legal-marketing analyst",
+  "case management": "a senior PI case manager",
+  "demands": "a PI pre-litigation attorney (process only)",
+  "referral network": "a PI firm managing partner"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Speed to lead after the conflict check",
+   "worth": "signed cases: each sign-rate point ≈ `pi_leads`/100 a month (their own answers)",
+   "ai_piece": "intake reply and scheduling drafts with the legal intake set",
+   "diy_kit": "after-hours intake flow, response-time report"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Lead-source reporting to move spend",
+   "worth": "cost per signed case by source",
+   "ai_piece": "builds the source report from the case system",
+   "diy_kit": "source report steps, PI metric set (M3)"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Status updates that earn reviews and referrals",
+   "worth": "referrals from former clients",
+   "ai_piece": "status update drafts (attorney-approved templates)",
+   "diy_kit": "update cadence, review ask (ask everyone)"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Case-manager capacity from records and chronologies",
+   "worth": "files per case manager (`pi_caseload` → target)",
+   "ai_piece": "records requests and chronology drafts (attorney reviews)",
+   "diy_kit": "records chase sequence, chronology template"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Faster demands",
+   "worth": "days from treatment end to demand",
+   "ai_piece": "demand draft (attorney reviews every one)",
+   "diy_kit": "demand checklist"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Referral and co-counsel network",
+   "worth": "referred cases",
+   "ai_piece": "partner update drafts",
+   "diy_kit": "partner kit; Rule 7.2 and fee-division line"
+  }
+ ],
+ "design_notes": {
+  "Client-facing AI": "always \"limited\" (drafts only) whatever C6 says · client-facing agents get non-human names (\"Intake Assistant\") with a monogram badge"
+ }
+}
