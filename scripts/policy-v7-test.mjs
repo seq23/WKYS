@@ -116,6 +116,7 @@ assert.match(terms,/18 or older/);assert.match(terms,/authorised to approve the 
 assert.equal(CHECKOUT.cap,'As the Blueprint agreement says, our total liability for this order is capped at the net fees we actually receive and keep for it, less card-processing fees and third-party pass-through costs, and indirect or consequential losses are excluded, except where the law does not allow it.');
 assert.match(agreement,/will not exceed the net fees actually received and retained by SPRY under that order[^.]*less non-refundable payment-processing fees and third-party pass-through costs/,'the cap clause the sentence summarises (unchanged)');
 assert.match(agreement,/neither party is liable to the other for special, incidental, punitive, indirect or consequential damages/,'the exclusion the sentence names');
+for(const p of ['ai-opportunity-assessment','assessment-start','faq'])assert.doesNotMatch(text(read('public/'+p+'.html')),/7 years|seven years/i,p+': no 7-year deletion promise in the data line');
 for(const p of ['ai-opportunity-assessment','assessment-start'])assert.ok(text(read('public/'+p+'.html')).includes(text(CHECKOUT.cap)),p+': the cap sentence prints at checkout');
 
 // ---- 7. The IT page names no AI vendor (how a Blueprint is made stays off public copy); the privacy notice does ----
