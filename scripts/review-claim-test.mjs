@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, existsSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
+import {emailSwaps, afterSwaps, sqlLit} from './email-swaps.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 export const FALSE_REVIEW = /\bsenior[- ](?:member|team|review|human review|reviewed)\b|\bpersonally reviews? every\b|\bsenior-team\b|\b(?:reviewed|reviews) (?:it |your Blueprint )?personally\b|\bpersonally reviewed by\b|\bchecked independently\b/i;
@@ -36,6 +37,18 @@ export function scan(base = root) {
   return {files: files.length, hits};
 }
 
+// Buyer emails live in supabase/*.sql templates (PD101, 12 Dec 2026). Old migrations keep their old text, so the scan
+// reads what the templates say after supabase/email-claims-v7.sql runs: every guarded replace(col,'old','new') in it is
+// applied, in order, to every SQL file's text (comments stripped). A false review line no later swap removes is a hit.
+export function scanEmails(base=root){
+  const swaps=emailSwaps(base),hits=[];
+  for(const f of readdirSync(join(base,'supabase')).filter(f=>f.endsWith('.sql'))){
+    const t=afterSwaps(sqlLit(readFileSync(join(base,'supabase',f),'utf8').replace(/^\s*--.*$/gm,'')),swaps);
+    for(const m of t.matchAll(new RegExp(FALSE_REVIEW.source,'gi')))hits.push(`supabase/${f}: "${t.slice(Math.max(0,m.index-40),m.index+m[0].length+40).replace(/\s+/g,' ')}"`);
+  }
+  return {swaps:swaps.length,hits};
+}
+
 // The check must catch each false claim it exists for, and pass the true line and the founder's own instruction.
 for (const bad of [
   'Every Blueprint is reviewed by a senior member of our team before it reaches you.',
@@ -58,4 +71,7 @@ for (const good of [
 const {files, hits} = scan();
 assert.ok(files >= 50, `scanned only ${files} files: the copy sources were not found`);
 assert.deepEqual(hits, [], `false senior or personal review claims:\n${hits.join('\n')}`);
-console.log(`review claims: ${files} public copy files, no senior or personal review claim`);
+{const e=scanEmails();assert.ok(e.swaps>=10,`only ${e.swaps} email swaps parsed from email-claims-v7.sql`);
+ assert.deepEqual(e.hits,[],`buyer email templates still carry a false review claim after the swaps:\n${e.hits.join('\n')}`);
+ assert.match(afterSwaps('Every Blueprint is reviewed by a senior member of our team before it reaches you.',emailSwaps()),/^Our team approves every Blueprint before it is released to you\.$/);}
+console.log(`review claims (and buyer email templates after email-claims-v7.sql): ${files} public copy files, no senior or personal review claim`);
