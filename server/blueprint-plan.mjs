@@ -258,7 +258,7 @@ export async function decidePlan(run,answers,evidence=[],{today,input=null,fixes
 // setup line from server/setup-time.mjs and the Blueprint ID from plan-facts.mjs.
 
 // Minutes per item: the intake's picks plus half a day and a full day (C1, PD90).
-export const CARD_MINUTES=Object.freeze(Object.fromEntries([...WF_MINUTES.map(m=>[m.id,m.min]),['half_day',240],['full_day',480]]));
+export const CARD_MINUTES=Object.freeze(Object.fromEntries(WF_MINUTES.map(m=>[m.id,m.min])));
 // C1 value: the larger of win and risk counts, so one card can't double-dip. It changes rank only, never a dollar figure.
 export const WIN=Object.freeze({win_work:1.5,bill_more:1.3,fewer_mistakes:1.2,time_only:1});
 export const RISK=Object.freeze({money:1.25,customer:1.25,legal:1.25});

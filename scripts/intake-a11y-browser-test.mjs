@@ -173,5 +173,26 @@ try{
   assert.equal(await page.$eval(box,c=>c.getAttribute('aria-invalid')),null,'mark cleared once ticked');
   assert.equal(await page.$('#iv2err-health_consent'),null,'message gone once ticked');
   await page.close();ok();}
+ // 10. PD140: the optional Money and tools screen, step 4, fits 320 and 390 px; business fields for business types,
+ // household bills for individuals; card fee questions only once card is picked; no upload control anywhere on it.
+ for(const width of [320,390]){
+  const page=await open(width,{c1:'owner',c1b:'construction'});
+  const sec='[data-sec="money"]';
+  assert.match(await page.$eval(sec+' h3',n=>n.textContent),/^4\. Money and tools$/);
+  for(const f of ['pay_methods','days_to_paid','renewals','org_status','c21'])assert.ok(await page.$(`${sec} [data-field="${f}"]`),f+' on the money screen');
+  assert.equal(await page.$(`${sec} [data-field="card_volume"]`),null,'card volume waits for card');
+  assert.equal(await page.$(`${sec} [data-field="i_bills"]`),null,'no household bills for a business owner');
+  assert.equal(await page.$(`${sec} input[type="file"]`),null,'no upload control');
+  assert.ok(await page.$('[data-field="hit_rate"]'),'a bid-driven pack is asked its win rate');
+  assert.ok(await page.$eval(sec,n=>n.scrollWidth<=n.clientWidth+1),'no sideways scroll at '+width);
+  await page.click(`${sec} [data-field="pay_methods"] >> text=Card`);
+  assert.ok(await page.waitForSelector(`${sec} [data-field="card_rate"]`),'card fee questions once card is picked');
+  await page.close();ok();
+  const ind=await open(width,{c1:'individual'});
+  for(const f of ['pay_methods','card_volume','renewals','org_status'])assert.equal(await ind.$(`${sec} [data-field="${f}"]`),null,f+' never asked of a household');
+  assert.ok(await ind.$(`${sec} [data-field="i_bills"]`),'household bills for an individual');
+  assert.match(await ind.$eval(`${sec} [data-field="c21"]`,n=>n.textContent),/Subscriptions and bills/);
+  await ind.close();ok();
+ }
  console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus`);
 }finally{await browser.close();server.close();}
