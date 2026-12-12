@@ -105,7 +105,9 @@ export function importRow(raw,pages,{read='2026-12-12'}={}){
  // Research evidence (VENDOR_PRICES) takes only rows whose every price line the research extractor admits as one
  // recurring USD price; the others still print through vendorFact, with their conditions, but are not research evidence.
  row.research_evidence=priceOk&&lines.every(l=>{const a=explicitPriceLines(l);return a.length===1&&priceBasis(a[0])==='recurring';});
- if(r.note)row.note=String(r.note);
+ // The researcher's note is internal (dated sources, SUSPECTED items): kept for the record, never printed (priceListEvidence
+ // prints only a hand row's note).
+ if(r.note)row.research_note=String(r.note);
  return {row,failed,unsourced};
 }
 

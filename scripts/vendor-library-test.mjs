@@ -137,6 +137,8 @@ for(const e of VENDOR_LIBRARY){
  assert.doesNotMatch(td.price_lines.join(' '),/Extended API|USD 100\b/);assert.deepEqual(td.quote_only_parts,['Extended API']);}
 // 14. The imported file: dated, every sourced fact carries its page and quote, and no failed quote is ever sourced.
 {assert.equal(LIB.read,'2026-12-12');
+ for(const e of VENDOR_LIBRARY.filter(e=>e.research_note))assert.doesNotMatch(priceListEvidence(e),/SUSPECTED|unsourced|12\.50/,e.product+': a research note reached the evidence text');
+ assert.ok(LIB.rows.every(e=>e.note===undefined),'imported rows carry research_note, never a printed note');
  const failed=new Set(LIB.failed_quotes.map(f=>f.words));
  for(const e of LIB.rows){assert.equal(e.checked_at,'2026-12-12T12:00:00.000Z');assert.equal(e.paid_relationship,false,e.product);
   for(const q of rowQuotes(e))for(const w of q.words)assert.ok(!failed.has(w),`${e.product}: a failed quote was imported as sourced: ${w}`);

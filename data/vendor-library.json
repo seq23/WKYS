@@ -44,7 +44,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "Monthly billing only for teams of 4+ (karbonhq.com/pricing). Karbon AI plan placement not stated on any Karbon page read; only third-party pages claim it is included for all. Zapier/webhooks not stated: automation_allowed = api via the Business-plan Karbon API."
+   "research_note": "Monthly billing only for teams of 4+ (karbonhq.com/pricing). Karbon AI plan placement not stated on any Karbon page read; only third-party pages claim it is included for all. Zapier/webhooks not stated: automation_allowed = api via the Business-plan Karbon API."
   },
   {
    "product": "Canopy",
@@ -81,7 +81,7 @@
     "automation_allowed": null
    },
    "research_evidence": true,
-   "note": "Integrations page: \"Clients and contacts available on Plus. Full API access on Premium.\" and \"Zapier connections allow for some workflow automation\". Webhooks not mentioned."
+   "research_note": "Integrations page: \"Clients and contacts available on Plus. Full API access on Premium.\" and \"Zapier connections allow for some workflow automation\". Webhooks not mentioned."
   },
   {
    "product": "TaxDome",
@@ -157,7 +157,7 @@
     "Extended API"
    ],
    "research_evidence": true,
-   "note": "Read in a browser; the page blocks automated fetches. Per-client pricing, no per-seat price. PASS2 re-check 2026-12-12 (browser): plan still $0.83 per client monthly / $1,500 billed annually from 150 active clients, includes 20 seats; AI add-on $200 per month. CORRECTION: the $100 per month on the page belongs to Managed Client Care, not Extended API; Extended API shows \"Get pricing\"."
+   "research_note": "Read in a browser; the page blocks automated fetches. Per-client pricing, no per-seat price. PASS2 re-check 2026-12-12 (browser): plan still $0.83 per client monthly / $1,500 billed annually from 150 active clients, includes 20 seats; AI add-on $200 per month. CORRECTION: the $100 per month on the page belongs to Managed Client Care, not Extended API; Extended API shows \"Get pricing\"."
   },
   {
    "product": "Financial Cents",
@@ -247,7 +247,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Zapier source is from a search result listing (Zapier app page and Jetpack help article on Zapier), not a page read in full. No public API docs found. Schema markup suggests annual $40/$50 but not visible text: not used."
+   "research_note": "Zapier source is from a search result listing (Zapier app page and Jetpack help article on Zapier), not a page read in full. No public API docs found. Schema markup suggests annual $40/$50 but not visible text: not used."
   },
   {
    "product": "Epicor Prophet 21",
@@ -296,7 +296,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No public price. P21 REST/OData API exists per an Epicor whitepaper and third-party iPaaS docs seen only in search results: left unsourced. PASS2: P21 API from Epicor blog dated Aug 18, 2025 (read in a browser); same post says business rules \"handle API licenses\". Epicor Automation Studio, powered by Workato, connects Epicor ERP to other tools (epicor.com blog, June 9, 2026)."
+   "research_note": "No public price. P21 REST/OData API exists per an Epicor whitepaper and third-party iPaaS docs seen only in search results: left unsourced. PASS2: P21 API from Epicor blog dated Aug 18, 2025 (read in a browser); same post says business rules \"handle API licenses\". Epicor Automation Studio, powered by Workato, connects Epicor ERP to other tools (epicor.com blog, June 9, 2026)."
   },
   {
    "product": "Epicor Eclipse",
@@ -324,7 +324,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "No public price. Read in a browser (page blocks automated fetch)."
+   "research_note": "No public price. Read in a browser (page blocks automated fetch)."
   },
   {
    "product": "Infor CloudSuite Distribution (SX.e)",
@@ -372,7 +372,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No public price. Infor docs list API Gateway and ION as core apps (search snippet of docs.infor.com 2026.x overview, not read in full). PASS2: Developer portal is JS-rendered; read in a browser."
+   "research_note": "No public price. Infor docs list API Gateway and ION as core apps (search snippet of docs.infor.com 2026.x overview, not read in full). PASS2: Developer portal is JS-rendered; read in a browser."
   },
   {
    "product": "NetSuite",
@@ -406,7 +406,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "No public price."
+   "research_note": "No public price."
   },
   {
    "product": "Acumatica",
@@ -444,7 +444,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "No dollar figures on the page; priced by applications and resources, unlimited users. PASS2: Acumatica Licensing Guide October 2025, Table 5 and Table 6A; system constraint table lists Web API Connections 5/10/20/60."
+   "research_note": "No dollar figures on the page; priced by applications and resources, unlimited users. PASS2: Acumatica Licensing Guide October 2025, Table 5 and Table 6A; system constraint table lists Web API Connections 5/10/20/60."
   },
   {
    "product": "Rossum",
@@ -485,7 +485,7 @@
     }
    },
    "research_evidence": false,
-   "note": "PO-capture class vendor (V17)."
+   "research_note": "PO-capture class vendor (V17)."
   },
   {
    "product": "Conexiom",
@@ -526,7 +526,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No public price. Esker not read: unsourced."
+   "research_note": "No public price. Esker not read: unsourced."
   },
   {
    "product": "Applied Epic",
@@ -574,7 +574,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No vendor page read successfully (appliedsystems.com AI pages 404). Search results show native AI (Epic Conductor, Applied Net 2026) and an SDK-API licence for API access, but only via third-party pages: all fields unsourced. PASS2: API licence from an Applied blog dated Dec 18, 2025. SUSPECTED: 2026 court filings (Applied v. Comulate) describe the SDK being replaced by a newer API; contested, not used as a fact."
+   "research_note": "No vendor page read successfully (appliedsystems.com AI pages 404). Search results show native AI (Epic Conductor, Applied Net 2026) and an SDK-API licence for API access, but only via third-party pages: all fields unsourced. PASS2: API licence from an Applied blog dated Dec 18, 2025. SUSPECTED: 2026 court filings (Applied v. Comulate) describe the SDK being replaced by a newer API; contested, not used as a fact."
   },
   {
    "product": "Vertafore AMS360",
@@ -618,7 +618,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "No public price. Zapier: Vertafore has no built Zapier integration per a search snippet of zapier.com (page 404 on fetch): unsourced. PASS2: Velocity AI Email Agent help page (search snippet only) says currently free; not used."
+   "research_note": "No public price. Zapier: Vertafore has no built Zapier integration per a search snippet of zapier.com (page 404 on fetch): unsourced. PASS2: Velocity AI Email Agent help page (search snippet only) says currently free; not used."
   },
   {
    "product": "HawkSoft",
@@ -660,7 +660,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No public price (no pricing page). Whether the API is open or partner-only is not stated. AI on the partners page is from third-party partners (Gail, Sonant, Liberate), not HawkSoft itself. PASS2: Partner API post dated Oct 24, 2023."
+   "research_note": "No public price (no pricing page). Whether the API is open or partner-only is not stated. AI on the partners page is from third-party partners (Gail, Sonant, Liberate), not HawkSoft itself. PASS2: Partner API post dated Oct 24, 2023."
   },
   {
    "product": "EZLynx",
@@ -708,7 +708,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No vendor page read. Applied press release (Jan 2025) on EZLynx AI found only as a search result; pricing unpublished per Capterra. All fields unsourced. PASS2: EVA from an Applied (EZLynx parent) press release dated Jan 30, 2025."
+   "research_note": "No vendor page read. Applied press release (Jan 2025) on EZLynx AI found only as a search result; pricing unpublished per Capterra. All fields unsourced. PASS2: EVA from an Applied (EZLynx parent) press release dated Jan 30, 2025."
   },
   {
    "product": "QQCatalyst",
@@ -751,7 +751,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Page shows no price (contact us), no API and no native AI. Carrier portals stay automation_allowed = no until confirmed (design)."
+   "research_note": "Page shows no price (contact us), no API and no native AI. Carrier portals stay automation_allowed = no until confirmed (design)."
   },
   {
    "product": "ProShop ERP",
@@ -796,7 +796,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No public price (per-user custom proposal). Integrations page names QuickBooks, Sage 50, Paperless Parts, Mastercam etc.; no API, Zapier or webhook mention."
+   "research_note": "No public price (per-user custom proposal). Integrations page names QuickBooks, Sage 50, Paperless Parts, Mastercam etc.; no API, Zapier or webhook mention."
   },
   {
    "product": "JobBOSS²",
@@ -847,7 +847,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No public price. QuickBooks Desktop/Online integration stated."
+   "research_note": "No public price. QuickBooks Desktop/Online integration stated."
   },
   {
    "product": "E2 Shoptech (ECI E2 MFG)",
@@ -868,7 +868,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "Page read: no price, API or E2-specific AI (site-wide ECI Ally banner only). All fields unsourced. PASS2: page heading \"E2 MFG for Existing Customers\"; no API, no E2-specific AI, no price on the page (site-wide ECI Ally banner only). All 4 facts stay unsourced."
+   "research_note": "Page read: no price, API or E2-specific AI (site-wide ECI Ally banner only). All fields unsourced. PASS2: page heading \"E2 MFG for Existing Customers\"; no API, no E2-specific AI, no price on the page (site-wide ECI Ally banner only). All 4 facts stay unsourced."
   },
   {
    "product": "Epicor Kinetic",
@@ -917,7 +917,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No public price; only third-party estimates found (not used). PASS2: Read in a browser (page blocks automated fetch)."
+   "research_note": "No public price; only third-party estimates found (not used). PASS2: Read in a browser (page blocks automated fetch)."
   },
   {
    "product": "Global Shop Solutions",
@@ -972,7 +972,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No dollar price: concurrent-user model, upfront plus quarterly. PASS2: API source is a vendor blog dated March 27, 2018: dated, re-confirm before printing."
+   "research_note": "No dollar price: concurrent-user model, upfront plus quarterly. PASS2: API source is a vendor blog dated March 27, 2018: dated, re-confirm before printing."
   },
   {
    "product": "AppFolio",
@@ -1085,7 +1085,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Billing basis and unit counts not stated on the page."
+   "research_note": "Billing basis and unit counts not stated on the page."
   },
   {
    "product": "Yardi Breeze",
@@ -1144,7 +1144,7 @@
     }
    },
    "research_evidence": false,
-   "note": "PASS2: Breeze no-integration stance is from a June 13, 2023 vendor post; RentCafe is the stated integration (FAQ: \"RentCafe seamlessly integrates with Breeze and Breeze Premier and is included in your monthly cost.\")."
+   "research_note": "PASS2: Breeze no-integration stance is from a June 13, 2023 vendor post; RentCafe is the stated integration (FAQ: \"RentCafe seamlessly integrates with Breeze and Breeze Premier and is included in your monthly cost.\")."
   },
   {
    "product": "Entrata",
@@ -1198,7 +1198,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No public price (entrata.com/pricing 404)."
+   "research_note": "No public price (entrata.com/pricing 404)."
   },
   {
    "product": "Rent Manager",
@@ -1251,7 +1251,7 @@
     }
    },
    "research_evidence": false,
-   "note": "No prices on page (Get Quote)."
+   "research_note": "No prices on page (Get Quote)."
   },
   {
    "product": "ChatGPT Plus",
@@ -1276,7 +1276,7 @@
     "automation_allowed": null
    },
    "research_evidence": true,
-   "note": "chatgpt.com/pricing renders prices client-side; Go and Pro prices unsourced."
+   "research_note": "chatgpt.com/pricing renders prices client-side; Go and Pro prices unsourced."
   },
   {
    "product": "ChatGPT Business",
@@ -1325,7 +1325,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "No public price."
+   "research_note": "No public price."
   },
   {
    "product": "Claude Pro",
@@ -1351,7 +1351,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "Consumer-plan training default not stated on the pricing page read; existing TOOL_PRIVACY line says check Settings -> Privacy."
+   "research_note": "Consumer-plan training default not stated on the pricing page read; existing TOOL_PRIVACY line says check Settings -> Privacy."
   },
   {
    "product": "Claude Max",
@@ -1372,7 +1372,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "The pricing page labels the USD 200 tier \"Ultra\"; confirm naming before printing."
+   "research_note": "The pricing page labels the USD 200 tier \"Ultra\"; confirm naming before printing."
   },
   {
    "product": "Claude Team",
@@ -1453,7 +1453,7 @@
     "automation_allowed": null
    },
    "research_evidence": true,
-   "note": "Consumer plan; training default for personal accounts not read."
+   "research_note": "Consumer plan; training default for personal accounts not read."
   },
   {
    "product": "Google Workspace with Gemini",
@@ -1490,7 +1490,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Promo 50% off for 3 months Dec 26, 2026 to Mar 26, 2027 on the page; regular prices used. Flexible-plan price not on page."
+   "research_note": "Promo 50% off for 3 months Dec 26, 2026 to Mar 26, 2027 on the page; regular prices used. Flexible-plan price not on page."
   },
   {
    "product": "Microsoft 365 Copilot Business",
@@ -1511,7 +1511,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "Existing library row (USD 30, copilot-for-work URL) could not be re-read (page timed out); this Business-tier row is the SMB price."
+   "research_note": "Existing library row (USD 30, copilot-for-work URL) could not be re-read (page timed out); this Business-tier row is the SMB price."
   },
   {
    "product": "Microsoft 365",
@@ -1599,7 +1599,7 @@
     }
    },
    "research_evidence": true,
-   "note": "The plans page (compare URL now redirects here) shows only \"with Copilot\" Standard/Premium prices on 2026-12-12; the existing library row (USD 12.50 / USD 22) needs re-dating. Teams meeting participant cap and e-signature unsourced. Applies to Business Premium too (same apps list). PASS2 re-check 2026-12-12 (browser): plans page features only with-Copilot Standard $23.50 / Premium $32.00 and Basic $7.00, but the plan pages still sell Business Standard at $14.00 and Business Premium at $22.00 (paid yearly). Library row: Standard USD 12.50 is stale (now USD 14.00); Premium USD 22 still current."
+   "research_note": "The plans page (compare URL now redirects here) shows only \"with Copilot\" Standard/Premium prices on 2026-12-12; the existing library row (USD 12.50 / USD 22) needs re-dating. Teams meeting participant cap and e-signature unsourced. Applies to Business Premium too (same apps list). PASS2 re-check 2026-12-12 (browser): plans page features only with-Copilot Standard $23.50 / Premium $32.00 and Basic $7.00, but the plan pages still sell Business Standard at $14.00 and Business Premium at $22.00 (paid yearly). Library row: Standard USD 12.50 is stale (now USD 14.00); Premium USD 22 still current."
   },
   {
    "product": "Google Workspace Business Starter/Standard",
@@ -1713,7 +1713,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Page shows \"Save 25%\" badge; whether USD 12 is the annual or monthly rate is not stated: confirm."
+   "research_note": "Page shows \"Save 25%\" badge; whether USD 12 is the annual or monthly rate is not stated: confirm."
   },
   {
    "product": "n8n Cloud",
@@ -1753,7 +1753,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Prices in EUR on the page; no USD price shown."
+   "research_note": "Prices in EUR on the page; no USD price shown."
   },
   {
    "product": "Microsoft Power Automate",
@@ -1804,7 +1804,7 @@
     }
    },
    "research_evidence": true,
-   "note": "Standard-connectors-only statement is for the Free licence; the seeded M365 entitlement detail is in the Licensing Guide (not read)."
+   "research_note": "Standard-connectors-only statement is for the Free licence; the seeded M365 entitlement detail is in the Licensing Guide (not read)."
   },
   {
    "product": "ChatGPT scheduled tasks",
@@ -1931,7 +1931,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Business-workspace gate and ChatGPT skills admin gate unsourced. GPT retirement means the Blueprint should not recommend building a custom GPT: confirm."
+   "research_note": "Business-workspace gate and ChatGPT skills admin gate unsourced. GPT retirement means the Blueprint should not recommend building a custom GPT: confirm."
   },
   {
    "product": "Claude skills admin gate",
@@ -1994,7 +1994,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Google Drive / GitHub import not stated in this article: unsourced."
+   "research_note": "Google Drive / GitHub import not stated in this article: unsourced."
   },
   {
    "product": "Twilio SMS (US)",
@@ -2070,7 +2070,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "Fees updated August 1, 2025 per the article. Read in a browser."
+   "research_note": "Fees updated August 1, 2025 per the article. Read in a browser."
   },
   {
    "product": "Quo (formerly OpenPhone)",
@@ -2115,7 +2115,7 @@
     }
    },
    "research_evidence": false,
-   "note": "Structured data lists Scale annual as USD 33 vs visible USD 35: visible used."
+   "research_note": "Structured data lists Scale annual as USD 33 vs visible USD 35: visible used."
   },
   {
    "product": "Podium",
@@ -2146,7 +2146,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "No prices, per-message or 10DLC fees on page."
+   "research_note": "No prices, per-message or 10DLC fees on page."
   },
   {
    "product": "Weave",
@@ -2187,7 +2187,7 @@
     "automation_allowed": null
    },
    "research_evidence": false,
-   "note": "Per-message and 10DLC fees not stated."
+   "research_note": "Per-message and 10DLC fees not stated."
   }
  ],
  "failed_quotes": [
