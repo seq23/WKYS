@@ -31,8 +31,55 @@ assert.equal(I.normalizeIntakeV2({c1:'combined',c21:[{tool:'Zoom',usd:'15',lane:
 assert.equal(status(()=>I.normalizeIntakeV2({c1:'combined',c21:[{tool:'Zoom',lane:'family'}]})),400,'lane is business or personal');
 assert.ok(!/personal/.test(I.legacyProjection({c1:'combined',c21:[{tool:'Canva',usd:'12'}]}).budget),'a blank lane is never printed as personal');
 
-// 2. PD118's ordered "You decide" rule, one case per branch, and its boundaries.
+// 1b. The website questions (IF110, IF124 to IF126, IF129 to IF131, IF152, IF160): business site only, asked once.
 const tech=n=>['ai_plan_work','password_manager','two_factor','separate_profile','training_off'].slice(0,n);
+const DASH=['owner','solo','multi_venture','combined'];
+for(const t of TYPES)for(const id of ['site_features','site_plan_cost','site_renewal','site_pages','dash_dns','domain_email','dash_people'])assert.equal(vis(t,id),DASH.includes(t),`${t} ${id}`);
+for(const id of ['site_features','site_plan_cost','site_renewal','site_pages','dash_dns','domain_email','dash_people'])assert.ok(!F(id).req&&!F(id).prefill,id+' optional, never pre-answered');
+assert.deepEqual(opts('site_platform','owner'),['wordpress','squarespace','wix','godaddy','weebly','google_sites','shopify','webflow','other_builder','custom','dont_know'],'IF124 builders');
+assert.deepEqual(opts('site_features','owner'),['store','bookings','email_campaigns','members','blog','forms_only']);
+assert.match(I.optionsFor(F('site_features'),'owner')[1].label,/Squarespace Scheduling, Acuity/);
+assert.deepEqual(opts('dash_dns','owner'),['squarespace','wix','godaddy','google_squarespace','namecheap','cloudflare','other','none'],'IF126 registrar list');
+assert.match(F('dash_dns').label,/where you pay its yearly bill/);assert.match(F('dash_dns').why,/domain renewal/);
+assert.deepEqual(opts('domain_email','owner'),['yes','no'],'IF129 (Not sure is on every pick)');
+assert.equal(opts('site_renewal','solo').length,12,'one choice per month');
+{const ow={c1:'owner',site_has:'yes'};
+ for(const id of ['site_platform','site_features','site_plan_cost','site_renewal'])assert.ok(I.shown(F(id),ow)&&!I.shown(F(id),{c1:'owner',site_has:'no_need'}),id+' only with a site');
+ assert.equal(I.fieldLabel(F('site_plan_cost'),'combined',{c1:'combined',site_has:'yes'}).startsWith('For your business: '),true,'combined: business lane wording');
+ assert.equal(I.shown(F('site_pages'),{...ow,dash_home:'keep_site'}),false,'IF160: page count only for home 2');assert.equal(I.shown(F('site_pages'),{...ow,dash_home:'move_site'}),true);
+ for(const h of ['keep_site','move_site','you_decide'])for(const id of ['dash_dns','domain_login','domain_email'])assert.equal(I.shown(F(id),{...ow,dash_home:h}),true,id+' on '+h);
+ for(const h of ['email_only','new_domain','practice',undefined])for(const id of ['dash_dns','domain_login','domain_email'])assert.equal(I.shown(F(id),{...ow,dash_home:h}),false,id+' never on '+h);
+ // home 2 is never offered for a store, bookings, email campaigns or a member area (PD118), and is for a blog or forms.
+ for(const f of I.MOVE_BLOCKERS)assert.ok(!opts('dash_home','owner',{...ow,site_platform:'squarespace',site_features:['blog',f]}).includes('move_site'),'no home 2 with '+f);
+ assert.ok(opts('dash_home','owner',{...ow,site_platform:'squarespace',site_features:['blog','forms_only']}).includes('move_site'),'home 2 for a blog with forms');
+ assert.ok(opts('dash_home','owner',{...ow,site_platform:'squarespace'}).includes('move_site'),'features unanswered: still offered');
+ // IF160 default: blank, Not sure or 0 plans for 8; a given count is used; a forged huge count is refused.
+ assert.deepEqual(I.sitePages({}),{pages:8,source:'default'});assert.deepEqual(I.sitePages({site_pages:I.NOT_SURE}),{pages:8,source:'default'});
+ assert.deepEqual(I.sitePages({site_pages:'0'}),{pages:8,source:'default'});assert.deepEqual(I.sitePages({site_pages:'1'}),{pages:1,source:'given'});assert.deepEqual(I.sitePages({site_pages:'15'}),{pages:15,source:'given'});
+ assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_pages:'2001'})),400);assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_pages:'2000'})),200);
+ assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_plan_cost:'100001'})),400);assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',domain_email:I.NOT_SURE})),200);
+ assert.match(I.legacyProjection({c1:'solo',site_has:'yes',dash_home:'move_site'}).profile,/Site pages: 8 assumed/,'the default is labelled for the writer');
+ // IF131: roles and a count only; an email address in a role is refused; no name or email column exists.
+ assert.deepEqual(F('dash_people').cols.map(c=>c[0]),['role','count']);
+ assert.equal(status(()=>I.normalizeIntakeV2({c1:'owner',dash_people:[{role:'pat@example.com',count:'1'}]})),400,'never an email address');
+ const prof=I.legacyProjection(I.normalizeIntakeV2({c1:'owner',site_has:'yes',site_platform:'wix',site_features:['blog'],site_plan_cost:'29',site_renewal:'mar',dash_home:'keep_site',dash_dns:'godaddy',domain_email:'yes',dash_people:[{role:'Bookkeeper',count:'1'}]})).profile;
+ for(const x of [/built on: Wix/,/A blog/,/cost a month, roughly \(US\$\)\?: 29/,/renew\?: March/,/Where did you buy your domain.*GoDaddy/,/email use this domain\?: Yes/,/Bookkeeper \/ 1/])assert.match(prof,x,'the writer sees '+x);}
+// Multi-venture: the site questions are about the dashboard's venture, asked once; "A new domain" means no site to keep.
+{const mv={c1:'multi_venture',site_by_venture:[{venture:'Bakery',has:'yes'},{venture:'Studio',has:'yes'}]};
+ assert.ok(I.shown(F('mv_dash_domain'),mv)&&!I.shown(F('site_platform'),mv),'the venture is picked first');
+ assert.equal(I.fieldLabel(F('site_platform'),'multi_venture',{...mv,mv_dash_domain:'Bakery'}),'For Bakery’s site: your site is built on');
+ for(const id of ['site_platform','site_features','site_plan_cost','site_renewal'])assert.ok(I.shown(F(id),{...mv,mv_dash_domain:'Bakery'})&&!I.shown(F(id),{...mv,mv_dash_domain:'A new domain'}),id+' for the dashboard venture only');
+ assert.ok(!opts('dash_home','multi_venture',{...mv,mv_dash_domain:'A new domain'}).includes('keep_site'),'a new domain: no keep-site home');
+ assert.equal(I.homePick({...mv,mv_dash_domain:'A new domain',dash_home:'you_decide',c27:tech(4)}).home,'new_domain');
+ assert.equal(I.homePick({...mv,mv_dash_domain:'Studio',dash_home:'you_decide',c27:tech(4),domain_login:'me'}).home,'keep_site');
+ assert.equal(I.shown(F('dash_dns'),{...mv,mv_dash_domain:'A new domain',dash_home:'keep_site'}),false,'no domain questions without a venture site');}
+// IF125: non-company types answer the page question once (dash_home or home_page); inside-company types keep it, reworded.
+{assert.ok(!opts('daily_how','owner',{c1:'owner'}).includes('own_site'),'owner: dash_home asks it');assert.ok(!opts('daily_how','combined',{c1:'combined'}).includes('own_site'));
+ for(const t of ['functional','ai_leader','technology','champion','division','pe'])assert.equal(I.optionsFor(F('daily_how'),t,{c1:t}).find(x=>x.id==='own_site')?.label,I.OWN_SITE_LABEL,t+' keeps the page, reworded');
+ assert.match(I.OWN_SITE_LABEL,/founder\.yourdomain\.com.*email-code login.*free Cloudflare plan/);
+ assert.equal(status(()=>I.normalizeIntakeV2({c1:'owner',daily_how:['own_site']})),200,'an earlier saved answer is still accepted');}
+
+// 2. PD118's ordered "You decide" rule, one case per branch, and its boundaries.
 const solo={c1:'solo',dash_home:'you_decide'};
 assert.equal(I.homePick({...solo,c27:tech(2),site_has:'yes',domain_login:'me'}).home,'email_only','rule 1: two or fewer technical items');
 assert.match(I.homePick({...solo,c27:tech(2)}).reason,/new to these tools/);
@@ -68,7 +115,7 @@ assert.deepEqual(F('mv_dash_domain').listFor({site_by_venture:[{venture:'Bakery'
 const ind={c1:'individual'};
 assert.ok(I.phonePath({...ind,i2_computer:'none'}),'live i2_computer = none maps to the phone path');
 assert.deepEqual(opts('daily_how','individual',{...ind,device:'phone'}),['morning_email','app_view','you_decide'],'phone path: app view and email');
-assert.ok(opts('daily_how','individual',{...ind,device:'mac'}).includes('own_site'));
+assert.ok(!opts('daily_how','individual',{...ind,device:'mac'}).includes('own_site'),'household with a computer: home_page asks about the page, daily_how does not ask twice');
 assert.equal(I.shown(F('home_page'),{...ind,device:'tablet'}),false,'no page question on the phone path');
 assert.equal(I.homePick({...ind,home_page:'you_decide',c27:tech(3)}).home,'email_only','household: 3 items, email only');
 assert.equal(I.homePick({...ind,home_page:'you_decide',c27:tech(4)}).home,'page','household: 4 items, the page');
