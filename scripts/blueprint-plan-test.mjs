@@ -17,7 +17,7 @@ const wf=(over={})=>({id:'W1',name:'Lead replies',from_intake:'After-hours lead 
  approvals:[{what:'tool purchase',approver_role:'Owner',limit_quote:'any new paid tool needs my approval',hours:1,week:1}],milestones:[{what:'first requests drafted in ChatGPT Business',owner_role:'Customer service rep',week:1,count:10,unit:'requests'}],autonomous_sends:[],customer_facing:true,texts_customers:true,emergency_risk:true,tax_flag:false,
  audiences:[{output:'reply',audience:'customer',scope:'own'}],inputs:[{field:'request text',from:'intake'}],outputs:['reply draft'],go_live_week:4,first_measure_week:5,stop_rule_week:7,...over});
 const good=(w={},plan={})=>({workflows:[wf(w)],skipped:[{goal_clause:'raise renewals from 61% to 80%',reason:'renewals are the next Blueprint; this one plans replies only'}],people:[{role:'Customer service rep',count:2,hours_week:40}],
- limits:[{quote:'reps approve each individual send',kind:'approve_each_send',audience:'customer'}],avoidable:[],data_settings:[],...plan});
+ limits:[{quote:'reps approve each individual send',kind:'approve_each_send',audience:'customer'}],avoidable:[{item:'van restock overspend',usd_month:350,quote:'van restock overspend about USD 350 a month'}],data_settings:[],...plan});
 const run=(plan,a=answers)=>{const c=computePlan(plan,a,evidence,today);return {c,f:planFindings(plan,c,a)};};
 const checks=f=>f.map(x=>x.check+':'+x.issue);
 const has=(f,check,re)=>f.some(x=>x.check===check&&re.test(x.issue));
@@ -127,4 +127,6 @@ assert.equal(TEXT_CONSENT_LINE,'Reply STOP to opt out.');assert.match(TAX_LINE,/
 {assert.match(checks(run(good({milestones:[{what:'first requests drafted',owner_role:'Customer service rep',week:1,count:10,unit:'requests'},{what:'pilot sign-off',owner_role:'Owner',week:3,count:null,unit:null}]})).f).join('\n'),/falls in a blocked week \(week 3/);
  const short=good({tools:[{product:'Podium',already_owned:true},{product:'ChatGPT Business',already_owned:false,evidence_id:'E1',price_line:'ChatGPT Business standard seat on the monthly plan: USD 25 per user per month',seats:1}]});
  assert.match(checks(run(short).f).join('\n'),/has 1 seats while 2 people's steps use it/);assert.doesNotMatch(checks(run(good()).f).join('\n'),/people's steps use it/);}
+// Financial scenarios counts entered avoidable cash: the writer is told there is some, never the figure.
+{assert.equal(run(good()).c.totals.avoidable_cash_entered,true);assert.equal(run(good(),{...answers,finance_avoidable_cash_month_usd:''}).c.totals.avoidable_cash_entered,false);}
 console.log('blueprint plan tests passed');

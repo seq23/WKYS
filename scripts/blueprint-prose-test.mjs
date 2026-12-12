@@ -193,6 +193,7 @@ const departs=d=>{const x=structuredClone(d);x.sections['Executive summary'][0].
  assert.match(countFindings(rec('30/60/90 roadmap',{action:'Run three past RFPs through the checklist.'}),ctx)[0].issue,/says "three past RFPs"/);
  assert.deepEqual(countFindings(rec('30/60/90 roadmap',{action:'Run 1 closed RFP at about 4 hours per RFP.'}),ctx),[],'the milestone count and an hours-per phrase pass');
  assert.deepEqual(countFindings(rec('Finished work',{prompt:'Here are 9 RFPs.'}),ctx),[],'a sample field is not read');
+ assert.deepEqual(countFindings(rec('30/60/90 roadmap',{action:'Day-3 RFP review; 1.5 RFPs a day; week 7 RFPs.'}),ctx),[],'a decimal, a day or week number is no count (solo replay on ad76c63)');
  const pd=v=>planDateFindings(rec('For your situation',{body:v}),{today,answers,sample:new Set(['prompt'])});
  assert.match(pd('The VP signs off by Friday 15 January 2027.')[0].issue,/a date approved_plan never gives/);
  assert.deepEqual(pd(`The VP signs off ${ms[0].by}.`),[],'the milestone by text passes');
