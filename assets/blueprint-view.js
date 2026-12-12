@@ -26,8 +26,8 @@ const TITLE_FIELDS=['name','role','skill','asset','tool','option','system','purp
 const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'};
 
 // A cost the writer had to leave as Unknown (no vendor price verified). Read of the on-ddf341c batch: "Not yet quoted"
-// beside a Financial scenarios cost read as a contradiction to 4 of 4 buyers. One wording for the web view and the PDF.
-export const NOT_QUOTED='Quote needed: no public price was found, so it is not in the totals; Financial scenarios use the budget you entered';
+// beside a Costs and capacity (formerly Financial scenarios) cost read as a contradiction to 4 of 4 buyers. One wording for the web view and the PDF.
+export const NOT_QUOTED='Quote needed: no public price was found, so it is not in the totals; the costs and capacity figures use the budget you entered';
 export const fieldLabel=key=>LABELS[key]||key.charAt(0).toUpperCase()+key.slice(1);
 const slug=s=>'bp-'+s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 

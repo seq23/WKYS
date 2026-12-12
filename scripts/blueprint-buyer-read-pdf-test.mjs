@@ -15,7 +15,7 @@ async function render(family,opts={},data={}){const f=await familyFixture(family
  const b=pdfExport({...f.data,...data},{preparedFor:f.answers.business_name,answers:f.answers});return {...f,b,pg:pdfPages(b)};}
 // A page's own strings, without the running head and footer drawn last.
 const body=p=>{const i=p.lastIndexOf(FOOT);return i<0?p:p.slice(0,i);};
-const finText=pg=>flat(pg.filter((p,i)=>i>1&&p.includes('Financial scenarios')).flat());
+const finText=pg=>flat(pg.filter((p,i)=>i>1&&(p.includes('Costs and capacity')||p.includes('Financial scenarios'))).flat());
 const count=(s,re)=>(s.match(new RegExp(re.source,re.flags.includes('g')?re.flags:re.flags+'g'))||[]).length;
 
 // ---- R1 (frozen v7 design, 12 Dec 2026): page 1 carries no payback, fee-covered or payback-range tile, and no weeks ----
@@ -26,9 +26,9 @@ if(run('R1')){const r=await render('owner',{cost:'priced'}),p1=flat(r.pg[2]),fig
 // No avoidable cash: the scenarios say once that the return is staff time, never -100% ROI or "loses cash" per case.
 // Both wordings of the stored money block: today's (wording 2) and a Blueprint published before it (wording 1, which
 // printed "loses cash" and -100% per case); the PDF tells the same story for either.
-const asPublished=(r,wording)=>wording===FINANCIAL_WORDING?r:{...r,data:{...r.data,report:r.report.replace(/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m,()=>renderFinancialModel(withPlanFromReport(r.answers,r.report),{wording}))}};
+const asPublished=(r,wording)=>wording===FINANCIAL_WORDING?r:{...r,data:{...r.data,report:r.report.replace(/^(?:Costs and capacity|Financial scenarios)\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m,()=>renderFinancialModel(withPlanFromReport(r.answers,r.report),{wording}))}};
 // Stored blocks published before the v7 design (wordings 1-3) still render their own story in the PDF.
-const LEGACY=FINANCIAL_WORDINGS.filter(w=>w<FINANCIAL_WORDING);
+const LEGACY=FINANCIAL_WORDINGS.filter(w=>w<4);
 const reRender=r=>{const b=pdfExport(r.data,{preparedFor:r.answers.business_name,answers:r.answers});return {...r,b,pg:pdfPages(b)};};
 for(const wording of LEGACY)if(run('R1')){const r=reRender(asPublished(await render('owner',{cost:'priced',answers:{finance_avoidable_cash_month_usd:'0'}}),wording)),t=finText(r.pg);
  assert.ok(r.data.financial_model.scenarios.every(s=>s.year_one_cash_roi_basis_points===-10000),'fixture: the model\'s cash ROI is -100% in every case');

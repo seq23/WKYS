@@ -4,7 +4,7 @@ import {need} from './funnel.mjs';
 import {schema,renderStructure,shapeOk,fieldsFor,REPORT_MAX} from './assessment-structure.mjs';
 import {renderLLMHandoff,HANDOFF_TITLE,HANDOFF_FILE} from './assessment-llm-handoff.mjs';
 import {researchAppendix,evidenceClaimMap,evidenceIdentity,publicProvenance} from './assessment-research.mjs';
-import {renderFinancialModel,FINANCIAL_PLACEHOLDER,FINANCIAL_WORDINGS,financialInputSnapshot} from './assessment-financial.mjs';
+import {renderFinancialModel,FINANCIAL_PLACEHOLDER,FINANCIAL_HEADING,FINANCIAL_WORDINGS,financialInputSnapshot,financialBlockOf} from './assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash,catalog} from './commercial.mjs';
 import {decisionDocuments,documentText} from './assessment-decision.mjs';
@@ -41,7 +41,7 @@ export async function publicationExport(pub,answers={}){
   // consulting mutable customer intake or the live research cache.
   try {
    const m=x.financial_model;
-   const block=/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m.exec(report)?.[0];
+   const block=financialBlockOf(report);
    if(!block)fail();
    // The stored block keeps the wording it was published with (assessment-financial.mjs FINANCIAL_WORDINGS): it must
    // be exactly what one known wording prints from the same inputs, so old Blueprints export unchanged.
@@ -64,7 +64,7 @@ export async function publicationExport(pub,answers={}){
    if(x.evidence.length>3)fail();
    publicEvidence=x.evidence.map((e,i)=>{if(!e||e.id!=='E'+(i+1)||!evidenceIdentity(e)||!Number.isFinite(Date.parse(e.checked_at))||!/^[0-9a-f]{64}$/.test(e.evidence_hash||''))fail();const fragments=v=>Array.isArray(v)&&v.length<=3&&v.every(t=>typeof t==='string'&&t.length>=3&&t.length<=240&&!/[\r\n]/.test(t));if(!fragments(e.price_lines)||!fragments(e.capability_lines??[]))fail();return {id:e.id,product:e.product,source_url:e.source_url,checked_at:e.checked_at,evidence_hash:e.evidence_hash,price_lines:e.price_lines,capability_lines:e.capability_lines??[],...(e.provenance?{provenance:publicProvenance(e.provenance)}:{})};});
    if(new Set(publicEvidence.map(e=>e.product)).size!==publicEvidence.length)fail();
-   const rendered=renderStructure({version:1,sections:x.sections}).replace('Financial scenarios\n'+FINANCIAL_PLACEHOLDER,block)+(publicEvidence.length?researchAppendix(publicEvidence,x.sections):'');
+   const rendered=renderStructure({version:1,sections:x.sections}).replace(FINANCIAL_HEADING+'\n'+FINANCIAL_PLACEHOLDER,()=>block)+(publicEvidence.length?researchAppendix(publicEvidence,x.sections):'');
    if(rendered!==report)fail();
    // Reject unexpected fields that would otherwise appear only in the workbook/JSON.
    if(!shapeOk(x.sections))fail();
@@ -114,7 +114,7 @@ const financialRows=m=>{
 const styleXML=XML+`<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00;(&quot;$&quot;#,##0.00)"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/><color rgb="FF253B47"/></font><font><b/><sz val="11"/><name val="Calibri"/><color rgb="FFFFFFFF"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF184B48"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 export function workbookExport(data){const sheets=[{name:'Read me',rows:[['SPRY AI Blueprint','Published Blueprint details'],['Published',data.published_at||'Unknown'],['Report SHA-256',data.report_sha256],['Format',data.format],['Privacy','Private customer deliverable. Do not redistribute without permission.'],['Financial limitations','Estimates and assumptions only; capacity value is not cash savings.'],['Usage','All numeric values are published estimates, not live formulas. See JSON for exact machine-readable data.'],['Legacy warning',data.warning||'None']],widths:[32,95]}];
  if(data.sections){const workflowRows=[['Workflow','Section','Field','Value']];for(const [heading,records] of Object.entries(data.sections))for(const row of records)for(const [k,v] of Object.entries(row))workflowRows.push([row.workflow_id||'General',heading,fieldLabel(k),v]);sheets.push({name:'Workflow inventory',rows:workflowRows,widths:[18,36,28,96]});}
- sheets.push({name:'Financial scenarios',rows:financialRows(data.financial_model),widths:[48,27,27,27]});
+ sheets.push({name:FINANCIAL_HEADING,rows:financialRows(data.financial_model),widths:[48,27,27,27]});
  const scoped=data.financial_model?.scope_economics;
  if(scoped?.personal){const {time,cash}=scoped.personal;const rows=[['Personal economics','Conservative','Base','Optimistic'],['Time estimate status',time.status],['Cash estimate status',cash.status],['Missing personal time inputs',time.missing.join('; ')],['Missing personal cash inputs',cash.missing.join('; ')]];if(time.status==='ready')rows.push(['Annual recovered personal hours (not money)',...time.scenarios.map(s=>metric(s,'annual_recovered_hours_hundredths',100,5))]);if(cash.status==='ready')for(const [label,key,div,style] of [['Monthly net cash','monthly_net_cash_cents',100,3],['Year-one net cash','year_one_net_cash_cents',100,3]])rows.push([label,...cash.scenarios.map(s=>metric(s,key,div,style))]);rows.push(['Basis','Personal time has no dollar value; exclude all business costs.']);sheets.push({name:'Personal economics',rows,widths:[52,28,28,28]});}
  if(scoped?.ventures)for(const v of scoped.ventures)sheets.push({name:'Priority venture '+v.slot,rows:financialRows(v.model),widths:[48,27,27,27]});

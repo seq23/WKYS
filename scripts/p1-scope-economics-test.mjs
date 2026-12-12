@@ -44,7 +44,7 @@ for(const [scope,fields] of Object.entries(cases)){
  assert(!/Nothing was assumed|spry-financial-v|spry-scope-economics-v/.test(out),scope+': no false "nothing assumed" line or internal model name');
  assert.equal(/ventures are never combined/.test(out),scope==='multi_venture',scope+': ventures note only for multiple ventures');
  assert.equal(/Personal time is kept apart from business capacity/.test(out),scope==='combined',scope+': personal-time note only for combined scope');
- if(scope!=='personal')assert.match(out,/Costs and capacity: each figure below is your own answer restated/,scope+': the block says its figures are the buyer\'s own answers');
+ if(scope!=='personal')assert.match(out,/\nEach figure below is your own answer restated/,scope+': the block says its figures are the buyer\'s own answers');
  if(scope!=='personal')assert.match(renderFinancialModel({...answersFixture,automation_scope:scope,...fields},{wording:3}),/Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below/,scope+': legacy wording names its stated assumptions');
  assert.doesNotMatch(out,/payback|\bROI\b/i,scope+': no payback or ROI in a new block');
 }

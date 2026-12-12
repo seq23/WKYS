@@ -9,6 +9,16 @@ const PERSONAL_HOURS=/^(\S+) personal$/;
 export const personalHours=value=>PERSONAL_HOURS.test(String(value??'').trim());
 export const hoursNumber=value=>{const s=String(value??'').trim();return PERSONAL_HOURS.exec(s)?.[1]??s;};
 const BEGIN='--- SPRY FINANCIAL MODEL v1 ---';
+// The section's heading (frozen v7 design §5 Blueprint volume list: "costs and capacity"). Wording 5 prints the new
+// name; wordings 1-4 print the old one, so a stored published block still reproduces byte for byte. Every reader of a
+// stored report (exports, decision packet, PDF, review, QA) accepts both names.
+export const FINANCIAL_HEADING='Costs and capacity';
+export const LEGACY_FINANCIAL_HEADING='Financial scenarios';
+export const FINANCIAL_HEADINGS=Object.freeze([FINANCIAL_HEADING,LEGACY_FINANCIAL_HEADING]);
+export const isFinancialHeading=h=>FINANCIAL_HEADINGS.includes(h);
+export const FINANCIAL_BLOCK=/^(?:Costs and capacity|Financial scenarios)\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m;
+export const financialBlockOf=report=>FINANCIAL_BLOCK.exec(String(report??''))?.[0]??null;
+const headingFor=wording=>wording>=5?FINANCIAL_HEADING:LEGACY_FINANCIAL_HEADING;
 const END='--- END SPRY FINANCIAL MODEL ---';
 // Wording of the printed block. The block is stored inside each published report and exported as is (PDF, decision
 // packet, JSON, workbook), so a published Blueprint keeps the wording it was published with: wording 1 is frozen byte
@@ -21,8 +31,10 @@ const END='--- END SPRY FINANCIAL MODEL ---';
 // Wording 4 (frozen v7 design, 12 Dec 2026: no payback, ROI, scenarios or "fee covered" anywhere): costs and capacity
 // only, each figure the buyer's own answer restated (notice 2). Wordings 1-3 are kept ONLY so stored published blocks
 // still verify and export byte for byte; nothing new is ever printed in them.
-export const FINANCIAL_WORDING=4;
-export const FINANCIAL_WORDINGS=Object.freeze([4,3,2,1]);
+// Wording 5 (P2d, 12 Dec 2026): wording 4 under the design's heading "Costs and capacity", so its opening line no
+// longer repeats the name. Wording 4 is kept, like 1-3, only so stored blocks verify.
+export const FINANCIAL_WORDING=5;
+export const FINANCIAL_WORDINGS=Object.freeze([5,4,3,2,1]);
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=cents=>usd.format(cents/100);
 const decimal=n=>(n/100).toFixed(2);
@@ -138,15 +150,15 @@ function renderBusinessModel(answers,wording=FINANCIAL_WORDING){
   const m=calculateFinancialModel(answers);
   const planned=Object.hasOwn(m,'plan_hours_week_hundredths'),priced=m.cost_source==='plan';
   const sources=[planned?'the hours a week each planned workflow frees (Prioritized opportunities)':null,'your hourly value',priced?'the plan\'s own priced costs (Cost assumptions)':'the costs entered in your intake'].filter(Boolean);
-  const lines=['Financial scenarios',BEGIN,planned||priced?`Method: calculated from ${sources.slice(0,-1).join(', ')} and ${sources.at(-1)}, with the realization, weeks and timing assumptions stated below; nothing else is added.`:'Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below; nothing else is added.'];
+  const lines=[headingFor(wording),BEGIN,planned||priced?`Method: calculated from ${sources.slice(0,-1).join(', ')} and ${sources.at(-1)}, with the realization, weeks and timing assumptions stated below; nothing else is added.`:'Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below; nothing else is added.'];
   if(m.status!=='ready'){
-    lines.push(wording>=4?'Status: quantitative financial scenarios unavailable. No missing value is treated as zero.':'Status: quantitative financial scenarios unavailable. No missing value is treated as zero. No financial return or payback can be inferred.');
+    lines.push(wording>=5?'Status: costs and capacity figures unavailable. No missing value is treated as zero.':wording>=4?'Status: quantitative financial scenarios unavailable. No missing value is treated as zero.':'Status: quantitative financial scenarios unavailable. No missing value is treated as zero. No financial return or payback can be inferred.');
     if(m.missing.length)lines.push('Missing inputs: '+m.missing.map(label).join('; ')+'.');
     if(m.errors.length)lines.push('Inputs requiring correction: '+m.errors.map(e=>label(e.field)).join('; ')+'.');
     lines.push('Confirm these inputs with SPRY during review; enter an explicit zero only when the relevant cost or value is actually zero.',END);
     return lines.join('\n');
   }
-  if(wording>=4)return costsAndCapacity(answers,m);
+  if(wording>=4)return costsAndCapacity(answers,m,wording);
   const i=m.inputs;
   const b=m.scenarios.find(s=>s.name==='base');
   const cost=b.year_one_total_cost_cents,cash=b.annual_avoidable_cash_cents,time=b.annual_capacity_value_cents;
@@ -208,11 +220,12 @@ function renderBusinessModel(answers,wording=FINANCIAL_WORDING){
 // Wording 4: the plan's hours, that time at the buyer's own hourly value (capacity, not cash), the plan's own costs with
 // any quoted item at its published planning band, the spending the buyer said it could replace, and their budget. No
 // realization cases, no ROI, no payback, no verdict on whether it pays for itself.
-function costsAndCapacity(answers,m){
+function costsAndCapacity(answers,m,wording=FINANCIAL_WORDING){
   const i=m.inputs,planned=Object.hasOwn(m,'plan_hours_week_hundredths'),priced=m.cost_source==='plan';
   const weekly=Number(planned?m.modeled_hours_week_hundredths:i.finance_eligible_hours_week),rate=Number(i.finance_hourly_value_usd);
   const quotes=priced&&typeof answers.plan_quote_needed==='string'&&answers.plan_quote_needed.trim()?answers.plan_quote_needed.trim():'';
-  const lines=['Financial scenarios',BEGIN,'Costs and capacity: each figure below is your own answer restated, or the plan\'s own priced costs. Nothing here is a forecast of revenue, savings, profit or return.'];
+  const lead='each figure below is your own answer restated, or the plan\'s own priced costs. Nothing here is a forecast of revenue, savings, profit or return.';
+  const lines=[headingFor(wording),BEGIN,wording>=5?lead[0].toUpperCase()+lead.slice(1):'Costs and capacity: '+lead];
   // Page 1 restates these two figures (pageOneFigures, same base): hours a month and their worth a month, never a second figure.
   const b=m.scenarios.find(x=>x.name==='base'),month=Math.round(b.annual_freed_hours_hundredths/12);
   lines.push(`${planned?'Hours a week the planned workflows free (Prioritized opportunities)':'Hours a week you said AI could help with'}: ${hrs(weekly)}. To stay conservative this plan counts ${b.realization_percent}% of them: ${hrs(month)} a month, worth ${money(Math.round(b.annual_capacity_value_cents/1200)*100)} a month of capacity at your hourly value of ${money(rate)}; it is time, not cash.`);
@@ -247,7 +260,7 @@ export function renderFinancialModel(answers,{wording=FINANCIAL_WORDING}={}){
   lines.push(cash.status==='ready'?`Personal costs you entered: ${money(cash.inputs.personal_setup_usd)} one-time and ${money(cash.inputs.personal_recurring_usd)}/month.${cash.inputs.personal_avoidable_cash_month_usd>0?` Personal spending you said this could replace (your own estimate): ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month.`:''}`:'Personal costs unavailable; enter the personal cost estimates.');}
  else if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${hrs(time.inputs.personal_total_hours_week)}/week; eligible personal time: ${hrs(time.inputs.personal_eligible_hours_week)}/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${hrs(s.annual_recovered_hours_hundredths)}/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
  if(c.ventures){lines.push(m.status==='ready'?'Combined estimate across the scoped workflows in this Blueprint. Keep each venture\'s billing, accounts and budgets separate when rolling out.':(wording>=4?'Priority ventures are shown separately; their figures are never added together. Additional ventures remain inventory only.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.'));if(m.status!=='ready')for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a,wording).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}
- if(c.scope==='personal')return ['Financial scenarios',BEGIN,...lines,END].join('\n');
+ if(c.scope==='personal')return [headingFor(wording),BEGIN,...lines,END].join('\n');
  return base.slice(0,-END.length)+lines.join('\n')+'\n'+END;
 }
 
@@ -271,7 +284,7 @@ export function attachFinancialModel(report,answers,{draft=false}={}){
   const fail=message=>{throw new HttpError(draft?502:400,message);};
   if(typeof report!=='string')fail('Assessment report must be text.');
   const lines=report.replace(/\r\n?/g,'\n').split('\n');
-  const hs=positions(lines,l=>heading(l)==='financial scenarios');
+  const hs=positions(lines,l=>FINANCIAL_HEADINGS.some(h=>h.toLowerCase()===heading(l)));
   const bs=positions(lines,l=>l.trim()===BEGIN),es=positions(lines,l=>l.trim()===END);
   const placeholders=positions(lines,l=>l.trim()===FINANCIAL_PLACEHOLDER);
   const replacement=renderFinancialModel(withPlanFromReport(answers,report));
@@ -305,21 +318,21 @@ export function financialVerdict(answers={}){
  const m=calculateFinancialModel(answers);
  if(m.scope_economics?.scope==='personal'){
   const p=m.scope_economics.personal;
-  if(!p||p.time?.status!=='ready')return 'not_modeled: personal time figures are incomplete, so Financial scenarios shows no time recovery';
+  if(!p||p.time?.status!=='ready')return 'not_modeled: personal time figures are incomplete, so Costs and capacity shows no time recovery';
   const cash=p.cash?.status==='ready'&&(p.cash.scenarios.find(s=>s.name==='base')?.annual_avoidable_cash_cents||0)>0?'some avoidable personal cash spending is removed':'no avoidable personal cash spending is modeled';
-  return `personal base case: the main return is recovered personal hours (never monetized as an hourly wage or business revenue); ${cash}; personal setup and monthly spend are tracked separately in Financial scenarios`;
+  return `personal base case: the main return is recovered personal hours (never monetized as an hourly wage or business revenue); ${cash}; personal setup and monthly spend are tracked separately in Costs and capacity`;
  }
- if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Financial scenarios shows no return';
+ if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Costs and capacity shows no return';
  const base=m.scenarios.find(s=>s.name==='base');
  // Money fix (6 Dec 2026): the writer sees this before it prices the plan, so it says nothing about cost recovery; the
- // cost is the plan's own (Cost assumptions) and only Financial scenarios states whether it is recovered.
+ // cost is the plan's own (Cost assumptions) and only Costs and capacity states whether it is recovered.
  const time=base.annual_capacity_value_cents<=0?'no freed staff time is modeled':'the main return is freed staff time (capacity value, not cash)';
  const cash=base.annual_avoidable_cash_cents===0?'no cash spending is removed':'some cash spending is removed';
  return `base case: ${time}; ${cash}; the cost is what Cost assumptions prices; never say whether or when it is recovered or paid back`;
 }
 
-// Page 1 of the Blueprint (elevation spec, 6 Dec 2026): the one-page answer, built from the same base case as Financial
-// scenarios (the plan's own hours and costs), so page 1 equals the money section by construction. Not ready: null.
+// Page 1 of the Blueprint (elevation spec, 6 Dec 2026): the one-page answer, built from the same base case as Costs and
+// capacity (the plan's own hours and costs), so page 1 equals the money section by construction. Not ready: null.
 //   new_cost_month_usd: the plan's new running cost a month (0 when nothing new is bought). No payback or fee-covered
 //   figure (frozen v7 design: banned on every surface).
 // business: the intake's business_name answer; else the company named at checkout (preparedFor, the name the export
