@@ -3,7 +3,7 @@
 // (never taken from the client), and the submit acknowledgement is recorded with a server timestamp only when the
 // buyer ticked it on a real submit. A client-sent ack_record is never kept.
 import {need} from './funnel.mjs';
-import {normalizeIntakeV2,missingIntakeV2,legacyProjection,IntakeError,SUBMIT_ACK,INTAKE_VERSION} from '../assets/intake-v2.js';
+import {normalizeIntakeV2,missingIntakeV2,legacyProjection,IntakeError,SUBMIT_ACK,SUBMIT_ACK_VERSION,INTAKE_VERSION} from '../assets/intake-v2.js';
 
 export function isV2Body(answers){return !!answers&&typeof answers==='object'&&answers.intake_version===INTAKE_VERSION;}
 
@@ -20,7 +20,7 @@ export function buildV2Answers(body,{now=()=>new Date()}={}){
   need(!missing.length,400,'Complete: '+missing.map(([,q])=>q).join(' • '));
   need(v2.ack===true,400,'Tick the confirmation before submitting.');
   need(body.ai_consent===true,400,'Consent to AI processing before submitting.');
-  answers.ack_record={accepted_at:now().toISOString(),text:SUBMIT_ACK};
+  answers.ack_record={accepted_at:now().toISOString(),text:SUBMIT_ACK,text_version:SUBMIT_ACK_VERSION};
  }
  return answers;
 }

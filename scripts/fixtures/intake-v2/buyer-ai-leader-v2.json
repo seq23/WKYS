@@ -14,13 +14,19 @@
   "c5": [
    "customer_messages",
    "spending",
-   "sharing"
+   "sharing",
+   "pay_change"
   ],
   "c6": "draft",
-  "c7a": [
-   "health",
-   "other"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "health": "never",
+   "other": "never"
+  },
   "c7a_other": "No PHI in any tool without a signed business associate agreement (BAA)",
   "c7b": [
    "hipaa"
@@ -69,9 +75,27 @@
    "hours",
    "risk"
   ],
-  "a4": "AI steering group (I run it); the CISO and privacy officer approve every tool and data flow; procurement runs vendor review; PHI only to tools under a signed BAA; Microsoft 365 data boundary; full audit logging.",
+  "a4": [
+   "policy",
+   "vendor_review",
+   "logging",
+   "human_review"
+  ],
   "a6": "Power Automate (one analyst writes flows)",
   "pack_notes": "Meridian is a 2,800-person outpatient network. I am Director of AI Enablement, reporting to the CFO; I run the AI steering group and pick pilots. The CFO sponsors and owns budget. Revenue cycle manager owns appeals; help-desk lead owns policy answers. Epic stays the system of record; no clinical decisions; every appeal is signed by a biller. Billers work denials in Epic work queues; questions go to a Teams help channel. Which data class each platform is approved for is not stated. Out of scope: clinical documentation and patient messaging.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "a4_notes": "AI steering group (I run it); the CISO and privacy officer approve every tool and data flow; procurement runs vendor review; PHI only to tools under a signed BAA; Microsoft 365 data boundary; full audit logging.",
+  "c1b": "other",
+  "c1b_line": "Regional health system (non-clinical revenue cycle)",
+  "a8": "50",
+  "a9": [
+   "nist_rmf"
+  ],
+  "lead_time": "60_90",
   "wf": [
    {
     "id": "w1",
@@ -117,11 +141,6 @@
     "ends": "document"
    }
   ],
-  "ack": true,
-  "agents_pref": "not_sure",
-  "ads_run": "not_sure",
-  "site_has": "not_sure",
-  "security_level": "not_sure",
-  "daily_view": "not_sure"
+  "ack": true
  }
 }

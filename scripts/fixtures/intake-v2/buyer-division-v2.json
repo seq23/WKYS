@@ -13,14 +13,21 @@
   "c4_line": "Standardize the monthly operating review across all 3 plants, cut cross-plant customer escalation triage from 2 days to 4 hours, and explain quarterly margin variances without 3-day analyst scrambles.",
   "c5": [
    "customer_messages",
-   "spending"
+   "spending",
+   "pay_change"
   ],
   "c5_spend_over": "25000",
   "c6": "draft",
-  "c7a": [
-   "client_contracts",
-   "other"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "employee_files": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "company_financials": "approved",
+   "other": "never"
+  },
   "c7a_other": "Pricing formulas (no customer contracts or pricing formulas in unapproved AI tools)",
   "c7b": "not_sure",
   "c8": [
@@ -57,7 +64,6 @@
   "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: all 3 plants publish standardized monthly operating reviews 2 days earlier, escalation routing under 4 hours, and executive sponsor sign-off across all 3 plants. Exact figures: about 1,400 staff hours a week, about 110 of them on these workflows; average hourly cost USD 68; about USD 500 a month avoidable cost; budget up to USD 20,000 setup and USD 2,500 a month within my authority (I approve budget up to USD 25,000). Human sign-off on all customer communications and financial narratives. Plant production and quality metrics live in SAP and Power BI; escalation logs in ServiceNow; monthly decks in division SharePoint; plant GMs see their own plant, division staff see all 3.",
   "d1_nick": "Commercial Packaging",
   "d1_units": "2_3",
-  "d1_unit_nicks": "Ohio plant, Texas plant, Georgia plant",
   "d2": [
    "cio",
    "legal",
@@ -66,6 +72,31 @@
   "d4": "SAP ERP (read-only, corporate); ServiceNow is a corporate system of record; any ERP integration needs upstream corporate IT approval.",
   "d5": "yes",
   "pack_notes": "Northstar Industrial division, 480 staff. I am Division President, overseeing 3 plant GMs and division finance and ops. Corporate CIO approves ERP connectors; corporate legal and IT security approve any new AI vendor, tools and data flows; plant GMs own local rollout, plant data and sign-offs; the Division Finance Director approves CFO narratives; the Division Ops Manager runs escalation triage. Division rollout only, no enterprise-wide claims. Which plant goes first is not stated. Out of scope: other Northstar divisions, plant-floor PLC automation and HR.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "d1_unit_rows": [
+   {
+    "unit": "Ohio plant",
+    "hours": "3",
+    "blackouts": "Nov 15 - Dec 31 peak season"
+   },
+   {
+    "unit": "Texas plant",
+    "hours": "3"
+   },
+   {
+    "unit": "Georgia plant",
+    "hours": "3"
+   }
+  ],
+  "c1b": "manufacturing",
+  "c1b_sub": "process",
+  "mf_export": "no",
+  "lead_time": "60_90",
+  "d7": "yes",
   "wf": [
    {
     "id": "w1",
@@ -117,11 +148,6 @@
     "notes": "Quarterly, from Power BI cost-center tables. Takes a 3-day analyst scramble today. 2h+ is the top choice."
    }
   ],
-  "ack": true,
-  "agents_pref": "not_sure",
-  "ads_run": "not_sure",
-  "site_has": "not_sure",
-  "security_level": "not_sure",
-  "daily_view": "not_sure"
+  "ack": true
  }
 }

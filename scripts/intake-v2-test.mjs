@@ -43,7 +43,7 @@ assert.ok(!wfVis('solo','who')&&!wfVis('solo','people')&&vis('solo','s2')&&/rate
 assert.ok(wfVis('multi_venture','venture')&&vis('multi_venture','mv1')&&I.ALL_FIELDS.get('mv4_separate').prefill().length===4,'multi-venture: venture rows, tag, separation pre-ticked');
 assert.ok(vis('functional','f2')&&vis('functional','f1_roles')&&vis('functional','c13'),'functional: approvers, roles, hourly band');
 assert.ok(vis('ai_leader','a2')&&vis('ai_leader','a3')&&vis('ai_leader','c13'),'AI leader: approved platforms, proof metric, hourly band');
-assert.ok(vis('owner','o2')&&vis('owner','c13')&&vis('owner','c14')&&vis('owner','o5'),'owner: roles, staff cost, spend, after hours');
+assert.ok(vis('owner','o2')&&vis('owner','c13')&&vis('owner','c14')&&vis('owner','after_hours'),'owner: roles, staff cost, spend, after hours');
 assert.ok(vis('pe','p1_nick')&&vis('pe','p4_count')&&vis('pe','c13')&&I.showsNdaLine('pe'),'PE: nickname, repeat, band, NDA line');
 assert.ok(vis('champion','ch2_tools')&&vis('champion','ch1_sponsor')&&I.showsNdaLine('champion')&&!I.showsNdaLine('owner'),'champion: tools allowed, sponsor, NDA line');
 assert.ok(!vis('individual','c13')&&!vis('individual','c20')&&vis('individual','i2_phone')&&!I.goalOptions('individual').some(g=>g.id==='renewals'),'individual: no wage, no renewals goal, device');
@@ -64,14 +64,28 @@ assert.ok(I.missingIntakeV2({c1:'individual'}).every(([k])=>k!=='c14'),'monthly 
 for(const [id,f] of Object.entries(fixtures)){
  const v=structuredClone(f.v2),t=v.c1;
  for(const fl of I.visibleFields(t))if(fl.id!=='c1'&&(typeof fl.req==='function'?fl.req(t):fl.req))v[fl.id]=I.NOT_SURE;
+ delete v.c1b_sub;
  for(const w of v.wf)for(const fl of I.wfFieldsFor(t))if(fl.id!=='name'&&(typeof fl.req==='function'?fl.req(t,w):fl.req))w[fl.id]=I.NOT_SURE;
  const n=I.normalizeIntakeV2(v);assert.deepEqual(I.missingIntakeV2(n),[],id+': all Not sure still complete');
- assert.ok(I.notSureList(n).length>10);assert.ok(I.totals(n).hours_week>0,'Not sure becomes a labelled assumption, never zero');
+ assert.ok(I.notSureList(n).length>10);
+ // Never inflate (11 Dec 2026): every answer "Not sure" is 0 hours, each card labelled "measure in week 1"; never dollars.
+ const tot=I.totals(n);assert.equal(tot.hours_week,0,id+': all Not sure is 0 hours');assert.equal(tot.to_measure,n.wf.length);
+ assert.ok(tot.value_week_usd===null||tot.value_week_usd===0,id+': no dollars from guessed hours');
+ for(const r of I.rankWorkflows(n)){assert.equal(r.hours,0);assert.ok(r.measure&&r.assumptions.length>0&&r.assumptions.every(([ref,why])=>ref.startsWith(`wf.${r.id}.`)&&why===I.MEASURE),id+' labelled measure in week 1');}
+ assert.match(I.legacyProjection(n).workflows,new RegExp(I.MEASURE),'the engine is told to measure, not given a guess');
 }
+// One "Not sure" on a card zeroes that card only; given answers count in full; projects and seasonal work never guess.
+{const w={id:'wq1',name:'x',freq_n:'10',freq_per:'week',minutes:'30',tool:'t',starts:'email',ends:'message'},v={c1:'solo'};
+ assert.equal(I.workflowHours(v,w).hours,5);assert.equal(I.workflowHours(v,{...w,minutes:I.NOT_SURE}).hours,0);
+ assert.equal(I.workflowHours(v,{...w,freq_n:I.NOT_SURE}).hours,0);assert.equal(I.workflowHours(v,{...w,freq_per:I.NOT_SURE}).hours,0);
+ assert.equal(I.workflowHours(v,{...w,freq_per:'seasonal',freq_n:undefined}).hours,0,'seasonal with no count: measure, never 4 a year');
+ assert.equal(I.workflowHours(v,{...w,freq_per:'seasonal',freq_n:'52'}).hours,0.5,'seasonal count is times a year');
+ assert.equal(I.workflowHours(v,{...w,freq_per:'project',freq_n:'2'}).hours,0,'per project with no projects a month: measure');
+ assert.equal(I.workflowHours(v,{...w,freq_per:'project',freq_n:'2',per_month:'13'}).hours,Math.round(2*13*12/52*30/60*100)/100);}
 
 // 5. Uncapped cards, every card the same minimum, optional never blocks; ranking, star and reorder.
 {const base=structuredClone(fixtures['buyer-owner'].v2),tmpl=base.wf[0];
- base.wf=Array.from({length:40},(_,i)=>({...tmpl,id:'w'+i.toString(36)+'x',name:'Task '+i,freq_n:String(i+1),freq_per:'week'}));
+ base.wf=Array.from({length:40},(_,i)=>({...tmpl,id:'w'+i.toString(36)+'x',name:'Task '+i,freq_n:String(i+1),freq_per:'week',minutes:'15'}));
  const v=I.normalizeIntakeV2(base);assert.equal(v.wf.length,40);assert.deepEqual(I.missingIntakeV2(v),[]);
  const r=I.rankWorkflows(v);assert.equal(r.filter(x=>x.plan==='full').length,15);assert.equal(r.filter(x=>x.plan==='ranked').length,25);
  assert.equal(r[0].name,'Task 39','ranked by weekly hours');
@@ -104,7 +118,11 @@ for(const [id,f] of Object.entries(fixtures)){
 // 7. Warnings and the confirmation (owner, 11 Dec 2026: burden on the buyer). Safety texts are pinned word for word.
 assert.equal(I.FIRST_SCREEN_WARNING,'Don’t enter real customer names, contact details, payment or bank details, passwords, health or patient information, or anything you’re under an NDA or company policy not to share. Use nicknames and made-up examples. You’re responsible for what you enter.');
 assert.equal(I.NOTE_REMINDER,'No real customer names or details. Use nicknames and made-up examples.');
-assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-party personal data, payment details, passwords, regulated records or confidential information I’m not allowed to share, and I’m responsible for what I entered under the Blueprint agreement.');
+assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-party personal data, payment details, passwords, regulated records or confidential information I’m not allowed to share, and I’m responsible for what I entered under the Blueprint agreement. '+I.AI_PLANNING_LINE);
+// Legal line (owner, 11 Dec 2026), pinned word for word: on the first screen and in the required confirmation.
+assert.equal(I.AI_PLANNING_LINE,'I understand the Blueprint is AI-generated planning, not advice from a lawyer, CPA, tax or financial adviser, and I’ll get professional review before acting on legal, tax or financial matters.');
+assert.ok(I.SUBMIT_ACK.endsWith(I.AI_PLANNING_LINE)&&I.SUBMIT_ACK.includes('I’m responsible for what I entered'),'the confirmation keeps the data warning and adds the AI-planning line');
+assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url),'utf8'),/createTextNode\(AI_PLANNING_LINE\)/,'drawn on the first screen');
 {const form=readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url),'utf8');
  assert.match(form,/FIRST_SCREEN_WARNING\)/,'first-screen warning drawn');assert.match(form,/if\(TEXT_KINDS\.has\(f\.kind\)\)box\.append\(el\('p',NOTE_HINT,'iv2-why'\),el\('p',NOTE_REMINDER/,'hint and reminder under every free-text box');
  assert.equal(I.NOTE_HINT,'Tell us anything; we’ll turn it into a plan or tell you what we’d do instead.');
@@ -116,7 +134,7 @@ assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-
  assert.equal(status(()=>buildV2Answers({answers:{intake_version:2,v2:v},submit:true,ai_consent:false})),400,'AI consent still required');
  const saved=buildV2Answers({answers:{intake_version:2,v2:noAck},submit:false});assert.equal(saved.ack_record,undefined,'a draft save never records acceptance');
  const done=buildV2Answers({answers:{intake_version:2,v2:v},submit:true,ai_consent:true},{now:()=>new Date('2026-12-11T15:04:05.000Z')});
- assert.deepEqual(done.ack_record,{accepted_at:'2026-12-11T15:04:05.000Z',text:I.SUBMIT_ACK},'acceptance stored with a server timestamp');
+ assert.deepEqual(done.ack_record,{accepted_at:'2026-12-11T15:04:05.000Z',text:I.SUBMIT_ACK,text_version:I.SUBMIT_ACK_VERSION},'acceptance stored with a server timestamp');
  assert.equal(status(()=>buildV2Answers({answers:{intake_version:2,v2:v,ack_record:{accepted_at:'1999-01-01'}},submit:false})),400,'a client-sent acceptance is refused');
  assert.equal(status(()=>buildV2Answers({answers:{intake_version:2,v2:{...v,ack_record:{}}},submit:false})),400);
  // health chip needs its consent line
@@ -153,7 +171,9 @@ assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-
  assert.ok(codes({...tech,t2:[]}).includes('tech_no_platform'));assert.ok(!codes(tech).includes('tech_no_platform'));
  const blocked=structuredClone(champ);const first=I.rankWorkflows(I.normalizeIntakeV2(blocked))[0].id;blocked.wf.find(w=>w.id===first).ch_allowed='no';
  assert.ok(codes(blocked).includes('champion_tool_blocked'));blocked.wf.find(w=>w.id===first).ch_allowed='yes';assert.ok(!codes(blocked).includes('champion_tool_blocked'));
- assert.ok(codes({...solo,c7b:['hipaa'],c7a:['passwords']}).includes('regime_unprotected'));assert.ok(!codes({...solo,c7b:['hipaa'],c7a:['passwords','health']}).includes('regime_unprotected'));
+ assert.ok(codes({...solo,c7b:['hipaa'],c7a:{passwords:'never'}}).includes('regime_unprotected'));assert.ok(codes({...solo,c7b:['hipaa'],c7a:{passwords:'never',health:'fine'}}).includes('regime_unprotected'),'health marked fine under HIPAA');
+ for(const x of ['never','approved'])assert.ok(!codes({...solo,c7b:['hipaa'],c7a:{passwords:'never',health:x}}).includes('regime_unprotected'),x+' protects');
+ assert.ok(codes({...solo,c7b:['export_control'],c7a:{customer_drawings:'fine'}}).includes('regime_unprotected'),'export control needs drawings protected');
  // summary card carries type, hours, hourly source, the top 15 with refs, the Not-sure count and the flags
  const s=I.intakeSummary({intake_version:2,v2:{...solo,c11:'hire',c14:'zero'},ack_record:{accepted_at:'2026-12-11T00:00:00.000Z',text:I.SUBMIT_ACK}});
  assert.equal(s.type,'solo');assert.ok(s.hours_week>0);assert.ok(['given','median'].includes(s.hourly.source));assert.ok(s.top.every(t=>/^wf\.w[a-z0-9]+\.name$/.test(t.ref)));
@@ -182,14 +202,15 @@ assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-
   assert.equal(record.answers.buyer_family,'owner','v1 keys rebuilt server side for the current engine');
   assert.equal((await run({answers:{intake_version:2,v2:noAck},submit:true,ai_consent:true})).status,400);assert.equal(patches,1,'no confirmation, no submit');
   const before=Date.now();assert.equal((await run({answers:{intake_version:2,v2:v},submit:true,ai_consent:true})).status,200);
-  assert.equal(record.status,'submitted');assert.equal(record.answers.ack_record.text,I.SUBMIT_ACK);assert.ok(Date.parse(record.answers.ack_record.accepted_at)>=before-1000,'timestamped by the server');
+  assert.equal(record.status,'submitted');assert.equal(record.answers.ack_record.text,I.SUBMIT_ACK);assert.equal(record.answers.ack_record.text_version,I.SUBMIT_ACK_VERSION,'the accepted text version is stored');assert.ok(Date.parse(record.answers.ack_record.accepted_at)>=before-1000,'timestamped by the server');
  }finally{globalThis.fetch=original;}}
 
 // 12. Up-front questions (owner + revised design, 11 Dec 2026): agents, daily view, website W1-W9 (W10 hidden), ads AD1-AD7.
 {const site=['site_has','site_url','site_action','site_services','site_areas','site_platform','site_competitors','content_publish','content_cadence','site_publisher','site_read_consent'];
  const ads=['ads_run','ads_platforms','ads_spend_band','ads_result','ads_margin','ads_sensitive','ads_computer'];
  for(const t of TYPES){for(const id of ['agents_pref','agents_keep','daily_view','daily_view_line','daily_where','daily_how','security_level'])assert.ok(vis(t,id),`${t} sees ${id}`);
-  for(const id of [...site.filter(x=>x!=='site_has'),...ads])assert.equal(vis(t,id),t!=='individual',`${t} ${id}`);assert.equal(vis(t,'site_quote'),false,'W10 hidden until priced');}
+  for(const id of [...site.filter(x=>x!=='site_has'),...ads])assert.equal(vis(t,id),t!=='individual',`${t} ${id}`);}
+ assert.ok(!I.ALL_FIELDS.has('site_quote')&&!('FLAGS' in I),'W10 (website quote) and its flag are deleted: the service was dropped');
  assert.ok(!vis('multi_venture','site_has')&&vis('multi_venture','site_by_venture'),'multi-venture: website per venture');
  assert.equal(I.ALL_FIELDS.get('agents_pref').prefill(),'you_decide','agents default: you decide');
  assert.ok(I.goalOptions&&I.optionsFor(I.ALL_FIELDS.get('daily_view'),'individual').every(o=>!/customer|lead|ad/i.test(o.label)),'individual daily view has no business words');
@@ -204,7 +225,7 @@ assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-
  assert.deepEqual(miss(withSite),['site_read_consent'],'W9 consent required once an address is given');assert.deepEqual(miss({...withSite,site_read_consent:true}),[]);
  assert.deepEqual(miss({...base,site_has:'no_need'}),[]);
  const mv=structuredClone(fixtures['buyer-multi-venture'].v2);mv.site_by_venture=[{venture:'A',has:'want'}];assert.ok(miss(mv).includes('site_action'),'a venture that wants a site switches the follow-ups on');
- const full={...withSite,site_read_consent:true,agents_pref:'mix',agents_keep:[{nick:'Ivy',does:'inbox triage',runs:'ChatGPT',keep:'must_keep'}],daily_view:['money'],daily_where:'spreadsheet',daily_how:'morning',security_notes:'tighter on money',site_areas:'Memphis',site_platform:'wix',site_competitors:[{url:'a.example'},{url:'b.example'}],content_publish:['blog'],content_cadence:'monthly',site_publisher:'agency',ads_run:'yes_team',ads_platforms:['google','meta'],ads_spend_band:'a2',ads_result:'booking',ads_margin:'m40',ads_sensitive:['none'],ads_computer:'mac_apple'};
+ const full={...withSite,site_read_consent:true,agents_pref:'mix',agents_keep:[{nick:'Ivy',does:'inbox triage',runs:'ChatGPT',keep:'must_keep'}],daily_view:['money'],daily_where:'spreadsheet',daily_how:['morning_email'],security_notes:'tighter on money',site_areas:'Memphis',site_platform:'wix',site_competitors:[{url:'a.example'},{url:'b.example'}],content_publish:['blog'],content_cadence:'monthly',site_publisher:'agency',ads_run:'yes_team',ads_platforms:['google','meta'],ads_spend_band:'a2',ads_result:'booking',ads_margin:'m40',ads_sensitive:['none'],ads_computer:'mac_apple'};
  const n=I.normalizeIntakeV2(full);for(const [k,x] of Object.entries(full))assert.deepEqual(n[k],x,k+' round-trips');
  assert.equal(status(()=>I.normalizeIntakeV2({...full,site_competitors:[{url:'a'},{url:'b'},{url:'c'},{url:'d'}]})),400,'up to 3 competitors');
  assert.equal(status(()=>I.normalizeIntakeV2({...full,ads_platforms:['myspace']})),400);
@@ -219,8 +240,11 @@ assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-
 {for(const t of TYPES)assert.ok(wfVis(t,'lane'),`${t} can tag a card personal`);
  const owner=structuredClone(fixtures['buyer-owner'].v2);assert.deepEqual(I.missingIntakeV2(owner),[],'lane optional outside combined');
  const comb=structuredClone(fixtures['buyer-combined'].v2);delete comb.wf[0].lane;assert.ok(I.missingIntakeV2(comb).some(([k])=>k===`wf.${comb.wf[0].id}.lane`),'combined: lane required');
- const before=I.totals(I.normalizeIntakeV2(owner));owner.wf[0].lane='personal';const after=I.totals(I.normalizeIntakeV2(owner));
+ owner.wf[0].minutes='15';const before=I.totals(I.normalizeIntakeV2(owner));const counted=owner.wf[0];counted.lane='personal';const after=I.totals(I.normalizeIntakeV2(owner));
  assert.equal(after.hours_week,before.hours_week);assert.ok(after.business_hours_week<before.business_hours_week&&after.value_week_usd<before.value_week_usd,'a personal card is time back, never dollars');
+ counted.lane='shared';const half=I.totals(I.normalizeIntakeV2(owner));const h=I.workflowHours(owner,counted).hours;
+ assert.ok(Math.abs(half.business_hours_week-(before.business_hours_week-h/2))<0.11,'a shared card counts half for business by default');
+ counted.biz_share='80';assert.ok(Math.abs(I.totals(I.normalizeIntakeV2(owner)).business_hours_week-(before.business_hours_week-h*0.2))<0.11,'biz_share sets the business part');
  const asks=Array.from({length:120},(_,i)=>({item:'Daily industry and market briefing '+i}));
  const n=I.normalizeIntakeV2({...owner,extra_asks:asks});assert.deepEqual(n.extra_asks,asks,'extra asks round-trip, uncapped in practice');
  assert.deepEqual(I.missingIntakeV2(n),[],'extra asks never block');assert.ok(I.legacyProjection(n).customer_notes.includes('Daily industry and market briefing 7'),'the engine reads them');
@@ -238,4 +262,128 @@ assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-
  for(const id of ['strict','convenience']){const n=I.normalizeIntakeV2({...v,security_level:id});assert.equal(n.security_level,id);assert.deepEqual(I.securityLevel(n),{level:id,source:'given'});assert.match(I.legacyProjection(n).security,new RegExp('Security level: '+id));}
  assert.equal(status(()=>I.normalizeIntakeV2({...v,security_level:'none'})),400);
  assert.equal(I.intakeSummary({intake_version:2,v2:{...v,security_level:I.NOT_SURE}}).security.level,'balanced');}
+// 15. Hostile-review batches 1-6 and the design-v3 intake additions (11 Dec 2026).
+{const own=fixtures['buyer-owner'].v2,miss=v=>I.missingIntakeV2(I.normalizeIntakeV2(v)).map(([k])=>k),show=(v,id)=>{const f=I.ALL_FIELDS.get(id);return I.visibleFor(f,I.typeOf(v))&&I.shown(f,v);};
+ // Industry: 13 industries plus law (other practice) and other; required for every business buyer; loads its pack.
+ const inds=I.INDUSTRIES.map(x=>x.id);assert.equal(inds.length,15);for(const id of ['home_services','property_mgmt','insurance','wealth','accounting','law_pi','law_other','msp','manufacturing','construction','distribution','freight','staffing','pe_portfolio','other'])assert.ok(inds.includes(id),id);
+ for(const t of TYPES)assert.equal(vis(t,'c1b'),!['individual','multi_venture'].includes(t),t+' industry');
+ {const v=structuredClone(own);delete v.c1b;delete v.c1b_sub;delete v.hs_fsm;delete v.hs_agreements;assert.ok(miss(v).includes('c1b'),'industry required');}
+ assert.ok(miss({...own,c1b:'other',c1b_sub:undefined,c1b_line:undefined}).includes('c1b_line'),'“other” asks for it in their words');
+ assert.equal(status(()=>I.normalizeIntakeV2({...own,c1b:'msp',c1b_sub:'hvac'})),400,'a sub-industry from another industry is refused');
+ for(const x of I.INDUSTRIES){const v={...own,c1b:x.id};delete v.c1b_sub;
+  assert.equal(I.safetyCritical(v),['home_services','property_mgmt'].includes(x.id),x.id+' safety_critical');
+  for(const f of I.INDUSTRY_FIELDS)assert.equal(show(v,f.id),f.industry===x.id,`${x.id} shows ${f.id}: ${f.industry===x.id}`);}
+ for(const id of ['msp','manufacturing','property_mgmt'])assert.ok(I.INDUSTRY_FIELDS.filter(f=>f.industry===id).length>=5,id+' pack has its questions');
+ assert.ok(I.industryTools({...own,c1b:'msp'}).includes('IT Glue'),'the pack loads that trade’s tools as suggestions');
+ assert.ok(miss({...own,c1b:'manufacturing',c1b_sub:undefined}).includes('mf_export'),'manufacturing: export-control marking required');
+ // After-hours cover: required only when safety-critical; "nobody" is flagged for the founder.
+ for(const t of ['owner','functional','solo']){const base={...structuredClone(fixtures['buyer-'+t].v2)};delete base.after_hours;delete base.c1b_sub;
+  assert.ok(miss({...base,c1b:'home_services'}).includes('after_hours'),t+' in a safety-critical trade must say who answers after hours');
+  assert.ok(!miss({...base,c1b:'insurance'}).includes('after_hours'),t+' outside one: never required');}
+ assert.ok(!vis('individual','after_hours')&&show({c1:'owner'},'after_hours')&&!show({c1:'functional',c1b:'insurance'},'after_hours'),'owners always see it; others only when safety-critical');
+ const codes=v=>I.contradictions(I.normalizeIntakeV2(v)).map(c=>c.code);
+ assert.ok(codes({...own,after_hours:'nobody'}).includes('safety_no_cover'));assert.ok(!codes({...own,after_hours:'answering_service'}).includes('safety_no_cover'));
+ // Approvals split by recipient; the payment-detail change is locked on.
+ const opt=(v,id)=>I.optionsFor(I.ALL_FIELDS.get(id),I.typeOf(v),v).map(x=>x.id);
+ assert.ok(['msg_tenants','msg_owners','msg_vendors'].every(x=>opt({c1:'owner',c1b:'property_mgmt'},'c5').includes(x)),'property management: tenants, owners, vendors');
+ assert.ok(['msg_shippers','msg_carriers'].every(x=>opt({c1:'pe',c1b:'freight'},'c5').includes(x)),'freight: shippers, carriers');
+ assert.ok(['customer_messages','msg_suppliers'].every(x=>opt({c1:'functional',c1b:'other'},'c5').includes(x)),'functional lead: customers and suppliers split');
+ const rt=I.retickRecipients({c1:'owner',c1b:'staffing',c5:['customer_messages','spending']});assert.deepEqual(rt.c5.sort(),['msg_candidates','msg_clients','msg_suppliers','spending'].sort(),'picking the industry splits the customer approval');
+ assert.ok(I.normalizeIntakeV2({...own,c5:[]}).c5.includes('pay_change'),'a caller cannot drop the payment-detail approval');
+ assert.ok(I.approvalsOf({c5:I.NOT_SURE}).includes('pay_change')&&I.ALL_FIELDS.get('c5').locked.includes('pay_change'));
+ // The three-choice data rule.
+ const c7a=I.ALL_FIELDS.get('c7a');assert.deepEqual(I.DATA_CHOICES.map(x=>x.id),['never','approved','fine']);
+ assert.equal(c7a.prefill('owner').passwords,'never');assert.equal(c7a.prefill('pe').fund_lp,'never');assert.equal(c7a.prefill('pe').company_financials,'approved');
+ assert.equal(status(()=>I.normalizeIntakeV2({...own,c7a:{passwords:'sometimes'}})),400);assert.equal(status(()=>I.normalizeIntakeV2({...own,c7a:{secrets:'never'}})),400);assert.equal(status(()=>I.normalizeIntakeV2({...own,c7a:['passwords']})),400,'the old one-choice list is refused');
+ assert.match(I.legacyProjection(I.normalizeIntakeV2({...own,c7a:{passwords:'never',client_contracts:'approved',customer_records:'fine'}})).data,/Never into AI: Passwords\. Only in approved tools under confidentiality terms: Client contracts and pricing\. Fine: Customer records/);
+ // Regulated work split; comms archive for regulated firms.
+ for(const id of ['employment','housing','export_control','sec_adviser','state_adviser','broker_dealer','insurance'])assert.ok(opt(own,'c7b').includes(id),id);
+ assert.equal(status(()=>I.normalizeIntakeV2({...own,c7b:['sec_finra']})),400,'the merged SEC/FINRA option is gone');
+ assert.ok(show({...own,c7b:['broker_dealer']},'archive')&&show({c1:'owner',c1b:'wealth'},'archive')&&!show(own,'archive'),'archive asked of regulated firms only');
+ // Card fields: the same card for every workflow, all new fields optional and they round-trip.
+ const w0={...own.wf[0],win:'win_work',otherwise:'hire',other_team:'Finance',peak_weeks:'June-August',peak_runs:'40',freq_per:'bid',per_month:'12'};
+ const n=I.normalizeIntakeV2({...own,wf:[w0,...own.wf.slice(1)]});for(const k of ['win','otherwise','other_team','peak_weeks','peak_runs','per_month'])assert.equal(n.wf[0][k],w0[k],k+' round-trips');
+ assert.deepEqual(I.missingIntakeV2(n),[],'card details never block');for(const t of TYPES)for(const id of ['win','otherwise','other_team','peak_weeks'])assert.ok(wfVis(t,id),`${t} card has ${id}`);
+ assert.match(I.legacyProjection(n).workflows,/needs another team: Finance/);
+ // Billing, channels, seasons, setup-today, export question.
+ assert.ok(show(fixtures['buyer-solo'].v2,'billing')&&show(own,'billing')&&!show({c1:'functional',c1b:'other'},'billing')&&show({c1:'functional',c1b:'accounting'},'billing'),'billing: solo, owner and professional services');
+ assert.ok(vis('owner','channels')&&vis('solo','channels')&&!vis('individual','channels'));for(const t of TYPES)assert.ok(vis(t,'c27'),t+' setup today');
+ assert.ok(vis('technology','export_counts')&&!vis('individual','export_counts'));
+ // Per buyer type (MUST FIND).
+ assert.ok(!wfVis('solo','who')&&!vis('solo','f1_size')&&I.industryTools(fixtures['buyer-solo'].v2).includes('Karbon'),'solo: short path, pack tools, no team questions');
+ const mvcols=I.ALL_FIELDS.get('mv1').cols.map(c=>c[0]);assert.ok(['industry','regulated','tools','voice'].every(c=>mvcols.includes(c)),'multi-venture: per-venture industry, regulation, tools, voice');
+ assert.ok(I.safetyCritical({c1:'multi_venture',mv1:[{nick:'A'},{nick:'B',industry:'property_mgmt'}]}),'a venture’s industry loads its pack and safety rule');
+ assert.equal(status(()=>I.normalizeIntakeV2({...fixtures['buyer-multi-venture'].v2,mv1:[{nick:'A',industry:'bakery'}]})),400);
+ assert.ok(wfVis('functional','other_team')&&vis('functional','f6_policy')&&vis('functional','f6_tools'),'functional: needs another team, policy pair, allowed tools');
+ assert.ok(vis('ai_leader','a4')&&I.ALL_FIELDS.get('a4').kind==='multi'&&vis('ai_leader','a8')&&vis('ai_leader','a9'),'AI leader: A4 checklist, A8, A9');
+ assert.ok(vis('owner','billing')&&vis('owner','channels')&&vis('owner','o6_locations'),'owner: billing, channels, locations');
+ {const v=structuredClone(fixtures['buyer-pe'].v2);delete v.p5;assert.ok(miss(v).includes('p5'),'PE: P5 required');assert.equal(status(()=>I.normalizeIntakeV2({...v,p5:'quarterly',p7:['revenue','margin','exit']})),400,'P7: up to 2');assert.ok(vis('pe','p5_next')&&vis('pe','p4_rows'));}
+ {const v=structuredClone(fixtures['buyer-champion'].v2);delete v.ch4;assert.ok(miss(v).includes('ch4'),'champion: CH4 required');assert.ok(vis('champion','ch6'));}
+ assert.equal(I.CHAMPION_VENDOR_LINE,'If your company limits what you share with outside vendors, use nicknames and made-up examples, or check with your manager first.');
+ assert.equal(I.EMPLOYER_AI_LINE,'Don’t use an employer-provided AI (for example work Copilot) for family matters.');
+ assert.equal(I.OTHER_ADULTS_LINE,'Before an AI reads another adult’s email, calendar or accounts, get their OK; for a parent’s finances, use the access their bank offers (authorised user or power of attorney), never their password.');
+ for(const t of ['individual','combined']){const v=structuredClone(fixtures['buyer-'+t].v2);delete v.i5;assert.ok(miss(v).includes('i5'),t+': personal email and calendar required');}
+ assert.ok(!vis('owner','i5')&&I.ALL_FIELDS.get('i5').cols.some(c=>c[0]==='email'),'personal providers only on the personal side');
+ assert.equal(status(()=>I.normalizeIntakeV2({...fixtures['buyer-individual'].v2,i5:[{role:'me',email:'aol'}]})),400);
+ assert.ok(!I.goalOptions('individual').some(g=>/customer|client|team/i.test(g.label))&&!vis('individual','channels')&&!vis('individual','billing'),'individual: no business labels');
+ {const ind=fixtures['buyer-individual'].v2,lab=id=>I.optionsFor(I.ALL_FIELDS.get(id),'individual',ind).map(x=>x.label).join(' | ');
+  assert.doesNotMatch(lab('c7a')+' | '+lab('c5'),/customer|client|supplier|employee|compan|board|fund|drawing|price/i,'individual: no business labels in data or approvals');
+  assert.ok(!I.dataRule(ind).open.some(l=>/client|compan|fund/i.test(l)));}
+ assert.ok(I.WF_FIELDS.find(f=>f.id==='lane').opts().some(x=>x.id==='shared'),'combined: work / personal / both tag');
+ assert.ok(vis('division','d1_unit_rows')&&vis('division','lead_time')&&vis('division','d7'),'division: per-unit rows, buying lead time, union line');
+ assert.ok(vis('technology','t7')&&vis('technology','t8')&&vis('technology','t9_policy')&&vis('technology','t9_use_cases')&&vis('technology','export_counts'),'technology: identity, connectors, AI policy, export question');
+ {const v=structuredClone(fixtures['buyer-technology'].v2);delete v.t7;assert.ok(miss(v).includes('t7'),'T7 required');}
+ // The founder summary carries the industry, safety flag, data rule and approvals.
+ const sm=I.intakeSummary({intake_version:2,v2:own});assert.match(sm.industry,/Home services/);assert.equal(sm.safety_critical,true);assert.ok(sm.approvals.some(a=>/bank or payment/.test(a)));assert.ok(sm.data.never.includes('Passwords'));assert.equal(typeof sm.to_measure,'number');
+ assert.match(I.legacyProjection(own).profile,/Your industry: Home services.*Safety-critical trade/);}
+
+// 16. What they'd do with the time back (owner, 11 Dec 2026): every type, optional, after the goals, up to 2, personal picks
+// for individuals; the free line carries the no-real-data reminder like every free box; the founder sees it.
+{const own=fixtures['buyer-owner'].v2;for(const t of TYPES){assert.ok(vis(t,'time_back')&&vis(t,'time_back_line'),t);const ids=I.visibleFields(t).map(f=>f.id);assert.equal(ids.indexOf('time_back'),ids.indexOf('c4_goals')+2,t+': right after the goals');}
+ assert.ok(!I.missingIntakeV2(own).some(([k])=>k.startsWith('time_back')),'optional');
+ const ind=I.timeBackOptions('individual').map(x=>x.id),biz=I.timeBackOptions('owner').map(x=>x.id);
+ assert.ok(['health','family','learning','side_project','rest'].every(x=>ind.includes(x))&&!ind.some(x=>['grow','serve','lead'].includes(x)),'individuals: personal picks only');
+ assert.ok(['grow','serve','plan','lead','build','family','rest'].every(x=>biz.includes(x))&&!I.timeBackOptions('solo').some(x=>x.id==='lead'),'business picks; no team for a solo');
+ assert.equal(status(()=>I.normalizeIntakeV2({...own,time_back:['grow','plan','rest']})),400,'up to 2');
+ const n=I.normalizeIntakeV2({...own,time_back:['grow','family'],time_back_line:'Bid more commercial work'});
+ const sm=I.intakeSummary({intake_version:2,v2:n});assert.deepEqual(sm.time_back,['Grow the business','Family and life']);assert.equal(sm.time_back_line,'Bid more commercial work');
+ assert.match(I.legacyProjection(n).goals,/10 hours a week back.*Grow the business.*Bid more commercial work/,'the engine reads it');
+ assert.deepEqual(I.intakeSummary({intake_version:2,v2:{...own,time_back:I.NOT_SURE}}).time_back,['Not sure']);
+ assert.match(readFileSync(new URL('../assets/intake-summary-founder.js',import.meta.url),'utf8'),/time_back/,'on the founder summary card');}
+
+// 17. Dashboard, its look, and how they reach their AI (owner, 11 Dec 2026): optional for every type, "you decide" pre-set,
+// personal wording for individuals, read by the engine and shown to the founder.
+{const own=fixtures['buyer-owner'].v2,ind=fixtures['buyer-individual'].v2,opt=(t,id)=>I.optionsFor(I.ALL_FIELDS.get(id),t);
+ for(const t of TYPES)for(const id of ['daily_how','dash_look','dash_like','reach_ai'])assert.ok(vis(t,id),`${t} sees ${id}`);
+ for(const id of ['daily_how','dash_look','reach_ai']){const p=I.ALL_FIELDS.get(id).prefill();assert.ok(p==='you_decide'||(Array.isArray(p)&&p.join()==='you_decide'),id+' pre-set to you decide');}
+ assert.ok(!I.missingIntakeV2({...own,daily_how:undefined,dash_look:undefined,reach_ai:undefined}).some(([k])=>['daily_how','dash_look','dash_like','reach_ai'].includes(k)),'all optional');
+ assert.ok(opt('owner','daily_how').some(o=>o.id==='own_site'&&/own website.*\/founder.*login/.test(o.label)),'a private page on their own site');
+ assert.ok(['morning_email','own_site','tool_page','you_decide'].every(x=>opt('owner','daily_how').some(o=>o.id===x)));
+ assert.ok(['email','text','slack_teams','voice','phone_app','dashboard','you_decide'].every(x=>opt('owner','reach_ai').some(o=>o.id===x))&&/Siri/.test(opt('owner','reach_ai').find(o=>o.id==='voice').label));
+ assert.doesNotMatch([...opt('individual','daily_how'),...opt('individual','dash_look'),...opt('individual','reach_ai')].map(o=>o.label).join('|'),/website|brand|Slack|Teams|tool I/i,'individuals: personal wording');
+ assert.equal(status(()=>I.normalizeIntakeV2({...own,reach_ai:['carrier_pigeon']})),400);assert.equal(status(()=>I.normalizeIntakeV2({...own,daily_how:'morning'})),400,'the old single pick is refused');
+ const n=I.normalizeIntakeV2({...own,site_has:'yes',site_url:'example.com',site_action:'book',site_services:[{item:'Repairs'}],site_read_consent:true,daily_how:['morning_email','own_site'],dash_look:'brand',dash_like:'Linear',reach_ai:['voice','text']});
+ const p=I.legacyProjection(n).tools;assert.match(p,/A morning email, A private page on my own website/);assert.match(p,/look: Match my brand \(likes Linear\); brand from example\.com/);assert.match(p,/Reaches the AI by: Voice on my phone.*Text message/);
+ const d=I.intakeSummary({intake_version:2,v2:n}).dashboard;assert.equal(d.look,'Match my brand');assert.equal(d.like,'Linear');assert.match(d.how,/morning email/);assert.match(d.reach,/Voice/);
+ assert.equal(I.intakeSummary({intake_version:2,v2:{...ind,daily_how:['own_site']}}).dashboard.how,'A private page just for me (behind a login)');
+ assert.match(readFileSync(new URL('../assets/intake-summary-founder.js',import.meta.url),'utf8'),/s\.dashboard/,'on the founder summary card');}
+
+// 18. Grow-the-business panel (11 Dec 2026): no "EBITDA" in any option, a growth goal for every business type, the worth of
+// one more unit (industry-worded, blank or "not sure" never defaulted), and "Grow my area" inside a company.
+{const own=fixtures['buyer-owner'].v2,labels=[];
+ for(const t of TYPES){for(const f of [...I.visibleFields(t),...I.WF_FIELDS])for(const x of I.optionsFor(f,t))labels.push(x.label);for(const g of I.goalOptions(t))labels.push(g.label);}
+ for(const x of I.INDUSTRIES){labels.push(x.label);for(const s of x.subs)labels.push(s.label);}
+ assert.ok(labels.length>500&&!labels.some(l=>/EBITDA/i.test(l)),'no option label says EBITDA');
+ for(const t of TYPES)assert.equal(I.goalOptions(t).some(g=>g.id==='grow_revenue'),t!=='individual',t+' growth goal');
+ assert.ok(vis('owner','unit_value')&&!vis('individual','unit_value'));
+ assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',own),/one more job worth/);assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'owner',{c1:'owner',c1b:'property_mgmt'}),/one more door/);
+ assert.match(I.fieldLabel(I.ALL_FIELDS.get('unit_value'),'staffing',{c1:'owner',c1b:'staffing'}),/placement/);
+ const show=v=>I.shown(I.ALL_FIELDS.get('unit_value'),v);assert.ok(!show({c1:'owner',c1b:'freight'})&&show(own),'freight reuses its margin question');
+ assert.ok(!I.missingIntakeV2(own).some(([k])=>k==='unit_value'),'optional');assert.equal(I.unitValue(own),null,'blank: no value');
+ assert.equal(I.unitValue({...own,unit_value:I.NOT_SURE}),null,'not sure: no value, never a default');assert.equal(I.intakeSummary({intake_version:2,v2:{...own,unit_value:I.NOT_SURE}}).unit_value,null);
+ const n=I.normalizeIntakeV2({...own,unit_value:'450'});assert.deepEqual(I.unitValue(n),{usd:450,unit:'job'});assert.match(I.legacyProjection(n).economics,/One more job is worth about \$450/);
+ assert.equal(status(()=>I.normalizeIntakeV2({...own,unit_value:'lots'})),400);
+ for(const t of ['functional','ai_leader','technology','champion'])assert.equal(I.timeBackOptions(t).find(x=>x.id==='grow').label,'Grow my area',t);
+ assert.equal(I.timeBackOptions('owner').find(x=>x.id==='grow').label,'Grow the business');assert.ok(I.timeBackOptions('individual').some(x=>x.id==='career'));}
+
 console.log('intake-v2: 11 buyers, packs per type, required/optional, Not sure, uncapped same-minimum cards, free-writing boxes, warnings + timestamped confirmation, v1 load, stable IDs, contradictions, real save route, agents/ads/website, personal lane + extra asks, security level: PASS');

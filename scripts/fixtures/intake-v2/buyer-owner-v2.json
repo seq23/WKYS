@@ -14,14 +14,20 @@
   "c5": [
    "customer_messages",
    "spending",
-   "prices"
+   "prices",
+   "pay_change"
   ],
   "c5_spend_over": "500",
   "c6": "draft",
-  "c7a": [
-   "card_bank",
-   "other"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "employee_files": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "other": "never"
+  },
   "c7a_other": "Home access codes; customers' personal details stay in ServiceTitan",
   "c7b": "not_sure",
   "c8": "not_sure",
@@ -61,8 +67,28 @@
    "managers"
   ],
   "o4": "Office manager",
-  "o5": "no",
   "pack_notes": "38 people: 24 technicians, 6 office staff, 8 install crew. Team: office manager (scheduling, billing), 2 customer service reps, dispatcher, service manager (technicians), install manager, me as owner (I run sales and finance). Calls and web forms come to customer service, the dispatcher assigns technicians, the office manager invoices. The office manager owns the documentation; I own all accounts. Out of scope: payroll and HR files.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "c1b": "home_services",
+  "c1b_sub": "hvac",
+  "after_hours": "nobody",
+  "o6_locations": "1",
+  "channels": [
+   "search",
+   "maps",
+   "referrals",
+   "lead_sites"
+  ],
+  "billing": [
+   "per_job"
+  ],
+  "hs_fsm": "Housecall Pro, Essentials plan",
+  "hs_agreements": "100_500",
+  "export_counts": "yes",
   "wf": [
    {
     "id": "w1",
@@ -180,11 +206,6 @@
     "ends": "document"
    }
   ],
-  "ack": true,
-  "agents_pref": "not_sure",
-  "ads_run": "not_sure",
-  "site_has": "not_sure",
-  "security_level": "not_sure",
-  "daily_view": "not_sure"
+  "ack": true
  }
 }

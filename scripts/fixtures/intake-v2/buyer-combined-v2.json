@@ -12,15 +12,20 @@
   "c4_line": "Cut studio client-update and vendor-chasing time in half, keep personal admin under 2 hours a week, and maintain an airtight firewall between personal and studio accounts.",
   "c5": [
    "customer_messages",
-   "spending"
+   "spending",
+   "pay_change"
   ],
   "c6": "draft",
-  "c7a": [
-   "card_bank",
-   "health",
-   "client_contracts",
-   "other"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "health": "never",
+   "children": "approved",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "other": "never"
+  },
   "c7a_other": "Client addresses, budgets and vendor pricing stay in studio tools only",
   "c7b": "not_sure",
   "c8": [
@@ -61,6 +66,33 @@
   ],
   "cb3": "business",
   "pack_notes": "The studio uses its own Google Workspace, business bank card and Claude business login; personal life uses a separate Gmail, personal card and separate personal chat. No client files ever enter personal folders and personal hours are never billed or counted as business capacity. Team: 2 junior designers update Notion project notes (restricted studio Notion access only); a bookkeeper reconciles studio HoneyBook; I own all studio and personal accounts. Personal side also covers travel itineraries and weekend errands. Out of scope: the real estate side-project, investment properties and tax prep.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "i5": [
+   {
+    "role": "me",
+    "email": "icloud",
+    "calendar": "icloud"
+   },
+   {
+    "role": "partner",
+    "email": "gmail",
+    "calendar": "gmail"
+   }
+  ],
+  "c1b": "other",
+  "c1b_line": "Residential interior design studio",
+  "billing": [
+   "fixed",
+   "hourly"
+  ],
+  "channels": [
+   "referrals",
+   "social"
+  ],
   "wf": [
    {
     "id": "w1",
@@ -112,11 +144,6 @@
     "notes": "From pasted personal notes, kept in my personal account only. Errands pile up on weekends today."
    }
   ],
-  "ack": true,
-  "agents_pref": "not_sure",
-  "ads_run": "not_sure",
-  "site_has": "not_sure",
-  "security_level": "not_sure",
-  "daily_view": "not_sure"
+  "ack": true
  }
 }

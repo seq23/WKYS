@@ -11,16 +11,25 @@
   ],
   "c4_line": "Cut weekly board KPI pack preparation from 10 hours to 2, standardize freight claim responses in 24 hours, and build a repeatable playbook we can adapt to other portfolio companies later.",
   "c5": [
-   "customer_messages",
-   "spending"
+   "spending",
+   "msg_shippers",
+   "msg_carriers",
+   "msg_suppliers",
+   "pay_change"
   ],
   "c5_spend_over": "2500",
   "c6": "draft",
-  "c7a": [
-   "card_bank",
-   "client_contracts",
-   "other"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "employee_files": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "company_financials": "approved",
+   "fund_lp": "never",
+   "other": "never"
+  },
   "c7a_other": "No cross-portfolio data sharing; no customer rate cards or bank details in personal AI accounts",
   "c7b": "not_sure",
   "c8": [
@@ -64,6 +73,20 @@
   ],
   "p3": "coo",
   "pack_notes": "Regional cold-chain freight company, 310 staff. 100-day value-creation mandate on dispatch, margin reporting and customer claims. I am the PE Operating Partner and advise without fund-level cross-sharing. Portco COO sponsors operations; portco CFO owns spend over USD 2,500 and approves budget and board packs; IT manager approves system access. Board reporting is weekly (not a choice offered). Repeat at other portfolio companies: wanted later, how many not stated. NetSuite and McLeod stay systems of record; strictly single-company data isolation. Out of scope: other fund portfolio companies, M&A diligence and payroll.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "c1b": "freight",
+  "c1b_sub": "non_asset",
+  "p5": "quarterly",
+  "p5_next": "2027-02-18",
+  "p7": [
+   "working_capital",
+   "cost_out"
+  ],
+  "lead_time": "30_60",
   "wf": [
    {
     "id": "w1",
@@ -116,11 +139,6 @@
     "notes": "Rolled up from five department leads. The tracker goes stale today."
    }
   ],
-  "ack": true,
-  "agents_pref": "not_sure",
-  "ads_run": "not_sure",
-  "site_has": "not_sure",
-  "security_level": "not_sure",
-  "daily_view": "not_sure"
+  "ack": true
  }
 }

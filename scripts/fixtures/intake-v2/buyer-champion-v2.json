@@ -11,15 +11,23 @@
   ],
   "c4_line": "Prove AI saves real estimating hours in a two-week zero-budget pilot so the VP of Preconstruction and CFO greenlight a wider rollout next quarter.",
   "c5": [
-   "customer_messages",
-   "spending"
+   "spending",
+   "msg_owners_architects",
+   "msg_subs",
+   "msg_homeowners",
+   "msg_suppliers",
+   "pay_change"
   ],
   "c6": "draft",
-  "c7a": [
-   "client_contracts",
-   "employee_files",
-   "other"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "employee_files": "never",
+   "other": "never"
+  },
   "c7a_other": "Confidential bid margins (never into an unvetted tool)",
   "c7b": "not_sure",
   "c8": [
@@ -63,6 +71,15 @@
   "ch4": "Proof on live bids: RFP spec-extraction time cut in half on 6 live bids in two weeks with zero missed scope exclusions, verified by the VP of Preconstruction.",
   "ch5": "wary",
   "pack_notes": "Redwood Commercial Roofing has 95 staff; estimating is 4 estimators, me (bid coordinator) and the VP of Preconstruction. VP of Preconstruction sponsors and approves pilot launch and any workflow change; CFO approves any paid tool (I have USD 0 discretionary budget); IT contractor reviews tool permissions and owns Microsoft 365 admin. Estimators are skeptical and need proof; they approve every bid submission and subcontractor email and verify every scope line before pricing. Zero new software purchases during the pilot; Procore and Excel remain systems of record. I own the prompt library and pilot log. General contractors send RFPs to Outlook; I log them in Procore and Excel; estimators price and submit bids. Whether the company has a written AI policy and whether it allows customer data are not stated. Out of scope: pricing calculations, contract redlines and field operations.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "c1b": "construction",
+  "c1b_sub": "specialty",
+  "ch6": "yes",
+  "lead_time": "90_plus",
   "wf": [
    {
     "id": "w1",
@@ -114,11 +131,6 @@
     "notes": "Built from the Excel bid log."
    }
   ],
-  "ack": true,
-  "agents_pref": "not_sure",
-  "ads_run": "not_sure",
-  "site_has": "not_sure",
-  "security_level": "not_sure",
-  "daily_view": "not_sure"
+  "ack": true
  }
 }

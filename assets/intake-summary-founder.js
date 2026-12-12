@@ -12,18 +12,25 @@ export function intakeSummaryCard(s){
  const facts=el('dl',null,'intake-summary-facts');
  const row=(k,val)=>{if(val===null||val===undefined||val==='')return;facts.append(el('dt',k),el('dd',val));};
  row('Buyer',`${s.type_label} · ${s.alias||'no alias'} · ${s.country||'country not given'}`);
+ row('Industry',s.industry?`${s.industry}${s.safety_critical?' · safety-critical':''}`:null);
+ if(s.safety_critical||s.after_hours)row('After hours',s.after_hours||'not answered');
+ if(s.unit_value)row('One more unit',`${usd(s.unit_value.usd)} per ${s.unit_value.unit}`);
  row('Top goals',[...s.goals,s.goal_line?`“${s.goal_line}”`:''].filter(Boolean).join(' · ')||'none picked');
- row('Hours',`${s.hours_week} h/week across ${s.workflow_count} workflow${s.workflow_count===1?'':'s'}`);
+ row('With 10 h back',[...(s.time_back||[]),s.time_back_line?`“${s.time_back_line}”`:''].filter(Boolean).join(' · ')||null);
+ row('Hours',`${s.hours_week} h/week across ${s.workflow_count} workflow${s.workflow_count===1?'':'s'}${s.to_measure?` · ${s.to_measure} at 0 until measured in week 1`:''}`);
  if(s.hourly)row('Value',`${usd(s.value_week_usd)}/week${s.value_year_usd!==null?` · ${usd(s.value_year_usd)}/year`:''} at ${usd(s.hourly.usd)}/h (${s.hourly.source==='given'?'given band':'labelled median: '+s.hourly.label})`);
  else row('Value','Personal time back, no dollar value');
  row('Budget',`monthly ${s.budget.monthly||'not given'} · one-time ${s.budget.once||'not given'}`);
  row('Setup',`${s.setup.who||'not given'} · ${s.setup.hours||'not given'} h/week`);
  row('Starred',s.starred||'none');
+ if(s.dashboard)row('Dashboard',`${s.dashboard.how} · look: ${s.dashboard.look||'not given'}${s.dashboard.like?' · likes '+s.dashboard.like:''} · reaches AI by: ${s.dashboard.reach}`);
+ if(s.data)row('Data rule',[['never','never'],['approved','approved tools only'],['fine','fine'],['open','not chosen']].filter(([k])=>s.data[k]?.length).map(([k,l])=>`${l}: ${s.data[k].join(', ')}`).join(' · '));
+ if(s.approvals)row('Needs a yes on',s.approvals.join(' · '));
  if(s.security)row('Security',`${s.security.level}${s.security.source==='given'?'':' ('+s.security.source+')'}`);
  if(s.modules)row('Modules',`agents: ${s.modules.agents||'not given'} · paid ads: ${s.modules.ads||'not asked'} · website: ${s.modules.website||'not asked'}`);
  if(s.extra_asks?.length)row('Also wants',s.extra_asks.join(' · '));
  row('Not sure',`${s.not_sure.length} answer${s.not_sure.length===1?'':'s'}${s.not_sure.length?': '+s.not_sure.slice(0,20).join(', ')+(s.not_sure.length>20?' …':''):''}`);
- row('Confirmation',s.ack?`ticked ${s.ack.accepted_at}`:'not yet ticked');
+ row('Confirmation',s.ack?`ticked ${s.ack.accepted_at}${s.ack.text_version?' ('+s.ack.text_version+')':' (text before the AI-planning line)'}`:'not yet ticked');
  card.append(facts);
  const flags=el('div',null,'intake-summary-flags');
  if(s.contradictions.length){flags.append(el('strong',`${s.contradictions.length} contradiction${s.contradictions.length===1?'':'s'} to check`));const ul=el('ul');for(const c of s.contradictions)ul.append(el('li',`${c.message} (${c.refs.join(', ')})`));flags.append(ul);}

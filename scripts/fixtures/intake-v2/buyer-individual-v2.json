@@ -12,15 +12,17 @@
   "c4_line": "Reclaim 5 hours every week from personal paperwork, never miss a recurring household bill or appointment, and arrive at tax season with receipts already sorted.",
   "c5": [
    "customer_messages",
-   "spending"
+   "spending",
+   "pay_change"
   ],
   "c6": "draft",
-  "c7a": [
-   "card_bank",
-   "id_numbers",
-   "passwords",
-   "health"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "health": "never",
+   "children": "approved"
+  },
   "c7a_other": "Sensitive medical records; chat model training turned off",
   "c7b": [
    "none"
@@ -59,8 +61,17 @@
   "i2_phone": "iphone",
   "i2_computer": "not_sure",
   "i3": "Just me; no one else accesses my accounts",
-  "health_consent": true,
   "pack_notes": "One person, no employer or business. Covers personal finances, medical appointments, home maintenance and family travel prep. AI may draft checklists, meal plans, email replies and packing lists. The laptop type is not stated. Out of scope: employer work and investment advice.",
+  "agents_pref": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "i5": [
+   {
+    "role": "me",
+    "email": "gmail",
+    "calendar": "gmail"
+   }
+  ],
   "wf": [
    {
     "id": "w1",
@@ -100,8 +111,6 @@
    }
   ],
   "ack": true,
-  "agents_pref": "not_sure",
-  "security_level": "not_sure",
-  "daily_view": "not_sure"
+  "health_consent": true
  }
 }

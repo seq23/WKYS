@@ -4,9 +4,11 @@
 // leave), resumes from the last save, and loads a saved v1 intake into the new form.
 import {buyerGuides,buyers} from './assessment-questions.js';
 import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
- typeOf,visibleFor,shown,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType} from './intake-v2.js';
+ AI_PLANNING_LINE,CHAMPION_VENDOR_LINE,OTHER_ADULTS_LINE,EMPLOYER_AI_LINE,INDUSTRY_FIELDS,DATA_CHOICES,MEASURE,
+ typeOf,visibleFor,shown,requiredFor,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType} from './intake-v2.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined&&v!==null)n.textContent=v;if(c)n.className=c;return n;};
 const TEXT_KINDS=new Set(['line','text']);
+const PROVIDER_LABEL={icloud:'iCloud',gmail:'Gmail',outlook_com:'Outlook.com',other:'Other',must_keep:'Must keep',open_to_change:'Open to change'};
 
 /** Loads stored answers into the v2 shape: a v2 intake as saved, a v1 intake mapped (and flagged), else empty. */
 export function initialIntake(answers={}){
@@ -26,6 +28,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  const isDirty=()=>JSON.stringify(v)!==saved;
  const setBadge=(s,t)=>{badge.className='autosave-badge is-'+s;badge.textContent=t;};
  function changed(structural){
+  retickRecipients(v);
   if(structural)draw();else refreshLive();
   if(!isDirty()){clearTimeout(timer);if(!inFlight)setBadge('saved','All changes saved');return;}
   if(!inFlight)setBadge('dirty','Unsaved changes');
@@ -40,12 +43,13 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  function notSureToggle(get,set,box){const l=el('label',' Not sure','iv2-notsure'),c=el('input');c.type='checkbox';c.checked=get()===NOT_SURE;c.addEventListener('change',()=>{set(c.checked?NOT_SURE:undefined);changed(true);});l.prepend(c);box.append(l);}
  function chips(f,t,get,set,{multi=false,max=0,hints=null}={}){
   const box=el('div',null,'iv2-chips');box.setAttribute('role','group');
-  const opts=[...optionsFor(f,t),{id:NOT_SURE,label:'Not sure'}];
+  const opts=[...optionsFor(f,t,v),{id:NOT_SURE,label:'Not sure'}];const locked=new Set(f.locked||[]);
   for(const x of opts){
    const b=el('button',null,'iv2-chip');b.type='button';b.append(el('span',x.label));
    if(hints&&hints[x.id])b.append(el('small',hints[x.id]));
    const cur=get();const on=multi?(x.id===NOT_SURE?cur===NOT_SURE:Array.isArray(cur)&&cur.includes(x.id)):cur===x.id;
-   b.setAttribute('aria-pressed',String(!!on));
+   b.setAttribute('aria-pressed',String(!!on||locked.has(x.id)));
+   if(locked.has(x.id)){b.disabled=true;box.append(b);continue;}
    b.addEventListener('click',()=>{
     let cur=get();
     if(!multi)set(cur===x.id?undefined:x.id);
@@ -71,11 +75,23 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   const box=el('div',null,'iv2-rows'),rows=Array.isArray(get())?get():[];
   rows.forEach((r,i)=>{const line=el('div',null,'iv2-row');
    for(const [c,label,kind,lim] of f.cols){
-    if(kind==='pick'){const s=el('select');s.setAttribute('aria-label',label);s.append(Object.assign(el('option',label),{value:''}));for(const o of [...lim,NOT_SURE])s.append(Object.assign(el('option',o===NOT_SURE?'Not sure':o[0].toUpperCase()+o.slice(1)),{value:o}));s.value=r[c]||'';s.addEventListener('change',()=>{r[c]=s.value||undefined;if(!s.value)delete r[c];set(rows);changed(false);});line.append(s);}
-    else{const n=el('input');n.placeholder=label;n.setAttribute('aria-label',label);n.maxLength=lim;if(kind==='number')n.inputMode='decimal';n.value=r[c]||'';n.addEventListener('input',()=>{if(n.value)r[c]=n.value;else delete r[c];set(rows);changed(false);});line.append(n);}
+    if(kind==='pick'){const s=el('select');s.setAttribute('aria-label',label);s.append(Object.assign(el('option',label),{value:''}));for(const o of [...lim,NOT_SURE]){const id=typeof o==='string'?o:o.id,txt=o===NOT_SURE?'Not sure':typeof o==='string'?(PROVIDER_LABEL[o]||o[0].toUpperCase()+o.slice(1).replace(/_/g,' ')):o.label;s.append(Object.assign(el('option',txt),{value:id}));}s.value=r[c]||'';s.addEventListener('change',()=>{r[c]=s.value||undefined;if(!s.value)delete r[c];set(rows);changed(false);});line.append(s);}
+    else{const n=el('input');n.placeholder=label;if(f.id==='c10'&&c===f.cols[0][0]){const tl=industryTools(v);if(tl.length){const id='iv2t-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const x of tl)dl.append(Object.assign(el('option'),{value:x}));n.setAttribute('list',id);line.append(dl);}}n.setAttribute('aria-label',label);n.maxLength=lim;if(kind==='number')n.inputMode='decimal';n.value=r[c]||'';n.addEventListener('input',()=>{if(n.value)r[c]=n.value;else delete r[c];set(rows);changed(false);});line.append(n);}
    }
    const x=el('button','Remove','quiet iv2-x');x.type='button';x.addEventListener('click',()=>{rows.splice(i,1);set(rows.length?rows:undefined);changed(true);});line.append(x);box.append(line);});
   const add=el('button','+ Add a row','quiet');add.type='button';add.addEventListener('click',()=>{rows.push({});set(rows);changed(true);});box.append(add);
+  return box;
+ }
+ // The three-choice data rule: one row per kind of information, three chips each (never / approved tools only / fine).
+ function triWidget(f,t,get,set){
+  const box=el('div',null,'iv2-tri');
+  for(const c of optionsFor(f,t,v)){
+   const row=el('div',null,'iv2-tri-row');row.append(el('span',c.label,'iv2-tri-label'));
+   const g=el('div',null,'iv2-chips');g.setAttribute('role','group');g.setAttribute('aria-label',c.label);
+   for(const ch of DATA_CHOICES){const b=el('button',ch.label,'iv2-chip');b.type='button';const cur=get();b.setAttribute('aria-pressed',String(!!cur&&cur!==NOT_SURE&&cur[c.id]===ch.id));
+    b.addEventListener('click',()=>{const cur=get();const m=cur&&cur!==NOT_SURE?{...cur}:{};if(m[c.id]===ch.id)delete m[c.id];else m[c.id]=ch.id;set(Object.keys(m).length?m:undefined);changed(true);});g.append(b);}
+   row.append(g);box.append(row);
+  }
   return box;
  }
  function orderWidget(get,set){
@@ -89,13 +105,14 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  }
  function fieldBox(f,t,get,set,opts={}){
   const box=el('div',null,'intake-q iv2-q');box.dataset.field=opts.ref||f.id;
-  const head=el('div',null,'intake-q-head');const lab=el('label',fieldLabel(f,t)+(opts.required?'':' (optional)'));head.append(lab);
+  const head=el('div',null,'intake-q-head');const lab=el('label',fieldLabel(f,t,v)+(opts.required?'':' (optional)'));head.append(lab);
   if(coach&&TEXT_KINDS.has(f.kind)&&!opts.ref){const ask=el('button','Ask Alex to help with this question','ask-alex-btn');ask.type='button';ask.addEventListener('click',()=>coach.focusQuestion(f.id,fieldLabel(f,t)));head.append(ask);}
   box.append(head);
   if(f.kind==='pick')box.append(chips(f,t,get,set,{hints:f.id==='c1'?Object.fromEntries(BUYER_TYPES.map(b=>[b.id,b.hint])):f.hints||null}));
   else if(f.kind==='multi')box.append(chips(f,t,get,set,{multi:true,max:f.max||0}));
   else if(f.kind==='rows'){box.append(rowsWidget(f,get,set));if(opts.required)notSureToggle(get,set,box);if(f.id==='extra_asks'&&Array.isArray(get())&&get().some(r=>r.item)){const mk=el('button','Turn these into workflow cards','quiet');mk.type='button';mk.addEventListener('click',()=>{for(const r of get())if(r.item)addCard(r.item);delete v.extra_asks;changed(true);});box.append(mk);}}
   else if(f.kind==='order')box.append(orderWidget(get,set));
+  else if(f.kind==='tri')box.append(triWidget(f,t,get,set));
   else if(f.kind==='bool'){const l=el('label',' Yes','intake-consent'),c=el('input');c.type='checkbox';c.checked=get()===true;c.addEventListener('change',()=>{set(c.checked?true:undefined);changed(false);});l.prepend(c);box.append(l);}
   else if(f.kind==='tags'){const n=el('input');n.placeholder='Separate with commas';const cur=get();n.value=Array.isArray(cur)?cur.join(', '):'';n.disabled=cur===NOT_SURE;n.addEventListener('input',()=>{const a=n.value.split(',').map(s=>s.trim()).filter(Boolean).map(s=>s.slice(0,80));set(a.length?a:undefined);changed(false);});box.append(n);if(opts.required)notSureToggle(get,set,box);}
   else{const n=input(f,get,set,opts);lab.htmlFor=n.id='iv2-'+(opts.ref||f.id).replace(/\W/g,'-');box.append(n);if(n._dl)box.append(n._dl);if(opts.required&&f.kind!=='text')notSureToggle(get,set,box);}
@@ -103,30 +120,34 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   if(!opts.compact)why(f,box);
   return box;
  }
- const top=f=>fieldBox(f,typeOf(v),()=>v[f.id],x=>{if(x===undefined)delete v[f.id];else v[f.id]=x;if(f.id==='c1'){applyPrefill(v);}},{required:typeof f.req==='function'?f.req(typeOf(v)):!!f.req});
+ const top=f=>fieldBox(f,typeOf(v),()=>v[f.id],x=>{if(x===undefined)delete v[f.id];else v[f.id]=x;if(f.id==='c1'){applyPrefill(v);}if(f.id==='c1b'&&v.c1b_sub!==undefined)delete v.c1b_sub;},{required:requiredFor(f,v)});
 
  // ---- sections ----
  const sAbout=el('section',null,'iv2-section'),sPack=el('section',null,'iv2-section'),sWf=el('section',null,'iv2-section'),sEnd=el('section',null,'iv2-section'),sReview=el('section',null,'iv2-section iv2-review');
  const hoursLive=el('p',null,'iv2-hours');hoursLive.setAttribute('aria-live','polite');
  function drawAbout(){
   const t=typeOf(v);sAbout.replaceChildren(el('h3','1. About you'));
-  for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;sAbout.append(top(f));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
+  for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;sAbout.append(top(f));if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
   if(!v.c1)sAbout.append(el('p','Pick the tile that fits best; the rest of the questions follow from it. You can change it later without losing answers.','muted'));
  }
  function drawPack(){
   const t=typeOf(v);sPack.replaceChildren(el('h3','2. Your situation'));sPack.hidden=!v.c1;if(!v.c1)return;
+  if(t==='champion')sPack.append(el('p',CHAMPION_VENDOR_LINE,'intake-reminder intake-reminder-privacy'));
   if(showsNdaLine(t))sPack.append(el('p',NDA_LINE,'intake-reminder intake-reminder-privacy'));
   if(showsPatientLine(v))sPack.append(el('p',PATIENT_LINE,'intake-reminder intake-reminder-privacy'));
   for(const f of PACKS[t]||[])sPack.append(top(f));
+  if(t==='individual'&&typeof v.i3==='string'&&v.i3.trim())sPack.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));
+  const ind=INDUSTRY_FIELDS.filter(f=>visibleFor(f,t)&&shown(f,v));
+  if(ind.length){sPack.append(el('h4','Your industry'));for(const f of ind)sPack.append(top(f));}
   if(needsHealthConsent(v)){const l=el('label',' '+HEALTH_CONSENT,'intake-consent'),c=el('input');c.type='checkbox';c.checked=v.health_consent===true;c.addEventListener('change',()=>{if(c.checked)v.health_consent=true;else delete v.health_consent;changed(false);});l.prepend(c);sPack.append(l);}
   sPack.append(top(PACK_NOTES));
  }
- function toolList(){const s=new Set();for(const id of [].concat(v.c8||[]))if(id!==NOT_SURE)s.add(optionsFor(CORE.find(f=>f.id==='c8'),'').find(o=>o.id===id)?.label);const suite={google:'Google Workspace',microsoft:'Microsoft 365',apple:'Apple'}[v.c9];if(suite)s.add(suite);for(const r of Array.isArray(v.c10)?v.c10:[])if(r.tool)s.add(r.tool);s.delete(undefined);return [...s];}
+ function toolList(){const s=new Set();for(const id of [].concat(v.c8||[]))if(id!==NOT_SURE)s.add(optionsFor(CORE.find(f=>f.id==='c8'),'').find(o=>o.id===id)?.label);const suite={google:'Google Workspace',microsoft:'Microsoft 365',apple:'Apple'}[v.c9];if(suite)s.add(suite);for(const r of Array.isArray(v.c10)?v.c10:[])if(r.tool)s.add(r.tool);for(const x of industryTools(v))s.add(x);s.delete(undefined);return [...s];}
  function roleList(){const t=typeOf(v),ids=t==='owner'?v.o2:t==='functional'?v.f1_roles:null,f=t==='owner'?PACKS.owner.find(x=>x.id==='o2'):t==='functional'?PACKS.functional.find(x=>x.id==='f1_roles'):null;return Array.isArray(ids)&&f?ids.map(i=>optionsFor(f,t).find(o=>o.id===i)?.label).filter(Boolean):[];}
  function card(w,i){
   const t=typeOf(v),box=el('article',null,'iv2-card');box.dataset.wf=w.id;
   const head=el('div',null,'iv2-card-head');head.append(el('h4',`Workflow ${i+1}${w.name?': '+w.name:''}`));
-  const h=workflowHours(v,w).hours;head.append(el('span',`about ${h} h/week`,'iv2-card-hours'));
+  head.append(el('span',hoursText(w),'iv2-card-hours'));
   const dup=el('button','Duplicate','quiet');dup.type='button';dup.addEventListener('click',()=>{const c={...structuredClone(w),id:newWorkflowId(),name:(w.name||'')+' (copy)'};v.wf.splice(i+1,0,c);changed(true);});
   const rm=el('button','Remove','quiet');rm.type='button';rm.addEventListener('click',()=>{if(!confirm(`Remove “${w.name||'this workflow'}”?`))return;v.wf.splice(i,1);if(v.star===w.id)delete v.star;if(Array.isArray(v.order)){v.order=v.order.filter(x=>x!==w.id);if(!v.order.length)delete v.order;}changed(true);});
   head.append(dup,rm);box.append(head);
@@ -134,7 +155,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   const reqBox=el('div',null,'iv2-card-req');
   for(const f of fields.filter(f=>req.includes(f)||f.id==='freq_n')){
    const opts={ref:`wf.${w.id}.${f.id}`,required:req.includes(f),compact:true};
-   if(f.id==='tool')opts.list=toolList();if(f.id==='who')opts.list=roleList();if(f.id==='venture')opts.list=(Array.isArray(v.mv1)?v.mv1:[]).map(r=>r.nick).filter(Boolean);
+   if(f.id==='tool')opts.list=toolList();if(f.id==='who')opts.list=roleList();if(f.id==='venture')opts.list=[...(Array.isArray(v.mv1)?v.mv1:[]).map(r=>r.nick).filter(Boolean),'Shared across ventures'];
    reqBox.append(fieldBox(f,t,()=>w[f.id],x=>{if(x===undefined)delete w[f.id];else w[f.id]=x;if(f.id==='lane')lastLane=x;},opts));
   }
   box.append(reqBox);
@@ -144,6 +165,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   box.append(optBox);return box;
  }
  let lastLane;
+ function hoursText(w){const x=workflowHours(v,w);return x.measure?`hours: ${MEASURE}`:`about ${x.hours} h/week`;}
  function addCard(name){v.wf=Array.isArray(v.wf)?v.wf:[];const w={id:newWorkflowId()};if(name)w.name=name.slice(0,120);if(name===BRIEFING_STARTER)w.pattern='briefing';if(name===CALENDAR_STARTER)w.pattern='calendar';if(typeOf(v)==='combined'&&lastLane)w.lane=lastLane;v.wf.push(w);}
  function drawWf(){
   const t=typeOf(v);sWf.replaceChildren(el('h3','3. Your workflows'));sWf.hidden=!v.c1;if(!v.c1)return;
@@ -164,7 +186,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   const ranked=rankWorkflows(v);
   if(ranked.length){
    const ol=el('ol',null,'iv2-ranked');
-   ranked.forEach((r,i)=>{const li=el('li');li.append(el('span',`${r.name||'Unnamed workflow'} · ${r.hours} h/week`),el('span',r.plan==='full'?'Full plan':'Ranked','iv2-badge is-'+r.plan));
+   ranked.forEach((r,i)=>{const li=el('li');li.append(el('span',`${r.name||'Unnamed workflow'} · ${r.measure?'hours: '+MEASURE:r.hours+' h/week'}`),el('span',r.plan==='full'?'Full plan':'Ranked','iv2-badge is-'+r.plan));
     const star=el('button',r.starred?'★ Most want gone':'☆ Star','quiet');star.type='button';star.setAttribute('aria-pressed',String(r.starred));star.addEventListener('click',()=>{if(v.star===r.id)delete v.star;else v.star=r.id;changed(true);});li.append(star);
     for(const [lab,d] of [['↑',-1],['↓',1]]){const b=el('button',lab,'quiet');b.type='button';b.setAttribute('aria-label',`Move ${r.name||'workflow'} ${d<0?'up':'down'}`);b.disabled=i+d<0||i+d>=ranked.length;b.addEventListener('click',()=>{const ids=ranked.map(x=>x.id);[ids[i],ids[i+d]]=[ids[i+d],ids[i]];v.order=ids;changed(true);});li.append(b);}
     ol.append(li);});
@@ -172,9 +194,9 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
    if(Array.isArray(v.order)){const reset=el('button','Go back to ranking by hours','quiet');reset.type='button';reset.addEventListener('click',()=>{delete v.order;changed(true);});sReview.append(reset);}
   }
   const tot=totals(v);
-  sReview.append(el('p',`About ${tot.hours_week} hours a week across your workflows.`+(tot.rate?` Valued at about $${tot.value_week_usd.toLocaleString('en-US')} a week${tot.annualised?` ($${tot.value_year_usd.toLocaleString('en-US')} a year)`:''} using ${tot.rate.source==='given'?'your hourly band':'the '+tot.rate.label}.`:' Shown as your time back, never dollars.'),'iv2-totals'));
+  sReview.append(el('p',`About ${tot.hours_week} hours a week across your workflows.${tot.to_measure?` ${tot.to_measure} workflow${tot.to_measure===1?'':'s'} count 0 hours until you measure them in week 1.`:''}`+(tot.rate?` Valued at about $${tot.value_week_usd.toLocaleString('en-US')} a week${tot.annualised?` ($${tot.value_year_usd.toLocaleString('en-US')} a year)`:''} using ${tot.rate.source==='given'?'your hourly band':'the '+tot.rate.label}.`:' Shown as your time back, never dollars.'),'iv2-totals'));
   const ns=notSureList(v);
-  if(ns.length){const d=el('details');d.append(el('summary',`We'll assume ${ns.length} “Not sure” answer${ns.length===1?'':'s'}; fix any you can`));const ul=el('ul');for(const ref of ns){const li=el('li'),a=el('a',ref);a.href='#';a.addEventListener('click',e=>{e.preventDefault();wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});});li.append(a);ul.append(li);}d.append(ul);sReview.append(d);}
+  if(ns.length){const d=el('details');d.append(el('summary',`${ns.length} “Not sure” answer${ns.length===1?'':'s'}: we plan around them and never guess hours up; fix any you can`));const ul=el('ul');for(const ref of ns){const li=el('li'),a=el('a',ref);a.href='#';a.addEventListener('click',e=>{e.preventDefault();wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});});li.append(a);ul.append(li);}d.append(ul);sReview.append(d);}
   if(topFiveNotSureShare(v)>0.4)sReview.append(el('p','Your top five workflows are mostly “Not sure”. Rough guesses for how often and how long make the plan much sharper.','intake-reminder intake-reminder-tip'));
   const missing=missingIntakeV2(v);
   if(missing.length){const d=el('div',null,'iv2-missing');d.append(el('strong',`${missing.length} required answer${missing.length===1?'':'s'} left`));const ul=el('ul');for(const [ref,label] of missing.slice(0,12)){const li=el('li'),a=el('a',label);a.href='#';a.addEventListener('click',e=>{e.preventDefault();wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`)?.scrollIntoView({behavior:'smooth',block:'center'});});li.append(a);ul.append(li);}d.append(ul);sReview.append(d);}
@@ -186,7 +208,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  }
  function refreshLive(){
   refreshLiveText();
-  for(const w of v.wf||[]){const c=wrap.querySelector(`[data-wf="${CSS.escape(w.id)}"]`);if(!c)continue;c.querySelector('.iv2-card-hours').textContent=`about ${workflowHours(v,w).hours} h/week`;const d=detailScore(v,w);c.querySelector('.iv2-detail').textContent=`${d.filled} of ${d.of} details added. ${WF_DETAIL_HINT}`;}
+  for(const w of v.wf||[]){const c=wrap.querySelector(`[data-wf="${CSS.escape(w.id)}"]`);if(!c)continue;c.querySelector('.iv2-card-hours').textContent=hoursText(w);const d=detailScore(v,w);c.querySelector('.iv2-detail').textContent=`${d.filled} of ${d.of} details added. ${WF_DETAIL_HINT}`;}
   drawReviewSoon();
  }
  let reviewTimer=null;function drawReviewSoon(){clearTimeout(reviewTimer);reviewTimer=setTimeout(()=>{if(isCurrent()&&!sReview.contains(document.activeElement))drawReview();},400);}
@@ -227,7 +249,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  const intro=el('div',null,'intake-reminders');
  const tip=el('div',null,'intake-reminder intake-reminder-tip');tip.append(el('strong','How this works: '),document.createTextNode(FIRST_SCREEN_TIME));
  const warn=el('div',null,'intake-reminder intake-reminder-privacy');warn.append(el('strong','Before you start: '),document.createTextNode(FIRST_SCREEN_WARNING));
- intro.append(tip,warn);
+ const advice=el('div',null,'intake-reminder intake-reminder-privacy');advice.append(el('strong','Please note: '),document.createTextNode(AI_PLANNING_LINE));
+ intro.append(tip,warn,advice);
  const head=el('div',null,'intake-progress iv2-head');head.append(badge);
  if(coach){const t=el('button','Open Alex (Intake Coach)','quiet intake-coach-open-btn');t.type='button';t.addEventListener('click',()=>coach.toggle());head.append(t);}
  if(fromV1)wrap.append(el('p','We moved your earlier answers into this new form. Your workflows are listed as cards and your other answers are in “Anything else”; please check each part.','intake-reminder intake-reminder-tip'));

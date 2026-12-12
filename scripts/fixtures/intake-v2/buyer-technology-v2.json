@@ -13,13 +13,18 @@
   "c4_line": "Cut P1/P2 incident postmortem drafting time by 50%, automate first-pass RBAC access-request triage with strict least-privilege checks, and eliminate wasted SaaS renewals while enforcing SSO, RBAC and US data residency.",
   "c5": [
    "access",
-   "spending"
+   "spending",
+   "pay_change"
   ],
   "c6": "draft",
-  "c7a": [
-   "passwords",
-   "other"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "other": "never"
+  },
   "c7a_other": "Secrets, tokens or customer PII in prompts",
   "c7b": "not_sure",
   "c8": "not_sure",
@@ -81,6 +86,22 @@
   ],
   "t4": "not_sure",
   "pack_notes": "Vanguardia Cloud Systems, 1,400 staff; the initiative covers 85 IT and engineering staff. I am VP of Infrastructure and Security (enterprise IT, Okta identity, cloud security, incident response). Other record systems: PagerDuty and Confluence. Automation in use: Jira automation rules (not a choice offered). Hard rules: mandatory Okta SSO and RBAC; US data residency only; full immutable audit logs; no autonomous IAM privilege grants or ticket auto-approvals. Okta, Jira and PagerDuty stay systems of record. Security Architect reviews RBAC, SSO and residency gates; CISO signs off security controls. Out of scope: production customer workloads and autonomous IAM provisioning.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "c1b": "other",
+  "c1b_line": "Cloud software company",
+  "t7": "okta",
+  "t8": [
+   "Atlassian Rovo",
+   "Microsoft Graph connector"
+  ],
+  "t9_policy": "yes",
+  "t9_use_cases": "no",
+  "export_counts": "yes",
+  "lead_time": "30_60",
   "wf": [
    {
     "id": "w1",
@@ -136,11 +157,6 @@
     "notes": "Quarterly, covering about 45 renewals a year, from Okta app-assignment exports. Reviews miss unused seats today."
    }
   ],
-  "ack": true,
-  "agents_pref": "not_sure",
-  "ads_run": "not_sure",
-  "site_has": "not_sure",
-  "security_level": "not_sure",
-  "daily_view": "not_sure"
+  "ack": true
  }
 }

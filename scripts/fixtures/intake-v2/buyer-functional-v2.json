@@ -14,14 +14,20 @@
    "customer_messages",
    "spending",
    "prices",
-   "sharing"
+   "sharing",
+   "pay_change"
   ],
   "c5_spend_over": "5000",
   "c6": "draft",
-  "c7a": [
-   "card_bank",
-   "other"
-  ],
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "employee_files": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved",
+   "other": "never"
+  },
   "c7a_other": "Payment data never leaves Shopify; no customer data in personal AI accounts",
   "c7b": "not_sure",
   "c8": [
@@ -73,6 +79,22 @@
   ],
   "f4": "Zendesk stays the system of record; any customer-facing AI reply goes through an agent for the first 60 days; must keep an audit trail; payment data never leaves Shopify; only team leads issue refunds over USD 100.",
   "pack_notes": "Brightwell Home Goods is an online kitchenware retailer with 140 staff. Support is 16 agents, 2 team leads and me as Director of Customer Experience; I own the support team, the help centre, returns policy and reporting. \"My boss\" here means the COO, who approves budget. Leadership also measures CSAT. Tickets come by email, chat and web form into Zendesk; agents work queues by tag; team leads approve refunds and review quality. Out of scope: marketing email and the call centre vendor.",
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "yes",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "site_action": "buy",
+  "site_services": "not_sure",
+  "c1b": "other",
+  "c1b_line": "Home goods online retailer",
+  "lead_time": "30_60",
+  "f6_policy": "yes",
+  "f6_customer_data": "no",
+  "f6_tools": [
+   "Zendesk",
+   "ChatGPT Business"
+  ],
   "wf": [
    {
     "id": "w1",
@@ -149,13 +171,6 @@
     "notes": "Starts with a policy change."
    }
   ],
-  "ack": true,
-  "agents_pref": "not_sure",
-  "ads_run": "not_sure",
-  "site_has": "yes",
-  "security_level": "not_sure",
-  "daily_view": "not_sure",
-  "site_action": "buy",
-  "site_services": "not_sure"
+  "ack": true
  }
 }
