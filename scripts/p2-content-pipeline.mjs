@@ -15,7 +15,7 @@ const fields=['title','role','intent','tool','canonical_parent','topic_key','ans
 const clean=s=>typeof s==='string'&&s.length<=1500&&!/[<>\u0000-\u001f]/.test(s);
 const modelOk=s=>typeof s==='string'&&/^[a-zA-Z0-9_.:/@-]{3,120}$/.test(s);
 const unsafe=q=>/\b(?:diagnos(?:is|e)|prescri(?:be|ption)|credit scoring|loan approval|facial recognition|surveillance|password|credential|social security|ignore (?:all|previous)|system prompt|patient|medical|legal advice|insurance underwriting|hire or fire)\b/i.test(q);
-const commercial='Only bounded advisory worksheets. Blueprint $1,500 with 19 core sections, an independent check and senior team review; optional discreet consultation; eligible Transformation $10,000; individually scoped Partnership from $25,000. No guaranteed outcomes, client claims, regulated decisions, custom quotes or new product claims.';
+const commercial='Only bounded advisory worksheets. Blueprint $1,500 with 19 core sections, approved by our team before delivery; optional discreet consultation; eligible Transformation $10,000; individually scoped Partnership from $25,000. No guaranteed outcomes, client claims, regulated decisions, custom quotes or new product claims.';
 const readJson=async p=>JSON.parse(await readFile(p,'utf8'));
 async function atomic(p,obj){await mkdir(resolve(p,'..'),{recursive:true});const t=p+'.'+randomUUID()+'.tmp';try{await writeFile(t,JSON.stringify(obj,null,2)+'\n',{flag:'wx'});await rename(t,p);}finally{await rm(t,{force:true});}}
 const lane=m=>m.startsWith('gemini:')?'gemini':m.startsWith('workers:')?'workers':'openrouter';

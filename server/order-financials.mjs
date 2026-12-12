@@ -179,7 +179,7 @@ export function defaultNoticeCopy(kind,{customerName='there',newTargetDate='',bl
  if(kind==='blueprint_delay_update'){
   return {
    subject:'Update on your SPRY AI Blueprint target delivery window',
-   body:`Hi ${name},\n\nWe are currently completing a thorough senior-team review of your SPRY AI Blueprint. Due to current review volume, we are adjusting our target delivery window and now expect to publish your Blueprint${target}.\n\nThis schedule update is provided proactively to keep you informed and does not modify the terms of our Agreement. Your workspace remains active, and we will notify you as soon as your Blueprint is ready.\n\nIf you have any questions, reply directly to hello@wekeepyouspry.com.\n\nBest,\nThe We Keep You Spry Team`
+   body:`Hi ${name},\n\nWe are currently completing our team's approval of your SPRY AI Blueprint. Due to current volume, we are adjusting our target delivery window and now expect to publish your Blueprint${target}.\n\nThis schedule update is provided proactively to keep you informed and does not modify the terms of our Agreement. Your workspace remains active, and we will notify you as soon as your Blueprint is ready.\n\nIf you have any questions, reply directly to hello@wekeepyouspry.com.\n\nBest,\nThe We Keep You Spry Team`
   };
  }
  if(kind==='blueprint_revision_window'){

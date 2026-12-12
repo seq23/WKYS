@@ -31,7 +31,7 @@ for(const p of previews){
  assert.equal((html.match(/class="sample-section-card"/g)||[]).length,previewSections.length,`Must preview all ${previewSections.length} sections: ${p}`);
  assert.doesNotMatch(html,/\b(19|23)[- ]sections?\b/i,`Public preview must not hardcode a section count: ${p}`);
  assert.match(html,/Bring Your Own AI implementation handoff/);
- assert.match(html,/approved by a senior member of our team before delivery/);assert.doesNotMatch(html,/AI QA/,"public copy never says how a Blueprint is made");
+ assert.match(html,/approved by our team before release/,'the preview says the team approves every Blueprint');assert.doesNotMatch(html,/AI QA/,"public copy never says how a Blueprint is made");
  assert.match(html,/Fictional example:/);
  assert.match(html,/class="sample-blur-line"/);
  assert.doesNotMatch(html,/<a[^>]+href="[^"]*sample-fixtures/);
