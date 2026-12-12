@@ -5,7 +5,8 @@
 import {buyerGuides,buyers} from './assessment-questions.js';
 import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
  AI_PLANNING_LINE,CHAMPION_VENDOR_LINE,OTHER_ADULTS_LINE,EMPLOYER_AI_LINE,INDUSTRY_FIELDS,DATA_CHOICES,MEASURE,
- typeOf,visibleFor,shown,requiredFor,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType} from './intake-v2.js';
+ typeOf,visibleFor,shown,requiredFor,homePick,householdNotes,phonePath,preselectHome,PHONE_PATH_LINE,ALL_FIELDS,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType} from './intake-v2.js';
+import {BUYING_FOR,PE_LINE,COMPANY_AUTHORITY,NO_AUTHORITY_LINE,PURCHASE_REQUEST_URL,MYSELF_EMPLOYEE_LINE,PE_BLOCK_MESSAGE,offersSwitch,peSubmitBlocked} from './buying-for.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined&&v!==null)n.textContent=v;if(c)n.className=c;return n;};
 const TEXT_KINDS=new Set(['line','text']);
 // Every control that can be pressed carries a focus key (data-fk), unique inside its question, card or section, so a
@@ -29,9 +30,10 @@ export function initialIntake(answers={}){
  return {v:hasV1?fromLegacy(answers):{},fromV1:hasV1};
 }
 /** Fills each pre-ticked field the buyer has not answered yet (never overwrites an answer). */
-export function applyPrefill(v){const t=typeOf(v);for(const f of [...CORE,...(PACKS[t]||[])])if(f.prefill&&v[f.id]===undefined&&visibleFor(f,t))v[f.id]=f.prefill(t);return v;}
+export function applyPrefill(v){const t=typeOf(v);for(const f of [...CORE,...(PACKS[t]||[])])if(f.prefill&&v[f.id]===undefined&&visibleFor(f,t))v[f.id]=f.prefill(t);return preselectHome(v);}
 
-export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onSubmitted,coachFactory}){
+export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onSubmitted,coachFactory,purchase:purchase0}){
+ let purchase=purchase0&&typeof purchase0.buying_for==='string'?{buying_for:purchase0.buying_for}:{buying_for:'unknown'};
  let {v,fromV1}=initialIntake(answers);if(v.c1)applyPrefill(v);
  let revision=rev0,saved=JSON.stringify(v),timer=null,inFlight=false,again=false,showErrors=false,invalid=new Set(),nextFocus=null;
  const wrap=el('div',null,'iv2');
@@ -51,7 +53,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  window.addEventListener('beforeunload',onUnload);document.addEventListener('visibilitychange',onHide);
 
  // ---- field widgets ----
- function why(f,box){if(f.why)box.append(el('p',f.why,'iv2-why'));}
+ function why(f,box){const w=(f.whyFor&&f.whyFor(typeOf(v)))||f.why;if(w)box.append(el('p',w,'iv2-why'));}
  function notSureToggle(get,set,box){const l=el('label',' Not sure','iv2-notsure'),c=fk(el('input'),'notsure');c.type='checkbox';c.checked=get()===NOT_SURE;c.addEventListener('change',()=>{set(c.checked?NOT_SURE:undefined);changed(true);});l.prepend(c);box.append(l);}
  function chips(f,t,get,set,{multi=false,max=0,hints=null,labelId=null,required=false}={}){
   const box=el('div',null,'iv2-chips');box.setAttribute('role',multi?'group':'radiogroup');if(labelId)box.setAttribute('aria-labelledby',labelId);if(required&&!multi)box.setAttribute('aria-required','true');
@@ -87,9 +89,10 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   return n;
  }
  function rowsWidget(f,get,set,labelId){
+  const n=f.colsFor&&f.colsFor(typeOf(v)),cols=n?f.cols.slice(0,n):f.cols;
   const box=el('div',null,'iv2-rows'),rows=Array.isArray(get())?get():[];box.setAttribute('role','group');if(labelId)box.setAttribute('aria-labelledby',labelId);
   rows.forEach((r,i)=>{const line=el('div',null,'iv2-row');
-   for(const [c,label,kind,lim] of f.cols){
+   for(const [c,label,kind,lim] of cols){
     if(kind==='pick'){const s=fk(el('select'),`r${i}:${c}`);s.setAttribute('aria-label',label);s.append(Object.assign(el('option',label),{value:''}));for(const o of [...lim,NOT_SURE]){const id=typeof o==='string'?o:o.id,txt=o===NOT_SURE?'Not sure':typeof o==='string'?(PROVIDER_LABEL[o]||o[0].toUpperCase()+o.slice(1).replace(/_/g,' ')):o.label;s.append(Object.assign(el('option',txt),{value:id}));}s.value=r[c]||'';s.addEventListener('change',()=>{r[c]=s.value||undefined;if(!s.value)delete r[c];set(rows);changed(false);});line.append(s);}
     else{const n=fk(el('input'),`r${i}:${c}`);n.placeholder=label;if(f.id==='c10'&&c===f.cols[0][0]){const tl=industryTools(v);if(tl.length){const id='iv2t-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const x of tl)dl.append(Object.assign(el('option'),{value:x}));n.setAttribute('list',id);line.append(dl);}}n.setAttribute('aria-label',label);n.maxLength=lim;if(kind==='number')n.inputMode='decimal';n.value=r[c]||'';n.addEventListener('input',()=>{if(n.value)r[c]=n.value;else delete r[c];set(rows);changed(false);});line.append(n);}
    }
@@ -154,16 +157,47 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   // the health-admin tick saves without a redraw, so its mark is cleared here (a workflow add always redraws)
   if(!invalid.has('health_consent')){wrap.querySelector('#iv2err-health_consent')?.remove();const c=wrap.querySelector('[data-field="health_consent"] input');if(c){c.removeAttribute('aria-invalid');c.removeAttribute('aria-describedby');}}
  }
- const top=f=>fieldBox(f,typeOf(v),()=>v[f.id],x=>{if(x===undefined)delete v[f.id];else v[f.id]=x;if(f.id==='c1'){applyPrefill(v);}if(f.id==='c1b'&&v.c1b_sub!==undefined)delete v.c1b_sub;},{required:requiredFor(f,v)});
+ const top=f=>fieldBox(f,typeOf(v),()=>v[f.id],x=>{if(x===undefined)delete v[f.id];else v[f.id]=x;if(f.id==='c1'){applyPrefill(v);}if(f.id==='c7b')preselectHome(v);if(f.id==='c1b'&&v.c1b_sub!==undefined)delete v.c1b_sub;},{required:requiredFor(f,v),list:f.listFor?f.listFor(v):undefined});
 
+
+ // ---- "Buying for" switch (PD97, IF56): inside-company types and pe whose checkout said "myself" re-record the
+ // acceptance here; a pe intake can't be submitted until it is recorded for the portfolio company. The server decides.
+ let swName='',swAuth=false,swMsg='';
+ function drawSwitch(t){
+  if(!v.c1)return null;
+  const box=el('div',null,'intake-reminder intake-reminder-privacy iv2-switch');box.dataset.field='buying_for';
+  if(t==='pe'&&purchase.buying_for==='unknown'){box.append(el('p','We couldn’t check who this purchase is for just now, so you can’t submit yet. Reload the page in a minute to try again.'));return box;}
+  if(!offersSwitch(t,purchase.buying_for)){if(swMsg){box.append(el('p',swMsg));box.setAttribute('role','status');return box;}return null;}
+  const pe=t==='pe',choice=pe?'portfolio':'company';
+  const head=el('h4',pe?'Record this purchase for the portfolio company':'Buying this for your company?');head.id='iv2-switch-head';head.tabIndex=-1;box.setAttribute('aria-labelledby',head.id);box.setAttribute('role','group');
+  box.append(head,el('p',pe?PE_BLOCK_MESSAGE:MYSELF_EMPLOYEE_LINE+' If your company is the buyer, record that here instead.'));
+  const nl=el('label',pe?'The portfolio company’s legal name':'Your company’s legal name');const ni=fk(el('input'),'sw-name');ni.id='iv2-sw-name';nl.htmlFor=ni.id;ni.maxLength=160;ni.autocomplete='organization';ni.value=swName;ni.setAttribute('aria-required','true');ni.addEventListener('input',()=>{swName=ni.value;});
+  const al=el('label',' '+(pe?PE_LINE:COMPANY_AUTHORITY),'intake-consent');const ac=fk(el('input'),'sw-auth');ac.type='checkbox';ac.checked=swAuth;ac.setAttribute('aria-required','true');ac.addEventListener('change',()=>{swAuth=ac.checked;});al.prepend(ac);
+  box.append(nl,ni,al);
+  if(!pe){const p=el('p',NO_AUTHORITY_LINE+' ','iv2-why'),a=el('a','Start a company purchase request');a.href=PURCHASE_REQUEST_URL;p.append(a);box.append(p);}
+  const msg=el('p',swMsg,'iv2-why');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');
+  const go=fk(el('button',pe?'Record it for the portfolio company':'Record it for my company'),'sw-go');go.type='button';
+  go.addEventListener('click',async()=>{
+   if(swName.trim().length<2){msg.textContent='Enter the legal name first.';ni.focus();return;}
+   if(!swAuth){msg.textContent=pe?'Tick the line above to confirm you’re authorised.':'Tick the line above, or send a company purchase request instead.';ac.focus();return;}
+   if(inFlight){msg.textContent='Saving your answers; try again in a moment.';return;}
+   if(isDirty()&&!(await write(false,{autosave:true}))){msg.textContent='Save your answers first, then try again.';return;}
+   inFlight=true;go.disabled=true;msg.textContent='Recording…';
+   try{const d=await request({revision,purchase_switch:{buying_for:choice,legal_name:swName.trim(),authority:true}},{});if(!isCurrent())return;revision=d.revision;purchase={buying_for:d.purchase?.buying_for||'unknown'};swMsg=pe?'Recorded: this purchase is for the portfolio company. You can submit when you’re ready.':'Recorded: this purchase is for your company.';swName='';swAuth=false;}
+   catch(e){if(isCurrent())swMsg=e.message;}
+   finally{inFlight=false;}
+   if(isCurrent()){nextFocus=()=>wrap.querySelector('[data-field="buying_for"]');draw();const n=nextFocus&&nextFocus();nextFocus=null;if(n){n.tabIndex=-1;n.focus();}}
+  });
+  box.append(go,msg);return box;
+ }
  // ---- sections ----
  const sAbout=el('section',null,'iv2-section'),sPack=el('section',null,'iv2-section'),sWf=el('section',null,'iv2-section'),sEnd=el('section',null,'iv2-section'),sReview=el('section',null,'iv2-section iv2-review');
  for(const [n,k] of [[sAbout,'about'],[sPack,'pack'],[sWf,'wf'],[sEnd,'end'],[sReview,'review']])n.dataset.sec=k;
  const h3=t=>{const h=el('h3',t);h.tabIndex=-1;return h;};
  const hoursLive=el('p',null,'iv2-hours');hoursLive.setAttribute('aria-live','polite');
  function drawAbout(){
-  const t=typeOf(v);sAbout.replaceChildren(h3('1. About you'));
-  for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;sAbout.append(top(f));if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
+  const t=typeOf(v);sAbout.replaceChildren(h3('1. About you'));const sw=drawSwitch(t);if(sw)sAbout.append(sw);
+  for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;if(f.id==='home_page')for(const n of householdNotes(v))sAbout.append(el('p',n,'intake-reminder intake-reminder-tip'));sAbout.append(top(f));if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
   if(!v.c1)sAbout.append(el('p','Pick the tile that fits best; the rest of the questions follow from it. You can change it later without losing answers.','muted'));
  }
  function drawPack(){
@@ -234,6 +268,14 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   const ns=notSureList(v);
   if(ns.length){const d=el('details');d.append(el('summary',`${ns.length} “Not sure” answer${ns.length===1?'':'s'}: we plan around them and never guess hours up; fix any you can`));const ul=el('ul');for(const ref of ns){const li=el('li'),a=el('a',ref);a.href='#';a.addEventListener('click',e=>{e.preventDefault();focusField(ref);});li.append(a);ul.append(li);}d.append(ul);sReview.append(d);}
   if(topFiveNotSureShare(v)>0.4)sReview.append(el('p','Your top five workflows are mostly “Not sure”. Rough guesses for how often and how long make the plan much sharper.','intake-reminder intake-reminder-tip'));
+  const hp=homePick(v);
+  if(hp){const f=ALL_FIELDS.get(hp.field),opt=optionsFor(f,typeOf(v),v).find(x=>x.id===hp.home)||optionsFor(f,typeOf(v)).find(x=>x.id===hp.home);
+   const d=el('div',null,'intake-reminder intake-reminder-tip iv2-home');d.append(el('strong','Your dashboard: '),document.createTextNode(opt?opt.label.replace(/ \(recommended\)$/,''):hp.home));
+   if(hp.decided){d.append(el('p',hp.reason));d.append(fieldBox(f,typeOf(v),()=>v[f.id],x=>{if(x===undefined)delete v[f.id];else v[f.id]=x;},{ref:'review-'+f.id,compact:true}));}
+   sReview.append(d);}
+  for(const n of householdNotes(v))sReview.append(el('p',n,'intake-reminder intake-reminder-tip'));
+  if(phonePath(v))sReview.append(el('p',PHONE_PATH_LINE,'intake-reminder intake-reminder-tip'));
+  if(peSubmitBlocked(typeOf(v),purchase.buying_for))sReview.append(el('p',PE_BLOCK_MESSAGE,'intake-reminder intake-reminder-privacy'));
   const missing=missingIntakeV2(v);
   if(missing.length){const d=el('div',null,'iv2-missing');d.id='iv2-missing';d.append(el('strong',`${missing.length} required answer${missing.length===1?'':'s'} left`));const ul=el('ul');for(const [ref,label] of showErrors?missing:missing.slice(0,12)){const li=el('li'),a=el('a',label);a.href='#';a.addEventListener('click',e=>{e.preventDefault();focusField(ref);});li.append(a);ul.append(li);}d.append(ul);if(!showErrors&&missing.length>12)d.append(el('p',`and ${missing.length-12} more; pressing Submit lists them all.`,'muted'));sReview.append(d);}
   sReview.append(el('p',ADVICE_LINE,'muted'));
@@ -280,6 +322,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
    if(missing.length){showErrors=true;draw();status.textContent=`${missing.length} required answer${missing.length===1?'':'s'} left. Each one says “Answer needed” and is linked in the list above.`;focusField(missing[0][0]);return false;}
    if(v.ack!==true){status.textContent='Tick the confirmation before submitting.';ack.focus();return false;}
    if(!consent.checked){status.textContent='Consent to AI processing before submitting.';consent.focus();return false;}
+   if(peSubmitBlocked(typeOf(v),purchase.buying_for)){status.textContent=PE_BLOCK_MESSAGE;const b=wrap.querySelector('[data-field="buying_for"]');(b?.querySelector('input')||b)?.focus?.();return false;}
   }
   clearTimeout(timer);timer=null;const snap=JSON.stringify(v);inFlight=true;setBadge('saving','Saving…');if(!autosave)save.disabled=submit.disabled=true;
   try{

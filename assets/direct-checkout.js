@@ -34,7 +34,21 @@ async function load(){
   }
 }
 form.addEventListener('input',()=>{requestId=crypto.randomUUID();});
-form.addEventListener('submit',async e=>{e.preventDefault();if(!agreement||button.disabled)return;button.disabled=true;status.textContent='Preparing secure payment…';try{const f=new FormData(form), attribution=spryAttribution();const r=await fetch('/api/funnel/direct-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:requestId,checkout_recovery_token:checkoutRecoveryToken(),name:f.get('name'),email:f.get('email'),company:f.get('company'),consent:f.has('terms'),terms_accept:f.has('terms'),terms_id:agreement.id,marketing:f.has('marketing'),discount_code:(f.get('discount_code')||'').trim(),attribution})});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to prepare checkout');const url=new URL(d.url);if(url.origin!=='https://checkout.stripe.com')throw Error('Invalid checkout URL');location.assign(url.href);}catch(e){status.textContent=e.message;button.disabled=false;}});
+form.addEventListener('submit',async e=>{e.preventDefault();if(!agreement||button.disabled)return;button.disabled=true;status.textContent='Preparing secure payment…';try{const f=new FormData(form), attribution=spryAttribution();const r=await fetch('/api/funnel/direct-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:requestId,checkout_recovery_token:checkoutRecoveryToken(),name:f.get('name'),email:f.get('email'),company:f.get('company'),consent:f.has('terms'),terms_accept:f.has('terms'),terms_id:agreement.id,marketing:f.has('marketing'),discount_code:(f.get('discount_code')||'').trim(),...buyingForBody(f),attribution})});const d=await r.json();if(!r.ok)throw Error(d.error||'Unable to prepare checkout');const url=new URL(d.url);if(url.origin!=='https://checkout.stripe.com')throw Error('Invalid checkout URL');location.assign(url.href);}catch(e){status.textContent=e.message;button.disabled=false;}});
+// "Buying for" (PD97, IF31, IF56): three choices, "myself" by default; the company or portfolio-company choice needs
+// the legal name and the authority tick (the server refuses it otherwise).
+const bfDetail=document.querySelector('#buying-for-detail'),bfName=document.querySelector('#buying-for-name'),bfAuth=document.querySelector('#buying-for-authority');
+function buyingForSync(){
+  const v=form.querySelector('input[name="buying_for"]:checked')?.value||'myself',pe=v==='portfolio';
+  if(!bfDetail)return;
+  bfDetail.hidden=v==='myself';bfName.required=bfAuth.required=v!=='myself';
+  document.querySelector('#buying-for-pe').hidden=!pe;document.querySelector('#buying-for-request').hidden=pe;
+  document.querySelector('#buying-for-name-label').textContent=pe?'The portfolio company’s legal name':'Your company’s legal name';
+  document.querySelector('#buying-for-authority-text').textContent=pe?'I’m authorised to approve this purchase for the portfolio company.':'I’m authorised to approve this purchase for my company.';
+}
+function buyingForBody(f){const v=f.get('buying_for')||'myself';return v==='myself'?{buying_for:'myself'}:{buying_for:v,legal_name:(f.get('legal_name')||'').trim(),authority:f.has('authority'),po:(f.get('po')||'').trim()};}
+form.addEventListener('change',e=>{if(e.target?.name==='buying_for')buyingForSync();});
+buyingForSync();
 load();
 
 // Progressive enhancement: 2-Step Micro-Commitment Checkout Card (#micro-checkout)

@@ -418,6 +418,17 @@
             <dt>A question first?</dt>
             <dd>Email <a href="mailto:hello@wekeepyouspry.com">hello@wekeepyouspry.com</a>. A member of our team answers within one business day.</dd>
           </dl>
+          <div class="what-youll-need" id="what-youll-need">
+            <h3>What you’ll need</h3>
+            <ul>
+              <li>An email you control.</li>
+              <li>A paid AI plan for each person who’ll use it: business plans usually run about $20–$30 per person a month, personal plans about $20 a month (list prices as of December 2026). If you already pay for one, we’ll use it. Buying inside a company? Use your company’s approved AI plan; if there isn’t one, your IT request asks for it.</li>
+              <li>A domain, about $10 a year for a .com at list price, if you want a dashboard page and don’t have one.</li>
+              <li>A computer makes setup easiest; a tablet or phone works for the email-only path.</li>
+              <li>One to two working days of your time.</li>
+              <li>Possibly paid tools you choose, each shown with its price before you buy it.</li>
+            </ul>
+          </div>
           <p><a href="/sample-blueprint">Preview what a Blueprint includes</a></p>
         </div>
 
@@ -434,6 +445,19 @@
             <label>Full name<input name="name" required maxlength="120" autocomplete="name" placeholder="Your full name"></label>
             <label>Email<input name="email" type="email" required maxlength="254" autocomplete="email" placeholder="you@company.com"></label>
             <label>Company (optional)<input name="company" maxlength="160" autocomplete="organization" placeholder="Company or organization"></label>
+            <fieldset class="buying-for" id="buying-for">
+              <legend>Buying for</legend>
+              <label class="purchase-check"><input type="radio" name="buying_for" value="myself" checked required><span>Myself</span></label>
+              <label class="purchase-check"><input type="radio" name="buying_for" value="company"><span>My company (I’m authorised to approve this)</span></label>
+              <label class="purchase-check"><input type="radio" name="buying_for" value="portfolio"><span>A portfolio company, for its PE sponsor</span></label>
+              <div class="buying-for-detail" id="buying-for-detail" hidden>
+                <p class="buying-for-pe" id="buying-for-pe" hidden>Bill to: the portfolio company. I’m authorised to approve this purchase for it.</p>
+                <label><span id="buying-for-name-label">Your company’s legal name</span><input name="legal_name" id="buying-for-name" maxlength="160" autocomplete="organization" aria-labelledby="buying-for-name-label"></label>
+                <label class="purchase-check"><input type="checkbox" name="authority" id="buying-for-authority"><span id="buying-for-authority-text">I’m authorised to approve this purchase for my company.</span></label>
+                <label>PO number (optional)<input name="po" maxlength="40" autocomplete="off"></label>
+                <p class="buying-for-request" id="buying-for-request">Can’t approve it yourself? <a href="/client.html">Send your company a purchase request instead</a>, and the person who can approve it accepts the terms.</p>
+              </div>
+            </fieldset>
             <details open class="purchase-agreement">
               <summary>SPRY AI Blueprint agreement</summary>
               <pre id="purchase-terms" class="purchase-terms">Loading agreement…</pre>
@@ -560,7 +584,7 @@
 </main>
 <!--@footer-->
 <link rel="stylesheet" href="/assets/purchase.css?v=5">
-<script type="module" src="/assets/direct-checkout.js?v=4"></script>
+<script type="module" src="/assets/direct-checkout.js?v=5"></script>
 <script type="module" src="/assets/presales-concierge.js"></script>
 </body>
 </html>

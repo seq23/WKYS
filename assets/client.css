@@ -348,3 +348,8 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .intake-summary-facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}.intake-summary-facts dt{font-weight:600}.intake-summary-facts dd{margin:0;overflow-wrap:anywhere}
 .intake-summary-flags ul{margin:4px 0 0}.intake-summary-flags strong{color:#8a5a00}
 @media(max-width:520px){.intake-summary-facts{grid-template-columns:1fr}}
+/* "Buying for" switch (PD97) and the dashboard pick on the review screen (PD118) */
+.iv2-switch h4{margin:0 0 6px}
+.iv2-switch label:not(.intake-consent){display:block;font-weight:600;margin-top:8px}
+.iv2-switch input:not([type=checkbox]){display:block;width:100%;max-width:28rem;box-sizing:border-box;margin:4px 0 8px}
+.iv2-home p{margin:6px 0}
