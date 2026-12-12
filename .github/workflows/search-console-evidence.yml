@@ -1,0 +1,61 @@
+name: Search Console evidence
+
+# Daily, read-only Search Console measurement. Acquisition has a separate approval gate.
+on:
+  schedule:
+    - cron: "17 10 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: search-console-evidence
+  cancel-in-progress: false
+
+jobs:
+  search-evidence:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    environment: reviewed-main
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/checkout@v4
+        with:
+          repository: seq23/search-loop
+          ref: a105b0feb2b2f0a8ea33a1c4775cf7308c84bd73
+          path: .search-loop-engine
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Read public search evidence and cap inputs
+        env:
+          GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          WKYS_SEARCH_DISCOVERY_ACTIVE: ${{ vars.SPRY_ACQUISITION_UPSTREAM_ACCEPTED == 'true' && vars.SPRY_ACQUISITION_APPROVED == 'true' && vars.SPRY_ACQUISITION_SCHEDULE_APPROVED == 'true' }}
+        run: node scripts/collect-search-evidence.mjs
+      - name: Commit only the search evidence files
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- data/search-loop/gsc_truth.json data/search-loop/index_coverage.json data/search-loop/cap.json data/search-loop/search-loop-week.json
+          if git diff --cached --quiet; then
+            echo 'Search Console evidence is current.'
+            exit 0
+          fi
+          git commit -m 'Refresh WKYS public Search Console evidence'
+          for attempt in 1 2 3; do
+            git pull --rebase origin main || exit 1
+            if git push origin HEAD:main; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: search-loop-week
+          path: data/search-loop/search-loop-week.json
+          if-no-files-found: error
