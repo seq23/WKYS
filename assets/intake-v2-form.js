@@ -151,7 +151,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   for(const box of wrap.querySelectorAll('.is-invalid')){if(invalid.has(box.dataset.field))continue;box.classList.remove('is-invalid');const err=box.querySelector(':scope > .iv2-error');
    for(const n of box.querySelectorAll('[aria-invalid]')){n.removeAttribute('aria-invalid');const d=(n.getAttribute('aria-describedby')||'').split(' ').filter(x=>x&&x!==err?.id).join(' ');if(d)n.setAttribute('aria-describedby',d);else n.removeAttribute('aria-describedby');}
    err?.remove();}
-  for(const r of ['wf','health_consent'])if(!invalid.has(r)){wrap.querySelector('#iv2err-'+r)?.remove();const c=r==='wf'?wrap.querySelector('[data-field="wf"]'):wrap.querySelector('[data-field="health_consent"] input');if(c){c.removeAttribute('aria-invalid');c.removeAttribute('aria-describedby');}}
+  // the health-admin tick saves without a redraw, so its mark is cleared here (a workflow add always redraws)
+  if(!invalid.has('health_consent')){wrap.querySelector('#iv2err-health_consent')?.remove();const c=wrap.querySelector('[data-field="health_consent"] input');if(c){c.removeAttribute('aria-invalid');c.removeAttribute('aria-describedby');}}
  }
  const top=f=>fieldBox(f,typeOf(v),()=>v[f.id],x=>{if(x===undefined)delete v[f.id];else v[f.id]=x;if(f.id==='c1'){applyPrefill(v);}if(f.id==='c1b'&&v.c1b_sub!==undefined)delete v.c1b_sub;},{required:requiredFor(f,v)});
 
@@ -268,7 +269,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  function focusField(ref){
   const box=wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`);if(!box)return false;
   const n=box.matches(FOCUSABLE)?box:box.querySelector(FOCUSABLE)||box.querySelector('input,button');
-  if(!n)return false;n.focus({preventScroll:true});box.scrollIntoView({behavior:'smooth',block:'center'});return true;
+  if(!n)return false;n.focus({preventScroll:true});box.scrollIntoView({behavior:'smooth',block:box.getBoundingClientRect().height>innerHeight*0.6?'start':'center'});return true;
  }
  function refreshLiveText(){const tot=totals(v);hoursLive.textContent=(v.wf||[]).length?`${v.wf.length} workflow${v.wf.length===1?'':'s'} · about ${tot.hours_week} hours a week so far`:'';}
 

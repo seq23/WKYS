@@ -325,7 +325,7 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 #assessment-panel .iv2-chip[aria-pressed=true],#assessment-panel .iv2-chip[aria-checked=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .iv2-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .iv2-group-msg:empty{display:none}
-.iv2-q.is-invalid{border-left:3px solid #b42318;padding-left:10px}.iv2-error{color:#b42318;font-size:13px;font-weight:600;margin:4px 0 0}
+.iv2-q,[data-field]{scroll-margin-top:16px}.iv2-q.is-invalid{border-left:3px solid #b42318;padding-left:10px}.iv2-error{color:#b42318;font-size:13px;font-weight:600;margin:4px 0 0}
 .iv2-section h3:focus,.iv2-card-head h4:focus{outline:none}
 #assessment-panel .iv2-chip small{font-size:12px;opacity:.8;font-weight:400}
 .iv2-tri-row{padding:8px 0;border-top:1px solid var(--line)}.iv2-tri-row:first-child{border-top:0}.iv2-tri-label{display:block;font-size:14px;font-weight:600}

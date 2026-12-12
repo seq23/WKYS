@@ -46,6 +46,8 @@ async function open(width,v2){
 const focusOf=page=>page.evaluate(()=>{const a=document.activeElement;return {tag:a.tagName,fk:a.dataset?.fk||null,field:a.closest('[data-field]')?.dataset.field||null,wf:a.closest('[data-wf]')?.dataset.wf||null};});
 const topOf=(page,sel)=>page.$eval(sel,n=>n.getBoundingClientRect().top);
 let checks=0;const ok=()=>checks++;
+// The question's name, its "Answer needed" line and the focused choice are all on screen (a long list scrolls to its top).
+const onScreen=(page,ref,width)=>page.waitForFunction(r=>{const b=document.querySelector(`[data-field="${r}"]`),parts=[b.querySelector('.intake-q-head'),b.querySelector('.iv2-error'),document.activeElement];return parts.every(n=>{const x=n.getBoundingClientRect();return x.top>=0&&x.bottom<=innerHeight;});},ref,{timeout:3000}).catch(()=>{throw new assert.AssertionError({message:`${width}px: ${ref}, the first missing question, is not on screen after a refused submit`});});
 
 try{
  // 1. Children's details start unanswered: pick the buyer type with the keyboard, the way a buyer does.
@@ -115,6 +117,7 @@ try{
   const missing=await page.evaluate(()=>[...document.querySelectorAll('.iv2-missing li')].length);
   const firstRef=await page.$eval('.iv2-q.is-invalid, [data-field].is-invalid',n=>n.dataset.field);
   const fe=await focusOf(page);assert.equal(fe.field,firstRef,`focus moved to the first missing answer, saw ${JSON.stringify(fe)}`);
+  await onScreen(page,firstRef,width);
   const described=await page.$$eval('[aria-invalid=true]',ns=>ns.map(n=>(n.getAttribute('aria-describedby')||'').split(' ').map(id=>document.getElementById(id)?.textContent||'').join(' ')));
   const bare=await page.$$eval('[aria-invalid=true]',ns=>ns.filter(n=>!(n.getAttribute('aria-describedby')||'').split(' ').some(id=>document.getElementById(id)?.textContent.trim())).map(n=>n.closest('[data-field]')?.dataset.field||n.outerHTML.slice(0,80)));
   assert.ok(described.length>3,'missing answers are marked');assert.deepEqual(bare,[],'each missing answer points at its own message');
@@ -142,6 +145,33 @@ try{
  // 7. Multi-venture: the venture questions are named groups.
  {const page=await open(390,{c1:'multi_venture'});
   for(const id of ['mv1','mv2','mv4_separate']){const name=await page.$eval(`[data-field="${id}"] [aria-labelledby]`,g=>document.getElementById(g.getAttribute('aria-labelledby')).textContent.trim());assert.ok(name.length>5,`${id} is named: ${name}`);}
+  await page.close();ok();}
+ // 8. Moving a venture to the end keeps focus in its row (the pressed button is now disabled, so its other button).
+ {const page=await open(390,{c1:'multi_venture',mv1:[{nick:'Alpha'},{nick:'Beta'}]});
+  await page.focus('[data-fk="mv:Alpha:1"]');await page.keyboard.press('Enter');
+  assert.deepEqual(await page.evaluate(()=>window.intake.getIntake().mv2),['Beta','Alpha'],'the order changed');
+  assert.equal((await focusOf(page)).fk,'mv:Alpha:-1','focus stays on Alpha\'s row');
+  await page.close();ok();}
+ // 8b. "+ Add a row" puts focus in the new row's first box; Remove puts it on the next row's Remove.
+ {const page=await open(390,{c1:'owner'});
+  await page.focus('[data-field="c10"] [data-fk="add"]');await page.keyboard.press('Enter');
+  assert.equal((await focusOf(page)).fk,'r0:'+await page.$eval('[data-field="c10"] [data-fk^="r0:"]',n=>n.dataset.fk.slice(3)),'focus is in the new row');
+  await page.keyboard.type('TEST tool');await page.focus('[data-field="c10"] [data-fk="add"]');await page.keyboard.press('Enter');
+  await page.focus('[data-field="c10"] [data-fk="r0:x"]');await page.keyboard.press('Enter');
+  const f=await focusOf(page);assert.deepEqual([f.field,f.fk],['c10','r0:x'],'after Remove, focus is on the row that moved up');
+  await page.close();ok();}
+ // 8c. A refused submit on a fresh page: the first missing question is the long industry list, shown from its top.
+ for(const width of [320,390]){const page=await open(width,{c1:'owner'});await page.click('text=Submit for my Blueprint');
+  const ref=(await focusOf(page)).field;assert.equal(ref,'c1b','the industry list is first');await onScreen(page,ref,width);await page.close();ok();}
+ // 9. The health-admin tick: a refused submit marks it; ticking it clears the mark without a redraw.
+ {const page=await open(390,{c1:'individual',i1:['health']});
+  await page.click('text=Submit for my Blueprint');
+  const box='[data-field="health_consent"] input';
+  assert.equal(await page.$eval(box,c=>c.getAttribute('aria-invalid')),'true','marked when missing');
+  assert.ok(await page.$('#iv2err-health_consent'),'its message is shown');
+  await page.check(box);
+  assert.equal(await page.$eval(box,c=>c.getAttribute('aria-invalid')),null,'mark cleared once ticked');
+  assert.equal(await page.$('#iv2err-health_consent'),null,'message gone once ticked');
   await page.close();ok();}
  console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus`);
 }finally{await browser.close();server.close();}
