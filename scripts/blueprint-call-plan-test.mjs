@@ -39,6 +39,8 @@ assert.equal(JOB_CALLS_MAX,30);
 // 4. Spend ceiling: computed from the caps; 2x the worst case by default; one setting; named stops.
 {const w=worstCase();
  assert.equal(w.total_microusd,w.job_microusd+w.trade_microusd+w.research_microusd+w.revision_microusd);
+ // PD22: the worst case includes the trade step, research and one revision (a full job on its own cap).
+ assert.equal(w.revision_microusd,w.job_microusd);assert.ok(w.trade_microusd>0&&w.research_microusd>0);
  assert.ok(w.job_microusd>=JOB_CALLS_MAX*(96000*RATES.checker.output),'every job call counted at its maximum output');
  assert.equal(planCeilingUsd(),Math.ceil(2*w.total_microusd/1e6));
  assert.equal(ceilingUsd({blueprint_spend_ceiling_usd:null}),planCeilingUsd(),'null = the plan reading');
