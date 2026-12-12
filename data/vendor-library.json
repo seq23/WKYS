@@ -1,0 +1,3317 @@
+{
+ "read": "2026-12-12",
+ "checked_by": "scripts/vendor-library-import.mjs",
+ "from": "p1b-vendor-rows-2026-12-12-pass2.json",
+ "rows": [
+  {
+   "product": "Karbon",
+   "category": "practice_mgmt",
+   "pack": "accounting",
+   "source_url": "https://karbonhq.com/pricing.md",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Karbon API | — | ✓ | ✓"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://karbonhq.com/feature/ai",
+     "page_words": [
+      "Karbon AI is currently available to all Karbon customers at no additional cost.",
+      "All features are available across Karbon’s paid plans."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes, all paid plans at no additional cost (Karbon AI); Kai AI Coworker and Agentic Workflows early access",
+     "source_url": "https://karbonhq.com/feature/ai",
+     "page_words": [
+      "Karbon AI is currently available to all Karbon customers at no additional cost."
+     ]
+    },
+    "api_on_plan": {
+     "value": "tier Business",
+     "source_url": "https://karbonhq.com/pricing.md",
+     "page_words": [
+      "Karbon API | — | ✓ | ✓"
+     ]
+    },
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "Monthly billing only for teams of 4+ (karbonhq.com/pricing). Karbon AI plan placement not stated on any Karbon page read; only third-party pages claim it is included for all. Zapier/webhooks not stated: automation_allowed = api via the Business-plan Karbon API."
+  },
+  {
+   "product": "Canopy",
+   "category": "practice_mgmt",
+   "pack": "accounting",
+   "source_url": "https://www.getcanopy.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Standard $74 user/month billed annually",
+    "Plus $109 user/month billed annually",
+    "Premium $149 user/month billed annually"
+   ],
+   "price_lines": [
+    "Canopy Standard on annual plan: USD 74 per user per month",
+    "Canopy Plus on annual plan: USD 109 per user per month",
+    "Canopy Premium on annual plan: USD 149 per user per month"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes, all plans (Canopy Coworker with monthly AI credits; AI meeting notetaker 8/12/16 h per user per month on Standard/Plus/Premium)",
+     "source_url": "https://www.getcanopy.com/pricing",
+     "page_words": [
+      "Standard $74 user/month billed annually",
+      "Plus $109 user/month billed annually",
+      "Premium $149 user/month billed annually"
+     ]
+    },
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": true,
+   "note": "Integrations page: \"Clients and contacts available on Plus. Full API access on Premium.\" and \"Zapier connections allow for some workflow automation\". Webhooks not mentioned."
+  },
+  {
+   "product": "TaxDome",
+   "category": "practice_mgmt",
+   "pack": "accounting",
+   "source_url": "https://taxdome.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Everything you need, for less than $1 per client a month",
+    "$0.83 per client monthly $1,500 your total, billed annually",
+    "Pricing starts at 150 active clients.",
+    "AI tax return delivery AI document organization MCP and API Atlas and agents AI add-on $200 per month",
+    "Zapier Connect to 2,000+ tools.",
+    "Includes 20 seats",
+    "Extended API Connect TaxDome to your own tools and internal systems with our public API ... Get pricing",
+    "Managed Client Care ... $100 per month"
+   ],
+   "price_lines": [
+    "TaxDome single plan with 20 seats included (pricing starts at 150 active clients): USD 1500 per year, billed annually",
+    "TaxDome single plan, per active client: USD 0.83 per client per month",
+    "TaxDome AI add-on (includes MCP and API): USD 200 per month for the whole team"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "add-on: AI add-on USD 200/month (AI tax return delivery, AI document organization, agents)",
+     "source_url": "https://taxdome.com/pricing",
+     "page_words": [
+      "Everything you need, for less than $1 per client a month",
+      "$0.83 per client monthly $1,500 your total, billed annually",
+      "Pricing starts at 150 active clients.",
+      "AI tax return delivery AI document organization MCP and API Atlas and agents AI add-on $200 per month",
+      "Zapier Connect to 2,000+ tools.",
+      "Includes 20 seats",
+      "Extended API Connect TaxDome to your own tools and internal systems with our public API ... Get pricing",
+      "Managed Client Care ... $100 per month"
+     ]
+    },
+    "api_on_plan": {
+     "value": "add-on: API (MCP and API) comes with the AI add-on USD 200/month; Extended API (documents and chats) is quote-only (\"Get pricing\"); included in Custom pricing",
+     "source_url": "https://taxdome.com/pricing",
+     "page_words": [
+      "Everything you need, for less than $1 per client a month",
+      "$0.83 per client monthly $1,500 your total, billed annually",
+      "Pricing starts at 150 active clients.",
+      "AI tax return delivery AI document organization MCP and API Atlas and agents AI add-on $200 per month",
+      "Zapier Connect to 2,000+ tools.",
+      "Includes 20 seats",
+      "Extended API Connect TaxDome to your own tools and internal systems with our public API ... Get pricing",
+      "Managed Client Care ... $100 per month"
+     ]
+    },
+    "automation_allowed": {
+     "value": "partner (Zapier listed on pricing page)",
+     "source_url": "https://taxdome.com/pricing",
+     "page_words": [
+      "Everything you need, for less than $1 per client a month",
+      "$0.83 per client monthly $1,500 your total, billed annually",
+      "Pricing starts at 150 active clients.",
+      "AI tax return delivery AI document organization MCP and API Atlas and agents AI add-on $200 per month",
+      "Zapier Connect to 2,000+ tools.",
+      "Includes 20 seats",
+      "Extended API Connect TaxDome to your own tools and internal systems with our public API ... Get pricing",
+      "Managed Client Care ... $100 per month"
+     ]
+    }
+   },
+   "quote_only_parts": [
+    "Extended API"
+   ],
+   "research_evidence": true,
+   "note": "Read in a browser; the page blocks automated fetches. Per-client pricing, no per-seat price. PASS2 re-check 2026-12-12 (browser): plan still $0.83 per client monthly / $1,500 billed annually from 150 active clients, includes 20 seats; AI add-on $200 per month. CORRECTION: the $100 per month on the page belongs to Managed Client Care, not Extended API; Extended API shows \"Get pricing\"."
+  },
+  {
+   "product": "Financial Cents",
+   "category": "practice_mgmt",
+   "pack": "accounting",
+   "source_url": "https://financial-cents.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Solo $19 /month Billed annually",
+    "Team $49 /month (per user) Billed annually",
+    "Open API",
+    "Zapier (5,000+ Integrations)",
+    "Webhooks"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes, all plans (\"AI Features\" on Solo, Team, Scale, Enterprise)",
+     "source_url": "https://financial-cents.com/pricing/",
+     "page_words": [
+      "Solo $19 /month Billed annually",
+      "Team $49 /month (per user) Billed annually",
+      "Open API",
+      "Zapier (5,000+ Integrations)",
+      "Webhooks"
+     ]
+    },
+    "api_on_plan": {
+     "value": "tier Scale (Open API on Scale and Enterprise)",
+     "source_url": "https://financial-cents.com/pricing/",
+     "page_words": [
+      "Solo $19 /month Billed annually",
+      "Team $49 /month (per user) Billed annually",
+      "Open API",
+      "Zapier (5,000+ Integrations)",
+      "Webhooks"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api (Zapier on Scale+; webhooks Enterprise only)",
+     "source_url": "https://financial-cents.com/pricing/",
+     "page_words": [
+      "Solo $19 /month Billed annually",
+      "Team $49 /month (per user) Billed annually",
+      "Open API",
+      "Zapier (5,000+ Integrations)",
+      "Webhooks"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "Jetpack Workflow",
+   "category": "practice_mgmt",
+   "pack": "accounting",
+   "source_url": "https://jetpackworkflow.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://jetpackworkflow.com/blog/zapier-integration/",
+     "page_words": [
+      "Our brand new Zapier integration!"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": {
+     "value": "partner (Zapier app exists)",
+     "source_url": "https://jetpackworkflow.com/blog/zapier-integration/",
+     "page_words": [
+      "Our brand new Zapier integration!"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Zapier source is from a search result listing (Zapier app page and Jetpack help article on Zapier), not a page read in full. No public API docs found. Schema markup suggests annual $40/$50 but not visible text: not used."
+  },
+  {
+   "product": "Epicor Prophet 21",
+   "category": "erp",
+   "pack": "distribution",
+   "source_url": "https://www.epicor.com/en/newsroom/news-releases/epicor-prism-launches-across-latin-america/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Embedded directly in Epicor Kinetic and Prophet 21, Epicor Prism gives manufacturers and distributors conversational access to live ERP data"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": true,
+   "evidence": [
+    {
+     "url": "https://www.epicor.com/en-gb/blog/technology-and-data/optimizing-database-management/",
+     "page_words": [
+      "The UDTs are integrated with the Odata API, facilitating seamless data retrieval and manipulation through the Prophet 21 API.",
+      "This integration supports the development of custom applications and automations that interact with user-defined tables"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes: Epicor Prism AI agents embedded (release dated August 21, 2026)",
+     "source_url": "https://www.epicor.com/en/newsroom/news-releases/epicor-prism-launches-across-latin-america/",
+     "page_words": [
+      "Embedded directly in Epicor Kinetic and Prophet 21, Epicor Prism gives manufacturers and distributors conversational access to live ERP data"
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (Prophet 21 API with OData; API licences referenced)",
+     "source_url": "https://www.epicor.com/en-gb/blog/technology-and-data/optimizing-database-management/",
+     "page_words": [
+      "The UDTs are integrated with the Odata API, facilitating seamless data retrieval and manipulation through the Prophet 21 API."
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://www.epicor.com/en-gb/blog/technology-and-data/optimizing-database-management/",
+     "page_words": [
+      "This integration supports the development of custom applications and automations that interact with user-defined tables"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No public price. P21 REST/OData API exists per an Epicor whitepaper and third-party iPaaS docs seen only in search results: left unsourced. PASS2: P21 API from Epicor blog dated Aug 18, 2025 (read in a browser); same post says business rules \"handle API licenses\". Epicor Automation Studio, powered by Workato, connects Epicor ERP to other tools (epicor.com blog, June 9, 2026)."
+  },
+  {
+   "product": "Epicor Eclipse",
+   "category": "erp",
+   "pack": "distribution",
+   "source_url": "https://www.epicor.com/en-us/products/enterprise-resource-planning-erp/eclipse/ptw-api/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": true,
+   "evidence": [
+    {
+     "url": "https://www.epicor.com/en/blog/technology-and-data/extend-your-erp-expand-your-potential/",
+     "page_words": [
+      "It's available now on Prophet 21, with Eclipse to follow later this year."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "No public price. Read in a browser (page blocks automated fetch)."
+  },
+  {
+   "product": "Infor CloudSuite Distribution (SX.e)",
+   "category": "erp",
+   "pack": "distribution",
+   "source_url": "https://www.infor.com/blog/infor-cloudsuites-distribution-ai-october-2026",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "GenAI Assistant Knowledge Hub"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": true,
+   "evidence": [
+    {
+     "url": "https://developer.infor.com/hub/apis",
+     "page_words": [
+      "Available APIs ... Infor Distribution SX.e"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes: Infor GenAI Assistant, GenAI in global search, Knowledge Hub, Agent2Agent to Microsoft Copilot (post dated Nov 4, 2026)",
+     "source_url": "https://www.infor.com/blog/infor-cloudsuites-distribution-ai-october-2026",
+     "page_words": [
+      "GenAI Assistant Knowledge Hub"
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (Infor Distribution SX.e listed under Available APIs on the Infor Developer Portal; via ION API Gateway)",
+     "source_url": "https://developer.infor.com/hub/apis",
+     "page_words": [
+      "Available APIs ... Infor Distribution SX.e"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://developer.infor.com/hub/apis",
+     "page_words": [
+      "Available APIs ... Infor Distribution SX.e"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No public price. Infor docs list API Gateway and ION as core apps (search snippet of docs.infor.com 2026.x overview, not read in full). PASS2: Developer portal is JS-rendered; read in a browser."
+  },
+  {
+   "product": "NetSuite",
+   "category": "erp",
+   "pack": "distribution",
+   "source_url": "https://www.netsuite.com/portal/products/artificial-intelligence-ai.shtml",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_1540391670.html",
+     "page_words": [
+      "NetSuite REST web services provide an integration channel that extends the capabilities of SuiteTalk."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": {
+     "value": "yes (REST web services, SuiteTalk)",
+     "source_url": "https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_1540391670.html",
+     "page_words": [
+      "NetSuite REST web services provide an integration channel that extends the capabilities of SuiteTalk."
+     ]
+    },
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "No public price."
+  },
+  {
+   "product": "Acumatica",
+   "category": "erp",
+   "pack": "distribution",
+   "source_url": "https://www.acumatica.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Unlimited Users",
+    "Acumatica's cost is based primarily on the number of applications you implement.",
+    "Pay only for the functionality you need—not for user seats."
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": true,
+   "evidence": [
+    {
+     "url": "https://www.acumatica.com/cloud-erp-software/artificial-intelligence/",
+     "page_words": [
+      "AI Anomaly Detection monitors financial and operational data for unusual patterns"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes (AI Anomaly Detection, AI Assistant, document recognition for vendor invoices, MCP)",
+     "source_url": "https://www.acumatica.com/cloud-erp-software/artificial-intelligence/",
+     "page_words": [
+      "AI Anomaly Detection monitors financial and operational data for unusual patterns"
+     ]
+    },
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "No dollar figures on the page; priced by applications and resources, unlimited users. PASS2: Acumatica Licensing Guide October 2025, Table 5 and Table 6A; system constraint table lists Web API Connections 5/10/20/60."
+  },
+  {
+   "product": "Rossum",
+   "category": "po_capture",
+   "pack": "distribution",
+   "source_url": "https://rossum.ai/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Rossum Aurora Document AI"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes, all plans (Aurora Document AI)",
+     "source_url": "https://rossum.ai/pricing/",
+     "page_words": [
+      "Rossum Aurora Document AI"
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (Starter and up; API and SFTP)",
+     "source_url": "https://rossum.ai/pricing/",
+     "page_words": [
+      "Rossum Aurora Document AI"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://rossum.ai/pricing/",
+     "page_words": [
+      "Rossum Aurora Document AI"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "PO-capture class vendor (V17)."
+  },
+  {
+   "product": "Conexiom",
+   "category": "po_capture",
+   "pack": "distribution",
+   "source_url": "https://conexiom.com/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Native integrations with 40+ ERPs, including Epicor, SAP, Infor, Microsoft Dynamics 365, Oracle NetSuite and Sage."
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes (Relay AI order and invoice automation)",
+     "source_url": "https://conexiom.com/",
+     "page_words": [
+      "Native integrations with 40+ ERPs, including Epicor, SAP, Infor, Microsoft Dynamics 365, Oracle NetSuite and Sage."
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (Headless Platform to embed in own portals, apps, agents)",
+     "source_url": "https://conexiom.com/",
+     "page_words": [
+      "Native integrations with 40+ ERPs, including Epicor, SAP, Infor, Microsoft Dynamics 365, Oracle NetSuite and Sage."
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://conexiom.com/",
+     "page_words": [
+      "Native integrations with 40+ ERPs, including Epicor, SAP, Infor, Microsoft Dynamics 365, Oracle NetSuite and Sage."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No public price. Esker not read: unsourced."
+  },
+  {
+   "product": "Applied Epic",
+   "category": "ams",
+   "pack": "insurance",
+   "source_url": "https://www1.appliedsystems.com/en-us/news/press-releases/2026/applied-launches-epic-conductor-bringing-native-ai-to-applied-epic/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Applied Systems® today launched Epic Conductor™, a new AI platform built natively into Applied Epic®, at Applied Net® 2026."
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": true,
+   "evidence": [
+    {
+     "url": "https://www1.appliedsystems.com/en-us/blog/posts/applied-epic-api-insurance-software-integration/",
+     "page_words": [
+      "you'll need an SDK (Software Development Kit)-API License, a utility purchase/license, and of course Applied Epic."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes (Epic Conductor, native AI platform, launched Sept 29, 2026)",
+     "source_url": "https://www1.appliedsystems.com/en-us/news/press-releases/2026/applied-launches-epic-conductor-bringing-native-ai-to-applied-epic/",
+     "page_words": [
+      "Applied Systems® today launched Epic Conductor™, a new AI platform built natively into Applied Epic®, at Applied Net® 2026."
+     ]
+    },
+    "api_on_plan": {
+     "value": "add-on licence (SDK-API License plus a utility licence, on top of Applied Epic)",
+     "source_url": "https://www1.appliedsystems.com/en-us/blog/posts/applied-epic-api-insurance-software-integration/",
+     "page_words": [
+      "you'll need an SDK (Software Development Kit)-API License, a utility purchase/license, and of course Applied Epic."
+     ]
+    },
+    "automation_allowed": {
+     "value": "api (licensed SDK-API)",
+     "source_url": "https://www1.appliedsystems.com/en-us/blog/posts/applied-epic-api-insurance-software-integration/",
+     "page_words": [
+      "you'll need an SDK (Software Development Kit)-API License, a utility purchase/license, and of course Applied Epic."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No vendor page read successfully (appliedsystems.com AI pages 404). Search results show native AI (Epic Conductor, Applied Net 2026) and an SDK-API licence for API access, but only via third-party pages: all fields unsourced. PASS2: API licence from an Applied blog dated Dec 18, 2025. SUSPECTED: 2026 court filings (Applied v. Comulate) describe the SDK being replaced by a newer API; contested, not used as a fact."
+  },
+  {
+   "product": "Vertafore AMS360",
+   "category": "ams",
+   "pack": "insurance",
+   "source_url": "https://help.vertafore.com/AMS360/content/contextsensitive/download-integration/cswebserviceapisetup.htm",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "The AMS360 Web Service Application Programming Interface (WSAPI)",
+    "The Web Service API is provided at no additional charge."
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://www.vertafore.com/products/agency-management-software/ams360",
+     "page_words": [
+      "Turns commercial policy documents into structured AMS360 data to enable faster policy processing."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes (Velocity AI agents live: Email, Reconciliation, Policy Intake, Policy Check, Coach)",
+     "source_url": "https://www.vertafore.com/products/agency-management-software/ams360",
+     "page_words": [
+      "Turns commercial policy documents into structured AMS360 data to enable faster policy processing."
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (WSAPI at no additional charge)",
+     "source_url": "https://help.vertafore.com/AMS360/content/contextsensitive/download-integration/cswebserviceapisetup.htm",
+     "page_words": [
+      "The AMS360 Web Service Application Programming Interface (WSAPI)",
+      "The Web Service API is provided at no additional charge."
+     ]
+    },
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "No public price. Zapier: Vertafore has no built Zapier integration per a search snippet of zapier.com (page 404 on fetch): unsourced. PASS2: Velocity AI Email Agent help page (search snippet only) says currently free; not used."
+  },
+  {
+   "product": "HawkSoft",
+   "category": "ams",
+   "pack": "insurance",
+   "source_url": "https://hawksoft.com/partners/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Two-way API Integrated"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://blog.hawksoft.com/partner-api-3.0",
+     "page_words": [
+      "credentials must still be generated and distributed by HawkSoft in line with our API Partner program."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": {
+     "value": "partner-only (credentials issued through the HawkSoft API Partner program; agencies enable integrations in the HawkSoft Marketplace)",
+     "source_url": "https://blog.hawksoft.com/partner-api-3.0",
+     "page_words": [
+      "credentials must still be generated and distributed by HawkSoft in line with our API Partner program."
+     ]
+    },
+    "automation_allowed": {
+     "value": "partner (listed API partners, two-way API integrations)",
+     "source_url": "https://hawksoft.com/partners/",
+     "page_words": [
+      "Two-way API Integrated"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No public price (no pricing page). Whether the API is open or partner-only is not stated. AI on the partners page is from third-party partners (Gail, Sonant, Liberate), not HawkSoft itself. PASS2: Partner API post dated Oct 24, 2023."
+  },
+  {
+   "product": "EZLynx",
+   "category": "ams",
+   "pack": "insurance",
+   "source_url": "https://www1.appliedsystems.com/en-us/company/newsroom/press-releases/2025/ezlynx-launches-new-ai-driven-capabilities-to-enhance-agency-productivity-customer-experience-and-product-optimization/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Leveraging EZLynx Virtual Assistant (EVA), agents can quickly catch you up on recent account conversations"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://www.ezlynx.com/products/ezlynx-api-solutions/",
+     "page_words": [
+      "EZLynx API solutions allow real-time data exchange, automated quoting, and custom workflows."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes (EVA, EZLynx Virtual Assistant: account summaries, email content assist, product help)",
+     "source_url": "https://www1.appliedsystems.com/en-us/company/newsroom/press-releases/2025/ezlynx-launches-new-ai-driven-capabilities-to-enhance-agency-productivity-customer-experience-and-product-optimization/",
+     "page_words": [
+      "Leveraging EZLynx Virtual Assistant (EVA), agents can quickly catch you up on recent account conversations"
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (EZLynx API solutions, marketed to enterprise agencies)",
+     "source_url": "https://www.ezlynx.com/products/ezlynx-api-solutions/",
+     "page_words": [
+      "EZLynx API solutions allow real-time data exchange, automated quoting, and custom workflows."
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://www.ezlynx.com/products/ezlynx-api-solutions/",
+     "page_words": [
+      "EZLynx API solutions allow real-time data exchange, automated quoting, and custom workflows."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No vendor page read. Applied press release (Jan 2025) on EZLynx AI found only as a search result; pricing unpublished per Capterra. All fields unsourced. PASS2: EVA from an Applied (EZLynx parent) press release dated Jan 30, 2025."
+  },
+  {
+   "product": "QQCatalyst",
+   "category": "ams",
+   "pack": "insurance",
+   "source_url": "https://www.vertafore.com/products/qqcatalyst",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Seamlessly integrate all your favorite tools"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://api.qqcatalyst.com/",
+     "page_words": [
+      "In order to interact with the Catalyst API, you will need to register with QQ Solutions as an API partner.",
+      "each of your insurance agency customers will need to work with you directly to allow your app to access"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": {
+     "value": "partner-only (register as a QQ Solutions API partner; each agency grants the app access; sandbox for a nominal annual fee)",
+     "source_url": "https://api.qqcatalyst.com/",
+     "page_words": [
+      "In order to interact with the Catalyst API, you will need to register with QQ Solutions as an API partner."
+     ]
+    },
+    "automation_allowed": {
+     "value": "partner",
+     "source_url": "https://api.qqcatalyst.com/",
+     "page_words": [
+      "each of your insurance agency customers will need to work with you directly to allow your app to access"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Page shows no price (contact us), no API and no native AI. Carrier portals stay automation_allowed = no until confirmed (design)."
+  },
+  {
+   "product": "ProShop ERP",
+   "category": "erp",
+   "pack": "manufacturing",
+   "source_url": "https://www.proshoperp.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "based on Users",
+    "Chip",
+    "the AI built for precision manufacturing"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://proshoperp.com/case-studies/rennscot-mfg-case-study/",
+     "page_words": [
+      "Looking ahead, Rennscot MFG is doubling down on automation by leveraging ProShop’s open API.",
+      "The Future: Innovation via Open API"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": {
+     "value": "yes (open API, per vendor case study)",
+     "source_url": "https://proshoperp.com/case-studies/rennscot-mfg-case-study/",
+     "page_words": [
+      "Looking ahead, Rennscot MFG is doubling down on automation by leveraging ProShop’s open API."
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://proshoperp.com/case-studies/rennscot-mfg-case-study/",
+     "page_words": [
+      "The Future: Innovation via Open API"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No public price (per-user custom proposal). Integrations page names QuickBooks, Sage 50, Paperless Parts, Mastercam etc.; no API, Zapier or webhook mention."
+  },
+  {
+   "product": "JobBOSS²",
+   "category": "erp",
+   "pack": "manufacturing",
+   "source_url": "https://www.ecisolutions.com/manufacturers-and-job-shops/jobboss2/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Ask in plain language and get answers from live JobBOSS² data.",
+    "You review Ally’s proposed changes, then decide what happens."
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://www.ecisolutions.com/products/jobboss2/features/",
+     "page_words": [
+      "Additionally, JobBOSS2 has a public api so you have the option to create your own integrations.",
+      "We integrate with many 3rd party systems; some are through API, and some are via flat file."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes (ECI Ally)",
+     "source_url": "https://www.ecisolutions.com/manufacturers-and-job-shops/jobboss2/",
+     "page_words": [
+      "Ask in plain language and get answers from live JobBOSS² data.",
+      "You review Ally’s proposed changes, then decide what happens."
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (public API)",
+     "source_url": "https://www.ecisolutions.com/products/jobboss2/features/",
+     "page_words": [
+      "Additionally, JobBOSS2 has a public api so you have the option to create your own integrations."
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://www.ecisolutions.com/products/jobboss2/features/",
+     "page_words": [
+      "We integrate with many 3rd party systems; some are through API, and some are via flat file."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No public price. QuickBooks Desktop/Online integration stated."
+  },
+  {
+   "product": "E2 Shoptech (ECI E2 MFG)",
+   "category": "erp",
+   "pack": "manufacturing",
+   "source_url": "https://www.ecisolutions.com/products/e2-shop-system/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "Page read: no price, API or E2-specific AI (site-wide ECI Ally banner only). All fields unsourced. PASS2: page heading \"E2 MFG for Existing Customers\"; no API, no E2-specific AI, no price on the page (site-wide ECI Ally banner only). All 4 facts stay unsourced."
+  },
+  {
+   "product": "Epicor Kinetic",
+   "category": "erp",
+   "pack": "manufacturing",
+   "source_url": "https://www.epicor.com/en/newsroom/news-releases/epicor-prism-launches-across-latin-america/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Embedded directly in Epicor Kinetic and Prophet 21, Epicor Prism gives manufacturers and distributors conversational access to live ERP data"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": true,
+   "evidence": [
+    {
+     "url": "https://www.epicor.com/en/products/enterprise-resource-planning-erp/epicor-kinetic/tools-and-technology/open-rest-api/",
+     "page_words": [
+      "All Kinetic services, including business objects, processes, reports, BAQs, and Epicor Functions, are accessible through REST endpoints.",
+      "REST services support integration with external systems, custom applications, analytics platforms, and automation tools"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes: Epicor Prism embedded (Aug 21, 2026 release)",
+     "source_url": "https://www.epicor.com/en/newsroom/news-releases/epicor-prism-launches-across-latin-america/",
+     "page_words": [
+      "Embedded directly in Epicor Kinetic and Prophet 21, Epicor Prism gives manufacturers and distributors conversational access to live ERP data"
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (Open REST API, OData v4, API keys and scopes)",
+     "source_url": "https://www.epicor.com/en/products/enterprise-resource-planning-erp/epicor-kinetic/tools-and-technology/open-rest-api/",
+     "page_words": [
+      "All Kinetic services, including business objects, processes, reports, BAQs, and Epicor Functions, are accessible through REST endpoints."
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://www.epicor.com/en/products/enterprise-resource-planning-erp/epicor-kinetic/tools-and-technology/open-rest-api/",
+     "page_words": [
+      "REST services support integration with external systems, custom applications, analytics platforms, and automation tools"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No public price; only third-party estimates found (not used). PASS2: Read in a browser (page blocks automated fetch)."
+  },
+  {
+   "product": "Global Shop Solutions",
+   "category": "erp",
+   "pack": "manufacturing",
+   "source_url": "https://www.globalshopsolutions.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "We offer a concurrent user model",
+    "Upfront + ongoing quarterly cost."
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://www.globalshopsolutions.com/ai-integrated-erp",
+     "page_words": [
+      "AI Sales Order Entry, which reads customer purchase orders and prepares information for ERP entry."
+     ]
+    },
+    {
+     "url": "https://www.globalshopsolutions.com/blog/the-secret-to-successful-integration-starts-here",
+     "page_words": [
+      "Whether through flat files, XML, direct-to-database, FTP, REST, or Web API"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes (AI AP Automation, AI Sales Order Entry)",
+     "source_url": "https://www.globalshopsolutions.com/ai-integrated-erp",
+     "page_words": [
+      "AI Sales Order Entry, which reads customer purchase orders and prepares information for ERP entry."
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes (REST / Web API and SDK, per a 2018 vendor post; re-confirm current)",
+     "source_url": "https://www.globalshopsolutions.com/blog/the-secret-to-successful-integration-starts-here",
+     "page_words": [
+      "Whether through flat files, XML, direct-to-database, FTP, REST, or Web API"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://www.globalshopsolutions.com/blog/the-secret-to-successful-integration-starts-here",
+     "page_words": [
+      "Whether through flat files, XML, direct-to-database, FTP, REST, or Web API"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No dollar price: concurrent-user model, upfront plus quarterly. PASS2: API source is a vendor blog dated March 27, 2018: dated, re-confirm before printing."
+  },
+  {
+   "product": "AppFolio",
+   "category": "pms",
+   "pack": "property_mgmt",
+   "source_url": "https://www.appfolio.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Minimum spend and 50 unit minimum apply.",
+    "AppFolio API (read only)",
+    "AppFolio API (read/write)",
+    "Realm-X"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes: Realm-X on Core; Realm-X Flows on Plus; Leasing Signals/CRM on Max",
+     "source_url": "https://www.appfolio.com/pricing",
+     "page_words": [
+      "Minimum spend and 50 unit minimum apply.",
+      "AppFolio API (read only)",
+      "AppFolio API (read/write)",
+      "Realm-X"
+     ]
+    },
+    "api_on_plan": {
+     "value": "tier Plus (read only); read/write on Max",
+     "source_url": "https://www.appfolio.com/pricing",
+     "page_words": [
+      "Minimum spend and 50 unit minimum apply.",
+      "AppFolio API (read only)",
+      "AppFolio API (read/write)",
+      "Realm-X"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api (Zapier/webhooks not mentioned)",
+     "source_url": "https://www.appfolio.com/pricing",
+     "page_words": [
+      "Minimum spend and 50 unit minimum apply.",
+      "AppFolio API (read only)",
+      "AppFolio API (read/write)",
+      "Realm-X"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "Buildium",
+   "category": "pms",
+   "pack": "property_mgmt",
+   "source_url": "https://www.buildium.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Essential starting at $65/month",
+    "Growth starting at $202/month",
+    "Premium starting at $420/month",
+    "Basic Communications & Buildium's AI Assistant",
+    "Full AI and Automations suite, plus Open API"
+   ],
+   "price_lines": [
+    "Buildium Essential: from USD 65 per month",
+    "Buildium Growth: from USD 202 per month",
+    "Buildium Premium: from USD 420 per month"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes: AI Assistant on Essential; AI-enhanced communications on Growth; full AI and Automations suite (Lumina) on Premium",
+     "source_url": "https://www.buildium.com/pricing/",
+     "page_words": [
+      "Essential starting at $65/month",
+      "Growth starting at $202/month",
+      "Premium starting at $420/month",
+      "Basic Communications & Buildium's AI Assistant",
+      "Full AI and Automations suite, plus Open API"
+     ]
+    },
+    "api_on_plan": {
+     "value": "tier Premium (Open API)",
+     "source_url": "https://www.buildium.com/pricing/",
+     "page_words": [
+      "Essential starting at $65/month",
+      "Growth starting at $202/month",
+      "Premium starting at $420/month",
+      "Basic Communications & Buildium's AI Assistant",
+      "Full AI and Automations suite, plus Open API"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://www.buildium.com/pricing/",
+     "page_words": [
+      "Essential starting at $65/month",
+      "Growth starting at $202/month",
+      "Premium starting at $420/month",
+      "Basic Communications & Buildium's AI Assistant",
+      "Full AI and Automations suite, plus Open API"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Billing basis and unit counts not stated on the page."
+  },
+  {
+   "product": "Yardi Breeze",
+   "category": "pms",
+   "pack": "property_mgmt",
+   "source_url": "https://www.yardibreeze.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Breeze $1 per unit per month",
+    "$100 / minimum per month",
+    "Breeze Premier $1 per unit per month ... $400 minimum",
+    "RentCafe Chat IQ",
+    "a powerful AI tool with natural language processing"
+   ],
+   "price_lines": [
+    "Yardi Breeze (residential): USD 1 per unit per month, USD 100 monthly minimum, annual agreement",
+    "Yardi Breeze Premier (residential): USD 1 per unit per month, USD 400 monthly minimum, annual agreement"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://www.yardibreeze.com/blog/2023/06/honest-answers-property-management-software-questions/",
+     "page_words": [
+      "Why doesn’t Breeze integrate with outside software solutions?"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "add-on on Breeze Premier (RentCafe Chat IQ; ScreeningWorks Pro income verification)",
+     "source_url": "https://www.yardibreeze.com/pricing/",
+     "page_words": [
+      "Breeze $1 per unit per month",
+      "$100 / minimum per month",
+      "Breeze Premier $1 per unit per month ... $400 minimum",
+      "RentCafe Chat IQ",
+      "a powerful AI tool with natural language processing"
+     ]
+    },
+    "api_on_plan": {
+     "value": "no (vendor states Breeze does not integrate with outside software; no public API found)",
+     "source_url": "https://www.yardibreeze.com/blog/2023/06/honest-answers-property-management-software-questions/",
+     "page_words": [
+      "Why doesn’t Breeze integrate with outside software solutions?"
+     ]
+    },
+    "automation_allowed": {
+     "value": "no",
+     "source_url": "https://www.yardibreeze.com/blog/2023/06/honest-answers-property-management-software-questions/",
+     "page_words": [
+      "Why doesn’t Breeze integrate with outside software solutions?"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "PASS2: Breeze no-integration stance is from a June 13, 2023 vendor post; RentCafe is the stated integration (FAQ: \"RentCafe seamlessly integrates with Breeze and Breeze Premier and is included in your monthly cost.\")."
+  },
+  {
+   "product": "Entrata",
+   "category": "pms",
+   "pack": "property_mgmt",
+   "source_url": "https://entrata.com/platforms/eli",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "paid suite"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://docs.entrata.com/api/v1/documentation",
+     "page_words": [
+      "Using the Entrata API requires an agreement between your company and Entrata."
+     ]
+    },
+    {
+     "url": "https://www.entrata.com/partners",
+     "page_words": [
+      "Explore our access tiers designed for businesses of all sizes, from startups to enterprises."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes: AI assistant included across OS",
+     "source_url": "https://entrata.com/platforms/eli",
+     "page_words": [
+      "paid suite"
+     ]
+    },
+    "api_on_plan": {
+     "value": "partner-only (Entrata API requires an agreement with Entrata; API partner access tiers, sandbox, webhooks)",
+     "source_url": "https://docs.entrata.com/api/v1/documentation",
+     "page_words": [
+      "Using the Entrata API requires an agreement between your company and Entrata."
+     ]
+    },
+    "automation_allowed": {
+     "value": "partner (API partner program with webhooks; partner request names a PMC client sponsor)",
+     "source_url": "https://www.entrata.com/partners",
+     "page_words": [
+      "Explore our access tiers designed for businesses of all sizes, from startups to enterprises."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No public price (entrata.com/pricing 404)."
+  },
+  {
+   "product": "Rent Manager",
+   "category": "pms",
+   "pack": "property_mgmt",
+   "source_url": "https://www.rentmanager.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "AI-Powered Call Summaries",
+    "AI-Powered Writing Assistant",
+    "AI-Powered Report Analysis",
+    "MCP Connector"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes: Basic (AI call summaries*, AI help); Plus (AI writing, AR/AP, voicemail, banking insights); Premium (report analysis, script builder, MCP connector). *needs NDT phone service",
+     "source_url": "https://www.rentmanager.com/pricing/",
+     "page_words": [
+      "AI-Powered Call Summaries",
+      "AI-Powered Writing Assistant",
+      "AI-Powered Report Analysis",
+      "MCP Connector"
+     ]
+    },
+    "api_on_plan": {
+     "value": "add-on on any bundle (Open API, read and write)",
+     "source_url": "https://www.rentmanager.com/pricing/",
+     "page_words": [
+      "AI-Powered Call Summaries",
+      "AI-Powered Writing Assistant",
+      "AI-Powered Report Analysis",
+      "MCP Connector"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://www.rentmanager.com/pricing/",
+     "page_words": [
+      "AI-Powered Call Summaries",
+      "AI-Powered Writing Assistant",
+      "AI-Powered Report Analysis",
+      "MCP Connector"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "No prices on page (Get Quote)."
+  },
+  {
+   "product": "ChatGPT Plus",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://help.openai.com/en/articles/6950777-what-is-chatgpt-plus",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "ChatGPT Plus is a subscription plan that provides enhanced access to the ChatGPT web app for $20/month."
+   ],
+   "price_lines": [
+    "ChatGPT Plus individual plan: USD 20 per month"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": true,
+   "note": "chatgpt.com/pricing renders prices client-side; Go and Pro prices unsourced."
+  },
+  {
+   "product": "ChatGPT Business",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://help.openai.com/en/articles/8792828-what-is-chatgpt-business",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Annual plan: $20 per user per month, billed annually",
+    "Monthly plan: $25 per user per month",
+    "Monthly plan: $125 per user per month",
+    "You can start a new ChatGPT Business workspace with 1 paid Standard or Premium seat.",
+    "OpenAI won’t train on your workspace’s data."
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "ChatGPT Enterprise",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://chatgpt.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "contact sales"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "No public price."
+  },
+  {
+   "product": "Claude Pro",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://claude.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "$17 per month with annual subscription discount ($200 billed up front)",
+    "$20 if billed monthly"
+   ],
+   "price_lines": [
+    "Claude Pro: USD 17 per month on annual (USD 200 up front), USD 20 monthly"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "Consumer-plan training default not stated on the pricing page read; existing TOOL_PRIVACY line says check Settings -> Privacy."
+  },
+  {
+   "product": "Claude Max",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://claude.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "The pricing page labels the USD 200 tier \"Ultra\"; confirm naming before printing."
+  },
+  {
+   "product": "Claude Team",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://claude.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "Claude Enterprise",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://claude.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "US$20/seat/month + tax, billed annually, 20 seat minimum",
+    "Usage cost scales with model and task.",
+    "None by default"
+   ],
+   "price_lines": [
+    "Claude Enterprise: USD 20 per seat per month billed annually, 20-seat minimum, plus usage at API rates"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "training_default": {
+     "value": "excluded by default",
+     "source_url": "https://claude.com/pricing",
+     "page_words": [
+      "US$20/seat/month + tax, billed annually, 20 seat minimum",
+      "Usage cost scales with model and task.",
+      "None by default"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "Google AI Pro",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://one.google.com/about/plans",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "$19.99/mo",
+    "Gemini in Gmail, Docs, Vids & More"
+   ],
+   "price_lines": [
+    "Google AI Pro (consumer): USD 19.99 per month"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": true,
+   "note": "Consumer plan; training default for personal accounts not read."
+  },
+  {
+   "product": "Google Workspace with Gemini",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://workspace.google.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "your company data is not used to train models"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+     "page_words": [
+      "Workspace does not use customer data for training models without customer's prior permission or instruction."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "training_default": {
+     "value": "excluded by default",
+     "source_url": "https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+     "page_words": [
+      "Workspace does not use customer data for training models without customer's prior permission or instruction."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Promo 50% off for 3 months Dec 26, 2026 to Mar 26, 2027 on the page; regular prices used. Flexible-plan price not on page."
+  },
+  {
+   "product": "Microsoft 365 Copilot Business",
+   "category": "ai_plan",
+   "pack": "ai_tiers",
+   "source_url": "https://www.microsoft.com/en-us/copilot/solutions/business",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "Existing library row (USD 30, copilot-for-work URL) could not be re-read (page timed out); this Business-tier row is the SMB price."
+  },
+  {
+   "product": "Microsoft 365",
+   "category": "suite",
+   "pack": "suite_includes",
+   "source_url": "https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-plans-and-pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Microsoft 365 Business Standard with Copilot $23.50 user/month, paid yearly",
+    "Microsoft 365 Business Premium with Copilot $32.00 user/month, paid yearly",
+    "Microsoft 365 Business Basic $7.00 user/month, paid yearly",
+    "10+ additional apps for your business needs (including Microsoft Loop, Clipchamp, Bookings, Planner, and Forms)",
+    "Cloud storage limits 1 TB per user",
+    "Unified API for accessing, analyzing, and augmenting data from Microsoft 365",
+    "Workflow optimization and automation in Power Automate for Microsoft 365"
+   ],
+   "price_lines": [
+    "Microsoft 365 Business Standard (no Copilot): USD 14 per user per month, paid yearly",
+    "Microsoft 365 Business Premium (no Copilot): USD 22 per user per month, paid yearly",
+    "Microsoft 365 Business Standard (no Copilot) on a monthly subscription: USD 16.80 per user per month",
+    "Microsoft 365 Business Premium (no Copilot) on a monthly subscription: USD 26.40 per user per month",
+    "Microsoft 365 Business Basic: USD 7 per user per month, paid yearly",
+    "Microsoft 365 Business Standard with Copilot: USD 23.50 per user per month, paid yearly",
+    "Microsoft 365 Business Premium with Copilot: USD 32 per user per month, paid yearly"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-business-standard",
+     "page_words": [
+      "Microsoft 365 Business Standard $14.00 user/month, paid yearly",
+      "Or buy for $16.80 user/month with a monthly subscription"
+     ]
+    },
+    {
+     "url": "https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-business-premium",
+     "page_words": [
+      "Microsoft 365 Business Premium $22.00 user/month, paid yearly",
+      "Or buy for $26.40 user/month with a monthly subscription"
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": {
+     "value": "yes: Copilot built in on the with-Copilot plans; Copilot Chat on Business Basic and up; Cowork and Autopilot usage-based",
+     "source_url": "https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-plans-and-pricing",
+     "page_words": [
+      "Microsoft 365 Business Standard with Copilot $23.50 user/month, paid yearly",
+      "Microsoft 365 Business Premium with Copilot $32.00 user/month, paid yearly",
+      "Microsoft 365 Business Basic $7.00 user/month, paid yearly",
+      "10+ additional apps for your business needs (including Microsoft Loop, Clipchamp, Bookings, Planner, and Forms)",
+      "Cloud storage limits 1 TB per user",
+      "Unified API for accessing, analyzing, and augmenting data from Microsoft 365",
+      "Workflow optimization and automation in Power Automate for Microsoft 365"
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes, all business plans (Microsoft Graph: \"Unified API for accessing, analyzing, and augmenting data from Microsoft 365\")",
+     "source_url": "https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-plans-and-pricing",
+     "page_words": [
+      "Microsoft 365 Business Standard with Copilot $23.50 user/month, paid yearly",
+      "Microsoft 365 Business Premium with Copilot $32.00 user/month, paid yearly",
+      "Microsoft 365 Business Basic $7.00 user/month, paid yearly",
+      "10+ additional apps for your business needs (including Microsoft Loop, Clipchamp, Bookings, Planner, and Forms)",
+      "Cloud storage limits 1 TB per user",
+      "Unified API for accessing, analyzing, and augmenting data from Microsoft 365",
+      "Workflow optimization and automation in Power Automate for Microsoft 365"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api (Power Automate for Microsoft 365, cloud flows only on Standard/Premium)",
+     "source_url": "https://www.microsoft.com/en-us/microsoft-365/business/microsoft-365-plans-and-pricing",
+     "page_words": [
+      "Microsoft 365 Business Standard with Copilot $23.50 user/month, paid yearly",
+      "Microsoft 365 Business Premium with Copilot $32.00 user/month, paid yearly",
+      "Microsoft 365 Business Basic $7.00 user/month, paid yearly",
+      "10+ additional apps for your business needs (including Microsoft Loop, Clipchamp, Bookings, Planner, and Forms)",
+      "Cloud storage limits 1 TB per user",
+      "Unified API for accessing, analyzing, and augmenting data from Microsoft 365",
+      "Workflow optimization and automation in Power Automate for Microsoft 365"
+     ]
+    }
+   },
+   "research_evidence": true,
+   "note": "The plans page (compare URL now redirects here) shows only \"with Copilot\" Standard/Premium prices on 2026-12-12; the existing library row (USD 12.50 / USD 22) needs re-dating. Teams meeting participant cap and e-signature unsourced. Applies to Business Premium too (same apps list). PASS2 re-check 2026-12-12 (browser): plans page features only with-Copilot Standard $23.50 / Premium $32.00 and Basic $7.00, but the plan pages still sell Business Standard at $14.00 and Business Premium at $22.00 (paid yearly). Library row: Standard USD 12.50 is stale (now USD 14.00); Premium USD 22 still current."
+  },
+  {
+   "product": "Google Workspace Business Starter/Standard",
+   "category": "suite",
+   "pack": "suite_includes",
+   "source_url": "https://workspace.google.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Video meetings with recording, noise cancellation, 150 participants",
+    "eSignature with Docs and PDFs",
+    "appointment booking pages"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "suite_includes": {
+     "value": {
+      "video_meetings": "Starter 100 participants (no recording listed); Standard 150 with recording",
+      "file_storage": "Starter 30 GB pooled per user; Standard 2 TB",
+      "forms": "Google Forms (all)",
+      "booking_pages": "Standard and Plus only",
+      "e_signature": "Standard and Plus only (Docs and PDFs)",
+      "chat": "Google Chat (all)",
+      "ai_chat": "Gemini (Starter: Gmail + chat; Standard: Docs, Sheets, Meet, Drive)",
+      "no_code_apps": "AppSheet (all)",
+      "automation": "Apps Script: triggers 6 h/day total runtime, 6 min per execution, 20 triggers per user per script, 100,000 URL fetches/day (Workspace accounts)"
+     },
+     "source_url": "https://workspace.google.com/pricing",
+     "page_words": [
+      "Video meetings with recording, noise cancellation, 150 participants",
+      "eSignature with Docs and PDFs",
+      "appointment booking pages"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "Zapier",
+   "category": "automation",
+   "pack": "free_runs_month",
+   "source_url": "https://zapier.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Two-step"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "free_runs_month": {
+     "value": {
+      "free": "100",
+      "unit": "tasks",
+      "first_paid": "Professional 750 tasks, USD 19.99/mo annual, USD 29.99 monthly"
+     },
+     "source_url": "https://zapier.com/pricing",
+     "page_words": [
+      "Two-step"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "Make",
+   "category": "automation",
+   "pack": "free_runs_month",
+   "source_url": "https://www.make.com/en/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "1,000 credits/month",
+    "15-minute minimum interval between runs",
+    "10,000 credits/mo"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "free_runs_month": {
+     "value": {
+      "free": "1000",
+      "unit": "credits",
+      "first_paid": "Core USD 12/mo at 10,000 credits"
+     },
+     "source_url": "https://www.make.com/en/pricing",
+     "page_words": [
+      "1,000 credits/month",
+      "15-minute minimum interval between runs",
+      "10,000 credits/mo"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Page shows \"Save 25%\" badge; whether USD 12 is the annual or monthly rate is not stated: confirm."
+  },
+  {
+   "product": "n8n Cloud",
+   "category": "automation",
+   "pack": "free_runs_month",
+   "source_url": "https://n8n.io/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Trial limits: 1,000 executions, 5 concurrent executions",
+    "No credit card is required for the n8n Cloud trial.",
+    "2.5K workflow executions with unlimited steps",
+    "A standard, self-hosted version of n8n is available on GitHub."
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "free_runs_month": {
+     "value": {
+      "unit": "executions",
+      "note": "no free cloud tier; trial of 1,000 executions; self-hosted Community edition on GitHub (price not stated)",
+      "first_paid": "Starter EUR 20/mo annual, 2,500 executions"
+     },
+     "source_url": "https://n8n.io/pricing/",
+     "page_words": [
+      "Trial limits: 1,000 executions, 5 concurrent executions",
+      "No credit card is required for the n8n Cloud trial.",
+      "2.5K workflow executions with unlimited steps",
+      "A standard, self-hosted version of n8n is available on GitHub."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Prices in EUR on the page; no USD price shown."
+  },
+  {
+   "product": "Microsoft Power Automate",
+   "category": "automation",
+   "pack": "free_runs_month",
+   "source_url": "https://www.microsoft.com/en-us/power-platform/products/power-automate/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Power Automate Premium $15.00 user/month, paid yearly",
+    "Power Automate Process $150.00 bot/month, paid yearly"
+   ],
+   "price_lines": [
+    "Power Automate Premium: USD 15 per user per month paid yearly",
+    "Power Automate Process: USD 150 per bot per month paid yearly"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [
+    {
+     "url": "https://learn.microsoft.com/en-us/power-platform/admin/api-request-limits-allocations",
+     "page_words": [
+      "Office 365 6k per user"
+     ]
+    },
+    {
+     "url": "https://learn.microsoft.com/en-us/power-platform/admin/power-automate-licensing/types",
+     "page_words": [
+      "Connector usage is limited to standard connectors only."
+     ]
+    }
+   ],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "free_runs_month": {
+     "value": {
+      "included_with_m365": "standard connectors; 6,000 requests per user per 24 h (transition period 10,000 per cloud flow)",
+      "unit": "Power Platform requests per day",
+      "first_paid": "Premium USD 15/user/mo paid yearly, 40,000 requests per user per 24 h, premium connectors"
+     },
+     "source_url": "https://learn.microsoft.com/en-us/power-platform/admin/api-request-limits-allocations",
+     "page_words": [
+      "Office 365 6k per user"
+     ]
+    }
+   },
+   "research_evidence": true,
+   "note": "Standard-connectors-only statement is for the Free licence; the seeded M365 entitlement detail is in the Licensing Guide (not read)."
+  },
+  {
+   "product": "ChatGPT scheduled tasks",
+   "category": "platform_limit",
+   "pack": "platform_limits",
+   "source_url": "https://help.openai.com/en/articles/10291617-tasks-in-chatgpt",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "3 for Free and Go, 5 for Plus, 10 for Business and Edu, and 15 for Pro and Enterprise",
+    "up to once per hour"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "limit": {
+     "value": "active tasks: Free/Go 3, Plus 5, Business/Edu 10, Pro/Enterprise 15; paid plans repeat up to hourly, Free at most daily",
+     "source_url": "https://help.openai.com/en/articles/10291617-tasks-in-chatgpt",
+     "page_words": [
+      "3 for Free and Go, 5 for Plus, 10 for Business and Edu, and 15 for Pro and Enterprise",
+      "up to once per hour"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "Gemini scheduled actions",
+   "category": "platform_limit",
+   "pack": "platform_limits",
+   "source_url": "https://support.google.com/gemini/answer/16316416",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "You can have up to 10 active schedules at a time.",
+    "A work or school Google Account with access to a qualifying edition of Google Workspace"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "limit": {
+     "value": "10 active schedules; Workspace needs a qualifying edition (editions not named on page); Gemini History must be on",
+     "source_url": "https://support.google.com/gemini/answer/16316416",
+     "page_words": [
+      "You can have up to 10 active schedules at a time.",
+      "A work or school Google Account with access to a qualifying edition of Google Workspace"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "Microsoft 365 Copilot scheduled prompts",
+   "category": "platform_limit",
+   "pack": "platform_limits",
+   "source_url": "https://learn.microsoft.com/en-us/copilot/manage/scheduled-prompts",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Scheduled tasks support up to 10 active and 50 total schedules per user.",
+    "Power Platform scheduled prompts will be retired on December 31, 2026",
+    "you need the Microsoft Copilot license"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "limit": {
+     "value": "10 active and 50 total per user; needs a Microsoft Copilot licence; legacy Power Platform prompts stop Dec 31, 2026; no separate admin policy",
+     "source_url": "https://learn.microsoft.com/en-us/copilot/manage/scheduled-prompts",
+     "page_words": [
+      "Scheduled tasks support up to 10 active and 50 total schedules per user.",
+      "Power Platform scheduled prompts will be retired on December 31, 2026",
+      "you need the Microsoft Copilot license"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "ChatGPT GPTs admin gate",
+   "category": "platform_limit",
+   "pack": "platform_limits",
+   "source_url": "https://help.openai.com/en/articles/8555535-gpts-chatgpt-enterprise-version",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Who can create or edit GPTs through workspace settings and role permissions.",
+    "Whether users can access third-party GPTs, only owner-approved third-party GPTs, or no third-party GPTs."
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "limit": {
+     "value": "Enterprise/Edu admins control GPT creation, sharing and third-party GPT access; page says new GPT creation ended Oct 26, 2026 for affected Enterprise workspaces and custom GPTs retire (standard retirement Dec 11, 2026)",
+     "source_url": "https://help.openai.com/en/articles/8555535-gpts-chatgpt-enterprise-version",
+     "page_words": [
+      "Who can create or edit GPTs through workspace settings and role permissions.",
+      "Whether users can access third-party GPTs, only owner-approved third-party GPTs, or no third-party GPTs."
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Business-workspace gate and ChatGPT skills admin gate unsourced. GPT retirement means the Blueprint should not recommend building a custom GPT: confirm."
+  },
+  {
+   "product": "Claude skills admin gate",
+   "category": "platform_limit",
+   "pack": "platform_limits",
+   "source_url": "https://support.claude.com/en/articles/13119606-provision-and-manage-skills-for-your-organization",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Organization-wide skill management is available to Team and Enterprise plans.",
+    "By default, users can create their own skills in Claude and upload skill files to their personal skills list."
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "limit": {
+     "value": "Team/Enterprise: Organization settings > Plugins & skills > Policy must have code execution and file creation plus Skills on; owners can turn off user-created skills; HIPAA configs turn Skills off",
+     "source_url": "https://support.claude.com/en/articles/13119606-provision-and-manage-skills-for-your-organization",
+     "page_words": [
+      "Organization-wide skill management is available to Team and Enterprise plans.",
+      "By default, users can create their own skills in Claude and upload skill files to their personal skills list."
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "claude.ai Projects",
+   "category": "platform_limit",
+   "pack": "platform_limits",
+   "source_url": "https://support.claude.com/en/articles/9517075-what-are-projects",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Projects are available to all users, including those with free Claude accounts.",
+    "expand capacity by up to 10x"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null,
+    "limit": {
+     "value": "all plans (Free up to 5 projects); files added by upload; RAG expands knowledge up to 10x on paid plans; Team/Enterprise sharing (viewer/editor), new-version beta projects cannot be shared",
+     "source_url": "https://support.claude.com/en/articles/9517075-what-are-projects",
+     "page_words": [
+      "Projects are available to all users, including those with free Claude accounts.",
+      "expand capacity by up to 10x"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Google Drive / GitHub import not stated in this article: unsourced."
+  },
+  {
+   "product": "Twilio SMS (US)",
+   "category": "texting",
+   "pack": "texting",
+   "source_url": "https://www.twilio.com/en-us/sms/pricing/us",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "AT&T $0.0035",
+    "Verizon $0.005"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "n/a",
+     "source_url": "https://www.twilio.com/en-us/sms/pricing/us",
+     "page_words": [
+      "AT&T $0.0035",
+      "Verizon $0.005"
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes",
+     "source_url": "https://www.twilio.com/en-us/sms/pricing/us",
+     "page_words": [
+      "AT&T $0.0035",
+      "Verizon $0.005"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api",
+     "source_url": "https://www.twilio.com/en-us/sms/pricing/us",
+     "page_words": [
+      "AT&T $0.0035",
+      "Verizon $0.005"
+     ]
+    }
+   },
+   "research_evidence": false
+  },
+  {
+   "product": "A2P 10DLC registration (via Twilio)",
+   "category": "texting",
+   "pack": "texting",
+   "source_url": "https://help.twilio.com/articles/1260803965530-What-pricing-and-fees-are-associated-with-the-A2P-10DLC-service-",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "US A2P Sole Proprietor Brand registration fee: $4.50 one-time",
+    "US A2P Low Volume Standard Brand registration fee: $4.50",
+    "US A2P Standard Brand registration fee: $46 one-time registration fee (includes Secondary Vetting",
+    "$15 vetting fee",
+    "Sole Prop (Starter) $2/month Standard ... $10/month Low-volume* mixed use case $1.50/month",
+    "Charity / 501(c)(3) Nonprofit $3/month"
+   ],
+   "price_lines": [
+    "Brand registration: USD 4.50 one-time (sole prop or low-volume standard); USD 46 one-time for standard brand incl. secondary vetting",
+    "Campaign vetting: USD 15 one-time",
+    "Campaign monthly: USD 2 sole prop, USD 10 standard, USD 1.50 low-volume mixed, USD 3 charity"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": null,
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "Fees updated August 1, 2025 per the article. Read in a browser."
+  },
+  {
+   "product": "Quo (formerly OpenPhone)",
+   "category": "texting",
+   "pack": "texting",
+   "source_url": "https://www.quo.com/pricing",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "$19.50 one-time",
+    "1c per segment"
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes, all plans (Sona AI agent, 1,000 automation credits; AI call summaries on Business/Scale)",
+     "source_url": "https://www.quo.com/pricing",
+     "page_words": [
+      "$19.50 one-time",
+      "1c per segment"
+     ]
+    },
+    "api_on_plan": {
+     "value": "yes, all plans",
+     "source_url": "https://www.quo.com/pricing",
+     "page_words": [
+      "$19.50 one-time",
+      "1c per segment"
+     ]
+    },
+    "automation_allowed": {
+     "value": "api (API, webhooks, Zapier, Make on all plans)",
+     "source_url": "https://www.quo.com/pricing",
+     "page_words": [
+      "$19.50 one-time",
+      "1c per segment"
+     ]
+    }
+   },
+   "research_evidence": false,
+   "note": "Structured data lists Scale annual as USD 33 vs visible USD 35: visible used."
+  },
+  {
+   "product": "Podium",
+   "category": "texting",
+   "pack": "texting",
+   "source_url": "https://www.podium.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Plans designed to fit your specific business needs, talk to our sales team for details.",
+    "Add on AI Employee to any plan."
+   ],
+   "price_lines": [],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "add-on to any plan (AI Employee)",
+     "source_url": "https://www.podium.com/pricing/",
+     "page_words": [
+      "Plans designed to fit your specific business needs, talk to our sales team for details.",
+      "Add on AI Employee to any plan."
+     ]
+    },
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "No prices, per-message or 10DLC fees on page."
+  },
+  {
+   "product": "Weave",
+   "category": "texting",
+   "pack": "texting",
+   "source_url": "https://www.getweave.com/pricing/",
+   "checked_at": "2026-12-12T12:00:00.000Z",
+   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "paid_relationship": false,
+   "page_words": [
+    "Starting at just $199/mo",
+    "Coordinate Bundle $149/mo",
+    "Attract Bundle $149/mo",
+    "Bulk Texting (5,000 texts)",
+    "Essential AI Features"
+   ],
+   "price_lines": [
+    "Weave Base Plan: from USD 199 per month (two-way texting included)",
+    "Weave Attract Bundle: USD 149 per month (5,000 bulk texts)",
+    "Weave Coordinate Bundle: USD 149 per month"
+   ],
+   "quote_only": false,
+   "sells_through_partners": false,
+   "evidence": [],
+   "facts": {
+    "native_ai": {
+     "value": "yes: Essential AI Features in Base Plan",
+     "source_url": "https://www.getweave.com/pricing/",
+     "page_words": [
+      "Starting at just $199/mo",
+      "Coordinate Bundle $149/mo",
+      "Attract Bundle $149/mo",
+      "Bulk Texting (5,000 texts)",
+      "Essential AI Features"
+     ]
+    },
+    "api_on_plan": null,
+    "automation_allowed": null
+   },
+   "research_evidence": false,
+   "note": "Per-message and 10DLC fees not stated."
+  }
+ ],
+ "failed_quotes": [
+  {
+   "product": "Karbon",
+   "field": "page_words",
+   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
+   "words": "Team $59 / user / mo billed annually",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Karbon",
+   "field": "page_words",
+   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
+   "words": "$79 / user / mo billed monthly",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Karbon",
+   "field": "page_words",
+   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
+   "words": "Business $89 / user / mo billed annually",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Karbon",
+   "field": "page_words",
+   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
+   "words": "$99 / user / mo billed monthly",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Karbon",
+   "field": "page_words",
+   "url": "https://karbonhq.com/pricing.md https://karbonhq.com/feature/ai",
+   "words": "Enterprise Custom pricing",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Canopy",
+   "field": "page_words",
+   "url": "https://www.getcanopy.com/pricing https://www.getcanopy.com/integrations",
+   "words": "It's included in every plan, with monthly AI credits for every user.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Financial Cents",
+   "field": "page_words",
+   "url": "https://financial-cents.com/pricing/",
+   "words": "$69 /month (per user) [monthly]",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Financial Cents",
+   "field": "page_words",
+   "url": "https://financial-cents.com/pricing/",
+   "words": "Scale $69 /month (per user) Billed annually",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Financial Cents",
+   "field": "page_words",
+   "url": "https://financial-cents.com/pricing/",
+   "words": "$89 /month (per user) [monthly]",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Jetpack Workflow",
+   "field": "page_words",
+   "url": "https://jetpackworkflow.com/pricing/ https://jetpackworkflow.com/blog/zapier-integration/",
+   "words": "Starter Plan $49 /per seat",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Jetpack Workflow",
+   "field": "page_words",
+   "url": "https://jetpackworkflow.com/pricing/ https://jetpackworkflow.com/blog/zapier-integration/",
+   "words": "Premium Plan $59 /per seat",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Jetpack Workflow",
+   "field": "page_words",
+   "url": "https://jetpackworkflow.com/pricing/ https://jetpackworkflow.com/blog/zapier-integration/",
+   "words": "Enterprise Custom Pricing",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Epicor Eclipse",
+   "field": "page_words",
+   "url": "https://www.epicor.com/en-us/products/enterprise-resource-planning-erp/eclipse/ptw-api/ https://www.epicor.com/en/blog/technology-and-data/extend-your-erp-expand-your-potential/",
+   "words": "The Epicor Eclipse API is a modern, high-performance integration layer built on a .NET Core engine that exposes secure REST endpoints",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Epicor Eclipse",
+   "field": "page_words",
+   "url": "https://www.epicor.com/en-us/products/enterprise-resource-planning-erp/eclipse/ptw-api/ https://www.epicor.com/en/blog/technology-and-data/extend-your-erp-expand-your-potential/",
+   "words": "Premium API bundles extend the standard offering to support high-value use cases such as automated purchasing, invoice processing, accounts receivable workflows, WMS integrations, price matrix updates, and sales order creation.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Infor CloudSuite Distribution (SX.e)",
+   "field": "page_words",
+   "url": "https://www.infor.com/blog/infor-cloudsuites-distribution-ai-october-2026 https://developer.infor.com/hub/apis",
+   "words": "The Infor GenAI Assistant is now the default landing page of the Infor Operating Service (OS) portal.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "NetSuite",
+   "field": "page_words",
+   "url": "https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_1540391670.html",
+   "words": "NetSuite Narrative Insights turns dense business data into insights and action with AI-generated narratives embedded in key financial and operational reports",
+   "reason": "not on the page"
+  },
+  {
+   "product": "NetSuite",
+   "field": "page_words",
+   "url": "https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/chapter_1540391670.html",
+   "words": "SuiteScript GenAI API",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Acumatica",
+   "field": "page_words",
+   "url": "https://www.acumatica.com/pricing/ https://www.acumatica.com/cloud-erp-software/artificial-intelligence/ https://www.acumatica.com/media/2025/11/Acumatica-Licensing-Guide-October2025.pdf",
+   "words": "Web API Connections Included 5 5 10 10",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Acumatica",
+   "field": "page_words",
+   "url": "https://www.acumatica.com/pricing/ https://www.acumatica.com/cloud-erp-software/artificial-intelligence/ https://www.acumatica.com/media/2025/11/Acumatica-Licensing-Guide-October2025.pdf",
+   "words": "Web API requests per minute 50 100 150 300",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Rossum",
+   "field": "page_words",
+   "url": "https://rossum.ai/pricing/",
+   "words": "Starter Starting at $18,000 per year.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "HawkSoft",
+   "field": "page_words",
+   "url": "https://hawksoft.com/partners/ https://blog.hawksoft.com/partner-api-3.0",
+   "words": "HawkLink: Included in your HawkSoft subscription.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Global Shop Solutions",
+   "field": "page_words",
+   "url": "https://www.globalshopsolutions.com/pricing https://www.globalshopsolutions.com/ai-integrated-erp https://www.globalshopsolutions.com/blog/the-secret-to-successful-integration-starts-here",
+   "words": "AI Accounts Payable Automation, which extracts invoice information and matches it with purchase order receipts.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "AppFolio",
+   "field": "page_words",
+   "url": "https://www.appfolio.com/pricing",
+   "words": "Core $1.49* per unit/month",
+   "reason": "not on the page"
+  },
+  {
+   "product": "AppFolio",
+   "field": "page_words",
+   "url": "https://www.appfolio.com/pricing",
+   "words": "Plus $3.20*",
+   "reason": "not on the page"
+  },
+  {
+   "product": "AppFolio",
+   "field": "page_words",
+   "url": "https://www.appfolio.com/pricing",
+   "words": "Max $5.00*",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Entrata",
+   "field": "page_words",
+   "url": "https://entrata.com/platforms/eli https://docs.entrata.com/api/v1/documentation https://www.entrata.com/partners",
+   "words": "AI assistant included across OS",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Entrata",
+   "field": "page_words",
+   "url": "https://entrata.com/platforms/eli https://docs.entrata.com/api/v1/documentation https://www.entrata.com/partners",
+   "words": "ELI+ natively layers on top of Entrata's product suites.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Rent Manager",
+   "field": "page_words",
+   "url": "https://www.rentmanager.com/pricing/",
+   "words": "Basic Essential tools for portfolios managing up to 100 units.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "ChatGPT Business",
+   "field": "page_words",
+   "url": "https://help.openai.com/en/articles/8792828-what-is-chatgpt-business https://openai.com/enterprise-privacy/",
+   "words": "Premium seat Annual plan: $100 per user per month, billed annually",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Claude Max",
+   "field": "page_words",
+   "url": "https://claude.com/pricing",
+   "words": "Max $100 Per month",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Claude Max",
+   "field": "page_words",
+   "url": "https://claude.com/pricing",
+   "words": "Ultra $200 Per month",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Claude Team",
+   "field": "page_words",
+   "url": "https://claude.com/pricing",
+   "words": "Standard seat $20 per seat per month if billed annually; $25 if billed monthly",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Claude Team",
+   "field": "page_words",
+   "url": "https://claude.com/pricing",
+   "words": "Premium seat $100 if billed annually; $125 if billed monthly",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Claude Team",
+   "field": "page_words",
+   "url": "https://claude.com/pricing",
+   "words": "No model training on your content by default.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Google Workspace with Gemini",
+   "field": "page_words",
+   "url": "https://workspace.google.com/pricing https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+   "words": "Starter $7.00",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Google Workspace with Gemini",
+   "field": "page_words",
+   "url": "https://workspace.google.com/pricing https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+   "words": "Standard $14.00",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Google Workspace with Gemini",
+   "field": "page_words",
+   "url": "https://workspace.google.com/pricing https://knowledge.workspace.google.com/admin/gemini/generative-ai-in-google-workspace-privacy-hub",
+   "words": "Plus $22.00",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Microsoft 365 Copilot Business",
+   "field": "page_words",
+   "url": "https://www.microsoft.com/en-us/copilot/solutions/business https://learn.microsoft.com/en-us/copilot/microsoft-365/enterprise-data-protection",
+   "words": "Microsoft 365 Copilot Business Originally starting from $21.00 now starting from $18.00 user/month, paid yearly",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Google Workspace Business Starter/Standard",
+   "field": "page_words",
+   "url": "https://workspace.google.com/pricing https://developers.google.com/apps-script/guides/services/quotas",
+   "words": "Starter 30 GB",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Google Workspace Business Starter/Standard",
+   "field": "page_words",
+   "url": "https://workspace.google.com/pricing https://developers.google.com/apps-script/guides/services/quotas",
+   "words": "Standard 2 TB",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Zapier",
+   "field": "page_words",
+   "url": "https://zapier.com/pricing",
+   "words": "Free includes 100 tasks/month.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Zapier",
+   "field": "page_words",
+   "url": "https://zapier.com/pricing",
+   "words": "750 tasks/mo $19.99/mo billed annually",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Zapier",
+   "field": "page_words",
+   "url": "https://zapier.com/pricing",
+   "words": "$29.99/mo billed monthly",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Zapier",
+   "field": "page_words",
+   "url": "https://zapier.com/pricing",
+   "words": "2,000 tasks/mo $69.00/mo billed annually",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Zapier",
+   "field": "page_words",
+   "url": "https://zapier.com/pricing",
+   "words": "$103.50/mo billed monthly",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Make",
+   "field": "page_words",
+   "url": "https://www.make.com/en/pricing",
+   "words": "Core $12/mo",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Make",
+   "field": "page_words",
+   "url": "https://www.make.com/en/pricing",
+   "words": "$1.20 per 1,000 credits",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Make",
+   "field": "page_words",
+   "url": "https://www.make.com/en/pricing",
+   "words": "Pro $21/mo",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Make",
+   "field": "page_words",
+   "url": "https://www.make.com/en/pricing",
+   "words": "Teams $38/mo",
+   "reason": "not on the page"
+  },
+  {
+   "product": "n8n Cloud",
+   "field": "page_words",
+   "url": "https://n8n.io/pricing/",
+   "words": "Starter 20€/mo, billed annually",
+   "reason": "not on the page"
+  },
+  {
+   "product": "n8n Cloud",
+   "field": "page_words",
+   "url": "https://n8n.io/pricing/",
+   "words": "Pro 50€/mo, billed annually",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Twilio SMS (US)",
+   "field": "page_words",
+   "url": "https://www.twilio.com/en-us/sms/pricing/us",
+   "words": "Long code $0.0083 / $0.0083",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Twilio SMS (US)",
+   "field": "page_words",
+   "url": "https://www.twilio.com/en-us/sms/pricing/us",
+   "words": "Toll-free $0.0083 / $0.0083",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Twilio SMS (US)",
+   "field": "page_words",
+   "url": "https://www.twilio.com/en-us/sms/pricing/us",
+   "words": "There are additional carrier fees per message that are automatically applied.",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Twilio SMS (US)",
+   "field": "page_words",
+   "url": "https://www.twilio.com/en-us/sms/pricing/us",
+   "words": "T-Mobile $0.0045 / $0.0025",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Quo (formerly OpenPhone)",
+   "field": "page_words",
+   "url": "https://www.quo.com/pricing",
+   "words": "Starter $19 [monthly] $15 [annual]",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Quo (formerly OpenPhone)",
+   "field": "page_words",
+   "url": "https://www.quo.com/pricing",
+   "words": "Business $33 / $23",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Quo (formerly OpenPhone)",
+   "field": "page_words",
+   "url": "https://www.quo.com/pricing",
+   "words": "Scale $47 / $35",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Quo (formerly OpenPhone)",
+   "field": "page_words",
+   "url": "https://www.quo.com/pricing",
+   "words": "Unlimited* Subject to our Fair Usage Policy",
+   "reason": "not on the page"
+  },
+  {
+   "product": "Quo (formerly OpenPhone)",
+   "field": "page_words",
+   "url": "https://www.quo.com/pricing",
+   "words": "$1.50 to $3/month",
+   "reason": "not on the page"
+  }
+ ],
+ "unsourced": [
+  {
+   "product": "Karbon",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Karbon",
+   "field": "automation_allowed",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "Canopy",
+   "field": "api_on_plan",
+   "why": "its quote is not on the page"
+  },
+  {
+   "product": "Canopy",
+   "field": "automation_allowed",
+   "why": "its quote is not on the page"
+  },
+  {
+   "product": "Financial Cents",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Jetpack Workflow",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Jetpack Workflow",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Jetpack Workflow",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Epicor Prophet 21",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "Epicor Eclipse",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "Epicor Eclipse",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Epicor Eclipse",
+   "field": "api_on_plan",
+   "why": "its quote is not on the page"
+  },
+  {
+   "product": "Epicor Eclipse",
+   "field": "automation_allowed",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "Infor CloudSuite Distribution (SX.e)",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "NetSuite",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "NetSuite",
+   "field": "native_ai",
+   "why": "its page could not be read"
+  },
+  {
+   "product": "NetSuite",
+   "field": "automation_allowed",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "Acumatica",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "Acumatica",
+   "field": "api_on_plan",
+   "why": "its quote is not on the page"
+  },
+  {
+   "product": "Acumatica",
+   "field": "automation_allowed",
+   "why": "its quote is not on the page"
+  },
+  {
+   "product": "Rossum",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Conexiom",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "Applied Epic",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "Vertafore AMS360",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "Vertafore AMS360",
+   "field": "automation_allowed",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "HawkSoft",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "HawkSoft",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "EZLynx",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "QQCatalyst",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "QQCatalyst",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ProShop ERP",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "ProShop ERP",
+   "field": "native_ai",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "JobBOSS²",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "E2 Shoptech (ECI E2 MFG)",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "E2 Shoptech (ECI E2 MFG)",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "E2 Shoptech (ECI E2 MFG)",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "E2 Shoptech (ECI E2 MFG)",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Epicor Kinetic",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "Global Shop Solutions",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "AppFolio",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Entrata",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "Rent Manager",
+   "field": "price",
+   "why": "quote-only: the vendor publishes no price"
+  },
+  {
+   "product": "ChatGPT Plus",
+   "field": "native_ai",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "ChatGPT Plus",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT Plus",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT Plus",
+   "field": "training_default",
+   "why": "no quote found on its page"
+  },
+  {
+   "product": "ChatGPT Business",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "ChatGPT Business",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT Business",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT Business",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT Business",
+   "field": "training_default",
+   "why": "no quote found on its page"
+  },
+  {
+   "product": "ChatGPT Enterprise",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "ChatGPT Enterprise",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT Enterprise",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT Enterprise",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT Enterprise",
+   "field": "training_default",
+   "why": "no quote found on its page"
+  },
+  {
+   "product": "Claude Pro",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Pro",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Pro",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Pro",
+   "field": "training_default",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "Claude Max",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Claude Max",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Max",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Max",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Max",
+   "field": "training_default",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "Claude Team",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Claude Team",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Team",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Team",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Team",
+   "field": "training_default",
+   "why": "no quote found on its page"
+  },
+  {
+   "product": "Claude Enterprise",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Enterprise",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude Enterprise",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Google AI Pro",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Google AI Pro",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Google AI Pro",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Google AI Pro",
+   "field": "training_default",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "Google Workspace with Gemini",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Google Workspace with Gemini",
+   "field": "native_ai",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "Google Workspace with Gemini",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Google Workspace with Gemini",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft 365 Copilot Business",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Microsoft 365 Copilot Business",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft 365 Copilot Business",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft 365 Copilot Business",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft 365 Copilot Business",
+   "field": "training_default",
+   "why": "no quote found on its page"
+  },
+  {
+   "product": "Microsoft 365 Business Standard with Copilot",
+   "field": "suite_includes",
+   "why": "no source page named for it"
+  },
+  {
+   "product": "Google Workspace Business Starter/Standard",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Google Workspace Business Starter/Standard",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Google Workspace Business Starter/Standard",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Google Workspace Business Starter/Standard",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Zapier",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Zapier",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Zapier",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Zapier",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Make",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Make",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Make",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Make",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "n8n Cloud",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "n8n Cloud",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "n8n Cloud",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "n8n Cloud",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft Power Automate",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft Power Automate",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft Power Automate",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT scheduled tasks",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "ChatGPT scheduled tasks",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT scheduled tasks",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT scheduled tasks",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Gemini scheduled actions",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "Gemini scheduled actions",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Gemini scheduled actions",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Gemini scheduled actions",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft 365 Copilot scheduled prompts",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "Microsoft 365 Copilot scheduled prompts",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft 365 Copilot scheduled prompts",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Microsoft 365 Copilot scheduled prompts",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT GPTs admin gate",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "ChatGPT GPTs admin gate",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT GPTs admin gate",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "ChatGPT GPTs admin gate",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude skills admin gate",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "Claude skills admin gate",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude skills admin gate",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Claude skills admin gate",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "claude.ai Projects",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "claude.ai Projects",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "claude.ai Projects",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "claude.ai Projects",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Twilio SMS (US)",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "A2P 10DLC registration (via Twilio)",
+   "field": "native_ai",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "A2P 10DLC registration (via Twilio)",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "A2P 10DLC registration (via Twilio)",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Quo (formerly OpenPhone)",
+   "field": "price",
+   "why": "a price line has a figure that no quote found on the page shows"
+  },
+  {
+   "product": "Podium",
+   "field": "price",
+   "why": "no price researched"
+  },
+  {
+   "product": "Podium",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Podium",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Weave",
+   "field": "api_on_plan",
+   "why": "no vendor page read states it"
+  },
+  {
+   "product": "Weave",
+   "field": "automation_allowed",
+   "why": "no vendor page read states it"
+  }
+ ]
+}

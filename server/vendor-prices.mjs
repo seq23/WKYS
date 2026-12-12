@@ -2,6 +2,8 @@
 // Published list prices go into VENDOR_PRICES (admitted as priced evidence while under PRICE_LIST_MAX_AGE_DAYS old).
 // Custom/enterprise tools with no public list price carry realistic planning bands in PLANNING_BANDS (clearly labeled
 // as planning estimates so buyers are never left with a blank "Unknown").
+import LIBRARY from '../data/vendor-library.json' with {type:'json'};
+import {line} from './line-sets.mjs';
 export const PRICE_LIST_MAX_AGE_DAYS=95;
 export const PRICE_LIST_MAX_AGE_MS=PRICE_LIST_MAX_AGE_DAYS*86400000;
 const D='2026-12-06T12:00:00.000Z';
@@ -9,7 +11,7 @@ const D='2026-12-06T12:00:00.000Z';
 // (scripts/vendor-library.mjs) when it confirms a page still carries a row's page_words.
 const BY='read on the vendor pricing page';
 
-export const VENDOR_PRICES=Object.freeze([
+const HAND_ROWS=Object.freeze([
  // --- 1. AI Assistants & APIs ---
  {product:'ChatGPT Business',category:'ai',source_url:'https://help.openai.com/en/articles/8792828-what-is-chatgpt-business',checked_at:D,checked_by:BY,paid_relationship:false,
   page_words:['Annual plan: $20 per user per month, billed annually','Monthly plan: $25 per user per month'],
@@ -178,6 +180,19 @@ export const VENDOR_PRICES=Object.freeze([
   price_lines:['Supermetrics Starter connector on annual plan: USD 29 per month','Supermetrics Growth connector on annual plan: USD 159 per month']}
 ]);
 
+// The imported library (data/vendor-library.json, written by scripts/vendor-library-import.mjs from researched rows,
+// each quote re-read on its page). VENDOR_PRICES is every row admitted as research evidence; VENDOR_LIBRARY is every row
+// a Blueprint may print from (priced, quote-only, or facts only), read through datedRow() and vendorFact().
+// A row with no sourced price, no quote-only finding and no sourced fact says nothing a Blueprint may print: left out.
+const says=r=>r.price_lines.length>0||r.quote_only===true||Object.values(r.facts||{}).some(Boolean);
+const IMPORTED=Object.freeze(LIBRARY.rows.filter(says).map(r=>Object.freeze({...r})));
+const priced=IMPORTED.filter(r=>r.price_lines.length),ready=new Set(priced.filter(r=>r.research_evidence===true).map(r=>r.product));
+export const VENDOR_PRICES=Object.freeze([...HAND_ROWS.filter(e=>!ready.has(e.product)),...priced.filter(r=>ready.has(r.product))]);
+// The newest row of a product wins: imported priced rows first, then the hand rows they do not replace, then rows with
+// no price (quote-only, or facts only) for products the hand list does not hold.
+export const VENDOR_LIBRARY=Object.freeze([...priced,...HAND_ROWS.filter(e=>!priced.some(r=>r.product===e.product)),
+ ...IMPORTED.filter(r=>!r.price_lines.length&&!HAND_ROWS.some(e=>e.product===r.product))]);
+
 // Clearly labeled planning bands for custom/enterprise tools that do not publish a single public list price (checked late 2026).
 // Kept separate from VENDOR_PRICES so estimates are never confused with verified public list prices.
 export const PLANNING_BANDS=Object.freeze([
@@ -218,10 +233,11 @@ const day=iso=>iso.slice(0,10);
 // The evidence text of one entry: what a reader of the Blueprint appendix and the writer both see.
 export function priceListEvidence(e){
  return [`${e.product} prices, from our quarterly price list (checked late 2026, ${day(e.checked_at)}) on the vendor's public pricing page: ${e.source_url}`,
-  ...e.price_lines,`The page's own words: ${e.page_words.join(' | ')}`,...(e.note?[e.note]:[]),'Prices exclude tax. Confirm the plan and seat count with the vendor before buying.'].join('\n');
+  ...e.price_lines,`The page's own words: ${e.page_words.join(' | ')}`,...(e.evidence||[]).map(x=>`Also on ${x.url}: ${x.page_words.join(' | ')}`),...(e.note?[e.note]:[]),'Prices exclude tax. Confirm the plan and seat count with the vendor before buying.'].join('\n');
 }
-const PRODUCT_ALIASES=Object.freeze({Notion:'Notion Business',QuickBooks:'QuickBooks Online',Zendesk:'Zendesk Copilot'});
-export function priceListEntry(product){const name=PRODUCT_ALIASES[product]||product;return VENDOR_PRICES.find(e=>e.product===name)||null;}
+// Pack names for the same product (data/packs/*.json software lists) -> the library's product name.
+const PRODUCT_ALIASES=Object.freeze({Notion:'Notion Business',QuickBooks:'QuickBooks Online',Zendesk:'Zendesk Copilot',ProShop:'ProShop ERP','Global Shop':'Global Shop Solutions',RentManager:'Rent Manager','E2 Shoptech':'E2 Shoptech (ECI E2 MFG)','Infor CloudSuite Distribution':'Infor CloudSuite Distribution (SX.e)'});
+export function priceListEntry(product){const name=PRODUCT_ALIASES[product]||product;return VENDOR_PRICES.find(e=>e.product===name&&priceSourced(e))||null;}
 export const fresh=(e,now)=>Date.parse(e.checked_at)<=now&&Date.parse(e.checked_at)>now-PRICE_LIST_MAX_AGE_MS;
 
 // ---- The dated vendor library (design v7 PD23, A4, V17) ----
@@ -234,7 +250,7 @@ export const fresh=(e,now)=>Date.parse(e.checked_at)<=now&&Date.parse(e.checked_
 export const PRINT_MAX_AGE_DAYS=180;
 const DAY_MS=86400000;
 const asOfMs=e=>typeof e?.checked_at==='string'&&/^\d{4}-\d{2}-\d{2}/.test(e.checked_at)?Date.parse(e.checked_at):NaN;
-export function datedRow(product,now=Date.now(),rows=VENDOR_PRICES){
+export function datedRow(product,now=Date.now(),rows=VENDOR_LIBRARY){
  const name=PRODUCT_ALIASES[product]||product,e=rows.find(r=>r.product===name);
  if(!e)return null;
  const t=asOfMs(e);
@@ -244,14 +260,37 @@ export function datedRow(product,now=Date.now(),rows=VENDOR_PRICES){
  return e;
 }
 const monthYear=ms=>new Date(ms).toLocaleString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
+// A price is sourced only when every number in every price line (the product's own name aside) is a number in a quote
+// read on the row's pages (page_words and evidence). A row failing this prints no price anywhere (vendorFact,
+// priceListEntry), so a figure with no page behind it never reaches a Blueprint.
+const numbers=s=>[...String(s).matchAll(/\d[\d,]*(?:\.\d+)?/g)].map(m=>Number(m[0].replace(/,(?=\d{3}\b)/g,'').replace(/,$/,''))).filter(Number.isFinite);
+export function priceSourced(e){
+ const lines=Array.isArray(e?.price_lines)?e.price_lines:[];if(!lines.length||e.quote_only===true)return false;
+ const quoted=new Set([...(e.page_words||[]),...(e.evidence||[]).flatMap(x=>x.page_words||[])].flatMap(numbers));
+ const own=new Set(numbers(e.product));
+ return lines.every(l=>numbers(l).filter(n=>!own.has(n)).every(n=>quoted.has(n)));
+}
 // One customer-facing fact about a tool. Returns {product, text, priced, as_of, digest}: digest is null when the row
 // printed in full, else the internal reason for the founder digest (never shown to the buyer).
-export function vendorFact(product,{now=Date.now(),feature='this feature',rows=VENDOR_PRICES}={}){
+export function vendorFact(product,{now=Date.now(),feature='this feature',rows=VENDOR_LIBRARY,seats=null,plan=null,short=false}={}){
  const name=String(product||'').trim(),fallback=`${name}: check your plan for ${feature}.`;
  const e=datedRow(name,now,rows);
- if(!e)return {product:name,text:fallback,priced:false,as_of:null,digest:`${name}: no dated library row, so no price or feature claim printed`};
+ if(!e)return {product:name,text:fallback,priced:false,quote_only:false,as_of:null,digest:`${name}: no dated library row, so no price or feature claim printed`};
  const t=asOfMs(e),age=Math.floor((now-t)/DAY_MS),asOf=monthYear(t);
- if(age>PRINT_MAX_AGE_DAYS)return {product:e.product,text:fallback,priced:false,as_of:null,digest:`${e.product}: library row is ${age} days old (over ${PRINT_MAX_AGE_DAYS}), price withheld until it is re-dated`};
- const lines=(e.price_lines||[]).map(l=>`${l} (as of ${asOf})`);
- return {product:e.product,text:lines.length?lines.join('\n'):`${e.product} (as of ${asOf}).`,priced:lines.length>0,as_of:asOf,digest:null};
+ if(age>PRINT_MAX_AGE_DAYS)return {product:e.product,text:fallback,priced:false,quote_only:false,as_of:null,digest:`${e.product}: library row is ${age} days old (over ${PRINT_MAX_AGE_DAYS}), price withheld until it is re-dated`};
+ // A quote-only row prints no figure, ever, even if a price line slipped into the row.
+ if(e.quote_only===true)return {product:e.product,text:`${quoteOnlyLine(e,{seats,plan,short})} (as of ${asOf})`,priced:false,quote_only:true,as_of:asOf,digest:null};
+ const lines=priceSourced(e)?e.price_lines.map(l=>`${l} (as of ${asOf})`):[];
+ return {product:e.product,text:lines.length?lines.join('\n'):`${e.product} (as of ${asOf}).`,priced:lines.length>0,quote_only:false,as_of:asOf,digest:null};
+}
+// The quote-only line (vendor_quote_only, or _short) for one row: the vendor's name, the buyer's seat count and the plan
+// or modules the card uses; "the [Vendor] partner that serves your area" only for vendors that sell through partners.
+export function quoteOnlyLine(e,{seats=null,plan=null,short=false}={}){
+ const vendor=String(e?.product||'').trim();if(!vendor)throw new TypeError('quoteOnlyLine needs a vendor row');
+ const n=Number.isInteger(seats)&&seats>0?seats:null;
+ let t=line(short?'vendor_quote_only_short':'vendor_quote_only');
+ if(e.sells_through_partners!==true)t=t.replace(/ \(or the \[Vendor\] partner that serves your area\)/,'');
+ t=t.replaceAll('[Vendor]',vendor).replace('[N] users',n?`${n} ${n===1?'user':'users'}`:'the number of users you need')
+  .replace('[plan or modules]',String(plan||'').trim()||'the plan or modules you need');
+ return t;
 }

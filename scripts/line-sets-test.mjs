@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {LINES,LINE_IDS,line,linesFor,A3_SETS,NORMALISER_SETS,PACK_ONLY_SETS,MISSING_WORDING,SUPERSEDED_VARIANTS,expertLens} from '../server/line-sets.mjs';
+import {LINES,LINE_IDS,line,linesFor,A3_SETS,NORMALISER_SETS,PACK_ONLY_SETS,MISSING_WORDING,SUPERSEDED_VARIANTS,expertLens,SPANISH_NATIVE_CHECK,spanishChecked,ES_PAIR,fillAfterHours,r5GoLive,AFTER_HOURS_BRACKETS} from '../server/line-sets.mjs';
 import {PACKS,PACK_IDS,expertRole} from '../server/packs.mjs';
 
 const R5=A3_SETS.r5_safety,HEALTH=A3_SETS.health_privacy;
@@ -53,6 +53,51 @@ for(const t of Object.values(SUPERSEDED_VARIANTS))assert.ok(LINE_IDS.includes(t)
 assert.equal(line('r5_gas_co_line'),'If you smell gas or your carbon monoxide alarm is sounding, leave the building now and call 911 or your gas company from outside. Do not wait for a reply to this message.');
 assert.equal(line('r5_urgent_line'),'If this is urgent, like no heat with someone at risk, call us now at [your after-hours number]. If anyone is in danger, call 911.');
 assert.equal(line('automated_reply_opener'),'This is an automated reply.');
+// 7b. The Spanish R5 lines (p1b, counsel 12 Dec 2026): off until a native-speaker check is logged with a date; then
+//     each prints right after its English line, only with the Spanish chip, never alone.
+{const R5_ES=['r5_gas_co_line_es','r5_urgent_line_es','automated_reply_opener_es'];
+ assert.equal(SPANISH_NATIVE_CHECK.native_check_date,'','the native-speaker check is not logged yet, so the flag ships off');
+ assert.deepEqual([...SPANISH_NATIVE_CHECK.lines].sort(),[...R5_ES].sort());
+ const NOW=Date.parse('2026-12-12T12:00:00Z'),done={native_check_date:'2026-12-10',checked_by:'native speaker (TEST fixture)',lines:SPANISH_NATIVE_CHECK.lines};
+ assert.equal(spanishChecked(NOW),false);
+ for(const c of [{...done,native_check_date:''},{...done,checked_by:''},{...done,native_check_date:'2026-12-13'},{...done,native_check_date:'soon'},null])
+  assert.equal(spanishChecked(NOW,c),false,'flag on without a dated, signed check: '+JSON.stringify(c));
+ assert.equal(spanishChecked(NOW,done),true);
+ for(const id of ['home_services','property_mgmt']){
+  const off=linesFor(PACKS[id],{spanish:true,now:NOW});
+  assert.equal(off.ids.some(x=>R5_ES.includes(x)),false,`${id}: a Spanish R5 line printed before the native check`);
+  assert.ok(off.ids.includes('emergency_line_translator_go_live'),`${id}: Spanish picked, check pending: the translator go-live line`);
+  assert.ok(['r5_gas_co_line','r5_urgent_line','r5_template_note'].every(x=>off.ids.includes(x)),`${id}: English ships either way`);
+  const on=linesFor(PACKS[id],{spanish:true,now:NOW,nativeCheck:done});
+  for(const [en,es] of Object.entries(ES_PAIR))assert.equal(on.ids[on.ids.indexOf(en)+1],es,`${id}: ${es} right after ${en}`);
+  assert.ok(!on.ids.includes('emergency_line_translator_go_live'));
+  const noChip=linesFor({...PACKS[id],lines:[...(PACKS[id].lines||[]),'r5_gas_co_line_es']},{now:NOW,nativeCheck:done});
+  assert.equal(noChip.ids.some(x=>x.endsWith('_es')),false,`${id}: Spanish printed without the Spanish chip`);
+ }
+ // A pack naming a Spanish line whose English line is not printed never gets the Spanish alone.
+ {const r=linesFor({...PACKS.other,lines:['r5_urgent_line_es']},{spanish:true,now:NOW,nativeCheck:done});assert.equal(r.ids.includes('r5_urgent_line_es'),false);}
+ // The health emergency line already opens with the automated-reply words: no separate opener in either language.
+ {const h=linesFor(PACKS.health_practice,{spanish:true,now:NOW,nativeCheck:done});assert.ok(!h.ids.includes('automated_reply_opener')&&!h.ids.includes('automated_reply_opener_es'));}
+ // Safety words pinned word for word (p1b copy expert, counsel panel 12 Dec 2026).
+ assert.equal(line('r5_gas_co_line_es'),'Si huele a gas o su alarma de monóxido de carbono está sonando, salga del edificio ahora mismo y llame al 911 o a su compañía de gas desde afuera. No espere una respuesta a este mensaje.');
+ assert.equal(line('r5_urgent_line_es'),'Si es urgente, por ejemplo, si no hay calefacción y alguien está en riesgo, llámenos ahora al [su número fuera de horario]. Si alguien está en peligro, llame al 911.');
+ assert.equal(line('automated_reply_opener_es'),'Esta es una respuesta automática.');
+ assert.ok(A3_SETS.r5_safety.includes('r5_template_note'));
+ assert.match(line('r5_template_note'),/English first with the Spanish right after it, never Spanish alone/);
+}
+// 7c. Go-live (V13): one after-hours field fills the English and the Spanish bracket; any unfilled bracket fails.
+{const en=line('r5_urgent_line'),es=line('r5_urgent_line_es');
+ assert.ok(AFTER_HOURS_BRACKETS.every(b=>en.includes(b)||es.includes(b)),'each bracket is in its line');
+ assert.equal(r5GoLive([en,es]).ok,false);
+ const num='(901) 555-0142';
+ assert.equal(r5GoLive([fillAfterHours(en,num),es]).ok,false,'an unfilled Spanish bracket fails go-live');
+ assert.deepEqual(r5GoLive([fillAfterHours(en,num),es]).issues,[line('r5_urgent_go_live')]);
+ const both=[en,es].map(t=>fillAfterHours(t,num));
+ assert.equal(r5GoLive(both).ok,true);assert.ok(both.every(t=>t.includes(num)),'one field fills both languages');
+ for(const bad of ['','555','[your after-hours number]'])assert.equal(r5GoLive([en,es].map(t=>fillAfterHours(t,bad))).ok,false,'not a phone number: '+bad);
+}
+// 7d. The quote-only line (p1b copy, counsel 12 Dec 2026): no figure in either form.
+for(const id of ['vendor_quote_only','vendor_quote_only_short','vendor_quote_only_total'])assert.doesNotMatch(line(id),/\$|USD|\d/,id);
 // 8. The expert lens (PD2, PD108): one form, process only for licensed roles, never an authorship or years claim.
 assert.equal(expertLens('HVAC dispatcher'),"EXPERT LENS: a veteran HVAC dispatcher's lens");
 assert.equal(expertLens('PI pre-litigation attorney',true),"EXPERT LENS: a veteran PI pre-litigation attorney's lens (process only)");
