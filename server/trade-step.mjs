@@ -232,7 +232,7 @@ export function tradeLens(norm){const role=norm?.roles?.[0]||(norm?.trade_noun?n
 export const packActs=packId=>Object.hasOwn(PACKS,packId)&&Array.isArray(PACKS[packId].regulated_acts)?PACKS[packId].regulated_acts.filter(a=>REGULATED_ACTS.includes(a)):[];
 /**
  * The person-only approval points code inserts: the pack's acts and the normaliser's, on and never off, each in
- * counsel's fixed wording; a model-written act only inside "A person decides: {label}." Each carries a legal_call flag.
+ * counsel's fixed wording; a model-written act only inside the act_other_frame line. Each carries a legal_call flag.
  */
 export function tradeApprovals(norm,packId=null){
  const acts=[...new Set([...packActs(packId),...(norm?.regulated_acts||[]).filter(a=>REGULATED_ACTS.includes(a))])];
