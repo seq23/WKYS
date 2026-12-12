@@ -116,14 +116,13 @@ assert.throws(()=>expertLens(''),TypeError);
  const SELF=new Set(['server/line-sets.mjs','scripts/line-sets-test.mjs']);
  const LIVE_ELSEWHERE={
   'server/contract-library.mjs':['approach_planning_deliverable','ai_provider_retention_pd145','revision_sentence_pd67','revision_14_day_remedy','pe_fund_payer_clause','indemnity_my_company','indemnity_myself','indemnity_spry_fault_carveout','indemnity_household_limit','no_reliance_clause','own_business_use_phrase','licence_pd13','licence_client_delivery_sentence','assessment_clause','approval_definition','ai_consent_providers'],
-  'server/assessment-pdf.mjs':['approach_planning_deliverable'],
   'site/pages/industries.mjs':['approach_planning_deliverable'],'site/pages/offer.mjs':['approach_planning_deliverable'],
   'site/trust-blocks.mjs':['revision_sentence_pd67','revision_14_day_remedy','setup_headline','checkout_windows_line','setup_support_line','setup_inside_company_line'],
   'site/sample-preview.mjs':['setup_headline'],
   'assets/intake-v2.js':['champion_pre_intake_line'],
   'supabase/email-claims-v7.sql':['email_assessment_welcome','email_drip_521','email_in_review_subject'],
   'scripts/policy-v7-test.mjs':['approach_planning_deliverable','ai_provider_retention_pd145','revision_sentence_pd67','revision_14_day_remedy','pe_fund_payer_clause','indemnity_my_company','indemnity_myself','indemnity_spry_fault_carveout','indemnity_household_limit','no_reliance_clause','licence_client_delivery_sentence','approval_definition','terms_planning_deliverable'],
-  'scripts/assessment-export-test.mjs':['revision_14_day_remedy'],'scripts/intake-v2-test.mjs':['champion_pre_intake_line'],'scripts/review-claim-test.mjs':['email_assessment_welcome'],
+  'scripts/intake-v2-test.mjs':['champion_pre_intake_line'],'scripts/review-claim-test.mjs':['email_assessment_welcome'],
   'approach.html':['approach_planning_deliverable'],'index.html':['approach_planning_deliverable'],'privacy.html':['ai_provider_retention_pd145','parent_line','health_admin_only_line'],
   'for-your-it-and-security-team.html':['ai_provider_retention_pd145','pd150_it_doc_already_allowed'],'refund-policy.html':['revision_sentence_pd67','revision_14_day_remedy','terms_planning_deliverable'],
   'terms.html':['terms_planning_deliverable'],'ai-opportunity-assessment.html':['email_assessment_welcome'],

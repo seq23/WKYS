@@ -121,11 +121,11 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
 // Absent sections (an old Blueprint) print nothing: no empty heading.
 {const r=await render('owner',{withNew:false}),t=flat(r.pg);for(const h of ['Finished work','For your situation','What we would skip','First five weeks','TOOL DATA RULES','STOP RULE'])assert.ok(!t.includes(h),'absent section prints nothing: '+h);}
 
-// ---- 4. The proposal is after closing/value and followed by the 1-page legal notices back page ----
+// ---- 4. The proposal is after closing/value and followed by the notices section (11 notices, v7 R4) ----
 {const r=await render('ai_leader'),p=entry(r.pg,'Implementation proposal (optional)'),close=entry(r.pg,'What happens next'),legal=entry(r.pg,'Important notices, disclosures & privacy');
  assert.ok(close&&p>close&&p>entry(r.pg,'Your AI handoff file'),'proposal after the closing page and every value page');
- assert.ok(legal&&legal>p&&legal-p<=2,'proposal at most 2 pages before legal back page');
- assert.equal(r.pg.length,legal,'legal notices & privacy back page fits on exactly 1 final page');
+ assert.ok(legal&&legal>p&&legal-p<=2,'proposal at most 2 pages before the notices');
+ assert.ok(r.pg.slice(legal-1).every(pg=>!pg.includes('Implementation proposal (optional)')||pg===r.pg[legal-1])&&r.pg.at(-1).join(' ').includes('11. Version, Blueprint ID and contact.'),'the 11 notices run from their own page to the last page (design v7 R4)');
  assert.ok(r.pg[1].indexOf('Important notices, disclosures & privacy')===r.pg[1].findLastIndex(x=>/[A-Za-z]/.test(x)&&!/Fingerprint|^Page /.test(x)&&x!=='SPRY AI BLUEPRINT'),'last contents entry');}
 
 // ---- 5. Exports keep every record and do not break on the new sections ----

@@ -107,9 +107,9 @@ let checked=0;for(let k=20;k<=60;k++){const n=200,filler=Array.from({length:k},(
  const tail=pg[lastWord].filter(t=>/^word\b/.test(t)).length;checked+=firstWord<lastWord&&tail<=10?1:0;
  if(firstWord<lastWord&&tail<=10)assert.ok(marker===lastWord,`${n} words: next row on the page where the long value ends (value ends p${lastWord+1}, next row p${marker+1})`);}
 assert.ok(checked>=2,'the sweep produced values that cross a page');
-// Text that is not a Blueprint (one heading) gets no empty contents page.
+// Text that is not a structured Blueprint (one heading) gets no empty contents page, and still ends with the notices.
 const legacy=pdfPages(pdfExport({...data,report:'An old report line.',financial_model:null}));
-assert.ok(!legacy.flat().includes('CONTENTS')&&legacy.length===2,'no empty contents page');
+{const c=legacy.find(p=>p.includes('CONTENTS'));assert.ok(!c||c.includes('Important notices, disclosures & privacy'),'no empty contents page');assert.ok(legacy.flat().includes('An old report line.')&&legacy.findIndex(p=>p[0]==='NOTICES')>legacy.findIndex(p=>p.includes('An old report line.')),'an unparsed report still ends with the never-relax line and the notices (v7 R4)');}
 
 // The real customer route: the cover names the company from the buyer's own contact row; a failed read only drops it.
 {const {onRequest}=await import('../functions/api/funnel/[[path]].js');
@@ -148,10 +148,13 @@ for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]
  const body=actual(b);
  assert.ok(body.includes('$40 one-time setup (Example Forms tool public pricing page, source 1)'),name+': body cites source 1 by number');
  assert.ok(body.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),name+': body cites source 2 by number');
- // The closing page (second-to-last) says what happens next; the final page is the 1-page legal notices & privacy back page.
- const last=pg.at(-2).join(' '),notices=pg.at(-1).join(' ');
+ // The closing page says what happens next; the notices section (design v7 R4: 11 notices) follows on its own pages, last
+ // (and a never-relax page first when the Blueprint has no security section to carry it).
+ const legalAt=pg.findIndex((p,i)=>i>1&&p.includes('Important notices, disclosures & privacy')),relaxAt=pg.findIndex((p,i)=>i>1&&i<legalAt&&p.includes('Never relax'));
+ assert.ok(legalAt>2,name+': a notices section');const closeAt=(relaxAt>0&&relaxAt===legalAt-1?relaxAt:legalAt)-1;
+ const last=pg[closeAt].join(' '),notices=pg.slice(legalAt).map(p=>p.join(' ')).join(' ');
  for(const w of ['What happens next','hello@wekeepyouspry.com','$1,500','$10,000 30-day installation for eligible customers','45-minute call'])assert.ok(last.includes(w),name+': closing page says '+w);
- for(const w of ['Important notices, disclosures & privacy','Redwood Reserve Holdings LLC','2026-12-12-v6','No third-party reliance'])assert.ok(notices.includes(w),name+': legal back page says '+w);
+ for(const w of ['Important notices, disclosures & privacy','Redwood Reserve Holdings LLC','1. What this is.','6. No third-party reliance.','11. Version, Blueprint ID and contact.'])assert.ok(notices.includes(w),name+': notices say '+w);
  const step=Number(pg[1][pg[1].indexOf('Your first step this week')+1]);assert.ok(step>2&&pg[step-1].includes('Your first step this week')&&last.includes(`Your first step this week: page ${step}.`),name+': closing page points at the first step');
  // No page carries only a few lines (the cover aside): a page held only "What this does not do", then an orphaned note.
  pg.forEach((p,i)=>{if(i===0)return;const content=p.slice(0,p.findLastIndex(t=>t.startsWith('SPRY AI BLUEPRINT')));assert.ok(content.length>=6,`${name}: page ${i+1} of ${pg.length} holds only ${content.length} lines: ${content.join(' | ').slice(0,120)}`);});
@@ -160,8 +163,9 @@ for(const [name,b,pg] of [['direct',bytes,pages],['route',routeBytes,routePages]
 // only a few lines. A sweep of owner-note lengths (printed just before the sources) moves where they start.
 {let crossed=0;for(let k=0;k<=44;k+=2){const pg=pdfPages(pdfExport({...data,owner_notes:Array.from({length:k},(_,i)=>'Note line '+i+'.').join('\n')}));
  const at=pg.findIndex(p=>p.includes('Sources we checked')&&p.includes('APPENDIX'));assert.ok(pg[at].includes('1. Example Forms tool'),`${k} notes: the sources title sits apart from source 1`);
- assert.equal(pg.at(-2)[0],'NEXT',`${k} notes: the closing page does not stand alone`);
- assert.equal(pg.at(-1)[0],'NOTICES',`${k} notes: the legal back page does not stand alone`);if(at!==pg.findIndex(p=>p.some(t=>t.startsWith('Note line'))))crossed++;
+ const legal=pg.findIndex((p,i)=>i>1&&p[0]==='NOTICES'),before=pg[legal-1][0]==='SECURITY'?legal-2:legal-1;
+ assert.ok(legal>2&&pg.slice(legal).every(p=>!p.includes('NEXT')),`${k} notes: the notices start on their own page and run to the end`);
+ assert.equal(pg[before][0],'NEXT',`${k} notes: the closing page does not stand alone`);if(at!==pg.findIndex(p=>p.some(t=>t.startsWith('Note line'))))crossed++;
  pg.forEach((p,i)=>{if(i)assert.ok(p.slice(0,p.findLastIndex(t=>t.startsWith('SPRY AI BLUEPRINT'))).length>=6,`${k} notes: page ${i+1} holds only a few lines`);});}
  assert.ok(crossed>=3,'the sweep moved the sources onto other pages');}
 // The handoff's fixed text speaks to an owner (coordinator read of the sample, 5 Dec 2026): no internal wording, and
