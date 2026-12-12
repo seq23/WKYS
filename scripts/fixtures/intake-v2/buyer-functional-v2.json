@@ -153,9 +153,9 @@
   "agents_pref": "not_sure",
   "ads_run": "not_sure",
   "site_has": "yes",
-  "site_goal": [
-   "sell"
-  ],
-  "security_level": "not_sure"
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "site_action": "buy",
+  "site_services": "not_sure"
  }
 }

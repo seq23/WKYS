@@ -3,7 +3,7 @@
 // for every workflow, no cap), anything else, and review. Saves as you go (autosave after 2.5 s, on tab hide and on
 // leave), resumes from the last save, and loads a saved v1 intake into the new form.
 import {buyerGuides,buyers} from './assessment-questions.js';
-import {CORE,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
+import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
  typeOf,visibleFor,shown,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType} from './intake-v2.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined&&v!==null)n.textContent=v;if(c)n.className=c;return n;};
 const TEXT_KINDS=new Set(['line','text']);
@@ -96,9 +96,10 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   else if(f.kind==='multi')box.append(chips(f,t,get,set,{multi:true,max:f.max||0}));
   else if(f.kind==='rows'){box.append(rowsWidget(f,get,set));if(opts.required)notSureToggle(get,set,box);if(f.id==='extra_asks'&&Array.isArray(get())&&get().some(r=>r.item)){const mk=el('button','Turn these into workflow cards','quiet');mk.type='button';mk.addEventListener('click',()=>{for(const r of get())if(r.item)addCard(r.item);delete v.extra_asks;changed(true);});box.append(mk);}}
   else if(f.kind==='order')box.append(orderWidget(get,set));
+  else if(f.kind==='bool'){const l=el('label',' Yes','intake-consent'),c=el('input');c.type='checkbox';c.checked=get()===true;c.addEventListener('change',()=>{set(c.checked?true:undefined);changed(false);});l.prepend(c);box.append(l);}
   else if(f.kind==='tags'){const n=el('input');n.placeholder='Separate with commas';const cur=get();n.value=Array.isArray(cur)?cur.join(', '):'';n.disabled=cur===NOT_SURE;n.addEventListener('input',()=>{const a=n.value.split(',').map(s=>s.trim()).filter(Boolean).map(s=>s.slice(0,80));set(a.length?a:undefined);changed(false);});box.append(n);if(opts.required)notSureToggle(get,set,box);}
   else{const n=input(f,get,set,opts);lab.htmlFor=n.id='iv2-'+(opts.ref||f.id).replace(/\W/g,'-');box.append(n);if(n._dl)box.append(n._dl);if(opts.required&&f.kind!=='text')notSureToggle(get,set,box);}
-  if(TEXT_KINDS.has(f.kind))box.append(el('p',NOTE_REMINDER,'iv2-reminder'));
+  if(TEXT_KINDS.has(f.kind))box.append(el('p',NOTE_HINT,'iv2-why'),el('p',NOTE_REMINDER,'iv2-reminder'));
   if(!opts.compact)why(f,box);
   return box;
  }
@@ -129,7 +130,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   const dup=el('button','Duplicate','quiet');dup.type='button';dup.addEventListener('click',()=>{const c={...structuredClone(w),id:newWorkflowId(),name:(w.name||'')+' (copy)'};v.wf.splice(i+1,0,c);changed(true);});
   const rm=el('button','Remove','quiet');rm.type='button';rm.addEventListener('click',()=>{if(!confirm(`Remove “${w.name||'this workflow'}”?`))return;v.wf.splice(i,1);if(v.star===w.id)delete v.star;if(Array.isArray(v.order)){v.order=v.order.filter(x=>x!==w.id);if(!v.order.length)delete v.order;}changed(true);});
   head.append(dup,rm);box.append(head);
-  const fields=wfFieldsFor(t),req=fields.filter(f=>typeof f.req==='function'?f.req(t,w):f.req),opt=fields.filter(f=>!req.includes(f));
+  const fields=wfFieldsFor(t,w),req=fields.filter(f=>typeof f.req==='function'?f.req(t,w):f.req),opt=fields.filter(f=>!req.includes(f));
   const reqBox=el('div',null,'iv2-card-req');
   for(const f of fields.filter(f=>req.includes(f)||f.id==='freq_n')){
    const opts={ref:`wf.${w.id}.${f.id}`,required:req.includes(f),compact:true};
@@ -143,7 +144,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   box.append(optBox);return box;
  }
  let lastLane;
- function addCard(name){v.wf=Array.isArray(v.wf)?v.wf:[];const w={id:newWorkflowId()};if(name)w.name=name.slice(0,120);if(typeOf(v)==='combined'&&lastLane)w.lane=lastLane;v.wf.push(w);}
+ function addCard(name){v.wf=Array.isArray(v.wf)?v.wf:[];const w={id:newWorkflowId()};if(name)w.name=name.slice(0,120);if(name===BRIEFING_STARTER)w.pattern='briefing';if(name===CALENDAR_STARTER)w.pattern='calendar';if(typeOf(v)==='combined'&&lastLane)w.lane=lastLane;v.wf.push(w);}
  function drawWf(){
   const t=typeOf(v);sWf.replaceChildren(el('h3','3. Your workflows'));sWf.hidden=!v.c1;if(!v.c1)return;
   sWf.append(el('p',`List every recurring piece of work you'd like help with: three or more gives the strongest plan, and there is no limit. The top ${FULL_PLANS} get full plans; the rest are ranked. Count how often in total across everyone, not per person.`,'muted'));

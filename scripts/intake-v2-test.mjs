@@ -106,7 +106,8 @@ assert.equal(I.FIRST_SCREEN_WARNING,'Don’t enter real customer names, contact 
 assert.equal(I.NOTE_REMINDER,'No real customer names or details. Use nicknames and made-up examples.');
 assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-party personal data, payment details, passwords, regulated records or confidential information I’m not allowed to share, and I’m responsible for what I entered under the Blueprint agreement.');
 {const form=readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url),'utf8');
- assert.match(form,/FIRST_SCREEN_WARNING\)/,'first-screen warning drawn');assert.match(form,/if\(TEXT_KINDS\.has\(f\.kind\)\)box\.append\(el\('p',NOTE_REMINDER/,'reminder under every free-text box');
+ assert.match(form,/FIRST_SCREEN_WARNING\)/,'first-screen warning drawn');assert.match(form,/if\(TEXT_KINDS\.has\(f\.kind\)\)box\.append\(el\('p',NOTE_HINT,'iv2-why'\),el\('p',NOTE_REMINDER/,'hint and reminder under every free-text box');
+ assert.equal(I.NOTE_HINT,'Tell us anything; we’ll turn it into a plan or tell you what we’d do instead.');
  assert.match(form,/SUBMIT_ACK/);assert.match(form,/HEALTH_CONSENT/);assert.match(form,/NDA_LINE/);assert.match(form,/PATIENT_LINE/);
  for(const src of [form,readFileSync(new URL('../assets/intake-v2.js',import.meta.url),'utf8')])assert.doesNotMatch(src,/no (?:ai )?training|not used (?:for|to) train|never train/i,'no "no training" claim until the route is proven');}
 {const v=fixtures['buyer-solo'].v2,{ack,...noAck}=v;assert.equal(ack,true);
@@ -184,22 +185,35 @@ assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-
   assert.equal(record.status,'submitted');assert.equal(record.answers.ack_record.text,I.SUBMIT_ACK);assert.ok(Date.parse(record.answers.ack_record.accepted_at)>=before-1000,'timestamped by the server');
  }finally{globalThis.fetch=original;}}
 
-// 12. The owner's up-front questions (agents, daily view, paid ads, website): present, required as stated, round-trip.
-{const ids=['agents_pref','agents_keep','daily_view','daily_view_line','ads_run','ads_platforms','ads_spend_band','ads_who','ads_pain','site_has','site_url','site_goal','content_publish'];
- for(const t of TYPES.filter(t=>t!=='individual'))for(const id of ids)assert.ok(vis(t,id),`${t} sees ${id}`);
- assert.ok(vis('individual','agents_pref')&&vis('individual','agents_keep')&&!vis('individual','ads_run')&&!vis('individual','site_has')&&!vis('individual','daily_view'),'individual: no business questions');
+// 12. Up-front questions (owner + revised design, 11 Dec 2026): agents, daily view, website W1-W9 (W10 hidden), ads AD1-AD7.
+{const site=['site_has','site_url','site_action','site_services','site_areas','site_platform','site_competitors','content_publish','content_cadence','site_publisher','site_read_consent'];
+ const ads=['ads_run','ads_platforms','ads_spend_band','ads_result','ads_margin','ads_sensitive','ads_computer'];
+ for(const t of TYPES){for(const id of ['agents_pref','agents_keep','daily_view','daily_view_line','daily_where','daily_how','security_level'])assert.ok(vis(t,id),`${t} sees ${id}`);
+  for(const id of [...site.filter(x=>x!=='site_has'),...ads])assert.equal(vis(t,id),t!=='individual',`${t} ${id}`);assert.equal(vis(t,'site_quote'),false,'W10 hidden until priced');}
+ assert.ok(!vis('multi_venture','site_has')&&vis('multi_venture','site_by_venture'),'multi-venture: website per venture');
+ assert.equal(I.ALL_FIELDS.get('agents_pref').prefill(),'you_decide','agents default: you decide');
+ assert.ok(I.goalOptions&&I.optionsFor(I.ALL_FIELDS.get('daily_view'),'individual').every(o=>!/customer|lead|ad/i.test(o.label)),'individual daily view has no business words');
+ assert.match(I.fieldLabel(I.ALL_FIELDS.get('c12'),'owner'),/first 30 days/);
  const base=structuredClone(fixtures['buyer-owner'].v2);const miss=v=>I.missingIntakeV2(I.normalizeIntakeV2(v)).map(([k])=>k);
- for(const id of ['agents_pref','ads_run','site_has']){const v=structuredClone(base);delete v[id];assert.ok(miss(v).includes(id),id+' required');}
- assert.ok(!miss({...base,ads_run:'no'}).includes('ads_platforms'),'no ads, no platforms question');
- assert.ok(miss({...base,ads_run:'yes'}).includes('ads_platforms'),'ads: platforms required');
- assert.deepEqual(miss({...base,ads_run:'yes',ads_platforms:['google']}),[],'spend, who and pain stay optional');
- assert.deepEqual(miss({...base,ads_run:'yes',ads_platforms:I.NOT_SURE}),[],'Not sure accepted');
- assert.deepEqual(miss({...base,site_has:'yes'}),[],'website follow-ups optional');assert.deepEqual(miss({...base,daily_view:undefined}),[],'daily view optional');
- const full={...base,agents_pref:'mix',agents_keep:[{name:'Ivy',role:'inbox triage'}],daily_view:['money','leads_sales'],daily_view_line:'cash first',ads_run:'yes',ads_platforms:['google','meta'],ads_spend_band:'a2',ads_who:'agency',ads_pain:['reporting','tracking'],site_has:'yes',site_url:'example.com',site_goal:['leads','book'],content_publish:['blog']};
- const n=I.normalizeIntakeV2(full);for(const id of ids)assert.deepEqual(n[id],full[id],id+' round-trips');
+ for(const id of ['agents_pref','daily_view','ads_run','site_has','security_level']){const v=structuredClone(base);delete v[id];assert.ok(miss(v).includes(id),id+' required');}
+ assert.deepEqual(miss({...base,ads_run:'no'}),[],'no ads, no follow-ups');
+ assert.deepEqual(miss({...base,ads_run:'yes_team'}).sort(),['ads_platforms','ads_result','ads_spend_band'],'AD2-AD4 required when running ads');
+ assert.deepEqual(miss({...base,ads_run:'yes_me',ads_platforms:['google'],ads_spend_band:'a2',ads_result:I.NOT_SURE}),[],'AD5-AD7 optional; Not sure accepted');
+ assert.deepEqual(miss({...base,site_has:'want'}).sort(),['site_action','site_services'],'W2-W3 required when a site exists or is wanted');
+ const withSite={...base,site_has:'yes',site_url:'example.com',site_action:'book',site_services:[{item:'Repairs'}]};
+ assert.deepEqual(miss(withSite),['site_read_consent'],'W9 consent required once an address is given');assert.deepEqual(miss({...withSite,site_read_consent:true}),[]);
+ assert.deepEqual(miss({...base,site_has:'no_need'}),[]);
+ const mv=structuredClone(fixtures['buyer-multi-venture'].v2);mv.site_by_venture=[{venture:'A',has:'want'}];assert.ok(miss(mv).includes('site_action'),'a venture that wants a site switches the follow-ups on');
+ const full={...withSite,site_read_consent:true,agents_pref:'mix',agents_keep:[{nick:'Ivy',does:'inbox triage',runs:'ChatGPT',keep:'must_keep'}],daily_view:['money'],daily_where:'spreadsheet',daily_how:'morning',security_notes:'tighter on money',site_areas:'Memphis',site_platform:'wix',site_competitors:[{url:'a.example'},{url:'b.example'}],content_publish:['blog'],content_cadence:'monthly',site_publisher:'agency',ads_run:'yes_team',ads_platforms:['google','meta'],ads_spend_band:'a2',ads_result:'booking',ads_margin:'m40',ads_sensitive:['none'],ads_computer:'mac_apple'};
+ const n=I.normalizeIntakeV2(full);for(const [k,x] of Object.entries(full))assert.deepEqual(n[k],x,k+' round-trips');
+ assert.equal(status(()=>I.normalizeIntakeV2({...full,site_competitors:[{url:'a'},{url:'b'},{url:'c'},{url:'d'}]})),400,'up to 3 competitors');
  assert.equal(status(()=>I.normalizeIntakeV2({...full,ads_platforms:['myspace']})),400);
- const p=I.legacyProjection(n);assert.ok(/Paid ads: Yes \(Google, Meta/.test(p.tools)&&/Website: Yes/.test(p.tools)&&/Ivy/.test(p.tools),'the engine reads them');
- assert.deepEqual(I.intakeSummary({intake_version:2,v2:n}).modules,{agents:'A mix',ads:'Yes',website:'Yes'});}
+ const p=I.legacyProjection(n);assert.ok(/Paid ads: Yes, staff or an agency \(Google, Meta/.test(p.tools)&&/Website: Yes/.test(p.tools)&&/Ivy/.test(p.tools)&&/tighter on money/.test(p.security),'the engine reads them');
+ assert.deepEqual(I.intakeSummary({intake_version:2,v2:n}).modules,{agents:'A mix',ads:'Yes, staff or an agency',website:'Yes'});
+ // briefing and calendar starter cards carry their own optional fields; the required minimum still applies
+ const w={id:'wb1',name:I.BRIEFING_STARTER,pattern:'briefing'};assert.ok(I.wfFieldsFor('owner',w).some(f=>f.id==='b_sources')&&!I.wfFieldsFor('owner',{id:'wx'}).some(f=>f.id==='b_sources'));
+ const bw=I.normalizeIntakeV2({...base,wf:[{...base.wf[0],id:'wb1',pattern:'briefing',b_topics:'freight rates',b_when:'7am email'}]});assert.equal(bw.wf[0].b_topics,'freight rates');assert.deepEqual(I.missingIntakeV2(bw),[]);
+ assert.ok(I.wfFieldsFor('owner',{pattern:'calendar'}).some(f=>f.id==='k_calendars'));}
 
 // 13. Personal items from any buyer (owner, 11 Dec 2026): a lane on every card, extra asks, and the two starters.
 {for(const t of TYPES)assert.ok(wfVis(t,'lane'),`${t} can tag a card personal`);
@@ -212,7 +226,7 @@ assert.equal(I.SUBMIT_ACK,'I confirm I haven’t entered real customer or third-
  assert.deepEqual(I.missingIntakeV2(n),[],'extra asks never block');assert.ok(I.legacyProjection(n).customer_notes.includes('Daily industry and market briefing 7'),'the engine reads them');
  assert.equal(I.intakeSummary({intake_version:2,v2:n}).extra_asks.length,120);
  assert.equal(status(()=>I.normalizeIntakeV2({...owner,extra_asks:[{item:'x',secret:'y'}]})),400);
- for(const t of Object.keys(I.STARTERS))assert.ok(I.STARTERS[t].includes('Industry and market briefing')&&I.STARTERS[t].includes('Calendar (work and personal)'),t);
+ for(const t of Object.keys(I.STARTERS))assert.ok(I.STARTERS[t].includes(I.BRIEFING_STARTER)&&I.STARTERS[t].includes(I.CALENDAR_STARTER),t);
  assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url),'utf8'),/Turn these into workflow cards/);}
 
 // 14. Security level (owner, 11 Dec 2026): required, Balanced by default, "Not sure" planned as Balanced and labelled.
