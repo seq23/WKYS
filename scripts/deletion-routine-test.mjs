@@ -57,4 +57,14 @@ import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acce
  for(const rule0 of ['PROOF_EXPIRED_REMAIN','UNSUBMITTED_EXPIRED_REMAIN'])assert.match(sql,new RegExp(rule0),rule0+' (Rule 0) is raised by its stage');
 }
 
+// 3. deletion-emails-v7.sql: after the routine, additive, its fixture and probe in the database job.
+{
+ const sql=readFileSync('supabase/deletion-emails-v7.sql','utf8');const files=additiveMigrations.map(([,f])=>f);
+ assert.ok(files.indexOf('deletion-emails-v7.sql')>files.indexOf('deletion-routine-v7.sql'));
+ assert.ok(smokeFixtures.includes('deletion-emails-v7-smoke.sql'));
+ assert.match(schemaProbeSQL,/as deletion_emails_v7/);
+ assert.match(sql,/values\('deletion-emails-v7'\)/);assert.doesNotMatch(sql,/\b(drop|delete|truncate)\b/i,'additive only');
+ for(const k of ['files_reminder_daily','intake_autosave_reminder','intake_autosave_deleted'])assert.match(sql,new RegExp(`'${k}',false,`),k+' is a service email, never marketing');
+}
+
 console.log('DELETION_ROUTINE_PASS per-order key seal/open/destroy and the deletion-routine-v7 migration pins');
