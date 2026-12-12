@@ -134,7 +134,7 @@ assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind L
  assert.deepEqual(pageOneIssues(p,block,d.sections),[]);assert.equal(assertPageOne(p,block,d.sections),p);
  const off=(edit,pattern)=>{const q=structuredClone(p);edit(q);assert.throws(()=>assertPageOne(q,block,d.sections),pattern);};
  off(q=>{q.hours_month+=1;},/hours_month/);off(q=>{q.value_month_usd+=5;},/value_month_usd/);off(q=>{q.new_cost_month_usd=20;},/new_cost_month_usd/);
- off(q=>{q.payback_weeks+=3;},/payback_weeks/);off(q=>{q.top=[q.top[1],q.top[0],q.top[2]];},/top workflows W2,W1,W3 are not W1,W2,W3/);
+ off(q=>{q.payback_weeks=12;},/payback_weeks/);off(q=>{q.top=[q.top[1],q.top[0],q.top[2]];},/top workflows W2,W1,W3 are not W1,W2,W3/);
  off(q=>{q.first_monday='On Monday, start.';},/first_monday/);
  assert.deepEqual(pageOneIssues(p,'no base case here',d.sections),['Financial scenarios has no base case to match page 1 against']);
  assert.deepEqual(pageOneIssues(null,block,d.sections),['page 1 figures missing']);
@@ -153,7 +153,7 @@ assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind L
  refusedAs(p=>{p.value_month_usd+=5;},'Prioritized opportunities',/^Page 1 differs from Financial scenarios: value_month_usd/);
  refusedAs(p=>{p.hours_month+=1;},'Prioritized opportunities',/hours_month/);
  refusedAs(p=>{p.new_cost_month_usd+=20;},'Cost assumptions',/new_cost_month_usd/);
- refusedAs(p=>{p.payback_weeks+=3;},'Cost assumptions',/payback_weeks/);
+ refusedAs(p=>{p.payback_weeks=12;},'Cost assumptions',/payback_weeks/);
  refusedAs(p=>{p.top.reverse();},'Prioritized opportunities',/top workflows/);
  refusedAs(p=>{p.first_monday='On Monday, start.';},'Executive summary',/first_monday/);
  // Incomplete figures: page 1 prints no numbers, so there is nothing to match and the draft is admitted.

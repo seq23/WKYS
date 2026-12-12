@@ -43,11 +43,33 @@ export function allowedFigures(answers={},evidence=[],financialBlock=''){
 
 // Page 1 (elevation spec, 6 Dec 2026): the one-page answer must equal the money section. pageOneFigures builds it from the
 // same base case; this reads the BASE lines the reader sees in Financial scenarios (the rendered block) and refuses a page
-// 1 whose hours, value, running cost or payback differ, or whose top three and first Monday differ from the sections.
+// 1 whose hours, value or running cost differ, or whose top three and first Monday differ from the sections.
 const parseMoney=t=>Number(String(t).replace(/[$,]/g,''));
 const parseHours=t=>Number(String(t).replace(/,/g,''));
 export function pageOneIssues(page,block,sections={}){
  const issues=[];if(!page||typeof page!=='object')return ['page 1 figures missing'];
+ // Wording 4 (frozen v7 design): costs and capacity, no scenarios and no payback. Page 1 must restate its figures and
+ // must never carry a payback or fee-covered figure.
+ if(/\nCosts and capacity: |\nPersonal hours a week in scope: /.test(String(block))){
+  const t=String(block);
+  for(const k of ['payback_weeks','payback_covers_usd','payback_range_weeks'])if(page[k]!==undefined)issues.push(`page 1 carries ${k}; payback is never printed`);
+  const top=(sections['Prioritized opportunities']||[]).slice(0,3).map(r=>r.workflow_id);
+  if(JSON.stringify((page.top||[]).map(t=>t.id))!==JSON.stringify(top))issues.push(`top workflows ${(page.top||[]).map(t=>t.id).join(',')} are not ${top.join(',')}`);
+  const first=sections['Executive summary']?.[0]?.first_monday;if(typeof first==='string'&&page.first_monday!==first.trim())issues.push('first_monday is not the Executive summary first_monday');
+  if(page.personal){const w=/Counted conservatively at \d+%: ([\d,.]+) hours? a week back\./.exec(t);
+   if(!w)return [...issues,'Financial scenarios has no personal hours to match page 1 against'];
+   if(Math.abs(page.hours_week-parseHours(w[1]))>0.006)issues.push(`hours_week ${page.hours_week} is not the ${parseHours(w[1])} hours a week in Financial scenarios`);
+   return issues;}
+  const c=/counts \d+% of them: ([\d,.]+) hours? a month, worth (\$[\d,]+(?:\.\d+)?) a month/.exec(t);
+  if(!c)return [...issues,'Financial scenarios has no capacity line to match page 1 against'];
+  if(Math.abs(page.hours_month-parseHours(c[1]))>0.006)issues.push(`hours_month ${page.hours_month} is not the ${parseHours(c[1])} hours a month in Financial scenarios`);
+  if(Math.abs(page.value_month_usd-parseMoney(c[2]))>0.5)issues.push(`value_month_usd ${page.value_month_usd} is not the ${c[2]} a month in Financial scenarios`);
+  const run=/\(Cost assumptions\): (?:nothing new to buy, so \$0\.00 one-time and \$0\.00\/month|\$[\d,.]+ one-time and (\$[\d,]+(?:\.\d+)?)\/month)/.exec(t);
+  const monthly=run?(run[1]?parseMoney(run[1]):0):null;
+  if(monthly===null)issues.push('Financial scenarios states no plan running cost to match page 1 against');
+  else if(Math.abs(page.new_cost_month_usd-monthly)>0.005)issues.push(`new_cost_month_usd ${page.new_cost_month_usd} is not the ${monthly} running cost in Financial scenarios`);
+  return issues;
+ }
  if(page.personal){
   const pBase=/\nbase: ([\d,.]+) hours?\/year at \d+% assumed realization\./.exec(String(block));
   if(!pBase)return ['Financial scenarios has no personal base case to match page 1 against'];
@@ -67,8 +89,7 @@ export function pageOneIssues(page,block,sections={}){
  if(Math.abs(page.hours_month-hoursYear/12)>0.006)issues.push(`hours_month ${page.hours_month} is not ${hoursYear} hours a year / 12`);
  if(Math.abs(page.value_month_usd-valueYear/12)>0.5)issues.push(`value_month_usd ${page.value_month_usd} is not ${valueYear} a year / 12`);
  if(Math.abs(page.new_cost_month_usd-monthly)>0.005)issues.push(`new_cost_month_usd ${page.new_cost_month_usd} is not the ${monthly} incremental recurring cost`);
- const weekly=(valueYear+cashYear-12*monthly)/52,covers=1500+(yearOne-12*monthly),payback=weekly>0?Math.ceil(covers/weekly-1e-9):null;
- if(payback===null?page.payback_weeks!==null:Math.abs((page.payback_weeks??-99)-payback)>1)issues.push(`payback_weeks ${page.payback_weeks} is not ${payback} from the base case`);
+ void cashYear;void yearOne; // page 1 carries no payback since the v7 design; the old blocks' payback is not re-checked
  const top=(sections['Prioritized opportunities']||[]).slice(0,3).map(r=>r.workflow_id);
  if(JSON.stringify((page.top||[]).map(t=>t.id))!==JSON.stringify(top))issues.push(`top workflows ${(page.top||[]).map(t=>t.id).join(',')} are not ${top.join(',')}`);
  const first=sections['Executive summary']?.[0]?.first_monday;if(typeof first==='string'&&page.first_monday!==first.trim())issues.push('first_monday is not the Executive summary first_monday');

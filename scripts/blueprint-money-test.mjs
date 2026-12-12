@@ -35,7 +35,7 @@ const zeroDoc=doc(solo);
 {const a=withPlanFromSections(solo,zeroDoc.sections);assert.equal(a.plan_setup_usd,'0.00');assert.equal(a.plan_recurring_usd,'0.00');
  const m=calculateFinancialModel(a),b=m.scenarios.find(s=>s.name==='base');
  assert.equal(m.cost_source,'plan');assert.equal(b.year_one_total_cost_cents,0,'the budget is never the cost');assert.equal(b.upfront_cost_cents,0);
- const block=renderFinancialModel(a);
+ const block=renderFinancialModel(a,{wording:3});
  assert.match(block,/it needs no new spending: nothing in the plan has to be bought/);
  assert.match(block,/^Plain verdict: nothing new has to be bought; the only cost is your own time to set it up, and the return is the estimated [\d,]+ hours? a year it frees/m);
  // A cash ROI, where the block states one (wording 2 drops it when no avoidable cash was entered), is not applicable.
@@ -51,14 +51,14 @@ const priced=(a,setup,monthly)=>{const d=doc(a);d.sections['Cost assumptions'][0
 {const d=priced(owner,'USD 9,000: build and training package, source E2','USD 40 a month: 2 seats at USD 20 each, source E1');
  const a=withPlanFromSections(owner,d.sections),m=calculateFinancialModel(a),b=m.scenarios.find(s=>s.name==='base');
  assert.equal(b.upfront_cost_cents,900000);assert.equal(b.monthly_incremental_cost_cents,4000);assert.equal(b.year_one_total_cost_cents,948000,'setup + 12 x monthly of the plan, not the 6,000 / 600 budget');
- const block=renderFinancialModel(a);
+ const block=renderFinancialModel(a,{wording:3});
  assert.match(block,/The plan's own costs \(Cost assumptions\): \$9,000\.00 one-time and \$40\.00\/month\./);
  assert.match(block,/Over the budget you entered \(\$6,000\.00 setup and \$600\.00 a month\): its one-time cost of \$9,000\.00 is above your \$6,000\.00 setup budget\./);
  assert.match(block,/year-one total investment including recurring costs: \$9,480\.00/);
  assert.doesNotMatch(block,/not applicable: nothing to buy/);
- assert.match(renderFinancialModel({...a,finance_hourly_value_usd:'500'}),/Plain verdict: the \$2,100\.00 of cash spending it removes a year does not cover the year-one cost; the \$9,480\.00 buys/,'cash that comes back is never called "no cash"');}
+ assert.match(renderFinancialModel({...a,finance_hourly_value_usd:'500'},{wording:3}),/Plain verdict: the \$2,100\.00 of cash spending it removes a year does not cover the year-one cost; the \$9,480\.00 buys/,'cash that comes back is never called "no cash"');}
 {const a=withPlanFromSections({...owner,finance_hourly_value_usd:'1'},priced(owner,'USD 9,000: build and training package, source E2','None: no new subscription is needed').sections);
- assert.match(renderFinancialModel(a),/Plain verdict: at these figures the plan does not pay for itself in year one/,'a losing priced plan still says so');}
+ assert.match(renderFinancialModel(a,{wording:3}),/Plain verdict: at these figures the plan does not pay for itself in year one/,'a losing priced plan still says so');}
 
 // 4. Quote needed items are named beside the figures and kept out of every total.
 {const d=priced(owner,'Quote needed: e-signature setup for 22 clients','USD 20 a month: 1 seat at USD 20, source E1');
@@ -67,11 +67,11 @@ const priced=(a,setup,monthly)=>{const d=doc(a);d.sections['Cost assumptions'][0
  const block=renderFinancialModel(a);assert.match(block,/Quote needed, not in these totals: W1 setup: e-signature setup for 22 clients\./);
  assert.match(block,/\(priced items only; the items that need a quote are not counted\)/);assert.doesNotMatch(block,/Unknown/);}
 {const a=withPlanFromSections(solo,priced(solo,'Quote needed: e-signature setup for 22 clients','None: no new subscription is needed').sections);
- const block=renderFinancialModel(a);assert.match(block,/no cost is priced yet/,'the plan says its costs still need a quote');assert.doesNotMatch(block,/cash ROI[^:\n]*: (?!not calculated: the costs still need a quote)/i,'no cash ROI figure is stated while the costs wait on a quote');assert.doesNotMatch(block,/nothing to buy|no new spending/,'a plan waiting on a quote is never "no new spending"');}
+ const block=renderFinancialModel(a,{wording:3});assert.match(block,/no cost is priced yet/,'the plan says its costs still need a quote');assert.doesNotMatch(block,/cash ROI[^:\n]*: (?!not calculated: the costs still need a quote)/i,'no cash ROI figure is stated while the costs wait on a quote');assert.doesNotMatch(block,/nothing to buy|no new spending/,'a plan waiting on a quote is never "no new spending"');}
 
 // 5. One hour reads "1 hour".
 {const d=doc(solo);d.sections['Prioritized opportunities'][0].hours_week='1';const block=renderFinancialModel(withPlanFromSections(solo,d.sections));
- assert.match(block,/Hours the planned workflows free, used below: 1 hour\/week\./);assert.doesNotMatch(block,/\b1 hours\b/);}
+ assert.match(block,/planned workflows free \(Prioritized opportunities\): 1 hour\./);assert.doesNotMatch(block,/\b1 hours\b/);}
 
 // The real path: the rendered report text gives the same answers as the sections, and the attached block uses them.
 {const d=priced(owner,'USD 9,000: build and training package, source E2','USD 40 a month: 2 seats at USD 20 each, source E1');
@@ -89,7 +89,7 @@ assert.match(renderFinancialModel({...owner,plan_setup_usd:'lots',plan_recurring
 assert.equal(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_cost:'Unknown',recurring_cost:'None: no new subscription is needed'}]}),null);
 
 // The writer's pre-pricing verdict never claims whether a cost is recovered.
-{const v=financialVerdict(owner);assert.doesNotMatch(v,/not recovered|cover the cost|worth less than the cost/);assert.match(v,/only Financial scenarios says whether it is recovered/);}
+{const v=financialVerdict(owner);assert.doesNotMatch(v,/not recovered|cover the cost|worth less than the cost/);assert.match(v,/never say whether or when it is recovered or paid back/);}
 
 // Priced amounts come only from a supplied price line times a seat count, for a vendor the plan uses.
 {const now=Date.parse('2026-11-30T00:00:00Z'),text='Public vendor pricing description. '.repeat(5)+'\nPlan USD 20 per month\n';
@@ -104,10 +104,10 @@ assert.equal(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_c
 {const d=structureFixtureV3(answersFixture,{n:4});const p=pageOneFigures(solo,d.sections),b=calculateFinancialModel(withPlanFromSections(solo,d.sections)).scenarios.find(s=>s.name==='base');
  assert.deepEqual(p.top.map(t=>t.id),['W1','W2','W3']);assert.equal(p.top[0].name,d.sections['Workflow inventory'][0].name);
  assert.equal(p.hours_month,Math.round(b.annual_freed_hours_hundredths/12)/100);assert.equal(p.value_month_usd,Math.round(b.annual_capacity_value_cents/1200));
- assert.equal(p.new_cost_month_usd,0);assert.equal(p.nothing_to_buy,true);assert.equal(p.payback_covers_usd,1500);
- assert.equal(p.payback_weeks,Math.ceil(150000/(b.annual_capacity_value_cents/52)),'weeks of freed-time value to reach the $1,500 fee');
+ assert.equal(p.new_cost_month_usd,0);assert.equal(p.nothing_to_buy,true);assert.equal(p.payback_covers_usd,undefined,'no fee-covered figure (v7)');
+  for(const k of ['payback_weeks','payback_covers_usd','payback_range_weeks'])assert.equal(p[k],undefined,'page 1 carries no '+k+' (frozen v7 design)');
  const pr=priced(owner,'USD 9,000: build and training package, source E2','USD 40 a month: 2 seats at USD 20 each, source E1');const q=pageOneFigures(owner,pr.sections);
- assert.equal(q.new_cost_month_usd,40);assert.equal(q.nothing_to_buy,false);assert.equal(q.payback_covers_usd,10500,'the fee plus the plan\'s own one-time cost');
- assert.equal(pageOneFigures({...owner,finance_hourly_value_usd:'0',finance_avoidable_cash_month_usd:'0'},pr.sections).payback_weeks,null,'never reached: null, never a number');
+ assert.equal(q.new_cost_month_usd,40);assert.equal(q.nothing_to_buy,false);assert.equal(q.payback_weeks,undefined,'a priced plan carries no payback either');
+  {const qq=pageOneFigures(owner,priced(owner,'Quote needed: CRM (planning band USD 20–60 a month)','USD 40 a month: 2 seats at USD 20 each, source E1').sections);assert.deepEqual(qq.new_cost_month_range_usd,[60,100],'a quoted band gives a cost range');assert.equal(qq.payback_range_weeks,undefined,'and never a payback range');}
  assert.equal(pageOneFigures({},d.sections),null,'incomplete figures: no page-1 numbers');}
 console.log('Blueprint money checks passed: plan-cost figures, one cost-field shape, $0 wording, quotes out of totals, hour plurals.');

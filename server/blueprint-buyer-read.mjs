@@ -54,8 +54,8 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
   if(model.status==='ready'){
    if(planHoursFromSections(sections)===null)findings.push({section:'Prioritized opportunities',issue:'A business workflow has no readable hours_week (a plain number of hours a week), so the hours back and what they are worth cannot be shown: give every planned business workflow its hours a week.'});
    const fig=pageOneFigures(answers,sections);
-   if(!fig)findings.push({section:'Cost assumptions',issue:'The plan\'s own costs cannot be read, so the one-page answer has no cost or payback: write every setup_cost and recurring_cost in the required shape.'});
-   else if(fig.quote_needed&&fig.quote_unbanded>0)findings.push({section:'Cost assumptions',issue:'A Quote needed cost carries no price range, so the cost and payback would read as pending: give each Quote needed item its planning band in the field ("Quote needed: <what> (planning band USD <low>–<high>)", "a month" for a monthly cost) and name in verification who to ask for the quote, so the buyer has a range and a next step.'});
+   if(!fig)findings.push({section:'Cost assumptions',issue:'The plan\'s own costs cannot be read, so the one-page answer has no cost: write every setup_cost and recurring_cost in the required shape.'});
+   else if(fig.quote_needed&&fig.quote_unbanded>0)findings.push({section:'Cost assumptions',issue:'A Quote needed cost carries no price range, so the cost would read as pending: give each Quote needed item its planning band in the field ("Quote needed: <what> (planning band USD <low>–<high>)", "a month" for a monthly cost) and name in verification who to ask for the quote, so the buyer has a range and a next step.'});
   }
   // A combined buyer's personal hours stay out of business value (p9, 10 Dec 2026): personal intake hours with no workflow
   // marked "N personal" means they were pooled into business hours.
