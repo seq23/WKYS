@@ -136,7 +136,7 @@ assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind L
  off(q=>{q.hours_month+=1;},/hours_month/);off(q=>{q.value_month_usd+=5;},/value_month_usd/);off(q=>{q.new_cost_month_usd=20;},/new_cost_month_usd/);
  off(q=>{q.payback_weeks=12;},/payback_weeks/);off(q=>{q.top=[q.top[1],q.top[0],q.top[2]];},/top workflows W2,W1,W3 are not W1,W2,W3/);
  off(q=>{q.first_monday='On Monday, start.';},/first_monday/);
- assert.deepEqual(pageOneIssues(p,'no base case here',d.sections),['Financial scenarios has no base case to match page 1 against']);
+ assert.deepEqual(pageOneIssues(p,'no base case here',d.sections),['Costs and capacity has no base case to match page 1 against']);
  assert.deepEqual(pageOneIssues(null,block,d.sections),['page 1 figures missing']);
  const m=calculateFinancialModel(withPlanFromSections(a,d.sections));assert.equal(m.status,'ready');}
 // P3 page 1 is checked in the production admission path (validateAssessmentQuality, the call every draft, repair and
@@ -150,7 +150,7 @@ assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind L
  const refusedAs=(edit,section,pattern)=>assert.throws(()=>validateAssessmentQuality(checked,a,[],502,{pageOne:drift(edit)}),e=>{
   assert.match(e.message,new RegExp('^Assessment QA CROSS_SECTION_CONFLICT: .*'+section));assert.equal(e.status,502);
   assert.ok(e.findings.some(f=>f.section===section&&pattern.test(f.issue)),JSON.stringify(e.findings));return true;});
- refusedAs(p=>{p.value_month_usd+=5;},'Prioritized opportunities',/^Page 1 differs from Financial scenarios: value_month_usd/);
+ refusedAs(p=>{p.value_month_usd+=5;},'Prioritized opportunities',/^Page 1 differs from Costs and capacity: value_month_usd/);
  refusedAs(p=>{p.hours_month+=1;},'Prioritized opportunities',/hours_month/);
  refusedAs(p=>{p.new_cost_month_usd+=20;},'Cost assumptions',/new_cost_month_usd/);
  refusedAs(p=>{p.payback_weeks=12;},'Cost assumptions',/payback_weeks/);

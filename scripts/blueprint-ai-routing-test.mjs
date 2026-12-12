@@ -74,7 +74,7 @@ try{
   // scenarios. The checker is told Unknown there is not a finding; the writer says where the budget figures live.
   // Changed 6 Dec 2026 (money fix): cost fields take one shape and the entered figures are a budget ceiling, never a cost.
   assert.match(JSON.stringify(h.sent[3].body),/the setup and monthly figures the customer entered are their budget ceiling, checked there, never a cost, so a None or Quote needed cost beside a customer budget is not a finding by itself/);
-  assert.match(JSON.stringify(h.sent[0].body),/The setup and monthly figures the customer entered are their budget ceiling, checked in Financial scenarios, never a cost field/);
+  assert.match(JSON.stringify(h.sent[0].body),/The setup and monthly figures the customer entered are their budget ceiling, checked in Costs and capacity, never a cost field/);
   // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[3].p_input,h.receipts[3].p_output],[1200,980]);}
 

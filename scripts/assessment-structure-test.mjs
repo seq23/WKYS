@@ -183,6 +183,6 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
  assert.match(review,/Flag as a finding any record that calls data synthetic when it is made from real records/,'review flags real-derived data called synthetic');
  assert.match(review,/every contradiction between sections, including role, owner, access or edit right, who creates or types what, seat count, day number, decision day, how many live cycles/,'review flags cross-section disagreement');
  const {readableCitation}=await import('../server/assessment-exports.mjs');
- assert.match(readableCitation('setup cost: Unknown'),/Financial scenarios use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
+ assert.match(readableCitation('setup cost: Unknown'),/costs and capacity figures use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
  }
 console.log('ddf341c batch-read rules: PASS');

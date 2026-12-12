@@ -182,11 +182,36 @@ export function industriesOf(v={}){const s=new Set();if(INDUSTRY_BY_ID.has(v.c1b
 export function safetyCritical(v={}){return typeOf(v)!=='individual'&&industriesOf(v).some(i=>SAFETY_CRITICAL.includes(i));}
 // What one more unit of work is worth (Grow-the-business panel, 11 Dec 2026): worded in the industry's unit; freight
 // reuses its margin question. "Not sure" or blank is no value at all, never a default.
-const UNIT_WORD={home_services:'job',property_mgmt:'door',insurance:'policy',wealth:'client',accounting:'return or client',law_pi:'signed case',law_other:'matter',msp:'client',manufacturing:'order',construction:'project',distribution:'order',staffing:'placement',freight:'load'};
+// PD90 unit words, per pack: each industry counts its own unit of work in its own words.
+const UNIT_WORD={home_services:'booked call',property_mgmt:'door a month (your fee)',insurance:'policy',wealth:'client',accounting:'return or client',law_pi:'signed case (your fee, after case costs)',law_other:'matter',msp:'client',manufacturing:'job',construction:'project',distribution:'order',staffing:'placement',freight:'load'};
+// The words that follow the sub-type or lines written: accounting by sub (tax, CAS, mixed), a specialty sub's job, and
+// insurance "account" when the agency writes commercial lines.
+const UNIT_BY_SUB={accounting:{tax:'return',cas:'client',mixed:'return or client'},construction:{specialty:'job'}};
 // Bid-driven packs (PD15): dollars from added bids need the buyer's own win rate.
 export const BID_PACKS=Object.freeze(['construction','manufacturing','distribution']);
-export function unitWord(v={}){const i=industriesOf(v);return i.length===1&&UNIT_WORD[i[0]]?UNIT_WORD[i[0]]:'job, client or sale';}
-export function unitValue(v={}){const n=typeof v.unit_value==='string'&&v.unit_value!==NOT_SURE?Number(v.unit_value):NaN;return n>0?{usd:n,unit:unitWord(v)}:null;}
+export function unitWord(v={}){const i=industriesOf(v);if(i.length!==1||!UNIT_WORD[i[0]])return 'job, client or sale';
+ if(i[0]==='insurance')return Array.isArray(v.ins_lines)&&v.ins_lines.includes('commercial')?'account':'policy';
+ return UNIT_BY_SUB[i[0]]?.[v.c1b_sub]||UNIT_WORD[i[0]];}
+// PD90, PD15: up to 4 money rows {label, usd, kind} (owner, solo and multi-venture with several revenue lines; every
+// other buyer gets one row), and each workflow card picks its row (`unit_row`, the row's 1-based position as stored).
+// kind: gross_profit (what the question asks, so a blank kind) or sales; "not sure" is treated as sales, so a figure
+// is never called profit unless the buyer said it was. An old single-number answer loads as one gross-profit row.
+// A figure is computed from one row only: rows are never added together (server/capacity-dollars.mjs).
+export const UNIT_KINDS=Object.freeze(['gross_profit','sales']);
+const UNIT_WHY='Blank or “not sure” is fine: we never fill in a number for you, and with no figure the plan prints hours, not dollars. If you only know the sales figure, pick Sales and the plan says “in sales, before your costs”.';
+export const UNIT_ROWS_MAX=4;
+export const UNIT_ROW_TYPES=Object.freeze(['owner','solo','multi_venture']);
+export const unitRowsList=raw=>typeof raw==='string'&&raw!==NOT_SURE?[{usd:raw}]:Array.isArray(raw)?raw:[];
+export function unitRows(v={}){
+ return unitRowsList(v.unit_value).slice(0,UNIT_ROWS_MAX).map((r,i)=>{
+  if(!isObj(r))return null;const n=typeof r.usd==='string'&&r.usd!==NOT_SURE?Number(r.usd):NaN;if(!(n>0))return null;
+  const label=typeof r.label==='string'&&r.label.trim()?r.label.trim():null;
+  return {row:i+1,usd:n,kind:r.kind===undefined||r.kind==='gross_profit'?'gross_profit':'sales',label,unit:unitWord(v)};
+ }).filter(Boolean);
+}
+/** The row one card's figure comes from: the only row, or the row the card picked; null when several rows and no pick. */
+export function cardUnitRow(v,w){const rows=unitRows(v);if(rows.length===1)return rows[0];const n=Number(w?.unit_row);return rows.find(r=>r.row===n)||null;}
+export function unitRowOptions(v){return v?unitRows(v).map(r=>({id:String(r.row),label:r.label||`Figure ${r.row}`})):o(['1','Figure 1'],['2','Figure 2'],['3','Figure 3'],['4','Figure 4']);}
 export function industryTools(v={}){return [...new Set(industriesOf(v).flatMap(i=>INDUSTRY_BY_ID.get(i).tools))];}
 const PRO_INDUSTRIES=INDUSTRIES.filter(x=>x.pro).map(x=>x.id);
 const NOT_IND_MV=TYPE_IDS.filter(t=>t!=='individual'&&t!=='multi_venture');
@@ -245,7 +270,7 @@ export const CORE=Object.freeze([
  // matters". Optional; individuals get personal picks only.
  F('time_back','If AI took 10 hours a week off your plate, what would you do with them? Pick up to 2','multi',{max:2,opts:timeBackOptions,why:'The plan points the time it frees at what matters to you.'}),
  F('time_back_line','The same, in your own words','line',{max:300}),
- F('unit_value','What you keep from one more job, client or sale after direct costs (gross profit), roughly (US$)','number',{types:TYPE_IDS.filter(t=>t!=='individual'),labelForV:v=>`What you keep from one more ${unitWord(v)} after direct costs (gross profit), roughly (US$)`,why:'Blank or “not sure” is fine: we never fill in a number for you, and with no figure the plan prints hours, not dollars.'}),
+ F('unit_value','What you keep from one more job, client or sale after direct costs (gross profit), roughly (US$)','rows',{types:TYPE_IDS.filter(t=>t!=='individual'),maxRows:UNIT_ROWS_MAX,maxRowsFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_ROWS_MAX:1,startRow:true,colsFor:t=>UNIT_ROW_TYPES.includes(t)?3:2,cols:[['usd','US$','number',12,true],['kind','Gross profit or sales','pick',o(['gross_profit','Gross profit (after direct costs)'],['sales','Sales (before your costs)']),false],['label','Which business or line','line',60,false]],labelForV:v=>`What you keep from one more ${unitWord(v)} after direct costs (gross profit), roughly (US$)${industriesOf(v).length===1&&industriesOf(v)[0]==='home_services'?': average across service calls and installs, after parts and labour':''}`,why:UNIT_WHY,whyFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_WHY+' Run more than one business or service line? Add up to 4 figures, one per line; each workflow then picks its line, and figures are never added together.':null}),
  F('hit_rate','Of the bids or quotes you send, how many do you win? (1 in __)','number',{types:TYPE_IDS.filter(t=>t!=='individual'),showIf:v=>industriesOf(v).some(i=>BID_PACKS.includes(i)),minNum:1,maxNum:1000,why:'Blank or “not sure” is fine: with no win rate the plan prints no dollar figure for bids.'}),
  F('c5','Nothing happens without your OK on','multi',{req:true,labelFor:t=>t==='champion'?'What your company requires a yes on':null,opts:(t,v)=>[...(v?recipientsFor(v):t==='individual'?PERSONAL_RECIPIENTS:ALL_RECIPIENTS),...(t==='individual'?C5_REST.filter(x=>x.id!=='prices'):C5_REST)],locked:[LOCKED_APPROVAL],prefill:t=>t==='individual'?['msg_personal','spending','publishing','deleting','access','sharing',LOCKED_APPROVAL]:['customer_messages','msg_suppliers','spending','prices','publishing','deleting','access','sharing',LOCKED_APPROVAL],why:'Every step that touches these keeps a person approving it. A change to bank or payment details always needs a person: it is verified by phone to a number already on file.'}),
  F('c5_spend_over','Spending over (US$)','number',{why:'The amount above which a person must approve.'}),
@@ -523,6 +548,7 @@ export const WF_FIELDS=Object.freeze([
  F('ends','It ends up as','pick',{req:true,opts:()=>WF_ENDS}),
  F('people','People doing it','number',{req:isTeamType,types:TYPE_IDS.filter(isTeamType)}),
  F('venture','Which venture','line',{req:true,types:['multi_venture'],max:60}),
+ F('unit_row','Which money figure this work earns','pick',{types:UNIT_ROW_TYPES,opts:(t,v)=>unitRowOptions(v),showIfW:(w,v)=>!v||unitRows(v).length>1,why:'Its dollars come from that figure only, never from your other lines.'}),
  // Owner, 11 Dec 2026: any buyer may add personal items; every card can be tagged personal (required only for the
  // combined type; blank means work). Personal-lane hours are time back, never dollars.
  F('lane','Work or personal','pick',{req:t=>t==='combined',opts:()=>o(['business','Work'],['personal','Personal'],['shared','Both (one inbox or calendar for both)'])}),
@@ -591,7 +617,7 @@ export function requiredFor(f,v){const t=typeOf(v);return isReq(f,t)||(!!f.reqIf
 export function visibleFields(t){return [...CORE.filter(f=>visibleFor(f,t)),...(PACKS[t]||[]),...INDUSTRY_FIELDS.filter(f=>visibleFor(f,t)),PACK_NOTES,...MONEY.filter(f=>visibleFor(f,t)),FINAL_NOTES];}
 export function packFieldIds(t){return (PACKS[t]||[]).map(f=>f.id);}
 export const ALL_FIELDS=Object.freeze(new Map([...CORE,...MONEY,FINAL_NOTES,PACK_NOTES,...Object.values(PACKS).flat(),...INDUSTRY_FIELDS].map(f=>[f.id,f])));
-export function wfFieldsFor(t,w){return WF_FIELDS.filter(f=>visibleFor(f,t)&&!f.hiddenField&&(!f.pattern||w?.pattern===f.pattern)&&(!f.showIfW||f.showIfW(w||{})));}
+export function wfFieldsFor(t,w,v){return WF_FIELDS.filter(f=>visibleFor(f,t)&&!f.hiddenField&&(!f.pattern||w?.pattern===f.pattern)&&(!f.showIfW||f.showIfW(w||{},v)));}
 export function answered(f,v){
  if(v===NOT_SURE)return true;
  switch(f.kind){
@@ -616,7 +642,7 @@ export function missingIntakeV2(v={}){
  if(['US','CA'].includes(v.c3_country)&&!filled(ALL_FIELDS.get('c3_region'),v.c3_region))out.push(['c3_region','State or province']);
  const wfs=Array.isArray(v.wf)?v.wf:[];
  if(!wfs.length)out.push(['wf','Add at least one workflow (three or more gives the strongest plan).']);
- for(const w of wfs)for(const f of wfFieldsFor(t,w))if(isReq(f,t,w)&&!filled(f,w[f.id]))out.push([workflowRef(w.id,f.id),`${w.name||'Workflow'}: ${fieldLabel(f,t)}`]);
+ for(const w of wfs)for(const f of wfFieldsFor(t,w,v))if(isReq(f,t,w)&&!filled(f,w[f.id]))out.push([workflowRef(w.id,f.id),`${w.name||'Workflow'}: ${fieldLabel(f,t)}`]);
  if(needsHealthConsent(v)&&v.health_consent!==true)out.push(['health_consent','Agree to the health-admin line, or untick health admin.']);
  return out;
 }
@@ -651,6 +677,8 @@ const WF_BY_ID=new Map(WF_FIELDS.map(f=>[f.id,f]));
 export function normalizeIntakeV2(raw){
  if(!isObj(raw))throw new IntakeError('v2','Invalid intake.');
  const out={},t=TYPE_IDS.includes(raw.c1)?raw.c1:'unknown';
+ // An answer saved before money rows (PD90) was one number: it loads as one gross-profit row, checked like any row.
+ if(typeof raw.unit_value==='string'&&raw.unit_value!==NOT_SURE&&raw.unit_value!=='')raw={...raw,unit_value:[{usd:raw.unit_value.trim()}]};
  for(const [k,v] of Object.entries(raw)){
   if(v===undefined||v===null||v==='')continue;
   if(ALL_FIELDS.has(k)){out[k]=cleanValue(ALL_FIELDS.get(k),v,k,t);continue;}
@@ -669,6 +697,8 @@ export function normalizeIntakeV2(raw){
    return c;
   });
  }
+ const rowIds=new Set(unitRows(out).map(r=>String(r.row)));
+ for(const w of out.wf||[])if(w.unit_row!==undefined&&w.unit_row!==NOT_SURE&&!rowIds.has(w.unit_row))throw new IntakeError(workflowRef(w.id,'unit_row'),`${workflowRef(w.id,'unit_row')}: not one of your money figures.`);
  const wfIds=new Set((out.wf||[]).map(w=>w.id));
  if(raw.star!==undefined&&raw.star!==null&&raw.star!==''){if(typeof raw.star!=='string'||!wfIds.has(raw.star))throw new IntakeError('star','The starred workflow must be one of yours.');out.star=raw.star;}
  if(raw.order!==undefined){if(!Array.isArray(raw.order)||new Set(raw.order).size!==raw.order.length||!raw.order.every(x=>wfIds.has(x)))throw new IntakeError('order','Order lists your own workflows once each.');if(raw.order.length)out.order=[...raw.order];}
@@ -733,10 +763,10 @@ export function notSureList(v={}){
 /** Decision 19: if the top 5 carry more than 40% Not sure on their required fields, review asks once. */
 export function topFiveNotSureShare(v={}){
  const t=typeOf(v),top=rankWorkflows(v).slice(0,5);let req=0,ns=0;
- for(const r of top){const w=v.wf.find(x=>x.id===r.id);for(const f of wfFieldsFor(t,w))if(isReq(f,t,w)){req++;if(w[f.id]===NOT_SURE)ns++;}}
+ for(const r of top){const w=v.wf.find(x=>x.id===r.id);for(const f of wfFieldsFor(t,w,v))if(isReq(f,t,w)){req++;if(w[f.id]===NOT_SURE)ns++;}}
  return req?ns/req:0;
 }
-export function detailScore(v,w){const t=typeOf(v),opt=wfFieldsFor(t,w).filter(f=>!isReq(f,t,w));const n=opt.filter(f=>answered(f,w[f.id])).length;return {filled:n,of:opt.length};}
+export function detailScore(v,w){const t=typeOf(v),opt=wfFieldsFor(t,w,v).filter(f=>!isReq(f,t,w));const n=opt.filter(f=>answered(f,w[f.id])).length;return {filled:n,of:opt.length};}
 
 // ---- founder cockpit ---------------------------------------------------------------------------------------
 export const CONTRADICTIONS=Object.freeze({
@@ -781,7 +811,7 @@ export function intakeSummary(answers={}){
   industry:t==='multi_venture'?industriesOf(v).map(i=>INDUSTRY_BY_ID.get(i).label).join(', ')||null:v.c1b?[pick('c1b',v.c1b),v.c1b_sub?pick('c1b_sub',v.c1b_sub):null,v.c1b_line||null].filter(Boolean).join(' · '):null,
   safety_critical:safetyCritical(v),after_hours:v.after_hours===undefined?null:pick('after_hours',v.after_hours),
   data:dataRule(v),approvals:approvalsOf(v).map(id=>pick('c5',id)||id),to_measure:tot.to_measure,
-  unit_value:unitValue(v),
+  unit_values:unitRows(v),
   dashboard:{home:homePick(v),how:v.daily_how===undefined?'not given':many(ALL_FIELDS.get('daily_how'),t,v.daily_how),look:v.dash_look===undefined?null:pick('dash_look',v.dash_look),like:v.dash_like||null,reach:v.reach_ai===undefined?'not given':many(ALL_FIELDS.get('reach_ai'),t,v.reach_ai)},
   starred:ranked.find(r=>r.starred)?.name||null,security:securityLevel(v),modules:{agents:pick('agents_pref',v.agents_pref),ads:v.ads_run===undefined?null:pick('ads_run',v.ads_run),website:t==='multi_venture'?(Array.isArray(v.site_by_venture)?v.site_by_venture.map(r=>`${r.venture}: ${r.has||'?'}`).join(', '):null):v.site_has===undefined?null:pick('site_has',v.site_has)},not_sure:notSureList(raw),contradictions:contradictions(raw),ack:answers.ack_record||null,
   notes:Object.fromEntries([['core_notes',v.core_notes],['pack_notes',v.pack_notes],['final_notes',v.final_notes]].filter(([,x])=>x)),
@@ -826,7 +856,7 @@ export function legacyProjection(raw={}){
   security:`Security level: ${securityLevel(v).level}${securityLevel(v).source==='given'?'':' ('+securityLevel(v).source+')'}${v.security_notes?' ('+v.security_notes+')':''}. Needs a yes on: ${many(F_('c5'),t,approvalsOf(v))}${v.c5_spend_over?' (spending over $'+v.c5_spend_over+')':''}. AI may: ${g('c6')}.`,
   success:`${many(F_('c4_goals'),t,v.c4_goals)}. ${t==='ai_leader'?'Proof: '+g('a3')+'.':''}`.trim(),
   team:isTeamType(t)?`Roles: ${pack}`:'Works alone.',
-  economics:`${unitValue(v)?`They keep about $${unitValue(v).usd} from one more ${unitValue(v).unit} after direct costs (gross profit). `:''}About ${tot.hours_week} hours a week across the listed workflows${tot.rate?`; hourly value $${tot.rate.usd} (${tot.rate.source==='given'?'given':'labelled median: '+tot.rate.label})`:'; personal time, no dollar value'}.`,
+  economics:`${unitRows(v).length?`Money figures they gave, each standing alone (never add them together): ${unitRows(v).map(r=>`$${r.usd} ${r.kind==='sales'?'in sales, before their costs,':'kept after direct costs (gross profit)'} from one more ${r.unit}${r.label?` (${r.label})`:''}`).join('; ')}. `:''}About ${tot.hours_week} hours a week across the listed workflows${tot.rate?`; hourly value $${tot.rate.usd} (${tot.rate.source==='given'?'given':'labelled median: '+tot.rate.label})`:'; personal time, no dollar value'}.`,
   constraints:`Start: ${g('c16_start')}; off limits: ${g('c16_off')}; deadline ${g('c17_date')} set by ${g('c17_who')}. Voice: ${g('c20')}.`,
   ownership:`Kept running by ${g('c11b')}.`,
   scope_boundary:`The ${ranked.length} workflows listed; the top ${Math.min(FULL_PLANS,ranked.length)} get full plans.`,

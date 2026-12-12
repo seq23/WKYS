@@ -90,14 +90,14 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  }
  function rowsWidget(f,get,set,labelId){
   const n=f.colsFor&&f.colsFor(typeOf(v)),cols=n?f.cols.slice(0,n):f.cols;
-  const box=el('div',null,'iv2-rows'),rows=Array.isArray(get())?get():[];box.setAttribute('role','group');if(labelId)box.setAttribute('aria-labelledby',labelId);
+  const box=el('div',null,'iv2-rows'),rows=Array.isArray(get())?get():typeof get()==='string'&&get()!==NOT_SURE&&f.startRow?[{usd:get()}]:f.startRow?[{}]:[],maxRows=(f.maxRowsFor&&f.maxRowsFor(typeOf(v)))||f.maxRows||60;box.setAttribute('role','group');if(labelId)box.setAttribute('aria-labelledby',labelId);
   rows.forEach((r,i)=>{const line=el('div',null,'iv2-row');
    for(const [c,label,kind,lim] of cols){
     if(kind==='pick'){const s=fk(el('select'),`r${i}:${c}`);s.setAttribute('aria-label',label);s.append(Object.assign(el('option',label),{value:''}));for(const o of [...lim,NOT_SURE]){const id=typeof o==='string'?o:o.id,txt=o===NOT_SURE?'Not sure':typeof o==='string'?(PROVIDER_LABEL[o]||o[0].toUpperCase()+o.slice(1).replace(/_/g,' ')):o.label;s.append(Object.assign(el('option',txt),{value:id}));}s.value=r[c]||'';s.addEventListener('change',()=>{r[c]=s.value||undefined;if(!s.value)delete r[c];set(rows);changed(false);});line.append(s);}
     else{const n=fk(el('input'),`r${i}:${c}`);n.placeholder=label;if(f.id==='c10'&&c===f.cols[0][0]){const tl=industryTools(v);if(tl.length){const id='iv2t-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const x of tl)dl.append(Object.assign(el('option'),{value:x}));n.setAttribute('list',id);line.append(dl);}}n.setAttribute('aria-label',label);n.maxLength=lim;if(kind==='number')n.inputMode='decimal';n.value=r[c]||'';n.addEventListener('input',()=>{if(n.value)r[c]=n.value;else delete r[c];set(rows);changed(false);});line.append(n);}
    }
    const x=fk(el('button','Remove','quiet iv2-x'),`r${i}:x`);x.type='button';x.setAttribute('aria-label',`Remove row ${i+1}`);x.addEventListener('click',()=>{rows.splice(i,1);set(rows.length?rows:undefined);changed(true);});line.append(x);box.append(line);});
-  const add=fk(el('button','+ Add a row','quiet'),'add');add.type='button';add.addEventListener('click',()=>{rows.push({});set(rows);nextFocus=()=>wrap.querySelector(`[data-field="${CSS.escape(box.closest('[data-field]')?.dataset.field||'')}"] [data-fk^="r${rows.length-1}:"]`);changed(true);});box.append(add);
+  const add=fk(el('button','+ Add a row','quiet'),'add');add.type='button';add.addEventListener('click',()=>{rows.push({});set(rows);nextFocus=()=>wrap.querySelector(`[data-field="${CSS.escape(box.closest('[data-field]')?.dataset.field||'')}"] [data-fk^="r${rows.length-1}:"]`);changed(true);});if(rows.length<maxRows)box.append(add);
   return box;
  }
  // The three-choice data rule: one row per kind of information, three chips each (never / approved tools only / fine).
@@ -221,7 +221,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   const dup=fk(el('button','Duplicate','quiet'),'dup');dup.type='button';dup.setAttribute('aria-label',`Duplicate workflow ${i+1}`);dup.addEventListener('click',()=>{const c={...structuredClone(w),id:newWorkflowId(),name:(w.name||'')+' (copy)'};v.wf.splice(i+1,0,c);nextFocus=()=>cardHeading(c.id);changed(true);});
   const rm=fk(el('button','Remove','quiet'),'rm');rm.type='button';rm.setAttribute('aria-label',`Remove workflow ${i+1}`);rm.addEventListener('click',()=>{if(!confirm(`Remove “${w.name||'this workflow'}”?`))return;v.wf.splice(i,1);const next=v.wf[i]||v.wf[i-1];nextFocus=()=>next?cardHeading(next.id):wrap.querySelector('[data-field="wf"]');if(v.star===w.id)delete v.star;if(Array.isArray(v.order)){v.order=v.order.filter(x=>x!==w.id);if(!v.order.length)delete v.order;}changed(true);});
   head.append(dup,rm);box.append(head);
-  const fields=wfFieldsFor(t,w),req=fields.filter(f=>typeof f.req==='function'?f.req(t,w):f.req),opt=fields.filter(f=>!req.includes(f));
+  const fields=wfFieldsFor(t,w,v),req=fields.filter(f=>typeof f.req==='function'?f.req(t,w):f.req),opt=fields.filter(f=>!req.includes(f));
   const reqBox=el('div',null,'iv2-card-req');
   for(const f of fields.filter(f=>req.includes(f)||f.id==='freq_n')){
    const opts={ref:`wf.${w.id}.${f.id}`,required:req.includes(f),compact:true};

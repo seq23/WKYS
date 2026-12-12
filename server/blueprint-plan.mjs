@@ -10,7 +10,7 @@ import {planDates,longDate,PLAN_WEEKS} from './plan-facts.mjs';
 import {buyerFamily,unfence} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
-import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,NOT_SURE} from '../assets/intake-v2.js';
+import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE} from '../assets/intake-v2.js';
 import {MONEY_BANS} from './money-keep.mjs';
 import {capacityDollars} from './capacity-dollars.mjs';
 
@@ -339,14 +339,17 @@ export function rankCards(answers={},{goalLabels={}}={}){
 export const CAPACITY=Object.freeze({
  home_services:{constraint:'role',roles:['csr','dispatcher'],unit:'booked calls',count:'hs_csrs',priced:true},
  property_mgmt:{constraint:'role',roles:['property_manager'],unit:'doors',count:'pm_managers',priced:true},
- construction:{constraint:'role',roles:['estimator','bid_coordinator'],unit:'bids out',count:null,bid:true},
+ construction:{constraint:'role',roles:['estimator','bid_coordinator'],unit:'bids out',count:null,bid:true,volume:'con_bids'},
+ // Manufacturing quotes RFQs (PD15 bid-driven packs): the estimator's freed hours send more quotes, won at the buyer's own
+ // rate, each won job worth the buyer's own gross profit per job (PD90 unit word "job").
+ manufacturing:{constraint:'role',roles:['estimator'],unit:'quotes out',count:null,bid:true,volume:'mf_rfqs'},
  distribution:{constraint:'role',roles:['inside_sales','csr'],unit:'order lines',count:'dist_csrs'},
  staffing:{constraint:'role',roles:['recruiter'],unit:'submittals',count:null},
  health_practice:{constraint:'role',roles:['front_desk','treatment_coordinator'],unit:'recall and unscheduled-treatment calls',count:null},
  law_pi:{constraint:'role',roles:['case_manager'],unit:'files',count:null},
  law_other:{constraint:'role',roles:['attorney'],unit:'matters',count:'law_attorneys',priced:true},
- accounting:{constraint:'role',roles:['preparer','bookkeeper'],unit:'returns or clients',count:null,priced:true},
- insurance:{constraint:'role',roles:['account_manager','csr'],unit:'policies',count:null,priced:true},
+ accounting:{constraint:'role',roles:['preparer','bookkeeper'],unit:'returns or clients',unitBySub:{tax:'returns',cas:'clients'},count:null,priced:true},
+ insurance:{constraint:'role',roles:['account_manager','csr'],unit:'policies',unitCommercial:'accounts',count:null,priced:true},
  wealth:{constraint:'role',roles:['adviser'],unit:'households',count:'wm_advisers'},
  bail_bonds:{constraint:'role',roles:['agent'],unit:'bonds',count:'bail_agents'},
  freight:{constraint:'role',roles:['rep'],unit:'loads',count:null,priced:true},
@@ -361,15 +364,18 @@ export function capacity(answers={},ranked=rankCards(answers)){
  const cards=ranked.full.filter(r=>r.lane==='business'),byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const hours=r1(cards.reduce((a,r)=>a+r.hours,0));
  const timeBack=arr(answers.time_back).find(x=>x&&x!==NOT_SURE)||TIME_BACK_DEFAULT;
- const out={constraint:spec.constraint,hours_week:hours,unit:spec.unit||null,role_hours_week:0,units:null,unit_minutes:null,role_cards:[],priced:spec.priced===true||spec.solo===true,bid:spec.bid===true,solo:spec.solo===true,line:null,hire_counts:false,fte:null};
+ const unit=spec.unitBySub?.[answers.c1b_sub]||(spec.unitCommercial&&arr(answers.ins_lines).includes('commercial')?spec.unitCommercial:spec.unit);
+ const out={constraint:spec.constraint,hours_week:hours,unit:unit||null,volume_field:spec.volume||null,win_unit:spec.bid?unitWord(answers):null,role_hours_week:0,units:null,unit_minutes:null,role_cards:[],priced:spec.priced===true||spec.solo===true,bid:spec.bid===true,solo:spec.solo===true,line:null,hire_counts:false,fte:null};
  if(spec.constraint!=='role'){
   // A physical or demand limit prints hours only, with the fixed line; never a unit count or dollars from freed hours.
   const noun=spec.constraint==='demand'?'customer demand':str(trade.physical_noun)||'space';
   out.line=line('capacity_limit_line').replace('{physical noun}',noun).replace('{time_back pick}',timeBack);
   return out;
  }
- const roleCards=cards.filter(r=>spec.roles.includes(byId.get(r.id)?.who_role));
+ // A solo is the only person, so every business card is the owner's own work (the intake asks who_role of teams only).
+ const roleCards=spec.solo?cards:cards.filter(r=>spec.roles.includes(byId.get(r.id)?.who_role));
  out.role_hours_week=r1(roleCards.reduce((a,r)=>a+r.hours,0));out.role_cards=roleCards.map(r=>r.id);
+ out.role_card_hours=Object.fromEntries(roleCards.map(r=>[r.id,r.hours])); // per card, so each money row converts only its own cards' hours
  out.hire_counts=out.role_hours_week>=HIRE_HOURS;
  if(spec.solo){
   // Solo: "more clients" only with the optional hours per client a month; otherwise hours.
@@ -377,7 +383,7 @@ export function capacity(answers={},ranked=rankCards(answers)){
   if(perClient&&out.role_hours_week>0){out.hours_per_client=perClient;out.units=Math.floor(out.role_hours_week*52/12/perClient);if(out.units>0)out.line=`about ${out.units} more clients a month at your current hours per client`;}
  } else if(roleCards.length&&(!spec.count||nn(answers[spec.count]))){
   const unitMinutes=nn(answers.unit_minutes)||Math.max(...roleCards.map(r=>CARD_MINUTES[byId.get(r.id)?.minutes]||0));
-  if(unitMinutes>0){out.unit_minutes=unitMinutes;out.units=Math.floor(out.role_hours_week*60/unitMinutes);if(out.units>0)out.line=`about ${out.units} more ${spec.unit} a week at your current minutes each`;}
+  if(unitMinutes>0){out.unit_minutes=unitMinutes;out.units=Math.floor(out.role_hours_week*60/unitMinutes);if(out.units>0)out.line=`about ${out.units} more ${unit} a week at your current minutes each`;}
  }
  // Divisions: people's weeks of capacity, dropped when d7 = yes or d6/f5 = wary (and never in the sponsor edition).
  if(t==='division'&&answers.d7!=='yes'&&answers.d6!=='wary'&&answers.f5!=='wary'&&hours>=40)out.fte=`about ${Math.floor(hours/40)} people's weeks of capacity, for ${line('capacity_growth_line')}`;
