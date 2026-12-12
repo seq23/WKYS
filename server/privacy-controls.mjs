@@ -1,6 +1,6 @@
-// Founder Privacy & 90-Day Auto-Delete Controls.
+// Founder Privacy & Auto-Delete Controls.
 // Auto-delete at 90 days stays ON by default; founders can manually save data
-// (pause 90-day auto-delete), purge intake early, or delete a delivered Blueprint
+// (pause auto-delete), purge intake early, or delete a delivered Blueprint
 // on customer request while preserving legal, billing & SHA-256 receipts.
 // Open Stripe disputes automatically enforce a Litigation Hold.
 import {filesDeletedEmail} from './files-deleted-email.mjs';
@@ -147,7 +147,7 @@ export async function privacyControls({path,method,body={},query=new URLSearchPa
   const client=await one(call,'spry_clients',{id:'eq.'+clientId,select:'id,retention_hold'});
   need(client,404,'Workspace not found.');
   need(!(await hasOpenDispute(call,clientId)),409,'Litigation Hold: cannot purge while a dispute is open.');
-  need(!client.retention_hold,409,'Manual retention hold is active. Resume 90-day auto-delete before purging.');
+  need(!client.retention_hold,409,'Manual retention hold is active. Resume auto-delete before purging.');
   const result=await rpc(call,'spry_purge_intake',{p_client:clientId,p_dry_run:false});
   let emailId=null,emailWarning=null;
   if(body.send_email===true){

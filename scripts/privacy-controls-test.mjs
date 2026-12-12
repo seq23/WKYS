@@ -90,7 +90,7 @@ await assert.rejects(()=>privacyControls({
  ownerRpc:denyOwner,call:makeMockDb().call,env,user:{id:ACTOR},now:()=>NOW
 }),/Blueprint owner access/);
 
-// 2. Status returns 90-day auto-delete countdown by default
+// 2. Status returns auto-delete countdown by default
 {
  const {call}=makeMockDb();
  const st=await privacyControls({
@@ -105,7 +105,7 @@ await assert.rejects(()=>privacyControls({
  assert.equal(st.blueprint_deleted,false);
 }
 
-// 3. Hold toggle: short reason rejected; hold ON pauses 90-day auto-delete & blocks early purge; hold OFF resumes
+// 3. Hold toggle: short reason rejected; hold ON pauses auto-delete & blocks early purge; hold OFF resumes
 {
  const {state,call}=makeMockDb();
  await assert.rejects(()=>privacyControls({
@@ -135,7 +135,7 @@ await assert.rejects(()=>privacyControls({
  // Turn hold OFF
  const off=await privacyControls({
   path:'admin/commercial/privacy-hold',method:'POST',
-  body:{client_id:CLIENT,hold:false,reason:'Follow-on window finished; resume 90-day auto-delete'},
+  body:{client_id:CLIENT,hold:false,reason:'Follow-on window finished; resume auto-delete'},
   ownerRpc:allowOwner,call,env,user:{id:ACTOR},now:()=>NOW
  });
  assert.equal(off.ok,true);
@@ -289,7 +289,7 @@ for(const marker of ['retention_hold','spry_privacy_deletion_events','spry_purge
 const uiJs=readFileSync('assets/privacy-controls-founder.js','utf8');
 assert.ok(!uiJs.includes('innerHTML'),'assets/privacy-controls-founder.js must not use innerHTML');
 assert.ok(!/\bconfirm\s*\(/.test(uiJs),'assets/privacy-controls-founder.js must not call window.confirm()');
-for(const label of ['Privacy & 90-Day Auto-Delete','Save Data (Pause 90-Day Auto-Delete)','Resume 90-Day Auto-Delete','Purge Intake & Working Copies Now','Delete Delivered Blueprint (On Request)','Preserves legal, billing & SHA-256 receipts']){
+for(const label of ['Privacy & Auto-Delete','Save Data (Pause Auto-Delete)','Resume Auto-Delete','Purge Intake & Working Copies Now','Delete Delivered Blueprint (On Request)','Preserves legal, billing & SHA-256 receipts']){
  assert.ok(uiJs.includes(label),'UI missing expected label: '+label);
 }
 
