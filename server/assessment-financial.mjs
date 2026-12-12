@@ -18,8 +18,11 @@ const END='--- END SPRY FINANCIAL MODEL ---';
 // cash marked as the buyer's own estimate, the same story the PDF tells.
 // Wording 3 (10 Dec 2026, "pending quote" left the buyer stuck): a plan whose quoted items carry their published planning
 // band states the payback as a range and the next step, never "confirmed once the vendor quotes are in".
-export const FINANCIAL_WORDING=3;
-export const FINANCIAL_WORDINGS=Object.freeze([3,2,1]);
+// Wording 4 (frozen v7 design, 12 Dec 2026: no payback, ROI, scenarios or "fee covered" anywhere): costs and capacity
+// only, each figure the buyer's own answer restated (notice 2). Wordings 1-3 are kept ONLY so stored published blocks
+// still verify and export byte for byte; nothing new is ever printed in them.
+export const FINANCIAL_WORDING=4;
+export const FINANCIAL_WORDINGS=Object.freeze([4,3,2,1]);
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=cents=>usd.format(cents/100);
 const decimal=n=>(n/100).toFixed(2);
@@ -137,12 +140,13 @@ function renderBusinessModel(answers,wording=FINANCIAL_WORDING){
   const sources=[planned?'the hours a week each planned workflow frees (Prioritized opportunities)':null,'your hourly value',priced?'the plan\'s own priced costs (Cost assumptions)':'the costs entered in your intake'].filter(Boolean);
   const lines=['Financial scenarios',BEGIN,planned||priced?`Method: calculated from ${sources.slice(0,-1).join(', ')} and ${sources.at(-1)}, with the realization, weeks and timing assumptions stated below; nothing else is added.`:'Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below; nothing else is added.'];
   if(m.status!=='ready'){
-    lines.push('Status: quantitative financial scenarios unavailable. No missing value is treated as zero. No financial return or payback can be inferred.');
+    lines.push(wording>=4?'Status: quantitative financial scenarios unavailable. No missing value is treated as zero.':'Status: quantitative financial scenarios unavailable. No missing value is treated as zero. No financial return or payback can be inferred.');
     if(m.missing.length)lines.push('Missing inputs: '+m.missing.map(label).join('; ')+'.');
     if(m.errors.length)lines.push('Inputs requiring correction: '+m.errors.map(e=>label(e.field)).join('; ')+'.');
     lines.push('Confirm these inputs with SPRY during review; enter an explicit zero only when the relevant cost or value is actually zero.',END);
     return lines.join('\n');
   }
+  if(wording>=4)return costsAndCapacity(answers,m);
   const i=m.inputs;
   const b=m.scenarios.find(s=>s.name==='base');
   const cost=b.year_one_total_cost_cents,cash=b.annual_avoidable_cash_cents,time=b.annual_capacity_value_cents;
@@ -201,6 +205,30 @@ function renderBusinessModel(answers,wording=FINANCIAL_WORDING){
   return lines.join('\n');
 }
 
+// Wording 4: the plan's hours, that time at the buyer's own hourly value (capacity, not cash), the plan's own costs with
+// any quoted item at its published planning band, the spending the buyer said it could replace, and their budget. No
+// realization cases, no ROI, no payback, no verdict on whether it pays for itself.
+function costsAndCapacity(answers,m){
+  const i=m.inputs,planned=Object.hasOwn(m,'plan_hours_week_hundredths'),priced=m.cost_source==='plan';
+  const weekly=Number(planned?m.modeled_hours_week_hundredths:i.finance_eligible_hours_week),rate=Number(i.finance_hourly_value_usd);
+  const quotes=priced&&typeof answers.plan_quote_needed==='string'&&answers.plan_quote_needed.trim()?answers.plan_quote_needed.trim():'';
+  const lines=['Financial scenarios',BEGIN,'Costs and capacity: each figure below is your own answer restated, or the plan\'s own priced costs. Nothing here is a forecast of revenue, savings, profit or return.'];
+  // Page 1 restates these two figures (pageOneFigures, same base): hours a month and their worth a month, never a second figure.
+  const b=m.scenarios.find(x=>x.name==='base'),month=Math.round(b.annual_freed_hours_hundredths/12);
+  lines.push(`${planned?'Hours a week the planned workflows free (Prioritized opportunities)':'Hours a week you said AI could help with'}: ${hrs(weekly)}. To stay conservative this plan counts ${b.realization_percent}% of them: ${hrs(month)} a month, worth ${money(Math.round(b.annual_capacity_value_cents/1200)*100)} a month of capacity at your hourly value of ${money(rate)}; it is time, not cash.`);
+  const setup=priced?m.plan_setup_cents:i.finance_setup_usd,monthly=priced?m.plan_recurring_cents:i.finance_recurring_usd;
+  lines.push(priced?(setup===0&&monthly===0&&!quotes?'The plan\'s own costs (Cost assumptions): nothing new to buy, so $0.00 one-time and $0.00/month.':`The plan's own costs (Cost assumptions): ${money(setup)} one-time and ${money(monthly)}/month.`)
+   :`Costs you entered: ${money(setup)} one-time and ${money(monthly)}/month.`);
+  if(quotes){const b=quoteBands(quotes);lines.push(`Quote needed, not in these totals: ${quotes}.`);
+   if(!b.unbanded.length&&(b.setup_high_cents||b.monthly_high_cents))lines.push(`At their published planning band, the quoted items add ${[b.setup_high_cents?`${money(b.setup_low_cents)} to ${money(b.setup_high_cents)} one-time`:'',b.monthly_high_cents?`${money(b.monthly_low_cents)} to ${money(b.monthly_high_cents)}/month`:''].filter(Boolean).join(' and ')}. Next step: ask each vendor named above for its quote; until then, plan on the high end.`);}
+  const cash=i.finance_avoidable_cash_month_usd;
+  if(cash>0)lines.push(`Spending you said this could replace (your own estimate, not checked by this Blueprint): ${money(cash)}/month.`);
+  if(priced){const bs=i.finance_setup_usd,bm=i.finance_recurring_usd,over=[setup>bs?`its one-time cost of ${money(setup)} is above your ${money(bs)} setup budget`:null,monthly>bm?`its running cost of ${money(monthly)}/month is above your ${money(bm)}/month budget`:null].filter(Boolean);
+   lines.push(over.length?`Over the budget you entered (${money(bs)} setup and ${money(bm)} a month): ${over.join(' and ')}.`:`Within the budget you entered: ${money(bs)} setup and ${money(bm)} a month${quotes?' (priced items only; the items that need a quote are not counted)':''}.`);}
+  lines.push('Validate the hours actually freed, the vendor quotes and adoption before committing funds.',END);
+  return lines.join('\n');
+}
+
 // Canonical scope-specific text is part of the immutable financial block and
 // therefore covered by publication hash, independent review and export verification.
 const scopeLabels={personal:'Personal life',business:'One business',multi_venture:'Multiple ventures',department:'One department',division:'One division',initiative:'One AI initiative',portfolio_company:'One portfolio company',combined:'Combined personal and business'};
@@ -213,8 +241,12 @@ export function renderFinancialModel(answers,{wording=FINANCIAL_WORDING}={}){
  // one finance team read as boilerplate; each warning now prints only for the scope it is about.
  const lines=[`Scope economics: ${scopeLabels[c.scope]}.`, 'All figures are customer estimates, not verified outcomes.'+(c.scope==='combined'?' Personal time is kept apart from business capacity.':'')+(c.scope==='multi_venture'?' Estimates for different ventures are never combined.':'')];
  if(c.status==='invalid')lines.push('Scoped estimates invalid; correct the input before relying on any scoped estimate.');
- if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${hrs(time.inputs.personal_total_hours_week)}/week; eligible personal time: ${hrs(time.inputs.personal_eligible_hours_week)}/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${hrs(s.annual_recovered_hours_hundredths)}/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
- if(c.ventures){lines.push(m.status==='ready'?'Combined estimate across the scoped workflows in this Blueprint. Keep each venture\'s billing, accounts and budgets separate when rolling out.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.');if(m.status!=='ready')for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a,wording).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}
+ if(c.personal&&wording>=4){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');
+  const tb=time.scenarios?.find(x=>x.name==='base');
+  lines.push(time.status==='ready'?`Personal hours a week in scope: ${hrs(time.inputs.personal_total_hours_week)}; hours a week AI could help with: ${hrs(time.inputs.personal_eligible_hours_week)}. Counted conservatively at ${tb.realization_percent}%: ${hrs(Math.round(tb.annual_recovered_hours_hundredths/52))} a week back.`:'Personal time estimate unavailable; enter total and eligible personal hours.');
+  lines.push(cash.status==='ready'?`Personal costs you entered: ${money(cash.inputs.personal_setup_usd)} one-time and ${money(cash.inputs.personal_recurring_usd)}/month.${cash.inputs.personal_avoidable_cash_month_usd>0?` Personal spending you said this could replace (your own estimate): ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month.`:''}`:'Personal costs unavailable; enter the personal cost estimates.');}
+ else if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${hrs(time.inputs.personal_total_hours_week)}/week; eligible personal time: ${hrs(time.inputs.personal_eligible_hours_week)}/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${hrs(s.annual_recovered_hours_hundredths)}/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
+ if(c.ventures){lines.push(m.status==='ready'?'Combined estimate across the scoped workflows in this Blueprint. Keep each venture\'s billing, accounts and budgets separate when rolling out.':(wording>=4?'Priority ventures are shown separately; their figures are never added together. Additional ventures remain inventory only.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.'));if(m.status!=='ready')for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a,wording).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}
  if(c.scope==='personal')return ['Financial scenarios',BEGIN,...lines,END].join('\n');
  return base.slice(0,-END.length)+lines.join('\n')+'\n'+END;
 }
@@ -283,14 +315,13 @@ export function financialVerdict(answers={}){
  // cost is the plan's own (Cost assumptions) and only Financial scenarios states whether it is recovered.
  const time=base.annual_capacity_value_cents<=0?'no freed staff time is modeled':'the main return is freed staff time (capacity value, not cash)';
  const cash=base.annual_avoidable_cash_cents===0?'no cash spending is removed':'some cash spending is removed';
- return `base case: ${time}; ${cash}; the cost is what Cost assumptions prices, and only Financial scenarios says whether it is recovered`;
+ return `base case: ${time}; ${cash}; the cost is what Cost assumptions prices; never say whether or when it is recovered or paid back`;
 }
 
 // Page 1 of the Blueprint (elevation spec, 6 Dec 2026): the one-page answer, built from the same base case as Financial
 // scenarios (the plan's own hours and costs), so page 1 equals the money section by construction. Not ready: null.
-//   new_cost_month_usd: the plan's new running cost a month (0 when nothing new is bought).
-//   payback_weeks: whole weeks for the base-case value of the freed hours plus avoidable cash, less the new running cost,
-//   to reach payback_covers_usd (the $1,500 Blueprint fee plus the plan's own one-time cost); null when that never happens.
+//   new_cost_month_usd: the plan's new running cost a month (0 when nothing new is bought). No payback or fee-covered
+//   figure (frozen v7 design: banned on every surface).
 // business: the intake's business_name answer; else the company named at checkout (preparedFor, the name the export
 // already prints on the cover); else the first clause of the business_scope answer before ':' (Name: what it does).
 // business_source says which, so page 1 never presents a guess as the buyer's name.
@@ -347,7 +378,6 @@ export function pageOneFigures(answers,sections,{preparedFor=''}={}){
  if(m.status!=='ready'||m.cost_source!=='plan')return null;
  const b=m.scenarios.find(s=>s.name==='base'),names=Object.fromEntries((sections?.['Workflow inventory']||[]).map(r=>[r.workflow_id,r.name]));
  const top=(sections?.['Prioritized opportunities']||[]).slice(0,3).map(r=>({id:r.workflow_id,name:names[r.workflow_id]??null}));
- const tp=timePayback(b);
  const first=sections?.['Executive summary']?.[0]?.first_monday;
  return {...pageOneBusiness(answers,preparedFor),top,
   hours_month:Math.round(b.annual_freed_hours_hundredths/12)/100,value_month_usd:Math.round(b.annual_capacity_value_cents/1200),
@@ -359,8 +389,8 @@ export function pageOneFigures(answers,sections,{preparedFor=''}={}){
   realization_percent:b.realization_percent,avoidable_cash_entered_month_usd:Number(m.inputs.finance_avoidable_cash_month_usd)/100,
   new_cost_month_usd:b.monthly_incremental_cost_cents/100,nothing_to_buy:b.year_one_total_cost_cents===0&&!a.plan_quote_needed,
   quote_needed:Boolean(a.plan_quote_needed),
-  // Quoted items at their published planning band (10 Dec 2026): a cost range and a payback range, never "Pending quote".
-  ...(a.plan_quote_needed?(()=>{const bands=quoteBands(a.plan_quote_needed),r=paybackRange(b,bands);return {quote_bands:bands,quote_unbanded:bands.unbanded.length,
-   ...(r?{payback_range_weeks:[r.low_weeks,r.high_weeks],new_cost_month_range_usd:[r.monthly_low_cents/100,r.monthly_high_cents/100]}:{})};})():{}),
-  payback_weeks:tp.weeks,payback_covers_usd:tp.covers_cents/100,first_monday:typeof first==='string'&&first.trim()?first.trim():null};
+  // Quoted items at their published planning band (10 Dec 2026): a cost range, never "Pending quote". No payback (v7).
+  ...(a.plan_quote_needed?(()=>{const bands=quoteBands(a.plan_quote_needed);return {quote_bands:bands,quote_unbanded:bands.unbanded.length,
+   ...(bands.unbanded.length?{}:{new_cost_month_range_usd:[(b.monthly_incremental_cost_cents+bands.monthly_low_cents)/100,(b.monthly_incremental_cost_cents+bands.monthly_high_cents)/100]})};})():{}),
+  first_monday:typeof first==='string'&&first.trim()?first.trim():null};
 }

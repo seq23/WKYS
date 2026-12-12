@@ -32,10 +32,20 @@ async function downloads(pub){const out={};
  return out;}
 
 assert.equal(FINANCIAL_WORDING,FINANCIAL_WORDINGS[0],'new Blueprints print the newest wording');
-assert.throws(()=>renderFinancialModel({},{wording:4}),/Unknown/,'an unknown wording is refused, never guessed');
+assert.throws(()=>renderFinancialModel({},{wording:5}),/Unknown/,'an unknown wording is refused, never guessed');
 
-// No avoidable cash entered: every case's cash ROI is -100%. New wording: no cash ROI, payback or loss line, said once.
-{const n=await publication('owner',NO_CASH,FINANCIAL_WORDING);
+// A new order (wording 4, frozen v7 design): no payback, ROI, fee-covered or scenario line in the block or in any
+// download a buyer gets (decision packet text files, JSON, AI handoff), whatever cash was entered.
+const PAYBACK=/payback|\bROI\b|pays? for itself|fee covered|months at steady state|cash_payback|roi_basis/i;
+for(const opts of [NO_CASH,SHORT]){const n=await publication('owner',opts,FINANCIAL_WORDING);
+ assert.match(n.block,/\nCosts and capacity: /,'a new order prints the costs-and-capacity wording');
+ assert.doesNotMatch(n.block,PAYBACK,'the new block states no payback or ROI');
+ const d=await downloads(n.pub);assert.ok(Object.keys(d).length>=6,'decision packet text files, JSON and handoff were read');
+ for(const [name,text] of Object.entries(d))assert.doesNotMatch(text,PAYBACK,name+': no payback or ROI figure in a new download');}
+
+// Legacy wording 3 (stored published blocks only). No avoidable cash entered: every case's cash ROI is -100%; wording 2
+// and 3 print no cash ROI, payback or loss line, and say once that the return is freed time.
+{const n=await publication('owner',NO_CASH,3);
  const sc=n.pub.export_json.financial_model.scenarios;
  assert.ok(sc.length===3&&sc.every(s=>s.annual_avoidable_cash_cents===0&&s.year_one_cash_roi_basis_points===-10000),'fixture: no cash, -100% cash ROI in every case');
  assert.ok(!LOSS.test(n.block)&&!MINUS100.test(n.block)&&!CASH_ROI.test(n.block)&&!/not reached/i.test(n.block),'the new block prints no loss, no -100% and no cash ROI line');
@@ -47,7 +57,7 @@ assert.throws(()=>renderFinancialModel({},{wording:4}),/Unknown/,'an unknown wor
  assert.ok(d['business-case.txt'].includes(n.block.split('\n').find(l=>STAFF_TIME.test(l))),'the decision packet carries the staff-time line');}
 
 // Cash saved but less than the year-one cost in every case: the shortfall is said once, naming the cases.
-{const n=await publication('owner',SHORT,FINANCIAL_WORDING),sc=n.pub.export_json.financial_model.scenarios;
+{const n=await publication('owner',SHORT,3),sc=n.pub.export_json.financial_model.scenarios;
  assert.ok(sc.every(s=>s.annual_avoidable_cash_cents>0&&s.year_one_net_cash_cents<0),'fixture: cash saved, but short of the cost in every case');
  assert.ok(!LOSS.test(n.block)&&!/In plain words/.test(n.block),'no per-scenario loss line');
  const short=n.block.split('\n').filter(l=>/does not cover the year-one cost/.test(l)&&/conservative/.test(l)&&/base/.test(l)&&/optimistic/.test(l));

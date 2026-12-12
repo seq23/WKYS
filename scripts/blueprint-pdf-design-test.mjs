@@ -51,7 +51,7 @@ const sourcesAt=expectEntry('Appendix: Sources we checked');assert.ok(pages[sour
 // Executive summary: one page, with three headline figures each labelled as an estimate.
 const exec=expectEntry('Executive summary');
 assert.equal(pages[exec-1].filter(t=>t==='ESTIMATE · BASE CASE').length,3,'three estimate-labelled figures');
-assert.ok(/not\s+guaranteed\s+savings/.test(pages[exec-1].join(' ')),'figures carry the estimate caveat');
+assert.ok(/estimates[\s\S]{0,80}not\s+a\s+forecast/i.test(pages[exec-1].join(' ')),'figures carry the estimate caveat');assert.doesNotMatch(pages[exec-1].join(' '),/payback/i,'no payback figure on the summary');
 assert.ok(pages[exec].includes('Your first step this week'),'the summary fits on one page; the first step follows it');
 
 // First step: the first quick win, with its steps.
@@ -84,7 +84,9 @@ for(const m of block.matchAll(/-?\$[\d,]+\.\d{2}|-?\d[\d,]*(?:\.\d+)?%|[\d,]+ ho
 // Drawn graphics: the 30/60/90 timeline and the cash chart are on their sections' pages.
 // Windows read as real dates from the Blueprint date (5 Dec 2026, so day 1 is Monday 7 Dec), never "Days 1–30".
 const roadmap=expectEntry('30/60/90 roadmap');assert.ok(['7 DEC – 5 JAN 2027','6 JAN – 4 FEB 2027','5 FEB – 6 MAR 2027'].every(l=>pages[roadmap-1].includes(l)),'timeline drawn with dates: '+pages[roadmap-1].filter(t=>/ – /.test(t)).join(' | '));assert.ok(!/\bDays? 1\b/i.test(all.join('\n')),'no "Day 1"');
-const fin=expectEntry('Financial scenarios');assert.ok([pages[fin-1],pages[fin]].some(p=>p.includes('Year one, in cash')&&p.includes('Hours freed a year')),'cash chart drawn with its section');
+// A new order (wording 4, frozen v7 design): the money section has no scenario chart and no payback anywhere in the PDF.
+const fin=expectEntry('Financial scenarios');assert.ok(![pages[fin-1],pages[fin]].some(p=>p.includes('Year one, in cash')),'no scenario cash chart');// A payback FIGURE or tile (notice 2's disclaimer wording moves with the P6 notices rewrite; see the PR's Not built).
+{const t=all.join('\n'),m=/.{0,80}(?:pays? back in|payback range|fee covered|cash payback|payback[^.\n]{0,40}\d|\d[^.\n]{0,40}(?:to pay back|payback)|pays? for itself).{0,40}/i.exec(t);assert.equal(m,null,'no payback figure anywhere in a new PDF: '+(m&&m[0]));}
 
 // A failed or missing model: no figures and no chart are invented; the document still renders.
 const noModel=pdfPages(pdfExport({...data,financial_model:null}));

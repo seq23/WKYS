@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // the figures and what they are said to be, never a sentence as it is phrased today.
 import {familyFixture} from './blueprint-elevation-fixture.mjs';
 import {pdfExport,textWidth,stepItems,namedWorkflowLead,namedWorkflowCodes} from '../server/assessment-pdf.mjs';
-import {pageOneFigures,renderFinancialModel,withPlanFromReport,FINANCIAL_WORDINGS} from '../server/assessment-financial.mjs';
+import {pageOneFigures,renderFinancialModel,withPlanFromReport,FINANCIAL_WORDINGS,FINANCIAL_WORDING} from '../server/assessment-financial.mjs';
 import {pdfPages,actualText,pageDepths} from './pdf-read.mjs';
 
 const R=552,FOOT='SPRY AI BLUEPRINT';
@@ -18,19 +18,19 @@ const body=p=>{const i=p.lastIndexOf(FOOT);return i<0?p:p.slice(0,i);};
 const finText=pg=>flat(pg.filter((p,i)=>i>1&&p.includes('Financial scenarios')).flat());
 const count=(s,re)=>(s.match(new RegExp(re.source,re.flags.includes('g')?re.flags:re.flags+'g'))||[]).length;
 
-// ---- R1: page 1's payback is the time-value payback, never a bare "Payback" beside "Cash payback not reached" ----
+// ---- R1 (frozen v7 design, 12 Dec 2026): page 1 carries no payback, fee-covered or payback-range tile, and no weeks ----
 if(run('R1')){const r=await render('owner',{cost:'priced'}),p1=flat(r.pg[2]),fig=pageOneFigures(r.answers,r.doc.sections);
- assert.ok(Number.isInteger(fig.payback_weeks)&&p1.includes(String(fig.payback_weeks)),'page 1 still shows the computed weeks');
- assert.ok(!r.pg[2].includes('PAYBACK'),'no bare PAYBACK tile');
- const label=r.pg[2].find(t=>/^[A-Z ]+$/.test(t)&&/FREED TIME/.test(t)),at=p1.indexOf(label||'\u0000'),note=p1.slice(at,at+400);
- assert.ok(label,'the tile says its payback comes from freed time');
- assert.ok(/not cash/i.test(note)&&/Financial scenarios/.test(note),'the tile note says it is time value and points to Financial scenarios for cash: '+note);}
+ for(const k of ['payback_weeks','payback_covers_usd','payback_range_weeks'])assert.equal(fig[k],undefined,'page 1 figures carry no '+k);
+ assert.doesNotMatch(p1,/payback|fee covered|pays? back|\d+\s+weeks?\b/i,'page 1 shows no payback tile or weeks figure');
+ assert.match(p1,/not cash/i,'the hours-worth tile still says it is time, not cash');}
 // No avoidable cash: the scenarios say once that the return is staff time, never -100% ROI or "loses cash" per case.
 // Both wordings of the stored money block: today's (wording 2) and a Blueprint published before it (wording 1, which
 // printed "loses cash" and -100% per case); the PDF tells the same story for either.
-const asPublished=(r,wording)=>wording===2?r:{...r,data:{...r.data,report:r.report.replace(/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m,()=>renderFinancialModel(withPlanFromReport(r.answers,r.report),{wording}))}};
+const asPublished=(r,wording)=>wording===FINANCIAL_WORDING?r:{...r,data:{...r.data,report:r.report.replace(/^Financial scenarios\n--- SPRY FINANCIAL MODEL v1 ---\n[\s\S]*?\n--- END SPRY FINANCIAL MODEL ---$/m,()=>renderFinancialModel(withPlanFromReport(r.answers,r.report),{wording}))}};
+// Stored blocks published before the v7 design (wordings 1-3) still render their own story in the PDF.
+const LEGACY=FINANCIAL_WORDINGS.filter(w=>w<FINANCIAL_WORDING);
 const reRender=r=>{const b=pdfExport(r.data,{preparedFor:r.answers.business_name,answers:r.answers});return {...r,b,pg:pdfPages(b)};};
-for(const wording of FINANCIAL_WORDINGS)if(run('R1')){const r=reRender(asPublished(await render('owner',{cost:'priced',answers:{finance_avoidable_cash_month_usd:'0'}}),wording)),t=finText(r.pg);
+for(const wording of LEGACY)if(run('R1')){const r=reRender(asPublished(await render('owner',{cost:'priced',answers:{finance_avoidable_cash_month_usd:'0'}}),wording)),t=finText(r.pg);
  assert.ok(r.data.financial_model.scenarios.every(s=>s.year_one_cash_roi_basis_points===-10000),'fixture: the model\'s cash ROI is -100% in every case');
  if(wording===1)assert.equal(count(r.data.report,/loses cash/),3,'fixture: the old stored block says "loses cash" per case');
  assert.ok(!/-100(\.00)?%/.test(t)&&!/loses cash|not reached/i.test(t),'no -100% ROI, "not reached" payback or "loses cash" in the PDF');
@@ -38,7 +38,7 @@ for(const wording of FINANCIAL_WORDINGS)if(run('R1')){const r=reRender(asPublish
  assert.ok(!/Year-one cash ROI/.test(t),'no cash ROI row when there is no cash');
  assert.ok(/estimates?, not guarantee/i.test(flat(r.pg.flat()))||/not guaranteed/i.test(flat(r.pg.flat())),'the estimates-not-guarantees line stays');}
 // Cash saved but less than the cost: the loss is said once, not once per scenario.
-for(const wording of FINANCIAL_WORDINGS)if(run('R1')){const r=reRender(asPublished(await render('owner',{cost:'loss'}),wording)),t=finText(r.pg);
+for(const wording of LEGACY)if(run('R1')){const r=reRender(asPublished(await render('owner',{cost:'loss'}),wording)),t=finText(r.pg);
  assert.ok(r.data.financial_model.scenarios.every(s=>s.year_one_net_cash_cents<0),'fixture: every scenario is short of cash in year one');
  if(wording===1)assert.equal(count(r.data.report,/loses cash/),3,'fixture: the old stored block says "loses cash" per case');
  assert.ok(!/In plain words|loses cash/i.test(t),'the per-scenario "loses cash" line is not printed');
@@ -54,13 +54,12 @@ if(run('R2')){const r=await render('owner',{cost:'priced'}),fig=pageOneFigures(r
 if(run('R2')){const r=await render('owner',{cost:'priced',answers:{finance_eligible_hours_week:'1'}}),p1=flat(r.pg[2]),note=p1.slice(p1.indexOf('HOURS BACK EACH MONTH'),p1.indexOf('WHAT THOSE HOURS'));
  assert.ok(/\b1 hour\b/.test(note)&&!/\b1 hours\b/.test(note),'one hour reads "1 hour", never "1 hours": '+note);}
 
-// ---- R3: avoidable cash that drives a cash claim is attributed to the buyer's own figure ----
+// ---- R3: the avoidable cash is the buyer's own figure, restated as theirs, and never turned into a saving the plan
+// proves (frozen v7 design: no savings promise). ----
 if(run('R3')){const r=await render('owner',{cost:'priced'}),t=finText(r.pg),entered=Number(r.answers.finance_avoidable_cash_month_usd);
- assert.ok(entered>0&&/remove an estimated \$[\d,.]+ of cash spending/.test(t),'fixture: a cash claim is printed');
- const claim=t.indexOf('of cash spending a year'),src=new RegExp('\\$'+entered.toLocaleString('en-US')+'\\b[^.]*you told us').exec(t);
- assert.ok(src&&src.index>claim&&src.index-claim<400,'the cash claim is followed by the buyer\'s own monthly figure, said to be theirs');
- assert.ok(/your estimate/i.test(t),'the avoidable cash rows say they are the buyer\'s estimate');
- assert.ok(new RegExp('of the \\$'+entered.toLocaleString('en-US')+'/mo you told us').test(flat(r.pg[2])),'page 1 names the cash as the buyer\'s figure too');}
+ assert.ok(entered>0,'fixture: the buyer entered avoidable cash');
+ assert.match(t,new RegExp('your own estimate[^$]{0,60}\\$'+entered.toLocaleString('en-US')+'(?:\\.00)?/month'),'the money section restates the buyer\'s own monthly figure as theirs');
+ assert.doesNotMatch(t,/remove an estimated|would cover the year-one cost|cash spending a year/i,'no saving or cost-recovery claim');}
 
 // ---- R4: small-caps labels never run past the right margin, at any length ----
 if(run('R4')){const long='Prepare private adoption issues register for the regional exception checklist and the monthly controller sign-off';
@@ -134,7 +133,8 @@ if(run('R8')){const v='In the restricted workspace, create the Google Sheets fil
 // ---- R9: the money section never leaves a page mostly blank because the chart moved whole to the next page ----
 // Buyer read 10 Dec 2026: the section opened mid-page, the chart did not fit, and 40% of the page was left blank. Swept
 // over where the section opens; the page that opens it (the "In short" line) is at least 70% full.
-if(run('R9')){let late=0;for(let k=0;k<=56;k+=2){const r=await render('owner',{cost:'priced',mutate:d=>{d.sections['30/60/90 roadmap'].at(-1).unknowns_or_assumptions='note '.repeat(6*k+1).trim();}}),depth=pageDepths(r.b);
+// Legacy stored blocks (wording 3) only: a new order's money section has no scenario chart (frozen v7 design).
+if(run('R9')){let late=0;for(let k=0;k<=56;k+=2){const r=reRender(asPublished(await render('owner',{cost:'priced',mutate:d=>{d.sections['30/60/90 roadmap'].at(-1).unknowns_or_assumptions='note '.repeat(6*k+1).trim();}}),3)),depth=pageDepths(r.b);
   const at=r.pg.findIndex(p=>p.some(t=>/^In short \(base case\)/.test(t)));assert.ok(at>1,`k=${k}: the money section is found`);
   const chartOn=r.pg.findIndex(p=>p.includes('Year one, in cash'));if(chartOn>at)late++;
   assert.ok(depth[at]>=0.7,`k=${k}: the page opening Financial scenarios is only ${Math.round(depth[at]*100)}% full`);
@@ -145,7 +145,7 @@ if(run('R9')){let late=0;for(let k=0;k<=56;k+=2){const r=await render('owner',{c
 // Buyer read 10 Dec 2026: a 12-line tail (intake quotes and a confirm note) sat alone on a page, because the handoff
 // page was kept whole and could not follow it. Swept over the tail's length. A part still opens a fresh page after a
 // page about 40% full (partBreak's TAIL); a tail shorter than that is followed on its own page.
-if(run('R10')){let tails=0;for(let k=0;k<=40;k+=2){const r=await render('owner',{cost:'priced',mutate:d=>{d.sections['Ownership transfer'].at(-1).unknowns_or_assumptions='note '.repeat(8*k+1).trim();}},{llm_handoff:'handoff'}),depth=pageDepths(r.b);
+if(run('R10')){let tails=0;for(let k=0;k<=80;k+=2){const r=await render('owner',{cost:'priced',mutate:d=>{d.sections['Ownership transfer'].at(-1).unknowns_or_assumptions='note '.repeat(8*k+1).trim();}},{llm_handoff:'handoff'}),depth=pageDepths(r.b);
   const h=r.pg.findLastIndex(p=>p.includes('Your AI handoff file'));assert.ok(h>2,`k=${k}: the handoff page is found`);
   const opensPage=body(r.pg[h]).findIndex(t=>t==='Your AI handoff file')<=2;
   if(!opensPage)tails++;
@@ -180,17 +180,14 @@ if(run('R14')){let checked=0;for(let k=0;k<=60;k+=3){const r=await render('owner
   const pages=Array.from({length:n},(_,i)=>where(i));if(pages.some(p=>p<0))continue;checked++;
   assert.ok(pages.every(p=>p===pages[0]),`k=${k}: the confirm box is split across pages ${pages.join(',')}`);}
  assert.ok(checked>=15,'fixture: the sweep rendered the confirm box ('+checked+')');}
-// ---- R12: the money section and page 1 tell one payback story (buyer read 10 Dec 2026 on 0d713fa: page 1 "36 weeks",
-// money page only "cash payback does not apply"). With no cash, the money section gives the same weeks as page 1's tile;
-// with a vendor quote pending, it gives no weeks (page 1 says "Pending quote"). ----
-if(run('R12'))for(const wording of FINANCIAL_WORDINGS){const r=reRender(asPublished(await render('owner',{cost:'priced',answers:{finance_avoidable_cash_month_usd:'0'}}),wording)),t=finText(r.pg),fig=pageOneFigures(r.answers,r.doc.sections);
- assert.ok(Number.isInteger(fig.payback_weeks),'fixture: page 1 has a weeks figure');
- const weeks=[...t.matchAll(/(\d+) weeks?\b/g)].map(m=>Number(m[1]));
- assert.ok(weeks.includes(fig.payback_weeks),'money section states page 1\'s '+fig.payback_weeks+' weeks (saw '+weeks.join(',')+')');
- assert.ok(flat(r.pg[2]).includes(String(fig.payback_weeks)),'page 1 shows the same weeks');}
+// ---- R12 (frozen v7 design): whatever wording the stored money block has, the re-rendered PDF's page 1 never shows a
+// payback weeks figure, and a new order's money section gives none either, quote pending or not. ----
+if(run('R12'))for(const wording of FINANCIAL_WORDINGS){const r=reRender(asPublished(await render('owner',{cost:'priced',answers:{finance_avoidable_cash_month_usd:'0'}}),wording));
+ assert.doesNotMatch(flat(r.pg[2]),/payback|fee covered|\d+\s+weeks?\b/i,'wording '+wording+': page 1 shows no payback weeks');
+ if(wording===FINANCIAL_WORDING)assert.doesNotMatch(finText(r.pg),/payback|freed hours cover|\bROI\b/i,'a new order\'s money section gives no payback');}
 if(run('R12')){const r=await render('owner',{cost:'priced',answers:{finance_avoidable_cash_month_usd:'0'},mutate:d=>{d.sections['Cost assumptions'][0].recurring_cost='Quote needed: enterprise add-on seats for the team';}}),t=finText(r.pg),fig=pageOneFigures(r.answers,r.doc.sections);
  assert.ok(fig.quote_needed,'fixture: a quote is pending');
- assert.ok(!/freed hours cover/i.test(t)&&/quote/i.test(t),'quote pending: the money section gives no payback weeks');}
+ assert.ok(!/freed hours cover|payback/i.test(t)&&/quote/i.test(t),'quote pending: the money section gives no payback weeks');}
 
 // R13 (p2 owner read, 10 Dec 2026): each workflow's block gives how to build it straight after why it ranks, before
 // what it handles: the main read is the install path, in rank order.

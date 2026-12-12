@@ -5,7 +5,7 @@ import {scopePolicy} from '../server/assessment-scope.mjs';
 import {scopes} from '../assets/assessment-questions.js';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 import {renderStructure} from '../server/assessment-structure.mjs';
-import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
+import {publicationExport,exportResponse,withoutReturns} from '../server/assessment-exports.mjs';
 import {hash} from '../server/commercial.mjs';
 const business=Object.fromEntries(financialFields.map((f,i)=>[f.key,['100','40','50','2000','10000','500'][i]]));
 const personal={personal_total_hours_week:'20',personal_eligible_hours_week:'10',personal_avoidable_cash_month_usd:'100',personal_setup_usd:'200',personal_recurring_usd:'20'};
@@ -21,7 +21,7 @@ for(const [scope,fields] of Object.entries(cases)){
  const doc=structureFixture(a),report=attachFinancialModel(renderStructure(doc),a,{draft:true}),digest=await hash(report);
  const pub={report,report_sha256:digest,published_at:'2026-12-01T00:00:00Z',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:m,financial_inputs:saved,evidence:[]}};
  assert.equal((await publicationExport(pub,{})).format,'structured');
- for(const format of ['json','pdf','xlsx']){const r=await exportResponse(pub,{},format);assert.equal(r.status,200);const b=Buffer.from(await r.arrayBuffer());assert(b.length>100);if(format==='json')assert.equal(stable(JSON.parse(b).financial_model),stable(m));if(format==='xlsx'){if(c.personal)assert(b.includes(Buffer.from('Personal economics')));if(c.ventures)assert(b.includes(Buffer.from('Priority venture 2')));}}
+ for(const format of ['json','pdf','xlsx']){const r=await exportResponse(pub,{},format);assert.equal(r.status,200);const b=Buffer.from(await r.arrayBuffer());assert(b.length>100);if(format==='json')assert.equal(stable(JSON.parse(b).financial_model),stable(withoutReturns(m)),'the JSON carries the model without ROI or payback');if(format==='xlsx'){if(c.personal)assert(b.includes(Buffer.from('Personal economics')));if(c.ventures)assert(b.includes(Buffer.from('Priority venture 2')));}}
  const altered=structuredClone(pub);altered.export_json.financial_model.scope_economics.scope='not-a-scope';await assert.rejects(publicationExport(altered,{}),/integrity/);
  if(c.personal){assert.equal(c.personal.time.scenarios[1].annual_recovered_hours_hundredths,26000);assert.equal(c.personal.cash.scenarios[1].monthly_net_cash_cents,3000);assert.equal(c.personal.cash.scenarios[1].year_one_net_cash_cents,16000);assert(!Object.hasOwn(c.personal.cash.scenarios[1],'annual_capacity_value_cents'));}
  if(scope==='personal'){assert.equal(m.scenarios.length,0);assert(!report.includes('Gross annual capacity value'));}
@@ -44,6 +44,8 @@ for(const [scope,fields] of Object.entries(cases)){
  assert(!/Nothing was assumed|spry-financial-v|spry-scope-economics-v/.test(out),scope+': no false "nothing assumed" line or internal model name');
  assert.equal(/ventures are never combined/.test(out),scope==='multi_venture',scope+': ventures note only for multiple ventures');
  assert.equal(/Personal time is kept apart from business capacity/.test(out),scope==='combined',scope+': personal-time note only for combined scope');
- if(scope!=='personal')assert.match(out,/Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below/,scope+': method names its stated assumptions');
+ if(scope!=='personal')assert.match(out,/Costs and capacity: each figure below is your own answer restated/,scope+': the block says its figures are the buyer\'s own answers');
+ if(scope!=='personal')assert.match(renderFinancialModel({...answersFixture,automation_scope:scope,...fields},{wording:3}),/Method: calculated from the estimates entered in your intake and the realization, weeks and timing assumptions stated below/,scope+': legacy wording names its stated assumptions');
+ assert.doesNotMatch(out,/payback|\bROI\b/i,scope+': no payback or ROI in a new block');
 }
 console.log('Financial block wording (on-ddf341c read): PASS');

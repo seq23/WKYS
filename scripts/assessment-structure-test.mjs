@@ -68,7 +68,7 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   const M=await import('./activation/p0-quality-profiles.mjs');
   const v=financialVerdict(M.profileAnswers(M.profileById('midmarket-finance')));
   // Changed 6 Dec 2026 (money fix): the writer sees this before it prices the plan, so it no longer claims the cost is not recovered.
-  if(v!=='base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed; the cost is what Cost assumptions prices, and only Financial scenarios says whether it is recovered'||/\$|\d/.test(v))throw new Error('financialVerdict must name the kind of return in words, no figures: '+v);
+  if(v!=='base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed; the cost is what Cost assumptions prices; never say whether or when it is recovered or paid back'||/\$|\d/.test(v))throw new Error('financialVerdict must name the kind of return in words, no figures: '+v);
   if(/loses|loss/.test(v))throw new Error('a time return is never called a loss');
   if(!/financial_result/.test((await import('../server/assessment-structure.mjs')).structurePrompt()))throw new Error('writer prompt must use financial_result');
   const auto=(await import('node:fs')).readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
@@ -87,14 +87,14 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   const re=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
   for(const l of ['--- SPRY FINANCIAL MODEL v1 ---','--- END SPRY FINANCIAL MODEL ---','SHA-256: abc'])if(!re.test(l))throw new Error('hidden: '+l);
 }
-{ // The money section opens with the plain verdict: staff time first, then cash, never "loss" (5 Dec 2026).
+{ // The money section opens with the plain verdict: staff time first, then cash, never "loss" (5 Dec 2026). // legacy wording 3: stored published blocks only
   const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
-  const l=F.renderFinancialModel(M.profileAnswers(M.profileById('midmarket-finance'))).split('\n')[3];
+  const l=F.renderFinancialModel(M.profileAnswers(M.profileById('midmarket-finance')),{wording:3}).split('\n')[3];
   if(l!=='In short (base case): this would free an estimated 2,080 hours a year, worth an estimated $156,000.00 at your hourly value (not cash); it would remove no cash spending, so its year-one cost of $7,000.00 would not be recovered in cash and the case rests on the time it would free.')throw new Error('headline: '+l);
 }
 { // Paid TEST batch on 76d8e89 (FTC lens): no payback claim the numbers do not make, and hours read as a person writes them.
   const F=await import('../server/assessment-financial.mjs');const M=await import('./activation/p0-quality-profiles.mjs');
-  const base=M.profileAnswers(M.profileById('midmarket-finance'));const head=a=>F.renderFinancialModel(a).split('\n')[3];
+  const base=M.profileAnswers(M.profileById('midmarket-finance'));const head=a=>F.renderFinancialModel(a,{wording:3}).split('\n')[3];
   const small=head({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'});
   assert.match(small,/worth an estimated \$1,040\.00 .*year-one cost of \$7,000\.00 would not be recovered in cash\.$/);assert.doesNotMatch(small,/paid back/,'time worth $1,040 never "pays back" a $7,000 cost');
   // Review note (5 Dec 2026): time worth less than the cost states both plainly and recommends nothing.
@@ -102,18 +102,20 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   // Changed 6 Dec 2026 (money fix): the writer's verdict comes before the plan is priced, so the time-versus-cost call is made
   // only by the money block, from the plan's own costs.
   assert.doesNotMatch(F.financialVerdict({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/worth less than the cost|not recovered/);
-  assert.match(F.renderFinancialModel({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'}),/the plan does not pay for itself in year one/);
+  assert.match(F.renderFinancialModel({...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'},{wording:3}),/the plan does not pay for itself in year one/);
   // Every figure is the customer's estimate: the headline never states savings as fact.
   for(const l of [small,head(base)])assert.match(l,/^In short \(base case\): this would free an estimated [\d,]+ hours a year, worth an estimated \$/);
   // A $0 cost is never "not recovered" (review note, 5 Dec 2026).
   const free=head({...base,finance_setup_usd:'0',finance_recurring_usd:'0'});
   assert.match(free,/it would remove no cash spending, and no year-one cost was entered\.$/);assert.doesNotMatch(free,/\$0\.00|not recovered/);
   assert.match(head({...base,finance_setup_usd:'0',finance_recurring_usd:'0',finance_avoidable_cash_month_usd:'100'}),/remove an estimated \$600\.00 of cash spending a year, and no year-one cost was entered\.$/);
-  assert.equal(F.financialVerdict({...base,finance_setup_usd:'0',finance_recurring_usd:'0'}),'base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed; the cost is what Cost assumptions prices, and only Financial scenarios says whether it is recovered','changed 6 Dec 2026 (money fix): the verdict never states the cost');
+  assert.equal(F.financialVerdict({...base,finance_setup_usd:'0',finance_recurring_usd:'0'}),'base case: the main return is freed staff time (capacity value, not cash); no cash spending is removed; the cost is what Cost assumptions prices; never say whether or when it is recovered or paid back','changed 6 Dec 2026 (money fix): the verdict never states the cost');
   const loss=head({...base,finance_avoidable_cash_month_usd:'100'});
   assert.match(loss,/which would not cover the year-one cost/);assert.doesNotMatch(loss,/not yet/,'negative monthly net cash never covers the cost later');
-  const model=F.renderFinancialModel(M.profileAnswers(M.profileById('manufacturing-operations')));
+  const model=F.renderFinancialModel(M.profileAnswers(M.profileById('manufacturing-operations')),{wording:3});
   assert.match(model,/Annual freed capacity: 3,120 hours;/);assert.match(model,/Total scoped workload: 480 hours\/week/);assert.doesNotMatch(model,/\d\.00 hours/);
+  // A new order (wording 4) never prints a payback, ROI or pay-for-itself verdict for the same answers.
+  for(const a of [base,{...base,finance_eligible_hours_week:'2',finance_hourly_value_usd:'20'},{...base,finance_avoidable_cash_month_usd:'100'}])assert.doesNotMatch(F.renderFinancialModel(a),/payback|\bROI\b|pays? for itself|recovered in cash|cover the year-one cost/i);
 }
 // 5 Dec 2026 batch on 69f4258: a filled-in library prompt grew to 695 characters on repair and failed the 600 cap.
 assert.equal(longField('Personalized prompt library','prompt'),true,'library prompts get the long-field limit');

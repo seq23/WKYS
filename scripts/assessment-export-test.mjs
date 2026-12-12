@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
+import {publicationExport,exportResponse,withoutReturns} from '../server/assessment-exports.mjs';
 import {hash} from '../server/commercial.mjs';
 import {writeFileSync} from 'node:fs';
 const report='Executive summary\nPrivate assessment (fixture).\n=HYPERLINK("https://example.com")';
@@ -21,7 +21,7 @@ doc.sections['Executive summary'][0].strategy='Prepare draft invoices — café,
 const structuredReport=attachFinancialModel(renderStructure(doc),answers,{draft:true});
 const digest=await hash(structuredReport);
 const structured={report:structuredReport,report_sha256:digest,published_at:pub.published_at,proposal:'Approved sample implementation scope.',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:calculateFinancialModel(answers),evidence:[]}};
-const verified=await publicationExport(structured,{});assert.equal(verified.format,'structured');assert.deepEqual(verified.financial_model,calculateFinancialModel(answers));
+const verified=await publicationExport(structured,{});assert.equal(verified.format,'structured');assert.deepEqual(verified.financial_model,withoutReturns(calculateFinancialModel(answers)),'the export carries the model without ROI or payback');
 for(const mutate of [x=>x.sections['Executive summary'][0].strategy='Altered',x=>x.sections['Executive summary'][0].hidden='Hidden cell',x=>x.financial_model.scenarios[1].year_one_net_cash_cents=999999,x=>x.evidence.push({id:'fake',product:'Fake',price_lines:[]})]){const copy=structuredClone(structured);mutate(copy.export_json);await assert.rejects(publicationExport(copy,{}),/integrity/);}
 for(const format of ['pdf','xlsx','json']){const r=await exportResponse(structured,{},format);const b=Buffer.from(await r.arrayBuffer());if(format==='json'){const j=JSON.parse(b);assert.equal(j.report,structuredReport);assert.match(j.report,/東京 and 😀/);assert.equal(j.financial_model.scenarios[1].year_one_net_cash_cents,-400000);}if(process.env.EXPORT_FIXTURE_DIR)writeFileSync(process.env.EXPORT_FIXTURE_DIR+'/structured.'+format,b);}
 console.log('Structured export: immutable snapshot reconstruction, financial tamper rejection, exact Unicode JSON, hidden field rejection.');

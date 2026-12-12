@@ -64,7 +64,7 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
 
 // ---- 1. Page 1 = the one-page answer, figures from pageOneFigures ----
 {const r=await render('owner',{cost:'priced'}),fig=pageOneFigures(r.answers,r.doc.sections),p1=r.pg[2],t=p1.join(' ');
- assert.ok(fig&&fig.payback_weeks>0&&!fig.nothing_to_buy,'owner fixture is priced and pays back');
+ assert.ok(fig&&!fig.nothing_to_buy&&fig.new_cost_month_usd>0,'owner fixture is priced');
  assert.equal(entry(r.pg,'Your answer on one page'),3,'page 1 after the cover and contents');
  assert.ok(p1.includes('Brightside Plumbing & Heating'),'business name');
  const names=r.doc.sections['Prioritized opportunities'].slice(0,3).map(o=>r.doc.sections['Workflow inventory'].find(w=>w.workflow_id===o.workflow_id).name);
@@ -73,7 +73,8 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
  const hours=fig.hours_month>=10?String(Math.round(fig.hours_month)):String(Math.round(fig.hours_month*10)/10);
  assert.ok(p1.includes(hours)&&p1.includes('$'+fig.value_month_usd.toLocaleString('en-US'))&&t.includes('At your $42 an hour'),'hours back and their worth at their rate');
  assert.ok(p1.includes('$'+fig.new_cost_month_usd.toLocaleString('en-US'))&&!t.includes('No new spending'),'new cost a month');
- assert.ok(p1.includes(String(fig.payback_weeks))&&/to\s+cover\s+the\s+\$1,500\s+Blueprint\s+fee\s+and\s+\$1,500\s+of\s+setup/i.test(t),'payback in weeks against $1,500 plus the plan setup: '+t);
+ // Frozen v7 design: no payback, fee-covered or weeks figure on page 1.
+ assert.ok(fig.payback_weeks===undefined&&!/payback|fee covered|Blueprint\s+fee|\d+\s+weeks?\b/i.test(t),'page 1 states no payback: '+t);
  assert.ok(t.includes('FIRST THING MONDAY')&&r.text.includes(r.doc.sections['Executive summary'][0].first_monday),'first thing Monday from first_monday');
  // Equal to the money section: the same base case Financial scenarios prints (annual capacity value / 12).
  const base=r.data.financial_model.scenarios.find(s=>s.name==='base');assert.equal(fig.value_month_usd,Math.round(base.annual_capacity_value_cents/1200),'page 1 equals Financial scenarios');
@@ -85,8 +86,8 @@ async function render(family,opts={},extra={}){const f=await familyFixture(famil
  assert.ok(t.includes('No new spending')&&t.includes('Uses tools you already pay for.'),'nothing to buy: no-new-spending tile');
  assert.ok(t.includes('Your own hours')&&!/team/i.test(t),'solo page 1 never says team');}
 {const r=await render('owner',{cost:'loss'}),t=r.pg[2].join(' ');
- assert.equal(pageOneFigures(r.answers,r.doc.sections).payback_weeks,null);
- assert.ok(t.includes('Not in year one')&&t.includes('does not pay back in year one'),'no payback said plainly');}
+ assert.equal(pageOneFigures(r.answers,r.doc.sections).payback_weeks,undefined);
+ assert.ok(!/pay back|payback|Not in year one/i.test(t),'a costly plan gets no payback verdict either: its costs and hours only');}
 {const r=await render('functional',{firstMonday:false}),t=r.pg[2].join(' ');
  assert.ok(t.includes('FIRST THING MONDAY')&&r.pg[2].some(x=>r.doc.sections['Three quick wins'][0].action.startsWith(x.trim())),'no first_monday: the first quick win\'s action');}
 // A model that cannot be read is "not priced", never a figure; a request without the buyer's intake prints no page 1.
@@ -201,15 +202,15 @@ if(big.length)console.warn('WARN page count above the ~28 target (warning only, 
  const bq=pdfExport(fq.data,{preparedFor:'Brightside Plumbing & Heating',answers:fq.answers}),p1q=pdfPages(bq)[2].join(' ').replace(/\s+/g,' ');
  assert.ok(p1q.includes('$49 a month + quote needed'),'Page 1 shows "$49 a month + quote needed" when priced + quote needed: '+p1q);
  // 10 Dec 2026 (owner: a buyer is never left at "pending quote"): an unbanded quote names the next step; the internal gate
- // sends such a draft back for its planning band, and a banded quote prints the cost and payback as ranges.
- assert.ok(!p1q.includes('Pending quote')&&p1q.includes('After the quotes')&&/ask each vendor/i.test(p1q),'Page 1 never says "Pending quote"; it names the next step: '+p1q);
+ // sends such a draft back for its planning band, and a banded quote prints the cost as a range (no payback, v7).
+ assert.ok(!p1q.includes('Pending quote')&&/ask each vendor/i.test(p1q)&&!/payback|After the quotes/i.test(p1q),'Page 1 never says "Pending quote"; it names the next step: '+p1q);
  const fb=await familyFixture('owner',{cost:'priced',mutate:d=>{
   d.sections['Cost assumptions'].forEach((r,i)=>{
    r.recurring_cost=i===0?'USD 49 a month: 1 Coupler.io Starter plan, source E1':i===1?'Quote needed: ServiceTitan integration add-on for 2 technicians (planning band USD 500–1,000 a month)':'None: uses tools you already pay for';
   });
  }});
  const p1b=pdfPages(pdfExport(fb.data,{preparedFor:'Brightside Plumbing & Heating',answers:fb.answers}))[2].join(' ').replace(/\s+/g,' ');
- assert.ok(p1b.includes('$549–$1,049')&&/PAYBACK RANGE/i.test(p1b)&&!p1b.includes('Pending quote')&&/next step/i.test(p1b),'a banded quote prints a cost range, a payback range and the next step: '+p1b);
+ assert.ok(p1b.includes('$549–$1,049')&&!/PAYBACK/i.test(p1b)&&!p1b.includes('Pending quote')&&/next step/i.test(p1b),'a banded quote prints a cost range and the next step, never a payback range: '+p1b);
  // 8d. Multi-venture cover name combines both ventures
  assert.deepEqual(pageOneBusiness({automation_scope:'multi_venture',venture_1:'Loop Labs: B2B SaaS analytics',venture_2:'Fieldnote: boutique research consultancy'}),{business:'Loop Labs & Fieldnote',business_source:'venture_1 & venture_2 answers'});
  // 8e. Solo 2nd tonight card with "checklist" in title gets CHECKLIST eyebrow
