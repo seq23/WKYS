@@ -1,5 +1,5 @@
-// Intake retention (her ask, 6 Dec 2026): 90 days after a Blueprint is delivered, its intake answers and AI working
-// copies are erased by public.spry_purge_intake (supabase/intake-retention.sql). Called from the business lane every
+// Intake retention (PD65/PD67, her ruling 11 Dec 2026): 7 days after a Blueprint is delivered (90 for orders delivered
+// before supabase/retention-v7.sql ran), its intake answers and AI working copies are erased by public.spry_purge_intake. Called from the business lane every
 // tick; the database runs a real sweep at most once per 20 hours. Every real sweep prints its census line.
 import {rpc} from './funnel.mjs';
 export async function retentionSweep(call,{dryRun=false,log=console.log}={}){

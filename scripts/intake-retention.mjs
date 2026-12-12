@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Operator path for intake retention (docs/PRIVACY-RETENTION.md). Runs public.spry_purge_intake on the WKYS database.
-//   node scripts/intake-retention.mjs --dry-run                     the 90-day sweep, counted only
+//   node scripts/intake-retention.mjs --dry-run                     the 7-day sweep (90 for older orders), counted only
 //   node scripts/intake-retention.mjs --email <address> [--dry-run]  erase one customer's intake now (their request)
 //   node scripts/intake-retention.mjs --client <uuid> [--dry-run]    the same, by workspace id
 // Keys come from the Boss OS vault only. Prints one census line; exits non-zero on any failure.
