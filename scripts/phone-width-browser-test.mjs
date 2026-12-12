@@ -15,8 +15,8 @@ const srv = http.createServer(async (q, r) => {
   catch { r.writeHead(404); r.end(); }
 }).listen(0);
 const port = srv.address().port;
-// The sales pages, plus the pages PR #113 rewrote: the previews, a scenario, the checkout start and the IT page.
-const PATHS = ['/ai-opportunity-assessment', '/', '/pricing', '/ai-assessment', '/faq', '/assessment-start', '/sample-blueprint', '/sample-blueprint-personal-planning', '/sample-blueprint-manufacturing', '/scenarios', '/scenarios/cypress-air-comfort/', '/for-your-it-and-security-team'];
+// The legal pages policy v6 rewrote (privacy, terms, refund policy), the sales pages, plus the pages PR #113 rewrote: the previews, a scenario, the checkout start and the IT page.
+const PATHS = ['/privacy', '/terms', '/refund-policy', '/ai-opportunity-assessment', '/', '/pricing', '/ai-assessment', '/faq', '/assessment-start', '/sample-blueprint', '/sample-blueprint-personal-planning', '/sample-blueprint-manufacturing', '/scenarios', '/scenarios/cypress-air-comfort/', '/for-your-it-and-security-team'];
 const SHOTS = process.env.PHONE_SHOTS || '';
 const browser = await chromium.launch();
 const bad = [];
