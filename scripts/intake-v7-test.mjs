@@ -94,12 +94,12 @@ for(const row of [/An email you control/,/paid AI plan for each person/,/A domai
 {const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key',SPRY_STRIPE_SECRET:'sk_test_fixture'};
  const origin='https://wekeepyouspry.com',client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222',order='33333333-3333-4333-8333-333333333333';
  const pe=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-pe-v2.json',import.meta.url),'utf8')).v2;
- let record,patches,meta,stripeDown,piWrites;const original=globalThis.fetch;
- const reset=m=>{record={client_id:client,answers:{intake_version:2,v2:pe},status:'intake',revision:0};patches=0;meta=m;stripeDown=false;piWrites=[];};
+ let record,patches,meta,stripeDown,piWrites,piDown;const original=globalThis.fetch;
+ const reset=m=>{record={client_id:client,answers:{intake_version:2,v2:pe},status:'intake',revision:0};patches=0;meta=m;stripeDown=false;piWrites=[];piDown=false;};
  globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname,body=opts?.body&&typeof opts.body==='string'&&opts.body.startsWith('{')?JSON.parse(opts.body):null;
   if(u.hostname==='api.stripe.com'){if(stripeDown)return new Response('down',{status:503});
    if(p==='/v1/checkout/sessions/cs_test_paid')return Response.json({id:'cs_test_paid',payment_intent:'pi_test_1',metadata:{order_id:order,...meta}});
-   if(p==='/v1/payment_intents/pi_test_1'&&opts.method==='POST'){const f=new URLSearchParams(opts.body);piWrites.push(Object.fromEntries(f));return Response.json({id:'pi_test_1',metadata:{buying_for:f.get('metadata[buying_for]'),bill_to:f.get('metadata[bill_to]')}});}
+   if(p==='/v1/payment_intents/pi_test_1'&&opts.method==='POST'){if(piDown)return Response.json({error:{message:'fixture'}},{status:500});const f=new URLSearchParams(opts.body);piWrites.push(Object.fromEntries(f));return Response.json({id:'pi_test_1',metadata:{buying_for:f.get('metadata[buying_for]'),bill_to:f.get('metadata[bill_to]')}});}
    throw Error('Unexpected Stripe call '+p);}
   if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});
   if(p.endsWith('/spry_founders'))return Response.json([]);
@@ -126,6 +126,7 @@ for(const row of [/An email you control/,/paid AI plan for each person/,/A domai
   reset({buying_for:'myself'});assert.equal((await post({answers:{intake_version:2,v2:pe,purchase:{buying_for:'portfolio'}}})).status,400,'a client-sent purchase record is refused');
   assert.equal((await post({purchase_switch:{buying_for:'portfolio',legal_name:'Acme Holdings LLC'}})).status,400,'switch needs the authority tick');
   assert.equal((await post({purchase_switch:{buying_for:'company',legal_name:'Acme Holdings LLC',authority:true}})).status,400,'pe switches to the portfolio company');
+  piDown=true;assert.equal((await post({purchase_switch:{buying_for:'portfolio',legal_name:'Acme Holdings LLC',authority:true}})).status,503,'switch refused when the billing-record write fails');assert.equal(patches,0);piDown=false;
   stripeDown=true;assert.equal((await post({purchase_switch:{buying_for:'portfolio',legal_name:'Acme Holdings LLC',authority:true}})).status,503,'switch refused when the billing record is unreachable');assert.equal(patches,0);stripeDown=false;
   r=await post({purchase_switch:{buying_for:'portfolio',legal_name:'Acme Holdings LLC',authority:true}});assert.equal(r.status,200);const d=await r.json();
   assert.equal(d.purchase.buying_for,'portfolio');assert.equal(piWrites[0]['metadata[bill_to]'],'Acme Holdings LLC','legal name goes to the billing record');assert.equal(piWrites[0]['metadata[terms_id]'],'55555555-5555-4555-8555-555555555555','acceptance re-recorded with the agreement version');
