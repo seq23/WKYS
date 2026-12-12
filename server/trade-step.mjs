@@ -103,10 +103,10 @@ export const FIXED_QUESTIONS=Object.freeze([
  // ⭐ design call 12 Dec 2026 (finance + intake experts): a trade with no industry pack of its own gets one optional
  // "how many today" count in its own unit, so the every-unit cap (server/capacity-dollars.mjs) has a volume to count
  // from. Numbers only; blank means hours only. The label names the normaliser's validated unit_noun once one exists.
- {id:'volume',concept:'volume',label:'How many jobs, clients or sales do you handle in a month?',format:'number',maxNum:VOLUME_MAX},
+ {id:'volume',concept:'volume',label:'About how many jobs, clients or sales do you handle in a month?',format:'number',maxNum:VOLUME_MAX},
 ].map(q=>Object.freeze(q)));
 /** The volume label in the trade's own unit (a validNoun, else the fixed fallback wording). */
-export function volumeLabel(unitNoun){const u=validNoun(unitNoun);return u?'How many do you handle in a month? Count each '+u+' as one.':FIXED_QUESTIONS.find(q=>q.id==='volume').label;}
+export function volumeLabel(unitNoun){const u=validNoun(unitNoun);return u?'About how many do you handle in a month? Count each '+u+' as one.':FIXED_QUESTIONS.find(q=>q.id==='volume').label;}
 // PD36 synonym map: near-duplicate labels count as already asked.
 const CONCEPT=[['software',/\b(?:software|system|systems|platform|app)\b/i],['season',/\b(?:busiest|busy|peak|peaks|season|seasonal|seasons)\b/i],['licence',/\b(?:licen[cs]es?|permits?|registrations?)\b/i]];
 const conceptsOf=label=>CONCEPT.filter(([,rx])=>rx.test(label)).map(([c])=>c);

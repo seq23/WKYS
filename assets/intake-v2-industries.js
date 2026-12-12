@@ -11,6 +11,9 @@ const o=(...pairs)=>pairs.map(([id,label])=>Object.freeze({id,label}));
 const YN=o(['yes','Yes'],['no','No']);
 const q=(id,label,kind,x={})=>({id,label,kind,...x});
 const NUM='A number only.';
+// ⭐ Volume today (design call 12 Dec 2026, finance + intake experts): optional counts in each pack's own unit, so the
+// plan can count added work up to what the buyer handles now and never past it. Blank = hours only.
+const VOLUME_WHY='Your plan never counts more added work than you handle today. Blank is fine: you get hours instead.';
 const count=(id,label,why,x={})=>q(id,label,'number',{int:true,maxNum:1000000,why,...x,help:x.help?NUM+' '+x.help:NUM});
 
 export const INDUSTRIES=Object.freeze([
@@ -21,7 +24,8 @@ export const INDUSTRIES=Object.freeze([
    q('hs_fsm','Field-service software and plan tier','line',{max:120}),
    q('hs_agreements','Active maintenance agreements','pick',{opts:o(['none','None'],['lt100','Under 100'],['100_500','100-500'],['500_2000','500-2,000'],['2000_plus','2,000+'])}),
    q('hs_signal','Phone signal where your techs work','pick',{opts:o(['good','Good'],['patchy','Patchy'],['poor','Often none'])}),
-   count('hs_csrs','How many people answer phones and book jobs?','This turns hours saved into more calls each person can take.')]},
+   count('hs_csrs','How many people answer phones and book jobs?','This turns hours saved into more calls each person can take.'),
+   count('hs_calls','About how many calls do you book in a month?',VOLUME_WHY)]},
  {id:'property_mgmt',label:'Property management',safety:true,
   subs:o(['single_family','Single-family'],['multifamily','Multifamily'],['hoa','HOA'],['commercial','Commercial'],['student','Student'],['affordable','Affordable or subsidised']),
   counterparties:o(['msg_tenants','Messages to tenants'],['msg_owners','Messages to owners'],['msg_vendors','Messages to vendors']),
@@ -103,7 +107,8 @@ export const INDUSTRIES=Object.freeze([
    q('msp_endpoints','Endpoints you manage','pick',{opts:o(['lt500','Under 500'],['500_2500','500-2,500'],['2500_10000','2,500-10,000'],['10000_plus','10,000+'])}),
    q('msp_compliance','Compliance you carry for clients','multi',{opts:o(['hipaa_baa','HIPAA BAAs'],['cmmc','CMMC'],['pci','PCI'],['soc2','SOC 2'],['none','None'])}),
    q('msp_contracts','Do client contracts restrict how you use AI with their data?','pick',{opts:YN}),
-   q('msp_mass_change','Do you use tools that change many client systems at once?','pick',{opts:YN})]},
+   q('msp_mass_change','Do you use tools that change many client systems at once?','pick',{opts:YN}),
+   count('msp_tickets','About how many tickets do you close in a month?',VOLUME_WHY)]},
  {id:'manufacturing',label:'Manufacturing',
   subs:o(['job_shop','Job shop or contract machining'],['fabrication','Fabrication'],['process','Process or batch'],['assembly','Assembly or OEM'],['other','Other']),
   tools:['ProShop','JobBOSS²','E2 Shoptech','Epicor Kinetic','Global Shop','Plex','SYSPRO','Infor','Mastercam','Fusion','SolidWorks'],
@@ -136,7 +141,9 @@ export const INDUSTRIES=Object.freeze([
    q('dist_edi','EDI trading partners','pick',{opts:o(['none','None'],['1_10','1-10'],['11_50','11-50'],['50_plus','50+'])}),
    q('dist_portal','Do customers order through a B2B portal?','pick',{opts:YN}),
    q('dist_regulated','Regulated items you carry','multi',{opts:o(['hazmat','Hazmat'],['controlled','Controlled substances'],['food_safety','Food safety'],['medical','Medical devices'],['none','None'])}),
-   count('dist_csrs','How many people take orders or quotes?','Page 1 shows order lines per rep a day. If blank, you measure it in week 1.',{help:'Inside sales and customer service reps.'})]},
+   count('dist_csrs','How many people take orders or quotes?','Page 1 shows order lines per rep a day. If blank, you measure it in week 1.',{help:'Inside sales and customer service reps.'}),
+   count('dist_lines','About how many order lines do you ship in a month?',VOLUME_WHY,{help:'Count each line on an order, not each order.'}),
+   count('dist_quotes','About how many quotes do you send in a month?',VOLUME_WHY)]},
  {id:'freight',label:'Freight brokerage',
   subs:o(['non_asset','Non-asset'],['asset','Asset-based'],['both','Both']),
   counterparties:o(['msg_shippers','Messages to shippers'],['msg_carriers','Messages to carriers and drivers']),
@@ -168,7 +175,8 @@ export const INDUSTRIES=Object.freeze([
    q('st_background','Background-check vendor','line',{max:80}),
    q('st_recording','Are calls recorded?','pick',{opts:YN}),
    q('st_reqs','Open reqs per recruiter','number'),
-   q('st_commission','Are recruiters paid commission?','pick',{opts:YN})]},
+   q('st_commission','Are recruiters paid commission?','pick',{opts:YN}),
+   count('st_placements','About how many placements do you make in a month?',VOLUME_WHY)]},
  {id:'other',label:'Other',tools:[],questions:[]}
 ].map(x=>Object.freeze({subs:[],counterparties:null,tools:[],questions:[],safety:false,pro:false,...x})));
 export const INDUSTRY_BY_ID=new Map(INDUSTRIES.map(x=>[x.id,x]));

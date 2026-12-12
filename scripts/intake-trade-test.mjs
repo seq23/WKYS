@@ -68,9 +68,9 @@ assert.equal(hasTradeAnswers({answers:{v2:{trade:{}}}}),true);assert.equal(hasTr
 }
 
 // ---- the volume label (⭐ 12 Dec): the trade's own unit, else the fixed words -------------------------------------------
-assert.equal(volumeLabel('pump-out'),'How many do you handle in a month? Count each pump-out as one.');
+assert.equal(volumeLabel('pump-out'),'About how many do you handle in a month? Count each pump-out as one.');
 assert.equal(volumeLabel('Smith Brothers LLC'),FIXED_QUESTIONS.find(q=>q.id==='volume').label,'an invalid noun falls back');
-assert.equal(volumeLabel(undefined),'How many jobs, clients or sales do you handle in a month?');
+assert.equal(volumeLabel(undefined),'About how many jobs, clients or sales do you handle in a month?');
 
 // ---- the view: no model call, nothing written, the migration-absent line -----------------------------------------------
 function store({absent=false,rows=[]}={}){
