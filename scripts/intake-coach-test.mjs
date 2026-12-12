@@ -1,58 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {scopes,buyers,buyerGuides,modules,intakeQuestions,optionalIntakeQuestions} from '../assets/assessment-questions.js';
-import {buildIntakeSteps,intakeProgress,findStepIndexForKey} from '../assets/intake-steps.js';
+import {FIRST_SCREEN_WARNING,NOTE_REMINDER} from '../assets/intake-v2.js';
 import {resolveCoachProvider,parseCoachResponse,handleCoachHttpRequest,buildCoachPrompt,sanitizeScopeContext} from '../server/intake-coach.mjs';
 import {onRequest as coachRouteOnRequest} from '../functions/api/funnel/assessment/coach.js';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
-
-// 1. Stepped intake grouping covers 100% of intakeQuestions + optionalIntakeQuestions with zero dropped fields.
-const allTrackKeys=Object.keys(modules);
-const scopeCases=[undefined,...Object.keys(scopes)];
-for(const automation_scope of scopeCases){
- for(const tracks of [[],['business'],allTrackKeys]){
-  const answers={tracks,...(automation_scope?{automation_scope,buyer_family:'unknown'}:{})};
-  const steps=buildIntakeSteps(answers);
-  assert.equal(steps.length,5,'Always 5 intake steps');
-
-  const expectedRequired=new Set(intakeQuestions(answers).map(([k])=>k));
-  const expectedOptional=new Set(optionalIntakeQuestions(answers).map(([k])=>k));
-  const expectedAll=new Set([...expectedRequired,...expectedOptional]);
-
-  const seen=[];
-  if(steps[0].hasScope){
-   if(expectedRequired.has('automation_scope'))seen.push('automation_scope');
-   if(expectedRequired.has('buyer_family'))seen.push('buyer_family');
-  }
-  for(const s of steps){
-   for(const [k] of s.questions)seen.push(k);
-   if(s.hasCustomerNotes&&s.customerNotes)seen.push(s.customerNotes[0]);
-  }
-  const seenSet=new Set(seen);
-  assert.equal(seen.length,seenSet.size,`No duplicate question keys for scope=${automation_scope}`);
-  for(const k of expectedAll){
-   assert.ok(seenSet.has(k),`Dropped key "${k}" for scope=${automation_scope}, tracks=${tracks.join(',')}`);
-   const idx=findStepIndexForKey(steps,k);
-   assert.ok(idx>=0&&idx<=4,`Step index valid for ${k}`);
-  }
-  assert.equal(seenSet.size,expectedAll.size,`Exact key parity for scope=${automation_scope}`);
- }
-}
-
-// Progress calculation sanity
-{
- const emptyProg=intakeProgress({});
- assert.equal(emptyProg.percent,0);
- assert.equal(emptyProg.answeredRequired,0);
- assert.ok(emptyProg.totalRequired>=17);
-
- const full={tracks:['business'],automation_scope:'business',buyer_family:'owner'};
- for(const [k] of intakeQuestions(full))if(!full[k])full[k]='Specific redacted example answer';
- const fullProg=intakeProgress(full);
- assert.equal(fullProg.percent,100);
- assert.equal(fullProg.answeredRequired,fullProg.totalRequired);
-}
-console.log('Stepped intake grouping: 100% key coverage across all 8 scopes + legacy, zero dropped fields, progress OK');
 
 // 2. Private paid AI routing & fail-closed checks (private-data-routes)
 {
@@ -292,15 +244,19 @@ console.log('Authenticated coach endpoint: auth, fail-closed, secret guard, Anth
 
 // 5. Verify UI reminders & Alex controls exist in frontend modules
 {
+ // Intake v2 (11 Dec 2026): the page lives in intake-v2-form.js; the first-screen warning and the reminder under every
+ // free-text box are safety texts, pinned word for word.
  const funnelClient=readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8');
+ const intakeForm=readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url),'utf8');
  const intakeCoach=readFileSync(new URL('../assets/intake-coach.js',import.meta.url),'utf8');
- assert.ok(funnelClient.includes("The more specific and thorough your answers, the stronger and more tailored your $1,500 Blueprint will be. Rough estimates are totally fine — just don't skip details."),'Thoroughness reminder present');
- assert.ok(funnelClient.includes("Do not include real customer names, personal data, passwords, API keys, or confidential third-party numbers. Use aliases (e.g., 'Client A', 'Venture 1') and rough estimates."),'Privacy reminder present');
- assert.ok(funnelClient.includes('Ask Alex to help with this question'),'Per-question Alex help button present');
+ assert.ok(intakeForm.includes('FIRST_SCREEN_WARNING')&&FIRST_SCREEN_WARNING.includes('You’re responsible for what you enter.'),'First-screen warning present');
+ assert.ok(intakeForm.includes('NOTE_REMINDER')&&NOTE_REMINDER==='No real customer names or details. Use nicknames and made-up examples.','Reminder under free-text boxes present');
+ assert.ok(intakeForm.includes('Ask Alex to help with this question'),'Per-question Alex help button present');
+ assert.ok(funnelClient.includes('createIntakeCoach({'),'Alex coach still mounted on the intake');
  assert.ok(intakeCoach.includes('Insert into answer'),'Insert into answer button present');
  assert.ok(intakeCoach.includes('Interview me')&&intakeCoach.includes('Help on this question'),'Both Alex modes present');
- assert.ok(funnelClient.includes("roleGuide.id='role-guide-preview'"),'Step 1 role guide preview present');
- assert.ok(!funnelClient.includes('innerHTML'),'funnel-client.js never uses innerHTML');
+ assert.ok(intakeForm.includes("roleGuide.id='role-guide-preview'"),'Role guide preview present');
+ assert.ok(!funnelClient.includes('innerHTML')&&!intakeForm.includes('innerHTML'),'intake page never uses innerHTML');
  for(const key of Object.keys(buyers)){
   const g=buyerGuides[key];
   assert.ok(g&&typeof g.tailored==='string'&&g.tailored.trim().length>20,`buyerGuides.${key}.tailored present`);

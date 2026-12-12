@@ -21,6 +21,7 @@ const reason=v=>need(typeof v==='string'&&v.trim().length>=8&&v.length<=500&&!/[
 const fixed=async(fn,args)=>fn('spry_blueprint_'+args[0],args[1]);
 const current=async(rpc,client)=>{assertId(client);const d=await rpc('spry_blueprint_get',{p_client:client});need(d,404,'Private candidate not found.');return d;};
 const checked=async(rpc,client,revision)=>{const d=await current(rpc,client);need(Number.isSafeInteger(revision)&&d.revision===revision,409,'Blueprint revision changed; reload.');return d;};
+import {intakeSummary} from '../assets/intake-v2.js';
 export function buildEditedBlueprint(sections,answers,evidence,previous){
  const parsed=parseStructure(JSON.stringify({version:inferVersion(previous?.sections?.[ROADMAP]?previous.sections:sections),sections}),answers);
  validateModelInput(answers,evidence);
@@ -132,7 +133,8 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   const approvalLimits=[d.intake?.business_authority,d.intake?.approval_boundary],family=buyerFamily({...(d.intake||{}),...(d.buyer_family?{buyer_family:d.buyer_family}:{})});
   const proposal_drafts=proposalObj?{TRANSFORMATION:customerProposalText(proposalObj,{route:'TRANSFORMATION',approvalLimits,family}),PARTNERSHIP_REVIEW:customerProposalText(proposalObj,{route:'PARTNERSHIP_REVIEW',approvalLimits,family})}:null;
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
-  return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived};
+  let intake_summary=null;try{intake_summary=intakeSummary(d.intake||{});}catch{}
+  return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived,intake_summary};
  }
  if(path==='admin/blueprints/owner-note'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);

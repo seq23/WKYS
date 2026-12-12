@@ -1,0 +1,115 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "solo",
+  "c2": "Harbor Lane Bookkeeping",
+  "c3_country": "US",
+  "c3_region": "Tennessee",
+  "c4_goals": [
+   "hours_back",
+   "more_without_hiring",
+   "never_miss"
+  ],
+  "c4_line": "Close each client month in 3 working days instead of 7, and take on 6 more clients without hiring.",
+  "c5": [
+   "customer_messages",
+   "spending"
+  ],
+  "c6": "draft",
+  "c7a": [
+   "card_bank",
+   "id_numbers"
+  ],
+  "c7a_other": "Client bank details and tax IDs",
+  "c7b": "not_sure",
+  "c8": [
+   "chatgpt_plus"
+  ],
+  "c9": "google",
+  "c10": [
+   {
+    "tool": "QuickBooks Online Accountant"
+   },
+   {
+    "tool": "Dext"
+   },
+   {
+    "tool": "Google Drive"
+   }
+  ],
+  "c11": "me",
+  "c12": "not_sure",
+  "c13": "h4",
+  "c14": "m2",
+  "c15": "o2",
+  "c18": "I use ChatGPT for email wording; I have never connected it to anything.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: each month-end every client gets one clear list of missing items on day 1, I close all 22 by day 3, and my admin drops from about 8 hours a week to under 3. Exact figures: about 50 working hours a week, about 8 of them on this admin; an hour of my time is worth USD 85; budget up to USD 1,200 setup and USD 80 a month; no tool spend to cut today. Client books live in each client's QuickBooks file; bank statements and receipts in Google Drive folders per client; only I see them. QuickBooks stays the record; no auto-categorising without my review; client data kept separate per client. I approve every email to a client, every change in QuickBooks and any new paid tool.",
+  "s1": "Monthly bookkeeping, QuickBooks Online clean-up and monthly close for 22 small-business clients in Tennessee",
+  "s2": "16_30",
+  "s4": [
+   "none"
+  ],
+  "pack_notes": "Just me; each client's owner answers my questions. Clients send receipts by email or Drive upload. Clients approve anything that touches their books or their money. Out of scope: payroll, tax filing and advisory work.",
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Month-end missing-receipt and uncategorised-transaction requests to each client",
+    "freq_n": "22",
+    "freq_per": "month",
+    "minutes": "30",
+    "tool": "QuickBooks Online, Gmail",
+    "starts": "app_record",
+    "ends": "message",
+    "wrong": [
+     "chasing"
+    ],
+    "checker": "Me (I read every email before it goes)",
+    "good": "Every client gets one clear list of missing items on day 1 of month-end",
+    "notes": "I export the uncategorised list from QuickBooks, write each client an email listing what I need and chase twice. About 22 emails and 8 hours every month-end (about 2 hours a week averaged); 30 minutes each is the nearest choice."
+   },
+   {
+    "id": "w2",
+    "name": "Bank and credit-card reconciliation and month-end close checklist",
+    "freq_n": "22",
+    "freq_per": "month",
+    "minutes": "15",
+    "tool": "QuickBooks Online Accountant",
+    "starts": "app_record",
+    "ends": "app_record",
+    "good": "All 22 clients closed by day 3",
+    "notes": "For all 22 clients, about 1.5 hours a week in total; 15 minutes per client is the nearest choice. No auto-categorising without my review."
+   },
+   {
+    "id": "w3",
+    "name": "Monthly invoicing and chasing my own unpaid invoices",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "60",
+    "tool": "QuickBooks Online Accountant",
+    "starts": "calendar",
+    "ends": "message",
+    "wrong": [
+     "chasing"
+    ],
+    "notes": "About 1 hour a week in total; the number of invoices is not stated."
+   },
+   {
+    "id": "w4",
+    "name": "Client email: answering questions and sorting what each client sends",
+    "freq_n": "3.5",
+    "freq_per": "week",
+    "minutes": "60",
+    "tool": "Gmail, Google Drive",
+    "starts": "email",
+    "ends": "message",
+    "checker": "Me",
+    "notes": "About 3.5 hours a week in total, counted as 3.5 one-hour sittings; the number of emails is not stated. Clients send receipts by email or Drive upload."
+   }
+  ],
+  "ack": true,
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure"
+ }
+}

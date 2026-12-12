@@ -2,6 +2,7 @@ import {attachActiveClock} from './conversion-active-time.js';
 import {funnelRequest} from './funnel-client.js';
 import {renderPrivacyControls} from './privacy-controls-founder.js';
 import {mountOrderFinancials} from './order-financials-founder.js';
+import {intakeSummaryCard} from './intake-summary-founder.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -601,6 +602,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
   if(c.held_reason)header.append(el('p','HOLD: '+c.held_reason,'cockpit-alert alert-warn'));
   if(c.founder_override_reason)header.append(el('p','Override reason: '+c.founder_override_reason,'cockpit-alert alert-info'));
   mainPane.append(header);
+  // Intake summary card (intake v2): read-only, built by the server from the stored intake.
+  mainPane.append(intakeSummaryCard(d.intake_summary));
 
   // Shared Founder Memo dirty-state refs (wired when memo box is created below)
   const savedMemoValue=d.owner_notes||'';

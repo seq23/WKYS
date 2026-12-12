@@ -101,6 +101,8 @@ authenticated.query.set('revision','2');await assert.rejects(blueprintFounder(au
 authenticated.query.set('format','exfiltrate');await assert.rejects(blueprintFounder(authenticated),/Unsupported preview/);
 authenticated.query.set('format','pdf');await assert.rejects(blueprintFounder({...authenticated,ownerRpc:async()=>false}),/owner access/);
 const detail=await blueprintFounder({...authenticated,path:'admin/blueprints/detail'});
+// Intake v2 (11 Dec 2026): every draft carries the read-only intake summary card; this candidate's intake is v1 (free text).
+assert.equal(detail.intake_summary?.version,1,'intake summary served on every draft');assert.match(detail.intake_summary.note,/v1 intake/);
 assert.equal(detail.screening.route,'PRELIMINARY_TRANSFORMATION_ELIGIBLE');
 assert.equal(detail.delivery.state,'not_published_or_correction_pending');
 const prior=await blueprintFounder({...authenticated,path:'admin/blueprints/revision'});assert.equal(prior.revision.report_sha256,digest);assert.equal(detail.screening.remainingUpgradeBalanceCents,850000);assert.equal(detail.customer_route.starting_price_usd,10000);

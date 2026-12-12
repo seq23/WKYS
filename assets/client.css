@@ -33,25 +33,13 @@ button.text-button,#funnel-panel button.text-button{background:none;color:inheri
 #assessment-panel .intake-coach-open-btn{padding:6px 12px;font-size:13px;margin:0}
 .intake-progress-track{height:10px;background:#e6ebdf;border-radius:999px;overflow:hidden;margin-bottom:14px}
 .intake-progress-fill{height:100%;width:0;background:#65884d;border-radius:999px;transition:width .2s ease}
-.intake-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;border:0;padding:0}
-#assessment-panel .intake-step-pill{display:flex;align-items:center;gap:6px;margin:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fbfaf4;color:var(--ink);font-size:13px;font-weight:600;text-align:left;min-width:0}
-#assessment-panel .intake-step-pill.is-active{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-#assessment-panel .intake-step-pill.is-complete:not(.is-active){background:#eef5e3;border-color:#98b680}
-.intake-step-pill .pill-num{flex:0 0 auto;width:20px;height:20px;border-radius:999px;background:rgba(20,37,30,.1);display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
-.intake-step-pill.is-active .pill-num{background:var(--lime);color:var(--ink)}
-.intake-step-pill .pill-title{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.intake-step-pill .pill-badge{flex:0 0 auto;font-size:11px;font-weight:600;opacity:.8}
 .intake-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr);gap:20px;align-items:start}
 .intake-layout.is-coach-collapsed{grid-template-columns:minmax(0,1fr)}
-.intake-step-head h3{margin:0 0 4px}
-.intake-step-head p{margin:0 0 16px}
 .intake-q{margin:16px 0}
 .intake-q-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px}
 .intake-q-head label{margin:0;flex:1 1 260px}
 #assessment-panel .ask-alex-btn{flex:0 0 auto;margin:0;padding:5px 10px;font-size:12px;font-weight:600;background:#eef5e3;color:var(--ink);border:1px solid #b8cca4;border-radius:999px}
 #assessment-panel .ask-alex-btn:hover{background:var(--lime)}
-.intake-step-nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0;margin-top:16px;border-top:1px solid var(--line)}
-.intake-step-counter{font-size:13px;color:var(--muted);font-weight:600}
 .intake-actions{display:flex;flex-wrap:wrap;gap:10px;padding-top:8px}
 .intake-status{min-height:1.4em;font-size:14px;color:var(--muted);margin-top:10px}
 .intake-consent{margin:16px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#f9f8f1}
@@ -98,8 +86,7 @@ button.text-button,#funnel-panel button.text-button{background:none;color:inheri
 .alex-coach-input{margin:0;font-size:14px;padding:10px}
 .alex-coach-form-actions{display:flex;gap:8px}
 #assessment-panel .alex-send-btn,#assessment-panel .alex-clear-btn{margin:0;padding:8px 14px;font-size:13px}
-@media(max-width:960px){.intake-layout{grid-template-columns:1fr}.alex-coach{position:static}.intake-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:680px){.intake-steps{grid-template-columns:1fr}}
+@media(max-width:960px){.intake-layout{grid-template-columns:1fr}.alex-coach{position:static}}
 
 /* Fulfillment portal responsive layout, button spacing & destructive confirmation */
 #fulfillment-panel{max-width:none}
@@ -330,3 +317,28 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .of-log-row{margin:0;color:var(--muted);line-height:1.45}
 .of-inline-status{margin:0;font-size:13px;font-weight:500;color:var(--forest);min-height:1.2em}
 @media print{.bp-delivery-bar,.bp-copy-btn{display:none!important}}
+/* Intake v2 (assets/intake-v2-form.js) */
+.iv2-section{border:1px solid var(--line);border-radius:12px;background:#fff;padding:16px 18px;margin:0 0 18px}
+.iv2-section h3{margin:0 0 12px}.iv2-q{margin:0 0 16px}.iv2-why,.iv2-reminder{font-size:13px;color:var(--muted);margin:4px 0 0}
+.iv2-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+#assessment-panel .iv2-chip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0;padding:8px 12px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fbfaf4;color:var(--ink);font-size:14px;text-align:left;max-width:100%}
+#assessment-panel .iv2-chip[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#assessment-panel .iv2-chip small{font-size:12px;opacity:.8;font-weight:400}
+.iv2-notsure{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin-top:6px}
+.iv2-q input:not([type=checkbox]),.iv2-q textarea,.iv2-q select,.iv2-paste textarea{width:100%;max-width:100%}
+.iv2-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px;margin:0 0 8px;align-items:center}
+.iv2-order{padding-left:20px}.iv2-order li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.iv2-order li span{flex:1 1 auto}
+.iv2-card{border:1px solid var(--line);border-radius:12px;background:#fdfcf7;padding:14px;margin:12px 0}
+.iv2-card-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.iv2-card-head h4{margin:0;flex:1 1 200px;overflow-wrap:anywhere}
+.iv2-card-hours{font-size:13px;color:var(--muted)}
+.iv2-card-req{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:4px 16px;margin-top:10px}
+.iv2-card-opt{border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}.iv2-card-opt h5{margin:0}
+.iv2-detail{font-size:13px;color:#4a6a33;margin:2px 0 10px}
+.iv2-hours{font-weight:600}.iv2-starters{margin-bottom:10px}
+.iv2-ranked{padding-left:22px}.iv2-ranked li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}.iv2-ranked li>span:first-child{flex:1 1 180px;overflow-wrap:anywhere}
+.iv2-badge{font-size:12px;border-radius:999px;padding:2px 8px;border:1px solid var(--line)}.iv2-badge.is-full{background:var(--lime)}
+.iv2-missing{border-left:4px solid #b5892a;background:#fbf7ea;padding:10px 14px;border-radius:8px;margin:10px 0}
+.iv2-totals{font-size:15px}
+.intake-summary-facts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0}.intake-summary-facts dt{font-weight:600}.intake-summary-facts dd{margin:0;overflow-wrap:anywhere}
+.intake-summary-flags ul{margin:4px 0 0}.intake-summary-flags strong{color:#8a5a00}
+@media(max-width:520px){.intake-summary-facts{grid-template-columns:1fr}}

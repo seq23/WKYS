@@ -1,0 +1,123 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "champion",
+  "c2": "Redwood Commercial Roofing estimating",
+  "c3_country": "not_sure",
+  "c4_goals": [
+   "prove_value",
+   "hours_back",
+   "adoption"
+  ],
+  "c4_line": "Prove AI saves real estimating hours in a two-week zero-budget pilot so the VP of Preconstruction and CFO greenlight a wider rollout next quarter.",
+  "c5": [
+   "customer_messages",
+   "spending"
+  ],
+  "c6": "draft",
+  "c7a": [
+   "client_contracts",
+   "employee_files",
+   "other"
+  ],
+  "c7a_other": "Confidential bid margins (never into an unvetted tool)",
+  "c7b": "not_sure",
+  "c8": [
+   "chatgpt_plus"
+  ],
+  "c9": "microsoft",
+  "c10": [
+   {
+    "tool": "Microsoft 365",
+    "plan": "Business Standard"
+   },
+   {
+    "tool": "Procore"
+   },
+   {
+    "tool": "Adobe Acrobat"
+   }
+  ],
+  "c11": "me",
+  "c12": "not_sure",
+  "c13": "h3",
+  "c14": "zero",
+  "c15": "zero",
+  "c18": "I use ChatGPT Plus to rewrite emails and summarize PDFs.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Budget: USD 0 new budget for the two-week proof pilot; up to USD 1,500 setup and USD 150 a month only after CFO sign-off on pilot results. Success: cut RFP spec-extraction time in half on 6 live bids during the two-week pilot with zero missed scope exclusions, verified by the VP of Preconstruction. Exact figures: about 200 department hours a week, about 24 of them on these workflows; average hourly cost USD 52. ChatGPT Plus is a company-permitted account with training off. RFP packets and specs live in Procore and SharePoint; bid log in Excel; subcontractor quotes arrive in Outlook; only the estimating department sees bid pricing. Nothing sent to general contractors or subs without estimator review.",
+  "ch1_role": "Senior Bid Coordinator (RFP intake, bid schedules, sub follow-ups)",
+  "ch1_sponsor": "VP of Preconstruction",
+  "ch2_tools": [
+   "ChatGPT Plus (company-permitted account, training off)",
+   "Microsoft 365 Business Standard",
+   "Procore",
+   "Adobe Acrobat"
+  ],
+  "ch2_policy": "not_sure",
+  "ch2_customer_data": "not_sure",
+  "ch3": [
+   "exec",
+   "finance",
+   "it_security"
+  ],
+  "ch4": "Proof on live bids: RFP spec-extraction time cut in half on 6 live bids in two weeks with zero missed scope exclusions, verified by the VP of Preconstruction.",
+  "ch5": "wary",
+  "pack_notes": "Redwood Commercial Roofing has 95 staff; estimating is 4 estimators, me (bid coordinator) and the VP of Preconstruction. VP of Preconstruction sponsors and approves pilot launch and any workflow change; CFO approves any paid tool (I have USD 0 discretionary budget); IT contractor reviews tool permissions and owns Microsoft 365 admin. Estimators are skeptical and need proof; they approve every bid submission and subcontractor email and verify every scope line before pricing. Zero new software purchases during the pilot; Procore and Excel remain systems of record. I own the prompt library and pilot log. General contractors send RFPs to Outlook; I log them in Procore and Excel; estimators price and submit bids. Whether the company has a written AI policy and whether it allows customer data are not stated. Out of scope: pricing calculations, contract redlines and field operations.",
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Commercial roofing RFP summary and bid-checklist extraction into the Excel bid log",
+    "freq_n": "6",
+    "freq_per": "week",
+    "minutes": "120plus",
+    "tool": "Adobe Acrobat, Excel, ChatGPT Plus",
+    "who": "Bid coordinator (me)",
+    "people": "1",
+    "ch_allowed": "yes",
+    "starts": "pdf",
+    "ends": "sheet_row",
+    "checker": "The 4 estimators review every extracted checklist",
+    "mistake": "money",
+    "good": "Half the extraction time with zero missed scope exclusions",
+    "notes": "About 4 hours per bid today: reading 80-page RFPs to pull bid dates, bond rules and scope exclusions from the PDF spec sections. 2h+ is the top choice."
+   },
+   {
+    "id": "w2",
+    "name": "Subcontractor quote follow-up email drafts for missing trades",
+    "freq_n": "25",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "Outlook, ChatGPT Plus",
+    "who": "Bid coordinator (me)",
+    "people": "1",
+    "ch_allowed": "yes",
+    "starts": "calendar",
+    "ends": "message",
+    "wrong": [
+     "chasing"
+    ],
+    "checker": "An estimator reviews every subcontractor email",
+    "notes": "Sent 48 hours before the bid due date. Chasing late sub quotes and weekly status updates eat Fridays."
+   },
+   {
+    "id": "w3",
+    "name": "Weekly bid pipeline status brief for the VP of Preconstruction",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "Excel",
+    "who": "Bid coordinator (me)",
+    "people": "1",
+    "ch_allowed": "yes",
+    "starts": "spreadsheet",
+    "ends": "document",
+    "notes": "Built from the Excel bid log."
+   }
+  ],
+  "ack": true,
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure"
+ }
+}

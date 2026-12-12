@@ -1,6 +1,7 @@
 // Thick Blueprints (her rulings 5 Dec 2026): every listed workflow ranked W1..Wn with its own plan and no cap, depth
 // floors per section, suggested next workflows (drawn from the buyer's own answers) only when fewer than 3 are listed,
 // and the split writer that lets any count up to WORKFLOW_MAX fit inside one job lease.
+import {STARTERS} from '../assets/intake-v2.js';
 import assert from 'node:assert/strict';
 import {parseStructure,renderStructure,DEPTH,SUGGESTED,UNPLANNED,UNPLANNED_LEAD,ROADMAP} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,publicationDetails} from '../server/assessment-qa.mjs';
@@ -173,7 +174,12 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
   assert.match(text,/^List at least 3 recurring workflows/);assert.equal(ex.length,3,role);for(const e of ex)assert.ok(text.includes(e),role+': '+e);assert.ok(text.includes('the 15 with the biggest impact get full plans'));}
  assert.notEqual(workflowExamples.owner.join(),workflowExamples.individual.join(),'examples differ by role');
  assert.doesNotMatch(q({}),/For example/,'no examples before a role is picked');
- assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8'),/roleSelect\.addEventListener\('change',\(\)=>\{[^}]*draw\(\);\s*\}\)/);}
+ // Intake v2 (11 Dec 2026): the page offers each buyer type its own starter workflows (12-15, panel decision), and a
+ // type pick redraws the page so the starters follow the new type.
+ for(const t of Object.keys(STARTERS)){assert.ok(STARTERS[t].length>=12&&STARTERS[t].length<=15,t);}
+ assert.notEqual(STARTERS.owner.join(),STARTERS.individual.join(),'starters differ by type');
+ const form=readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url),'utf8');
+ assert.match(form,/STARTERS\[t\]/);assert.match(form,/changed\(true\);\s*\}\);/);assert.match(form,/if\(structural\)draw\(\)/);}
 // D13 writer-to-reviewer rubric alignment (7 Dec 2026): REVIEW_BAR matches top-3 flow schema (no W4 Catch-22),
 // and writer prompts receive the ranking, quick-wins, AI-vs-formula, Finished-work parity, and solo-tonight rules upfront.
 {assert.doesNotMatch(REVIEW_BAR,/a flow per workflow/,'REVIEW_BAR must not contradict top-3 flow schema');

@@ -1,0 +1,126 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "ai_leader",
+  "c2": "Meridian Regional Health Partners",
+  "c3_country": "US",
+  "c3_region": "not_sure",
+  "c4_goals": [
+   "prove_value",
+   "safe_use",
+   "adoption"
+  ],
+  "c4_line": "Two pilots live in 6 months with measured hours saved, an approved-tools policy, and staff trained.",
+  "c5": [
+   "customer_messages",
+   "spending",
+   "sharing"
+  ],
+  "c6": "draft",
+  "c7a": [
+   "health",
+   "other"
+  ],
+  "c7a_other": "No PHI in any tool without a signed business associate agreement (BAA)",
+  "c7b": [
+   "hipaa"
+  ],
+  "c8": [
+   "copilot"
+  ],
+  "c9": "microsoft",
+  "c10": [
+   {
+    "tool": "Microsoft 365",
+    "plan": "E5 with Copilot for 40 users"
+   },
+   {
+    "tool": "Epic",
+    "plan": "EHR and billing"
+   },
+   {
+    "tool": "ServiceNow"
+   },
+   {
+    "tool": "Power BI"
+   },
+   {
+    "tool": "Teams"
+   }
+  ],
+  "c11": "my_team",
+  "c11b": "other",
+  "c11b_role": "AI enablement team owns documentation; IT owns tenant admin",
+  "c12": "not_sure",
+  "c13": "h3",
+  "c14": "m3",
+  "c15": "o2",
+  "c18": "40 Copilot users trained on basics; one analyst writes Power Automate flows.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: hours saved per appeal and per help-desk question, measured against the January baseline; zero privacy incidents. Exact figures: about 4,200 staff hours a week in scope, about 520 of them on these workflows; average hourly cost USD 48; budget up to USD 40,000 setup and USD 4,000 a month for the pilots. Patient and claims data live in Epic; denial reports export to Power BI; staff work in Teams and Outlook. No AI output sent to payers or patients without a human; full audit logging. Any new tool, any PHI data flow, anything sent to payers or patients, and any change to Epic need approval. The country is implied by HIPAA and BAAs; the state is not given.",
+  "a1_mandate": "Safe AI help for revenue cycle and patient access teams (non-clinical only), 120 users in the pilot",
+  "a1_sponsor": "CFO",
+  "a2": [
+   {
+    "platform": "Microsoft 365 Copilot",
+    "data_class": "not_sure"
+   }
+  ],
+  "a3": [
+   "hours",
+   "risk"
+  ],
+  "a4": "AI steering group (I run it); the CISO and privacy officer approve every tool and data flow; procurement runs vendor review; PHI only to tools under a signed BAA; Microsoft 365 data boundary; full audit logging.",
+  "a6": "Power Automate (one analyst writes flows)",
+  "pack_notes": "Meridian is a 2,800-person outpatient network. I am Director of AI Enablement, reporting to the CFO; I run the AI steering group and pick pilots. The CFO sponsors and owns budget. Revenue cycle manager owns appeals; help-desk lead owns policy answers. Epic stays the system of record; no clinical decisions; every appeal is signed by a biller. Billers work denials in Epic work queues; questions go to a Teams help channel. Which data class each platform is approved for is not stated. Out of scope: clinical documentation and patient messaging.",
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Claim denial appeal letter drafts",
+    "freq_n": "1100",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "Epic",
+    "who": "Billers (revenue cycle manager owns)",
+    "people": "not_sure",
+    "ai_facing": "customer",
+    "starts": "app_record",
+    "ends": "document",
+    "checker": "A biller signs every appeal",
+    "mistake": "money",
+    "notes": "Drafted from the denial reason, the claim and payer policy. Written from scratch today. Letters go to payers (external), so customer-facing is the closest choice. PHI only in tools under a signed BAA."
+   },
+   {
+    "id": "w2",
+    "name": "Revenue cycle help-desk answers from our policy library",
+    "freq_n": "600",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "Teams",
+    "who": "Revenue cycle help desk (help-desk lead owns)",
+    "people": "not_sure",
+    "ai_facing": "internal",
+    "starts": "other",
+    "ends": "message",
+    "notes": "Questions arrive in a Teams help channel."
+   },
+   {
+    "id": "w3",
+    "name": "Weekly AI pilot adoption and hours-saved report for the steering group",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "not_sure",
+    "who": "not_sure",
+    "people": "not_sure",
+    "ai_facing": "internal",
+    "starts": "not_sure",
+    "ends": "document"
+   }
+  ],
+  "ack": true,
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure"
+ }
+}

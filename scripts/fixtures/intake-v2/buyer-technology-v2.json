@@ -1,0 +1,145 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "technology",
+  "c2": "Vanguardia Cloud Systems IT",
+  "c3_country": "US",
+  "c3_region": "not_sure",
+  "c4_goals": [
+   "hours_back",
+   "cut_tools",
+   "safe_use"
+  ],
+  "c4_line": "Cut P1/P2 incident postmortem drafting time by 50%, automate first-pass RBAC access-request triage with strict least-privilege checks, and eliminate wasted SaaS renewals while enforcing SSO, RBAC and US data residency.",
+  "c5": [
+   "access",
+   "spending"
+  ],
+  "c6": "draft",
+  "c7a": [
+   "passwords",
+   "other"
+  ],
+  "c7a_other": "Secrets, tokens or customer PII in prompts",
+  "c7b": "not_sure",
+  "c8": "not_sure",
+  "c9": "not_sure",
+  "c10": [
+   {
+    "tool": "Okta",
+    "plan": "SSO and RBAC"
+   },
+   {
+    "tool": "Jira Service Management"
+   },
+   {
+    "tool": "PagerDuty"
+   },
+   {
+    "tool": "Confluence"
+   },
+   {
+    "tool": "Slack",
+    "plan": "Enterprise Grid"
+   },
+   {
+    "tool": "GitHub",
+    "plan": "Enterprise"
+   },
+   {
+    "tool": "AWS Bedrock",
+    "plan": "US regions"
+   }
+  ],
+  "c11": "my_team",
+  "c11b": "other",
+  "c11b_role": "Platform Engineering; Security Operations owns audit logs",
+  "c12": "not_sure",
+  "c13": "h4",
+  "c14": "m3",
+  "c15": "o2",
+  "c18": "Platform engineers know Python, Terraform and AWS IAM; security team audits API permissions; IT admins use Jira automation rules.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: postmortem first drafts ready within 2 hours of incident close, access-request triage accuracy at least 95% against the RBAC matrix, and zero security or residency policy exceptions. Exact figures: about 1,800 staff hours a week, about 140 of them on these workflows; average hourly cost USD 95; about USD 2,500 a month avoidable cost; budget up to USD 25,000 setup and USD 3,000 a month within IT engineering budget (I own it up to USD 30,000). AI in use: AWS Bedrock in US regions (not a choice in the AI list). Everyday suite not stated. Access tickets in Jira; incident timelines in PagerDuty and Slack; runbooks in Confluence; all data must stay in US-hosted enterprise tenants with SSO, RBAC and zero model training. CISO approves data residency and RBAC design; IT Service Desk Lead approves access decisions; SRE Lead approves published postmortems; Procurement approves vendor contracts and DPAs.",
+  "t1": [
+   "jira",
+   "okta",
+   "other"
+  ],
+  "t2": [
+   {
+    "platform": "AWS Bedrock",
+    "region": "US regions"
+   }
+  ],
+  "t3": [
+   "residency",
+   "log_retention",
+   "no_pii_prompts",
+   "write_review",
+   "vendor_review",
+   "sso"
+  ],
+  "t4": "not_sure",
+  "pack_notes": "Vanguardia Cloud Systems, 1,400 staff; the initiative covers 85 IT and engineering staff. I am VP of Infrastructure and Security (enterprise IT, Okta identity, cloud security, incident response). Other record systems: PagerDuty and Confluence. Automation in use: Jira automation rules (not a choice offered). Hard rules: mandatory Okta SSO and RBAC; US data residency only; full immutable audit logs; no autonomous IAM privilege grants or ticket auto-approvals. Okta, Jira and PagerDuty stay systems of record. Security Architect reviews RBAC, SSO and residency gates; CISO signs off security controls. Out of scope: production customer workloads and autonomous IAM provisioning.",
+  "wf": [
+   {
+    "id": "w1",
+    "name": "P1 and P2 incident postmortem draft generation",
+    "freq_n": "18",
+    "freq_per": "month",
+    "minutes": "not_sure",
+    "tool": "PagerDuty, Confluence",
+    "who": "SREs (SRE Lead owns)",
+    "people": "not_sure",
+    "t_record": "PagerDuty and Confluence",
+    "t_access": "read",
+    "starts": "app_record",
+    "ends": "document",
+    "wrong": [
+     "waiting"
+    ],
+    "checker": "SRE Lead approves published postmortems",
+    "good": "First draft ready within 2 hours of incident close",
+    "notes": "From redacted PagerDuty timelines and Confluence runbooks. Engineers delay writing postmortems for days today."
+   },
+   {
+    "id": "w2",
+    "name": "Jira access-request RBAC pre-check and least-privilege recommendation draft",
+    "freq_n": "300",
+    "freq_per": "week",
+    "minutes": "not_sure",
+    "tool": "Jira Service Management, Okta",
+    "who": "IT admins (IT Service Desk Lead owns)",
+    "people": "not_sure",
+    "t_record": "Jira and Okta",
+    "t_access": "read",
+    "starts": "app_record",
+    "ends": "app_record",
+    "checker": "IT Service Desk Lead approves access decisions",
+    "mistake": "legal",
+    "good": "Triage accuracy at least 95% against the RBAC matrix",
+    "notes": "Checked against Okta group policies; manually cross-checked against role matrices today. No autonomous IAM changes or ticket auto-approvals."
+   },
+   {
+    "id": "w3",
+    "name": "Quarterly SaaS license renewal usage and consolidation brief",
+    "freq_per": "seasonal",
+    "minutes": "not_sure",
+    "tool": "Okta exports",
+    "who": "not_sure",
+    "people": "not_sure",
+    "t_record": "Okta",
+    "t_access": "read",
+    "starts": "spreadsheet",
+    "ends": "document",
+    "good": "No wasted SaaS renewals",
+    "notes": "Quarterly, covering about 45 renewals a year, from Okta app-assignment exports. Reviews miss unused seats today."
+   }
+  ],
+  "ack": true,
+  "agents_pref": "not_sure",
+  "ads_run": "not_sure",
+  "site_has": "not_sure",
+  "security_level": "not_sure"
+ }
+}

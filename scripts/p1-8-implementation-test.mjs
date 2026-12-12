@@ -59,9 +59,14 @@ doc.sections['Executive summary'][0].fact_key='customer_notes';
 doc.sections['Executive summary'][0].fact_quote='Please prioritize staff training';
 assert.equal(parseStructure(JSON.stringify(doc),facts).sections['Executive summary'][0].fact_key,'customer_notes');
 const clientJS=readFileSync('assets/funnel-client.js','utf8');
-assert.match(clientJS,/Your priorities, in your own words/);
-assert.match(clientJS,/customerNotes\.maxLength=4000/);
-assert.match(clientJS,/key!=='customer_notes'/);
+// Intake v2 (11 Dec 2026): the free-writing boxes (core, pack, final) replace the single notes box; the engine still reads
+// them as customer_notes, a buyer-type change keeps them, and they never block.
+{const {legacyProjection,normalizeIntakeV2,missingIntakeV2}=await import('../assets/intake-v2.js');
+ const v=normalizeIntakeV2({c1:'owner',core_notes:'Please prioritize staff training',pack_notes:'Two sites',final_notes:'Busy in May'});
+ const p=legacyProjection(v);for(const n of ['Please prioritize staff training','Two sites','Busy in May'])assert.ok(p.customer_notes.includes(n));
+ const switched=normalizeIntakeV2({...v,c1:'solo'});assert.equal(switched.pack_notes,'Two sites','a type change keeps the notes');
+ assert.ok(!missingIntakeV2(v).some(([k])=>/notes/.test(k)),'notes never block');
+ assert.match(readFileSync('assets/intake-v2-form.js','utf8'),/top\(FINAL_NOTES\)/);}
 const messages=[{role:'system',content:'Stable canonical system template. '.repeat(60)},{role:'user',content:"Only this fictional customer's data."}];
 const anthropic=modelRequest({provider:'anthropic',model:'claude-example',key:'fixture-key'},messages);
 const payload=JSON.parse(anthropic.options.body);

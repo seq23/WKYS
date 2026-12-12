@@ -1,0 +1,106 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "individual",
+  "c2": "Jordan",
+  "c3_country": "US",
+  "c3_region": "not_sure",
+  "c4_goals": [
+   "hours_back",
+   "never_miss"
+  ],
+  "c4_line": "Reclaim 5 hours every week from personal paperwork, never miss a recurring household bill or appointment, and arrive at tax season with receipts already sorted.",
+  "c5": [
+   "customer_messages",
+   "spending"
+  ],
+  "c6": "draft",
+  "c7a": [
+   "card_bank",
+   "id_numbers",
+   "passwords",
+   "health"
+  ],
+  "c7a_other": "Sensitive medical records; chat model training turned off",
+  "c7b": [
+   "none"
+  ],
+  "c8": [
+   "chatgpt_plus"
+  ],
+  "c9": "mixed",
+  "c10": [
+   {
+    "tool": "Google Sheets"
+   },
+   {
+    "tool": "Google Drive"
+   },
+   {
+    "tool": "Apple Notes"
+   },
+   {
+    "tool": "Apple Calendar"
+   }
+  ],
+  "c11": "me",
+  "c12": "not_sure",
+  "c14": "m1",
+  "c15": "o1",
+  "c18": "I use ChatGPT Plus on my phone and laptop for quick questions; I do not write code and do not want complex integrations.",
+  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: Sunday household planning takes 20 minutes instead of 90, every tax receipt is logged monthly, and zero missed appointments or renewal dates. Exact figures: about 10 hours a week of personal admin, about 5 of them on these workflows; about USD 25 a month avoidable cost; budget up to USD 100 setup and USD 30 a month (prefer staying inside ChatGPT Plus). Personal receipts and warranties live in Google Drive; household budget in Google Sheets; calendar and reminders on iPhone; only I have access. No coding, no Zapier, no third-party bank logins; everything stays copy-paste in ChatGPT Plus and Google Sheets. Never auto-send messages or auto-pay bills: I review and perform every outgoing message, purchase, calendar change, booking and bill payment myself. The country is implied by Social Security numbers; the state is not given.",
+  "i1": [
+   "household",
+   "money",
+   "calendar",
+   "health",
+   "home"
+  ],
+  "i2_phone": "iphone",
+  "i2_computer": "not_sure",
+  "i3": "Just me; no one else accesses my accounts",
+  "health_consent": true,
+  "pack_notes": "One person, no employer or business. Covers personal finances, medical appointments, home maintenance and family travel prep. AI may draft checklists, meal plans, email replies and packing lists. The laptop type is not stated. Out of scope: employer work and investment advice.",
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Monthly bill and tax-receipt categorisation into my household Google Sheet",
+    "freq_n": "1",
+    "freq_per": "month",
+    "minutes": "120plus",
+    "tool": "Google Sheets, ChatGPT Plus",
+    "starts": "spreadsheet",
+    "ends": "sheet_row",
+    "good": "Every tax receipt logged monthly",
+    "notes": "About 2 hours a month, from exported statement descriptions. Emailed receipts and utility bills are sorted at month-end today."
+   },
+   {
+    "id": "w2",
+    "name": "Weekly household calendar, appointment prep and grocery-list planning",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "120plus",
+    "tool": "ChatGPT Plus, Apple Calendar",
+    "starts": "email",
+    "ends": "calendar",
+    "good": "Sunday planning in 20 minutes instead of 90; zero missed appointments",
+    "notes": "About 2 hours a week, from pasted school and personal emails. Grocery lists are rebuilt from scratch each week today."
+   },
+   {
+    "id": "w3",
+    "name": "Home maintenance and warranty renewal reminder checklist",
+    "freq_n": "1",
+    "freq_per": "week",
+    "minutes": "60",
+    "tool": "Apple Notes",
+    "starts": "app_record",
+    "ends": "document",
+    "good": "Zero missed renewal dates",
+    "notes": "About 1 hour a week, from saved Apple Notes."
+   }
+  ],
+  "ack": true,
+  "agents_pref": "not_sure",
+  "security_level": "not_sure"
+ }
+}
