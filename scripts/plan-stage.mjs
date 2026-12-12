@@ -28,7 +28,7 @@ await pool(buyers,4,async buyer=>{
   const r=await decidePlan(lane,answers,evidence,{today,input:JSON.stringify({answers:intakeFacts(answers)})});made++;
   writeFileSync(join(dir,'plan.json'),JSON.stringify(r,null,1)+'\n',{mode:0o600});
   const t=r.computed.totals;
-  console.log(`${buyer} rounds ${r.rounds.map(f=>f.length).join('>')} | before: ${count(r.rounds[0])} | after: ${count(r.findings)}${r.held?' | HELD':''} | ${r.plan.workflows.length} workflows, net ${t.net_hours_week} h/wk, setup ${t.setup_hours} h = USD ${t.setup_usd}, monthly ${t.recurring_usd_month==null?'unknown':'USD '+t.recurring_usd_month}, capacity USD ${t.capacity_usd_month}/mo, cash USD ${t.cash_usd_month}/mo, payback ${t.payback_months??'n/a'} mo`);
+  console.log(`${buyer} rounds ${r.rounds.map(f=>f.length).join('>')} | before: ${count(r.rounds[0])} | after: ${count(r.findings)}${r.held?' | HELD':''} | ${r.plan.workflows.length} workflows, net ${t.net_hours_week} h/wk, setup ${t.setup_hours} h = USD ${t.setup_usd}, monthly ${t.recurring_usd_month==null?'unknown':'USD '+t.recurring_usd_month}, capacity USD ${t.capacity_usd_month}/mo, cash USD ${t.cash_usd_month}/mo`);
  }catch(e){writeFileSync(join(dir,'error.txt'),String(e?.stack||e),{mode:0o600});console.log(`${buyer} STOP ${e?.code||''} ${String(e?.message||e).slice(0,200)}`);}
 });
 console.log(`PLAN STAGE ${made}/${buyers.length} planned, $0 plan lane; results in ${out}`);

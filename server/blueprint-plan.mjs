@@ -8,10 +8,15 @@
 // cap). The writer then only describes the approved plan (server/blueprint-writer.mjs).
 import {planDates,longDate,PLAN_WEEKS} from './plan-facts.mjs';
 import {buyerFamily,unfence} from './assessment-structure.mjs';
+import {line} from './line-sets.mjs';
+import {getPack} from './packs.mjs';
+import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,NOT_SURE} from '../assets/intake-v2.js';
+import {MONEY_BANS} from './money-keep.mjs';
 
 const DAY=86400000;
 // Fixed text, inserted by code, never written by the model (safety, consent and tax wording is pinned word for word).
-export const EMERGENCY_LINE='If you smell gas or burning, your carbon monoxide alarm is sounding, someone vulnerable has no heat, or water is near electrics, leave the building now and call 911 or your gas company from outside. Do not wait for a reply to this message.';
+// The gas/CO line is the one pinned R5 line (design v7 A3, R5), from the one source; never a copy kept here.
+export const EMERGENCY_LINE=line('r5_gas_co_line');
 export const TEXT_CONSENT_LINE='Reply STOP to opt out.';
 export const TAX_LINE='Possible, your call: ask your tax preparer.';
 export const ESTIMATE_LABEL='Estimate, base case';
@@ -137,10 +142,10 @@ export function computePlan(plan,answers={},evidence=[],today=undefined){
  const cash=round(arr(plan.avoidable).filter(a=>quoted(answers,a.quote)).reduce((a,x)=>a+n(x.usd_month),0),2);
  const cashMonth=Math.min(cash,n(answers.finance_avoidable_cash_month_usd)||cash);
  const capacityMonth=round(net*rate*52/12,2),setupUsd=round(setupH*rate,2);
- const roiBlocked=recurring==null;
- const margin=roiBlocked?null:capacityMonth+cashMonth-recurring;
+ // No payback and no ROI are worked out (design v7 C4, notice 2, PD87): figures are the buyer's own answers restated.
+ const costUnknown=recurring==null;
  return {family,rate,calendar:cal,workflows,role_hours_freed:Object.fromEntries([...byRole].map(([k,v])=>[k,round(v,2)])),people:Object.fromEntries([...people].map(([k,p])=>[k,{count:n(p.count)||1,hours_week:n(p.hours_week)||40}])),
-  totals:{net_hours_week:net,setup_hours:setupH,setup_usd:setupUsd,recurring_usd_month:recurring,capacity_usd_month:capacityMonth,cash_usd_month:round(cashMonth,2),roi_blocked:roiBlocked,payback_months:margin!=null&&margin>0?round(setupUsd/margin,1):null,label:ESTIMATE_LABEL+'; hours freed x your hourly value is capacity, not cash'}};
+  totals:{net_hours_week:net,setup_hours:setupH,setup_usd:setupUsd,recurring_usd_month:recurring,capacity_usd_month:capacityMonth,cash_usd_month:round(cashMonth,2),cost_unknown:costUnknown,label:ESTIMATE_LABEL+'; hours freed x your hourly value is capacity, not cash'}};
 }
 
 // ---- code checks the plan ($0); every finding goes back to the plan call ----
@@ -244,4 +249,172 @@ export async function decidePlan(run,answers,evidence=[],{today,input=null,fixes
   computed=computePlan(plan,answers,evidence,today);findings=planFindings(plan,computed,answers);rounds.push(findings);
  }
  return {plan,computed,findings,rounds,held:findings.some(f=>f.hold)};
+}
+
+// ==== Page 1's facts, worked out in code (design v7 C1 to C4, PD14, PD15, PD90) ====
+// Ranking, capacity and the three tiles come only from the buyer's own answers (and the dated rate medians the intake
+// already labels); the model never states one of these figures. The money lines come from server/money-keep.mjs, the
+// setup line from server/setup-time.mjs and the Blueprint ID from plan-facts.mjs.
+
+// Minutes per item: the intake's picks plus half a day and a full day (C1, PD90).
+export const CARD_MINUTES=Object.freeze(Object.fromEntries([...WF_MINUTES.map(m=>[m.id,m.min]),['half_day',240],['full_day',480]]));
+// C1 value: the larger of win and risk counts, so one card can't double-dip. It changes rank only, never a dollar figure.
+export const WIN=Object.freeze({win_work:1.5,bill_more:1.3,fewer_mistakes:1.2,time_only:1});
+export const RISK=Object.freeze({money:1.25,customer:1.25,legal:1.25});
+const WIN_WORDS={win_work:'wins work',bill_more:'bills more',fewer_mistakes:'fewer mistakes',time_only:'time back'};
+const GOAL_FIT_STEP=0.25,GOAL_FIT_MAX=2;
+const POLICY_TYPES=['champion','functional','division'];
+const nn=v=>Number.isFinite(Number(v))&&Number(v)>0?Number(v):0;
+const r1=v=>Math.round(v*10)/10;
+
+// C1: one card's weekly hours and score. A seasonal card (peak_weeks set) ranks on its peak week, never averaged.
+export function cardScore(answers={},w={}){
+ const t=typeOf(answers),min=CARD_MINUTES[w.minutes]||0,rework=REWORK[w.redo]||1,n=nn(w.freq_n);
+ const seasonal=str(w.peak_weeks)!==''&&nn(w.peak_runs)>0;
+ let perWeek=0;
+ if(seasonal)perWeek=nn(w.peak_runs);
+ else if(w.freq_per==='day')perWeek=n*(personalLane(t,w)?7:5);
+ else if(w.freq_per==='week')perWeek=n;
+ else if(w.freq_per==='month')perWeek=n*12/52;
+ else if(w.freq_per==='project'||w.freq_per==='bid')perWeek=n*nn(w.per_month)*12/52;
+ else if(w.freq_per==='seasonal')perWeek=n/52;
+ const hours=Math.round(perWeek*min/60*rework*100)/100;
+ const value=Math.max(WIN[w.win]||1,RISK[w.mistake]||1);
+ const goals=new Set(arr(answers.c4_goals));
+ const served=arr(w.goals).filter(g=>goals.has(g)).length+(t==='division'&&arr(w.units).length>=2?1:0);
+ const goal_fit=Math.min(GOAL_FIT_MAX,1+GOAL_FIT_STEP*served);
+ const doable=(w.variation==='different'?0.85:1)*(w.policy_barred===true&&POLICY_TYPES.includes(t)?0.7:1);
+ return {id:w.id,hours,value,goal_fit,doable,score:Math.round(hours*value*goal_fit*doable*1000)/1000,seasonal,measure:hours===0};
+}
+const chipOf=(rank,w,c,goalNames={})=>{
+ const parts=[`ranked ${rank}`];
+ if(WIN_WORDS[w.win]&&w.win!=='time_only')parts.push(WIN_WORDS[w.win]);
+ parts.push(c.measure?'measure in week 1':`${r1(c.hours)} h a week`);
+ const g=arr(w.goals).find(x=>arr(goalNames.ids).includes(x));if(g)parts.push(`serves '${goalNames.label?.[g]||g}'`);
+ return parts.join(' · ')+(c.seasonal?` · peak ${str(w.peak_weeks)}: ${r1(c.hours)} h a week`:'');
+};
+
+// C2: the full-plan 15, with the forced-in set. Each card is counted once, so no venture's hours are counted twice.
+export function rankCards(answers={},{goalLabels={}}={}){
+ const t=typeOf(answers),wfs=arr(answers.wf).filter(w=>w&&w.id);
+ const scored=wfs.map(w=>({w,c:cardScore(answers,w)}));
+ const byScore=[...scored].sort((a,b)=>b.c.score-a.c.score||b.c.hours-a.c.hours);
+ const pos=new Map(arr(answers.order).map((id,i)=>[id,i]));
+ const forced=new Map(),force=(id,why)=>{if(!id)return;forced.set(id,[...(forced.get(id)||[]),why]);};
+ if(answers.star)force(answers.star,'starred');
+ for(const id of pos.keys())force(id,'you moved it');
+ const top=(list,f)=>list.find(f)?.w.id;
+ for(const v of new Set(wfs.map(w=>str(w.venture)).filter(Boolean)))force(top(byScore,x=>str(x.w.venture)===v),`top card for ${v}`);
+ const unitBuyer=t==='division'||t==='pe'||nn(answers.o6_locations)>=2;
+ if(unitBuyer)for(const u of new Set(wfs.map(w=>str(w.unit)).filter(Boolean)))force(top(byScore,x=>str(x.w.unit)===u),`top card for ${u}`);
+ const personal=byScore.filter(x=>personalLane(t,x.w)),business=byScore.filter(x=>!personalLane(t,x.w));
+ if(answers.cb3==='personal')personal.slice(0,2).forEach(x=>force(x.w.id,'personal lane'));
+ if(answers.cb3==='both'){force(personal[0]?.w.id,'personal lane');force(business[0]?.w.id,'business lane');}
+ const pack=getPack(answers.c1b);
+ if(pack.safety_critical===true&&answers.o5==='nobody')force(top(byScore,x=>x.w.after_hours===true),'after-hours coverage');
+ // The buyer's own order wins when the forced set is larger than the 15.
+ const own=id=>pos.has(id)?pos.get(id):id===answers.star?-1:1e6+byScore.findIndex(x=>x.w.id===id);
+ let forcedIds=[...forced.keys()].filter(id=>scored.some(x=>x.w.id===id)).sort((a,b)=>own(a)-own(b));
+ if(forcedIds.length>FULL_PLANS)forcedIds=forcedIds.slice(0,FULL_PLANS);
+ const full=new Set(forcedIds);
+ for(const x of byScore){if(full.size>=FULL_PLANS)break;full.add(x.w.id);}
+ const order=x=>pos.has(x.w.id)?pos.get(x.w.id):1e6+byScore.indexOf(x);
+ const fullList=byScore.filter(x=>full.has(x.w.id)).sort((a,b)=>order(a)-order(b));
+ const rest=byScore.filter(x=>!full.has(x.w.id));
+ const row=(x,i)=>({id:x.w.id,name:str(x.w.name),rank:i+1,hours:x.c.hours,score:x.c.score,measure:x.c.measure,seasonal:x.c.seasonal,venture:str(x.w.venture)||null,unit:str(x.w.unit)||null,lane:personalLane(t,x.w)?'personal':'business',forced:forced.get(x.w.id)||[],chip:chipOf(i+1,x.w,x.c,{ids:arr(answers.c4_goals),label:goalLabels}),plan:i<FULL_PLANS?'full':'ranked'});
+ const all=[...fullList,...rest].map(row);
+ const nextBy=key=>Object.fromEntries([...new Set(rest.map(x=>str(x.w[key])).filter(Boolean))].map(k=>[k,str(rest.find(x=>str(x.w[key])===k).w.name)]));
+ return {full:all.slice(0,fullList.length),rest:all.slice(fullList.length),next_by_venture:nextBy('venture'),next_by_unit:unitBuyer?nextBy('unit'):{},
+  hours_week:{business:r1(all.filter(r=>r.lane==='business').reduce((a,r)=>a+r.hours,0)),personal:r1(all.filter(r=>r.lane==='personal').reduce((a,r)=>a+r.hours,0))}};
+}
+
+// PD14 / PD90: the business's limit comes first. Only `role` converts freed hours into units, and only the hours freed
+// for the capacity role, capped so N x minutes per unit never exceeds them. A card counts only when its `who_role` is
+// the capacity role (PD90 makes `who` a pick from the pack's role list; a free-text `who` never counts, so no keyword
+// decides who a person meant). count: the intake field holding how many people do that role (no count: hours only).
+export const CAPACITY=Object.freeze({
+ home_services:{constraint:'role',roles:['csr','dispatcher'],unit:'booked calls',count:'hs_csrs'},
+ property_mgmt:{constraint:'role',roles:['property_manager'],unit:'doors',count:'pm_managers'},
+ construction:{constraint:'role',roles:['estimator','bid_coordinator'],unit:'bids out',count:null},
+ distribution:{constraint:'role',roles:['inside_sales','csr'],unit:'order lines',count:'dist_csrs'},
+ staffing:{constraint:'role',roles:['recruiter'],unit:'submittals',count:null},
+ health_practice:{constraint:'role',roles:['front_desk','treatment_coordinator'],unit:'recall and unscheduled-treatment calls',count:null},
+ law_pi:{constraint:'role',roles:['case_manager'],unit:'files',count:null},
+ law_other:{constraint:'role',roles:['attorney'],unit:'matters',count:'law_attorneys'},
+ accounting:{constraint:'role',roles:['preparer','bookkeeper'],unit:'returns or clients',count:null},
+ insurance:{constraint:'role',roles:['account_manager','csr'],unit:'policies',count:null},
+ wealth:{constraint:'role',roles:['adviser'],unit:'households',count:'wm_advisers'},
+ bail_bonds:{constraint:'role',roles:['agent'],unit:'bonds',count:'bail_agents'},
+ freight:{constraint:'role',roles:['rep'],unit:'loads',count:null},
+ msp:{constraint:'role',roles:['tech'],unit:'tickets closed',count:null},
+});
+export const HIRE_HOURS=20;
+const TIME_BACK_DEFAULT='growing the business';
+export function capacity(answers={},ranked=rankCards(answers)){
+ const t=typeOf(answers),packId=getPack(answers.c1b).id,trade=answers.trade&&typeof answers.trade==='object'?answers.trade:{};
+ const spec=packId==='other'?{constraint:['role','physical','demand'].includes(trade.constraint)?trade.constraint:'role',roles:arr(trade.capacity_roles),unit:str(trade.unit_noun),count:null}
+  :t==='solo'?{constraint:'role',roles:['owner'],unit:'clients',count:null,solo:true}:CAPACITY[packId]||{constraint:'role',roles:[],unit:'',count:null};
+ const cards=ranked.full.filter(r=>r.lane==='business'),byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
+ const hours=r1(cards.reduce((a,r)=>a+r.hours,0));
+ const timeBack=arr(answers.time_back).find(x=>x&&x!==NOT_SURE)||TIME_BACK_DEFAULT;
+ const out={constraint:spec.constraint,hours_week:hours,unit:spec.unit||null,role_hours_week:0,units:null,line:null,hire_counts:false,fte:null};
+ if(spec.constraint!=='role'){
+  // A physical or demand limit prints hours only, with the fixed line; never a unit count or dollars from freed hours.
+  const noun=spec.constraint==='demand'?'customer demand':str(trade.physical_noun)||'space';
+  out.line=line('capacity_limit_line').replace('{physical noun}',noun).replace('{time_back pick}',timeBack);
+  return out;
+ }
+ const roleCards=cards.filter(r=>spec.roles.includes(byId.get(r.id)?.who_role));
+ out.role_hours_week=r1(roleCards.reduce((a,r)=>a+r.hours,0));
+ out.hire_counts=out.role_hours_week>=HIRE_HOURS;
+ if(spec.solo){
+  // Solo: "more clients" only with the optional hours per client a month; otherwise hours.
+  const perClient=nn(answers.hours_per_client_month);
+  if(perClient&&out.role_hours_week>0){out.units=Math.floor(out.role_hours_week*52/12/perClient);if(out.units>0)out.line=`about ${out.units} more clients a month at your current hours per client`;}
+ } else if(roleCards.length&&(!spec.count||nn(answers[spec.count]))){
+  const unitMinutes=nn(answers.unit_minutes)||Math.max(...roleCards.map(r=>CARD_MINUTES[byId.get(r.id)?.minutes]||0));
+  if(unitMinutes>0){out.units=Math.floor(out.role_hours_week*60/unitMinutes);if(out.units>0)out.line=`about ${out.units} more ${spec.unit} a week at your current minutes each`;}
+ }
+ // Divisions: people's weeks of capacity, dropped when d7 = yes or d6/f5 = wary (and never in the sponsor edition).
+ if(t==='division'&&answers.d7!=='yes'&&answers.d6!=='wary'&&answers.f5!=='wary'&&hours>=40)out.fte=`about ${Math.floor(hours/40)} people's weeks of capacity, for ${line('capacity_growth_line')}`;
+ return out;
+}
+
+// C4: page 1. Tile 1 is hours back (with its unit line); tile 2 the cost the buyer would otherwise spend, by their own
+// answers; tile 3 card 1's tracked number and target. Personal items never print on page 1 for a non-individual buyer.
+const ONE_CALL={functional:'f2',champion:'ch3',division:'d2',pe:'p3'};
+export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(answers,ranked),money=null,setup=null,new_tools=[],blueprint_id=null}={}){
+ const t=typeOf(answers),individual=t==='individual',byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
+ const lane=individual?'personal':'business',cards=ranked.full.filter(r=>r.lane===lane);
+ const hours=r1(cards.reduce((a,r)=>a+r.hours,0));
+ const rate=individual?null:hourlyRate(answers);
+ // Solo with "Not sure" on the rate gives no dollar value (PD90); the role median otherwise carries its own label.
+ const usdRate=rate&&!(t==='solo'&&rate.source!=='given')?rate.usd:null;
+ const hard=cards.filter(r=>{const o=byId.get(r.id)?.otherwise;return o==='overtime'||o==='outside'||(o==='hire'&&cap.hire_counts);});
+ const cuts=money?.page1?.total_usd_year||0;
+ const leverUsd=usdRate==null?null:Math.round(hard.reduce((a,r)=>a+r.hours*usdRate*52,0));
+ let tile2;
+ if(hard.length&&leverUsd!=null)tile2={kind:'hard_lever',usd_year:leverUsd+Math.round(cuts),cards:hard.map(r=>r.id),rate_label:rate.label};
+ else if(cuts>0)tile2={kind:'cuts_only',usd_year:Math.round(cuts)};
+ else if(usdRate!=null&&hours>0)tile2={kind:'time_value',usd_year:Math.round(hours*usdRate*52),label:'time value, not cash',rate_label:rate.label};
+ else tile2={kind:'none',usd_year:null};
+ const first=cards[0]&&byId.get(cards[0].id);
+ const tile3=first&&str(first.metric)?{metric:str(first.metric),line:`${str(first.metric)}: your week-1 count → ${str(first.good)||'your target'}`}:{metric:null,line:null};
+ const timeBack=arr(answers.time_back).find(x=>x&&x!==NOT_SURE)||TIME_BACK_DEFAULT;
+ const tools=arr(new_tools).filter(x=>(x?.lane==='personal'?'personal':'business')===lane);
+ const monthly=tools.reduce((a,x)=>a+nn(x.usd_month),0);
+ const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
+ const oneCall=ONE_CALL[t]?{role:str(answers[ONE_CALL[t]])||null,line:`The one yes you need, and from whom: ${str(answers[ONE_CALL[t]])||'your sponsor'}`}:null;
+ const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
+ return {blueprint_id,tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,tile2,tile3},
+  options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line??null,setup_line:setup?.line??null,
+  one_call:oneCall,stop_box:money?.stop_box||[],cards:cards.map(r=>r.id)};
+}
+// The settled page-1 bans (C4) and the money bans (PD127), as code. Headcount wording is judged by meaning in the
+// writer's checks; these are the literal phrases the design bans outright.
+export const PAGE_ONE_BANS=Object.freeze([['payback',/\bpay(?:s|ing)?\s?back\b/i],['fee covered',/\bfee\s+(?:is\s+)?covered\b/i],['ROI',/\bROI\b|return on investment/i],['pays for itself',/\bpays?\s+for\s+itself\b/i],['save $',/\bsave\s+\$/i],['EBITDA',/\bEBITDA\b/]]);
+export function pageOneFindings(text){
+ const s=String(text??''),out=[];
+ for(const [name,re] of [...PAGE_ONE_BANS,...MONEY_BANS])if(re.test(s))out.push({check:'page_one',issue:`Page 1 may not say "${name}".`});
+ return out;
 }
