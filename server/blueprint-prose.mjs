@@ -140,6 +140,13 @@ function knownNumbers({plan,computed,answers,evidence}){
  for(const e of arr(evidence))scan(JSON.stringify(e));
  const t=computed?.totals||{},yearly=[t.recurring_usd_month,t.capacity_usd_month,t.cash_usd_month],weekly=[t.net_hours_week];
  for(const w of arr(computed?.workflows)){yearly.push(w.recurring_usd_month);weekly.push(w.net_hours_week,w.baseline_hours_week,w.removed_hours_week,w.added_hours_week);for(const x of arr(w.tools))yearly.push(x.usd_month);}
+ // Replay of champion on 48fdca4: "plus 0.75 hours of approvals" is the sum of the plan's own approval hours. The sums a
+ // sentence may state of the plan's setup hours: per workflow its build hours, its approval hours, and per role and per
+ // build week.
+ for(const w of arr(plan?.workflows)){const by=new Map(),put=(k,h)=>by.set(k,(by.get(k)||0)+num(h));
+  for(const b of arr(w.build_hours)){put('build',b.hours);put('role '+norm(b.role),b.hours);if(b.week!=null)put('week '+b.week,b.hours);}
+  for(const a of arr(w.approvals)){put('approvals',a.hours);put('role '+norm(a.approver_role),a.hours);}
+  for(const v of by.values())add(round(v,2));}
  for(const v of yearly)if(Number.isFinite(v))add(v*12);
  for(const v of weekly)if(Number.isFinite(v)){add(v*52);add(v*52/12);add(v*60);}
  for(const n of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,24,30,45,60,90,100,365])add(n);
@@ -177,7 +184,10 @@ export function productFindings(sections,{plan,answers,evidence,named=[]}){
  const out=[];
  // A field that states what is still unknown or how to verify it may name a product to check ("unknown whether they use
  // Google Workspace"): that is no recommendation, so only the other fields are read.
- for(const {section,row,field,text} of fields(sections)){if(OPEN_FIELDS.has(field))continue;const t=' '+norm(text)+' ';
+ // Replay of champion on 48fdca4 (11 Dec 2026): Current technology gap says what the buyer does not have ("whether your
+ // tenant offers Microsoft 365 Copilot Chat is for IT to confirm; until then ChatGPT Plus does the AI work"): naming a
+ // missing product there is the gap itself, no recommendation, so it is not read either.
+ for(const {section,row,field,text} of fields(sections)){if(OPEN_FIELDS.has(field)||(section==='Current technology'&&field==='gap'))continue;const t=' '+norm(text)+' ';
   for(const p of names){const k=norm(p);if(!(t.includes(' '+k+' ')&&named_(p,text))||(' '+allowed+' ').includes(' '+k+' '))continue;out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} names ${p}, which is not a tool in the approved plan: use only the plan's tools.`});}}
  return out;
 }

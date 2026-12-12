@@ -151,4 +151,16 @@ const departs=d=>{const x=structuredClone(d);x.sections['Executive summary'][0].
  const done=finishProse(bad,{plan,computed});for(const r of done['Cost assumptions'])assert.deepEqual({setup_cost:r.setup_cost,recurring_cost:r.recurring_cost},c.get(r.workflow_id),'code writes the computed fields');
  assert.deepEqual(approvedFacts(plan,computed).workflows[0].cost_fields,c.get('W1'),'the writer is given the same fields');}
 
+
+// Two false alarms from the replay of champion on 48fdca4 (11 Dec 2026): the sum of the plan's own approval hours is a
+// plan figure, and a Current technology gap may name what the buyer does not have; any other figure, and the same product
+// named in another field, are still findings.
+{const plan=structuredClone(base.plan);plan.workflows[1].approvals=[{approver_role:'studio owner',hours:0.5},{approver_role:'operations manager',hours:0.25}];plan.workflows[1].build_hours=[{role:'operations manager',hours:2,week:1}];
+ const ctx={plan,computed:computePlan(plan,answers,[],today),answers,evidence:[]},opp=t=>({'Prioritized opportunities':[{workflow_id:'W2',effort:t}]});
+ assert.deepEqual(numberFindings(opp('About 2 setup hours plus 0.75 hours of approvals.'),ctx),[],'the approval hours sum is the plan\'s');
+ assert.equal(numberFindings(opp('About 2 setup hours plus 0.95 hours of approvals.'),ctx).length,1,'a sum the plan does not hold is a finding');
+ const gap='Whether your tenant offers Microsoft 365 Copilot is for IT to confirm; until then the plan uses the tools you have.';
+ assert.deepEqual(productFindings({'Current technology':[{tool:'Excel',use:'Bids',gap}]},ctx),[],'a gap may name what the buyer lacks');
+ assert.ok(productFindings({'Current technology':[{tool:'Excel',use:'Bids with Microsoft 365 Copilot drafting',gap:'none'}]},ctx).some(f=>/names Microsoft 365 Copilot,/.test(f.issue)),'the same product in another field is a finding');}
+
 console.log('blueprint-prose-test: ok (accountable owner, cost fields, numbers, products, owners, internal lines, fixed text, estimate label, emergency reply, writer rewrite, PLAN_HELD never shown)');
