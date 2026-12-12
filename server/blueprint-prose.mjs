@@ -6,13 +6,14 @@
 //    extra goes back to the writer (one bounded rewrite), then rides into the review rounds as a code finding;
 //  - finishProse: code inserts the fixed safety, consent and tax text, writes each workflow's hours a week from the
 //    computed plan, labels hours built on estimated minutes, and strips internal lines a buyer must never see.
-import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE,planCalendar} from './blueprint-plan.mjs';
-import {dateFindings,evidenceIdFindings,arithmeticFindings} from './plan-facts.mjs';
+import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE,planCalendar,unitNoun} from './blueprint-plan.mjs';
+import {dateFindings,planDateFindings,evidenceIdFindings,arithmeticFindings} from './plan-facts.mjs';
 import {VENDOR_PRICES} from './vendor-prices.mjs';
-import {fieldMax,FINISHED,FIRST_WEEKS,planHours} from './assessment-structure.mjs';
+import {fieldMax,FINISHED,FIRST_WEEKS,PROMPTS,planHours} from './assessment-structure.mjs';
 import {OWNER_FIELDS} from './blueprint-consistency.mjs';
 import {priceOf} from './blueprint-plan.mjs';
 import {priceBasis} from './assessment-research.mjs';
+import {financialClaim,intakeThresholds} from './assessment-qa.mjs';
 
 export const ESTIMATE_MINUTES='Estimate, measure in week 1';
 const arr=v=>Array.isArray(v)?v:[];
@@ -78,13 +79,19 @@ function bandOf(t,c){
 // week (the model's own hours for a week with none, when they are a plain number), its owner the plan role with the most
 // build hours that week (else the plan role the model named, else W1's accountable owner); the model only writes the
 // actions inside. A week the model left out is written from the plan (what is built, goes live or is first measured).
+// Each workflow's setup hours by plan week: its build hours and its approval hours, [role, hours] pairs.
+export const weekHours=(wf,k)=>arr(wf).flatMap(w=>[...arr(w.build_hours).filter(b=>num(b.week)===k).map(b=>[str(b.role).trim(),num(b.hours)]),...arr(w.approvals).filter(a=>num(a.week)===k).map(a=>[str(a.approver_role).trim(),num(a.hours)])]).filter(([,h])=>h>0);
+export const setupByWeek=w=>{const out={};for(const [k,h] of [...arr(w?.build_hours).map(b=>[num(b.week),num(b.hours)]),...arr(w?.approvals).map(a=>[num(a.week),num(a.hours)])])if(h>0&&k>=1)out[k]=round((out[k]||0)+h,2);return out;};
 export function firstWeeks(rows,plan,owners=accountableOwners(plan)){
  const wf=arr(plan?.workflows),roles=planRoles(plan),list=arr(rows).filter(r=>r&&typeof r==='object'),used=new Set(),out=[];
  const weekOf=r=>{const m=/\d+/.exec(String(r?.week??''));return m?Number(m[0]):null;};
  for(let k=1;k<=5;k++){
   let i=list.findIndex((r,j)=>!used.has(j)&&weekOf(r)===k);if(i<0)i=list.findIndex((r,j)=>!used.has(j)&&!(weekOf(r)>=1&&weekOf(r)<=5));
-  const by=new Map();for(const w of wf)for(const b of arr(w.build_hours))if(num(b.week)===k){const r=roleOf(b.role,roles)||str(b.role).trim();if(r)by.set(r,(by.get(r)||0)+num(b.hours));}
-  const built=round([...by.values()].reduce((a,b)=>a+b,0),2),lead=by.size?[...by].reduce((a,b)=>b[1]>a[1]?b:a)[0]:null;
+  // The week's setup hours are its build and approval hours (the plan's setup_hours, split by week); the week's owner is
+  // the plan role with the most of them, never a role outside the plan's roles (replay of functional on 8d9dac2: a
+  // build role that is not one of people was written as the owner and is not in team_roles).
+  const by=new Map();let built=0;for(const [r0,h] of weekHours(wf,k)){built+=h;const r=roleOf(r0,roles);if(r)by.set(r,(by.get(r)||0)+h);}
+  built=round(built,2);const lead=by.size?[...by].reduce((a,b)=>b[1]>a[1]?b:a)[0]:null;
   let r;
   if(i>=0){used.add(i);r={...list[i]};}
   else{const did=[...wf.flatMap(w=>arr(w.steps).filter(x=>num(x.build_week)===k).map(x=>`${w.id} ${str(w.name)}: ${str(x.action)}`)),...wf.filter(w=>num(w.go_live_week)===k).map(w=>`${w.id} ${str(w.name)} goes live`),...wf.filter(w=>num(w.first_measure_week)===k).map(w=>`${w.id} ${str(w.name)}: first measurement against the week-1 baseline`)];
@@ -117,6 +124,32 @@ export function costFields(plan,computed){
  return out;
 }
 
+// ---- milestones: decided by the plan, dated and written by code ----
+// Replay of champion on 48fdca4 (11 Dec 2026): the sponsor pitch promised the VP's sign-off by 15 January while First
+// five weeks had it in the week of 11 January, and week 1 ran one closed RFP in one section and two in another. Each
+// dated commitment is now a plan milestone (server/blueprint-plan.mjs PLAN_SHAPE); code gives it one by text, from the
+// computed calendar, and writes it into its week in First five weeks.
+export const milestoneBy=(week,cal)=>{const m=cal?.weeks?.[week-1]?.monday;return `by the end of week ${week}${m?` (week of ${m})`:''}`;};
+export const milestoneText=(m,cal)=>`${m.count!=null&&Number(m.count)>0?`${Number(m.count)} ${str(m.unit).trim()}: `:''}${str(m.what).trim()}, ${str(m.owner_role).trim()}, ${milestoneBy(Number(m.week),cal)}`;
+export const milestonesOf=(w,cal)=>arr(w?.milestones).filter(m=>Number.isInteger(Number(m?.week))&&Number(m.week)>=1).map(m=>({what:str(m.what).trim(),owner_role:str(m.owner_role).trim(),week:Number(m.week),count:m.count!=null&&Number(m.count)>0?Number(m.count):null,unit:str(m.unit).trim()||null,by:milestoneBy(Number(m.week),cal),text:milestoneText(m,cal)}));
+// A count the prose gives for a milestone's unit ("two past RFPs", "6 live bids") is one the plan states for that unit:
+// a milestone count, a workflow's volume count, or a count the buyer wrote before the same word. Sample fields are not read.
+const WORD_NUM={two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,twenty:20,thirty:30,fifty:50};
+const GLUE=new Set(['per','a','an','each','every','of','hour','hours','minute','minutes','day','days','week','weeks','month','months','in','on','for','to','the','and','or','with','from','by','at','than']);
+function countsBefore(text,noun){const out=[];const re=new RegExp(`(?<![Ww]eek |[Dd]ay |W)\\b(\\d+|${Object.keys(WORD_NUM).join('|')})\\s+((?:[A-Za-z-]+\\s+){0,2}?)${esc(noun)}(?:s|es)?\\b`,'gi');
+ for(const m of str(text).matchAll(re)){if(m[2].trim().split(/\s+/).filter(Boolean).some(w=>GLUE.has(w.toLowerCase())))continue;const v=/^\d+$/.test(m[1])?Number(m[1]):WORD_NUM[m[1].toLowerCase()];out.push({value:v,shown:m[0].trim()});}
+ return out;}
+export function countFindings(sections,{plan,answers={}}={}){
+ const nouns=new Map();for(const w of arr(plan?.workflows))for(const m of arr(w.milestones))if(m?.count!=null&&Number(m.count)>0&&str(m.unit)){const k=unitNoun(m.unit);if(k.length>=3){if(!nouns.has(k))nouns.set(k,new Set());nouns.get(k).add(Number(m.count));}}
+ if(!nouns.size)return [];
+ for(const w of arr(plan?.workflows))if(Number(w?.volume?.count)>0)for(const set of nouns.values())set.add(Number(w.volume.count));
+ for(const [k,set] of nouns)for(const v of Object.values(answers||{}))for(const c of countsBefore(typeof v==='string'?v:JSON.stringify(v??''),k))set.add(c.value);
+ const out=[];
+ for(const {section,row,field,text} of fields(sections)){if(SAMPLE_FIELDS.has(field))continue;
+  for(const [k,set] of nouns)for(const c of countsBefore(text,k))if(!set.has(c.value))out.push({section,issue:`${row.workflow_id?row.workflow_id+' ':''}${field} says "${c.shown}", but approved_plan's milestones count ${[...set].join(' or ')} for that: use a milestone's own count or remove it.`});}
+ return out;
+}
+
 // ---- the one context every writer call gets ----
 export function approvedFacts(plan,computed){
  const cal=computed.calendar,monday=k=>cal?.weeks?.[k-1]?.monday||null,owners=accountableOwners(plan),costs=costFields(plan,computed);
@@ -126,10 +159,11 @@ export function approvedFacts(plan,computed){
    steps:arr(w.steps).map(s=>({id:s.id,owner_role:s.owner_role,tool:s.tool,action:s.action,ai_does_model_work:s.ai_does_model_work===true,quick_win:s.quick_win===true,build_week:s.build_week})),
    volume:w.volume,minutes_per_item:w.minutes_per_item,hours_label:estimated(w)?ESTIMATE_MINUTES:null,
    items_week:c.items_week,baseline_hours_week:c.baseline_hours_week,estimate_hours_week:c.estimate_hours_week??null,removed_hours_week:c.removed_hours_week,added_hours_week:c.added_hours_week,net_hours_week:c.net_hours_week,hours_credit:c.credit,
-   minutes_added_by_role:arr(w.minutes_added_by_role),build_hours:arr(w.build_hours),setup_hours:c.setup_hours,setup_usd:c.setup_usd,setup_formula:computed.rate?`${c.setup_hours} build hours x USD ${computed.rate} an hour = USD ${c.setup_usd}`:null,
+   minutes_added_by_role:arr(w.minutes_added_by_role),build_hours:arr(w.build_hours),setup_hours:c.setup_hours,setup_hours_by_week:setupByWeek(w),setup_usd:c.setup_usd,setup_formula:computed.rate?`${c.setup_hours} build hours x USD ${computed.rate} an hour = USD ${c.setup_usd}`:null,
    tools:arr(w.tools).map((t,k)=>({product:t.product,plan:t.plan,already_owned:t.already_owned===true,evidence_id:t.evidence_id??null,seats:t.seats,workspace_members:t.workspace_members,billing:c.tools?.[k]?.basis,units:c.tools?.[k]?.units,usd_month:c.tools?.[k]?.usd_month??null})),
    recurring_usd_month:c.recurring_usd_month,approvals:arr(w.approvals),autonomous_sends:arr(w.autonomous_sends),audiences:arr(w.audiences),inputs:arr(w.inputs),outputs:arr(w.outputs),
    customer_facing:w.customer_facing===true,texts_customers:w.texts_customers===true,emergency_risk:w.emergency_risk===true,tax_flag:w.tax_flag===true,
+   milestones:milestonesOf(w,cal),
    go_live:{week:w.go_live_week,monday:monday(w.go_live_week)},first_measure:{week:w.first_measure_week,monday:monday(w.first_measure_week)},stop_rule:{week:w.stop_rule_week,monday:monday(w.stop_rule_week)}};}),
   team_roles:planRoles(plan),skipped:arr(plan.skipped),people:arr(plan.people),limits:arr(plan.limits),avoidable:arr(plan.avoidable),data_settings:arr(plan.data_settings),
   totals:computed.totals,role_hours_freed:computed.role_hours_freed,hourly_value_usd:computed.rate||null,calendar:cal,
@@ -142,7 +176,7 @@ export function calendarNote(answers={},today=undefined){
  return ` CALENDAR (computed by the server; today is ${c.today}): ${b.length?'blocked weeks: '+b.map(w=>`week ${w.week} (${w.monday}): ${w.blocked}`).join('; '):'no blocked week'}; nothing goes live before week ${c.earliest_live_week} (approval lead time ${c.approval_lead_weeks} week${c.approval_lead_weeks===1?'':'s'}).`;
 }
 // The writer's rule, carried by every writer call and every repair.
-export const PLAN_RULE=' APPROVED PLAN RULE: approved_plan (supplied) is decided and final; you only describe it. Every workflow, step, owner, tool, seat count, hour, cost, approval and week you write is the one approved_plan states, word for word for names; never add a tool, owner, number or date it does not state, never re-derive a number (code computed them), and never mention a shortfall against a goal. Hours a week are each workflow\'s net_hours_week, or its estimate_hours_week when net_hours_week is null (measured in week 1); a workflow with hours_label states it beside its hours. Setup cost of internal build time shows its setup_formula. Each workflow\'s accountable_owner is its owner wherever an owner is named for it, every owner is one name from team_roles exactly, and Cost assumptions setup_cost and recurring_cost are its cost_fields word for word (code writes them again after you). Write dates only as approved_plan.calendar gives them. Code inserts the fixed emergency, text-consent and tax lines and the hours labels after you write: never write your own emergency instructions, opt-out line or tax advice; a reply that carries the emergency line (a workflow with emergency_risk) offers no appointment time or slot, booking link, call-back or voicemail, so booking goes in a separate non-emergency reply; and never write internal lines (CHECK:, Facts used, bare evidence tags in brackets).';
+export const PLAN_RULE=' APPROVED PLAN RULE: approved_plan (supplied) is decided and final; you only describe it. Every workflow, step, owner, tool, seat count, hour, cost, approval and week you write is the one approved_plan states, word for word for names; never add a tool, owner, number or date it does not state, never re-derive a number (code computed them), and never mention a shortfall against a goal. A workflow\'s setup hours in a week are its setup_hours_by_week (build plus approval hours; First five weeks hours are their sum across workflows, written by code); never state another split. Hours a week are each workflow\'s net_hours_week, or its estimate_hours_week when net_hours_week is null (measured in week 1); a workflow with hours_label states it beside its hours. Money appears only in Cost assumptions setup_cost and recurring_cost, which code writes (cost_fields, setup_formula included): write no dollar amount, price or money claim in any other field. Each workflow\'s accountable_owner is its owner wherever an owner is named for it, every owner is one name from team_roles exactly, and Cost assumptions setup_cost and recurring_cost are its cost_fields word for word (code writes them again after you). Write dates only as approved_plan.calendar gives them (a week by its Monday). Every sign-off, decision, review or count by a week that you name is one of the workflow\'s milestones, written with its own count, unit, owner and by text exactly; never a date, deadline or count that is not a milestone (code appends each milestone to its week in First five weeks). Code inserts the fixed emergency, text-consent and tax lines and the hours labels after you write: never write your own emergency instructions, opt-out line or tax advice; a reply that carries the emergency line (a workflow with emergency_risk) offers no appointment time or slot, booking link, call-back or voicemail, so booking goes in a separate non-emergency reply; and never write internal lines (CHECK:, Facts used, bare evidence tags in brackets).';
 
 // ---- what a buyer sees, field by field ----
 // Fields that hold sample data the buyer pastes or reads as an example (invoice numbers, phone numbers, sample totals):
@@ -258,12 +292,23 @@ export function emergencyReplyFindings(sections,{plan}){
  return out;
 }
 
+// Money is written only by code, in Cost assumptions setup_cost and recurring_cost (costFields above). Replay of division
+// on 8d9dac2 (11 Dec 2026): a Cost assumptions verification carried the setup figure and admission's financial guard
+// refused the run with no rewrite left. The same guard (assessment-qa.mjs financialClaim) is read here first, so the
+// writer's one rewrite removes it.
+const MONEY_FREE=new Set(['fact_key','fact_quote','workflow_id','window','setup_cost','recurring_cost']);
+export function moneyFindings(sections,{answers={}}={}){
+ const thresholds=intakeThresholds(answers),out=[];
+ for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))
+  if(typeof v==='string'&&!MONEY_FREE.has(k)&&financialClaim(section,k,r,v,thresholds))out.push({section,issue:`${r.workflow_id?r.workflow_id+' ':''}${k} states a money amount or money claim: only Cost assumptions setup_cost and recurring_cost carry money (code writes them); say it without the amount or remove it.`});
+ return out;
+}
 // Every code check of the prose against the approved plan, grouped one finding per section (the review contract holds
 // at most 12 findings), its first issues in full and a count of the rest.
 export function proseFindings(sections={},{plan,computed,answers={},evidence=[],named=[],today}={}){
  if(!plan||!computed)return [];
  const ctx={plan,computed,answers,evidence,named};
- const all=[...numberFindings(sections,ctx),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...fixedTextFindings(sections,ctx),...emergencyReplyFindings(sections,ctx),...dateFindings(sections,today),...evidenceIdFindings(sections,evidence),...arithmeticFindings(sections)],by=new Map();
+ const all=[...numberFindings(sections,ctx),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...moneyFindings(sections,ctx),...internalFindings(sections),...fixedTextFindings(sections,ctx),...emergencyReplyFindings(sections,ctx),...dateFindings(sections,today),...planDateFindings(sections,{today,answers,sample:SAMPLE_FIELDS}),...countFindings(sections,ctx),...evidenceIdFindings(sections,evidence),...arithmeticFindings(sections)],by=new Map();
  for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
  return [...by].map(([section,issues])=>({section,issue:'Approved plan (code check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
 }
@@ -284,13 +329,18 @@ export function finishProse(sections={},{plan,computed}={}){
  // every owner field the plan backs is exactly one team_roles name; any other owner stays a named refusal.
  const roles=planRoles(plan),owners=accountableOwners(plan),costs=costFields(plan,computed),SAME=new Set(['Prioritized opportunities','Build specifications','Acceptance and rollback']);
  const named=new Set(owners.values()),extra=[];
+ if(Array.isArray(out[FIRST_WEEKS]))out[FIRST_WEEKS]=firstWeeks(out[FIRST_WEEKS],plan,owners);
  for(const [h,f] of OWNER_FIELDS)for(const r of arr(out[h])){if(!r||typeof r!=='object')continue;
   if(SAME.has(h)&&owners.has(r.workflow_id)){r[f]=owners.get(r.workflow_id);continue;}
   const role=namedRole(r[f],roles);if(role){r[f]=role;named.add(role);}else if(/^(?:you|your team)$/i.test(str(r[f]).trim()))extra.push(str(r[f]).trim());}
  const es=arr(out['Executive summary'])[0];
  if(es&&typeof es==='object'){const seen=new Set(),team=[];for(const r of [...named,...extra,...roles]){const k=r.toLowerCase();if(r.length<=60&&!seen.has(k)&&team.length<12){seen.add(k);team.push(r);}}if(team.length)es.team_roles=team.join('; ');}
  for(const r of arr(out['Cost assumptions'])){const c=costs.get(r?.workflow_id);if(c)Object.assign(r,c);}
- if(Array.isArray(out[FIRST_WEEKS]))out[FIRST_WEEKS]=firstWeeks(out[FIRST_WEEKS],plan,owners);
+ // Each plan milestone is written into its week by code, in its one by text (milestonesOf above), so every section that
+ // names it can copy the same words and the number and date checks read them against the plan.
+ const cal=computed.calendar;
+ for(const r of arr(out[FIRST_WEEKS])){const k=Number(r?.week),due=wf.flatMap(w=>milestonesOf(w,cal)).filter(m=>m.week===k);
+  if(due.length)r.actions=tail(FIRST_WEEKS,'actions',r.actions,'Milestones: '+due.map(m=>m.text).join('; ')+'.');}
  // Hours a week come from the computed plan: the net hours, or for a workflow measured in week 1 the estimate from its
  // estimated count (labelled). A workflow with neither above 0 keeps what was written, which the number check reads.
  for(const r of arr(out['Prioritized opportunities'])){const [w,c]=byId.get(r?.workflow_id)||[];if(!w)continue;
@@ -302,5 +352,11 @@ export function finishProse(sections={},{plan,computed}={}){
    if(w.emergency_risk===true&&w.customer_facing===true)r[k]=lead(FINISHED,k,r[k],EMERGENCY_LINE);
    if(w.texts_customers===true)r[k]=tail(FINISHED,k,r[k],TEXT_CONSENT_LINE);}
   if(w.tax_flag===true)r.expected_output=tail(FINISHED,'expected_output',r.expected_output,TAX_LINE);}
+ // A prompt is written once (decide first, 11 Dec 2026, from the champion replay on 48fdca4: the prompt library printed
+ // the Finished work prompt in other words, with other columns): the first Personalized prompt library prompt of a
+ // workflow with a Finished work record is that record's prompt, word for word, unless the library already carries it.
+ for(const f of arr(out[FINISHED])){const p=str(f?.prompt).trim();if(!p||p.length>fieldMax(PROMPTS,'prompt'))continue;
+  const lib=arr(out[PROMPTS]).filter(r=>r&&typeof r==='object'&&r.workflow_id===f.workflow_id);
+  if(lib.length&&!lib.some(r=>str(r.prompt).trim()===p))lib[0].prompt=p;}
  return out;
 }

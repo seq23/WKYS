@@ -14,7 +14,7 @@ const wf=(over={})=>({id:'W1',name:'Lead replies',from_intake:'After-hours lead 
  steps:[{id:'S1',owner_role:'Customer service rep',tool:'Podium',action:'saved acknowledgment',ai_does_model_work:false,removes_minutes_per_item:2,quick_win:true,build_week:1},{id:'S2',owner_role:'Customer service rep',tool:'ChatGPT Business',action:'draft reply',ai_does_model_work:true,removes_minutes_per_item:5,quick_win:false,build_week:2}],
  minutes_added_by_role:[{role:'Customer service rep',minutes_per_week:30,why:'checking each draft'}],build_hours:[{role:'Office manager',hours:6,week:1}],
  tools:[{product:'Podium',already_owned:true},{product:'ChatGPT Business',already_owned:false,evidence_id:'E1',price_line:'ChatGPT Business standard seat on the monthly plan: USD 25 per user per month',seats:3}],
- approvals:[{what:'tool purchase',approver_role:'Owner',limit_quote:'any new paid tool needs my approval',hours:1,week:1}],autonomous_sends:[],customer_facing:true,texts_customers:true,emergency_risk:true,tax_flag:false,
+ approvals:[{what:'tool purchase',approver_role:'Owner',limit_quote:'any new paid tool needs my approval',hours:1,week:1}],milestones:[{what:'first requests drafted in ChatGPT Business',owner_role:'Customer service rep',week:1,count:10,unit:'requests'}],autonomous_sends:[],customer_facing:true,texts_customers:true,emergency_risk:true,tax_flag:false,
  audiences:[{output:'reply',audience:'customer',scope:'own'}],inputs:[{field:'request text',from:'intake'}],outputs:['reply draft'],go_live_week:4,first_measure_week:5,stop_rule_week:7,...over});
 const good=(w={},plan={})=>({workflows:[wf(w)],skipped:[{goal_clause:'raise renewals from 61% to 80%',reason:'renewals are the next Blueprint; this one plans replies only'}],people:[{role:'Customer service rep',count:2,hours_week:40}],
  limits:[{quote:'reps approve each individual send',kind:'approve_each_send',audience:'customer'}],avoidable:[],data_settings:[],...plan});
@@ -110,4 +110,17 @@ assert.throws(()=>parsePlan('no plan here'),/not a plan/);assert.equal(parsePlan
 // Fixed safety, consent and tax text (pinned word for word: safety texts are the exception to meaning-not-phrasing).
 assert.match(EMERGENCY_LINE,/leave the building now and call 911 or your gas company/);assert.doesNotMatch(EMERGENCY_LINE,/\d{3}-\d{4}|\b(?:am|pm)\b|slot|voicemail/i);
 assert.equal(TEXT_CONSENT_LINE,'Reply STOP to opt out.');assert.match(TAX_LINE,/^Possible, your call/);
+// Every workflow shows hours: one measured in week 1 with no estimated count is held (the writer cannot invent hours).
+{const f=run(good({volume:{count:0,per:'month',source:'measure_week1'}})).f,x=f.find(x=>/measured in week 1 but shows no hours/.test(x.issue));assert.ok(x&&x.hold===true,'zero hours: held');
+ assert.ok(!run(good({volume:{count:140,per:'month',source:'measure_week1'}})).f.some(x=>/shows no hours/.test(x.issue)),'an estimated count passes');}
+// Milestones: each in a plan week, owned by a plan role, one count per unit per week, and W1 has a week-1 count.
+{const m=over=>({what:'pilot sign-off',owner_role:'Owner',week:3,count:null,unit:null,...over});
+ const ms=list=>checks(run(good({milestones:[{what:'first requests drafted',owner_role:'Customer service rep',week:1,count:10,unit:'requests'},...list]})).f).join('\n');
+ assert.match(ms([m({week:20})]),/needs a plan week/);assert.match(ms([m({owner_role:'Chief Wizard'})]),/not one of people/);
+ assert.match(ms([m({week:1,count:12,unit:'live requests'})]),/Two milestones count live requests in week 1 \(10 and 12\)/);
+ assert.match(ms([m({count:0,unit:'requests'})]),/whole number above 0/);assert.doesNotMatch(ms([m({})]),/[Mm]ilestone/,'a sign-off owned by the approver passes');
+ assert.match(checks(run(good({milestones:[]})).f).join('\n'),/W1 has no week-1 count milestone/);}
+// Each week's setup hours (build plus approvals) fit the eligible hours a week: over them, the plan is held.
+{const f=run(good({build_hours:[{role:'Office manager',hours:120,week:2}]})).f,x=f.find(x=>/Week 2 plans 120 setup hours/.test(x.issue));assert.ok(x&&x.hold===true,'over the eligible hours: held');
+ assert.ok(!run(good()).f.some(x=>/setup hours \(build and approvals/.test(x.issue)),'inside them passes');}
 console.log('blueprint plan tests passed');

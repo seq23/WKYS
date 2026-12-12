@@ -96,7 +96,7 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
  for(const r of d.sections['Prioritized opportunities'])r.baseline=ESTIMATE_MINUTES+': '+r.baseline;return d;};
 const eight=structureFixtureV3(eightAnswersFixture,{n:8}),eightApproved=fixtureApproved(eight,eightAnswersFixture);
 // The writer's output also carries what code writes from the plan: the cost fields and Executive summary team_roles.
-const written=doc=>{const d=ranked(doc),f=finishProse(d.sections,eightApproved);d.sections['Cost assumptions']=f['Cost assumptions'];d.sections['Executive summary'][0].team_roles=f['Executive summary'][0].team_roles;return d;};
+const written=doc=>{const d=ranked(doc),f=finishProse(d.sections,eightApproved);d.sections['Cost assumptions']=f['Cost assumptions'];for(const h of ['First five weeks','Personalized prompt library'])d.sections[h]=f[h];d.sections['Executive summary'][0].team_roles=f['Executive summary'][0].team_roles;return d;};
 {const doc=eight,w=fakeWriter(doc);const out=await writeBlueprint(w.run,' RULES',input,{left:1},{approved:eightApproved});
  assert.deepEqual(JSON.parse(out.raw),written(doc),'merged Blueprint equals the one-document Blueprint');parse(JSON.parse(out.raw),eightAnswersFixture);
  assert.deepEqual(w.calls.map(c=>c.purpose),['generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,4);assert.deepEqual(out.findings,[]);

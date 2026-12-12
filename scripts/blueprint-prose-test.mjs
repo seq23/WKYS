@@ -2,7 +2,8 @@
 // plan; code checks every number, product and owner the prose states, strips internal lines, inserts the fixed safety,
 // consent and tax text and the estimate label, and a held plan is replanned, never shown. One pass and one fail per check.
 import assert from 'node:assert/strict';
-import {firstWeeks,accountableOwners,costFields,approvedFacts,proseFindings,finishProse,numberFindings,productFindings,ownerFindings,internalFindings,fixedTextFindings,emergencyReplyFindings,ESTIMATE_MINUTES,PLAN_RULE} from '../server/blueprint-prose.mjs';
+import {moneyFindings,countFindings,firstWeeks,accountableOwners,costFields,approvedFacts,proseFindings,finishProse,numberFindings,productFindings,ownerFindings,internalFindings,fixedTextFindings,emergencyReplyFindings,ESTIMATE_MINUTES,PLAN_RULE} from '../server/blueprint-prose.mjs';
+import {planDateFindings} from '../server/plan-facts.mjs';
 import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE,computePlan} from '../server/blueprint-plan.mjs';
 import {writeBlueprint,planFixBudget} from '../server/blueprint-writer.mjs';
 import {approvedPlan} from '../server/automation.mjs';
@@ -176,5 +177,38 @@ const departs=d=>{const x=structuredClone(d);x.sections['Executive summary'][0].
  assert.match(weeks[2].actions,/W2 .*set up the invoice template/,'a skipped week is written from the plan');assert.equal(weeks[2].hours,'1.5');
  assert.equal(weeks[1].hours,'3','a week with no build hours keeps the model\'s own plain number');assert.equal(weeks[3].actions,'Run it live.');
  const sections=finishProse({'First five weeks':model},recompute(plan));assert.deepEqual(sections['First five weeks'].map(w=>w.week),['1','2','3','4','5'],'finishProse writes them');}
+
+// Money: only the cost fields carry money; admission's own financial guard is read first, so the rewrite removes it.
+{assert.match(moneyFindings(rec('Cost assumptions',{verification:'Setup is 104 h x $95 = $9,880.'}),{answers})[0].issue,/W1 verification states a money amount/);
+ assert.deepEqual(moneyFindings(rec('Cost assumptions',{setup_cost:'None: 104 build hours x USD 95 an hour = USD 9,880',verification:'Confirm the seat count with the vendor before buying.'}),{answers}),[]);}
+
+// Milestones: decided by the plan, dated by code in one by text, written into their week; a count of a milestone's
+// unit or a date inside the plan weeks that the plan never gives is a finding.
+{const plan=structuredClone(base.plan),who=plan.people[0].role;plan.workflows[0].milestones=[{what:'pilot results signed off',owner_role:who,week:5,count:null,unit:null},{what:'run through the checklist',owner_role:who,week:1,count:1,unit:'closed past RFPs'}];
+ const ap=recompute(plan),ms=approvedFacts(ap.plan,ap.computed).workflows[0].milestones,cal=ap.computed.calendar;
+ assert.equal(ms[0].by,`by the end of week 5 (week of ${cal.weeks[4].monday})`);assert.match(ms[1].text,/^1 closed past RFPs: run through the checklist, operations manager, by the end of week 1/);
+ const weeks=finishProse({'First five weeks':[1,2,3,4,5].map(k=>({week:String(k),actions:'Do this week\'s work and log the time it takes.',hours:'1',owner:who}))},ap)['First five weeks'];
+ assert.ok(weeks[4].actions.includes(ms[0].text)&&weeks[0].actions.includes(ms[1].text)&&!/Milestones/.test(weeks[2].actions),'each milestone is written into its own week');
+ const ctx={...ap,answers,evidence:[]};
+ assert.match(countFindings(rec('30/60/90 roadmap',{action:'Run three past RFPs through the checklist.'}),ctx)[0].issue,/says "three past RFPs"/);
+ assert.deepEqual(countFindings(rec('30/60/90 roadmap',{action:'Run 1 closed RFP at about 4 hours per RFP.'}),ctx),[],'the milestone count and an hours-per phrase pass');
+ assert.deepEqual(countFindings(rec('Finished work',{prompt:'Here are 9 RFPs.'}),ctx),[],'a sample field is not read');
+ const pd=v=>planDateFindings(rec('For your situation',{body:v}),{today,answers,sample:new Set(['prompt'])});
+ assert.match(pd('The VP signs off by Friday 15 January 2027.')[0].issue,/a date approved_plan never gives/);
+ assert.deepEqual(pd(`The VP signs off ${ms[0].by}.`),[],'the milestone by text passes');
+ assert.deepEqual(planDateFindings(rec('Finished work',{prompt:'Bid due Friday 15 January 2027.'}),{today,answers,sample:new Set(['prompt'])}),[],'a sample field is not read');}
+
+// Written once: the overview call runs first and every workflow call gets its text; the first prompt library prompt of a
+// workflow with Finished work is that Finished work prompt, word for word.
+{const order=[];const out=await writeBlueprint(async m=>{const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n'),user=JSON.parse(m.find(x=>x.role==='user').content);order.push([/OVERVIEW CALL/.test(sys)?'overview':'part',!!user.overview_written]);return writerReply(doc,m);},' R',JSON.stringify({answers}),{left:0},{retryDelayMs:0,today,approved:base});
+ assert.deepEqual(order[0],['overview',false]);assert.ok(order.length>1&&order.slice(1).every(([k,o])=>k==='part'&&o),'every workflow call comes after the overview and gets its text');
+ const sec=JSON.parse(out.raw).sections;for(const f of sec['Finished work'])assert.equal(sec['Personalized prompt library'].find(r=>r.workflow_id===f.workflow_id).prompt,f.prompt,'the first library prompt is the Finished work prompt');}
+
+// A week's setup hours are its build and approval hours; its owner is a plan role, never a build role outside them
+// (replay of functional on 8d9dac2: an outside build role was written as the week's owner, not in team_roles).
+{const plan=structuredClone(base.plan);plan.workflows[0].build_hours=[{role:'outside IT contractor',hours:5,week:2},{role:'studio owner',hours:1,week:2}];plan.workflows[0].approvals=[{what:'purchase',approver_role:'operations manager',limit_quote:'q',hours:0.5,week:2}];
+ const w2=firstWeeks([],plan)[1];assert.equal(w2.hours,'6.5','build plus approval hours that week');assert.equal(w2.owner,'studio owner','the plan role with the most hours, never the outside role');
+ const ap=recompute(plan);assert.deepEqual(approvedFacts(ap.plan,ap.computed).workflows[0].setup_hours_by_week,{2:6.5});
+ const sec=finishProse({'Executive summary':[{team_roles:'x'}],'First five weeks':[]},ap);assert.ok(sec['First five weeks'].every(r=>sec['Executive summary'][0].team_roles.toLowerCase().split('; ').includes(r.owner.toLowerCase())),'every week owner is in team_roles');}
 
 console.log('blueprint-prose-test: ok (first five weeks, accountable owner, cost fields, numbers, products, owners, internal lines, fixed text, estimate label, emergency reply, writer rewrite, PLAN_HELD never shown)');

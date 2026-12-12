@@ -79,7 +79,7 @@ try{
   const structured=structureFixtureV3({...answersFixture,...assumptions});const writtenFull=attachFinancialModel(renderStructure(structured),assumptions,{draft:true});
   // Code labels hours built on estimated minutes (server/blueprint-prose.mjs finishProse); the fixture plan estimates them.
   // Code also writes each workflow's cost fields and Executive summary team_roles from the computed plan (finishProse).
-  const coded=structuredClone(structured),ap=fixtureApproved(structured,{...answersFixture,...assumptions}),f=finishProse(coded.sections,ap);coded.sections['Cost assumptions']=f['Cost assumptions'];coded.sections['Executive summary'][0].team_roles=f['Executive summary'][0].team_roles;
+  const coded=structuredClone(structured),ap=fixtureApproved(structured,{...answersFixture,...assumptions}),f=finishProse(coded.sections,ap);coded.sections['Cost assumptions']=f['Cost assumptions'];for(const h of ['First five weeks','Personalized prompt library'])coded.sections[h]=f[h];coded.sections['Executive summary'][0].team_roles=f['Executive summary'][0].team_roles;
   const generatedFull=attachFinancialModel(renderStructure(coded),assumptions,{draft:true}).replace(/^baseline: /m,'baseline: '+ESTIMATE_MINUTES+': ');assert.notEqual(generatedFull,writtenFull);
   // The live path (scripts/blueprint-job-harness.mjs): Claude Opus writes, Gemini Pro checks, on a durable job.
   const jenv=await jobEnv(env);

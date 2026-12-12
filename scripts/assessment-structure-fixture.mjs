@@ -112,7 +112,7 @@ export function fixturePlan(doc,clauses=[],weeks={go_live_week:9,first_measure_w
  const all=[...doc.sections['Workflow inventory'],...(doc.sections[UNPLANNED]||[]).map((r,i)=>({workflow_id:'W'+(doc.sections['Workflow inventory'].length+i+1),name:r.name}))];
  return {workflows:all.map(r=>{const h=Number.parseFloat(String(opp.get(r.workflow_id)?.hours_week??'1'))||1;return {id:r.workflow_id,name:r.name,from_intake:null,added_reason:'Listed in the fixture intake workflows answer.',goal_clauses:r.workflow_id==='W1'?clauses:[],
   volume:{count:h,per:'week',source:'measured_fixture'},minutes_per_item:{value:60,source:'estimate'},steps:[{id:'S1',owner_role:opp.get(r.workflow_id)?.owner||'operations manager',tool:'',action:'prepare',ai_does_model_work:false,removes_minutes_per_item:60,quick_win:true,build_week:0}],
-  minutes_added_by_role:[],build_hours:[],tools:r.workflow_id==='W1'?owned:[],approvals:[],autonomous_sends:[],customer_facing:false,texts_customers:false,emergency_risk:false,tax_flag:false,audiences:[],inputs:[],outputs:[],...weeks};}),
+  minutes_added_by_role:[],build_hours:[],tools:r.workflow_id==='W1'?owned:[],approvals:[],milestones:r.workflow_id==='W1'?[{what:'first entries run the new way',owner_role:opp.get(r.workflow_id)?.owner||'operations manager',week:1,count:3,unit:'trial entries'}]:[],autonomous_sends:[],customer_facing:false,texts_customers:false,emergency_risk:false,tax_flag:false,audiences:[],inputs:[],outputs:[],...weeks};}),
   skipped:[],people:roles.map(role=>({role,count:1,hours_week:400})),limits:[],avoidable:[],data_settings:[]};
 }
 export function writerReply(doc,messages){

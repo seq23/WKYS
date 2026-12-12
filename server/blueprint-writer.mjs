@@ -3,11 +3,15 @@
 // decides a fact another call could contradict. It replaces the split writer (a shared call whose prose fixed the
 // ranking and facts, then workflow parts and a finishing call that each read that prose, then a facts sheet matched
 // back against it): 10 of 11 replayed drafts on 11 Dec 2026 were refused on contradictions between those calls.
-// Calls (all from the plan, run at once):
-//  - one overview call writes the cross-workflow and first-use sections (Executive summary ... Ownership transfer,
-//    Finished work, What we would skip, First five weeks, For your situation);
-//  - workflow calls write each workflow's own sections, three workflows a call (four past twelve, so a fifteen-workflow
-//    Blueprint is four calls; a three-workflow call measured up to 53,897 output tokens, under the 96,000 cap).
+// Calls (all from the plan):
+//  - one overview call, first, writes the cross-workflow and first-use sections (Executive summary ... Ownership
+//    transfer, Finished work, What we would skip, First five weeks, For your situation);
+//  - then the workflow calls, at once, write each workflow's own sections, three workflows a call (four past twelve, so a
+//    fifteen-workflow Blueprint is four calls; a three-workflow call measured up to 53,897 output tokens, under the
+//    96,000 cap). Each gets the overview's admitted text (overview_written): a checklist, log, template or prompt the
+//    overview wrote is the one the buyer uses, referenced by name and never written a second way (decide first, 11 Dec
+//    2026, from the champion replay on 48fdca4: the RFP checklist was columns in Build specifications and rows in
+//    Finished work, and the prompt library reworded the Finished work prompt, because the calls ran blind to each other).
 // Code then checks every number, date, product and owner against the plan (server/blueprint-prose.mjs proseFindings);
 // a call whose prose departs from it is rewritten once while the rewrite budget lasts, and code inserts the fixed text.
 import {need,HttpError} from './funnel.mjs';
@@ -45,11 +49,11 @@ function json(raw){const text=unfence(raw);try{return JSON.parse(text);}catch(e)
 const isoToday=()=>new Date().toISOString().slice(0,10);
 export function overviewPrompt(ids,family,unplanned,today=isoToday()){
  const top=ids.slice(0,3);
- return structurePrompt()+calendarLine(today)+PLAN_RULE+` OVERVIEW CALL: write only these sections: ${overviewSections(ids.length,unplanned).join(', ')}. Workflow inventory and Prioritized opportunities carry one record for each of ${ids.join(', ')}, in that order (the approved plan's ranking). ${unplanned?`${UNPLANNED} lists approved_plan's workflows past ${WORKFLOW_MAX}. `:''}${ids.length<SUGGEST_TO?'Suggested next workflows are drawn only from the buyer\'s own answers and labelled as suggestions. ':''}${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]||{}).join(', ')}). QUICK WINS RULE: Three quick wins give finished, ready-to-paste text (never tell the buyer to write Chase 1/2, draft a template, or build a checklist: write the actual words right there). FINISHED WORK PARITY: every Finished work prompt explicitly requests every section, sentence, and channel or format shown in its deliverable and expected_output, and follows that workflow's approved steps, outputs and owners.${family==='solo'?' SOLO TONIGHT RULE: For your situation (tonight) is a concrete tonight-ready AI chat action with the exact words to paste, never a multi-day checklist.':''} Return ONLY {"version":${VERSION},"sections":{...}}.`;
+ return structurePrompt()+calendarLine(today)+PLAN_RULE+` OVERVIEW CALL: write only these sections: ${overviewSections(ids.length,unplanned).join(', ')}. Workflow inventory and Prioritized opportunities carry one record for each of ${ids.join(', ')}, in that order (the approved plan's ranking). ${unplanned?`${UNPLANNED} lists approved_plan's workflows past ${WORKFLOW_MAX}. `:''}${ids.length<SUGGEST_TO?'Suggested next workflows are drawn only from the buyer\'s own answers and labelled as suggestions. ':''}${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]||{}).join(', ')}). QUICK WINS RULE: Three quick wins give finished, ready-to-paste text (never tell the buyer to write Chase 1/2, draft a template, or build a checklist: write the actual words right there). WRITTEN ONCE: every checklist, log, template and table you write here has one name and one layout (its columns or rows); the workflow calls receive your text and reference it by that name, never rewriting it. FINISHED WORK PARITY: every Finished work prompt explicitly requests every section, sentence, and channel or format shown in its deliverable and expected_output, and follows that workflow's approved steps, outputs and owners.${family==='solo'?' SOLO TONIGHT RULE: For your situation (tonight) is a concrete tonight-ready AI chat action with the exact words to paste, never a multi-day checklist.':''} Return ONLY {"version":${VERSION},"sections":{...}}.`;
 }
 export function partPrompt(ids,n,today=isoToday()){
  const [lo,hi]=promptsPerWorkflow(n);
- return structurePrompt()+calendarLine(today)+PLAN_RULE+` WORKFLOW CALL: write the plan for only ${ids.join(', ')} of the ${n} approved workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). AI work is only what approved_plan marks ai_does_model_work. AI-VS-FORMULA RULE: never assign AI workforce blueprint ai_work or duties to work a spreadsheet formula, filter, sort, lookup, dropdown, conditional format, or date rule can do without a model; AI must draft, classify or route free text, extract fields from emails/PDFs/forms, summarize long records, or answer questions from business documents.`;
+ return structurePrompt()+calendarLine(today)+PLAN_RULE+` WORKFLOW CALL: write the plan for only ${ids.join(', ')} of the ${n} approved workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). WRITTEN ONCE RULE: overview_written (supplied) is the overview call's finished text. Every checklist, log, template, table and prompt it wrote is the one the buyer uses: refer to it by its name and section (for example, the checklist in Finished work), keep its columns, rows and wording exactly, and never write a second version; the first Personalized prompt library prompt of a workflow that has a Finished work record is that record's prompt (code copies it word for word), with an output_format and verification that match it. Never contradict a date, count, owner or number overview_written states. AI work is only what approved_plan marks ai_does_model_work. AI-VS-FORMULA RULE: never assign AI workforce blueprint ai_work or duties to work a spreadsheet formula, filter, sort, lookup, dropdown, conditional format, or date rule can do without a model; AI must draft, classify or route free text, extract fields from emails/PDFs/forms, summarize long records, or answer questions from business documents.`;
 }
 
 // The overview call's own shape: its sections, the plan's ranking, and the first-use record rules.
@@ -122,11 +126,13 @@ export async function writeBlueprint(run,system,input,budget={left:1},{approved,
   return doc;
  };
  const family=buyerFamily(answers),batches=partPlan(ids);
- const jobs=[['overview',[{role:'system',content:overviewPrompt(ids,family,unplanned,today)+system},{role:'user',content:context}],raw=>checkOverview(raw,ids,answers,unplanned)],
-  ...batches.map(b=>['part:'+b.join(','),[{role:'system',content:partPrompt(b,ids.length,today)+system},{role:'user',content:context}],raw=>checkPart(raw,b,ids.length)])];
- const [overview,...parts]=await pool(jobs,jobs.length,([key,messages,shape])=>once(key,messages,shape));
+ // The overview first; then every workflow call at once, each given the overview's admitted text.
+ const overview=await once('overview',[{role:'system',content:overviewPrompt(ids,family,unplanned,today)+system},{role:'user',content:context}],raw=>checkOverview(raw,ids,answers,unplanned));
+ const partContext=JSON.stringify({...JSON.parse(context),overview_written:finishProse(overview.sections,{plan,computed})});
+ const jobs=batches.map(b=>['part:'+b.join(','),[{role:'system',content:partPrompt(b,ids.length,today)+system},{role:'user',content:partContext}],raw=>checkPart(raw,b,ids.length)]);
+ const parts=await pool(jobs,jobs.length,([key,messages,shape])=>once(key,messages,shape));
  const merged=mergeParts(overview,parts,ids,unplanned);
  merged.sections=finishProse(merged.sections,{plan,computed});
  alignIntakeEvidence(merged.sections,answers);
- return {raw:JSON.stringify(merged),repairs,rewrites,calls:jobs.length,suggested:ids.length<SUGGEST_TO,findings:check(merged.sections)};
+ return {raw:JSON.stringify(merged),repairs,rewrites,calls:1+jobs.length,suggested:ids.length<SUGGEST_TO,findings:check(merged.sections)};
 }

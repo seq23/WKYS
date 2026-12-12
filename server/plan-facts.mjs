@@ -71,6 +71,23 @@ export function dateFindings(sections={},today=isoToday()){
  return out;
 }
 
+// A calendar date inside the plan's weeks that the plan never gives (decide first, 11 Dec 2026: the champion's sponsor
+// pitch on 48fdca4 promised a sign-off "by 15 January" that no plan date or milestone states). Allowed: a week's Monday,
+// a plan day's date (day 1, 7, 14, 30 ...), today, a date the buyer wrote, and a date written beside its day number
+// (dateFindings above checks that pairing). Sample fields (a prompt's example input) are not read. Returns [{section, issue}].
+export function planDateFindings(sections={},{today=isoToday(),answers={},sample=new Set()}={}){
+ const p=planDates(today);if(!p)return [];
+ const end=p.week(PLAN_WEEKS)+6*DAY,allowed=new Set([...Array.from({length:PLAN_WEEKS},(_,i)=>p.week(i+1)),...PLAN_DAYS.map(n=>p.day(n)),Date.parse(today+'T00:00:00Z')]);
+ const any=new RegExp(DATE,'g');
+ for(const v of Object.values(answers||{}))for(const m of String(typeof v==='string'?v:JSON.stringify(v??'')).matchAll(any)){const t=resolve(dateAt(m,1),p.start);if(t!=null)allowed.add(t);}
+ const paired=new RegExp(`(?<!(?:working|business|close|billing|month-end|trading) )\\b[Dd]ay \\d{1,3}\\b[\\s,(:–—-]{0,4}(?:on |is |= |falls on |which is )?${DATE}|${DATE}\\s*\\((?:[Dd]ay) \\d{1,3}\\)`,'g');
+ const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ for(const [section,rows] of Object.entries(sections))for(const [id,field,s] of strings(rows)){if(sample.has(field))continue;
+  for(const m of s.replace(paired,' ').matchAll(any)){const t=resolve(dateAt(m,1),p.start);if(t==null||t<p.start-7*DAY||t>end||allowed.has(t))continue;
+   const k=Math.floor((t-p.start)/(7*DAY))+1;add(section,`${id?id+' ':''}${field} names ${m[0].trim()}, a date approved_plan never gives: name the week by its Monday (week ${k}, ${longDate(p.week(Math.max(1,k)))}) or the milestone's own by text.`);}}
+ return out;
+}
+
 // Each evidence ID cited beside a product names that product (E2 cited for "Claude Pro" when E2 is ChatGPT Business is a
 // finding). The product a cite belongs to is read from its own clause: the words before it back to the sentence, clause
 // or previous cite, else the words after it to the next one. A clause naming no evidence product is not judged.

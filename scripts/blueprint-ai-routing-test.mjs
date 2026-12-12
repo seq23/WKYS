@@ -94,10 +94,10 @@ try{
   const only=JSON.stringify({version:1,sections:{'Ownership transfer':structureFixture(answersFixture).sections['Ownership transfer']}});
   // Decide first (11 Dec 2026): the writer's own prose check sees the owner first (not a role the approved plan gives
   // work to) and sends that call back once; a writer that repeats it still meets admission's exact conflict.
-  // The plan is decided from the intake (the good document's roles); the prose then names another owner.
+  // The plan is decided from the intake (the good document's roles); the prose then names another owner. The overview runs first, so its rewrite comes before the workflow call.
   const [plan]=writes(goodDoc),[,overview,part]=writes(bad);
-  const h=harness([plan,overview,part,overview,['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
-  const rewrite=JSON.stringify(h.sent[3].body);assert.match(rewrite,/departs from the approved plan/);assert.match(rewrite,/Somebody else[^|]*is not a role the approved plan gives work to/,'the writer is told the owner is not the plan\'s');
+  const h=harness([plan,overview,overview,part,['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
+  const rewrite=JSON.stringify(h.sent[2].body);assert.match(rewrite,/departs from the approved plan/);assert.match(rewrite,/Somebody else[^|]*is not a role the approved plan gives work to/,'the writer is told the owner is not the plan\'s');
   const repair=JSON.stringify(h.sent[4].body);assert.match(repair,/owner must be exactly one name from Executive summary team_roles/,'the repair is told the exact conflict');
   assert.doesNotMatch(repair,/Admission refused it for/,'not the generic refusal line');assert.equal(JSON.parse(r.review).repairs,2);}
  // R1b2 paid TEST batches on 401c50e and 76d8e89: one refused Cost assumptions field sent the whole document back, and the
