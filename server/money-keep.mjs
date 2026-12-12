@@ -72,7 +72,7 @@ function guard(pack){const duty=RECORD_DUTY[pack];return line('money_record_keep
 //  cards:[{id, name, needed, needed_other, required}], switches:[{tool, alternative}], hire_card:boolean, now}
 // Returns {opener, rows, lanes:{business,personal}, page1:{business,personal}, stop_box, row_count, figure_rows}.
 export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[],switches=[],hire_card=false,now=Date.now()}={}){
- const v=answers||{},type=str(v.buyer_type||v.type),individual=type==='individual',inside=INSIDE.includes(type);
+ const v=answers||{},type=str(v.c1),individual=type==='individual',inside=INSIDE.includes(type);
  const rows=[],add=(r)=>rows.push({lane:individual?'personal':'business',figure_usd_year:null,math:null,lines:[],...r});
  const renewals=arr(v.renewals);
  const renewalOf=tool=>renewals.find(r=>same(r?.tool,tool));

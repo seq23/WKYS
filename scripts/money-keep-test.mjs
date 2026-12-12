@@ -5,7 +5,7 @@ import {moneyKeep,moneyKeepText,moneyFindings,c21Findings,moneyKeepFlags} from '
 import {line} from '../server/line-sets.mjs';
 
 const NOW=Date.parse('2026-12-12T12:00:00Z');
-const owner={buyer_type:'owner',c9:'google',c21:[{tool:'Squarespace',usd:'23'},{tool:'Hootsuite',usd:'99'},{tool:'Calendly',usd:''}],c8:['chatgpt_plus','claude_pro'],pay_methods:['card'],renewals:[{tool:'Hootsuite',month:'March'}]};
+const owner={c1:'owner',c9:'google',c21:[{tool:'Squarespace',usd:'23'},{tool:'Hootsuite',usd:'99'},{tool:'Calendly',usd:''}],c8:['chatgpt_plus','claude_pro'],pay_methods:['card'],renewals:[{tool:'Hootsuite',month:'March'}]};
 const m=moneyKeep({answers:owner,pack:'home_services',new_tools:[{product:'Jobber',usd_month:69}],now:NOW});
 const text=moneyKeepText(m);
 // Every c21 row is named; the pinned opener leads.
@@ -27,43 +27,43 @@ for(const r of m.rows.filter(r=>['cut','seats','ai_plan'].includes(r.kind)))asse
 // More than one paid AI plan: keep one.
 assert.ok(m.rows.some(r=>r.kind==='ai_plan'));
 // No figure anywhere: page 1 says where to check, never $0.
-const none=moneyKeep({answers:{buyer_type:'solo',c21:[{tool:'Canva',usd:'not sure'}]},now:NOW});
+const none=moneyKeep({answers:{c1:'solo',c21:[{tool:'Canva',usd:'not sure'}]},now:NOW});
 assert.equal(none.page1.money_line,line('money_page1_line_nofigure'));
 assert.doesNotMatch(none.page1.money_line,/\$0\b/);
 assert.equal(none.page1.net_line,'New monthly spend in this plan: $0. '+line('money_net_line_blank'));
 // A switch prints its math only with the buyer's own cost and a dated library list price.
-const sw=moneyKeep({answers:{buyer_type:'owner',c21:[{tool:'Microsoft 365',usd:'30'}]},switches:[{tool:'Microsoft 365',alternative:'Google Workspace'}],now:NOW});
+const sw=moneyKeep({answers:{c1:'owner',c21:[{tool:'Microsoft 365',usd:'30'}]},switches:[{tool:'Microsoft 365',alternative:'Google Workspace'}],now:NOW});
 const row=sw.rows.find(r=>r.kind==='cut');
 assert.equal(row.figure_usd_year,(30-7)*12);assert.match(row.math,/You told us \$30\/mo for Microsoft 365 → Google Workspace \$7\/mo at its listed price \(as of December 2026\) = about \$276\/yr less/);
 // A library row older than 180 days prints no figure for the switch.
-const stale=moneyKeep({answers:{buyer_type:'owner',c21:[{tool:'Microsoft 365',usd:'30'}]},switches:[{tool:'Microsoft 365',alternative:'Google Workspace'}],now:NOW+400*86400000});
+const stale=moneyKeep({answers:{c1:'owner',c21:[{tool:'Microsoft 365',usd:'30'}]},switches:[{tool:'Microsoft 365',alternative:'Google Workspace'}],now:NOW+400*86400000});
 assert.equal(stale.rows.find(r=>r.kind==='cut').figure_usd_year,null,'a stale list price never makes a figure');
 // Combined buyers: each lane's figures stay in its own lane (PD127, Part K combined row).
-const combined=moneyKeep({answers:{buyer_type:'combined',c21:[{tool:'Slack',usd:'40',lane:'business'},{tool:'Netflix',usd:'15',lane:'personal'}],i_bills:['phone'],i4:'apple_family'},new_tools:[{product:'Claude Team',usd_month:25},{product:'Claude Pro',usd_month:20,lane:'personal'}],now:NOW});
+const combined=moneyKeep({answers:{c1:'combined',c21:[{tool:'Slack',usd:'40',lane:'business'},{tool:'Netflix',usd:'15',lane:'personal'}],i_bills:['phone'],i4:'apple_family'},new_tools:[{product:'Claude Team',usd_month:25},{product:'Claude Pro',usd_month:20,lane:'personal'}],now:NOW});
 assert.equal(combined.lanes.business.total_usd_year,480);assert.equal(combined.lanes.personal.total_usd_year,180);
 assert.equal(combined.lanes.business.A,25);assert.equal(combined.lanes.personal.A,20);
 assert.ok(!moneyKeepText(combined,{lane:'business'}).includes('Netflix'),'no personal row in the business lane');
 assert.ok(!moneyKeepText(combined,{lane:'business'}).includes('family plan'),'household rows stay personal');
 assert.equal(combined.page1.total_usd_year,480,'page 1 of a combined buyer carries the business lane only');
 // Individuals: household money, no business rows.
-const ind=moneyKeep({answers:{buyer_type:'individual',c21:[{tool:'Hulu',usd:'18'}],i_bills:['car insurance']},now:NOW});
+const ind=moneyKeep({answers:{c1:'individual',c21:[{tool:'Hulu',usd:'18'}],i_bills:['car insurance']},now:NOW});
 assert.ok(ind.rows.every(r=>r.lane==='personal'));assert.ok(!ind.rows.some(r=>['own_accounts','card_fees','surcharging'].includes(r.kind)));
 assert.deepEqual(Object.keys(ind.lanes),['personal']);
 // Surcharging is never recommended; its restricted line is suppressed for insurance, rent, trust and health (PD130).
-const ins=moneyKeep({answers:{buyer_type:'owner',pay_methods:['card']},pack:'insurance',now:NOW});
+const ins=moneyKeep({answers:{c1:'owner',pay_methods:['card']},pack:'insurance',now:NOW});
 assert.ok(!ins.rows.some(r=>r.kind==='surcharging'));
 // Card fees only from the buyer's own volume and rate, never an assumed rate.
 assert.match(m.rows.find(r=>r.kind==='card_fees').what,/Check your processor statement/);
-const fees=moneyKeep({answers:{buyer_type:'owner',pay_methods:['card'],card_volume:'10000',card_rate:'3'},now:NOW});
+const fees=moneyKeep({answers:{c1:'owner',pay_methods:['card'],card_volume:'10000',card_rate:'3'},now:NOW});
 assert.match(fees.rows.find(r=>r.kind==='card_fees').what,/about \$3,600 a year/);
 // A regulated pack names its record duty on every cancel line.
-const ria=moneyKeep({answers:{buyer_type:'owner',c21:[{tool:'Redtail',usd:'99'}]},pack:'wealth',now:NOW});
+const ria=moneyKeep({answers:{c1:'owner',c21:[{tool:'Redtail',usd:'99'}]},pack:'wealth',now:NOW});
 assert.match(ria.rows.find(r=>r.kind==='cut').lines[0],/books and records/);
 // Stop or simplify first: a required step is never a stop item (PD131).
-const stops=moneyKeep({answers:{buyer_type:'owner'},cards:[{id:'W1',name:'Old report',needed:'not_sure'},{id:'W2',name:'Trust reconciliation',needed:'not_sure',required:true}],now:NOW});
+const stops=moneyKeep({answers:{c1:'owner'},cards:[{id:'W1',name:'Old report',needed:'not_sure'},{id:'W2',name:'Trust reconciliation',needed:'not_sure',required:true}],now:NOW});
 assert.deepEqual(stops.stop_box,['Old report']);assert.equal(stops.card_stops[1].line,'Required: keep.');
 // Inside-company buyers with no budget get the zero-budget pilot.
-const champ=moneyKeep({answers:{buyer_type:'champion',spend:'no_budget',c9:'microsoft'},now:NOW});
+const champ=moneyKeep({answers:{c1:'champion',spend:'no_budget',c9:'microsoft'},now:NOW});
 assert.ok(champ.rows.some(r=>/time-boxed pilot/.test(r.what)));assert.ok(!champ.rows.some(r=>r.kind==='own_accounts'));
 
 // MUTATION TARGET: banned money wording is refused; the allowed words pass.

@@ -647,8 +647,8 @@ export {IntakeError};
 
 // ---- computed, never asked ---------------------------------------------------------------------------------
 const MIN_BY_ID=new Map(WF_MINUTES.map(m=>[m.id,m.min]));
-const REWORK={rarely:1,'1in10':1.1,'1in3':1.33};
-function personalLane(t,w){return t==='individual'||w?.lane==='personal';}
+export const REWORK={rarely:1,'1in10':1.1,'1in3':1.33};
+export function personalLane(t,w){return t==='individual'||w?.lane==='personal';}
 const num=x=>typeof x==='string'&&x!==NOT_SURE&&Number(x)>0?Number(x):0;
 /** Weekly hours for one card, with the assumptions it used (each tied to a field ref). Never inflated: a "Not sure" or
  * missing frequency, time, or projects-a-month counts as 0 hours, labelled "measure in week 1". Seasonal work counts its

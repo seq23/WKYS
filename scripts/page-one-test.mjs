@@ -1,0 +1,104 @@
+// Page 1's facts in code (design v7 C1 to C4, PD14, PD15, PD90, PD142): ranking, capacity, the tiles and the Blueprint
+// ID, all from the buyer's own answers.
+import assert from 'node:assert/strict';
+import {cardScore,rankCards,capacity,pageOneFacts,pageOneFindings,EMERGENCY_LINE,HIRE_HOURS} from '../server/blueprint-plan.mjs';
+import {newBlueprintId,BLUEPRINT_ID_RE,planFacts} from '../server/plan-facts.mjs';
+import {moneyKeep} from '../server/money-keep.mjs';
+import {setupTime} from '../server/setup-time.mjs';
+import {line} from '../server/line-sets.mjs';
+
+const card=(id,o={})=>({id,name:'Card '+id,freq_n:10,freq_per:'week',minutes:'15',...o});
+// C1: value is the larger of win and risk, never their product; it changes rank only.
+assert.equal(cardScore({c1:'owner'},card('a',{win:'win_work',mistake:'legal'})).value,1.5);
+assert.equal(cardScore({c1:'owner'},card('a',{win:'time_only',mistake:'money'})).value,1.25);
+// Half a day and a full day count (240, 480 minutes).
+assert.equal(cardScore({c1:'owner'},card('a',{freq_n:1,minutes:'half_day'})).hours,4);
+assert.equal(cardScore({c1:'owner'},card('a',{freq_n:1,minutes:'full_day'})).hours,8);
+// A seasonal card ranks on its peak week, never averaged across 52 weeks.
+const peak=cardScore({c1:'owner'},card('a',{freq_per:'seasonal',freq_n:300,peak_weeks:'15 Jan–15 Apr',peak_runs:36,minutes:'15'}));
+assert.equal(peak.hours,9);assert.equal(peak.seasonal,true);
+// Goal fit: +0.25 per goal served, at most 2; doable 0.85 for different-every-time work.
+assert.equal(cardScore({c1:'owner',c4_goals:['g1','g2']},card('a',{goals:['g1','g2']})).goal_fit,1.5);
+assert.equal(cardScore({c1:'owner'},card('a',{variation:'different'})).doable,0.85);
+
+// C2: the forced-in set. The starred card and one card per venture always make the 15.
+const many=Array.from({length:20},(_,i)=>card('w'+i,{freq_n:40-i,venture:i<19?'Bakery':'Studio'}));
+const mv=rankCards({c1:'multi_venture',wf:many,star:'w18'});
+assert.equal(mv.full.length,15);
+assert.ok(mv.full.some(r=>r.id==='w18'&&r.forced.includes('starred')),'the starred card is forced in');
+assert.ok(mv.full.some(r=>r.venture==='Studio'),'every venture gets a card');
+assert.equal(new Set([...mv.full,...mv.rest].map(r=>r.id)).size,20,'each card is counted once');
+assert.equal(mv.hours_week.business,Math.round([...mv.full,...mv.rest].reduce((a,r)=>a+r.hours,0)*10)/10,'hours are summed once per card');
+assert.equal(typeof mv.next_by_venture.Bakery,'string','each venture shows its next card');
+// Divisions: one card per unit.
+const div=rankCards({c1:'division',wf:[...Array.from({length:16},(_,i)=>card('d'+i,{freq_n:50-i,unit:'North'})),card('s1',{freq_n:1,unit:'South'})]});
+assert.ok(div.full.some(r=>r.unit==='South'),'a unit with a workflow is never left out');
+// CB3 = both: at least one personal and one business card.
+const cb=rankCards({c1:'combined',cb3:'both',wf:[...Array.from({length:16},(_,i)=>card('b'+i,{freq_n:50-i,lane:'business'})),card('p1',{freq_n:1,lane:'personal'})]});
+assert.ok(cb.full.some(r=>r.lane==='personal'));
+// More forced cards than 15: the buyer's own order wins.
+const moved=Array.from({length:18},(_,i)=>card('m'+i,{freq_n:i+1}));
+const own=rankCards({c1:'owner',wf:moved,order:moved.map(w=>w.id)});
+assert.deepEqual(own.full.map(r=>r.id),moved.slice(0,15).map(w=>w.id));
+
+// PD14 / PD90 capacity. A role-limited pack converts only the capacity role's freed hours, capped.
+const hvac={c1:'owner',c1b:'home_services',hs_csrs:3,time_back:['grow'],wf:[card('calls',{freq_n:60,minutes:'5',who_role:'csr'}),card('quotes',{freq_n:10,minutes:'30',who:'CSR'})]};
+const hc=capacity(hvac,rankCards(hvac));
+assert.equal(hc.role_hours_week,5,'only the csr card counts (a free-text who never counts)');
+assert.equal(hc.units,60);assert.ok(hc.units*5<=hc.role_hours_week*60,'N x minutes per unit never exceeds the freed hours');
+assert.match(hc.line,/about 60 more booked calls a week/);
+// No capacity-role count: hours only.
+assert.equal(capacity({...hvac,hs_csrs:undefined}).line,null);
+// MUTATION TARGET: a physical-limit trade never gets a unit or dollar line from freed hours.
+const marina={c1:'owner',c1b:'other',time_back:['family'],trade:{constraint:'physical',physical_noun:'slips',unit_noun:'slip rentals',capacity_roles:['office']},wf:[card('renewals',{freq_n:40,minutes:'15',who_role:'office'})]};
+const mc=capacity(marina,rankCards(marina));
+assert.equal(mc.units,null,'no unit count for a physical limit');
+assert.equal(mc.line,'Your limit is slips, not time; the hours go to family');
+const mp=pageOneFacts({answers:marina});
+assert.doesNotMatch(mp.tiles.tile1,/more slip/,'tile 1 prints hours only');
+assert.equal(mp.tiles.limit_line,mc.line);
+const demand=capacity({...marina,trade:{...marina.trade,constraint:'demand'}});
+assert.match(demand.line,/^Your limit is customer demand, not time/);
+// Solo: "more clients" only with hours per client a month.
+const solo={c1:'solo',c1b:'pro_services',wf:[card('s',{freq_n:20,minutes:'30',who_role:'owner'})]};
+assert.equal(capacity(solo).line,null);assert.match(capacity({...solo,hours_per_client_month:4}).line,/more clients a month/);
+
+// C4 tile 2: hire cards count only at 20+ freed role hours; below, the tile carries overtime, outside and c21 only.
+const low={c1:'owner',c1b:'home_services',hs_csrs:1,c13:'h3',wf:[card('h',{freq_n:20,minutes:'15',who_role:'csr',otherwise:'hire'})]};
+const lp=pageOneFacts({answers:low});
+assert.ok(capacity(low).role_hours_week<HIRE_HOURS);assert.equal(lp.tiles.tile2.kind,'time_value','a hire card under 20 hours adds no hire dollars');
+assert.equal(lp.tiles.tile2.label,'time value, not cash');
+const high={...low,wf:[card('h',{freq_n:100,minutes:'15',who_role:'csr',otherwise:'hire'})]};
+assert.equal(pageOneFacts({answers:high}).tiles.tile2.kind,'hard_lever');
+assert.equal(pageOneFacts({answers:high}).tiles.tile2.usd_year,Math.round(25*50*52),'hours x the buyer\'s own rate band x 52');
+// Individuals: no dollars on page 1. A solo with no rate given: no dollar value.
+const ind=pageOneFacts({answers:{c1:'individual',wf:[card('i',{freq_n:7,minutes:'15'})]}});
+assert.equal(ind.tiles.tile2.usd_year,null);
+assert.equal(pageOneFacts({answers:{...solo,c13:'not_sure'}}).tiles.tile2.usd_year,null);
+// Personal items never print on page 1 for a non-individual buyer.
+const mixed=pageOneFacts({answers:{c1:'combined',wf:[card('b',{lane:'business'}),card('p',{lane:'personal',freq_n:99})]}});
+assert.deepEqual(mixed.cards,['b']);
+// Page 1 carries the money line, the new spend beside it, the setup line, the one call and the Blueprint ID.
+const champ={c1:'champion',ch3:'VP Operations',wf:[card('c')],c21:[{tool:'Loom',usd:'15'}]};
+const money=moneyKeep({answers:champ,new_tools:[{product:'Claude Team',usd_month:25}]});
+const setup=setupTime({type:'champion',cards:[{complexity:'standard'}]});
+const id=newBlueprintId();
+const p1=pageOneFacts({answers:champ,money,setup,new_tools:[{product:'Claude Team',usd_month:25}],blueprint_id:id});
+assert.equal(p1.money_line,'Money you can stop spending: about $180/yr, from your own answers.');
+assert.equal(p1.new_spend_line,'New monthly spend in this plan: $25');
+assert.equal(p1.setup_line,setup.line);assert.equal(p1.one_call.role,'VP Operations');
+assert.equal(p1.options_line,'1 new tool, about $25 a month; everything else uses what you already pay for.');
+assert.equal(p1.blueprint_id,id);
+assert.equal(planFacts({},champ,[],'2026-12-14',p1).page_one.blueprint_id,id,'the writer gets page 1 from the facts sheet');
+// The built page 1 passes its own bans; payback, ROI and savings promises are refused.
+assert.deepEqual(pageOneFindings(Object.values(p1).flat().map(v=>typeof v==='object'?JSON.stringify(v):String(v)).join('\n')),[]);
+for(const bad of ['Pays back in 4 weeks','Fee covered by freed time','ROI 300%','It pays for itself','save $4,000','EBITDA lift','You\'ll save $2,000'])assert.ok(pageOneFindings(bad).length,`refused: ${bad}`);
+
+// PD142: the Blueprint ID is random and order-specific, never derived from content.
+assert.match(id,BLUEPRINT_ID_RE);
+const ids=new Set(Array.from({length:2000},()=>newBlueprintId()));assert.equal(ids.size,2000,'no repeats');
+assert.equal(newBlueprintId(n=>new Uint8Array(n).fill(0)),'BP-2222-2222-2222','built only from the random source given');
+
+// The emergency line is the one pinned R5 line, from the one source.
+assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
+console.log('page-one-test: ok');
