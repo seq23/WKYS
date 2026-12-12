@@ -35,7 +35,7 @@ export const TRADE_COPY=Object.freeze({
  fixed_tag:'Not sure',
  other_option:'Other (say below)',
  local_rule_line:'Federal law may limit or override local rules for your trade.',
- cornell_copy:'per Cornell LII\'s copy of {rule}',
+ cornell_copy:'Cornell LII\'s copy of {rule}', // printed after "per" in the dated-fact line
  fallback_noun:'your trade',
 });
 
