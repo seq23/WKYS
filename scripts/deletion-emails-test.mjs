@@ -4,21 +4,25 @@
 import assert from 'node:assert/strict';
 import {deletionEmail,DELETION_EMAIL_KINDS,DELETION_EMAIL_SUBJECTS} from '../server/deletion-emails.mjs';
 import {lifecycleTick} from '../server/launch.mjs';
+import {line} from '../server/line-sets.mjs';
 
 const CANARY='CANARY-7f3a-answer-text';
 const NOW=Date.parse('2026-12-12T18:00:00Z');
 // 1. The words: dates in Central time, nothing else of the buyer's.
 {
- const r=deletionEmail('files_reminder_daily',{latestDeliveredAt:'2026-12-09T15:00:00+00:00',now:NOW});
- assert.match(r.text,/will be deleted on December 23, 2026/);assert.match(r.text,/only copy/);assert.match(r.text,/once a day until you download/);
+ const LINK='https://wekeepyouspry.com/client';
+ const r=deletionEmail('files_reminder_daily',{latestDeliveredAt:'2026-12-09T15:00:00+00:00',link:LINK,now:NOW});
+ // The pinned PD66 line, word for word with its date and link (server/line-sets.mjs files_reminder_daily).
+ assert.ok(r.text.includes(line('files_reminder_daily').replace('{date}','December 23, 2026').replace('{link}',LINK)),r.text);
+ assert.throws(()=>deletionEmail('files_reminder_daily',{latestDeliveredAt:'2026-12-09T15:00:00+00:00',now:NOW}),/LINK_MISSING/);assert.match(r.text,/only copy/);assert.match(r.text,/once a day until you download/);
  const i=deletionEmail('intake_autosave_reminder',{lastEditAt:'2026-12-01T15:00:00Z',now:NOW});
  assert.match(i.text,/deleted on December 31, 2026/);assert.match(i.text,/not submitted/);assert.match(i.text,/starts the 30 days again/);
  const d=deletionEmail('intake_autosave_deleted',{deletedAt:'2026-12-12T15:00:00Z'});
  assert.match(d.text,/deleted on December 12, 2026/);assert.match(d.text,/purchase is still active/);
  // The last edit at 23:30 Central on 30 Nov is 05:30 UTC on 1 Dec: the date printed is Central's.
  assert.match(deletionEmail('intake_autosave_reminder',{lastEditAt:'2026-12-01T05:30:00Z',now:NOW}).text,/December 30, 2026/);
- assert.throws(()=>deletionEmail('files_reminder_daily',{latestDeliveredAt:'2026-11-27T15:00:00Z',now:NOW}),/WINDOW_CLOSED/,'no reminder once the window closed');
- for(const bad of [undefined,'','garbage','2026-13-45T00:00:00Z'])assert.throws(()=>deletionEmail('files_reminder_daily',{latestDeliveredAt:bad,now:NOW}),/DELETION_DATE_UNREADABLE/);
+ assert.throws(()=>deletionEmail('files_reminder_daily',{latestDeliveredAt:'2026-11-27T15:00:00Z',link:LINK,now:NOW}),/WINDOW_CLOSED/,'no reminder once the window closed');
+ for(const bad of [undefined,'','garbage','2026-13-45T00:00:00Z'])assert.throws(()=>deletionEmail('files_reminder_daily',{latestDeliveredAt:bad,link:LINK,now:NOW}),/DELETION_DATE_UNREADABLE/);
  assert.throws(()=>deletionEmail('blueprint_ready',{}),/UNKNOWN_DELETION_EMAIL/);
  for(const k of DELETION_EMAIL_KINDS)assert.ok(DELETION_EMAIL_SUBJECTS[k]&&!/\{/.test(DELETION_EMAIL_SUBJECTS[k]));
 }
@@ -52,7 +56,7 @@ try{
  kind='files_reminder_daily';pub={published_at:'2026-12-09T15:00:00+00:00',files_deleted_at:null};receipt=null;
  assert.equal((await lifecycleTick(env,call)).state,'done');
  assert.equal(sent.length,1);assert.equal(sent[0].key,JOB);assert.equal(sent[0].body.subject,DELETION_EMAIL_SUBJECTS.files_reminder_daily);
- assert.match(sent[0].body.text,/December 23, 2026/);assert.match(sent[0].body.text,/\/client/,'links to the private workspace');clean(sent[0]);
+ assert.match(sent[0].body.text,/Your files are deleted on December 23, 2026\. Save them now: https:\/\/[^\s]+\/client/);assert.match(sent[0].body.text,/\/client/,'links to the private workspace');clean(sent[0]);
  for(const s of selects)assert.ok(!/report|answers|proposal|\*/.test(s||'*'),'the sender reads dates only: '+s);
  receipt={latest_at:'2026-12-10T15:00:00+00:00'};assert.equal((await lifecycleTick(env,call)).state,'skipped');assert.equal(finished.error_code,'ALREADY_DOWNLOADED');
  receipt={latest_at:'2026-12-01T15:00:00+00:00'};assert.equal((await lifecycleTick(env,call)).state,'done','a download of an earlier version does not stop the new window\'s reminder');clean(sent.at(-1));

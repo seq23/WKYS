@@ -316,5 +316,26 @@ end $$;
 revoke all on function public.spry_restore_gate() from public,anon,authenticated;
 grant execute on function public.spry_restore_gate() to service_role;
 
+-- What the portal shows a delivered order (PD66/PD67/V27): its own dates, from the same rules the purges apply, and
+-- whether something makes it wait. Dates only; nothing from the Blueprint or the answers.
+create or replace function public.spry_order_windows(p_client uuid) returns jsonb
+language sql stable security definer set search_path='' as $$
+ select case when p.client_id is null then null else jsonb_build_object(
+  'applies',coalesce((select min(h.published_at) from public.spry_blueprint_publication_history h where h.client_id=p.client_id),p.published_at)>=rp.files_cutover_at,
+  'delivered_at',p.published_at,
+  'revision_until',p.published_at+interval '7 days',
+  'files_delete_on',p.published_at+interval '14 days',
+  'intake_delete_on',case when a.intake_purged_at is null then p.published_at+case when p.published_at>=rp.cutover_at then interval '7 days' else interval '90 days' end end,
+  'intake_deleted_at',a.intake_purged_at,
+  'waiting',spry_private.file_deletion_blocked(p.client_id),
+  'downloaded_at',(select dr.latest_at from public.spry_download_receipts dr where dr.client_id=p.client_id and dr.latest_at>=p.published_at)) end
+ from public.spry_retention_policy rp
+ left join public.spry_assessment_publications p on p.client_id=p_client and p.files_deleted_at is null
+ left join public.spry_assessments a on a.client_id=p_client
+ where rp.id
+$$;
+revoke all on function public.spry_order_windows(uuid) from public,anon,authenticated;
+grant execute on function public.spry_order_windows(uuid) to service_role;
+
 insert into public.spry_schema_version(migration) values('deletion-routine-v7') on conflict do nothing;
 commit;

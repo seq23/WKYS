@@ -35,3 +35,11 @@ export async function recordDownload(call,client,{log=console.log}={}){
  try{await rpc(call,'spry_record_download',{p_client:client});return true;}
  catch(e){log(missingFunction(e)?'WKYS_DOWNLOAD_RECEIPT_NOT_MIGRATED spry_record_download absent: apply supabase/deletion-routine-v7.sql':'WKYS_DOWNLOAD_RECEIPT_FAILED');return false;}
 }
+
+// The order's own dates for the portal (supabase/deletion-routine-v7.sql spry_order_windows): {live, windows}. live is
+// true once the deletion routine is in the database, so the portal states deletion dates only when they are real;
+// windows is null before delivery. Not migrated or unreadable: {live:false, windows:null}, the portal as before.
+export async function orderWindows(call,client,{log=console.log}={}){
+ try{const w=await rpc(call,'spry_order_windows',{p_client:client});return {live:true,windows:w&&typeof w==='object'&&typeof w.files_delete_on==='string'?w:null};}
+ catch(e){log(missingFunction(e)?'WKYS_ORDER_WINDOWS_NOT_MIGRATED spry_order_windows absent: apply supabase/deletion-routine-v7.sql':'WKYS_ORDER_WINDOWS_FAILED');return {live:false,windows:null};}
+}

@@ -3,6 +3,7 @@
 // The lifecycle sender (server/launch.mjs) appends the private-workspace link and the sign-off. The files_deleted
 // confirmation stays in server/files-deleted-email.mjs. Dates print in Central time, as the portal does.
 import {plainDate} from '../assets/blueprint-view.js';
+import {line} from './line-sets.mjs';
 
 const DAY=86400000;
 const ISO=/^\d{4}-\d{2}-\d{2}[T ][\d:.]+(?:Z|[+-]\d{2}(?::?\d{2})?)$/;
@@ -17,12 +18,14 @@ export const DELETION_EMAIL_SUBJECTS=Object.freeze({
 });
 
 // latestDeliveredAt: the latest delivery (its own 14-day window). lastEditAt: the intake's last saved change.
-export function deletionEmail(kind,{latestDeliveredAt,lastEditAt,deletedAt,now=Date.now()}={}){
+// link: the private-workspace link the pinned reminder line names (PD66).
+export function deletionEmail(kind,{latestDeliveredAt,lastEditAt,deletedAt,link,now=Date.now()}={}){
  if(kind==='files_reminder_daily'){
   const goes=at(latestDeliveredAt)+14*DAY;
   if(goes<=now)throw Error('WINDOW_CLOSED');
+  if(typeof link!=='string'||!/^https:\/\//.test(link))throw Error('LINK_MISSING');
   return {subject:DELETION_EMAIL_SUBJECTS[kind],text:['Hello,','',
-   `Your Blueprint files will be deleted on ${day(goes)}. Save them now from your private workspace (link below): everything is in one download.`,
+   line('files_reminder_daily').replace('{date}',day(goes)).replace('{link}',link),
    'After that date, the copy you saved is the only copy, and we can’t resend it.',
    'We’ll remind you once a day until you download your files.'].join('\n')};
  }

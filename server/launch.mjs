@@ -79,7 +79,7 @@ export async function lifecycleTick(env,c){
     const [pub,rec]=await Promise.all([one(c,'spry_assessment_publications',{client_id:eq(contact.client_id),select:'published_at,files_deleted_at'}),one(c,'spry_download_receipts',{client_id:eq(contact.client_id),select:'latest_at'})]);
     if(!pub||pub.files_deleted_at)return finish('skipped',null,'FILES_ALREADY_DELETED');
     if(rec&&Date.parse(rec.latest_at)>=Date.parse(pub.published_at))return finish('skipped',null,'ALREADY_DOWNLOADED');
-    facts.latestDeliveredAt=pub.published_at;
+    facts.latestDeliveredAt=pub.published_at;facts.link=link;
    }else{
     const a=await one(c,'spry_assessments',{client_id:eq(contact.client_id),select:'status,updated_at,autosave_deleted_at'});
     if(job.kind==='intake_autosave_reminder'&&(a?.status!=='intake'||a.autosave_deleted_at))return finish('skipped',null,'INTAKE_NOT_PENDING');

@@ -3,7 +3,7 @@ begin;
 -- moved 30 days back. A delivered 15 days ago (deleted by the 14-day job), B 13 days ago (kept).
 -- U1 paid intake never submitted, last edit 31 days ago: deleted. U2 29 days: kept. U3 31 days, no paid order: kept.
 -- U4 31 days, legal hold: waits.
-update public.spry_retention_policy set files_cutover_at=now()-interval '30 days';
+update public.spry_retention_policy set files_cutover_at=now()-interval '30 days',cutover_at=now()-interval '30 days';
 set local session_replication_role=replica;
 create temp table fx(k text primary key,id uuid,days int) on commit drop;
 insert into fx values('A','a7000000-0000-4000-8000-00000000000a',15),('B','a7000000-0000-4000-8000-00000000000b',13),
@@ -43,6 +43,15 @@ do $$ declare r jsonb; begin
  if (r->>'downloads')::int<>2 then raise exception 'download count wrong: %',r; end if;
 end $$;
 
+-- The portal's dates: B delivered 13 days ago under the new terms, downloaded, nothing waiting; U1 has no delivery.
+do $$ declare w jsonb:=public.spry_order_windows('a7000000-0000-4000-8000-00000000000b'); p timestamptz; begin
+ select published_at into p from public.spry_assessment_publications where client_id='a7000000-0000-4000-8000-00000000000b';
+ if (w->>'applies')::boolean is not true or (w->>'files_delete_on')::timestamptz<>p+interval '14 days' or (w->>'revision_until')::timestamptz<>p+interval '7 days'
+  or (w->>'intake_delete_on')::timestamptz<>p+interval '7 days' or w->>'waiting' is not null or w->>'downloaded_at' is null then raise exception 'windows wrong: %',w; end if;
+ if public.spry_order_windows('a7000000-0000-4000-8000-000000000001') is not null then raise exception 'windows for an undelivered order'; end if;
+ if public.spry_order_windows('a7000000-0000-4000-8000-000000000004') is not null then raise exception 'windows for an undelivered held order'; end if;
+end $$;
+
 -- The 14-day job deletes A: its key is destroyed in the same transaction and its proof record says so; B keeps its key.
 do $$ declare x jsonb:=public.spry_purge_files(false); begin
  if (x->>'deleted')::int<>1 then raise exception 'files sweep counts wrong: %',x; end if;
@@ -56,6 +65,7 @@ do $$ declare x jsonb:=public.spry_purge_files(false); begin
    where r.client_id='a7000000-0000-4000-8000-00000000000a' and r.files_deleted_at=d.deleted_at and r.key_destroyed_at=d.deleted_at and r.early_delete_at is null)
   then raise exception 'proof record missing the deletion: %',(select to_jsonb(r) from public.spry_proof_records r where client_id='a7000000-0000-4000-8000-00000000000a'); end if;
 end $$;
+do $$ begin if public.spry_order_windows('a7000000-0000-4000-8000-00000000000a') is not null then raise exception 'windows still shown after deletion'; end if; end $$;
 
 -- PD144: a restore brings A's files and key back (simulated: the rows reappear and the cluster identity differs).
 -- The gate re-erases A with its original deletion date and destroys the key again; a second call is clean.
