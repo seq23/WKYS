@@ -726,11 +726,11 @@
     },
     {
       "path": "/assets/intake-v2.js",
-      "why": "Intake v2 (11 Dec 2026): the expert panel’s per-buyer-type questions, validation, ranking and contradiction flags, shared by the page, the server and the founder cockpit."
+      "why": "Intake v2 (11 Dec 2026): the expert panel’s per-buyer-type questions, validation, ranking and contradiction flags, shared by the page, the server and the founder cockpit. 12 Dec 2026: the optional Money and tools screen fields (PD140), the who_role pick, half-day and full-day minutes, the win rate and gross-profit wording (PD15, PD90)."
     },
     {
       "path": "/assets/intake-v2-form.js",
-      "why": "Intake v2 (11 Dec 2026): the intake page itself (same card for every workflow, free-writing boxes, warnings and the required confirmation)."
+      "why": "Intake v2 (11 Dec 2026): the intake page itself (same card for every workflow, free-writing boxes, warnings and the required confirmation). 12 Dec 2026: step 4 Money and tools screen (PD140)."
     },
     {
       "path": "/assets/intake-v2-industries.js",

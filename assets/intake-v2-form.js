@@ -3,7 +3,7 @@
 // for every workflow, no cap), anything else, and review. Saves as you go (autosave after 2.5 s, on tab hide and on
 // leave), resumes from the last save, and loads a saved v1 intake into the new form.
 import {buyerGuides,buyers} from './assessment-questions.js';
-import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
+import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,MONEY,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
  AI_PLANNING_LINE,CHAMPION_VENDOR_LINE,OTHER_ADULTS_LINE,EMPLOYER_AI_LINE,INDUSTRY_FIELDS,DATA_CHOICES,MEASURE,
  typeOf,visibleFor,shown,requiredFor,homePick,householdNotes,phonePath,preselectHome,PHONE_PATH_LINE,ALL_FIELDS,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType} from './intake-v2.js';
 import {BUYING_FOR,PE_LINE,COMPANY_AUTHORITY,NO_AUTHORITY_LINE,PURCHASE_REQUEST_URL,MYSELF_EMPLOYEE_LINE,PE_BLOCK_MESSAGE,offersSwitch,peSubmitBlocked} from './buying-for.js';
@@ -191,8 +191,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   box.append(go,msg);return box;
  }
  // ---- sections ----
- const sAbout=el('section',null,'iv2-section'),sPack=el('section',null,'iv2-section'),sWf=el('section',null,'iv2-section'),sEnd=el('section',null,'iv2-section'),sReview=el('section',null,'iv2-section iv2-review');
- for(const [n,k] of [[sAbout,'about'],[sPack,'pack'],[sWf,'wf'],[sEnd,'end'],[sReview,'review']])n.dataset.sec=k;
+ const sAbout=el('section',null,'iv2-section'),sPack=el('section',null,'iv2-section'),sWf=el('section',null,'iv2-section'),sMoney=el('section',null,'iv2-section'),sEnd=el('section',null,'iv2-section'),sReview=el('section',null,'iv2-section iv2-review');
+ for(const [n,k] of [[sAbout,'about'],[sPack,'pack'],[sWf,'wf'],[sMoney,'money'],[sEnd,'end'],[sReview,'review']])n.dataset.sec=k;
  const h3=t=>{const h=el('h3',t);h.tabIndex=-1;return h;};
  const hoursLive=el('p',null,'iv2-hours');hoursLive.setAttribute('aria-live','polite');
  function drawAbout(){
@@ -247,12 +247,16 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   (v.wf||[]).forEach((w,i)=>sWf.append(card(w,i)));
   const add=fk(el('button','+ Add a workflow'),'addwf');add.type='button';add.dataset.field='wf';if(invalid.has('wf')){const err=el('p','Answer needed: add at least one workflow','iv2-error');err.id='iv2err-wf';sWf.append(err);add.setAttribute('aria-invalid','true');add.setAttribute('aria-describedby',err.id);}add.addEventListener('click',()=>{addCard();const id=v.wf[v.wf.length-1].id;nextFocus=()=>wrap.querySelector(`[data-wf="${CSS.escape(id)}"] .iv2-card-req ${FOCUSABLE}`);changed(true);});sWf.append(add,hoursLive);
  }
- function drawEnd(){sEnd.replaceChildren(h3('4. Anything else'));sEnd.hidden=!v.c1;if(v.c1)sEnd.append(top(FINAL_NOTES));}
+ // PD140: the optional Money and tools screen (step 4). Every field is optional; numbers only, no uploads.
+ function drawMoney(){const t=typeOf(v);sMoney.replaceChildren(h3('4. Money and tools'));sMoney.hidden=!v.c1;if(!v.c1)return;
+  sMoney.append(el('p','All optional, and “Not sure” is fine. Numbers only: never a statement, screenshot or account number.','muted'));
+  for(const f of MONEY){if(!visibleFor(f,t)||!shown(f,v))continue;sMoney.append(top(f));}}
+ function drawEnd(){sEnd.replaceChildren(h3('5. Anything else'));sEnd.hidden=!v.c1;if(v.c1)sEnd.append(top(FINAL_NOTES));}
  const ack=el('input');ack.type='checkbox';const consent=el('input');consent.type='checkbox';
  ack.addEventListener('change',()=>{if(ack.checked)v.ack=true;else delete v.ack;changed(false);});
  const save=el('button','Save and finish later','quiet'),submit=el('button','Submit for my Blueprint');save.type=submit.type='button';
  function drawReview(){
-  sReview.replaceChildren(h3('5. Review and submit'));sReview.hidden=!v.c1;if(!v.c1)return;
+  sReview.replaceChildren(h3('6. Review and submit'));sReview.hidden=!v.c1;if(!v.c1)return;
   const ranked=rankWorkflows(v);
   if(ranked.length){
    const ol=el('ol',null,'iv2-ranked');
@@ -290,7 +294,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
   drawReviewSoon();
  }
  let reviewTimer=null;function drawReviewSoon(){clearTimeout(reviewTimer);reviewTimer=setTimeout(()=>{if(isCurrent()&&!sReview.contains(document.activeElement))drawReview();},400);}
- function draw(){if(showErrors)invalid=new Set(missingIntakeV2(v).map(([r])=>r));drawAbout();drawPack();drawWf();drawEnd();drawReview();refreshLiveText();coach?.refreshQuestions();}
+ function draw(){if(showErrors)invalid=new Set(missingIntakeV2(v).map(([r])=>r));drawAbout();drawPack();drawWf();drawMoney();drawEnd();drawReview();refreshLiveText();coach?.refreshQuestions();}
  // A pick, add or remove redraws the form; focus comes back to the same control at the same place on screen.
  function redraw(){
   const a=document.activeElement,k=a&&wrap.contains(a)?a.dataset.fk:undefined,scope=k!==undefined?a.closest('[data-field],[data-wf],[data-sec]'):null;
@@ -341,10 +345,10 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  const coach=coachFactory?coachFactory({
   onToggleCollapse:c=>layout.classList.toggle('is-coach-collapsed',c),
   getScopeContext:()=>({automation_scope:TYPE_SCOPE[typeOf(v)]||'',buyer_family:typeOf(v),tracks:[]}),
-  getQuestionList:()=>[...CORE,...(PACKS[typeOf(v)]||[]),PACK_NOTES,FINAL_NOTES].filter(f=>TEXT_KINDS.has(f.kind)&&visibleFor(f,typeOf(v))).map(f=>[f.id,fieldLabel(f,typeOf(v))]),
+  getQuestionList:()=>[...CORE,...(PACKS[typeOf(v)]||[]),PACK_NOTES,...MONEY,FINAL_NOTES].filter(f=>TEXT_KINDS.has(f.kind)&&visibleFor(f,typeOf(v))).map(f=>[f.id,fieldLabel(f,typeOf(v))]),
   getAnswer:k=>typeof v[k]==='string'?v[k]:'',
   getUnansweredKeys:()=>missingIntakeV2(v).map(([k])=>k).filter(k=>!k.startsWith('wf')),
-  onInsertDraft:(k,draft)=>{const f=[...CORE,...Object.values(PACKS).flat(),PACK_NOTES,FINAL_NOTES].find(x=>x.id===k);if(!f||!TEXT_KINDS.has(f.kind))return;v[k]=String(draft).slice(0,f.max||2000);changed(true);wrap.querySelector(`[data-field="${CSS.escape(k)}"] textarea, [data-field="${CSS.escape(k)}"] input`)?.focus();}
+  onInsertDraft:(k,draft)=>{const f=[...CORE,...MONEY,...Object.values(PACKS).flat(),PACK_NOTES,FINAL_NOTES].find(x=>x.id===k);if(!f||!TEXT_KINDS.has(f.kind))return;v[k]=String(draft).slice(0,f.max||2000);changed(true);wrap.querySelector(`[data-field="${CSS.escape(k)}"] textarea, [data-field="${CSS.escape(k)}"] input`)?.focus();}
  }):null;
 
  const intro=el('div',null,'intake-reminders');
@@ -355,7 +359,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  const head=el('div',null,'intake-progress iv2-head');head.append(badge);
  if(coach){const t=el('button','Open Alex (Intake Coach)','quiet intake-coach-open-btn');t.type='button';t.addEventListener('click',()=>coach.toggle());head.append(t);}
  if(fromV1)wrap.append(el('p','We moved your earlier answers into this new form. Your workflows are listed as cards and your other answers are in “Anything else”; please check each part.','intake-reminder intake-reminder-tip'));
- const form=el('form',null,'intake-form');form.addEventListener('submit',e=>e.preventDefault());form.append(sAbout,sPack,sWf,sEnd,sReview);
+ const form=el('form',null,'intake-form');form.addEventListener('submit',e=>e.preventDefault());form.append(sAbout,sPack,sWf,sMoney,sEnd,sReview);
  if(!coach)layout.classList.add('is-coach-collapsed');layout.append(form);if(coach)layout.append(coach.element);
  wrap.append(intro,head,layout);root.append(wrap);draw();
  return {controller:{isDirty,saveNow:async(o={})=>{clearTimeout(timer);if(!isDirty())return true;return write(false,{autosave:true,keepalive:!!o.keepalive});},cleanup},getRevision:()=>revision,setBusy:b=>{save.disabled=submit.disabled=b;},getIntake:()=>v};

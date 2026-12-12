@@ -75,7 +75,7 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
  const v=answers||{},type=str(v.c1),individual=type==='individual',inside=INSIDE.includes(type);
  const rows=[],add=(r)=>rows.push({lane:individual?'personal':'business',figure_usd_year:null,math:null,lines:[],...r});
  const renewals=arr(v.renewals);
- const renewalOf=tool=>renewals.find(r=>same(r?.tool,tool));
+ const renewalOf=tool=>renewals.find(r=>same(r?.tool,tool)&&r?.month!=='not_sure');
  const cutTools=new Set();
  // PD128 and PD141: every c21 row by name; a cut with no replacement counts its full stated monthly cost x 12.
  for(const r of arr(v.c21)){const tool=str(r?.tool);if(!tool)continue;cutTools.add(tool.toLowerCase());
@@ -104,16 +104,16 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
   const pays=arr(v.pay_methods),cards_=pays.includes('card');
   if(cards_){const vol=amount(v.card_volume),rate=amount(v.card_rate);
    add({kind:'card_fees',what:vol!=null&&rate!=null?ROW_TEXT.card_fees(vol*(rate/100)*12):ROW_TEXT.card_fees_check,from:'card_volume, card_rate',where:'check'});
-   if(amount(v.invoice_size)>=2500||['retainer','subscription'].includes(v.billing))add({kind:'ach',what:ROW_TEXT.ach(str(v.invoice_tool)),from:'invoice_size',where:'check',lines:[line('ach_confirmation_line')]});
+   if(['2500_10k','10k_plus'].includes(v.invoice_size)||['retainer','subscription'].includes(v.billing))add({kind:'ach',what:ROW_TEXT.ach(str(v.invoice_tool)),from:'invoice_size',where:'check',lines:[line('ach_confirmation_line')]});
    add({kind:'rate_review',what:ROW_TEXT.rate_review,from:'pay_methods',where:'check'});
    if(!NO_SURCHARGE_LINE.includes(pack))add({kind:'surcharging',what:line('surcharging_line'),from:'pay_methods',where:'check'});}
-  if(['31_60','61_90','90_plus'].includes(v.days_to_paid))add({kind:'slow_pay',what:ROW_TEXT.slow_pay({'31_60':'31 to 60 days','61_90':'61 to 90 days','90_plus':'over 90 days'}[v.days_to_paid]),from:'days_to_paid',where:'check'});
+  if(['31_60','60_plus'].includes(v.days_to_paid))add({kind:'slow_pay',what:ROW_TEXT.slow_pay({'31_60':'31 to 60 days','60_plus':'over 60 days'}[v.days_to_paid]),from:'days_to_paid',where:'check'});
   if(pays.includes('check'))add({kind:'paper',what:ROW_TEXT.paper_checks,from:'pay_methods',where:'check'});
   add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[line('deposits_line')]:[]),line('late_fee_line')]});
   if(['solo','owner','combined'].includes(type))add({kind:'separate',what:ROW_TEXT.separate_accounts,from:'buyer type',where:'check'});
   // PD135: phones and renewals.
   if(arr(v.phone_setup).some(p=>['landline','multi_line'].includes(p)))add({kind:'phones',what:ROW_TEXT.phones,from:'phone_setup',where:'check'});
-  if(str(v.insurance_renewal))add({kind:'insurance',what:line('insurance_renewal_line'),from:'insurance_renewal',where:'renewal calendar'});
+  if(str(v.insurance_renewal)&&v.insurance_renewal!=='not_sure')add({kind:'insurance',what:line('insurance_renewal_line'),from:'insurance_renewal',where:'renewal calendar'});
   // PD137: own your accounts, and an exit on every tool.
   if(!inside)add({kind:'own_accounts',what:ROW_TEXT.own_accounts,from:'buyer type',where:'check'});
   if(arr(new_tools).length)add({kind:'exit',what:ROW_TEXT.exit_check,from:'§8 tools',where:'check'});
@@ -124,7 +124,7 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
   // PD138: alternatives to hiring.
   if(hire_card)add({kind:'hiring',what:ROW_TEXT.hire_alternatives,from:'otherwise',where:'check',lines:[line('worker_classification_line')]});
  }
- for(const r of renewals){const tool=str(r?.tool),month=str(r?.month);if(tool&&month&&!cutTools.has(tool.toLowerCase()))add({kind:'renewal',what:ROW_TEXT.renewal(tool,month),from:'renewals',tool,where:'renewal calendar'});}
+ for(const r of renewals){const tool=str(r?.tool),month=str(r?.month);if(tool&&month&&month!=='not_sure'&&!cutTools.has(tool.toLowerCase()))add({kind:'renewal',what:ROW_TEXT.renewal(tool,month),from:'renewals',tool,where:'renewal calendar'});}
  // PD136: the $0 budget path and inside-company buyers with no budget.
  if(v.c14==='zero')add({kind:'zero_budget',what:ROW_TEXT.zero_budget,from:'c14',where:'plan'});
  if(inside&&['with_approval','no_budget'].includes(v.spend)){add({kind:'zero_budget',what:ROW_TEXT.zero_budget_pilot,from:'spend',where:'plan'});
