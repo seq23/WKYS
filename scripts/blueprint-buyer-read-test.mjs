@@ -80,14 +80,12 @@ const base=structureFixtureV3(answers);
  assert.equal(checker.length,1);assert.match(checker[0].sys,/BUYER READ/,'the checker reads the buyer read');
  assert.ok(writer.length&&writer.every(c=>!/BUYER READ/.test(c.sys+c.user)),'the writer never sees the internal read');
  assert.ok(!/BUYER READ|buyer read|internal gate/i.test(r.out.report),'the delivered Blueprint never mentions the gate');}
-{const fixed=banded(structuredClone(base),true);
- const r=await run(unbanded(structuredClone(base),true),[pass,{version:1,sections:{'Cost assumptions':fixed.sections['Cost assumptions']}},pass]);
- assert.ok(r.out,'a quote with no range is rewritten with its band and then filed: '+(r.error?.code||r.error?.message));
- const review=JSON.parse(r.out.review);assert.equal(review.repairs,1,'one rewrite');
- const repair=r.seen.find(c=>c.vendor==='anthropic'&&/REPAIR MODE/.test(c.sys));assert.match(repair.user,/planning band/,'the rewrite reason reaches the writer');}
-{const still=unbanded(structuredClone(base),true);
- const r=await run(unbanded(structuredClone(base),true),[pass,{version:1,sections:{'Cost assumptions':still.sections['Cost assumptions']}},pass]);
- assert.equal(r.error?.code,'REVIEW_UNRESOLVED','a gap still open after the rewrite is held for the founder, never delivered');}
+// Decide first (replay of division on 48fdca4, 11 Dec 2026): a cost field the writer leaves without its planning band
+// never reaches the buyer read end to end, because code writes every cost field from the computed plan; the draft is
+// filed with no rewrite spent. The buyer read's own unbanded-quote finding stays pinned above (structureFindings).
+{const r=await run(unbanded(structuredClone(base),true),[pass]);
+ assert.ok(r.out,'filed: '+(r.error?.code||r.error?.message));assert.equal(JSON.parse(r.out.review).repairs,0,'no rewrite spent on a cost field');
+ assert.doesNotMatch(r.out.report,/Quote needed: CRM integration add-on for the office team\n/,'the writer\'s unbanded quote is replaced by the plan\'s cost');}
 
 // 4. What the buyer reads (10 Dec 2026, "judge the presentation as well"): a clean draft has no rendered finding; a leaked
 // raw markdown or a pipe table is sent back under the section it sits in.

@@ -4,7 +4,7 @@
 import {ROADMAP,FIRST_WEEKS,SITUATION,teamRoles,planHours,personalHours} from './assessment-structure.mjs';
 import {need} from './funnel.mjs';
 
-const OWNER_FIELDS=Object.freeze([['Prioritized opportunities','owner'],[FIRST_WEEKS,'owner'],[ROADMAP,'owner'],['Build specifications','owner'],['Learning curriculum','owner'],['Ownership transfer','owner'],['Acceptance and rollback','owner'],['AI workforce blueprint','supervisor']]);
+export const OWNER_FIELDS=Object.freeze([['Prioritized opportunities','owner'],[FIRST_WEEKS,'owner'],[ROADMAP,'owner'],['Build specifications','owner'],['Learning curriculum','owner'],['Ownership transfer','owner'],['Acceptance and rollback','owner'],['AI workforce blueprint','supervisor']]);
 const key=s=>s.trim().toLowerCase();
 
 // Every dollar amount in a text, as whole cents ("$1,500", "$52,000.00", "$2.5k", "$1M").

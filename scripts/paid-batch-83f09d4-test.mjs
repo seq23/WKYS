@@ -92,11 +92,12 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
  const capped=await run(three,targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,(t==='Implementation options'?three:good).sections[t]]))}));
  assert.ok(capped.e,'third rule refused');assert.equal(capped.repairs.length,2,'never a third repair call');assert.equal(capped.reservations.filter(x=>x.purpose==='repair').length,2);assert.match(admissionCode(capped.e),/^QA_/);}
 
-// p2 end to end: the named holder reaches the repair of Cost assumptions (it is on the admission allowlist), never a dead end.
+// p2 end to end, decide first (replay of division on 48fdca4, 11 Dec 2026): a cost field the writer gets wrong never
+// reaches admission, because code writes every cost field from the computed plan; no repair call is spent on it. The
+// named holder in the refusal itself stays pinned above (validateResearchCosts).
 {const bad=structureFixtureV3(answersFixture),good=structureFixtureV3(answersFixture);bad.sections['Cost assumptions'][0].recurring_cost='USD 40 a month: 2 Google Workspace seats at USD 20, source E2';
  const r=await run(bad,targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,good.sections[t]]))}),evidence);
- assert.ok(r.r,'repaired cost admitted: '+r.e?.message);assert.equal(r.repairs.length,1);
- const sent=JSON.parse(r.repairs[0][1].content);assert.deepEqual(sent.targets,['Cost assumptions']);assert.match(sent.findings[0].issue,/price line of E2 [^.]*\. E1 holds that price\./);}
+ assert.ok(r.r,'code-written cost admitted: '+r.e?.message);assert.equal(r.repairs.length,0,'no repair spent on a cost field');}
 
 // p6 PE: the upgrade stage failed as "Error at unknown" with no cause. A socket or library error's own code is read now.
 {assert.equal(failureCause(Object.assign(new Error('socket hang up'),{code:'ECONNRESET'})),'ECONNRESET');

@@ -2,11 +2,13 @@
 // plan; code checks every number, product and owner the prose states, strips internal lines, inserts the fixed safety,
 // consent and tax text and the estimate label, and a held plan is replanned, never shown. One pass and one fail per check.
 import assert from 'node:assert/strict';
-import {approvedFacts,proseFindings,finishProse,numberFindings,productFindings,ownerFindings,internalFindings,fixedTextFindings,emergencyReplyFindings,ESTIMATE_MINUTES,PLAN_RULE} from '../server/blueprint-prose.mjs';
+import {accountableOwners,costFields,approvedFacts,proseFindings,finishProse,numberFindings,productFindings,ownerFindings,internalFindings,fixedTextFindings,emergencyReplyFindings,ESTIMATE_MINUTES,PLAN_RULE} from '../server/blueprint-prose.mjs';
 import {EMERGENCY_LINE,TEXT_CONSENT_LINE,TAX_LINE,computePlan} from '../server/blueprint-plan.mjs';
 import {writeBlueprint,planFixBudget} from '../server/blueprint-writer.mjs';
 import {approvedPlan} from '../server/automation.mjs';
 import {AssessmentJobError} from '../server/assessment-jobs.mjs';
+import {costFieldIssue} from '../server/assessment-financial.mjs';
+import {consistencyIssues} from '../server/blueprint-consistency.mjs';
 import {structureFixtureV3,multiAnswersFixture,fixtureApproved,writerReply} from './assessment-structure-fixture.mjs';
 
 const today='2026-12-11',answers=multiAnswersFixture,doc=structureFixtureV3(answers,{n:3}),base=fixtureApproved(doc,answers,today);
@@ -111,4 +113,42 @@ const departs=d=>{const x=structuredClone(d);x.sections['Executive summary'][0].
  assert.deepEqual(purposes,['generation',...Array(planFixBudget(held)).fill('generation_part')],'one plan call and the fix calls the writer leaves, nothing else');
  const ok=await approvedPlan(async()=>JSON.stringify(base.plan),answers,[],saved,today);assert.deepEqual(puts,['plan']);assert.equal(ok.plan.workflows.length,3);}
 
-console.log('blueprint-prose-test: ok (numbers, products, owners, internal lines, fixed text, estimate label, emergency reply, writer rewrite, PLAN_HELD never shown)');
+
+// Accountable owner (replay of PE, functional and technology on 48fdca4, 11 Dec 2026: W3's owner differed between
+// sections): code decides one owner per workflow from the plan and writes it into the three sections the cross-section
+// check compares; the role held by the fewest people answers for it (the lead, not the 16 agents); team_roles lists the
+// plan's roles so every owner field is one of them.
+{const plan=structuredClone(base.plan);plan.people=[{role:'agent',count:16,hours_week:40},{role:'support lead',count:1,hours_week:40},{role:'department lead',count:1,hours_week:40}];
+ plan.workflows[0].steps=[{id:'S1',owner_role:'agent',removes_minutes_per_item:30},{id:'S2',owner_role:'support lead',removes_minutes_per_item:5}];
+ plan.workflows[1].steps=[{id:'S1',owner_role:'support lead',removes_minutes_per_item:5},{id:'S2',owner_role:'department lead',removes_minutes_per_item:20}];
+ plan.workflows[2].steps=[{id:'S1',owner_role:'Google Drive',removes_minutes_per_item:30}];plan.workflows[2].approvals=[{approver_role:'department lead and CFO'}];
+ const ap=recompute(plan),o=accountableOwners(plan);
+ assert.equal(o.get('W1'),'support lead','the lead answers for it, not the 16 agents');assert.equal(o.get('W2'),'department lead','equal headcount: the most minutes removed');assert.equal(o.get('W3'),'department lead','a tool is no owner: the approver named in the plan');
+ const three=h=>({[h]:['W1','W2','W3'].map((id,i)=>({workflow_id:id,owner:['agent','Support Lead','CFO'][i]}))});
+ const sections={...three('Prioritized opportunities'),...three('Build specifications'),...three('Acceptance and rollback'),'Executive summary':[{team_roles:'agent'}],'Ownership transfer':[{workflow_id:'W1',owner:'The support lead with the agents'}]};
+ const done=finishProse(sections,ap);
+ for(const id of ['W1','W2','W3'])assert.equal(new Set(['Prioritized opportunities','Build specifications','Acceptance and rollback'].map(h=>done[h].find(r=>r.workflow_id===id).owner)).size,1,id+' has one owner in every section');
+ assert.equal(done['Ownership transfer'][0].owner,'support lead','another owner field takes the plan role it names');
+ assert.deepEqual(consistencyIssues(done),[],'every owner field is exactly one team_roles name');
+ assert.ok(consistencyIssues(sections).length,'the same sections as the writer left them fail the check');}
+
+// Cost fields (replay of division on 48fdca4: setup_cost in the wrong shape after its repair): code writes both from the
+// computed plan in the one admitted shape; a shared product is priced once at its largest seat count, in its first
+// workflow; an annual-only line or a quote carries its band; setup is None with the build-hours formula.
+{const evidence=[{id:'E1',product:'Claude Team',price_lines:['Claude Team standard seat on the annual plan: USD 25 per seat per month']},{id:'E2',product:'Otter',price_lines:['Otter Business: USD 240 per user per year, invoiced monthly']}];
+ const tool=(product,id,line,seats,extra={})=>({product,plan:'',already_owned:false,evidence_id:id,price_line:line,seats,workspace_members:0,runs_per_item:1,quote_band_usd_month:[0,0],...extra});
+ const plan=structuredClone(base.plan);plan.workflows[0].tools=[{product:'Gmail',already_owned:true},tool('Claude Team','E1',evidence[0].price_lines[0],2)];
+ plan.workflows[1].tools=[tool('Claude Team','E1',evidence[0].price_lines[0],3),tool('Otter','E2',evidence[1].price_lines[0],1)];
+ plan.workflows[2].tools=[tool('Zendesk AI','',null,0,{evidence_id:null,quote_band_usd_month:[100,300]})];plan.workflows[0].build_hours=[{role:'operations manager',hours:10}];
+ const computed=computePlan(plan,{...answers,finance_hourly_value_usd:'50'},evidence,today),c=costFields(plan,computed);
+ assert.match(c.get('W1').recurring_cost,/^USD 75 a month: Claude Team, 3 seats at the listed price, source E1$/,'priced once, at its largest seat count');
+ assert.match(c.get('W2').recurring_cost,/^Quote needed: Otter .*\(planning band USD 20–20 a month\)$/,'an annual-only price is a banded quote, never a refused USD');
+ assert.match(c.get('W3').recurring_cost,/^Quote needed: Zendesk AI .*\(planning band USD 100–300 a month\)$/);
+ const rate=computed.rate;assert.ok(rate>0);assert.equal(c.get('W1').setup_cost,`None: nothing is bought up front; the build is your own team's time, 10 build hours x USD ${rate} an hour = USD ${(10*rate).toLocaleString('en-US')}`);
+ for(const [id,f] of c){assert.equal(costFieldIssue(f.setup_cost,'setup_cost'),null,id);assert.equal(costFieldIssue(f.recurring_cost,'recurring_cost'),null,id);}
+ const bad={'Cost assumptions':['W1','W2','W3'].map(id=>({workflow_id:id,setup_cost:'USD 500 setup',recurring_cost:'about USD 75'}))};
+ assert.ok(costFieldIssue(bad['Cost assumptions'][0].setup_cost,'setup_cost'),'the writer\'s field fails the shape');
+ const done=finishProse(bad,{plan,computed});for(const r of done['Cost assumptions'])assert.deepEqual({setup_cost:r.setup_cost,recurring_cost:r.recurring_cost},c.get(r.workflow_id),'code writes the computed fields');
+ assert.deepEqual(approvedFacts(plan,computed).workflows[0].cost_fields,c.get('W1'),'the writer is given the same fields');}
+
+console.log('blueprint-prose-test: ok (accountable owner, cost fields, numbers, products, owners, internal lines, fixed text, estimate label, emergency reply, writer rewrite, PLAN_HELD never shown)');

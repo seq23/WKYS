@@ -1,5 +1,5 @@
-import {ESTIMATE_MINUTES} from '../server/blueprint-prose.mjs';
-import {structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+import {ESTIMATE_MINUTES,finishProse} from '../server/blueprint-prose.mjs';
+import {structureFixture,structureFixtureV3,writerReply,answersFixture,fixtureApproved} from './assessment-structure-fixture.mjs';
 import {renderStructure,REPORT_MAX} from '../server/assessment-structure.mjs';
 import assert from 'node:assert/strict';
 import {calculateFinancialModel,inspectFinancialInputs,financialFields} from '../assets/assessment-financial.js';
@@ -78,7 +78,9 @@ const originalFetch=globalThis.fetch;
 try{
   const structured=structureFixtureV3({...answersFixture,...assumptions});const writtenFull=attachFinancialModel(renderStructure(structured),assumptions,{draft:true});
   // Code labels hours built on estimated minutes (server/blueprint-prose.mjs finishProse); the fixture plan estimates them.
-  const generatedFull=writtenFull.replace(/^baseline: /m,'baseline: '+ESTIMATE_MINUTES+': ');assert.notEqual(generatedFull,writtenFull);
+  // Code also writes each workflow's cost fields and Executive summary team_roles from the computed plan (finishProse).
+  const coded=structuredClone(structured),ap=fixtureApproved(structured,{...answersFixture,...assumptions}),f=finishProse(coded.sections,ap);coded.sections['Cost assumptions']=f['Cost assumptions'];coded.sections['Executive summary'][0].team_roles=f['Executive summary'][0].team_roles;
+  const generatedFull=attachFinancialModel(renderStructure(coded),assumptions,{draft:true}).replace(/^baseline: /m,'baseline: '+ESTIMATE_MINUTES+': ');assert.notEqual(generatedFull,writtenFull);
   // The live path (scripts/blueprint-job-harness.mjs): Claude Opus writes, Gemini Pro checks, on a durable job.
   const jenv=await jobEnv(env);
   let h=await blueprintJob(jenv,(messages,vendor)=>{

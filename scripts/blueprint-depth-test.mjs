@@ -19,7 +19,7 @@ import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX} from '../server/blueprint-limits.mjs'
 import {readFileSync} from 'node:fs';
 import {writeBlueprint,checkPart,partPlan,mergeParts,PART_CALLS_MAX,PART_SECTIONS,overviewSections,WORKFLOW_MAX,PARTS_MAX,writerCalls,planFixBudget,promptsPerWorkflow,overviewPrompt,partPrompt} from '../server/blueprint-writer.mjs';
 import {planPrompt} from '../server/blueprint-plan.mjs';
-import {ESTIMATE_MINUTES} from '../server/blueprint-prose.mjs';
+import {ESTIMATE_MINUTES,finishProse} from '../server/blueprint-prose.mjs';
 import {CLAUDE_WRITER_MAX_OUTPUT} from '../server/ai-providers.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture,fixtureApproved} from './assessment-structure-fixture.mjs';
 
@@ -95,8 +95,10 @@ const input=JSON.stringify({answers:eightAnswersFixture});
 const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Personalized prompt library']=d.sections['Personalized prompt library'].map((r,i)=>[r,i]).sort(([a,i],[b,j])=>n(a.workflow_id)-n(b.workflow_id)||i-j).map(([r])=>r);
  for(const r of d.sections['Prioritized opportunities'])r.baseline=ESTIMATE_MINUTES+': '+r.baseline;return d;};
 const eight=structureFixtureV3(eightAnswersFixture,{n:8}),eightApproved=fixtureApproved(eight,eightAnswersFixture);
+// The writer's output also carries what code writes from the plan: the cost fields and Executive summary team_roles.
+const written=doc=>{const d=ranked(doc),f=finishProse(d.sections,eightApproved);d.sections['Cost assumptions']=f['Cost assumptions'];d.sections['Executive summary'][0].team_roles=f['Executive summary'][0].team_roles;return d;};
 {const doc=eight,w=fakeWriter(doc);const out=await writeBlueprint(w.run,' RULES',input,{left:1},{approved:eightApproved});
- assert.deepEqual(JSON.parse(out.raw),ranked(doc),'merged Blueprint equals the one-document Blueprint');parse(JSON.parse(out.raw),eightAnswersFixture);
+ assert.deepEqual(JSON.parse(out.raw),written(doc),'merged Blueprint equals the one-document Blueprint');parse(JSON.parse(out.raw),eightAnswersFixture);
  assert.deepEqual(w.calls.map(c=>c.purpose),['generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,4);assert.deepEqual(out.findings,[]);
  assert.ok(/OVERVIEW CALL:/.test(w.calls[0].sys)&&/Finished work has one record each for W1, W2, W3, in that order\. This buyer's family is owner/.test(w.calls[0].sys),'the overview call writes the top three for this buyer family');assert.equal(out.repairs,0);
  assert.ok(w.peak()<=PART_CALLS_MAX&&w.peak()>=2,'calls run in parallel, never past the limit ('+w.peak()+')');
@@ -108,7 +110,7 @@ const eight=structureFixtureV3(eightAnswersFixture,{n:8}),eightApproved=fixtureA
 // D6 one bad part is rewritten once (that part only, purpose repair); a second bad answer is refused, never published.
 {const doc=eight,approved=eightApproved;
  const w=fakeWriter(doc,{bad:{W4:'once'}});const budget={left:1};const out=await writeBlueprint(w.run,' RULES',input,budget,{approved});
- assert.deepEqual(JSON.parse(out.raw),ranked(doc));assert.equal(out.repairs,1);assert.equal(budget.left,0);assert.equal(w.calls.filter(c=>c.purpose==='repair').length,1);
+ assert.deepEqual(JSON.parse(out.raw),written(doc));assert.equal(out.repairs,1);assert.equal(budget.left,0);assert.equal(w.calls.filter(c=>c.purpose==='repair').length,1);
  const w2=fakeWriter(doc,{bad:{W4:'twice'}});await assert.rejects(writeBlueprint(w2.run,' RULES',input,{left:1},{approved}),/Structured assessment: Missing workflow coverage: Architecture/);
  const w3=fakeWriter(doc,{bad:{W1:'once',W4:'once'}});await assert.rejects(writeBlueprint(w3.run,' RULES',input,{left:1},{approved}),/Structured assessment:/);}
 // A part that also writes a record for a workflow outside its batch is refused (the merge would carry a duplicate).

@@ -128,15 +128,13 @@ try{
   assert.equal(r.structured.sections['Technology alternatives'][0].verification,'E1: '+line);assert.equal(r.publication.export.evidence[0].id,'E1');
   assert.match(structurePrompt(),/OR exactly E1:, E2: or E3: plus one space plus one supplied capability_lines fragment of that evidence copied character for character, with nothing before or after it/,'writer is told the exact cite form');}
  // R1d paid TEST p6 on 0d713fa (10 Dec 2026): a USD running cost that is no supplied price line times a seat count was
- // refused with the detailed cost message, which was missing from the repair list, and the paid draft ended as the
- // catch-all before any check. It now gets the repair of Cost assumptions alone, and passes when the repair cites honestly.
+ // refused and needed a repair. Decide first (replay of division on 48fdca4, 11 Dec 2026): code writes every cost field
+ // from the computed plan, so the writer's invented USD 30 never reaches admission and no repair call is spent.
  {const evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['USD 20 a month per user'],capability_lines:[]}];
   const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].recurring_cost='USD 30 a month: Google Workspace seats, source E1';
-  const only=JSON.stringify({version:1,sections:{'Cost assumptions':structureFixture(answersFixture).sections['Cost assumptions']}});
-  const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run(evidence);
-  assert.match(JSON.stringify(h.sent[3].body),/Admission refused it for: Unsupported assessment cost evidence or vendor mismatch: Cost assumptions recurring_cost W1 must be a supplied price line of E1/);
-  assert.match(JSON.stringify(h.sent[3].body),/\\"targets\\":\[\\"Cost assumptions\\"\]/,'only Cost assumptions is rewritten');
-  assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,1);}
+  const h=harness([...writes(bad),['gemini',gemini(pass)]]);const r=await h.run(evidence);
+  assert.doesNotMatch(r.structured.sections['Cost assumptions'][0].recurring_cost,/USD 30/,'the invented cost is replaced by the plan\'s');
+  assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,0);}
  // R2 the checker flags an invented fact: exactly one Claude revision, then one more Gemini check.
  {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(pass)]]);
   const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review','anthropic:repair','gemini:repair_review']);
