@@ -52,14 +52,13 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
 
 // D4 part plan: one round of at most PART_PARALLEL calls up to WORKFLOW_MAX; past it the job stops for her (URGENT path).
 {const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
- assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[3,3,2]);
- // Elevation (6 Dec 2026): parts stay at most three workflows (a real three-workflow part used up to 53,897 of 64,000
- // output tokens); 15 workflows are five parts of three, and the finishing call is the sixth 'generation_part' call.
- assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[3,3,3,3,3]);assert.deepEqual(partPlan(ids(13)).map(b=>b.length),[3,3,3,3,1]);
- assert.equal(partPlan(ids(WORKFLOW_MAX)).length,PART_PARALLEL);assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=3));
- // The database allows exactly the parts plus the finishing call (newest migration that sets the generation_part cap).
- {const sql=readFileSync(new URL('../supabase/blueprint-finishing-part.sql',import.meta.url),'utf8');
-  assert.equal(PART_CALLS_MAX,PART_PARALLEL+1);assert.ok(sql.includes("new_text constant text:=$s$when 'generation_part' then "+(PART_CALLS_MAX+1)+" when 'repair' then 2 else 1 end)$s$;"),'the migration sets the cap the writer relies on (parts + finishing + 1 inline retry)');}
+ assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[2,2,2,2]);
+ // v7 (PD21, plan ambiguity 1): two workflows a part call, 15 workflows are 8 parts in two rounds of at most PART_PARALLEL;
+ // the caps are pinned in scripts/blueprint-call-plan-test.mjs against supabase/blueprint-writer-v7.sql.
+ assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[2,2,2,2,2,2,2,1]);assert.deepEqual(partPlan(ids(13)).map(b=>b.length),[2,2,2,2,2,2,1]);
+ assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=2));
+ {const sql=readFileSync(new URL('../supabase/blueprint-writer-v7.sql',import.meta.url),'utf8');
+  assert.ok(sql.includes("$s$when 'generation_part' then "+PART_CALLS_MAX+" when 'repair' then 2"),'the migration sets the cap the writer relies on');}
  assert.equal(WORKFLOW_MAX,15);
  // Paid TEST batch on 0d713fa (10 Dec 2026, p3 p4 p7): a check retried once on a network failure and a second repair round
  // need the database to reserve them; blueprint-review-rounds.sql raises only the two check caps, after finishing-part.
@@ -91,18 +90,18 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),w=fakeWriter(doc);const out=await writeBlueprint(w.run,' RULES',input);
  assert.deepEqual(JSON.parse(out.raw),ranked(doc),'merged Blueprint equals the one-document Blueprint');parse(JSON.parse(out.raw),eightAnswersFixture);
  // Elevation (6 Dec 2026): one more call, the finishing part, in the same round: 4 calls before, 5 now.
- assert.deepEqual(w.calls.map(c=>c.purpose),['generation','generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,5);
- assert.ok(/SPLIT WRITING, FINISHING PART/.test(w.calls[4].sys)&&/Finished work has one record each for W1, W2, W3, in that order\. This buyer's family is owner/.test(w.calls[4].sys),'the finishing call writes the top three for this buyer family');assert.equal(out.repairs,0);
+ assert.deepEqual(w.calls.map(c=>c.purpose),['generation','generation_part','generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,6);
+ assert.ok(/SPLIT WRITING, FINISHING PART/.test(w.calls[5].sys)&&/Finished work has one record each for W1, W2, W3, in that order\. This buyer's family is owner/.test(w.calls[5].sys),'the finishing call writes the top three for this buyer family');assert.equal(out.repairs,0);
  assert.ok(w.peak()<=PART_CALLS_MAX&&w.peak()>=2,'parts run in parallel, never past the limit ('+w.peak()+')');
  assert.ok(w.calls.every(c=>c.sys.endsWith(' RULES')),'every call carries the shared scope, evidence and QA rules');
- assert.ok(/W1, W2, W3 of the 8/.test(w.calls[1].sys)&&/W7, W8 of the 8/.test(w.calls[3].sys));
+ assert.ok(/W1, W2 of the 8/.test(w.calls[1].sys)&&/W7, W8 of the 8/.test(w.calls[4].sys));
  const roadmap=JSON.parse(out.raw).sections[ROADMAP].map(r=>r.window+r.workflow_id).join(',');assert.match(roadmap,/^30W1,30W2,.*30W8,60W1,.*90W8$/);}
 // D6 one bad part is rewritten once (that part only, purpose repair); a second bad answer is refused, never published.
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8});
- const w=fakeWriter(doc,{bad:{W4:'once'}});const budget={left:1};const out=await writeBlueprint(w.run,' RULES',input,budget);
+ const w=fakeWriter(doc,{bad:{W3:'once'}});const budget={left:1};const out=await writeBlueprint(w.run,' RULES',input,budget);
  assert.deepEqual(JSON.parse(out.raw),ranked(doc));assert.equal(out.repairs,1);assert.equal(budget.left,0);assert.equal(w.calls.filter(c=>c.purpose==='repair').length,1);
- const w2=fakeWriter(doc,{bad:{W4:'twice'}});await assert.rejects(writeBlueprint(w2.run,' RULES',input,{left:1}),/Structured assessment: Missing workflow coverage: Architecture/);
- const w3=fakeWriter(doc,{bad:{W1:'once',W4:'once'}});await assert.rejects(writeBlueprint(w3.run,' RULES',input,{left:1}),/Structured assessment:/);}
+ const w2=fakeWriter(doc,{bad:{W3:'twice'}});await assert.rejects(writeBlueprint(w2.run,' RULES',input,{left:1}),/Structured assessment: Missing workflow coverage: Architecture/);
+ const w3=fakeWriter(doc,{bad:{W1:'once',W3:'once'}});await assert.rejects(writeBlueprint(w3.run,' RULES',input,{left:1}),/Structured assessment:/);}
 // A part that also writes a record for a workflow outside its batch is refused (the merge would carry a duplicate).
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),own=['W1','W2','W3'];const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>own.includes(r.workflow_id))]));
  checkPart(JSON.stringify({version:4,sections}),own,8);sections.Architecture.push(doc.sections.Architecture.find(r=>r.workflow_id==='W5'));
@@ -125,7 +124,7 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  // The founder-editable text round-trips through the publication parser with the lead line in place.
  assert.equal(publicationDetails(attachFinancialModel(text,answers,{draft:true}),answers).structured.sections[UNPLANNED].length,listed-WORKFLOW_MAX);
  const w=fakeWriter(doc),out=await writeBlueprint(w.run,' RULES',JSON.stringify({answers}));
- assert.deepEqual(w.calls.map(c=>c.purpose),['generation',...Array(PART_PARALLEL+1).fill('generation_part')]);assert.equal(out.repairs,0);
+ assert.deepEqual(w.calls.map(c=>c.purpose),['generation',...Array(partPlan(Array.from({length:WORKFLOW_MAX})).length+1).fill('generation_part')]);assert.equal(out.repairs,0);
  parse(JSON.parse(out.raw),answers);assert.equal(JSON.parse(out.raw).sections[UNPLANNED].length,listed-WORKFLOW_MAX);
  // Refused: a 16th planned workflow, the list at fewer than 15 planned, a wrong rank, a listed one repeated as unplanned.
  refused(structureFixtureV3(answers,{n:WORKFLOW_MAX+1}),answers,/at most 15 workflows/);

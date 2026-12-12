@@ -10,6 +10,7 @@ import {additiveMigrations,schemaProbeSQL,generousBudgetSQL,generousBudgetReadba
 import {ACTION_FLAGS,classify,verifyLaunchAuthorization,localCheckout,acceptAndDeploy,redeployAccepted,GateError} from './release-gates.mjs';
 import {encryptProviderKey} from '../../server/ai-providers.mjs';
 import {commercialContractLibrary,POLICY_VERSION} from '../../server/contract-library.mjs';
+import {storedCeilingFinding,ceilingUsd} from '../../server/blueprint-spend.mjs';
 const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../..'),boss=process.env.SPRY_BOSS_ROOT||`${homedir()}/GitHub/boss-os`,vault=`${boss}/scripts/vault/vault.mjs`;
 const args=process.argv.slice(2),apply=args.includes('--apply'),check=args.includes('--check');
 // Blueprints (WKYS brain, 4 Dec 2026): Claude Opus 5.5 writes, Gemini Pro (paid) checks. gpt-4.1-mini is retired.
@@ -109,6 +110,9 @@ if(args.includes('--configure-blueprint-models'))await step('Configure Blueprint
  // Raise (never lower) the database ceilings so they never cut a Blueprint short before that limit would.
  await sql(generousBudgetSQL());
  const b=(await sql('select daily_microusd,assessment_microusd from public.spry_ai_budget where id'))?.[0];if(!generousBudgetReadback(b))throw Error('BUDGET_READBACK_FAILED');
+ // PD22/R16: the stored per-Blueprint ceiling against the one setting (data/engine-settings.json). The amount is her
+ // money call (plan step 4), so a short ceiling is reported by name here and never raised by this script.
+ {const f=storedCeilingFinding(b?.assessment_microusd);if(!f.ok)console.log(`${f.code}: stored ${b?.assessment_microusd} microusd, setting ${ceilingUsd()} USD (data/engine-settings.json)`);}
  // The red URGENT alarm goes to her private inbox only (server/blueprint-urgent.mjs).
  // private-data-routes: the runtime lets client text reach Gemini only on this billed key (server/client-text-lanes.mjs).
  const paidGemini=createHash('sha256').update(key(CHECKER.vault).trim()).digest('hex');

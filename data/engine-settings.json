@@ -1,0 +1,4 @@
+{
+  "_about": "Engine settings an owner decides. blueprint_spend_ceiling_usd: the per-Blueprint AI spend ceiling in US dollars (her money call, plan step 4). null = the plan's reading, 2x the worst case server/blueprint-spend.mjs computes from the engine's caps (R16).",
+  "blueprint_spend_ceiling_usd": null
+}
