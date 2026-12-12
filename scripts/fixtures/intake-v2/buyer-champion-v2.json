@@ -131,6 +131,7 @@
     "notes": "Built from the Excel bid log."
    }
   ],
-  "ack": true
+  "ack": true,
+  "spend": "no_budget"
  }
 }

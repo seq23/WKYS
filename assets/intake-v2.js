@@ -8,7 +8,7 @@
 // Answers are stored as answers.v2 with answers.intake_version=2. Every field has a stable ID (c13, s2, wf.<id>.minutes)
 // so a Blueprint number traces back to the answer it came from. "Not sure" (NOT_SURE) counts as answered everywhere.
 // An hours estimate is never inflated: a "Not sure" frequency or time counts as 0 hours, labelled "measure in week 1".
-import {INDUSTRIES,INDUSTRY_BY_ID,SAFETY_CRITICAL} from './intake-v2-industries.js';
+import {INDUSTRIES,INDUSTRY_BY_ID,SAFETY_CRITICAL,RETIRED_INDUSTRIES} from './intake-v2-industries.js';
 export {INDUSTRIES,SAFETY_CRITICAL};
 export const NOT_SURE='not_sure';
 export const MEASURE='measure in week 1';
@@ -16,7 +16,8 @@ export const INTAKE_VERSION=2;
 export const MAX_WORKFLOWS=200; // abuse bound only; the buyer is never capped in practice (top 15 get full plans)
 export const FULL_PLANS=15;
 export const NOTE_HINT='Tell us anything; we’ll turn it into a plan or tell you what we’d do instead.';
-export const NOTE_REMINDER='No real customer names or details. Use nicknames and made-up examples.';
+// Counsel (P2e, 12 Dec 2026) extended the free-text reminder so a door code is never typed into a box.
+export const NOTE_REMINDER='No real customer names or details. Use nicknames and made-up examples. Use first names or roles; no account numbers, passwords or door codes.';
 
 export const BUYER_TYPES=Object.freeze([
  ['solo','Solopreneur','You run a business on your own, maybe with occasional help.'],
@@ -241,11 +242,15 @@ export function approvalsOf(v={}){return Array.isArray(v.c5)?[...new Set([...v.c
 // C7a, the three-choice data rule (hostile group 1): each category is never / only approved tools under confidentiality
 // terms / fine.
 export const DATA_CHOICES=o(['never','Never'],['approved','Approved tools only'],['fine','Fine']);
-const PERSONAL_CATS=['card_bank','id_numbers','passwords','health','children','other'];
+const PERSONAL_CATS=['card_bank','id_numbers','passwords','health','children','access_codes','other'];
 const dataCatsFor=t=>t==='individual'?DATA_CATS.filter(x=>PERSONAL_CATS.includes(x.id)):t==='pe'?DATA_CATS:DATA_CATS.filter(x=>x.id!=='fund_lp');
-const DATA_CATS=o(['card_bank','Card or bank numbers'],['id_numbers','ID numbers'],['passwords','Passwords'],['health','Health details'],['children','Children’s details'],['employee_files','Employee files'],['customer_records','Customer records and contact details'],['client_contracts','Client contracts and pricing'],['customer_drawings','Customer drawings, CAD and specs'],['company_financials','Company financials and board materials'],['fund_lp','Fund or LP information'],['other','Other (say below)']);
+const DATA_CATS=o(['card_bank','Card or bank numbers'],['id_numbers','ID numbers'],['passwords','Passwords'],['health','Health details'],['children','Children’s details'],['employee_files','Employee files'],['customer_records','Customer records and contact details'],['client_contracts','Client contracts and pricing'],['customer_drawings','Customer drawings, CAD and specs'],['company_financials','Company financials and board materials'],['fund_lp','Fund or LP information'],['access_codes','Door, lockbox, gate and alarm codes'],['client_files','Client files (case files, tax returns, financial statements, policy files)'],['other','Other (say below)']);
+// Row help under a data-rule row (P2e, IF54, IF75): these rows set a rule only; no code or file is ever collected.
+export const DATA_HELP=Object.freeze({access_codes:'Codes stay with a person. We never ask for the codes themselves.',client_files:'Just the rule. Never paste or upload a client file into this form.'});
+// IF54: the access-codes row starts at Never for every buyer, and an intake saved before the row existed gets it too.
+export const ALWAYS_PREFILLED=Object.freeze({access_codes:'never'});
 function dataPrefill(t){
- const m={card_bank:'never',id_numbers:'never',passwords:'never'};
+ const m={card_bank:'never',id_numbers:'never',passwords:'never'}; // access_codes: applyPrefill adds ALWAYS_PREFILLED for every buyer
  // Children's details are never pre-answered (IF4): the buyer picks never, approved tools only or fine themselves.
  if(['individual','combined'].includes(t))m.health='never';
  if(['owner','functional','division','pe'].includes(t))m.employee_files='never';
@@ -256,9 +261,26 @@ function dataPrefill(t){
 }
 const ARCHIVE_ON=['sec_adviser','state_adviser','broker_dealer','insurance','legal_privilege'];
 const PERSONAL_PROVIDERS=['icloud','gmail','outlook_com','other'];
+// ---- P2e: the v7 design fields the live intake lacked (copy: p2e-intake-copy-2026-12-12, counsel read 12 Dec 2026) ----
+export const PE_INDUSTRY_HINT='Pick the company’s own industry. Private-equity work is covered by your role choice.';
+export const INDUSTRY_UPDATED_NOTE='We’ve updated the industry list. Please pick the company’s own industry so your plan uses the right playbook.';
+const INSIDE_LIMITS_TYPES=['functional','champion','division','ai_leader']; // IF134, IF136
+// PD124: one setup per tick; with several ticks the strongest wins, in this order (copy expert's reading, pinned in a test).
+export const INSIDE_LIMITS_ORDER=Object.freeze(['flows','scheduled_reports','forms','shared_sheets']);
+export function insideStack(v={}){const x=v.inside_limits;if(!Array.isArray(x))return null;return INSIDE_LIMITS_ORDER.find(id=>x.includes(id))||null;}
+/** PD136: "Not sure" is planned as "with approval", the safer path; blank is unanswered (null). */
+export function spendPath(v={}){return v.spend===NOT_SURE?'with_approval':['own_budget','with_approval','no_budget'].includes(v.spend)?v.spend:null;}
+/** IF158: blank is "You decide", which recommends the web. */
+export function aiMode(v={}){return ['browser','desktop_app','terminal','not_yet'].includes(v.ai_mode)?v.ai_mode:'you_decide';}
+/** IF9, IF68: blank is the buyer's own estimate, the conservative reading ("estimate: confirm in Week 0"). */
+export function numbersFrom(w={}){return ['management','report'].includes(w.numbers_from)?w.numbers_from:'estimate';}
+/** IF150: a call script per picked bill unless the buyer said no thanks (prefilled Yes). */
+export const billScripts=v=>v?.i_bills_script!=='no';
+const regimeTicked=v=>Array.isArray(v.c7b)&&v.c7b.some(x=>x!=='none');
+const billsPicked=v=>Array.isArray(v.i_bills)&&v.i_bills.length>0;
 export const CORE=Object.freeze([
  F('c1','Which best describes you?','pick',{req:true,opts:()=>o(...BUYER_TYPES.map(b=>[b.id,b.label])),why:'It decides which questions you see and how the plan is written.'}),
- F('c1b','Your industry','pick',{req:true,types:NOT_IND_MV,labelFor:t=>t==='pe'?'The company’s industry':t==='combined'?'Your business’s industry':null,opts:()=>INDUSTRY_OPTS,why:'It loads the questions, tools and rules of your trade.'}),
+ F('c1b','Your industry','pick',{req:true,types:NOT_IND_MV,labelFor:t=>t==='pe'?'The company’s industry':t==='combined'?'Your business’s industry':null,opts:()=>INDUSTRY_OPTS,why:'It loads the questions, tools and rules of your trade.',whyFor:t=>t==='pe'?PE_INDUSTRY_HINT:null}),
  F('c1b_sub','More specifically','pick',{types:NOT_IND_MV,showIf:v=>subsFor(v.c1b).length>0,opts:(t,v)=>v?subsFor(v.c1b):ALL_SUBS}),
  F('c1b_line','Your industry in your own words','line',{types:NOT_IND_MV,showIf:v=>!!v.c1b,reqIf:v=>v.c1b==='other',max:120}),
  F('c2','The name to print on your plan (a nickname is fine)','line',{req:true,max:80,why:'It goes on the cover. A nickname works.'}),
@@ -282,6 +304,7 @@ export const CORE=Object.freeze([
  F('c7a','What may go into an AI tool?','tri',{req:true,opts:t=>t?dataCatsFor(t):DATA_CATS,choices:DATA_CHOICES,prefill:dataPrefill,why:'For each kind of information: never; approved tools only (AI tools your business has approved, under confidentiality terms, with training off); or fine. The plan keeps each step inside these.'}),
  F('c7a_other','The “other” information, and its rule','line',{max:200}),
  F('c7b','Your work is regulated by','multi',{req:true,opts:()=>o(['hipaa','Health (HIPAA)'],['sec_adviser','Investment adviser, SEC-registered'],['state_adviser','Investment adviser, state-registered'],['broker_dealer','Broker-dealer (FINRA)'],['insurance','Insurance (state licensing)'],['legal_privilege','Legal privilege'],['tax_practice','Tax practice (IRS rules)'],['pci','Card payments (PCI)'],['employment','Hiring and employment decisions'],['housing','Housing and tenant screening (fair housing)'],['export_control','Export control or defense (ITAR, EAR, CUI, DFARS, CMMC)'],['ferpa_coppa','Education or children (FERPA/COPPA)'],['government','Government'],['none','None']),why:'It changes which tools and steps are allowed.'}),
+ F('reg_lead','Before a new AI tool touches client data, who must approve?','multi',{types:TYPE_IDS.filter(notIndividual),showIf:regimeTicked,exclusive:['nobody'],opts:()=>o(['cco','Compliance officer or CCO'],['baa','A business associate agreement (BAA) with the vendor'],['carrier','Our E&O or malpractice carrier'],['consent','Client consent letters'],['nobody','Nobody']),why:'Steps that use client records wait until these approvals are in. Roles only, never names.'}),
  F('archive','Where your client communications are archived','pick',{types:TYPE_IDS.filter(notIndividual),showIf:v=>(Array.isArray(v.c7b)&&v.c7b.some(x=>ARCHIVE_ON.includes(x)))||industriesOf(v).some(i=>['wealth','insurance'].includes(i)),opts:()=>o(['smarsh','Smarsh'],['global_relay','Global Relay'],['practice_system','Our practice or case system'],['email_archive','Our email archive'],['none','Nowhere yet']),why:'AI-drafted messages are sent from the archived system, never around it.'}),
  F('c8','AI you already pay for or may use','multi',{req:true,opts:()=>o(['chatgpt_free','ChatGPT Free'],['chatgpt_plus','ChatGPT Plus'],['chatgpt_business','ChatGPT Business'],['chatgpt_enterprise','ChatGPT Enterprise'],['claude_pro','Claude Pro'],['claude_team','Claude Team'],['claude_enterprise','Claude Enterprise'],['gemini_workspace','Gemini in Workspace'],['copilot','Microsoft Copilot'],['none','None']),why:'The plan uses what you already have before anything new.'}),
  F('c9','Everyday suite','pick',{req:true,opts:()=>o(['google','Google Workspace'],['microsoft','Microsoft 365'],['apple','Apple'],['mixed','Mixed']),why:'Where your email, files and calendar live.'}),
@@ -290,6 +313,10 @@ export const CORE=Object.freeze([
  // Design v7 IF162 (every type) and IF161 (inside-company types).
  F('device','What will you set this up on?','pick',{opts:()=>o(['mac','Mac'],['windows','Windows PC'],['chromebook','Chromebook'],['tablet','iPad or tablet'],['phone','Phone only']),why:'Your setup steps are written for it. On a tablet or phone you get a simpler path that uses your phone’s own apps.'}),
  F('it_modes','Which of these can you use on your work computer? Pick any','multi',{types:INSIDE_COMPANY_TYPES,opts:()=>o(['browser','An AI in your web browser'],['desktop_app','A desktop AI app'],['terminal','A terminal or code editor']),why:'Your setup uses only what your company lets you run. “Not sure” is fine: your IT request asks for you.'}),
+ F('ai_mode','How do you use AI today?','pick',{noNotSure:true,opts:()=>o(['browser','In my web browser'],['desktop_app','A desktop app'],['terminal','In a terminal or code editor'],['not_yet','Not yet'],['you_decide','You decide']),why:'We recommend the setup style that fits you. The other styles are still in your kit.'}),
+ F('inside_limits','What can you set up yourself in your company tools?','multi',{types:INSIDE_LIMITS_TYPES,exclusive:['none'],opts:()=>o(['flows','Scheduled flows (Power Automate, Apps Script)'],['forms','Forms that fill a sheet'],['shared_sheets','Shared sheets or workbooks'],['scheduled_reports','Scheduled reports from our main software'],['none','None of these']),prefill:()=>NOT_SURE,why:'Your daily page is built only from what you can already use. Not sure is fine: your IT request asks for you.'}),
+ F('spend','Can you buy new tools for this?','pick',{req:t=>INSIDE_LIMITS_TYPES.includes(t),types:INSIDE_LIMITS_TYPES,opts:()=>o(['own_budget','Yes, from my own budget'],['with_approval','Yes, with approval'],['no_budget','No budget']),why:'If not, every step starts on tools you already have, and any purchase becomes a request to your sponsor.'}),
+ F('t_cf','Does your company already use Cloudflare?','pick',{types:['technology','ai_leader'],noNotSure:true,opts:()=>o(['yes','Yes'],['no','No'],['dont_know','Don’t know']),why:'If yes, IT can put your daily page on a company web address as a second option.'}),
  // Personal providers (design v3 E3/E6): devices, family accounts and each adult's email and calendar, for the
  // individual and the personal side of a combined buyer. Roles only, never names.
  F('i2_phone','Your phone','pick',{req:t=>t==='individual',types:['individual','combined'],opts:()=>o(['iphone','iPhone'],['android','Android'])}),
@@ -309,6 +336,7 @@ export const CORE=Object.freeze([
  F('agents_pref','Team of agents, simple workflows, or a mix?','pick',{req:true,opts:()=>o(['agents','A team of agents'],['workflows','Simple workflows'],['mix','A mix'],['you_decide','You decide']),prefill:()=>'you_decide',why:'It decides whether the plan builds agents, plain workflows, or both. “You decide” is fine.'}),
  F('agents_keep','Agents you already have and want to keep','rows',{cols:[['nick','Nickname','line',60,true],['does','What it does','line',120,false],['runs','Where it runs','line',80,false],['keep','Keep or change','pick',['must_keep','open_to_change'],false]],why:'The plan improves these instead of replacing them.'}),
  F('daily_view','What do you want to see every day?','multi',{req:true,opts:t=>t==='individual'?o(['today','Today’s calendar'],['bills_due','Bills due'],['family_todos','Family to-dos'],['reminders','Reminders']):o(['money','Money in and out'],['leads_sales','Leads and sales'],['open_jobs','Open jobs or tickets'],['replies_waiting','Customer replies waiting'],['workload','Team workload'],['ads','Ad spend and results'],['cash_bills','Cash and bills']),why:'“Not sure” is fine: we decide it for you.'}),
+ F('daily_view_personal','Personal side: what do you want to see every day?','multi',{req:true,types:['combined'],opts:()=>o(['today','Today’s calendar'],['bills_due','Bills due'],['family_todos','Family to-dos'],['reminders','Reminders']),why:'Not sure is fine: we decide it for you.'}),
  F('daily_view_line','The same, in your own words','line',{max:300}),
  F('daily_where','Where do you look for that today?','pick',{opts:()=>o(['email','Email'],['texts','Texts'],['spreadsheet','A spreadsheet'],['dashboard','An app’s dashboard'],['nowhere','Nowhere'])}),
  // Owner, 11 Dec 2026: "we should have a bias toward building a dashboard for clients either in a daily email or somewhere
@@ -318,6 +346,8 @@ export const CORE=Object.freeze([
  // daily_how drops its own page option for them on the form; inside-company types and pe keep it in the new wording.
  // Validation still accepts every option (allOptionIds), so an earlier saved answer is never refused.
  F('daily_how','How would you like to see it? Pick any','multi',{opts:(t,v)=>t==='individual'&&v&&phonePath(v)?DAILY_HOW_PHONE:t==='individual'?o(...(v?[]:[['app_view',DAILY_HOW_PHONE[1].label]]),['morning_email','A morning email'],...(v?[]:[['own_site','A private page just for me (behind a login)']]),['tool_page','A page in an app I already use'],['you_decide','You decide']):o(['morning_email','A morning email'],...(v&&DASH_HOME_TYPES.includes(t)?[]:[['own_site',OWN_SITE_LABEL]]),['tool_page','A page in a tool I already use'],['you_decide','You decide']),prefill:()=>['you_decide']}),
+ F('daily_how_personal','Personal side: how would you like to see it?','multi',{types:['combined'],noNotSure:true,opts:(t,v)=>v&&phonePath(v)?DAILY_HOW_PHONE:o(['morning_email','A morning email'],['own_site','A private page just for me (behind a login)'],['tool_page','A page in an app I already use'],['you_decide','You decide']),prefill:()=>['you_decide'],why:'Your personal page is kept apart from your business page and lives in your own account.'}),
+ F('dash_who','Who should see your daily page?','pick',{types:['ai_leader','technology'],opts:()=>o(['me','Only me'],['managers','Me and my managers'],['team','My whole team']),why:'This sets who gets sign-in access. We ask for roles only, never names or emails.'}),
  F('dash_look','How should it look?','pick',{opts:t=>o(['calm','Calm and minimal'],['numbers','Lots of numbers'],['charts','Charts and visuals'],['brand',t==='individual'?'Match my style':'Match my brand'],['you_decide','You decide']),prefill:()=>'you_decide',why:'Brand colours and logo come from your website when you’ve given one.'}),
  F('dash_like','A dashboard or app you like the look of (name or link)','line',{max:200}),
  // IF153: households with a computer (no site, DNS or site-cost questions for them, IF152).
@@ -355,7 +385,8 @@ export const CORE=Object.freeze([
  F('ads_margin','Rough gross margin','pick',{types:BIZ,showIf:adsOn,opts:()=>o(['m20','Under 20%'],['m40','20-40%'],['m60','40-60%'],['m60plus','Over 60%'])}),
  F('ads_sensitive','Do your ads fall in a sensitive category?','multi',{types:BIZ,showIf:adsOn,opts:()=>o(['health','Health'],['finance','Finance or credit'],['housing','Housing'],['employment','Employment'],['legal','Legal'],['alcohol_cannabis','Alcohol or cannabis'],['politics','Politics'],['none','None'])}),
  F('ads_computer','Which computer would you run the ads check on?','pick',{types:BIZ,showIf:adsOn,opts:()=>o(['mac_apple','Mac with Apple chip'],['mac_other','Other Mac'],['windows','Windows'])}),
- F('c11','Who will set this up?','pick',{req:true,opts:setupOptions,why:'The steps are written for that person’s skills.'}),
+ F('c11','Who will set this up?','pick',{req:true,labelFor:t=>t==='combined'?'Business side: who will set this up?':null,opts:setupOptions,why:'The steps are written for that person’s skills.'}),
+ F('c11_personal','Personal side: who will set this up?','pick',{req:true,types:['combined'],opts:()=>o(['me','Me'],['household','Someone in my household'],['hire','We’ll hire outside help']),why:'The personal steps are written for that person. Your staff and IT never set up your personal side.'}),
  F('c11b','Who keeps it running after?','pick',{opts:()=>o(['same','The same person'],['other','Someone else']),why:'So the hand-off is written for the right person.'}),
  F('c11b_role','Their role','line',{max:80}),
  F('c12','Hours a week for the first 30 days','pick',{req:true,labelFor:t=>['technology','ai_leader','division'].includes(t)?'Team hours a week for the first 30 days':null,opts:()=>o(['1_2','1-2'],['3_5','3-5'],['6_10','6-10'],['10_plus','10+']),why:'The first 30 days are paced to fit this.'}),
@@ -394,7 +425,8 @@ export const MONEY=Object.freeze([
  F('org_status','Your organization is','pick',{types:BIZ,opts:()=>o(['for_profit','For-profit'],['nonprofit','Nonprofit (501(c)(3))'],['school','School or public body'])}),
  F('renewals','Contracts or tools that renew','rows',{types:BIZ,maxRows:20,cols:[['tool','Contract or tool','line',60,true],['month','Renewal month','pick',MONTH_OPTS,false],['auto','Auto-renews?','pick',o(['yes','Yes'],['no','No']),false],['notice','Notice days, optional','number',4,false]],why:'No contract files, just the month.'}),
  F('insurance_renewal','When your business insurance renews','pick',{types:BIZ,opts:()=>MONTH_OPTS}),
- F('i_bills','Household bills you’d like to lower','multi',{types:['individual','combined'],opts:()=>o(['internet','Internet'],['mobile','Mobile'],['insurance','Insurance'],['streaming','Streaming'],['memberships','Memberships'],['software','Software'],['utilities','Utilities'],['other','Other']),why:'Each one gets a short call script to ask for a better rate.'}),
+ F('i_bills','Household bills you’d like to lower','multi',{types:['individual','combined'],opts:()=>o(['internet','Internet'],['mobile','Mobile'],['insurance','Insurance'],['streaming','Streaming'],['memberships','Memberships'],['software','Software'],['utilities','Utilities'],['other','Other']),why:'Pick the kinds of bills only. No account numbers or logins.'}),
+ F('i_bills_script','Want a short call script to ask for a better rate?','pick',{types:['individual','combined'],showIf:billsPicked,noNotSure:true,opts:()=>o(['yes','Yes, one for each bill I picked'],['no','No thanks']),prefill:()=>'yes',why:'You make the call; the script tells you what to ask for and what to say if they offer a deal.'}),
 ]);
 // The closing box before the review screen (the panel's C22 "What else should we know?").
 export const FINAL_NOTES=F('final_notes','Anything else we should know?','text',{max:2000,note:true,why:NOTE_REMINDER});
@@ -432,6 +464,7 @@ export const PACKS=Object.freeze({
   F('a4','Governance in place today','multi',{opts:()=>o(['policy','A written AI use policy'],['use_cases','An approved use-case list'],['risk_tiers','Risk tiers for use cases'],['vendor_review','Vendor or model review'],['logging','Usage logging'],['training','Staff training'],['incidents','An incident process'],['human_review','Human-review rules'],['none','None yet'])}),
   F('a4_notes','Governance, in your own words','line',{max:300}),
   F('a8','Adoption target by day 90 (share of intended users using it weekly)','pick',{opts:()=>o(['25','25%'],['50','50%'],['75','75%'],['90','90%+'])}),
+  F('a8_users','How many people should use AI weekly by day 90?','number',{int:true,minNum:1,maxNum:1000000,help:'A number only.',why:'This is the goal for your adoption number, which counts weekly users in your AI admin console.'}),
   F('a9','Frameworks you report against','multi',{opts:()=>o(['nist_rmf','NIST AI RMF'],['iso42001','ISO 42001'],['eu_ai_act','EU AI Act'],['soc2','SOC 2'],['internal','Our own internal standard'],['none','None'])}),
   F('a5','Labelled examples for testing','pick',{opts:()=>o(['none','None'],['lt50','Under 50'],['50_500','50-500'],['500_plus','500+'])}),
   F('a6','Automation platform already in use','line',{max:120}),
@@ -506,7 +539,10 @@ export const PACKS=Object.freeze({
 });
 // The industry packs' own questions (assets/intake-v2-industries.js), shown when the buyer or one of their ventures picks
 // that industry; required only where the design marks it (manufacturing's export-control question).
-export const INDUSTRY_FIELDS=Object.freeze(INDUSTRIES.flatMap(x=>x.questions.map(q=>F(q.id,q.label,q.kind,{types:TYPE_IDS.filter(notIndividual),industry:x.id,showIf:v=>industriesOf(v).includes(x.id),...(q.max?{max:q.max}:{}),...(q.why?{why:q.why}:{}),...(q.opts?{opts:()=>q.opts}:{}),...(q.req?{reqIf:v=>industriesOf(v).includes(x.id)}:{})}))));
+// A question with `packs` shows for any of those industries; `subs` limits it to those sub-industries (shown while no
+// sub is picked); `hideSubs` hides it for those.
+const subOk=(q,v)=>{const sub=v.c1b_sub;if(q.hideSubs&&q.hideSubs.includes(sub))return false;return !q.subs||sub===undefined||sub===NOT_SURE||q.subs.includes(sub);};
+export const INDUSTRY_FIELDS=Object.freeze(INDUSTRIES.flatMap(x=>x.questions.map(q=>{const packs=q.packs||[x.id];return F(q.id,q.label,q.kind,{types:TYPE_IDS.filter(notIndividual),industry:x.id,packs,showIf:v=>industriesOf(v).some(i=>packs.includes(i))&&subOk(q,v),...Object.fromEntries(['max','why','help','int','minNum','maxNum'].filter(k=>q[k]!==undefined).map(k=>[k,q[k]])),...(q.opts?{opts:()=>q.opts}:{}),...(q.req?{reqIf:v=>industriesOf(v).includes(x.id)}:{})});})));
 // The optional closing box of every pack (same ID across types so a type change keeps it).
 export const PACK_NOTES=F('pack_notes','Anything else about your situation?','text',{max:2000,note:true,why:NOTE_REMINDER});
 export const NDA_LINE='Use the company nickname only. Don’t enter anything covered by an NDA, deal documents or company policy.';
@@ -547,6 +583,7 @@ export const WF_FIELDS=Object.freeze([
  F('starts','It starts with','pick',{req:true,opts:()=>WF_STARTS}),
  F('ends','It ends up as','pick',{req:true,opts:()=>WF_ENDS}),
  F('people','People doing it','number',{req:isTeamType,types:TYPE_IDS.filter(isTeamType)}),
+ F('numbers_from','Where do this card’s numbers come from?','pick',{types:['pe','division','champion'],noNotSure:true,opts:()=>o(['estimate','My own estimate'],['management','Management’s figures'],['report','A report']),why:'Estimates are marked for management to confirm before any number reaches a board or a sponsor.'}),
  F('venture','Which venture','line',{req:true,types:['multi_venture'],max:60}),
  F('unit_row','Which money figure this work earns','pick',{types:UNIT_ROW_TYPES,opts:(t,v)=>unitRowOptions(v),showIfW:(w,v)=>!v||unitRows(v).length>1,why:'Its dollars come from that figure only, never from your other lines.'}),
  // Owner, 11 Dec 2026: any buyer may add personal items; every card can be tagged personal (required only for the
@@ -657,10 +694,10 @@ function cleanValue(f,v,ref,t){
  if(v===NOT_SURE)return NOT_SURE;
  switch(f.kind){
   case 'pick':{const ids=allOptionIds(f);if(typeof v!=='string'||!ids.has(v))throw new IntakeError(ref,`${ref}: not one of the choices.`);return v;}
-  case 'multi':{const ids=allOptionIds(f);if(!Array.isArray(v)||v.length>ids.size||new Set(v).size!==v.length||!v.every(x=>typeof x==='string'&&ids.has(x)))throw new IntakeError(ref,`${ref}: not one of the choices.`);if(f.max&&v.length>f.max)throw new IntakeError(ref,`${ref}: pick up to ${f.max}.`);return [...v];}
+  case 'multi':{const ids=allOptionIds(f);if(!Array.isArray(v)||v.length>ids.size||new Set(v).size!==v.length||!v.every(x=>typeof x==='string'&&ids.has(x)))throw new IntakeError(ref,`${ref}: not one of the choices.`);if(f.max&&v.length>f.max)throw new IntakeError(ref,`${ref}: pick up to ${f.max}.`);if(f.exclusive&&v.length>1&&v.some(x=>f.exclusive.includes(x)))throw new IntakeError(ref,`${ref}: “${f.exclusive.map(x=>optionsFor(f,'unknown').find(y=>y.id===x)?.label||x).join('” or “')}” can’t be picked with other choices.`);return [...v];}
   case 'line':return cleanText(v,f.max||300,ref);
   case 'text':return cleanText(v,f.max||2000,ref);
-  case 'number':{if(typeof v!=='string'||!/^\d{1,9}(?:\.\d{1,2})?$/.test(v.trim()))throw new IntakeError(ref,`${ref}: a number, or Not sure.`);if(f.maxNum&&Number(v)>f.maxNum)throw new IntakeError(ref,`${ref}: up to ${f.maxNum}.`);if(f.minNum&&Number(v)<f.minNum)throw new IntakeError(ref,`${ref}: at least ${f.minNum}.`);return v.trim();}
+  case 'number':{if(typeof v!=='string'||!/^\d{1,9}(?:\.\d{1,2})?$/.test(v.trim()))throw new IntakeError(ref,`${ref}: a number, or Not sure.`);if(f.int&&!/^\d{1,9}$/.test(v.trim()))throw new IntakeError(ref,`${ref}: a whole number, or Not sure.`);if(f.maxNum&&Number(v)>f.maxNum)throw new IntakeError(ref,`${ref}: up to ${f.maxNum}.`);if(f.minNum&&Number(v)<f.minNum)throw new IntakeError(ref,`${ref}: at least ${f.minNum}.`);return v.trim();}
   case 'date':{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)throw new IntakeError(ref,`${ref}: a date.`);return v;}
   case 'tri':{const ids=allOptionIds(f),ch=new Set(f.choices.map(x=>x.id));if(!isObj(v)||!Object.entries(v).every(([k,x])=>ids.has(k)&&(ch.has(x)||x===NOT_SURE)))throw new IntakeError(ref,`${ref}: never, approved tools only, or fine, for each listed kind of information.`);return {...v};}
   case 'bool':if(typeof v!=='boolean')throw new IntakeError(ref,`${ref}: yes or no.`);return v;
@@ -679,6 +716,7 @@ export function normalizeIntakeV2(raw){
  const out={},t=TYPE_IDS.includes(raw.c1)?raw.c1:'unknown';
  // An answer saved before money rows (PD90) was one number: it loads as one gross-profit row, checked like any row.
  if(typeof raw.unit_value==='string'&&raw.unit_value!==NOT_SURE&&raw.unit_value!=='')raw={...raw,unit_value:[{usd:raw.unit_value.trim()}]};
+ raw=retireIndustries(raw).v;
  for(const [k,v] of Object.entries(raw)){
   if(v===undefined||v===null||v==='')continue;
   if(ALL_FIELDS.has(k)){out[k]=cleanValue(ALL_FIELDS.get(k),v,k,t);continue;}
@@ -706,6 +744,15 @@ export function normalizeIntakeV2(raw){
  return out;
 }
 export {IntakeError};
+/** IF61: an answer saved with a retired industry (the PE-portfolio choice) loads as Other, with its old label kept in
+ * the buyer's own words (c1b_line, or the venture's "what it does") so nothing is lost. `changed` says the industry
+ * note should show once. Pure: returns a copy. */
+export function retireIndustries(raw){
+ if(!isObj(raw))return {v:raw,changed:false};let v=raw,changed=false;
+ if(typeof v.c1b==='string'&&RETIRED_INDUSTRIES[v.c1b]){const old=RETIRED_INDUSTRIES[v.c1b];v={...v,c1b:'other'};delete v.c1b_sub;if(typeof v.c1b_line!=='string'||!v.c1b_line.trim())v.c1b_line=old;changed=true;}
+ if(Array.isArray(v.mv1)&&v.mv1.some(r=>isObj(r)&&RETIRED_INDUSTRIES[r.industry])){v={...v,mv1:v.mv1.map(r=>isObj(r)&&RETIRED_INDUSTRIES[r.industry]?{...r,industry:'other',...(typeof r.does==='string'&&r.does.trim()?{}:{does:RETIRED_INDUSTRIES[r.industry]})}:r)};changed=true;}
+ return {v,changed};
+}
 
 // ---- computed, never asked ---------------------------------------------------------------------------------
 const MIN_BY_ID=new Map(WF_MINUTES.map(m=>[m.id,m.min]));
@@ -775,9 +822,12 @@ export const CONTRADICTIONS=Object.freeze({
  tech_no_platform:'A technology buyer with no approved model platform.',
  champion_tool_blocked:'The champion’s first workflow runs on a tool marked not allowed.',
  regime_unprotected:'A regulated regime whose matching information is marked fine (or left open) for AI.',
- safety_no_cover:'A safety-critical trade with nobody (or not sure) answering after hours.'
+ safety_no_cover:'A safety-critical trade with nobody (or not sure) answering after hours.',
+ codes_relaxed:'Door, lockbox, gate or alarm codes marked approved or fine for AI. No card relaxes: the pinned line (a person sends codes) still prints.'
 });
-const REGIME_BOX={hipaa:'health',pci:'card_bank',ferpa_coppa:'children',legal_privilege:'client_contracts',export_control:'customer_drawings',employment:'employee_files'};
+// Each regime points at the data-rule rows it protects (IF75: the six client-record regimes point at client_files;
+// legal privilege keeps client_contracts too).
+export const REGIME_BOX=Object.freeze({hipaa:['health'],pci:['card_bank'],ferpa_coppa:['children'],legal_privilege:['client_contracts','client_files'],export_control:['customer_drawings'],employment:['employee_files'],tax_practice:['client_files'],sec_adviser:['client_files'],state_adviser:['client_files'],broker_dealer:['client_files'],insurance:['client_files']});
 const guarded=(v,cat)=>isObj(v.c7a)&&(v.c7a[cat]==='never'||v.c7a[cat]==='approved');
 /** Code-flagged contradictions for the founder: [{code,message,refs}]. */
 export function contradictions(v={}){
@@ -786,14 +836,17 @@ export function contradictions(v={}){
  if(v.c12==='1_2'&&(v.wf||[]).length>=FULL_PLANS)add('setup_hours_low',['c12','wf']);
  if(t==='technology'&&!(Array.isArray(v.t2)&&v.t2.some(r=>r.platform&&r.platform.trim())))add('tech_no_platform',['t2']);
  if(t==='champion'){const first=rankWorkflows(v)[0];const w=first&&v.wf.find(x=>x.id===first.id);if(w&&w.ch_allowed==='no')add('champion_tool_blocked',[workflowRef(w.id,'ch_allowed')]);}
- if(Array.isArray(v.c7b)&&v.c7a!==NOT_SURE&&v.c7b.some(r=>REGIME_BOX[r]&&!guarded(v,REGIME_BOX[r])))add('regime_unprotected',['c7b','c7a']);
+ if(Array.isArray(v.c7b)&&v.c7a!==NOT_SURE&&v.c7b.some(r=>REGIME_BOX[r]&&!REGIME_BOX[r].every(c=>guarded(v,c))))add('regime_unprotected',['c7b','c7a']);
+ if(isObj(v.c7a)&&['approved','fine'].includes(v.c7a.access_codes))add('codes_relaxed',['c7a']);
  if(safetyCritical(v)&&(v.after_hours==='nobody'||v.after_hours===NOT_SURE||v.after_hours===undefined))add('safety_no_cover',['c1b','after_hours']);
  return out;
 }
 /** The three-choice data rule as lists: {never:[labels], approved:[labels], fine:[labels], open:[labels]}. */
 export function dataRule(v={}){
- const out={never:[],approved:[],fine:[],open:[]};if(v.c7a===NOT_SURE){out.open=dataCatsFor(typeOf(v)).map(x=>x.label);return out;}
- for(const c of dataCatsFor(typeOf(v))){const x=isObj(v.c7a)?v.c7a[c.id]:undefined;(out[x]&&x!=='open'?out[x]:out.open).push(c.label);}
+ const out={never:[],approved:[],fine:[],open:[]};if(v.c7a===NOT_SURE){for(const c of dataCatsFor(typeOf(v)))(c.id in ALWAYS_PREFILLED?out[ALWAYS_PREFILLED[c.id]]:out.open).push(c.label);return out;}
+ // IF54, counsel: door, lockbox, gate and alarm codes are always Never in the plan, whatever the buyer picked; a relaxed
+ // answer only raises the founder flag (codes_relaxed) and never relaxes a card.
+ for(const c of dataCatsFor(typeOf(v))){const x=c.id in ALWAYS_PREFILLED?ALWAYS_PREFILLED[c.id]:isObj(v.c7a)?v.c7a[c.id]:undefined;(out[x]&&x!=='open'?out[x]:out.open).push(c.label);}
  return out;
 }
 export function intakeVersion(answers={}){return answers&&answers.intake_version===INTAKE_VERSION&&isObj(answers.v2)?2:1;}

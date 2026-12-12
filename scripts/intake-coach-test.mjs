@@ -250,7 +250,7 @@ console.log('Authenticated coach endpoint: auth, fail-closed, secret guard, Anth
  const intakeForm=readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url),'utf8');
  const intakeCoach=readFileSync(new URL('../assets/intake-coach.js',import.meta.url),'utf8');
  assert.ok(intakeForm.includes('FIRST_SCREEN_WARNING')&&FIRST_SCREEN_WARNING.includes('You’re responsible for what you enter.'),'First-screen warning present');
- assert.ok(intakeForm.includes('NOTE_REMINDER')&&NOTE_REMINDER==='No real customer names or details. Use nicknames and made-up examples.','Reminder under free-text boxes present');
+ assert.ok(intakeForm.includes('NOTE_REMINDER')&&NOTE_REMINDER.startsWith('No real customer names or details. Use nicknames and made-up examples.')&&/door codes/.test(NOTE_REMINDER),'Reminder under free-text boxes present');
  assert.ok(intakeForm.includes('Ask Alex to help with this question'),'Per-question Alex help button present');
  assert.ok(funnelClient.includes('createIntakeCoach({'),'Alex coach still mounted on the intake');
  assert.ok(intakeCoach.includes('Insert into answer'),'Insert into answer button present');

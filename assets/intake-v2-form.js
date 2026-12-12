@@ -5,7 +5,7 @@
 import {buyerGuides,buyers} from './assessment-questions.js';
 import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,MONEY,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
  AI_PLANNING_LINE,CHAMPION_VENDOR_LINE,OTHER_ADULTS_LINE,EMPLOYER_AI_LINE,INDUSTRY_FIELDS,DATA_CHOICES,MEASURE,
- typeOf,visibleFor,shown,requiredFor,homePick,householdNotes,phonePath,preselectHome,PHONE_PATH_LINE,ALL_FIELDS,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType} from './intake-v2.js';
+ typeOf,visibleFor,shown,requiredFor,homePick,householdNotes,phonePath,preselectHome,PHONE_PATH_LINE,ALL_FIELDS,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType,DATA_HELP,ALWAYS_PREFILLED,INDUSTRY_UPDATED_NOTE,retireIndustries} from './intake-v2.js';
 import {BUYING_FOR,PE_LINE,COMPANY_AUTHORITY,NO_AUTHORITY_LINE,PURCHASE_REQUEST_URL,MYSELF_EMPLOYEE_LINE,PE_BLOCK_MESSAGE,offersSwitch,peSubmitBlocked} from './buying-for.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined&&v!==null)n.textContent=v;if(c)n.className=c;return n;};
 const TEXT_KINDS=new Set(['line','text']);
@@ -25,16 +25,20 @@ const PROVIDER_LABEL={icloud:'iCloud',gmail:'Gmail',outlook_com:'Outlook.com',ot
 
 /** Loads stored answers into the v2 shape: a v2 intake as saved, a v1 intake mapped (and flagged), else empty. */
 export function initialIntake(answers={}){
- if(intakeVersion(answers)===2)return {v:structuredClone(answers.v2),fromV1:false};
+ // IF61: a saved retired industry loads as Other with its old label kept; industryUpdated shows the note once.
+ if(intakeVersion(answers)===2){const r=retireIndustries(structuredClone(answers.v2));return {v:r.v,fromV1:false,industryUpdated:r.changed};}
  const hasV1=Object.entries(answers||{}).some(([k,x])=>k!=='tracks'&&typeof x==='string'&&x.trim());
  return {v:hasV1?fromLegacy(answers):{},fromV1:hasV1};
 }
 /** Fills each pre-ticked field the buyer has not answered yet (never overwrites an answer). */
-export function applyPrefill(v){const t=typeOf(v);for(const f of [...CORE,...(PACKS[t]||[])])if(f.prefill&&v[f.id]===undefined&&visibleFor(f,t))v[f.id]=f.prefill(t);return preselectHome(v);}
+export function applyPrefill(v){const t=typeOf(v);for(const f of [...CORE,...(PACKS[t]||[]),...MONEY])if(f.prefill&&v[f.id]===undefined&&visibleFor(f,t))v[f.id]=f.prefill(t);
+ // IF54: the access-codes rule starts at Never for every buyer, including an intake saved before the row existed.
+ if(v.c7a&&typeof v.c7a==='object'){const ids=new Set(optionsFor(ALL_FIELDS.get('c7a'),t).map(x=>x.id));for(const [k,x] of Object.entries(ALWAYS_PREFILLED))if(ids.has(k)&&v.c7a[k]===undefined)v.c7a={...v.c7a,[k]:x};}
+ return preselectHome(v);}
 
 export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onSubmitted,coachFactory,purchase:purchase0}){
  let purchase=purchase0&&typeof purchase0.buying_for==='string'?{buying_for:purchase0.buying_for}:{buying_for:'unknown'};
- let {v,fromV1}=initialIntake(answers);if(v.c1)applyPrefill(v);
+ let {v,fromV1,industryUpdated}=initialIntake(answers);if(v.c1)applyPrefill(v);
  let revision=rev0,saved=JSON.stringify(v),timer=null,inFlight=false,again=false,showErrors=false,invalid=new Set(),nextFocus=null;
  const wrap=el('div',null,'iv2');
  const badge=el('span','All changes saved','autosave-badge is-saved');badge.setAttribute('role','status');badge.setAttribute('aria-live','polite');
@@ -53,12 +57,12 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  window.addEventListener('beforeunload',onUnload);document.addEventListener('visibilitychange',onHide);
 
  // ---- field widgets ----
- function why(f,box){const w=(f.whyFor&&f.whyFor(typeOf(v)))||f.why;if(w)box.append(el('p',w,'iv2-why'));}
+ function why(f,box){if(f.help)box.append(el('p',f.help,'iv2-why'));const w=(f.whyFor&&f.whyFor(typeOf(v)))||f.why;if(w)box.append(el('p',w,'iv2-why'));}
  function notSureToggle(get,set,box){const l=el('label',' Not sure','iv2-notsure'),c=fk(el('input'),'notsure');c.type='checkbox';c.checked=get()===NOT_SURE;c.addEventListener('change',()=>{set(c.checked?NOT_SURE:undefined);changed(true);});l.prepend(c);box.append(l);}
  function chips(f,t,get,set,{multi=false,max=0,hints=null,labelId=null,required=false}={}){
   const box=el('div',null,'iv2-chips');box.setAttribute('role',multi?'group':'radiogroup');if(labelId)box.setAttribute('aria-labelledby',labelId);if(required&&!multi)box.setAttribute('aria-required','true');
   const msg=el('p',null,'iv2-why iv2-group-msg');msg.setAttribute('aria-live','polite');msg.id=domId('iv2msg-'+(labelId||f.id));
-  const opts=[...optionsFor(f,t,v),{id:NOT_SURE,label:'Not sure'}];const locked=new Set(f.locked||[]);
+  const opts=[...optionsFor(f,t,v),...(f.noNotSure?[]:[{id:NOT_SURE,label:'Not sure'}])];const locked=new Set(f.locked||[]),excl=new Set(f.exclusive||[]);
   for(const x of opts){
    const b=fk(el('button',null,'iv2-chip'),'opt:'+x.id);b.type='button';b.append(el('span',x.label));
    if(hints&&hints[x.id])b.append(el('small',hints[x.id]));
@@ -69,7 +73,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
     let cur=get();
     if(!multi)set(cur===x.id?undefined:x.id);
     else if(x.id===NOT_SURE)set(cur===NOT_SURE?[]:NOT_SURE);
-    else{const s=new Set(Array.isArray(cur)?cur:[]);if(s.has(x.id))s.delete(x.id);else{if(max&&s.size>=max){msg.textContent=`Pick up to ${max}. Untick one to choose another.`;return;}s.add(x.id);}set([...s]);}
+    else{const s=new Set(Array.isArray(cur)?cur:[]);if(s.has(x.id))s.delete(x.id);else{if(excl.has(x.id))s.clear();else for(const e of excl)s.delete(e);if(max&&s.size>=max){msg.textContent=`Pick up to ${max}. Untick one to choose another.`;return;}s.add(x.id);}set([...s]);}
     changed(true);
    });
    box.append(b);
@@ -104,7 +108,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  function triWidget(f,t,get,set,labelId){
   const box=el('div',null,'iv2-tri');box.setAttribute('role','group');if(labelId)box.setAttribute('aria-labelledby',labelId);
   for(const c of optionsFor(f,t,v)){
-   const row=el('div',null,'iv2-tri-row');row.append(el('span',c.label,'iv2-tri-label'));
+   const row=el('div',null,'iv2-tri-row'),lab=el('span',c.label,'iv2-tri-label');if(DATA_HELP[c.id])lab.append(el('small',DATA_HELP[c.id],'iv2-tri-help'));row.append(lab);
    const g=el('div',null,'iv2-chips');g.setAttribute('role','radiogroup');g.setAttribute('aria-label',c.label);
    for(const ch of DATA_CHOICES){const b=fk(el('button',ch.label,'iv2-chip'),`tri:${c.id}:${ch.id}`);b.type='button';b.setAttribute('role','radio');const cur=get();b.setAttribute('aria-checked',String(!!cur&&cur!==NOT_SURE&&cur[c.id]===ch.id));
     b.addEventListener('click',()=>{const cur=get();const m=cur&&cur!==NOT_SURE?{...cur}:{};if(m[c.id]===ch.id)delete m[c.id];else m[c.id]=ch.id;set(Object.keys(m).length?m:undefined);changed(true);});g.append(b);}
@@ -197,7 +201,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,onS
  const hoursLive=el('p',null,'iv2-hours');hoursLive.setAttribute('aria-live','polite');
  function drawAbout(){
   const t=typeOf(v);sAbout.replaceChildren(h3('1. About you'));const sw=drawSwitch(t);if(sw)sAbout.append(sw);
-  for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;if(f.id==='home_page')for(const n of householdNotes(v))sAbout.append(el('p',n,'intake-reminder intake-reminder-tip'));sAbout.append(top(f));if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
+  for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;if(f.id==='home_page')for(const n of householdNotes(v))sAbout.append(el('p',n,'intake-reminder intake-reminder-tip'));sAbout.append(top(f));if(f.id==='c1b'&&industryUpdated){const n=el('p',INDUSTRY_UPDATED_NOTE,'intake-reminder intake-reminder-tip');n.setAttribute('role','status');sAbout.append(n);}if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
   if(!v.c1)sAbout.append(el('p','Pick the tile that fits best; the rest of the questions follow from it. You can change it later without losing answers.','muted'));
  }
  function drawPack(){

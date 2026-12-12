@@ -329,6 +329,7 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .iv2-section h3:focus,.iv2-card-head h4:focus{outline:none}
 #assessment-panel .iv2-chip small{font-size:12px;opacity:.8;font-weight:400}
 .iv2-tri-row{padding:8px 0;border-top:1px solid var(--line)}.iv2-tri-row:first-child{border-top:0}.iv2-tri-label{display:block;font-size:14px;font-weight:600}
+.iv2-tri-help{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:2px}
 #assessment-panel .iv2-chip:disabled{cursor:default;opacity:.85}
 .iv2-notsure{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin-top:6px}
 .iv2-q input:not([type=checkbox]),.iv2-q textarea,.iv2-q select,.iv2-paste textarea{width:100%;max-width:100%}

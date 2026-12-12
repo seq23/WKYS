@@ -194,5 +194,38 @@ try{
   assert.match(await ind.$eval(`${sec} [data-field="c21"]`,n=>n.textContent),/Subscriptions and bills/);
   await ind.close();ok();
  }
+ // 11. P2e: the new fields in the real page at 320 and 390 px. The access-codes rule row (individuals too) starts at
+ // Never with its help line; "None of these" clears the other ticks; a picked bill brings the call-script question; a
+ // saved PE-portfolio industry loads as Other with the one-time note; no new question adds sideways scroll.
+ for(const width of [320,390]){
+  const ind=await open(width,{c1:'individual',i_bills:['insurance']});
+  assert.equal(await ind.$eval('[data-fk="tri:access_codes:never"]',b=>b.getAttribute('aria-checked')),'true','individual: access codes start at Never');
+  assert.match(await ind.$eval('[data-field="c7a"]',n=>n.textContent),/We never ask for the codes themselves/);
+  assert.equal(await ind.$('[data-fk="tri:client_files:never"]'),null,'no client-files row for a household');
+  assert.ok(await ind.$('[data-field="i_bills_script"] [data-fk="opt:yes"][aria-checked="true"]'),'the call-script question, prefilled Yes, once a bill is picked');
+  assert.equal(await ind.$('[data-field="i_bills_script"] [data-fk="opt:not_sure"]'),null,'no Not sure on the call-script question');
+  assert.ok(await ind.$eval('body',n=>n.scrollWidth<=n.clientWidth+1),'individual: no sideways scroll at '+width);
+  await ind.close();ok();
+  const lead=await open(width,{c1:'ai_leader',c1b:'law_pi',c7b:['legal_privilege']});
+  for(const f of ['inside_limits','spend','a8_users','t_cf','dash_who','ai_mode','reg_lead','law_matters','law_attorneys'])assert.ok(await lead.$(`[data-field="${f}"]`),f+' shown to an AI leader at a PI firm');
+  assert.equal(await lead.$eval('[data-field="inside_limits"] [data-fk="opt:not_sure"]',b=>b.getAttribute('aria-pressed')),'true','inside_limits starts at Not sure');
+  await lead.click('[data-field="inside_limits"] [data-fk="opt:flows"]');await lead.click('[data-field="inside_limits"] [data-fk="opt:forms"]');
+  await lead.click('[data-field="inside_limits"] [data-fk="opt:none"]');
+  const ticks=await lead.$$eval('[data-field="inside_limits"] [aria-pressed="true"]',bs=>bs.map(b=>b.dataset.fk));
+  assert.deepEqual(ticks,['opt:none'],'None of these clears the other ticks');
+  await lead.click('[data-field="inside_limits"] [data-fk="opt:flows"]');
+  assert.deepEqual(await lead.$$eval('[data-field="inside_limits"] [aria-pressed="true"]',bs=>bs.map(b=>b.dataset.fk)),['opt:flows'],'a real tick clears None of these');
+  assert.equal(await lead.$eval('[data-fk="tri:client_files:never"]',b=>b.getAttribute('aria-checked')),'false','client files never pre-answered');
+  assert.equal(await lead.$('input[type="file"]'),null,'no upload control anywhere');
+  assert.ok(await lead.$eval('body',n=>n.scrollWidth<=n.clientWidth+1),'AI leader: no sideways scroll at '+width);
+  await lead.close();ok();
+  const pe=await open(width,{c1:'pe',c1b:'pe_portfolio'});
+  assert.match(await pe.$eval('[data-field="c1b"]',n=>n.textContent),/Pick the company’s own industry\. Private-equity work is covered by your role choice\./);
+  assert.ok(await pe.$('[data-field="c1b"] [data-fk="opt:other"][aria-checked="true"]'),'the old choice loads as Other');
+  assert.equal(await pe.$('[data-field="c1b"] [data-fk="opt:pe_portfolio"]'),null,'no PE-portfolio industry chip');
+  assert.match(await pe.$eval('[data-sec="about"]',n=>n.textContent),/We’ve updated the industry list/);
+  assert.equal(await pe.$eval('[data-field="c1b_line"] input',n=>n.value),'PE-backed portfolio company','the old label kept in their words');
+  await pe.close();ok();
+ }
  console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus`);
 }finally{await browser.close();server.close();}

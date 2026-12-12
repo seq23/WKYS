@@ -12,7 +12,7 @@ import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
 import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE} from '../assets/intake-v2.js';
 import {MONEY_BANS} from './money-keep.mjs';
-import {capacityDollars} from './capacity-dollars.mjs';
+import {capacityDollars,todayVolume,pmProjects} from './capacity-dollars.mjs';
 
 const DAY=86400000;
 // Fixed text, inserted by code, never written by the model (safety, consent and tax wording is pinned word for word).
@@ -365,7 +365,7 @@ export function capacity(answers={},ranked=rankCards(answers)){
  const hours=r1(cards.reduce((a,r)=>a+r.hours,0));
  const timeBack=arr(answers.time_back).find(x=>x&&x!==NOT_SURE)||TIME_BACK_DEFAULT;
  const unit=spec.unitBySub?.[answers.c1b_sub]||(spec.unitCommercial&&arr(answers.ins_lines).includes('commercial')?spec.unitCommercial:spec.unit);
- const out={constraint:spec.constraint,hours_week:hours,unit:unit||null,volume_field:spec.volume||null,win_unit:spec.bid?unitWord(answers):null,role_hours_week:0,units:null,unit_minutes:null,role_cards:[],priced:spec.priced===true||spec.solo===true,bid:spec.bid===true,solo:spec.solo===true,line:null,hire_counts:false,fte:null};
+ const out={pack:packId,constraint:spec.constraint,hours_week:hours,unit:unit||null,volume_field:spec.volume||null,win_unit:spec.bid?unitWord(answers):null,role_hours_week:0,units:null,unit_minutes:null,role_cards:[],priced:spec.priced===true||spec.solo===true,bid:spec.bid===true,solo:spec.solo===true,line:null,hire_counts:false,fte:null};
  if(spec.constraint!=='role'){
   // A physical or demand limit prints hours only, with the fixed line; never a unit count or dollars from freed hours.
   const noun=spec.constraint==='demand'?'customer demand':str(trade.physical_noun)||'space';
@@ -385,6 +385,15 @@ export function capacity(answers={},ranked=rankCards(answers)){
   const unitMinutes=nn(answers.unit_minutes)||Math.max(...roleCards.map(r=>CARD_MINUTES[byId.get(r.id)?.minutes]||0));
   if(unitMinutes>0){out.unit_minutes=unitMinutes;out.units=Math.floor(out.role_hours_week*60/unitMinutes);if(out.units>0)out.line=`about ${out.units} more ${unit} a week at your current minutes each`;}
  }
+ // The every-unit cap (⭐ design call 12 Dec 2026): tile 1's unit line never counts more added units than the buyer
+ // handles today; with no stated volume it is hours only, and the reason is kept for the page (volume_note).
+ if(out.units>0){const today=todayVolume(answers,out);out.today_month=today.month;
+  if(today.month==null){out.units=null;out.line=null;out.volume_note=today.note;}
+  else{const solo=spec.solo,most=solo?today.month:Math.floor(today.month*12/52);
+   if(most<1){out.units=null;out.line=null;out.volume_note=`No count of added ${unit}: ${today.words}, which is under one a week. The hours still count.`;}
+   else if(out.units>most){out.units=most;out.line=`about ${most} more ${unit} a ${solo?'month':'week'}, no more than you handle today (${today.words})`;}}}
+ // PD94: construction's conditional PM line, from the PM cards marked "win more work" and "a new hire".
+ if(packId==='construction')Object.assign(out,pmProjects(answers,cards.map(r=>({...r,w:byId.get(r.id)}))));
  // Divisions: people's weeks of capacity, dropped when d7 = yes or d6/f5 = wary (and never in the sponsor edition).
  if(t==='division'&&answers.d7!=='yes'&&answers.d6!=='wary'&&answers.f5!=='wary'&&hours>=40)out.fte=`about ${Math.floor(hours/40)} people's weeks of capacity, for ${line('capacity_growth_line')}`;
  return out;
@@ -416,7 +425,7 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
  const oneCall=ONE_CALL[t]?{role:str(answers[ONE_CALL[t]])||null,line:`The one yes you need, and from whom: ${str(answers[ONE_CALL[t]])||'your sponsor'}`}:null;
  const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
- return {blueprint_id,tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,tile2,tile3},
+ return {blueprint_id,tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},
   options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line??null,setup_line:setup?.line??null,
   one_call:oneCall,stop_box:money?.stop_box||[],cards:cards.map(r=>r.id),
   // G2.2: the one dollar figure freed time may carry, from the buyer's own unit_value (and hit_rate on bid work).

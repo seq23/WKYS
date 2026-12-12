@@ -18,6 +18,9 @@ export function fill(id,vals={}){
  return t;
 }
 
+// IF150, counsel 12 Dec 2026 (insurance-licensing and consumer-protection lenses): the insurance call script asks for a
+// rate or retention offer only, never a coverage level, carrier or product, and carries this fixed line.
+export const INSURANCE_SCRIPT_LINE='Ask about discounts and a better rate. Don’t cancel or drop coverage until a new policy is in place.';
 // Fixed row text (design wording, PD128 to PD139); figures only through the pinned money lines.
 export const ROW_TEXT=Object.freeze({
  cancel_setup:tool=>`Cancel ${tool} during setup.`,
@@ -50,7 +53,7 @@ export const ROW_TEXT=Object.freeze({
  nonprofit:'Nonprofit programmes from Google Workspace, Microsoft 365 and the AI vendors, only if your organisation is a registered nonprofit.',
  mep:'The Manufacturing Extension Partnership in your state.',
  family_plan:'Check whether a subscription you pay twice can be shared on your family plan.',
- bill_call:bill=>`Call script for ${bill}: ask for a better rate or a retention offer. Your AI drafts it; you make the call.`,
+ bill_call:bill=>`Call script for ${bill}: ask for a better rate or a retention offer. Your AI drafts it; you make the call.${bill==='insurance'?' '+INSURANCE_SCRIPT_LINE:''}`,
  stop_test:'Test it: stop for two weeks and see who asks.',
  stop_merge:other=>`Merge it into ${other||'the other workflow'} before automating either.`,
  stop_keep:'Keep: required.',
@@ -127,13 +130,14 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
  for(const r of renewals){const tool=str(r?.tool),month=str(r?.month);if(tool&&month&&month!=='not_sure'&&!cutTools.has(tool.toLowerCase()))add({kind:'renewal',what:ROW_TEXT.renewal(tool,month),from:'renewals',tool,where:'renewal calendar'});}
  // PD136: the $0 budget path and inside-company buyers with no budget.
  if(v.c14==='zero')add({kind:'zero_budget',what:ROW_TEXT.zero_budget,from:'c14',where:'plan'});
- if(inside&&['with_approval','no_budget'].includes(v.spend)){add({kind:'zero_budget',what:ROW_TEXT.zero_budget_pilot,from:'spend',where:'plan'});
+ if(inside&&['with_approval','no_budget','not_sure'].includes(v.spend)){ // PD136: "not sure" is planned as "with approval"add({kind:'zero_budget',what:ROW_TEXT.zero_budget_pilot,from:'spend',where:'plan'});
   if(SUITE_NAME[v.c9])add({kind:'zero_budget',what:ROW_TEXT.inside_company_ai(SUITE_NAME[v.c9]),from:'c9',where:'check'});
   add({kind:'zero_budget',what:ROW_TEXT.procurement,from:'spend',where:'check'});add({kind:'zero_budget',what:ROW_TEXT.baseline_case,from:'spend',where:'check'});}
  // PD139: household money (individuals and the personal lane of combined buyers).
  if(individual||type==='combined'){
   if(['apple_family','google_family'].includes(v.i4))add({kind:'household',lane:'personal',what:ROW_TEXT.family_plan,from:'i4',where:'check'});
-  for(const b of arr(v.i_bills))if(str(b))add({kind:'household',lane:'personal',what:ROW_TEXT.bill_call(str(b)),from:'i_bills',where:'check'});
+  // IF150: the buyer chooses; a script per picked bill unless they said "No thanks" (prefilled Yes).
+  if(v.i_bills_script!=='no')for(const b of arr(v.i_bills))if(str(b))add({kind:'household',lane:'personal',what:ROW_TEXT.bill_call(str(b)),from:'i_bills',where:'check'});
  }
  // PD131: stop or simplify first, per full card; never a stop item on a required step.
  const stop_box=[];

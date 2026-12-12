@@ -171,6 +171,7 @@
     "notes": "Starts with a policy change."
    }
   ],
-  "ack": true
+  "ack": true,
+  "spend": "own_budget"
  }
 }

@@ -45,10 +45,21 @@ assert.deepEqual(own.full.map(r=>r.id),moved.slice(0,15).map(w=>w.id));
 const hvac={c1:'owner',c1b:'home_services',hs_csrs:3,time_back:['grow'],wf:[card('calls',{freq_n:60,minutes:'5',who_role:'csr'}),card('quotes',{freq_n:10,minutes:'30',who:'CSR'})]};
 const hc=capacity(hvac,rankCards(hvac));
 assert.equal(hc.role_hours_week,5,'only the csr card counts (a free-text who never counts)');
-assert.equal(hc.units,60);assert.ok(hc.units*5<=hc.role_hours_week*60,'N x minutes per unit never exceeds the freed hours');
-assert.match(hc.line,/about 60 more booked calls a week/);
+// P2e every-unit cap: home services states no call volume, so tile 1 is hours only, with the reason kept for the page.
+assert.equal(hc.units,null);assert.equal(hc.line,null);assert.match(hc.volume_note,/never counts more than you handle today/);
+assert.doesNotMatch(pageOneFacts({answers:hvac}).tiles.tile1,/more booked calls/);assert.equal(pageOneFacts({answers:hvac}).tiles.volume_note,hc.volume_note);
+// A role-limited pack with a stated volume converts only the capacity role's freed hours, capped at what it handles today.
+const pma={c1:'owner',c1b:'property_mgmt',pm_managers:'2',pm_doors:'500_2000',time_back:['grow'],wf:[card('calls',{freq_n:60,minutes:'5',who_role:'property_manager'}),card('quotes',{freq_n:10,minutes:'30',who:'PM'})]};
+const pc=capacity(pma,rankCards(pma));
+assert.equal(pc.role_hours_week,5,'only the property-manager card counts (a free-text who never counts)');
+assert.equal(pc.units,60);assert.ok(pc.units*5<=pc.role_hours_week*60,'N x minutes per unit never exceeds the freed hours');
+assert.match(pc.line,/about 60 more doors a week/);
+// MUTATION TARGET: tile 1 never counts more added units a week than the buyer handles today (100 doors = 23 a week).
+const pcap=capacity({...pma,pm_doors:'100_500'});assert.equal(pcap.units,Math.floor(100*12/52));
+assert.match(pcap.line,/no more than you handle today \(you said 100 to 500 doors you manage\)/);
+assert.equal(capacity({...pma,pm_doors:'lt100'}).line,null,'a band starting at 0 gives no count');assert.match(capacity({...pma,pm_doors:'lt100'}).volume_note,/starts at 0/);
 // No capacity-role count: hours only.
-assert.equal(capacity({...hvac,hs_csrs:undefined}).line,null);
+assert.equal(capacity({...pma,pm_managers:undefined}).line,null);
 // MUTATION TARGET: a physical-limit trade never gets a unit or dollar line from freed hours.
 const marina={c1:'owner',c1b:'other',time_back:['family'],trade:{constraint:'physical',physical_noun:'slips',unit_noun:'slip rentals',capacity_roles:['office']},wf:[card('renewals',{freq_n:40,minutes:'15',who_role:'office'})]};
 const mc=capacity(marina,rankCards(marina));
@@ -61,7 +72,8 @@ const demand=capacity({...marina,trade:{...marina.trade,constraint:'demand'}});
 assert.match(demand.line,/^Your limit is customer demand, not time/);
 // Solo: "more clients" only with hours per client a month.
 const solo={c1:'solo',c1b:'pro_services',wf:[card('s',{freq_n:20,minutes:'30',who_role:'owner'})]};
-assert.equal(capacity(solo).line,null);assert.match(capacity({...solo,hours_per_client_month:4}).line,/more clients a month/);
+assert.equal(capacity(solo).line,null);assert.match(capacity({...solo,s2:'16_30',hours_per_client_month:4}).line,/more clients a month/);
+assert.equal(capacity({...solo,hours_per_client_month:4}).line,null,'no active-client count: hours only');
 
 // C4 tile 2: hire cards count only at 20+ freed role hours; below, the tile carries overtime, outside and c21 only.
 const low={c1:'owner',c1b:'home_services',hs_csrs:1,c13:'h3',wf:[card('h',{freq_n:20,minutes:'15',who_role:'csr',otherwise:'hire'})]};
