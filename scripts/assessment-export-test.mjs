@@ -60,10 +60,10 @@ try {
 }finally{globalThis.fetch=originalFetch;}
 console.log('Export route: authenticated membership, suspension, draft denial, user-scoped publication reads and all five formats.');
 
-// Legal page (POLICY 2026-12-07-v5, pinned word for word): TEST100 is named only on a TEST100 order. A paid order omits it;
+// Legal page (POLICY 2026-12-12-v6, pinned word for word): TEST100 is named only on a TEST100 order. A paid order omits it;
 // a failed contact or order read keeps it (the legal text wins over a cleaner page).
 {const {pdfPages}=await import('./pdf-read.mjs');
- const refundLine='Under Policy 2026-12-07-v5 (wekeepyouspry.com/refund-policy), cancellations within 24 hours of purchase before delivery are refunded $1,450 ($1,500 less a flat $50 administrative and workspace-provisioning fee); personalized Blueprints are otherwise non-refundable. Email hello@wekeepyouspry.com within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error.';
+ const refundLine='Under Policy 2026-12-12-v6 (wekeepyouspry.com/refund-policy), cancellations within 24 hours of purchase before delivery are refunded $1,450 ($1,500 less a flat $50 administrative and workspace-provisioning fee); personalized Blueprints are otherwise non-refundable. Email hello@wekeepyouspry.com within 7 calendar days of delivery for a free revision on submitted workflows (up to 15 planned), or within 14 calendar days for free cure (or refund if uncured) of a material omission, access failure, or We Keep You Spry-caused error. We delete our working copy of your answers on day 7; the copy inside your download files is deleted with them on day 14. To fix an error after day 7, send us the your-answers.json from your files.';
  const test100='Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.';
  const flat=t=>t.replace(/\s+/g,' ');
  let order='paid',orderReads=0;

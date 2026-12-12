@@ -101,21 +101,23 @@ globalThis.fetch=async(url,o={})=>{const u=new URL(url),p=u.pathname,m=o.method|
   assert.match(ins,/'11111111-1111-4111-8111-111111111111',\$wkys[0-9a-f]{12}\$Owner approval recorded 2026-12-05, owner's words: "YES"\. Counsel review pending, due 2027-01-04\./);assert.doesNotMatch(ins,/assessment(?!',1,)/i,'the $1,500 agreement text never says Assessment');
   assert.ok(r.calls.some(c=>c.host==='api.supabase.com'&&JSON.parse(c.body||'{}').query==='update public.spry_commercial_settings set checkout_terms_required=true where id'));}
 
- // Version 2 of the Blueprint agreement (free revision, her ruling 5 Dec 2026): added beside version 1, never an edit.
- {const lib=(await import('../server/contract-library.mjs')).commercialContractLibrary.find(d=>d.kind==='assessment'),v2hash=(await import('node:crypto')).createHash('sha256').update(lib.title+'\n\n'+lib.body,'utf8').digest('hex');
-  const auth={SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(HEAD)};
-  r=go(['--apply','--publish-blueprint-agreement-v2'],{});assert.equal(r.status,2);assert.match(r.stderr,/OWNER_AUTHORIZATION_REQUIRED/);
-  r=go(['--check','--publish-blueprint-agreement-v2'],auth);assert.equal(r.status,0,r.out);assert.match(r.stdout,/WOULD_PUBLISH_V2 SPRY AI Blueprint Agreement \(free revision, POLICY 2026-12-07-v5/);assert.ok(!r.calls.some(c=>/^insert into public\.spry_agreement_templates/.test(JSON.parse(c.body||'{}').query||'')),'check writes nothing');
-  r=go(['--check','--publish-blueprint-agreement-v2'],{...auth,TEST_LATEST:'[]'});assert.equal(r.status,1);assert.match(r.stdout,/BLOCKED AGREEMENT_V1_MISSING/);
-  r=go(['--check','--publish-blueprint-agreement-v2'],{...auth,TEST_LATEST:JSON.stringify([{version:2,latest_hash:v2hash}])});assert.equal(r.status,0,r.out);assert.match(r.stdout,/ALREADY_PUBLISHED_V2/);
-  r=go(['--check','--publish-blueprint-agreement-v2'],{...auth,TEST_LATEST:'[{"version":2,"latest_hash":"someoneelse"}]'});assert.equal(r.status,1);assert.match(r.stdout,/BLOCKED AGREEMENT_VERSION_CHANGED_REVIEW_REQUIRED/);
+ // The next Blueprint agreement version (POLICY_VERSION): added beside versions 1 and 2, never an edit.
+ {const {commercialContractLibrary,POLICY_VERSION}=await import('../server/contract-library.mjs'),lib=commercialContractLibrary.find(d=>d.kind==='assessment'),nexthash=(await import('node:crypto')).createHash('sha256').update(lib.title+'\n\n'+lib.body,'utf8').digest('hex');
+  const auth={SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(HEAD)},F='--publish-blueprint-agreement',esc=POLICY_VERSION.replace(/[-]/g,'\\-');
+  r=go(['--apply',F],{});assert.equal(r.status,2);assert.match(r.stderr,/OWNER_AUTHORIZATION_REQUIRED/);
+  r=go(['--check',F],auth);assert.equal(r.status,0,r.out);assert.match(r.stdout,new RegExp('WOULD_PUBLISH_V2 SPRY AI Blueprint Agreement \\(POLICY '+esc));assert.ok(!r.calls.some(c=>/^insert into public\.spry_agreement_templates/.test(JSON.parse(c.body||'{}').query||'')),'check writes nothing');
+  r=go(['--check',F],{...auth,TEST_LATEST:'[{"version":2,"latest_hash":"v2hash"}]'});assert.equal(r.status,0,r.out);assert.match(r.stdout,/WOULD_PUBLISH_V3 /,'from v2 the next is v3');
+  r=go(['--check',F],{...auth,TEST_LATEST:'[]'});assert.equal(r.status,1);assert.match(r.stdout,/BLOCKED AGREEMENT_V1_MISSING/);
+  r=go(['--check',F],{...auth,TEST_LATEST:JSON.stringify([{version:3,latest_hash:nexthash}])});assert.equal(r.status,0,r.out);assert.match(r.stdout,/ALREADY_PUBLISHED_V3/);
+  r=go(['--check',F],{...auth,TEST_LATEST:'[{"version":3,"latest_hash":"someoneelse"}]'});assert.equal(r.status,1);assert.match(r.stdout,/BLOCKED AGREEMENT_VERSION_CHANGED_REVIEW_REQUIRED/);
   // Each readback field on its own: a wrong version, a wrong hash, or a failed hash/counsel check is a failure.
-  for(const bad of [{version:1,readback_hash:v2hash,readback_ok:true},{version:2,readback_hash:'v1hash',readback_ok:true},{version:2,readback_hash:v2hash,readback_ok:false}]){
-   r=go(['--apply','--publish-blueprint-agreement-v2'],{...auth,TEST_READBACK:JSON.stringify([bad])});assert.equal(r.status,1,JSON.stringify(bad));assert.match(r.stdout,/BLOCKED AGREEMENT_READBACK_FAILED/,'readback '+JSON.stringify(bad)+' is a failure');}
-  r=go(['--apply','--publish-blueprint-agreement-v2'],{...auth,TEST_READBACK:JSON.stringify([{version:2,readback_hash:v2hash,readback_ok:true}])});assert.equal(r.status,0,r.out);assert.match(r.stdout,/PUBLISHED_V2 SPRY AI Blueprint Agreement/);
+  const v2={TEST_LATEST:'[{"version":2,"latest_hash":"v2hash"}]'};
+  for(const bad of [{version:2,readback_hash:nexthash,readback_ok:true},{version:3,readback_hash:'v2hash',readback_ok:true},{version:3,readback_hash:nexthash,readback_ok:false}]){
+   r=go(['--apply',F],{...auth,...v2,TEST_READBACK:JSON.stringify([bad])});assert.equal(r.status,1,JSON.stringify(bad));assert.match(r.stdout,/BLOCKED AGREEMENT_READBACK_FAILED/,'readback '+JSON.stringify(bad)+' is a failure');}
+  r=go(['--apply',F],{...auth,...v2,TEST_READBACK:JSON.stringify([{version:3,readback_hash:nexthash,readback_ok:true}])});assert.equal(r.status,0,r.out);assert.match(r.stdout,/PUBLISHED_V3 SPRY AI Blueprint Agreement/);
   const ins=r.calls.map(c=>JSON.parse(c.body||'{}').query||'').filter(q=>q.startsWith('insert into public.spry_agreement_templates'));assert.equal(ins.length,1);
-  assert.match(ins[0],/\('assessment',2,\$wkys[0-9a-f]{12}\$SPRY AI Blueprint Agreement\n\nCONTRACTING ENTITY[\s\S]*FREE REVISION\./);assert.doesNotMatch(ins[0],/'implementation'/,'the implementation agreement stays at v1');
-  assert.match(ins[0],/owner's words: "ok free revision in up to one week"\. Counsel review pending, due 2027-01-04\./);
+  assert.match(ins[0],/\('assessment',3,\$wkys[0-9a-f]{12}\$SPRY AI Blueprint Agreement\n\nCONTRACTING ENTITY[\s\S]*FREE REVISION\.[\s\S]*BLUEPRINT DATA AND DELETION\./);assert.doesNotMatch(ins[0],/'implementation'/,'the implementation agreement stays at v1');
+  assert.match(ins[0],/owner's words: "launch a builder for these"\. Counsel review pending, due 2027-01-04\./);
   assert.ok(!r.calls.some(c=>/^(update|delete) public\.spry_agreement_templates/.test(JSON.parse(c.body||'{}').query||'')),'a published version is never edited');}
  // The runtime step writes no OpenAI key or model (gpt-4.1-mini retired, WKYS brain 4 Dec 2026); it writes the sealing secret for the Blueprint routes.
  r=go(['--apply','--configure'],{SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(HEAD),OPENAI_API_KEY:'sk-openai-fixture-should-not-ship',SPRY_WKYS_AUTOMATION_TOKEN:'t'.repeat(64),SPRY_WKYS_PROVIDER_KEY_ENCRYPTION_SECRET:'e'.repeat(64),RESEND_SEND__WKYS:'re_send_fixture',FIRECRAWL_SEQ_API_KEY:'fc',BRAVE_SEARCH_API_KEY:'br'});
