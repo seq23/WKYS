@@ -1,0 +1,97 @@
+{
+ "id": "other",
+ "design_ref": "B15",
+ "label": "Other",
+ "subs": [],
+ "safety_critical": false,
+ "safety_critical_note": "false: set only by a pack, never by the model (PD59); a model `safety_flag` adds `danger_911`, an after-hours approval point, the switch tap and a digest flag",
+ "counterparties": [
+  "customers"
+ ],
+ "patterns": [],
+ "line_sets": [],
+ "starter_workflows": [
+  "the buyer type's starter library, the pack starters where a draft pack exists, plus the 8 to 12 starter names the trade question call returns (\"written for your trade\", lexicon-checked; PD79). Research runs after submit and never feeds the starters"
+ ],
+ "software": [],
+ "page1_unit": "the validated `unit_noun` from the normaliser; hours back when none, or when the normaliser marks the limit as physical or demand (hours only, with the fixed \"your limit is\" line)",
+ "capacity_role": null,
+ "dashboard": [
+  "the buyer-type examples, plus the up to 8 KPI names from the trade question call, plus `kpi` rows admitted by research after submit (each with \"your count\"); `benchmark` figures follow PD3"
+ ],
+ "stays_with_person": [
+  "C5 picks, plus each `regulated_acts[]` id from the PD80 enum in its fixed wording (unknown ids dropped and flagged); a model-written act prints only inside \"A person decides: {label}.\""
+ ],
+ "blackouts": "O3 / S3 busy months",
+ "website_ads": "the standard M2 kit, with comparison pages on unless C7b picks a regulated regime; PD61's solicitation check for its noun classes",
+ "security_rows": [
+  "the standard rows plus the cross-industry rows and any trade `rule` rows on data"
+ ],
+ "pack_questions": "the seven fixed questions (PD79) plus 5 to 10 model questions from the trade step",
+ "expert_table": {
+  "note": "the shared kinds; for a curveball ask, the engine names the right expert for the ask (R4c)"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Speed to lead",
+   "worth": "leads answered within target",
+   "ai_piece": "reply drafts",
+   "diy_kit": "reply set"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Follow up open quotes and proposals",
+   "worth": "quote-to-win rate",
+   "ai_piece": "follow-up drafts",
+   "diy_kit": "sequence"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Repeat and lapsed customers",
+   "worth": "repeat rate",
+   "ai_piece": "reactivation drafts",
+   "diy_kit": "list steps"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Reviews and referrals (ask everyone)",
+   "worth": "reviews and referrals a month",
+   "ai_piece": "ask and reply drafts",
+   "diy_kit": "review cadence"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "A packaged offer",
+   "worth": "package sales",
+   "ai_piece": "offer page and proposal drafts",
+   "diy_kit": "offer one-pager"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Content from customer questions",
+   "worth": "inquiries from the site",
+   "ai_piece": "page drafts (M2)",
+   "diy_kit": "content engine (M2 item 7)"
+  },
+  {
+   "rank": 7,
+   "lead": false,
+   "opportunity": "Referral partners",
+   "worth": "partner referrals",
+   "ai_piece": "partner update drafts",
+   "diy_kit": "partner kit"
+  }
+ ],
+ "design_notes": {
+  "Trade step": "the seven fixed questions, the noun echo and \"Write questions for my trade\" sit at the end of \"Your situation\", directly after `c1b` and `c1b_line`, before the workflow cards (PD79); the trade questions run on their own cap outside the writer's calls (PD82)",
+  "Normaliser outputs (all printed in the founder's Trade block with the line or approval each inserted)": "`patterns[]` · `regulated_acts[]` · `counterparties[]` (rendered as `c5` chips) · `capacity_role` · `data_sources[]` · `roles[]` · `line_sets[]` · `unit_noun`",
+  "software": "free entry; the model maps names to library rows where they exist, otherwise \"to confirm\""
+ }
+}

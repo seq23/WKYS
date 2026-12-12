@@ -1,0 +1,137 @@
+{
+ "id": "manufacturing",
+ "design_ref": "B9",
+ "label": "Manufacturing",
+ "subs": [
+  "job shop / contract machining",
+  "fabrication",
+  "process / batch",
+  "assembly / OEM",
+  "other"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false (the gas/CO lines never print here)",
+ "counterparties": [
+  "customers"
+ ],
+ "patterns": [
+  "safety_document",
+  "machine_or_program",
+  "controlled_document",
+  "financial_schedule"
+ ],
+ "line_sets": [],
+ "starter_workflows": [
+  "RFQ intake and quote prep",
+  "quote follow-up",
+  "order acknowledgement",
+  "work order / traveler prep",
+  "scheduling updates",
+  "purchasing and supplier follow-up",
+  "FAI (AS9102) report formatting",
+  "NCR / CAPA drafting (through document control)",
+  "shipping docs",
+  "customer status updates",
+  "capabilities page and RFQ portal answers"
+ ],
+ "software": [
+  "ProShop",
+  "JobBOSS²",
+  "E2 Shoptech",
+  "Epicor Kinetic",
+  "Global Shop",
+  "Plex",
+  "SYSPRO",
+  "Infor",
+  "Mastercam",
+  "Fusion",
+  "SolidWorks",
+  "Esprit (named so the plan never automates them)"
+ ],
+ "page1_unit": "\"RFQ turnaround: {now} → {target}\" / \"about N more quotes out a week\"",
+ "capacity_role": null,
+ "dashboard": [
+  "on-time delivery %",
+  "quotes out and win rate",
+  "WIP and late jobs",
+  "scrap/rework rate",
+  "utilisation/OEE",
+  "open NCRs",
+  "first-article backlog (each sourced to the ERP report, to confirm per ERP)"
+ ],
+ "stays_with_person": [
+  "programs and machine settings",
+  "safety procedures",
+  "controlled-document release",
+  "export-control classification",
+  "quotes over the C5 limit"
+ ],
+ "blackouts": "physical inventory count · annual shutdown weeks · quarter-end shipping push · audit weeks (AS9100/ISO), all editable",
+ "website_ads": "M2 page types switch to capabilities · materials · industries served · certifications · equipment; location pages only where W4 says local",
+ "security_rows": [
+  "**export control never relaxes** (no Business-tier relax cell; drawing-input cards go suggest-only on de-identified data or are marked \"not AI here\")",
+  "customer drawings and CAD as a C7a category",
+  "machine-network isolation"
+ ],
+ "pack_questions": "ERP/MRP and QMS location · certifications · export-control or CUI markings (**R**) · RFQs a month and turnaround · CAD/CAM tools · union / CBA (owner and division)",
+ "expert_table": {
+  "RFQ and quoting": "a job-shop estimator",
+  "win rate and follow-up": "a contract-manufacturing sales manager",
+  "capabilities pages": "an industrial marketing manager",
+  "target markets": "an aerospace and defence business-development lead (with export-control awareness)",
+  "on-time delivery": "a production control manager"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "RFQ turnaround → more quotes out",
+   "worth": "quotes out a week (`mf_rfqs`); win rate",
+   "ai_piece": "RFQ intake and quote-prep drafts (never on export-controlled data)",
+   "diy_kit": "RFQ checklist, quote template"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Quote follow-up and lost-quote reasons",
+   "worth": "win rate; reasons logged",
+   "ai_piece": "follow-up drafts; reason summary",
+   "diy_kit": "follow-up sequence, loss log"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Grow existing customers (reorders, part families)",
+   "worth": "repeat orders",
+   "ai_piece": "reorder-reminder drafts from order history",
+   "diy_kit": "reorder report steps"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Capabilities pages and directory profiles",
+   "worth": "RFQs from the site and directories",
+   "ai_piece": "page drafts (only certifications you hold)",
+   "diy_kit": "capabilities page set (M2)"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Target markets your certifications open (`mf_certs`)",
+   "worth": "RFQs from the target sector",
+   "ai_piece": "sector outreach drafts",
+   "diy_kit": "target-list method, export-control line where flagged"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "On-time delivery updates that keep customers",
+   "worth": "on-time delivery %; repeat rate",
+   "ai_piece": "status update drafts from the ERP",
+   "diy_kit": "status template"
+  }
+ ],
+ "design_notes": {
+  "Card fields": "\"It starts with\" adds a drawing or CAD file and an RFQ portal · \"It ends up as\" adds a quote, a work order/traveler, an inspection report and an NCR/CAPA · minutes add \"half a day\" and \"a full day\" · \"per part number or per job\" · \"desk or floor\" (floor cards get a shared kiosk or tablet option and a shop-floor TV dashboard option)"
+ }
+}

@@ -1,0 +1,132 @@
+{
+ "id": "freight",
+ "design_ref": "B12",
+ "label": "Freight brokerage",
+ "subs": [
+  "non-asset",
+  "asset",
+  "both"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "shippers",
+  "carriers and drivers"
+ ],
+ "patterns": [
+  "carrier_approval",
+  "credit_decision",
+  "pricing"
+ ],
+ "line_sets": [],
+ "starter_workflows": [
+  "check calls and tracking updates",
+  "load posting (through the board's API only)",
+  "quote turnaround",
+  "carrier onboarding packets (person approves)",
+  "rate-con prep",
+  "POD and billing",
+  "shipper status emails",
+  "claims intake",
+  "capacity emails",
+  "EDI 204/214/210 exceptions"
+ ],
+ "software": [
+  "McLeod PowerBroker",
+  "Aljex",
+  "Turvo",
+  "Revenova",
+  "Tai",
+  "DAT",
+  "Truckstop",
+  "Highway",
+  "MyCarrierPackets",
+  "RMIS",
+  "Carrier Assure",
+  "MacroPoint",
+  "Trucker Tools",
+  "FourKites",
+  "project44"
+ ],
+ "page1_unit": "\"about N more loads per rep a week at your current minutes per load\"",
+ "capacity_role": null,
+ "dashboard": [
+  "loads per rep per day",
+  "time to cover",
+  "time to quote",
+  "check calls per load",
+  "margin per load",
+  "fraud attempts flagged. Dollar figures come only from `unit_value` (your gross profit per load), never from a margin band"
+ ],
+ "stays_with_person": [
+  "carrier approval",
+  "bank, remit-to or factoring changes",
+  "rates over the limit",
+  "claims decisions"
+ ],
+ "blackouts": "quarter end · produce season for reefer · peak (Oct–Dec), all editable",
+ "website_ads": "M2 standard plus a carrier-setup page; comparison pages allowed (no regulated-marketing rule)",
+ "security_rows": [
+  "**payment and identity changes** (lead row for this industry: no relax column)",
+  "load boards and shipper portals `automation_allowed = no` until confirmed",
+  "TMS API reality (exports or EDI when no API)"
+ ],
+ "pack_questions": "asset type and modes · loads/day band · rep split · TMS and its API access · load boards · onboarding tool · visibility tools · EDI with shippers · factoring or quick pay · `fr_fraud_count` (none · 1–2 · 3–10 · more than 10) and `fr_fraud_kinds` (identity theft or double brokering · fake pickup or cargo theft · payment or remit-to redirection · other), hint \"Counts and kinds only: no carrier names, MC or DOT numbers, or load IDs.\" · `unit_value` \"What you keep from one more load after direct costs (gross profit), roughly (US$)\" (optional)",
+ "expert_table": {
+  "carrier sales and capacity": "a freight brokerage ops director",
+  "quoting": "a pricing desk lead",
+  "shipper prospecting": "a brokerage sales director",
+  "fraud": "a carrier-compliance manager"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "More loads per rep from capacity",
+   "worth": "loads per rep a week; $ from `unit_value` (your gross profit per load) × added loads",
+   "ai_piece": "check calls, tracking updates and rate-con prep",
+   "diy_kit": "capacity plan per rep"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Quote turnaround",
+   "worth": "quote win rate; time to quote",
+   "ai_piece": "quote drafts from lane history",
+   "diy_kit": "quote template"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Lane expansion with current shippers",
+   "worth": "loads per shipper",
+   "ai_piece": "lane-gap summaries and pitch drafts",
+   "diy_kit": "lane review template"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Shipper prospecting",
+   "worth": "new shippers",
+   "ai_piece": "researched lists and first-touch drafts (CAN-SPAM; no automation on platforms that bar it)",
+   "diy_kit": "prospect prompt, sequence (first + up to 3 follow-ups)"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "Preferred carriers to cover faster",
+   "worth": "time to cover",
+   "ai_piece": "carrier outreach drafts; a person approves every carrier",
+   "diy_kit": "preferred-carrier list method"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Fraud checks that protect margin",
+   "worth": "fraud attempts caught",
+   "ai_piece": "identity-change flags (phone-verify)",
+   "diy_kit": "fraud checklist"
+  }
+ ],
+ "design_notes": {}
+}

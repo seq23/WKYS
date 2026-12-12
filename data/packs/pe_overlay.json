@@ -1,0 +1,133 @@
+{
+ "id": "pe_overlay",
+ "design_ref": "B14",
+ "label": "PE overlay (buyer type `pe`, layered on the `c1b` pack)",
+ "overlay": true,
+ "buyer_type": "pe",
+ "reads_sector_pack": "c1b",
+ "subs": [],
+ "safety_critical": false,
+ "safety_critical_note": "from the sector pack",
+ "counterparties": [],
+ "patterns": [
+  "financial_schedule"
+ ],
+ "line_sets": [],
+ "starter_workflows": [
+  "the sector pack's starters, plus: monthly reporting pack",
+  "board update draft (unbranded, adopted by the OP)",
+  "KPI collection from systems",
+  "add-on onboarding",
+  "cash and AR follow-up (construction: retainage and pay-app timing first)",
+  "vendor spend review",
+  "outside services and overtime review"
+ ],
+ "software": [],
+ "page1_unit": "the sector's unit, plus the hard-lever tile (Part D; tile 2 under PD90's 20-hour rule)",
+ "capacity_role": null,
+ "dashboard": [
+  "the PE library keyed by P7: DSO",
+  "cost per transaction",
+  "revenue per employee (only when `p7` = revenue, labelled \"growth measure; never a staffing target\")",
+  "quote turnaround",
+  "outside services and overtime spend",
+  "tools consolidated",
+  "AI adoption (people using ÷ people intended)",
+  "workflows live against plan"
+ ],
+ "stays_with_person": [
+  "the sector's, plus board materials and anything for LPs"
+ ],
+ "blackouts": "from the sector pack, plus board weeks from P5 and quarter-end close",
+ "website_ads": "from the sector pack",
+ "security_rows": [
+  "company financials and board materials (C7a, pre-ticked approved-only)",
+  "fund and LP information (pre-ticked never)",
+  "portco firewall",
+  "company-owned accounts"
+ ],
+ "pack_questions": "`p1_months`, `p1_size` (headcount), `p1_sector` only when `c1b` = other, `p7` (required, up to 2, with \"Working capital (cash, AR, inventory)\" and `cost_out`), `p2` only when `p1_months` = 0–6 (\"First 100 days after close: what comes first\"), `p4_rows` (\"Other portfolio companies this could repeat at, nicknames only; leave empty if none\"), `p5`, `p5_next` (required, \"not set yet\" allowed), `numbers_from` on each card",
+ "expert_table": {
+  "revenue growth": "a PE value-creation partner",
+  "cost out": "a portfolio operations partner",
+  "margin and price realisation": "a pricing-operations analyst",
+  "working capital": "a portfolio CFO",
+  "churn": "a customer-success director",
+  "M&A integration": "an integration management office lead",
+  "exit readiness": "a sell-side readiness adviser"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": true,
+   "opportunity": "Revenue growth: the sector pack's ★ row, made repeatable",
+   "worth": "the sector unit",
+   "ai_piece": "as the sector row",
+   "diy_kit": "as the sector row, plus the switch-sheet entry"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Margin: price realisation, meaning invoices checked against the approved price file",
+   "worth": "invoiced vs approved price variance, from their own reports",
+   "ai_piece": "mismatch report (never sets a price)",
+   "diy_kit": "variance report steps"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "Working capital: AR follow-up",
+   "worth": "DSO; unapplied cash",
+   "ai_piece": "collection drafts and cash-application help",
+   "diy_kit": "AR sequence"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "Customer churn early warning",
+   "worth": "at-risk accounts saved",
+   "ai_piece": "weekly at-risk list from order or ticket data",
+   "diy_kit": "at-risk prompt"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "M&A integration: cross-sell into the acquired base",
+   "worth": "add-on customers buying a second line",
+   "ai_piece": "customer communication drafts",
+   "diy_kit": "Day 1 communication kit (D2.6)"
+  },
+  {
+   "rank": 6,
+   "lead": false,
+   "opportunity": "Exit readiness: the growth story's evidence",
+   "worth": "KPI pack on time; data-room documents ready",
+   "ai_piece": "KPI pack from your systems; data-room documents are management's, reviewed by deal counsel (M8)",
+   "diy_kit": "KPI pack template"
+  },
+  {
+   "rank": 7,
+   "lead": false,
+   "opportunity": "One playbook across companies",
+   "worth": "companies running the move",
+   "ai_piece": "switch-sheet copy",
+   "diy_kit": "pre-filled intake template (D2.5)"
+  },
+  {
+   "rank": 8,
+   "lead": false,
+   "opportunity": "Cost out without touching headcount: outside services, overtime and temps, tool consolidation, vendor spend",
+   "worth": "outside services, overtime and tool spend, from their own reports (signal: `otherwise` ≠ nothing plus C21 cut tools)",
+   "ai_piece": "spend and overtime review from their own reports",
+   "diy_kit": "vendor-spend review steps; hard check: `p7` = cost_out prints this move"
+  }
+ ],
+ "design_notes": {
+  "Dashboard path": "inside-company (PD124): the portco's licensed tool behind its company login, plus `ready-to-send/it-security-request.md`",
+  "Billing": "\"Bill to: the portfolio company. I'm authorised to approve this purchase for it.\"; a fund that pays is bound as payer and permitted user (PD95)",
+  "Switch sheet": "a one-line portfolio rollout order ranked by `p4_rows` system match",
+  "software": "the sector pack's, plus the portco's reporting tools · data rooms",
+  "G2 rows": "adds \"Cost out without touching headcount: outside services, overtime and temps, tool consolidation, vendor spend\" (signal: `otherwise` ≠ nothing plus C21 cut tools; AI piece: spend and overtime review from their own reports; kit: vendor-spend review steps); hard check: `p7` = cost_out prints it",
+  "reading": "The overlay reads the portco's real industry pack from `c1b`; there is no PE industry option (legacy answers map to `other`). The next portco's Blueprint starts from the buyer's own saved pre-filled template, because we keep nothing after delivery (PD65)."
+ }
+}

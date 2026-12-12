@@ -1,0 +1,112 @@
+{
+ "id": "pro_services",
+ "design_ref": "B16",
+ "label": "Professional services and consulting",
+ "subs": [
+  "management",
+  "marketing and agency",
+  "IT",
+  "fractional exec",
+  "coaching",
+  "creative"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false",
+ "counterparties": [
+  "clients"
+ ],
+ "patterns": [],
+ "line_sets": [],
+ "starter_workflows": [
+  "proposal drafts from your past wins",
+  "SOW from a scoping call's notes (you review)",
+  "client onboarding pack",
+  "weekly status reports",
+  "meeting notes to action items",
+  "utilisation and time capture",
+  "invoicing and AR follow-up",
+  "case-study drafts (client approval)",
+  "content from your expertise (LinkedIn-first when referral-led)",
+  "renewal and expansion check-ins"
+ ],
+ "software": [
+  "HubSpot",
+  "Pipedrive",
+  "Notion",
+  "ClickUp",
+  "Asana",
+  "Harvest",
+  "Toggl",
+  "QuickBooks Online",
+  "Xero",
+  "FreshBooks",
+  "Bonsai",
+  "HoneyBook",
+  "Dubsado",
+  "Calendly",
+  "Fathom",
+  "Otter",
+  "Zoom",
+  "Google Workspace",
+  "Microsoft 365"
+ ],
+ "page1_unit": "\"client\" (`UNIT_WORD.pro_services`); hours back at the buyer's own rate (PD90 bands or typed rate); \"about N more client hours a month\" only from hours per client and utilisation target",
+ "capacity_role": null,
+ "dashboard": [
+  "utilisation against target",
+  "pipeline value (stages they define)",
+  "proposals out and win rate",
+  "AR days",
+  "effective hourly rate (billed ÷ hours)",
+  "hours per client against plan. Harvest and Toggl personal tokens and QuickBooks or Xero OAuth are not read-only, so these tools default to their scheduled report emails (tier 2); where none exists, the tier 4 Monday form asks three numbers: proposals out, won, hours billed (PD122)"
+ ],
+ "stays_with_person": [
+  "pricing and scope sign-off",
+  "anything sent under the client's name",
+  "advice in a licensed field (R4b per-card line)"
+ ],
+ "blackouts": "O3 / S3",
+ "website_ads": "the standard M2 kit; LinkedIn-first when referral-led (PD19)",
+ "security_rows": [
+  "client material per NDA (approved-only tools)",
+  "client credentials never into AI",
+  "personal and business AI accounts kept apart"
+ ],
+ "pack_questions": "engagement type (project · retainer · hourly · fractional) · hours per client a month (IF34) · utilisation target (%) · clients a month (`s2`) · `pro_client_tools` \"Do you work inside clients' own systems (their email, files or AI)? Never · Some clients · Most clients\" (any answer but Never adds the \"Inside a company?\" line per client and the per-client rule)",
+ "expert_table": {
+  "proposals": "a veteran agency new-business lead",
+  "delivery": "a veteran consulting engagement manager",
+  "cash and AR": "a fractional CFO for small service firms"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": false,
+   "opportunity": "referral asks after a win"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "productised offer (fixed scope, fixed price)"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "LinkedIn articles from client questions"
+  },
+  {
+   "rank": 4,
+   "lead": false,
+   "opportunity": "partner channels (adjacent consultants)"
+  },
+  {
+   "rank": 5,
+   "lead": false,
+   "opportunity": "retainer conversion"
+  }
+ ],
+ "design_notes": {
+  "Ready to send": "\"AI use in my work\" one-page client insert for proposals (\"have your lawyer check this wording\")",
+  "reading": "A full pack and an intake industry (\"Professional services or consulting\", `pro:true`). Read by a solopreneur consultant billing $300 to $500 an hour and a fractional CFO with four clients."
+ }
+}

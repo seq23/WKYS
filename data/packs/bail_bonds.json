@@ -1,0 +1,81 @@
+{
+ "id": "bail_bonds",
+ "design_ref": "B17",
+ "label": "Bail bonds",
+ "subs": [
+  "single office",
+  "multi-office",
+  "general agent"
+ ],
+ "safety_critical": false,
+ "safety_critical_note": "false (R5 stays home services and property management)",
+ "counterparties": [
+  "defendants and indemnitors"
+ ],
+ "patterns": [],
+ "line_sets": [],
+ "starter_workflows": [
+  "court-date reminders with consent, sent from your bail system",
+  "check-in tracking",
+  "forfeiture and exoneration deadline tracking (a person keeps the dates)",
+  "premium payment-plan reminders (V7 money-owed line attached by code)",
+  "collateral receipts and returns",
+  "missing-document chase from your system's checklist",
+  "attorney relationship notes (no referral pay either way)",
+  "Spanish court-reminder lines (PD7 human-translation rule)"
+ ],
+ "software": [],
+ "page1_unit": "\"bonds written\", from \"bonds written per month\"; \"about N more bonds a month per agent\" when `bail_agents` is given",
+ "capacity_role": "agent (licensed bail agent)",
+ "dashboard": [
+  "bonds written",
+  "active bonds",
+  "court dates this week",
+  "missed check-ins",
+  "forfeitures open with deadlines",
+  "premium receivable",
+  "collateral held"
+ ],
+ "stays_with_person": [
+  "writing the bond",
+  "collateral release (`release_property`)",
+  "forfeiture and exoneration dates of record (`deadline_of_record`)",
+  "recovery decisions",
+  "premium and payment-plan terms"
+ ],
+ "blackouts": "none by default; O3 if given",
+ "website_ads": "licence number line; no comparison pages; state advertising and solicitation rules checked (PD61)",
+ "security_rows": [
+  "\"Defendant and indemnitor applications, IDs, case numbers and collateral records stay in your bail management system and e-sign tool; AI drafts templates and checklists and reads only first name, date and amount for reminders sent from that system.\"",
+  "indemnitor nonpublic personal information under GLBA and your state's insurance privacy rules (NAIC Model 672 where adopted)",
+  "payment and collateral changes (never-relax money move)"
+ ],
+ "pack_questions": "states you write in (multi) · bonds written per month (number) · `bail_agents` \"Agents writing bonds (number)\" · surety company relationships (pick count) · payment plans offered (pick) · how court-date reminders go out today (pick) · forfeiture tracking today (pick) · recovery agents in-house or contracted (pick). Never anything about a defendant, a charge or a case",
+ "expert_table": {
+  "operations": "a veteran bail agency operator",
+  "compliance": "a bail-industry compliance lead (process only)"
+ },
+ "growth_library": [
+  {
+   "rank": 1,
+   "lead": false,
+   "opportunity": "bondsman directory listings"
+  },
+  {
+   "rank": 2,
+   "lead": false,
+   "opportunity": "Spanish-language search pages"
+  },
+  {
+   "rank": 3,
+   "lead": false,
+   "opportunity": "court-reminder reliability as the trust pitch (no attorney referral moves)"
+  }
+ ],
+ "design_notes": {
+  "Ready to send": "consent clause for the indemnity agreement so court-date texts have recorded consent (\"for your counsel to adapt\")",
+  "Research `rule` rows": "licensing body per state (Texas: county bail bond boards), solicitation limits, premium rate filing, premium financing, texting consent, commercial bail not permitted in Illinois, Kentucky, Oregon and Wisconsin (dated fact with \"confirm with your lawyer\"); a county court-date source list as a dated `system` row",
+  "software": "bail management systems, e-sign tools and the agency's CRM, dated by the library script (PD23)",
+  "reading": "A coded pack plus gap questions; the research lane runs for every order (PD83), so the state rows always exist."
+ }
+}

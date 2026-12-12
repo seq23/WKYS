@@ -1,0 +1,27 @@
+{
+ "design_ref": "G2.3a",
+ "expert_table_shared": {
+  "cash and AR": "a fractional CFO for {size band} {industry} businesses",
+  "reporting and KPIs": "a {industry} operations controller",
+  "reviews and reputation": "a local-reputation marketer",
+  "content and website": "a B2B content strategist for {industry}",
+  "referrals and partners": "a partnerships lead for professional-services firms",
+  "outreach": "a B2B outbound sales director",
+  "pricing realisation": "a pricing-operations analyst",
+  "team capacity and training": "a {industry} operations manager",
+  "governance": "a chief AI officer for mid-market firms",
+  "personal (individual)": "a time-management coach"
+ },
+ "expert_table_shared_design": {
+  "cash and AR": "\"a fractional CFO for {size band} {industry} businesses\"",
+  "reporting and KPIs": "\"a {industry} operations controller\"",
+  "reviews and reputation": "\"a local-reputation marketer\"",
+  "content and website": "\"a B2B content strategist for {industry}\"; for local trades, \"a local-SEO lead\"",
+  "referrals and partners": "\"a partnerships lead for professional-services firms\"",
+  "outreach": "\"a B2B outbound sales director\"",
+  "pricing realisation": "\"a pricing-operations analyst\" (who checks invoices against prices; never sets them)",
+  "team capacity and training": "\"a {industry} operations manager\"",
+  "governance": "\"a chief AI officer for mid-market firms\"",
+  "personal (individual)": "\"a time-management coach\", \"a learning designer\" or \"a family-logistics planner\""
+ }
+}
