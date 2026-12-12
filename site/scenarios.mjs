@@ -1,4 +1,6 @@
 import { esc } from './render.mjs';
+import { EMERGENCY_LINE } from '../server/blueprint-plan.mjs';
+import { SETUP } from './trust-blocks.mjs';
 
 export const SCENARIO_FILTERS = [
   { key: 'all', label: 'All' },
@@ -22,21 +24,87 @@ export const SCENARIOS = [
     published: '2026-12-07',
     updated: '2026-12-07',
     metaTitle: 'Harbor Lane Bookkeeping Scenario · Solo Bookkeeping Blueprint | We Keep You Spry',
-    metaDescription: 'Illustrative SPRY AI Blueprint walkthrough for a 22-client solo bookkeeping practice: $0 new software, receipt-chase workflows, and strict reconciliation boundaries.',
+    metaDescription: "Illustrative SPRY AI Blueprint walkthrough for a 22-client solo bookkeeping practice: $0 new software, receipt-chase drafts, a morning email and strict reconciliation boundaries.",
     hubHook: 'Chasing missing receipts and uncategorized transactions across 22 monthly clients without breaking QuickBooks or buying brittle automation.',
-    stats: [
-      { label: 'Modeled capacity', value: '~3–5 hrs/wk' },
-      { label: 'New software', value: '$0/month' },
-      { label: 'Hard boundary', value: 'No bank logins' },
-    ],
     heroHeadline: 'Harbor Lane Bookkeeping.<br><em>Month-end close without late-night receipt chasing.</em>',
     heroSummary: 'How a solo bookkeeper managing 22 monthly small-business clients reclaims close-week evenings using existing ChatGPT Plus and Gmail—while explicitly skipping brittle bank-rule bots and unattended client emails.',
-    snapshot: [
-      { label: 'Situation', value: 'Solo bookkeeper · 22 monthly clients' },
-      { label: 'Recommendation Mode', value: 'Configure ($0 new software)' },
-      { label: 'Modeled Weekly Capacity', value: '~3–5 hrs/wk during close cycles' },
-      { label: 'System-of-Record Boundary', value: 'QuickBooks Online stays 100% human-posted' },
+    lens: "a veteran bookkeeper’s lens: a practice owner who has run month-end close for small-business clients",
+    stats: [
+      {
+        "label": "Hours back, low end",
+        "value": "About 3 a week"
+      },
+      {
+        "label": "New software",
+        "value": "$0/month"
+      },
+      {
+        "label": "Hard boundary",
+        "value": "No bank logins"
+      }
     ],
+    snapshot: [
+      {
+        "label": "Situation",
+        "value": "Solo bookkeeper · 22 monthly clients"
+      },
+      {
+        "label": "Recommendation Mode",
+        "value": "Configure ($0 new software)"
+      },
+      {
+        "label": "Hours back, low end",
+        "value": "About 3 a week in close weeks, put toward two new clients a quarter"
+      },
+      {
+        "label": "System-of-Record Boundary",
+        "value": "QuickBooks Online stays 100% human-posted"
+      }
+    ],
+    plan: [
+      {
+        "when": "About 1–2 working days",
+        "phase": "Setup",
+        "focus": "Open the AI plan she already pays for with training off, load the rules file, add the receipt-chase and close-note skills, and switch on the morning email.",
+        "gate": "Done when: one test receipt-chase draft is written from made-up client details and the morning email arrives."
+      },
+      {
+        "when": "Days 1–30",
+        "phase": "First 30 days",
+        "focus": "Run the receipt-chase drafts through one month-end close, every draft read before it is sent, and log the minutes each one takes.",
+        "gate": "Check: every draft asked only for what was missing, and close week took fewer evenings than last month."
+      },
+      {
+        "when": "Days 31–90",
+        "phase": "Days 31 to 90",
+        "focus": "Add the plain-English month-end note for each owner, then the quarterly check-in to past clients from the growth list.",
+        "gate": "Check: notes sent for every client by the 10th; the skip list is revisited only past about 40 clients."
+      }
+    ],
+    kit: [
+      "A sanitized-input checklist defining exactly what may and may not leave QuickBooks.",
+      "Receipt-chase and month-end note templates written in a boutique solo practice voice.",
+      "A month-end close rhythm with five checkpoints, built around Gmail templates and Google Sheets.",
+      "A clear skip list, with the reason for each item, to revisit only if the practice grows past about 40 monthly clients."
+    ],
+    safety: [
+      "Client consent and confidentiality lines for an accounting practice: client financial details never go into an AI tool without the client’s permission.",
+      "Review requests follow the practice’s professional rules, and every one is read before it goes out."
+    ],
+    dashboard: {
+      "home": "A morning email, with an optional private page on her own Cloudflare account and domain, signed in by email code.",
+      "lines": [
+        "Receipts still missing, by client",
+        "Clients closed this month",
+        "Hours logged in close week"
+      ]
+    },
+    grow: [
+      "Past clients: a quarterly check-in note that asks for a referral, drafted by her AI and sent by her.",
+      "Website: a service page and a customer-questions page from the website kit.",
+      "Pricing: a fixed monthly package for clients who keep sending receipts late."
+    ],
+    aiPlatform: "Harbor Lane uses the ChatGPT Plus plan it already pays for, so the kit’s ChatGPT rules file and skills are the ones loaded first.",
     situation: {
       intro: [
         'For a solo bookkeeper carrying 22 monthly retainers, the ledger work itself is rarely the bottleneck. The friction piles up in the final ten days of every month: missing vendor receipts, vague credit-card charges, clients who reply in fragments across email and text, and repetitive close checklists rebuilt from memory.',
@@ -116,72 +184,15 @@ export const SCENARIOS = [
         'Tax-adjacent judgment calls, owner-draw classifications, and any client relationship escalation.',
       ],
     },
-    rollout: [
-      {
-        week: 'Week 1',
-        phase: 'Quick Win',
-        focus: 'Turn off model training in ChatGPT Plus, build the sanitized open-items export habit, and run the receipt-chase draft workflow on 5 friendly clients.',
-        gate: 'Exit gate: Bookkeeper verifies every draft takes under 2 minutes to review and matches her natural voice.',
-      },
-      {
-        week: 'Week 2',
-        phase: 'Guardrails & QA',
-        focus: 'Lock the redaction checklist (zero bank credentials, EINs, or SSNs) and pair drafts with Gmail templates so follow-ups are sent in one focused 30-minute block.',
-        gate: 'Exit gate: Zero sensitive identifiers in test prompts; reply turnaround improves without tone complaints.',
-      },
-      {
-        week: 'Week 3',
-        phase: 'Client-Book Rollout',
-        focus: 'Extend the receipt-chase and close-checklist rhythm across all 22 monthly clients during the regular month-end window.',
-        gate: 'Exit gate: All 22 clients tracked in one sheet; evening close hours visibly reduced.',
-      },
-      {
-        week: 'Week 4',
-        phase: 'Expansion',
-        focus: 'Add plain-English monthly owner summary drafts for the top 8 retainer clients who ask the most follow-up questions about their financials.',
-        gate: 'Exit gate: Every summary figure cross-checked against QuickBooks PDFs before delivery.',
-      },
-      {
-        week: 'Week 5',
-        phase: 'Review & Handover',
-        focus: 'Measure modeled vs. actual close hours, prune any prompt step that felt clunky, and archive the repeatable month-end playbook for next quarter.',
-        gate: 'Exit gate: Solo owner can run the entire close rhythm from memory plus a one-page reference card.',
-      },
-    ],
-    kitDeliverables: [
-      'A sanitized-input checklist defining exactly what may and may not leave QuickBooks.',
-      'Structured receipt-chase and close-commentary drafting briefs calibrated to a boutique solo practice voice.',
-      'A repeatable 5-checkpoint month-end close rhythm built around Gmail templates and Google Sheets.',
-      'A clear skip-list rationale to revisit only if the practice grows past ~40 monthly clients.',
-    ],
     boundaries: {
       data: 'No bank logins, client SSNs, EINs, tax returns, or raw bank statements ever enter AI chat tools. Model training is switched OFF at the account level. QuickBooks Online remains strictly human-operated.',
-      scope: 'This illustrative walkthrough fits squarely inside the standalone $1,500 SPRY AI Blueprint—everything is designed for a solo owner to configure and run independently with $0 in new software. No $10,000 SPRY AI Transformation or custom SPRY AI Partnership is needed for a solo practice of this size.',
-    },
-    aiSetup: {
-      headline: 'Drop one plain-English setup file into ChatGPT Plus—zero coding required.',
-      intro: 'Instead of pasting a long PDF into every new chat, Harbor Lane drops one clean setup file into its existing ChatGPT Plus workspace. It asks a few quick questions once and keeps every close-week session on the rails.',
-      bullets: [
-        {
-          title: 'Keeps client data and SSNs out',
-          detail: 'Reminds you up front to use client nicknames and sanitized open-item lists—never bank logins, account numbers, SSNs, or tax returns.',
-        },
-        {
-          title: 'Stops before any outbound email',
-          detail: 'Drafts warm, boutique-tone receipt follow-ups for your review and pauses at a clear stop/go checkpoint so nothing ever goes to a client without your sign-off.',
-        },
-        {
-          title: 'Double-checks receipt lists before you review',
-          detail: 'Cross-checks drafted follow-ups against your open-items list so missing vendors or duplicate asks get caught early—fewer gaps, less drift, and far fewer re-dos during close week.',
-        },
-      ],
-      note: 'Self-service setup file for your own ChatGPT, Claude, or Gemini chat—no coding, no live QuickBooks integration, and no credentials required.',
+      scope: "This illustrative walkthrough fits inside the standalone $1,500 SPRY AI Blueprint: everything is planned for a solo owner to set up and run independently with $0 in new software. No $10,000 SPRY AI Transformation or custom SPRY AI Partnership is needed for a solo practice of this size.",
     },
     related: ['busy-family-of-four', 'loop-labs-fieldnote', 'cypress-air-comfort'],
     cta: {
       eyebrow: 'BUILT FOR SOLO OPERATORS',
       heading: 'Get a Blueprint that respects your solo bandwidth and your budget.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. We start with what you already pay for and tell you plainly what to skip.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—we aim to deliver within 72 hours of receiving your intake answers (a target, not a guarantee), with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. We start with what you already pay for and tell you plainly what to skip.',
     },
   },
   {
@@ -195,21 +206,87 @@ export const SCENARIOS = [
     published: '2026-12-07',
     updated: '2026-12-07',
     metaTitle: 'Cypress Air Comfort Scenario · HVAC & Home-Service Blueprint | We Keep You Spry',
-    metaDescription: 'Illustrative SPRY AI Blueprint walkthrough for a 28-staff HVAC operator: CSR triage, technician note cleanup, and keeping ServiceTitan dispatch 100% human-controlled.',
+    metaDescription: "Illustrative SPRY AI Blueprint walkthrough for a 28-staff HVAC operator: CSR follow-up drafts with fixed emergency lines, technician note cleanup, and ServiceTitan dispatch kept 100% human.",
     hubHook: 'Missed after-hours leads, messy field technician notes, and slow estimate follow-ups across 28 staff—without touching live ServiceTitan dispatch.',
-    stats: [
-      { label: 'Modeled capacity', value: '~10–15 hrs/wk' },
-      { label: 'New software', value: '~$100–$150/mo' },
-      { label: 'Hard boundary', value: 'No auto-dispatch' },
-    ],
     heroHeadline: 'Cypress Air Comfort.<br><em>Faster office follow-up, zero live dispatch risk.</em>',
     heroSummary: 'How a 28-person regional HVAC operator recovers modeled office capacity across lead triage, technician note cleanup, and estimate follow-ups—while keeping dispatchers in full command of ServiceTitan.',
-    snapshot: [
-      { label: 'Situation', value: 'Regional HVAC operator · 28 field & office staff' },
-      { label: 'Recommendation Mode', value: 'Configure + Buy (shared office seats)' },
-      { label: 'Modeled Weekly Capacity', value: '~10–15 hrs/wk across office & CSR team' },
-      { label: 'System-of-Record Boundary', value: 'Zero unapproved writes to ServiceTitan or billing' },
+    lens: "a veteran HVAC dispatcher’s lens: someone who has run a busy-season board for a residential service company",
+    stats: [
+      {
+        "label": "Hours back, low end",
+        "value": "About 10 a week"
+      },
+      {
+        "label": "New software",
+        "value": "~$100–$150/mo"
+      },
+      {
+        "label": "Hard boundary",
+        "value": "No auto-dispatch"
+      }
     ],
+    snapshot: [
+      {
+        "label": "Situation",
+        "value": "Regional HVAC operator · 28 field & office staff"
+      },
+      {
+        "label": "Recommendation Mode",
+        "value": "Configure + Buy (shared office seats)"
+      },
+      {
+        "label": "Hours back, low end",
+        "value": "About 10 a week across the office and CSR team"
+      },
+      {
+        "label": "System-of-Record Boundary",
+        "value": "Zero unapproved writes to ServiceTitan or billing"
+      }
+    ],
+    plan: [
+      {
+        "when": "About 1–2 working days",
+        "phase": "Setup",
+        "focus": "Start the domain first, open the shared office AI seats, load the office rules file with the fixed emergency lines, and put the dashboard page live.",
+        "gate": "Done when: a test missed-call follow-up draft carries the emergency line word for word and the morning email arrives."
+      },
+      {
+        "when": "Days 1–30",
+        "phase": "First 30 days",
+        "focus": "CSRs draft missed-call and estimate follow-ups in English or Spanish; dispatch stays 100% human in ServiceTitan; texting starts only once consent and registration are in place.",
+        "gate": "Check: every follow-up was read before sending, and no draft touched dispatch or billing."
+      },
+      {
+        "when": "Days 31–90",
+        "phase": "Days 31 to 90",
+        "focus": "Add technician-note cleanup, then review requests after every completed job and the maintenance-plan renewal list from Grow the business.",
+        "gate": "Check: the office manager runs the playbook alone, and the dashboard shows follow-ups sent the same day."
+      }
+    ],
+    kit: [
+      "Three plain-English owner decisions with clear recommendations and trade-offs.",
+      "A CSR draft-review checklist and a technician-note cleanup framework.",
+      "A ranked list of 8 office and follow-up workflows, ordered by how soon each pays off in time.",
+      "A setup and first-30-days calendar built around busy-season reality and zero dispatch disruption."
+    ],
+    safety: [
+      EMERGENCY_LINE,
+      "Texting runs only with customer consent, and every text carries the opt-out line."
+    ],
+    dashboard: {
+      "home": "A morning email and a private page on the company’s own Cloudflare account and domain, signed in by email code.",
+      "lines": [
+        "Missed calls not yet followed up",
+        "Estimates waiting more than 2 days",
+        "Reviews asked for yesterday"
+      ]
+    },
+    grow: [
+      "Speed to lead: every missed call gets a reply the same hour, drafted for a CSR to send.",
+      "Maintenance plans: a renewal list and reminder drafts for plans ending in the next 60 days.",
+      "Reviews and referrals: a request after every completed job, the owner replying to each review."
+    ],
+    aiPlatform: "The office already shares one business AI workspace, so every CSR seat loads the same rules file and skills from the kit.",
     situation: {
       intro: [
         'In a 28-person HVAC business, revenue leaks in the handoffs between the field and the office. Technicians leave shorthand voice notes from hot attics, CSRs scramble through Monday-morning after-hours voicemails, and open replacement estimates sit without a thoughtful second follow-up when peak season hits.',
@@ -281,72 +358,15 @@ export const SCENARIOS = [
         'Final sign-off on any customer-facing technical recommendation or safety notice.',
       ],
     },
-    rollout: [
-      {
-        week: 'Week 1',
-        phase: 'Quick Win',
-        focus: 'Owner approves the 3 key decisions (workspace tier, data boundary, CSR review rule), provisions 4–5 business seats, and pilots technician-note cleanup with the office manager.',
-        gate: 'Exit gate: 10 real job summaries reviewed side-by-side against raw field notes with zero technical distortion.',
-      },
-      {
-        week: 'Week 2',
-        phase: 'Guardrails & QA',
-        focus: 'Launch the Monday-morning after-hours triage summary and establish the "never paste payment card or gate-code details" rule.',
-        gate: 'Exit gate: All weekend leads triaged within 30 minutes of opening; zero unapproved writes to ServiceTitan.',
-      },
-      {
-        week: 'Week 3',
-        phase: 'Team Adoption',
-        focus: 'Train the CSR team on estimate follow-up and membership renewal drafting in a single 45-minute huddle using real anonymized examples.',
-        gate: 'Exit gate: Every CSR uses the same approved draft structure and human-review checklist.',
-      },
-      {
-        week: 'Week 4',
-        phase: 'Expansion',
-        focus: 'Add weekly owner digest summarizing open quotes, recurring callback themes, and membership renewal status from exported ServiceTitan CSVs.',
-        gate: 'Exit gate: Owner reviews Friday digest in 10 minutes instead of chasing three staff members for updates.',
-      },
-      {
-        week: 'Week 5',
-        phase: 'Review & Handover',
-        focus: 'Audit modeled vs. actual office hours recovered, confirm seat utilization, and decide whether to stay DIY or scope a separately eligible build later.',
-        gate: 'Exit gate: Office manager owns the playbook independently; owner has clear visibility into ROI vs. ~$100–$150/month seat spend.',
-      },
-    ],
-    kitDeliverables: [
-      'Three plain-English owner decisions with clear recommendations and trade-offs.',
-      'CSR draft-review checklist and technician-note cleanup framework.',
-      'Ranked inventory of 8 office and follow-up workflows ordered by speed-to-value.',
-      'A 5-week rollout calendar built around busy-season reality and zero dispatch disruption.',
-    ],
     boundaries: {
       data: 'No homeowner credit cards, financing SSNs, alarm/gate codes, or raw ServiceTitan admin credentials enter the workspace. Business-tier seats are configured with training disabled.',
-      scope: 'The standalone $1,500 SPRY AI Blueprint gives Cypress Air Comfort the complete office playbook to run internally. If the owner later wants custom middleware or automated CRM/ServiceTitan sync built, tested, trained, and handed over, that is a separately scoped, eligible $10,000 SPRY AI Transformation (or custom SPRY AI Partnership from $25,000 if multi-location integrations are involved).',
-    },
-    aiSetup: {
-      headline: 'Shared office and CSR rules in one setup file—zero ServiceTitan risk.',
-      intro: 'Every office seat runs from the same plain-English setup file inside Cypress Air Comfort’s shared business workspace, so CSRs and coordinators follow identical guardrails without touching live dispatch.',
-      bullets: [
-        {
-          title: 'One shared playbook for CSRs and office staff',
-          detail: 'Asks a few quick setup questions once and keeps tone, callback priority tiers, and homeowner summary formats consistent across every office seat.',
-        },
-        {
-          title: 'Stops before touching ServiceTitan or homeowner quotes',
-          detail: 'Draws a hard line around live dispatch boards, pricing overrides, and outbound quotes—drafting cleanly while pausing for human approval before anything goes out.',
-        },
-        {
-          title: 'Cuts back-and-forth draft rewrites',
-          detail: 'Double-checks technician-note summaries and follow-up drafts against your office rules before a CSR reviews them, leading to fewer gaps, less drift, and far fewer re-dos during peak season.',
-        },
-      ],
-      note: 'Self-service setup file for your own shared ChatGPT, Claude, or Gemini workspace—no live ServiceTitan installation, API integration, or credentials required.',
+      scope: "The standalone $1,500 SPRY AI Blueprint gives Cypress Air Comfort the complete office playbook to set up and run internally. If the owner later wants custom middleware or automated CRM or ServiceTitan sync built, tested, trained and handed over, that is a separately scoped, eligible $10,000 SPRY AI Transformation (or a custom SPRY AI Partnership from $25,000 if multi-location integrations are involved).",
     },
     related: ['brightwell-home-goods', 'harbor-lane-bookkeeping', 'loop-labs-fieldnote'],
     cta: {
       eyebrow: 'BUILT FOR OWNERS & CEOS',
       heading: 'Recover office capacity without risking your live operations.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Or inquire directly if you already know you want a separately scoped $10,000 Transformation.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—we aim to deliver within 72 hours of receiving your intake answers (a target, not a guarantee), with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Or inquire directly if you already know you want a separately scoped $10,000 Transformation.',
     },
   },
   {
@@ -360,21 +380,83 @@ export const SCENARIOS = [
     published: '2026-12-07',
     updated: '2026-12-07',
     metaTitle: 'Loop Labs & Fieldnote Scenario · Multi-Venture Founder Blueprint | We Keep You Spry',
-    metaDescription: 'Illustrative SPRY AI Blueprint walkthrough for a multi-venture founder running a B2B SaaS and a media brand: strict entity isolation, separate budgets, and phased rollout.',
+    metaDescription: "Illustrative SPRY AI Blueprint walkthrough for a founder running a B2B SaaS and a media brand: one Blueprint covering both ventures, kept apart in workspaces, budgets and setup order.",
     hubHook: 'Running a B2B SaaS product and a media/sponsorship business from one calendar without mixing customer data, workspaces, or entity budgets.',
-    stats: [
-      { label: 'Modeled capacity', value: '~6–9 hrs/wk' },
-      { label: 'New software', value: 'Per-entity seats' },
-      { label: 'Hard boundary', value: 'Zero cross-entity data' },
-    ],
     heroHeadline: 'Loop Labs &amp; Fieldnote.<br><em>One founder rhythm, strict entity isolation.</em>',
     heroSummary: 'How a founder operating a B2B SaaS company alongside a media and sponsorship brand builds one repeatable operating method while keeping workspaces, customer data, billing, and rollouts cleanly separated per entity.',
-    snapshot: [
-      { label: 'Situation', value: 'Founder running 2 distinct entities (SaaS + Media)' },
-      { label: 'Recommendation Mode', value: 'Build-once, isolate-per-venture' },
-      { label: 'Modeled Weekly Capacity', value: '~6–9 hrs/wk (tracked separately per entity)' },
-      { label: 'System-of-Record Boundary', value: 'Separate workspaces, billing & permission walls' },
+    lens: "a veteran operator’s lens for each venture: a SaaS revenue operations lead for one, a media sponsorship manager for the other",
+    stats: [
+      {
+        "label": "Hours back, low end",
+        "value": "About 6 a week, per venture"
+      },
+      {
+        "label": "New software",
+        "value": "Per-venture seats"
+      },
+      {
+        "label": "Hard boundary",
+        "value": "Zero cross-venture data"
+      }
     ],
+    snapshot: [
+      {
+        "label": "Situation",
+        "value": "Founder running 2 separate ventures (SaaS + Media)"
+      },
+      {
+        "label": "Recommendation Mode",
+        "value": "Build once, keep each venture apart"
+      },
+      {
+        "label": "Hours back, low end",
+        "value": "About 6 a week, counted separately for each venture"
+      },
+      {
+        "label": "System-of-Record Boundary",
+        "value": "Separate workspaces, billing & permission walls"
+      }
+    ],
+    plan: [
+      {
+        "when": "About 1–2 working days",
+        "phase": "Setup",
+        "focus": "Open one AI workspace per venture with separate billing, load each venture’s own rules file, and set up one morning email with a section per venture.",
+        "gate": "Done when: each workspace confirms which venture it is working for before it drafts anything."
+      },
+      {
+        "when": "Days 1–30",
+        "phase": "First 30 days",
+        "focus": "Venture A first: owner-reviewed investor and customer updates. Venture B keeps running as today until A’s check passes.",
+        "gate": "Check: no draft in Venture A’s workspace mentions Venture B, and every update was read before sending."
+      },
+      {
+        "when": "Days 31–90",
+        "phase": "Days 31 to 90",
+        "focus": "Venture B: sponsor reports and outreach drafts in its own workspace, then each venture’s next plan from its own ranked list.",
+        "gate": "Check: either venture could be staffed or sold without untangling shared AI accounts."
+      }
+    ],
+    kit: [
+      "A per-venture workspace separation and billing checklist.",
+      "Venture-tagged brief headers and exclusion rules for out-of-scope projects.",
+      "A one-venture-at-a-time setup and first-30-days schedule.",
+      "Separate tracking sheets for each venture’s hours and software costs."
+    ],
+    dashboard: {
+      "home": "One morning email with a section per venture; each section reads only that venture’s own accounts.",
+      "lines": [
+        "Venture A: customer updates sent this week",
+        "Venture B: sponsor reports due",
+        "Hours logged, per venture"
+      ]
+    },
+    grow: [
+      "Venture A: a past-customer win-back note each quarter.",
+      "Venture B: a sponsor renewal list and a one-page results summary for each sponsor.",
+      "Each venture gets its own website kit, never one shared site."
+    ],
+    aiPlatform: "Each venture loads its own copy of the kit into its own workspace, so the rules files, skills and sign-ins never cross.",
     situation: {
       intro: [
         'Multi-venture founders face a specific trap: because one brain runs both companies, tools and data drift into one messy personal workspace. SaaS customer feedback sits in the same chat history as media sponsor contracts, entity expenses blur together, and side projects quietly hijack Monday mornings.',
@@ -446,72 +528,15 @@ export const SCENARIOS = [
         'Cross-venture capital allocation and entity governance decisions.',
       ],
     },
-    rollout: [
-      {
-        week: 'Week 1',
-        phase: 'Quick Win (Entity 1: Loop Labs)',
-        focus: 'Establish clean workspace and billing separation, set the exclusion rule for parked projects, and launch customer-call synthesis inside Loop Labs only.',
-        gate: 'Exit gate: Loop Labs workspace is billed to Loop Labs, training OFF, and zero Fieldnote files exist inside it.',
-      },
-      {
-        week: 'Week 2',
-        phase: 'Guardrails & QA (Entity 1)',
-        focus: 'Add Loop Labs release-note drafting and support-ticket theme summaries with human sign-off before any customer sees output.',
-        gate: 'Exit gate: SaaS workflows run cleanly with zero NDA or customer-PII leakage.',
-      },
-      {
-        week: 'Week 3',
-        phase: 'Venture 2 Activation (Fieldnote)',
-        focus: 'Clone the proven structure into Fieldnote’s isolated workspace and launch sponsor recap and editorial research briefs.',
-        gate: 'Exit gate: Fieldnote contractor/editor can run briefs independently inside Fieldnote’s own account.',
-      },
-      {
-        week: 'Week 4',
-        phase: 'Expansion',
-        focus: 'Introduce separate Friday executive summaries for each venture so the founder reviews Loop Labs and Fieldnote in distinct time blocks.',
-        gate: 'Exit gate: Modeled capacity and software spend tracked per entity, never blended.',
-      },
-      {
-        week: 'Week 5',
-        phase: 'Review & Handover',
-        focus: 'Audit permission boundaries, document the entity-isolation rules for future hires, and lock quarterly review cadences per venture.',
-        gate: 'Exit gate: Either venture could be audited, staffed, or spun out without untangling shared AI accounts.',
-      },
-    ],
-    kitDeliverables: [
-      'A per-entity workspace separation and billing hygiene checklist.',
-      'Venture-tagged brief headers and explicit exclusion rules for out-of-scope projects.',
-      'A sequenced, one-venture-at-a-time 5-week rollout schedule.',
-      'Separate venture-level capacity and software cost tracking sheets.',
-    ],
     boundaries: {
       data: 'Zero cross-entity data sharing. SaaS customer transcripts, source code, and enterprise NDAs stay exclusively inside Loop Labs accounts; sponsor contracts and subscriber lists stay exclusively inside Fieldnote accounts.',
-      scope: 'One $1,500 SPRY AI Blueprint covers one bounded situation or a tightly paired founder operating architecture up to 15 ranked workflows. If each venture later requires its own dedicated done-for-you build, those are scoped separately under an eligible $10,000 SPRY AI Transformation or custom SPRY AI Partnership starting at $25,000.',
-    },
-    aiSetup: {
-      headline: 'One clean per-venture switch—portable across every AI tool you use.',
-      intro: 'Drop the tailored setup file into each isolated entity workspace so your AI always confirms which company you are working in before it drafts a single line.',
-      bullets: [
-        {
-          title: 'Asks which entity before drafting',
-          detail: 'Starts with a clean per-venture switch so Loop Labs product notes, customer calls, and release drafts stay completely separate from Fieldnote sponsor briefs and editorial work.',
-        },
-        {
-          title: 'Never mixes SaaS customer data with sponsor briefs',
-          detail: 'Enforces your entity boundaries and pauses for approval whenever a task crosses workspaces, contracts, or external publishing.',
-        },
-        {
-          title: 'Portable across ChatGPT, Claude, Gemini, and Cursor',
-          detail: 'Works cleanly in browser chats and in Cursor or coding workspaces alike—checking its own drafts against each venture’s rules for fewer gaps, less drift, and far fewer re-dos.',
-        },
-      ],
-      note: 'Self-service setup file for each entity’s own AI chat or coding workspace—no live system installation, API integration, or cross-entity credentials required.',
+      scope: "One $1,500 SPRY AI Blueprint covers one bounded business, team, division, venture or personal workflow set, or a founder’s paired ventures planned together, with up to 15 workflows planned in full. If each venture later needs its own done-for-you build, that is scoped separately under an eligible $10,000 SPRY AI Transformation or a custom SPRY AI Partnership starting at $25,000.",
     },
     related: ['cypress-air-comfort', 'harbor-lane-bookkeeping', 'brightwell-home-goods'],
     cta: {
       eyebrow: 'BUILT FOR MULTI-VENTURE FOUNDERS',
       heading: 'Standardize your operating rhythm without commingling your companies.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Clean entity boundaries come built in.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—we aim to deliver within 72 hours of receiving your intake answers (a target, not a guarantee), with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Clean entity boundaries come built in.',
     },
   },
   {
@@ -525,21 +550,82 @@ export const SCENARIOS = [
     published: '2026-12-07',
     updated: '2026-12-07',
     metaTitle: 'Brightwell Home Goods Scenario · E-Commerce Support Blueprint | We Keep You Spry',
-    metaDescription: 'Illustrative SPRY AI Blueprint walkthrough for an 18-agent e-commerce support team: Zendesk macros plus human-reviewed drafts, refund guardrails, and IT approval kits.',
+    metaDescription: "Illustrative SPRY AI Blueprint walkthrough for an 18-agent e-commerce support team: Zendesk macros plus reviewed drafts, refund guardrails, and a ready-to-send request for IT and security.",
     hubHook: '18 support agents buried in order-status tickets, policy lookups, and Friday executive summaries—without unleashing unreviewed auto-refunds.',
-    stats: [
-      { label: 'Modeled capacity', value: 'Queue-time model' },
-      { label: 'New software', value: 'Existing Zendesk+' },
-      { label: 'Hard boundary', value: 'Human refund sign-off' },
-    ],
     heroHeadline: 'Brightwell Home Goods.<br><em>Faster ticket queues, human-owned refunds.</em>',
     heroSummary: 'How a Head of Customer Support leading 18 agents pairs Zendesk macros with bounded AI draft replies and strict refund thresholds—starting Monday morning with an IT/COO approval memo already written.',
-    snapshot: [
-      { label: 'Situation', value: 'E-commerce support department · 18 agents' },
-      { label: 'Recommendation Mode', value: 'Hybrid (Zendesk macros + bounded drafts)' },
-      { label: 'Modeled Weekly Capacity', value: 'Assumption-based queue-time model (separate from fees)' },
-      { label: 'System-of-Record Boundary', value: 'Strict human sign-off on refunds above threshold' },
+    lens: "a veteran e-commerce support director’s lens: someone who has run an 18-to-50-agent queue through peak season",
+    stats: [
+      {
+        "label": "Hours back, low end",
+        "value": "Measured per agent in week 1"
+      },
+      {
+        "label": "New software",
+        "value": "Existing Zendesk"
+      },
+      {
+        "label": "Hard boundary",
+        "value": "Human refund sign-off"
+      }
     ],
+    snapshot: [
+      {
+        "label": "Situation",
+        "value": "E-commerce support department · 18 agents"
+      },
+      {
+        "label": "Recommendation Mode",
+        "value": "Hybrid (Zendesk macros + reviewed drafts)"
+      },
+      {
+        "label": "Hours back",
+        "value": "Measured from the team’s own handle times in week 1, never assumed"
+      },
+      {
+        "label": "System-of-Record Boundary",
+        "value": "Strict human sign-off on refunds above threshold"
+      }
+    ],
+    plan: [
+      {
+        "when": "About 1–2 working days",
+        "phase": "Setup",
+        "focus": "Everything within the lead’s own access first: the team rules file in the company-approved AI, macros cleaned up, the team announcement note. The one IT request, already written, goes to IT and security on day one.",
+        "gate": "Done when: the IT request is sent and a test draft reply is written from made-up order details."
+      },
+      {
+        "when": "Days 1–30",
+        "phase": "First 30 days",
+        "focus": "Three senior agents draft replies from the dated return policy; every refund above the threshold waits for a person; IT’s answer arrives on its own timeline.",
+        "gate": "Check: every draft cited the policy, and no refund above the threshold went out without sign-off."
+      },
+      {
+        "when": "Days 31–90",
+        "phase": "Days 31 to 90",
+        "focus": "Open drafting to the whole team, add the weekly leadership summary, and send the sponsor the one-page results note.",
+        "gate": "Check: the sponsor has the numbers they asked for, from the team’s own dashboard."
+      }
+    ],
+    kit: [
+      "The one yes you need, and from whom: a one-page note naming the approver and what they are asked to allow.",
+      "A ready-to-send team announcement that addresses agent concerns plainly (assist, not replace).",
+      "A ready-to-send request for your IT and security team: data limits, the tools already licensed, and what needs their review.",
+      "A macro-versus-draft decision guide and a refund-threshold escalation rule."
+    ],
+    dashboard: {
+      "home": "Built in a tool the company already licenses, behind the company’s own sign-in, never a personal account.",
+      "lines": [
+        "Tickets waiting more than 4 hours",
+        "Drafts sent after review today",
+        "Refunds waiting for sign-off"
+      ]
+    },
+    grow: [
+      "Repeat buyers: post-resolution follow-ups that bring customers back, drafted for agents to send.",
+      "Reviews: a request after every solved ticket rated good."
+    ],
+    aiPlatform: "Brightwell’s company-approved AI is the only one used: the kit carries rules files for Claude, ChatGPT and Gemini, and the team loads the one IT has approved.",
     situation: {
       intro: [
         'At 18 agents, Brightwell Home Goods’ support queue is dominated by predictable friction: "where is my order?" inquiries, damaged-item replacement rules, exchange window edge cases, and the weekly Friday-afternoon scramble to compile ticket trends for the COO.',
@@ -611,72 +697,15 @@ export const SCENARIOS = [
         'IT/COO security sign-off and any policy change to return windows or thresholds.',
       ],
     },
-    rollout: [
-      {
-        week: 'Week 1',
-        phase: 'Quick Win & Alignment',
-        focus: 'Send the ready-to-use IT/COO security approval memo, clean the top 12 policy rules, and run Monday 9:00–10:30 kickoff with 3 senior lead agents.',
-        gate: 'Exit gate: IT/COO signs off on data scope; 3 lead agents test macros + drafts on 50 real tickets.',
-      },
-      {
-        week: 'Week 2',
-        phase: 'Guardrails & QA',
-        focus: 'Sample 20% of drafted tickets against a 4-point QA rubric (policy accuracy, order fact match, tone, refund threshold compliance).',
-        gate: 'Exit gate: Zero unauthorized refund promises and >95% policy accuracy before expanding beyond the pilot trio.',
-      },
-      {
-        week: 'Week 3',
-        phase: 'Team Adoption',
-        focus: 'Send the pre-written team announcement note and roll out the standardized macro + draft workflow to all 18 agents in two 30-minute cohorts.',
-        gate: 'Exit gate: All 18 agents follow the same escalation threshold and review protocol.',
-      },
-      {
-        week: 'Week 4',
-        phase: 'Expansion',
-        focus: 'Launch the Friday executive summary workflow using anonymized weekly ticket exports to surface recurring product-damage and carrier issues.',
-        gate: 'Exit gate: COO receives a sharper weekly brief in a fraction of the lead’s Friday prep time.',
-      },
-      {
-        week: 'Week 5',
-        phase: 'Review & Handover',
-        focus: 'Compare modeled vs. observed handle time and CSAT, document onboarding steps for seasonal hires, and decide next-quarter scope.',
-        gate: 'Exit gate: Department lead owns a repeatable QA cadence and clear evidence for leadership.',
-      },
-    ],
-    kitDeliverables: [
-      'A Monday 9:00–10:30 clock-time kickoff plan so the department lead does not start from a blank page.',
-      'A ready-to-send team announcement note addressing agent concerns plainly (assist, not replace).',
-      'An IT/COO security and governance approval request outlining data limits and QA sampling.',
-      'A hybrid macro-vs-draft decision guide and refund-threshold escalation rule.',
-    ],
     boundaries: {
       data: 'No customer payment tokens, full addresses, or unredacted chargeback evidence leave Zendesk/Shopify into external tools. Draft workflows operate only within approved business-tier privacy settings.',
-      scope: 'The standalone $1,500 SPRY AI Blueprint equips the department lead with the full rollout plan, kickoff kit, and executive approval packet. If Brightwell later wants a done-for-you Zendesk + QA pipeline built, tested, trained, and handed over, that is scoped separately as an eligible $10,000 SPRY AI Transformation (or custom SPRY AI Partnership from $25,000 for multi-department rollouts).',
-    },
-    aiSetup: {
-      headline: 'Keep all 18 agents on the same policy rules and refund thresholds.',
-      intro: 'Give your support leads and agents one clean, plain-English setup file grounded in your dated return policy—so every shift drafts from the same playbook without unreviewed auto-refunds.',
-      bullets: [
-        {
-          title: 'Same policy rules and refund limits across 18 agents',
-          detail: 'Locks in your current return windows, damaged-item requirements, and supervisor escalation thresholds so new hires and peak-season staff stay aligned.',
-        },
-        {
-          title: 'Checks drafts against policy before escalation',
-          detail: 'Prompts the AI to double-check order facts, tone, and refund thresholds against your policy pack before an agent reviews or escalates a ticket.',
-        },
-        {
-          title: 'Fewer inconsistent replies and re-dos',
-          detail: 'Cuts down on policy drift across shifts while keeping every outbound customer message and financial credit behind human sign-off—fewer gaps and far fewer re-dos.',
-        },
-      ],
-      note: 'Self-service setup file for your team’s approved ChatGPT, Claude, or Gemini workspace—no live Zendesk or Shopify installation, API integration, or credentials required.',
+      scope: "The standalone $1,500 SPRY AI Blueprint gives the department lead the full plan, the team announcement and the request for IT and security. If Brightwell later wants a done-for-you Zendesk and quality pipeline built, tested, trained and handed over, that is scoped separately as an eligible $10,000 SPRY AI Transformation (or a custom SPRY AI Partnership from $25,000 for multi-department rollouts).",
     },
     related: ['cypress-air-comfort', 'meridian-regional-health', 'loop-labs-fieldnote'],
     cta: {
       eyebrow: 'BUILT FOR DEPARTMENT LEADS',
-      heading: 'Walk into Monday with an IT-ready plan and a realistic team rollout.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Designed to win leadership sign-off without hype.',
+      heading: "Walk in with an IT-ready plan and a realistic team rollout.",
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—we aim to deliver within 72 hours of receiving your intake answers (a target, not a guarantee), with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Designed to win leadership sign-off without hype.',
     },
   },
   {
@@ -690,21 +719,83 @@ export const SCENARIOS = [
     published: '2026-12-07',
     updated: '2026-12-07',
     metaTitle: 'Meridian Regional Health Scenario · Healthcare AI Blueprint | We Keep You Spry',
-    metaDescription: 'Illustrative SPRY AI Blueprint walkthrough for a regional healthcare system: BAA-covered Microsoft 365 tenant only, synthetic test protocols, and Epic untouched.',
+    metaDescription: "Illustrative SPRY AI Blueprint walkthrough for a regional healthcare system: BAA-covered Microsoft 365 tenant only, made-up-record tests, fixed emergency lines and Epic untouched.",
     hubHook: 'Claim-denial appeal letters, revenue-cycle policy lookups, and steering-group reporting under strict HIPAA/PHI and governance boundaries.',
-    stats: [
-      { label: 'Modeled capacity', value: 'Top 3 workflows' },
-      { label: 'New software', value: 'Existing BAA tenant' },
-      { label: 'Hard boundary', value: 'Epic untouched' },
-    ],
     heroHeadline: 'Meridian Regional Health.<br><em>Governance-first workflows inside the BAA tenant.</em>',
     heroSummary: 'How an AI leader inside a regional healthcare system scopes revenue-cycle appeal drafting and policy lookups inside an existing BAA-covered Microsoft 365 tenant—starting on synthetic data until Privacy and CISO sign off.',
-    snapshot: [
-      { label: 'Situation', value: 'Regional healthcare system · Revenue cycle & AI governance' },
-      { label: 'Recommendation Mode', value: 'Configure (BAA-covered tenant only)' },
-      { label: 'Modeled Weekly Capacity', value: '10-case eval suites + worked cost-per-run math' },
-      { label: 'System-of-Record Boundary', value: 'Epic stays untouched; synthetic data until sign-off' },
+    lens: "a veteran revenue-cycle director’s lens: someone who has run denials and appeals for a regional health system",
+    stats: [
+      {
+        "label": "Plans in full",
+        "value": "Top 3 workflows"
+      },
+      {
+        "label": "New software",
+        "value": "Existing BAA tenant"
+      },
+      {
+        "label": "Hard boundary",
+        "value": "Epic untouched"
+      }
     ],
+    snapshot: [
+      {
+        "label": "Situation",
+        "value": "Regional healthcare system · Revenue cycle & AI governance"
+      },
+      {
+        "label": "Recommendation Mode",
+        "value": "Configure (BAA-covered tenant only)"
+      },
+      {
+        "label": "Checks",
+        "value": "10-case test sets on made-up records + worked cost-per-run math"
+      },
+      {
+        "label": "System-of-Record Boundary",
+        "value": "Epic stays untouched; made-up records until sign-off"
+      }
+    ],
+    plan: [
+      {
+        "when": "About 1–2 working days",
+        "phase": "Setup",
+        "focus": "Within the AI leader’s own access: the governance pack, the 10-case test sets on made-up records, and the rules file for the BAA-covered Microsoft 365 tenant. The request for the Privacy Officer, CISO and Legal goes out on day one.",
+        "gate": "Done when: the test sets run on made-up records and the review request is sent."
+      },
+      {
+        "when": "Days 1–30",
+        "phase": "First 30 days",
+        "focus": "Appeal-letter drafts and policy lookups on made-up records only, while privacy, security and legal review runs on their own timeline.",
+        "gate": "Check: every test case met its pass bar, and no real patient record was used."
+      },
+      {
+        "when": "Days 31–90",
+        "phase": "Days 31 to 90",
+        "focus": "After written sign-off, a supervised start with revenue-cycle staff, every draft read by a person, and the steering-committee summary each month.",
+        "gate": "Check: sign-off on file before any real record, and the AI never diagnoses, triages or confirms a patient."
+      }
+    ],
+    kit: [
+      "Governance sign-off gates for Privacy Officer, CISO and Legal review.",
+      "A made-up-records test protocol and a 10-case rubric with explicit pass bars and failure modes.",
+      "Workflow maps (input, AI draft, person’s check, output) and worked cost-per-run math.",
+      "A short steering-committee summary built for executive oversight."
+    ],
+    safety: [
+      "Every automated reply carries a fixed line that the inbox is not monitored for emergencies: call 911, or 988 for a mental health crisis.",
+      "The AI never diagnoses or triages, and a reply to a public review never confirms that anyone is a patient.",
+      "Each plan carries a health disclaimer: it is planning, not clinical, legal or compliance advice."
+    ],
+    dashboard: {
+      "home": "Inside the tools the health system already licenses, behind its own sign-in; no patient data on any dashboard.",
+      "lines": [
+        "Test cases passed this week",
+        "Appeals drafted and approved",
+        "Review items waiting on Privacy or CISO"
+      ]
+    },
+    aiPlatform: "Only the BAA-covered Microsoft 365 tenant is used; the kit’s Copilot-ready rules and skills are loaded there and nowhere else.",
     situation: {
       intro: [
         'In a regional healthcare system, the hardest part of AI adoption is not finding use cases—it is earning durable trust from the Privacy Officer, CISO, Legal, and Revenue Cycle leadership. Staff are already tempted to paste payer denial language into shadow consumer tools while formal pilots stall in committee.',
@@ -776,72 +867,15 @@ export const SCENARIOS = [
         'Every external payer letter and every governance or legal determination.',
       ],
     },
-    rollout: [
-      {
-        week: 'Week 1',
-        phase: 'Quick Win & Governance Pack',
-        focus: 'Present the BAA-tenant-only architecture, data-boundary rules, and synthetic test protocol to the Privacy Officer, CISO, and Revenue Cycle VP.',
-        gate: 'Exit gate: Written approval to run a synthetic-data-only pilot inside the existing Microsoft 365 tenant.',
-      },
-      {
-        week: 'Week 2',
-        phase: 'Guardrails & 10-Case Eval',
-        focus: 'Run 10-case synthetic evaluation suites across the top 3 administrative workflows, logging pass bars, citation accuracy, and failure modes.',
-        gate: 'Exit gate: Each workflow meets its documented accuracy and hallucination-rejection bar on synthetic cases.',
-      },
-      {
-        week: 'Week 3',
-        phase: 'Controlled Pilot Adoption',
-        focus: 'Train a bounded group of 5 senior revenue-cycle specialists on the Input → AI → Human Check → Output workflow and citation verification.',
-        gate: 'Exit gate: 100% human sign-off logged; zero unapproved tools or shadow prompts used.',
-      },
-      {
-        week: 'Week 4',
-        phase: 'Expansion & Audit Review',
-        focus: 'Deliver the worked cost-per-run analysis and audit-log sample to the steering committee to decide whether to expand administrative scope.',
-        gate: 'Exit gate: Steering group signs off with auditable evidence rather than vendor slides.',
-      },
-      {
-        week: 'Week 5',
-        phase: 'Review & Handover',
-        focus: 'Finalize the repeatable evaluation template, governance checklist, and internal handover pack for Meridian’s AI leadership team.',
-        gate: 'Exit gate: Internal AI leader owns a defensible governance model ready for future non-clinical workflows.',
-      },
-    ],
-    kitDeliverables: [
-      'Governance sign-off gates structured for Privacy Officer, CISO, and Legal review.',
-      'A synthetic-data test protocol and 10-case evaluation rubric with explicit pass bars and failure modes.',
-      'Auditable Input → AI → Human Check → Output workflow maps and worked cost-per-run math.',
-      'A concise steering-committee summary format built for executive oversight.',
-    ],
     boundaries: {
       data: 'BAA-covered tenant only. Zero live PHI enters any test environment before written Privacy Officer and CISO approval. Epic remains the untouched system of record. Planning Blueprint only—never a HIPAA certification, legal opinion, or live clinical/EHR integration.',
-      scope: 'The standalone $1,500 SPRY AI Blueprint provides the advisory governance plan, evaluation design, and rollout structure for internal leadership. Larger multi-department or enterprise implementation work requires a separately scoped, owner-approved SPRY AI Partnership starting at $25,000.',
-    },
-    aiSetup: {
-      headline: 'BAA-covered tenant rules with zero vendor lock-in.',
-      intro: 'Drop one governance-ready setup file into Meridian’s approved workspace so revenue-cycle and compliance staff follow the same synthetic-data and quality-check rules from Day 1.',
-      bullets: [
-        {
-          title: 'BAA-covered tenant and synthetic-data-first guardrails',
-          detail: 'Reinforces your non-PHI testing boundary, keeps Epic completely untouched, and pauses at documented Privacy Officer and CISO sign-off gates.',
-        },
-        {
-          title: 'Structured quality checks before leadership review',
-          detail: 'Prompts the AI to check payer-policy citations, missing fields, and assumption boundaries before a specialist or steering-group reviewer reads the draft—fewer gaps, less drift, and far fewer re-dos.',
-        },
-        {
-          title: 'Zero vendor lock-in across approved tools',
-          detail: 'Works inside Microsoft 365 Copilot or approved commercial AI workspaces—and carries over cleanly to technical or coding tools when IT scopes later phases.',
-        },
-      ],
-      note: 'Self-service setup file for your own approved workspace—no live EHR installation, API integration, or credentials required, and never a HIPAA certification.',
+      scope: "The standalone $1,500 SPRY AI Blueprint is a planning deliverable: the governance plan, test design and setup order for internal leadership. Larger multi-department or enterprise implementation work requires a separately scoped, owner-approved SPRY AI Partnership starting at $25,000.",
     },
     related: ['brightwell-home-goods', 'cypress-air-comfort', 'loop-labs-fieldnote'],
     cta: {
       eyebrow: 'BUILT FOR REGULATED & ENTERPRISE LEADERS',
       heading: 'Bring your Privacy Officer and CISO a plan built for audit scrutiny.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Or inquire directly about a custom-scoped Partnership starting at $25,000.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—we aim to deliver within 72 hours of receiving your intake answers (a target, not a guarantee), with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Or inquire directly about a custom-scoped Partnership starting at $25,000.',
     },
   },
   {
@@ -855,21 +889,78 @@ export const SCENARIOS = [
     published: '2026-12-07',
     updated: '2026-12-07',
     metaTitle: 'A Busy Family of Four Scenario · Personal & Household Blueprint | We Keep You Spry',
-    metaDescription: 'Illustrative SPRY AI Blueprint walkthrough for a busy household: plain-English calendar, school-email, meal, and travel routines with strict family privacy guardrails.',
+    metaDescription: "Illustrative SPRY AI Blueprint walkthrough for a busy household: plain-English calendar, school-email, meal and travel routines, hours back with no dollar figures, and strict family privacy.",
     hubHook: 'Juggling school emails, sports calendars, household renewals, weekly meals, and family travel—in plain English, with zero coding and strict kid-privacy rules.',
-    stats: [
-      { label: 'Modeled capacity', value: '~3–5 hrs/wk back' },
-      { label: 'New software', value: '$0/month' },
-      { label: 'Hard boundary', value: 'No kids’ PII/logins' },
-    ],
     heroHeadline: 'A Busy Family of Four.<br><em>Lighter mental load, zero corporate jargon.</em>',
     heroSummary: 'How a busy parent and household manager uses existing personal AI chat (with training switched OFF), Gmail, and a shared family calendar to reclaim Sunday afternoons—without coding, extra subscriptions, or exposing family privacy.',
-    snapshot: [
-      { label: 'Situation', value: 'Busy parent & household manager · Family of four' },
-      { label: 'Recommendation Mode', value: 'Configure (plain English, zero coding)' },
-      { label: 'Modeled Weekly Capacity', value: '~3–5 hrs/wk personal time (never monetized)' },
-      { label: 'System-of-Record Boundary', value: 'Shared calendar stays manual; zero kids’ PII' },
+    lens: "a professional home organiser’s lens: someone who sets up routines for busy families",
+    stats: [
+      {
+        "label": "Hours back, low end",
+        "value": "About 3 a week"
+      },
+      {
+        "label": "New software",
+        "value": "$0/month"
+      },
+      {
+        "label": "Hard boundary",
+        "value": "No kids’ details or logins"
+      }
     ],
+    snapshot: [
+      {
+        "label": "Situation",
+        "value": "Busy parent & household manager · Family of four"
+      },
+      {
+        "label": "Recommendation Mode",
+        "value": "Configure (plain English, zero coding)"
+      },
+      {
+        "label": "Hours back, low end",
+        "value": "About 3 a week, put toward Sunday afternoons together; never priced in dollars"
+      },
+      {
+        "label": "System-of-Record Boundary",
+        "value": "Shared calendar stays manual; no children’s details"
+      }
+    ],
+    plan: [
+      {
+        "when": "About 1–2 working days",
+        "phase": "Setup",
+        "focus": "Turn training off in the personal AI chat, load the household rules file, add the Sunday-reset and school-email skills, and choose the morning email or a private page on her own account.",
+        "gate": "Done when: a test Sunday reset is written from made-up details and the first morning email arrives."
+      },
+      {
+        "when": "Days 1–30",
+        "phase": "First 30 days",
+        "focus": "Run the Sunday reset each week: school dates, three dinners from what is in the fridge, one errand list. Children are described by role, never by name.",
+        "gate": "Check: the week was planned by Sunday 6 pm, and no child’s name or school login went into the chat."
+      },
+      {
+        "when": "Days 31–90",
+        "phase": "Days 31 to 90",
+        "focus": "Add trip planning and the shared grocery list, and hand the Sunday reset to any adult in the house.",
+        "gate": "Check: the routine runs even on a week she is away."
+      }
+    ],
+    kit: [
+      "Tonight’s 20-minute first win, in plain English with zero jargon.",
+      "A one-page privacy checklist spelling out what never to paste, with a choice on how children’s details are handled.",
+      "Simple, reusable routines for school emails, weeknight meals and trip planning.",
+      "A calm Sunday reset any adult in the house can follow."
+    ],
+    dashboard: {
+      "home": "The morning email only, or a private page on her own Cloudflare account; nothing on a shared or work account.",
+      "lines": [
+        "Today’s pickups and drop-offs",
+        "Tonight’s dinner plan",
+        "One reminder for the week"
+      ]
+    },
+    aiPlatform: "She uses the personal ChatGPT or Claude chat she already has, with training switched off; the kit’s steps work in a web browser with no install.",
     situation: {
       intro: [
         'Running a household of four feels like an unstaffed operations department. School newsletters hide one crucial permission-slip deadline inside twelve paragraphs, sports schedules shift on rainy Thursdays, grocery lists get rebuilt from scratch every Sunday, and annual insurance or utility renewals quietly auto-renew.',
@@ -941,72 +1032,15 @@ export const SCENARIOS = [
         'Keeping every piece of sensitive family information completely outside AI tools.',
       ],
     },
-    rollout: [
-      {
-        week: 'Week 1',
-        phase: 'Tonight’s 20-Minute Quick Win',
-        focus: 'Turn off model training in settings, review the 1-page Family Privacy Shield, and run the Sunday school-email date extractor on this week’s inbox.',
-        gate: 'Exit gate: All upcoming school/sports dates extracted in under 10 minutes with zero kids’ full names pasted.',
-      },
-      {
-        week: 'Week 2',
-        phase: 'Meal & Grocery Rhythm',
-        focus: 'Run the weeknight meal + grouped grocery list routine once on Sunday morning using real schedule constraints (late practices, leftovers).',
-        gate: 'Exit gate: Grocery trip feels calmer and takes one list instead of three mid-week store runs.',
-      },
-      {
-        week: 'Week 3',
-        phase: 'Partner / Household Sharing',
-        focus: 'Share the 3 simplest routines and the privacy checklist with a spouse or partner so both adults can use the same calm system.',
-        gate: 'Exit gate: Either adult can run the Sunday reset in 20 minutes without asking the other for instructions.',
-      },
-      {
-        week: 'Week 4',
-        phase: 'Travel & Renewal Checklists',
-        focus: 'Build reusable family trip packing lists and a simple 12-month household renewal reminder calendar (insurance, registrations, camp dates).',
-        gate: 'Exit gate: Next family trip or renewal cycle runs off a reusable list instead of late-night scrambling.',
-      },
-      {
-        week: 'Week 5',
-        phase: 'Keep What Sticks',
-        focus: 'Drop anything that felt like extra homework, keep the 2–3 weekly routines that genuinely save time, and bookmark them in one folder.',
-        gate: 'Exit gate: Household mental load is noticeably lighter with $0 in new software spend.',
-      },
-    ],
-    kitDeliverables: [
-      'Tonight’s 20-minute quick win written in plain English with zero corporate jargon.',
-      'A one-page Family Privacy Shield checklist spelling out what never to paste.',
-      'Simple, reusable household routines for school emails, weeknight meals, and trip planning.',
-      'A calm Sunday-reset rhythm that any adult in the house can follow.',
-    ],
     boundaries: {
       data: 'Never paste children’s full names, school names, home addresses, medical records, SSNs, or bank/credit-card logins. Model training is switched OFF. Personal time recovered is treated strictly as personal life capacity—never monetized as an imaginary hourly wage.',
-      scope: 'This illustrative walkthrough is complete inside the standalone $1,500 SPRY AI Blueprint—designed for a household to use directly with $0 in new software and zero technical setup.',
-    },
-    aiSetup: {
-      headline: 'Drop one plain-English file into your personal ChatGPT or Claude chat.',
-      intro: 'No tech skills, no extra apps, and no repeating your family’s rules every Sunday. Drop one clean setup file into the personal AI chat you already use and it remembers how your household works.',
-      bullets: [
-        {
-          title: 'Remembers your family privacy guardrails',
-          detail: 'Keeps a clear boundary against pasting kids’ full names, school names, SSNs, medical records, or bank logins—using simple nicknames like “Kid A” and “Kid B” instead.',
-        },
-        {
-          title: 'Asks before anything important',
-          detail: 'Turns long school emails into clean date lists, plans realistic weeknight meals, and drafts polite notes to coaches—while pausing for your okay before anything goes on the calendar or gets sent.',
-        },
-        {
-          title: 'Keeps weekly planning clean without repeating yourself',
-          detail: 'Double-checks its own meal lists and date summaries against your family’s schedule so you spend less time fixing missed dates or starting over—fewer gaps and far fewer re-dos.',
-        },
-      ],
-      note: 'Self-service setup file for your own personal ChatGPT, Claude, or Gemini chat—no app installation, no inbox logins, and no technical setup required.',
+      scope: "This illustrative walkthrough is complete inside the standalone $1,500 SPRY AI Blueprint: planned for a household to set up in about one to two working days with $0 in new software and no coding.",
     },
     related: ['harbor-lane-bookkeeping', 'loop-labs-fieldnote', 'cypress-air-comfort'],
     cta: {
       eyebrow: 'BUILT FOR REAL LIFE',
       heading: 'Get a plain-English Blueprint tailored to your real week.',
-      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—delivered within 72 hours of receiving your intake answers, with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Zero jargon, zero coding, clear privacy guardrails.',
+      copy: 'Start with the standalone $1,500 SPRY AI Blueprint—we aim to deliver within 72 hours of receiving your intake answers (a target, not a guarantee), with 24-hour pre-delivery cancellation ($1,450 refund less a flat $50 administrative fee) and a one-week free revision. Zero jargon, zero coding, clear privacy guardrails.',
     },
   },
 ];
@@ -1114,6 +1148,7 @@ export function scenarioDetailBody(scenario, allScenarios = SCENARIOS) {
         <p class="eyebrow">03 / OPERATING MODEL</p>
         <h2 id="sec-matrix">Configured tools vs. bounded workflows vs. stay human.</h2>
       </div>
+      <p class="scenario-kit-intro">Each workflow plan is written through ${esc(scenario.lens)}.</p>
       <div class="scenario-matrix">
         <div class="scenario-matrix-col">
           <span class="scenario-matrix-num">A · CONFIGURED TOOLS</span>
@@ -1135,14 +1170,14 @@ export function scenarioDetailBody(scenario, allScenarios = SCENARIOS) {
 
     <section class="scenario-section" aria-labelledby="sec-rollout">
       <div class="scenario-section-head">
-        <p class="eyebrow">04 / STAGED FIVE-WEEK ROLLOUT</p>
-        <h2 id="sec-rollout">One concrete milestone and human exit gate per week.</h2>
+        <p class="eyebrow">04 / YOUR SETUP, THEN YOUR FIRST 30 DAYS</p>
+        <h2 id="sec-rollout">Everything arrives complete. One setup of about one to two working days, then 30 days and days 31 to 90.</h2>
       </div>
       <ol class="scenario-timeline">
-        ${scenario.rollout.map((step, idx) => `<li>
+        ${scenario.plan.map(step => `<li>
           <div class="scenario-timeline-rail">
-            <span class="scenario-week-badge">${esc(step.week)}</span>
-            <span class="scenario-phase-label">${esc(step.phase)}</span>
+            <span class="scenario-week-badge">${esc(step.phase)}</span>
+            <span class="scenario-phase-label">${esc(step.when)}</span>
           </div>
           <div class="scenario-timeline-body">
             <p class="scenario-timeline-focus">${esc(step.focus)}</p>
@@ -1150,25 +1185,30 @@ export function scenarioDetailBody(scenario, allScenarios = SCENARIOS) {
           </div>
         </li>`).join('')}
       </ol>
+      <p class="scenario-setup-note">${esc(SETUP.qualifier)}</p>
     </section>
 
     <section class="scenario-section" aria-labelledby="sec-kit">
       <div class="scenario-section-head">
-        <p class="eyebrow">05 / DAY-1 KIT &amp; HARD BOUNDARIES</p>
-        <h2 id="sec-kit">What arrives on Day 1—and where the line is drawn.</h2>
+        <p class="eyebrow">05 / WHAT ARRIVES &amp; HARD BOUNDARIES</p>
+        <h2 id="sec-kit">What arrives complete, and where the line is drawn.</h2>
       </div>
       <div class="scenario-kit-grid">
         <div class="scenario-kit-panel">
-          <h3>Inside the Day-1 Kit</h3>
-          <p class="scenario-kit-intro">The shape of the working deliverables included in the Blueprint (customized to your intake answers, never a generic template dump):</p>
-          <ul>${scenario.kitDeliverables.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
+          <h3>Ready to use from day one</h3>
+          <p class="scenario-kit-intro">The shape of the finished work in the Blueprint, written from the intake answers, never a generic template dump:</p>
+          <ul>${scenario.kit.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
         </div>
         <div class="scenario-kit-panel scenario-kit-boundaries">
           <h3>Hard Data &amp; Scope Boundaries</h3>
           <div class="scenario-boundary-block">
             <h4>Data &amp; System-of-Record Rule</h4>
             <p>${esc(scenario.boundaries.data)}</p>
-          </div>
+          </div>${(scenario.safety || []).length ? `
+          <div class="scenario-boundary-block">
+            <h4>Fixed safety lines</h4>
+            <ul>${scenario.safety.map(line => `<li>${esc(line)}</li>`).join('')}</ul>
+          </div>` : ''}
           <div class="scenario-boundary-block">
             <h4>Honest Scope Boundary</h4>
             <p>${esc(scenario.boundaries.scope)}</p>
@@ -1177,18 +1217,31 @@ export function scenarioDetailBody(scenario, allScenarios = SCENARIOS) {
       </div>
     </section>
 
+    <section class="scenario-section" aria-labelledby="sec-dashboard">
+      <div class="scenario-section-head">
+        <p class="eyebrow">06 / YOUR DAILY DASHBOARD</p>
+        <h2 id="sec-dashboard">The numbers that matter, every morning.</h2>
+      </div>
+      <div class="scenario-prose"><p>${esc(scenario.dashboard.home)}</p></div>
+      <ul class="scenario-setup-grid">${scenario.dashboard.lines.map(line => `<li><p>${esc(line)}</p></li>`).join('')}</ul>
+    </section>
+${scenario.grow ? `
+    <section class="scenario-section" aria-labelledby="sec-grow">
+      <div class="scenario-section-head">
+        <p class="eyebrow">07 / GROW THE BUSINESS</p>
+        <h2 id="sec-grow">Ranked growth opportunities, each with a kit you run yourself.</h2>
+      </div>
+      <ol class="scenario-prose">${scenario.grow.map(item => `<li>${esc(item)}</li>`).join('')}</ol>
+    </section>` : ''}
     <section class="scenario-section" aria-labelledby="sec-ai-setup">
       <div class="scenario-section-head">
-        <p class="eyebrow">06 / DRAG-AND-DROP AI SETUP INCLUDED</p>
-        <h2 id="sec-ai-setup">${esc(scenario.aiSetup.headline)}</h2>
+        <p class="eyebrow">${scenario.grow ? '08' : '07'} / YOUR AI SYSTEM, FROM ZERO</p>
+        <h2 id="sec-ai-setup">Your AI system kit, included.</h2>
       </div>
       <div class="scenario-prose">
-        <p>${esc(scenario.aiSetup.intro)}</p>
+        <p>Rules files for Claude, ChatGPT or Gemini built from the plan, one ready skill per top workflow, an operating kit and the dashboard template, in one download. ${esc(SETUP.modes)}</p>
+        <p>${esc(scenario.aiPlatform)}</p>
       </div>
-      <ul class="scenario-setup-grid">
-        ${scenario.aiSetup.bullets.map(b => `<li><h3>${esc(b.title)}</h3><p>${esc(b.detail)}</p></li>`).join('')}
-      </ul>
-      <p class="scenario-setup-note">${esc(scenario.aiSetup.note)}</p>
     </section>
 
     <section class="scenario-section scenario-related" aria-labelledby="sec-related">
@@ -1219,7 +1272,7 @@ export function scenarioDetailBody(scenario, allScenarios = SCENARIOS) {
       </div>
       <div class="site-cta-actions">
         <a class="button lime cta-primary" href="/ai-opportunity-assessment#buy">Start your Blueprint ↗</a>
-        <a class="button ghost" href="/sample-blueprint">Preview Blueprint sections ↗</a>
+        <a class="button ghost" href="/sample-blueprint">See inside a Blueprint ↗</a>
       </div>
     </div>
   </article>

@@ -27,83 +27,6 @@
    ]
   },
   {
-   "n": 2,
-   "title": "Contents",
-   "readable": true,
-   "image": "/assets/sample-blueprint-manufacturing/page-02.webp",
-   "width": 1224,
-   "height": 1584,
-   "text": [
-    "CONTENTS",
-    "What is inside",
-    "01  Executive summary  3",
-    "Your first step this week  4",
-    "02  Current technology  5",
-    "03  Prioritized opportunities  6",
-    "04  Architecture  7",
-    "05  Cost assumptions  8",
-    "06  Automation inventory  9",
-    "07  Security and permissions  10",
-    "08  30/60/90 roadmap  11",
-    "09  Three quick wins  13",
-    "10  Implementation options  14",
-    "11  Workflow inventory  16",
-    "12  AI workforce blueprint  17",
-    "13  Technology alternatives  18",
-    "14  Financial scenarios  19",
-    "15  Build specifications  21",
-    "16  Personalized prompt library  22",
-    "17  Learning curriculum  25",
-    "18  Ownership transfer  26",
-    "19  Acceptance and rollback  28",
-    "Bring Your Own AI — Implementation Handoff  29",
-    "Appendix: Sources we checked  33",
-    "What happens next  34"
-   ]
-  },
-  {
-   "n": 3,
-   "title": "Executive summary",
-   "readable": true,
-   "image": "/assets/sample-blueprint-manufacturing/page-03.webp",
-   "width": 1224,
-   "height": 1584,
-   "text": [
-    "01",
-    "Executive summary",
-    "The plant quality team gets a private weekly exception review queue in its existing",
-    "Microsoft Excel workbook inside the restricted workspace. The assigned reviewer",
-    "reconciles it against the approved inspection records before the quality manager",
-    "resolves each exception.",
-    "STAFF TIME FREED  COST  CASH PAYBACK",
-    "3,120 hours a year  $12,800 in year one 13.3 months",
-    "Hours your team gets back for  Setup plus 12 months of running  At steady state, from avoidable",
-    "other work  costs  cash spending",
-    "ESTIMATE · BASE CASE  ESTIMATE · BASE CASE  ESTIMATE · BASE CASE",
-    "Base case: 50% of the eligible hours and avoidable spending in your intake is realized. Estimates from your own figures, not",
-    "guaranteed savings.",
-    "All three scenarios: Financial scenarios, page 19.",
-    "WHEN IT HAPPENS",
-    "DAYS 1–30  DAYS 31–60  DAYS 61–90",
-    "Owner: Quality manager  Owner: Reviewer  Owner: Quality manager",
-    "HOW WE RECOMMEND GETTING THERE",
-    "Configure Excel first: proposed import, flag and queue tabs replace hand reconciliation, and an",
-    "IT-approved AI assistant only drafts summary wording from synthetic summaries, never from approved",
-    "records. Most of the return is the reviewer's hours moved from line-by-line checking to closing exceptions",
-    "with the quality manager; some cash spending also stops, but those cash savings do not cover the cost in",
-    "year one.",
-    "BOUNDARIES",
-    "No formula or AI ever alters machine settings or releases product. The pilot covers only this named quality",
-    "team and W1. AI tools receive synthetic summaries only. Integration access is not yet confirmed, so",
-    "imports stay manual inside Excel. Executive, budget, IT and procurement approvals must be confirmed",
-    "before the build starts.",
-    "From your intake: “Summarize quality inspection exceptions”",
-    "WHAT WE STILL NEED TO CONFIRM",
-    "• Assumes the reviewer can export each week's approved records into Excel without integration",
-    "access, which is not yet confirmed."
-   ]
-  },
-  {
    "n": 4,
    "title": "Your first step this week",
    "readable": true,
@@ -275,22 +198,6 @@
    "title": "Technology alternatives",
    "readable": false,
    "image": "/assets/sample-blueprint-manufacturing/page-18.png",
-   "width": 40,
-   "height": 52
-  },
-  {
-   "n": 19,
-   "title": "Financial scenarios",
-   "readable": false,
-   "image": "/assets/sample-blueprint-manufacturing/page-19.png",
-   "width": 40,
-   "height": 52
-  },
-  {
-   "n": 20,
-   "title": "Financial scenarios",
-   "readable": false,
-   "image": "/assets/sample-blueprint-manufacturing/page-20.png",
    "width": 40,
    "height": 52
   },
@@ -2663,5 +2570,12 @@
   "ffd14c9e6073",
   "ffd1590424fd",
   "fff6d37a3a5b"
- ]
+ ],
+ "withheld": [
+  2,
+  3,
+  19,
+  20
+ ],
+ "edition": "earlier edition (5 Dec 2026); payback and financial-scenario pages withheld until a frozen-design render"
 }
