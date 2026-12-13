@@ -5,7 +5,15 @@ import {acceptanceSignwellTestMode,backendAllowed,signwellApiBase} from './check
 const eq=value=>'eq.'+value;
 const first=rows=>Array.isArray(rows)?rows[0]:null;
 function configured(env){need(env.SIGNWELL_WKYS_ENABLED==='true'&&typeof env.SIGNWELL_WKYS_API_KEY==='string'&&env.SIGNWELL_WKYS_API_KEY.length>=16,503,'Signature provider not enabled.');}
-export async function provider(env,path,method='GET',body){configured(env);need(/^\/(?:documents(?:\/[0-9a-f-]{36})?|document_templates\/documents)\/?$/.test(path),400,'Unsupported signature API endpoint.');const r=await fetch(signwellApiBase(env)+path,{method,headers:{'X-Api-Key':env.SIGNWELL_WKYS_API_KEY,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}) ,redirect:'manual',signal:AbortSignal.timeout(15000)});if(!r.ok)throw new HttpError(r.status===429?429:502,'Signature provider unavailable ('+r.status+').');const data=await r.json();need(data&&typeof data==='object',502,'Invalid signature provider response.');return data;}
+// A 429 means SignWell refused the request without acting on it, so up to two retries are safe. SignWell's documents
+// endpoint allows 5 calls a minute and says when the window resets (X-RateLimit-Reset); each retry waits for
+// Retry-After, else that reset, else 2 seconds, capped at 30 seconds. Any other failure is not retried.
+export function retryWait(headers,now=Date.now()){
+ const after=Number(headers.get('Retry-After'));if(headers.get('Retry-After')!==null&&Number.isFinite(after)&&after>=0)return Math.min(after*1000,30000);
+ const reset=Date.parse(headers.get('X-RateLimit-Reset')||'');if(Number.isFinite(reset))return Math.min(Math.max(reset-now+250,0),30000);
+ return 2000;
+}
+export async function provider(env,path,method='GET',body){configured(env);need(/^\/(?:documents(?:\/[0-9a-f-]{36})?|document_templates\/documents)\/?$/.test(path),400,'Unsupported signature API endpoint.'); let r;for(let attempt=0;attempt<3;attempt++){r=await fetch(signwellApiBase(env)+path,{method,headers:{'X-Api-Key':env.SIGNWELL_WKYS_API_KEY,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}) ,redirect:'manual',signal:AbortSignal.timeout(15000)});if(r.status!==429||attempt===2)break;await new Promise(ok=>setTimeout(ok,retryWait(r.headers)));}if(!r.ok)throw new HttpError(r.status===429?429:502,'Signature provider unavailable ('+r.status+').');const data=await r.json();need(data&&typeof data==='object',502,'Invalid signature provider response.');return data;}
 // The signed PDF with its audit page, read from the provider (the daily live check reads it the same way).
 export async function completedPdf(env,docId){
  configured(env);need(uuid.test(docId),400,'Invalid signature archive target.');
