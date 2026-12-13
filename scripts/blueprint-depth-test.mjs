@@ -9,7 +9,7 @@ import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
 import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
-import {inspectDecisionArtifacts} from './activation/p1-decision-artifacts.mjs';
+import {captureRender,volumeText} from './volume-text.mjs';
 import {decisionDocuments} from '../server/assessment-decision.mjs';
 import {renderLLMHandoff} from '../server/assessment-llm-handoff.mjs';
 import {modelRequest} from '../server/ai-providers.mjs';
@@ -163,8 +163,9 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  for(const id of ['decision-memo','implementation-plan'])assert.ok(text(id).includes('Workflow: W2 — '+w2),id+' roadmap names W2');
  assert.match(text('implementation-plan'),/Workflows we ranked but did not plan in detail — record 2\nrank: Rank 17 of 17/);
  // Every download a buyer gets works at 15 planned workflows plus the ranked list.
- const files={};for(const f of ['pdf','xlsx','json','llm-handoff','decision-zip','leadership-pptx']){const r=await exportResponse(pub,answers,f);assert.equal(r.status,200,f);files[f]=Buffer.from(await r.arrayBuffer());}
- inspectDecisionArtifacts(files['decision-zip'],files['leadership-pptx'],{...data,llm_handoff:handoff});}
+ const render=captureRender();for(const f of ['blueprint-pdf','workbook-pdf','plan-tracker','leadership-slides','handoff-zip','json','llm-handoff']){const r=await exportResponse(pub,answers,f,{render});assert.equal(r.status,200,f);assert.ok((await r.arrayBuffer()).byteLength>100,f);}
+ const v=await volumeText(pub,answers);for(const t of [v.blueprint,v.workbook])assert.ok(t.includes(w2),'each volume names W2');
+ assert.ok(/Rank 17 of 17/.test(v.blueprint+v.workbook),'the ranked-only workflows print in a volume');}
 // D11 the independent check (a different model reads meaning) is told to flag too few workflows, a ranking the intake
 // does not support, a suggestion not drawn from the buyer's answers, and any free offer in the ranked list.
 {let sys='';await reviewReport(async m=>{sys=m[0].content;return JSON.stringify({version:1,verdict:'pass',findings:[]});},answersFixture,'Executive summary\nfixture report');
