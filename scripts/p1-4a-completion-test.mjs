@@ -7,6 +7,7 @@ import {structureFixture,answersFixture} from './assessment-structure-fixture.mj
 import {parseStructure,renderStructure} from '../server/assessment-structure.mjs';
 import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
+import {captureRender} from './volume-text.mjs';
 import {hash} from '../server/commercial.mjs';
 for(const [bps,ceiling] of [[6000,400000],[6500,350000],[7000,300000]]){
  assert.equal(costCeiling(1000000,bps),ceiling);
@@ -89,8 +90,8 @@ const previewRpc=async(name,args)=>{
  if(name==='spry_blueprint_attest_scope'||name==='spry_blueprint_rate_save')return true;
  throw Error('Unexpected owner RPC '+name);
 };
-const authenticated={path:'admin/blueprints/preview',method:'GET',body:{},query:new URLSearchParams({client:clientId,revision:'3',format:'pdf'}),ownerRpc:previewRpc,serviceRpc:()=>{},env:{},user:{id:clientId}};
-for(const [format,signature] of [['pdf','%PDF'],['xlsx','PK'],['json','{'],['decision-zip','PK'],['leadership-pptx','PK']]){
+const authenticated={path:'admin/blueprints/preview',method:'GET',body:{},query:new URLSearchParams({client:clientId,revision:'3',format:'blueprint-pdf'}),ownerRpc:previewRpc,serviceRpc:()=>{},env:{BLUEPRINT_RENDER:captureRender()},user:{id:clientId}};
+for(const [format,signature] of [['blueprint-pdf','%PDF'],['workbook-pdf','%PDF'],['plan-tracker','PK'],['handoff-zip','PK'],['leadership-slides','PK'],['json','{']]){
  authenticated.query.set('format',format);const response=await blueprintFounder(authenticated);
  assert(response instanceof Response);assert.equal(response.status,200);
  assert.match(response.headers.get('cache-control'),/no-store/);
@@ -99,7 +100,8 @@ for(const [format,signature] of [['pdf','%PDF'],['xlsx','PK'],['json','{'],['dec
 }
 authenticated.query.set('revision','2');await assert.rejects(blueprintFounder(authenticated),/revision changed/);authenticated.query.set('revision','3');
 authenticated.query.set('format','exfiltrate');await assert.rejects(blueprintFounder(authenticated),/Unsupported preview/);
-authenticated.query.set('format','pdf');await assert.rejects(blueprintFounder({...authenticated,ownerRpc:async()=>false}),/owner access/);
+for(const retired of ['pdf','xlsx','decision-zip','leadership-pptx']){authenticated.query.set('format',retired);await assert.rejects(blueprintFounder(authenticated),/Unsupported preview/,'the retired '+retired+' is never previewed');}
+authenticated.query.set('format','blueprint-pdf');await assert.rejects(blueprintFounder({...authenticated,ownerRpc:async()=>false}),/owner access/);
 const detail=await blueprintFounder({...authenticated,path:'admin/blueprints/detail'});
 // Intake v2 (11 Dec 2026): every draft carries the read-only intake summary card; this candidate's intake is v1 (free text).
 assert.equal(detail.intake_summary?.version,1,'intake summary served on every draft');assert.match(detail.intake_summary.note,/v1 intake/);
