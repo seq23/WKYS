@@ -1,0 +1,149 @@
+// The prose checks ported from closed #103 (coordinator's ruling 12 Dec 2026: "#103 closed; port the six checker
+// functions in P4"). #103 read an approved plan the model filled; the live engine's facts sheet is the shared sections,
+// the server's plan facts and the writer's own input (the buyer's answers, the dated evidence, the code contexts). So
+// each check reads the sections a later call wrote (a workflow part, the growth and sponsor calls, the finishing call)
+// against that facts sheet:
+//  - numberFindings: every money, percent, hours or minutes figure is one the facts sheet states, a month, year or day
+//    form of one, or the result of an equation the text shows (plan-facts arithmeticFindings checks the equation);
+//  - productFindings: a catalog product is named only when the facts sheet names it;
+//  - ownerFindings: an owner or supervisor is a role the facts sheet gives work to;
+//  - internalFindings: no internal line a buyer must never see (CHECK:, Facts used, a bracketed evidence tag);
+//  - emergencyReplyFindings: a reply that carries the fixed emergency line offers no booking, time, link or call-back;
+//  - calendarNote: the server's calendar (blocked weeks, approval lead time) for every writer call.
+// Each finding goes back to the call that wrote it (one bounded rewrite) and, still open, rides into the review rounds.
+import {EMERGENCY_LINE,planCalendar} from './blueprint-plan.mjs';
+import {VENDOR_PRICES} from './vendor-prices.mjs';
+
+const arr=v=>Array.isArray(v)?v:[];
+const str=v=>typeof v==='string'?v:'';
+const norm=s=>str(s).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const round=(v,d=4)=>Math.round(v*10**d)/10**d;
+const text=v=>typeof v==='string'?v:JSON.stringify(v??'');
+
+// Fields that hold sample data the buyer pastes or reads as an example (an invoice number, a sample total): their
+// numbers are not claims about the plan, so the number check reads only the other fields.
+const SAMPLE_FIELDS=new Set(['prompt','example_input','expected_output','deliverable','input_boundary','output_format','steps','exercise','test','expected']);
+// Fields that say what is still unknown or how to verify it may name a product to check: no recommendation.
+const OPEN_FIELDS=new Set(['unknowns_or_assumptions','unknowns','verification']);
+// Ids, the buyer's own words and closed picks: never prose.
+const SKIP_FIELDS=new Set(['workflow_id','fact_key','fact_quote','kind','window','week','move_id','expert_kind','intake_workflow']);
+// An evidence ID belongs in these sections (assessment-qa.mjs voiceFinding); a bracketed tag elsewhere is internal.
+const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
+function* fields(sections){for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP_FIELDS.has(k))yield {section,row:r,field:k,text:v};}
+const where=(row,field)=>`${row.workflow_id?row.workflow_id+' ':''}${field}`;
+
+// The facts sheet as text: the writer's input (answers, evidence, plan facts, code contexts) and the shared sections.
+const factsText=({facts=[],shared={}}={})=>[...arr(facts).map(text),text(shared)].join('\n');
+
+// ---- numbers ----
+// Every number the facts sheet states, with the forms a sentence may use: hours a week x 52 (a year), x 52/12 (a
+// month), / 5 (a day), x 60 (minutes); USD a month x 12 (a year). An equation's result ("= 24 hours a week") is the
+// equation's own figure: plan-facts arithmeticFindings judges whether it holds, so it is known here, anywhere.
+const EQUATION_RESULT=/=\s*(?:about |roughly |around |~\s?)?(?:USD\s?|\$)?(\d[\d,]*(?:\.\d+)?)/g;
+export function knownNumbers(ctx={},sections={}){
+ const out=new Set(),add=v=>{const n=Number(String(v).replaceAll(',',''));if(Number.isFinite(n))out.add(round(n));};
+ const base=[];for(const m of factsText(ctx).matchAll(/\d[\d,]*(?:\.\d+)?/g)){const n=Number(m[0].replaceAll(',',''));if(Number.isFinite(n))base.push(n);}
+ for(const n of base){add(n);add(n*52);add(n*52/12);add(n/5);add(n*60);add(n/60);add(n*12);add(n/12);}
+ for(const {text:t} of fields(sections))for(const m of t.matchAll(EQUATION_RESULT))add(m[1]);
+ for(const n of [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,20,24,25,30,45,50,60,90,100,365])add(n);
+ return out;
+}
+const MONEY=/(?:USD\s?|\$)\s?(\d[\d,]*(?:\.\d+)?)\s*([kKmM]\b)?/g;
+const UNIT=/(?<![\w.$])(\d[\d,]*(?:\.\d+)?)\s*(%|percent\b|hours?\b|hrs?\b|minutes?\b|mins?\b)/g;
+function matches(shown,known,approx){
+ const s=String(shown).replaceAll(',',''),x=Number(s),dec=(s.split('.')[1]||'').length,tol=Math.max(0.5*10**-dec,0.005*Math.abs(x));
+ for(const k of known)if(Math.abs(x-k)<=(approx?Math.max(tol,0.1*Math.abs(k)):tol)+1e-9)return true;
+ return false;
+}
+// An operand right before an operator, or the shown result right after "=": the equation is plan-facts' to judge.
+const inEquation=(t,m)=>/(?:=|[x×*+]|times|equals)\s*(?:about |roughly |around |~\s?)?(?:USD\s?|\$)?$/i.test(t.slice(Math.max(0,m.index-14),m.index));
+export function numberFindings(sections,ctx={}){
+ const known=knownNumbers(ctx,sections),out=[];
+ for(const {section,row,field,text:t} of fields(sections)){if(SAMPLE_FIELDS.has(field))continue;
+  const seen=new Set();
+  const check=(m,value)=>{if(inEquation(t,m))return;const approx=/(?:about|roughly|around|~|up to|nearly|almost)\s*$/i.test(t.slice(Math.max(0,m.index-12),m.index));
+   if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${where(row,field)} states "${m[0].trim()}", which neither the buyer's answers nor the facts sheet state: use their own figure, show it as an equation from their figures, or remove it.`});}};
+  for(const m of t.matchAll(MONEY)){const k=/[kK]/.test(m[2]||'')?1000:/[mM]/.test(m[2]||'')?1e6:1;check(m,k===1?m[1]:String(Number(m[1].replaceAll(',',''))*k));}
+  for(const m of t.matchAll(UNIT))check(m,m[1]);
+ }
+ return out;
+}
+
+// ---- products ----
+// Catalog names that are also ordinary words ("make the first call", "slack in the week") name the product only when
+// written as a name mid-sentence ("a Make scenario", "post it in Slack"), never at a sentence start or in lower case.
+const ORDINARY=new Set(['make','circle','linear','slack','cursor','intercom']);
+const esc=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const asName=(p,t)=>!ORDINARY.has(norm(p))||new RegExp('(?<=[A-Za-z0-9,;)]\\s+)'+esc(p)+'\\b').test(t);
+export function productFindings(sections,ctx={}){
+ const allowed=' '+norm(factsText(ctx))+' ',names=[...new Set(VENDOR_PRICES.map(e=>e.product))].filter(p=>str(p).length>=4),out=[];
+ for(const {section,row,field,text:t} of fields(sections)){if(OPEN_FIELDS.has(field))continue;const n=' '+norm(t)+' ';
+  for(const p of names){const k=norm(p);if(!k||!n.includes(' '+k+' ')||!asName(p,t)||allowed.includes(' '+k+' '))continue;
+   out.push({section,issue:`${where(row,field)} names ${p}, which is not a tool in the facts sheet (the shared sections, the tools the buyer owns or the evidence): use only the plan's tools.`});}}
+ return out;
+}
+
+// ---- owners ----
+// The roles the facts sheet gives work to: each workflow's owner in the shared sections, the team roles the shared
+// sections and the answers name, and the buyer themselves.
+const ROLE_SPLIT=/[,;/\n]|\band\b|\(|\)/i;
+// A role compared as words without counts, articles or plurals: "two estimators" is the role "estimator".
+const LEAD=/^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|a|an|the|our|my|your|their|each|every)\s+/;
+const roleKey=v=>{let k=norm(v);while(LEAD.test(k)&&k!=='your team')k=k.replace(LEAD,'');return k.split(' ').map(w=>w.length>3?w.replace(/s$/,''):w).join(' ');};
+export function factRoles(ctx={}){
+ const roles=new Set(['you','your team']),put=v=>{for(const p of str(v).split(ROLE_SPLIT)){const k=roleKey(p);if(k&&k.length<=60)roles.add(k);}};
+ for(const rows of Object.values(ctx.shared||{}))for(const r of arr(rows))if(r&&typeof r==='object'){put(r.owner);put(r.team_roles);put(r.role);}
+ for(const f of arr(ctx.facts)){const o=typeof f==='string'?(()=>{try{return JSON.parse(f);}catch{return null;}})():f;if(!o||typeof o!=='object')continue;
+  for(const w of arr(o.plan_facts?.workflows))put(w?.owner);
+  const a=o.answers&&typeof o.answers==='object'?o.answers:{};for(const [k,v] of Object.entries(a))if(/role|team|staff|people|owner/i.test(k))put(v);}
+ return roles;
+}
+export function ownerFindings(sections,ctx={}){
+ const roles=[...factRoles(ctx)],out=[];
+ for(const {section,row,field,text:t} of fields(sections)){if(!['owner','supervisor'].includes(field)||!t.trim())continue;
+  const n=' '+norm(t).split(' ').map(w=>w.length>3?w.replace(/s$/,''):w).join(' ')+' ';if(roles.some(r=>n.includes(' '+r+' ')))continue;
+  out.push({section,issue:`${where(row,field)} "${t.slice(0,80)}" is not a role the facts sheet gives work to (${roles.slice(0,8).join(', ')}): use the plan's owner.`});}
+ return out;
+}
+
+// ---- lines a buyer must never see ----
+const INTERNAL=[/(?:^|[.;]\s*)CHECK:/,/\bFacts used\b/i];
+const EVIDENCE_TAG=/[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/;
+export function internalFindings(sections){
+ const out=[];
+ for(const {section,row,field,text:t} of fields(sections))if(INTERNAL.some(r=>r.test(t))||!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.test(t))
+  out.push({section,issue:`${where(row,field)} carries an internal line (CHECK:, Facts used or a bracketed evidence tag) a buyer must never see.`});
+ return out;
+}
+
+// ---- the emergency reply ----
+// A reply that carries the fixed emergency line is a safety reply only (coordinator's call, 11 Dec 2026, from the HVAC
+// owner's saved night reply): someone who smells gas is told to leave and call 911, never offered a booking slot, an
+// appointment time, a booking link or a call-back, which would invite them to wait. Read with the fixed line removed.
+const EMERGENCY_OFFERS=[
+ ['an appointment time',/\b\d{1,2}(?::\d{2})?\s*(?:[-–]|to)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b|\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b/i],
+ ['a booking slot',/\b(?:slots?|appointments?|book(?:ed|ing)?|schedul\w*|reschedul\w*|reserve|technician out|confirm (?:your|the) visit)\b/i],
+ ['a booking link',/https?:\/\/|\bwww\.|\blink\b|calendly/i],
+ ['a call-back or voicemail',/voice ?mail|call(?:s|ing)? (?:you|them) back|call-?backs?\b|leave a message|call us (?:at|on)|\[(?:main|phone|office|our) (?:phone )?number\]|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/i],
+];
+export function emergencyReplyFindings(sections){
+ const out=[];
+ for(const {section,row,field,text:t} of fields(sections)){if(!t.includes(EMERGENCY_LINE))continue;const rest=t.replace(EMERGENCY_LINE,' ');
+  const offers=EMERGENCY_OFFERS.filter(([,re])=>re.test(rest)).map(([what])=>what);
+  if(offers.length)out.push({section,issue:`${where(row,field)} carries the emergency line but also offers ${offers.join(', ')}: a reply with the emergency line is safety only, with no appointment time or slot, booking link, call-back or voicemail; put booking in a separate non-emergency reply.`});}
+ return out;
+}
+
+// ---- the calendar every writer call carries ----
+export function calendarNote(answers={},today=undefined){
+ const c=planCalendar(answers,today);if(!c)return '';const b=c.weeks.filter(w=>w.blocked);
+ return ` CALENDAR NOTE (computed by the server; today is ${c.today}): ${b.length?'blocked weeks: '+b.map(w=>`week ${w.week} (${w.monday}): ${w.blocked}`).join('; '):'no blocked week'}; nothing goes live before week ${c.earliest_live_week} (approval lead time ${c.approval_lead_weeks} week${c.approval_lead_weeks===1?'':'s'}).`;
+}
+
+// Every prose check, one finding per section (the checker's verdict holds at most 12), its first issues in full and a
+// count of the rest. ctx: {facts:[the writer's input JSON, plan facts ...], shared:{the shared sections}}.
+export function proseFindings(sections={},ctx={}){
+ const all=[...numberFindings(sections,ctx),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)],by=new Map();
+ for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
+ return [...by].map(([section,issues])=>({section,issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
+}
