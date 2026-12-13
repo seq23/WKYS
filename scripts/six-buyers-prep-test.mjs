@@ -177,6 +177,7 @@ try{
   assert.ok(!/\bE\d+\b/.test(flat),p.id+': no leaked evidence codes in the volumes');
   assert.ok(!/\b(leverage|streamline|seamless|unlock|game-changer)\b/i.test(flat),p.id+': no banned words in the volumes');
   if(spec.solo){
+   assert.ok(!/grow the business|growth moves/i.test(flat)&&flat.includes('Use your time back'),p.id+': an individual gets "Use your time back", never business growth wording (design v7 G2.4)');
    {const m=flat.match(/.{120}(?:\byour team\b|\bTEAM ROLES\b).{80}/i);assert.ok(!m,p.id+': personal volumes never say team: '+m?.[0]);}
   }
 
