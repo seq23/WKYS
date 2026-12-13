@@ -40,9 +40,7 @@ do $$ declare id_a text; id_b text; begin
  -- The proof record carries the ID, and keeps it once recorded.
  perform spry_private.proof_refresh('b1d00000-0000-4000-8000-0000000002aa');
  if (select blueprint_id from public.spry_proof_records where order_id='b1d00000-0000-4000-8000-0000000002aa') is distinct from id_a then raise exception 'the proof record lacks the Blueprint ID'; end if;
- perform set_config('session_replication_role','replica',true);
  delete from public.spry_assessment_publications where client_id='b1d00000-0000-4000-8000-00000000000a';
- perform set_config('session_replication_role','origin',true);
  perform spry_private.proof_refresh('b1d00000-0000-4000-8000-0000000002aa');
  if (select blueprint_id from public.spry_proof_records where order_id='b1d00000-0000-4000-8000-0000000002aa') is distinct from id_a then raise exception 'the proof record lost its Blueprint ID'; end if;
 end $$;
