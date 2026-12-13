@@ -28,6 +28,9 @@ export function laneData(data,lane){
  const out={...data,sections,lane};
  if(Array.isArray(data?.card_frames))out.card_frames=data.card_frames.filter(f=>mine(f?.workflow_id));
  if(lane==='personal'){delete out.growth_frames;delete out.sponsor_frame;}
+ // Module frames (module-frames.mjs): the website kit and the business modules stay in the business lane; the personal
+ // lane carries the Part E frame and the security plan; the business lane never carries the Part E frame.
+ if(data?.module_frames)out.module_frames=lane==='personal'?{...data.module_frames,website:null,modules:null}:{...data.module_frames,individual:null};
  return out;
 }
 export function laneAnswers(answers={},lane){
