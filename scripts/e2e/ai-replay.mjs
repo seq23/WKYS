@@ -11,7 +11,7 @@
 // Anything that is not a Claude or Gemini request is refused: a replay can never reach a real provider.
 import {readFileSync} from 'node:fs';
 import {isAbsolute,join} from 'node:path';
-import {PART_SECTIONS,FINISH_SECTIONS} from '../../server/blueprint-writer.mjs';
+import {PART_SECTIONS,FINISH_SECTIONS,GROWTH_SECTIONS,SPONSOR_SECTIONS} from '../../server/blueprint-writer.mjs';
 import {askedVersion} from '../assessment-structure-fixture.mjs';
 const ANTHROPIC='https://api.anthropic.com',GEMINI='https://generativelanguage.googleapis.com';
 export function replayFetcher(dir){
@@ -25,7 +25,9 @@ export function replayFetcher(dir){
   // A reply carries the version its call's own instruction names, as a model's does (askedVersion).
   const version=askedVersion(sys,doc.version);
   const slice=keep=>JSON.stringify({version,sections:Object.fromEntries(Object.entries(doc.sections).filter(([h,rows])=>keep(h)).map(([h,rows])=>[h,rows]))});
-  if(sys.includes('SPLIT WRITING, SHARED PART'))return slice(h=>!PART_SECTIONS.includes(h)&&!FINISH_SECTIONS.includes(h));
+  if(sys.includes('SPLIT WRITING, SHARED PART'))return slice(h=>!PART_SECTIONS.includes(h)&&!FINISH_SECTIONS.includes(h)&&!GROWTH_SECTIONS.includes(h)&&!SPONSOR_SECTIONS.includes(h));
+  if(sys.includes('SPLIT WRITING, GROWTH PART'))return slice(h=>GROWTH_SECTIONS.includes(h));
+  if(sys.includes('SPLIT WRITING, SPONSOR PART'))return slice(h=>SPONSOR_SECTIONS.includes(h));
   if(sys.includes('SPLIT WRITING, FINISHING PART'))return slice(h=>FINISH_SECTIONS.includes(h));
   const part=/WORKFLOW PART: [\s\S]*?for only ((?:W\d+(?:, )?)+) of the/.exec(sys);
   if(part){const ids=part[1].split(', ');return JSON.stringify({version,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,(doc.sections[h]||[]).filter(r=>ids.includes(r.workflow_id))]))});}

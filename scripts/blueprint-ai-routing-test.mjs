@@ -22,7 +22,7 @@ const good=JSON.stringify(structureFixture(answersFixture));
 const pass='{"version":1,"verdict":"pass","findings":[]}';
 const fix=JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}});
 // The split writer's two calls for one workflow (shared, then the workflow part), each answered from the whole document.
-const writes=doc=>{const reply=body=>claude(writerReply(doc,[{role:'system',content:typeof body.system==='string'?body.system:body.system.map(b=>b.text).join('')}]))();return [['anthropic',reply],['anthropic',reply],['anthropic',reply]];}; // shared, part, finishing (elevation 6 Dec 2026)
+const writes=doc=>{const reply=body=>claude(writerReply(doc,[{role:'system',content:typeof body.system==='string'?body.system:body.system.map(b=>b.text).join('')}]))();return [['anthropic',reply],['anthropic',reply],['anthropic',reply],['anthropic',reply]];}; // shared, part, growth (v7 PD21), finishing (elevation 6 Dec 2026)
 const goodDoc=structureFixture(answersFixture);
 const flag='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"States a monthly invoice volume the intake never gave"}]}';
 // Claude is called with stream:true, so the fixture answers the way the real API does: a server-sent event stream.
@@ -67,37 +67,37 @@ try{
  }
  // R1 Claude writes, Gemini checks it and passes: two calls, each to its own vendor with its own key.
  {const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);const r=await h.run();
-  assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review']);
-  assert.equal(h.sent[0].headers.get('x-api-key'),CLAUDE_KEY);assert.equal(h.sent[3].headers.get('x-goog-api-key'),GEMINI_KEY);
+  assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','anthropic:generation_part','gemini:draft_review']);
+  assert.equal(h.sent[0].headers.get('x-api-key'),CLAUDE_KEY);assert.equal(h.sent[4].headers.get('x-goog-api-key'),GEMINI_KEY);
   assert.equal(h.sent[0].body.model,'claude-opus-5-5');assert.equal(JSON.parse(r.review).repairs,0);
   // Paid TEST p1 (5 Dec 2026), twice: Gemini failed 'Unknown' vendor costs as contradicting the customer budget in Financial
   // scenarios. The checker is told Unknown there is not a finding; the writer says where the budget figures live.
   // Changed 6 Dec 2026 (money fix): cost fields take one shape and the entered figures are a budget ceiling, never a cost.
-  assert.match(JSON.stringify(h.sent[3].body),/the setup and monthly figures the customer entered are their budget ceiling, checked there, never a cost, so a None or Quote needed cost beside a customer budget is not a finding by itself/);
+  assert.match(JSON.stringify(h.sent[4].body),/the setup and monthly figures the customer entered are their budget ceiling, checked there, never a cost, so a None or Quote needed cost beside a customer budget is not a finding by itself/);
   assert.match(JSON.stringify(h.sent[0].body),/The setup and monthly figures the customer entered are their budget ceiling, checked in Costs and capacity, never a cost field/);
   // Receipts: Claude input counts cache writes; Gemini output counts thinking tokens (both billed).
-  assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[3].p_input,h.receipts[3].p_output],[1200,980]);}
+  assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[1000,1400]);assert.deepEqual([h.receipts[4].p_input,h.receipts[4].p_output],[1200,980]);}
 
  // R1b a draft our admission refuses for one named section: the one repair call is told the exact rule (our own message)
  // and rewrites ONLY that section; every section that passed is kept as written (the marker survives).
  {const bad=structureFixture(answersFixture);delete bad.sections['Workflow inventory'][0].unknowns_or_assumptions;bad.sections['Executive summary'][0].outcome='MODEL-TEXT-MARKER '+bad.sections['Executive summary'][0].outcome;
   const only=JSON.stringify({version:1,sections:{'Workflow inventory':structureFixture(answersFixture).sections['Workflow inventory']}});
   const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
-  const repair=JSON.stringify(h.sent[3].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.match(repair,/REPAIR MODE/);
+  const repair=JSON.stringify(h.sent[4].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.match(repair,/REPAIR MODE/);
   assert.match(r.structured.sections['Executive summary'][0].outcome,/^MODEL-TEXT-MARKER /,'a section that passed is kept, not regenerated');assert.equal(JSON.parse(r.review).repairs,1);}
  // R1b3 writer quality v2 (6 Dec 2026): a cross-section conflict found in code reaches the one repair as its own finding
  // (the exact field and role), not a generic "admission refused" line, so the writer knows what to change.
  {const bad=structureFixture(answersFixture);bad.sections['Ownership transfer'][0].owner='Somebody else';
   const only=JSON.stringify({version:1,sections:{'Ownership transfer':structureFixture(answersFixture).sections['Ownership transfer']}});
   const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
-  const repair=JSON.stringify(h.sent[3].body);assert.match(repair,/owner must be exactly one name from Executive summary team_roles/,'the repair is told the exact conflict');
+  const repair=JSON.stringify(h.sent[4].body);assert.match(repair,/owner must be exactly one name from Executive summary team_roles/,'the repair is told the exact conflict');
   assert.doesNotMatch(repair,/Admission refused it for/,'not the generic refusal line');assert.equal(JSON.parse(r.review).repairs,1);}
  // R1b2 paid TEST batches on 401c50e and 76d8e89: one refused Cost assumptions field sent the whole document back, and the
  // regenerated roadmap came back with 1 of its 3 rows. Now the roadmap is never resent: it keeps its three rows.
  {const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].unknowns_or_assumptions='The supplied evidence E7 had no price lines.';
   const only=JSON.stringify({version:1,sections:{'Cost assumptions':structureFixture(answersFixture).sections['Cost assumptions']}});
   const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
-  assert.match(JSON.stringify(h.sent[3].body),/Admission refused it for: Assessment QA UNVERIFIED_REFERENCE: Cost assumptions/);
+  assert.match(JSON.stringify(h.sent[4].body),/Admission refused it for: Assessment QA UNVERIFIED_REFERENCE: Cost assumptions/);
   assert.deepEqual(r.structured.sections['30/60/90 roadmap'].map(x=>x.window),['30','60','90']);
   // A section repair that drops roadmap rows is refused by the same structure admission as a first draft.
   const noOwner=structureFixture(answersFixture);noOwner.sections['30/60/90 roadmap'][1].owner='';const short=structureFixture(answersFixture).sections['30/60/90 roadmap'].slice(0,1);
@@ -109,14 +109,14 @@ try{
   // rule gets the second repair round (paid TEST batch on 83f09d4); kept unfixed, it is refused.
   const two=structureFixture(answersFixture);delete two.sections['Executive summary'][0].constraints;two.sections['Acceptance and rollback'][0].fact_quote='words the customer never wrote';
   const h3=harness([...writes(two),['anthropic',claude(JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}))],['anthropic',claude(JSON.stringify({version:1,sections:{'Acceptance and rollback':two.sections['Acceptance and rollback']}}))]]);
-  await assert.rejects(h3.run());assert.equal(h3.sent.length,5,'two repair rounds, no third call');assert.match(JSON.stringify(h3.sent[3].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[3].body),/REPAIR MODE/);}
+  await assert.rejects(h3.run());assert.equal(h3.sent.length,6,'two repair rounds, no third call');assert.match(JSON.stringify(h3.sent[4].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[4].body),/REPAIR MODE/);}
  // R1c paid TEST attempt 2 (5 Dec 2026): the writer cited a capability and added advice after the exact line. That refusal
  // now gets the one repair (told the rule by name), and a repair that cites the line exactly, with nothing after it, is admitted.
  {const line='Shared drives include access controls',evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:[line]}];
   const cite=v=>{const d=structureFixture(answersFixture);Object.assign(d.sections['Technology alternatives'][0],{alternative:'Google Sheets protected range',verification:v});return JSON.stringify(d);};
   // The refusal names no section, so the one repair rewrites the sections that cite evidence (here Technology alternatives).
   const h=harness([...writes(JSON.parse(cite('E1: '+line+'. Test it with synthetic rows first.'))),['anthropic',claude(JSON.stringify({version:1,sections:{'Technology alternatives':JSON.parse(cite('E1: '+line)).sections['Technology alternatives']}}))],['gemini',gemini(pass)]]);const r=await h.run(evidence);
-  assert.match(JSON.stringify(h.sent[3].body),/Admission refused it for: Unsupported capability evidence\./);assert.equal(JSON.parse(r.review).repairs,1);
+  assert.match(JSON.stringify(h.sent[4].body),/Admission refused it for: Unsupported capability evidence\./);assert.equal(JSON.parse(r.review).repairs,1);
   assert.equal(r.structured.sections['Technology alternatives'][0].verification,'E1: '+line);assert.equal(r.publication.export.evidence[0].id,'E1');
   assert.match(structurePrompt(),/OR exactly E1:, E2: or E3: plus one space plus one supplied capability_lines fragment of that evidence copied character for character, with nothing before or after it/,'writer is told the exact cite form');}
  // R1d paid TEST p6 on 0d713fa (10 Dec 2026): a USD running cost that is no supplied price line times a seat count was
@@ -126,13 +126,13 @@ try{
   const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].recurring_cost='USD 30 a month: Google Workspace seats, source E1';
   const only=JSON.stringify({version:1,sections:{'Cost assumptions':structureFixture(answersFixture).sections['Cost assumptions']}});
   const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run(evidence);
-  assert.match(JSON.stringify(h.sent[3].body),/Admission refused it for: Unsupported assessment cost evidence or vendor mismatch: Cost assumptions recurring_cost W1 must be a supplied price line of E1/);
-  assert.match(JSON.stringify(h.sent[3].body),/\\"targets\\":\[\\"Cost assumptions\\"\]/,'only Cost assumptions is rewritten');
+  assert.match(JSON.stringify(h.sent[4].body),/Admission refused it for: Unsupported assessment cost evidence or vendor mismatch: Cost assumptions recurring_cost W1 must be a supplied price line of E1/);
+  assert.match(JSON.stringify(h.sent[4].body),/\\"targets\\":\[\\"Cost assumptions\\"\]/,'only Cost assumptions is rewritten');
   assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,1);}
  // R2 the checker flags an invented fact: exactly one Claude revision, then one more Gemini check.
  {const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(pass)]]);
-  const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','gemini:draft_review','anthropic:repair','gemini:repair_review']);
-  assert.equal(JSON.parse(r.review).repairs,1);assert.ok(JSON.stringify(h.sent[4].body).includes('monthly invoice volume'),'revision is told what the checker found');}
+  const r=await h.run();assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose),['anthropic:generation','anthropic:generation_part','anthropic:generation_part','anthropic:generation_part','gemini:draft_review','anthropic:repair','gemini:repair_review']);
+  assert.equal(JSON.parse(r.review).repairs,1);assert.ok(JSON.stringify(h.sent[5].body).includes('monthly invoice volume'),'revision is told what the checker found');}
 
  // R3 flagged after every rewrite: the two rewrites the cap allows (paid TEST p10 on b4cdbc9: the second round runs even
  // when the same section is flagged again), then it stops for the founder (never published as passed), preserving the
@@ -143,7 +143,7 @@ try{
   assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,2);
   assert.equal(typeof caught.report,'string');assert.ok(caught.report.length>=100,'flagged report is preserved, not discarded');
   const parsedReview=JSON.parse(caught.review);
-  assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repairs,2);assert.equal(parsedReview.writer_calls,3);
+  assert.equal(parsedReview.verdict,'fail');assert.equal(parsedReview.repairs,2);assert.equal(parsedReview.writer_calls,4);
   assert.deepEqual(parsedReview.findings,caught.findings);assert.equal(caught.findings.length,1);
   assert.ok(caught.structured?.sections&&caught.publication?.export?.report_sha256&&caught.receipt,'structured, publication and receipt preserved');}
 
@@ -152,8 +152,8 @@ try{
   {const crossFlag=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:"'Executive summary' recommends one seat while 'Cost assumptions' prices two seats."}]});
    const both=JSON.stringify({version:1,sections:{'Executive summary':goodDoc.sections['Executive summary'],'Cost assumptions':goodDoc.sections['Cost assumptions']}});
    const h=harness([...writes(goodDoc),['gemini',gemini(crossFlag)],['anthropic',claude(both)],['gemini',gemini(pass)]]);const r=await h.run();
-   assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(3),['gemini:draft_review','anthropic:repair','gemini:repair_review']);
-   assert.match(JSON.stringify(h.sent[4].body),/\\"targets\\":\[\\"Executive summary\\",\\"Cost assumptions\\"\]/,'the rewrite is asked for exactly the sections the finding names');
+   assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(4),['gemini:draft_review','anthropic:repair','gemini:repair_review']);
+   assert.match(JSON.stringify(h.sent[5].body),/\\"targets\\":\[\\"Executive summary\\",\\"Cost assumptions\\"\]/,'the rewrite is asked for exactly the sections the finding names');
    assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,1);}
 
   // R3b non-editable finding (Global or Financial scenarios): skips repairSections() completely and escalates via
@@ -185,8 +185,8 @@ try{
     const flagFinished=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Finished work',issue:'The expected_output for W1 repeats the text of its deliverable.'}]});
     const finishedOnly=JSON.stringify({version:1,sections:{'Finished work':goodDoc.sections['Finished work']}});
     const h=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],['gemini',gemini(flagFinished)],['anthropic',claude(finishedOnly)],['gemini',gemini(pass)]]);const r=await h.run();
-    assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(3),['gemini:draft_review','anthropic:repair','gemini:repair_review','anthropic:repair','gemini:repair_review']);
-    assert.match(JSON.stringify(h.sent[6].body),/\\"targets\\":\[\\"Finished work\\"\]/,'the second round rewrites only the newly flagged section');
+    assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(4),['gemini:draft_review','anthropic:repair','gemini:repair_review','anthropic:repair','gemini:repair_review']);
+    assert.match(JSON.stringify(h.sent[7].body),/\\"targets\\":\[\\"Finished work\\"\]/,'the second round rewrites only the newly flagged section');
     assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,2);
     // The newly flagged section is flagged again after its round: no third repair (two in all), filed with the last draft.
     // Each round really changes the text (a sentence added to the flagged section), so the filed draft can be told from the first.
@@ -200,7 +200,7 @@ try{
     // now retried once; the retry's pass is the verdict, on the first check and on the repair check alike.
     const net=['gemini',()=>{throw new TypeError('fetch failed');}];
     const h4=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],net,['gemini',gemini(pass)]]);const r4=await h4.run();
-    assert.equal(JSON.parse(r4.review).verdict,'pass');assert.deepEqual(h4.reservations.map(x=>x.purpose).slice(3),['draft_review','repair','repair_review','repair_review']);
+    assert.equal(JSON.parse(r4.review).verdict,'pass');assert.deepEqual(h4.reservations.map(x=>x.purpose).slice(4),['draft_review','repair','repair_review','repair_review']);
     const h5=harness([...writes(goodDoc),net,['gemini',gemini(pass)]]);assert.equal(JSON.parse((await h5.run()).review).verdict,'pass');
     // Two network failures in a row: no verdict, so never filed as reviewed or unresolved; the attempt ends retryable.
     const h6=harness([...writes(goodDoc),['gemini',gemini(flag)],['anthropic',claude(fix)],net,net]);
@@ -230,7 +230,7 @@ try{
   // Paid TEST p3 on b4cdbc9 (11 Dec 2026): a reply that is not a verdict, or one cut off, is asked for once more; the same
   // reply again still fails closed (one more metered call, never a pass).
   const outage=label==='outage',again=label==='invalid JSON'||label==='truncated',h=harness([...writes(goodDoc),step,...(outage||again?[step]:[])]);const realSetTimeout=globalThis.setTimeout;if(outage)globalThis.setTimeout=(f,ms)=>realSetTimeout(f,0);
-  try{await assert.rejects(h.run(),outage?e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true:undefined,label+' must not pass');}finally{globalThis.setTimeout=realSetTimeout;}assert.equal(h.reservations.length,outage||again?5:4,label);}
+  try{await assert.rejects(h.run(),outage?e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true:undefined,label+' must not pass');}finally{globalThis.setTimeout=realSetTimeout;}assert.equal(h.reservations.length,outage||again?6:5,label);}
 
  // R5 Claude refusal or truncation fails closed; an overloaded Claude (529) is a retryable job failure, not a switch to another vendor.
  assert.throws(()=>readModelResponse('anthropic',{content:[{type:'text',text:'x'}],stop_reason:'refusal'}),/declined/);
@@ -265,7 +265,7 @@ try{
   const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);
   assert.equal(JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'independent_review'},[{role:'user',content:'u'}]).options.body).generationConfig.maxOutputTokens,16000,'the Gemini check gets 16000 (its thinking bills as output)');assert.equal(g.generationConfig.responseMimeType,'application/json','Gemini must be asked for JSON (every assessment call expects JSON)');
   const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);await h.run();
-  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',96000],['anthropic',96000],['anthropic',96000],['gemini',16000]],'each call reserves exactly its own cap');
+  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',96000],['anthropic',96000],['anthropic',96000],['anthropic',96000],['gemini',16000]],'each call reserves exactly its own cap');
   assert.equal(h.receipts[0].p_input,1000,'streamed usage: input plus cache writes');assert.equal(h.receipts[0].p_output,1400,'streamed usage: final output count');
   assert.deepEqual(h.sent.map(x=>x.vendor==='anthropic'?x.body.max_tokens:x.body.generationConfig.maxOutputTokens),h.reservations.map(x=>x.output),'max tokens sent equal the reservation');
   // Gemini thought parts are never read as the answer.
@@ -294,14 +294,14 @@ try{
  // single call inline without discarding already-completed parts or re-running from scratch.
  {const realSetTimeout=globalThis.setTimeout;globalThis.setTimeout=(f,ms)=>realSetTimeout(f,0);
   try{
-   const [wShared,wPart,wFinish]=writes(goodDoc);
+   const [wShared,wPart,wGrowth,wFinish]=writes(goodDoc);
    const drop=['anthropic',sse([...claudeEvents(good).slice(0,4),{type:'error',error:{type:'overloaded_error',message:'Overloaded'}}])];
-   const h1=harness([wShared,wPart,drop,wFinish,['gemini',gemini(pass)]]);
+   const h1=harness([wShared,wPart,wGrowth,drop,wFinish,['gemini',gemini(pass)]]);
    const r1=await h1.run();assert.equal(JSON.parse(r1.review).verdict,'pass');
-   assert.deepEqual(h1.reservations.map(x=>x.purpose),['generation','generation_part','generation_part','generation_part','draft_review'],'only the dropped finishing call retried inline');
-   const h2=harness([wShared,wPart,wFinish,['gemini',gemini(flag)],drop,['anthropic',claude(fix)],['gemini',gemini(pass)]]);
+   assert.deepEqual(h1.reservations.map(x=>x.purpose),['generation','generation_part','generation_part','generation_part','generation_part','draft_review'],'only the dropped finishing call retried inline');
+   const h2=harness([wShared,wPart,wGrowth,wFinish,['gemini',gemini(flag)],drop,['anthropic',claude(fix)],['gemini',gemini(pass)]]);
    const r2=await h2.run();assert.equal(JSON.parse(r2.review).verdict,'pass');
-   assert.deepEqual(h2.reservations.map(x=>x.purpose),['generation','generation_part','generation_part','draft_review','repair','repair','repair_review'],'only the dropped repair call retried inline');
+   assert.deepEqual(h2.reservations.map(x=>x.purpose),['generation','generation_part','generation_part','generation_part','draft_review','repair','repair','repair_review'],'only the dropped repair call retried inline');
   }finally{globalThis.setTimeout=realSetTimeout;}}
 }finally{globalThis.fetch=original;}
 // The writer's DB rates are Opus 5.5's list price ($4 in / $20 out per million), so reservations and spend logs are true.

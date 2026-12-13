@@ -11,6 +11,9 @@
 import {INDUSTRIES,INDUSTRY_BY_ID,SAFETY_CRITICAL,RETIRED_INDUSTRIES} from './intake-v2-industries.js';
 export {INDUSTRIES,SAFETY_CRITICAL};
 export const NOT_SURE='not_sure';
+// The goals line's time-back clause, always last. The sponsor call cuts goals here (server/growth-parts.mjs sponsorInput):
+// family and rest answers never reach a sponsor.
+export const TIME_BACK_CLAUSE='. With 10 hours a week back they would: ';
 export const MEASURE='measure in week 1';
 export const INTAKE_VERSION=2;
 export const MAX_WORKFLOWS=200; // abuse bound only; the buyer is never capped in practice (top 15 get full plans)
@@ -907,7 +910,7 @@ export function legacyProjection(raw={}){
  const scope=TYPE_SCOPE[t];
  const out={intake_version:2,buyer_family:t,automation_scope:scope,tracks:t==='individual'?['personal']:t==='combined'?['business','personal']:['business'],
   profile:`${BUYER_TYPES.find(b=>b.id===t).label}, plan name ${g('c2')}, ${g('c3_country')}${v.c3_region?' '+v.c3_region:''}.${basics?' '+basics+'.':''}${safetyCritical(v)?' Safety-critical trade.':''}${homeLine} ${pack}`,
-  goals:`${many(F_('c4_goals'),t,v.c4_goals)}${v.c4_line?'. In their words: '+v.c4_line:''}${v.time_back!==undefined?`. With 10 hours a week back they would: ${many(F_('time_back'),t,v.time_back)}`:''}${v.time_back_line?' ('+v.time_back_line+')':''}`,
+  goals:`${many(F_('c4_goals'),t,v.c4_goals)}${v.c4_line?'. In their words: '+v.c4_line:''}${v.time_back!==undefined||v.time_back_line?TIME_BACK_CLAUSE:''}${v.time_back!==undefined?many(F_('time_back'),t,v.time_back):''}${v.time_back_line?' ('+v.time_back_line+')':''}`,
   tools:`AI: ${g('c8')}. Suite: ${g('c9')}. Daily software: ${g('c10')}. Considering: ${g('c19')}. Wants ${g('agents_pref')}; agents to keep: ${g('agents_keep')}. Daily view: ${g('daily_view')}${v.daily_view_line?' ('+v.daily_view_line+')':''}, looks today in ${g('daily_where')}, wants ${g('daily_how')}; look: ${g('dash_look')}${v.dash_like?' (likes '+v.dash_like+')':''}${v.dash_look==='brand'&&v.site_url?'; brand from '+v.site_url:''}. Reaches the AI by: ${g('reach_ai')}.${t==='individual'?'':` Paid ads: ${g('ads_run')}${adsOn(v)?` (${g('ads_platforms')}; spend ${g('ads_spend_band')}; result ${g('ads_result')}; margin ${g('ads_margin')}; sensitive ${g('ads_sensitive')}; computer ${g('ads_computer')})`:''}. Website: ${t==='multi_venture'?g('site_by_venture'):g('site_has')}${siteOn(v)?` (${g('site_url')}; visitors should ${g('site_action')}; services ${g('site_services')}; areas ${g('site_areas')}; built on ${g('site_platform')}; competitors ${g('site_competitors')}; publishes ${g('content_publish')} ${v.content_cadence||''}; publisher ${g('site_publisher')}; may read public pages: ${v.site_read_consent===true?'yes':'no'})`:''}.`}`,
   data:(()=>{const d=dataRule(v);return `Never into AI: ${d.never.join(', ')||'none'}. Only in approved tools under confidentiality terms: ${d.approved.join(', ')||'none'}. Fine: ${d.fine.join(', ')||'none'}.${d.open.length?' Not chosen: '+d.open.join(', ')+'.':''}${v.c7a_other?' Other: '+v.c7a_other+'.':''} Regulated by: ${g('c7b')}.`;})(),
   friction:wfText||'not given',workflows:wfText||'not given',

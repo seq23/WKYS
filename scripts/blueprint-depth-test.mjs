@@ -18,7 +18,7 @@ import {intakeQuestions,buyers,workflowExamples} from '../assets/assessment-ques
 import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX} from '../server/blueprint-limits.mjs';
 import {readFileSync} from 'node:fs';
 import {writeBlueprint,checkPart,partPlan,mergeParts,FINISH_SECTIONS,PART_CALLS_MAX,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow,sharedPrompt,partPrompt,finishPrompt} from '../server/blueprint-writer.mjs';
-import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture} from './assessment-structure-fixture.mjs';
+import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture,writerReply} from './assessment-structure-fixture.mjs';
 
 const parse=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:5}),answers,[]);
 const refused=(doc,answers,re)=>assert.throws(()=>parse(doc,answers),re);
@@ -78,6 +78,7 @@ const fakeWriter=(doc,{bad={}}={})=>{const calls=[];let open=0,peak=0;
   const n=doc.sections['Workflow inventory'].length;
   if(purpose==='generation'||/SHARED PART/.test(sys)&&purpose==='repair')return JSON.stringify({version:doc.version,sections:Object.fromEntries(sharedSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]]))});
   if(/FINISHING PART/.test(sys))return JSON.stringify({version:doc.version,sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))});
+  if(/GROWTH PART|SPONSOR PART/.test(sys))return writerReply(doc,messages);
   const ids=/writes the plan for only ([W\d, ]+) of the/.exec(sys)[1].split(', ');
   const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>ids.includes(r.workflow_id)).sort((a,b)=>b.workflow_id.localeCompare(a.workflow_id))]));
   if(bad[ids[0]]&&purpose!=='repair')sections.Architecture[0]={...sections.Architecture[0],workflow_id:'W99'};
@@ -89,9 +90,11 @@ const input=JSON.stringify({answers:eightAnswersFixture});
 const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Personalized prompt library']=d.sections['Personalized prompt library'].map((r,i)=>[r,i]).sort(([a,i],[b,j])=>n(a.workflow_id)-n(b.workflow_id)||i-j).map(([r])=>r);return d;};
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),w=fakeWriter(doc);const out=await writeBlueprint(w.run,' RULES',input);
  assert.deepEqual(JSON.parse(out.raw),ranked(doc),'merged Blueprint equals the one-document Blueprint');parse(JSON.parse(out.raw),eightAnswersFixture);
- // Elevation (6 Dec 2026): one more call, the finishing part, in the same round: 4 calls before, 5 now.
- assert.deepEqual(w.calls.map(c=>c.purpose),['generation','generation_part','generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,6);
- assert.ok(/SPLIT WRITING, FINISHING PART/.test(w.calls[5].sys)&&/Finished work has one record each for W1, W2, W3, in that order\. This buyer's family is owner/.test(w.calls[5].sys),'the finishing call writes the top three for this buyer family');assert.equal(out.repairs,0);
+ // Elevation (6 Dec 2026): one more call, the finishing part. v7 PD21 step 3: the growth call runs after the parts and
+ // before the finishing call (no sponsor call for an owner): shared + 4 parts + growth + finish = 7.
+ assert.deepEqual(w.calls.map(c=>c.purpose),['generation','generation_part','generation_part','generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,7);
+ assert.ok(/SPLIT WRITING, GROWTH PART/.test(w.calls[5].sys),'the growth call follows the parts');
+ assert.ok(/SPLIT WRITING, FINISHING PART/.test(w.calls[6].sys)&&/Finished work has one record each for W1, W2, W3, in that order\. This buyer's family is owner/.test(w.calls[6].sys),'the finishing call writes the top three for this buyer family');assert.equal(out.repairs,0);
  assert.ok(w.peak()<=PART_CALLS_MAX&&w.peak()>=2,'parts run in parallel, never past the limit ('+w.peak()+')');
  assert.ok(w.calls.every(c=>c.sys.endsWith(' RULES')),'every call carries the shared scope, evidence and QA rules');
  assert.ok(/W1, W2 of the 8/.test(w.calls[1].sys)&&/W7, W8 of the 8/.test(w.calls[4].sys));
@@ -110,7 +113,7 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id);
  const shared={sections:Object.fromEntries(sharedSections(8).map(h=>[h,doc.sections[h]]))};
  const part=b=>({sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>b.includes(r.workflow_id))]))});
- assert.deepEqual(mergeParts(shared,[part(['W7','W8']),part(['W1','W2','W3']),part(['W4','W5','W6'])],ids,{sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))}),ranked(doc));}
+ assert.deepEqual(mergeParts(shared,[part(['W7','W8']),part(['W1','W2','W3']),part(['W4','W5','W6'])],ids,{sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))},{sections:{'Growth moves':doc.sections['Growth moves']}}),ranked(doc));}
 // D8 more than WORKFLOW_MAX listed (her rulings 5 Dec 2026: "15 max not 20", no email to her, and "they
 // can request another blueprint with the missing workflows dont offer that free"): every one is ranked, the top 15 get
 // full plans, the rest are listed by rank with one line each; the writer finishes with no URGENT stop.
@@ -124,7 +127,7 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  // The founder-editable text round-trips through the publication parser with the lead line in place.
  assert.equal(publicationDetails(attachFinancialModel(text,answers,{draft:true}),answers).structured.sections[UNPLANNED].length,listed-WORKFLOW_MAX);
  const w=fakeWriter(doc),out=await writeBlueprint(w.run,' RULES',JSON.stringify({answers}));
- assert.deepEqual(w.calls.map(c=>c.purpose),['generation',...Array(partPlan(Array.from({length:WORKFLOW_MAX})).length+1).fill('generation_part')]);assert.equal(out.repairs,0);
+ assert.deepEqual(w.calls.map(c=>c.purpose),['generation',...Array(partPlan(Array.from({length:WORKFLOW_MAX})).length+2).fill('generation_part')]);assert.equal(out.repairs,0);
  parse(JSON.parse(out.raw),answers);assert.equal(JSON.parse(out.raw).sections[UNPLANNED].length,listed-WORKFLOW_MAX);
  // Refused: a 16th planned workflow, the list at fewer than 15 planned, a wrong rank, a listed one repeated as unplanned.
  refused(structureFixtureV3(answers,{n:WORKFLOW_MAX+1}),answers,/at most 15 workflows/);
