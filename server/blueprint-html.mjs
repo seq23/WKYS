@@ -20,7 +20,7 @@ import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
-import {pageOneFor,pageOneTiles} from './blueprint-plan.mjs';
+import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
 import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
@@ -279,7 +279,7 @@ table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12
 .card{break-before:page}.strip{display:flex;gap:10pt;align-items:center;background:${PALETTE.forest};color:${PALETTE.oat};padding:6pt 10pt;margin-bottom:10pt;font-size:8.5pt}
 .strip .num{font:400 20pt/1 "Instrument Serif";color:${PALETTE.lime}}ol.steps li{margin-bottom:4pt}
 .notice{font-size:8.8pt;line-height:12.4pt}.notice .lead{font-weight:600;color:${PALETTE.forest}}
-.intro{font-size:12pt;line-height:18pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8pt;margin:0 0 12pt;break-inside:avoid}.tile{border-top:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 9pt}.tile p{margin:0 0 3pt}.tile .callout-label{font-weight:600}
+.intro{font-size:12pt;line-height:18pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}.page-one-lines{margin:0 0 12pt;break-inside:avoid}.page-one-lines div{display:grid;grid-template-columns:72pt 1fr;gap:8pt;padding:3pt 0;border-bottom:0.5pt solid ${PALETTE.sage}}.page-one-lines dt{font-weight:600}.page-one-lines dd{margin:0}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8pt;margin:0 0 12pt;break-inside:avoid}.tile{border-top:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 9pt}.tile p{margin:0 0 3pt}.tile .callout-label{font-weight:600}
 .money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}`;
 
 function contents(entries){
@@ -310,8 +310,9 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const addB=(h,inner)=>{if(!hasRows(data,h))return;bOut.push({kind:'section',title:TITLE[h]||h,id:slug('blueprint',h)});bBody.push(section(h,inner,{volume:'blueprint'}));};
  const exec=arr(data.sections['Executive summary'])[0]||{};
  // C4: page 1's three tiles, worked out in code from the order (blueprint-plan.mjs pageOneFor), never model words.
- const tiles=pageOneTiles(pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}));
- const tilesHtml=tiles.length?`<div class="tiles">${tiles.map(t=>`<div class="tile"><p class="callout-label">${esc(t.label)}</p><p>${esc(t.text)}</p></div>`).join('')}</div>`:'';
+ const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),p1Lines=pageOneLines(p1);
+ const tilesHtml=(tiles.length?`<div class="tiles">${tiles.map(t=>`<div class="tile"><p class="callout-label">${esc(t.label)}</p><p>${esc(t.text)}</p></div>`).join('')}</div>`:'')
+  +(p1Lines.length?`<dl class="page-one-lines">${p1Lines.map(l=>`<div><dt>${esc(l.label)}</dt><dd>${esc(l.text)}</dd></div>`).join('')}</dl>`:'');
  addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
  for(const h of ['First five weeks','Finished work'])addB(h,recordTable(h,arr(data.sections[h]),nm));
  if(cards.length){bOut.push({kind:'section',title:'Plan at a glance',id:'blueprint-plan-at-a-glance'});

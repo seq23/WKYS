@@ -17,7 +17,7 @@ import {handoffZipFiles,checkHandoffTree,kitFindings,handoffZip,handoffZipName,r
 import {businessLeaks,laneData} from '../server/blueprint-lanes.mjs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
-import {renderHandoffZip} from './replay/saved-drafts.mjs';
+import {renderDelivery} from './replay/saved-drafts.mjs';
 
 const answers={...multiAnswersFixture,automation_scope:'business',buyer_family:'owner',
  business_scope:'Brightline Studio, a 14-person brand design studio in Memphis',
@@ -135,9 +135,9 @@ assert.equal(recommendMode({buyer_family:'owner',ai_mode:'desktop'}).mode,'deskt
 assert.equal(handoffZipName('Smith & Co. "CPA" / Tax\r\nX-Evil: 1'),'SPRY-AI-Kit-Smith-Co-CPA-Tax-X-Evil-1.zip');
 assert.equal(handoffZipName(''),'SPRY-AI-Kit-Blueprint.zip');assert.equal(handoffZipName('Café Zoë'),'SPRY-AI-Kit-Cafe-Zoe.zip');
 // Z11 the free replay writes the same kit from its saved publication snapshot (scripts/replay-saved.mjs → handoff.zip).
-{const z=readStoredZip(await renderHandoffZip(report,answers,{export:pub.export_json},{preparedFor:'Brightline Studio',publishedAt:pub.published_at}));
+{const z=readStoredZip((await renderDelivery(report,answers,{export:pub.export_json},{preparedFor:'Brightline Studio',publishedAt:pub.published_at,formats:['handoff-zip']}))[0].body);
  for(const n of REQUIRED_FILES)assert.ok(z.has(n),'replay zip lacks '+n);
- await assert.rejects(renderHandoffZip(report,answers,null),/HANDOFF_FAILED/,'no snapshot is a named failure, never an empty zip');}
+ await assert.rejects(renderDelivery(report,answers,null,{formats:['handoff-zip']}),/DELIVERY_FAILED/,'no snapshot is a named failure, never an empty zip');}
 // Z12 an unverified (legacy text) publication gets no zip: 409, never a zip built from unchecked text.
 await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',published_at:'2026-12-06T00:00:00Z',proposal:''},answers,'handoff-zip'),e=>e.status===409);
 
@@ -170,4 +170,10 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   await assert.rejects(exportResponse({...cPub,report:lReport,report_sha256:lDigest,export_json:{...cPub.export_json,report_sha256:lDigest,sections:leak}},cAnswers,'handoff-zip'),e=>e.status===500&&/PERSONAL_IN_BUSINESS_KIT/.test(e.message),'business kit with a personal workflow is refused');}
  // A non-combined buyer has no personal kit.
  await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===404,'a non-combined buyer is refused the personal kit (not on their file list)');}
+// Z13 CHECKSUMS.txt names the Blueprint ID the kit belongs to (PD142); an order from before IDs says so, never a blank;
+// the file still verifies with the system checker.
+{const {newBlueprintId}=await import('../server/plan-facts.mjs');const id=newBlueprintId();
+ const head=async p=>{const r=await exportResponse(p,answers,'handoff-zip',{preparedFor:'Brightline Studio'});return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('CHECKSUMS.txt')).toString('utf8').split('\n')[0];};
+ const withId=await head({...pub,blueprint_id:id});assert.ok(withId.startsWith('#')&&withId.includes(id),'the ID heads CHECKSUMS.txt: '+withId);
+ const none=await head(pub);assert.ok(none.startsWith('#')&&/predates Blueprint IDs/.test(none),'no ID: said plainly: '+none);}
 console.log('handoff-zip-test: ok');
