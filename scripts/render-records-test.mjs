@@ -104,6 +104,11 @@ async function publish(answers){
  assert.ok(vol.blueprint.outline.some(o=>o.title==='Money you can keep'),'§8b is a bookmarked section');
  assert.ok(renderRecords({answers,ex:pub.export,report:'x'}).money_rows.printed>=1,'printed rows counted');
  assert.equal(renderRecords({answers,ex:pub.export,report:'x'}).money_rows.from_buyer,1,'one row carries a figure from the buyer');}
+// 6a. A §8b with no figure from the buyer prints its rows but not the page-1 "see §8b" pointer inside §8b itself.
+{const answers=v2();const {pub}=await publish(answers);const html=blueprintVolumes({...pub.export,report:'x'},{answers}).blueprint.html;
+ const sec=html.slice(html.indexOf('id="blueprint-money-you-can-keep"'),html.indexOf('</section>',html.indexOf('id="blueprint-money-you-can-keep"')));
+ assert.ok(sec.length>200,'§8b prints for a buyer with no cut tools');
+ assert.ok(!shownText(sec).includes(line('money_page1_line_nofigure')),'no self-referring pointer inside §8b');}
 // 6b. Lanes: a combined buyer's personal Money rows print only in the Personal Workbook, never in the business volumes.
 {const answers=v2({c1:'combined',c21:[{tool:'TEST Slack',usd:40,lane:'business'},{tool:'TEST Streaming',usd:15,lane:'personal'}]});const {pub}=await publish(answers);
  const biz=blueprintVolumes({...pub.export,report:'x'},{answers}),bizText=shownText(biz.blueprint.html)+' '+shownText(biz.workbook.html);

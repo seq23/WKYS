@@ -85,6 +85,7 @@ function moneyBlock(report){
 // it happens. One lane only: the business lane in the Blueprint and business Workbook, the personal lane in the
 // Personal Workbook (an individual buyer's rows are all personal). The net line prints only when the plan's new monthly
 // spend is known (A > 0): "$0 new spend" for a plan that names paid tools would be a money claim we cannot trace.
+// The lane total prints only when a row carries the buyer's own figure (the no-figure page-1 line points at §8b itself).
 export const MONEY_TITLE='Money you can keep';
 export function moneyFor(answers={},lane,now){
  const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
@@ -95,7 +96,7 @@ export function moneyFor(answers={},lane,now){
 const WHERE=Object.freeze({'setup step 1':'Setup step 1','setup step 3':'Setup step 3',check:'A check you run on your bills',waiting:'Waiting on others',renewal:'At the renewal','renewal calendar':'Your renewal calendar',plan:'Your plan'});
 function moneyHtml(m,{full}){
  const row=r=>`<div class="money-row"><p><strong>${esc(r.what)}</strong></p>${r.math?`<p>${esc(r.math)}</p>`:''}${arr(r.lines).filter(Boolean).map(l=>`<p class="guard">${esc(l)}</p>`).join('')}${full?`<p class="meta">From your answer: ${esc(r.from||'your answers')} · Where it happens: ${esc(WHERE[r.where]||r.where||'a check')}</p>`:''}</div>`;
- const l=m.lane,foot=[l?.money_line,l&&l.A>0?l.net_line:''].filter(Boolean).map(x=>`<p class="intro">${esc(x)}</p>`).join('');
+ const l=m.lane,foot=[l?.total_usd_year!=null?l.money_line:'',l&&l.A>0?l.net_line:''].filter(Boolean).map(x=>`<p class="intro">${esc(x)}</p>`).join('');
  return `<p class="intro">${esc(m.opener)}</p>${m.rows.map(row).join('')}${foot}`;
 }
 
