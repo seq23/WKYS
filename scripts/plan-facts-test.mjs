@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {DECIDED_RULE} from '../server/decided-facts.mjs';
 // The facts sheet (server/plan-facts.mjs), from the free model check of 11 Dec 2026 (10 of 11 saved drafts refused on
 // sections that disagree). Each check fails on a real snippet from ~/Work/tasks/wkys-writer-fix.findings.md and passes on
 // the fixed text.
@@ -75,7 +76,7 @@ const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fa
 
 // Rules written once: the plan rules ride in the structure prompt once; the facts rule replaces the same-facts rule.
 {const p=structurePrompt();for(const r of ['GROUNDING RULE','GOALS AS FINISHED WORK RULE','ONE PLACE RULE'])assert.equal(p.split(r).length,2,r+' once');
- assert.ok(p.endsWith(PLAN_RULES));assert.equal(SAME_FACTS_RULE,FACTS_RULE);
+ assert.ok(p.endsWith(PLAN_RULES));assert.equal(SAME_FACTS_RULE,FACTS_RULE+DECIDED_RULE,'the facts rule and the decided rule, once each');
  assert.match(p,/first_monday: the one first concrete action for Monday \(a single action/);
  assert.match(p,/comes first in the workflow's Technology alternatives, before any new purchase is priced/);}
 

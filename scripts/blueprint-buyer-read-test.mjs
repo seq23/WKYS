@@ -79,17 +79,26 @@ const base=structureFixtureV3(answers);
  assert.equal(checker.length,1);assert.match(checker[0].sys,/BUYER READ/,'the checker reads the buyer read');
  assert.ok(writer.length&&writer.every(c=>!/BUYER READ/.test(c.sys+c.user)),'the writer never sees the internal read');
  assert.ok(!/BUYER READ|buyer read|internal gate/i.test(r.out.report),'the delivered Blueprint never mentions the gate');}
-// The gap: a business workflow whose hours a week cannot be read (the money cannot be shown). Admission refuses it before
-// the checker, and its one rewrite names the section (a band on a quote-only tool is refused the same way, at the cost shape).
+// The gap: a business workflow whose hours a week cannot be read (the money cannot be shown). Since the free run of
+// 13 Dec 2026 the shared call that writes Prioritized opportunities is refused on it by name, and that one call is
+// rewritten (server/blueprint-writer.mjs checkShared); a value with one unambiguous number is built into shape by code.
 const hoursGap=doc=>{doc.sections['Prioritized opportunities'][0].hours_week='several hours';return doc;};
-{const fixed=structuredClone(base);
- const r=await run(hoursGap(structuredClone(base)),[{version:1,sections:{'Prioritized opportunities':fixed.sections['Prioritized opportunities']}},pass]);
+// run2: the writer's shared call answers gap first, then fixed (the rewrite carries "failed structure admission").
+async function run2(first,second,replies){
+ const original=globalThis.fetch,env=await jobEnv(),seen=[];let next=0;
+ try{const h=await blueprintJob(env,(messages,vendor)=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');seen.push({vendor,sys,user:messages.filter(m=>m.role==='user').map(m=>m.content).join('\n')});
+   const w=writerReply(/failed structure admission/.test(sys)?second:first,messages);if(w!==undefined)return w;const r=replies[next++];if(r===undefined)throw Error('unexpected call');return JSON.stringify(r);});
+  try{return {out:await advancedDraft(env,{answers},[],h.call,h.job),seen};}
+  catch(e){return {error:e,seen};}}finally{globalThis.fetch=original;}
+}
+{const r=await run2(hoursGap(structuredClone(base)),structuredClone(base),[pass]);
  assert.ok(r.out,'a code-layer gap is rewritten and then filed: '+(r.error?.code||r.error?.message));
- const review=JSON.parse(r.out.review);assert.equal(review.repairs,1,'one rewrite');
- const repair=r.seen.find(c=>c.vendor==='anthropic'&&/REPAIR MODE/.test(c.sys));assert.match(repair.user,/hours_week/,'the rewrite reason reaches the writer');}
-{const still=hoursGap(structuredClone(base));
- const r=await run(hoursGap(structuredClone(base)),[{version:1,sections:{'Prioritized opportunities':still.sections['Prioritized opportunities']}},pass,pass]);
+ const rewrite=r.seen.find(c=>c.vendor==='anthropic'&&/failed structure admission/.test(c.sys));assert.match(rewrite.sys,/hours_week/,'the rewrite reason reaches the writer');}
+{const r=await run2(hoursGap(structuredClone(base)),hoursGap(structuredClone(base)),[pass,pass]);
  assert.ok(!r.out&&/hours_week/.test(r.error?.message||''),'a gap still open after the rewrite is refused by name, never delivered');}
+{const words=structuredClone(base);words.sections['Prioritized opportunities'][0].hours_week='about 3 hours a week';
+ const r=await run(words,[pass]);assert.ok(r.out,'one unambiguous number in words of hours is built into shape by code: '+(r.error?.message||''));
+ assert.ok(!r.seen.some(c=>/failed structure admission/.test(c.sys)),'and costs no rewrite');}
 
 // 4. What the buyer reads (10 Dec 2026, "judge the presentation as well"): a clean draft has no rendered finding; a leaked
 // raw markdown or a pipe table is sent back under the section it sits in.
