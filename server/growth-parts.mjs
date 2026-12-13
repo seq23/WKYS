@@ -37,8 +37,19 @@ export function growthLibrary(packId){
 // G2.2 "How many in full". Headcount 1 or 2-50 → 3, 51-200 → 4, 201+ → 5; solo, combined, individual, AI leader and
 // technology → 3; PE → one per p7 lever plus one. Never more than the library holds plus the moves from their answers.
 const HEADCOUNT_FULL=Object.freeze({'1':3,'2_5':3,'6_15':3,'16_50':3,'51_200':4,'201_1000':5,'1000_plus':5});
-export function fullMoves(answers={}){
+// Multi-venture → one per venture plus one shared; division → one per unit, in the order the units were listed (M7).
+const UNIT_BAND_MIN=Object.freeze({'1':1,'2_3':2,'4_10':4,'11_plus':11});
+const named=(rows,col)=>arr(rows).map(r=>str(r?.[col]).slice(0,60)).filter(Boolean);
+/** Who each full move is for, in order: [{for, kind:'venture'|'unit'|'shared'}], or null when the moves are the business's. */
+export function moveOwners(answers={}){
  const v=raw(answers),t=typeOf(v);
+ if(t==='multi_venture'){const n=named(v.mv1,'nick');return n.length?[...n.map(x=>({for:x,kind:'venture'})),{for:'all ventures',kind:'shared'}]:null;}
+ if(t==='division'){const n=named(v.d1_unit_rows,'unit');if(n.length)return n.map(x=>({for:x,kind:'unit'}));const b=UNIT_BAND_MIN[str(v.d1_units)];return b?Array.from({length:b},(_,i)=>({for:'unit '+(i+1),kind:'unit'})):null;}
+ return null;
+}
+export function fullMoves(answers={}){
+ const v=raw(answers),t=typeOf(v),owners=moveOwners(answers);
+ if(owners)return owners.length;
  if(['solo','combined','individual','ai_leader','technology'].includes(t))return 3;
  if(t==='pe')return arr(v.p7).length+1; // one per value-creation lever plus one (G2.2); capped by the library below
  return HEADCOUNT_FULL[str(v.o1_size)||str(v.p1_size)||str(v.f1_size)]||3;
@@ -50,12 +61,14 @@ export const fromAnswersMax=(packId,library)=>!library.length||packId==='other'?
 // What the growth call receives and is admitted against.
 export function growthContext(answers={}){
  const packId=growthPackId(answers),library=growthLibrary(packId),full=fullMoves(answers);
- return {pack:packId,kinds:cardKinds(packId),full:library.slice(0,full).map(m=>({id:m.id,opportunity:m.opportunity})),
+ const owners=moveOwners(answers);
+ return {pack:packId,kinds:cardKinds(packId),full:library.slice(0,full).map((m,i)=>({id:m.id,opportunity:m.opportunity,...(owners?.[i]?{for:owners[i].for}:{})})),
+  ...(owners?{owners:owners.map(o=>o.for)}:{}),
   rest:library.slice(full).map(m=>({id:m.id,opportunity:m.opportunity})),wanted:full,extra:fromAnswersMax(packId,library),
   personal:typeOf(raw(answers))==='individual'};
 }
 export const GROWTH_FIELDS='move_id expert_kind why pitch strategy mistakes steps exceptions rhythm one_number recommendations';
-export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each opening with who does it and a colon), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, lists separated by "${SEP}". Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`;
+export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. A growth_context.full id with a for value is written for that venture or unit only, never blended with another's; a \"${FROM_ANSWERS}\" move takes the next growth_context.owners name not yet covered. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each opening with who does it and a colon), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, lists separated by "${SEP}". Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`;
 
 // The first refusal for one growth reply's records, or null.
 export function growthIssue(rows,ctx){
@@ -84,8 +97,8 @@ export function growthFrame(move,answers={},{family='owner'}={}){
  const packId=growthPackId(answers),kind=str(move?.expert_kind),id=str(move?.move_id);
  if(!cardKinds(packId).includes(kind))throw new Error(`${GROWTH} ${id} names expert_kind "${kind.slice(0,60)}", not one of this pack's kinds`);
  const role=expertRole(packId,kind,{});if(!role)throw new Error('No expert for kind '+kind);
- const row=growthLibrary(packId).find(m=>m.id===id)||null,areas=cardAreas(cardPackId(answers),kind);
- return {move_id:id,pack:packId,expert_kind:kind,opportunity:row?.opportunity||null,from_answers:id===FROM_ANSWERS,
+ const row=growthLibrary(packId).find(m=>m.id===id)||null,areas=cardAreas(cardPackId(answers),kind),owner=growthContext(answers).full.find(m=>m.id===id)?.for;
+ return {move_id:id,pack:packId,...(owner?{for:owner}:{}),expert_kind:kind,opportunity:row?.opportunity||null,from_answers:id===FROM_ANSWERS,
   lens:expertLens(role.role,role.process_only),worth:row?.worth||'your week-1 count → your target',
   approval:approvalPoint(answers,{family}),areas,per_card_line:perCardLine(areas)};
 }

@@ -22,7 +22,18 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.equal(fullMoves(v2({c1:'pe',p7:['revenue','margin','pricing','retention']})),5,'PE: four levers, five moves in full (no cap of 3)');
  const lib=growthLibrary('home_services');assert.ok(lib[0].lead,'the lead row is G1');assert.deepEqual(lib.map(m=>m.id),lib.map((_,i)=>'G'+(i+1)));
  const ctx=growthContext(v2({o1_size:'51_200'}));assert.equal(ctx.full.length,4);assert.equal(ctx.rest.length,lib.length-4,'every other library move is ranked, one line each, never cut');
- assert.equal(growthContext(v2({c1:'pe',c1b:'construction',p7:['revenue']})).pack,'pe_overlay','PE reads the value-creation overlay');}
+ assert.equal(growthContext(v2({c1:'pe',c1b:'construction',p7:['revenue']})).pack,'pe_overlay','PE reads the value-creation overlay');
+ // Multi-venture: one per venture plus one shared, each named; division: one per unit in the listed order (M7).
+ const mv=v2({c1:'multi_venture',o1_size:'201_1000',mv1:[{nick:'Northside Bakery',industry:'restaurant'},{nick:'Lakeview Rentals',industry:'property_mgmt'},{nick:''}]});
+ assert.equal(fullMoves(mv),3,'two named ventures plus one shared, not the headcount count of 5');
+ assert.deepEqual(growthContext(mv).full.map(m=>m.for),['Northside Bakery','Lakeview Rentals','all ventures'],'each full move names its venture');
+ const dv=v2({c1:'division',o1_size:'51_200',d1_units:'4_10',d1_unit_rows:[{unit:'Plant B'},{unit:'Plant A'},{unit:'Plant C'},{unit:'Plant D'},{unit:'Plant E'}]});
+ assert.equal(fullMoves(dv),5,'one per unit');assert.deepEqual(growthContext(dv).full.map(m=>m.for).slice(0,2),['Plant B','Plant A'],'in the order the units were listed');
+ assert.equal(fullMoves(v2({c1:'division',o1_size:'51_200',d1_units:'2_3'})),2,'no unit rows: the band\'s smallest count');
+ assert.equal(fullMoves(v2({c1:'division',o1_size:'51_200'})),4,'no unit answer at all: the headcount count');
+ assert.equal(fullMoves(v2({c1:'multi_venture',o1_size:'51_200',mv1:[]})),4,'no named venture: the headcount count');
+ assert.equal(growthContext(v2({o1_size:'51_200'})).full.some(m=>'for' in m),false,'a single business names no owner');
+ assert.deepEqual(growthFrames({[GROWTH]:growthFixture(mv)},mv).full.map(f=>f.for).slice(0,2),['Northside Bakery','Lakeview Rentals'],'the frame carries the venture to the renderer');}
 
 // 2. Admission: the growth call's checker owns the growth section and refuses every wrong shape.
 {const a=v2(),ctx=growthContext(a),ok=growthFixture(a);
