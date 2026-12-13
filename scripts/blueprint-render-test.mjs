@@ -72,7 +72,7 @@ assert.equal(PDF_OPTIONS.outline,true);assert.equal(PDF_OPTIONS.tagged,true);ass
 // R6 the Worker's request path: a good print is returned; a bad one, a dead browser or no binding never is.
 const fonts=()=>Object.fromEntries(Object.keys(FONT_FILES).map(k=>[k,'AA==']));
 const req=body=>new Request('https://blueprint-render.internal/pdf',{method:'POST',body:JSON.stringify(body)});
-const browserFor=(pdf,log=[])=>async()=>({newPage:async()=>({setContent:async h=>log.push(h),evaluate:async()=>{},pdf:async o=>{log.push(o);return pdf;}}),close:async()=>log.push('closed')});
+const browserFor=(pdf,log=[])=>async()=>({newPage:async()=>({setJavaScriptEnabled:async v=>{(log.guards??=[]).push({js:v});},setRequestInterception:async v=>{(log.guards??=[]).push({intercept:v});},on:(ev,fn)=>{if(ev==='request')(log.guards??=[]).push({decide:u=>{let out;fn({url:()=>u,continue:()=>{out='continue';},abort:()=>{out='abort';}});return out;}});},setContent:async h=>log.push(h),evaluate:async()=>{},pdf:async o=>{log.push(o);return pdf;}}),close:async()=>log.push('closed')});
 {const log=[];const r=await renderRequest(req({html:vols.blueprint.html,bookmarks:vols.blueprint.outline.length}),{BROWSER:{}},{launch:browserFor(fixture('blueprint'),log),fonts});
  assert.equal(r.status,200);assert.equal(r.headers.get('Content-Type'),'application/pdf');
  assert.ok(!log[0].includes(FONTS_SLOT)&&log[0].includes('@font-face'),'fonts injected');assert.deepEqual(log[1],PDF_OPTIONS);assert.equal(log.at(-1),'closed');}
@@ -102,3 +102,12 @@ for(const f of [...Object.values(FONT_FILES),'OFL-Inter.txt','OFL-InstrumentSeri
 const deploy=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');
 assert.match(deploy,/wrangler@[\d.]+ deploy --config render\/wrangler\.toml/,'CI deploys the render Worker');
 console.log('blueprint-render-test: ok');
+
+// The print browser runs no script and fetches nothing but inline data (coordinator review of #142).
+{const log=[];const {renderRequest}=await import('../render/render-request.mjs');
+ await renderRequest(new Request('https://x/pdf',{method:'POST',body:JSON.stringify({html:'<!DOCTYPE html><style>/*@font-faces*/</style><p>x</p>',bookmarks:1})}),{BROWSER:{}},{launch:browserFor(new Uint8Array([37,80,68,70,45]),log),fonts:()=>({})});
+ assert.ok(log.guards.some(e=>e?.js===false),'JavaScript is off in the print browser');
+ assert.ok(log.guards.some(e=>e?.intercept===true),'requests are intercepted');
+ const d=log.guards.find(e=>e?.decide).decide;
+ assert.equal(d('https://evil.example/x.png'),'abort','a network request is refused');
+ assert.equal(d('data:font/ttf;base64,AAAA'),'continue','inline fonts load');}

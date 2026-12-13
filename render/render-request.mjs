@@ -15,6 +15,11 @@ export async function renderRequest(request,env,{launch,fonts}){
  try{
   browser=await launch(env.BROWSER);
   const page=await browser.newPage();
+  // The volume is self-contained (fonts inlined as data: URLs): no script runs and nothing is fetched from the network,
+  // so text that ever slipped past escaping could neither run nor call out.
+  await page.setJavaScriptEnabled(false);
+  await page.setRequestInterception(true);
+  page.on('request',r=>{const u=r.url();return /^(data:|about:blank)/.test(u)?r.continue():r.abort();});
   await page.setContent(withFonts(html,fonts()),{waitUntil:'load',timeout:60000});
   await page.evaluate(()=>document.fonts.ready);
   const pdf=new Uint8Array(await page.pdf(PDF_OPTIONS));
