@@ -9,6 +9,8 @@ import {structurePrompt,PLAN_RULES} from '../server/assessment-structure.mjs';
 import {repairSections,parseReview} from '../server/assessment-review.mjs';
 import {structureFixtureV3,writerReply,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {byEvidenceFit} from './replay/saved-drafts.mjs';
+import {fixtureAnswers} from './render-fixture-data.mjs';
+import {pageOneFor} from '../server/blueprint-plan.mjs';
 
 const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fact_key:'goals',fact_quote:'x',...fields}]});
 
@@ -93,6 +95,15 @@ const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback
  const out=await writeBlueprint(async(m,purpose)=>{calls.push(purpose);const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');return writerReply(/WORKFLOW PART/.test(sys)?bad(good):good,m);},' R',JSON.stringify({answers:a}),{left:0},{retryDelayMs:0,today});
  assert.ok(!calls.includes('repair'),'no budget: no rewrite');assert.match(JSON.parse(out.raw).sections['Acceptance and rollback'][0].check_at_30_days,/Wednesday 13 January/,'kept for the review rounds');
  assert.ok(factsFindings(JSON.parse(out.raw).sections,{today}).length,'and the review rounds still see it');}
+
+// C4: the writer's facts sheet carries page 1, worked out in code from the order's own v7 answers (pageOneFor), so every
+// part restates the same three figures the Blueprint volume prints.
+{const a=fixtureAnswers,good=structureFixtureV3(a,{n:3}),calls=[];
+ await writeBlueprint(async m=>{calls.push(m);return writerReply(good,m);},' R',JSON.stringify({answers:a}),{left:0},{retryDelayMs:0,today});
+ const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n'),part=calls.find(m=>/WORKFLOW PART/.test(sys(m)));
+ const p1=JSON.parse(part[1].content).plan_facts.page_one,want=pageOneFor(a,good.sections);
+ assert.ok(p1&&p1.tiles.hours_week>0,'the writer gets page 1 on the facts sheet');
+ assert.equal(p1.tiles.hours_week,want.tiles.hours_week);assert.equal(p1.tiles.tile2.usd_year,want.tiles.tile2.usd_year);assert.equal(p1.tiles.tile3.metric,want.tiles.tile3.metric);}
 
 // The repair receives the facts sheet and the rule to rewrite disagreeing sections to it.
 {const a=multiAnswersFixture,doc=structureFixtureV3(a,{n:3});let seen=null;

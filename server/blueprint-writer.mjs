@@ -16,6 +16,7 @@
 import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS} from './blueprint-limits.mjs';
 import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel} from './plan-facts.mjs';
+import {pageOneFor} from './blueprint-plan.mjs';
 import {quoteOnlyFindings} from './vendor-prices.mjs';
 import {cardIssue,cardContext,CARD} from './card-parts.mjs';
 import {proseFindings,calendarNote} from './blueprint-prose.mjs';
@@ -225,7 +226,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // The facts sheet, decided once: the plan dates (server code) and what the shared sections decided per workflow.
  // Each later call's prose is checked against the facts sheet it was given: its input, the plan facts and the shared
  // sections (server/blueprint-prose.mjs), plus what earlier calls wrote that it restates (cards, growth moves).
- const plan_facts=planFacts(shared.sections,answers,evidence,today),factsFor=(...extra)=>doc=>writerFindings(doc.sections,{evidence,today,facts:[input,{plan_facts},...extra],shared:shared.sections}),facts=factsFor();
+ const plan_facts=planFacts(shared.sections,answers,evidence,today,pageOneFor(answers,shared.sections)),factsFor=(...extra)=>doc=>writerFindings(doc.sections,{evidence,today,facts:[input,{plan_facts},...extra],shared:shared.sections}),facts=factsFor();
  // card_context (server/card-parts.mjs cardContext, in the input): the closed kind list a card's expert_kind is picked
  // from and the buyer's own workflow rows; code prints the named expert, never the model.
  // A caller that sends no card_context (a replay of the flat answers) is admitted against the answers' own pack.
