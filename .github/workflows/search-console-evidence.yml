@@ -4,6 +4,7 @@ name: Search Console evidence
 on:
   schedule:
     - cron: "17 10 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +15,7 @@ concurrency:
 
 jobs:
   search-evidence:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     environment: reviewed-main
     timeout-minutes: 15
@@ -36,13 +37,15 @@ jobs:
       - name: Read public search evidence and cap inputs
         env:
           GSC_SERVICE_ACCOUNT_JSON: ${{ secrets.GSC_SERVICE_ACCOUNT_JSON }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WKYS_SEARCH_DISCOVERY_ACTIVE: ${{ vars.SPRY_ACQUISITION_UPSTREAM_ACCEPTED == 'true' && vars.SPRY_ACQUISITION_APPROVED == 'true' && vars.SPRY_ACQUISITION_SCHEDULE_APPROVED == 'true' }}
         run: node scripts/collect-search-evidence.mjs
       - name: Commit only the search evidence files
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- data/search-loop/gsc_truth.json data/search-loop/index_coverage.json data/search-loop/cap.json data/search-loop/search-loop-week.json
+          git add -- data/search-loop/gsc_truth.json data/search-loop/index_coverage.json data/search-loop/cap.json data/search-loop/ai-daily.json data/search-loop/search-loop-week.json
           if git diff --cached --quiet; then
             echo 'Search Console evidence is current.'
             exit 0

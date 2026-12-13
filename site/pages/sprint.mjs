@@ -35,8 +35,8 @@ if (EIGHT.length !== SPRINT.length) throw Error(`sprint pages list ${EIGHT.lengt
 export default [
   {
     slug: 'ai-readiness-sprint-vs-ai-blueprint', kind: 'question', flag: FLAG, nav: 'AI readiness sprint vs the SPRY AI Blueprint', published: D, updated: D,
-    title: 'AI Readiness Sprint vs the SPRY AI Blueprint: What Each Delivers | We Keep You Spry',
-    description: 'A readiness sprint runs $10,000–$50,000 over weeks of workshops. The $1,500 SPRY AI Blueprint covers the same eight deliverables in writing, plus DIY install steps.',
+    title: 'AI Readiness Sprint vs AI Blueprint | We Keep You Spry',
+    description: 'Readiness sprints run $10,000–$50,000 with workshops. The $1,500 SPRY AI Blueprint covers the same eight deliverables in writing plus DIY setup.',
     eyebrow: 'QUESTIONS · COMPARISON',
     h1: 'AI readiness sprint vs the SPRY AI Blueprint',
     heroAnswer: 'A readiness sprint gives you weeks of live interviews and workshops with a consultant; the SPRY AI Blueprint gives you the written plan and the install steps to carry it out yourself. Price, what each delivers and how fast are directly below.',
@@ -74,7 +74,7 @@ export default [
   },
   {
     slug: 'what-does-an-ai-readiness-sprint-include', kind: 'question', flag: FLAG, nav: 'What an AI readiness sprint includes', published: D, updated: D,
-    title: 'What Does an AI Readiness Sprint Include? The 8 Deliverables | We Keep You Spry',
+    title: 'What an AI Readiness Sprint Includes | We Keep You Spry',
     description: 'The eight deliverables an AI readiness sprint should leave you with, what each answers for an owner, and the question to ask a vendor about each one.',
     eyebrow: 'QUESTIONS',
     h1: 'What does an AI readiness sprint include?',

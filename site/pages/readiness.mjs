@@ -11,7 +11,7 @@ const READ = '11 December 2026';
 export default [
   {
     slug: 'ai-readiness-assessment-cost', kind: 'question', nav: 'AI readiness assessment cost', published: D, updated: D,
-    title: 'How Much Does an AI Readiness Assessment Cost? (2026 Prices) | We Keep You Spry',
+    title: 'AI Readiness Assessment Cost (2026) | We Keep You Spry',
     description: 'Published 2026 prices for AI readiness assessments and audits, from $750 solo audits to $10,000–$50,000 multi-week engagements, each sourced and dated.',
     eyebrow: 'QUESTIONS · 2026 PRICES',
     h1: 'How much does an AI readiness assessment cost?',
@@ -58,8 +58,8 @@ export default [
   },
   {
     slug: 'how-to-set-up-chatgpt-or-claude-for-an-insurance-agency', kind: 'question', nav: 'Set up ChatGPT or Claude for an insurance agency', published: D, updated: D,
-    title: 'How to Set Up ChatGPT or Claude for an Insurance Agency, Step by Step | We Keep You Spry',
-    description: 'An eight-step setup order for an independent insurance agency: one business workspace, a one-page client-data rule, one owner, and no AMS connection until counsel agrees.',
+    title: 'Set Up ChatGPT or Claude: Insurance | We Keep You Spry',
+    description: 'Eight-step AI setup for an independent insurance agency: one business workspace, a one-page client-data rule, one owner and counsel review first.',
     eyebrow: 'QUESTIONS · INSURANCE AGENCIES',
     h1: 'How do you set up ChatGPT or Claude for an insurance agency?',
     answer: 'Buy one business workspace for the agency instead of personal accounts, write a one-page rule on what client data may go into it, name one owner, and start with work that holds no client data, such as renewal-letter drafts and procedure checklists. Connect your agency management system only after your counsel and your carrier agreements say you may.',
@@ -94,8 +94,8 @@ export default [
   },
   {
     slug: 'ai-acceptable-use-policy-template-for-a-small-business', kind: 'question', nav: 'AI acceptable use policy template', published: D, updated: D,
-    title: 'AI Acceptable Use Policy Template for a Small Business (Free, One Page) | We Keep You Spry',
-    description: 'A free one-page AI acceptable use policy template for a 10–200 person business: approved tools, what never goes in, who checks output, and what to do after a mistake.',
+    title: 'Free AI Acceptable Use Policy Template | We Keep You Spry',
+    description: 'A free one-page AI acceptable use policy template for 10–200 person firms: approved tools, banned inputs, human review and mistake handling.',
     eyebrow: 'QUESTIONS · AI POLICY',
     h1: 'AI acceptable use policy template for a small business',
     answer: 'A small business needs one page, not twenty: which AI tools staff may use, what may and may not go into them, who checks the output, who owns the rules and what to do after a mistake. Copy the template below, fill in the brackets and have your counsel read it before you adopt it.',
@@ -133,8 +133,8 @@ export default [
   },
   {
     slug: 'how-to-set-up-chatgpt-for-an-accounting-firm', kind: 'question', nav: 'Set up ChatGPT for an accounting firm', published: D, updated: D,
-    title: 'How to Set Up ChatGPT for an Accounting or CPA Firm (Client Data First) | We Keep You Spry',
-    description: 'How an accounting or CPA firm sets up ChatGPT: one business workspace, a client-data rule that covers IRS Section 7216, one owner, and partner review of every client draft.',
+    title: 'Set Up ChatGPT for Accounting Firms | We Keep You Spry',
+    description: 'How an accounting or CPA firm sets up ChatGPT: one business workspace, an IRS Section 7216 client-data rule, one owner and partner review.',
     eyebrow: 'QUESTIONS · ACCOUNTING FIRMS',
     h1: 'How do you set up ChatGPT for an accounting or CPA firm?',
     answer: 'Put the firm on one business workspace instead of personal accounts, decide what client data may go in before anyone signs up (including whether tax return information needs client consent under IRS Section 7216), and start with work that holds no client data, such as engagement-letter drafts, request lists and checklists a partner reviews.',

@@ -4,7 +4,7 @@ const P='2026-11-28', U='2026-12-01';
 export default [
 {
 slug:'pricing',kind:'offer',nav:'Pricing',published:P,updated:U,
-title:'AI Blueprint, Done-for-You Transformation & Partnership | We Keep You Spry',
+title:'AI Blueprint, Transformation & Pricing | We Keep You Spry',
 description:'Compare the $1,500 standalone SPRY AI Blueprint, eligible $10,000 scoped Transformation and owner-quoted Partnership starting from $25,000.',
 eyebrow:'PRICING / BLUEPRINT → TRANSFORMATION → PARTNERSHIP',h1:'Three ways to make AI useful—with or without a Blueprint first.',
 answer:'Choose a professional Blueprint you can implement independently, a separately scoped done-for-you Transformation, or a custom Partnership for more complex work. All three are independent starting paths: no Blueprint purchase is required before you inquire about implementation.',
@@ -25,7 +25,7 @@ sections:[
 },
 {
 slug:'ai-assessment',kind:'offer',offer:'assessment',nav:'AI Blueprint',published:P,updated:U,
-title:'What Is Included in a $1,500 SPRY AI Blueprint? | We Keep You Spry',
+title:'Inside the $1,500 SPRY AI Blueprint | We Keep You Spry',
 description:'See the SPRY AI Blueprint deliverables: two volumes, up to 15 full workflow plans, a daily dashboard, your AI system kit and your first 30 days.',
 eyebrow:'DO IT YOURSELF / UP TO 72 HOURS',h1:'We tell you exactly what you need. You implement it.',
 answer:'Get a professional, actionable AI Blueprint delivered within 72 hours of receiving your intake answers: what to buy, configure, build or combine, plus the plan, your AI system kit and your dashboard, ready for you to set up in about one to two working days. Use it yourself or hand it to the team of your choice. No build is included in the Blueprint.',

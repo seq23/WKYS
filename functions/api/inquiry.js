@@ -4,6 +4,12 @@ import {capture,enabled,boundedText,uuid,HttpError,publicRate} from '../../serve
 const budgets = ['$10K initial installation','$30K / 90-day private engagement','Exploring options'];
 const headers = {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const reply = (status,message) => new Response(JSON.stringify({ok:status===200,message}),{status,headers});
+export function blockedLeadDomain(email, list) {
+  const domain = String(email || '').split('@')[1]?.trim().toLowerCase();
+  if (!domain || !list) return null;
+  const blocked = String(list).split(/[\s,;]+/).map(v => v.trim().toLowerCase().replace(/^@+/, '')).filter(Boolean);
+  return blocked.find(b => domain === b || domain.endsWith('.' + b)) || null;
+}
 export async function onRequestPost({request,env}) {
   const origin=request.headers.get('Origin');
   if(origin!==new URL(request.url).origin) return reply(403,'Invalid request origin.');
@@ -18,6 +24,7 @@ export async function onRequestPost({request,env}) {
     fields[key]=data[key].trim(); if(fields[key].length>max || (required&&!fields[key])) return reply(400,'Please check the inquiry fields.');
   }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)||!budgets.includes(fields.budget)||data.consent!==true) return reply(400,'Please provide a valid email, budget and consent.');
+  if(blockedLeadDomain(fields.email, env?.BLOCKED_LEAD_DOMAINS)) return reply(200,'Your inquiry has been received.');
   if(enabled(env)&&env.SPRY_COMMERCIAL_ENABLED==='true'){if(typeof data.id!=='string'||!uuid.test(data.id))return reply(400,'Invalid inquiry reference.');try{await publicRate(env,request,'capture');const cid=await capture(env,{...fields,id:data.id,consent:true,marketing:data.marketing===true,sheet_backup:true,attribution:data.attribution},'inquiry');if(data.marketing===true)await optin(env,db(env),{id:cid});return reply(200,'Your inquiry has been received.');}catch(e){return reply(e instanceof HttpError?e.status:502,e instanceof HttpError?e.message:'We could not confirm receipt. Please retry; your entries have been preserved.');}}
   if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(env.GOOGLE_SCRIPT_URL||'') || !env.SPRY_FORM_SECRET || env.SPRY_FORM_SECRET.length<32) return reply(503,'Inquiry service is not configured. Please try again later.');
   if(typeof data.id!=='string'||!uuid.test(data.id)) return reply(400,'Invalid inquiry reference.');
