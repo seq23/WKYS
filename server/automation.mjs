@@ -18,6 +18,7 @@ import {cardContext,cardFrames,CARD} from './card-parts.mjs';
 import {growthContext,growthFrames,sponsorContext,sponsorFrame,GROWTH,SPONSOR} from './growth-parts.mjs';
 import {writerSteps,stepSha,RUN_WINDOW_MS} from './writer-steps.mjs';
 import {structureFindings,withStructure,frameFindings} from './blueprint-buyer-read.mjs';
+import {renderRecords} from './render-records.mjs';
 import {CURRENT_VERSION,buyerFamily,schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
 const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 export {sections};
@@ -31,9 +32,14 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let publication=null,receipt=null;const warnings=new Set();
  // One check of one report: its verdict, publication snapshot and receipt travel together, so a draft filed for the founder
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
- const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,...(Array.isArray(verified.structured.sections[CARD])?{card_frames:cardFrames(verified.structured.sections,a.answers,buyerFamily(a.answers))}:{}),...(Array.isArray(verified.structured.sections[GROWTH])?{growth_frames:growthFrames(verified.structured.sections,a.answers,buyerFamily(a.answers))}:{}),...(Array.isArray(verified.structured.sections[SPONSOR])?{sponsor_frame:sponsorFrame(a.answers,a.answers?.v2?.c2)}:{}),financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub);// The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
+ const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,...(Array.isArray(verified.structured.sections[CARD])?{card_frames:cardFrames(verified.structured.sections,a.answers,buyerFamily(a.answers))}:{}),...(Array.isArray(verified.structured.sections[GROWTH])?{growth_frames:growthFrames(verified.structured.sections,a.answers,buyerFamily(a.answers))}:{}),...(Array.isArray(verified.structured.sections[SPONSOR])?{sponsor_frame:sponsorFrame(a.answers,a.answers?.v2?.c2)}:{}),financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence}};
+ // The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
  // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
- const structure=structureFindings(a.answers,verified.structured.sections,report,{evidence,today:resume?.today,prose:{facts:[input],checked:[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS]}});structure.findings.push(...frameFindings(pub.export));for(const w of structure.warnings)warnings.add(w);
+ const structure=structureFindings(a.answers,verified.structured.sections,report,{evidence,today:resume?.today,prose:{facts:[input],checked:[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS]}}),frames=frameFindings(pub.export);
+ // The founder digest's records (server/render-records.mjs) are sealed into this export before the check binds it, so they
+ // always describe this exact draft. calls_used counts the check about to run.
+ pub.export.render_records=renderRecords({answers:a.answers,ex:pub.export,report,structure,frames,callsUsed:Number.isSafeInteger(job?.ai_calls)?job.ai_calls+1:null,research:a.trade_research??null,today:resume?.today,facts:[input]});
+ const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...frames);for(const w of structure.warnings)warnings.add(w);
  return {verdict:withStructure(result.verdict,structure),publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
