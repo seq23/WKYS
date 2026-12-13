@@ -1,0 +1,45 @@
+name: SignWell live check
+# Once a day on main: the real upgrade signing step against the real SignWell API, one test_mode document
+# (scripts/e2e/signwell-live-test.mjs: created through the production provider, signed on SignWell's own page by the
+# test signer, read back completed, signed PDF fetched, then deleted). The CI e2e signs against a local stand-in so a
+# push never spends one of SignWell's 50 TEST documents a day; this run is the proof the real provider still works.
+# A red names its stop (SIGNWELL_*). Uses the existing WKYS_SIGNWELL_API_KEY secret; prints ids and statuses only.
+on:
+  schedule:
+    - cron: "41 9 * * *"  # 03:41 Central (CST); its own minute, before the CI day starts
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wkys-signwell-live-check
+  cancel-in-progress: false
+jobs:
+  signwell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SIGNWELL_WKYS_API_KEY: ${{ secrets.WKYS_SIGNWELL_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refuse a run without the SignWell key (a missing secret is a red, never a skip)
+        run: '[ "${#SIGNWELL_WKYS_API_KEY}" -ge 16 ] || { echo "::error::SIGNWELL_KEY_MISSING: WKYS_SIGNWELL_API_KEY secret missing"; exit 1; }'
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Chromium for the SignWell test signer
+        run: npx playwright install --with-deps chromium
+      - name: Real SignWell TEST document created, signed on SignWell's page, read back completed, signed PDF fetched
+        run: |
+          mkdir -p "$RUNNER_TEMP/signwell"
+          node scripts/e2e/signwell-live-test.mjs "$RUNNER_TEMP/signwell" 2>&1 | tee "$RUNNER_TEMP/signwell/out.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+          code=${PIPESTATUS[0]}
+          [ "$code" = 0 ] || { echo "::error::$(grep -m1 -oE 'SIGNWELL_[A-Z_]+[^\n]{0,160}' "$RUNNER_TEMP/signwell/out.txt" || echo SIGNWELL_LIVE_FAILED)"; exit 1; }
+      - name: Keep the receipt (ids and statuses only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signwell-live-receipt
+          path: ${{ runner.temp }}/signwell/
+          retention-days: 14

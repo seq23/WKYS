@@ -4,8 +4,8 @@ import {backendAllowed} from './checkout-mode.mjs';
 export const stages=['new_inquiry','profile_completed','assessment_offered','assessment_paid','intake_in_progress','intake_complete','founder_review','blueprint_delivered','proposal_issued','implementation','graduated','closed'];
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const emailOK=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
-export class HttpError extends Error{constructor(status,message){super(message);this.status=status;}}
-export const need=(condition,status,message)=>{if(!condition)throw new HttpError(status,message);};
+export class HttpError extends Error{constructor(status,message,code){super(message);this.status=status;if(code!==undefined)this.code=code;}}
+export const need=(condition,status,message,code)=>{if(!condition)throw new HttpError(status,message,code);};
 export const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export function enabled(env){return env.SPRY_FUNNEL_ENABLED==='true';}
 // timeoutMs: 25 s for database and API calls; model calls pass MODEL_TIMEOUT_MS (a long Blueprint takes minutes).

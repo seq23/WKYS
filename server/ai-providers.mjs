@@ -3,7 +3,7 @@
 // include keys, ciphertext, prompts, or private provider economics.
 import {need,rest,remote,HttpError} from './funnel.mjs';
 import {REPORT_MAX,MESSAGE_MAX} from './blueprint-limits.mjs';
-import {assertClientTextRoute} from './client-text-lanes.mjs';
+import {assertClientTextRoute,REFUSED} from './client-text-lanes.mjs';
 
 export const PROVIDERS=Object.freeze(['openai','anthropic','gemini','cloudflare']);
 export const MODEL_ROLES=Object.freeze({
@@ -76,21 +76,21 @@ function toBase64(bytes){let s='';for(let i=0;i<bytes.length;i++)s+=String.fromC
 function fromBase64(s){need(typeof s==='string'&&s.length<=4096&&/^[A-Za-z0-9+/]*={0,2}$/.test(s),503,'Invalid encrypted provider credential.');return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
 async function masterKey(env){const raw=env.SPRY_PROVIDER_KEY_ENCRYPTION_SECRET;need(typeof raw==='string'&&/^[0-9a-fA-F]{64}$/.test(raw),503,'Provider credential encryption secret not configured.');const bytes=Uint8Array.from(raw.match(/../g),s=>parseInt(s,16));return crypto.subtle.importKey('raw',bytes,{name:'AES-GCM'},false,['encrypt','decrypt']);}
 export async function encryptProviderKey(env,secret){need(typeof secret==='string'&&secret.length>=20&&secret.length<=512&&/^[\x21-\x7e]+$/.test(secret),400,'Use an actual provider API key (20–512 nonspace characters).');const iv=crypto.getRandomValues(new Uint8Array(12));const key=await masterKey(env);const result=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode('WKYS_PROVIDER_KEY_V1')},key,new TextEncoder().encode(secret)));return {ciphertext:toBase64(result),nonce:toBase64(iv),hint:secret.slice(-4)};}
-export async function decryptProviderKey(env,item){need(item?.ciphertext&&item?.nonce,503,'Provider key unavailable.');try{const key=await masterKey(env);const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromBase64(item.nonce),additionalData:new TextEncoder().encode('WKYS_PROVIDER_KEY_V1')},key,fromBase64(item.ciphertext));return new TextDecoder('utf-8',{fatal:true}).decode(clear);}catch{need(false,503,'Provider credential cannot be decrypted; restore the matching encryption secret.');}}
+export async function decryptProviderKey(env,item){need(item?.ciphertext&&item?.nonce,503,'Provider key unavailable.','KEY_UNREADABLE');try{const key=await masterKey(env);const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromBase64(item.nonce),additionalData:new TextEncoder().encode('WKYS_PROVIDER_KEY_V1')},key,fromBase64(item.ciphertext));return new TextDecoder('utf-8',{fatal:true}).decode(clear);}catch{need(false,503,'Provider credential cannot be decrypted; restore the matching encryption secret.','KEY_UNREADABLE');}}
 export function configuredRoute({provider,model,enabled,input_rate,output_rate}){
- need(PROVIDERS.includes(provider)&&(provider==='cloudflare'?cloudflareModel(model):validModel(model))&&typeof enabled==='boolean',503,'Invalid owner AI routing policy.');
- need(Number.isSafeInteger(input_rate)&&input_rate>0&&input_rate<=1000000&&Number.isSafeInteger(output_rate)&&output_rate>0&&output_rate<=1000000,503,'Explicit conservative provider token ceilings required.');
+ need(PROVIDERS.includes(provider)&&(provider==='cloudflare'?cloudflareModel(model):validModel(model))&&typeof enabled==='boolean',503,'Invalid owner AI routing policy.','ROUTE_INVALID');
+ need(Number.isSafeInteger(input_rate)&&input_rate>0&&input_rate<=1000000&&Number.isSafeInteger(output_rate)&&output_rate>0&&output_rate<=1000000,503,'Explicit conservative provider token ceilings required.','ROUTE_INVALID');
  return {provider,model,enabled,input_rate,output_rate};
 }
 export async function resolveModelRoute(env,call,purpose){
  const role=roleForPurpose(purpose);const selected=await one(call,'spry_ai_model_roles',{role:'eq.'+role,select:'role,provider,model,enabled,input_rate,output_rate,version'});
- if(selected){const route=configuredRoute(selected);need(route.enabled,503,`The ${role} AI role is disabled by the owner.`);const sealed=await one(call,'spry_ai_provider_keys',{provider:'eq.'+route.provider,select:'ciphertext,nonce,account_id'});const key=await decryptProviderKey(env,sealed);return {...route,role,source:'owner_dashboard',key,account_id:sealed?.account_id||null};}
+ if(selected){const route=configuredRoute(selected);need(route.enabled,503,`The ${role} AI role is disabled by the owner.`,'ROLE_DISABLED');const sealed=await one(call,'spry_ai_provider_keys',{provider:'eq.'+route.provider,select:'ciphertext,nonce,account_id'});const key=await decryptProviderKey(env,sealed);return {...route,role,source:'owner_dashboard',key,account_id:sealed?.account_id||null};}
  // Explicit migration compatibility: existing OpenAI production installs retain
  // their env-secret model until an owner chooses a dashboard route. No key is
  // copied from env to the DB, and no silent alternate provider fallback occurs.
  need(role!=='research_analysis',503,'Optional research analysis has no selected model.');
  const model=role==='independent_review'?(env.SPRY_REVIEW_MODEL||env.SPRY_AI_MODEL):env.SPRY_AI_MODEL;
- need(typeof env.SPRY_AI_KEY==='string'&&env.SPRY_AI_KEY.length>=12&&validModel(model),503,`AI ${role} model unavailable.`);
+ need(typeof env.SPRY_AI_KEY==='string'&&env.SPRY_AI_KEY.length>=12&&validModel(model),503,`AI ${role} model unavailable.`,'ROUTE_UNSET');
  return {role,provider:'openai',model,key:env.SPRY_AI_KEY,source:'legacy_environment'};
 }
 // Cloudflare Workers AI is a SECONDARY service, never an implicit replacement.
@@ -123,17 +123,29 @@ export async function ensureFallbackIndependence(call,role,route){
 // The same resolver and checks the Blueprint job runs (assessmentModel): a writer route, an independent reviewer
 // route (release needs its QA), neither on Cloudflare, and each passing the private client-text lane (a Gemini key
 // only when it matches SPRY_GEMINI_PAID_KEY_SHA256). Any failure (no row, disabled, key that will not
-// decrypt, unreadable database) is "not ready", never a pass. It clears itself once the rows exist.
-export async function blueprintWriterReady(env,call){
+// decrypt, unreadable database) is "not ready", never a pass. It clears once both routes pass these checks.
+export const WRITER_GATES=Object.freeze([
+ 'ROUTE_UNSET','ROLE_DISABLED','ROUTE_INVALID','KEY_UNREADABLE','LANE_REFUSED',
+ 'PROVIDER_PROHIBITED','REVIEWER_NOT_INDEPENDENT','CONFIG_UNREADABLE'
+]);
+export async function blueprintWriterGate(env,call){
  let step='blueprint_generation';
  try{
-  const writer=await resolveModelRoute(env,call,'generation');need(writer.provider!=='cloudflare',503,'Cloudflare writer prohibited.');await assertClientTextRoute(writer,env);
-  step='independent_review';const reviewer=await resolveModelRoute(env,call,'publication_review');need(reviewer.provider!=='cloudflare',503,'Cloudflare reviewer prohibited.');await assertClientTextRoute(reviewer,env);
-  await ensureIndependentReviewer(env,call,reviewer);return true;
- }catch(e){console.error('BLUEPRINT_WRITER_UNAVAILABLE',step,String(e?.status||'unknown'));return false;}
+  const writer=await resolveModelRoute(env,call,'generation');need(writer.provider!=='cloudflare',503,'Cloudflare writer prohibited.','PROVIDER_PROHIBITED');await assertClientTextRoute(writer,env);
+  step='independent_review';const reviewer=await resolveModelRoute(env,call,'publication_review');need(reviewer.provider!=='cloudflare',503,'Cloudflare reviewer prohibited.','PROVIDER_PROHIBITED');await assertClientTextRoute(reviewer,env);
+  await ensureIndependentReviewer(env,call,reviewer);
+  return {ready:true,gate:null,role:null};
+ }catch(e){
+  const code=e instanceof HttpError?e.code:undefined;
+  const gate=code===REFUSED?'LANE_REFUSED':WRITER_GATES.includes(code)?code:'CONFIG_UNREADABLE';
+  const status=Number.isInteger(e?.status)?String(e.status):'unknown';
+  console.error('BLUEPRINT_WRITER_UNAVAILABLE',step,status,gate);
+  return {ready:false,gate,role:step.toUpperCase()};
+ }
 }
+export const blueprintWriterReady=async(env,call)=>(await blueprintWriterGate(env,call)).ready;
 export async function researchAnalysisEnabled(call){const r=await one(call,'spry_ai_model_roles',{role:'eq.research_analysis',select:'enabled'});return r?.enabled===true;}
-export async function ensureIndependentReviewer(env,call,route){if(route.role!=='independent_review')return;const generation=await one(call,'spry_ai_model_roles',{role:'eq.blueprint_generation',select:'provider,model,enabled'});const gp=generation?.enabled?generation.provider:'openai',gm=generation?.enabled?generation.model:env.SPRY_AI_MODEL;need(gp!==route.provider||gm!==route.model,409,'Independent QA must use a different model from Blueprint generation.');}
+export async function ensureIndependentReviewer(env,call,route){if(route.role!=='independent_review')return;const generation=await one(call,'spry_ai_model_roles',{role:'eq.blueprint_generation',select:'provider,model,enabled'});const gp=generation?.enabled?generation.provider:'openai',gm=generation?.enabled?generation.model:env.SPRY_AI_MODEL;need(gp!==route.provider||gm!==route.model,409,'Independent QA must use a different model from Blueprint generation.','REVIEWER_NOT_INDEPENDENT');}
 function normalizedMessages(messages){need(Array.isArray(messages)&&messages.length>=1&&messages.length<=30,400,'Invalid AI message sequence.');return messages.map(m=>{need(['system','user','assistant'].includes(m?.role)&&typeof m.content==='string'&&m.content.length<=MESSAGE_MAX,400,'Invalid AI message content.');return {role:m.role,content:m.content};});}
 export function modelRequest(route,messages,{thinking=true}={}){const list=normalizedMessages(messages);const system=list.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');const conversation=list.filter(m=>m.role!=='system');need(conversation.length>0,400,'AI user content missing.');
  if(route.provider==='openai')return {url:'https://api.openai.com/v1/chat/completions',options:{method:'POST',headers:{Authorization:'Bearer '+route.key,'Content-Type':'application/json'},body:JSON.stringify({model:route.model,messages:list,max_completion_tokens:6000})}};
