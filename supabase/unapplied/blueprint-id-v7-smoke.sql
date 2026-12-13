@@ -15,7 +15,7 @@ insert into public.spry_orders(id,contact_id,kind,amount,status,paid_at) values
 set local session_replication_role=origin;
 -- The owner-approval guards are proven in their own fixtures; switched off here (rollback only, as file-deletion-v7-smoke
 -- does) so the Blueprint ID trigger is the one under test. It stays on.
-alter table public.spry_assessment_publications disable trigger spry_guard_publication_binding,disable trigger spry_p18_human_publication_update,
+alter table public.spry_assessment_publications disable trigger spry_guard_publication_binding,disable trigger spry_p18_human_publication_insert,disable trigger spry_p18_human_publication_update,
  disable trigger spry_p18_a_copy_owner_note,disable trigger spry_p18_owner_note_snapshot_immutable;
 
 do $$ declare id_a text; id_b text; begin
