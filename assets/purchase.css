@@ -289,3 +289,6 @@
 .what-youll-need{margin:20px 0 8px;padding-top:14px;border-top:1px solid #dce3d8}
 .what-youll-need h3{font-size:18px;margin:0 0 8px;padding:0;border:0}
 .what-youll-need ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px;line-height:1.5;color:#26362e}
+#direct-purchase fieldset.bill-country{border:0;padding:0 0 10px;margin:0 0 10px;border-bottom:1px solid #dce3d8;min-width:0}
+#direct-purchase fieldset.bill-country legend{font-size:14px;font-weight:700;color:#14251e;padding:0}
+#direct-purchase .bill-country-stop{margin:8px 0 0;font-weight:700;color:#14251e}

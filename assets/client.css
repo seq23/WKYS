@@ -373,3 +373,6 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 #assessment-panel .iv2-trade-words input,#assessment-panel .iv2-trade-q input:not([type=checkbox]){display:block;width:100%;max-width:100%;min-height:44px;box-sizing:border-box}
 #assessment-panel .iv2-trade-tag{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;font-weight:400;color:var(--muted)}
 #assessment-panel .iv2-trade .iv2-chips{flex-wrap:wrap}
+#readiness-result fieldset.bill-country{border:0;padding:0 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)}
+#readiness-result fieldset.bill-country legend{font-weight:700;padding:0}
+#readiness-result .bill-country-stop{margin:6px 0 0;font-weight:700}

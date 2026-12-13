@@ -46,8 +46,8 @@ import {runIntakeCoach} from '../../../server/intake-coach.mjs';
 import {runTradeStep,viewTrade,loadTradeSets} from '../../../server/trade-route.mjs';
 import {isV2Body,buildV2Answers,hasTradeAnswers} from '../../../server/intake-v2-save.mjs';
 import {currentBuyingFor,assertSubmitAllowed,recordSwitch} from '../../../server/purchase-record.mjs';
-import {cleanBuyingFor,buyingForMetadata,BuyingForError} from '../../../assets/buying-for.js';
-import {usBillingCheckoutFields,billingCountryAllowed,refundOutsideUS} from '../../../server/billing-country.mjs';
+import {cleanBuyingFor,cleanBillCountry,buyingForMetadata,BuyingForError} from '../../../assets/buying-for.js';
+import {usBillingCheckoutFields,billingCountryAllowed,refundOutsideUS,sendNonUsRefundNotice} from '../../../server/billing-country.mjs';
 const first=a=>Array.isArray(a)?a[0]:null;
 const q=(id)=>({id:'eq.'+id});
 const one=async(call,table,query)=>first(await rest(call,table,{...query,limit:'1'}));
@@ -86,7 +86,7 @@ export function verifyCheckoutSession(s,order,contact,expectedId=null,live=true)
 // No payment is taken for a Blueprint production cannot write yet (her ruling 10 Dec 2026); the reason is logged, never shown.
 const BLUEPRINT_NOT_OPEN='Online checkout for the Blueprint opens shortly. Nothing has been charged. Email hello@wekeepyouspry.com with any questions.';
 // "Buying for" (PD97): refused with 400 on any bad choice; absent = "myself". An open session keeps its own choice.
-function purchaserFrom(b){try{return cleanBuyingFor(b||{});}catch(e){if(e instanceof BuyingForError)need(false,400,e.message);throw e;}}
+function purchaserFrom(b){try{cleanBillCountry(b||{});return cleanBuyingFor(b||{});}catch(e){if(e instanceof BuyingForError)need(false,400,e.message);throw e;}}
 function samePurchaser(m={},p){return (m.buying_for??'myself')===p.buying_for&&(m.bill_to??'')===(p.bill_to??'')&&(m.po_number??'')===(p.po??'');}
 // The billing-record reads and the switch's metadata write (server/purchase-record.mjs).
 function purchaseDeps(env,call,clientId){const auth={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};return {one,call,clientId,stripeGet:path=>remote('https://api.stripe.com'+path,{headers:auth}),stripePost:(path,params)=>remote('https://api.stripe.com'+path,{method:'POST',headers:{...auth,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)})};}
@@ -293,7 +293,7 @@ async function paymentWebhook(env,call,raw,signature){
   const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
   paidBlueprintEvidence(fresh,s,live,live?null:env.WKYS_ACCEPTANCE_RUN);
   // US-only billing (PD31): read from Stripe's fresh session, never the event body; refused = refunded in full, never applied.
-  if(!billingCountryAllowed(fresh)){await refundOutsideUS(env,fresh,remote);return reply({ok:true,refused:'billing_outside_us'});}
+  if(!billingCountryAllowed(fresh)){await refundOutsideUS(env,fresh,remote);await sendNonUsRefundNotice(env,fresh,remote);return reply({ok:true,refused:'billing_outside_us'});}
  }
  const outcome=await rpc(call,live?'spry_apply_p0_checkout_event':'spry_acceptance_apply_p0_checkout_event',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_email:s.customer_details.email,p_intent:s.payment_intent,p_event:e.id});
  if(outcome?.state==='held'){if(live&&outcome.reason!=='canceled_order')await expireKnownHeldCheckout(call,env,s.metadata.order_id,s.id);return reply({ok:true});}
