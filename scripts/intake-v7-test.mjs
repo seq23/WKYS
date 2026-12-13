@@ -178,6 +178,7 @@ let startPageMeta;
    assert.equal(metaOf(r.form).buying_for,'company',path+': choice on the session');assert.equal(metaOf(r.form).bill_to,'Acme Supply LLC',path+': cleaned legal name on the session');
    assert.equal(piMetaOf(r.form).bill_to,'Acme Supply LLC',path+': and on the payment');assert.equal(piMetaOf(r.form).buying_for,'company');
    assert.ok(![...r.form.keys()].some(k=>k.startsWith('invoice_creation')),path+': never a Stripe invoice (no per-invoice fee)');
+   assert.equal(r.form.get('billing_address_collection'),'required',path+': Stripe always collects a billing country (PD31)');assert.match(r.form.get('custom_text[submit][message]')||'',/US addresses only[\s\S]*refunded in full/,path+': US-only billing said above the pay button, before payment');
    assert.ok([...r.form].every(([k,x])=>!x.includes('Acme')||/metadata\]?\[(bill_to)\]$/.test(k)),path+': the legal name is only in payment metadata');
    r=await run(path,{buying_for:'portfolio',legal_name:'Acme Holdings LLC',authority:true,po:'PO-7'});
    assert.equal(r.status,200,path+' portfolio');assert.deepEqual([metaOf(r.form).buying_for,metaOf(r.form).bill_to,metaOf(r.form).po_number,piMetaOf(r.form).po_number],['portfolio','Acme Holdings LLC','PO-7','PO-7'],path+': portfolio and PO');
