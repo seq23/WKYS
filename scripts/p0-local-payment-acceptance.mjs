@@ -97,6 +97,9 @@ function sql(query){
 const safeId=v=>{assert.match(v,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);return v;};
 const safeSession=v=>{assert.match(v,/^cs_test_[A-Za-z0-9]+$/);return v;};
 const safeEvent=v=>{assert.match(v,/^evt_[A-Za-z0-9]+$/);return v;};
+// The upgrade route calls SignWell, whose documents endpoint allows 5 calls a minute; server/signwell.mjs waits for
+// the rate-limit reset (up to 30 s, twice) on a 429, so this client waits long enough for both retries.
+const SIGNWELL_ROUTE_MS=90000;
 async function jsonRequest(url,{headers={},timeout=30000,...options}={}){const r=await fetch(url,{...options,headers,redirect:'manual',signal:AbortSignal.timeout(timeout)}).catch(e=>{throw e?.name==='TimeoutError'?Error('Unexpected application status for '+new URL(url).pathname+': no answer within '+timeout/1000+' s'):e;});const body=await r.json().catch(()=>null);return {status:r.status,body};}
 async function stripe(path,method='GET',form=null){assert.match(path,/^\/(account|checkout\/sessions\/cs_test_[A-Za-z0-9]+(?:\/expire)?|events\/evt_[A-Za-z0-9]+|refunds)$/);assert.ok(path!=='/refunds'||method==='POST'&&/^(sk|rk)_test_/.test(env.SPRY_STRIPE_SECRET||''),'Refunds only with a Stripe TEST key');const r=await jsonRequest('https://api.stripe.com/v1'+path,{method,headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET,...(form?{'Content-Type':'application/x-www-form-urlencoded'}:{})},...(form?{body:new URLSearchParams(form).toString()}:{})});assert.equal(r.status,200,'Stripe test API rejected request');return r.body;}
 async function sb(path,{method='GET',body,token}={}){assert.ok(path.startsWith('/'));const key=token?env.SPRY_SUPABASE_PUBLISHABLE_KEY:env.SPRY_FUNNEL_SERVICE_KEY;const r=await jsonRequest(backend+path,{method,headers:{apikey:key,Authorization:'Bearer '+(token||key),'Content-Type':'application/json',Prefer:'return=representation'},...(body===undefined?{}:{body:JSON.stringify(body)})});return r;}
@@ -393,8 +396,8 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   const storage=(p,o)=>oldFetch(backend+'/storage/v1/'+p,{...o,headers:{apikey:env.SPRY_FUNNEL_SERVICE_KEY,Authorization:'Bearer '+env.SPRY_FUNNEL_SERVICE_KEY,...o.headers},signal:AbortSignal.timeout(20000)});
   assert.equal((await storage('bucket',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:bucket,name:bucket,public:false})})).status,200,'local archive bucket');
   const signwell=async p=>{const r=await oldFetch('https://www.signwell.com/api/v1'+p,{headers:{'X-Api-Key':env.SIGNWELL_WKYS_API_KEY,Accept:'application/json'},signal:AbortSignal.timeout(15000)});assert.equal(r.status,200,'SignWell read '+r.status);return r.json();};
-  await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'start',revision:a.revision,accept:true,terms_accept:false,terms_id:implTemplate},token,expected:409});
-  const started=await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'start',revision:a.revision,accept:true,terms_accept:true,terms_id:implTemplate},token});
+  await app('/api/funnel/upgrade',{timeout:SIGNWELL_ROUTE_MS,body:{client_id:active.client,action:'start',revision:a.revision,accept:true,terms_accept:false,terms_id:implTemplate},token,expected:409});
+  const started=await app('/api/funnel/upgrade',{timeout:SIGNWELL_ROUTE_MS,body:{client_id:active.client,action:'start',revision:a.revision,accept:true,terms_accept:true,terms_id:implTemplate},token});
   assert.equal(started.state,'sent','upgrade start did not send the agreement');assert.match(started.signing_url||'',/^https:\/\/www\.signwell\.com\/docs\//);
   const [order]=await rows('spry_orders','contact_id=eq.'+before.contact+'&kind=eq.implementation&status=eq.pending');const oid=order.id;
   assert.equal(order.amount,850000,'credited balance is not $8,500');assert.equal(order.blueprint_credit_order_id,before.order_id,'Blueprint order is not the credit');
@@ -404,7 +407,7 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   const unsigned=await signwell('/documents/'+sig.provider_document_id);
   assert.equal(unsigned.test_mode,true,'SignWell document is not test_mode');assert.equal(unsigned.name,'TEST — SPRY implementation agreement');assert.deepEqual([unsigned.metadata?.wkys_order,unsigned.metadata?.wkys_source_sha256],[oid,source]);assert.notEqual(String(unsigned.status).toLowerCase(),'completed');
   // Unsigned: continue opens no checkout.
-  assert.equal((await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'continue',revision:a.revision},token})).state,'sent','continue before signing did not wait for the signature');
+  assert.equal((await app('/api/funnel/upgrade',{timeout:SIGNWELL_ROUTE_MS,body:{client_id:active.client,action:'continue',revision:a.revision},token})).state,'sent','continue before signing did not wait for the signature');
   assert.equal((await rows('spry_orders','id=eq.'+oid))[0].stripe_session,null,'checkout opened before signing');
   phase='upgrade_signing';
   const {chromium}=await import('playwright');const browser=await chromium.launch();
@@ -412,10 +415,10 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   const signed=await until(async()=>{const d=await signwell('/documents/'+sig.provider_document_id);return String(d.status).toLowerCase()==='completed'&&d;},'SignWell reports the test document completed',90000);
   assert.equal(signed.test_mode,true);assert.ok(signed.recipients.every(r=>String(r.status).toLowerCase()==='completed'),'every signer completed');
   // Buyer continues to payment through the real route: signature + archive checked, $8,500 TEST checkout created.
-  await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'continue',revision:a.revision-1},token,expected:409});
+  await app('/api/funnel/upgrade',{timeout:SIGNWELL_ROUTE_MS,body:{client_id:active.client,action:'continue',revision:a.revision-1},token,expected:409});
   // The unsigned continue above took the 30-second verification claim (spry_claim_signature_verification), so a continue
   // inside that window answers 'sent' without reading SignWell. Keep pressing Continue as the buyer's page would, bounded.
-  const go=await until(async()=>{await delay(4000);const r=await app('/api/funnel/upgrade',{body:{client_id:active.client,action:'continue',revision:a.revision},token});return r.url?r:(assert.equal(r.state,'sent','continue left the signature in '+r.state),false);},'continue to record the signed test document',95000);
+  const go=await until(async()=>{await delay(4000);const r=await app('/api/funnel/upgrade',{timeout:SIGNWELL_ROUTE_MS,body:{client_id:active.client,action:'continue',revision:a.revision},token});return r.url?r:(assert.equal(r.state,'sent','continue left the signature in '+r.state),false);},'continue to record the signed test document',95000);
   const [recorded]=await rows('spry_external_signatures','id=eq.'+sig.id);
   assert.deepEqual([recorded.state,recorded.provider_snapshot?.test_mode,recorded.provider_snapshot?.status,recorded.archive_path],['completed',true,'completed','signwell/'+sig.id+'/'+sig.provider_document_id+'.pdf'],'app did not record the signed test document: '+JSON.stringify([recorded.state,recorded.provider_snapshot?.test_mode,recorded.provider_snapshot?.status,recorded.archive_path===('signwell/'+sig.id+'/'+sig.provider_document_id+'.pdf')]));
   const archived=await storage('object/authenticated/'+bucket+'/'+recorded.archive_path,{method:'GET'});const pdfBytes=Buffer.from(await archived.arrayBuffer());
