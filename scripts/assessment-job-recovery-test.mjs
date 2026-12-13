@@ -6,7 +6,7 @@ import {advancedDraft,tick} from '../server/automation.mjs';
 import {HttpError} from '../server/funnel.mjs';
 import {launchAdmin} from '../server/launch.mjs';
 import {structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
-const job={id:'11111111-1111-4111-8111-111111111111',lease_id:'22222222-2222-4222-8222-222222222222',kind:'assessment_draft',dedupe_key:'draft-v2:workspace'};
+const job={id:'11111111-1111-4111-8111-111111111111',lease_id:'22222222-2222-4222-8222-222222222222',reserved_microusd:0,kind:'assessment_draft',dedupe_key:'draft-v2:workspace'};
 const env={SPRY_AI_KEY:'fixture-long-token',SPRY_AI_MODEL:'fixture',SPRY_REVIEW_MODEL:'fixture-review'};
 let receipts=[],begin=true,resultState='done',reserve=true,providerCalls=0,reservations=0;
 const call=async(path,method,b)=>{

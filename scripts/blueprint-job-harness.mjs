@@ -6,7 +6,7 @@ import {keyFingerprint} from '../server/client-text-lanes.mjs';
 const CLAUDE_KEY='sk-ant-fixture-'+'c'.repeat(30),GEMINI_KEY='AIza'+'g'.repeat(35);
 export const ROUTES=Object.freeze({blueprint_generation:{role:'blueprint_generation',provider:'anthropic',model:'claude-opus-5-5',enabled:true,input_rate:5,output_rate:20,version:1},
  independent_review:{role:'independent_review',provider:'gemini',model:'gemini-3.1-pro-preview',enabled:true,input_rate:4,output_rate:18,version:1}});
-export const JOB=Object.freeze({id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'});
+export const JOB=Object.freeze({id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',lease_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',reserved_microusd:0});
 export async function jobEnv(extra={}){
  const env={SPRY_PROVIDER_KEY_ENCRYPTION_SECRET:'ab'.repeat(32),...extra};
  env.SPRY_GEMINI_PAID_KEY_SHA256=await keyFingerprint(GEMINI_KEY);

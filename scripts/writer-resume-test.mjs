@@ -25,7 +25,7 @@ function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
  const call=async(path,method,b)=>{
   if(path.startsWith('/rest/v1/spry_ai_model_roles?'))return [];
   if(path.endsWith('/spry_scan_jobs'))return null;
-  if(path.endsWith('/spry_claim_job')){db.attempts++;db.lease=crypto.randomUUID();return [{id:'11111111-1111-4111-8111-111111111111',lease_id:db.lease,kind:'assessment_draft',dedupe_key:'draft-v2:workspace',attempts:db.attempts}];}
+  if(path.endsWith('/spry_claim_job')){db.attempts++;db.lease=crypto.randomUUID();return [{id:'11111111-1111-4111-8111-111111111111',reserved_microusd:0,lease_id:db.lease,kind:'assessment_draft',dedupe_key:'draft-v2:workspace',attempts:db.attempts}];}
   const leased=b&&b.p_lease===db.lease&&db.lease!==null;
   if(path.endsWith('/spry_begin_assessment_job'))return leased?{answers:answersFixture}:null;
   if(path.endsWith('/spry_writer_checkpoint')){if(checkpoint==='throw')throw new Error('Provider request failed (503).');if(checkpoint==='null'||!leased)return null;return JSON.parse(JSON.stringify(db.steps));}
