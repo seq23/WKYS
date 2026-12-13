@@ -96,3 +96,23 @@ async function publish(answers){
 
 assert.equal(shownText('<p>Don&#39;t &amp; <b>stop</b></p>').trim(),"Don't & stop");
 console.log('render-records-test: ok');
+
+// 7. Figure A (PD127; coordinator catch on #149): new monthly spend comes from the publication's own priced, cited monthly
+// costs. The same tool on two workflows counts once; None, Quote needed and a malformed field add nothing; the net line
+// prints the amount, and the render records carry it.
+{const {newToolsFromSections}=await import('../server/assessment-financial.mjs');const {moneyKeepText}=await import('../server/money-keep.mjs');
+ const rows=[{workflow_id:'W1',setup_cost:'None: uses tools you already pay for',recurring_cost:'USD 30 a month: TEST Scheduler, 2 seats, source E1'},
+  {workflow_id:'W2',setup_cost:'None: uses tools you already pay for',recurring_cost:'USD 30 a month: TEST Scheduler, 2 seats, source E1'},
+  {workflow_id:'W3',setup_cost:'None: uses tools you already pay for',recurring_cost:'USD 12.50 a month: TEST Reader, source E2'},
+  {workflow_id:'W4',setup_cost:'None: uses tools you already pay for',recurring_cost:'Quote needed: TEST Suite for 6 seats (priced on request)'},
+  {workflow_id:'W5',setup_cost:'None: uses tools you already pay for',recurring_cost:'about $99 monthly for TEST Thing'}];
+ const tools=newToolsFromSections({'Cost assumptions':rows});
+ assert.deepEqual(tools.map(t=>[t.usd_month,t.lane,t.source]),[[30,'business','E1'],[12.5,'business','E2']]);
+ assert.deepEqual(newToolsFromSections({}),[]);
+ const answers=v2({c21:[{tool:'TEST Tool',usd:450}]}),m=moneyKeep({answers:answers.v2,pack:cardPackId(answers),new_tools:tools});
+ assert.equal(m.lanes.business.A,42.5);assert.match(moneyKeepText(m),/\$42\.5/,'the net line prints the new monthly spend');
+ // Personal-lane tools stay in the personal lane.
+ assert.deepEqual(newToolsFromSections({'Cost assumptions':rows.slice(2,3)},()=>'personal').map(t=>t.lane),['personal']);
+ const rec=renderRecords({answers,ex:{sections:{'Cost assumptions':rows},evidence:[]},report:'x'});
+ assert.equal(rec.money_rows.new_spend.business,42.5,'render records count the plan\'s own monthly spend');assert.equal(rec.money_rows.new_tools,2);}
+console.log('Figure A: new monthly spend from the plan\'s own priced costs.');
