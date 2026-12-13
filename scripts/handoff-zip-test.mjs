@@ -170,4 +170,10 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   await assert.rejects(exportResponse({...cPub,report:lReport,report_sha256:lDigest,export_json:{...cPub.export_json,report_sha256:lDigest,sections:leak}},cAnswers,'handoff-zip'),e=>e.status===500&&/PERSONAL_IN_BUSINESS_KIT/.test(e.message),'business kit with a personal workflow is refused');}
  // A non-combined buyer has no personal kit.
  await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===404,'a non-combined buyer is refused the personal kit (not on their file list)');}
+// Z13 CHECKSUMS.txt names the Blueprint ID the kit belongs to (PD142); an order from before IDs says so, never a blank;
+// the file still verifies with the system checker.
+{const {newBlueprintId}=await import('../server/plan-facts.mjs');const id=newBlueprintId();
+ const head=async p=>{const r=await exportResponse(p,answers,'handoff-zip',{preparedFor:'Brightline Studio'});return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('CHECKSUMS.txt')).toString('utf8').split('\n')[0];};
+ const withId=await head({...pub,blueprint_id:id});assert.ok(withId.startsWith('#')&&withId.includes(id),'the ID heads CHECKSUMS.txt: '+withId);
+ const none=await head(pub);assert.ok(none.startsWith('#')&&/predates Blueprint IDs/.test(none),'no ID: said plainly: '+none);}
 console.log('handoff-zip-test: ok');

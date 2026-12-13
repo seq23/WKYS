@@ -8,6 +8,7 @@ import {renderLLMHandoff,AI_WORKS} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
+import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness} from './blueprint-lanes.mjs';
 
 // Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
@@ -404,9 +405,11 @@ export function checkHandoffTree(files,workflowIds,opts){
  return true;
 }
 const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof b==='string'?new TextEncoder().encode(b):b)),x=>x.toString(16).padStart(2,'0')).join('');
-// CHECKSUMS.txt (PD88): the SHA-256 of every file, in the sha256sum format, so `sha256sum -c` or any checker reads it.
-export async function withChecksums(files){
- const lines=[];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
+// CHECKSUMS.txt (PD88): the SHA-256 of every file, in the sha256sum format, so `sha256sum -c` or any checker reads it,
+// headed by the order's Blueprint ID (PD142) as a # comment line, so the kit names the Blueprint it belongs to; an order
+// from before Blueprint IDs says so (blueprintIdText), never a blank.
+export async function withChecksums(files,{blueprintId=null,preview=false}={}){
+ const lines=[`# Blueprint ID: ${blueprintIdText(blueprintId,{preview})}`];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
  return {...files,'CHECKSUMS.txt':lines.join('\n')+'\n'};
 }
 // One kit, or for a combined buyer the business kit (lane 'business') or the personal kit (lane 'personal'). The business
@@ -418,6 +421,6 @@ export async function handoffZip(approved,answers={},opts={}){
  const {name,files,workflowIds,rec,technical}=handoffZipFiles(data,ans,{...opts,lane});
  checkHandoffTree(files,workflowIds,{rec,technical});
  if(lane==='business')assertNoPersonalInBusiness(files,{data:approved,answers});
- const all=await withChecksums(files);
+ const all=await withChecksums(files,{blueprintId:approved?.blueprint_id??null,preview:approved?.preview===true});
  return {name,body:storedZip(all),files:all};
 }

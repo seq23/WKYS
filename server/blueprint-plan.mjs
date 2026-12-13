@@ -10,11 +10,12 @@ import {planDates,longDate,PLAN_WEEKS} from './plan-facts.mjs';
 import {buyerFamily,unfence} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
-import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE} from '../assets/intake-v2.js';
+import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE,techCount} from '../assets/intake-v2.js';
 import {MONEY_BANS,moneyKeep} from './money-keep.mjs';
 import {newToolsFromSections} from './assessment-financial.mjs';
 import {cardPackId} from './card-parts.mjs';
 import {capacityDollars,todayVolume,pmProjects} from './capacity-dollars.mjs';
+import {setupTime} from './setup-time.mjs';
 
 const DAY=86400000;
 // Fixed text, inserted by code, never written by the model (safety, consent and tax wording is pinned word for word).
@@ -428,13 +429,27 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const tools=arr(new_tools).filter(x=>(x?.lane==='personal'?'personal':'business')===lane);
  const monthly=tools.reduce((a,x)=>a+nn(x.usd_month),0);
  const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
- const oneCall=ONE_CALL[t]?{role:str(answers[ONE_CALL[t]])||null,line:`The one yes you need, and from whom: ${str(answers[ONE_CALL[t]])||'your sponsor'}`}:null;
+ // The one call (C4): the one yes and from whom for the types that need a sponsor's yes; for everyone else, which plan to
+ // start with, the top-ranked card in the buyer's own words (rankCards, code), never a model's pick.
+ const firstName=str(first?.name);
+ const oneCall=ONE_CALL[t]?{role:str(answers[ONE_CALL[t]])||null,line:`The one yes you need, and from whom: ${str(answers[ONE_CALL[t]])||'your sponsor'}`}
+  :firstName?{role:null,line:`The one call to make: start with card 1, ${firstName}.`}:null;
  const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
  return {blueprint_id,tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},
-  options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line??null,setup_line:setup?.line??null,
+  options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line??null,setup_line:(setup??setupFor(answers,cards.length))?.line??null,
   one_call:oneCall,stop_box:money?.stop_box||[],cards:cards.map(r=>r.id),
   // G2.2: the one dollar figure freed time may carry, from the buyer's own unit_value (and hit_rate on bid work).
   capacity_dollars:individual?null:capacityDollars(answers,cap)};
+}
+// The setup line's input from the order (PD116, PD117): the buyer's type, who sets it up, what they have today (C27), their
+// site and one standard card per full plan on the page-1 lane (a card's complexity is not yet recorded, so each counts
+// as standard and setupTime lists that in assumed). Always the click-only figure: terminal mode is never longer, so the
+// printed hours never sit below the steps the buyer may take (setupTimeFindings).
+const HOME={yes:'nameserver',want:'new_domain',no_need:'email_only'};
+export function setupFor(answers={},cards=0){
+ const t=typeOf(answers),c27=arr(answers.c27);
+ return setupTime({type:t,setter_not_owner:!!answers.c11&&!['me',NOT_SURE].includes(answers.c11),has_ai_plan:c27.includes('ai_plan_work'),
+  c27_ticks:techCount(answers),home:t==='individual'?'none':HOME[answers.site_has],mode:'click',cards:Array.from({length:cards},()=>({complexity:'standard'}))});
 }
 // Page 1 from the real order: the v2 answers, the Money rows (PD127) and the plan's priced new tools from the verified
 // sections, worked out once in code. The writer gets it on the facts sheet (restates, never recomputes); the Blueprint
@@ -461,6 +476,14 @@ export function pageOneTiles(p){
  return [{label:'Hours back',text:t.tile1+'.'},{label:'Cost you would otherwise spend',text:cost},{label:'The number you track first',text:t.tile3?.line?t.tile3.line+'.':'Card 1 names the number to track in week 1.'}];
 }
 
+// The other page-1 lines (C4), in the design's order: options, money (with the new spend beside it), setup time and the
+// one call. Each is a code fact from pageOneFacts; a line with no fact is left out, never filled in.
+const sentences=(...xs)=>{const t=xs.map(x=>str(x).trim().replace(/\.$/,'')).filter(Boolean);return t.length?t.join('. ')+'.':'';};
+export function pageOneLines(p){
+ if(!p)return [];
+ return [['Options',p.options_line],['Money',sentences(p.money_line,p.new_spend_line)],['Setup time',p.setup_line],['The one call',p.one_call?.line]]
+  .filter(([,text])=>str(text)).map(([label,text])=>({label,text:String(text)}));
+}
 // The settled page-1 bans (C4) and the money bans (PD127), as code. Headcount wording is judged by meaning in the
 // writer's checks; these are the literal phrases the design bans outright.
 export const PAGE_ONE_BANS=Object.freeze([['payback',/\bpay(?:s|ing)?\s?back\b/i],['fee covered',/\bfee\s+(?:is\s+)?covered\b/i],['ROI',/\bROI\b|return on investment/i],['pays for itself',/\bpays?\s+for\s+itself\b/i],['save $',/\bsave\s+\$/i],['EBITDA',/\bEBITDA\b/]]);

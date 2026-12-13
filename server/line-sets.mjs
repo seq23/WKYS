@@ -95,7 +95,7 @@ export const LINES=Object.freeze([
  L("capacity_growth_line","money","capacity for growth without a new hire","C4; PD14","approved wording for freed capacity (division FTE line)"),
  L("money_record_keeping_guard","money","Before you cancel or remove a seat, export and keep any records your rules or contracts require you to keep, and check for annual terms or cancellation fees.","PD127","every cancel or seat-removal line (regulated packs name the duty)"),
  L("money_page1_line","money","Money you can stop spending: about ${total}/yr, from your own answers.","PD127","page 1 when §8b has a figure"),
- L("money_page1_line_nofigure","money","Money you can stop spending: see §8b for the checks to run on your bills.","PD127","page 1 when no §8b row has a figure"),
+ L("money_page1_line_nofigure","money","Money you can stop spending: the checks to run on your bills are in Money you can keep.","PD127","page 1 when no §8b row has a figure (the volume prints the section by its title, never §8b)"),
  L("money_math_line","money","You told us ${X}/mo for {tool} → {alternative} ${Y}/mo at its listed price (as of {date}) = about ${(X−Y)×12}/yr less. Trade-offs: {time, features lost, plan limits, fees}.","PD127","§8b row figure when every input is the buyer's own or a dated list price"),
  L("money_check_bill_line","money","Check your bill: plans run ${low}–${high}/mo (as of {date}).","PD127","§8b row with no stated cost"),
  L("money_net_line","money","New monthly spend in this plan: ${A}. Spend you said you'd cut: ${B}. Net: ${A−B} a month.","PD127","§8b net line"),
