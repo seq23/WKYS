@@ -41,6 +41,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dev packages (pdf-lib for the PDF checks, the render Worker's puppeteer)
+        run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Build and test
         run: npm run build && npm test
       - name: Branch preview upload
@@ -92,6 +94,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dev packages (pdf-lib for the PDF checks, the render Worker's puppeteer)
+        run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Build and test (production deploys only on green)
         run: npm run build && npm test
       - name: Live parity (no unasked change to any live page)
