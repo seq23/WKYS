@@ -138,12 +138,17 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
  assert.match(cut.sent[1].filter(x=>x.role==='system').map(x=>x.content).join(' '),/cut off before the verdict/);
  const twice=await run([P3_REPLY,P3_REPLY,pass]);assert.ok(twice.e,'a second non-verdict is refused, never a pass');assert.equal(twice.sent.length,2,'never a third call');
  assert.equal(admissionCode(twice.e),'REVIEW_INVALID_JSON');}
-// p3, the cause: the reviewer's thinking ate its output at the default (high) level. Every review call (draft, repair and
-// owner QA's report and proposal reviews share the independent_review role) asks for medium thinking; the output limit
-// is unchanged. A 400 naming the thinking config is asked once more without it, and the lane is noted.
+// p3, the cause: the reviewer's thinking ate its 16,000-token output at the high level. Every review call (draft, repair
+// and owner QA's report and proposal reviews share the independent_review role) now asks for high thinking with an
+// output limit at least 3x the most it has used (15,356), inside the model's 64K. A 400 naming the thinking config is
+// asked once more without it, and the lane is noted.
 {const body=(role,o)=>JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:'k',role},[{role:'user',content:'u'}],o).options.body).generationConfig;
- const g=body('independent_review');assert.equal(g.maxOutputTokens,REVIEW_MAX_OUTPUT,'the output limit is unchanged');
- assert.deepEqual(g.thinkingConfig,{thinkingLevel:'medium'},'the review request carries a level below the default high');
+ const g=body('independent_review');assert.equal(g.maxOutputTokens,REVIEW_MAX_OUTPUT,'the request carries the review output limit');
+ assert.ok(REVIEW_MAX_OUTPUT>=3*15356&&REVIEW_MAX_OUTPUT<=64000,'room for at least 3x the most thinking seen, inside the 64K output limit');
+ assert.deepEqual(g.thinkingConfig,{thinkingLevel:'high'},'the checker gets the deepest thinking level');
+ {const sql=readFileSync(new URL('../supabase/unapplied/review-high-thinking.sql',import.meta.url),'utf8');
+  assert.ok(new RegExp(`role_name='independent_review' and p_output<=(\\d+)`).exec(sql)?.[1]>=REVIEW_MAX_OUTPUT,'the database lets the checker reserve its whole cap (migration for the coordinator to apply)');
+  assert.match(readFileSync(new URL('../.github/workflows/ci.yml',import.meta.url),'utf8'),/supabase\/unapplied\/review-high-thinking-smoke\.sql/,'CI runs its fixture');}
  assert.equal(body('blueprint_generation').thinkingConfig,undefined,'only the review calls are bounded here');
  assert.equal(body('independent_review',{thinking:false}).thinkingConfig,undefined);
  const jenv=await jobEnv(),original=globalThis.fetch,realWarn=console.warn,notes=[],bodies=[];console.warn=(...a)=>notes.push(a.join(' '));
