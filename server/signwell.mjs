@@ -1,20 +1,33 @@
 // SignWell is an optional server-only implementation of the external signature boundary.
 // No caller is authorized to infer a signed contract from an embed redirect or a webhook body.
 import {HttpError,need,reply,rest,uuid,emailOK} from './funnel.mjs';
-import {acceptanceSignwellTestMode,backendAllowed} from './checkout-mode.mjs';
+import {acceptanceSignwellTestMode,backendAllowed,signwellApiBase} from './checkout-mode.mjs';
 const eq=value=>'eq.'+value;
 const first=rows=>Array.isArray(rows)?rows[0]:null;
-const API='https://www.signwell.com/api/v1';
 function configured(env){need(env.SIGNWELL_WKYS_ENABLED==='true'&&typeof env.SIGNWELL_WKYS_API_KEY==='string'&&env.SIGNWELL_WKYS_API_KEY.length>=16,503,'Signature provider not enabled.');}
-export async function provider(env,path,method='GET',body){configured(env);need(/^\/(?:documents(?:\/[0-9a-f-]{36})?|document_templates\/documents)\/?$/.test(path),400,'Unsupported signature API endpoint.');const r=await fetch(API+path,{method,headers:{'X-Api-Key':env.SIGNWELL_WKYS_API_KEY,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}) ,redirect:'manual',signal:AbortSignal.timeout(15000)});if(!r.ok)throw new HttpError(r.status===429?429:502,'Signature provider unavailable ('+r.status+').');const data=await r.json();need(data&&typeof data==='object',502,'Invalid signature provider response.');return data;}
+// A 429 means SignWell refused the request without acting on it, so up to two retries are safe. SignWell's documents
+// endpoint allows 5 calls a minute and says when the window resets (X-RateLimit-Reset); each retry waits for
+// Retry-After, else that reset, else 2 seconds, capped at 30 seconds. Any other failure is not retried.
+export function retryWait(headers,now=Date.now()){
+ const after=Number(headers.get('Retry-After'));if(headers.get('Retry-After')!==null&&Number.isFinite(after)&&after>=0)return Math.min(after*1000,30000);
+ const reset=Date.parse(headers.get('X-RateLimit-Reset')||'');if(Number.isFinite(reset))return Math.min(Math.max(reset-now+250,0),30000);
+ return 2000;
+}
+export async function provider(env,path,method='GET',body){configured(env);need(/^\/(?:documents(?:\/[0-9a-f-]{36})?|document_templates\/documents)\/?$/.test(path),400,'Unsupported signature API endpoint.'); let r;for(let attempt=0;attempt<3;attempt++){r=await fetch(signwellApiBase(env)+path,{method,headers:{'X-Api-Key':env.SIGNWELL_WKYS_API_KEY,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}) ,redirect:'manual',signal:AbortSignal.timeout(15000)});if(r.status!==429||attempt===2)break;await new Promise(ok=>setTimeout(ok,retryWait(r.headers)));}if(!r.ok)throw new HttpError(r.status===429?429:502,'Signature provider unavailable ('+r.status+').');const data=await r.json();need(data&&typeof data==='object',502,'Invalid signature provider response.');return data;}
+// The signed PDF with its audit page, read from the provider (the daily live check reads it the same way).
+export async function completedPdf(env,docId){
+ configured(env);need(uuid.test(docId),400,'Invalid signature archive target.');
+ const r=await fetch(signwellApiBase(env)+'/documents/'+docId+'/completed_pdf?audit_page=true&file_format=pdf',{headers:{'X-Api-Key':env.SIGNWELL_WKYS_API_KEY,Accept:'application/pdf'},redirect:'manual',signal:AbortSignal.timeout(20000)});
+ need(r.ok&&r.status===200,502,'Signed PDF not ready; retry verification.');
+ const bytes=new Uint8Array(await r.arrayBuffer());need(bytes.length>=100&&bytes.length<=20_000_000&&String.fromCharCode(...bytes.slice(0,5))==='%PDF-',502,'Invalid signed PDF.');
+ return bytes;
+}
 export async function archiveCompleted(env,docId,signatureId){
  configured(env);need(uuid.test(docId)&&uuid.test(signatureId),400,'Invalid signature archive target.');
  const bucket=env.SPRY_SIGNATURE_ARCHIVE_BUCKET;
  need(typeof bucket==='string'&&/^[a-z0-9][a-z0-9-]{2,62}$/.test(bucket),503,'Private signature archive bucket missing.');
  need((acceptanceSignwellTestMode(env)?backendAllowed(env,env.SPRY_SUPABASE_URL):/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(env.SPRY_SUPABASE_URL||''))&&env.SPRY_FUNNEL_SERVICE_KEY,503,'Private storage unavailable.');
- const r=await fetch(API+'/documents/'+docId+'/completed_pdf?audit_page=true&file_format=pdf',{headers:{'X-Api-Key':env.SIGNWELL_WKYS_API_KEY,Accept:'application/pdf'},redirect:'manual',signal:AbortSignal.timeout(20000)});
- need(r.ok&&r.status===200,502,'Signed PDF not ready; retry verification.');
- const bytes=new Uint8Array(await r.arrayBuffer());need(bytes.length>=100&&bytes.length<=20_000_000&&String.fromCharCode(...bytes.slice(0,5))==='%PDF-',502,'Invalid signed PDF.');
+ const bytes=await completedPdf(env,docId);
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
  const path='signwell/'+signatureId+'/'+docId+'.pdf';
  const stored=await fetch(env.SPRY_SUPABASE_URL+'/storage/v1/object/'+bucket+'/'+path,{method:'POST',headers:{apikey:env.SPRY_FUNNEL_SERVICE_KEY,Authorization:'Bearer '+env.SPRY_FUNNEL_SERVICE_KEY,'Content-Type':'application/pdf','x-upsert':'false'},body:bytes,redirect:'manual',signal:AbortSignal.timeout(20000)});

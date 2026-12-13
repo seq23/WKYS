@@ -1,14 +1,19 @@
-// SignWell live TEST: one test_mode document through the production renderer and transport.
-// Builds the implementation agreement with the production agreementHTML (a TEST fixture order,
-// no customer), creates it with test_mode:true through the production provider() call, reads it
-// back through the production evidence() check, deletes it, and confirms by API read that it is
-// gone. Embedded signing: SignWell emails no one. Prints status codes and ids only, never the key.
+// SignWell live TEST: the real upgrade signing step, once, against the real SignWell API (one test_mode document).
+// Builds the implementation agreement with the production agreementHTML (a TEST fixture order, no customer), creates
+// it with test_mode:true through the production provider() call (a plain env: production's real API base), reads it
+// back through the production evidence() check, signs it as the test signer on SignWell's own embedded page (the e2e
+// signer, scripts/e2e/signwell-sign.mjs), reads it back completed, fetches the signed PDF through the production
+// completedPdf(), then deletes it. Embedded signing: SignWell emails no one. Prints status codes and ids only.
+// The CI e2e signs against a local stand-in (scripts/e2e/signwell-fake.mjs); this is the daily proof of the real one
+// (.github/workflows/signwell-live-check.yml). A red names its stop (SIGNWELL_*).
 // Run: SIGNWELL_WKYS_API_KEY=<from vault> node scripts/e2e/signwell-live-test.mjs <evidence-dir>
 import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {provider,evidence} from '../../server/signwell.mjs';
+import {setTimeout as delay} from 'node:timers/promises';
+import {provider,evidence,completedPdf} from '../../server/signwell.mjs';
+import {signEmbedded} from './signwell-sign.mjs';
 import {agreementHTML} from '../../server/implementation-signing.mjs';
 
 export const RECIPIENT='delivered@resend.dev'; // no person behind it
@@ -37,6 +42,17 @@ async function main(){
   assert.equal(proof.id,id);assert.equal(proof.completed,false);assert.ok(ownTestDocument(back,run),'SIGNWELL_READBACK_NOT_TEST');
   assert.equal(back.metadata.wkys_source_sha256,digest);
   step('read back through production evidence(): test_mode, unsigned, same source hash',{status:proof.status});
+  const {chromium}=await import('playwright');const browser=await chromium.launch();const signLog=[];out.signSteps=signLog;
+  try{await signEmbedded(await browser.newPage(),r.embedded_signing_url,{log:x=>signLog.push(x)});}finally{await browser.close();}
+  step('signed on SignWell\'s embedded page by the test signer',{steps:signLog.length});
+  // Test mode allows 20 requests a minute: read every 6 s, at most 15 times.
+  let done=null;for(let i=0;i<15&&!done;i++){await delay(6000);const d=await provider(env,'/documents/'+id);if(evidence(d,RECIPIENT).completed)done=d;}
+  assert.ok(done,'SIGNWELL_NOT_COMPLETED');assert.ok(ownTestDocument(done,run),'SIGNWELL_COMPLETED_NOT_TEST');
+  step('read back completed through production evidence()',{status:String(done.status).toLowerCase()});
+  // SignWell answers 404 for a few seconds while the signed PDF is generated.
+  let pdf=null;for(let i=0;i<8&&!pdf;i++){await delay(5000);pdf=await completedPdf(env,id).catch(()=>null);}
+  assert.ok(pdf,'SIGNWELL_PDF_MISSING');
+  step('signed PDF read through production completedPdf()',{bytes:pdf.length});
  }finally{
   if(id){
    const back=await provider(env,'/documents/'+id).catch(()=>null);
@@ -45,10 +61,11 @@ async function main(){
     out.deleteStatus=d.status;
     const gone=await fetch('https://www.signwell.com/api/v1/documents/'+id,{headers:{'X-Api-Key':key}});
     out.afterDeleteStatus=gone.status;
-    if(d.ok&&gone.status===404)step('deleted; API read is 404',{deleteStatus:d.status});else out.cleanup='failed';
+    // Cleanup only: a test document is not billed, so a refused delete is recorded, never the verdict.
+    out.cleanup=d.ok&&gone.status===404?'deleted':'failed';
    }else out.cleanup='refused_not_own_document';
   }
-  out.finishedAt=new Date().toISOString();out.passed=out.steps.length===3;
+  out.finishedAt=new Date().toISOString();out.passed=out.steps.length===5;
   const file=resolve(dir,'signwell-live-'+Date.now()+'.json');writeFileSync(file,JSON.stringify(out,null,1));console.log('Receipt: '+file);
   if(!out.passed)process.exitCode=1;
  }

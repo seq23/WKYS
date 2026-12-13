@@ -2,7 +2,7 @@
 // Neither answer carries customer data: no ids, emails, names, amounts or dates of any order, only fixed words and
 // booleans. Any read that fails is UNKNOWN or a named stop, never a PASS.
 import {db,rest} from './funnel.mjs';
-import {blueprintWriterReady,resolveModelRoute} from './ai-providers.mjs';
+import {blueprintWriterGate,resolveModelRoute} from './ai-providers.mjs';
 
 // Real-sale proof (contract in seq-bin real-sale-proof.json: GET -> {"ok": true|false, "checked_at": "<ISO>"}).
 // PASS needs both: a live-mode Blueprint order (a Stripe live Checkout session, not comped) that is either paid or the
@@ -46,11 +46,12 @@ const MODEL_INFO={
  gemini:r=>['https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(r.model),{'x-goog-api-key':r.key}],
  openai:r=>['https://api.openai.com/v1/models/'+encodeURIComponent(r.model),{Authorization:'Bearer '+r.key}]
 };
-export async function writerRouteCheck(env,call,{fetcher=fetch,ready=blueprintWriterReady,resolve=resolveModelRoute,now=new Date()}={}){
- const checked_at=now.toISOString();const stop=(name,status=503)=>({status,body:{ok:false,state:'STOP',stop:name,checked_at}});
+export async function writerRouteCheck(env,call,{fetcher=fetch,gate=blueprintWriterGate,resolve=resolveModelRoute,now=new Date()}={}){
+ const checked_at=now.toISOString();const stop=(name,details={})=>({status:503,body:{ok:false,state:'STOP',stop:name,checked_at,...details}});
  let route;
  try{
-  if(await ready(env,call)!==true)return stop('WRITER_ROUTE_NOT_READY');
+  const result=await gate(env,call);
+  if(result.ready!==true)return stop('WRITER_ROUTE_NOT_READY',{gate:result.gate,role:result.role});
   route=await resolve(env,call,'generation');
  }catch{return stop('WRITER_CHECK_UNKNOWN');}
  const info=MODEL_INFO[route?.provider];if(!info||!route.key||!route.model)return stop('WRITER_ROUTE_NOT_READY');
