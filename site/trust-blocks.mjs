@@ -10,6 +10,7 @@
 import { flagOn } from './flags.mjs';
 import { VENDOR_PRICES } from '../server/vendor-prices.mjs';
 import { AI_PLANNING_LINE } from '../assets/intake-v2.js';
+import { US_BILLING_LINE } from '../server/billing-country.mjs';
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -57,7 +58,7 @@ function checkoutBlock() {
   const data = flagOn('privacyBlock')
     ? `<p>${esc(CHECKOUT.windows)}</p><p>${esc(PRIVACY.short)} ${esc(PRIVACY.dispute)} <a href="/privacy">How we handle data →</a></p>`
     : `<p>${esc(dataWindow())} <a href="/privacy">How we handle data →</a></p>`;
-  return `<div class="checkout-acceptance" id="checkout-acceptance"><p><strong>By continuing, you confirm:</strong> ${esc(AI_PLANNING_LINE)}</p><p>${esc(CHECKOUT.cap)}</p><p>${esc(SETUP.headline)} ${esc(SETUP.qualifier)}</p>${data}</div>`;
+  return `<div class="checkout-acceptance" id="checkout-acceptance"><p><strong>By continuing, you confirm:</strong> ${esc(AI_PLANNING_LINE)}</p><p>${esc(CHECKOUT.cap)}</p><p>${esc(SETUP.headline)} ${esc(SETUP.qualifier)}</p>${data}<p>${esc(US_BILLING_LINE)}</p></div>`;
 }
 const needsList = () => `<div class="what-youll-need" id="what-youll-need"><h3>What you’ll need</h3><ul>${needsItems().map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`;
 

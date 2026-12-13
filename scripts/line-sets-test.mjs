@@ -142,7 +142,9 @@ assert.throws(()=>expertLens(''),TypeError);
   'scripts/intake-v2-test.mjs':['champion_pre_intake_line'],'scripts/review-claim-test.mjs':['email_assessment_welcome'],
   'approach.html':['approach_planning_deliverable'],'index.html':['approach_planning_deliverable'],'privacy.html':['ai_provider_retention_pd145','parent_line','health_admin_only_line'],
   'for-your-it-and-security-team.html':['ai_provider_retention_pd145','pd150_it_doc_already_allowed'],'refund-policy.html':['revision_sentence_pd67','revision_14_day_remedy','terms_planning_deliverable'],
-  'terms.html':['terms_planning_deliverable'],'ai-opportunity-assessment.html':['email_assessment_welcome'],
+  'terms.html':['terms_planning_deliverable'],
+  // Replaced versions, kept exactly as published for buyers who accepted them (policy v7 archive).
+  'refund-policy-2026-12-12-v6.html':['revision_sentence_pd67','revision_14_day_remedy','terms_planning_deliverable'],'terms-2026-12-12-v3.html':['terms_planning_deliverable'],'ai-opportunity-assessment.html':['email_assessment_welcome'],
  };
  const found={};
  for(const f of files){if(SELF.has(f))continue;const t=fs.readFileSync(path.join(ROOT,f),'utf8');for(const l of LINES)if(l.text.length>=24&&t.includes(l.text))(found[f]??=[]).push(l.id);}

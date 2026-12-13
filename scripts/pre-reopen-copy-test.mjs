@@ -61,6 +61,20 @@ for (const f of all) {
 assert.ok(all.length >= 100, `scanned only ${all.length} built pages`);
 assert.deepEqual(wide, [], `removed claims on built pages:\n${wide.join('\n')}`);
 
+// 1d. "Advisory" product wording (PD101) beyond the built pages: every script the site serves (assets/*.js, rendered in
+// the browser, so the page scan above never sees it) and the search-loop facts its question pages are written from.
+// The founder cockpit (assets/blueprint-founder.js) is the operator's own screen, not buyer copy, and is held for the
+// cockpit build. The buyer portal's "What you'll receive" list names only what the frozen design delivers.
+{
+  const ADVISORY = BANNED.find(([c]) => c === 'advisory product wording')[1];
+  const served = readdirSync('assets').filter(f => f.endsWith('.js') && f !== 'blueprint-founder.js').map(f => `assets/${f}`);
+  const sources = [...served, 'search-loop.config.json'], found = [];
+  for (const f of sources) { const t = readFileSync(f, 'utf8'), m = t.match(ADVISORY); if (m) found.push(`${f}: "…${t.slice(Math.max(0, m.index - 60), m.index + 60)}…"`); }
+  assert.ok(served.length >= 20, `scanned only ${served.length} served scripts`);
+  assert.deepEqual(found, [], `advisory product wording in served scripts or search facts:\n${found.join('\n')}`);
+  assert.doesNotMatch(readFileSync('assets/funnel-client.js', 'utf8'), /financial model workbook|Own AI Setup File/i, "portal: What you'll receive names no removed deliverable");
+}
+
 // 1c. Previews show what the frozen design delivers (meaning, never counts).
 const scen = readdirSync('public/scenarios', { withFileTypes: true }).filter(d => d.isDirectory()).map(d => [d.name, text(readFileSync(`public/scenarios/${d.name}/index.html`, 'utf8'))]);
 assert.ok(scen.length >= 6, 'every scenario page built');
