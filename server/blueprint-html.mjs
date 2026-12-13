@@ -21,7 +21,8 @@ import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines} from './blueprint-notices.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
-import {plainDate,NOT_QUOTED,splitApproach} from '../assets/blueprint-view.js';
+import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
+import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint} from '../assets/blueprint-view.js';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
 export const FONTS_SLOT='/*@font-faces*/';
@@ -60,7 +61,8 @@ export function framesFor(data,answers={}){
  return frames;
 }
 
-const names=data=>new Map(arr(data.sections?.['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
+// The workflow names by id; .report carries the stored report so field text can cite its sources by number.
+const names=data=>Object.assign(new Map(arr(data.sections?.['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)])),{report:data.report});
 const cardTitle=(card,i,nm)=>`Card ${i+1}. ${nm.get(card.workflow_id)||card.workflow_id}`;
 
 // What a buyer reads in a field: an evidence citation names where it was seen, never our evidence ID ("E3: …"), and an
@@ -68,8 +70,9 @@ const cardTitle=(card,i,nm)=>`Card ${i+1}. ${nm.get(card.workflow_id)||card.work
 // Pipeline words a model sometimes copies into a field read as the buyer's words (carried from the retired PDF).
 const cleanBuyerText=t=>t.replace(/\bTechnology alternatives\b/g,TITLE['Technology alternatives']).replace(/\bImplementation options\b/g,TITLE['Implementation options'])
  .replace(/\bnot (?:in the supplied evidence|on a supplied list)\b/gi,'not yet verified').replace(/\bheld as evidence source\s+/gi,'listed in source ');
-export function readableField(k,v){
- const t=cleanBuyerText(String(v??''));
+// report: evidence IDs left in free text ("seat listed in E2") read as the Workbook's source numbers (buyer read 6 Dec 2026).
+export function readableField(k,v,report=null){
+ const t=buyerSourceCitations(cleanBuyerText(String(v??'')),report);
  if(k==='verification')return t.replace(/^E\d+: (.+)$/s,'seen on a vendor’s public page: “$1”');
  if(k==='setup_cost'||k==='recurring_cost')return t.replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED);
  return t;
@@ -105,7 +108,7 @@ function recordTable(h,rows,nm){
   const wf=str(r.workflow_id),sitLabel=h==='For your situation'?SITUATION_LABEL[str(r.kind)]:'';
   const head=sitLabel?esc(sitLabel):wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
   const options=h==='Implementation options'?tradeoffRows(r.tradeoff,r.approach):null;
-  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v))}</td></tr>`).join('');
+  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v,nm.report))}</td></tr>`).join('');
   return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
  }).join('');
 }
@@ -194,10 +197,11 @@ function growthSummary(g){
  const rest=g.rest.length?`<p class="k">The other moves we ranked</p>${list(g.rest.map(r=>r.opportunity))}`:'';
  return boxes+rest;
 }
-function growthCard(m,f,i,household=false){
+// pitchLabel: who the move is put to (a team, a household, or a one-person business that explains it in its own words).
+function growthCard(m,f,i,pitchLabel='How to put it to your team'){
  return `<article class="card"><div class="strip"><span class="num">G${i+1}</span><span class="strip-lens">${esc(f.lens)}</span></div>
 <h2>${esc(moveTitle(f,i))}</h2>${r4bBox(f)}
-<p class="k">Why this move</p><p>${para(m.why)}</p>${m.pitch?`<p class="k">${household?'How to put it to your household':'How to put it to your team'}</p><p>${para(m.pitch)}</p>`:''}
+<p class="k">Why this move</p><p>${para(m.why)}</p>${m.pitch?`<p class="k">${esc(pitchLabel)}</p><p>${para(m.pitch)}</p>`:''}
 <p class="k">What it is worth</p><p>${esc(f.worth)}</p>
 <p class="k">What good looks like</p><p>${para(m.strategy)}</p>
 <p class="k">Mistakes to avoid</p>${list(items(m.mistakes))}
@@ -309,11 +313,15 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
   wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}
- if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household)).join('')}</section>`);}
+ if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household?'How to put it to your household':soloBuyer(answers)?'How to explain it':'How to put it to your team')).join('')}</section>`);}
  const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  for(const h of MODULE_SECTIONS)addW(h,'modules');
  if(money){wOut.push({kind:'section',title:MONEY_TITLE+', in full',id:'workbook-money-you-can-keep'});wBody.push(`<section class="section modules" id="workbook-money-you-can-keep"><h1>${MONEY_TITLE}, in full</h1>${moneyHtml(money,{full:true})}</section>`);}
  for(const h of REFERENCE_SECTIONS)addW(h,'reference');
+ // The vendor pages behind the plan's prices and features, numbered as the field text cites them (carried from the
+ // retired PDF's appendix; design v7 PD298: a vendor fact prints with its source and date).
+ const sources=parseBlueprint(str(data.report))?.sections.find(x=>x.appendix)?.appendix||[];
+ if(sources.length){wOut.push({kind:'section',title:'Sources we checked',id:'workbook-sources'});wBody.push(`<section class="section reference" id="workbook-sources"><h1>Sources we checked</h1><p>The public vendor pages read for this Blueprint, numbered as the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.</p>${sources.map(e=>`<div class="record"><p class="record-head">${esc(e.title)}</p>${e.pairs.length?`<table class="fields"><tbody>${e.pairs.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${esc(x.text)}</td></tr>`).join('')}</tbody></table>`:''}${(e.lines||[]).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`).join('')}</section>`);}
  wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
  const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};

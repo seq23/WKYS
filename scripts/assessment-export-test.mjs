@@ -119,6 +119,10 @@ const citedPublication={...structured,report:citedReport,report_sha256:citedHash
 const citedExport=await publicationExport(citedPublication,answers);assert.equal(citedExport.evidence_claims.length,1);assert.equal(citedExport.evidence_claims[0].basis,'recurring');assert.equal(citedExport.evidence[0].excerpt,undefined);assert.equal(citedExport.evidence[0].hidden,undefined);
 const historicalDoc=structuredClone(citedDoc);historicalDoc.sections['Cost assumptions'][0].setup_cost='E1: Plan USD 20 per month';historicalDoc.sections['Cost assumptions'][0].recurring_cost='Unknown';const historicalReport=attachFinancialModel(renderStructure(historicalDoc),answers,{draft:true})+researchAppendix([evidenceRow],historicalDoc.sections);const historicalHash=await hash(historicalReport);
 const historical={...citedPublication,report:historicalReport,report_sha256:historicalHash,export_json:{...citedPublication.export_json,report_sha256:historicalHash,sections:historicalDoc.sections}};assert.equal((await publicationExport(historical,answers)).evidence_claims[0].basis_matches_field,false);
+// The Workbook lists the vendor pages the plan cites, and no volume prints an evidence ID (P6, carried from the old PDF).
+{const {volumeText}=await import('./volume-text.mjs'),v=await volumeText(citedPublication,answers);
+ assert.ok(v.workbook.includes('Sources we checked')&&v.volumes.workbook.outline.some(o=>o.title==='Sources we checked'),'the Workbook lists its sources');
+ assert.ok(!/\bE\d+\b/.test(v.blueprint+' '+v.workbook),'no evidence ID prints: '+((v.blueprint+' '+v.workbook).match(/.{0,50}\bE\d+\b.{0,30}/)||[''])[0]);}
 console.log('Approved evidence-only export and historical pricing-basis compatibility passed.');
 
 await assert.rejects(publicationExport({...pub,proposal:'changed',proposal_sha256:await hash('approved')}),/Proposal integrity/);
