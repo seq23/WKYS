@@ -9,8 +9,10 @@ export const NOTICE_IDS=Object.freeze(Array.from({length:11},(_,i)=>'notice_'+(i
 const HOUSEHOLD=Object.freeze({notice_6:['6. No third-party reliance.','notice_6_household'],notice_7:['7. Customer messages and emergencies.','notice_7_household']});
 // Backups expire within this many days (notice 4's {N}; the PD71 backup routine).
 export const BACKUP_DAYS=7;
-// F1 never-relax list A: the lines that print on every Blueprint, whatever the buyer's answers.
-export const NEVER_RELAX_EVERY=Object.freeze(['access_codes_line']);
+// F1 never-relax list A: the lines that print on every Blueprint, whatever the buyer's answers (item 1's money-move
+// sentence, V13's messages-are-information item, item 14 access codes). The items that depend on the buyer's answers
+// (11, 12, 13, 15 and the MSP line) come from server/module-frames.mjs neverRelaxFor().
+export const NEVER_RELAX_EVERY=Object.freeze(['never_relax_1_pay_change','never_relax_messages_not_instructions','access_codes_line']);
 const LEFT=/\{[^{}]{1,24}\}/;
 
 const fill=(text,map)=>Object.entries(map).reduce((t,[k,v])=>t.split('{'+k+'}').join(v),text);

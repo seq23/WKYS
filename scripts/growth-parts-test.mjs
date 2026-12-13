@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,growthLibrary,growthIssue,growthFrame,growthFrames,fullMoves,hasSponsor,sponsorContext,sponsorInput,sponsorFrame,growthFramesText,sponsorFrameText,SPONSOR_TYPES} from '../server/growth-parts.mjs';
 import {line} from '../server/line-sets.mjs';
+import {moduleFrames} from '../server/module-frames.mjs';
 import {SEP,CARD as CARD_H} from '../server/card-parts.mjs';
 import {parseStructure,structurePrompt} from '../server/assessment-structure.mjs';
 import {checkGrowth,checkSponsor,growthPrompt,sponsorPrompt,writeBlueprint,GROWTH_SECTIONS,SPONSOR_SECTIONS,VERSION} from '../server/blueprint-writer.mjs';
@@ -126,7 +127,8 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
   assert.ok(seen.some(s=>/SPONSOR PART/.test(s)),'the job asks for the sponsor memo');
   const pub=typeof r.publication==='string'?JSON.parse(r.publication):r.publication;
   assert.equal(pub.export.sponsor_frame.one_yes,'The one yes you need, and from whom: VP Operations');
-  assert.equal(pub.export.growth_frames.full.length,growthContext(ch).full.length);}
+  assert.equal(pub.export.growth_frames.full.length,growthContext(ch).full.length);
+  assert.deepEqual(pub.export.module_frames,moduleFrames(ch),'the job stores the code-built module frames (Part G, F, E, I) in the export');}
  finally{globalThis.fetch=original;}}
 // 8. P4 step 6: the frames code prints go through the banned-claim checks. A sponsor role typed as "Payback lead"
 // prints in the code frame; the draft is never passed with it: the frame finding holds it for the founder.
