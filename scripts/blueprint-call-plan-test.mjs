@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {CALL_CAPS,ATTEMPT_CALLS_MAX,JOB_CALLS_MAX,PARTS_MAX,PART_ROUNDS,WORKFLOW_MAX} from '../server/blueprint-limits.mjs';
 import {partPlan,pool,PART_CALLS_MAX,PART_PARALLEL} from '../server/blueprint-writer.mjs';
-import {worstCase,planCeilingUsd,ceilingUsd,ceilingMicrousd,storedCeilingFinding,assertUnderCeiling,RATES} from '../server/blueprint-spend.mjs';
+import {worstCase,planCeilingUsd,ceilingUsd,ceilingMicrousd,storedCeilingFinding,assertUnderCeiling,RATES,callMicrousd} from '../server/blueprint-spend.mjs';
+import {reserveProvider,meteredFallbackRemote} from '../server/assessment-metering.mjs';
 
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
@@ -60,6 +61,26 @@ assert.equal(JOB_CALLS_MAX,30);
  assert.throws(()=>assertUnderCeiling(6e6,5e6,s),e=>e.code==='BLUEPRINT_SPEND_CEILING');
  assert.throws(()=>assertUnderCeiling(NaN,1,s),e=>e.code==='BLUEPRINT_SPEND_CEILING','unknown spend stops, never passes');
  assert.throws(()=>assertUnderCeiling(-1,1,s),e=>e.code==='BLUEPRINT_SPEND_CEILING');}
+
+// 4b. The ceiling runs in code before every reservation of a job's call (step 7): spend so far is the claimed job row's
+//     reserved_microusd. Past the ceiling, or with the spend unread, the database is never asked to reserve.
+{const cap=ceilingMicrousd(),ID='44444444-4444-4444-8444-444444444444';
+ let asked=0;const call=async(path)=>{asked++;return path.includes('fallback')?ID:ID;};
+ const ctx={provider:'anthropic',purpose:'generation',model:'claude-opus-5-5',input:20000,output:32000};
+ const cost=callMicrousd('generation',20000,32000);
+ assert.equal(cost,20000*RATES.writer.input+32000*RATES.writer.output);
+ assert.equal(callMicrousd('draft_review',20000,32000),20000*RATES.checker.input+32000*RATES.checker.output,'a review call is priced at the checker rate');
+ assert.ok(Number.isNaN(callMicrousd('generation','x',1)),'an unreadable count is no price');
+ const job={id:'j',lease_id:'l',reserved_microusd:1000};
+ assert.equal(await reserveProvider(call,{...ctx,job}),ID);assert.equal(asked,1);
+ assert.equal(job.reserved_microusd,1000+cost,'the row mirrors the reservation, so the next call sees the spend so far');
+ for(const [label,row] of [['at the ceiling',{id:'j',lease_id:'l',reserved_microusd:cap-cost+1}],['spend unread',{id:'j',lease_id:'l'}],['spend null',{id:'j',lease_id:'l',reserved_microusd:null}],['spend garbage',{id:'j',lease_id:'l',reserved_microusd:'lots'}]]){
+  asked=0;await assert.rejects(reserveProvider(call,{...ctx,job:row}),e=>e.code==='BLUEPRINT_SPEND_CEILING',label);assert.equal(asked,0,label+': never reserved');
+  asked=0;await assert.rejects(meteredFallbackRemote(call,ID,{...ctx,job:row},'https://example.invalid',{}),e=>e.code==='BLUEPRINT_SPEND_CEILING',label+' (fallback)');assert.equal(asked,0,label+': fallback never reserved');}
+ // Exactly at the ceiling still runs (the stop is past it).
+ asked=0;assert.equal(await reserveProvider(call,{...ctx,job:{id:'j',lease_id:'l',reserved_microusd:cap-cost}}),ID);assert.equal(asked,1);
+ // A call outside a job (founder actions) is not a Blueprint run: no row, no stop here (the database still caps it).
+ asked=0;assert.equal(await reserveProvider(call,ctx),ID);assert.equal(asked,1);}
 
 // 5. The rates are the ones the switch-on script seals.
 {const src=read('scripts/activation/shared-wkys.mjs');

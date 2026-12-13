@@ -6,7 +6,7 @@
 // Blueprint run stops.
 import {AssessmentJobError} from './assessment-jobs.mjs';
 import {CALL_CAPS,JOB_CALLS_MAX,MESSAGE_MAX,WORKFLOW_MAX} from './blueprint-limits.mjs';
-import {CLAUDE_WRITER_MAX_OUTPUT,REVIEW_MAX_OUTPUT,MODEL_MAX_OUTPUT} from './ai-providers.mjs';
+import {CLAUDE_WRITER_MAX_OUTPUT,REVIEW_MAX_OUTPUT,MODEL_MAX_OUTPUT,roleForPurpose} from './ai-providers.mjs';
 import {TRADE_MAX_TOKENS} from './trade-route.mjs';
 import {MAX_SETS} from './trade-step.mjs';
 import settings from '../data/engine-settings.json' with {type:'json'};
@@ -81,4 +81,14 @@ export function assertUnderCeiling(spentMicrousd,nextMicrousd,s=settings){
   throw new AssessmentJobError('BLUEPRINT_SPEND_CEILING','Blueprint spend unknown; the run stops before the next AI call.');
  if(spent+next>cap)throw new AssessmentJobError('BLUEPRINT_SPEND_CEILING',`Blueprint AI spend would pass the per-Blueprint ceiling (${(spent+next)/1e6} > ${cap/1e6} USD).`);
  return cap-spent-next;
+}
+
+// The reservation one call makes, in microdollars, at the route rates above (a review purpose at the checker's rate,
+// every other purpose at the writer's, the dearer). Tokens are what the database reserves: the message bytes plus 1,024
+// in, the route's max output out (server/assessment-metering.mjs). An unreadable count is no number (assertUnderCeiling
+// then stops the run).
+export function callMicrousd(purpose,input,output){
+ const i=Number(input),o=Number(output);
+ if(!Number.isFinite(i)||!Number.isFinite(o)||i<0||o<0)return NaN;
+ return call(roleForPurpose(purpose)==='independent_review'?RATES.checker:RATES.writer,i,o);
 }

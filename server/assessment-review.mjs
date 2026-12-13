@@ -107,13 +107,14 @@ export async function repairSections(run,doc,review,answers,evidence=[],today=un
 
 // Persist the independently reviewed report and proposal byte hashes before
 // any successful generation/publication can advance.
+const syncJob=(live,copy)=>{if(live&&copy&&typeof live==='object'&&!Object.isFrozen(live))for(const k of ['reserved_microusd','ai_calls','lease_until'])if(Object.hasOwn(copy,k))live[k]=copy[k];};
 export async function durableReview(env,call,answers,report,evidence,context,proposal='',approved=false,publication=null){
  need(context&&['draft_review','repair_review','publication_review'].includes(context.purpose),400,'Invalid independent review purpose.');
  need(typeof report==='string'&&report.trim().length>0&&report.length<=REPORT_MAX&&typeof proposal==='string'&&proposal.length<=20000&&typeof approved==='boolean',400,'Invalid independent review input.');
  if(context.purpose==='publication_review')need(!context.job&&uuid.test(context.client||'')&&uuid.test(context.actor||'')&&Number.isSafeInteger(context.revision)&&context.revision>=0,400,'Invalid publication review context.');
  else need(context.job&&uuid.test(context.job.id||'')&&uuid.test(context.job.lease_id||'')&&!approved&&!proposal,400,'Invalid draft review context.');
  // Freeze caller-owned data before the first asynchronous operation.
- context=structuredClone(context);answers=structuredClone(answers);evidence=structuredClone(evidence);publication=structuredClone(publication);
+ const live=context.job;context=structuredClone(context);answers=structuredClone(answers);evidence=structuredClone(evidence);publication=structuredClone(publication);
  if(publication||context.purpose==='publication_review')need(publication&&Object.hasOwn(publication,'snapshot_id')&&(!publication.snapshot_id||uuid.test(publication.snapshot_id))&&publication.export?.version===1&&JSON.stringify(publication.export.evidence)===JSON.stringify(evidence)&&JSON.stringify(publication.export).length<=EXPORT_MAX,400,'Exact publication snapshot required.');
  else need(publication===null,400,'Unexpected publication snapshot.');
  validateModelInput(answers,evidence);
@@ -124,7 +125,9 @@ export async function durableReview(env,call,answers,report,evidence,context,pro
  // tokens spent thinking, finish STOP) and QA answered 502. A reply that is not a JSON verdict, or that the provider cut
  // off, is asked for once more with the reason (one more metered call, inside the same database review caps); a second
  // such reply is refused, never read as a pass.
- const ask=async messages=>{reservation=await assessmentModel(env,call,messages,context);return reservation.value;};
+ // The review reserves on the frozen copy of the job; its spend and call count go back to the caller's row after each
+ // call (reserved or not), so the next call's ceiling check sees the review's spend too (P4 step 7, PD22).
+ const ask=async messages=>{try{reservation=await assessmentModel(env,call,messages,context);}finally{syncJob(live,context.job);}return reservation.value;};
  const again=e=>e instanceof HttpError&&['Assessment review returned invalid JSON.','Gemini reply incomplete or blocked.','AI reply incomplete or truncated.'].includes(e.message);
  const review=run=>reviewReport(run,answers,report,evidence,{body:proposal,approved,...(context.focus==='proposal'&&context.canonical_proposal?{canonical_derived_proposal:context.canonical_proposal}:{}) ,...(publication?{publication_snapshot:publication}: {})},context.focus==='proposal'?'proposal':'report');
  let verdict;try{verdict=await review(ask);}catch(e){if(!again(e))throw e;

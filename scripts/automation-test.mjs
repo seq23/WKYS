@@ -10,7 +10,7 @@ const env={SPRY_FUNNEL_ENABLED:'true',SPRY_AUTOMATION_ENABLED:'true',SPRY_AUTOMA
 const run=token=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/automation/tick',{method:'POST',headers:{Authorization:'Bearer '+token}}),env,params:{path:['automation','tick']}});
 assert.equal((await run('wrong')).status,403);
 let finished,generated=0;
-const job={id:'j',lease_id:'l',contact_id:'c',kind:'assessment_draft',dedupe_key:'draft-v2:w'};
+const job={id:'j',lease_id:'l',reserved_microusd:0,contact_id:'c',kind:'assessment_draft',dedupe_key:'draft-v2:w'};
 const call=async(path,method,body)=>{if(path.endsWith('spry_scan_jobs'))return null;if(path.endsWith('spry_claim_job'))return [job];if(path.endsWith('spry_begin_assessment_job'))return {status:'submitted',ai_consent_at:'yes'};if(path.endsWith('spry_finish_and_publish_assessment')){assert.equal(body.p_lease,'l');finished={...body,p_outcome:'done'};return 'done';}if(path.endsWith('spry_finish_assessment_job')){assert.equal(body.p_lease,'l');finished=body;return body.p_outcome;}throw Error(path);};
 assert.equal((await tick(env,call,async()=>{generated++;return {report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}};})).state,'done');assert.equal(generated,1);assert.equal(finished.p_outcome,'done');assert.equal((await tick(env,call,async()=>{throw Error('provider failed')})).state,'failed');
 const flaggedText='Executive summary\n'+'Synthetic flagged Blueprint draft content for founder review. '.repeat(4),flaggedReview='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"Unresolved"}]}';
