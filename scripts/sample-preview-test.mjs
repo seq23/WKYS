@@ -9,30 +9,31 @@ import {leaks,probeHashes,runs} from './sample-preview-probes.mjs';
 
 const m=JSON.parse(await readFile('data/sample-blueprint-manufacturing.json','utf8'));
 const html=await readFile('public/sample-blueprint-manufacturing.html','utf8');
-// Design decision 7 (frozen v7, 12 Dec 2026): until a frozen-design render exists, this page is "a fictional sample
-// from an earlier edition", with the payback page and the financial-scenario pages withheld (not served at all).
-assert.equal(m.pages.length+m.withheld.length,m.page_count,'manifest accounts for every page');
-assert.ok(m.page_count>=20,'a whole Blueprint, not an excerpt');
-assert.match(html,/a fictional sample from an earlier edition/i,'labelled as an earlier edition');
-assert.match(html,/fictional 420-person manufacturer/i);
+// Design decision 7 (frozen v7): the sample is re-rendered from a frozen-design TEST render, in today's two volumes.
+assert.equal(m.pages.length,m.page_count,'manifest accounts for every page');
+const inVol=v=>m.pages.filter(p=>p.volume===v);
+assert.ok(inVol('blueprint').length>=10&&inVol('workbook').length>=10,'both whole volumes, not an excerpt');
+assert.ok(m.pages.every(p=>['blueprint','workbook'].includes(p.volume)),'every page belongs to a volume');
+assert.doesNotMatch(html,/earlier edition/i,'today\'s design, no longer an earlier edition');
+assert.ok(m.sample_of&&html.includes(`fictional ${m.sample_of}`),'the fictional company is named plainly');
+assert.match(html,/two volumes/i,'the page explains the two volumes');
 assert.match(html,/Fictional company, invented figures\. Not a real customer, not a real result and not a promise of savings\./);
 const pageText=html.replace(/<[^>]+>/g,' ');
-assert.doesNotMatch(pageText,/payback|financial scenario|scenarios:|conservative|optimistic|ROI\b/i,'no payback or scenario figure on the page');
-assert.doesNotMatch(pageText,/full \d+-page|\d+-page document|laid out as a buyer receives it|financial workbook/i,'no claim that this is today\'s whole document');
-for(const p of m.pages)assert.doesNotMatch((p.text||[]).join(' '),/payback|financial scenarios/i,'page '+p.n+' text carries a payback or scenario figure');
-for(const n of m.withheld){assert.ok(!m.pages.some(p=>p.n===n),'withheld page '+n+' listed');for(const ext of ['webp','png'])assert.ok(!existsSync(`public/assets/sample-blueprint-manufacturing/page-${String(n).padStart(2,'0')}.${ext}`),'withheld page '+n+' is served');}
-assert.equal((html.match(/class="pdfp-page /g)||[]).length,m.pages.length,'every kept page shown');
+assert.doesNotMatch(pageText,/payback|pays for itself|ROI\b|return on investment/i,'no payback or return figure on the page');
+for(const p of m.pages)assert.doesNotMatch((p.text||[]).join(' '),/payback|pays for itself/i,'page '+p.n+' text carries a payback claim');
+assert.equal((html.match(/class="pdfp-page /g)||[]).length,m.pages.length,'every page shown');
 assert.doesNotMatch(html,/AI QA|written by (an )?AI|Claude|Gemini|GPT-|model writes/i,'public copy never says how a Blueprint is made');
 
-// Readable: the cover, the first step, the top opportunity and what happens next; nothing else.
+// Readable: exactly the Blueprint's first read, from the cover, with page 1; every Workbook page is blurred.
 const readable=m.pages.filter(p=>p.readable);
+assert.ok(readable.length>=4&&readable.length<=6,'only the first read is readable');
+assert.ok(readable.every((p,i)=>p.volume==='blueprint'&&p.n===i+1),'the readable pages are the Blueprint\'s opening pages, in order');
 assert.equal(readable[0].title,'Cover');
-for(const t of ['Your first step this week','Prioritized opportunities','What happens next'])assert.ok(readable.some(p=>p.title===t),'readable: '+t);
-assert.equal(m.pages.at(-1).title,'What happens next','the document closes on what happens next');
-assert.ok(readable.length<=6,'only the opening pages are readable');
-// Blurred pages carry no earlier-edition section title.
+assert.ok(readable.some(p=>/plan on one page/i.test(p.title)),'page 1 of the plan is readable');
+assert.ok(readable.every(p=>(p.text||[]).length>=3),'every readable page carries its text');
+assert.ok(inVol('workbook').every(p=>!p.readable),'the Workbook is blurred');
 const [open,grid]=html.split('class="pdfp-pages pdfp-grid"');
-for(const p of m.pages.filter(p=>!p.readable))assert.ok(!grid.includes(`</span> ${p.title}`),'blurred page '+p.n+' captioned with an earlier-edition title');
+assert.ok(!grid.includes('alt="Blueprint page'),'blurred pages carry no readable caption');
 for(const p of readable){assert.ok(open.includes(`src="${p.image}" width="${p.width}"`),'page '+p.n+' shown full size');assert.ok(!grid.includes(p.image),'page '+p.n+' not in the blurred grid');}
 
 // Blurred in the file: each later page is a PNG at most 48 px wide (one pixel is wider than a line of 10 pt text).
@@ -60,4 +61,4 @@ assert.ok(scanned>=100,'scanned the built site');
 // Her ruling (6 Dec 2026): do not link a whole page-by-page Blueprint from the public previews index or Blueprint page;
 // /sample-blueprint is the main preview landing page.
 for(const page of ['public/sample-blueprint.html','public/ai-opportunity-assessment.html'])assert.ok(!(await readFile(page,'utf8')).includes('href="/sample-blueprint-manufacturing"'),page+' does not link the whole-Blueprint sample');
-console.log(`SAMPLE_PREVIEW_PASS earlier edition, ${readable.length} readable, ${m.pages.length-readable.length} blurred at the file, ${m.withheld.length} withheld, ${scanned} public files clean`);
+console.log(`SAMPLE_PREVIEW_PASS two volumes, ${readable.length} readable, ${m.pages.length-readable.length} blurred at the file, ${scanned} public files clean`);
