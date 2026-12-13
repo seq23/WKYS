@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {structureFixtureV3,answersFixture} from './assessment-structure-fixture.mjs';
+import {structureFindings} from '../server/blueprint-buyer-read.mjs';
 
 const fixture=b=>JSON.parse(readFileSync(new URL(`./fixtures/intake-v2/${b}-v2.json`,import.meta.url),'utf8'));
 
@@ -50,6 +51,12 @@ assert.match(find({'Cost assumptions':[{workflow_id:'W1',recurring_cost:'ChatGPT
 assert.match(find({'Growth moves':[{move_id:'from_answers',steps:'You: check in with Tidewater Capital Partners members.'}]}).join(),/excluded/,'an excluded venture planned is named');
 assert.deepEqual(find({'What we would skip':[{item:'Tidewater Capital Partners',why:'You excluded it.'}]}),[],'naming the excluded venture as skipped is fine');
 assert.match(find({'First five weeks':[{week:'1',hours:'1',actions:'Open the plan.'},{week:'4',hours:'4',actions:'Set up W1 and W2.'}]}).join(),/one setup in week 1/,'configuration staged after week 1 is named');
+
+// The review rounds read the same decisions (server/blueprint-buyer-read.mjs structureFindings): a section the writer's
+// rewrite budget could not fix is sent back by name in the review round, never delivered.
+{const doc=structureFixtureV3(answersFixture,{n:1});doc.sections['Implementation options'][0].scope+=' Then plan Tidewater Capital Partners member check-ins.';
+ const f=structureFindings(answersFixture,doc.sections,null,{evidence:[],decided:{decisions:null,ventures:{excluded:['Tidewater Capital Partners']},data:null}}).findings;
+ assert.ok(f.some(x=>x.section==='Implementation options'&&/excluded/.test(x.issue)),'the review round sends an excluded venture back by name');}
 
 // 4. Mechanical shapes.
 for(const [v,want] of [['3','3'],[3,'3'],['about 3 hours a week','3'],['4.5 hours','4.5'],['two','2'],['2 personal','2 personal'],['3-4','3-4'],['several hours','several hours'],['0','0']])assert.equal(plainHours(v),want,'hours '+v);
