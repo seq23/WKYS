@@ -1,0 +1,92 @@
+// Decided once (server/decided-facts.mjs), from the $0 free run of 13 Dec 2026 (0 of 11 passed): the ranking and each
+// card's intake row are code's, the shared call's decisions obey the buyer's own data rules, every section is checked
+// against them by name, and the mechanical shapes (hours, week labels, internal tags, formatting marks) are built by code.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {checkShared,checkFinish,assignIntakeRows,sharedSections,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
+import {structureFixtureV3,answersFixture} from './assessment-structure-fixture.mjs';
+import {structureFindings} from '../server/blueprint-buyer-read.mjs';
+
+const fixture=b=>JSON.parse(readFileSync(new URL(`./fixtures/intake-v2/${b}-v2.json`,import.meta.url),'utf8'));
+
+// 1. What code decides from the answers.
+{const r=workflowRanking(fixture('buyer-solo'));
+ assert.ok(r.planned.length>=3,'every planned row is ranked');
+ assert.deepEqual(r.planned.map(x=>x.workflow_id),r.planned.map((_,i)=>'W'+(i+1)),'W1..Wn in order');
+ const ids=fixture('buyer-solo').v2.wf.map(w=>w.id);assert.ok(r.planned.every(x=>ids.includes(x.intake_workflow)),'each W is one of the buyer\'s own rows');
+ assert.equal(new Set(r.planned.map(x=>x.intake_workflow)).size,r.planned.length,'no row planned twice');
+ assert.ok(r.planned.every(x=>typeof x.hours_week_now==='number'),'the hours the work takes now come from the answers');}
+assert.equal(workflowRanking({}),null,'no rows, no ranking');
+{const v=ventureScope(fixture('buyer-multi-venture'));
+ assert.deepEqual(v.in_scope,['Loop Labs','Fieldnote']);assert.deepEqual(v.excluded,['Tidewater Capital Partners'],'a listed venture outside the scope is excluded');}
+assert.equal(ventureScope(fixture('buyer-solo')),null,'only a multi-venture buyer has ventures');
+{const d=dataRules(fixture('buyer-functional'));assert.equal(d.customer_text,'never','company policy (no customer data in AI tools) overrides the approved-tools answer');assert.ok(d.company_policy);}
+{const d=dataRules(fixture('buyer-solo'));assert.equal(d.customer_text,'approved','customer records in approved tools only');assert.ok(d.consumer_plans.includes('ChatGPT Plus'));}
+{const d=decidedInput(fixture('buyer-owner'));assert.equal(d.setup.week,1);assert.ok(d.setup.hours>0&&/1 to 2 days|2 to 3 days/.test(d.setup.days),'the one setup is the computed step sum');assert.ok(d.data_rules.other_rule,'the buyer\'s own "other" rule rides along');}
+assert.deepEqual(decidedInput(answersFixture),{},'a v1 intake carries no decided facts');
+
+// 2. The shared call's decisions.
+const ok={workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:3,go_live_week:2,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email'},{workflow_id:'W2',owner:'Office manager',setup_hours:2,go_live_week:3,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week'}],seats:[{tool:'ChatGPT Business',count:2}]};
+const owners={W1:'Owner',W2:'Office manager'},approved={customer_text:'approved'},never={customer_text:'never'};
+assert.equal(decisionsIssue(ok,['W1','W2'],{owners,data:approved}),null,'a sound set of decisions is admitted');
+const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{owners,data:approved});};
+assert.match(bad(d=>{d.workflows[0].client_text_tool='ChatGPT Plus';}),/never a consumer plan/,'customer text to a consumer plan is refused when the buyer allows approved tools only');
+assert.match(decisionsIssue(ok,['W1','W2'],{owners,data:never}),/must be none/,'any AI tool for customer text is refused when the buyer allows none');
+assert.match(bad(d=>{d.workflows[0].setup_hours='4 to 6';}),/one number/,'a range of setup hours is refused');
+assert.match(bad(d=>{d.workflows[1].go_live_week=7;}),/go_live_week/,'a go-live outside the five weeks is refused');
+assert.match(bad(d=>{d.workflows[0].owner='COO';}),/owner/,'an owner other than the Prioritized owner is refused');
+assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
+assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
+assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
+
+// 3. Every section against the decisions, by name.
+const decided={decisions:ok,ventures:{excluded:['Tidewater Capital Partners']},data:approved};
+const find=(sections)=>decidedFindings(sections,decided).map(f=>f.section+': '+f.issue);
+assert.deepEqual(find({'Build specifications':[{workflow_id:'W1',steps:'Office manager: save the reply prompt (3 setup hours in week 1).'}],'First five weeks':[{week:'1',hours:'5',actions:'Set up W1 and W2.'}]}),[],'agreeing sections pass');
+assert.match(find({'Implementation options':[{workflow_id:'W1',scope:'About 4 to 6 setup hours.'}]}).join(),/decided 3 setup hours/,'a different setup figure is named');
+assert.match(find({'30/60/90 roadmap':[{workflow_id:'W2',action:'W2 goes live in week 4.'}]}).join(),/decided week 3/,'a different go-live week is named');
+assert.match(find({'Security and permissions':[{workflow_id:'W1',tool_data_rules:'Client rows go into ChatGPT Plus.'}]}).join(),/ChatGPT Plus/,'a consumer plan in a data path the plan did not decide is named');
+assert.match(find({'Cost assumptions':[{workflow_id:'W1',recurring_cost:'ChatGPT Business at 20 seats.',verification:'20 seats of ChatGPT Business'}]}).join(),/decided 2/,'a different seat count is named');
+assert.match(find({'Growth moves':[{move_id:'from_answers',steps:'You: check in with Tidewater Capital Partners members.'}]}).join(),/excluded/,'an excluded venture planned is named');
+assert.deepEqual(find({'What we would skip':[{item:'Tidewater Capital Partners',why:'You excluded it.'}]}),[],'naming the excluded venture as skipped is fine');
+assert.match(find({'First five weeks':[{week:'1',hours:'1',actions:'Open the plan.'},{week:'4',hours:'4',actions:'Set up W1 and W2.'}]}).join(),/one setup in week 1/,'configuration staged after week 1 is named');
+
+// The review rounds read the same decisions (server/blueprint-buyer-read.mjs structureFindings): a section the writer's
+// rewrite budget could not fix is sent back by name in the review round, never delivered.
+{const doc=structureFixtureV3(answersFixture,{n:1});doc.sections['Implementation options'][0].scope+=' Then plan Tidewater Capital Partners member check-ins.';
+ const f=structureFindings(answersFixture,doc.sections,null,{evidence:[],decided:{decisions:null,ventures:{excluded:['Tidewater Capital Partners']},data:null}}).findings;
+ assert.ok(f.some(x=>x.section==='Implementation options'&&/excluded/.test(x.issue)),'the review round sends an excluded venture back by name');}
+
+// 4. Mechanical shapes.
+for(const [v,want] of [['3','3'],[3,'3'],['about 3 hours a week','3'],['4.5 hours','4.5'],['two','2'],['2 personal','2 personal'],['3-4','3-4'],['several hours','several hours'],['0','0']])assert.equal(plainHours(v),want,'hours '+v);
+for(const [v,want] of [[1,'1'],['Week 2','2'],['3 (week of Mon 28 Dec)','3'],['5','5'],['later','later']])assert.equal(weekNumber(v),want,'week '+v);
+assert.equal(cleanText('Escalate to the owner. CHECK: confirm the threshold. Then close.',{section:'Workflow card',field:'exceptions'}),'Escalate to the owner. Then close.','an internal CHECK line is removed');
+assert.equal(cleanText('Use the rate card (E2). Facts used: c13.',{section:'Automation inventory',field:'automation'}),'Use the rate card.','an evidence tag and a Facts used line are removed outside the evidence sections');
+assert.equal(cleanText('Seat price (E2).',{section:'Cost assumptions',field:'verification'}),'Seat price (E2).','an evidence ID stays where evidence belongs');
+assert.equal(cleanText('**Owner:** reads the [guide](https://example.com/a).',{section:'Workflow card',field:'strategy'}),'Owner: reads the guide (https://example.com/a).','formatting marks become plain text');
+assert.equal(cleanText('# Subject\n**Hi**',{section:'Finished work',field:'deliverable'}),'# Subject\n**Hi**','sample text is the buyer\'s own working text');
+assert.equal(cleanText('1. you: list the bills | Step 2: AI: drafts the reminder | Partner: checks it',{section:'Growth moves',field:'steps'}),'You: list the bills | AI: drafts the reminder | Partner: checks it','typed step numbers go and a lower-case who is capitalised');
+assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',field:'steps'}),'list the bills | AI: drafts','a step with no who is left for the check');
+{const s={'Workflow card':[{workflow_id:'W1',intake_workflow:'w1',exceptions:'Hold it. CHECK: x.'}]};cleanSections(s);assert.equal(s['Workflow card'][0].exceptions,'Hold it.');assert.equal(s['Workflow card'][0].intake_workflow,'w1');}
+
+// 5. The writer: decisions required, carried beside the document, inventory = the ranking, hours built into shape.
+{const doc=structureFixtureV3(answersFixture,{n:2}),n=2,shared=Object.fromEntries(sharedSections(n).map(h=>[h,doc.sections[h]]));
+ const ranking={workflow_ranking:{planned:[{workflow_id:'W1',intake_workflow:'w2'},{workflow_id:'W2',intake_workflow:'w1'}],not_planned:[]},data_rules:approved};
+ const own=Object.fromEntries(shared['Prioritized opportunities'].map(r=>[r.workflow_id,r.owner]));
+ const dec={...structuredClone(ok),workflows:ok.workflows.map(w=>({...w,owner:own[w.workflow_id]}))};
+ const raw=(extra={})=>JSON.stringify({version:5,sections:structuredClone(shared),...extra});
+ assert.throws(()=>checkShared(raw(),ranking),/decisions missing/,'the shared call without decisions is refused by name');
+ const got=checkShared(raw({decisions:dec}),ranking);assert.deepEqual(got.decisions,dec);assert.ok(!('decisions' in got.doc),'decisions never enter the printed document');
+ assert.throws(()=>checkShared(raw({decisions:dec}),{...ranking,workflow_ranking:{planned:[{workflow_id:'W1'}],not_planned:[]}}),/exactly the 1 workflows/,'an inventory that departs from the ranking is refused');
+ const words=structuredClone(shared);words['Prioritized opportunities'][0].hours_week='about 2 hours a week';
+ assert.equal(checkShared(JSON.stringify({version:5,sections:words})).doc.sections['Prioritized opportunities'][0].hours_week,'2','hours in words of one number are built into shape');
+ const zero=structuredClone(shared);zero['Prioritized opportunities'][0].hours_week='0';
+ assert.throws(()=>checkShared(JSON.stringify({version:5,sections:zero})),/hours_week must be a plain number/,'zero hours is refused at the shared call, by name');
+ const cards=[{workflow_id:'W1',intake_workflow:'w1'},{workflow_id:'W2',intake_workflow:'w1'}];assignIntakeRows(cards,ranking);
+ assert.deepEqual(cards.map(c=>c.intake_workflow),['w2','w1'],'code assigns each card its ranked intake row');
+ const fin=Object.fromEntries(FINISH_SECTIONS.map(h=>[h,structuredClone(doc.sections[h])]));fin['First five weeks'].forEach((r,i)=>{r.week='Week '+(i+1);r.hours='about 3 hours';});
+ const f=checkFinish(JSON.stringify({version:5,sections:fin}),['W1','W2'],answersFixture);
+ assert.deepEqual(f.sections['First five weeks'].map(r=>[r.week,r.hours]),[1,2,3,4,5].map(k=>[String(k),'3']),'week labels and hours are built into shape');}
+
+console.log('DECIDED_FACTS_PASS ranking, ventures and data rules from the answers; decisions checked against the data rules; every section checked by name; mechanical shapes built by code');

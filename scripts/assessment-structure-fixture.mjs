@@ -26,7 +26,8 @@ export function structureFixtureV3(answers=answersFixture,{n=1,listed=n,version=
   if(s.heading===UNPLANNED){sections[s.heading]=Array.from({length:listed-n},(_,i)=>({fact_key:'workflows',fact_quote:quoteFor(n+i),unknowns_or_assumptions:'Ranked from the intake evidence only; no plan is written for it in this Blueprint.',rank:`Rank ${n+i+1} of ${listed}`,name:`Workflow ${n+i+1}: ${quoteFor(n+i)}`,why_lower:pad('It runs less often than the planned workflows and nothing else waits on it.',60)}));continue;}
   if(s.heading===ROADMAP){sections[s.heading]=['30','60','90'].flatMap((w,k)=>ids.map((id,i)=>({...make(s,base.sections[ROADMAP][k],k*n+i,id),window:w})));continue;}
   const per=rowRange(s.heading,n)[0]===n&&rowRange(s.heading,n)[1]===n&&fieldsFor(s,version).includes('workflow_id');
-  sections[s.heading]=Array.from({length:min},(_,i)=>{const id=per?ids[i]:s.heading===QUICK_WINS?ids[i%Math.min(n,3)]:s.heading===PROMPTS?ids[i%n]:ids[0];const row=make(s,base.sections[s.heading]?.[i%base.sections[s.heading].length]||proto,i,id);
+  // The prompt library holds whole per-workflow sets (the writer admits at least ceil(min/n), at least 2, per workflow).
+  sections[s.heading]=Array.from({length:s.heading===PROMPTS?Math.max(min,n*Math.max(2,Math.ceil(min/n))):min},(_,i)=>{const id=per?ids[i]:s.heading===QUICK_WINS?ids[i%Math.min(n,3)]:s.heading===PROMPTS?ids[i%n]:ids[0];const row=make(s,base.sections[s.heading]?.[i%base.sections[s.heading].length]||proto,i,id);
    if(s.heading==='Workflow inventory'){row.fact_key='workflows';row.fact_quote=quoteFor(i);row.name=`Workflow ${i+1}: ${quoteFor(i)}`;}
    if(s.heading==='Prioritized opportunities')row.priority=`Rank ${i+1} of ${listed}: ${row.priority}`;
    if(s.heading==='Current technology'&&i)row.tool='Gmail';
@@ -118,7 +119,11 @@ export const askedVersion=(system,fallback)=>{const all=[...String(system).match
 export function writerReply(doc,messages){
  const system=(Array.isArray(messages)?messages:[]).filter(m=>m?.role==='system').map(m=>m.content).join('\n'),n=doc.sections['Workflow inventory'].length;
  const version=askedVersion(system,doc.version);
- if(/SPLIT WRITING, SHARED PART/.test(system))return JSON.stringify({version,sections:Object.fromEntries(sharedSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]]))});
+ // A writer input that carries decided_facts (server/decided-facts.mjs) gets the shared call's decisions beside the sections,
+ // made from the fixture's own owners: one setup in week 1, no AI tool receiving client text, no seats.
+ const user=(Array.isArray(messages)?messages:[]).filter(m=>m?.role==='user').map(m=>m.content).join('\n');
+ const decided=/"decided_facts":/.test(user)?{decisions:{workflows:doc.sections['Prioritized opportunities'].map(r=>({workflow_id:r.workflow_id,owner:r.owner,setup_hours:1,go_live_week:2,client_text_tool:'none',other_ai_tools:[],output_unit:'one item per run'})),seats:[]}}:{};
+ if(/SPLIT WRITING, SHARED PART/.test(system))return JSON.stringify({version,sections:Object.fromEntries(sharedSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]])),...decided});
  if(/SPLIT WRITING, FINISHING PART/.test(system))return JSON.stringify({version,sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))});
  if(/SPLIT WRITING, GROWTH PART/.test(system))return JSON.stringify({version,sections:{[GROWTH]:doc.sections[GROWTH]}});
  if(/SPLIT WRITING, SPONSOR PART/.test(system))return JSON.stringify({version,sections:{[SPONSOR]:doc.sections[SPONSOR]}});

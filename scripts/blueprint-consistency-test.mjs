@@ -24,7 +24,11 @@ assert.equal(refusal(fresh()),null,'a consistent Blueprint is admitted');
 // structured arithmetic totals (hours_week sum <= eligibleHours, First five weeks hours <= eligibleHours) stay enforced.
 {const d=fresh();d.sections['Build specifications'][0].steps+=' Review again on day 120 with 5 licences freeing 9 hours a week.';assert.equal(refusal(d),null,'prose days/seats/hours admitted by deterministic code');}
 {const d=fresh();for(const r of d.sections['Prioritized opportunities'])r.hours_week='11';assert.ok(refusal(d)?.findings.some(f=>/adds up to 44 hours a week, more than the 40/.test(f.issue)),'44 planned hours against 40 eligible is refused');}
-{const d=fresh();d.sections['First five weeks'][0].hours='45';assert.ok(refusal(d)?.findings.some(f=>/week 1 plans 45 hours, more than the 40/.test(f.issue)),'First five weeks hours > eligibleHours is refused');}
+{const d=fresh();d.sections['First five weeks'][1].hours='45';assert.ok(refusal(d)?.findings.some(f=>/week 2 plans 45 hours, more than the 40/.test(f.issue)),'First five weeks hours > eligibleHours is refused');}
+// Week 1 is the one setup (frozen design v7 PD116, about one to two working days): its hours are setup time, never
+// judged against the weekly eligible hours.
+{const d=fresh();d.sections['First five weeks'][0].hours='45';assert.ok(!(refusal(d)?.findings||[]).some(f=>/week 1 plans/.test(f.issue)),'week 1, the one setup, may exceed the weekly eligible hours by the setup');}
+{const d=fresh();d.sections['First five weeks'][0].hours='200';assert.ok(refusal(d)?.findings.some(f=>/week 1 plans 200 hours/.test(f.issue)),'week 1 is still bounded: eligible hours plus at most two working days of setup');}
 assert.deepEqual(dollarAmounts('$1,500 and $2.5k and $52,000.00'),[150000,250000,5200000],'dollar amounts parse to cents');
 assert.ok(allowedFigures({finance_setup_usd:'2000'}).dollars.has(200000),'a bare number in a money field counts as dollars');
 
