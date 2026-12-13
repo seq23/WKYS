@@ -133,7 +133,7 @@ const pre=fn=>async(path,m,b)=>path.endsWith('spry_restore_gate')?{state:'clean'
   assert.match(html,/download for 14 days, then we delete them/i,name+' states the day-14 file deletion');
   assert.doesNotMatch(html,/Blueprint stays in your private workspace/i,name+' no longer says the delivered Blueprint is kept until asked');
  }
- assert.match(privacy,/intake answers and our AI working copies:<\/strong> deleted 7 days after delivery/i,'privacy.html states the 7-day window for new orders (policy v6)');
+ assert.match(privacy,/intake answers and our AI working copies<\/td><td[^>]*>Deleted 7 days after delivery/i,'privacy.html states the 7-day window for new orders (policy v6)');
  assert.match(privacy,/before policy version [^<]*keep what they were told: intake answers and AI working copies are deleted 90 days after delivery/i,'privacy.html keeps the 90 days for orders delivered before the change');
  assert.match(privacy,/never sell/i,'privacy.html states never sold');
  assert.match(privacy,/train.*AI|AI.*train|train models/i,'privacy.html states no AI training');

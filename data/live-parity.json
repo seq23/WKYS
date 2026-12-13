@@ -780,6 +780,14 @@
     {
       "path": "/terms-2026-12-07-v2",
       "why": "The replaced website terms version 2026-12-07-v2, kept unchanged and noindex so a published version is never edited in place (WKYS policy-v7 PR, 12 Dec 2026)."
+    },
+    {
+      "path": "/refund-policy-2026-12-12-v6",
+      "why": "The replaced refund policy version 2026-12-12-v6, kept unchanged and noindex (WKYS pre-reopen PR, policy 2026-12-12-v7: US-only billing and the health-information clause, 12 Dec 2026)."
+    },
+    {
+      "path": "/terms-2026-12-12-v3",
+      "why": "The replaced website terms version 2026-12-12-v3, kept unchanged and noindex (WKYS pre-reopen PR, website terms 2026-12-12-v4, 12 Dec 2026)."
     }
   ]
 }
