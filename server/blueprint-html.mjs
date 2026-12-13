@@ -21,7 +21,7 @@ import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines} from './blueprint-notices.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
-import {plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
+import {plainDate,NOT_QUOTED,splitApproach} from '../assets/blueprint-view.js';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
 export const FONTS_SLOT='/*@font-faces*/';
@@ -70,11 +70,35 @@ export function readableField(k,v){
  if(k==='setup_cost'||k==='recurring_cost')return t.replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED);
  return t;
 }
+// Buyer read of the p4 PDF on b4cdbc9 (11 Dec 2026, page 20; carried from the retired PDF into the volumes, P6): the TRADEOFF cell printed Buy, Configure, Build and Hybrid
+// as one paragraph. A tradeoff written as options ("BUY: cost is ...; maintenance ...; ... CONFIGURE: ...") prints as one
+// table row per option and one short column per criterion the writer weighed, with the chosen option (the record's
+// RECOMMENDED pick) marked. A clause that names no criterion stays with the one before it, so no words are dropped; any
+// other shape keeps the plain labelled row.
+const CRITERIA=[['cost','Cost',/^cost\b/i],['upkeep','Upkeep',/^(?:maintenance|upkeep)\b/i],['privacy','Privacy',/^(?:privacy|security)\b/i],['fit','Fit',/^fit\b/i],['lockin','Lock-in',/^lock[- ]?in\b/i],['effort','Effort',/^effort\b/i]];
+const CRITERION_LEAD=/^(?:cost|maintenance|upkeep|privacy and security|privacy|security|fit with (?:the )?existing systems|fit|lock[- ]?in|effort)\s+(?:(?:is|are|stays?)\s+)?/i;
+export function tradeoffRows(value,approach=''){
+ const opts=splitApproach(String(value||''));if(!opts)return null;const pick=(splitApproach(String(approach||''))||[]).find(o=>o.recommended)?.label;
+ const rows=[];
+ for(const o of opts){const cells={};let last=null;
+  for(const raw of o.text.split(/;\s+/)){const clause=raw.trim();if(!clause)continue;const c=CRITERIA.find(([,,re])=>re.test(clause)),key=c?c[0]:last;if(!key)return null;
+   const short=c?clause.replace(CRITERION_LEAD,''):clause,text=(short||clause).charAt(0).toUpperCase()+(short||clause).slice(1);
+   cells[key]=cells[key]?cells[key]+'; '+text:text;last=key;}
+  rows.push({label:o.label,chosen:o.recommended||o.label===pick,cells});}
+ const used=CRITERIA.filter(([k])=>rows.some(r=>r.cells[k]));
+ return used.length>=3?{rows,criteria:used.map(([k,label])=>({k,label}))}:null;
+}
+function optionsTable(t){
+ const head=`<tr><th scope="col">Option</th>${t.criteria.map(c=>`<th scope="col">${esc(c.label)}</th>`).join('')}</tr>`;
+ const body=t.rows.map(r=>`<tr${r.chosen?' class="chosen"':''}><th scope="row">${esc(r.label)}${r.chosen?' <span class="pick">Chosen</span>':''}</th>${t.criteria.map(c=>`<td>${esc(r.cells[c.k]||'')}</td>`).join('')}</tr>`).join('');
+ return `<table class="options"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
 function recordTable(h,rows,nm){
  return rows.map((r,i)=>{
   const wf=str(r.workflow_id),head=wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
-  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v))}</td></tr>`).join('');
-  return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table></div>`;
+  const options=h==='Implementation options'?tradeoffRows(r.tradeoff,r.approach):null;
+  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v))}</td></tr>`).join('');
+  return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
  }).join('');
 }
 const para=t=>esc(t).split(/\n+/).join('<br>');
@@ -206,6 +230,7 @@ nav.contents li{list-style:none;border-bottom:1px solid #e3e0d4;padding:3pt 0}na
 .record{break-inside:avoid;margin:0 0 12pt}.record-head{font-weight:600;color:${PALETTE.forest};margin-bottom:4pt}
 table.fields{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:13.5pt}table.fields th{width:30%;text-align:left;vertical-align:top;font-weight:600;color:${PALETTE.forest};padding:4pt 8pt 4pt 0;border-top:1px solid #e3e0d4}
 table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}
+table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12pt;margin-top:3pt}table.options th,table.options td{text-align:left;vertical-align:top;padding:3pt 4pt;border-top:1px solid #e3e0d4}table.options thead th{font-weight:600;color:${PALETTE.forest};border-top:none}table.options tr.chosen{background:#f3f1e8}.pick{font-size:7.5pt;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.options-head{font-weight:600;color:${PALETTE.forest};font-size:9.5pt;margin:6pt 0 0}
 .callout{border-left:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 10pt;margin:0 0 9pt;break-inside:avoid}.callout p:last-child{margin-bottom:0}
 .callout-label{font:600 7.5pt/1.3 "Inter";letter-spacing:.12em;text-transform:uppercase;color:${PALETTE.forest};margin-bottom:4pt}
 .callout.approval{border-left-color:${PALETTE.forest}}.callout.lens{border-left-color:${PALETTE.lime};background:#f3fbe6}.callout.r4b{border-left-color:${PALETTE.ink};background:#fff;border:1px solid ${PALETTE.ink};font-size:9pt}
