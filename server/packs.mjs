@@ -53,7 +53,7 @@ export function expertRole(packId,kind,fill={}){
  // {industry} always comes from the pack, so a buyer's typed line can never reach a role (PD2).
  const safe=v=>typeof v==='string'&&v.trim().length<=40&&/^[\p{L}\p{N} ,.+/&–-]+$/u.test(v.trim());
  const vals={...Object.fromEntries(Object.entries(fill&&typeof fill==='object'?fill:{}).filter(([,v])=>safe(v))),industry:industryNoun(pack.id)};
- let role=raw.replace(/\{([^}]+)\}/g,(_,k)=>typeof vals[k]==='string'&&vals[k].trim()?vals[k].trim():'').replace(/\s*\(process only\)/i,'').replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').trim();
+ let role=raw.replace(/\{([^}]+)\}/g,(_,k)=>typeof vals[k]==='string'&&vals[k].trim()?vals[k].trim():'').replace(/\s*\(process only\)/i,'').replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').replace(/\bbusiness businesses\b/g,'businesses').trim();
  role=role.replace(/^(?:an?|the)\s+/i,'').replace(/^veteran\s+/i,'');
  return {role,process_only:LICENSED.test(raw)};
 }

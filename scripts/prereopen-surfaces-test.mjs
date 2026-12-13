@@ -38,26 +38,27 @@ assert.ok(agreement.includes(US_BILLING_CLAUSE)&&agreement.includes('POLICY '+PO
 // The real webhook route: a paid $1,500 session whose fresh Stripe copy has a non-US (or no) billing country.
 const {onRequest}=await import('../functions/api/funnel/[[path]].js');
 const id='11111111-1111-4111-8111-111111111111',email='buyer@example.invalid',prod='https://wekeepyouspry.com';
-const env={SPRY_FUNNEL_ENABLED:'true',SPRY_AUTOMATION_ENABLED:'true',SPRY_COMMERCIAL_ENABLED:'true',SPRY_CHECKOUT_ENABLED:'true',SPRY_STRIPE_SECRET:'sk_live_fixture',SPRY_STRIPE_WEBHOOK_SECRET:'whsec_fixture',SPRY_SUPABASE_URL:'https://fixture.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fixture',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture'};
+const env={SPRY_FUNNEL_ENABLED:'true',SPRY_AUTOMATION_ENABLED:'true',SPRY_COMMERCIAL_ENABLED:'true',SPRY_CHECKOUT_ENABLED:'true',SPRY_STRIPE_SECRET:'sk_live_fixture',SPRY_STRIPE_WEBHOOK_SECRET:'whsec_fixture',SPRY_RESEND_KEY:'re_fixture',SPRY_EMAIL_FROM:'Spry <hello@example.invalid>',SPRY_SUPABASE_URL:'https://fixture.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fixture',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture'};
 const session=address=>({id:'cs_live_fixture',livemode:true,mode:'payment',status:'complete',payment_status:'paid',currency:'usd',amount_total:150000,client_reference_id:id,metadata:{order_id:id},customer_details:{email,...(address===undefined?{}:{address})},customer_email:email,payment_intent:'pi_fixture'});
 const sign=raw=>{const ts=Math.floor(Date.now()/1000);return `t=${ts},v1=${createHmac('sha256','whsec_fixture').update(ts+'.'+raw).digest('hex')}`;};
 const original=globalThis.fetch;
-async function deliver({event,fresh,refund=()=>Response.json({id:'re_fixture'})}){
+async function deliver({event,fresh,refund=()=>Response.json({id:'re_fixture'}),mail=()=>Response.json({id:'em_fixture'})}){
  const calls=[];
  globalThis.fetch=async(url,o={})=>{const u=new URL(url);calls.push({path:u.pathname,method:o.method||'GET',headers:o.headers||{},body:o.body?String(o.body):''});
   if(u.pathname==='/v1/refunds')return refund();
+  if(u.hostname==='api.resend.com')return mail();
   if(u.pathname.startsWith('/v1/checkout/sessions/'))return Response.json(fresh);
   if(u.pathname.includes('/rpc/'))return Response.json({state:'applied',workspace:'22222222-2222-4222-8222-222222222222'});
   if(u.pathname.endsWith('/spry_contacts'))return Response.json([]);
   throw Error('Unexpected fetch '+u.pathname);};
  try{const raw=JSON.stringify({id:'evt_fixture',type:'checkout.session.completed',livemode:true,data:{object:event}});
   const r=await onRequest({request:new Request(prod+'/api/funnel/webhook',{method:'POST',headers:{'Stripe-Signature':sign(raw)},body:raw}),env,params:{path:['webhook']}});
-  return {status:r.status,calls,applied:calls.some(c=>c.path.includes('/rpc/spry_apply')),refunds:calls.filter(c=>c.path==='/v1/refunds')};}
+  return {status:r.status,calls,applied:calls.some(c=>c.path.includes('/rpc/spry_apply')),refunds:calls.filter(c=>c.path==='/v1/refunds'),mails:calls.filter(c=>c.path==='/emails')};}
  finally{globalThis.fetch=original;}
 }
 { // US: applied, no refund.
  const r=await deliver({event:session({country:'US'}),fresh:session({country:'US'})});
- assert.equal(r.status,200);assert.ok(r.applied,'US billing: payment applied');assert.equal(r.refunds.length,0,'US billing: no refund');
+ assert.equal(r.status,200);assert.ok(r.applied,'US billing: payment applied');assert.equal(r.refunds.length,0,'US billing: no refund');assert.equal(r.mails.length,0,'US billing: no refund email');
 }
 for(const [why,address] of [['Canada',{country:'CA'}],['no country',{}],['no address',undefined]]){
  const r=await deliver({event:session({country:'US'}),fresh:session(address)});
@@ -65,6 +66,15 @@ for(const [why,address] of [['Canada',{country:'CA'}],['no country',{}],['no add
  assert.equal(r.refunds.length,1,why+': refunded once');
  const b=new URLSearchParams(r.refunds[0].body);assert.equal(b.get('payment_intent'),'pi_fixture');assert.equal(b.get('amount'),null,why+': full refund (no partial amount)');
  assert.equal(b.get('metadata[refund_kind]'),'billing_outside_us');assert.equal(r.refunds[0].headers['Idempotency-Key'],'wkys-billing-outside-us-cs_live_fixture',why+': one refund per session, even on a retried webhook');
+ // The backstop email (her yes 12 Dec 2026): the buyer is told why, once per session, after the refund.
+ assert.equal(r.mails.length,1,why+': one refund email');const m=JSON.parse(r.mails[0].body);
+ assert.deepEqual(m.to,[email],why+': to the email Stripe recorded');assert.match(m.text,/refunded/i);assert.match(m.text,/outside the United States/);assert.match(m.text,/\$1,500/);
+ assert.equal(r.mails[0].headers['Idempotency-Key'],'wkys-non-us-refund-notice-cs_live_fixture',why+': one email per session');
+ assert.ok(r.calls.findIndex(c=>c.path==='/v1/refunds')<r.calls.findIndex(c=>c.path==='/emails'),why+': the email follows a confirmed refund');
+}
+{ // A mail outage fails the webhook so Stripe retries; the payment is still never applied.
+ const r=await deliver({event:session({country:'US'}),fresh:session({country:'FR'}),mail:()=>new Response('down',{status:503})});
+ assert.notEqual(r.status,200,'mail down: the webhook fails, so Stripe retries it');assert.equal(r.applied,false,'mail down: still never applied');
 }
 { // The event body says US but Stripe's own copy says otherwise: Stripe's copy wins (the event body is never trusted).
  const r=await deliver({event:session({country:'US'}),fresh:session({country:'GB'})});

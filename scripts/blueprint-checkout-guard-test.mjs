@@ -41,7 +41,7 @@ globalThis.fetch=async(url,o={})=>{
 };
 console.error=(...a)=>{logs.push(a.join(' '));};
 const terms=async kind=>{const r=await onRequest({request:new Request(prod+'/api/funnel/terms?kind='+kind),env,params:{path:['terms']}});assert.equal(r.status,200);return (await r.json()).checkout_enabled;};
-const buy=async()=>{const b={id:'55555555-5555-4555-8555-555555555555',name:'TEST buyer',email:contact.email,company:'',consent:true,marketing:false,terms_accept:true,terms_id:agreement.id,checkout_recovery_token:'c'.repeat(64)};
+const buy=async(extra={bill_country:'US'})=>{const b={...extra,id:'55555555-5555-4555-8555-555555555555',name:'TEST buyer',email:contact.email,company:'',consent:true,marketing:false,terms_accept:true,terms_id:agreement.id,checkout_recovery_token:'c'.repeat(64)};
  const r=await onRequest({request:new Request(prod+'/api/funnel/direct-checkout',{method:'POST',headers:{Origin:prod,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.9'},body:JSON.stringify(b)}),env,params:{path:['direct-checkout']}});return {status:r.status,body:await r.json().catch(()=>({}))};};
 const fingerprint=env.SPRY_GEMINI_PAID_KEY_SHA256;
 const set=s=>{if(s.fingerprint===null)delete env.SPRY_GEMINI_PAID_KEY_SHA256;else env.SPRY_GEMINI_PAID_KEY_SHA256=s.fingerprint||fingerprint;state={outage:false,roles:{blueprint_generation:writer,independent_review:reviewer},keys:goodKeys,...s};seen=[];logs=[];};
@@ -67,6 +67,10 @@ try{
   assert.ok(!logs.some(l=>/sk-ant-|AIza/.test(l)),name+': no key in logs');
   set(s);const r=await buy();assert.equal(r.status,503,name+': '+JSON.stringify(r.body));assert.match(r.body.error,/opens shortly/i);assert.match(r.body.error,/nothing has been charged/i);tookNoMoney();
  }
+ // Country first (PD31, her yes 12 Dec 2026): outside the US, or no answer, is refused before any order or Stripe call.
+ for(const [extra,why] of [[{bill_country:'other'},/written for US law/],[{},/billing address/],[{bill_country:'GB'},/billing address/]]){
+  set({});const r=await buy(extra);assert.equal(r.status,400,JSON.stringify(extra)+': '+JSON.stringify(r.body));assert.match(r.body.error,why);tookNoMoney();}
+ set({});const us=await buy({bill_country:'US'});assert.ok(seen.some(x=>/ spry_orders$/.test(x)),'a US billing address goes on to the order: '+seen.join());
  // The Blueprint guard never closes the implementation agreement (a separate, already-delivered path).
  set({roles:{},keys:{}});assert.equal(await terms('implementation'),true,'implementation terms unaffected');
  // Open: the moment both route rows exist, the page opens and checkout goes on to the order and Stripe steps.

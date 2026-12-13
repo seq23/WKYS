@@ -388,3 +388,6 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .cockpit-digest-flag span{flex:1 1 0;min-width:0}.cockpit-digest-flag span.muted{flex-basis:100%;padding-left:28px}
 .cockpit-digest textarea{width:100%;box-sizing:border-box}
 .cockpit-stuck-near strong{color:#b42318}
+#readiness-result fieldset.bill-country{border:0;padding:0 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)}
+#readiness-result fieldset.bill-country legend{font-weight:700;padding:0}
+#readiness-result .bill-country-stop{margin:6px 0 0;font-weight:700}

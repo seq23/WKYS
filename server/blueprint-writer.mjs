@@ -19,6 +19,7 @@ import {calendarLine,planFacts,factsFindings,FACTS_RULE} from './plan-facts.mjs'
 import {quoteOnlyFindings} from './vendor-prices.mjs';
 import {weekOne,weekLabel} from './assessment-pdf.mjs';
 import {cardIssue,cardContext,CARD} from './card-parts.mjs';
+import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
 import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
@@ -76,28 +77,29 @@ export function planCalendar(today=isoToday()){
 // (server/plan-facts.mjs), written once and carried by every part, the finishing call and each repair with plan_facts.
 export const SAME_FACTS_RULE=FACTS_RULE;
 // The code checks one part or the finishing call must pass before it is kept (each failure is that call's one rewrite):
-// the facts sheet (plan-facts) and no figure beside a tool priced on request (design v7 quote-only line).
-export const writerFindings=(sections,ctx)=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections)];
-export function sharedPrompt(today=isoToday()){
- return structurePrompt()+planCalendar(today)+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') and the finishing sections ('+FINISH_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":'+VERSION+',"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking. RANKING RULE (locked after this call): put the workflow the buyer\'s goals answer names first as W1, and never rank an occasional or secondary workflow above a daily, blocking, or #1-goal workflow. QUICK WINS RULE: Three quick wins must give finished, ready-to-paste text (never tell the buyer to write Chase 1/2, draft a template, or build a checklist — write the actual words right there).';
+// the facts sheet (plan-facts), no figure beside a tool priced on request (design v7 quote-only line) and, when the
+// facts sheet is supplied (ctx.shared, ctx.facts), the prose checks ported from #103 (server/blueprint-prose.mjs).
+export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[])];
+export function sharedPrompt(today=isoToday(),note=''){
+ return structurePrompt()+planCalendar(today)+note+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') and the finishing sections ('+FINISH_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":'+VERSION+',"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking. RANKING RULE (locked after this call): put the workflow the buyer\'s goals answer names first as W1, and never rank an occasional or secondary workflow above a daily, blocking, or #1-goal workflow. QUICK WINS RULE: Three quick wins must give finished, ready-to-paste text (never tell the buyer to write Chase 1/2, draft a template, or build a checklist — write the actual words right there).';
 }
-export function partPrompt(ids,n,today=isoToday()){
+export function partPrompt(ids,n,today=isoToday(),note=''){
  const [lo,hi]=promptsPerWorkflow(n);
- return structurePrompt()+planCalendar(today)+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). AI-VS-FORMULA RULE: never assign AI workforce blueprint ai_work or duties to work a spreadsheet formula, filter, sort, lookup, dropdown, conditional format, or date rule can do without a model; AI must draft, classify or route free text, extract fields from emails/PDFs/forms, summarize long records, or answer questions from business documents. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
+ return structurePrompt()+planCalendar(today)+note+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). AI-VS-FORMULA RULE: never assign AI workforce blueprint ai_work or duties to work a spreadsheet formula, filter, sort, lookup, dropdown, conditional format, or date rule can do without a model; AI must draft, classify or route free text, extract fields from emails/PDFs/forms, summarize long records, or answer questions from business documents. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
 }
 // The finishing call: the sections a buyer uses first, written from the final shared sections for this buyer's family.
-export function finishPrompt(ids,family,today){
+export function finishPrompt(ids,family,today,note=''){
  const top=ids.slice(0,3);
- return structurePrompt()+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers, rollout timing, target channel/deliverable, and prompt_1 output format (e.g., numbered vs. bulleted rows and exact check lines) so Finished work, First five weeks and For your situation match the workflow plans and Personalized prompt library verbatim in structure. FINISHED WORK PARITY: every Finished work prompt must explicitly request every section, sentence, and channel/format shown in its deliverable and expected_output (never omit a line or drift from the workflow's deliverable).${family==='solo'?' SOLO TONIGHT RULE: For your situation (tonight) must be a concrete tonight-ready AI chat action with the exact words to paste, never a multi-day checklist.':''}${planCalendar(today)} Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
+ return structurePrompt()+note+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers, rollout timing, target channel/deliverable, and prompt_1 output format (e.g., numbered vs. bulleted rows and exact check lines) so Finished work, First five weeks and For your situation match the workflow plans and Personalized prompt library verbatim in structure. FINISHED WORK PARITY: every Finished work prompt must explicitly request every section, sentence, and channel/format shown in its deliverable and expected_output (never omit a line or drift from the workflow's deliverable).${family==='solo'?' SOLO TONIGHT RULE: For your situation (tonight) must be a concrete tonight-ready AI chat action with the exact words to paste, never a multi-day checklist.':''}${planCalendar(today)} Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
 }
 
 // The growth call (G2): after the parts, from the final shared sections, the plan facts and each card's one number.
-export function growthPrompt(today=isoToday()){
- return structurePrompt()+planCalendar(today)+` SPLIT WRITING, GROWTH PART: the shared sections (written_shared_sections) and the workflow cards (workflow_cards) are final; never rewrite them, and use their workflow names, tools, roles and numbers exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${GROWTH}. Write one record for each id in growth_context.full, in that order, plus the "from_answers" moves the growth rule allows. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
+export function growthPrompt(today=isoToday(),note=''){
+ return structurePrompt()+planCalendar(today)+note+` SPLIT WRITING, GROWTH PART: the shared sections (written_shared_sections) and the workflow cards (workflow_cards) are final; never rewrite them, and use their workflow names, tools, roles and numbers exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${GROWTH}. Write one record for each id in growth_context.full, in that order, plus the "from_answers" moves the growth rule allows. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
 }
 // The sponsor call (D1): only for the types with a sponsor edition, from the plan's own sentences.
-export function sponsorPrompt(today=isoToday()){
- return structurePrompt()+planCalendar(today)+` SPLIT WRITING, SPONSOR PART: the shared sections, workflow cards and growth moves supplied are final; never rewrite them, and use their names, numbers and dates exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${SPONSOR}, one record. Business items only: never a personal item, an upsell or a per-person productivity figure. Every depth floor and field rule above applies.`+SAME_FACTS_RULE;
+export function sponsorPrompt(today=isoToday(),note=''){
+ return structurePrompt()+planCalendar(today)+note+` SPLIT WRITING, SPONSOR PART: the shared sections, workflow cards and growth moves supplied are final; never rewrite them, and use their names, numbers and dates exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${SPONSOR}, one record. Business items only: never a personal item, an upsell or a per-person productivity figure. Every depth floor and field rule above applies.`+SAME_FACTS_RULE;
 }
 // The growth call's own shape: only the growth section, its moves admitted against growth_context.
 export function checkGrowth(raw,ctx){
@@ -215,19 +217,23 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
   if(steps)await steps.put(key,{value,...mine});
   return value;
  };
- const {doc:shared,ids}=await step('shared',[{role:'system',content:sharedPrompt(today)+system},{role:'user',content:input}],'generation',checkShared);
+ // The server's calendar (blocked weeks, approval lead time; #103 calendarNote) rides in every writer call.
+ const note=calendarNote(JSON.parse(input).answers||{},today);
+ const {doc:shared,ids}=await step('shared',[{role:'system',content:sharedPrompt(today,note)+system},{role:'user',content:input}],'generation',checkShared);
  const plan=partPlan(ids);
  // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
  const answers=JSON.parse(input).answers||{},evidence=JSON.parse(input).public_vendor_evidence||[];
  // The facts sheet, decided once: the plan dates (server code) and what the shared sections decided per workflow.
- const plan_facts=planFacts(shared.sections,answers,evidence,today),facts=doc=>writerFindings(doc.sections,{evidence,today});
+ // Each later call's prose is checked against the facts sheet it was given: its input, the plan facts and the shared
+ // sections (server/blueprint-prose.mjs), plus what earlier calls wrote that it restates (cards, growth moves).
+ const plan_facts=planFacts(shared.sections,answers,evidence,today),factsFor=(...extra)=>doc=>writerFindings(doc.sections,{evidence,today,facts:[input,{plan_facts},...extra],shared:shared.sections}),facts=factsFor();
  // card_context (server/card-parts.mjs cardContext, in the input): the closed kind list a card's expert_kind is picked
  // from and the buyer's own workflow rows; code prints the named expert, never the model.
  // A caller that sends no card_context (a replay of the flat answers) is admitted against the answers' own pack.
  const cards=JSON.parse(input).card_context||cardContext(answers);
  const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,plan_facts});
  // Run workflow parts first so finishing receives exact roadmap windows and flag/sentinel markers (eliminating prompt-vs-workflow drift).
- const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length,cards),facts));
+ const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today,note)+system},{role:'user',content:partInput}],'generation_part',raw=>checkPart(raw,batch,ids.length,cards),facts));
  const alignment={};
  for(const p of parts){
   for(const r of p.sections[ROADMAP]||[]){const k=r.workflow_id;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].roadmap.push(`day ${r.window}: ${String(r.action||'').slice(0,140)}`);}
@@ -245,13 +251,13 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const growth_context=JSON.parse(input).growth_context||growthContext(answers);
  const workflow_cards=parts.flatMap(p=>p.sections[CARD]||[]).map(c=>({workflow_id:c.workflow_id,one_number:String(c.one_number||'').slice(0,300),rhythm:String(c.rhythm||'').slice(0,300)}));
  const growthInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_cards,plan_facts,growth_context});
- const growth=await step('growth',[{role:'system',content:growthPrompt(today)+system},{role:'user',content:growthInput}],'generation_part',raw=>checkGrowth(raw,growth_context),facts);
+ const growth=await step('growth',[{role:'system',content:growthPrompt(today,note)+system},{role:'user',content:growthInput}],'generation_part',raw=>checkGrowth(raw,growth_context),factsFor({workflow_cards}));
  // The sponsor call (PD21 step 4): only when code supplied sponsor_context (champion, functional, division, PE); its input
  // never carries a time-back answer (G2.1 privacy rule).
  const sponsor_context=JSON.parse(input).sponsor_context||null;
- const sponsor=sponsor_context?await step('sponsor',[{role:'system',content:sponsorPrompt(today)+system},{role:'user',content:JSON.stringify(sponsorInput({...JSON.parse(input),written_shared_sections:Object.fromEntries(SPONSOR_READS.map(h=>[h,shared.sections[h]]).filter(([,v])=>v)),workflow_cards,growth_moves:growthMoveNames(growth.sections[GROWTH],growth_context),plan_facts,sponsor_context}))}],'generation_part',checkSponsor,facts):null;
+ const sponsor=sponsor_context?await step('sponsor',[{role:'system',content:sponsorPrompt(today,note)+system},{role:'user',content:JSON.stringify(sponsorInput({...JSON.parse(input),written_shared_sections:Object.fromEntries(SPONSOR_READS.map(h=>[h,shared.sections[h]]).filter(([,v])=>v)),workflow_cards,growth_moves:growthMoveNames(growth.sections[GROWTH],growth_context),plan_facts,sponsor_context}))}],'generation_part',checkSponsor,factsFor({workflow_cards,growth:growth.sections})):null;
  const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment,plan_facts});
- const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers),facts);
+ const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today,note)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers),factsFor({workflow_alignment:alignment,parts:parts.map(p=>p.sections)}));
  const merged=mergeParts(shared,parts,ids,finish,growth,sponsor);
  // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.
  alignIntakeEvidence(merged.sections,answers);

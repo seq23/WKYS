@@ -1,0 +1,247 @@
+// The one HTML template both PDF volumes are printed from (frozen design v7 PD86, V1, R4c). Headless Chromium on
+// Cloudflare Browser Rendering turns it into a tagged PDF with an outline (render/worker.mjs); this module only writes
+// the HTML and the outline it must produce, so the same code runs in Node tests, the founder preview and the Worker.
+//  - Every heading is a bookmark: <h1> is a section, <h2> a card, nothing else is a heading, so the PDF outline must
+//    hold exactly sections + cards (server/pdf-check.mjs refuses any other count).
+//  - Every section in the publication prints in one volume or the other; one the template has no place for is refused
+//    by name (unplacedSections), never silently dropped.
+//  - Every card prints its code frames (server/card-parts.mjs: EXPERT LENS, stop or simplify first, the approval point
+//    and its person-only acts, the R4b per-card line) beside the model's fields, steps numbered by code.
+//  - The 11 notices and the never-relax lines print word for word from server/line-sets.mjs (blueprint-notices.mjs).
+//  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
+//    render time (fontFaces), so Chromium never reaches for a system font.
+import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
+import {FINANCIAL_HEADING,financialBlockOf} from './assessment-financial.mjs';
+import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
+import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
+import {notices,neverRelaxLines} from './blueprint-notices.mjs';
+import {line} from './line-sets.mjs';
+import {REPLY_TO} from './contact.mjs';
+import {plainDate} from '../assets/blueprint-view.js';
+
+export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
+export const FONTS_SLOT='/*@font-faces*/';
+const PALETTE=Object.freeze({forest:'#14251E',lime:'#D9FCA0',oat:'#F6F4EB',sage:'#82967D',ink:'#202421'});
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const str=v=>typeof v==='string'?v.trim():'';
+const arr=v=>Array.isArray(v)?v:[];
+const items=v=>str(v).split(/\s+\|\s+/).map(s=>s.trim()).filter(Boolean);
+const label=k=>k.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
+const slug=(...p)=>p.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+// Fields that are bookkeeping for the checks, never printed as a row of their own.
+const HIDDEN=new Set(['workflow_id','fact_key','fact_quote','intake_workflow','expert_kind']);
+const FIELD_LABEL=Object.freeze({unknowns_or_assumptions:'Assumptions to confirm',one_number:'The one number to watch',first_monday:'First Monday'});
+
+// Where each section prints. The Blueprint is the read (V1); the Workbook is the plan: cards, then modules, then reference.
+export const BLUEPRINT_SECTIONS=Object.freeze(['Executive summary','First five weeks','Finished work',FINANCIAL_HEADING,'Security and permissions','What we would skip']);
+export const MODULE_SECTIONS=Object.freeze(['For your situation','Three quick wins','30/60/90 roadmap','Personalized prompt library','Prioritized opportunities','Current technology','Cost assumptions','Learning curriculum','Ownership transfer',SUGGESTED,UNPLANNED]);
+export const REFERENCE_SECTIONS=REFERENCE;
+const TITLE=Object.freeze({'Executive summary':'Your plan on one page','Security and permissions':'Security summary',[UNPLANNED]:'The ranked rest'});
+const placed=new Set([...BLUEPRINT_SECTIONS,...MODULE_SECTIONS,...REFERENCE_SECTIONS,CARD,GROWTH,SPONSOR]);
+// Sections the publication carries that no volume prints. An empty list is the only pass; the renderer refuses otherwise.
+export function unplacedSections(sections={}){
+ return Object.keys(sections||{}).filter(h=>!placed.has(h)&&(arr(sections[h]).length||h===FINANCIAL_HEADING));
+}
+const hasRows=(data,h)=>h===FINANCIAL_HEADING?!!financialBlockOf(data.report):arr(data.sections?.[h]).length>0;
+
+// The code frames for each card: the ones stored at publication when present (the intake may already be deleted, R21),
+// otherwise computed now from the answers. A frame whose card is not in the publication is refused.
+export function framesFor(data,answers={}){
+ const cards=arr(data.sections?.[CARD]);
+ const stored=arr(data.card_frames);
+ const frames=stored.length?stored:cardFrames(data.sections,answers,buyerFamily(answers));
+ if(frames.length!==cards.length||cards.some((c,i)=>frames[i]?.workflow_id!==c.workflow_id))throw Object.assign(new Error('RENDER_FRAMES_MISMATCH the card frames do not match the cards'),{status:409});
+ return frames;
+}
+
+const names=data=>new Map(arr(data.sections?.['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
+const cardTitle=(card,i,nm)=>`Card ${i+1}. ${nm.get(card.workflow_id)||card.workflow_id}`;
+
+function recordTable(h,rows,nm){
+ return rows.map((r,i)=>{
+  const wf=str(r.workflow_id),head=wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
+  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(String(v))}</td></tr>`).join('');
+  return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table></div>`;
+ }).join('');
+}
+const para=t=>esc(t).split(/\n+/).join('<br>');
+const list=(xs,tag='ul')=>`<${tag}>${xs.map(x=>`<li>${esc(x)}</li>`).join('')}</${tag}>`;
+
+function section(h,inner,{volume}){
+ return `<section class="section" id="${slug(volume,h)}"><h1>${esc(TITLE[h]||h)}</h1>${inner}</section>`;
+}
+function moneyBlock(report){
+ const block=financialBlockOf(report)||'';
+ return block.split('\n').slice(1).filter(l=>l.trim()).map(l=>`<p>${esc(l)}</p>`).join('');
+}
+
+// The approval point and the per-card line, as the two callouts every card carries.
+function approvalBox(f){
+ return `<div class="callout approval"><p class="callout-label">Approval point</p><p>${esc(f.approval.line)}</p>${f.approval.acts.length?list(f.approval.acts):''}</div>`;
+}
+const r4bBox=f=>f.per_card_line?`<div class="callout r4b"><p>${esc(f.per_card_line)}</p></div>`:'';
+// The lens is the pinned line ("EXPERT LENS: a veteran …'s lens"), which carries its own label.
+const lensBox=f=>`<div class="callout lens"><p>${esc(f.lens)}</p></div>`;
+
+// Plan at a glance: one summary box per card, three to a page (V1 card summary box).
+function summaryBox(card,f,i,nm){
+ const first=numberedSteps(card)[0]||'';
+ return `<article class="summary" id="${slug('blueprint','card',card.workflow_id)}"><h2>${esc(cardTitle(card,i,nm))}</h2>
+<p class="what">${esc(str(card.strategy).split(/(?<=[.!?])\s/)[0])}</p>${lensBox(f)}
+<p><span class="k">First step</span> ${esc(first)}</p><p><span class="k">Approval point</span> ${esc(f.approval.line)}</p>${r4bBox(f)}
+<p class="xref">Full plan: Workbook, card ${i+1}</p></article>`;
+}
+// The full card (R4c): header strip with card number and EXPERT LENS, stop or simplify first, the model's plan, numbered
+// steps, the approval point and the R4b line on its first page.
+function fullCard(card,f,i,nm){
+ return `<article class="card" id="${slug('workbook','card',card.workflow_id)}">
+<div class="strip"><span class="num">${i+1}</span><span class="strip-lens">${esc(f.lens)}</span></div>
+<h2>${esc(cardTitle(card,i,nm))}</h2>${r4bBox(f)}
+<div class="callout stop"><p class="callout-label">Stop or simplify first?</p><p>${esc(f.stop)}</p></div>
+<p class="k">What good looks like</p><p>${para(card.strategy)}</p>
+<p class="k">Mistakes to avoid</p>${list(items(card.mistakes))}
+<p class="k">Steps</p><ol class="steps">${numberedSteps(card).map(s=>`<li>${esc(s.replace(/^\d+\.\s/,''))}</li>`).join('')}</ol>
+<p class="k">When something is off</p><p>${para(card.exceptions)}</p>
+<p class="k">Rhythm</p><p>${para(card.rhythm)}</p>
+<p class="k">The one number to watch</p><p>${esc(card.one_number)}</p>
+<p class="k">Recommendations</p>${list(items(card.recommendations))}
+${approvalBox(f)}${card.unknowns_or_assumptions?`<p class="k">Assumptions to confirm</p><p>${para(card.unknowns_or_assumptions)}</p>`:''}</article>`;
+}
+
+// Growth moves (G2) and the sponsor memo (D1): the model's judgement with the code frames stored at publication (or
+// computed from the answers while they still exist). A move's title is the library's own name, never model words.
+function growthFor(data,answers,family){
+ const rows=arr(data.sections?.[GROWTH]);if(!rows.length)return null;
+ const g=data.growth_frames&&Array.isArray(data.growth_frames.full)?data.growth_frames:growthFrames(data.sections,answers,family);
+ if(arr(g.full).length!==rows.length||rows.some((r,i)=>str(g.full[i]?.move_id)!==str(r.move_id)))throw Object.assign(new Error('RENDER_FRAMES_MISMATCH the growth frames do not match the moves'),{status:409});
+ return {rows,full:g.full,rest:arr(g.rest)};
+}
+const moveTitle=(f,i)=>`Move ${i+1}. ${f.opportunity||'A move from your answers'}`;
+function growthSummary(g){
+ const boxes=g.rows.map((m,i)=>{const f=g.full[i];return `<article class="summary"><h2>${esc(moveTitle(f,i))}</h2><p class="what">${para(m.why)}</p>${lensBox(f)}<p><span class="k">What it is worth</span> ${esc(f.worth)}</p><p><span class="k">Approval point</span> ${esc(f.approval.line)}</p>${r4bBox(f)}<p class="xref">Full plan: Workbook, growth move ${i+1}</p></article>`;}).join('');
+ const rest=g.rest.length?`<p class="k">The other moves we ranked</p>${list(g.rest.map(r=>r.opportunity))}`:'';
+ return boxes+rest;
+}
+function growthCard(m,f,i){
+ return `<article class="card"><div class="strip"><span class="num">G${i+1}</span><span class="strip-lens">${esc(f.lens)}</span></div>
+<h2>${esc(moveTitle(f,i))}</h2>${r4bBox(f)}
+<p class="k">Why this move</p><p>${para(m.why)}</p>${m.pitch?`<p class="k">How to put it to your team</p><p>${para(m.pitch)}</p>`:''}
+<p class="k">What it is worth</p><p>${esc(f.worth)}</p>
+<p class="k">What good looks like</p><p>${para(m.strategy)}</p>
+<p class="k">Mistakes to avoid</p>${list(items(m.mistakes))}
+<p class="k">Steps</p><ol class="steps">${numberedSteps(m).map(s=>`<li>${esc(s.replace(/^\d+\.\s/,''))}</li>`).join('')}</ol>
+<p class="k">When something is off</p><p>${para(m.exceptions)}</p>
+<p class="k">Rhythm</p><p>${para(m.rhythm)}</p>
+<p class="k">The one number to watch</p><p>${esc(m.one_number)}</p>
+<p class="k">Recommendations</p>${list(items(m.recommendations))}
+${approvalBox(f)}</article>`;
+}
+function sponsorSection(data,answers,customer){
+ const memo=arr(data.sections?.[SPONSOR])[0];if(!memo)return '';
+ const f=data.sponsor_frame&&Array.isArray(data.sponsor_frame.cover)?data.sponsor_frame:sponsorFrame(answers,customer);
+ if(!f)throw Object.assign(new Error('RENDER_SPONSOR_FRAME_MISSING a sponsor memo with no sponsor frame'),{status:409});
+ return `${f.cover.map(l=>`<p class="intro">${esc(l)}</p>`).join('')}<div class="callout approval"><p>${esc(f.one_yes)}</p></div><p>${para(memo.memo)}</p>${memo.metric_case?`<p class="k">What it does for ${esc(f.role)}</p><p>${para(memo.metric_case)}</p>`:''}`;
+}
+
+function noticesSection(list,{complimentary}){
+ const inner=list.map(n=>`<p class="notice"><span class="lead">${esc(n.lead)}</span> ${esc(n.body)}</p>`).join('')
+  +`<div class="callout never"><p class="callout-label">Never relax, for everyone</p>${neverRelaxLines().map(l=>`<p>${esc(l.text)}</p>`).join('')}</div>`
+  +(complimentary?'<p class="notice">Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.</p>':'');
+ return `<section class="section notices" id="blueprint-notices"><h1>Important notices</h1>${inner}</section>`;
+}
+
+const CSS=`${FONTS_SLOT}
+@page{size:Letter;margin:0.75in 0.8in 0.85in;@bottom-left{content:var(--tab,"READ");font:600 7.5pt/1 "Inter";letter-spacing:.12em;color:${PALETTE.sage}}@bottom-right{content:counter(page);font:400 8pt/1 "Inter";color:${PALETTE.ink}}}
+@page cover{margin:0;@bottom-left{content:none}@bottom-right{content:none}}
+@page plan{@bottom-left{content:"PLAN";font:600 7.5pt/1 "Inter";letter-spacing:.12em;color:${PALETTE.sage}}}
+@page modules{@bottom-left{content:"MODULES";font:600 7.5pt/1 "Inter";letter-spacing:.12em;color:${PALETTE.sage}}}
+@page reference{@bottom-left{content:"REFERENCE";font:600 7.5pt/1 "Inter";letter-spacing:.12em;color:${PALETTE.sage}}}
+*{box-sizing:border-box}html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;font-family:"Inter";font-size:10.5pt;line-height:15pt;color:${PALETTE.ink};font-variant-numeric:tabular-nums}
+h1,h2,.display{font-family:"Instrument Serif";font-weight:400;color:${PALETTE.forest}}
+h1{font-size:30pt;line-height:34pt;margin:0 0 14pt;break-after:avoid}h2{font-size:19pt;line-height:23pt;margin:0 0 8pt;break-after:avoid}
+p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:16pt}li{margin:0 0 3pt}
+.cover{page:cover;height:11in;background:${PALETTE.forest};color:${PALETTE.oat};padding:1.1in 0.9in;display:flex;flex-direction:column;justify-content:space-between}
+.cover .mark{font:600 13pt "Inter";letter-spacing:.02em;color:${PALETTE.lime}}.cover .display{color:${PALETTE.oat};font-size:52pt;line-height:54pt;margin:0}
+.cover .meta{font-size:10pt;line-height:15pt}.cover .cover-line{border-top:1px solid ${PALETTE.sage};padding-top:10pt;font-size:9pt}
+nav.contents{break-after:page}nav.contents .display{font-size:24pt;margin-bottom:10pt}nav.contents a{color:${PALETTE.ink};text-decoration:none}
+nav.contents li{list-style:none;border-bottom:1px solid #e3e0d4;padding:3pt 0}nav.contents li.c{padding-left:14pt;font-size:9.5pt}nav.contents ol{padding:0}
+.section{break-before:page}.plan{page:plan}.modules{page:modules}.reference{page:reference}
+.record{break-inside:avoid;margin:0 0 12pt}.record-head{font-weight:600;color:${PALETTE.forest};margin-bottom:4pt}
+table.fields{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:13.5pt}table.fields th{width:30%;text-align:left;vertical-align:top;font-weight:600;color:${PALETTE.forest};padding:4pt 8pt 4pt 0;border-top:1px solid #e3e0d4}
+table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}
+.callout{border-left:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 10pt;margin:0 0 9pt;break-inside:avoid}.callout p:last-child{margin-bottom:0}
+.callout-label{font:600 7.5pt/1.3 "Inter";letter-spacing:.12em;text-transform:uppercase;color:${PALETTE.forest};margin-bottom:4pt}
+.callout.approval{border-left-color:${PALETTE.forest}}.callout.lens{border-left-color:${PALETTE.lime};background:#f3fbe6}.callout.r4b{border-left-color:${PALETTE.ink};background:#fff;border:1px solid ${PALETTE.ink};font-size:9pt}
+.k{font:600 8pt/1.3 "Inter";letter-spacing:.1em;text-transform:uppercase;color:${PALETTE.sage};margin:10pt 0 3pt}
+.summary{break-inside:avoid;height:2.95in;overflow:hidden;border-top:2pt solid ${PALETTE.forest};padding-top:8pt;margin-bottom:.12in;font-size:9.5pt;line-height:13pt}
+.summary .callout{padding:5pt 8pt;margin-bottom:5pt}.summary .xref{color:${PALETTE.sage};font-size:8.5pt}.summary h2{font-size:15pt;line-height:18pt}
+.card{break-before:page}.strip{display:flex;gap:10pt;align-items:center;background:${PALETTE.forest};color:${PALETTE.oat};padding:6pt 10pt;margin-bottom:10pt;font-size:8.5pt}
+.strip .num{font:400 20pt/1 "Instrument Serif";color:${PALETTE.lime}}ol.steps li{margin-bottom:4pt}
+.notice{font-size:8.8pt;line-height:12.4pt}.notice .lead{font-weight:600;color:${PALETTE.forest}}
+.intro{font-size:12pt;line-height:18pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}`;
+
+function contents(entries){
+ return `<nav class="contents" aria-label="Contents"><p class="display">Contents</p><ol>${entries.map(e=>`<li class="${e.kind==='card'?'c':'s'}"><a href="#${e.id}">${esc(e.title)}</a></li>`).join('')}</ol></nav>`;
+}
+function doc(title,body,lang='en-US'){
+ return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
+}
+
+// Both volumes for one publication. data: publicationExport() output (structured). Returns, per volume, the HTML and the
+// outline it must print: [{kind:'section'|'card', title, id}], in order.
+export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=null}={}){
+ if(!data?.sections)throw Object.assign(new Error('RENDER_NOT_STRUCTURED a verified structured publication is required'),{status:409});
+ const missing=unplacedSections(data.sections);
+ if(missing.length)throw Object.assign(new Error('RENDER_SECTION_UNPLACED '+missing.join(', ')),{status:500});
+ const family=buyerFamily(answers),household=family==='personal',nm=names(data);
+ const cards=arr(data.sections[CARD]),frames=framesFor(data,answers);
+ const customer=str(preparedFor)||(household?'you':'the customer named at checkout');
+ const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,contact:REPLY_TO,household});
+ const coverLine=line('r4b_cover_line');
+ const id=data.blueprint_id||'none (this order predates Blueprint IDs)';
+
+ // The Blueprint (the read).
+ const bOut=[],bBody=[];
+ const addB=(h,inner)=>{if(!hasRows(data,h))return;bOut.push({kind:'section',title:TITLE[h]||h,id:slug('blueprint',h)});bBody.push(section(h,inner,{volume:'blueprint'}));};
+ const exec=arr(data.sections['Executive summary'])[0]||{};
+ addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p><p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
+ for(const h of ['First five weeks','Finished work'])addB(h,recordTable(h,arr(data.sections[h]),nm));
+ if(cards.length){bOut.push({kind:'section',title:'Plan at a glance',id:'blueprint-plan-at-a-glance'});
+  const boxes=cards.map((c,i)=>{bOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('blueprint','card',c.workflow_id)});return summaryBox(c,frames[i],i,nm);}).join('');
+  bBody.push(`<section class="section" id="blueprint-plan-at-a-glance"><h1>Plan at a glance</h1><p>Your ${cards.length} plans, each summed up in one box. The full plan for each is in the Workbook.</p>${boxes}</section>`);}
+ const growth=growthFor(data,answers,family);
+ if(growth){bOut.push({kind:'section',title:'Grow the business',id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>Grow the business</h1>${growthSummary(growth)}</section>`);}
+ addB(FINANCIAL_HEADING,moneyBlock(data.report));
+ for(const h of ['Security and permissions','What we would skip'])addB(h,recordTable(h,arr(data.sections[h]),nm));
+ const sponsorHtml=sponsorSection(data,answers,str(preparedFor));
+ if(sponsorHtml){bOut.push({kind:'section',title:'For your sponsor',id:'blueprint-sponsor-memo'});bBody.push(`<section class="section" id="blueprint-sponsor-memo"><h1>For your sponsor</h1>${sponsorHtml}</section>`);}
+ bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
+ const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
+ const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
+
+ // The Workbook (the plan).
+ const wOut=[],wBody=[];
+ wOut.push({kind:'section',title:'How the two volumes work',id:'workbook-how'});
+ wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages your team builds from. Then open your download folder and start with START-HERE.</p></section>`);
+ if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
+  const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
+  wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}
+ if(growth){wOut.push({kind:'section',title:'Growth moves in full',id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>Growth moves in full</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i)).join('')}</section>`);}
+ const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
+ for(const h of MODULE_SECTIONS)addW(h,'modules');
+ for(const h of REFERENCE_SECTIONS)addW(h,'reference');
+ const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your Workbook</p><p class="meta">Prepared for ${esc(customer)}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
+ const workbook={html:doc('SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
+ return {blueprint,workbook,notices:list,version:CURRENT_VERSION};
+}
+
+// The @font-face rules for the two embedded families, from the font bytes (base64). Only these families exist on the page.
+// Static instances only (Inter 400, 600, italic): Chromium draws a variable font's named weights as /Type3 glyphs.
+export const FONT_FILES=Object.freeze({inter:'Inter-Regular.ttf',interSemiBold:'Inter-SemiBold.ttf',interItalic:'Inter-Italic.ttf',serif:'InstrumentSerif-Regular.ttf',serifItalic:'InstrumentSerif-Italic.ttf'});
+export function fontFaces(fonts){
+ const face=(family,b64,{weight='400',style='normal'}={})=>`@font-face{font-family:"${family}";src:url(data:font/ttf;base64,${b64}) format("truetype");font-weight:${weight};font-style:${style};font-display:block}`;
+ return [face(FONT_FAMILIES.text,fonts.inter),face(FONT_FAMILIES.text,fonts.interSemiBold,{weight:'600'}),face(FONT_FAMILIES.text,fonts.interItalic,{style:'italic'}),face(FONT_FAMILIES.display,fonts.serif),face(FONT_FAMILIES.display,fonts.serifItalic,{style:'italic'})].join('\n');
+}
+export const withFonts=(html,fonts)=>html.replace(FONTS_SLOT,()=>fontFaces(fonts));

@@ -1,0 +1,113 @@
+// P6 renderer (frozen design v7 PD86, V1, R4c, R4): the HTML template, the PDF checks, the render Worker's request path
+// and the export route, on the hand-made TEST publication. The committed fixture PDFs were printed by headless Chromium
+// from this same template (scripts/render-fixture.mjs, never on a runner); if the template's outline changes they must
+// be re-rendered, and R4 says so.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
+import {blueprintVolumes,unplacedSections,framesFor,withFonts,FONT_FILES,FONTS_SLOT} from '../server/blueprint-html.mjs';
+import {pdfFindings,PDF_OPTIONS} from '../server/pdf-check.mjs';
+import {renderVolume,VOLUME_FILES} from '../server/blueprint-render.mjs';
+import {renderRequest} from '../render/render-request.mjs';
+import {exportResponse} from '../server/assessment-exports.mjs';
+import {noticeFindings} from '../server/blueprint-notices.mjs';
+import {CARD,numberedSteps} from '../server/card-parts.mjs';
+import {fixturePublication} from './render-fixture-data.mjs';
+
+const {data,answers,pub}=await fixturePublication();
+const vols=blueprintVolumes(data,{answers,preparedFor:'Brightline Studio (TEST)'});
+const cards=data.sections[CARD],frames=framesFor(data,answers);
+const text=html=>html.replace(/<style>[\s\S]*?<\/style>/,'').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+assert.ok(cards.length>=4,'fixture has several cards');
+
+// R1 every section with rows prints in a volume, every card prints in both, each card with all its code frames.
+for(const [h,rows] of Object.entries(data.sections)){if(h===CARD||!rows.length)continue;
+ const all=[...vols.blueprint.outline,...vols.workbook.outline].map(o=>o.id);
+ assert.ok(all.some(id=>id.endsWith(h.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''))),'section never prints: '+h);}
+for(const v of ['blueprint','workbook'])assert.equal(vols[v].outline.filter(o=>o.kind==='card').length,cards.length,v+' prints every card');
+const wb=text(vols.workbook.html),bp=text(vols.blueprint.html);
+cards.forEach((c,i)=>{const f=frames[i];
+ for(const t of [f.lens,f.stop,f.approval.line,...numberedSteps(c).map(s=>s.replace(/^\d+\.\s/,''))])assert.ok(wb.includes(t),`workbook card ${c.workflow_id} lacks: ${t.slice(0,60)}`);
+ if(f.per_card_line){assert.ok(wb.includes(f.per_card_line),'per-card line on the full card');assert.ok(bp.includes(f.per_card_line),'per-card line in the summary box');}
+ for(const t of [f.lens,f.approval.line])assert.ok(bp.includes(t),'summary box lacks a frame: '+t.slice(0,40));});
+assert.ok(frames.some(f=>f.per_card_line),'fixture exercises the R4b per-card line');
+// The 11 notices and the never-relax lines, word for word, once, in order (R4).
+assert.deepEqual(noticeFindings(bp,vols.notices),[]);
+// The outline is exactly the headings: <h1> per section, <h2> per card or growth move, no other heading level.
+for(const v of ['blueprint','workbook']){const h=vols[v].html;
+ assert.equal((h.match(/<h1[ >]/g)||[]).length,vols[v].outline.filter(o=>o.kind==='section').length,v+' h1 = sections');
+ assert.equal((h.match(/<h2[ >]/g)||[]).length,vols[v].outline.filter(o=>o.kind==='card'||o.kind==='move').length,v+' h2 = cards and growth moves');
+ assert.ok(!/<h[3-6][ >]/.test(h),v+' has no other heading level (each would become a bookmark)');
+ // Only the two embedded families are named; fonts arrive in the slot.
+ const families=new Set([...h.matchAll(/font(?:-family)?:[^;}]*?"([^"]+)"/g)].map(m=>m[1]));
+ assert.deepEqual([...families].sort(),['Instrument Serif','Inter'],v+' names only the embedded families');
+ assert.ok(h.includes(FONTS_SLOT)&&!/font-family:\s*(serif|sans-serif|Arial|Helvetica)/i.test(h),v+' no system font fallback');}
+
+// Buyer text is escaped: a card field carrying markup prints as text and never becomes an element Chromium would load.
+{const evil='<img src=https://example.invalid/x onerror=alert(1)><script>fetch(1)</script>';
+ const v=blueprintVolumes({...data,sections:{...data.sections,[CARD]:cards.map((c,i)=>i?c:{...c,strategy:evil+' '+c.strategy,one_number:evil})}},{answers,preparedFor:evil});
+ for(const k of ['blueprint','workbook'])assert.ok(!/<img|<script/i.test(v[k].html)&&v[k].html.includes('&lt;script&gt;'),k+' escapes buyer text');}
+// R2 a section the template has no place for is refused by name, never dropped.
+assert.deepEqual(unplacedSections(data.sections),[]);
+assert.throws(()=>blueprintVolumes({...data,sections:{...data.sections,'Unplanned section':[{x:'1'}]}},{answers}),/RENDER_SECTION_UNPLACED Unplanned section/);
+// R3 stored frames that do not match the cards are refused; stored frames are used when present (intake may be deleted).
+assert.throws(()=>framesFor({...data,card_frames:frames.slice(1)},answers),/RENDER_FRAMES_MISMATCH/);
+assert.equal(framesFor({...data,card_frames:frames},{})[0].lens,frames[0].lens,'stored frames print with no answers');
+
+// R4 the committed Chromium renders pass every check with this template's outline (re-render if the outline changed).
+const fixture=n=>readFileSync(new URL(`./fixtures/render/${n}.pdf`,import.meta.url));
+for(const v of ['blueprint','workbook']){const pdf=fixture(v);
+ const f=await pdfFindings(pdf,{bookmarks:vols[v].outline.length});
+ assert.deepEqual(f,[],`${v}.pdf: ${JSON.stringify(f)} (outline changed? run node scripts/render-fixture.mjs)`);
+ // Bookmark count != sections + cards is refused.
+ assert.ok((await pdfFindings(pdf,{bookmarks:vols[v].outline.length-1})).some(x=>x.id==='bookmark_count'),v+' wrong count refused');}
+// R5 a /Type1 font is refused; so is an unembedded or foreign font, an untagged file and an unreadable one.
+{const d=await PDFDocument.create();const p=d.addPage();p.drawText('TEST',{font:await d.embedFont(StandardFonts.Helvetica)});const bad=await d.save();
+ const f=await pdfFindings(bad,{bookmarks:0});
+ assert.ok(f.some(x=>x.id==='type1_font'),'Type1 refused');assert.ok(f.some(x=>x.id==='untagged'),'untagged refused');}
+assert.deepEqual((await pdfFindings(new TextEncoder().encode('not a pdf'),{bookmarks:1})).map(x=>x.id),['unreadable']);
+assert.ok((await pdfFindings(await (await PDFDocument.create()).save(),{bookmarks:0})).some(x=>x.id==='no_fonts'),'an empty render is refused');
+assert.equal(PDF_OPTIONS.outline,true);assert.equal(PDF_OPTIONS.tagged,true);assert.equal(PDF_OPTIONS.format,'Letter');
+
+// R6 the Worker's request path: a good print is returned; a bad one, a dead browser or no binding never is.
+const fonts=()=>Object.fromEntries(Object.keys(FONT_FILES).map(k=>[k,'AA==']));
+const req=body=>new Request('https://blueprint-render.internal/pdf',{method:'POST',body:JSON.stringify(body)});
+const browserFor=(pdf,log=[])=>async()=>({newPage:async()=>({setJavaScriptEnabled:async v=>{(log.guards??=[]).push({js:v});},setRequestInterception:async v=>{(log.guards??=[]).push({intercept:v});},on:(ev,fn)=>{if(ev==='request')(log.guards??=[]).push({decide:u=>{let out;fn({url:()=>u,continue:()=>{out='continue';},abort:()=>{out='abort';}});return out;}});},setContent:async h=>log.push(h),evaluate:async()=>{},pdf:async o=>{log.push(o);return pdf;}}),close:async()=>log.push('closed')});
+{const log=[];const r=await renderRequest(req({html:vols.blueprint.html,bookmarks:vols.blueprint.outline.length}),{BROWSER:{}},{launch:browserFor(fixture('blueprint'),log),fonts});
+ assert.equal(r.status,200);assert.equal(r.headers.get('Content-Type'),'application/pdf');
+ assert.ok(!log[0].includes(FONTS_SLOT)&&log[0].includes('@font-face'),'fonts injected');assert.deepEqual(log[1],PDF_OPTIONS);assert.equal(log.at(-1),'closed');}
+{const r=await renderRequest(req({html:vols.blueprint.html,bookmarks:vols.blueprint.outline.length+1}),{BROWSER:{}},{launch:browserFor(fixture('blueprint')),fonts});
+ assert.equal(r.status,422);assert.ok((await r.json()).findings.some(f=>f.id==='bookmark_count'));}
+{const log=[];const r=await renderRequest(req({html:vols.blueprint.html,bookmarks:12}),{BROWSER:{}},{launch:async()=>{throw new Error('quota');},fonts});assert.equal(r.status,503);}
+assert.equal((await renderRequest(req({html:vols.blueprint.html,bookmarks:12}),{},{launch:browserFor(fixture('blueprint')),fonts})).status,503);
+assert.equal((await renderRequest(req({html:'<html>x</html>',bookmarks:12}),{BROWSER:{}},{launch:browserFor(fixture('blueprint')),fonts})).status,400);
+assert.equal((await renderRequest(req({html:vols.blueprint.html,bookmarks:'12'}),{BROWSER:{}},{launch:browserFor(fixture('blueprint')),fonts})).status,400);
+assert.equal((await renderRequest(new Request('https://x.internal/',{method:'GET'}),{BROWSER:{}},{launch:browserFor(fixture('blueprint')),fonts})).status,405);
+
+// R7 the real export route serves both volumes through the binding, and refuses without it.
+const binding=(status,body,ct='application/pdf')=>({fetch:async(u,init)=>{binding.last=JSON.parse(init.body);return new Response(body,{status,headers:{'Content-Type':ct}});}});
+for(const v of ['blueprint','workbook']){
+ const res=await exportResponse(pub,answers,v+'-pdf',{preparedFor:'Brightline Studio (TEST)',render:binding(200,fixture(v))});
+ assert.equal(res.status,200);assert.equal(res.headers.get('Content-Type'),'application/pdf');assert.match(res.headers.get('Content-Disposition'),new RegExp(VOLUME_FILES[v].replace('.','\\.')));
+ assert.match(res.headers.get('Cache-Control'),/private, no-store/);assert.equal(binding.last.bookmarks,vols[v].outline.length,'the Worker is told the outline length');}
+await assert.rejects(exportResponse(pub,answers,'blueprint-pdf',{}),e=>e.status===503,'no binding = 503');
+await assert.rejects(renderVolume(binding(422,JSON.stringify({findings:[{id:'type1_font'}]}),'application/json'),data,'blueprint',{answers}),e=>e.status===500&&/type1_font/.test(e.message));
+await assert.rejects(renderVolume(binding(200,'<html>oops</html>'.repeat(100),'text/html'),data,'blueprint',{answers}),e=>e.status===502,'not a PDF refused');
+await assert.rejects(renderVolume({fetch:async()=>{throw new Error('down');}},data,'blueprint',{answers}),e=>e.status===503);
+
+// R8 the Worker is private, has the Browser Rendering binding, ships both OFL licences, and CI deploys it on main.
+const toml=readFileSync(new URL('../render/wrangler.toml',import.meta.url),'utf8');
+assert.match(toml,/^workers_dev = false$/m);assert.match(toml,/^preview_urls = false$/m);assert.match(toml,/\[browser\]\nbinding = "BROWSER"/);
+for(const f of [...Object.values(FONT_FILES),'OFL-Inter.txt','OFL-InstrumentSerif.txt'])assert.ok(readFileSync(new URL('../render/fonts/'+f,import.meta.url)).length>1000,'missing '+f);
+const deploy=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');
+assert.match(deploy,/wrangler@[\d.]+ deploy --config render\/wrangler\.toml/,'CI deploys the render Worker');
+console.log('blueprint-render-test: ok');
+
+// The print browser runs no script and fetches nothing but inline data (coordinator review of #142).
+{const log=[];const {renderRequest}=await import('../render/render-request.mjs');
+ await renderRequest(new Request('https://x/pdf',{method:'POST',body:JSON.stringify({html:'<!DOCTYPE html><style>/*@font-faces*/</style><p>x</p>',bookmarks:1})}),{BROWSER:{}},{launch:browserFor(new Uint8Array([37,80,68,70,45]),log),fonts:()=>({})});
+ assert.ok(log.guards.some(e=>e?.js===false),'JavaScript is off in the print browser');
+ assert.ok(log.guards.some(e=>e?.intercept===true),'requests are intercepted');
+ const d=log.guards.find(e=>e?.decide).decide;
+ assert.equal(d('https://evil.example/x.png'),'abort','a network request is refused');
+ assert.equal(d('data:font/ttf;base64,AAAA'),'continue','inline fonts load');}

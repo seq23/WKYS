@@ -1,0 +1,16 @@
+# The private Blueprint renderer (frozen design v7 PD86): headless Chromium on Cloudflare Browser Rendering in the
+# engine's own account. No public URL: the Pages Functions reach it only through the BLUEPRINT_RENDER service binding.
+name = "wkys-blueprint-render"
+main = "worker.mjs"
+compatibility_date = "2026-12-12"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[browser]
+binding = "BROWSER"
+
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf"]
+fallthrough = false

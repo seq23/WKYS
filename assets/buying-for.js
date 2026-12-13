@@ -16,6 +16,11 @@ export const MYSELF_EMPLOYEE_LINE='You’re buying this yourself: enter only wha
 export const PE_BLOCK_MESSAGE='A PE purchase is made for the portfolio company, not for you personally. Record it for the portfolio company at the top of this form, then submit.';
 // Buyer types that get the first-screen switch when checkout said "myself" (PD97: inside-company types and pe).
 export const SWITCH_TYPES=Object.freeze(['functional','ai_leader','technology','champion','division','pe']);
+// Where the billing address is (PD31, her yes 12 Dec 2026: stop a non-US buyer before payment, never charge and refund).
+// The Blueprint is written for US law; outside the US the page stops checkout and the server refuses it before Stripe.
+export const BILL_COUNTRIES=Object.freeze([Object.freeze({id:'US',label:'United States'}),Object.freeze({id:'other',label:'Outside the United States'})]);
+export const NON_US_STOP='The Blueprint is written for US law, so it isn’t available outside the United States yet. Nothing has been charged.';
+export const BILL_COUNTRY_MISSING='Choose where your billing address is.';
 const CTRL=/[\u0000-\u001f\u007f]/;
 export class BuyingForError extends Error{constructor(message){super(message);this.status=400;}}
 const cleanName=s=>typeof s==='string'?s.trim().replace(/\s+/g,' '):'';
@@ -33,6 +38,11 @@ export function cleanBuyingFor(b={}){
  const po=cleanName(b.po);
  if(po){if(po.length>40||!/^[\w\-/ .#]+$/.test(po))throw new BuyingForError('PO number: up to 40 letters, numbers, spaces or - / . #');out.po=po;}
  return out;
+}
+/** Only a US billing address goes on to checkout; "outside the US" and no answer are refused with the reason. */
+export function cleanBillCountry(b={}){
+ if(b?.bill_country==='US')return 'US';
+ throw new BuyingForError(b?.bill_country==='other'?NON_US_STOP:BILL_COUNTRY_MISSING);
 }
 /** Stripe metadata for the billing record ("the legal name lives only on the billing record", V5). */
 export function buyingForMetadata(p){const m={buying_for:p.buying_for};if(p.bill_to)m.bill_to=p.bill_to;if(p.po)m.po_number=p.po;return m;}
@@ -54,7 +64,9 @@ export function wireBuyingFor(root){
   q('#buying-for-name-label').textContent=pe?'The portfolio company’s legal name':'Your company’s legal name';
   q('#buying-for-authority-text').textContent=pe?'I’m authorised to approve this purchase for the portfolio company.':COMPANY_AUTHORITY;
  }
- root.addEventListener('change',e=>{if(e.target?.name==='buying_for')sync();});
- sync();
- return {sync,body(){const v=choice();return v==='myself'?{buying_for:'myself'}:{buying_for:v,legal_name:(name?.value||'').trim(),authority:!!auth?.checked,po:(po?.value||'').trim()};}};
+ const country=()=>root.querySelector('input[name="bill_country"]:checked')?.value||'',stop=q('#bill-country-stop'),pay=root.closest('form')?.querySelector('[data-pay]')||document.querySelector('[data-pay]');
+ function syncCountry(){const out=country()==='other';if(stop){stop.hidden=!out;stop.textContent=out?NON_US_STOP:'';}if(pay)pay.disabled=out;}
+ root.addEventListener('change',e=>{if(e.target?.name==='buying_for')sync();if(e.target?.name==='bill_country')syncCountry();});
+ sync();syncCountry();
+ return {sync,body(){const v=choice(),c={bill_country:country()};return v==='myself'?{buying_for:'myself',...c}:{buying_for:v,legal_name:(name?.value||'').trim(),authority:!!auth?.checked,po:(po?.value||'').trim(),...c};}};
 }

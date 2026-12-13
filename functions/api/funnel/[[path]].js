@@ -46,8 +46,8 @@ import {runIntakeCoach} from '../../../server/intake-coach.mjs';
 import {runTradeStep,viewTrade,loadTradeSets} from '../../../server/trade-route.mjs';
 import {isV2Body,buildV2Answers,hasTradeAnswers} from '../../../server/intake-v2-save.mjs';
 import {currentBuyingFor,assertSubmitAllowed,recordSwitch} from '../../../server/purchase-record.mjs';
-import {cleanBuyingFor,buyingForMetadata,BuyingForError} from '../../../assets/buying-for.js';
-import {usBillingCheckoutFields,billingCountryAllowed,refundOutsideUS} from '../../../server/billing-country.mjs';
+import {cleanBuyingFor,cleanBillCountry,buyingForMetadata,BuyingForError} from '../../../assets/buying-for.js';
+import {usBillingCheckoutFields,billingCountryAllowed,refundOutsideUS,sendNonUsRefundNotice} from '../../../server/billing-country.mjs';
 const first=a=>Array.isArray(a)?a[0]:null;
 const q=(id)=>({id:'eq.'+id});
 const one=async(call,table,query)=>first(await rest(call,table,{...query,limit:'1'}));
@@ -86,7 +86,7 @@ export function verifyCheckoutSession(s,order,contact,expectedId=null,live=true)
 // No payment is taken for a Blueprint production cannot write yet (her ruling 10 Dec 2026); the reason is logged, never shown.
 const BLUEPRINT_NOT_OPEN='Online checkout for the Blueprint opens shortly. Nothing has been charged. Email hello@wekeepyouspry.com with any questions.';
 // "Buying for" (PD97): refused with 400 on any bad choice; absent = "myself". An open session keeps its own choice.
-function purchaserFrom(b){try{return cleanBuyingFor(b||{});}catch(e){if(e instanceof BuyingForError)need(false,400,e.message);throw e;}}
+function purchaserFrom(b){try{cleanBillCountry(b||{});return cleanBuyingFor(b||{});}catch(e){if(e instanceof BuyingForError)need(false,400,e.message);throw e;}}
 function samePurchaser(m={},p){return (m.buying_for??'myself')===p.buying_for&&(m.bill_to??'')===(p.bill_to??'')&&(m.po_number??'')===(p.po??'');}
 // The billing-record reads and the switch's metadata write (server/purchase-record.mjs).
 function purchaseDeps(env,call,clientId){const auth={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};return {one,call,clientId,stripeGet:path=>remote('https://api.stripe.com'+path,{headers:auth}),stripePost:(path,params)=>remote('https://api.stripe.com'+path,{method:'POST',headers:{...auth,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)})};}
@@ -293,7 +293,7 @@ async function paymentWebhook(env,call,raw,signature){
   const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
   paidBlueprintEvidence(fresh,s,live,live?null:env.WKYS_ACCEPTANCE_RUN);
   // US-only billing (PD31): read from Stripe's fresh session, never the event body; refused = refunded in full, never applied.
-  if(!billingCountryAllowed(fresh)){await refundOutsideUS(env,fresh,remote);return reply({ok:true,refused:'billing_outside_us'});}
+  if(!billingCountryAllowed(fresh)){await refundOutsideUS(env,fresh,remote);await sendNonUsRefundNotice(env,fresh,remote);return reply({ok:true,refused:'billing_outside_us'});}
  }
  const outcome=await rpc(call,live?'spry_apply_p0_checkout_event':'spry_acceptance_apply_p0_checkout_event',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_email:s.customer_details.email,p_intent:s.payment_intent,p_event:e.id});
  if(outcome?.state==='held'){if(live&&outcome.reason!=='canceled_order')await expireKnownHeldCheckout(call,env,s.metadata.order_id,s.id);return reply({ok:true});}
@@ -465,11 +465,11 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
   need(!pub?.files_deleted_at,410,'Your files were deleted from the live system; backup copies expire within 7 days. The copy you saved is the only copy we can give you.');
   // The Blueprint PDF cover names the buyer's company when they gave one (decision-packet PDFs stay byte-identical to
   // their re-derivation from the JSON export, scripts/activation/p1-decision-artifacts.mjs, so they print the scope); a failed read only drops the name (the scope is printed instead).
-  const contact=['pdf','llm-handoff','handoff-zip'].includes(format)?await one(call,'spry_contacts',{client_id:'eq.'+id,select:'id,company'}).catch(()=>null):null;
+  const contact=['pdf','blueprint-pdf','workbook-pdf','llm-handoff','handoff-zip'].includes(format)?await one(call,'spry_contacts',{client_id:'eq.'+id,select:'id,company'}).catch(()=>null):null;
   const preparedFor=typeof contact?.company==='string'?contact.company:'';
   // The legal page names TEST100 only on a TEST100 order; a paid order omits it, and a failed read (null) keeps it.
-  const complimentary=format==='pdf'&&contact?.id?await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid',select:'blueprint_test_promotion_id'}).then(o=>o?!!o.blueprint_test_promotion_id:null,()=>null):null;
-  const res=await exportResponse(pub,a.answers,format,{preparedFor,complimentary});
+  const complimentary=['pdf','blueprint-pdf'].includes(format)&&contact?.id?await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid',select:'blueprint_test_promotion_id'}).then(o=>o?!!o.blueprint_test_promotion_id:null,()=>null):null;
+  const res=await exportResponse(pub,a.answers,format,{preparedFor,complimentary,render:env.BLUEPRINT_RENDER});
   // PD66/PD68: the first download stops the daily reminder and goes into the proof record (no IP stored).
   if(res?.ok)await recordDownload(call,id);
   return res;}

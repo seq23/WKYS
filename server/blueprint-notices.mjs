@@ -49,3 +49,21 @@ export function noticeFindings(renderedText,expected){
  for(const l of neverRelaxLines())if(!t.includes(squash(l.text)))out.push({id:l.id,issue:`${l.id} (never relax, every buyer) is missing`});
  return out;
 }
+
+// The same R4 check at publication, when the exact cover name, date and version the renderer filled are not to hand:
+// every notice's fixed words, in order, once, with each placeholder read as any short text. A notice the renderer
+// dropped, cut or altered is a finding; publication refuses the file (server/assessment-exports.mjs, "a notice dropped
+// is red", design v7 plan row P4).
+const SENT={customer:'\u0001C\u0001',releaseDate:'\u0001D\u0001',version:'\u0001V\u0001',blueprintId:'BP-2222-2222-2222',contact:'\u0001M\u0001'};
+const ANY='[\\s\\S]{1,200}?';
+const shape=text=>squash(text).replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\u0001[CDVM]\u0001|BP-2222-2222-2222/g,ANY);
+export function printedNoticeFindings(renderedText,{household=false}={}){
+ const t=squash(renderedText),out=[];let at=-1;
+ for(const n of notices({...SENT,household})){const re=new RegExp(shape(n.text),'g'),hits=[...t.matchAll(re)];
+  if(!hits.length){out.push({id:n.id,issue:`${n.id} is missing or altered`});continue;}
+  if(hits.length>1)out.push({id:n.id,issue:`${n.id} prints more than once`});
+  if(hits[0].index<at)out.push({id:n.id,issue:`${n.id} prints out of order`});
+  at=hits[0].index;}
+ for(const l of neverRelaxLines())if(!t.includes(squash(l.text)))out.push({id:l.id,issue:`${l.id} (never relax, every buyer) is missing`});
+ return out;
+}
