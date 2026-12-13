@@ -8,7 +8,9 @@ import {diagnosticContext,informationalTools} from '../assets/diagnostic-context
 import {scopes,buyers,allowedIntakeKeys,optionalIntakeQuestions,missingIntake} from '../assets/assessment-questions.js';
 import {validateIntakeSafety} from '../server/assessment-qa.mjs';
 import {modelRequest} from '../server/ai-providers.mjs';
-import {publicationExport,pdfExport} from '../server/assessment-exports.mjs';
+import {publicationExport} from '../server/assessment-exports.mjs';
+import {volumeText} from './volume-text.mjs';
+import {fixturePublication} from './render-fixture-data.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 
@@ -80,8 +82,12 @@ const withoutNotes=await publicationExport({report},{});
 const withNotes=await publicationExport({report,owner_notes:'Check operational ownership before expanding scope.'},{});
 assert(!Object.hasOwn(withoutNotes,'owner_notes'));
 assert.equal(withNotes.owner_notes,'Check operational ownership before expanding scope.');
-assert.equal(Buffer.from(pdfExport(withoutNotes)).toString('ascii').includes('(A note from our team)'),false);
-assert.equal(Buffer.from(pdfExport(withNotes)).toString('ascii').includes('(A note from our team)'),true);
+// The owner note prints in the Blueprint volume only when one was written (P6: the note moved from the old PDF).
+{const {pub,answers}=await fixturePublication(),note='Check operational ownership before expanding scope.';
+ const without=await volumeText(pub,answers),withNote=await volumeText({...pub,owner_notes:note},answers);
+ assert.equal(without.blueprint.includes('A note from our team'),false);
+ assert.ok(withNote.blueprint.includes('A note from our team')&&withNote.blueprint.includes(note),'the note and its heading print');
+ assert.equal(withNote.workbook.includes(note),false,'the note stays out of the workbook');}
 const uuid='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),actions=[];
 // P5: a batch item must have a clean review digest (zero flags), so the fixture revision carries complete writer records.
 const cleanCandidate={client_id:uuid,revision:3,state:'ready_for_founder_review',intake:{budget_usd:'2000'},export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST budget of $2,000'}]},evidence:[],

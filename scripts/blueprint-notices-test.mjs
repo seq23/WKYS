@@ -1,34 +1,34 @@
 import assert from 'node:assert/strict';
 // Design v7 R4 and F1: every Blueprint ends with the 11 numbered notices, word for word from server/line-sets.mjs, filled
-// by code, and prints the access-codes line (never relax, every buyer). Read on the real rendered PDF, as a buyer sees it.
+// by code, and prints the access-codes line (never relax, every buyer). Read on the text of
+// both volumes (the HTML each PDF is printed from), as a buyer sees it.
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 import {renderStructure} from '../server/assessment-structure.mjs';
-import {pdfExport} from '../server/assessment-exports.mjs';
-import {blueprintNotices} from '../server/assessment-pdf.mjs';
 import {notices,noticeFindings,NOTICE_IDS,BACKUP_DAYS,neverRelaxLines} from '../server/blueprint-notices.mjs';
 import {line} from '../server/line-sets.mjs';
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
-import {calculateFinancialModel} from '../assets/assessment-financial.js';
-import {pdfPages} from './pdf-read.mjs';
+import {volumeText} from './volume-text.mjs';
+import {fixturePublication} from './render-fixture-data.mjs';
+import {blueprintVolumes} from '../server/blueprint-html.mjs';
+import {shownText} from '../server/render-records.mjs';
 
-const pdfText=bytes=>pdfPages(bytes).map(p=>p.join('\n')).join('\n');
-const render=(answers,extra={},opts={})=>{const doc=structureFixture(answers);return pdfExport({report:renderStructure(doc),report_sha256:'a'.repeat(64),published_at:'2026-12-06T02:30:00Z',proposal:'',...extra},{preparedFor:'Fixture Holdings LLC',answers,...opts});};
+// The text of both volumes, Blueprint then Workbook, and the notices list the renderer filled for this order.
+const render=async(answers,extra={},opts={})=>{const {pub}=await fixturePublication({answers});return volumeText(pub,answers,{preparedFor:'Fixture Holdings LLC',...opts},extra);};
+const both=(v,want)=>{for(const vol of ['blueprint','workbook'])assert.deepEqual(noticeFindings(v[vol],want),[],vol+' carries every notice and the access-codes line');};
 const owner={...answersFixture,automation_scope:'department'};
 
 // 1. A business Blueprint: all 11 notices, in order, once, filled, plus the access-codes line.
-{const text=pdfText(render(owner,{blueprint_id:'BP-ABCD-EFGH-JKMN'}));
- const want=blueprintNotices({published_at:'2026-12-06T02:30:00Z',blueprint_id:'BP-ABCD-EFGH-JKMN'},'Fixture Holdings LLC',false);
- assert.deepEqual(noticeFindings(text,want),[],'the rendered Blueprint carries every notice and the access-codes line');
+{const v=await render(owner,{blueprint_id:'BP-ABCD-EFGH-JKMN'}),text=v.blueprint;
+ both(v,v.volumes.notices);
  assert.ok(text.includes('Fixture Holdings LLC under the Blueprint Agreement')&&text.includes('Blueprint ID BP-ABCD-EFGH-JKMN')&&text.includes(`within ${BACKUP_DAYS} days`),'placeholders filled from the order');
  assert.doesNotMatch(text,/\{(customer|release date|version|ID|CONTACT|N)\}/,'no placeholder left on the page');
  assert.ok(text.includes(line('access_codes_line').slice(0,40)),'access-codes line printed');}
 
 // 1b. The structured Blueprint path (the one paid orders take: a parsed report with its costs block) carries them too.
-{const ready={...owner,finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
- const report=attachFinancialModel(renderStructure(structureFixture(ready)),ready,{draft:true});
- const pg=pdfPages(pdfExport({report,report_sha256:'a'.repeat(64),published_at:'2026-12-06T02:30:00Z',proposal:'',financial_model:calculateFinancialModel(ready)},{preparedFor:'Fixture Holdings LLC',answers:ready}));
- assert.ok(pg.some(p=>p.includes('Executive summary')),'structured path rendered');
- assert.deepEqual(noticeFindings(pg.map(p=>p.join('\n')).join('\n'),blueprintNotices({published_at:'2026-12-06T02:30:00Z'},'Fixture Holdings LLC',false)),[],'structured Blueprint carries every notice and the access-codes line');}
+{const ready={...owner,finance_total_hours_week:100,finance_eligible_hours_week:40,finance_hourly_value_usd:50,finance_avoidable_cash_month_usd:2000,finance_setup_usd:10000,finance_recurring_usd:500};
+ const v=await render(ready);
+ assert.ok(v.blueprint.includes('Your AI Blueprint')&&v.workbook.includes('Your Workbook'),'structured path rendered both volumes');
+ both(v,v.volumes.notices);}
 
 // 2. "A notice dropped -> red": each notice removed from the rendered text is named; one altered word is named too.
 {const want=notices({customer:'Acme',releaseDate:'December 6, 2026',version:'1',contact:'hello@example.com'});
@@ -46,8 +46,9 @@ const owner={...answersFixture,automation_scope:'department'};
  assert.equal(h.length,11);assert.deepEqual(h.map(n=>n.id),NOTICE_IDS);
  assert.ok(h[5].text.startsWith('6. No third-party reliance. ')&&h[5].text.includes(line('notice_6_household').replace('{customer}','you')));
  assert.ok(h[6].text==='7. Customer messages and emergencies. '+line('notice_7_household'));
- const text=pdfText(render({...owner,automation_scope:'personal'}));
- assert.deepEqual(noticeFindings(text,blueprintNotices({published_at:'2026-12-06T02:30:00Z'},'Fixture Holdings LLC',true)),[],'a personal Blueprint carries the household notices');}
+ const v=await render({...owner,automation_scope:'personal'});
+ assert.ok(v.volumes.notices[5].text.includes(line('notice_6_household').replace('{customer}','Fixture Holdings LLC')),'the renderer filled the household notice 6');
+ both(v,v.volumes.notices);}
 
 // 4. A missing order field is refused, never printed as a blank; an invalid Blueprint ID is never printed as an ID.
 assert.throws(()=>notices({customer:'',releaseDate:'x',version:'1',contact:'c'}),/NOTICE_FIELD_MISSING customer/);
@@ -55,8 +56,7 @@ assert.throws(()=>notices({customer:'A',releaseDate:'x',version:'1'}),/NOTICE_FI
 assert.match(notices({customer:'A',releaseDate:'x',version:'1',contact:'c',blueprintId:'BP-<script>'})[10].text,/Blueprint ID none \(this order predates Blueprint IDs\)/);
 
 // 5. A Blueprint with no security records still prints the access-codes line (its own never-relax page).
-{const doc=structureFixture(owner);doc.sections['Security and permissions']=[];
- const text=pdfText(pdfExport({report:renderStructure(doc),report_sha256:'a'.repeat(64),published_at:'2026-12-06T02:30:00Z',proposal:''},{preparedFor:'Fixture Holdings LLC',answers:owner}));
+{const {data}=await render(owner),vols=blueprintVolumes({...data,sections:{...data.sections,'Security and permissions':[]}},{answers:owner,preparedFor:'Fixture Holdings LLC'}),text=shownText(vols.blueprint.html)+' '+shownText(vols.workbook.html);
  assert.ok(text.replace(/\s+/g,' ').includes(line('access_codes_line')),'access-codes line printed with no security section');}
 
 console.log('Notices: the 11 notices print word for word, in order, filled by code, household 6/7 for individuals; a dropped or altered notice and a missing access-codes line are caught.');

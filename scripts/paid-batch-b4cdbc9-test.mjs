@@ -25,8 +25,9 @@ import {renderedFindings} from '../server/blueprint-buyer-read.mjs';
 import {costCitation,priceListRow} from '../server/assessment-research.mjs';
 import {priceListEntry} from '../server/vendor-prices.mjs';
 import {writeBlueprint,SAME_FACTS_RULE} from '../server/blueprint-writer.mjs';
-import {tradeoffRows,pdfExport} from '../server/assessment-pdf.mjs';
-import {pdfPages} from './pdf-read.mjs';
+import {tradeoffRows} from '../server/blueprint-html.mjs';
+import {volumeText} from './volume-text.mjs';
+import {fixturePublication} from './render-fixture-data.mjs';
 import {renderStructure,FINISHED,schema} from '../server/assessment-structure.mjs';
 import {customerProposalText} from '../server/implementation-proposal.mjs';
 import {ownerQaWithRepair} from './e2e/owner-proposal.mjs';
@@ -304,10 +305,11 @@ const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEn
  assert.deepEqual(t.rows.map(r=>r.chosen),[false,false,false,true],'the chosen option is marked');
  assert.equal(t.rows[3].cells.effort,'About 3 weeks, with an agent review','a clause keeps its words');
  assert.equal(tradeoffRows('Less integration complexity but manual sending remains'),null,'prose keeps the plain row');
- // Rendered: the PDF prints the option rows, not one paragraph.
- const a=answersFixture,d=structureFixtureV3(a);d.sections['Implementation options']=d.sections['Implementation options'].map(r=>({...r,approach:'BUY: buy the add-on. CONFIGURE: set up macros. BUILD: write a custom job. HYBRID: add-on plus macros. RECOMMENDED: HYBRID',tradeoff:v}));
- const pages=pdfPages(pdfExport({report:attachFinancialModel(renderStructure(d),a,{draft:true}),report_sha256:'a'.repeat(64),published_at:'2026-12-11'},{preparedFor:'TEST',answers:a})).map(p=>p.join(' '));
- const all=pages.join(' ').replace(/\s+/g,' ');assert.match(all,/OPTION COST UPKEEP PRIVACY FIT LOCK-IN EFFORT Buy The add-on/,'the tradeoff prints as a table: a column per criterion, a row per option');
- assert.match(all,/Hybrid CHOSEN The same add-on/,'the chosen option is marked in its row');assert.doesNotMatch(all,/(?:Buy|Configure|Build) CHOSEN/,'only the chosen option');
- assert.ok(!pages.some(p=>p.includes('BUY: cost is')),'the options are never printed as one paragraph');}
+ // Rendered: the Workbook volume prints the option rows, not one paragraph.
+ const {pub,answers}=await fixturePublication({mutate:d=>{d.sections['Implementation options']=d.sections['Implementation options'].map(r=>({...r,approach:'BUY: buy the add-on. CONFIGURE: set up macros. BUILD: write a custom job. HYBRID: add-on plus macros. RECOMMENDED: HYBRID',tradeoff:v}));return d;}});
+ const vt=await volumeText(pub,answers),html=vt.volumes.workbook.html,all=vt.workbook.replace(/\s+/g,' ');
+ assert.match(all,/Option Cost Upkeep Privacy Fit Lock-in Effort Buy The add-on/,'the tradeoff prints as a table: a column per criterion, a row per option');
+ assert.match(all,/Hybrid Chosen The same add-on/,'the chosen option is marked in its row');assert.doesNotMatch(all,/(?:Buy|Configure|Build) Chosen/,'only the chosen option');
+ assert.equal((html.match(/<tr class="chosen">/g)||[]).length,pub.export_json.sections['Implementation options'].length,'one chosen row per record');
+ assert.ok(!all.includes('BUY: cost is'),'the options are never printed as one paragraph');}
 console.log('paid batch b4cdbc9 findings: ok');

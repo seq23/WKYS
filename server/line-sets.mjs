@@ -352,7 +352,7 @@ export const LINES=Object.freeze([
  L("ai_consent_providers","contract","AI generation, research and quality-check providers","PD101","ai-consent text"),
  L("call_window","contract","requested within 30 days of delivery, one call per Blueprint","PD101","free 45-minute call clause"),
  L("terms_planning_deliverable","contract","personalized planning deliverable","PD101","terms.html"),
- L("approach_planning_deliverable","contract","standalone planning deliverable","PD101","approach.html and assessment-pdf.mjs"),
+ L("approach_planning_deliverable","contract","standalone planning deliverable","PD101","approach.html and notice 1"),
  L("email_assessment_welcome","emails","Our team approves every Blueprint before it is released to you.","PD101","assessment_welcome"),
  L("email_drip_521","emails","Our team approves every Blueprint before it is released to you. We will email you the moment it is ready.","PD101","drip line 521"),
  L("email_in_review_subject","emails","Update: your Blueprint is on its way","PD101","blueprint_in_review subject"),

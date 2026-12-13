@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
-import {publicationExport,pdfExport} from '../server/assessment-exports.mjs';
+import {publicationExport} from '../server/assessment-exports.mjs';
+import {volumeText} from './volume-text.mjs';
+import {fixturePublication} from './render-fixture-data.mjs';
 import {execute} from '../scheduler/worker.mjs';
 import {createInlineConfirmControl,createProposalTierToggle,COCKPIT_HELP_ENTRIES,filterCockpitHelp,sortBlueprintQueue,formatDiffValue,renderReadableDiff} from '../assets/blueprint-founder.js';
 
@@ -55,17 +57,15 @@ const pubOk=await publicationExport({report:'Legacy test report body.',published
 assert.equal(pubOk.owner_notes.length,20000);
 await assert.rejects(()=>publicationExport({report:'Legacy test report body.',published_at:'2026-12-07T12:00:00Z',owner_notes:'A'.repeat(20001)}),/invalid/i);
 
-// 6. PDF Welcome Card + multi-page 12,000-char Founder Memo
-const longMemo=Array.from({length:120},(_,i)=>`Paragraph ${i+1}: Specific guidance for your first month rolling out the Blueprint across your team without disrupting daily operations.`).join('\n\n');
-const pdfBytes=pdfExport({title:'SPRY AI Blueprint',report:'Executive summary\n1. Executive summary record\noutcome: Save 10 hours a week.\nIntake evidence (goals): Save time.\nUnknowns / assumptions: None.\n\nFirst five weeks\n1. First five weeks record\nweek: 1\nhours: 3\nfocus: Pilot workflow\nowner: Owner\ncheck at 30 days: Confirm time saved\nIntake evidence (goals): Save time.\nUnknowns / assumptions: None.\n\nWorkflow inventory\n1. Workflow inventory record\nworkflow id: W1\nname: Weekly triage\ntrigger: Monday 8am\ninputs: Inbox\noutputs: Checklist\ntools: Gmail\nbottleneck: Manual sorting\nfrequency: Weekly\nunknowns: None\nIntake evidence (goals): Save time.\nUnknowns / assumptions: None.',report_sha256:sha,published_at:'2026-12-07T12:00:00Z',owner_notes:longMemo},{preparedFor:'Acme Ops'});
-const pdfText=new TextDecoder('latin1').decode(pdfBytes);
-assert.ok(pdfText.includes('Thank you for trusting We Keep You Spry'), 'PDF missing Welcome Card');
-assert.ok(pdfText.includes('The We Keep You Spry Team'), 'PDF missing Welcome Card signature');
-assert.ok(pdfText.includes('A note from our team'), 'PDF missing Founder Memo heading');
-assert.ok(pdfText.indexOf('First five weeks') < pdfText.indexOf('A note from our team'), 'Founder Memo should appear after First five weeks');
-assert.ok(pdfText.indexOf('A note from our team') < pdfText.lastIndexOf('What happens next'), 'Founder Memo should appear before closing');
-assert.ok(pdfText.indexOf('(First five weeks)') < pdfText.indexOf('(A note from our team)'), 'TOC should place Founder Memo after First five weeks');
-assert.ok(pdfText.indexOf('(A note from our team)') < pdfText.indexOf('(How each workflow runs)'), 'TOC should place Founder Memo before deep workflow reference sections');
+// 6. A multi-page 12,000-character note from our team prints whole in the Blueprint volume, listed in its contents,
+// after the plan and before the notices (P6: the old PDF's welcome card is not part of the frozen v7 volumes).
+{const longMemo=Array.from({length:120},(_,i)=>`Paragraph ${i+1}: Specific guidance for your first month rolling out the Blueprint across your team without disrupting daily operations.`).join('\n\n');
+ const {pub,answers}=await fixturePublication();const v=await volumeText({...pub,owner_notes:longMemo},answers);
+ const titles=v.volumes.blueprint.outline.map(o=>o.title),at=t=>titles.indexOf(t);
+ assert.ok(at('A note from our team')>0,'the note is in the contents');
+ assert.ok(at('A note from our team')<at('Important notices'),'the note comes before the notices');
+ assert.ok(at('Executive summary')<at('A note from our team'),'the note comes after the plan');
+ for(const n of [1,60,120])assert.ok(v.blueprint.includes(`Paragraph ${n}: Specific guidance`),'paragraph '+n+' prints');}
 
 // 7. Scheduler worker fails closed on scheduled_release_state === 'failed'
 await assert.rejects(()=>execute({SPRY_AUTOMATION_ORIGIN:'https://wekeepyouspry.com',SPRY_AUTOMATION_TOKEN:'t'.repeat(32)},async()=>Response.json({processed:false,scheduled_release_state:'failed'}),'business'),/SCHEDULER_JOB_FAILED/);
@@ -326,4 +326,4 @@ try{
  globalThis.document=prevDoc3;
 }
 
-console.log('FOUNDER_COCKPIT_TEST_PASS routes, Client Revision Assistant, Team & Access, 2-click inline confirmations, Help Box, backup password login, 20k memo, Welcome Card, scheduler guard, CSP, SQL, P0/P1 UX & 2-way Proposal Tier toggle checks passed.');
+console.log('FOUNDER_COCKPIT_TEST_PASS routes, Client Revision Assistant, Team & Access, 2-click inline confirmations, Help Box, backup password login, 20k memo in the Blueprint volume, scheduler guard, CSP, SQL, P0/P1 UX & 2-way Proposal Tier toggle checks passed.');

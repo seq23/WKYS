@@ -14,13 +14,15 @@ function pdfText(pdfPath){
  }
 }
 
-export function lintBlueprintDir(dir,{expectNamedCover=true,family=null,answers=null}={}){
+export function lintBlueprintDir(dir,opts={}){
  const pdfPath=join(dir,'blueprint.pdf'),handoffPath=join(dir,'handoff.txt');
- const errs=[];
  if(!existsSync(pdfPath))return ['MISSING blueprint.pdf'];
  if(!existsSync(handoffPath))return ['MISSING handoff.txt'];
- const pdf=pdfText(pdfPath);
- const handoff=readFileSync(handoffPath,'utf8');
+ return lintBlueprintText(pdfText(pdfPath),readFileSync(handoffPath,'utf8'),opts);
+}
+// pdf: the text a buyer reads (a printed PDF's text, or both volumes' text from their HTML, scripts/volume-text.mjs).
+export function lintBlueprintText(pdf,handoff,{expectNamedCover=true,family=null,answers=null}={}){
+ const errs=[];
  const resolvedFamily=family||(answers?buyerFamily(answers):null);
 
  // 1. Zero pilcrows in PDF or handoff

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,writeFileSync,utimesSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {readGate,pdfPageCount} from './e2e/read-gate.mjs';
-import {pdfExport} from '../server/assessment-exports.mjs';
 const root=mkdtempSync(join(tmpdir(),'readgate-'));const prev=join(root,'on-aaa'),cur=join(root,'on-bbb');
 mkdirSync(join(prev,'p1'),{recursive:true});mkdirSync(join(prev,'p2'),{recursive:true});mkdirSync(cur);
 writeFileSync(join(prev,'p1','blueprint-1.md'),'x');writeFileSync(join(prev,'p2.log'),'PASS a\nFAILED actual_fulfillment\n');writeFileSync(join(prev,'p3.log'),'PASS all\n');
@@ -20,7 +19,7 @@ assert.match(readGate({root,current:cur,isAncestor:yes}),/says NO FINDINGS but l
 const reads='READ blueprint-1.md — findings: 2\nREAD p2.log — findings: 1\n';
 writeFileSync(join(prev,'READ.md'),reads+'FIXED IN abc1234\n');
 assert.match(readGate({root,current:cur,isAncestor:yes}),/no rendered blueprint-1\.pdf: run node scripts\/e2e\/render-blueprint-pdf\.mjs/,'no PDF, no buyer read');
-const pdfPath=join(prev,'p1','blueprint-1.pdf');writeFileSync(pdfPath,pdfExport({report:'Executive summary\nA short legacy line.',report_sha256:'a'.repeat(64),published_at:'2026-12-05T15:00:00Z',proposal:''}));
+const pdfPath=join(prev,'p1','blueprint-1.pdf');writeFileSync(pdfPath,readFileSync(new URL('./fixtures/render/blueprint.pdf',import.meta.url))); // a real printed volume (TEST fixture)
 const pages=pdfPageCount(readFileSync(pdfPath));assert.ok(pages>=2,'a rendered Blueprint PDF has pages');
 const earlier=new Date(Date.now()-120000);utimesSync(pdfPath,earlier,earlier);
 const buyer=(n,w,why='Reads like a consulting report: what to do, the cost and the payback in the first two pages.')=>`BUYER READ 1 — pages: ${n} — worth $1,500: ${w} — ${why}\n`;
