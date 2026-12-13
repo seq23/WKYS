@@ -46,8 +46,9 @@ await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'
 // T3 combined buyers: plan-tracker-business.xlsx and the slides carry no personal-lane workflow; plan-tracker-personal.xlsx
 // carries only it; a buyer who is not combined has no personal tracker.
 {const cA={...answers,buyer_family:'combined'};
- const c=await fixturePublication({answers:cA,mutate:d=>{d.sections['Prioritized opportunities'].at(-1).hours_week='2 personal';return d;}});
- const pid=c.doc.sections['Prioritized opportunities'].at(-1).workflow_id,ctx={data:{sections:c.doc.sections},answers:cA};
+ // The top-ranked workflow is the personal one, so it would lead every slide list if the lane split failed.
+ const c=await fixturePublication({answers:cA,mutate:d=>{d.sections['Prioritized opportunities'].find(r=>Number(r.priority)===1).hours_week='2 personal';return d;}});
+ const pid=c.doc.sections['Prioritized opportunities'].find(r=>Number(r.priority)===1).workflow_id,ctx={data:{sections:c.doc.sections},answers:cA};
  const b=await exportResponse(c.pub,cA,'plan-tracker',{});assert.match(b.headers.get('Content-Disposition'),/plan-tracker-business\.xlsx/);
  assert.deepEqual(businessLeaks(text(await b.arrayBuffer()),ctx),[],'business tracker clean');
  assert.deepEqual(businessLeaks(text(await (await exportResponse(c.pub,cA,'leadership-slides',{})).arrayBuffer()),ctx),[],'slides clean');
