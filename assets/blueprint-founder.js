@@ -133,6 +133,20 @@ export const COCKPIT_HELP_ENTRIES=[
   jumpLabel:'Jump to Preview'
  },
  {
+  id:'review-digest',
+  question:'What is the review digest and why is Approve locked?',
+  keywords:'digest flags unsourced figure number source two step clear approve locked trade stuck',
+  answer:'Each Blueprint opens with its review digest: flags, numbers with no matching source, the Trade block, legal lines, star legal calls and every ask heard. An order with zero flags approves in one click. A flagged order takes two steps: tick each flag after checking it in the Blueprint, add a note and clear, then approve. The digest content is deleted when the Blueprint is delivered; only counts stay.',
+  target:'digest'
+ },
+ {
+  id:'stuck-queue',
+  question:'Where do buyers who are stuck on a setup step show up?',
+  keywords:'stuck step help request reply business day queue',
+  answer:'Open the "Stuck queue" drawer. Each request shows its step, the buyer\'s words and the reply-by time (one business day, Central). Due soon and overdue requests are marked.',
+  target:'stuck'
+ },
+ {
   id:'batch-approve',
   question:'How do I approve or publish a batch of Blueprints?',
   keywords:'batch approve publish multiple queue 25 bulk',
@@ -377,6 +391,64 @@ export function renderReadableDiff(change){
  return dd;
 }
 
+
+// P5 review digest (PD20, PD49, PD85, PD147). Pure helpers are exported for tests; the server and the database decide.
+export function digestHeadline(info){
+ if(!info||info.error)return {text:'Review digest unavailable: approval stays locked until it loads.',tone:'red'};
+ if(info.delivered)return {text:'Delivered: the digest content was deleted. Only counts remain.',tone:'quiet'};
+ if(!info.digest)return {text:'Approved: the digest is kept until delivery.',tone:'quiet'};
+ const n=info.digest.blocking.length;
+ if(!info.stored)return {text:'The digest could not be saved, so approval is locked. Reload to try again.',tone:'red'};
+ if(n===0)return {text:'No flags. Ready for one-click approve.',tone:'green'};
+ return info.cleared?{text:`${n} flag${n===1?'':'s'} cleared. You can approve now.`,tone:'amber'}:{text:`${n} flag${n===1?'':'s'}: tick each one after checking it in the Blueprint, add a note, clear, then approve.`,tone:'red'};
+}
+export function batchEligible(queue,policy){return (queue||[]).filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause&&r.digest?.one_click===true);}
+export function stuckLine(item){return `${item.step} · ${item.customer} · reply by ${item.reply_due_at?fmtCT(item.reply_due_at):'unknown'}${item.overdue?' · OVERDUE':item.near?' · due soon':''}`;}
+export function renderDigestCard(info,{onClear}={}){
+ const card=el('section',null,'cockpit-card cockpit-digest');card.dataset.helpTarget='digest';card.setAttribute('aria-labelledby','digest-h');
+ const h=el('h3','Review digest');h.id='digest-h';card.append(h);
+ const head=digestHeadline(info),line=el('p',head.text,'cockpit-digest-status tone-'+head.tone);line.setAttribute('role','status');card.append(line);
+ if(info?.stuck_count>0)card.append(el('p',`Stuck queue: ${info.stuck_count} open request${info.stuck_count===1?'':'s'}.`,'muted'));
+ if(!info||info.error||!info.digest){if(info?.counts)card.append(el('p','Counts kept: '+Object.entries(info.counts).map(([k,v])=>`${k.replaceAll('_',' ')} ${v??'unknown'}`).join(' · '),'muted'));return card;}
+ const d=info.digest;
+ if(info.held?.banner)card.append(el('p',`Waiting ${info.held.hours} h for review${info.held.target_email_due?': past 60 h, send the target delivery window email.':' (over 48 h).'}`,'cockpit-digest-banner'));
+ if(d.revision_block)card.append(el('p','Revision: the free revision is in use'+(d.revision_block.note?' — buyer note: '+d.revision_block.note:''),'cockpit-digest-banner'));
+ const sec=(title,items,render)=>{if(!items?.length)return;const box=el('div',null,'cockpit-digest-sec');box.append(el('h4',title));const ul=el('ul');for(const it of items){const li=el('li');render(li,it);ul.append(li);}box.append(ul);card.append(box);};
+ sec('Every ask heard and where it landed',d.asks_heard,(li,a)=>li.textContent=`${a.ask} → ${a.landed||'not placed'}`);
+ if(d.trade){const t=d.trade,box=el('div',null,'cockpit-digest-sec');box.append(el('h4','Trade'));
+  box.append(el('p',`Buyer said: "${t.c1b_line}" · ${t.noun||'no noun'} · ${t.pack_label} · fits ${t.fits_pack||'?'} · confidence ${t.confidence||'?'}`));
+  box.append(el('p',`Questions asked ${t.questions.asked}, answered ${t.questions.answered}`+(t.questions.refused.length?' · refused: '+t.questions.refused.map(q=>`${q.question} (${q.reason})`).join('; '):'')));
+  const ul=el('ul');for(const f of t.fields){if(f.value===null||(Array.isArray(f.value)&&!f.value.length))continue;ul.append(el('li',`${f.field}: ${Array.isArray(f.value)?f.value.join(', '):f.value} → ${f.inserted.length?f.inserted.join('; '):f.switches}`));}box.append(ul);
+  box.append(el('p','Research rows admitted: '+(Object.entries(t.research.admitted).map(([k,v])=>`${k} ${v}`).join(', ')||'none')+(t.research.oldest_as_of?` · oldest ${t.research.oldest_as_of}`:'')+(t.research.refused.length?` · refused ${t.research.refused.length}`:''),'muted'));
+  card.append(box);}
+ // Flags: each one ticked separately (step one of a flagged approval).
+ const ticks=[];
+ if(d.blocking.length){const box=el('fieldset',null,'cockpit-digest-flags');box.append(el('legend',`Flags (${d.blocking.length})`));
+  for(const b of d.blocking){const lab=el('label',null,'cockpit-digest-flag'),cb=input('','checkbox');cb.value=b.id;cb.disabled=info.cleared;cb.checked=info.cleared;ticks.push(cb);
+   lab.append(cb,el('span',`${b.where} — ${b.text}`));if(b.a||b.b)lab.append(el('span',`“${b.a}” vs “${b.b}”`,'muted'));box.append(lab);}
+  card.append(box);}
+ const fl=d.numbers.flagged;sec(`Numbers with no matching source (${fl.length} of ${d.numbers.total})`,fl,(li,f)=>li.textContent=`${f.figure} · ${f.where}`);
+ if(d.numbers.all.length){const det=el('details');det.append(el('summary','Full number trace'));const ul=el('ul');for(const f of d.numbers.all)ul.append(el('li',`${f.figure} · ${f.where} · ${f.sources.map(x=>x.kind+': '+x.ref).join(', ')||'no source'}`));det.append(ul);card.append(det);}
+ const fired=Object.entries(d.legal_lines.fired);card.append(el('p','Legal lines fired: '+(fired.map(([k,v])=>`${k} ${v}`).join(' · ')||'none'),'muted'));
+ sec('⭐ Legal calls',d.legal_calls,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
+ sec('Low confidence',d.low_confidence,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
+ card.append(el('p',`Money you can keep rows: ${d.money_rows?`${d.money_rows.printed} (${d.money_rows.from_buyer} from the buyer's answers)`:'not recorded'} · Calls left: ${d.calls.left===null?'unknown':d.calls.left} of ${d.calls.limit}`,'muted'));
+ if(d.blocking.length&&!info.cleared&&info.stored&&onClear){
+  const note=el('textarea');note.rows=2;note.maxLength=500;const err=makeErr();
+  const btn=el('button','Clear the ticked flags','btn-quiet');btn.type='button';
+  const sync=()=>{btn.disabled=!(ticks.every(t=>t.checked)&&note.value.trim().length>=8);};ticks.forEach(t=>t.addEventListener('change',sync));note.addEventListener('input',sync);sync();
+  btn.addEventListener('click',async()=>{btn.disabled=true;showErr(err,'');try{await onClear(ticks.map(t=>t.value),note.value.trim(),info.digest_sha256);}catch(e){showErr(err,e.message);sync();}});
+  card.append(field('What you checked (8–500 characters)',note),btn,err);
+ }
+ return card;
+}
+export function renderStuckQueue(items){
+ const box=el('details');box.dataset.helpTarget='stuck';
+ box.append(el('summary',items===null?'Stuck queue · unavailable':`Stuck queue · ${items.length} open`));
+ if(items===null){box.append(el('p','The Stuck queue could not be read. Reload to try again.','cockpit-err'));return box;}
+ if(!items.length){box.append(el('p','No open stuck requests.','muted'));return box;}
+ const ul=el('ul');for(const it of items){const li=el('li',null,it.overdue||it.near?'cockpit-stuck-near':'');li.append(el('strong',stuckLine(it)),el('p',it.reason));ul.append(li);}box.append(ul);return box;
+}
 export async function renderBlueprintReview(root,token,isCurrent){
  const api=(p,b)=>funnelRequest(token,'admin/blueprints'+p,b);
  root.dataset.cockpitRoot='true';
@@ -436,7 +508,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
  helpDrawer.append(helpHead,helpInput,helpResults);
  root.append(topBar,helpDrawer);
 
- let queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null;
+ let digestInfo=null,stuckItems=[],queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null;
  let reviewed=new Map(),observedClock=null,activePdfUrl=null,activeTab='pdf',queueFilter='all',queueSearch='';
 
  const revokePdf=()=>{if(activePdfUrl){URL.revokeObjectURL(activePdfUrl);activePdfUrl=null;}};
@@ -454,8 +526,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
  layout.append(railPane,mainPane);
 
  const drawersPane=el('div',null,'cockpit-drawers');
- const rootFixPane=el('div'),batchPane=el('div'),policyPane=el('div');
- drawersPane.append(rootFixPane,batchPane,policyPane);
+ const rootFixPane=el('div'),batchPane=el('div'),policyPane=el('div'),stuckPane=el('div');
+ drawersPane.append(stuckPane,rootFixPane,batchPane,policyPane);
  root.append(layout,drawersPane);
 
  async function act(action,payload,errNode=null){
@@ -482,7 +554,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    observedClock=attachActiveClock(root,isCurrent);
    topBar.append(el('p','Internal founder-time measurement active (recorded on approval/schedule/release).','muted'));
   }
-  queue=sortBlueprintQueue(d.queue||[]);policy=d.policy;
+  queue=sortBlueprintQueue(d.queue||[]);policy=d.policy;stuckItems=Array.isArray(d.stuck)?d.stuck:null;stuckPane.replaceChildren(renderStuckQueue(stuckItems));
   selected=queue.some(x=>x.client_id===preferred)?preferred:queue[0]?.client_id||null;
   for(const [client,sha] of reviewed){
    if(!queue.some(c=>c.client_id===client&&c.report_sha256===sha&&c.state==='ready_for_founder_review'&&!c.has_hold))reviewed.delete(client);
@@ -568,6 +640,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
   status.textContent='Opening exact private revision…';
   const d=await api('/detail?'+new URLSearchParams({client,revision:'0'}));
   if(!isCurrent()||selected!==client)return;
+  try{digestInfo=await api('/digest?'+new URLSearchParams({client}));}catch(e){digestInfo={error:e.message};}
+  if(!isCurrent()||selected!==client)return;
   details=d;proposed=null;
   drawDetail();
   status.textContent='Exact revision loaded. Nothing is published until you push or schedule.';
@@ -602,6 +676,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   if(c.held_reason)header.append(el('p','HOLD: '+c.held_reason,'cockpit-alert alert-warn'));
   if(c.founder_override_reason)header.append(el('p','Override reason: '+c.founder_override_reason,'cockpit-alert alert-info'));
   mainPane.append(header);
+  mainPane.append(renderDigestCard(digestInfo,{onClear:async(flag_ids,note,digest_sha256)=>{await api('/digest/clear',{client_id:c.client_id,revision:c.revision,digest_sha256,flag_ids,note});await open(c.client_id);}}));
   // Intake summary card (intake v2): read-only, built by the server from the stored intake.
   mainPane.append(intakeSummaryCard(d.intake_summary));
 
@@ -615,7 +690,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
   pushBar.dataset.helpTarget='push';
   pushBar.append(el('h4','Delivery & Push Controls'));
 
-  const canPushNow=['ready_for_founder_review','approved','scheduled'].includes(c.state)&&!c.held_reason&&!pol.global_pause;
+  const digestOk=digestInfo?.approvable===true;
+  const canPushNow=['ready_for_founder_review','approved','scheduled'].includes(c.state)&&!c.held_reason&&!pol.global_pause&&(c.state!=='ready_for_founder_review'||digestOk);
   const canSchedule=['ready_for_founder_review','approved','scheduled'].includes(c.state)&&!c.held_reason&&!pol.global_pause;
 
   if(c.state==='scheduled'&&c.scheduled_release_at){
@@ -718,7 +794,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    'Yes, Confirm',
    pushErr
   );
-  scheduleCtrl.setDisabled(!canSchedule);
+  scheduleCtrl.setDisabled(!canSchedule||(c.state==='ready_for_founder_review'&&!digestOk));
 
   if(c.state==='scheduled'){
    const cancelSchedCtrl=confirmBtn(
@@ -1182,7 +1258,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
     'Yes, Confirm',
     editorialErr
    );
-   ctrl.setDisabled(!can||(pol.global_pause&&action==='approve'));
+   ctrl.setDisabled(!can||(pol.global_pause&&action==='approve')||(action==='approve'&&!digestOk));
    editorial.append(ctrl.el);
   }
   editorial.append(editorialErr);
@@ -1315,7 +1391,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const box=el('details');box.dataset.helpTarget='batch';
   box.append(el('summary','Quick batch human approval · up to 25'));
   box.append(el('p','Select only exact revisions you have personally reviewed. All selected revisions are rechecked by the database in one transaction.','muted'));
-  const eligible=queue.filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause);
+  const eligible=batchEligible(queue,policy);
+  const flaggedCount=queue.filter(r=>r.state==='ready_for_founder_review'&&r.digest&&r.digest.one_click!==true).length;
+  if(flaggedCount)box.append(el('p',`${flaggedCount} order${flaggedCount===1?' has':'s have'} flags or no saved digest: open each one, clear its flags, then approve it there. One-click covers only orders with zero flags.`,'muted'));
   const list=el('div',null,'blueprint-batch-list');
   const count=el('p');
   const batchErr=makeErr();

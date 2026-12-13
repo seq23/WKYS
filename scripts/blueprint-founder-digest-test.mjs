@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {buildDigest,traceFigures,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
+import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue} from '../assets/blueprint-founder.js';
 
 const client='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),dsha='d'.repeat(64);
 const records={flags:[],asks_heard:[{ask:'TEST cut quoting time',landed:'Prioritized opportunities'}],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money']}};
@@ -184,5 +185,38 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  const h=heldClock({ready_at:'2026-12-10T00:00:00Z'},new Date('2026-12-12T00:00:00Z'));assert.deepEqual(h,{hours:48,banner:true,target_email_due:false});
  assert.equal(heldClock({ready_at:'2026-12-10T00:00:00Z'},new Date('2026-12-12T12:00:00Z')).target_email_due,true);
  assert.equal(heldClock({ready_at:'2026-12-10T00:00:01Z'},new Date('2026-12-12T00:00:00Z')).banner,false,'47.99 h: no banner');
+}
+
+// Cockpit screen: one-click only for zero-flag orders; a flagged order's Clear button waits for every tick and a note.
+{
+ const q=[{client_id:'a',state:'ready_for_founder_review',digest:{one_click:true}},{client_id:'b',state:'ready_for_founder_review',digest:{one_click:false,flag_count:2}},
+  {client_id:'c',state:'ready_for_founder_review',digest:{unknown:true,one_click:false}},{client_id:'d',state:'ready_for_founder_review'}];
+ assert.deepEqual(batchEligible(q,{}).map(r=>r.client_id),['a'],'the batch lists only zero-flag orders with a saved digest');
+ assert.deepEqual(batchEligible(q,{global_pause:true}),[]);
+ assert.equal(digestHeadline({error:'x'}).tone,'red');assert.equal(digestHeadline(null).tone,'red');
+ const mk=tag=>{const n={tagName:tag,textContent:'',children:[],attrs:{},dataset:{},listeners:{},value:'',checked:false,disabled:false,hidden:false,
+  append(...k){this.children.push(...k);},setAttribute(k,v){this.attrs[k]=v;},addEventListener(e,f){(this.listeners[e]||=[]).push(f);},fire(e){for(const f of this.listeners[e]||[])f();}};return n;};
+ const prev=globalThis.document;globalThis.document={createElement:mk};
+ try{
+  const walk=(n,out=[])=>{out.push(n);for(const k of n.children||[])walk(k,out);return out;};
+  const text=n=>walk(n).map(x=>x.textContent).join(' ');
+  const d=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999'},{text:'TEST and 40% more'}]}}}));
+  let sent=null;const card=renderDigestCard({digest:d,stored:true,cleared:false,digest_sha256:dsha,approvable:false},{onClear:async(ids,note,sha)=>{sent={ids,note,sha};}});
+  const nodes=walk(card),boxes=nodes.filter(n=>n.tagName==='input'&&n.type==='checkbox'),btn=nodes.find(n=>n.tagName==='button'),note=nodes.find(n=>n.tagName==='textarea');
+  assert.equal(boxes.length,2);assert.equal(btn.disabled,true);
+  assert.ok(nodes.some(n=>n.tagName==='legend')&&nodes.some(n=>n.tagName==='label'&&n.children.includes(note)),'checkboxes sit in a fieldset with a legend; the note has a label');
+  assert.equal(nodes.find(n=>n.attrs.role==='status')?.textContent,digestHeadline({digest:d,stored:true}).text);
+  boxes[0].checked=true;boxes[0].fire('change');note.value='TEST checked both figures';note.fire('input');assert.equal(btn.disabled,true,'one flag unticked: locked');
+  boxes[1].checked=true;boxes[1].fire('change');assert.equal(btn.disabled,false);
+  btn.fire('click');await new Promise(r=>setTimeout(r,0));assert.deepEqual(sent,{ids:d.blocking.map(b=>b.id),note:'TEST checked both figures',sha:dsha});
+  assert.match(text(card),/\$9,999/);
+  const after=renderDigestCard({delivered:true,digest:null,counts:{flags:2,unsourced:2}});
+  assert.ok(!/\$9,999|TEST/.test(text(after)),'after delivery the screen shows counts only');assert.match(text(after),/flags 2/);
+  const clean=renderDigestCard({digest:buildDigest(candidate()),stored:true,cleared:false,approvable:true},{onClear:()=>{}});
+  assert.ok(!walk(clean).some(n=>n.tagName==='button'),'a clean order has no clear step');
+  const st=renderStuckQueue(stuckQueue([{id:'1',customer:'TEST Co',subject:'Step 3: login',message:'TEST it says denied',status:'open',created_at:'2026-12-14T15:00:00Z'}],new Date('2026-12-15T13:00:00Z')));
+  assert.match(text(st),/Stuck queue · 1 open[\s\S]*Step 3 · TEST Co[\s\S]*due soon[\s\S]*TEST it says denied/);
+  assert.match(text(renderStuckQueue(null)),/unavailable/,'an unreadable queue says so, never "No open stuck requests"');
+ }finally{globalThis.document=prev;}
 }
 console.log('BLUEPRINT_FOUNDER_DIGEST_TEST_PASS one-click refused when flagged (action, batch, schedule, outage), two-step approve, figure trace, fit checks, trade block, vendor 180 days, no content after delivery, stuck queue clocks.');
