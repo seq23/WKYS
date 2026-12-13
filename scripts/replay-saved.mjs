@@ -9,8 +9,9 @@
 // call are written new on the lane, testing the current writer prompts. --two-reads: the check runs twice and only a
 // section both reads flag counts (a one-read nitpick never fails the gate). Exit 2: nothing to replay (Rule 0: zero buyers is never a pass).
 // Exit 3: the plan lane stopped by name.
-import {mkdirSync,writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs';
+import {dirname,join} from 'node:path';
 import {homedir} from 'node:os';
 import {replayBuyer,renderPdf,renderHandoffZip,BUYERS,DEFAULT_BATCHES} from './replay/saved-drafts.mjs';
 import {planLane} from './replay/plan-lane.mjs';
@@ -23,6 +24,12 @@ const root=opt('--root',join(base,'attempts')),today=new Date().toISOString().sl
 const out=opt('--out',join(base,'replays',today)),batches=opt('--batches',DEFAULT_BATCHES.join(',')).split(','),buyers=opt('--buyers',BUYERS.join(',')).split(',');
 const fresh=flag('--fresh'),twoReads=flag('--two-reads');
 const lane=flag('--rewrite')||fresh?planLane({}):null;
+let head='unknown';
+try{
+ head=execFileSync('git',['rev-parse','HEAD'],{cwd:new URL('..',import.meta.url),encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+}catch{
+ // A replay can also run from a source archive without Git metadata.
+}
 let pass=0,seen=0;
 for(const buyer of buyers){
  const r=await replayBuyer({root,batches,buyer,lane,fresh,twoReads});
@@ -40,6 +47,10 @@ for(const buyer of buyers){
  const {report,publication,...summary}=r;writeFileSync(join(dir,'result.json'),JSON.stringify(summary,null,1)+'\n',{mode:0o600});
  console.log(line+(r.run?` (run ${r.run.slice(0,8)}, evidence ${r.evidence})`:''));
 }
-console.log(`REPLAY ${pass}/${buyers.length} pass, ${fresh?'fresh':flag('--rewrite')?'rewrite':'check'} mode${twoReads?', two reads':''}, $0; results in ${out}`);
+const summary=`REPLAY ${pass}/${buyers.length} pass, ${fresh?'fresh':flag('--rewrite')?'rewrite':'check'} mode${twoReads?', two reads':''}, $0; results in ${out}`;
+console.log(summary);
+const log=process.env.WKYS_REPLAY_LOG||join(homedir(),'Library/Logs/wkys-replay/replay-summary.log');
+mkdirSync(dirname(log),{recursive:true,mode:0o700});
+appendFileSync(log,`${new Date().toISOString()} ${head} ${summary}\n`,{mode:0o600});
 if(!seen){console.log('NAMED STOP REPLAY_NOTHING_SAVED: no saved draft found in '+batches.join(', '));process.exit(2);}
 if(flag('--gate')&&pass<buyers.length){console.log('NAMED STOP REPLAY_GATE: a saved draft still fails on this code; fix it before any paid batch');process.exit(1);}

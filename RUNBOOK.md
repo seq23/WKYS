@@ -42,3 +42,9 @@ Names only. The duty looks each up in the vault (exact name, then vendor prefix)
 ## Guards, and what each pins
 
 - `npm run test` — the repo's own check; a PR is not green without it.
+
+## Outcome proof
+
+Use script-written evidence under `~/Library/Logs/` for outcome checks. Task notes under `~/Work/tasks/` are parked when their work closes and require manual updates.
+
+The replay CLI records each finishing summary in `~/Library/Logs/wkys-replay/replay-summary.log`. A summary records completion of the buyer loop, including runs whose gate returns a failure. The replay test suite writes a fresh-repair verification line when run with `WKYS_REPLAY_LOG` set. The post-land step sets it to `~/Library/Logs/wkys-replay/replay-guard.log`.
