@@ -152,7 +152,7 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
  assert.throws(()=>validateEvidenceIndex([{id:'E1',product:'Google Workspace',source_url:'https://workspace.google.com/pricing.html',checked_at:'2026-12-06T00:21:31Z',evidence_hash:'c'.repeat(64),price_lines:[],capability_lines:['Compare all Workspace features']}]),/fragments/,'a stored page link is refused as a capability');
  const {readableField}=await import('../server/blueprint-html.mjs'),{NOT_QUOTED}=await import('../assets/blueprint-view.js');
  for(const k of ['setup_cost','recurring_cost'])assert.equal(readableField(k,'Unknown'),NOT_QUOTED,'volume: '+k);
- assert.equal(readableField('setup_cost','E1: $10 one-time setup'),'E1: $10 one-time setup','a cited price is untouched');
+ {const c=readableField('setup_cost','E1: $10 one-time setup');assert.ok(c.includes('$10 one-time setup')&&!/\bE1\b/.test(c),'a cited price keeps its figure and loses its evidence ID: '+c);}
  assert.equal(readableField('unknowns_or_assumptions','Unknown'),'Unknown','other fields untouched');}
 // Read of the paid TEST batch on 8d0188c (5 Dec 2026). p1 and p5 named the Google Workspace pricing page observation in
 // prose without its evidence ID, so the appendix (cited evidence only) never showed it; p3 cited a plan's audience line

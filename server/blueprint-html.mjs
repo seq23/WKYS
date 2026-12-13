@@ -72,10 +72,10 @@ const cleanBuyerText=t=>t.replace(/\bTechnology alternatives\b/g,TITLE['Technolo
  .replace(/\bnot (?:in the supplied evidence|on a supplied list)\b/gi,'not yet verified').replace(/\bheld as evidence source\s+/gi,'listed in source ');
 // report: evidence IDs left in free text ("seat listed in E2") read as the Workbook's source numbers (buyer read 6 Dec 2026).
 export function readableField(k,v,report=null){
- const t=buyerSourceCitations(cleanBuyerText(String(v??'')),report);
- if(k==='verification')return t.replace(/^E\d+: (.+)$/s,'seen on a vendor’s public page: “$1”');
- if(k==='setup_cost'||k==='recurring_cost')return t.replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED);
- return t;
+ const t=cleanBuyerText(String(v??''));
+ if(k==='verification'&&/^E\d+: /.test(t))return t.replace(/^E\d+: (.+)$/s,'seen on a vendor’s public page: “$1”');
+ if(k==='setup_cost'||k==='recurring_cost'){const u=t.replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED);if(u!==t)return u;}
+ return buyerSourceCitations(t,report);
 }
 // Buyer read of the p4 PDF on b4cdbc9 (11 Dec 2026, page 20; carried from the retired PDF into the volumes, P6): the TRADEOFF cell printed Buy, Configure, Build and Hybrid
 // as one paragraph. A tradeoff written as options ("BUY: cost is ...; maintenance ...; ... CONFIGURE: ...") prints as one
