@@ -138,3 +138,11 @@ console.log('render-records-test: ok');
  const rec=renderRecords({answers,ex:{sections:{'Cost assumptions':rows},evidence:[]},report:'x'});
  assert.equal(rec.money_rows.new_spend.business,42.5,'render records count the plan\'s own monthly spend');assert.equal(rec.money_rows.new_tools,2);}
 console.log('Figure A: new monthly spend from the plan\'s own priced costs.');
+// The volumes print the net line from the same priced costs (blueprint-html moneyFor), and the records count it.
+{const answers=v2({c21:[{tool:'TEST Tool',usd:450}]});const {pub}=await publish(answers);
+ const ex={...pub.export,sections:{...pub.export.sections,'Cost assumptions':pub.export.sections['Cost assumptions'].map((r,i)=>({...r,recurring_cost:`USD ${i?'10':'30'} a month: TEST Seat ${i}, source E1`}))}};
+ const want=ex.sections['Cost assumptions'].reduce((a,r,i)=>a+(i?10:30),0);
+ const vol=blueprintVolumes({...ex,report:'x'},{answers}),text=shownText(vol.blueprint.html)+' '+shownText(vol.workbook.html);
+ assert.ok(text.includes('$'+want),'the volumes print the new monthly spend $'+want);
+ assert.equal(renderRecords({answers,ex,report:'x'}).money_rows.new_spend.business,want);}
+console.log('Figure A prints in the volumes.');
