@@ -20,7 +20,7 @@ const x=text(await res.arrayBuffer());
 assert.match(x['xl/workbook.xml'],/name="Plan"[\s\S]*name="Waiting on others"/);
 const plan=cells(x['xl/worksheets/sheet1.xml']);
 for(const h of ['Rank','Workflow','Hours back each week','Approval point','Owner role','Go-live date','Status','Dashboard metric','Source report','Refresh'])assert.ok(plan.includes(h),'column '+h);
-const opp=doc.sections['Prioritized opportunities'].slice().sort((a,b)=>a.priority-b.priority);
+const opp=doc.sections['Prioritized opportunities'];
 const rows=trackerRows(data,answers).plan.slice(1);
 assert.equal(rows.length,opp.length+(doc.sections['Workflows we ranked but did not plan in detail']||[]).length,'one row per workflow');
 opp.forEach((r,i)=>{assert.ok(rows[i][1].startsWith(r.workflow_id+' '),'rank order: '+r.workflow_id);assert.ok(rows[i][3].length>10&&rows[i][3]!=='Set before go-live','approval point per card: '+r.workflow_id);});
@@ -47,8 +47,8 @@ await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'
 // carries only it; a buyer who is not combined has no personal tracker.
 {const cA={...answers,buyer_family:'combined'};
  // The top-ranked workflow is the personal one, so it would lead every slide list if the lane split failed.
- const c=await fixturePublication({answers:cA,mutate:d=>{d.sections['Prioritized opportunities'].find(r=>Number(r.priority)===1).hours_week='2 personal';return d;}});
- const pid=c.doc.sections['Prioritized opportunities'].find(r=>Number(r.priority)===1).workflow_id,ctx={data:{sections:c.doc.sections},answers:cA};
+ const c=await fixturePublication({answers:cA,mutate:d=>{d.sections['Prioritized opportunities'][0].hours_week='2 personal';return d;}});
+ const pid=c.doc.sections['Prioritized opportunities'][0].workflow_id,ctx={data:{sections:c.doc.sections},answers:cA};
  const b=await exportResponse(c.pub,cA,'plan-tracker',{});assert.match(b.headers.get('Content-Disposition'),/plan-tracker-business\.xlsx/);
  assert.deepEqual(businessLeaks(text(await b.arrayBuffer()),ctx),[],'business tracker clean');
  assert.deepEqual(businessLeaks(text(await (await exportResponse(c.pub,cA,'leadership-slides',{})).arrayBuffer()),ctx),[],'slides clean');

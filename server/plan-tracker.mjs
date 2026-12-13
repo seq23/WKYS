@@ -15,6 +15,7 @@ export const TRACKER_BANS=/\b(payback|ROI|return on investment|scenarios?|conser
 export const TRACKER_FILES=Object.freeze({'':'plan-tracker.xlsx',business:'plan-tracker-business.xlsx',personal:'plan-tracker-personal.xlsx'});
 const laneOf=(data,answers,lane)=>lane?{data:laneData(data,lane),answers:laneAnswers(answers,lane)}:{data,answers};
 export function trackerRows(data,answers={}){
+ // Prioritized opportunities are published in rank order (the writer's priority text reads "Rank 1 of 4: …").
  const s=data.sections||{},household=buyerFamily(answers)==='personal';
  const names=new Map(arr(s['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
  const tools=new Map(arr(s['Workflow inventory']).map(r=>[r.workflow_id,str(r.tools)]));
@@ -22,7 +23,7 @@ export function trackerRows(data,answers={}){
  const gates=new Map(arr(s['Automation inventory']).map(r=>[r.workflow_id,str(r.human_gate)]));
  const cards=new Map(arr(s['Workflow card']).map(c=>[c.workflow_id,c]));
  const head=['Rank','Workflow','Hours back each week',household?'Check before it acts':'Approval point',household?'Who':'Owner role','Go-live date','Status','Dashboard metric','Source report','Refresh'];
- const opp=arr(s['Prioritized opportunities']).slice().sort((a,b)=>Number(a.priority)-Number(b.priority));
+ const opp=arr(s['Prioritized opportunities']);
  const rows=opp.map((r,i)=>{const id=r.workflow_id,f=frames.get(id),c=cards.get(id);
   return [i+1,`${id} — ${names.get(id)||id}`,str(r.hours_week).replace(/\s*personal$/,''),str(f?.approval?.line)||gates.get(id)||'Set before go-live',str(r.owner)||'Set before go-live','','Not started',str(c?.one_number)||'Set in step 6',tools.get(id)||'Set in step 6',str(c?.rhythm)||'Daily'];});
  const ranked=arr(s['Workflows we ranked but did not plan in detail']).map((r,i)=>[opp.length+i+1,str(r.name),'Not planned in this Blueprint','','','','Ranked, not planned','','','']);
@@ -43,7 +44,7 @@ const top=(rows,n)=>rows.slice(0,n);
 export function slideGroups(data,answers={}){
  const s=data.sections||{},names=new Map(arr(s['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
  const nm=id=>`${id} — ${names.get(id)||id}`,exec=arr(s['Executive summary'])[0]||{};
- const opp=arr(s['Prioritized opportunities']).slice().sort((a,b)=>Number(a.priority)-Number(b.priority));
+ const opp=arr(s['Prioritized opportunities']);
  const frames=new Map((arr(data.card_frames).length?data.card_frames:cardFrames(s,answers,buyerFamily(answers))).map(f=>[f.workflow_id,f]));
  const memo=arr(s['Sponsor memo'])[0];
  const groups=[];
