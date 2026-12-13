@@ -26,7 +26,7 @@ const cases=[
  ['workbook','workbook-pdf',(h,n)=>h.replace(/<p class="notice"><span class="lead">5\.[\s\S]*?<\/p>/,''),/SPRY-AI-Blueprint-Workbook\.pdf: notice_5/,'a notice dropped from the Workbook'],
  ['blueprint','blueprint-pdf',(h,n)=>h.replace(/<p class="notice"><span class="lead">9\.[\s\S]*?<\/span>/,m=>m.replace('9.','9. (edited)')),/SPRY-AI-Blueprint\.pdf: notice_9/,'a notice altered in the Blueprint'],
  ['blueprint','blueprint-pdf',(h,n)=>h.replace('</section></body>',`<p>${n[0].text}</p></section></body>`).replace('</body>',`<p>${n[0].text}</p></body>`),/notice_1/,'a repeated notice'],
- ['workbook','workbook-pdf',h=>h.split(neverRelaxLines()[0].text.replace(/'/g,'&#39;')).join(''),/access_codes_line/,'the never-relax line missing from the Workbook']];
+ ['workbook','workbook-pdf',h=>h.split(neverRelaxLines().find(l=>l.id==='access_codes_line').text.replace(/'/g,'&#39;')).join(''),/access_codes_line/,'the never-relax line missing from the Workbook']];
 for(const [volume,format,how,want,what] of cases){const r=captureRender();
  await assert.rejects(exportResponse(pub,answers,format,{render:r,build:tamper(volume,how)}),e=>e.status===500&&want.test(e.message),what+' is red');
  assert.equal(r.calls,0,what+': nothing is sent to print');}
