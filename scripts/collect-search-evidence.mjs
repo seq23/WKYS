@@ -5,8 +5,9 @@ import { pathToFileURL } from 'node:url';
 const [engine = '.search-loop-engine/src/gsc.mjs', directory = 'data/search-loop'] = process.argv.slice(2);
 const engineImport = name => import(pathToFileURL(join(dirname(engine), name)));
 const [{ dateDaysAgo, gscToken, inspectUrl, searchAnalytics }, { currentCap, impressionWindows, nextCap },
-  { ledger }, { buildReport, checkReport }] = await Promise.all([
+  { ledger }, { buildReport, checkReport }, { cloudflareDay }, { centralDate }] = await Promise.all([
   engineImport('gsc.mjs'), engineImport('cap.mjs'), engineImport('ledger.mjs'), engineImport('report.mjs'),
+  engineImport('analytics.mjs'), engineImport('util.mjs'),
 ]);
 const config = JSON.parse(await readFile('search-loop.config.json', 'utf8'));
 const property = config.gsc.site_url;
@@ -107,7 +108,32 @@ async function collectCoverage() {
   console.log(`Search Console inspection: ${successful}/${batch.length} URLs inspected`);
 }
 
+async function collectAi() {
+  const cfg = { ...config, root: process.cwd(), ledger_dir: relative(process.cwd(), directory) };
+  const book = ledger(cfg);
+  const today = centralDate(now);
+  const daily = book.read('ai_daily', { schema: 'search-loop-ai-daily-v1', days: {} });
+  const existing = daily.days[today];
+  const partial = !existing || existing.not_read || existing.ai_visitors_not_read || existing.ai_bot_hits_not_read;
+  if (partial) {
+    if (cfg.analytics?.ai_referrals === 'cloudflare' || cfg.analytics?.ai_bot_hits === 'cloudflare') {
+      const r = await cloudflareDay({ zoneName: cfg.analytics.zone || new URL(cfg.base_url).host, now });
+      daily.days[today] = r.notRead ? { not_read: r.notRead } : {
+        ...(r.ai_visitors ? { ai_visitors: r.ai_visitors } : { ai_visitors_not_read: r.visitorsNotRead }),
+        ...(r.ai_bot_hits ? { ai_bot_hits: r.ai_bot_hits } : { ai_bot_hits_not_read: r.botsNotRead }),
+      };
+    } else {
+      daily.days[today] = { not_read: 'no free analytics source configured for this site (analytics.ai_referrals)' };
+    }
+    const keep = Object.keys(daily.days).sort().slice(-120);
+    daily.days = Object.fromEntries(keep.map(k => [k, daily.days[k]]));
+    book.write('ai_daily', daily);
+  }
+  console.log(`Search Loop AI analytics (${today}): ${JSON.stringify(daily.days[today])}`);
+}
+
 async function collectCap() {
+  await collectAi();
   const cfg = { ...config, root: process.cwd(), ledger_dir: relative(process.cwd(), directory) };
   const book = ledger(cfg);
   const windows = await impressionWindows(cfg, { now });
