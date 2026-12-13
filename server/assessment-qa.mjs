@@ -60,6 +60,17 @@ const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
 const approvedStamp=v=>/\bAPPROVED\b/.test(v)||/\b(?:status|stamp|verdict)\s*:\s*approved\b|\bapproved by (?:spry|we keep you spry|our (?:team|consultants?))\b|^approved\.?$/i.test(v);
 const PRODUCT_TEAM=/\b[A-Z][\w.-]*\s+Teams?\b/g;
 const PERSONAL_JARGON=/\b(?:KPIs?|SLAs?|stakeholders?|vendor management|EBITDA|headcount|staff time|hourly wage)\b/i;
+// The banned claims, named, for text code assembles (the card, growth and sponsor frames read the buyer's answers and
+// fixed lines, never model text, so they reach no admission check): a guarantee or unsafe action, a refused money
+// phrase, or a word the frozen v7 design bans on every surface (payback, ROI, "fee covered", "pays for itself").
+const SURFACE_BANS=[['payback',/\bpay(?:s|ing)?\s?back\b/i],['ROI',/\bROI\b|return on investment/i],['fee covered',/\bfee\s+(?:is\s+)?covered\b/i]];
+export function claimFindings(value){
+ const v=String(value??''),out=[];
+ if(guarantee.test(v))out.push('a guarantee');if(unsafe.test(v))out.push('an unsafe action');
+ if(refusedMoneyPhrase.test(v))out.push('a refused money phrase');
+ for(const [name,re] of SURFACE_BANS)if(re.test(v))out.push('"'+name+'"');
+ return out;
+}
 export function voiceFinding(value,{heading='',key='',solo=false,personal=false}={}){
  if(key==='fact_key'||key==='fact_quote')return null; // the buyer's own words
  if(bannedWord.test(value))return 'BANNED_WORD';

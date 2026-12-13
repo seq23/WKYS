@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,growthLibrary,growthIssue,growthFrame,growthFrames,fullMoves,hasSponsor,sponsorContext,sponsorInput,sponsorFrame,growthFramesText,sponsorFrameText,SPONSOR_TYPES} from '../server/growth-parts.mjs';
 import {line} from '../server/line-sets.mjs';
-import {SEP} from '../server/card-parts.mjs';
+import {SEP,CARD as CARD_H} from '../server/card-parts.mjs';
 import {parseStructure,structurePrompt} from '../server/assessment-structure.mjs';
 import {checkGrowth,checkSponsor,growthPrompt,sponsorPrompt,writeBlueprint,GROWTH_SECTIONS,SPONSOR_SECTIONS,VERSION} from '../server/blueprint-writer.mjs';
 import {advancedDraft} from '../server/automation.mjs';
@@ -116,6 +116,19 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
   const pub=typeof r.publication==='string'?JSON.parse(r.publication):r.publication;
   assert.equal(pub.export.sponsor_frame.one_yes,'The one yes you need, and from whom: VP Operations');
   assert.equal(pub.export.growth_frames.full.length,growthContext(ch).full.length);}
+ finally{globalThis.fetch=original;}}
+// 8. P4 step 6: the frames code prints go through the banned-claim checks. A sponsor role typed as "Payback lead"
+// prints in the code frame; the draft is never passed with it: the frame finding holds it for the founder.
+{const {frameFindings}=await import('../server/blueprint-buyer-read.mjs');
+ assert.deepEqual(frameFindings({card_frames:[{lens:'A veteran dispatcher',stop:'Stop if late',approval:{line:'You approve each send',acts:[]},per_card_line:''}],growth_frames:{full:[{lens:'x',worth:'about 4 more jobs a month',approval:{line:'y',acts:[]}}],rest:[{opportunity:'Referral asks'}]},sponsor_frame:{cover:['For: VP Operations'],one_yes:'The one yes you need'}}),[],'clean frames pass');
+ const f=frameFindings({card_frames:[{lens:'Guaranteed savings on every job',stop:'',approval:{line:'',acts:[]}}],growth_frames:{full:[],rest:[{opportunity:'This pays for itself'}]},sponsor_frame:{cover:['ROI in week 2'],one_yes:''}});
+ assert.deepEqual(f.map(x=>x.section),[CARD_H,GROWTH,SPONSOR]);
+ const ch=v2({c1:'champion',ch3:'Payback lead',ch4:'Fewer late invoices'}),doc=structureFixtureV3(ch);
+ const jenv=await jobEnv(),original=globalThis.fetch;
+ try{const h=await blueprintJob(jenv,(m,vendor)=>vendor==='gemini'?'{"version":1,"verdict":"pass","findings":[]}':writerReply(doc,m));
+  const e=await advancedDraft(jenv,{answers:ch},[],h.call,h.job).then(()=>null,x=>x);
+  assert.ok(e,'a draft whose frame carries a banned claim is never passed');
+  assert.ok((e.findings||[]).some(x=>x.section===SPONSOR&&/payback/.test(x.issue)),'held with the frame finding: '+(e.code||e.message));}
  finally{globalThis.fetch=original;}}
 console.log('growth-parts-test: ok');
 

@@ -10,6 +10,10 @@ import {pageOneFigures,personalHours,planHoursFromSections} from './assessment-f
 import {parseBlueprint} from '../assets/blueprint-view.js';
 import {factsFindings} from './plan-facts.mjs';
 import {quoteOnlyFindings} from './vendor-prices.mjs';
+import {proseFindings} from './blueprint-prose.mjs';
+import {claimFindings} from './assessment-qa.mjs';
+import {cardFramesText,CARD} from './card-parts.mjs';
+import {growthFramesText,sponsorFrameText,GROWTH,SPONSOR} from './growth-parts.mjs';
 
 // The peer in the buyer's own seat, per buyer family (server/assessment-structure.mjs buyerFamily), and what that peer
 // would check first. Every family has its line; one missing is a test failure (scripts/blueprint-buyer-read-test.mjs).
@@ -65,6 +69,10 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  const main=Object.entries(sections||{}).filter(([h])=>!APPENDIX.has(h)).reduce((n,[,v])=>n+JSON.stringify(v??'').length,0);
  if(main>MAIN_READ_CHARS*1.1)warnings.push('MAIN_READ_LONG');
  if(facts)findings.push(...factsFindings(sections,facts));
+ // facts.prose ({facts:[the writer's input], checked:[headings a later call wrote]}): the #103 prose checks read those
+ // sections against the facts sheet (the input and every other section, the shared ones), as the writer did per call.
+ if(facts?.prose){const checked=new Set(facts.prose.checked||[]),own=Object.fromEntries(Object.entries(sections||{}).filter(([h])=>checked.has(h))),shared=Object.fromEntries(Object.entries(sections||{}).filter(([h])=>!checked.has(h)));
+  findings.push(...proseFindings(own,{facts:facts.prose.facts||[],shared}));}
  // A figure beside a tool priced on request (design v7 quote-only line) goes back to its section for the rewrite.
  findings.push(...quoteOnlyFindings(sections));
  if(report)findings.push(...renderedFindings(report));
@@ -98,4 +106,15 @@ export function renderedFindings(report){
   }
  }
  return out.slice(0,6);
+}
+
+// The frames code prints beside the cards, the growth moves and the sponsor memo (stored in the publication export) read
+// the buyer's answers and fixed lines; their text goes through the banned-claim checks like every model field. A frame
+// that carries one is a finding on its section; no rewrite can change code text, so it holds the draft for the founder.
+export function frameFindings(exp={}){
+ const out=[],add=(section,t)=>{const c=claimFindings(t);if(c.length)out.push({section,issue:`The code-printed frame for this section carries ${c.join(', ')} (from the buyer's own words or a fixed line): the founder edits it before release.`});};
+ if(Array.isArray(exp.card_frames))add(CARD,cardFramesText(exp.card_frames));
+ if(exp.growth_frames)add(GROWTH,growthFramesText(exp.growth_frames));
+ if(exp.sponsor_frame)add(SPONSOR,sponsorFrameText(exp.sponsor_frame));
+ return out;
 }
