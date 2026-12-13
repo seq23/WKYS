@@ -1,6 +1,8 @@
 // Reads a deployed copy of the site (a branch preview or production) and fails unless it behaves:
-// every sitemap URL answers 200 with no redirect, the signed-in apps and the portal answer as
-// before with their strict CSP, the inquiry API refuses bad requests, and the search files are served.
+// every sitemap URL answers 200 with no redirect and no hard-coded maintenance notice, the
+// Blueprint checkout page wires the maintenance-notice switch to /api/funnel/terms?kind=assessment,
+// the signed-in apps and the portal answer as before with their strict CSP, the inquiry API
+// refuses bad requests, and the search files are served.
 // It never sends a valid inquiry, so it never writes a row to the inquiry sheet.
 // usage: node scripts/check-live.mjs <base url> [--compare <base url>]
 const [base, flag, compareBase] = process.argv.slice(2).map(s => s && s.replace(/\/$/, ''));
@@ -21,10 +23,85 @@ for (let waited = 0; waited < 120 && !(await serving()); waited += 5) await new 
 const sitemap = await (await get(base + '/sitemap.xml')).text();
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
 check(locs.length >= 32, `sitemap lists ${locs.length} URLs; expected at least 32`);
+let hardcodedNotice = 0;
 for (const loc of locs) {
   const url = base + new URL(loc).pathname;
   const res = await get(url);
   check(res.status === 200, `${url} answered ${res.status}, not 200`);
+  if (res.status === 200) {
+    const html = await res.text();
+    if (html.includes('maintenance-notice')) {
+      hardcodedNotice++;
+      check(false, `${url} hard-codes maintenance-notice in page HTML`);
+    }
+  }
+}
+
+// Maintenance-notice switch contract (PR #105): driven by /api/funnel/terms?kind=assessment
+// checkout_enabled, shown only at the Blueprint checkout form, styled, and never hard-coded.
+const readTerms = async origin => {
+  const res = await get(origin + '/api/funnel/terms?kind=assessment');
+  let body = null;
+  try { body = JSON.parse(await res.text()); } catch {}
+  return { status: res.status, body };
+};
+const isCompare = flag === '--compare' && Boolean(compareBase);
+const terms = await readTerms(base);
+let switchLabel = 'checkout_enabled=unknown';
+if (terms.status === 200) {
+  const enabled = terms.body?.checkout_enabled;
+  check(typeof enabled === 'boolean', `/api/funnel/terms?kind=assessment checkout_enabled is ${typeof enabled}, expected boolean`);
+  switchLabel = `checkout_enabled=${enabled}`;
+} else if (isCompare && terms.status === 503 && typeof terms.body?.error === 'string') {
+  // Branch previews intentionally leave SPRY_FUNNEL_ENABLED off so previews never touch production
+  // Supabase; verify the compared production host still answers 200 with a boolean switch.
+  const prodTerms = await readTerms(compareBase);
+  check(prodTerms.status === 200, `${compareBase}/api/funnel/terms?kind=assessment answered ${prodTerms.status}, not 200`);
+  const prodEnabled = prodTerms.body?.checkout_enabled;
+  check(typeof prodEnabled === 'boolean', `${compareBase}/api/funnel/terms?kind=assessment checkout_enabled is ${typeof prodEnabled}, expected boolean`);
+  switchLabel = `preview funnel off (503; ${compareBase} checkout_enabled=${prodEnabled})`;
+} else {
+  check(false, `/api/funnel/terms?kind=assessment answered ${terms.status}, not 200`);
+}
+
+const checkoutRes = await get(base + '/ai-opportunity-assessment');
+check(checkoutRes.status === 200, `/ai-opportunity-assessment answered ${checkoutRes.status}, not 200`);
+if (checkoutRes.status === 200) {
+  const checkoutHtml = await checkoutRes.text();
+  for (const id of ['direct-purchase', 'purchase-terms', 'purchase-status']) {
+    check(checkoutHtml.includes(`id="${id}"`), `/ai-opportunity-assessment is missing id="${id}"`);
+  }
+  const jsMatch = checkoutHtml.match(/<script\b[^>]*\bsrc=["']([^"']*\/assets\/direct-checkout\.js(?:\?[^"']*)?)["']/i);
+  const cssMatch = checkoutHtml.match(/<link\b[^>]*\bhref=["']([^"']*\/assets\/purchase\.css(?:\?[^"']*)?)["']/i);
+  check(Boolean(jsMatch), '/ai-opportunity-assessment does not load /assets/direct-checkout.js');
+  check(Boolean(cssMatch), '/ai-opportunity-assessment does not link /assets/purchase.css');
+  if (jsMatch) {
+    const jsUrl = new URL(jsMatch[1], base + '/');
+    check(jsUrl.origin === new URL(base).origin, `checkout script ${jsMatch[1]} leaves ${base}`);
+    const jsRes = await get(jsUrl.href);
+    check(jsRes.status === 200, `${jsMatch[1]} answered ${jsRes.status}, not 200`);
+    if (jsRes.status === 200) {
+      const js = await jsRes.text();
+      const closed = js.indexOf('if(!d.checkout_enabled)');
+      const notice = js.indexOf("className='maintenance-notice'");
+      const placed = js.indexOf('form.before(notice)');
+      const open = js.indexOf('button.disabled=false;', closed);
+      check(
+        closed >= 0 && notice > closed && placed > notice && open > placed,
+        `${jsMatch[1]} does not wire maintenance-notice inside if(!d.checkout_enabled) before button.disabled=false;`
+      );
+    }
+  }
+  if (cssMatch) {
+    const cssUrl = new URL(cssMatch[1], base + '/');
+    check(cssUrl.origin === new URL(base).origin, `checkout stylesheet ${cssMatch[1]} leaves ${base}`);
+    const cssRes = await get(cssUrl.href);
+    check(cssRes.status === 200, `${cssMatch[1]} answered ${cssRes.status}, not 200`);
+    if (cssRes.status === 200) {
+      const css = await cssRes.text();
+      check(css.includes('.maintenance-notice{'), `${cssMatch[1]} is missing the .maintenance-notice{ rule`);
+    }
+  }
 }
 
 const csp = async path => (await get(base + path)).headers.get('content-security-policy') || '';
@@ -53,7 +130,7 @@ check(statuses.get === 405, `GET /api/inquiry answered ${statuses.get}, not 405`
 check(statuses.badOrigin === 403, `POST /api/inquiry from another origin answered ${statuses.badOrigin}, not 403`);
 check(statuses.emptyBody === 400, `empty POST /api/inquiry answered ${statuses.emptyBody}, not 400`);
 check(statuses.portal < 500 || statuses.portal === 503, `/api/portal/session answered ${statuses.portal}`);
-if (flag === '--compare' && compareBase) {
+if (isCompare) {
   for (const path of ['/founder', '/client', '/portal', '/api/portal/session']) {
     const [a, b] = [(await get(base + path)).status, (await get(compareBase + path)).status];
     check(a === b, `${path}: ${a} here, ${b} on ${compareBase}`);
@@ -61,4 +138,4 @@ if (flag === '--compare' && compareBase) {
 }
 
 if (fail.length) { console.error(`check-live ${base}: ${fail.length} problem(s)\n- ` + fail.join('\n- ')); process.exit(1); }
-console.log(`check-live ${base}: ${locs.length} sitemap URLs 200, apps and portal strict, API refusals ${JSON.stringify(statuses)}: pass`);
+console.log(`check-live ${base}: ${locs.length} sitemap URLs 200, apps and portal strict, API refusals ${JSON.stringify(statuses)}, maintenance switch: ${switchLabel}, notice wired at the Blueprint checkout form, ${hardcodedNotice} of ${locs.length} pages hard-code it: pass`);
