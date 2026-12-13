@@ -3,6 +3,7 @@
 // AI implementation firm serving businesses across the United States — never claiming
 // a physical office or street address in any metro.
 const D = '2026-12-09';
+const U = '2026-12-13';
 
 function metroPage({
   slug, city, state, nav, industriesSummary, localPain, workflows, industryLinks, localCompareNote, faqs, related,
@@ -12,7 +13,7 @@ function metroPage({
     kind: 'location',
     nav,
     published: D,
-    updated: D,
+    updated: U,
     title: `AI Implementation in ${city} | We Keep You Spry`,
     description: `National, remote-first AI implementation serving ${city}, ${state} businesses: fixed-price $1,500 AI Blueprint in 72 hours or eligible $10,000 30-day build.`,
     eyebrow: `CITIES WE SERVE / ${city.toUpperCase()}, ${state}`,
@@ -20,7 +21,7 @@ function metroPage({
     answer: `We Keep You Spry is a national, remote-first AI implementation firm serving ${city}, ${state} operators across ${industriesSummary}. Instead of open-ended local retainers, start with a standalone SPRY AI Blueprint delivered in up to 72 hours, or inquire directly about an eligible 30-day Transformation—built in your accounts and handed over with keys included.`,
     sections: [
       {
-        h2: `How ${city} businesses actually use AI implementation`,
+        h2: `How do ${city} businesses use fixed-price AI implementation?`,
         p: [
           `We operate nationally and remotely—we do not run a walk-in office in ${city}, and you never pay for local office overhead or travel markups. Because modern email, CRM, ERP, accounting, dispatch and document systems live in the cloud, remote implementation lets ${city} teams move straight from workflow bottlenecks to working systems.`,
           localPain,
@@ -28,7 +29,7 @@ function metroPage({
         list: { items: workflows },
       },
       {
-        h2: `National fixed-price delivery vs. traditional ${city} consulting retainers`,
+        h2: `How does fixed-price remote delivery compare to ${city} retainers?`,
         p: [localCompareNote],
         table: {
           head: ['Dimension', `Traditional ${city} Agency / Retainer`, 'We Keep You Spry (National Remote)'],
@@ -41,7 +42,7 @@ function metroPage({
         },
       },
       {
-        h2: `Priority ${city} industry playbooks`,
+        h2: `Which ${city} industry workflows come first?`,
         p: [`Explore how we approach workflows for the industries most common across the ${city} metro area:`],
         list: { items: industryLinks },
         after: [
@@ -49,7 +50,7 @@ function metroPage({
         ],
       },
       {
-        h2: 'What is included—and what is clearly bounded',
+        h2: `What is included for ${city} teams—and what is clearly bounded?`,
         p: [
           `Every engagement starts with clear commercial boundaries. The standalone {assessment} [SPRY AI Blueprint](/ai-assessment) gives your ${city} team prioritized workflow plans, buy-vs-configure-vs-build decisions, data-handling boundaries, a daily dashboard and your first 30 days after a setup of about one to two working days—with zero obligation to hire us to build. Eligible bounded builds under the {install} [SPRY AI Transformation](/30-day-ai-implementation) require separate written scope and eligibility approval, and multi-system engagements are scoped individually under [SPRY AI Partnership](/90-day-ai-engagement) starting {engagement}. No financial return or timeline is guaranteed outside a signed agreement.`,
         ],
@@ -68,7 +69,7 @@ export default [
     kind: 'location',
     nav: 'Cities we serve',
     published: D,
-    updated: D,
+    updated: U,
     title: 'Cities We Serve: Remote AI Setup | We Keep You Spry',
     description: 'We Keep You Spry serves US businesses nationwide with remote $1,500 AI Blueprints and eligible $10,000 30-day Transformations across major hubs.',
     eyebrow: 'NATIONAL REMOTE COVERAGE',
@@ -76,14 +77,14 @@ export default [
     answer: 'We Keep You Spry is a national, remote-first AI implementation firm serving business owners, operating leaders and portfolio teams across all 50 US states. Because your software already runs in the cloud, we deliver fixed-price standalone AI Blueprints in up to 72 hours and eligible 30-day builds—plus custom Partnerships—without local agency retainer overhead.',
     sections: [
       {
-        h2: 'Why remote fixed-price delivery beats paying for a local office',
+        h2: 'Why does remote fixed-price delivery beat paying for a local office?',
         p: [
           'When business owners search for an AI consultant in their city, they usually find two extremes: generalist local IT shops billing by the hour, or enterprise consultancies pitching six-figure retainers. Neither is built for a 10–200 person operator who wants clear architecture first and a working system handed back to their team.',
           'We serve clients nationwide remotely, working directly inside authorized customer-owned cloud accounts and delivering plain-English documentation and live team training at handover. We do not maintain walk-in branch offices in these cities—instead, every dollar goes into your Blueprint or bounded build.',
         ],
       },
       {
-        h2: 'Major customer-hub metros we serve',
+        h2: 'Which major US business hubs do we serve?',
         p: ['Explore our metro guides tailored to the dominant industries in each market:'],
         list: {
           items: [
@@ -104,16 +105,16 @@ export default [
         ],
       },
       {
-        h2: 'How to start from anywhere in the US',
+        h2: 'How can you start from anywhere in the US?',
         p: [
           'Compare [our three packages](/pricing), read [local AI consultant near me vs. remote AI setup](/local-ai-consultant-near-me-vs-remote-ai-setup), or start directly with the standalone {assessment} [SPRY AI Blueprint](/ai-opportunity-assessment) without a sales call.',
         ],
       },
     ],
     faq: [
-      { q: 'Do you have physical offices in these cities?', a: 'No. We Keep You Spry is a national, remote-first firm serving clients across the United States. Working remotely lets us keep pricing fixed at {assessment} for a Blueprint and {install} for an eligible bounded Transformation without local office overhead.' },
-      { q: 'Can you work with my business if I am not in one of the ten listed metros?', a: 'Yes. We serve businesses in all 50 US states. The ten metro guides highlight our highest-concentration industry hubs, not geographic limits.' },
-      { q: 'How do team training and handover work remotely?', a: 'For eligible {install} Transformations and custom Partnerships starting {engagement}, we configure approved cloud accounts you own, deliver written operating playbooks, and run live screen-shared training with your named internal owners.' },
+      { q: 'Do you have physical offices in these cities?', a: 'No. We Keep You Spry is a national, remote-first firm serving operating businesses across the United States. Working remotely inside your authorized cloud accounts lets us keep pricing published and fixed at {assessment} for a Blueprint and {install} for an eligible bounded Transformation without local office overhead.' },
+      { q: 'Can you work with my business if I am not in one of the ten listed metros?', a: 'Yes. We serve businesses across all 50 US states on the exact same published terms and remote delivery process. The ten metro guides highlight our highest-concentration industry hubs and common regional workflows rather than geographic limits on where your company or staff operate.' },
+      { q: 'How do team training and handover work remotely?', a: 'For eligible {install} Transformations and custom Partnerships starting {engagement}, we configure approved cloud accounts your company owns, deliver plain-English operating manuals and walkthrough recordings, and run live screen-shared training with your named internal owners so your team runs the system without retainer lock-in.' },
     ],
     related: ['pricing', 'local-ai-consultant-near-me-vs-remote-ai-setup', 'fixed-scope-ai-implementation-vs-agency-retainers'],
     formHeading: 'Start fixed-price AI work anywhere in the US.',
