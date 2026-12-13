@@ -104,3 +104,14 @@ assert.throws(()=>implementationPrice({...order,kind:'assessment'}),/Invalid imp
  try{globalThis.fetch=async()=>Response.json(document);const result=await verifyImplementation(env,call,signature);assert.equal(result.state,'canceled');assert.equal(saved.provider_snapshot.status,'declined');assert.equal(saved.signing_url,null);assert.ok(saved.verified_at);stale=true;await assert.rejects(verifyImplementation(env,call,signature),/Signature changed/);document.metadata.wkys_order=id(99);await assert.rejects(verifyImplementation(env,call,signature),/evidence mismatch/);}finally{globalThis.fetch=original;}
  console.log('Terminal signature evidence and stale-write rejection passed.');
 }
+
+// A 429 is retried (it was refused, not acted on) and honours Retry-After; a third 429 or any other failure surfaces.
+{const saved=globalThis.fetch;try{
+ let calls=0;globalThis.fetch=async()=>{calls++;return calls<3?new Response('{}',{status:429,headers:{'Retry-After':'0'}}):new Response('{"id":"ok"}');};
+ assert.equal((await provider(env,'/documents')).id,'ok');assert.equal(calls,3,'two 429s are retried, the third call succeeds');
+ calls=0;globalThis.fetch=async()=>{calls++;return new Response('{}',{status:429,headers:{'Retry-After':'0'}});};
+ await assert.rejects(provider(env,'/documents'),e=>e.status===429);assert.equal(calls,3,'retries stop after three attempts');
+ calls=0;globalThis.fetch=async()=>{calls++;return new Response('{}',{status:503});};
+ await assert.rejects(provider(env,'/documents'),e=>e.status===502);assert.equal(calls,1,'a non-429 failure is never retried');
+ console.log('SignWell 429 retry tests passed.');
+}finally{globalThis.fetch=saved;}}
