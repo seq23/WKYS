@@ -63,8 +63,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0  # same pin as CI
-      - name: age (aws is on the runner)
-        run: sudo apt-get install -y -q age >/dev/null && age --version && aws --version
+      - name: age 1.4.0, pinned (native post-quantum keys; apt's age cannot read them). aws is on the runner
+        run: curl -fsSLo "$RUNNER_TEMP/age.tgz" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz && echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tgz" | sha256sum -c --quiet && sudo tar -xzf "$RUNNER_TEMP/age.tgz" -C /usr/local/bin --strip-components=1 age/age age/age-keygen && age --version && aws --version
       - name: Dump, encrypt, upload, verify
         working-directory: ${{ runner.temp }}
         run: |
@@ -106,8 +106,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.5.0
-      - name: age (aws is on the runner)
-        run: sudo apt-get install -y -q age >/dev/null && age --version && aws --version
+      - name: age 1.4.0, pinned (native post-quantum keys; apt's age cannot read them). aws is on the runner
+        run: curl -fsSLo "$RUNNER_TEMP/age.tgz" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz && echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tgz" | sha256sum -c --quiet && sudo tar -xzf "$RUNNER_TEMP/age.tgz" -C /usr/local/bin --strip-components=1 age/age age/age-keygen && age --version && aws --version
       - name: Start a disposable Supabase
         run: |
           mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
@@ -146,7 +146,7 @@ jobs:
           version: 3.5.0
       - name: age, and an S3 stand-in for R2
         run: |
-          sudo apt-get install -y -q age >/dev/null && age --version && aws --version
+          curl -fsSLo "$RUNNER_TEMP/age.tgz" https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz && echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tgz" | sha256sum -c --quiet && sudo tar -xzf "$RUNNER_TEMP/age.tgz" -C /usr/local/bin --strip-components=1 age/age age/age-keygen && age --version && aws --version
           docker run -d --name s3 -p 9000:9000 rclone/rclone:1.76.1 serve s3 --auth-key "$AWS_ACCESS_KEY_ID,$AWS_SECRET_ACCESS_KEY" --addr :9000 /data >/dev/null
           for i in $(seq 1 30); do aws s3api list-buckets --endpoint-url "$WKYS_DB_BACKUP_S3_ENDPOINT" --region us-east-1 >/dev/null 2>&1 && break; sleep 1; done
           aws s3api create-bucket --bucket "$WKYS_DB_BACKUP_BUCKET" --endpoint-url "$WKYS_DB_BACKUP_S3_ENDPOINT" --region us-east-1 >/dev/null
