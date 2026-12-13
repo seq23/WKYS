@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {renderRecords,RENDER_RECORD_KEYS,shownText,legalLines} from '../server/render-records.mjs';
 import {blueprintVolumes} from '../server/blueprint-html.mjs';
 import {line} from '../server/line-sets.mjs';
+import {moneyKeep} from '../server/money-keep.mjs';
+import {cardPackId} from '../server/card-parts.mjs';
 import {buildDigest} from '../server/blueprint-founder-digest.mjs';
 import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
@@ -84,6 +86,13 @@ async function publish(answers){
  const ex={sections:{'Finished work':[{workflow_id:'W1',text:'Cut TEST Tool ($450 a month).'}]},evidence:[]};
  const rec=renderRecords({answers,ex,report:'x',facts:[JSON.stringify(answers)]});
  assert.ok(rec.figure_sources.some(f=>f.figure==='$450'&&/c21\[0\]\.usd$/.test(f.field)&&f.where==='Finished work › W1 › text'),JSON.stringify(rec.figure_sources));}
+
+// 6. Money rows count only what the volumes print: the plan's rows that the rendered text does not carry are not printed.
+{const answers=v2({c21:[{tool:'TEST Tool',usd:450}]});const {pub}=await publish(answers);
+ const planned=moneyKeep({answers:answers.v2,pack:cardPackId(answers)}).rows;assert.ok(planned.length>=1,'the plan has a Money row');
+ const vol=blueprintVolumes({...pub.export,report:'x'},{answers}),text=shownText(vol.blueprint.html)+' '+shownText(vol.workbook.html);
+ const shown=planned.filter(r=>r.what&&text.includes(r.what.replace(/\s+/g,' '))).length;
+ assert.equal(renderRecords({answers,ex:pub.export,report:'x'}).money_rows.printed,shown,'printed = rows the volumes carry');}
 
 assert.equal(shownText('<p>Don&#39;t &amp; <b>stop</b></p>').trim(),"Don't & stop");
 console.log('render-records-test: ok');
