@@ -97,7 +97,7 @@ export function finishPrompt(ids,family,today,note=''){
 
 // The growth call (G2): after the parts, from the final shared sections, the plan facts and each card's one number.
 export function growthPrompt(today=isoToday(),note=''){
- return structurePrompt()+planCalendar(today)+note+` SPLIT WRITING, GROWTH PART: the shared sections (written_shared_sections) and the workflow cards (workflow_cards) are final; never rewrite them, and use their workflow names, tools, roles and numbers exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${GROWTH}. Write one record for each id in growth_context.full, in that order, plus the "from_answers" moves the growth rule allows. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
+ return structurePrompt()+planCalendar(today)+note+` SPLIT WRITING, GROWTH PART: the shared sections (written_shared_sections) and the workflow cards (workflow_cards) are final; never rewrite them, and use their workflow names, tools, roles and numbers exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${GROWTH}. Write one record for each id in growth_context.full, in that order, plus the "from_answers" moves the growth rule allows. Write each move for this buyer's own business and function: a library row's opportunity is adapted to what the buyer's answers show, never carried over in its generic wording (quote requests, bids, listings, bookings) when their answers name no such work. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
 }
 // The sponsor call (D1): only for the types with a sponsor edition, from the plan's own sentences.
 export function sponsorPrompt(today=isoToday(),note=''){
