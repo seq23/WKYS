@@ -560,7 +560,8 @@ export const ADVICE_LINE='Your Blueprint is a plan, not legal, tax, financial, e
 export const FIRST_SCREEN_TIME='About 3 minutes per workflow, plus about 8 minutes for the rest. Saves as you go; come back anytime. Your answers describe your situation; nothing is connected or done on your behalf.';
 // Fixed lines from design v3 (pinned word for word): the champion's pre-intake vendor notice (a notice, never a gate; the
 // confirmation checkbox is unchanged), and the two personal-lane lines (E3, E4).
-export const CHAMPION_VENDOR_LINE='If your company limits what you share with outside vendors, use nicknames and made-up examples, or check with your manager first.';
+// The vendor notice's words live in server/line-sets.mjs (champion_pre_intake_line); the build writes them here.
+export const CHAMPION_VENDOR_LINE='<!--@line:champion_pre_intake_line-->';
 export const OTHER_ADULTS_LINE='Before an AI reads another adult’s email, calendar or accounts, get their OK; for a parent’s finances, use the access their bank offers (authorised user or power of attorney), never their password.';
 export const EMPLOYER_AI_LINE='Don’t use an employer-provided AI (for example work Copilot) for family matters.';
 export const FIRST_SCREEN_WARNING='Don’t enter real customer names, contact details, payment or bank details, passwords, health or patient information, or anything you’re under an NDA or company policy not to share. Use nicknames and made-up examples. You’re responsible for what you enter.';

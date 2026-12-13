@@ -4,6 +4,8 @@
 import {need} from './funnel.mjs';
 import {blueprintVolumes} from './blueprint-html.mjs';
 import {isCombined} from './blueprint-lanes.mjs';
+import {noticeFindings} from './blueprint-notices.mjs';
+import {shownText} from './render-records.mjs';
 export const VOLUME_FILES=Object.freeze({blueprint:'SPRY-AI-Blueprint.pdf',workbook:'SPRY-AI-Blueprint-Workbook.pdf',personal:'SPRY-AI-Personal-Workbook.pdf'});
 // The volume and the lane it prints: a combined buyer's Workbook is the business lane; the Personal Workbook is theirs only.
 export function volumeSpec(volume,answers){
@@ -12,10 +14,15 @@ export function volumeSpec(volume,answers){
  if(volume==='personal'){need(combined,409,'Only a combined buyer has a Personal Workbook.');return {key:'workbook',lane:'personal'};}
  return {key:volume,lane:combined&&volume==='workbook'?'business':''};
 }
-export async function renderVolume(render,data,volume,opts={}){
+// R4 read-back: the HTML a volume is printed from must carry all 11 notices (and the never-relax line for everyone),
+// word for word, in order, once, or it is refused before printing (500, named by notice), never sent to the buyer.
+// opts.build replaces blueprintVolumes (scripts/notices-publication-test.mjs passes one that drops a notice).
+export async function renderVolume(render,data,volume,{build=blueprintVolumes,...opts}={}){
  const spec=volumeSpec(volume,opts.answers);
  need(render&&typeof render.fetch==='function',503,'The PDF renderer is not connected yet. Please try again later.');
- const vol=blueprintVolumes(data,{...opts,lane:spec.lane})[spec.key];
+ const vols=build(data,{...opts,lane:spec.lane}),vol=vols[spec.key];
+ const dropped=noticeFindings(shownText(vol?.html),vols.notices);
+ need(!dropped.length,500,'Notice dropped from the '+VOLUME_FILES[volume]+': '+dropped.map(f=>f.id).join(', '));
  let res;
  try{res=await render.fetch('https://blueprint-render.internal/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({html:vol.html,bookmarks:vol.outline.length})});}
  catch{need(false,503,'The PDF renderer did not answer. Please try again shortly.');}

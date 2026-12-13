@@ -14,7 +14,7 @@ import {hash} from './commercial.mjs';
 import {COST_CATEGORIES,validCents,validateCostEvidence} from './implementation-costs.mjs';
 import {screenFixedPrice,customerRouteProjection,implementationProposal,solutionConcepts,customerProposalText,defaultProposalRoute} from './implementation-proposal.mjs';
 import {decisionDocuments,documentText} from './assessment-decision.mjs';
-import {exportResponse} from './assessment-exports.mjs';
+import {exportResponse,EXPORT_MIME,deliveryFiles} from './assessment-exports.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const emailRe=/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
 const assertId=v=>need(uuid.test(v||''),400,'Select one valid Blueprint workspace.');
@@ -59,10 +59,11 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  if(path==='admin/blueprints/preview'&&method==='GET'){
   const client=query.get('client');const d=await current(ownerRpc,client);
   need(Number(query.get('revision'))===d.revision,409,'Private preview revision changed; reload.');
-  const format=query.get('format');need(['pdf','json','xlsx','decision-zip','leadership-pptx','llm-handoff','handoff-zip'].includes(format),400,'Unsupported preview format.');
+  const format=query.get('format');need(Object.hasOwn(EXPORT_MIME,format),400,'Unsupported preview format.');
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
-  const artifact=await exportResponse({report:d.report,report_sha256:d.export_json.report_sha256,proposal:d.proposal,export_json:d.export_json,owner_notes,published_at:'PRIVATE REVIEW ONLY — NOT PUBLISHED'},d.intake,format);
-  artifact.headers.set('Content-Disposition',`attachment; filename="SPRY-private-preview-r${d.revision}.${format==='decision-zip'||format==='handoff-zip'?'zip':format==='leadership-pptx'?'pptx':format==='llm-handoff'?'txt':format}"`);
+  const artifact=await exportResponse({report:d.report,report_sha256:d.export_json.report_sha256,proposal:d.proposal,export_json:d.export_json,owner_notes,published_at:'PRIVATE REVIEW ONLY — NOT PUBLISHED',preview:true},d.intake,format,{render:env.BLUEPRINT_RENDER});
+  const served=/filename="([^"]+)"/.exec(artifact.headers.get('Content-Disposition')||'')?.[1]||format;
+  artifact.headers.set('Content-Disposition',`attachment; filename="SPRY-private-preview-r${d.revision}-${served}"`);
   artifact.headers.set('X-WKYS-Editorial-Preview','private-unpublished');
   return artifact;
  }
@@ -194,7 +195,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   const proposal_drafts=proposalObj?{TRANSFORMATION:customerProposalText(proposalObj,{route:'TRANSFORMATION',approvalLimits,family}),PARTNERSHIP_REVIEW:customerProposalText(proposalObj,{route:'PARTNERSHIP_REVIEW',approvalLimits,family})}:null;
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
   let intake_summary=null;try{intake_summary=intakeSummary(d.intake||{});}catch{}
-  return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived,intake_summary};
+  return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived,intake_summary,delivery_files:deliveryFiles(d.intake||{})};
  }
  if(path==='admin/blueprints/owner-note'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);

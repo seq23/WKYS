@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 // The facts sheet (server/plan-facts.mjs), from the free model check of 11 Dec 2026 (10 of 11 saved drafts refused on
 // sections that disagree). Each check fails on a real snippet from ~/Work/tasks/wkys-writer-fix.findings.md and passes on
 // the fixed text.
-import {planDates,calendarFacts,calendarLine,planFacts,dateFindings,evidenceIdFindings,arithmeticFindings,factsFindings,FACTS_RULE,longDate} from '../server/plan-facts.mjs';
+import {planDates,calendarFacts,calendarLine,planFacts,dateFindings,evidenceIdFindings,arithmeticFindings,factsFindings,FACTS_RULE,longDate,weekOne,weekLabel} from '../server/plan-facts.mjs';
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
 import {writeBlueprint,SAME_FACTS_RULE,planCalendar} from '../server/blueprint-writer.mjs';
 import {structurePrompt,PLAN_RULES} from '../server/assessment-structure.mjs';
 import {repairSections,parseReview} from '../server/assessment-review.mjs';
 import {structureFixtureV3,writerReply,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {byEvidenceFit} from './replay/saved-drafts.mjs';
-import {rowMovesOn,namedWorkflowCodes,checkedDates} from '../server/assessment-pdf.mjs';
+import {fixtureAnswers} from './render-fixture-data.mjs';
+import {pageOneFor} from '../server/blueprint-plan.mjs';
 
 const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fact_key:'goals',fact_quote:'x',...fields}]});
 
@@ -95,6 +96,15 @@ const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback
  assert.ok(!calls.includes('repair'),'no budget: no rewrite');assert.match(JSON.parse(out.raw).sections['Acceptance and rollback'][0].check_at_30_days,/Wednesday 13 January/,'kept for the review rounds');
  assert.ok(factsFindings(JSON.parse(out.raw).sections,{today}).length,'and the review rounds still see it');}
 
+// C4: the writer's facts sheet carries page 1, worked out in code from the order's own v7 answers (pageOneFor), so every
+// part restates the same three figures the Blueprint volume prints.
+{const a=fixtureAnswers,good=structureFixtureV3(a,{n:3}),calls=[];
+ await writeBlueprint(async m=>{calls.push(m);return writerReply(good,m);},' R',JSON.stringify({answers:a}),{left:0},{retryDelayMs:0,today});
+ const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n'),part=calls.find(m=>/WORKFLOW PART/.test(sys(m)));
+ const p1=JSON.parse(part[1].content).plan_facts.page_one,want=pageOneFor(a,good.sections);
+ assert.ok(p1&&p1.tiles.hours_week>0,'the writer gets page 1 on the facts sheet');
+ assert.equal(p1.tiles.hours_week,want.tiles.hours_week);assert.equal(p1.tiles.tile2.usd_year,want.tiles.tile2.usd_year);assert.equal(p1.tiles.tile3.metric,want.tiles.tile3.metric);}
+
 // The repair receives the facts sheet and the rule to rewrite disagreeing sections to it.
 {const a=multiAnswersFixture,doc=structureFixtureV3(a,{n:3});let seen=null;
  try{await repairSections(async m=>{seen=m;throw Error('captured');},doc,{version:1,verdict:'fail',findings:[{section:'Acceptance and rollback',issue:'day 30 differs'}]},a,[],today);}catch{}
@@ -110,16 +120,15 @@ const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback
  assert.equal(r.findings[0].issue,'Two contradictions: (1) day 30 differs. (2) seats differ.');
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:'Bell \u0007 character in the issue'}]})),/Invalid assessment review finding/);}
 
-// Coordinator's buyer read of the champion replay (11 Dec 2026), for every buyer's PDF:
-// (1) a table row that fits a fresh page moves on whole instead of splitting; only a row taller than a page splits.
-{assert.equal(rowMovesOn(350,300,30),true,'a 300-point row with 272 points left moves to the next page');
- assert.equal(rowMovesOn(500,300,30),false,'it stays when it fits');assert.equal(rowMovesOn(500,900,30),false,'a row taller than a page starts here and splits');}
-// (2) a workflow name ending in the word after its code is not doubled.
-{const names={W1:'RFP spec extraction to the bid checklist'};
- assert.equal(namedWorkflowCodes('Needs: W1 checklist rows',names),'Needs: RFP spec extraction to the bid checklist rows');
- assert.equal(namedWorkflowCodes('Needs: W1 log rows',names),'Needs: RFP spec extraction to the bid checklist log rows');}
-// (3) a tool data rule's check date prints as the date it was checked, never as a bare date that reads as a deadline.
-{assert.equal(checkedDates('Check the data settings page before the first live bid (11 December 2026).'),'Check the data settings page before the first live bid (rule checked 11 December 2026).');
- assert.equal(checkedDates('Go live on Monday 4 January.'),'Go live on Monday 4 January.');}
+// Week 1 is the first Monday on or after the Blueprint's Central-time date, across a clock change and a year end.
+{const lab=p=>weekLabel(weekOne(p),1);
+ assert.equal(lab('2026-12-06T02:30:00Z'),'Week of Mon 7 Dec','Saturday evening in Central');
+ assert.equal(lab('2026-12-07T03:00:00Z'),'Week of Mon 7 Dec','Sunday 21:00 Central (Monday in UTC) is still Monday 7 Dec');
+ assert.equal(lab('2026-12-07T15:00:00Z'),'Week of Mon 7 Dec','a Monday is its own week');
+ assert.equal(lab('2026-12-08T15:00:00Z'),'Week of Mon 14 Dec','a Tuesday starts the next Monday');
+ assert.equal(lab('2026-11-01T12:00:00Z'),'Week of Mon 2 Nov','the clock-change Sunday');
+ assert.equal(weekLabel(weekOne('2026-03-07T12:00:00Z'),2),'Week of Mon 16 Mar','across the spring clock change');
+ assert.equal(weekLabel(weekOne('2026-12-28T15:00:00Z'),2),'Week of Mon 4 Jan 2027','a new year names its year');
+ assert.equal(weekOne('not a date'),null);assert.equal(weekOne(undefined),null);}
 
 console.log('PLAN_FACTS_PASS calendar computed once, dates, evidence IDs and equations checked in code, facts sheet in every part, finishing call and repair, rules written once');

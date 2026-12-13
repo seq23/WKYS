@@ -114,7 +114,7 @@ def api(route, sample_dir):
         assert query == {'client':[CLIENT]}
         published=state['status']=='published'
         sample=json.loads((sample_dir/'blueprint.json').read_text())
-        return out({**{k:state[k] for k in ['answers','status','revision']},'report':sample['report'] if published else '', 'proposal':'','decision_packet_available':published,'can_upgrade':False,'service_email_opt_out':False,'booking_url':'https://cal.com/fixture/strategy' if published else None,'cal_enabled':published})
+        return out({**{k:state[k] for k in ['answers','status','revision']},'report':sample['report'] if published else '', 'proposal':'','delivery_files':[{'format':'blueprint-pdf','label':'The Blueprint (PDF)'}] if published else [],'can_upgrade':False,'service_email_opt_out':False,'booking_url':'https://cal.com/fixture/strategy' if published else None,'cal_enabled':published})
     if path == '/api/funnel/assessment/export':
         assert state['status']=='published' and query['client']==[CLIENT]
         fmt=query['format'][0]

@@ -4,15 +4,9 @@ import assert from 'node:assert/strict';
 // sources numbered in the order a reader meets them, one-sentence "Used for" lines, the right running head, and the
 // credit worded as the FAQ words it. Run after `npm run build` (reads public/).
 import {readFile} from 'node:fs/promises';
-import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
-import {renderStructure} from '../server/assessment-structure.mjs';
-import {attachFinancialModel} from '../server/assessment-financial.mjs';
-import {researchAppendix} from '../server/assessment-research.mjs';
-import {calculateFinancialModel} from '../assets/assessment-financial.js';
-import {pdfExport} from '../server/assessment-exports.mjs';
-import {parseBlueprint} from '../assets/blueprint-view.js';
+import {volumeText} from './volume-text.mjs';
+import {fixturePublication} from './render-fixture-data.mjs';
 import {contractLibrary,POLICY_VERSION,PRIOR_POLICY_VERSION} from '../server/contract-library.mjs';
-import {pdfPages} from './pdf-read.mjs';
 
 const read=p=>readFile(p,'utf8');
 const text=html=>html.replace(/<\/?(strong|a|em|b|span)\b[^>]*>/g,'').replace(/<[^>]*>/g,' ').replace(/&#39;/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ');
@@ -72,36 +66,8 @@ for(const f of ['server/launch.mjs','server/fulfillment.mjs','server/commercial.
 assert.equal((await import('../server/contact.mjs')).REPLY_TO,'hello@wekeepyouspry.com');
 assert.ok((await read('public/assets/funnel-client.js')).includes("a.booking_url?'Optional: request a 45-minute consultation")&&(await read('public/assets/funnel-client.js')).includes('Ask for it at hello@wekeepyouspry.com.'),'workspace: with no scheduler the call is asked for by email, as the PDF says');
 
-// ---- 3. The PDF ----
-const ready={...answersFixture,automation_scope:'department',finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
-const evidence=[{id:'E1',product:'Vendor Alpha',source_url:'https://alpha.example.com/pricing',checked_at:'2026-12-01T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:['Drafts invoices']},
- {id:'E2',product:'Vendor Beta',source_url:'https://beta.example.com/pricing',checked_at:'2026-12-02T00:00:00Z',evidence_hash:'b'.repeat(64),price_lines:['$40 one-time setup'],capability_lines:['Builds intake forms']}];
-const build=(noteLines=0)=>{
- const doc=structureFixture(ready);
- // Stored order cites Beta first (Cost assumptions comes before Three quick wins), but the PDF prints the first quick
- // win on page 4, before Cost assumptions: Alpha is the first source a PDF reader meets.
- doc.sections['Cost assumptions'][0].setup_cost='E2: $40 one-time setup';
- doc.sections['Technology alternatives'][0].verification='E2: Builds intake forms';
- doc.sections['Three quick wins'][0].verification='E1: Drafts invoices';
- const report=attachFinancialModel(renderStructure(doc),ready,{draft:true})+researchAppendix(evidence,doc.sections);
- return {report,pages:pdfPages(pdfExport({report,report_sha256:'f'.repeat(64),published_at:'2026-12-06T02:30:00Z',proposal:'',financial_model:calculateFinancialModel(ready),...(noteLines?{owner_notes:'One more line of the note from our team.\n'.repeat(noteLines).trim()}:{})}))};
-};
-const {report,pages}=build(),all=pages.map(p=>p.join(' ')).join(' ').replace(/\s+/g,' ');
-const firstPage=pages.find(p=>p.includes('Your first step this week')&&p.some(s=>/^steps$/i.test(s)));const first=firstPage.join(' ').replace(/\s+/g,' ');
-assert.match(first,/Vendor Alpha lists .Drafts invoices. on its public page \(source 1\)/,'page 4 cites its source as 1');
-assert.doesNotMatch(first,/source 2/,'page 4 never prints source 2 before source 1');
-assert.ok(all.indexOf('1. Vendor Alpha')>0&&all.indexOf('1. Vendor Alpha')<all.indexOf('2. Vendor Beta'),'appendix numbers Alpha 1, Beta 2');
-// The web workspace shows the stored order, where Beta is met first.
-const web=parseBlueprint(report).sections.find(s=>s.appendix).appendix.map(a=>a.title);
-assert.deepEqual(web,['1. Vendor Beta','2. Vendor Alpha'],'web view keeps stored order');
-assert.match(all,/Confirming that Vendor Beta offers .Builds intake forms.; the setup cost .\$40 one-time setup./,'"Used for" is one sentence: lower case after the semicolon');
-assert.doesNotMatch(all,/; The (setup|running) cost/,'no capital after a semicolon');
-assert.match(all,/the \$1,500 you paid for this Blueprint can count toward the \$10,000 30-day installation for eligible customers/,'closing page words the credit as the FAQ does');
-assert.doesNotMatch(all,/Blueprint counts toward the/,'never an unconditional credit');
-// Running head: a page that holds a short tail of the part before (the owner's note; the PDF no longer reprints the AI
-// handoff) and then opens the sources is headed "Sources we checked".
-const head=p=>p[p.lastIndexOf('SPRY AI BLUEPRINT')+1];
-let tails=0;
-for(let n=1;n<=40;n++){const ps=build(n).pages;for(const p of ps){const at=p.indexOf('Sources we checked');if(at<0||p[0]==='APPENDIX'||p.indexOf('APPENDIX')<0||p.indexOf('APPENDIX')>6)continue;tails++;assert.equal(head(p),'Sources we checked',`note of ${n} lines: running head on the sources page`);}}
-assert.ok(tails>0,'the short-tail case was produced (the check is not empty)');
-console.log(`PRECHECKOUT_CONSISTENCY_PASS revision in agreement+policy+page+FAQ, hello@ on ${9} paths, sources in print order, ${tails} short-tail running heads`);
+// ---- 3. The volumes (P6: the old PDF and its sources appendix are retired) ----
+// Neither volume words the installation credit as unconditional.
+const {pub:vpub,answers:vans}=await fixturePublication(),vol=await volumeText(vpub,vans);
+for(const [n,t] of [['blueprint',vol.blueprint],['workbook',vol.workbook]]){assert.ok(t.length>5000,n+' volume read');assert.doesNotMatch(t,/Blueprint counts toward the/,n+': never an unconditional credit');}
+console.log(`PRECHECKOUT_CONSISTENCY_PASS revision in agreement+policy+page+FAQ, hello@ on ${9} paths, no unconditional credit in either volume`);

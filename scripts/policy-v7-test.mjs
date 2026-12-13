@@ -8,12 +8,9 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {contractLibrary,POLICY_VERSION,PRIOR_POLICY_VERSION,REVISION_SENTENCE,REMEDY_SENTENCE,PROVIDER_SENTENCE} from '../server/contract-library.mjs';
 import {CHECKOUT} from '../site/trust-blocks.mjs';
-import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
-import {renderStructure} from '../server/assessment-structure.mjs';
-import {attachFinancialModel} from '../server/assessment-financial.mjs';
-import {calculateFinancialModel} from '../assets/assessment-financial.js';
-import {pdfExport} from '../server/assessment-pdf.mjs';
-import {pdfPages} from './pdf-read.mjs';
+import {volumeText} from './volume-text.mjs';
+import {fixturePublication} from './render-fixture-data.mjs';
+import {line} from '../server/line-sets.mjs';
 
 const read=p=>readFileSync(p,'utf8');
 const text=html=>html.replace(/<\/?(strong|a|em|b|span|code)\b[^>]*>/g,'').replace(/<[^>]*>/g,' ').replace(/&#39;|&rsquo;|’/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ');
@@ -23,9 +20,9 @@ const privacy=text(read('public/privacy.html')),terms=text(read('public/terms.ht
 const it=text(read('public/for-your-it-and-security-team.html'));
 
 // ---- 1. Pinned word for word (V25): PD67's revision and remedy sentences, PD145's provider sentence ----
-assert.equal(REVISION_SENTENCE,'Ask within 7 days of delivery; on day 7 we delete our working copy of your answers and can no longer make free changes. We still fix errors for 14 days (see below).');
-assert.equal(REMEDY_SENTENCE,'We delete our working copy of your answers on day 7; the copy inside your download files is deleted with them on day 14. To fix an error after day 7, send us the your-answers.json from your files.');
-assert.equal(PROVIDER_SENTENCE,'Our AI providers keep inputs for a limited period stated in their terms, listed with dates on our privacy page (longer if their safety systems flag an input or a law or court requires it), and do not train on them; we cannot delete their copies early.');
+assert.equal(REVISION_SENTENCE,line('revision_sentence_pd67'));
+assert.equal(REMEDY_SENTENCE,line('revision_14_day_remedy'));
+assert.equal(PROVIDER_SENTENCE,line('ai_provider_retention_pd145'));
 const s3=refund.slice(refund.indexOf('3. Free revision'),refund.indexOf('4. Non-delivery'));
 assert.ok(s3.length>100,'refund policy has a section 3');
 assert.ok(s3.includes(REVISION_SENTENCE),'refund section 3: PD67 revision sentence');
@@ -56,15 +53,14 @@ assert.ok(read('public/refund-policy.html').includes('href="/refund-policy-'+PRI
 assert.ok(existsSync('public/terms-2026-12-12-v3.html')&&read('public/terms.html').includes('href="/terms-2026-12-12-v3"'),'replaced website terms v3 kept and linked');
 assert.ok(existsSync('public/terms-2026-12-07-v2.html')&&read('public/terms.html').includes('href="/terms-2026-12-07-v2"'),'replaced website terms kept and linked');
 
-// ---- 3. The PDF notices (real render): design v7 R4's 11 notices from server/line-sets.mjs (word for word there) ----
-const ready={...answersFixture,automation_scope:'department',finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
-const pages=pdfPages(pdfExport({report:attachFinancialModel(renderStructure(structureFixture(ready)),ready,{draft:true}),report_sha256:'f'.repeat(64),published_at:'2026-12-12T02:30:00Z',proposal:'',financial_model:calculateFinancialModel(ready)}));
-const flatPages=pages.map(p=>p.join(' ').replace(/\s+/g,' ')),at=flatPages.findIndex(p=>p.includes('1. What this is.'));
-assert.ok(at>=0,'the notices page prints');
-const notices=flatPages.slice(at).join(' ');
-assert.ok(notices.includes('standalone planning deliverable')&&!/advisory deliverable/i.test(notices),'notice 1: planning deliverable');
-{const {line}=await import('../server/line-sets.mjs');const n4=line('notice_4').replace('{N}','7');
- assert.ok(notices.includes(n4),'notice 4: the v7 privacy and deletion notice, word for word (7-day answers, 14-day download, no-content record)');}
+// ---- 3. The volume notices: design v7 R4's 11 notices from server/line-sets.mjs (word for word there), in both volumes ----
+{const {pub:vp,answers:va}=await fixturePublication(),v=await volumeText(vp,va);
+ for(const [name,t] of [['blueprint',v.blueprint],['workbook',v.workbook]]){
+  const flat=t.replace(/\s+/g,' '),at=flat.lastIndexOf('Important notices');assert.ok(at>=0,name+': the notices print');
+  const notices=flat.slice(at);
+  assert.ok(notices.includes(line('approach_planning_deliverable'))&&!/advisory deliverable/i.test(notices),name+' notice 1: planning deliverable');
+  const n4=line('notice_4').replace('{N}','7');
+  assert.ok(notices.includes(n4),name+' notice 4: the v7 privacy and deletion notice, word for word (7-day answers, 14-day download, no-content record)');}}
 // ---- 4. Every surface says what the deletion code does (meaning, not phrasing) ----
 const surfaces=[['privacy page',privacy],['agreement',agreement],['privacy record',privacyRecord],['AI consent',consent]];
 for(const [name,t] of surfaces){
@@ -103,24 +99,24 @@ assert.match(terms,/7 days of delivery[\s\S]*14 days[\s\S]*Privacy Notice/,'term
 assert.match(refund,/14 days after the latest delivery/,'refund: the download window');
 
 // ---- 5. IF45 terms in the agreement (pinned: legal lines) ----
-for(const line of [
+for(const pinned of [
  'You must be 18 or older to buy or use a Blueprint.',
  'The Blueprint is written for businesses and people in the United States.',
- 'When a fund pays, the portfolio company is the Customer and the fund is the payer and a permitted user; the person accepting confirms authority for both, and both are bound by this Agreement, including its cap and dispute terms.',
- "Customer will also defend and indemnify SPRY against third-party claims arising from Customer's use, adaptation or sending of any template, script, message, page or dashboard in a deliverable, and from Customer's own communications and marketing, including texts, calls, emails, ads, review requests, website content and automated replies, whether or not drafted from a Blueprint template, and from Customer's decisions about any person, except to the extent the claim is caused by SPRY's breach of this Agreement, negligence or willful misconduct.",
- "Customer will also defend and indemnify SPRY against third-party claims arising from Customer's own use, adaptation or sending of any template, script, message, page or dashboard in a deliverable, except to the extent the claim is caused by SPRY's breach of this Agreement, negligence or willful misconduct. For a customer buying for personal or household use, this indemnity applies only to claims arising from messages the customer sends to other people and from the customer's redistribution of the deliverable, and only to the extent applicable law allows.",
- 'Customer confirms it has not relied on any statement that is not written in this Agreement or the delivered Blueprint, including statements on the website or by the Ask Alex assistant.',
- 'Using these templates to deliver your services to your own clients is use for your own business; reselling, redistributing or white-labelling the Blueprint or kit to them is not.',
- "Approval confirms the Blueprint is complete and fits the customer's answers; it is not a legal, tax, financial, technical or other professional review.",
-])assert.ok(agreement.includes(line),'agreement: '+line.slice(0,50));
-assert.match(agreement,/standalone planning deliverable/);assert.doesNotMatch(agreement,/advisory deliverable|independently reviewed|independent-review/i,'agreement: no advisory deliverable or independent-review claim');
+ line('pe_fund_payer_clause'),
+ line('indemnity_my_company'),
+ line('indemnity_myself'),
+ line('no_reliance_clause'),
+ line('licence_client_delivery_sentence'),
+ line('approval_definition'),
+])assert.ok(agreement.includes(pinned),'agreement: '+pinned.slice(0,50));
+assert.ok(agreement.includes(line('approach_planning_deliverable')),'agreement: the planning-deliverable line');assert.doesNotMatch(agreement,/advisory deliverable|independently reviewed|independent-review/i,'agreement: no advisory deliverable or independent-review claim');
 assert.doesNotMatch(consent,/independent-review/i,'consent: quality-check providers, not independent review');
 assert.match(agreement,/requested within 30 days of delivery/,'agreement: the call window');
 assert.match(agreement,/personal or household use arbitrates under the AAA Consumer Arbitration Rules/,'agreement: consumer rules for consumers');
 assert.match(agreement,/25 or more similar demands[^.]*batches/,'agreement: mass-arbitration batching');
 assert.match(agreement,/12-month claim deadline applies to business customers only/,'agreement: 12-month limit for business only');
 assert.match(agreement,/"My company": the named company is the Customer, and the person accepting confirms they are authorised to approve this purchase/,'agreement: the company buyer is the Customer, with authority');
-assert.match(terms,/personalized planning deliverable/);assert.doesNotMatch(terms+refund,/advisory deliverable|advisory design and decision document/i,'pages: no advisory product wording');
+assert.ok(terms.includes(line('terms_planning_deliverable')),'terms: the planning-deliverable line');assert.doesNotMatch(terms+refund,/advisory deliverable|advisory design and decision document/i,'pages: no advisory product wording');
 assert.match(terms,/18 or older/);assert.match(terms,/authorised to approve the purchase/);
 
 // ---- 6. The checkout cap sentence matches the agreement's cap (settled: net fees kept, less processing and pass-through) ----
@@ -138,4 +134,4 @@ assert.match(who,/paid-tier AI providers/,'IT page: AI processing is disclosed')
 assert.doesNotMatch(who,/Anthropic|OpenAI|Gemini|Claude|Workers AI/,'IT page names no AI vendor for the intake');
 for(const v of ['Anthropic','OpenAI','Gemini','Cloudflare'])assert.ok(privacy.includes(v),'privacy notice lists '+v);
 
-console.log(`POLICY_V7_PASS version ${POLICY_VERSION} on refund page, agreement, PDF notice and activation; V25 and PD145 lines pinned on ${surfaces.length} surfaces; deletion meaning matches the code; IF45 terms; cap sentence matches the agreement`);
+console.log(`POLICY_V7_PASS version ${POLICY_VERSION} on refund page, agreement, both volumes' notices and activation; V25 and PD145 lines pinned on ${surfaces.length} surfaces; deletion meaning matches the code; IF45 terms; cap sentence matches the agreement`);

@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+// P6 (design v7 PD87, PD66; Codex P1 on #150): one list per buyer type says which files they get. The portal and the
+// founder cockpit draw their buttons from it, and the download route refuses any format not on it, so no button can ask
+// for a file the buyer does not get (the retired formats answered 410 from buttons still on the page).
+import {readFileSync} from 'node:fs';
+import {deliveryFiles,exportResponse,EXPORT_MIME,RETIRED_FORMATS} from '../server/assessment-exports.mjs';
+import {fixturePublication,fixtureAnswers} from './render-fixture-data.mjs';
+import {captureRender} from './volume-text.mjs';
+
+const formats=a=>deliveryFiles(a).map(f=>f.format);
+const BUYERS={solo:{...fixtureAnswers,buyer_family:'owner',team_size:'1'},owner:fixtureAnswers,multi_venture:{...fixtureAnswers,buyer_family:'multi_venture'},
+ functional:{...fixtureAnswers,buyer_family:'functional'},division:{...fixtureAnswers,buyer_family:'division'},ai_leader:{...fixtureAnswers,buyer_family:'ai_leader'},
+ technology:{...fixtureAnswers,buyer_family:'technology'},pe:{...fixtureAnswers,buyer_family:'pe'},champion:{...fixtureAnswers,buyer_family:'champion'},
+ combined:{...fixtureAnswers,buyer_family:'combined'},individual:{...fixtureAnswers,automation_scope:'personal',buyer_family:'individual'}};
+
+// Every list holds known, current formats only, each once, with a label a person reads.
+for(const [who,a] of Object.entries(BUYERS)){const l=deliveryFiles(a);
+ assert.equal(new Set(formats(a)).size,l.length,who+': each file once');
+ for(const f of l){assert.ok(Object.hasOwn(EXPORT_MIME,f.format),who+': known format '+f.format);assert.ok(!RETIRED_FORMATS.includes(f.format),who+': no retired format');assert.ok(f.label&&f.label.length>3,who+': labelled');}
+ for(const must of ['blueprint-pdf','workbook-pdf','handoff-zip','plan-tracker'])assert.ok(formats(a).includes(must),who+' gets '+must);}
+// PD87: every business buyer gets the slides; individuals never.
+for(const [who,a] of Object.entries(BUYERS))assert.equal(formats(a).includes('leadership-slides'),who!=='individual',who+': slides for every business buyer, never an individual');
+// Combined buyers: each lane's own Workbook, kit and tracker; nobody else gets a personal-lane file.
+for(const [who,a] of Object.entries(BUYERS))for(const p of ['personal-workbook-pdf','kit-personal','plan-tracker-personal'])assert.equal(formats(a).includes(p),who==='combined',who+': '+p);
+
+// The route serves every file on the buyer's list and refuses every current format that is not on it.
+for(const who of ['owner','individual','combined']){const a=BUYERS[who];const {pub}=await fixturePublication({answers:a,mutate:d=>{const o=d.sections['Prioritized opportunities'];(who==='individual'?o:who==='combined'?o.slice(-1):[]).forEach(r=>{r.hours_week='2 personal';});return d;}});const mine=formats(a);
+ for(const format of Object.keys(EXPORT_MIME)){
+  if(mine.includes(format)){const r=await exportResponse(pub,a,format,{render:captureRender()});assert.equal(r.status,200,`${who} ${format} is served`);}
+  else await assert.rejects(exportResponse(pub,a,format,{render:captureRender()}),e=>e.status===404,`${who} ${format} is refused (not on the list)`);}}
+
+// The portal and the cockpit draw their buttons from delivery_files and name no export format themselves.
+for(const file of ['assets/funnel-client.js','assets/blueprint-founder.js']){const src=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+ assert.match(src,/delivery_files/,file+' reads delivery_files');
+ for(const f of RETIRED_FORMATS)assert.ok(!new RegExp(`(?:format[:=]\\s*|\\?)['"]?${f}['"&]|\\[['"]${f}['"],`).test(src),`${file} asks for no retired format: ${f}`);
+ assert.ok(!/makeExportBtn\(['"]|\[\[['"](?:pdf|xlsx|json|handoff-zip)['"],/.test(src),file+': no download button with a format of its own');}
+
+// GET assessment hands the portal the published buyer's list (none once the files are deleted, tested beside the route
+// in assessment-export-test), and the founder detail the candidate's.
+{const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');assert.match(route,/delivery_files:[^,]*deliveryFiles\(a\.answers\)/,'GET assessment returns delivery_files');
+ const founder=readFileSync(new URL('../server/blueprint-founder.mjs',import.meta.url),'utf8');assert.match(founder,/delivery_files:deliveryFiles\(d\.intake/,'founder detail returns delivery_files');}
+console.log('DELIVERY_FILES_TEST_PASS: one list per buyer type (slides for every business buyer, none for individuals; personal-lane files only for combined); the route serves exactly the list; the portal and cockpit draw from it');

@@ -12,13 +12,11 @@ import {readdirSync,readFileSync,existsSync,statSync} from 'node:fs';
 import {join,basename} from 'node:path';
 import {advancedDraft} from '../../server/automation.mjs';
 import {checkShared,checkPart,checkFinish,PART_SECTIONS,FINISH_SECTIONS,GROWTH_SECTIONS,SPONSOR_SECTIONS} from '../../server/blueprint-writer.mjs';
-import {unfence,withoutTrailingJunk,buyerFamily} from '../../server/assessment-structure.mjs';
+import {unfence,withoutTrailingJunk} from '../../server/assessment-structure.mjs';
 import {discoveryPlan,withPriceList,projectEvidence,limits} from '../../server/assessment-research.mjs';
-import {exportResponse} from '../../server/assessment-exports.mjs';
+import {exportResponse,deliveryFiles} from '../../server/assessment-exports.mjs';
 import {evidenceIdFindings} from '../../server/plan-facts.mjs';
 import {parseReview,confirmedFindings} from '../../server/assessment-review.mjs';
-import {implementationProposal} from '../../server/implementation-proposal.mjs';
-import {ownerProposalText,extractCustomerOwner} from '../e2e/owner-proposal.mjs';
 import {profileAnswers,profileById} from '../activation/p0-quality-profiles.mjs';
 import {jobEnv,blueprintJob} from '../blueprint-job-harness.mjs';
 
@@ -205,22 +203,16 @@ export async function replayBuyer({root,batches=DEFAULT_BATCHES,buyer,lane=null,
  return replayOnce(draft,answers,orders[i],liveToolNotes,lane,{...base(i),mode:fresh?'fresh':'rewrite',two_reads:twoReads},{fresh,twoReads});
 }
 
-// The PDF a buyer gets, through the real export path, with the installation offer the owner's Review Center writes from
-// the same publication (scripts/e2e/owner-proposal.mjs, as the paid acceptance run does), so the replayed PDF is the
-// whole document a buyer opens. The derived proposal is built as the founder's Review Center builds it
-// (server/blueprint-founder.mjs: implementationProposal of the draft's export_json).
-export function proposalFor(publication,answers){
- return ownerProposalText(implementationProposal({format:'structured',report_sha256:publication.export.report_sha256,sections:publication.export.sections}),{customerOwner:extractCustomerOwner(answers.ownership,''),approvalLimits:[answers.business_authority,answers.approval_boundary],family:buyerFamily(answers)});
-}
-export async function renderPdf(report,answers,publication,publishedAt=new Date().toISOString()){
- const res=await exportResponse({report,published_at:publishedAt,proposal:publication?proposalFor(publication,answers):''},answers,'pdf');
- if(res.status!==200)throw Error('EXPORT_FAILED '+res.status);
- return Buffer.from(await res.arrayBuffer());
-}
-// The buyer's AI handoff zip from the same verified publication, through the real export route (no model call).
-export async function renderHandoffZip(report,answers,publication,{preparedFor='',publishedAt=new Date().toISOString()}={}){
- if(!publication?.export)throw Error('HANDOFF_FAILED no verified publication snapshot');
- const res=await exportResponse({report,report_sha256:publication.export.report_sha256,published_at:publishedAt,proposal:'',export_json:publication.export},answers,'handoff-zip',{preparedFor});
- if(res.status!==200)throw Error('HANDOFF_FAILED '+res.status);
- return Buffer.from(await res.arrayBuffer());
+// Every file the buyer gets (deliveryFiles: both volumes, the kit, the tracker, the slides, the technical files), from the
+// same verified publication snapshot, through the real download route (exportResponse). render is the render Worker's
+// binding or its local stand-in for TEST drafts (scripts/replay/local-render.mjs); formats narrows the list (a test asks
+// for the kit only). A route refusal throws with its status: never a missing file passed over in silence.
+export async function renderDelivery(report,answers,publication,{render=null,preparedFor='',publishedAt=new Date().toISOString(),formats=null}={}){
+ if(!publication?.export)throw Error('DELIVERY_FAILED no verified publication snapshot');
+ const pub={report,report_sha256:publication.export.report_sha256,published_at:publishedAt,proposal:'',export_json:publication.export},files=[];
+ for(const f of deliveryFiles(answers).filter(f=>!formats||formats.includes(f.format))){
+  const res=await exportResponse(pub,answers,f.format,{preparedFor,render});
+  files.push({format:f.format,name:/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition')||'')?.[1]||f.format,body:Buffer.from(await res.arrayBuffer())});
+ }
+ return files;
 }

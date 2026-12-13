@@ -7,7 +7,8 @@
 //    by name (unplacedSections), never silently dropped.
 //  - Every card prints its code frames (server/card-parts.mjs: EXPERT LENS, stop or simplify first, the approval point
 //    and its person-only acts, the R4b per-card line) beside the model's fields, steps numbered by code.
-//  - The 11 notices and the never-relax lines print word for word from server/line-sets.mjs (blueprint-notices.mjs).
+//  - The 11 notices and the never-relax lines print word for word from server/line-sets.mjs (blueprint-notices.mjs), at
+//    the end of both volumes (design v7 R4: "one section at the end of both PDFs").
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
 import {laneData,laneAnswers} from './blueprint-lanes.mjs';
@@ -17,11 +18,14 @@ import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from '
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
-import {notices,neverRelaxLines} from './blueprint-notices.mjs';
+import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
+import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
+import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
-import {plainDate} from '../assets/blueprint-view.js';
+import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
+import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint} from '../assets/blueprint-view.js';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
 export const FONTS_SLOT='/*@font-faces*/';
@@ -35,13 +39,14 @@ const label=k=>k.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 const slug=(...p)=>p.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // Fields that are bookkeeping for the checks, never printed as a row of their own.
 const HIDDEN=new Set(['workflow_id','fact_key','fact_quote','intake_workflow','expert_kind']);
-const FIELD_LABEL=Object.freeze({unknowns_or_assumptions:'Assumptions to confirm',one_number:'The one number to watch',first_monday:'First Monday'});
+const FIELD_LABEL=Object.freeze({team_roles:'Who does what',unknowns_or_assumptions:'Assumptions to confirm',one_number:'The one number to watch',first_monday:'First Monday'});
 
 // Where each section prints. The Blueprint is the read (V1); the Workbook is the plan: cards, then modules, then reference.
 export const BLUEPRINT_SECTIONS=Object.freeze(['Executive summary','First five weeks','Finished work',FINANCIAL_HEADING,'Security and permissions','What we would skip']);
 export const MODULE_SECTIONS=Object.freeze(['For your situation','Three quick wins','30/60/90 roadmap','Personalized prompt library','Prioritized opportunities','Current technology','Cost assumptions','Learning curriculum','Ownership transfer',SUGGESTED,UNPLANNED]);
 export const REFERENCE_SECTIONS=REFERENCE;
-const TITLE=Object.freeze({'Executive summary':'Your plan on one page','Security and permissions':'Security summary',[UNPLANNED]:'The ranked rest'});
+// Buyer names for internal section names (the retired PDF's display headings, kept).
+const TITLE=Object.freeze({'Executive summary':'Your plan on one page','Security and permissions':'Security summary',[UNPLANNED]:'The ranked rest','Technology alternatives':'Other tools we weighed','Implementation options':'Options we weighed'});
 const placed=new Set([...BLUEPRINT_SECTIONS,...MODULE_SECTIONS,...REFERENCE_SECTIONS,CARD,GROWTH,SPONSOR]);
 // Sections the publication carries that no volume prints. An empty list is the only pass; the renderer refuses otherwise.
 export function unplacedSections(sections={}){
@@ -59,25 +64,70 @@ export function framesFor(data,answers={}){
  return frames;
 }
 
-const names=data=>new Map(arr(data.sections?.['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
+// The workflow names by id; .report carries the stored report so field text can cite its sources by number.
+const names=data=>Object.assign(new Map(arr(data.sections?.['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)])),{report:data.report});
 const cardTitle=(card,i,nm)=>`Card ${i+1}. ${nm.get(card.workflow_id)||card.workflow_id}`;
 
+// What a buyer reads in a field: an evidence citation names where it was seen, never our evidence ID ("E3: …"), and an
+// unknown cost says a quote is needed (carried from the retired PDF, 5 Dec 2026).
+// Pipeline words a model sometimes copies into a field read as the buyer's words (carried from the retired PDF).
+const cleanBuyerText=t=>t.replace(/\bTechnology alternatives\b/g,TITLE['Technology alternatives']).replace(/\bImplementation options\b/g,TITLE['Implementation options'])
+ .replace(/\bnot (?:in the supplied evidence|on a supplied list)\b/gi,'not yet verified').replace(/\bheld as evidence source\s+/gi,'listed in source ');
+// report: evidence IDs left in free text ("seat listed in E2") read as the Workbook's source numbers (buyer read 6 Dec 2026).
+export function readableField(k,v,report=null){
+ const t=cleanBuyerText(String(v??''));
+ if(k==='verification'&&/^E\d+: /.test(t))return t.replace(/^E\d+: (.+)$/s,'seen on a vendor’s public page: “$1”');
+ if(k==='setup_cost'||k==='recurring_cost'){const u=t.replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED);if(u!==t)return u;}
+ return buyerSourceCitations(t,report);
+}
+// Buyer read of the p4 PDF on b4cdbc9 (11 Dec 2026, page 20; carried from the retired PDF into the volumes, P6): the TRADEOFF cell printed Buy, Configure, Build and Hybrid
+// as one paragraph. A tradeoff written as options ("BUY: cost is ...; maintenance ...; ... CONFIGURE: ...") prints as one
+// table row per option and one short column per criterion the writer weighed, with the chosen option (the record's
+// RECOMMENDED pick) marked. A clause that names no criterion stays with the one before it, so no words are dropped; any
+// other shape keeps the plain labelled row.
+const CRITERIA=[['cost','Cost',/^cost\b/i],['upkeep','Upkeep',/^(?:maintenance|upkeep)\b/i],['privacy','Privacy',/^(?:privacy|security)\b/i],['fit','Fit',/^fit\b/i],['lockin','Lock-in',/^lock[- ]?in\b/i],['effort','Effort',/^effort\b/i]];
+const CRITERION_LEAD=/^(?:cost|maintenance|upkeep|privacy and security|privacy|security|fit with (?:the )?existing systems|fit|lock[- ]?in|effort)\s+(?:(?:is|are|stays?)\s+)?/i;
+export function tradeoffRows(value,approach=''){
+ const opts=splitApproach(String(value||''));if(!opts)return null;const pick=(splitApproach(String(approach||''))||[]).find(o=>o.recommended)?.label;
+ const rows=[];
+ for(const o of opts){const cells={};let last=null;
+  for(const raw of o.text.split(/;\s+/)){const clause=raw.trim();if(!clause)continue;const c=CRITERIA.find(([,,re])=>re.test(clause)),key=c?c[0]:last;if(!key)return null;
+   const short=c?clause.replace(CRITERION_LEAD,''):clause,text=(short||clause).charAt(0).toUpperCase()+(short||clause).slice(1);
+   cells[key]=cells[key]?cells[key]+'; '+text:text;last=key;}
+  rows.push({label:o.label,chosen:o.recommended||o.label===pick,cells});}
+ const used=CRITERIA.filter(([k])=>rows.some(r=>r.cells[k]));
+ return used.length>=3?{rows,criteria:used.map(([k,label])=>({k,label}))}:null;
+}
+function optionsTable(t){
+ const head=`<tr><th scope="col">Option</th>${t.criteria.map(c=>`<th scope="col">${esc(c.label)}</th>`).join('')}</tr>`;
+ const body=t.rows.map(r=>`<tr${r.chosen?' class="chosen"':''}><th scope="row">${esc(r.label)}${r.chosen?' <span class="pick">Chosen</span>':''}</th>${t.criteria.map(c=>`<td>${esc(r.cells[c.k]||'')}</td>`).join('')}</tr>`).join('');
+ return `<table class="options"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+// Each "For your situation" record opens under its own name (the eyebrow the buyer was promised, carried from the retired
+// PDF): never the raw kind code.
+export const SITUATION_LABEL=Object.freeze({tonight:'Tonight',privacy_guard:'Personal & household privacy guard',firewall:'Personal vs. business firewall',portfolio:'Across your ventures',sequencing:'In what order, and why',monday_90_minutes:'Monday, the first 90 minutes',team_note:'A note to your team, ready to send',approval_request:'The approval request, ready to send',unit_sequencing:'Cross-unit lighthouse sequencing',exec_sponsor_memo:'Executive sponsor memo, ready to send',dept_head_brief:'Department head alignment brief, ready to send',eval:'How to test it',cost_per_run:'Cost per run, worked out',flow:'How it flows',security_arch_gate:'Security & architecture gate checklist',value_thesis:'Value-creation thesis & board summary',portco_100_day:'100-day portfolio company plan',repeatability:'Cross-portfolio repeatability playbook',sponsor_pitch:'Pitch to your sponsor, ready to send',zero_budget_pilot:'Two-week zero-budget proof pilot',it_precheck:'IT & security pre-check, ready to send',decision:'A decision only you can make',assumptions:'What we assumed'});
 function recordTable(h,rows,nm){
  return rows.map((r,i)=>{
-  const wf=str(r.workflow_id),head=wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
-  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(String(v))}</td></tr>`).join('');
-  return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table></div>`;
+  const wf=str(r.workflow_id),sitLabel=h==='For your situation'?SITUATION_LABEL[str(r.kind)]:'';
+  const head=sitLabel?esc(sitLabel):wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
+  const options=h==='Implementation options'?tradeoffRows(r.tradeoff,r.approach):null;
+  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v,nm.report))}</td></tr>`).join('');
+  return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
  }).join('');
 }
-const para=t=>esc(t).split(/\n+/).join('<br>');
+// Multi-line text (a drafted email, a checklist) arrives on one stored line with " ¶ " or "\n" markers, or real newlines:
+// each is a line break, so no literal ¶ or \n ever prints (carried from the retired PDF).
+const para=t=>String(t).split(/\s*¶\s*|\\n|\n+/).map(x=>x.trim()).filter(Boolean).map(esc).join('<br>');
 const list=(xs,tag='ul')=>`<${tag}>${xs.map(x=>`<li>${esc(x)}</li>`).join('')}</${tag}>`;
 
 function section(h,inner,{volume}){
  return `<section class="section" id="${slug(volume,h)}"><h1>${esc(TITLE[h]||h)}</h1>${inner}</section>`;
 }
+// The stored block's audit lines (its markers and fingerprints) stay in the JSON export; the buyer reads only the figures.
+export const AUDIT_LINE=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
 function moneyBlock(report){
  const block=financialBlockOf(report)||'';
- return block.split('\n').slice(1).filter(l=>l.trim()).map(l=>`<p>${esc(l)}</p>`).join('');
+ return block.split('\n').slice(1).filter(l=>l.trim()&&!AUDIT_LINE.test(l.trim())).map(l=>`<p>${esc(l)}</p>`).join('');
 }
 
 // §8b "Money you can keep" (frozen design v7 PD127, V30): built by code from the buyer's own answers (server/money-keep.mjs,
@@ -88,6 +138,14 @@ function moneyBlock(report){
 // spend is known (A > 0): "$0 new spend" for a plan that names paid tools would be a money claim we cannot trace.
 // The lane total prints only when a row carries the buyer's own figure (the no-figure page-1 line points at §8b itself).
 export const MONEY_TITLE='Money you can keep';
+export const CLOSING_TITLE='Your next step';
+export function closingLine({household=false,paid=false}={}){
+ const call=`request one free 45-minute call with our team about this Blueprint within 30 days of delivery, subject to availability. Write to ${REPLY_TO} to ask.`;
+ if(household)return `Start with card 1 this week. If you want help, you can ${call}`;
+ const install=paid?`the ${usdCents(ASSESSMENT_CREDIT_CENTS)} you paid for this Blueprint can count toward the ${usdCents(IMPLEMENTATION_TOTAL_CENTS)} 30-day installation for eligible customers, under the installation agreement`
+  :`ask us about the ${usdCents(IMPLEMENTATION_TOTAL_CENTS)} 30-day installation, which runs under the installation agreement`;
+ return `Start with card 1 this week. If you want our team to build this plan with you, ${install}. You can also ${call}`;
+}
 // sections: the volume's own verified sections; figure A comes from their priced, cited monthly costs (all in this lane).
 export function moneyFor(answers={},lane,now,sections={}){
  const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
@@ -143,16 +201,19 @@ function growthFor(data,answers,family){
  if(arr(g.full).length!==rows.length||rows.some((r,i)=>str(g.full[i]?.move_id)!==str(r.move_id)))throw Object.assign(new Error('RENDER_FRAMES_MISMATCH the growth frames do not match the moves'),{status:409});
  return {rows,full:g.full,rest:arr(g.rest)};
 }
+// M14 for business buyers; an individual gets the personal version with no business labels (design v7 G2.4, line 2937).
+const GROWTH_TITLE=household=>household?{blueprint:'Use your time back',workbook:'Your time-back moves in full'}:{blueprint:'Grow the business',workbook:'Growth moves in full'};
 const moveTitle=(f,i)=>`Move ${i+1}. ${f.opportunity||'A move from your answers'}`;
 function growthSummary(g){
  const boxes=g.rows.map((m,i)=>{const f=g.full[i];return `<article class="summary"><h2>${esc(moveTitle(f,i))}</h2><p class="what">${para(m.why)}</p>${lensBox(f)}<p><span class="k">What it is worth</span> ${esc(f.worth)}</p><p><span class="k">Approval point</span> ${esc(f.approval.line)}</p>${r4bBox(f)}<p class="xref">Full plan: Workbook, growth move ${i+1}</p></article>`;}).join('');
  const rest=g.rest.length?`<p class="k">The other moves we ranked</p>${list(g.rest.map(r=>r.opportunity))}`:'';
  return boxes+rest;
 }
-function growthCard(m,f,i){
+// pitchLabel: who the move is put to (a team, a household, or a one-person business that explains it in its own words).
+function growthCard(m,f,i,pitchLabel='How to put it to your team'){
  return `<article class="card"><div class="strip"><span class="num">G${i+1}</span><span class="strip-lens">${esc(f.lens)}</span></div>
 <h2>${esc(moveTitle(f,i))}</h2>${r4bBox(f)}
-<p class="k">Why this move</p><p>${para(m.why)}</p>${m.pitch?`<p class="k">How to put it to your team</p><p>${para(m.pitch)}</p>`:''}
+<p class="k">Why this move</p><p>${para(m.why)}</p>${m.pitch?`<p class="k">${esc(pitchLabel)}</p><p>${para(m.pitch)}</p>`:''}
 <p class="k">What it is worth</p><p>${esc(f.worth)}</p>
 <p class="k">What good looks like</p><p>${para(m.strategy)}</p>
 <p class="k">Mistakes to avoid</p>${list(items(m.mistakes))}
@@ -208,6 +269,7 @@ nav.contents li{list-style:none;border-bottom:1px solid #e3e0d4;padding:3pt 0}na
 .record{break-inside:avoid;margin:0 0 12pt}.record-head{font-weight:600;color:${PALETTE.forest};margin-bottom:4pt}
 table.fields{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:13.5pt}table.fields th{width:30%;text-align:left;vertical-align:top;font-weight:600;color:${PALETTE.forest};padding:4pt 8pt 4pt 0;border-top:1px solid #e3e0d4}
 table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}
+table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12pt;margin-top:3pt}table.options th,table.options td{text-align:left;vertical-align:top;padding:3pt 4pt;border-top:1px solid #e3e0d4}table.options thead th{font-weight:600;color:${PALETTE.forest};border-top:none}table.options tr.chosen{background:#f3f1e8}.pick{font-size:7.5pt;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.options-head{font-weight:600;color:${PALETTE.forest};font-size:9.5pt;margin:6pt 0 0}
 .callout{border-left:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 10pt;margin:0 0 9pt;break-inside:avoid}.callout p:last-child{margin-bottom:0}
 .callout-label{font:600 7.5pt/1.3 "Inter";letter-spacing:.12em;text-transform:uppercase;color:${PALETTE.forest};margin-bottom:4pt}
 .callout.approval{border-left-color:${PALETTE.forest}}.callout.lens{border-left-color:${PALETTE.lime};background:#f3fbe6}.callout.r4b{border-left-color:${PALETTE.ink};background:#fff;border:1px solid ${PALETTE.ink};font-size:9pt}
@@ -217,7 +279,7 @@ table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}
 .card{break-before:page}.strip{display:flex;gap:10pt;align-items:center;background:${PALETTE.forest};color:${PALETTE.oat};padding:6pt 10pt;margin-bottom:10pt;font-size:8.5pt}
 .strip .num{font:400 20pt/1 "Instrument Serif";color:${PALETTE.lime}}ol.steps li{margin-bottom:4pt}
 .notice{font-size:8.8pt;line-height:12.4pt}.notice .lead{font-weight:600;color:${PALETTE.forest}}
-.intro{font-size:12pt;line-height:18pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}
+.intro{font-size:12pt;line-height:18pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}.page-one-lines{margin:0 0 12pt;break-inside:avoid}.page-one-lines div{display:grid;grid-template-columns:72pt 1fr;gap:8pt;padding:3pt 0;border-bottom:0.5pt solid ${PALETTE.sage}}.page-one-lines dt{font-weight:600}.page-one-lines dd{margin:0}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8pt;margin:0 0 12pt;break-inside:avoid}.tile{border-top:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 9pt}.tile p{margin:0 0 3pt}.tile .callout-label{font-weight:600}
 .money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}`;
 
 function contents(entries){
@@ -239,21 +301,25 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const family=buyerFamily(answers),household=family==='personal',nm=names(data);
  const cards=arr(data.sections[CARD]),frames=framesFor(data,answers);
  const customer=str(preparedFor)||(household?'you':'the customer named at checkout');
- const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,contact:REPLY_TO,household});
+ const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household});
  const coverLine=line('r4b_cover_line');
- const id=data.blueprint_id||'none (this order predates Blueprint IDs)';
+ const id=blueprintIdText(data.blueprint_id,{preview:data.preview===true});
 
  // The Blueprint (the read).
  const bOut=[],bBody=[];
  const addB=(h,inner)=>{if(!hasRows(data,h))return;bOut.push({kind:'section',title:TITLE[h]||h,id:slug('blueprint',h)});bBody.push(section(h,inner,{volume:'blueprint'}));};
  const exec=arr(data.sections['Executive summary'])[0]||{};
- addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p><p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
+ // C4: page 1's three tiles, worked out in code from the order (blueprint-plan.mjs pageOneFor), never model words.
+ const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),p1Lines=pageOneLines(p1);
+ const tilesHtml=(tiles.length?`<div class="tiles">${tiles.map(t=>`<div class="tile"><p class="callout-label">${esc(t.label)}</p><p>${esc(t.text)}</p></div>`).join('')}</div>`:'')
+  +(p1Lines.length?`<dl class="page-one-lines">${p1Lines.map(l=>`<div><dt>${esc(l.label)}</dt><dd>${esc(l.text)}</dd></div>`).join('')}</dl>`:'');
+ addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
  for(const h of ['First five weeks','Finished work'])addB(h,recordTable(h,arr(data.sections[h]),nm));
  if(cards.length){bOut.push({kind:'section',title:'Plan at a glance',id:'blueprint-plan-at-a-glance'});
   const boxes=cards.map((c,i)=>{bOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('blueprint','card',c.workflow_id)});return summaryBox(c,frames[i],i,nm);}).join('');
   bBody.push(`<section class="section" id="blueprint-plan-at-a-glance"><h1>Plan at a glance</h1><p>Your ${cards.length} plans, each summed up in one box. The full plan for each is in the Workbook.</p>${boxes}</section>`);}
  const growth=growthFor(data,answers,family);
- if(growth){bOut.push({kind:'section',title:'Grow the business',id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>Grow the business</h1>${growthSummary(growth)}</section>`);}
+ if(growth){bOut.push({kind:'section',title:GROWTH_TITLE(household).blueprint,id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>${GROWTH_TITLE(household).blueprint}</h1>${growthSummary(growth)}</section>`);}
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
  const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections);
  if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
@@ -262,6 +328,14 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  if(sec){bOut.push({kind:'section',title:SECURITY_PLAN_TITLE,id:'blueprint-security-plan'});bBody.push(securityPlanHtml(sec));}
  const sponsorHtml=sponsorSection(data,answers,str(preparedFor));
  if(sponsorHtml){bOut.push({kind:'section',title:'For your sponsor',id:'blueprint-sponsor-memo'});bBody.push(`<section class="section" id="blueprint-sponsor-memo"><h1>For your sponsor</h1>${sponsorHtml}</section>`);}
+ // The founder's own note from her review (owner_notes), printed as she wrote it, before the notices.
+ const note=str(data.owner_notes).trim();
+ if(note){bOut.push({kind:'section',title:'A note from our team',id:'blueprint-owner-note'});bBody.push(`<section class="section" id="blueprint-owner-note"><h1>A note from our team</h1>${note.split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join('')}</section>`);}
+ // R11 and the settled installation offer: one closing line per Blueprint, before the notices. The credit prints only on
+ // an order read as paid (complimentary === false; TEST100 and an unread order carry no credit claim); an individual
+ // gets the call only, never a business offer.
+ const closing=closingLine({household,paid:complimentary===false});
+ bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1><p class="intro">${esc(closing)}</p></section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
@@ -269,15 +343,20 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The Workbook (the plan).
  const wOut=[],wBody=[];
  wOut.push({kind:'section',title:'How the two volumes work',id:'workbook-how'});
- wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages your team builds from. Then open your download folder and start with START-HERE.</p></section>`);
+ wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages you build from. Then open your download folder and start with START-HERE.</p></section>`);
  if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
   wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}
- if(growth){wOut.push({kind:'section',title:'Growth moves in full',id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>Growth moves in full</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i)).join('')}</section>`);}
+ if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household?'How to put it to your household':soloBuyer(answers)?'How to explain it':'How to put it to your team')).join('')}</section>`);}
  const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  for(const h of MODULE_SECTIONS)addW(h,'modules');
  if(money){wOut.push({kind:'section',title:MONEY_TITLE+', in full',id:'workbook-money-you-can-keep'});wBody.push(`<section class="section modules" id="workbook-money-you-can-keep"><h1>${MONEY_TITLE}, in full</h1>${moneyHtml(money,{full:true})}</section>`);}
  for(const h of REFERENCE_SECTIONS)addW(h,'reference');
+ // The vendor pages behind the plan's prices and features, numbered as the field text cites them (carried from the
+ // retired PDF's appendix; design v7 PD298: a vendor fact prints with its source and date).
+ const sources=parseBlueprint(str(data.report))?.sections.find(x=>x.appendix)?.appendix||[];
+ if(sources.length){wOut.push({kind:'section',title:'Sources we checked',id:'workbook-sources'});wBody.push(`<section class="section reference" id="workbook-sources"><h1>Sources we checked</h1><p>The public vendor pages read for this Blueprint, numbered as the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.</p>${sources.map(e=>`<div class="record"><p class="record-head">${esc(e.title)}</p>${e.pairs.length?`<table class="fields"><tbody>${e.pairs.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${esc(x.text)}</td></tr>`).join('')}</tbody></table>`:''}${(e.lines||[]).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`).join('')}</section>`);}
+ wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
  const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
  return {blueprint,workbook,notices:list,version:CURRENT_VERSION};

@@ -3,6 +3,8 @@
 !.env.example
 node_modules/
 public/
+# the dashboard template page ships in the kit (scripts/dashboard-template.mjs)
+!templates/dashboard/public/
 .wrangler/
 .dev.vars
 .dev.vars.*

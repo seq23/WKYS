@@ -1,5 +1,6 @@
 // High-priority industry SEO/AEO/GEO landing pages.
 // {assessment}, {install} and {engagement} expand to the published prices in site/data.mjs.
+import { line } from '../../server/line-sets.mjs';
 const D = '2026-12-06';
 
 const INDUSTRIES = [
@@ -87,7 +88,7 @@ const INDUSTRIES = [
       { q: 'How can a wholesale distributor speed up customer quotes?', a: 'Retrieve approved price lists, inventory levels and lead times from the ERP, assemble a draft quote for the rep, and require human approval for discounts, substitutions or credit exceptions.' },
       { q: 'Can AI integrate with an existing distribution ERP without replacing it?', a: 'Often yes, through supported APIs, EDI or controlled file import. The SPRY AI Blueprint evaluates your current ERP permissions, master-data quality and sandbox access before recommending any build.' },
       { q: 'What is the difference between EDI and AI order entry?', a: 'EDI works best for standardized, high-volume trading partners. Document extraction handles less structured email and PDF orders from smaller or irregular buyers. Use EDI where available and route uncertain extractions to an exception queue.' },
-      { q: 'Does the Blueprint include building the AI system or guarantee savings?', a: 'No. The {assessment} SPRY AI Blueprint is a standalone planning deliverable—no software is built under that fee and no savings are guaranteed. Implementation is separately scoped and optional, and you are never required to hire We Keep You Spry afterward.' },
+      { q: 'Does the Blueprint include building the AI system or guarantee savings?', a: 'No. The {assessment} SPRY AI Blueprint is a '+line('approach_planning_deliverable')+'—no software is built under that fee and no savings are guaranteed. Implementation is separately scoped and optional, and you are never required to hire We Keep You Spry afterward.' },
       { q: 'How much do assessment and implementation cost?', a: 'The standalone SPRY AI Blueprint is {assessment} for one agreed function. An eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and custom multi-system SPRY AI Partnership starts {engagement}.' }
     ],
     related: ['ai-for-manufacturing', 'ai-for-freight-brokerage', 'ai-for-private-equity-portfolio-operations', 'pricing', 'ai-assessment'],
@@ -178,7 +179,7 @@ const INDUSTRIES = [
       { q: 'How can a machine shop automate quoting without replacing its ERP?', a: 'Use approved ERP exports or supported APIs to connect historical job and cost data to a reviewable quoting workflow while keeping your existing ERP as the system of record.' },
       { q: 'How can manufacturers improve production scheduling with AI?', a: 'Use validated machine capacity, job priorities and due dates to surface scheduling conflicts and draft options for a production planner to approve.' },
       { q: 'How do I measure ROI on AI quoting?', a: 'Track quote turnaround time, estimator hours per quote, rework and win rate on comparable RFQs before and after a controlled pilot, and deduct all implementation and ongoing costs.' },
-      { q: 'Does the Blueprint include building the system or require hiring We Keep You Spry afterward?', a: 'No. The {assessment} SPRY AI Blueprint is a standalone planning deliverable. You can implement it with your own team or discuss a separately scoped SPRY AI Transformation ({install}) or SPRY AI Partnership ({engagement}).' }
+      { q: 'Does the Blueprint include building the system or require hiring We Keep You Spry afterward?', a: 'No. The {assessment} SPRY AI Blueprint is a '+line('approach_planning_deliverable')+'. You can implement it with your own team or discuss a separately scoped SPRY AI Transformation ({install}) or SPRY AI Partnership ({engagement}).' }
     ],
     related: ['ai-for-wholesale-distribution', 'ai-for-construction', 'ai-for-private-equity-portfolio-operations', 'pricing', 'ai-assessment'],
     formHeading: 'Discuss your manufacturing workflows.'
@@ -358,7 +359,7 @@ const INDUSTRIES = [
       { q: 'How can construction companies track RFIs and submittals automatically?', a: 'Connect approved project records, detect missing responses and approaching contractual deadlines, and draft status reminders for project managers to review and send.' },
       { q: 'Can AI integrate with existing construction project management software?', a: 'Often through supported APIs or controlled exports. The SPRY AI Blueprint checks vendor permissions, project identifiers and document version controls before recommending any integration.' },
       { q: 'How do contractors calculate ROI on AI estimating workflows?', a: 'Measure baseline review hours, bid turnaround and rework on comparable packages, deduct implementation and software costs, and model any incremental bids conservatively using real win rates and contribution margin.' },
-      { q: 'Does the Blueprint build the system or guarantee savings?', a: 'No. The {assessment} SPRY AI Blueprint is a standalone planning deliverable with no guaranteed savings. Implementation is separately priced and optional.' }
+      { q: 'Does the Blueprint build the system or guarantee savings?', a: 'No. The {assessment} SPRY AI Blueprint is a '+line('approach_planning_deliverable')+' with no guaranteed savings. Implementation is separately priced and optional.' }
     ],
     related: ['ai-for-manufacturing', 'ai-for-wholesale-distribution', 'ai-for-property-management', 'pricing', 'ai-assessment'],
     formHeading: 'Discuss your construction workflows.'
