@@ -18,7 +18,7 @@ import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from '
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
-import {notices,neverRelaxLines} from './blueprint-notices.mjs';
+import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
@@ -291,9 +291,9 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const family=buyerFamily(answers),household=family==='personal',nm=names(data);
  const cards=arr(data.sections[CARD]),frames=framesFor(data,answers);
  const customer=str(preparedFor)||(household?'you':'the customer named at checkout');
- const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,contact:REPLY_TO,household});
+ const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household});
  const coverLine=line('r4b_cover_line');
- const id=data.blueprint_id||'none (this order predates Blueprint IDs)';
+ const id=blueprintIdText(data.blueprint_id,{preview:data.preview===true});
 
  // The Blueprint (the read).
  const bOut=[],bBody=[];

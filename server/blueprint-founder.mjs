@@ -61,7 +61,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   need(Number(query.get('revision'))===d.revision,409,'Private preview revision changed; reload.');
   const format=query.get('format');need(Object.hasOwn(EXPORT_MIME,format),400,'Unsupported preview format.');
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
-  const artifact=await exportResponse({report:d.report,report_sha256:d.export_json.report_sha256,proposal:d.proposal,export_json:d.export_json,owner_notes,published_at:'PRIVATE REVIEW ONLY — NOT PUBLISHED'},d.intake,format,{render:env.BLUEPRINT_RENDER});
+  const artifact=await exportResponse({report:d.report,report_sha256:d.export_json.report_sha256,proposal:d.proposal,export_json:d.export_json,owner_notes,published_at:'PRIVATE REVIEW ONLY — NOT PUBLISHED',preview:true},d.intake,format,{render:env.BLUEPRINT_RENDER});
   const served=/filename="([^"]+)"/.exec(artifact.headers.get('Content-Disposition')||'')?.[1]||format;
   artifact.headers.set('Content-Disposition',`attachment; filename="SPRY-private-preview-r${d.revision}-${served}"`);
   artifact.headers.set('X-WKYS-Editorial-Preview','private-unpublished');

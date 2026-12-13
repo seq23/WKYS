@@ -1,6 +1,7 @@
 // Private, deterministic exports of the exact publication, never a new AI draft.
 // No external runtime service, third-party package or executable workbook cell.
 import {moduleFrameIssues} from './module-frames.mjs';
+import {BLUEPRINT_ID_RE} from './plan-facts.mjs';
 import {need} from './funnel.mjs';
 import {schema,renderStructure,shapeOk,fieldsFor,REPORT_MAX,buyerFamily} from './assessment-structure.mjs';
 import {renderLLMHandoff,HANDOFF_TITLE,HANDOFF_FILE} from './assessment-llm-handoff.mjs';
@@ -30,7 +31,10 @@ export async function publicationExport(pub,answers={}){
  const report=pub.report,report_sha256=await hash(report),published_at=pub.published_at;
  const owner_notes=pub.owner_notes==null?'':pub.owner_notes;
  need(typeof owner_notes==='string'&&owner_notes.length<=20000,409,'Published optional owner note is invalid.');
- const base={version:formatVersion,title,published_at,report_sha256,report,proposal:typeof pub.proposal==='string'?pub.proposal:'',...(owner_notes?{owner_notes}:{})};
+ // PD142: the Blueprint ID stored with the publication at first publication (supabase/unapplied/blueprint-id-v7.sql);
+ // preview: the founder's unpublished candidate, which has no ID yet.
+ const blueprint_id=typeof pub.blueprint_id==='string'&&BLUEPRINT_ID_RE.test(pub.blueprint_id)?pub.blueprint_id:null;
+ const base={version:formatVersion,title,published_at,report_sha256,report,proposal:typeof pub.proposal==='string'?pub.proposal:'',...(owner_notes?{owner_notes}:{}),...(blueprint_id?{blueprint_id}:{}),...(pub.preview===true?{preview:true}:{})};
  if(pub.report_sha256)need(pub.report_sha256===report_sha256,409,'Publication integrity check failed.');
  need(base.proposal.length<=45000,409,'Published proposal exceeds export limit.');
  if(pub.proposal_sha256)need(pub.proposal_sha256===await hash(base.proposal),409,'Proposal integrity check failed.');

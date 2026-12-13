@@ -5,7 +5,7 @@ import {shownText} from '../server/render-records.mjs';
 import {publicationExport} from '../server/assessment-exports.mjs';
 import {hash} from '../server/commercial.mjs';
 // A fixture with a plain report (no export_json) gets its true fingerprint, as a real publication has.
-// extra: fields set on the publication data after export (e.g. blueprint_id, not yet carried by publicationExport).
+// extra: fields set on the publication data after export (a test seam; the real ID comes from pub.blueprint_id).
 export async function volumeText(pub,answers={},opts={},extra={}){
  if(!pub.export_json)pub={...pub,report_sha256:await hash(pub.report)};
  const data={...await publicationExport(pub,answers),...extra},volumes=blueprintVolumes(data,{answers,...opts});

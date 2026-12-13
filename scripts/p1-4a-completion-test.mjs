@@ -98,6 +98,9 @@ for(const [format,signature] of [['blueprint-pdf','%PDF'],['workbook-pdf','%PDF'
  assert.equal(response.headers.get('x-wkys-editorial-preview'),'private-unpublished');
  assert(Buffer.from(await response.arrayBuffer()).subarray(0,signature.length).toString('utf8')===signature);
 }
+// PD142: the founder's unpublished preview has no Blueprint ID yet and says it comes at publication, never "none".
+{const r=captureRender();authenticated.query.set('format','blueprint-pdf');await blueprintFounder({...authenticated,env:{BLUEPRINT_RENDER:r}});
+ assert.match(r.html,/Blueprint ID:? assigned at publication/,'preview: ID assigned at publication');assert.doesNotMatch(r.html,/predates Blueprint IDs/,'preview never says the order has no ID');}
 authenticated.query.set('revision','2');await assert.rejects(blueprintFounder(authenticated),/revision changed/);authenticated.query.set('revision','3');
 authenticated.query.set('format','exfiltrate');await assert.rejects(blueprintFounder(authenticated),/Unsupported preview/);
 for(const retired of ['pdf','xlsx','decision-zip','leadership-pptx']){authenticated.query.set('format',retired);await assert.rejects(blueprintFounder(authenticated),/Unsupported preview/,'the retired '+retired+' is never previewed');}
