@@ -1,0 +1,171 @@
+// P5 founder cockpit review digest (frozen v7 design PD20, PD49, PD85, PD147).
+// One summary per Blueprint, built by code from the render's own records, showing only what needs the founder's eye.
+// Anything that blocks one-click approve is a `blocking` item with a stable id; the database (supabase/blueprint-digest-v7.sql)
+// derives the flag list from those ids, refuses an approval while any id is uncleared, and deletes the content at delivery.
+// The writer's records arrive as export_json.render_records (the P4 writer interface); while they are absent the digest
+// still traces every figure and runs the code checks, and "records missing" is itself a flag, so one-click is refused.
+import {consistencyIssues,allowedFigures,dollarAmounts} from './blueprint-consistency.mjs';
+import {renderFinancialModel} from './assessment-financial.mjs';
+
+export const DIGEST_VERSION=1;
+export const WRITER_CALLS=30,REVISION_CALLS=15;            // R10 and PD67 caps shown beside "Rewrite this section with my note"
+export const VENDOR_STALE_DAYS=180;                         // PD85: only price or plan rows older than this block one-click
+export const HELD_BANNER_HOURS=48,HELD_EMAIL_HOURS=60;       // PD85 time budget
+export const STUCK_NEAR_HOURS=4;                             // PD147: "near 1 business day" banner
+const SAFE_SAFETY_PACKS=new Set(['home_services','property_mgmt']); // PD49/PD53: safety nouns outside these need danger_911
+// PD49: every normaliser field, each with what it switches on (the Trade block prints each beside its value).
+export const TRADE_FIELDS=Object.freeze([
+ ['safety_flag','danger_911 line (PD84)'],['regulated_flags','line sets switched on'],['regulated_acts','fixed approval wording (PD80)'],
+ ['patterns','A2 patterns and their lines'],['counterparties','c5 chips shown and kept'],['restricted_commerce','barred platform rows, carrier and age lines (PD61)'],
+ ['constraint','capacity line (PD14)'],['capacity_role','capacity line (PD14)'],['physical_noun','capacity line (PD14)'],['operates','driver and operator line (PD84)'],
+ ['line_sets','A3 sets switched on'],['data_sources','"Never into AI" rows (PD84)'],['roles','expert lenses used'],['unit_noun','UNIT_WORD']]);
+
+// Stable short id (FNV-1a, 32 bit) so a clearance names exactly the flags it saw.
+function fnv(s){let h=0x811c9dc5;for(const ch of String(s)){h^=ch.codePointAt(0);h=Math.imul(h,0x01000193)>>>0;}return h.toString(16).padStart(8,'0');}
+const str=v=>typeof v==='string'?v:'';
+const list=v=>Array.isArray(v)?v:[];
+
+// Every leaf of the intake answers as [path, text], so a figure can name the field it came from.
+function leaves(value,path='',out=[],depth=0){
+ if(depth>5||out.length>4000)return out;
+ if(typeof value==='string'||typeof value==='number')out.push([path,String(value)]);
+ else if(Array.isArray(value))value.forEach((v,i)=>leaves(v,`${path}[${i}]`,out,depth+1));
+ else if(value&&typeof value==='object')for(const [k,v] of Object.entries(value))leaves(v,path?`${path}.${k}`:k,out,depth+1);
+ return out;
+}
+const MONEY=/\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s?([kKmM])\b)?/g,PERCENT=/(\d+(?:\.\d+)?)\s?%/g;
+// Each figure occurrence in a text: {raw, key, start}. key is 'usd:<cents>' or 'pct:<number>'.
+export function figuresIn(text){
+ const t=String(text),out=[];
+ for(const m of t.matchAll(MONEY)){const c=dollarAmounts(m[0])[0];if(Number.isFinite(c))out.push({raw:m[0].trim(),key:'usd:'+c,start:m.index});}
+ for(const m of t.matchAll(PERCENT))out.push({raw:m[0],key:'pct:'+Number(m[1]),start:m.index});
+ return out.sort((a,b)=>a.start-b.start);
+}
+function sourceIndex(answers,evidence,financialBlock){
+ const idx=new Map(),add=(key,src)=>{const a=idx.get(key)||[];if(!a.some(x=>x.kind===src.kind&&x.ref===src.ref))a.push(src);idx.set(key,a);};
+ for(const [path,text] of leaves(answers)){
+  for(const f of figuresIn(text))add(f.key,{kind:'intake',ref:path});
+  // A bare number the buyer typed in a money field counts as dollars (the same convention as allowedFigures).
+  if(/_usd$/.test(path)&&/^\d[\d,]*(?:\.\d+)?$/.test(text.trim()))add('usd:'+Math.round(Number(text.replaceAll(',',''))*100),{kind:'intake',ref:path});
+ }
+ list(evidence).forEach((e,i)=>{for(const line of list(e?.price_lines))for(const f of figuresIn(line))add(f.key,{kind:'library',ref:str(e?.id)||str(e?.source_url)||`evidence row ${i+1}`});});
+ for(const f of figuresIn(financialBlock))add(f.key,{kind:'computed',ref:'Costs and capacity (code, from the intake)'});
+ return idx;
+}
+// "Numbers and their source fields" (PD20, IF27): every figure the model wrote in the sections, with the intake field,
+// library row or code block it came from. No source, or a source the writer named that does not hold it, is flagged.
+export function traceFigures(sections,answers={},evidence=[],financialBlock='',claimed=[]){
+ const idx=sourceIndex(answers,evidence,financialBlock),out=[];
+ const claims=new Map(list(claimed).filter(c=>c&&typeof c==='object').map(c=>[`${str(c.where)}|${str(c.figure).trim()}`,str(c.field)]));
+ for(const [heading,rows] of Object.entries(sections&&typeof sections==='object'?sections:{}))list(rows).forEach((row,i)=>{
+  const fields=row&&typeof row==='object'?Object.entries(row):[['text',row]];
+  for(const [field,value] of fields){
+   if(typeof value!=='string')continue;
+   const found=figuresIn(value),where=`${heading} › ${str(row?.workflow_id)||str(row?.venture)||'row '+(i+1)} › ${field}`;
+   const sourced=found.map(f=>(idx.get(f.key)||[]).length>0);
+   found.forEach((f,j)=>{
+    let sources=idx.get(f.key)||[];
+    // The result of arithmetic shown in the same text ("= $4,200") is sourced only when every other figure there is.
+    if(!sources.length&&/=\s*$/.test(value.slice(Math.max(0,f.start-3),f.start))&&found.every((g,k)=>k===j||sourced[k]))sources=[{kind:'arithmetic',ref:'shown in the same line'}];
+    const named=claims.get(`${where}|${f.raw}`);
+    const status=!sources.length?'unsourced':named&&!sources.some(s=>s.kind==='intake'&&s.ref===named)?'mismatched':'sourced';
+    out.push({where,figure:f.raw,status,sources,...(named?{claimed_field:named}:{})});
+   });
+  }
+ });
+ return out;
+}
+const daysOld=(iso,now)=>{const t=Date.parse(iso);return Number.isFinite(t)?(now-t)/86400000:Infinity;};
+function tradeBlock(trade,blocking){
+ if(!trade)return null;
+ const n=trade.normaliser&&typeof trade.normaliser==='object'?trade.normaliser:{},inserted=trade.inserted&&typeof trade.inserted==='object'?trade.inserted:{};
+ const admitted=trade.research?.admitted&&typeof trade.research.admitted==='object'?trade.research.admitted:{};
+ const add=(kind,text)=>blocking.push({id:kind+':'+fnv(text),kind,where:'Trade',text});
+ if(list(n.regulated_acts).length&&!(Number(admitted.rule)>0))add('trade_no_rule_rows','A regulated act with zero admitted rule rows: '+list(n.regulated_acts).join(', '));
+ if(n.confidence==='low')add('trade_low_confidence','The normaliser is not confident about this trade ('+str(n.trade_noun)+').');
+ if(n.fits_pack==='no')add('trade_pack_mismatch','The buyer picked a pack the normaliser places outside it: '+str(n.closest_pack));
+ if(n.safety_flag===true&&!SAFE_SAFETY_PACKS.has(n.closest_pack)&&!list(inserted.safety_flag).length)add('trade_safety_line_missing','A safety-critical trade outside home services and property management without the danger_911 line.');
+ return {
+  c1b_line:str(trade.c1b_line),noun:str(n.trade_noun),closest_pack:str(n.closest_pack),fits_pack:str(n.fits_pack),confidence:str(n.confidence),
+  pack_label:n.fits_pack==='no'||!n.closest_pack?`pack: dynamic (${str(n.trade_noun)||'unnamed'})`:'pack: '+n.closest_pack,
+  questions:{asked:Number(trade.questions?.asked)||0,answered:Number(trade.questions?.answered)||0,refused:list(trade.questions?.refused).map(q=>({question:str(q?.question),reason:str(q?.reason)}))},
+  fields:TRADE_FIELDS.map(([field,switches])=>({field,value:n[field]??null,switches,inserted:list(inserted[field]).map(String)})),
+  research:{admitted,oldest_as_of:str(trade.research?.oldest_as_of)||null,refused:list(trade.research?.refused).map(r=>({row:str(r?.row),reason:str(r?.reason)}))},
+  legal_calls:list(trade.legal_calls).map(String)
+ };
+}
+function financial(answers){try{return renderFinancialModel(answers);}catch{return '';}}
+
+// candidate: the revision row from spry_blueprint_get (report, export_json, intake, revision, state). now: a Date.
+// Returns the digest content: deterministic for the same records and day, so the database's hash of it is stable.
+export function buildDigest(candidate,{now=new Date()}={}){
+ const ex=candidate?.export_json&&typeof candidate.export_json==='object'?candidate.export_json:{};
+ const rec=ex.render_records&&typeof ex.render_records==='object'?ex.render_records:null;
+ const answers=candidate?.intake&&typeof candidate.intake==='object'?candidate.intake:{},evidence=list(ex.evidence),sections=ex.sections&&typeof ex.sections==='object'?ex.sections:{};
+ const day=Date.parse(new Date(now).toISOString().slice(0,10)),blocking=[];
+ const block=(kind,where,text,extra={})=>blocking.push({id:kind+':'+fnv(`${where}|${text}`),kind,where,text,...extra});
+ const fb=financial(answers);
+ // Fit checks one-click rests on (PD85, g9 S3): the writer's records, every ask heard, numbers traced, Money rows.
+ if(!rec)block('fit_check_missing','Writer records','The writer saved no render records for this revision, so flags, every ask heard, legal lines and Money rows cannot be shown. Open the full Blueprint and check them yourself.');
+ if(!Object.keys(sections).length)block('fit_check_missing','Numbers','No structured sections to trace figures from.');
+ if(rec&&!Array.isArray(rec.asks_heard))block('fit_check_missing','Every ask heard','The writer did not record where each ask landed.');
+ const numbers=traceFigures(sections,answers,evidence,fb,rec?.figure_sources);
+ for(const f of numbers)if(f.status!=='sourced')block(f.status==='unsourced'?'figure_unsourced':'figure_mismatch',f.where,f.status==='unsourced'?`${f.figure} has no intake field, library row or code block behind it.`:`${f.figure} is said to come from ${f.claimed_field}, which does not hold it.`);
+ // Hard-check warnings, soft warnings and repairs the engine made (PD20 Flags), plus the code consistency checks run now.
+ for(const f of list(rec?.flags))block('flag',str(f?.section)||'Blueprint',`${str(f?.kind)||'warning'}: ${str(f?.text)}`);
+ try{for(const i of consistencyIssues(sections,{...allowedFigures(answers,evidence,fb),eligibleHours:Number(answers?.finance_eligible_hours_week)}))block('check',i.section,i.issue);}
+ catch(e){block('check','Code checks','The cross-section checks could not run on this revision: '+String(e?.message||e).slice(0,160));}
+ for(const c of list(rec?.contradictions))block('contradiction',str(c?.where)||'Blueprint','Two sections disagree.',{a:str(c?.a),b:str(c?.b)});
+ for(const h of list(rec?.held))block('held',str(h?.section)||'Blueprint',str(h?.text)||'A section was held.');
+ const fired=rec?.legal_lines?.fired&&typeof rec.legal_lines.fired==='object'?rec.legal_lines.fired:{};
+ for(const set of list(rec?.legal_lines?.expected))if(!(Number(fired[set])>0))block('legal_set_missing','Legal lines',`The ${set} line set was expected and did not fire.`);
+ const money=rec?.money_rows&&typeof rec.money_rows==='object'?{printed:Number(rec.money_rows.printed)||0,from_buyer:Number(rec.money_rows.from_buyer)||0}:null;
+ if(rec&&(!money||money.printed===0))block('money_rows_zero','Money you can keep',money?'No "Money you can keep" rows printed.':'The writer did not record the Money rows.');
+ const vendor=evidence.map((e,i)=>({row:str(e?.id)||`evidence row ${i+1}`,product:str(e?.product),checked_at:str(e?.checked_at),to_confirm:e?.status==='to_confirm',price_or_plan:list(e?.price_lines).length>0}));
+ for(const v of vendor)if(v.price_or_plan&&!v.to_confirm&&daysOld(v.checked_at,day)>VENDOR_STALE_DAYS)block('vendor_stale',v.row,`${v.product||v.row}: a price or plan row last checked ${v.checked_at||'never'}, over ${VENDOR_STALE_DAYS} days ago.`);
+ const trade=tradeBlock(rec?.trade||null,blocking);
+ if(!rec?.trade&&(answers?.v2?.trade||answers?.trade))block('fit_check_missing','Trade','The trade step ran for this order but its record is missing.');
+ const revision=Number(candidate?.assessment_revision)>0;
+ const callsUsed=Number.isFinite(Number(rec?.calls_used))?Number(rec.calls_used):null;
+ const unsure=[...list(rec?.low_confidence).map(x=>({where:str(x?.where)||'Blueprint',text:str(x?.text)})),...vendor.filter(v=>v.to_confirm).map(v=>({where:v.row,text:'"to confirm" vendor row: the plan prints the "check your plan" path.'}))];
+ const legalCalls=[...list(rec?.legal_calls).map(c=>({where:str(c?.where)||'Blueprint',text:str(c?.text)})),...(trade?.legal_calls||[]).map(text=>({where:'Trade',text}))];
+ const dedup=[...new Map(blocking.map(b=>[b.id,b])).values()];
+ return {
+  version:DIGEST_VERSION,client_id:candidate?.client_id,revision:candidate?.revision,report_sha256:ex.report_sha256||null,
+  one_click:dedup.length===0,blocking:dedup,
+  asks_heard:list(rec?.asks_heard).map(a=>({ask:str(a?.ask),landed:str(a?.landed)})),page_one:str(rec?.page_one)||null,
+  revision_block:revision?{revision_used:true,note:str(rec?.revision_note)||null}:null,
+  trade,
+  legal_lines:{fired,expected:list(rec?.legal_lines?.expected).map(String)},legal_calls:legalCalls,low_confidence:unsure,
+  numbers:{total:numbers.length,flagged:numbers.filter(f=>f.status!=='sourced'),all:numbers},
+  money_rows:money,calls:{used:callsUsed,limit:revision?REVISION_CALLS:WRITER_CALLS,left:callsUsed===null?null:Math.max(0,(revision?REVISION_CALLS:WRITER_CALLS)-callsUsed)},
+  counts:{flags:dedup.length,figures:numbers.length,unsourced:numbers.filter(f=>f.status!=='sourced').length,legal_calls:legalCalls.length,
+   legal_lines_fired:Object.values(fired).reduce((a,b)=>a+(Number(b)||0),0),held:list(rec?.held).length,money_rows:money?.printed??null,money_rows_from_buyer:money?.from_buyer??null,calls_used:callsUsed,revision_used:revision}
+ };
+}
+
+// Time budget (PD85): hours waiting since the revision was ready, the 48 h banner and the 60 h target-window point.
+export function heldClock(candidate,now=new Date()){
+ const since=Date.parse(candidate?.ready_at||candidate?.submitted_at||'');
+ if(!Number.isFinite(since))return {hours:null,banner:false,target_email_due:false};
+ const hours=Math.max(0,(new Date(now)-since)/3600000);
+ return {hours:Math.floor(hours),banner:hours>=HELD_BANNER_HOURS,target_email_due:hours>=HELD_EMAIL_HOURS};
+}
+
+// PD147 Stuck queue. A request belongs here when its subject carries the form's prefilled "Step N" marker; the reply aim
+// is one business day (Central time weekdays): 24 hours, moved past Saturday and Sunday.
+const weekday=t=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short'}).format(new Date(t));
+export function replyDue(createdAt){
+ let due=Date.parse(createdAt);if(!Number.isFinite(due))return null;
+ due+=86400000;while(['Sat','Sun'].includes(weekday(due)))due+=86400000;
+ return new Date(due).toISOString();
+}
+export function stuckQueue(rows,now=new Date()){
+ const t=new Date(now).getTime();
+ return list(rows).filter(r=>r&&['open','in_progress'].includes(r.status)).map(r=>{
+  const m=/^\s*step\s*(\d{1,3})\b/i.exec(str(r.subject));if(!m)return null;
+  const due=replyDue(r.created_at),left=due?(Date.parse(due)-t)/3600000:null;
+  return {id:r.id,client_id:r.client_id,customer:str(r.customer)||'Customer',step:'Step '+Number(m[1]),reason:str(r.message),status:r.status,created_at:r.created_at,
+   reply_due_at:due,overdue:left!==null&&left<0,near:left!==null&&left>=0&&left<=STUCK_NEAR_HOURS};
+ }).filter(Boolean).sort((a,b)=>String(a.reply_due_at).localeCompare(String(b.reply_due_at)));
+}
