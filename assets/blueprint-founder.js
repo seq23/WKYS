@@ -398,11 +398,12 @@ export function digestHeadline(info){
  if(info.delivered)return {text:'Delivered: the digest content was deleted. Only counts remain.',tone:'quiet'};
  if(!info.digest)return {text:'Approved: the digest is kept until delivery.',tone:'quiet'};
  const n=info.digest.blocking.length;
+ if(info.gate_off)return {text:`The approval gate is off until the digest migration is applied, so approval works as before. ${n} flag${n===1?'':'s'} shown for your eye.`,tone:'amber'};
  if(!info.stored)return {text:'The digest could not be saved, so approval is locked. Reload to try again.',tone:'red'};
  if(n===0)return {text:'No flags. Ready for one-click approve.',tone:'green'};
  return info.cleared?{text:`${n} flag${n===1?'':'s'} cleared. You can approve now.`,tone:'amber'}:{text:`${n} flag${n===1?'':'s'}: tick each one after checking it in the Blueprint, add a note, clear, then approve.`,tone:'red'};
 }
-export function batchEligible(queue,policy){return (queue||[]).filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause&&r.digest?.one_click===true);}
+export function batchEligible(queue,policy){return (queue||[]).filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause&&(r.digest?.one_click===true||r.digest?.gate_off===true));}
 export function stuckLine(item){return `${item.step} · ${item.customer} · reply by ${item.reply_due_at?fmtCT(item.reply_due_at):'unknown'}${item.overdue?' · OVERDUE':item.near?' · due soon':''}`;}
 export function renderDigestCard(info,{onClear}={}){
  const card=el('section',null,'cockpit-card cockpit-digest');card.dataset.helpTarget='digest';card.setAttribute('aria-labelledby','digest-h');
@@ -433,7 +434,7 @@ export function renderDigestCard(info,{onClear}={}){
  sec('⭐ Legal calls',d.legal_calls,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
  sec('Low confidence',d.low_confidence,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
  card.append(el('p',`Money you can keep rows: ${d.money_rows?`${d.money_rows.printed} (${d.money_rows.from_buyer} from the buyer's answers)`:'not recorded'} · Calls left: ${d.calls.left===null?'unknown':d.calls.left} of ${d.calls.limit}`,'muted'));
- if(d.blocking.length&&!info.cleared&&info.stored&&onClear){
+ if(d.blocking.length&&!info.cleared&&info.stored&&!info.gate_off&&onClear){
   const note=el('textarea');note.rows=2;note.maxLength=500;const err=makeErr();
   const btn=el('button','Clear the ticked flags','btn-quiet');btn.type='button';
   const sync=()=>{btn.disabled=!(ticks.every(t=>t.checked)&&note.value.trim().length>=8);};ticks.forEach(t=>t.addEventListener('change',sync));note.addEventListener('input',sync);sync();

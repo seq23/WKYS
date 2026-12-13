@@ -35,16 +35,22 @@ export function buildEditedBlueprint(sections,answers,evidence,previous){
 function proposedComparison(oldSections,nextSections){return schema.filter(s=>s.min).filter(s=>JSON.stringify(oldSections[s.heading])!==JSON.stringify(nextSections[s.heading])).map(s=>({section:s.heading,before:oldSections[s.heading],after:nextSections[s.heading]}));}
 // P5 cockpit digest (PD20, PD85). The server builds the digest from the revision's own records and stores it with the
 // service role; the database derives the flags from it and refuses an approval until each flag is cleared in an earlier
-// request. A digest that cannot be stored is never treated as clean: nothing is approved.
+// request. A digest that cannot be stored is never treated as clean: nothing is approved. Rollout: the gate switches on
+// with supabase/unapplied/blueprint-digest-v7.sql. Until that migration is applied the store function does not exist
+// (PostgREST answers 404), the digest is still shown for her eye, and approval works as it did before, said on screen.
+// Any other store failure (network, 5xx, a wrong answer) refuses.
 const PRE_DELIVERY=['needs_qa','ready_for_founder_review','held'];
 async function storeDigest(serviceRpc,client,d,digest){
  try{const r=await rpc(serviceRpc,'spry_blueprint_digest_put',{p_client:client,p_revision:d.revision,p_report_sha256:d.export_json?.report_sha256,p_content:digest});
-  return r&&/^[0-9a-f]{64}$/.test(r.digest_sha256||'')&&Number.isInteger(r.flag_count)&&r.flag_count===digest.blocking.length?r:null;}catch{return null;}
+  return r&&/^[0-9a-f]{64}$/.test(r.digest_sha256||'')&&Number.isInteger(r.flag_count)&&r.flag_count===digest.blocking.length?r:null;}
+ catch(e){return /\(404\)/.test(String(e?.message))?{not_migrated:true}:null;}
 }
+const gateOff=stored=>stored?.not_migrated===true;
 const sameIds=(a,b)=>Array.isArray(a)&&a.every(x=>typeof x==='string')&&JSON.stringify([...new Set(a)].sort())===JSON.stringify([...new Set(b)].sort());
 async function digestGate(serviceRpc,client,d){
  const digest=buildDigest({...d,client_id:client}),stored=await storeDigest(serviceRpc,client,d,digest);
  need(stored,503,'The review digest could not be saved, so nothing was approved. Try again.');
+ if(gateOff(stored))return {digest,stored};
  need(digest.one_click||stored.cleared===true,409,`This order has ${digest.blocking.length} flag${digest.blocking.length===1?'':'s'}: open its digest, clear each one, then approve. One-click approve covers only orders with zero flags.`);
  return {digest,stored};
 }
@@ -72,7 +78,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   const queue=Array.isArray(rawQueue)?rawQueue.map(row=>({...row,recommended_proposal_route:defaultProposalRoute({screening:row?.screening_route?{route:row.screening_route}:null,buyerFamily:row?.buyer_family||row?.buyer,workflowCount:Number(row?.workflow_count)||0})})):rawQueue;
   if(Array.isArray(queue))for(const row of queue.filter(r=>r?.state==='ready_for_founder_review').slice(0,25)){
    try{const d=await current(ownerRpc,row.client_id),digest=buildDigest({...d,client_id:row.client_id}),stored=await storeDigest(serviceRpc,row.client_id,d,digest);
-    row.digest={flag_count:digest.blocking.length,cleared:stored?.cleared===true,stored:Boolean(stored),one_click:Boolean(stored)&&digest.one_click};}
+    row.digest=gateOff(stored)?{flag_count:digest.blocking.length,gate_off:true,cleared:false,stored:false,one_click:false}:{flag_count:digest.blocking.length,cleared:stored?.cleared===true,stored:Boolean(stored),one_click:Boolean(stored)&&digest.one_click};}
    catch{row.digest={flag_count:null,cleared:false,stored:false,one_click:false,unknown:true};}
   }
   let stuck;try{stuck=stuckQueue(await ownerRpc('spry_blueprint_stuck_queue',{}));}catch{stuck=null;}
@@ -129,9 +135,9 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   }
   for(const item of body.items){
    const d=await current(ownerRpc,item.client_id);need(d.revision===item.revision&&d.export_json?.report_sha256===item.report_sha256,409,'A selected revision changed; reload.');
-   const digest=buildDigest({...d,client_id:item.client_id});
-   need(digest.one_click,409,'A flagged order cannot be approved in a batch: open its digest and clear each flag first. One-click approve covers only orders with zero flags.');
-   need(await storeDigest(serviceRpc,item.client_id,d,digest),503,'A review digest could not be saved, so nothing was approved. Try again.');
+   const digest=buildDigest({...d,client_id:item.client_id}),stored=await storeDigest(serviceRpc,item.client_id,d,digest);
+   need(stored,503,'A review digest could not be saved, so nothing was approved. Try again.');
+   need(gateOff(stored)||digest.one_click,409,'A flagged order cannot be approved in a batch: open its digest and clear each flag first. One-click approve covers only orders with zero flags.');
   }
   return {batch:await ownerRpc('spry_blueprint_approve_batch',{p_items:body.items,p_release:body.release})};
  }
@@ -152,6 +158,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
    return {state:d.state,delivered,digest:delivered?null:(g?.content||null),counts:g?.counts||null,content_deleted_at:g?.content_deleted_at||null,stuck_count};
   }
   const digest=buildDigest({...d,client_id:client}),stored=await storeDigest(serviceRpc,client,d,digest);
+  if(gateOff(stored))return {state:d.state,delivered:false,digest,digest_sha256:null,stored:false,gate_off:true,cleared:false,approvable:true,held:heldClock(d),stuck_count};
   return {state:d.state,delivered:false,digest,digest_sha256:stored?.digest_sha256||null,stored:Boolean(stored),cleared:stored?.cleared===true,
    approvable:Boolean(stored)&&(digest.one_click||stored.cleared===true),held:heldClock(d),stuck_count};
  }
@@ -159,6 +166,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   const d=await checked(ownerRpc,client,rev);need(PRE_DELIVERY.includes(d.state),409,'Flags are cleared before approval only.');
   const digest=buildDigest({...d,client_id:client}),stored=await storeDigest(serviceRpc,client,d,digest);
   need(stored,503,'The review digest could not be saved. Nothing was cleared.');
+  need(!gateOff(stored),409,'Clearing flags starts once the digest migration is applied; approval is not gated yet.');
   need(body.digest_sha256===stored.digest_sha256,409,'The digest changed since you opened it; reload and check the new flags.');
   need(digest.blocking.length>0,409,'This order has no flags to clear.');
   need(sameIds(body.flag_ids,digest.blocking.map(b=>b.id)),400,'Tick every flag before clearing.');

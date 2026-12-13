@@ -219,4 +219,19 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
   assert.match(text(renderStuckQueue(null)),/unavailable/,'an unreadable queue says so, never "No open stuck requests"');
  }finally{globalThis.document=prev;}
 }
+
+// Rollout: before supabase/unapplied/blueprint-digest-v7.sql is applied the store function is missing (PostgREST 404).
+// The digest is shown, approval works as before and the screen says the gate is off. Any other failure refuses.
+{
+ const missing=new Error('Provider request failed (404).'),down=new Error('Provider request failed (502).');
+ const h=harness({cand:flaggedCand,put:missing});await h.go('/action','POST',{client_id:client,revision:2,action:'approve'});assert.equal(h.approved(),1,'unmigrated: approval as before');
+ const hb=harness({cand:flaggedCand,put:missing});await hb.go('/batch','POST',{items:[item],release:false});assert.equal(hb.approved(),1);
+ const h5=harness({cand:flaggedCand,put:down});await assert.rejects(h5.go('/action','POST',{client_id:client,revision:2,action:'approve'}),e=>e.status===503);assert.equal(h5.approved(),0,'a 502 is an outage, never "not migrated"');
+ const g=await harness({cand:flaggedCand,put:missing}).go('/digest','GET',{},new URLSearchParams({client}));
+ assert.deepEqual([g.gate_off,g.approvable,g.digest.blocking.length],[true,true,1]);
+ assert.equal(digestHeadline(g).tone,'amber');assert.match(digestHeadline(g).text,/gate is off/);
+ await assert.rejects(harness({cand:flaggedCand,put:missing}).go('/digest/clear','POST',{client_id:client,revision:2,digest_sha256:dsha,flag_ids:g.digest.blocking.map(b=>b.id),note:'TEST checked the figure'}),e=>e.status===409);
+ const q=await harness({cand:flaggedCand,put:missing}).go('','GET');assert.equal(q.queue[0].digest.gate_off,true);
+ assert.deepEqual(batchEligible(q.queue,{}).length,1,'unmigrated: the batch drawer lists orders as before');
+}
 console.log('BLUEPRINT_FOUNDER_DIGEST_TEST_PASS one-click refused when flagged (action, batch, schedule, outage), two-step approve, figure trace, fit checks, trade block, vendor 180 days, no content after delivery, stuck queue clocks.');
