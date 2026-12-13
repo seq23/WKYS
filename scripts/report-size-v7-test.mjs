@@ -49,7 +49,8 @@ assert.ok(schemaProbeSQL.includes(`position('100 and ${REPORT_MAX_V6}' in `)&&sc
 assert.ok(!additiveMigrations.some(([,f])=>f==='blueprint-report-v7-limits.sql'),'the v7 report migration is applied by hand, not by the deploy');
 // The database moves with the code: the migration swaps the old cap for REPORT_MAX in every function and check.
 const sql=readFileSync(new URL('../supabase/blueprint-report-v7-limits.sql',import.meta.url),'utf8');
-assert.match(sql,new RegExp(`'${REPORT_MAX_V6}'`));assert.match(sql,new RegExp(`'${REPORT_MAX}'`));
+assert.ok(sql.includes(`replace(pg_get_functiondef(f.oid),'between 100 and '||'${REPORT_MAX_V6}','between 100 and '||'${REPORT_MAX}')`),'every function guard moves from the old cap to REPORT_MAX');
+assert.ok(sql.includes(`replace(c.d,'${REPORT_MAX_V6}','${REPORT_MAX}')`),'the revisions check moves to REPORT_MAX');
 assert.match(sql,/pg_get_functiondef/);assert.match(sql,/spry_blueprint_revisions/);
 assert.doesNotMatch(sql,/1000000|200000/,'the export cap (1,000,000 bytes, live) is not touched');
 console.log('report-size-v7: ok');
