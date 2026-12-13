@@ -27,7 +27,8 @@ assert.equal(refusal(fresh()),null,'a consistent Blueprint is admitted');
 {const d=fresh();d.sections['First five weeks'][1].hours='45';assert.ok(refusal(d)?.findings.some(f=>/week 2 plans 45 hours, more than the 40/.test(f.issue)),'First five weeks hours > eligibleHours is refused');}
 // Week 1 is the one setup (frozen design v7 PD116, about one to two working days): its hours are setup time, never
 // judged against the weekly eligible hours.
-{const d=fresh();d.sections['First five weeks'][0].hours='45';assert.ok(!(refusal(d)?.findings||[]).some(f=>/week 1 plans/.test(f.issue)),'week 1, the one setup, is not capped by the eligible hours');}
+{const d=fresh();d.sections['First five weeks'][0].hours='45';assert.ok(!(refusal(d)?.findings||[]).some(f=>/week 1 plans/.test(f.issue)),'week 1, the one setup, may exceed the weekly eligible hours by the setup');}
+{const d=fresh();d.sections['First five weeks'][0].hours='200';assert.ok(refusal(d)?.findings.some(f=>/week 1 plans 200 hours/.test(f.issue)),'week 1 is still bounded: eligible hours plus at most two working days of setup');}
 assert.deepEqual(dollarAmounts('$1,500 and $2.5k and $52,000.00'),[150000,250000,5200000],'dollar amounts parse to cents');
 assert.ok(allowedFigures({finance_setup_usd:'2000'}).dollars.has(200000),'a bare number in a money field counts as dollars');
 

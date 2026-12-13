@@ -3,6 +3,8 @@
 // and hours arithmetic totals. Semantic prose consistency (days, seats, narrative hours) is the independent model review's call.
 import {ROADMAP,FIRST_WEEKS,SITUATION,teamRoles,planHours,personalHours} from './assessment-structure.mjs';
 import {need} from './funnel.mjs';
+// Week 1 holds the one setup (frozen design v7 PD116: about one to two working days) on top of the weekly hours.
+export const SETUP_ROOM_HOURS=16;
 
 const OWNER_FIELDS=Object.freeze([['Prioritized opportunities','owner'],[FIRST_WEEKS,'owner'],[ROADMAP,'owner'],['Build specifications','owner'],['Learning curriculum','owner'],['Ownership transfer','owner'],['Acceptance and rollback','owner'],['AI workforce blueprint','supervisor']]);
 const key=s=>s.trim().toLowerCase();
@@ -28,7 +30,7 @@ export function consistencyIssues(sections,{dollars=new Set(),eligibleHours=NaN}
  for(const r of sections[SITUATION]||[])if(r.kind==='cost_per_run'){const shown=new Set([...String(r.body).matchAll(/=\s*(\$\s?\d[\d,]*(?:\.\d+)?)/g)].flatMap(m=>dollarAmounts(m[1])));for(const c of dollarAmounts(r.body))if(!dollars.has(c)&&!shown.has(c))add(SITUATION,`cost_per_run names $${(c/100).toFixed(2)}, which is no supplied price and no shown result`);}
  // Week 1 is the one setup (frozen design v7 PD116: about one to two working days, every configuration done there), so
  // its hours are setup time, not the weekly work the eligible hours measure; weeks 2 to 5 stay inside the eligible hours.
- if(Number.isFinite(eligibleHours))for(const r of sections[FIRST_WEEKS]||[]){const h=planHours(r.hours);if(String(r.week)!=='1'&&h>eligibleHours+1e-9)add(FIRST_WEEKS,`week ${r.week} plans ${h} hours, more than the ${eligibleHours} eligible hours a week entered`);}
+ if(Number.isFinite(eligibleHours))for(const r of sections[FIRST_WEEKS]||[]){const h=planHours(r.hours);if(h>eligibleHours+(String(r.week)==='1'?SETUP_ROOM_HOURS:0)+1e-9)add(FIRST_WEEKS,String(r.week)==='1'?`week 1 plans ${h} hours, more than the ${eligibleHours} eligible hours a week entered plus the one setup (at most ${SETUP_ROOM_HOURS} hours, two working days)`:`week ${r.week} plans ${h} hours, more than the ${eligibleHours} eligible hours a week entered`);}
  if(Number.isFinite(eligibleHours)&&total>eligibleHours+1e-9)add('Prioritized opportunities',`hours_week adds up to ${total} hours a week, more than the ${eligibleHours} eligible hours a week entered`);
  return issues;
 }
