@@ -1,0 +1,189 @@
+name: Database backup
+
+# WKYS production database, nightly, encrypted before it leaves the runner, to a backup-only Cloudflare R2 bucket
+# whose lifecycle rule deletes every object within 7 days (docs/DB-BACKUP.md). Free: GitHub Actions + R2 free tier.
+# Every job ends with one OUTPUT census line or a NAMED STOP; a red run is the alert (GitHub's failure email, and the
+# Boss OS CI sweep reads the newest run of each workflow on main).
+# GitHub cron is UTC and does not follow daylight saving time: each Central time below is CST (Nov-Mar); in CDT
+# (Mar-Nov) the same job runs one hour later on the Central clock.
+on:
+  schedule:
+    - cron: "30 8 * * *"   # backup: 02:30 Central (CST), 03:30 CDT
+    - cron: "40 14 * * *"  # watch: 08:40 Central (CST): the newest backup is under 26 hours old (catches a night that never ran)
+    - cron: "0 11 1 * *"   # drill: 05:00 Central (CST) on the 1st: restore the newest backup into a throwaway database
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "backup | watch | drill | rehearsal"
+        required: true
+        default: backup
+        type: choice
+        options: [backup, watch, drill, rehearsal]
+      first_run:
+        description: "backup only: accept an empty bucket (the very first run)"
+        required: false
+        default: false
+        type: boolean
+  pull_request:
+    paths:
+      - .github/workflows/db-backup.yml
+      - scripts/ops/db-backup*
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('db-backup-pr-{0}', github.ref) || 'db-backup' }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  WKYS_DB_BACKUP_BUCKET: wkys-db-backups
+  SUPABASE_TELEMETRY_DISABLED: "1"
+
+jobs:
+  backup:
+    if: github.event.schedule == '30 8 * * *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'backup')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.WKYS_DB_BACKUP_R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.WKYS_DB_BACKUP_R2_SECRET_ACCESS_KEY }}
+      WKYS_DB_BACKUP_DB_URL: ${{ secrets.WKYS_DB_BACKUP_DB_URL }}
+      WKYS_DB_BACKUP_AGE_RECIPIENT: ${{ secrets.WKYS_DB_BACKUP_AGE_RECIPIENT }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0  # same pin as CI
+      - name: age (aws is on the runner)
+        run: sudo apt-get install -y -q age >/dev/null && age --version && aws --version
+      - name: Dump, encrypt, upload, verify
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p sb && cd sb && supabase init --force >/dev/null
+          node "$GITHUB_WORKSPACE/scripts/ops/db-backup.mjs" backup ${{ inputs.first_run && '--first-run' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
+
+  watch:
+    if: github.event.schedule == '40 14 * * *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'watch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.WKYS_DB_BACKUP_R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.WKYS_DB_BACKUP_R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The newest backup is under 26 hours old
+        run: node scripts/ops/db-backup.mjs watch | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
+
+  drill:
+    # Restores into a disposable local Supabase on this runner. This job never receives the production connection.
+    if: github.event.schedule == '0 11 1 * *' || (github.event_name == 'workflow_dispatch' && inputs.job == 'drill')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.WKYS_DB_BACKUP_R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.WKYS_DB_BACKUP_R2_SECRET_ACCESS_KEY }}
+      WKYS_DB_BACKUP_AGE_IDENTITY: ${{ secrets.WKYS_DB_BACKUP_AGE_IDENTITY }}
+      WKYS_RESTORE_CONFIRM: DISPOSABLE
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: age (aws is on the runner)
+        run: sudo apt-get install -y -q age >/dev/null && age --version && aws --version
+      - name: Start a disposable Supabase
+        run: |
+          mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
+          supabase init --force > /dev/null
+          node "$GITHUB_WORKSPACE/scripts/e2e/supabase-ports.mjs" supabase/config.jsonc
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+      - name: Restore the newest backup, compare every count, erase deleted orders again
+        run: |
+          db=$(docker ps --format '{{.Names}}' | grep -E '^supabase_db_' | head -1)
+          export WKYS_RESTORE_PSQL="docker exec -i $db psql postgresql://postgres:postgres@127.0.0.1:5432/postgres"
+          node scripts/ops/db-backup.mjs drill | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
+
+  rehearsal:
+    # The whole path with the real tools and no secret: a local Supabase with every migration and TEST rows stands in
+    # for production, an rclone S3 server for R2, a throwaway age key for the vault's. Runs on every change to it.
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.job == 'rehearsal')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
+      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:24322/postgres
+      WKYS_DB_BACKUP_S3_ENDPOINT: http://127.0.0.1:9000
+      WKYS_DB_BACKUP_S3_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: rehearsal
+      AWS_SECRET_ACCESS_KEY: rehearsal-only-not-a-secret
+      WKYS_RESTORE_CONFIRM: DISPOSABLE
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit tests (every named stop)
+        run: node scripts/ops/db-backup-test.mjs
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: age, and an S3 stand-in for R2
+        run: |
+          sudo apt-get install -y -q age >/dev/null && age --version && aws --version
+          docker run -d --name s3 -p 9000:9000 rclone/rclone:1.76.1 serve s3 --auth-key "$AWS_ACCESS_KEY_ID,$AWS_SECRET_ACCESS_KEY" --addr :9000 /data >/dev/null
+          for i in $(seq 1 30); do aws s3api list-buckets --endpoint-url "$WKYS_DB_BACKUP_S3_ENDPOINT" --region us-east-1 >/dev/null 2>&1 && break; sleep 1; done
+          aws s3api create-bucket --bucket "$WKYS_DB_BACKUP_BUCKET" --endpoint-url "$WKYS_DB_BACKUP_S3_ENDPOINT" --region us-east-1 >/dev/null
+          age-keygen -o "$RUNNER_TEMP/rehearsal-key.txt" 2>/dev/null
+          echo "WKYS_DB_BACKUP_AGE_RECIPIENT=$(age-keygen -y "$RUNNER_TEMP/rehearsal-key.txt")" >> "$GITHUB_ENV"
+      - name: Disposable Supabase with every migration and TEST rows (stands in for production)
+        run: |
+          mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
+          supabase init --force > /dev/null
+          node "$GITHUB_WORKSPACE/scripts/e2e/supabase-ports.mjs" supabase/config.jsonc
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+          cd "$GITHUB_WORKSPACE" && node scripts/stage-a-db-acceptance.mjs --clean > /dev/null
+          psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/ops/db-backup-rehearsal-seed.sql
+      - name: Backup (first run) with the real Supabase CLI, age and aws
+        working-directory: ${{ runner.temp }}/sb
+        run: WKYS_DB_BACKUP_DB_URL="$WKYS_ACCEPTANCE_DB_URL" node "$GITHUB_WORKSPACE/scripts/ops/db-backup.mjs" backup --first-run
+      - name: Watch passes on the fresh backup, and fails by name when the limit is 0 hours
+        run: |
+          node scripts/ops/db-backup.mjs watch
+          out=$(node scripts/ops/db-backup.mjs watch --max-hours 0 2>&1) && { echo "watch passed with a 0-hour limit"; exit 1; }
+          echo "$out" | grep -q 'DB_BACKUP_MISSED_NIGHT' || { echo "$out"; exit 1; }
+          echo "missed night caught: DB_BACKUP_MISSED_NIGHT"
+      - name: A brand-new database cluster (as after a real loss)
+        run: |
+          cd "$RUNNER_TEMP/sb" && supabase stop --no-backup > /dev/null
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor > /dev/null
+          n=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -At -c "select count(*) from pg_tables where schemaname='public' and tablename like 'spry_%'")
+          [ "$n" = 0 ] && echo "fresh cluster: 0 WKYS tables" || { echo "not fresh: $n tables"; exit 1; }
+      - name: Drill restores it, every count equal, A erased again, B kept
+        run: |
+          db=$(docker ps --format '{{.Names}}' | grep -E '^supabase_db_' | head -1)
+          export WKYS_RESTORE_PSQL="docker exec -i $db psql postgresql://postgres:postgres@127.0.0.1:5432/postgres"
+          export WKYS_DB_BACKUP_AGE_IDENTITY="$(cat "$RUNNER_TEMP/rehearsal-key.txt")"
+          out=$(node scripts/ops/db-backup.mjs drill) || exit $?
+          echo "$out"
+          echo "$out" | grep -q 'guard repurged' || { echo "the restore guard did not run"; exit 1; }
+          echo "$out" | grep -q 'spry_purge_files 1' || { echo "A's files were not erased again"; exit 1; }
+          left=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -At -c "select string_agg(client_id::text||':'||(files_deleted_at is null)::text,',' order by client_id) from public.spry_assessment_publications")
+          [ "$left" = "b7000000-0000-4000-8000-00000000000a:false,b7000000-0000-4000-8000-00000000000b:true" ] || { echo "after the drill: $left"; exit 1; }
+          echo "A erased again, B kept"

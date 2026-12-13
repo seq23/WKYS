@@ -81,7 +81,7 @@ export default [
   },
   {
     slug: 'ai-implementation-roadmap', kind: 'question', nav: 'AI implementation roadmap', published: D, updated: D,
-    title: 'AI Implementation Roadmap: A Plain Step-by-Step Plan | We Keep You Spry',
+    title: 'AI Implementation Roadmap: A Step-by-Step Plan | We Keep You Spry',
     description: 'How to write an AI implementation roadmap for a small or mid-sized business: eight steps, a one-page template, and what to measure at 30 and 90 days.',
     eyebrow: 'QUESTIONS',
     h1: 'How to write an AI implementation roadmap',
@@ -430,7 +430,7 @@ export default [
   },
   {
     slug: 'what-is-an-ai-readiness-assessment', kind: 'question', nav: 'AI readiness assessment', published: D, updated: D,
-    title: 'What Is an AI Readiness Assessment? A Checklist for Owners | We Keep You Spry',
+    title: 'What Is an AI Readiness Assessment? | We Keep You Spry',
     description: 'What an AI readiness assessment checks in a small or mid-sized business: work, tools, data, people and rules, with a checklist an owner can run first.',
     eyebrow: 'QUESTIONS',
     h1: 'What is an AI readiness assessment?',

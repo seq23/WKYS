@@ -224,7 +224,7 @@ await assert.rejects(()=>privacyControls({
  // copy, what is kept; no Blueprint text.
  assert.equal(sent[0].body.subject,'Your Blueprint files have been deleted');
  assert.match(sent[0].body.text,/As you asked/);
- assert.match(sent[0].body.text,/deleted from our systems on December 7, 2026\. The copy you saved is the only copy/);
+ assert.match(sent[0].body.text,/deleted from the live system on December 7, 2026; backup copies expire within 7 days\. The copy you saved is the only copy we can give you/);
  assert.match(sent[0].body.text,/record of your order with no contents/);
  assert.ok(!sent[0].body.text.includes('Full Blueprint text'),'no Blueprint text in the email');
  assert.ok(!AI_VENDOR_RE.test(sent[0].body.subject+' '+sent[0].body.text),'Blueprint deletion confirmation email must not disclose AI vendors');

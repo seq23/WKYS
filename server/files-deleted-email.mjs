@@ -14,5 +14,5 @@ export function filesDeletedEmail({deletedAt,requested=false,name}={}){
  const notice=filesDeletedNotice(new Date(at).toISOString());
  const greeting=typeof name==='string'&&name.trim()?`Hi ${name.trim()},`:'Hello,';
  const lead=requested===true?'As you asked, we deleted your Blueprint files before the end of your download window.':'Your 14-day download window has closed.';
- return {subject:FILES_DELETED_SUBJECT,text:[greeting,'',lead,notice.deleted,'We can’t resend or revise them, because we no longer have them.','',notice.kept,'How we handle data: https://wekeepyouspry.com/privacy'].join('\n')};
+ return {subject:FILES_DELETED_SUBJECT,text:[greeting,'',lead,notice.deleted,'We can’t resend or revise them.','',notice.kept,'How we handle data: https://wekeepyouspry.com/privacy'].join('\n')};
 }

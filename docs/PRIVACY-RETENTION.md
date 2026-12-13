@@ -32,7 +32,7 @@ Recheck provider terms quarterly or before adding any new model provider.
 - **One erasure, two callers:** `spry_private.erase_order_files` is run by the daily `public.spry_purge_files(p_dry_run)` (from `retentionSweep`, logs `WKYS_FILE_DELETION ...`) and by the founder's on-request `public.spry_delete_delivered_blueprint` (cockpit: Delete Delivered Blueprint). Both remove the same content: the publication, the assessment copy, every revision's and every publication-history row's text, owner notes, support requests, writer steps and working copies.
 - **What waits:** `spry_private.file_deletion_blocked` (legal hold, open dispute, job running, revision in progress). The early delete refuses while any of these holds; release a hold first.
 - **Email:** the 14-day job queues one `files_deleted` lifecycle email per order to its paid buyer (`spry_files_deleted_eligible`); an early delete sends the same words as its confirmation (`server/files-deleted-email.mjs`). A second early delete on the same order changes nothing and sends nothing.
-- **Portal:** after deletion the workspace shows "Your files were deleted from our systems on {date}" and exports return 410.
+- **Portal:** after deletion the workspace shows "Your files were deleted from the live system on {date}; backup copies expire within 7 days" and exports return 410.
 
 ## 4. Operator Path: Delete One Customer's Intake on Request
 Run from the WKYS repo root (vault injects `SUPABASE_WKYS_ACCESS_TOKEN` automatically):
