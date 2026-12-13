@@ -164,14 +164,27 @@ export function listBackups(ctx) {
   try { return parseList(r.stdout); } catch { throw new Stop('DB_BACKUP_LIST_FAILED', 'the bucket listing was not readable JSON; freshness is unknown, not fresh', 75); }
 }
 
+// The Postgres client that runs the CLI's dump script (the production server is Postgres 17).
+export const PG_CLIENT_IMAGE = 'postgres:17';
+// The CLI's dump script with its one role switch removed; everything else (filters, exclusions) is kept as printed.
+export const withoutRoleSwitch = script => String(script).split('\n').filter(l => !/^\s*--role\s+"?postgres"?\s*\\?\s*$/.test(l)).join('\n');
+
 export function dump(ctx, dir) {
   if (!ctx.dbUrl) throw new Stop('DB_BACKUP_SECRET_MISSING', 'missing WKYS_DB_BACKUP_DB_URL: the production session-pooler connection string is not in the repo secrets (docs/DB-BACKUP.md, Setup)', 3);
   mkdirSync(dir, {recursive: true});
   const steps = [['roles.sql', ['--role-only']], ['schema.sql', []], ['data.sql', ['--use-copy', '--data-only', '-x', 'storage.buckets_vectors', '-x', 'storage.vector_indexes']]];
   for (const [file, extra] of steps) {
     rmSync(join(dir, file), {force: true});
-    const r = ctx.sh(ctx.supabase, ['db', 'dump', `--remote=${ctx.dbUrl}`, '-f', join(dir, file), ...extra], {env: {SUPABASE_TELEMETRY_DISABLED: '1'}});
-    if (r.status !== 0) throw new Stop('DB_BACKUP_DUMP_FAILED', `supabase db dump (${file}) exited ${r.status}: ${scrub(r.stderr, ctx.secrets).trim().split('\n').slice(-2).join(' ').slice(0, 300)}; nothing was uploaded`, 9);
+    // The CLI adds --role "postgres" to every dump, and the read-only backup login may not switch to it (first live run,
+    // 12 Dec 2026: "permission denied to set role postgres"). So the CLI only prints its documented dump script
+    // (--dry-run) and that script runs without the role switch, in the Postgres 17 client image.
+    const plan = ctx.sh(ctx.supabase, ['db', 'dump', `--remote=${ctx.dbUrl}`, '--dry-run', ...extra], {env: {SUPABASE_TELEMETRY_DISABLED: '1'}});
+    if (plan.status !== 0) throw new Stop('DB_BACKUP_DUMP_FAILED', `supabase db dump --dry-run (${file}) exited ${plan.status}: ${scrub(plan.stderr, ctx.secrets).trim().split('\n').slice(-2).join(' ').slice(0, 300)}; nothing was uploaded`, 9);
+    const script = withoutRoleSwitch(plan.stdout);
+    if (!/\bpg_dump(all)?\b/.test(script)) throw new Stop('DB_BACKUP_DUMP_FAILED', `supabase db dump --dry-run (${file}) printed no pg_dump script; nothing was uploaded`, 9);
+    const r = ctx.sh('docker', ['run', '--rm', '-i', '--network', 'host', PG_CLIENT_IMAGE, 'bash', '-s'], {input: script});
+    if (r.status !== 0) throw new Stop('DB_BACKUP_DUMP_FAILED', `the dump script (${file}) exited ${r.status}: ${scrub(r.stderr, ctx.secrets).trim().split('\n').slice(-2).join(' ').slice(0, 300)}; nothing was uploaded`, 9);
+    writeFileSync(join(dir, file), r.stdout);
   }
   const read = f => existsSync(join(dir, f)) ? readFileSync(join(dir, f), 'utf8') : '';
   const a = analyze({roles: read('roles.sql'), schema: read('schema.sql'), data: read('data.sql')});
