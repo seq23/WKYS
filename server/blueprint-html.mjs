@@ -14,7 +14,7 @@ import {laneData,laneAnswers} from './blueprint-lanes.mjs';
 import {moneyKeep} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
-import {FINANCIAL_HEADING,financialBlockOf} from './assessment-financial.mjs';
+import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines} from './blueprint-notices.mjs';
@@ -87,9 +87,10 @@ function moneyBlock(report){
 // spend is known (A > 0): "$0 new spend" for a plan that names paid tools would be a money claim we cannot trace.
 // The lane total prints only when a row carries the buyer's own figure (the no-figure page-1 line points at §8b itself).
 export const MONEY_TITLE='Money you can keep';
-export function moneyFor(answers={},lane,now){
+// sections: the volume's own verified sections; figure A comes from their priced, cited monthly costs (all in this lane).
+export function moneyFor(answers={},lane,now,sections={}){
  const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
- const m=moneyKeep({answers:a,pack:packOf(answers),...(Number.isFinite(now)?{now}:{})});
+ const m=moneyKeep({answers:a,pack:packOf(answers),new_tools:newToolsFromSections(sections,()=>lane),...(Number.isFinite(now)?{now}:{})});
  const rows=m.rows.filter(r=>r.lane===lane&&str(r.what));
  return rows.length?{opener:m.opener,rows,lane:m.lanes[lane]||null}:null;
 }
@@ -242,7 +243,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const growth=growthFor(data,answers,family);
  if(growth){bOut.push({kind:'section',title:'Grow the business',id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>Grow the business</h1>${growthSummary(growth)}</section>`);}
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
- const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at));
+ const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections);
  if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
  for(const h of ['Security and permissions','What we would skip'])addB(h,recordTable(h,arr(data.sections[h]),nm));
  const sponsorHtml=sponsorSection(data,answers,str(preparedFor));

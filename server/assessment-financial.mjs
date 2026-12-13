@@ -390,3 +390,19 @@ export function pageOneFigures(answers,sections,{preparedFor=''}={}){
   quote_needed:Boolean(a.plan_quote_needed),
   first_monday:typeof first==='string'&&first.trim()?first.trim():null};
 }
+// §8b figure A, "new monthly spend in this plan" (PD127; coordinator catch on #149: A was always 0 because every
+// production caller passed new_tools=[]). Built by code from the verified publication's own admitted Cost assumptions:
+// only a recurring_cost in the one priced shape ("USD <amount> a month: <what>, source E<n>") counts, so every amount is
+// evidence-cited and never model-arithmetic; None and Quote needed add nothing. The same tool priced the same on two
+// workflows is counted once. laneOf(workflow_id) -> 'business' | 'personal' (combined and individual buyers).
+export function newToolsFromSections(sections,laneOf=()=>'business'){
+ const out=[],seen=new Set();
+ for(const r of Array.isArray(sections?.['Cost assumptions'])?sections['Cost assumptions']:[]){
+  if(costFieldIssue(r?.recurring_cost,'recurring_cost'))continue;
+  const c=parseCostField(r.recurring_cost);if(c?.kind!=='usd'||!c.monthly)continue;
+  const lane=laneOf(String(r.workflow_id))==='personal'?'personal':'business',key=lane+'|'+c.what.toLowerCase().replace(/\s+/g,' ')+'|'+c.cents;
+  if(seen.has(key))continue;seen.add(key);
+  out.push({product:c.what,usd_month:c.cents/100,lane,source:c.source,workflow_id:String(r.workflow_id)});
+ }
+ return out;
+}
