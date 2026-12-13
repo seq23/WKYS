@@ -109,6 +109,7 @@ for(const drop of ['your-ai-system/terminal-mode/cursor.md','your-ai-system/AGEN
 for(const m of MODES)refused({...built.files,'your-ai-system/SETUP.md':built.files['your-ai-system/SETUP.md'].replace(MODE_HEADING[m.id],'## Other')},new RegExp('setup mode missing.*'+m.title),'guide missing '+m.title+' mode');
 refused({...built.files,'your-ai-system/terminal-mode/SETUP-PROMPT.md':built.files['your-ai-system/terminal-mode/SETUP-PROMPT.md'].replaceAll(TERMINAL_SAFETY[3],'')},/terminal safety line missing/,'safety line');
 refused({...built.files,'your-ai-system/web/claude.md':built.files['your-ai-system/web/claude.md']+'\n9. Run: git clone x\n'},/recommended guide web\/claude carries a terminal command/,'command in the recommended guide');
+refused({...built.files,'your-ai-system/SETUP.md':built.files['your-ai-system/SETUP.md'].replace('Nothing to install.','Nothing to install. Run: npm install -g x')},/recommended web mode in your-ai-system\/SETUP\.md carries a terminal command/,'command in the recommended section');
 refused({...built.files,'SETUP-GUIDE-PROMPT.md':built.files['SETUP-GUIDE-PROMPT.md']+'\n- Step 9: x. Files: `dashboard/SETUP.md`\n'},/coach names a missing file: dashboard\/SETUP\.md/,'coach file');
 refused({...built.files,'governance/rules.md':built.files['governance/rules.md']+'\nhttps://vendor.example/signup?ref=spry\n'},/affiliate/,'affiliate link');
 
@@ -159,6 +160,10 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
  for(const [what,file] of [['workflow',`See ${pid} for the Sunday digest.`],['bill','Pay Memphis Light Gas and Water on the 3rd.'],['answer','{"i_bills":["x"]}']])
   assert.ok(businessLeaks({...bt,'workflows/extra.md':file},{data:{sections:cDoc.sections},answers:cAnswers}).length>0,'leak not caught: '+what);
  assert.equal(laneData(cData,'business').sections['Workflow card'].some(c=>c.workflow_id===pid),false,'business lane has no personal card');
+ // The route-level hard check: a personal workflow named in a business-lane section (the summary) refuses the business kit.
+ {const leak=structuredClone(cPub.export_json.sections);leak['What we would skip'][0].item+=` Then ${pid} runs the Sunday digest.`;
+  const lReport=attachFinancialModel(renderStructure({version:cDoc.version,sections:leak}),cAnswers,{draft:true}),lDigest=await hash(lReport);
+  await assert.rejects(exportResponse({...cPub,report:lReport,report_sha256:lDigest,export_json:{...cPub.export_json,report_sha256:lDigest,sections:leak}},cAnswers,'handoff-zip'),e=>e.status===500&&/PERSONAL_IN_BUSINESS_KIT/.test(e.message),'business kit with a personal workflow is refused');}
  // A non-combined buyer has no personal kit.
  await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===409);}
 console.log('handoff-zip-test: ok');
