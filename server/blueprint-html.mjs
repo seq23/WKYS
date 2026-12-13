@@ -18,6 +18,7 @@ import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessm
 import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines} from './blueprint-notices.mjs';
+import {securityFrame} from './module-frames.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
 import {plainDate} from '../assets/blueprint-view.js';
@@ -169,6 +170,17 @@ function sponsorSection(data,answers,customer){
  return `${f.cover.map(l=>`<p class="intro">${esc(l)}</p>`).join('')}<div class="callout approval"><p>${esc(f.one_yes)}</p></div><p>${para(memo.memo)}</p>${memo.metric_case?`<p class="k">What it does for ${esc(f.role)}</p><p>${para(memo.metric_case)}</p>`:''}`;
 }
 
+// Part F (§12): the security plan code built for this buyer (server/module-frames.mjs), printed as it was admitted:
+// list A items that depend on the answers (the every-buyer items print with the notices), the §12 B rows with the cell
+// the buyer's comfort level gets, and §12 F "When something goes wrong". No model words.
+export const SECURITY_PLAN_TITLE='Your security plan';
+const LEVEL_LABEL=Object.freeze({strict:'Strict',balanced:'Balanced',convenience:'Convenience-first'});
+function securityPlanHtml(f){
+ const relax=arr(f.never_relax).length?`<div class="callout never"><p class="callout-label">Never relax, for you</p>${f.never_relax.map(l=>`<p>${esc(l.text)}</p>`).join('')}</div>`:'';
+ const rows=arr(f.rows_b).map(r=>`<tr><td>${esc(r.risk)}</td><td>${esc(r.applied)}${r.never_relaxes?' <em>(never relaxes)</em>':''}</td></tr>`).join('');
+ return `<section class="section" id="blueprint-security-plan"><h1>${SECURITY_PLAN_TITLE}</h1>${relax}<table><thead><tr><th>Risk</th><th>Your setting: ${esc(LEVEL_LABEL[f.level]||'Balanced')}</th></tr></thead><tbody>${rows}</tbody></table><p class="k">When something goes wrong</p><ol>${arr(f.incident).map(l=>`<li>${esc(l.text)}</li>`).join('')}</ol></section>`;
+}
+
 function noticesSection(list,{complimentary}){
  const inner=list.map(n=>`<p class="notice"><span class="lead">${esc(n.lead)}</span> ${esc(n.body)}</p>`).join('')
   +`<div class="callout never"><p class="callout-label">Never relax, for everyone</p>${neverRelaxLines().map(l=>`<p>${esc(l.text)}</p>`).join('')}</div>`
@@ -246,6 +258,8 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections);
  if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
  for(const h of ['Security and permissions','What we would skip'])addB(h,recordTable(h,arr(data.sections[h]),nm));
+ const sec=data.module_frames?.security||securityFrame(answers);
+ if(sec){bOut.push({kind:'section',title:SECURITY_PLAN_TITLE,id:'blueprint-security-plan'});bBody.push(securityPlanHtml(sec));}
  const sponsorHtml=sponsorSection(data,answers,str(preparedFor));
  if(sponsorHtml){bOut.push({kind:'section',title:'For your sponsor',id:'blueprint-sponsor-memo'});bBody.push(`<section class="section" id="blueprint-sponsor-memo"><h1>For your sponsor</h1>${sponsorHtml}</section>`);}
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
