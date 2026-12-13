@@ -15,7 +15,7 @@ import {answersFixture,multiAnswersFixture,structureFixtureV3,listedAnswersFixtu
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 
 const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
-const admit=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,[]);
+const admit=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:5}),answers,[]);
 const refused=(doc,answers,pattern,label)=>assert.throws(()=>admit(doc,answers),e=>pattern.test(e.message),label);
 const family=f=>({...multiAnswersFixture,buyer_family:f});
 
@@ -66,7 +66,7 @@ for(const f of Object.keys(SITUATION_KINDS)){
  admit(d,a);}
 // E6 version 4 field names with digits (check_at_30_days) survive the rendered report text that QA reads back.
 {const a=family('owner'),d=structureFixtureV3(a,{n:4});const text=renderStructure(d);assert.match(text,/\ncheck at 30 days: On day 30 /);
- const report=attachFinancialModel(text,a,{draft:true});validateAssessmentQuality(parseStructure(JSON.stringify(d),a,{version:4}),a,[]);
+ const report=attachFinancialModel(text,a,{draft:true});validateAssessmentQuality(parseStructure(JSON.stringify(d),a,{version:5}),a,[]);
  // QA's own text reader (publication path) takes the rendered report back to sections, digits and all.
  const {publicationDetails}=await import('../server/assessment-qa.mjs');assert.equal(publicationDetails(report,a,[]).report.includes('check at 30 days: On day 30'),true);}
 
@@ -145,7 +145,7 @@ assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind L
 {const money=id=>({...multiAnswersFixture,...Object.fromEntries(Object.entries(profileAnswers(profileById(id))).filter(([k])=>k.startsWith('finance_')))});
  for(const id of ['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader']){const a=money(id),d=structureFixtureV3(a,{n:3});
   assert.notEqual(pageOneFigures(a,d.sections),null,id+' has page-1 figures, so the check runs');admit(d,a);}
- const a=money('buyer-owner'),d=structureFixtureV3(a,{n:4}),checked=parseStructure(JSON.stringify(d),a,{version:4});
+ const a=money('buyer-owner'),d=structureFixtureV3(a,{n:4}),checked=parseStructure(JSON.stringify(d),a,{version:5});
  const drift=edit=>(answers,sections)=>{const p=pageOneFigures(answers,sections);edit(p);return p;};
  const refusedAs=(edit,section,pattern)=>assert.throws(()=>validateAssessmentQuality(checked,a,[],502,{pageOne:drift(edit)}),e=>{
   assert.match(e.message,new RegExp('^Assessment QA CROSS_SECTION_CONFLICT: .*'+section));assert.equal(e.status,502);
@@ -157,7 +157,7 @@ assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind L
  refusedAs(p=>{p.top.reverse();},'Prioritized opportunities',/top workflows/);
  refusedAs(p=>{p.first_monday='On Monday, start.';},'Executive summary',/first_monday/);
  // Incomplete figures: page 1 prints no numbers, so there is nothing to match and the draft is admitted.
- assert.equal(validateAssessmentQuality(checked,a,[],502,{pageOne:()=>null}).version,4);
+ assert.equal(validateAssessmentQuality(checked,a,[],502,{pageOne:()=>null}).version,5);
  const bare=structureFixtureV3(multiAnswersFixture,{n:4});assert.equal(pageOneFigures(multiAnswersFixture,bare.sections),null);admit(bare,multiAnswersFixture);}
 // R1 reference sections (her bar 6 Dec 2026, "Shorter and denser beats longer"): the writer is told the ~550-650 word
 // target (the prompt already lists every minimum from DEPTH), and a workflow whose reference fields are one or two short
@@ -202,6 +202,6 @@ const P3_EFFORT='Low to medium: map dashboard fields once, save the summary prom
  for(const r of big.sections['Build specifications'])r.steps=fillTo(r.steps,fieldMax('Build specifications','steps'),' Record the result in the review tab.');
  for(const r of big.sections['Implementation options'])r.tradeoff=fillTo(r.tradeoff,fieldMax('Implementation options','tradeoff'),' The owner weighs this in the weekly review.');
  const size=renderStructure(big).length;assert.ok(size>DRAFT_MAX,'the oversized fixture really is past DRAFT_MAX ('+size+')');
- assert.throws(()=>parseStructure(JSON.stringify(big),a,{version:4}),e=>/^Structured assessment: Report too long: \d+ characters, at most \d+\. Shorten Finished work, For your situation and First five weeks/.test(e.message)&&/^[\w .:\/,()-]{1,200}$/.test(e.message.replace(/\.$/,'')),'refused with a named, repairable reason');}
+ assert.throws(()=>parseStructure(JSON.stringify(big),a,{version:5}),e=>/^Structured assessment: Report too long: \d+ characters, at most \d+\. Shorten Finished work, For your situation and First five weeks/.test(e.message)&&/^[\w .:\/,()-]{1,200}$/.test(e.message.replace(/\.$/,'')),'refused with a named, repairable reason');}
 
 console.log('Blueprint elevation (v4): family records, Finished work order, five weeks, dated data rules, voice refusals + repair, page 1 = Financial scenarios, p3 money wording admitted and real claims refused, report size guard.');
