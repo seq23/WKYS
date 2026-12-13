@@ -29,7 +29,9 @@ export const VENDOR_DOCS={checked:'2026-12-11',sources:{
  codex_cli:'https://github.com/openai/codex',
  codex_agents_md:'https://learn.chatgpt.com/docs/agent-configuration/agents-md',
  cursor_download:'https://cursor.com/download',
- cursor_rules:'https://docs.grok.com/build/agents-window/rules'}};
+ cursor_rename:'https://cursor.com/grok-4-5',
+ // Cursor's own rules page; it redirects to the renamed docs (opened and loaded 12 Dec 2026).
+ cursor_rules:'https://cursor.com/docs/context/rules'}};
 const CHECKED=new Date(VENDOR_DOCS.checked+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 export const ONE_FILE='everything-in-one.txt';
 // The three setup modes (frozen v7 design PD156). Every setup guide ships all three, the buyer's recommended mode first.
@@ -144,13 +146,13 @@ function guides(p){
    'Run: codex — choose **Sign in with ChatGPT**.',
    'Codex reads AGENTS.md from this folder before it starts work. It is already there.',
    firstPrompt],['codex_cli','codex_agents_md']),
-  g('terminal-mode/cursor','For you, or the person who builds for you, if you use Cursor. Its site now shows "Cursor is now Grok Build" and its documentation sits on docs.grok.com; the app is still downloaded from cursor.com.','a Cursor account. Mac, Windows or Linux.',[
+  g('terminal-mode/cursor','For you, or the person who builds for you, if you use Cursor. Its site (cursor.com/grok-4-5) now shows "Cursor is now Grok Build"; the app is still downloaded from cursor.com.','a Cursor account. Mac, Windows or Linux.',[
    'Download Cursor from cursor.com/download for your computer, install it and open it. Sign in when it asks.',
    folder,
    `In Cursor, open the ${AI} folder.`,
    `Cursor reads AGENTS.md from the top of the folder, so your setup is already in place. Optional: to make it an always-on project rule, the same text is in ${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc; copy the .cursor folder to the top of any project you want it in (the folder name starts with a dot, so your file browser may hide it).`,
    `Open Cursor's agent chat and send: "${first} Read ${ONE_FILE} first, then run the opening interview in INTERVIEW-ME.md."`,
-   `Answer its short opening interview. It then drafts ${p.start}'s first piece in this folder for you to read.`],['cursor_download','cursor_rules'])]);
+   `Answer its short opening interview. It then drafts ${p.start}'s first piece in this folder for you to read.`],['cursor_rename','cursor_download','cursor_rules'])]);
 }
 
 // One setup guide in all three modes, the recommended one first (PD156). sections: {web, desktop, terminal} bodies.

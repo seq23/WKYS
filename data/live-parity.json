@@ -36,7 +36,7 @@
     },
     {
       "path": "/privacy",
-      "why": "Team voice on the privacy notice: our team approves every Blueprint before release (counsel, 11 Dec 2026); team sign-in pages, never founder (her ruling: no founder face or name; WKYS #14, 5 Dec 2026) Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; WKYS policy-v7 PR, 12 Dec 2026, counsel panel with personal counsel last): privacy notice says what the deletion code does: answers 7 days and files 14 days after delivery, holds and disputes wait, what we keep, early delete on request, AI providers listed with dates (PD145), older orders keep their 90-day terms."
+      "why": "Team voice on the privacy notice: our team approves every Blueprint before release (counsel, 11 Dec 2026); team sign-in pages, never founder (her ruling: no founder face or name; WKYS #14, 5 Dec 2026) Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; WKYS policy-v7 PR, 12 Dec 2026, counsel panel with personal counsel last): privacy notice says what the deletion code does: answers 7 days and files 14 days after delivery, holds and disputes wait, what we keep, early delete on request, AI providers listed with dates (PD145), older orders keep their 90-day terms. Policy version 2026-12-12-v8 (WKYS engine P6 part 2 PR, 12 Dec 2026, counsel panel with personal counsel last): the Backups row says what the backup and restore drill runs prove (our own encrypted nightly backup, deleted within 7 days, morning freshness check, monthly restore test, deletions re-applied before use)."
     },
     {
       "path": "/",
@@ -72,7 +72,7 @@
     },
     {
       "path": "/refund-policy",
-      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only. Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; WKYS policy-v7 PR, 12 Dec 2026, counsel panel with personal counsel last): section 3 carries the pinned PD67 revision sentence and V25 remedy sentence; section 1 says \"planning deliverable\"; refunds unchanged; v5 archived unchanged."
+      "why": "Before checkout opens (6 Dec 2026, her ask: \"do all of it now\"): the free revision she approved 5 Dec (\"ok free revision in up to one week\") written into the refund policy (version 2026-12-06-v3) and the FAQ refund answer, and every customer contact path pointed at hello@ (her 5 Dec ruling: questions go to hello@). Copy only. Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; WKYS policy-v7 PR, 12 Dec 2026, counsel panel with personal counsel last): section 3 carries the pinned PD67 revision sentence and V25 remedy sentence; section 1 says \"planning deliverable\"; refunds unchanged; v5 archived unchanged. Policy version 2026-12-12-v8 (WKYS engine P6 part 2 PR, 12 Dec 2026): version note names the figures wording and the privacy backup row; the v7 page kept unchanged and noindex."
     },
     {
       "path": "/faq",
@@ -784,6 +784,10 @@
     {
       "path": "/terms-2026-12-07-v2",
       "why": "The replaced website terms version 2026-12-07-v2, kept unchanged and noindex so a published version is never edited in place (WKYS policy-v7 PR, 12 Dec 2026)."
+    },
+    {
+      "path": "/refund-policy-2026-12-12-v7",
+      "why": "The replaced refund policy version 2026-12-12-v7, kept unchanged and noindex (WKYS engine P6 part 2 PR, policy 2026-12-12-v8: figures wording in the agreement and the proven backup row on the privacy notice, 12 Dec 2026)."
     },
     {
       "path": "/refund-policy-2026-12-12-v6",

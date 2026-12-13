@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-// Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; counsel panel, personal counsel last).
+// Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; counsel panel, personal counsel last),
+// v7 (US-only billing, health clause) and v8 (figures wording in the advisory clause, proven backup row on the privacy page).
 // One policy version, cited the same everywhere, and every legal surface says what the deletion code does
 // (supabase/retention-v7.sql: answers 7 days; supabase/file-deletion-v7.sql: files 14 days after the latest delivery,
 // holds, disputes and revisions wait, early delete on request). Safety and legal lines are pinned word for word; the
@@ -34,7 +35,7 @@ for(const [name,body] of [['agreement',agreement]])for(const line of [REVISION_S
 for(const [name,body] of [['privacy page',privacy],['IT page',it],['agreement',agreement],['privacy record',privacyRecord],['AI consent',consent]])assert.ok(body.includes(PROVIDER_SENTENCE),name+': PD145 provider sentence');
 
 // ---- 2. One policy version: the refund page, the agreement, the PDF notice and the activation step move together ----
-assert.match(POLICY_VERSION,/^2026-12-12-v7$/);
+assert.match(POLICY_VERSION,/^2026-12-12-v8$/);
 assert.ok(refund.includes('Policy version: '+POLICY_VERSION),'refund page cites the current version');
 assert.ok(agreement.includes('POLICY '+POLICY_VERSION),'agreement cites the current version');
 assert.ok(!agreement.includes(PRIOR_POLICY_VERSION),'agreement no longer cites the old version');
@@ -74,11 +75,19 @@ for(const [name,t] of surfaces){
  assert.match(t,/(sooner|earlier)/i,name+': early delete on request');
  assert.match(t,/record of (your|the) order,? with no intake answers/i,name+': what is kept has no contents');
  assert.match(t,/before (this version|policy version|Policy )/i,name+': older orders keep their terms');
- // Counsel limits (PD70, PD149): no backup number we cannot prove, no unbuilt 7-year deletion, no absolute claims.
+ // Counsel limits (PD70, PD149): a backup period only in the proven privacy row (v8, asserted below), no unbuilt
+ // 7-year deletion, no absolute claims.
  assert.doesNotMatch(t,/backups? (roll off|expire) within \d|within \{N\}/i,name+': no backup-window number');
  assert.doesNotMatch(t,/(record|order|we keep|we delete)[^.]{0,80}\b(7|seven) years/i,name+': no 7-year deletion promise for our record (no job deletes it); a provider\'s own published period may name years');
  assert.doesNotMatch(t,/nothing is kept|keep nothing|zero retention|zero data|deleted (immediately|instantly)|all data is gone/i,name+': no absolute claim');
 }
+// v8: the privacy page's backup row says what the backup and drill runs prove (ours, encrypted, about a week, deletions
+// re-applied on restore); the agreement's figures are the customer's own, never financial scenarios (frozen v7 design V4/R4).
+assert.match(privacy,/encrypted backup[^.]*our (own )?(private )?storage/i,'privacy v8: our own encrypted backup');
+assert.match(privacy,/backup is deleted automatically[^.]*(about a week|within 7 days)/i,'privacy v8: each backup deleted in about a week');
+assert.match(privacy,/restored copy[^.]*(deleted)[^.]*(erased|deleted) [^.]*again/i,'privacy v8: deletions re-applied before a restored copy is used');
+for(const d of contractLibrary)assert.doesNotMatch(d.body,/financial scenarios/i,d.kind+': no financial scenarios in the agreement (v8)');
+assert.match(agreement,/figures built from the customer's own answers are decision-support materials/,'agreement v8: figures are the customer\'s own, decision-support only');
 for(const [name,t] of [['privacy page',privacy],['agreement',agreement]]){
  assert.match(t,/fingerprint/i,name+': file fingerprints kept');
  assert.match(t,/(terms (you|the customer) accepted|accepted terms)/i,name+': accepted terms kept');

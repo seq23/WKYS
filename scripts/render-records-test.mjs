@@ -92,7 +92,29 @@ async function publish(answers){
  const planned=moneyKeep({answers:answers.v2,pack:cardPackId(answers)}).rows;assert.ok(planned.length>=1,'the plan has a Money row');
  const vol=blueprintVolumes({...pub.export,report:'x'},{answers}),text=shownText(vol.blueprint.html)+' '+shownText(vol.workbook.html);
  const shown=planned.filter(r=>r.what&&text.includes(r.what.replace(/\s+/g,' '))).length;
- assert.equal(renderRecords({answers,ex:pub.export,report:'x'}).money_rows.printed,shown,'printed = rows the volumes carry');}
+ assert.equal(renderRecords({answers,ex:pub.export,report:'x'}).money_rows.printed,shown,'printed = rows the volumes carry');
+ // §8b prints in the Blueprint volume (PD127): every planned row, the pinned opener, the buyer's own arithmetic and the
+ // record-keeping guard on the cut row, all from code; the count records every one as printed.
+ const bp=shownText(vol.blueprint.html);
+ assert.equal(shown,planned.length,'every planned Money row is printed');
+ for(const r of planned)assert.ok(bp.includes(r.what.replace(/\s+/g,' ')),'Blueprint volume carries: '+r.what);
+ assert.ok(bp.includes(line('money_opener_pd127')),'the pinned §8b opener prints');
+ const cut=planned.find(r=>r.kind==='cut');assert.ok(cut?.math&&/\$450/.test(cut.math)&&bp.includes(cut.math),'the cut row prints its arithmetic on the buyer\'s own $450');
+ assert.ok(bp.includes(line('money_page1_line').replace('{total}','5,400'))||/about \$5,400\/yr, from your own answers/.test(bp),'the lane total is the buyer\'s own $450 x 12');
+ assert.ok(vol.blueprint.outline.some(o=>o.title==='Money you can keep'),'§8b is a bookmarked section');
+ assert.ok(renderRecords({answers,ex:pub.export,report:'x'}).money_rows.printed>=1,'printed rows counted');
+ assert.equal(renderRecords({answers,ex:pub.export,report:'x'}).money_rows.from_buyer,1,'one row carries a figure from the buyer');}
+// 6a. A §8b with no figure from the buyer prints its rows but not the page-1 "see §8b" pointer inside §8b itself.
+{const answers=v2();const {pub}=await publish(answers);const html=blueprintVolumes({...pub.export,report:'x'},{answers}).blueprint.html;
+ const sec=html.slice(html.indexOf('id="blueprint-money-you-can-keep"'),html.indexOf('</section>',html.indexOf('id="blueprint-money-you-can-keep"')));
+ assert.ok(sec.length>200,'§8b prints for a buyer with no cut tools');
+ assert.ok(!shownText(sec).includes(line('money_page1_line_nofigure')),'no self-referring pointer inside §8b');}
+// 6b. Lanes: a combined buyer's personal Money rows print only in the Personal Workbook, never in the business volumes.
+{const answers=v2({c1:'combined',c21:[{tool:'TEST Slack',usd:40,lane:'business'},{tool:'TEST Streaming',usd:15,lane:'personal'}]});const {pub}=await publish(answers);
+ const biz=blueprintVolumes({...pub.export,report:'x'},{answers}),bizText=shownText(biz.blueprint.html)+' '+shownText(biz.workbook.html);
+ const per=shownText(blueprintVolumes({...pub.export,report:'x'},{answers,lane:'personal'}).workbook.html);
+ assert.match(bizText,/TEST Slack/);assert.doesNotMatch(bizText,/TEST Streaming/,'no personal Money row in the business volumes');
+ assert.match(per,/TEST Streaming/);assert.doesNotMatch(per,/TEST Slack/,'no business Money row in the Personal Workbook');}
 
 assert.equal(shownText('<p>Don&#39;t &amp; <b>stop</b></p>').trim(),"Don't & stop");
 console.log('render-records-test: ok');
