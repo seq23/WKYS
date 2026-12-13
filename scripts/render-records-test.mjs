@@ -1,0 +1,82 @@
+// The writer's render records for the P5 founder digest (P4 step 7, coordinator scope add 1): every key the digest reads
+// is written by code into the publication export, from what the renderer prints, at the check that binds it.
+import assert from 'node:assert/strict';
+import {renderRecords,RENDER_RECORD_KEYS,shownText} from '../server/render-records.mjs';
+import {buildDigest} from '../server/blueprint-founder-digest.mjs';
+import {advancedDraft} from '../server/automation.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
+import {answersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+
+const v2=(o={})=>({...answersFixture,intake_version:2,v2:{c1:'owner',c1b:'home_services',o1_size:'6_15',c2:'Northside Heating',...o}});
+const pass='{"version":1,"verdict":"pass","findings":[]}';
+async function publish(answers){
+ const doc=structureFixtureV3(answers),jenv=await jobEnv(),original=globalThis.fetch;
+ try{const h=await blueprintJob(jenv,(m,vendor)=>vendor==='gemini'?pass:writerReply(doc,m));
+  const job={...h.job,ai_calls:0};
+  const r=await advancedDraft(jenv,{answers},[],h.call,job);
+  return {pub:typeof r.publication==='string'?JSON.parse(r.publication):r.publication,job,reserved:h.reservations.length};}
+ finally{globalThis.fetch=original;}
+}
+
+// 1. The real path: a written publication carries every key the digest reads, and the digest reads them as records
+//    (not "records missing").
+{const answers=v2({wf:[{id:'w1',name:'Dispatch calls'},{id:'w9',name:'TEST ask nobody planned'}]});
+ const {pub,job,reserved}=await publish(answers),rec=pub.export.render_records;
+ // The job row mirrors every reservation, the independent review's included (its frozen copy syncs back), so the
+ // ceiling check before the next call sees the whole spend so far.
+ assert.equal(job.ai_calls,reserved,'every reservation is on the row');assert.ok(job.reserved_microusd>0);
+ assert.ok(rec&&typeof rec==='object','the export carries render_records');
+ for(const k of RENDER_RECORD_KEYS)assert.ok(Object.hasOwn(rec,k),'render_records.'+k);
+ assert.deepEqual(Object.keys(rec).sort(),[...RENDER_RECORD_KEYS].sort(),'no key the digest does not read, none missing');
+ // calls_used counts every model call the job reserved, the sealing check included.
+ assert.ok(Number.isSafeInteger(rec.calls_used)&&rec.calls_used>0&&rec.calls_used<=job.ai_calls,`calls_used ${rec.calls_used} of ${job.ai_calls}`);
+ // The notices print in the rendered volumes, read back from the renderer's own output.
+ assert.ok(rec.legal_lines.expected.includes('notices'));assert.equal(rec.legal_lines.fired.notices,11,'all 11 notices printed');
+ // Every ask is heard: a workflow the draft never planned lands as not placed, never dropped.
+ assert.equal(rec.asks_heard.length,2);
+ assert.ok(rec.asks_heard.some(a=>a.ask==='TEST ask nobody planned'&&/not placed/.test(a.landed)),JSON.stringify(rec.asks_heard));
+ assert.equal(typeof rec.page_one==='string'||rec.page_one===null,true);
+ assert.ok(Array.isArray(rec.figure_sources)&&Array.isArray(rec.flags)&&Array.isArray(rec.held)&&Array.isArray(rec.contradictions));
+ const digest=buildDigest({export_json:pub.export,intake:answers,revision:0});
+ assert.ok(!digest.blocking.some(b=>b.kind==='fit_check_missing'&&b.where==='Writer records'),'the digest sees the records');
+ // Money you can keep: counted only from what the volumes print. The renderer prints no §8b rows today, so the count is
+ // 0 and the digest refuses one-click (an honest zero, never a planned count claimed as printed).
+ assert.ok(rec.money_rows&&Number.isInteger(rec.money_rows.printed));
+ if(rec.money_rows.printed===0)assert.ok(digest.blocking.some(b=>b.kind==='money_rows_zero'));}
+
+// 2. Read back from what prints: a notice the renderer did not print counts as not fired, and the digest flags the set.
+{const answers=v2();const {pub}=await publish(answers);const ex=pub.export;
+ const ok=renderRecords({answers,ex,report:'x'});assert.equal(ok.legal_lines.fired.notices,11);
+ // A render that fails is unread: no fired counts, a flag, and the digest blocks one-click on the missing sets.
+ const broken=renderRecords({answers,ex:{...ex,card_frames:[{workflow_id:'nope'}]},report:'x'});
+ assert.deepEqual(broken.legal_lines.fired,{},'nothing counted as printed when the render did not run');
+ assert.ok(broken.flags.some(f=>f.kind==='render'));
+ assert.ok(buildDigest({export_json:{...ex,render_records:broken},intake:answers,revision:0}).blocking.some(b=>b.kind==='legal_set_missing'));}
+
+// 3. Held, contradictions and flags come from this draft's own code findings; warnings are flags, never holds.
+{const answers=v2();const {pub}=await publish(answers);
+ const rec=renderRecords({answers,ex:pub.export,report:'x',structure:{findings:[{section:'Finished work',issue:'TEST open finding'}],warnings:['MAIN_READ_LONG']},frames:[{section:'Growth moves',issue:'TEST frame claim'}]});
+ assert.deepEqual(rec.held.map(h=>h.section),['Finished work','Growth moves']);
+ assert.ok(rec.flags.some(f=>f.kind==='warning'&&f.text==='MAIN_READ_LONG'));
+ const digest=buildDigest({export_json:{...pub.export,render_records:rec},intake:answers,revision:0});
+ assert.ok(digest.blocking.some(b=>b.kind==='held'&&b.where==='Finished work'));}
+
+// 4. Trade: no trade step, no trade record; a trade step whose research never ran is recorded and flagged, never passed.
+{const answers=v2();const {pub}=await publish(answers);
+ assert.equal(renderRecords({answers,ex:pub.export,report:'x'}).trade,null);
+ const t=v2({c1b_line:'TEST mobile dog grooming',trade:{blocks:{main:{fixed:{},set_id:'s1',answers:{q1:'TEST',q1_other:'x'}}}}});
+ const rec=renderRecords({answers:t,ex:pub.export,report:'x'});
+ assert.equal(rec.trade.c1b_line,'TEST mobile dog grooming');assert.equal(rec.trade.questions.asked,1);
+ assert.equal(rec.trade.research.ran,false);assert.ok(rec.flags.some(f=>f.kind==='research'));
+ const ran=renderRecords({answers:t,ex:pub.export,report:'x',research:{ran:true,rows:[{kind:'rule',as_of:'2026-03-01'},{kind:'system',as_of:'2025-11-01'}],refused:[]}});
+ assert.deepEqual(ran.trade.research.admitted,{rule:1,system:1});assert.equal(ran.trade.research.oldest_as_of,'2025-11-01');
+ assert.ok(!ran.flags.some(f=>f.kind==='research'));}
+
+// 5. Figure sources name the answer field that holds the figure, in the digest's own `where` form.
+{const answers=v2({c21:[{tool:'TEST Tool',usd:450}]});
+ const ex={sections:{'Finished work':[{workflow_id:'W1',text:'Cut TEST Tool ($450 a month).'}]},evidence:[]};
+ const rec=renderRecords({answers,ex,report:'x',facts:[JSON.stringify(answers)]});
+ assert.ok(rec.figure_sources.some(f=>f.figure==='$450'&&/c21\[0\]\.usd$/.test(f.field)&&f.where==='Finished work › W1 › text'),JSON.stringify(rec.figure_sources));}
+
+assert.equal(shownText('<p>Don&#39;t &amp; <b>stop</b></p>').trim(),"Don't & stop");
+console.log('render-records-test: ok');
