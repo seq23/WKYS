@@ -66,6 +66,10 @@ for(const [f] of SETUP_PATHS){const t=get(`your-ai-system/${f}.md`);
  for(const m of t.matchAll(/your-ai-system\/[A-Za-z0-9_./-]+\.(mdc|md|txt)\b/g))assert.ok(entries.has(m[0]),f+' points at a missing file '+m[0]);}
 for(const u of allowed)assert.ok(cited.has(u),'listed source never cited: '+u);
 assert.equal(VENDOR_DOCS.checked,'2026-12-11');
+// The Cursor guide cites the official page that shows the Grok Build name, and claims no docs host it was not checked against.
+{const t=get(SETUP_PATHS.map(([f])=>`your-ai-system/${f}.md`).find(f=>/cursor/.test(f)));
+ assert.ok(t.includes('https://cursor.com/grok-4-5')&&/Grok Build/.test(t),'Cursor guide: the rename source and the name');
+ assert.doesNotMatch(t,/docs\.grok\.com/,'Cursor guide: no unconfirmed docs host');}
 for(const f of ['terminal-mode/claude-code','terminal-mode/gemini-cli','terminal-mode/codex-cli']){const t=get(`your-ai-system/${f}.md`);assert.match(t,/Unzip your kit into a folder/);assert.match(t,/cd ~\/Documents\/[^ ]+\/your-ai-system/);assert.match(t,/first prompt/);}
 assert.match(get('your-ai-system/terminal-mode/claude-code.md'),/curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash/);
 

@@ -103,7 +103,18 @@ const portalOnlyCopy=filesDeletedNotice('2026-12-12T12:00:00Z').deleted.match(/T
 assert.ok(portalOnlyCopy,'the portal carries the only-copy sentence');
 assert.ok(privacy.includes(portalOnlyCopy),'privacy: the only-copy line matches the portal word for word');
 assert.doesNotMatch(privacy,/The copy you save is the only copy after that/,'privacy: the old only-copy line is gone');
-assert.doesNotMatch(privacy,/backup copies expire within|backups expire within/i,'privacy: no backup window printed until the backup and drill pass (policy change after this one)');
+// Policy 2026-12-12-v8: the Backups row says only what the backup and restore-drill runs prove (WKYS Actions runs
+// 49060867181 first encrypted backup, 49061047297 restore drill with deletions re-applied; docs/DB-BACKUP.md).
+{
+ const row=text(table).match(/Backups (.*?)(?= Our AI providers)/)?.[1]??'';
+ assert.ok(row.length>80,'privacy: the Backups row is read');
+ assert.match(row,/encrypt/i,'backups row: encrypted');
+ assert.match(row,/\bour (own )?(private )?(storage|bucket)/i,'backups row: kept in our own storage, not a provider schedule');
+ assert.match(row,/(about a week|within (7|seven) days)/i,'backups row: each backup gone in about a week');
+ assert.match(row,/month[^.]*restore|restore[^.]*month/i,'backups row: a monthly restore test');
+ assert.match(row,/(already deleted|deleted)[^.]*(erased|deleted|removed)[^.]*again|re-?(erase|appl)/i,'backups row: a restored copy re-applies deletions before use');
+ assert.doesNotMatch(row,/provider.s (routine )?(backups|schedule)/i,'backups row: the old provider-schedule sentence is gone');
+}
 
 // ---- 3. The BAA clause (PD91) ----
 assert.ok(agreement.includes(BAA_CLAUSE),'agreement: the PD91 clause word for word');

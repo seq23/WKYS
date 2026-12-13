@@ -11,6 +11,8 @@
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
 import {laneData,laneAnswers} from './blueprint-lanes.mjs';
+import {moneyKeep} from './money-keep.mjs';
+import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
@@ -75,6 +77,27 @@ function section(h,inner,{volume}){
 function moneyBlock(report){
  const block=financialBlockOf(report)||'';
  return block.split('\n').slice(1).filter(l=>l.trim()).map(l=>`<p>${esc(l)}</p>`).join('');
+}
+
+// §8b "Money you can keep" (frozen design v7 PD127, V30): built by code from the buyer's own answers (server/money-keep.mjs,
+// the same call render-records counts printed rows from), never a model-written figure. The Blueprint prints the opener,
+// each row with its arithmetic and guard lines and the lane total; the Workbook adds where each row comes from and where
+// it happens. One lane only: the business lane in the Blueprint and business Workbook, the personal lane in the
+// Personal Workbook (an individual buyer's rows are all personal). The net line prints only when the plan's new monthly
+// spend is known (A > 0): "$0 new spend" for a plan that names paid tools would be a money claim we cannot trace.
+// The lane total prints only when a row carries the buyer's own figure (the no-figure page-1 line points at §8b itself).
+export const MONEY_TITLE='Money you can keep';
+export function moneyFor(answers={},lane,now){
+ const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
+ const m=moneyKeep({answers:a,pack:packOf(answers),...(Number.isFinite(now)?{now}:{})});
+ const rows=m.rows.filter(r=>r.lane===lane&&str(r.what));
+ return rows.length?{opener:m.opener,rows,lane:m.lanes[lane]||null}:null;
+}
+const WHERE=Object.freeze({'setup step 1':'Setup step 1','setup step 3':'Setup step 3',check:'A check you run on your bills',waiting:'Waiting on others',renewal:'At the renewal','renewal calendar':'Your renewal calendar',plan:'Your plan'});
+function moneyHtml(m,{full}){
+ const row=r=>`<div class="money-row"><p><strong>${esc(r.what)}</strong></p>${r.math?`<p>${esc(r.math)}</p>`:''}${arr(r.lines).filter(Boolean).map(l=>`<p class="guard">${esc(l)}</p>`).join('')}${full?`<p class="meta">From your answer: ${esc(r.from||'your answers')} · Where it happens: ${esc(WHERE[r.where]||r.where||'a check')}</p>`:''}</div>`;
+ const l=m.lane,foot=[l?.total_usd_year!=null?l.money_line:'',l&&l.A>0?l.net_line:''].filter(Boolean).map(x=>`<p class="intro">${esc(x)}</p>`).join('');
+ return `<p class="intro">${esc(m.opener)}</p>${m.rows.map(row).join('')}${foot}`;
 }
 
 // The approval point and the per-card line, as the two callouts every card carries.
@@ -181,7 +204,8 @@ table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}
 .card{break-before:page}.strip{display:flex;gap:10pt;align-items:center;background:${PALETTE.forest};color:${PALETTE.oat};padding:6pt 10pt;margin-bottom:10pt;font-size:8.5pt}
 .strip .num{font:400 20pt/1 "Instrument Serif";color:${PALETTE.lime}}ol.steps li{margin-bottom:4pt}
 .notice{font-size:8.8pt;line-height:12.4pt}.notice .lead{font-weight:600;color:${PALETTE.forest}}
-.intro{font-size:12pt;line-height:18pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}`;
+.intro{font-size:12pt;line-height:18pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}
+.money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}`;
 
 function contents(entries){
  return `<nav class="contents" aria-label="Contents"><p class="display">Contents</p><ol>${entries.map(e=>`<li class="${e.kind==='card'?'c':'s'}"><a href="#${e.id}">${esc(e.title)}</a></li>`).join('')}</ol></nav>`;
@@ -194,6 +218,7 @@ function doc(title,body,lang='en-US'){
 // outline it must print: [{kind:'section'|'card', title, id}], in order.
 export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=null,lane=''}={}){
  // Combined buyers (PD87): the Workbook is printed per lane; the personal lane is the separate Personal Workbook.
+ const allAnswers=answers;
  if(lane){data=laneData(data,lane);answers=laneAnswers(answers,lane);}
  if(!data?.sections)throw Object.assign(new Error('RENDER_NOT_STRUCTURED a verified structured publication is required'),{status:409});
  const missing=unplacedSections(data.sections);
@@ -217,6 +242,8 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const growth=growthFor(data,answers,family);
  if(growth){bOut.push({kind:'section',title:'Grow the business',id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>Grow the business</h1>${growthSummary(growth)}</section>`);}
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
+ const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at));
+ if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
  for(const h of ['Security and permissions','What we would skip'])addB(h,recordTable(h,arr(data.sections[h]),nm));
  const sponsorHtml=sponsorSection(data,answers,str(preparedFor));
  if(sponsorHtml){bOut.push({kind:'section',title:'For your sponsor',id:'blueprint-sponsor-memo'});bBody.push(`<section class="section" id="blueprint-sponsor-memo"><h1>For your sponsor</h1>${sponsorHtml}</section>`);}
@@ -234,6 +261,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  if(growth){wOut.push({kind:'section',title:'Growth moves in full',id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>Growth moves in full</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i)).join('')}</section>`);}
  const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  for(const h of MODULE_SECTIONS)addW(h,'modules');
+ if(money){wOut.push({kind:'section',title:MONEY_TITLE+', in full',id:'workbook-money-you-can-keep'});wBody.push(`<section class="section modules" id="workbook-money-you-can-keep"><h1>${MONEY_TITLE}, in full</h1>${moneyHtml(money,{full:true})}</section>`);}
  for(const h of REFERENCE_SECTIONS)addW(h,'reference');
  const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
