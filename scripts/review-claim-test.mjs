@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, existsSync, statSync} from 'node:fs';
 import {join, relative} from 'node:path';
 import {emailSwaps, afterSwaps, sqlLit} from './email-swaps.mjs';
+import {line} from '../server/line-sets.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 export const FALSE_REVIEW = /\bsenior[- ](?:member|team|review|human review|reviewed)\b|\bpersonally reviews? every\b|\bsenior-team\b|\b(?:reviewed|reviews) (?:it |your Blueprint )?personally\b|\bpersonally reviewed by\b|\bchecked independently\b/i;
@@ -62,7 +63,7 @@ for (const bad of [
   'while our lead personally reviews every Blueprint',
 ]) assert.match(bad, FALSE_REVIEW, `must flag: ${bad}`);
 for (const good of [
-  'Our team approves every Blueprint before it is released to you.',
+  line('email_assessment_welcome'),
   'Structured like a senior scoping call — on your schedule.',
   'Check each exact revision you have personally reviewed.',
   'Voice: write as a senior operator advising this owner directly.',

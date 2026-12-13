@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {LINES,LINE_IDS,line,linesFor,A3_SETS,NORMALISER_SETS,PACK_ONLY_SETS,MISSING_WORDING,SUPERSEDED_VARIANTS,expertLens,SPANISH_NATIVE_CHECK,spanishChecked,ES_PAIR,fillAfterHours,r5GoLive,AFTER_HOURS_BRACKETS} from '../server/line-sets.mjs';
 import {PACKS,PACK_IDS,expertRole} from '../server/packs.mjs';
 
@@ -122,6 +123,10 @@ for(const id of PACK_IDS)for(const kind of Object.keys(PACKS[id].expert_table)){
  assert.doesNotMatch(l,/designed by|our expert|reviewed by a|\bcertified\b|\blicensed\b|from the expert's experience|\d+\s*years?/i,l);
  assert.match(l,/^EXPERT LENS: a veteran .+ lens( \(process only\))?$/,l);}
 assert.throws(()=>expertLens(''),TypeError);
+// 9a. Word for word (V25, counsel): the lines whose copies used to live in pages, the agreement and tests are pinned
+//     here by SHA-256, so every surface reads one text and no legal line changes by a single word unnoticed.
+{const PINNED_SHA256={ai_consent_providers:'e2429103df6d17cc',ai_provider_retention_pd145:'6b8abca67a6fe75d',approach_planning_deliverable:'e79cd819db06f1e1',approval_definition:'197fb4d7054c3977',assessment_clause:'6c14bd568e5b5430',champion_pre_intake_line:'c9a5ae9c0c8c4bb9',checkout_windows_line:'33cab4805a1a1d6b',email_assessment_welcome:'b3e3f3d2365446f3',email_drip_521:'78ad917ecbc71aa6',email_in_review_subject:'594aefac47731859',health_admin_only_line:'d869582175180e8d',indemnity_household_limit:'dfed29269bb1181b',indemnity_my_company:'6995050d71902a26',indemnity_myself:'734b908fef6fd082',indemnity_spry_fault_carveout:'3b1ff860de11ec82',licence_client_delivery_sentence:'b4c907d4a2d22bd3',licence_pd13:'b8236b3151abd078',no_reliance_clause:'a4b30fd9fe7f4dff',own_business_use_phrase:'1bf51869d42a6598',parent_line:'9de8c45dcce6d037',pd150_it_doc_already_allowed:'32c6d6a17a29babe',pe_fund_payer_clause:'b179c44868080339',revision_14_day_remedy:'0a4fe44a0f87a4ee',revision_sentence_pd67:'e9444b5759f72aeb',setup_headline:'71747fd9ab6b6420',setup_inside_company_line:'b61345c482dd6cac',setup_support_line:'f4c9d24ee5220b14',terms_planning_deliverable:'0f14c0e351cc70d7'};
+ for(const [id,sha] of Object.entries(PINNED_SHA256))assert.equal(createHash('sha256').update(line(id)).digest('hex').slice(0,16),sha,`${id}: pinned wording changed`);}
 // 9. One source: no two lines share words, and a line's words appear in no other file except the older live homes
 //    below, which each move to an import in the phase that owns that file (Not built in P1). A new copy anywhere, or a
 //    home that no longer holds the words, fails here.
@@ -132,14 +137,9 @@ assert.throws(()=>expertLens(''),TypeError);
  for(const f of fs.readdirSync(ROOT))if(/\.html$/.test(f))files.push(f);
  const SELF=new Set(['server/line-sets.mjs','scripts/line-sets-test.mjs']);
  const LIVE_ELSEWHERE={
-  'server/contract-library.mjs':['approach_planning_deliverable','ai_provider_retention_pd145','revision_sentence_pd67','revision_14_day_remedy','pe_fund_payer_clause','indemnity_my_company','indemnity_myself','indemnity_spry_fault_carveout','indemnity_household_limit','no_reliance_clause','own_business_use_phrase','licence_pd13','licence_client_delivery_sentence','assessment_clause','approval_definition','ai_consent_providers'],
-  'site/pages/industries.mjs':['approach_planning_deliverable'],'site/pages/offer.mjs':['approach_planning_deliverable'],
-  'site/trust-blocks.mjs':['revision_sentence_pd67','revision_14_day_remedy','setup_headline','checkout_windows_line','setup_support_line','setup_inside_company_line'],
   'site/sample-preview.mjs':['setup_headline'],
   'assets/intake-v2.js':['champion_pre_intake_line'],
   'supabase/email-claims-v7.sql':['email_assessment_welcome','email_drip_521','email_in_review_subject'],
-  'scripts/policy-v7-test.mjs':['approach_planning_deliverable','ai_provider_retention_pd145','revision_sentence_pd67','revision_14_day_remedy','pe_fund_payer_clause','indemnity_my_company','indemnity_myself','indemnity_spry_fault_carveout','indemnity_household_limit','no_reliance_clause','licence_client_delivery_sentence','approval_definition','terms_planning_deliverable'],
-  'scripts/intake-v2-test.mjs':['champion_pre_intake_line'],'scripts/review-claim-test.mjs':['email_assessment_welcome'],
   'approach.html':['approach_planning_deliverable'],'index.html':['approach_planning_deliverable'],'privacy.html':['ai_provider_retention_pd145','parent_line','health_admin_only_line'],
   'for-your-it-and-security-team.html':['ai_provider_retention_pd145','pd150_it_doc_already_allowed'],'refund-policy.html':['revision_sentence_pd67','revision_14_day_remedy','terms_planning_deliverable'],
   'terms.html':['terms_planning_deliverable'],
