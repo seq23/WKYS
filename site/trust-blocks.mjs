@@ -11,6 +11,7 @@ import { flagOn } from './flags.mjs';
 import { VENDOR_PRICES } from '../server/vendor-prices.mjs';
 import { AI_PLANNING_LINE } from '../assets/intake-v2.js';
 import { US_BILLING_LINE } from '../server/billing-country.mjs';
+import { line } from '../server/line-sets.mjs';
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -27,10 +28,10 @@ function businessPlanLine() {
 }
 
 export const SETUP = {
-  headline: 'Everything arrives complete. You set it up yourself in about one to two working days.',
-  support: 'Your plan, your AI and your dashboard, ready to plug in step by step. No add-ons, no phase two.',
+  headline: line('setup_headline'),
+  support: line('setup_support_line'),
   qualifier: 'Anything that needs someone else’s sign-off, such as your IT team, texting registration or a domain move, starts during setup and finishes on their timeline.',
-  company: 'Everything within your own access is set up by you; one IT request, written for you, covers the rest.',
+  company: line('setup_inside_company_line'),
   modes: 'Choose how you’ll set up: in your web browser, in a desktop AI app, or in a terminal. Instructions for all three are included.',
 };
 export const MONEY_LINE = 'Includes a money check: what you can stop paying for, get paid faster on, or own outright.';
@@ -51,7 +52,7 @@ export const PRIVACY = {
 // off, the data line says what is true today (dataWindow()).
 export const CHECKOUT = {
   cap: 'As the Blueprint agreement says, our total liability for this order is capped at the net fees we actually receive and keep for it, less card-processing fees and third-party pass-through costs, and indirect or consequential losses are excluded, except where the law does not allow it.',
-  windows: 'Your Blueprint is yours to keep. Download it within 14 days, and ask for your free revision within 7. After that we delete your answers and your files, by design, so the copy you save is the only one.',
+  windows: line('checkout_windows_line'),
   portfolio: 'Buying for a portfolio company? Pick it under Buying for: the portfolio company is billed, and you confirm you can approve the purchase for it.',
 };
 function checkoutBlock() {
@@ -63,10 +64,10 @@ function checkoutBlock() {
 const needsList = () => `<div class="what-youll-need" id="what-youll-need"><h3>What you’ll need</h3><ul>${needsItems().map(i => `<li>${esc(i)}</li>`).join('')}</ul></div>`;
 
 // PD67's added revision sentence: true once the 7-day intake deletion runs.
-export const REVISION_WINDOW = 'Ask within 7 days of delivery; on day 7 we delete our working copy of your answers and can no longer make free changes. We still fix errors for 14 days (see below).';
+export const REVISION_WINDOW = line('revision_sentence_pd67');
 // PD67 pinned remedy sentence (V25): word for word. It names the day-14 file deletion, so it prints only
 // while the privacyBlock switch is on.
-export const REMEDY = 'We delete our working copy of your answers on day 7; the copy inside your download files is deleted with them on day 14. To fix an error after day 7, send us the your-answers.json from your files.';
+export const REMEDY = line('revision_14_day_remedy');
 
 export const needsItems = () => [
   'an email you control',
