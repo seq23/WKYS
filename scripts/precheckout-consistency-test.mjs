@@ -30,8 +30,8 @@ assert.ok(policy.includes('The week starts the day your Blueprint is delivered t
 assert.ok(policy.includes('a Blueprint plans at most 15 workflows in full, and any workflows it lists by rank beyond those need a separate Blueprint'),'policy: over-15 excluded');
 assert.ok(policy.includes('Policy version: '+POLICY_VERSION),'policy: the version the agreement cites');
 // Additive: the replaced versions stay readable, unchanged below their banners.
-const v5=await read('public/refund-policy-'+PRIOR_POLICY_VERSION+'.html');
-assert.ok(text(v5).includes('Policy version: '+PRIOR_POLICY_VERSION+'. It updates the 24-hour pre-delivery Blueprint cancellation refund'),'v5 kept as published');
+const v5=await read('public/refund-policy-2026-12-07-v5.html');
+assert.ok(text(v5).includes('Policy version: 2026-12-07-v5. It updates the 24-hour pre-delivery Blueprint cancellation refund'),'v5 kept as published');
 assert.ok(text(v5).includes('The Blueprint is an advisory design and decision document'),'v5 is not rewritten');
 assert.match(v5,/<meta name="robots" content="noindex/,'the replaced v5 version is not indexed');
 const v2=await read('public/refund-policy-2026-12-01-v2.html');
@@ -47,7 +47,8 @@ assert.ok(text(v4).includes('Policy version: 2026-12-06-v4. It updates the Bluep
 assert.ok(text(v4).includes('Within 24 hours of purchase (before delivery): You may request cancellation and a full refund'),'v4 is not rewritten');
 assert.match(v4,/<meta name="robots" content="noindex/,'the replaced v4 version is not indexed');
 const rawPolicy=await read('public/refund-policy.html');
-assert.ok(rawPolicy.includes('href="/refund-policy-'+PRIOR_POLICY_VERSION+'"'),'current policy links the replaced v5 version');
+assert.ok(rawPolicy.includes('href="/refund-policy-'+PRIOR_POLICY_VERSION+'"'),'current policy links the replaced v6 version');
+assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-07-v5"'),'current policy links the replaced v5 version');
 assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-06-v4"'),'current policy links the replaced v4 version');
 assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-06-v3"'),'current policy links the replaced v3 version');
 assert.ok(rawPolicy.includes('href="/refund-policy-2026-12-01-v2"'),'current policy links the replaced v2 version');

@@ -72,8 +72,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   const ul=el('ul');
   for(const item of [
    'Your tailored SPRY AI Blueprint (interactive web view + print-ready PDF)',
-   'Workflow & financial model workbook (.xlsx)',
-   'Bring Your Own AI Setup File for ChatGPT, Claude, or Gemini'
+   'Your handoff kit, with the steps to set it up yourself'
   ])ul.append(el('li',item));
   recvBox.append(ul);
   waitCard.append(recvBox);
