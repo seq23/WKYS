@@ -21,8 +21,8 @@ const pub={report,report_sha256:await hash(report),published_at:'2026-11-30T00:0
 // A renderer that drops, alters or repeats a notice is refused by name.
 const lead=k=>notices({customer:'x',releaseDate:'x',version:'1',contact:'x'})[k].lead;
 const drop=(k,how)=>(data,o)=>{const src=Buffer.from(pdfExport(data,o)).toString('latin1');const l=lead(k).replace(/[()\\]/g,m=>'\\'+m);assert.ok(src.includes(l),'lead drawn as text');return Buffer.from(how(src,l),'latin1');};
-await assert.rejects(exportResponse(pub,{},'pdf',{render:drop(4,(s,l)=>s.replace(l,''))}),/Notice dropped from the Blueprint PDF: notice_5/,'a dropped notice lead is red');
-await assert.rejects(exportResponse(pub,{},'pdf',{render:drop(8,(s,l)=>s.replace(l,l.replace('.',' (edited).')))}),/Notice dropped from the Blueprint PDF: notice_9/,'an altered notice is red');
+await assert.rejects(exportResponse(pub,{},'pdf',{pdfRender:drop(4,(s,l)=>s.replace(l,''))}),/Notice dropped from the Blueprint PDF: notice_5/,'a dropped notice lead is red');
+await assert.rejects(exportResponse(pub,{},'pdf',{pdfRender:drop(8,(s,l)=>s.replace(l,l.replace('.',' (edited).')))}),/Notice dropped from the Blueprint PDF: notice_9/,'an altered notice is red');
 {const pdf=pdfExport(pub,{answers:{}}),t=pdfShownText(pdf);
  assert.deepEqual(printedNoticeFindings(t+'\n'+notices({customer:'x',releaseDate:'x',version:'1',contact:'x'})[0].text).map(f=>f.id),['notice_1'],'a repeated notice is red');
  assert.throws(()=>assertNoticesPrinted(Buffer.from(Buffer.from(pdf).toString('latin1').replace(/\(Never relax[^)]*\) Tj/g,'() Tj').replace(/Door, lockbox/g,'Door'),'latin1'),{}),/access_codes_line/,'the never-relax line missing is red');}

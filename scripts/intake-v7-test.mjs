@@ -167,7 +167,7 @@ let startPageMeta;
   if(p==='spry_orders'&&m==='PATCH'){row={...row,...JSON.parse(o.body)};return Response.json([row]);}
   return Response.json([]);};
  console.error=()=>{};
- const call=(path,extra)=>onRequest({request:new Request(prod+'/api/funnel/'+path,{method:'POST',headers:{Origin:prod,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.9'},body:JSON.stringify({id:'77777777-7777-4777-8777-777777777777',name:'TEST buyer',email:contact.email,company:'',consent:true,marketing:false,terms_accept:true,terms_id:AGREEMENT.id,checkout_recovery_token:'c'.repeat(64),...(path==='checkout'?{goals:['Automate business workflows'],level:'beginner',duration:'30'}:{}),...extra})}),env,params:{path:[path]}});
+ const call=(path,extra)=>onRequest({request:new Request(prod+'/api/funnel/'+path,{method:'POST',headers:{Origin:prod,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.9'},body:JSON.stringify({id:'77777777-7777-4777-8777-777777777777',name:'TEST buyer',email:contact.email,company:'',consent:true,marketing:false,terms_accept:true,terms_id:AGREEMENT.id,checkout_recovery_token:'c'.repeat(64),bill_country:'US',...(path==='checkout'?{goals:['Automate business workflows'],level:'beginner',duration:'30'}:{}),...extra})}),env,params:{path:[path]}});
  const run=async(path,extra)=>{forms=[];seen=[];existing=null;row=null;stripeDown=false;const r=await call(path,extra);return {status:r.status,body:await r.json(),form:forms[0]};};
  const metaOf=f=>Object.fromEntries([...f].filter(([k])=>/^metadata\[/.test(k)).map(([k,x])=>[k.slice(9,-1),x]));
  const piMetaOf=f=>Object.fromEntries([...f].filter(([k])=>/^payment_intent_data\[metadata\]\[/.test(k)).map(([k,x])=>[k.slice(30,-1),x]));
@@ -206,7 +206,7 @@ let startPageMeta;
  assert.ok(fieldset(start),'Buying for on the start page');assert.equal(fieldset(start),fieldset(checkoutPage),'the same choice, wording and fields as checkout');
  assert.match(start,/name="buying_for" value="myself" checked/);assert.ok(start.includes(B.PE_LINE));
  assert.ok(start.indexOf('id="buying-for"')<start.indexOf('id="checkout"'),'asked before the purchase button');
- assert.match(js,/import \{wireBuyingFor,cleanBuyingFor\} from '\.\/buying-for\.js'/);assert.match(js,/\.\.\.bf,/,'sent with the checkout request');
+ assert.match(js,/import \{wireBuyingFor,cleanBuyingFor[^}]*\} from '\.\/buying-for\.js'/);assert.match(js,/\.\.\.bf,/,'sent with the checkout request');
  assert.match(readFileSync(new URL('../assets/direct-checkout.js',import.meta.url),'utf8'),/wireBuyingFor\(form\)/,'checkout uses the same wiring');}
 
 // 6. The real intake route: pe blocked under "myself" until switched; outage refused; the record is server-owned.

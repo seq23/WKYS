@@ -29,3 +29,26 @@ export async function refundOutsideUS(env,session,request){
  if(typeof refund?.id!=='string'||!/^re_[A-Za-z0-9]+$/.test(refund.id))throw Object.assign(Error('Refund for a non-US billing address not confirmed.'),{status:502});
  return refund.id;
 }
+
+// The backstop email (her yes 12 Dec 2026): checkout now asks for the billing country first, so a non-US payment
+// should never happen; if one still does, the buyer hears why the same day. Sent to the email Stripe recorded on the
+// session, once per session (Resend idempotency key = the session id), after the refund is confirmed. A failed send
+// throws, so the webhook fails and Stripe retries it: the refund key and this key make the retry safe.
+export const NON_US_REFUND_SUBJECT='Your SPRY AI Blueprint payment has been refunded in full';
+export function nonUsRefundEmail({amountCents}={}){
+ const amount=Number.isInteger(amountCents)&&amountCents>0?' $'+(amountCents/100).toLocaleString('en-US',{minimumFractionDigits:amountCents%100?2:0}):'';
+ return ['Hello,','',
+  `We've refunded your${amount} payment for the SPRY AI Blueprint in full, because the billing address on it is outside the United States.`,'',
+  'The Blueprint is written for US law, including state, employment, privacy and marketing rules, so we can’t offer it outside the United States yet. No Blueprint was started.','',
+  'Refunds usually reach your statement within 5 to 10 business days, depending on your bank.','',
+  'If your business is in the United States and the billing address was a mistake, reply to this email and we’ll help you buy with a US billing address.','',
+  'We Keep You Spry'].join('\n');
+}
+export async function sendNonUsRefundNotice(env,session,request){
+ const to=session?.customer_details?.email;
+ if(typeof to!=='string'||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))throw Object.assign(Error('Refused payment has no email to tell.'),{status:409});
+ if(!env.SPRY_RESEND_KEY||!env.SPRY_EMAIL_FROM)throw Object.assign(Error('Mail not configured for the refund notice.'),{status:503});
+ const out=await request('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-non-us-refund-notice-'+session.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:NON_US_REFUND_SUBJECT,text:nonUsRefundEmail({amountCents:session.amount_total})})});
+ if(typeof out?.id!=='string'||!out.id)throw Object.assign(Error('Refund notice not confirmed by the mail provider.'),{status:502});
+ return out.id;
+}

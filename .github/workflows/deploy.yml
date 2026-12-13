@@ -41,6 +41,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dev packages (pdf-lib for the PDF checks, the render Worker's puppeteer)
+        run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Build and test
         run: npm run build && npm test
       - name: Branch preview upload
@@ -92,6 +94,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dev packages (pdf-lib for the PDF checks, the render Worker's puppeteer)
+        run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Build and test (production deploys only on green)
         run: npm run build && npm test
       - name: Live parity (no unasked change to any live page)
@@ -115,3 +119,12 @@ jobs:
           echo "OUTPUT deployed $(git rev-parse --short HEAD) to wkys production" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Read production back
         run: sleep 20 && node scripts/check-live.mjs https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Deploy the private Blueprint renderer (render/, Browser Rendering)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # No public URL (workers_dev and preview_urls are off); Pages reaches it by the BLUEPRINT_RENDER service binding.
+          npx --yes wrangler@4.131.1 deploy --config render/wrangler.toml | tee "$RUNNER_TEMP/render.log"
+          grep -qE "Deployed|Current Version ID" "$RUNNER_TEMP/render.log"
+          echo "OUTPUT deployed wkys-blueprint-render $(git rev-parse --short HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"

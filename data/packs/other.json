@@ -32,9 +32,8 @@
   "the standard rows plus the cross-industry rows and any trade `rule` rows on data"
  ],
  "pack_questions": "the seven fixed questions (PD79) plus 5 to 10 model questions from the trade step",
- "expert_table": {
-  "note": "the shared kinds; for a curveball ask, the engine names the right expert for the ask (R4c)"
- },
+ "expert_table": {},
+ "expert_table_note": "the shared kinds; for a curveball ask, the engine names the right expert for the ask (R4c)",
  "growth_library": [
   {
    "rank": 1,
