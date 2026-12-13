@@ -252,7 +252,7 @@ function v3Fields(sections){
 // their maximum (scripts/blueprint-elevation-test.mjs). Most Blueprints are far below; the rare one past DRAFT_MAX is
 // refused by parseStructure with a repairable reason instead of failing at the database.
 // Generous per-field ceilings (her ruling 6 Dec 2026: no petty text caps; give reasonable margin of error so thorough
-// prompts/deliverables are never discarded; the real database REPORT_MAX = 340,000 enforces total size).
+// prompts/deliverables are never discarded; the database REPORT_MAX check enforces total size; v7 sizing: scripts/report-size-v7-test.mjs).
 export const FINISHED_MAX=Object.freeze({[CARD]:{strategy:4000,mistakes:1500,steps:4000,exceptions:1500,rhythm:1500,one_number:300,recommendations:3000},[GROWTH]:{why:600,pitch:1500,strategy:4000,mistakes:1500,steps:4000,exceptions:1500,rhythm:1500,one_number:300,recommendations:3000},[SPONSOR]:{memo:6000,metric_case:2000},[FINISHED]:{deliverable:10000,prompt:6000,example_input:4000,expected_output:6000},[SITUATION]:{body:8000,title:240},'Security and permissions':{tool_data_rules:2000,human_review:1000},[FIRST_WEEKS]:{actions:2000},[SKIP]:{why:1500},'Acceptance and rollback':{baseline_this_week:1200,check_at_30_days:1000,stop_rule:1200}});
 // Room left for the server's own additions after the writer's report: the financial block (under 1,000 characters on the
 // fixtures) and the research appendix.
