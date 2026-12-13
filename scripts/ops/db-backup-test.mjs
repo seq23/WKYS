@@ -87,9 +87,16 @@ function fakeSh(o = {}) {
     }
     if (cmd === 'supabase') {
       if (o.dumpFail) return {status: 1, stdout: '', stderr: `failed to connect to ${url}`};
-      const file = args[args.indexOf('-f') + 1];
-      writeFileSync(file, o.emptyDump ? '' : file.endsWith('roles.sql') ? '-- roles\n' : file.endsWith('schema.sql') ? schemaOk : dataOk);
-      return {status: 0, stdout: '', stderr: ''};
+      assert.ok(args.includes('--dry-run'), 'the CLI only prints its dump script');
+      const kind = args.includes('--role-only') ? 'roles' : args.includes('--data-only') ? 'data' : 'schema';
+      return {status: 0, stdout: o.noScript ? '' : `#!/usr/bin/env bash\npg_dump \\\n    --role "postgres" \\\n    --kind=${kind}\n`, stderr: ''};
+    }
+    if (cmd === 'docker') {
+      const input = String(opts.input || '');
+      (o.scripts ||= []).push(input);
+      if (/--role "postgres"/.test(input)) return {status: 1, stdout: '', stderr: 'ERROR:  permission denied to set role "postgres"'};
+      const kind = /--kind=(\w+)/.exec(input)?.[1];
+      return {status: 0, stdout: o.emptyDump ? '' : kind === 'roles' ? '-- roles\n' : kind === 'schema' ? schemaOk : dataOk, stderr: ''};
     }
     if (cmd === 'tar') { if (args[0] === '-czf') writeFileSync(args[1], 'TARBALL'); return {status: 0, stdout: '', stderr: ''}; }
     if (cmd === 'age') {
@@ -116,6 +123,11 @@ r = run({}, {...env, WKYS_DB_BACKUP_BUCKET: ''}); assert.equal(r.stop, 'DB_BACKU
 assert.equal(run({listFail: true}).stop, 'DB_BACKUP_LIST_FAILED:75', 'an unreadable bucket is unknown, never fresh');
 r = run({listed: fresh()}, {...env, WKYS_DB_BACKUP_DB_URL: ''}); assert.equal(r.stop, 'DB_BACKUP_SECRET_MISSING:3'); assert.ok(!r.uploaded);
 r = run({listed: fresh(), dumpFail: true}); assert.equal(r.stop, 'DB_BACKUP_DUMP_FAILED:9'); assert.ok(!r.uploaded);
+// The read-only login cannot switch to the postgres role: the CLI's printed script runs with that one flag removed.
+{ const o = {listed: fresh()}; r = run(o); assert.equal(r.stop, 'none', 'the dump script runs without the role switch');
+  assert.equal(o.scripts.length, 3); assert.ok(o.scripts.every(x => /pg_dump/.test(x) && !/--role "postgres"/.test(x)), 'no script keeps --role "postgres"'); }
+assert.equal(B.withoutRoleSwitch('pg_dump \\\n    --role "postgres" \\\n    --schema-only'), 'pg_dump \\\n    --schema-only');
+r = run({listed: fresh(), noScript: true}); assert.equal(r.stop, 'DB_BACKUP_DUMP_FAILED:9', 'a dry run that prints no script stops'); assert.ok(!r.uploaded);
 r = run({listed: fresh(), emptyDump: true}); assert.equal(r.stop, 'DB_BACKUP_EMPTY:1'); assert.ok(!r.uploaded);
 r = run({listed: fresh()}, {...env, WKYS_DB_BACKUP_AGE_RECIPIENT: ''}); assert.equal(r.stop, 'DB_BACKUP_KEY_MISSING:3'); assert.ok(!r.uploaded, 'never uploaded unencrypted');
 r = run({listed: fresh(), ageFail: true}); assert.equal(r.stop, 'DB_BACKUP_ENCRYPT_FAILED:9'); assert.ok(!r.uploaded);
