@@ -1,0 +1,134 @@
+// The growth call and the sponsor call (frozen design v7 PD21 steps 3 and 4; G2 "Grow the business"; D1 sponsor
+// edition). Code decides which moves are written in full and fills every fixed part; the model writes only the judgement:
+//  - Growth moves (one record per full move): the why, the role pitch, and the card-shaped design of the move (strategy,
+//    mistakes, steps, exceptions, rhythm, one number, recommendations), from a closed expert kind. Code adds the expert
+//    lens, the worth (the pack's own worth unit, never a model figure), the approval point and the per-card line. The
+//    ranked rest prints one line each from the library, with no model words.
+//  - Sponsor memo (champion, functional lead, division head, PE only): the memo to the sponsor role, led by the
+//    sponsor's own metric. Code adds the cover lines, the sponsor role and "the one yes you need". Personal time-back
+//    answers ("Family and life", "Rest") never reach the sponsor call's input: a privacy rule, kept in code.
+import {line,expertLens} from './line-sets.mjs';
+import {PACKS,expertRole} from './packs.mjs';
+import {cardPackId,cardKinds,cardAreas,perCardLine,approvalPoint,listIssue,CARD_LISTS,SEP} from './card-parts.mjs';
+import {typeOf} from '../assets/intake-v2.js';
+
+export const GROWTH='Growth moves',SPONSOR='Sponsor memo';
+// A move the model adds from the buyer's own words (G2.2), never a library row; it carries no figure.
+export const FROM_ANSWERS='from_answers';
+const str=v=>typeof v==='string'?v.trim():'';
+const arr=v=>Array.isArray(v)?v:[];
+const raw=a=>a&&typeof a.v2==='object'&&a.v2?a.v2:(a||{});
+const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+
+// D1: the types whose plan ships a sponsor edition, the answer naming who says yes (the role), and the sponsor's metric.
+export const SPONSOR_TYPES=Object.freeze(['champion','functional','division','pe']);
+export const SPONSOR_ROLE=Object.freeze({champion:'ch3',functional:'f2',division:'d2',pe:'p3'});
+export const SPONSOR_METRIC=Object.freeze({champion:'ch4',functional:'f3',pe:'p7'});
+export const hasSponsor=answers=>SPONSOR_TYPES.includes(typeOf(raw(answers)));
+// G2.1: business time-back answers may print in a sponsor edition; family and rest never do.
+export const BUSINESS_TIME_BACK=Object.freeze(['grow','serve','plan','lead','build']);
+
+// The library a buyer's moves come from: PE reads the overlay's value-creation rows (B14), everyone else their card pack.
+export function growthPackId(answers={}){return typeOf(raw(answers))==='pe'?'pe_overlay':cardPackId(answers);}
+export function growthLibrary(packId){
+ const pack=Object.hasOwn(PACKS,packId)?PACKS[packId]:PACKS.other;
+ return arr(pack.growth_library).slice().sort((a,b)=>(b.lead===true)-(a.lead===true)||(a.rank??99)-(b.rank??99)).map((r,i)=>({id:'G'+(i+1),opportunity:str(r.opportunity),worth:str(r.worth),ai_piece:str(r.ai_piece),diy_kit:str(r.diy_kit),lead:r.lead===true}));
+}
+// G2.2 "How many in full". Headcount 1 or 2-50 → 3, 51-200 → 4, 201+ → 5; solo, combined, individual, AI leader and
+// technology → 3; PE → one per p7 lever plus one. Never more than the library holds plus the moves from their answers.
+const HEADCOUNT_FULL=Object.freeze({'1':3,'2_5':3,'6_15':3,'16_50':3,'51_200':4,'201_1000':5,'1000_plus':5});
+export function fullMoves(answers={}){
+ const v=raw(answers),t=typeOf(v);
+ if(['solo','combined','individual','ai_leader','technology'].includes(t))return 3;
+ if(t==='pe')return Math.min(3,arr(v.p7).length+1)||1;
+ return HEADCOUNT_FULL[str(v.o1_size)||str(v.p1_size)||str(v.f1_size)]||3;
+}
+// How many moves the model may add from the buyer's own words: one, or up to three when the library has no rows
+// (household) or the pack is Other (B15's generic rows).
+export const fromAnswersMax=(packId,library)=>!library.length||packId==='other'?3:1;
+
+// What the growth call receives and is admitted against.
+export function growthContext(answers={}){
+ const packId=growthPackId(answers),library=growthLibrary(packId),full=fullMoves(answers);
+ return {pack:packId,kinds:cardKinds(packId),full:library.slice(0,full).map(m=>({id:m.id,opportunity:m.opportunity})),
+  rest:library.slice(full).map(m=>({id:m.id,opportunity:m.opportunity})),wanted:full,extra:fromAnswersMax(packId,library),
+  personal:typeOf(raw(answers))==='individual'};
+}
+export const GROWTH_FIELDS='move_id expert_kind why pitch strategy mistakes steps exceptions rhythm one_number recommendations';
+export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each opening with who does it and a colon), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, lists separated by "${SEP}". Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`;
+
+// The first refusal for one growth reply's records, or null.
+export function growthIssue(rows,ctx){
+ if(!Array.isArray(rows))return `${GROWTH} must be a list`;
+ const ids=ctx.full.map(m=>m.id),seen=new Set();let added=0;
+ for(const r of rows){
+  const id=str(r?.move_id),label=`${GROWTH} ${id||'(no move_id)'}`;
+  if(id===FROM_ANSWERS)added++;
+  else if(!ids.includes(id))return `${label} move_id must be one of growth_context.full ids or ${FROM_ANSWERS}`;
+  else if(seen.has(id))return `${label} appears twice`;
+  seen.add(id);
+  if(!ctx.kinds.includes(str(r?.expert_kind)))return `${label} expert_kind must be one of growth_context.kinds`;
+  const lists=listIssue(label,r);if(lists)return lists;
+ }
+ const missing=ids.filter(id=>!seen.has(id));
+ if(missing.length)return `${GROWTH} is missing the full moves ${missing.join(', ')}`;
+ if(added>ctx.extra)return `${GROWTH} holds at most ${ctx.extra} ${FROM_ANSWERS} moves, got ${added}`;
+ const need=Math.max(0,Math.min(ctx.wanted,ids.length+ctx.extra)-ids.length);
+ if(added<need)return `${GROWTH} needs ${need} ${FROM_ANSWERS} move${need===1?'':'s'} (the library has fewer rows than the moves this buyer gets in full), got ${added}`;
+ return null;
+}
+
+// One full move's code parts: the expert lens, the worth unit from the library row (none for a move from their answers:
+// its worth is the tracked number), the approval point and the per-card line.
+export function growthFrame(move,answers={},{family='owner'}={}){
+ const packId=growthPackId(answers),kind=str(move?.expert_kind),id=str(move?.move_id);
+ if(!cardKinds(packId).includes(kind))throw new Error(`${GROWTH} ${id} names expert_kind "${kind.slice(0,60)}", not one of this pack's kinds`);
+ const role=expertRole(packId,kind,{});if(!role)throw new Error('No expert for kind '+kind);
+ const row=growthLibrary(packId).find(m=>m.id===id)||null,areas=cardAreas(cardPackId(answers),kind);
+ return {move_id:id,pack:packId,expert_kind:kind,opportunity:row?.opportunity||null,from_answers:id===FROM_ANSWERS,
+  lens:expertLens(role.role,role.process_only),worth:row?.worth||'your week-1 count → your target',
+  approval:approvalPoint(answers,{family}),areas,per_card_line:perCardLine(areas)};
+}
+// Every growth part of a written document: the full moves (model + code) and the ranked rest (code only, one line each).
+export function growthFrames(sections={},answers={},family='owner'){
+ const ctx=growthContext(answers);
+ return {full:arr(sections[GROWTH]).map(m=>growthFrame(m,answers,{family})),rest:ctx.rest.map(m=>({move_id:m.id,opportunity:m.opportunity}))};
+}
+
+// ---- the sponsor call ----
+export const SPONSOR_FIELDS='memo metric_case';
+export const SPONSOR_RULE=`${SPONSOR} (only when sponsor_context is supplied): exactly one record. memo: the memo to sponsor_context.role, business items only, written from the plan's own sentences (the top workflows, the dashboard number, the options considered), never a personal item, an upsell, per-person productivity or a new figure. metric_case: how the plan serves sponsor_context.metric, led by that metric. Never write the cover lines, the sponsor's name or "the one yes you need": code adds them.`;
+// What the sponsor call receives: the role and metric answers (the buyer's own words, trimmed), never a personal answer.
+export function sponsorContext(answers={}){
+ const v=raw(answers),t=typeOf(v);
+ if(!SPONSOR_TYPES.includes(t))return null;
+ const metric=SPONSOR_METRIC[t]?v[SPONSOR_METRIC[t]]:null;
+ return {type:t,role:str(v[SPONSOR_ROLE[t]]).slice(0,120)||'your sponsor',metric:(Array.isArray(metric)?metric.join(', '):str(metric)).slice(0,300)||'the plan\'s top workflow numbers'};
+}
+// The sponsor call's input: personal time-back answers are removed before any text leaves for the model (G2.1). The intake
+// projector appends the time-back clause last in goals ("... With 10 hours a week back they would: ..."), so it is cut to
+// the end. The plan text it reads is the business sections only (SPONSOR_READS), never the growth moves' model words.
+export function sponsorInput(input={}){
+ const answers=object(input.answers)?{...input.answers}:{};
+ for(const k of Object.keys(answers))if(/^time_back/.test(k))delete answers[k];
+ if(typeof answers.goals==='string')answers.goals=answers.goals.replace(/\. With 10 hours a week back they would:[\s\S]*$/,'');
+ return {...input,answers};
+}
+// The growth moves as the sponsor call sees them: the library's own names (code), never the model's why or pitch, which may
+// quote a personal answer.
+export const growthMoveNames=(rows,ctx)=>arr(rows).map(r=>({move_id:str(r?.move_id),opportunity:ctx.full.find(m=>m.id===str(r?.move_id))?.opportunity||'a move from your answers'}));
+export const SPONSOR_READS=Object.freeze(['Workflow inventory','Prioritized opportunities','Current technology']);
+export function sponsorIssue(rows){
+ if(!Array.isArray(rows)||rows.length!==1||!object(rows[0]))return `${SPONSOR} needs exactly 1 record`;
+ return null;
+}
+// The sponsor edition's code parts (D1, V5): cover lines, the role and the one yes.
+export function sponsorFrame(answers={},customer='your company'){
+ const ctx=sponsorContext(answers);if(!ctx)return null;
+ const name=str(customer)||'your company';
+ return {type:ctx.type,role:ctx.role,cover:[line('r4b_cover_line'),line('sponsor_cover_line').replaceAll('{customer}',name)],
+  one_yes:`The one yes you need, and from whom: ${ctx.role}`};
+}
+// The text the growth and sponsor frames render to, for the notices and banned-claim checks.
+export const growthFramesText=g=>[...arr(g?.full).map(f=>[f.lens,f.worth,f.approval?.line,...arr(f.approval?.acts),f.per_card_line].filter(Boolean).join('\n')),...arr(g?.rest).map(r=>r.opportunity)].join('\n');
+export const sponsorFrameText=s=>s?[...s.cover,s.one_yes].join('\n'):'';

@@ -1,4 +1,5 @@
 import {CARD,SEP} from '../server/card-parts.mjs';
+import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,hasSponsor} from '../server/growth-parts.mjs';
 import {CURRENT_VERSION,schema,writtenSections,fieldsFor,rowRange,DEPTH,SUGGESTED,UNPLANNED,WORKFLOW_MAX,ROADMAP,QUICK_WINS,PROMPTS,FINISHED,SKIP,FIRST_WEEKS,SITUATION,SITUATION_KINDS,buyerFamily} from '../server/assessment-structure.mjs';
 import {PART_SECTIONS,FINISH_SECTIONS,sharedSections} from '../server/blueprint-writer.mjs';
 export const answersFixture={tracks:['business'],profile:'Operations manager at a small design studio',goals:'Reduce invoice preparation delays',tools:'Google Sheets and Gmail',workflows:'Weekly invoice preparation from completed project rows',friction:'Manual copy and reconciliation of project rows',security:'Owner must approve all outgoing invoices',team:'Studio owner approves invoices',constraints:'Never send an invoice without approval',ownership:'Studio owner owns the shared spreadsheet'};
@@ -42,8 +43,8 @@ export function structureFixtureV3(answers=answersFixture,{n=1,listed=n,version=
  // Money fix (6 Dec 2026): v3 cost fields take the one shape; the fixture plan buys nothing new.
  for(const r of sections['Cost assumptions']){r.setup_cost='None: uses tools the studio already pays for';r.recurring_cost='None: no new subscription is needed';}
  if(version>=4)elevate(sections,answers,ids);
- if(version>=5)sections[CARD]=ids.map(id=>cardFixture(id,answers));
- return {version,sections:version>=4?Object.fromEntries(writtenSections(version,n,listed>n).map(s=>[s.heading,sections[s.heading]])):sections};
+ if(version>=5){sections[CARD]=ids.map(id=>cardFixture(id,answers));sections[GROWTH]=growthFixture(answers);if(hasSponsor(answers))sections[SPONSOR]=[sponsorFixture(answers)];}
+ return {version,sections:version>=4?Object.fromEntries(writtenSections(version,n,listed>n,version>=5&&hasSponsor(answers)).map(s=>[s.heading,sections[s.heading]])):sections};
 }
 const ev=(answers)=>({fact_key:'goals',fact_quote:answers.goals,unknowns_or_assumptions:'The studio owner confirms the wording against the approved project rows before first use.'});
 const BODY={
@@ -81,6 +82,17 @@ export function cardFixture(id,answers=answersFixture){
   recommendations:['Invoice the day a project closes instead of at month end: cash arrives a cycle sooner','Agree a deposit on any project over two weeks: less money is at risk if a client stalls','Review a 13-week cash view every Monday: a short month is seen before it lands'].join(SEP),
   ...ev(answers)};
 }
+// Version 5 growth moves (G2): one per growth_context.full id, plus the moves from the buyer's own words the context needs.
+export function growthFixture(answers=answersFixture){
+ const ctx=growthContext(answers),need=Math.max(0,Math.min(ctx.wanted,ctx.full.length+ctx.extra)-ctx.full.length);
+ return [...ctx.full.map(m=>m.id),...Array(need).fill(FROM_ANSWERS)].map((id,i)=>({...cardFixture('W1',answers),workflow_id:undefined,intake_workflow:undefined,move_id:id,expert_kind:ctx.kinds[0],
+  why:pad(`You said invoice preparation delays hold the studio back; move ${i+1} uses the hours the invoice plan frees.`,DEPTH[GROWTH].why),
+  pitch:pad('The studio owner runs this move and approves anything that goes to a client, inside the hours the plan frees each week.',DEPTH[GROWTH].pitch)})).map(({workflow_id,intake_workflow,...r})=>r);
+}
+export function sponsorFixture(answers=answersFixture){
+ return {memo:pad('The plan frees the team from manual invoice preparation: completed project rows become checked drafts the same week, and the owner approves every invoice before it goes out.',DEPTH[SPONSOR].memo),
+  metric_case:pad('Days from project completion to invoice sent is the number the sponsor already tracks, and the dashboard shows it every Monday.',DEPTH[SPONSOR].metric_case),...ev(answers)};
+}
 export function elevate(sections,answers,ids){
  const top=ids.slice(0,3),pad_=(t,heading,key)=>pad(t,(DEPTH[heading]||{})[key]||0);
  const ex=sections['Executive summary'][0];ex.first_monday='On Monday the studio owner opens the project sheet in Google Sheets and pastes the completed rows into the saved invoice prompt.';
@@ -108,6 +120,8 @@ export function writerReply(doc,messages){
  const version=askedVersion(system,doc.version);
  if(/SPLIT WRITING, SHARED PART/.test(system))return JSON.stringify({version,sections:Object.fromEntries(sharedSections(n,UNPLANNED in doc.sections).map(h=>[h,doc.sections[h]]))});
  if(/SPLIT WRITING, FINISHING PART/.test(system))return JSON.stringify({version,sections:Object.fromEntries(FINISH_SECTIONS.map(h=>[h,doc.sections[h]]))});
+ if(/SPLIT WRITING, GROWTH PART/.test(system))return JSON.stringify({version,sections:{[GROWTH]:doc.sections[GROWTH]}});
+ if(/SPLIT WRITING, SPONSOR PART/.test(system))return JSON.stringify({version,sections:{[SPONSOR]:doc.sections[SPONSOR]}});
  const part=/writes the plan for only ([W\d, ]+) of the/.exec(system);if(!part)return undefined;const ids=part[1].split(', ');
  return JSON.stringify({version,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>ids.includes(r.workflow_id))]))});
 }

@@ -1,0 +1,119 @@
+// The growth call and the sponsor call (frozen design v7 PD21 steps 3 and 4, G2, D1; P4 step 5): code picks the moves
+// and fills every fixed part, the model writes only the judgement, and each new key is admitted by the call that owns it.
+import assert from 'node:assert/strict';
+import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,growthLibrary,growthIssue,growthFrame,growthFrames,fullMoves,hasSponsor,sponsorContext,sponsorInput,sponsorFrame,growthFramesText,sponsorFrameText,SPONSOR_TYPES} from '../server/growth-parts.mjs';
+import {line} from '../server/line-sets.mjs';
+import {SEP} from '../server/card-parts.mjs';
+import {parseStructure,structurePrompt} from '../server/assessment-structure.mjs';
+import {checkGrowth,checkSponsor,growthPrompt,sponsorPrompt,writeBlueprint,GROWTH_SECTIONS,SPONSOR_SECTIONS,VERSION} from '../server/blueprint-writer.mjs';
+import {advancedDraft} from '../server/automation.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
+import {answersFixture,structureFixtureV3,growthFixture,sponsorFixture,writerReply} from './assessment-structure-fixture.mjs';
+
+const v2=(o={})=>({...answersFixture,intake_version:2,v2:{c1:'owner',c1b:'home_services',o1_size:'6_15',c2:'Northside Heating',...o}});
+const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
+
+// 1. Who gets how many moves in full (G2.2), at the headcount boundaries, and the library order (the ★ lead row first).
+{assert.equal(fullMoves(v2({o1_size:'16_50'})),3);assert.equal(fullMoves(v2({o1_size:'51_200'})),4);
+ assert.equal(fullMoves(v2({o1_size:'201_1000'})),5);assert.equal(fullMoves(v2({o1_size:'1000_plus'})),5);
+ assert.equal(fullMoves(v2({c1:'solo',o1_size:undefined})),3);
+ assert.equal(fullMoves(v2({c1:'pe',p1_size:'51_200',p7:['revenue','margin']})),3,'PE: one per p7 lever plus one');
+ assert.equal(fullMoves(v2({c1:'pe',p7:['revenue']})),2);
+ const lib=growthLibrary('home_services');assert.ok(lib[0].lead,'the lead row is G1');assert.deepEqual(lib.map(m=>m.id),lib.map((_,i)=>'G'+(i+1)));
+ const ctx=growthContext(v2({o1_size:'51_200'}));assert.equal(ctx.full.length,4);assert.equal(ctx.rest.length,lib.length-4,'every other library move is ranked, one line each, never cut');
+ assert.equal(growthContext(v2({c1:'pe',c1b:'construction',p7:['revenue']})).pack,'pe_overlay','PE reads the value-creation overlay');}
+
+// 2. Admission: the growth call's checker owns the growth section and refuses every wrong shape.
+{const a=v2(),ctx=growthContext(a),ok=growthFixture(a);
+ assert.ok(checkGrowth(reply(ok),ctx));
+ assert.throws(()=>checkGrowth(JSON.stringify({version:VERSION,sections:{[GROWTH]:ok,'Workflow card':[]}}),ctx),/Unexpected version or section set/,'a key the growth checker does not own');
+ assert.throws(()=>checkGrowth(JSON.stringify({version:4,sections:{[GROWTH]:ok}}),ctx),/Unexpected version/);
+ assert.throws(()=>checkGrowth(reply(ok.slice(1)),ctx),/missing the full moves G1/,'a full move dropped: refused');
+ assert.throws(()=>checkGrowth(reply([...ok,ok[0]]),ctx),/appears twice/);
+ assert.throws(()=>checkGrowth(reply([{...ok[0],move_id:'G9'},...ok.slice(1)]),ctx),/move_id must be one of/);
+ assert.throws(()=>checkGrowth(reply([{...ok[0],expert_kind:'a veteran wizard'},...ok.slice(1)]),ctx),/expert_kind must be one of/);
+ assert.throws(()=>checkGrowth(reply([{...ok[0],steps:'AI: drafts it'+SEP+'Owner: checks it'},...ok.slice(1)]),ctx),/steps needs 3 to 12/);
+ assert.throws(()=>checkGrowth(reply([{...ok[0],steps:['AI: drafts it','Owner: checks it','then it is sent'].join(SEP)},...ok.slice(1)]),ctx),/open with who does it/);
+ const own={...ok[0],move_id:FROM_ANSWERS};
+ assert.ok(checkGrowth(reply([...ok,own]),ctx),'one move from their own words is allowed');
+ assert.throws(()=>checkGrowth(reply([...ok,own,own]),ctx),/at most 1 from_answers/);
+ // An individual's household pack has no library rows: three moves come from their own words, never zero.
+ const ind=v2({c1:'individual'}),ic=growthContext(ind);assert.equal(ic.full.length,0);assert.equal(ic.extra,3);assert.ok(ic.personal);
+ assert.throws(()=>checkGrowth(reply([]),ic),/needs 3 from_answers moves/,'an empty growth section is refused, never passed');
+ assert.ok(checkGrowth(reply(growthFixture(ind)),ic));
+ assert.ok(growthPrompt().includes('GROWTH PART')&&structurePrompt().includes('growth_context.full'),'the prompt asks for the moves by their code ids');}
+
+// 3. Code parts of a full move: the expert lens, the worth unit from the pack's own library row (never a model figure),
+// the approval point and the per-card line; a move from their answers carries the tracked number, no figure.
+{const a=v2({c1b:'accounting',c5:['customer_messages','spending'],c5_spend_over:'500'}),ctx=growthContext(a);
+ const lib=growthLibrary('accounting'),move={...growthFixture(a)[0],expert_kind:ctx.kinds[0]};
+ const f=growthFrame(move,a);assert.match(f.lens,/^EXPERT LENS: /);assert.equal(f.worth,lib[0].worth);assert.equal(f.opportunity,lib[0].opportunity);
+ assert.match(f.per_card_line,/tax \/ accounting/,'an accounting move carries the R4b line with its areas');
+ assert.match(f.approval.line,/spending over \$500/);
+ const own=growthFrame({...move,move_id:FROM_ANSWERS},a);assert.equal(own.opportunity,null);assert.equal(own.worth,'your week-1 count → your target','a move from their answers carries the tracked number, no figure');
+ assert.throws(()=>growthFrame({...move,expert_kind:'wizard'},a),/not one of this pack's kinds/);
+ const g=growthFrames({[GROWTH]:growthFixture(a)},a);assert.equal(g.full.length,ctx.full.length);assert.equal(g.rest.length,ctx.rest.length);
+ const text=growthFramesText(g);assert.ok(text.includes(f.lens)&&text.includes(lib.at(-1).opportunity),'the frames text carries the lens and the ranked rest for the checks');}
+
+// 4. Sponsor: only the D1 types; the role and metric come from their own answers; personal time-back never reaches it.
+{assert.deepEqual(SPONSOR_TYPES,['champion','functional','division','pe']);
+ for(const t of ['owner','solo','individual','ai_leader','technology','multi_venture','combined'])assert.equal(hasSponsor(v2({c1:t})),false,t);
+ const ch=v2({c1:'champion',ch3:'VP Operations',ch4:'Fewer late invoices'});assert.equal(hasSponsor(ch),true);
+ assert.deepEqual(sponsorContext(ch),{type:'champion',role:'VP Operations',metric:'Fewer late invoices'});
+ assert.equal(sponsorContext(v2({c1:'functional',f2:'COO',f3:['cost','speed']})).metric,'cost, speed');
+ assert.equal(sponsorContext(v2()),null);
+ const input={answers:{goals:'Reduce invoice preparation delays. With 10 hours a week back they would: Family and life, Rest (more evenings at home)',time_back:'Family and life',time_back_line:'more evenings at home',team:'Owner'}};
+ assert.equal(sponsorInput({answers:{goals:'Grow. With 10 hours a week back they would: Rest (sleep in. see the kids)'}}).answers.goals,'Grow','a time-back line with a full stop inside is cut whole');
+ const s=sponsorInput(input),dump=JSON.stringify(s);
+ assert.doesNotMatch(dump,/Family and life|Rest|evenings at home/,'a personal time-back answer never reaches the sponsor call');
+ assert.equal(s.answers.goals,'Reduce invoice preparation delays');assert.equal(s.answers.team,'Owner');
+ const fr=sponsorFrame(ch,'Northside Heating');assert.equal(fr.cover[0],line('r4b_cover_line'));assert.ok(fr.cover[1].includes("Prepared for Northside Heating's internal use"));
+ assert.equal(fr.one_yes,'The one yes you need, and from whom: VP Operations');assert.ok(sponsorFrameText(fr).includes('notice 6'));
+ assert.equal(sponsorFrame(v2()),null);
+ assert.ok(checkSponsor(JSON.stringify({version:VERSION,sections:{[SPONSOR]:[sponsorFixture()]}})));
+ assert.throws(()=>checkSponsor(JSON.stringify({version:VERSION,sections:{[SPONSOR]:[]}})),/needs exactly 1 record/);
+ assert.throws(()=>checkSponsor(JSON.stringify({version:VERSION,sections:{[SPONSOR]:[sponsorFixture()],[GROWTH]:[]}})),/Unexpected version or section set/);
+ assert.ok(sponsorPrompt().includes('SPONSOR PART'));}
+
+// 5. The whole document: the sponsor memo is required for a D1 type and refused for everyone else; growth is required.
+{const ch=v2({c1:'champion',ch3:'VP Operations',ch4:'Fewer late invoices'}),doc=structureFixtureV3(ch);
+ assert.ok(Array.isArray(doc.sections[SPONSOR]));assert.ok(parseStructure(JSON.stringify(doc),ch,{version:VERSION}));
+ const {[SPONSOR]:_,...noMemo}=doc.sections;
+ assert.throws(()=>parseStructure(JSON.stringify({...doc,sections:noMemo}),ch),/Sponsor memo is written only for/,'a champion plan without the sponsor memo: refused');
+ const own=v2(),odoc=structureFixtureV3(own);assert.equal(odoc.sections[SPONSOR],undefined);
+ assert.throws(()=>parseStructure(JSON.stringify({...odoc,sections:{...odoc.sections,[SPONSOR]:[sponsorFixture()]}}),own),/Sponsor memo is written only for/,'an owner plan never carries a sponsor memo');
+ const {[GROWTH]:__,...noGrowth}=odoc.sections;
+ assert.throws(()=>parseStructure(JSON.stringify({...odoc,sections:noGrowth}),own),/Unexpected version or section set/,'a version 5 plan without growth moves: refused');}
+
+// 6. The writer: the growth call follows the parts, the sponsor call runs only for a D1 type, before the finishing call,
+// and its input carries no personal time-back answer. A growth reply that stays wrong after its one rewrite stops.
+{const run=(doc,seen)=>async(messages,purpose)=>{seen.push({purpose,sys:messages[0].content,user:messages.at(-1).content});return writerReply(doc,messages);};
+ const ch=v2({c1:'champion',ch3:'VP Operations',ch4:'Fewer late invoices'}),doc=structureFixtureV3(ch),seen=[];
+ const flat={...ch,goals:ch.goals+'. With 10 hours a week back they would: Family and life',time_back:'Family and life'};
+ const input=JSON.stringify({answers:flat,growth_context:growthContext(ch),sponsor_context:sponsorContext(ch)});
+ const out=await writeBlueprint(run(doc,seen),' RULES',input);
+ const kinds=seen.map(c=>/(SHARED|WORKFLOW|GROWTH|SPONSOR|FINISHING) PART/.exec(c.sys)?.[1]);
+ assert.deepEqual(kinds,['SHARED','WORKFLOW','GROWTH','SPONSOR','FINISHING']);assert.equal(out.calls,5);
+ const sp=seen.find(c=>/SPONSOR PART/.test(c.sys));assert.doesNotMatch(sp.user,/Family and life/,'the sponsor call never sees a personal time-back answer');
+ assert.doesNotMatch(sp.user,/"Executive summary"|You said invoice preparation/,'the sponsor call reads the business sections and the move names only, never model text that may quote a personal answer');
+ assert.match(sp.user,/"sponsor_context":\{"type":"champion","role":"VP Operations"/);
+ const merged=JSON.parse(out.raw);assert.equal(merged.sections[SPONSOR].length,1);assert.ok(parseStructure(out.raw,ch,{version:VERSION}));
+ const own=v2(),odoc=structureFixtureV3(own),oseen=[];
+ const oout=await writeBlueprint(run(odoc,oseen),' RULES',JSON.stringify({answers:own,growth_context:growthContext(own)}));
+ assert.ok(!oseen.some(c=>/SPONSOR PART/.test(c.sys)),'no sponsor call for an owner');assert.equal(oout.calls,4);assert.equal(JSON.parse(oout.raw).sections[SPONSOR],undefined);
+ // Outage: the growth call answers nothing usable, twice. The writer stops; it never returns a plan without growth.
+ const bad=async(messages,purpose)=>/GROWTH PART/.test(messages[0].content)||/GROWTH PART/.test(messages.map(m=>m.content).join(''))&&purpose==='repair'?'not json':writerReply(odoc,messages);
+ await assert.rejects(writeBlueprint(bad,' RULES',JSON.stringify({answers:own,growth_context:growthContext(own)}),{left:1}),/Structured assessment: Invalid JSON/);}
+
+// 7. The real path: the job builds the writer input from the stored answers, so a champion's plan gets its sponsor call
+// and memo through advancedDraft, and the publication export carries the growth and sponsor frames.
+{const ch=v2({c1:'champion',ch3:'VP Operations',ch4:'Fewer late invoices'}),doc=structureFixtureV3(ch),seen=[];
+ const jenv=await jobEnv(),original=globalThis.fetch;
+ try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return '{"version":1,"verdict":"pass","findings":[]}';seen.push(m.filter(x=>x.role==='system').map(x=>x.content).join('\n'));return writerReply(doc,m);});
+  const r=await advancedDraft(jenv,{answers:ch},[],h.call,h.job);
+  assert.ok(seen.some(s=>/SPONSOR PART/.test(s)),'the job asks for the sponsor memo');
+  const pub=typeof r.publication==='string'?JSON.parse(r.publication):r.publication;
+  assert.equal(pub.export.sponsor_frame.one_yes,'The one yes you need, and from whom: VP Operations');
+  assert.equal(pub.export.growth_frames.full.length,growthContext(ch).full.length);}
+ finally{globalThis.fetch=original;}}
+console.log('growth-parts-test: ok');
