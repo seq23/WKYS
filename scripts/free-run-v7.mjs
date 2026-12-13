@@ -65,12 +65,16 @@ let installed=false;
 const install=()=>{if(installed)return;installed=true;const refuse=async u=>{throw Error('free run: call outside a job refused: '+new URL(u).origin);};
  globalThis.fetch=(u,o)=>(jobs.getStore()||refuse)(u,o);};
 
-const countingLane=(lane,calls)=>async(messages,purpose)=>{calls[purpose]=(calls[purpose]||0)+1;return lane(messages,purpose);};
+// Each lane reply is kept beside the buyer's result (mode 600, the TEST folder only, never the repo), so a refused order
+// can be read call by call: a refusal names the rule, the saved reply shows what the model wrote.
+const countingLane=(lane,calls,keep=null)=>async(messages,purpose)=>{calls[purpose]=(calls[purpose]||0)+1;const n=Object.values(calls).reduce((a,b)=>a+b,0);
+ const raw=await lane(messages,purpose);if(keep)keep(`calls/${String(n).padStart(2,'0')}-${purpose}.txt`,typeof raw==='string'?raw:JSON.stringify(raw));return raw;};
 
 // One buyer, end to end. Returns {buyer,status:'pass'|'held'|'refused'|'lane_stop',...}; files go to dir when given.
 export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoReads=false,now=Date.now(),write=writeFileSync}){
- const calls={},counted=countingLane(lane,calls),result={buyer,status:null,calls,files:[],findings:[],research:RESEARCH_NOT_RUN,evidence:'dated price list (no live search)'};
- const save=(name,body)=>{if(dir){write(join(dir,name),body,{mode:0o600});}};
+ const result={buyer,status:null,calls:{},files:[],findings:[],research:RESEARCH_NOT_RUN,evidence:'dated price list (no live search)'};
+ const save=(name,body)=>{if(dir){if(name.includes('/'))mkdirSync(join(dir,name.split('/')[0]),{recursive:true,mode:0o700});write(join(dir,name),body,{mode:0o600});}};
+ const calls=result.calls,counted=countingLane(lane,calls,dir?save:null);
  let respond=null;
  try{
   answers??=intakeAnswers(buyer);
