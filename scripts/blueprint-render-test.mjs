@@ -85,7 +85,7 @@ assert.equal((await renderRequest(req({html:vols.blueprint.html,bookmarks:'12'})
 assert.equal((await renderRequest(new Request('https://x.internal/',{method:'GET'}),{BROWSER:{}},{launch:browserFor(fixture('blueprint')),fonts})).status,405);
 
 // R7 the real export route serves both volumes through the binding, and refuses without it.
-const binding=(status,body,ct='application/pdf')=>({fetch:async(u,init)=>{binding.last=JSON.parse(init.body);return new Response(body,{status,headers:{'Content-Type':ct}});}});
+const binding=(status,body,ct='application/pdf')=>{const b={fetch:async(u,init)=>{binding.last=b.last=JSON.parse(init.body);return new Response(body,{status,headers:{'Content-Type':ct}});}};return b;};
 for(const v of ['blueprint','workbook']){
  const res=await exportResponse(pub,answers,v+'-pdf',{preparedFor:'Brightline Studio (TEST)',render:binding(200,fixture(v))});
  assert.equal(res.status,200);assert.equal(res.headers.get('Content-Type'),'application/pdf');assert.match(res.headers.get('Content-Disposition'),new RegExp(VOLUME_FILES[v].replace('.','\\.')));
@@ -94,6 +94,21 @@ await assert.rejects(exportResponse(pub,answers,'blueprint-pdf',{}),e=>e.status=
 await assert.rejects(renderVolume(binding(422,JSON.stringify({findings:[{id:'type1_font'}]}),'application/json'),data,'blueprint',{answers}),e=>e.status===500&&/type1_font/.test(e.message));
 await assert.rejects(renderVolume(binding(200,'<html>oops</html>'.repeat(100),'text/html'),data,'blueprint',{answers}),e=>e.status===502,'not a PDF refused');
 await assert.rejects(renderVolume({fetch:async()=>{throw new Error('down');}},data,'blueprint',{answers}),e=>e.status===503);
+
+// R7b combined buyers (PD87): the Workbook prints the business lane only; the Personal Workbook prints the personal lane
+// only, under its own title; a buyer who is not combined has no Personal Workbook (409).
+{const cA={...answers,buyer_family:'combined'};
+ const c=await fixturePublication({answers:cA,mutate:d=>{d.sections['Prioritized opportunities'].at(-1).hours_week='2 personal';return d;}});
+ const pid=c.doc.sections['Prioritized opportunities'].at(-1).workflow_id,cardId=v=>`id="${v}-card-${pid.toLowerCase()}"`;
+ const wb=binding(200,fixture('workbook'));await exportResponse(c.pub,cA,'workbook-pdf',{render:wb});
+ assert.ok(!wb.last.html.includes(`card-${pid.toLowerCase()}"`),'business Workbook carries no personal card');
+ assert.match(wb.last.html,/<title>SPRY AI Blueprint Workbook<\/title>/);
+ const pb=binding(200,fixture('workbook'));const pr=await exportResponse(c.pub,cA,'personal-workbook-pdf',{render:pb});
+ assert.match(pr.headers.get('Content-Disposition'),/SPRY-AI-Personal-Workbook\.pdf/);
+ assert.match(pb.last.html,/Your Personal Workbook/);
+ const cards=[...pb.last.html.matchAll(/<article class="card" id="workbook-card-([a-z0-9-]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(cards,[pid.toLowerCase()],'Personal Workbook holds only the personal card');
+ await assert.rejects(exportResponse(pub,answers,'personal-workbook-pdf',{render:binding(200,fixture('workbook'))}),e=>e.status===409);}
 
 // R8 the Worker is private, has the Browser Rendering binding, ships both OFL licences, and CI deploys it on main.
 const toml=readFileSync(new URL('../render/wrangler.toml',import.meta.url),'utf8');

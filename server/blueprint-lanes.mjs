@@ -1,0 +1,55 @@
+// The combined buyer's two lanes (frozen v7 design PD87, PD88): the business lane and the personal lane are delivered as
+// separate files (the business kit, Workbook and tracker; the personal kit, Personal Workbook and tracker), and a hard check
+// refuses any business file that carries a personal-lane workflow, answer or bill. Lanes come from structure only: a
+// personal-lane workflow is the one whose Prioritized opportunities hours_week is written "N personal"
+// (assessment-structure.mjs), and personal answers are the intake's household keys (i…, c11_personal).
+import {buyerFamily,personalHours} from './assessment-structure.mjs';
+const arr=v=>Array.isArray(v)?v:[];
+export const LANES=Object.freeze(['business','personal']);
+export const isCombined=answers=>buyerFamily(answers)==='combined';
+// Household intake keys (i1…, i_bills, i_bills_script …) and the personal-kit setter. Never in the business kit.
+export const PERSONAL_ANSWER=/^(i\d|i_|c11_personal$|household)/;
+export function personalIds(sections={}){
+ return new Set(arr(sections['Prioritized opportunities']).filter(r=>personalHours(r?.hours_week)).map(r=>String(r.workflow_id)));
+}
+// One lane of a verified publication: every workflow-keyed row stays only in its own lane. Rows with no workflow (the
+// summary, skips, quick reference) stay with the business lane; the personal lane carries its own workflows only.
+export function laneData(data,lane){
+ if(!LANES.includes(lane))throw Object.assign(new Error('LANE_UNKNOWN '+lane),{status:500});
+ const ids=personalIds(data?.sections),mine=id=>ids.has(String(id))===(lane==='personal');
+ const sections={};
+ for(const [h,rows] of Object.entries(data?.sections||{})){
+  if(!Array.isArray(rows)){if(lane==='business')sections[h]=rows;continue;}
+  const keyed=rows.some(r=>r&&typeof r==='object'&&'workflow_id' in r);
+  if(keyed)sections[h]=rows.filter(r=>mine(r.workflow_id));
+  else if(lane==='business')sections[h]=rows;
+  else sections[h]=h==='Executive summary'?rows:[];
+ }
+ const out={...data,sections,lane};
+ if(Array.isArray(data?.card_frames))out.card_frames=data.card_frames.filter(f=>mine(f?.workflow_id));
+ if(lane==='personal'){delete out.growth_frames;delete out.sponsor_frame;}
+ return out;
+}
+export function laneAnswers(answers={},lane){
+ const a=answers&&typeof answers==='object'?answers:{};
+ if(lane==='personal')return {...a,buyer_family:'individual',automation_scope:'personal'};
+ return Object.fromEntries(Object.entries(a).filter(([k])=>!PERSONAL_ANSWER.test(k)));
+}
+// Hard check (PD87, PD88): no personal-lane workflow id, personal answer key or household bill in any business file.
+export function businessLeaks(files,{data,answers={}}){
+ const ids=[...personalIds(data?.sections)],bills=arr(answers.i_bills).map(b=>String(b||'').trim()).filter(b=>b.length>=3);
+ const keys=Object.keys(answers||{}).filter(k=>PERSONAL_ANSWER.test(k));
+ const leaks=[];
+ for(const [name,body] of Object.entries(files)){
+  const t=body instanceof Uint8Array?new TextDecoder().decode(body):String(body??'');
+  for(const id of ids)if(new RegExp(`(^|[^A-Za-z0-9])${id.replace(/[^A-Za-z0-9]/g,'')}([^A-Za-z0-9]|$)`).test(t))leaks.push(`${name}: personal workflow ${id}`);
+  for(const b of bills)if(t.toLowerCase().includes(b.toLowerCase()))leaks.push(`${name}: household bill`);
+  for(const k of keys)if(t.includes(`"${k}"`))leaks.push(`${name}: personal answer ${k}`);
+ }
+ return leaks;
+}
+export function assertNoPersonalInBusiness(files,ctx){
+ const leaks=businessLeaks(files,ctx);
+ if(leaks.length)throw Object.assign(new Error('PERSONAL_IN_BUSINESS_KIT '+leaks.slice(0,6).join('; ')),{status:500});
+ return true;
+}
