@@ -3,8 +3,12 @@
 import {blueprintVolumes} from '../server/blueprint-html.mjs';
 import {shownText} from '../server/render-records.mjs';
 import {publicationExport} from '../server/assessment-exports.mjs';
-export async function volumeText(pub,answers={},opts={}){
- const data=await publicationExport(pub,answers),volumes=blueprintVolumes(data,{answers,...opts});
+import {hash} from '../server/commercial.mjs';
+// A fixture with a plain report (no export_json) gets its true fingerprint, as a real publication has.
+// extra: fields set on the publication data after export (e.g. blueprint_id, not yet carried by publicationExport).
+export async function volumeText(pub,answers={},opts={},extra={}){
+ if(!pub.export_json)pub={...pub,report_sha256:await hash(pub.report)};
+ const data={...await publicationExport(pub,answers),...extra},volumes=blueprintVolumes(data,{answers,...opts});
  return {data,volumes,blueprint:shownText(volumes.blueprint.html),workbook:shownText(volumes.workbook.html)};
 }
 export function captureRender(){
