@@ -13,7 +13,7 @@ import {parseStructure,renderStructure,buyerFamily,customerFigures,SITUATION_KIN
 import {validateAssessmentQuality,voiceFinding} from '../server/assessment-qa.mjs';
 import {attachFinancialModel,withPlanFromSections,financialVerdict,pageOneFigures} from '../server/assessment-financial.mjs';
 import {selectedVendors,discoveryPlan} from '../server/assessment-research.mjs';
-import {priceListEntry,PLANNING_BANDS,TOOL_PRIVACY} from '../server/vendor-prices.mjs';
+import {priceListEntry,QUOTE_ONLY_TOOLS,TOOL_PRIVACY} from '../server/vendor-prices.mjs';
 import {pdfExport} from '../server/assessment-pdf.mjs';
 import {renderLLMHandoff} from '../server/assessment-llm-handoff.mjs';
 import {soloBuyer} from '../server/buyer-voice.mjs';
@@ -205,7 +205,7 @@ for(const prod of ['HoneyBook','Adobe Acrobat','Okta','Jira Service Management',
  assert.ok(priceListEntry(prod),'P1 VENDOR_PRICES has '+prod);
 }
 for(const band of ['McLeod TMS','Procore','Slack Enterprise Grid']){
- assert.ok(PLANNING_BANDS.some(b=>b.includes(band)),'P1 PLANNING_BANDS has '+band);
+ assert.ok(QUOTE_ONLY_TOOLS.includes(band),'quote-only (priced on request) has '+band);
 }
 for(const priv of ['ServiceNow / Now Assist','Apple Mail / Calendar / Notes (iCloud)']){
  assert.ok(TOOL_PRIVACY.some(t=>t.includes(priv)),'P1 TOOL_PRIVACY has '+priv);

@@ -708,10 +708,13 @@ function cleanValue(f,v,ref,t){
 }
 // Options for validation are the union across every buyer type, so a type change keeps earlier answers (decision 21).
 function allOptionIds(f){const s=new Set();for(const t of TYPE_IDS)for(const x of optionsFor(f,t))s.add(x.id);return s;}
-const TOP_KEYS=new Set(['wf','star','order','ack','health_consent']);
+const TOP_KEYS=new Set(['wf','star','order','ack','health_consent','trade']);
 const WF_BY_ID=new Map(WF_FIELDS.map(f=>[f.id,f]));
 /** Strict whitelist of a submitted v2 object. Throws IntakeError (status 400) on any unknown key, kind or choice. */
-export function normalizeIntakeV2(raw){
+/** checkTrade(trade, out): the server's check of the `trade` top key (server/intake-v2-save.mjs passes
+ * validateTradeAnswers against the question sets stored for the order, PD45). Without it a `trade` value is refused:
+ * trade answers are only ever stored after that server check. */
+export function normalizeIntakeV2(raw,{checkTrade=null}={}){
  if(!isObj(raw))throw new IntakeError('v2','Invalid intake.');
  const out={},t=TYPE_IDS.includes(raw.c1)?raw.c1:'unknown';
  // An answer saved before money rows (PD90) was one number: it loads as one gross-profit row, checked like any row.
@@ -741,6 +744,10 @@ export function normalizeIntakeV2(raw){
  if(raw.star!==undefined&&raw.star!==null&&raw.star!==''){if(typeof raw.star!=='string'||!wfIds.has(raw.star))throw new IntakeError('star','The starred workflow must be one of yours.');out.star=raw.star;}
  if(raw.order!==undefined){if(!Array.isArray(raw.order)||new Set(raw.order).size!==raw.order.length||!raw.order.every(x=>wfIds.has(x)))throw new IntakeError('order','Order lists your own workflows once each.');if(raw.order.length)out.order=[...raw.order];}
  for(const k of ['ack','health_consent'])if(raw[k]!==undefined){if(typeof raw[k]!=='boolean')throw new IntakeError(k,`${k}: yes or no.`);out[k]=raw[k];}
+ if(raw.trade!==undefined&&raw.trade!==null){
+  if(typeof checkTrade!=='function')throw new IntakeError('trade','trade: checked on the server only.');
+  const t=checkTrade(raw.trade,out);if(t!==undefined)out.trade=t;
+ }
  return out;
 }
 export {IntakeError};

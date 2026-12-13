@@ -49,21 +49,17 @@ assert.match(v5raw,/<meta name="robots" content="noindex/);
 assert.ok(read('public/refund-policy.html').includes('href="/refund-policy-'+PRIOR_POLICY_VERSION+'"'),'current policy links v5');
 assert.ok(existsSync('public/terms-2026-12-07-v2.html')&&read('public/terms.html').includes('href="/terms-2026-12-07-v2"'),'replaced website terms kept and linked');
 
-// ---- 3. The PDF notices (real render): planning deliverable, the windows, the version, the provider sentence ----
+// ---- 3. The PDF notices (real render): design v7 R4's 11 notices from server/line-sets.mjs (word for word there) ----
 const ready={...answersFixture,automation_scope:'department',finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
 const pages=pdfPages(pdfExport({report:attachFinancialModel(renderStructure(structureFixture(ready)),ready,{draft:true}),report_sha256:'f'.repeat(64),published_at:'2026-12-12T02:30:00Z',proposal:'',financial_model:calculateFinancialModel(ready)}));
-const flatPages=pages.map(p=>p.join(' ').replace(/\s+/g,' ')),at=flatPages.findIndex(p=>p.includes('1. Governing agreement, liability'));
+const flatPages=pages.map(p=>p.join(' ').replace(/\s+/g,' ')),at=flatPages.findIndex(p=>p.includes('1. What this is.'));
 assert.ok(at>=0,'the notices page prints');
 const notices=flatPages.slice(at).join(' ');
 assert.ok(notices.includes('standalone planning deliverable')&&!/advisory deliverable/i.test(notices),'notice 1: planning deliverable');
-assert.ok(notices.includes('Under Policy '+POLICY_VERSION+' (wekeepyouspry.com/refund-policy)'),'notice 5: current version');
-assert.ok(notices.includes(REMEDY_SENTENCE),'notice 5: remedy sentence');
-assert.ok(notices.includes(PROVIDER_SENTENCE),'notice 4: provider sentence');
-assert.match(notices,/intake answers 7 days after delivery and your files 14 days after the latest delivery/,'notice 4: the windows');
-assert.doesNotMatch(notices,/90 days after delivery|remain in your private workspace until you request/i,'notice 4: old retention gone');
-
+{const {line}=await import('../server/line-sets.mjs');const n4=line('notice_4').replace('{N}','7');
+ assert.ok(notices.includes(n4),'notice 4: the v7 privacy and deletion notice, word for word (7-day answers, 14-day download, no-content record)');}
 // ---- 4. Every surface says what the deletion code does (meaning, not phrasing) ----
-const surfaces=[['privacy page',privacy],['agreement',agreement],['privacy record',privacyRecord],['AI consent',consent],['PDF notice 4',notices]];
+const surfaces=[['privacy page',privacy],['agreement',agreement],['privacy record',privacyRecord],['AI consent',consent]];
 for(const [name,t] of surfaces){
  assert.match(t,/(intake answers|answers)[^.]*7 days after delivery/i,name+': answers deleted 7 days after delivery');
  assert.match(t,/14 days after the latest delivery/i,name+': files deleted 14 days after the latest delivery');

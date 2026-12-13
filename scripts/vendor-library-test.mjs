@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {VENDOR_PRICES,VENDOR_LIBRARY,PRINT_MAX_AGE_DAYS,datedRow,vendorFact,priceSourced,priceListEntry,priceListEvidence,quoteOnlyLine} from '../server/vendor-prices.mjs';
 import {coverage,recheck,loadPackFiles,toolName,OUTREACH_PACKS,pageHas,rowQuotes} from './vendor-library.mjs';
-import {importRow} from './vendor-library-import.mjs';
+import {importRow,applyPass} from './vendor-library-import.mjs';
 import {moneyKeep} from '../server/money-keep.mjs';
 import LIB from '../data/vendor-library.json' with {type:'json'};
 
@@ -144,4 +144,62 @@ for(const e of VENDOR_LIBRARY){
   for(const q of rowQuotes(e))for(const w of q.words)assert.ok(!failed.has(w),`${e.product}: a failed quote was imported as sourced: ${w}`);
   for(const [k,f] of Object.entries(e.facts))if(f){assert.ok(/^https:\/\//.test(f.source_url)&&f.page_words.length,`${e.product}.${k}`);
    assert.doesNotMatch(JSON.stringify(f.value),/unsourced|to confirm/i,`${e.product}.${k}`);}}}
+// 15. Pass 3 (vendor follow-up, 12 Dec 2026): a fixed quote replaces the one that failed wherever the row carries it, a
+//     "..." cut in the failed quote finds the full quote it was cut from, an unsourced entry leaves the failing quote in,
+//     a fix with no row is reported (never skipped quietly), and new rows are added or replace the same product.
+{const base={generated:'2026-12-11',rows:[{product:'Acme',page_words:['Pro $49/mo.','Team $99/mo billed monthly'],pass2:[{field:'api_on_plan',page_words:'Our API is a high-performance layer that exposes REST endpoints for partners'}]},{product:'Old FSM',page_words:['x']}]};
+ const pass={generated:'2026-12-12',fixes:[
+  {vendor:'Acme',field:'price',failed_words:'Pro $49/mo.',exact_page_string:'Pro $49 /mo, billed annually',status:'fixed'},
+  {vendor:'Acme',field:'api_on_plan',failed_words:'Our API is a high-performance layer ...',exact_page_string:'Our API is a high‑performance layer',status:'fixed'},
+  {vendor:'Acme',field:'price',failed_words:'Team $99/mo billed monthly',exact_page_string:null,status:'unsourced'}],
+  rows:[{product:'New FSM',page_words:['Get pricing']},{product:'Old FSM',page_words:['y']}]};
+ const x=applyPass(base,pass),acme=x.research.rows.find(r=>r.product==='Acme');
+ assert.equal(x.applied,2);assert.deepEqual(x.missed,[]);assert.equal(x.research.generated,'2026-12-12');
+ assert.deepEqual(acme.page_words,['Pro $49 /mo, billed annually','Team $99/mo billed monthly'],'fixed quote swapped; the unsourced one stays and keeps failing');
+ assert.equal(acme.pass2[0].page_words,'Our API is a high‑performance layer','a "..." cut finds the full quote it was cut from');
+ assert.deepEqual(x.research.rows.map(r=>r.product),['Acme','Old FSM','New FSM']);assert.deepEqual(x.research.rows[1].page_words,['y']);
+ assert.deepEqual(base.rows[0].page_words,['Pro $49/mo.','Team $99/mo billed monthly'],'the earlier pass is never changed in place');
+ const miss=applyPass(base,{fixes:[{vendor:'Nobody',field:'price',failed_words:'a',exact_page_string:'b',status:'fixed'},{vendor:'Acme',field:'price',failed_words:'not in the row',exact_page_string:'b',status:'fixed'},{vendor:'Acme',field:'price',failed_words:'Pro $49/mo.',exact_page_string:'',status:'fixed'}]});
+ assert.equal(miss.missed.length,3,'a fixed entry that cannot be applied is reported');assert.equal(miss.applied,0);}
+// 16. The three research-file fixes, through importRow on rows shaped like the research file: n8n prints USD (the page a
+//     US reader sees), never EUR; Zapier keeps only the yearly view's figures, never the toggle-only monthly ones;
+//     HawkSoft's "Included in your HawkSoft subscription" (HawkLink, a browser extension) never backs an API or
+//     automation fact.
+{const n8nPage='Starter Build and run your first workflows and agents. $20 /mo, billed annually 2.5K workflow executions with unlimited steps Pro For solo builders and small teams running automations in production. $50 /mo, billed annually Trial limits: 1,000 executions, 5 concurrent executions'.padEnd(260,' .');
+ const n=importRow({product:'n8n Cloud',category:'automation',source_url:'https://n8n.io/pricing/',paid_relationship:false,
+  page_words:['Starter Build and run your first workflows and agents. $20 /mo, billed annually','2.5K workflow executions with unlimited steps','Pro For solo builders and small teams running automations in production. $50 /mo, billed annually','Trial limits: 1,000 executions, 5 concurrent executions'],
+  price_lines:['n8n Cloud Starter: EUR 20 per month billed annually, 2,500 executions','n8n Cloud Pro: EUR 50 per month billed annually, 10,000 executions'],
+  native_ai:'unsourced',api_on_plan:'unsourced',automation_allowed:'unsourced',sources:{all:'https://n8n.io/pricing/'},
+  free_runs_month:{free:0,unit:'executions',first_paid:'Starter EUR 20/mo annual, 2,500 executions'}},{'https://n8n.io/pricing/':n8nPage});
+ assert.ok(n.row.price_lines.length===2&&n.row.price_lines.every(l=>/USD (20|50)\b/.test(l)),JSON.stringify(n.row.price_lines));
+ assert.doesNotMatch(JSON.stringify([n.row.price_lines,n.row.facts]),/EUR|€/,'n8n never prints EUR');
+ assert.equal(priceSourced(n.row),true,'every n8n figure is on the page read');
+ const zPage='Free Free forever $0 /month 100 tasks Two-step Professional Starting from $19.99 /month 750 tasks Team Starting from $69 /month 2,000 tasks'.padEnd(260,' .');
+ const z=importRow({product:'Zapier',category:'automation',source_url:'https://zapier.com/pricing',paid_relationship:false,
+  page_words:['Free Free forever $0 /month 100 tasks','Two-step','Professional Starting from $19.99 /month 750 tasks','$29.99/mo billed monthly','Team Starting from $69 /month 2,000 tasks','$103.50/mo billed monthly'],
+  price_lines:['Zapier Free: 100 tasks per month, two-step Zaps','Zapier Professional: from USD 19.99 per month annual (USD 29.99 monthly) for 750 tasks','Zapier Team: from USD 69 per month annual (USD 103.50 monthly) for 2,000 tasks'],
+  native_ai:'unsourced',api_on_plan:'unsourced',automation_allowed:'unsourced',sources:{all:'https://zapier.com/pricing'},
+  free_runs_month:{free:100,unit:'tasks',first_paid:'Professional 750 tasks, USD 19.99/mo annual, USD 29.99 monthly'}},{'https://zapier.com/pricing':zPage});
+ assert.equal(z.row.price_lines.length,3);assert.equal(priceSourced(z.row),true,'Zapier prices print once the monthly figures are gone');
+ assert.doesNotMatch(JSON.stringify([z.row.price_lines,z.row.facts]),/29\.99|103\.5/,'no toggle-only monthly figure');
+ assert.equal(z.failed.filter(f=>/billed monthly/.test(f.words)).length,2,'the monthly quotes stay listed as failed');
+ const hp='https://hawksoft.com/partners/',hPage='Two-way API Integrated ... bindable quotes instead of ballpark estimates. Included in your HawkSoft subscription.'.padEnd(260,' .');
+ const hRaw=over=>({product:'HawkSoft',category:'ams',source_url:hp,paid_relationship:false,page_words:['bindable quotes instead of ballpark estimates. Included in your HawkSoft subscription.',...over],price_lines:[],
+  native_ai:'unsourced',api_on_plan:'unsourced',automation_allowed:'partner (listed API partners, two-way API integrations)',sources:{automation_allowed:hp},pass2:[{field:'price',status:'unsourced',why:'quote-only: vendor publishes no price'}]});
+ const h=importRow(hRaw([]),{[hp]:hPage});
+ assert.equal(h.row.facts.automation_allowed,null,'the HawkLink quote alone never sources the automation fact');
+ assert.doesNotMatch(JSON.stringify(rowQuotes(h.row)),/Included in your HawkSoft subscription/);
+ const h2=importRow(hRaw(['Two-way API Integrated']),{[hp]:hPage});
+ assert.deepEqual(h2.row.facts.automation_allowed.page_words,['Two-way API Integrated'],'its own partner quote still sources it');}
+// 17. The imported pass 3 library: n8n in USD, Zapier without monthly figures, HawkSoft without the HawkLink quote, the
+//     three field-service systems quote-only with no figure, and only the researched unsourced quotes left failing.
+{const get=p=>LIB.rows.find(e=>e.product===p);
+ const n=get('n8n Cloud');assert.ok(n.price_lines.length&&n.price_lines.every(l=>/USD/.test(l)));assert.doesNotMatch(JSON.stringify(n),/EUR|€/);
+ const z=get('Zapier');assert.ok(z.price_lines.length);assert.doesNotMatch(JSON.stringify([z.price_lines,z.facts]),/29\.99|103\.5/);
+ assert.doesNotMatch(JSON.stringify(rowQuotes(get('HawkSoft'))),/Included in your HawkSoft subscription/);
+ for(const p of ['ServiceTitan','FieldEdge','Successware']){const e=get(p);assert.ok(e,`${p} is in the library`);
+  assert.equal(e.quote_only,true,p);assert.deepEqual(e.price_lines,[],p);assert.equal(e.pack,'home_services');
+  const f=vendorFact(p,{now:NOW});assert.equal(f.quote_only,true,p);assert.equal(hasPrice(f.text),false,`${p} printed a figure: ${f.text}`);}
+ assert.ok(LIB.from.includes('pass3'),'built from the pass 3 file');
+ assert.deepEqual([...new Set(LIB.failed_quotes.map(q=>q.product))].filter(p=>!['NetSuite','Acumatica','Zapier'].includes(p)),[],'a re-sourced quote still failing');}
 console.log(`Vendor library: undated, unsourced, paid or future rows never picked; over ${PRINT_MAX_AGE_DAYS} days prints no price; recheck never confirms an unread page.`);

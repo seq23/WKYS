@@ -436,10 +436,14 @@ const HIPAA_ONLY=Object.freeze(['health_privacy_baa','health_privacy_consumer_ai
 const list=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'):[];
 // English -> Spanish pairs for ids with no _en suffix (the _en -> _es rule covers the rest).
 export const ES_PAIR=Object.freeze({automated_reply_opener:'automated_reply_opener_es',r5_gas_co_line:'r5_gas_co_line_es',r5_urgent_line:'r5_urgent_line_es'});
-// The Spanish lines that print only once a native speaker has checked them (counsel panel, 12 Dec 2026). Fill
-// native_check_date (YYYY-MM-DD) and checked_by when the check is done; while the date is empty or in the future the
-// flag stays off and these lines never print. English ships either way.
-export const SPANISH_NATIVE_CHECK=Object.freeze({native_check_date:'',checked_by:'',lines:Object.freeze(['r5_gas_co_line_es','r5_urgent_line_es','automated_reply_opener_es'])});
+// The Spanish lines that print only once a native speaker has checked them (counsel panel, 12 Dec 2026; the health
+// emergency line and its Spanish sub-lines joined them in the vendor follow-up, 12 Dec 2026). Fill native_check_date
+// (YYYY-MM-DD) and checked_by when the check is done; while the date is empty or in the future the flag stays off and
+// these lines never print. English ships either way.
+export const SPANISH_NATIVE_CHECK=Object.freeze({native_check_date:'',checked_by:'',lines:Object.freeze(['r5_gas_co_line_es','r5_urgent_line_es','automated_reply_opener_es',
+ 'health_emergency_es','health_emergency_behavioural_add_es','health_emergency_pharmacy_add_es','health_emergency_vet_es'])});
+// The emergency lines whose Spanish, while held, sends a Spanish pick to the translator go-live line (PD7).
+const EMERGENCY_EN=Object.freeze(['r5_gas_co_line','health_emergency_en','health_emergency_vet_en']);
 const NATIVE_CHECK_LINES=SPANISH_NATIVE_CHECK.lines;
 export function spanishChecked(now=Date.now(),check=SPANISH_NATIVE_CHECK){
  const d=String(check?.native_check_date||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!String(check?.checked_by||'').trim())return false;
@@ -482,16 +486,16 @@ export function linesFor(pack,{sub=null,c7bSets=[],normaliserSets=[],safetyFlag=
  }
  // A line that already opens with the automated-reply words (the health emergency lines) replaces the separate opener.
  if(ids.some(id=>id!=='automated_reply_opener'&&BY_ID.get(id).text.startsWith(line('automated_reply_opener'))))ids.splice(ids.indexOf('automated_reply_opener'),1);
- // Spanish: each line's Spanish goes right after its English line, never alone. The R5 Spanish lines and the Spanish
- // opener wait for the native-speaker check (SPANISH_NATIVE_CHECK); until then a Spanish pick on an R5 pack gets the
- // translator go-live line instead, as any other language does (PD7).
+ // Spanish: each line's Spanish goes right after its English line, never alone. The R5 and health emergency Spanish
+ // lines and the Spanish opener wait for the native-speaker check (SPANISH_NATIVE_CHECK); until then a Spanish pick on
+ // a pack with an emergency line gets the translator go-live line instead, as any other language does (PD7).
  for(const id of [...ids])if(id.endsWith('_es'))ids.splice(ids.indexOf(id),1);
  const esOn=spanishChecked(now,nativeCheck);
  if(spanish)for(const id of [...ids]){const es=ES_PAIR[id]||id.replace(/_en$/,'_es');
   if(es===id||!BY_ID.has(es)||ids.includes(es))continue;
   if(NATIVE_CHECK_LINES.includes(es)&&!esOn)continue;
   ids.splice(ids.indexOf(id)+1,0,es);}
- if(spanish&&!esOn&&ids.includes('r5_gas_co_line'))add('emergency_line_translator_go_live');
+ if(spanish&&!esOn&&ids.some(id=>EMERGENCY_EN.includes(id)))add('emergency_line_translator_go_live');
  return {ids,lines:ids.map(id=>BY_ID.get(id)),refused};
 }
 // The expert lens label (PD2, PD108): "EXPERT LENS: a veteran {role}'s lens", plus "(process only)" for roles naming

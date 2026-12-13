@@ -91,9 +91,14 @@ console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical vari
  assert.ok(shown.includes('Quote needed: no public price was found'),'the buyer reads "Quote needed: no public price was found"');
  assert.ok(!/Setup cost\s*Unknown|Recurring cost\s*Unknown/.test(shown),'never a bare Unknown cost');}
 
-// PD66: after deletion the portal names the deletion date (Central), says the buyer's copy is the only one, and what we keep.
-{const {filesDeletedNotice}=await import('../assets/blueprint-view.js');const n=filesDeletedNotice('2026-12-01T15:00:00Z');
- assert.match(n.deleted,/December 1, 2026/);assert.match(n.deleted,/deleted from our systems/);assert.match(n.deleted,/only copy/);
+// PD66: after deletion the portal names the deletion date (Central), says the buyer's copy is the only one we can give
+// them, and what we keep. The deletion sentence is a legal line (counsel, 12 Dec 2026), pinned word for word: deleted from
+// the live system, backup copies expire within 7 days; it never claims the files are gone from everywhere at once.
+{const {filesDeletedNotice,downloadWindowCopy}=await import('../assets/blueprint-view.js');const n=filesDeletedNotice('2026-12-01T15:00:00Z');
+ assert.equal(n.deleted,'Your files were deleted from the live system on December 1, 2026; backup copies expire within 7 days. The copy you saved is the only copy we can give you.');
+ const before=downloadWindowCopy({applies:true,files_delete_on:'2026-12-23T15:00:00Z'},{early_delete_tick:'t',early_delete_warning:'w',legal_hold_notice:'h'},Date.parse('2026-12-12T15:00:00Z'));
+ assert.ok(before.lines.some(l=>/delete them from the live system \(backup copies expire within 7 days\)/.test(l)),'the window card says the same about backups');
+ for(const l of [n.deleted,...before.lines])assert.doesNotMatch(l,/from our systems|only copy\.|gone for good|permanently/i,'never more than is true about backups');
  assert.match(n.kept,/no contents/);assert.doesNotMatch(n.kept+n.deleted,/7 years|zero|nothing is kept|instantly/i);
  // The status line above the card never says Ready once the files are gone (funnel-client.js renderAssessment).
  assert.match(n.status,/deleted/i);assert.doesNotMatch(n.status,/ready/i);

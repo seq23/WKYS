@@ -7,6 +7,11 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {join,normalize} from 'node:path';
+import {viewTrade,runTradeStep,loadTradeSets} from '../server/trade-route.mjs';
+import {buildV2Answers} from '../server/intake-v2-save.mjs';
+import {HttpError} from '../server/funnel.mjs';
+import {line} from '../server/line-sets.mjs';
+import {keyFingerprint,PAID_GEMINI_FINGERPRINT} from '../server/client-text-lanes.mjs';
 
 const root=new URL('..',import.meta.url).pathname;
 let chromium;
@@ -16,14 +21,42 @@ const PAGE=`<!doctype html><html><head><meta name="viewport" content="width=devi
 <body><main><section id="assessment-panel" class="panel"></section></main><script type="module">
 import {renderIntakeV2} from '/assets/intake-v2-form.js';
 const q=new URLSearchParams(location.search),v2=q.get('v2')?JSON.parse(q.get('v2')):null;
-window.saved=[];
+window.saved=[];window.tradeCalls=[];
 window.intake=renderIntakeV2(document.getElementById('assessment-panel'),{answers:v2?{intake_version:2,v2}:{},revision:1,isCurrent:()=>true,
- request:async b=>{window.saved.push(b);return {revision:b.revision+1};},onSubmitted:async()=>{}});
+ request:async b=>{window.saved.push(b);if(!q.get('trade'))return {revision:b.revision+1};
+  const r=await fetch('/api/save',{method:'POST',body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw new Error(j.error);return {revision:b.revision+1};},
+ ...(q.get('trade')?{tradeRequest:async b=>{window.tradeCalls.push(b);const r=await fetch('/api/trade',{method:'POST',body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw new Error(j.error);return j;}}:{}),
+ onSubmitted:async()=>{}});
 window.ready=true;
 </script></body></html>`;
 const TYPES={'.js':'text/javascript','.css':'text/css'};
+// The real trade view, tap and save (server/trade-route.mjs, server/intake-v2-save.mjs) over an in-memory trade table
+// and a stub model, so the page is checked against the server's own checks, not a copy of them.
+const ANTH='sk-ant-'+'a'.repeat(40),PAID='AIza'+'p'.repeat(35);
+const tradeEnv={ANTHROPIC_API_KEY:ANTH,GEMINI_API_KEY:PAID,[PAID_GEMINI_FINGERPRINT]:await keyFingerprint(PAID)};
+const T={mode:'on',rows:[],saved:{},modelCalls:0};
+const tradeCall=async(path,method='GET',body)=>{
+ if(T.mode==='absent'&&path.includes('spry_trade_sets'))throw new HttpError(502,'Provider request failed (404).');
+ const u=new URL('http://x'+path),qq=Object.fromEntries(u.searchParams);
+ const match=r=>Object.entries(qq).filter(([k])=>k!=='select').every(([k,x])=>String(r[k])===x.replace(/^eq\./,''));
+ if(method==='GET')return T.rows.filter(match);
+ if(method==='POST'){const r={id:'set-'+(T.rows.length+1),state:'writing',questions:[],...body};T.rows.push(r);return [r];}
+ if(method==='PATCH'){for(const r of T.rows.filter(match))Object.assign(r,body);return null;}
+};
+const MODEL=[{trade_noun:'septic pumping',closest_pack:'home_services',fits_pack:'adjacent',confidence:'high',unit_noun:'pump-out',constraint:'role',capacity_role:'field',roles:['septic service technician']},
+ {questions:[{label:'Pump-outs a week',format:'number',unit:'pump-outs'},{label:'Tank sizes you service most',format:'multi',options:['Under 1,000 gallons','1,000 to 1,500 gallons','Over 1,500 gallons']},{label:'How customers book today',format:'pick',options:['Phone','Website form','Text']},{label:'Days a week your trucks run',format:'number',unit:'days'}],
+  starters:['Pump-out reminder texts','Disposal manifest log','Route planning for trucks','Inspection report drafts','Grease trap service schedule','Quote follow-up emails','Review requests after service','Weekly truck maintenance list'],kpis:['Pump-outs a week','Gallons hauled']}];
+const modelFetch=async(url,init)=>{const out=JSON.stringify(MODEL[Math.min(T.modelCalls++,1)]);return Response.json({content:[{type:'text',text:out}]});};
+const readBody=req=>new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>r(d?JSON.parse(d):{}));});
+const reply=(res,code,obj)=>res.writeHead(code,{'content-type':'application/json'}).end(JSON.stringify(obj));
 const server=createServer(async(req,res)=>{
  const path=new URL(req.url,'http://x').pathname;
+ if(path==='/api/trade'||path==='/api/save'){const b=await readBody(req);
+  try{
+   if(path==='/api/save'){const sets=b.answers?.v2?.trade?await loadTradeSets(tradeCall,'c',()=>{}):{};T.saved=buildV2Answers(b,{tradeSets:sets}).v2;return reply(res,200,{ok:true});}
+   const assessment={status:'intake',answers:{intake_version:2,v2:T.saved}};
+   return reply(res,200,b.view===true?await viewTrade({call:tradeCall,clientId:'c',assessment,body:b,log:()=>{}}):await runTradeStep({env:tradeEnv,call:tradeCall,clientId:'c',assessment,body:b,fetcher:modelFetch,log:()=>{}}));
+  }catch(e){return reply(res,e.status||500,{error:e.message});}}
  if(path==='/')return res.writeHead(200,{'content-type':'text/html'}).end(PAGE);
  const file=normalize(join(root,path));
  if(!file.startsWith(join(root,'assets'))){res.writeHead(404).end();return;}
@@ -34,10 +67,10 @@ const base=`http://127.0.0.1:${server.address().port}/`;
 let browser;
 try{browser=await chromium.launch();}catch(e){console.error('NAMED STOP BROWSER_MISSING: '+String(e.message).split('\n')[0]+' (run npx playwright install chromium)');server.close();process.exit(2);}
 
-async function open(width,v2){
+async function open(width,v2,tradeV2){
  const page=await browser.newPage({viewport:{width,height:800}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- await page.goto(base+(v2?'?v2='+encodeURIComponent(JSON.stringify(v2)):''));
+ await page.goto(base+(tradeV2?'?trade=1&v2='+encodeURIComponent(JSON.stringify(tradeV2)):v2?'?v2='+encodeURIComponent(JSON.stringify(v2)):''));
  await page.waitForFunction(()=>window.ready===true);
  assert.deepEqual(errors,[],'the intake loads with no script error');
  page.errors=errors;return page;
@@ -227,5 +260,72 @@ try{
   assert.equal(await pe.$eval('[data-field="c1b_line"] input',n=>n.value),'PE-backed portfolio company','the old label kept in their words');
   await pe.close();ok();
  }
- console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus`);
+ // 4. The trade block (V20, PD50, PD79): placement, no model call before the tap, the collapsed questions and the
+ // polite line, plain-text model words, starter and KPI chips, the switch tap, ids-only saves the server accepts.
+ for(const width of [320,390]){
+  Object.assign(T,{mode:'on',rows:[],saved:{c1:'owner',c1b:'other',c1b_line:'septic pumping'},modelCalls:0});
+  const page=await open(width,null,{c1:'owner',c1b:'other',c1b_line:'septic pumping'});
+  await page.waitForSelector('[data-trade="main"]');
+  assert.equal(T.modelCalls,0,'no model call before the tap');
+  assert.deepEqual(await page.evaluate(()=>window.tradeCalls.map(c=>!!c.view)),[true],'only the view was asked for');
+  const order=await page.evaluate(()=>{const b=document.querySelector('[data-trade="main"]');return {inPack:!!b.closest('[data-sec="pack"]'),beforeWf:!!(b.compareDocumentPosition(document.querySelector('[data-sec="wf"]'))&Node.DOCUMENT_POSITION_FOLLOWING),afterIndustry:!document.querySelector('[data-field="pack_notes"]')||!!(b.compareDocumentPosition(document.querySelector('[data-field="pack_notes"]'))&Node.DOCUMENT_POSITION_FOLLOWING)};});
+  assert.deepEqual(order,{inPack:true,beforeWf:true,afterIndustry:true},width+'px: in "Your situation", before the workflow cards');
+  const text=await page.$eval('[data-trade="main"]',n=>n.textContent);
+  for(const id of ['trade_title','trade_optional_line','trade_consent_line'])assert.ok(text.includes(line(id)),'the pinned line '+id+' (from line-sets) is on the block');
+  assert.match(text,/About how many jobs, clients or sales do you handle in a month\?/,'the unpacked volume question before the tap');
+  const go=await page.$eval('[data-trade="main"] [data-fk="go"]',b=>{const r=b.getBoundingClientRect(),p=b.parentElement.getBoundingClientRect();return {h:r.height,w:r.width,pw:p.width,desc:b.getAttribute('aria-describedby')};});
+  assert.ok(go.h>=44,width+'px: the button is at least 44 px tall ('+go.h+')');assert.ok(go.w>=go.pw-40,width+'px: the button is full width');assert.ok(go.desc,'the consent line names the button');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+'px: no sideways scroll with the trade block');
+  // A fixed answer, then the tap: focus stays on the button; the questions arrive collapsed; one polite line.
+  await page.fill('[data-field="trade.main.volume"] input','40');
+  await page.focus('[data-trade="main"] [data-fk="go"]');await page.keyboard.press('Enter');
+  await page.waitForSelector('[data-trade="main"] .iv2-trade-show');
+  assert.equal(T.modelCalls,2,'one normaliser call and one question call on the tap');
+  assert.equal((await focusOf(page)).fk,'go',width+'px: focus never moves when the questions arrive');
+  assert.match(await page.$eval('.iv2-trade-live',n=>n.textContent),/4 questions about your trade are ready/);
+  assert.equal(await page.$eval('.iv2-trade-live',n=>n.getAttribute('aria-live')),'polite');
+  const show=await page.$eval('[data-trade="main"] .iv2-trade-show',b=>({t:b.textContent,x:b.getAttribute('aria-expanded'),list:document.getElementById(b.getAttribute('aria-controls')).hidden}));
+  assert.deepEqual(show,{t:'Show 4 questions',x:'false',list:true},'collapsed behind "Show 4 questions"');
+  assert.match(await page.$eval('[data-trade="main"]',n=>n.textContent),/Count each pump-out as one/,'the volume asks in the trade unit after the tap');
+  assert.match(await page.$eval('.iv2-trade-badge',n=>n.textContent),/Trade \(4 new\)/);
+  await page.click('[data-trade="main"] .iv2-trade-show');
+  assert.equal(await page.$eval('[data-trade="main"] .iv2-trade-show',b=>b.getAttribute('aria-expanded')),'true');
+  assert.ok(await page.$eval('[data-trade="main"]',n=>n.textContent.includes('written for your trade')),'model questions carry the tag');
+  assert.equal(await page.$eval('[data-trade="main"] .iv2-trade-list [role=radiogroup]',g=>g.querySelectorAll('[role=radio]').length),5,'a pick is a radiogroup (3 options, Other, Not sure)');
+  if(process.env.SHOT_DIR)for(const scheme of ['light','dark']){await page.emulateMedia({colorScheme:scheme});await page.locator('[data-trade="main"]').screenshot({path:`${process.env.SHOT_DIR}/trade-${width}-${scheme}.png`});}
+  await page.click('[data-trade="main"] .iv2-trade-list [role=radiogroup] [data-fk="opt:o1"]');
+  await page.fill('[data-field="trade.main.tq1"] input','25');
+  // Starter and KPI chips.
+  assert.ok(await page.$('[data-sec="wf"] [data-fk="tstarter:Pump-out reminder texts"]'),'model starters in the Quick add row');
+  await page.click('[data-sec="wf"] [data-fk="tstarter:Pump-out reminder texts"]');
+  assert.ok((await page.evaluate(()=>window.intake.getIntake().wf.map(w=>w.name))).includes('Pump-out reminder texts'),'a starter adds a card');
+  await page.click('[data-trade="main"] [data-fk="kpi:Gallons hauled"]');
+  assert.equal(await page.evaluate(()=>window.intake.getIntake().daily_view_line),'Gallons hauled','a KPI chip adds a daily number');
+  // Saved by id only, and the real server check accepts it.
+  assert.equal(await page.evaluate(()=>window.intake.controller.saveNow()),true,'the real save check accepts the trade answers');
+  assert.equal(T.saved.trade.blocks.main.fixed.volume,40);assert.equal(T.saved.trade.blocks.main.answers.tq1,25);assert.equal(T.saved.trade.blocks.main.answers.tq3,'o1');
+  const sent=JSON.stringify(await page.evaluate(()=>window.saved.at(-1).answers.v2.trade));
+  assert.doesNotMatch(sent,/Pump-outs a week|How customers book/,'the page never sends question text');
+  // The switch tap (home services, high confidence).
+  assert.match(await page.$eval('[data-trade="main"]',n=>n.textContent),/This sounds like Home services/);
+  await page.click('[data-trade="main"] [data-fk="switch"]');
+  assert.equal(await page.evaluate(()=>window.intake.getIntake().c1b),'home_services','the switch tap picks the pack');
+  assert.deepEqual(page.errors,[],'no script error');
+  await page.close();ok();
+  // Model words are drawn as text: a stored label with markup never becomes an element.
+  Object.assign(T,{mode:'on',rows:[{id:'set-1',client_id:'c',block:'main',attempt:1,state:'ready',questions:[{id:'tq1',label:'<img src=x onerror="window.pwned=1">Loads',format:'number',not_sure:true}],starters:[],kpis:[],noun:'towing',normaliser:{}}],saved:{c1:'owner',c1b:'other'},modelCalls:0});
+  const xss=await open(width,null,{c1:'owner',c1b:'other'});await xss.waitForSelector('[data-trade="main"] .iv2-trade-show');
+  await xss.click('[data-trade="main"] .iv2-trade-show');
+  assert.equal(await xss.$('[data-trade="main"] img'),null,'markup in a model label is never rendered');assert.equal(await xss.evaluate(()=>window.pwned),undefined);
+  assert.equal(await xss.$eval('[data-trade="main"]',n=>n.textContent.match(/You can rewrite these \d more times?/)?.[0]),'You can rewrite these 2 more times','the attempts left after a reload');
+  await xss.close();ok();
+  // Migration unapplied: fixed questions only, no button. An individual: no block and no view call.
+  Object.assign(T,{mode:'absent',rows:[],saved:{c1:'owner',c1b:'other'}});
+  const abs=await open(width,null,{c1:'owner',c1b:'other'});await abs.waitForSelector('[data-trade="main"]');
+  assert.equal(await abs.$('[data-trade="main"] [data-fk="go"]'),null,'no button while the trade table is absent');
+  assert.ok(await abs.$('[data-field="trade.main.licences"]'),'the fixed questions still show');await abs.close();ok();
+  const ind=await open(width,null,{c1:'individual'});await ind.waitForTimeout(700);
+  assert.equal(await ind.$('[data-trade]'),null,'no trade block for an individual');assert.deepEqual(await ind.evaluate(()=>window.tradeCalls),[],'no view call for an individual');await ind.close();ok();
+ }
+ console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: trade block (placement, no call before the tap, collapsed questions, polite line, text-only model words, chips, switch, ids-only save), children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus`);
 }finally{await browser.close();server.close();}

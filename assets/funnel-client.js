@@ -15,6 +15,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
  // Intake v2 (11 Dec 2026): assets/intake-v2-form.js draws the page; assets/intake-v2.js holds the questions and rules.
  const intake=renderIntakeV2(root,{answers:a.answers||{},revision:a.revision,isCurrent,purchase:a.purchase,
   request:(payload,opts)=>funnelRequest(token,'assessment',{client_id:id,...payload},opts),
+  tradeRequest:payload=>funnelRequest(token,'assessment/trade',{client_id:id,...payload}),
   onSubmitted:async()=>{activeIntakeController=null;await renderAssessment(token,id,tier,isCurrent);},
   coachFactory:hooks=>createIntakeCoach({token,clientId:id,funnelRequest,isCurrent,...hooks})});
  activeIntakeController=intake.controller;

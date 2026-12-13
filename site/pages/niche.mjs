@@ -178,7 +178,7 @@ export default [
   },
   {
     slug: 'ai-for-bail-bond-agencies', kind: 'niche', nav: 'Bail bond agencies', published: D, updated: D,
-    title: 'AI for Bail Bond Agencies: Calls, Court Dates, Paperwork | We Keep You Spry',
+    title: 'AI for Bail Bond Agencies | We Keep You Spry',
     description: 'AI installed in a licensed bail bond agency: night calls, court-date reminders, indemnitor paperwork and collections, set up around your state\'s rules.',
     eyebrow: 'FOR LICENSED BAIL BOND AGENCIES',
     h1: 'AI for bail bond agencies',

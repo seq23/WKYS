@@ -26,7 +26,7 @@ export function deletionEmail(kind,{latestDeliveredAt,lastEditAt,deletedAt,link,
   if(typeof link!=='string'||!/^https:\/\//.test(link))throw Error('LINK_MISSING');
   return {subject:DELETION_EMAIL_SUBJECTS[kind],text:['Hello,','',
    line('files_reminder_daily').replace('{date}',day(goes)).replace('{link}',link),
-   'After that date, the copy you saved is the only copy, and we can’t resend it.',
+   'After that date, the copy you saved is the only copy we can give you, and we can’t resend it.',
    'We’ll remind you once a day until you download your files.'].join('\n')};
  }
  if(kind==='intake_autosave_reminder'){

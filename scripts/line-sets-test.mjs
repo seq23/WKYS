@@ -31,7 +31,7 @@ for(const id of PACK_IDS.filter(id=>id!=='health_practice')){
  const v=linesFor(PACKS.health_practice,{sub:'veterinary'});
  assert.ok(v.ids.includes('health_emergency_vet_en')&&!v.ids.includes('health_emergency_en'));
  assert.equal(v.ids.some(x=>['health_privacy_baa','patient_line','health_privacy_consumer_ai'].includes(x)),false,'veterinary records are not PHI: no HIPAA lines');
- const b=linesFor(PACKS.health_practice,{sub:'behavioural',spanish:true});
+ const b=linesFor(PACKS.health_practice,{sub:'behavioural',spanish:true,nativeCheck:{native_check_date:'2026-12-10',checked_by:'native speaker (TEST fixture)'}});
  assert.deepEqual(b.ids.slice(0,4),['health_emergency_en','health_emergency_es','health_emergency_behavioural_add_en','health_emergency_behavioural_add_es']);}
 // 3. A safety flag outside the R5 packs adds danger_911, never R5; an R5 pack keeps R5 and gets no danger_911.
 {const o=linesFor(PACKS.other,{safetyFlag:true});assert.ok(A3_SETS.danger_911.every(x=>o.ids.includes(x))&&!has(o,R5));
@@ -56,8 +56,25 @@ assert.equal(line('automated_reply_opener'),'This is an automated reply.');
 // 7b. The Spanish R5 lines (p1b, counsel 12 Dec 2026): off until a native-speaker check is logged with a date; then
 //     each prints right after its English line, only with the Spanish chip, never alone.
 {const R5_ES=['r5_gas_co_line_es','r5_urgent_line_es','automated_reply_opener_es'];
+ const HEALTH_ES=['health_emergency_es','health_emergency_behavioural_add_es','health_emergency_pharmacy_add_es','health_emergency_vet_es'];
  assert.equal(SPANISH_NATIVE_CHECK.native_check_date,'','the native-speaker check is not logged yet, so the flag ships off');
- assert.deepEqual([...SPANISH_NATIVE_CHECK.lines].sort(),[...R5_ES].sort());
+ assert.deepEqual([...SPANISH_NATIVE_CHECK.lines].sort(),[...R5_ES,...HEALTH_ES].sort());
+ // Every Spanish line in the registry waits for the check: none can print on the Spanish chip alone.
+ assert.deepEqual(LINE_IDS.filter(x=>x.endsWith('_es')).filter(x=>!SPANISH_NATIVE_CHECK.lines.includes(x)),[],'a Spanish line outside the native-check flag');
+ // 7b-health. The health emergency line and its Spanish sub-lines stay hidden on every health sub until the check is
+ // logged, and the Spanish pick gets the translator go-live line instead; once checked, each follows its English line.
+ for(const sub of [null,'behavioural','pharmacy','veterinary']){
+  const NOWH=Date.parse('2026-12-12T12:00:00Z');
+  const off=linesFor(PACKS.health_practice,{sub,spanish:true,clinicalOnCall:true,now:NOWH});
+  assert.deepEqual(off.ids.filter(x=>x.endsWith('_es')),[],`health ${sub}: a Spanish line printed before the native check`);
+  assert.ok(off.ids.includes('emergency_line_translator_go_live'),`health ${sub}: Spanish picked, check pending: the translator go-live line`);
+  const on=linesFor(PACKS.health_practice,{sub,spanish:true,now:NOWH,nativeCheck:{native_check_date:'2026-12-10',checked_by:'native speaker (TEST fixture)'}});
+  const en=sub==='veterinary'?'health_emergency_vet_en':'health_emergency_en';
+  assert.equal(on.ids[on.ids.indexOf(en)+1],en.replace(/_en$/,'_es'),`health ${sub}: checked Spanish follows its English line`);
+  assert.ok(!on.ids.includes('emergency_line_translator_go_live'));
+  const future=linesFor(PACKS.health_practice,{sub,spanish:true,now:NOWH,nativeCheck:{native_check_date:'2026-12-13',checked_by:'native speaker (TEST fixture)'}});
+  assert.deepEqual(future.ids.filter(x=>x.endsWith('_es')),[],`health ${sub}: a check dated tomorrow is not a check yet`);
+ }
  const NOW=Date.parse('2026-12-12T12:00:00Z'),done={native_check_date:'2026-12-10',checked_by:'native speaker (TEST fixture)',lines:SPANISH_NATIVE_CHECK.lines};
  assert.equal(spanishChecked(NOW),false);
  for(const c of [{...done,native_check_date:''},{...done,checked_by:''},{...done,native_check_date:'2026-12-13'},{...done,native_check_date:'soon'},null])
@@ -116,14 +133,13 @@ assert.throws(()=>expertLens(''),TypeError);
  const SELF=new Set(['server/line-sets.mjs','scripts/line-sets-test.mjs']);
  const LIVE_ELSEWHERE={
   'server/contract-library.mjs':['approach_planning_deliverable','ai_provider_retention_pd145','revision_sentence_pd67','revision_14_day_remedy','pe_fund_payer_clause','indemnity_my_company','indemnity_myself','indemnity_spry_fault_carveout','indemnity_household_limit','no_reliance_clause','own_business_use_phrase','licence_pd13','licence_client_delivery_sentence','assessment_clause','approval_definition','ai_consent_providers'],
-  'server/assessment-pdf.mjs':['approach_planning_deliverable'],
   'site/pages/industries.mjs':['approach_planning_deliverable'],'site/pages/offer.mjs':['approach_planning_deliverable'],
   'site/trust-blocks.mjs':['revision_sentence_pd67','revision_14_day_remedy','setup_headline','checkout_windows_line','setup_support_line','setup_inside_company_line'],
   'site/sample-preview.mjs':['setup_headline'],
   'assets/intake-v2.js':['champion_pre_intake_line'],
   'supabase/email-claims-v7.sql':['email_assessment_welcome','email_drip_521','email_in_review_subject'],
   'scripts/policy-v7-test.mjs':['approach_planning_deliverable','ai_provider_retention_pd145','revision_sentence_pd67','revision_14_day_remedy','pe_fund_payer_clause','indemnity_my_company','indemnity_myself','indemnity_spry_fault_carveout','indemnity_household_limit','no_reliance_clause','licence_client_delivery_sentence','approval_definition','terms_planning_deliverable'],
-  'scripts/assessment-export-test.mjs':['revision_14_day_remedy'],'scripts/intake-v2-test.mjs':['champion_pre_intake_line'],'scripts/review-claim-test.mjs':['email_assessment_welcome'],
+  'scripts/intake-v2-test.mjs':['champion_pre_intake_line'],'scripts/review-claim-test.mjs':['email_assessment_welcome'],
   'approach.html':['approach_planning_deliverable'],'index.html':['approach_planning_deliverable'],'privacy.html':['ai_provider_retention_pd145','parent_line','health_admin_only_line'],
   'for-your-it-and-security-team.html':['ai_provider_retention_pd145','pd150_it_doc_already_allowed'],'refund-policy.html':['revision_sentence_pd67','revision_14_day_remedy','terms_planning_deliverable'],
   'terms.html':['terms_planning_deliverable'],'ai-opportunity-assessment.html':['email_assessment_welcome'],

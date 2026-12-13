@@ -24,7 +24,6 @@ const operational=new Set('action steps output verification acceptance fallback 
 const sheetRef=/\$?[A-Z]{1,3}\$?\d*:\$?[A-Z]{1,3}\$?\d*|\$[A-Z]{1,3}\$?\d+|[A-Z]{1,3}\$\d+/g;
 const money=/(?:\p{Sc}\s*[\d\p{L}]|\d[\d,.]*\s*\p{Sc}|\b(?:USD|EUR|GBP|CAD|AUD)\s*\d|\d[\d,.]*\s*(?:USD|EUR|GBP|CAD|AUD|dollars?|euros?|pounds sterling)\b)/iu;
 const spelledAmount=/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thousand|million|billion)\s+(?:dollars?|euros?|pounds?)\b/i;
-const PLANNING_BAND_LABEL=/\bplanning (?:band|estimate)[^.;\n]{0,40}\bnot a vendor quote\b/i;
 // Citation admission: deterministic checks refuse only unknown links, unknown evidence IDs, DOIs, and unfinished
 // template slots outside template fields. Whether prose claims or named sources are supported is the independent model review's call.
 const TEMPLATE_FIELDS=new Set(['prompt','input_boundary','output_format']);
@@ -152,12 +151,11 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
     if(key==='dependency'&&(/^(?:none|no dependency)\.?$/i.test(value)||/^W[1-9]\d?$/.test(value)))continue;
     if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&!roleName.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD',where,status);
     if(s.heading!==FINISHED&&s.heading!=='Personalized prompt library'){const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference,where,status);}
-    // Deterministic financial guard: unsourced currency amounts (except explicitly labeled planning bands in Cost
-    // assumptions verification/unknowns_or_assumptions, Cost assumptions cost fields, cost_per_run, spreadsheet cell
+    // Deterministic financial guard: unsourced currency amounts (planning bands are retired: a quote-only tool is priced
+    // on request, design v7; excepted are Cost assumptions cost fields, cost_per_run, spreadsheet cell
     // references, and verbatim intake thresholds), spelled amounts, unsupported financial percentages, and refused phrases.
     const value_=value;
-    const isPlanningBand=s.heading==='Cost assumptions'&&(key==='verification'||key==='unknowns_or_assumptions')&&PLANNING_BAND_LABEL.test(value_);
-    if(!(s.heading===SITUATION&&row.kind==='cost_per_run'&&key==='body')){const sample=s.heading===FINISHED&&key==='example_input',value=moneyText(s.heading===FINISHED&&key==='expected_output'?sampleText(value_,row.example_input):value_,thresholds);if((!isPlanningBand&&!sample&&money.test(value.replace(sheetRef,'A1')))||(!sample&&spelledAmount.test(value))||hasUnsupportedPercent(value)||refusedMoneyPhrase.test(value))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);}
+    if(!(s.heading===SITUATION&&row.kind==='cost_per_run'&&key==='body')){const sample=s.heading===FINISHED&&key==='example_input',value=moneyText(s.heading===FINISHED&&key==='expected_output'?sampleText(value_,row.example_input):value_,thresholds);if((!sample&&money.test(value.replace(sheetRef,'A1')))||(!sample&&spelledAmount.test(value))||hasUnsupportedPercent(value)||refusedMoneyPhrase.test(value))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);}
    }
   }
  }

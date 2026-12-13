@@ -13,7 +13,7 @@ function metroPage({
     nav,
     published: D,
     updated: D,
-    title: `AI Implementation & Consulting for ${city} Businesses | We Keep You Spry`,
+    title: `AI Implementation Consulting in ${city} | We Keep You Spry`,
     description: `National, remote-first AI implementation serving ${city}, ${state} businesses: fixed-price $1,500 AI Blueprint in 72 hours or eligible $10,000 30-day build.`,
     eyebrow: `CITIES WE SERVE / ${city.toUpperCase()}, ${state}`,
     h1: `Fixed-price AI implementation for ${city} businesses`,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Imports researched vendor rows into the dated vendor library (design v7 PD23, V17) after re-reading every quoted page.
-//   node scripts/vendor-library-import.mjs <research.json> [--pages <cache dir>] [--out data/vendor-library.json]
+//   node scripts/vendor-library-import.mjs <research.json> [--pass <later pass.json>]... [--pages <cache dir>] [--out data/vendor-library.json]
 // Each quote ("page words") is looked for on the page it is credited to, word for word (case, spacing, curly quotes and
 // HTML entities aside; "..." in a quote marks a cut, and each piece must appear in order). Only what is found is imported
 // as sourced:
@@ -42,7 +42,39 @@ export const FIXES=Object.freeze({
   'TaxDome single plan, per active client: USD 0.83 per client per month',
   'TaxDome AI add-on (includes MCP and API): USD 200 per month for the whole team'],
   quote_only_parts:[{name:'Extended API',words:'Extended API Connect TaxDome to your own tools and internal systems with our public API ... Get pricing'}]},
+ // Pass 3 corrections (vendor follow-up brief, 12 Dec 2026). n8n: a US read of the page shows USD $20 and $50, not EUR.
+ // Zapier: the monthly figures show only behind the Pay monthly toggle, which a page read never sees, so only the yearly
+ // view's figures are kept (price lines and the first-paid fact alike). HawkSoft: "Included in your HawkSoft subscription"
+ // is about HawkLink, a browser extension, not the API, so it never backs the API or automation facts.
+ 'n8n Cloud':{price_lines:['n8n Cloud Starter: USD 20 per month, billed annually, 2.5K workflow executions',
+  'n8n Cloud Pro: USD 50 per month, billed annually'],
+  free_runs_month:{free:0,unit:'executions',note:'no free cloud tier; trial of 1,000 executions; self-hosted Community edition on GitHub (price not stated)',first_paid:'Starter USD 20/mo billed annually, 2.5K executions'},
+  note:'A US read of the pricing page shows USD $20 and $50 (pass 3, 12 Dec 2026).'},
+ Zapier:{price_lines:['Zapier Free: USD 0 per month, 100 tasks','Zapier Professional: from USD 19.99 per month on the yearly plan, 750 tasks',
+  'Zapier Team: from USD 69 per month on the yearly plan, 2,000 tasks'],
+  free_runs_month:{free:100,unit:'tasks',first_paid:'Professional 750 tasks, from USD 19.99/mo on the yearly plan'}},
+ HawkSoft:{drop_page_words:['HawkLink: Included in your HawkSoft subscription.','bindable quotes instead of ballpark estimates. Included in your HawkSoft subscription.']},
 });
+// One research pass applied to the file before it: each "fixed" entry swaps the quote that failed for the exact page
+// string, wherever the row carries it (page_words or a pass2 entry); "unsourced" entries leave the failing quote in, so it
+// stays listed under failed_quotes. The pass's rows are added (or replace a row of the same product). A fixed entry
+// whose quote is not in its row is returned under missed, never skipped quietly.
+// A failed quote listed with a "..." cut matches the row's full quote it was cut from.
+const quoteKey=s=>norm(s).replace(/[\u2010-\u2013]/g,'-');
+const sameQuote=(w,failed)=>typeof w==='string'&&(quoteKey(w)===quoteKey(failed)||(/\.\.\.|\u2026/.test(failed)&&pageHas(quoteKey(w),quoteKey(failed))));
+export function applyPass(base,pass){
+ const rows=structuredClone(Array.isArray(base?.rows)?base.rows:[]),missed=[];let applied=0;
+ for(const f of Array.isArray(pass?.fixes)?pass.fixes:[]){
+  if(f.status!=='fixed')continue;
+  const r=rows.find(x=>x.product===f.vendor);
+  if(!r||typeof f.exact_page_string!=='string'||!f.exact_page_string.trim()||typeof f.failed_words!=='string'){missed.push({vendor:f.vendor,field:f.field,failed_words:f.failed_words,why:r?'no exact page string':'no row for this vendor'});continue;}
+  const swap=v=>Array.isArray(v)?v.map(w=>sameQuote(w,f.failed_words)?(hit++,f.exact_page_string):w):sameQuote(v,f.failed_words)?(hit++,f.exact_page_string):v;
+  let hit=0;r.page_words=swap(r.page_words);for(const p of Array.isArray(r.pass2)?r.pass2:[])if(p.page_words!=null)p.page_words=swap(p.page_words);
+  if(hit)applied++;else missed.push({vendor:f.vendor,field:f.field,failed_words:f.failed_words,why:'the failed quote is not in the row'});
+ }
+ for(const n of Array.isArray(pass?.rows)?pass.rows:[]){const i=rows.findIndex(x=>x.product===n.product);if(i>=0)rows[i]=structuredClone(n);else rows.push(structuredClone(n));}
+ return {research:{...base,generated:pass?.generated||base?.generated,rows},applied,missed};
+}
 const wordsOf=v=>Array.isArray(v)?v:typeof v==='string'&&v?[v]:[];
 const urlOk=u=>typeof u==='string'&&/^https:\/\//.test(u);
 const dollars=s=>[...String(s).matchAll(/\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/g)].map(m=>Number(m[1].replaceAll(',','')+'.'+(m[2]||'0')));
@@ -52,7 +84,9 @@ export const printable=v=>String(v||'').split(/;\s*/).filter(c=>c&&!/unsourced|t
 
 // One researched row + the text of its pages ({url: text|null}) -> {row, failed, unsourced}.
 export function importRow(raw,pages,{read='2026-12-12'}={}){
- const product=RENAME[raw.product]||raw.product,fix=FIXES[product]||{},r={...raw,product,...(fix.price_lines?{price_lines:fix.price_lines}:{})};
+ const product=RENAME[raw.product]||raw.product,fix=FIXES[product]||{},{quote_only_parts:_q,drop_page_words:drop=[],...over}=fix;
+ const keep=v=>Array.isArray(v)?v.filter(w=>!drop.includes(w)):drop.includes(v)?[]:v;
+ const r={...raw,product,...over,page_words:keep(raw.page_words),pass2:Array.isArray(raw.pass2)?raw.pass2.map(p=>p.page_words==null?p:{...p,page_words:keep(p.page_words)}):raw.pass2};
  const failed=[],unsourced=[],src=r.sources||{},pass2=Array.isArray(r.pass2)?r.pass2:[];
  const text=u=>urlOk(u)&&typeof pages[u]==='string'?pages[u]:null;
  const urls=[...new Set([r.source_url,...Object.values(src),...pass2.map(p=>p.url)].filter(urlOk))];
@@ -140,15 +174,19 @@ async function readPages(urls,cacheDir){
 
 async function main(argv){
  const [input,...rest]=argv;const opt=k=>{const i=rest.indexOf(k);return i>=0?rest[i+1]:null;};
- if(!input){console.error('usage: vendor-library-import.mjs <research.json> [--pages <dir>] [--out <file>]');return 64;}
- const research=JSON.parse(fs.readFileSync(input,'utf8'));
+ if(!input){console.error('usage: vendor-library-import.mjs <research.json> [--pass <file>]... [--pages <dir>] [--out <file>]');return 64;}
+ let research=JSON.parse(fs.readFileSync(input,'utf8'));const from=[path.basename(input)];
+ for(let i=0;i<rest.length;i++)if(rest[i]==='--pass'&&rest[i+1]){
+  const x=applyPass(research,JSON.parse(fs.readFileSync(rest[i+1],'utf8')));
+  if(x.missed.length){console.error(`VENDOR_IMPORT_PASS_MISSED: ${x.missed.length} fixed quote(s) of ${path.basename(rest[i+1])} not applied: ${x.missed.map(m=>`${m.vendor} ${m.field} (${m.why})`).join('; ')}`);return 3;}
+  research=x.research;from.push(path.basename(rest[i+1]));console.error(`pass ${path.basename(rest[i+1])}: ${x.applied} quote(s) replaced, ${research.rows.length} rows`);}
  const read=String(research.generated||'').slice(0,10);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(read)){console.error('VENDOR_IMPORT_NO_DATE: the research file has no generated date');return 2;}
  const urls=[...new Set(research.rows.flatMap(r=>[r.source_url,...Object.values(r.sources||{}),...(r.pass2||[]).map(p=>p.url)]).filter(urlOk))];
  const pages=await readPages(urls,opt('--pages')||path.join(ROOT,'.vendor-pages'));
  const rows=[],failed=[],unsourced=[];
  for(const r of research.rows){const x=importRow(r,pages,{read});rows.push(x.row);failed.push(...x.failed);unsourced.push(...x.unsourced.map(u=>({product:r.product,...u})));}
- const out={read,checked_by:'scripts/vendor-library-import.mjs',from:path.basename(input),rows,failed_quotes:failed,unsourced};
+ const out={read,checked_by:'scripts/vendor-library-import.mjs',from:from.join(' + '),rows,failed_quotes:failed,unsourced};
  fs.writeFileSync(opt('--out')||path.join(ROOT,'data','vendor-library.json'),JSON.stringify(out,null,1)+'\n');
  const n=(f)=>rows.filter(f).length;
  console.log(`VENDOR_IMPORT: ${rows.length} rows; priced ${n(r=>r.price_lines.length)}, quote-only ${n(r=>r.quote_only)}; facts sourced ${rows.reduce((a,r)=>a+FACT_FIELDS.filter(f=>r.facts[f]).length,0)} of ${rows.length*3}; quotes failed ${failed.length}; pages unread ${urls.filter(u=>pages[u]==null).length} of ${urls.length}`);

@@ -37,8 +37,8 @@ const lowWords=(field,b)=>field==='mf_rfqs'?`you get ${b.words} RFQs a month`:`y
 // calls a month" and $1,170,000 a month): added units of ANY kind (calls, doors, jobs, clients, policies, returns,
 // matters) never exceed what the buyer says they handle today. The volume today comes only from the buyer's own count
 // (a band at its low end, said in words); with no stated volume the line is hours only, with the reason in words, as
-// the bid cap does. A trade the intake has no volume question for (home services' calls, distribution's order lines,
-// staffing, MSP, an unpacked trade) therefore prints hours only.
+// the bid cap does. Home services, distribution, staffing, MSP and unpacked trades ask their count since P3b; blank
+// still prints hours only.
 const B=(...rows)=>Object.fromEntries(rows.map(([id,low,words])=>[id,{low,words}]));
 export const TODAY_BANDS=Object.freeze({
  pm_doors:B(['lt100',0,'under 100'],['100_500',100,'100 to 500'],['500_2000',500,'500 to 2,000'],['2000_plus',2000,'2,000 or more']),
@@ -61,14 +61,24 @@ export const TODAY_SOURCES=Object.freeze({
   any:[SRC('acc_volume','returns a season',1/12),SRC('acc_cas_clients','monthly bookkeeping clients')]},
  construction:[SRC('con_bids','bids a month')],
  manufacturing:[SRC('mf_rfqs','RFQs a month')],
- solo:[SRC('s2','active clients a month')]});
+ solo:[SRC('s2','active clients a month')],
+ // ⭐ 12 Dec 2026 volume questions (P3b): each pack the cap left at hours only now has its own optional count.
+ // Distribution's quotes (dist_quotes) are a different unit from its order lines, so they are never added to them.
+ home_services:[SRC('hs_calls','booked calls a month')],
+ distribution:[SRC('dist_lines','order lines a month')],
+ staffing:[SRC('st_placements','placements a month')],
+ msp:[SRC('msp_tickets','tickets closed a month')],
+ // An unpacked trade: the trade block's own count, in the trade's unit word.
+ other:[{field:'trade.blocks.main.fixed.volume',get:a=>a?.trade?.blocks?.main?.fixed?.volume,what:cap=>`${cap.unit||'jobs, clients or sales'} a month`,per:1}]});
+const valueOf=(answers,s)=>typeof s.get==='function'?s.get(answers):answers[s.field];
+const whatOf=(s,cap)=>typeof s.what==='function'?s.what(cap):s.what;
 const sourcesFor=(answers,cap)=>{const t=cap.solo?TODAY_SOURCES.solo:TODAY_SOURCES[cap.pack];if(!t)return [];if(Array.isArray(t))return t;return t[answers.c1b_sub]||t.any;};
 const noVolumeNote=unit=>`No count of added ${unit||'work'}: this plan never counts more than you handle today, and your answers don’t say how many you handle now. The hours still count.`;
 /** What the buyer says they handle today, as a month: {month, words, fields, reason, note}. month is null with a reason
  * (no_volume, volume_starts_at_zero) and the note in words when there is no number to count from. */
 export function todayVolume(answers={},cap={}){
  const src=sourcesFor(answers,cap),parts=[],zero=[];
- for(const s of src){const x=answers[s.field],band=TODAY_BANDS[s.field]?.[x];
+ for(const s0 of src){const s={...s0,what:whatOf(s0,cap)},x=valueOf(answers,s0),band=TODAY_BANDS[s.field]?.[x];
   if(band){if(band.low<1){zero.push(`${band.words} ${s.what}`);continue;}parts.push({...s,n:band.low,words:`${band.words} ${s.what}`});continue;}
   const n=posInt(x);if(n!=null)parts.push({...s,n,words:`${n.toLocaleString('en-US')} ${s.what}`});}
  if(!parts.length)return zero.length?{month:null,words:null,fields:src.map(s=>s.field),reason:'volume_starts_at_zero',note:`No count of added ${cap.unit||'work'}: you said ${zero.join(' and ')}, and a range that starts at 0 gives no number to count from. The hours still count.`}

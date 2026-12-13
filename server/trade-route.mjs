@@ -10,9 +10,9 @@ import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {callCoachProvider,DEFAULT_ANTHROPIC_MODEL,DEFAULT_GEMINI_MODEL} from './intake-coach.mjs';
 import {line,NORMALISER_SETS} from './line-sets.mjs';
 import {defaultLog} from './safe-fetch.mjs';
-import {typeOf,ALL_FIELDS,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
-import {tradeBlocks,fixedQuestionsFor,validateQuestions,validateNames,validateNormaliser,questionCap,askedLabels,MAX_SETS,TRADE_COPY,
- REGULATED_ACTS,COUNTERPARTIES,OPERATES,DATA_SOURCES,RESTRICTED_COMMERCE,CONSTRAINTS,CAPACITY_ROLES,REGULATED_FLAGS} from './trade-step.mjs';
+import {typeOf,ALL_FIELDS,INSIDE_COMPANY_TYPES,INDUSTRIES} from '../assets/intake-v2.js';
+import {tradeBlocks,fixedQuestionsFor,volumeLabel,validateQuestions,validateNames,validateNormaliser,questionCap,askedLabels,MAX_SETS,TRADE_COPY,
+ validNoun,REGULATED_ACTS,COUNTERPARTIES,OPERATES,DATA_SOURCES,RESTRICTED_COMMERCE,CONSTRAINTS,CAPACITY_ROLES,REGULATED_FLAGS} from './trade-step.mjs';
 import {INDUSTRY_PACK_IDS,REGULATED_PATTERNS} from './packs.mjs';
 
 export const TRADE_MAX_TOKENS=2048;
@@ -109,6 +109,50 @@ export async function loadTradeSets(call,clientId,log=defaultLog){
  }catch(e){if(absent(e)){log({event:MIGRATION_ABSENT});return {};}throw new HttpError(503,'Your trade answers could not be checked right now. Try again in a moment.');}
 }
 
+/** The fixed questions one block shows, the volume label in the trade's own unit once the normaliser gave one. */
+export const fixedFor=(v,block,unitNoun)=>fixedQuestionsFor(v,block).map(q=>q.id==='volume'?{...q,label:volumeLabel(unitNoun)}:q);
+// The screen's words, from their one source (server/line-sets.mjs, TRADE_COPY); the browser never holds its own copy.
+export const screenCopy=()=>({optional:line('trade_optional_line'),button:line('trade_button'),consent:line('trade_consent_line'),
+ progress:line('trade_progress'),tag:line('trade_tag'),show:line('trade_show_button'),failure:line('trade_failure'),
+ review_ready:line('trade_review_ready'),closing_note:line('trade_closing_note'),noun_echo:TRADE_COPY.noun_echo,switch_offer:TRADE_COPY.switch_offer,
+ rewrites_left:TRADE_COPY.rewrites_left,rewrite_left_one:TRADE_COPY.rewrite_left_one});
+// The answers the view reads to decide the blocks (tradeBlocks, fixedQuestionsFor): never stored here, never sent on.
+const VIEW_KEYS=['c1','c1b','c1b_sub','c1b_line','mv1','c10','p4_count'];
+const viewAnswers=raw=>{
+ const o=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},v={};
+ for(const k of VIEW_KEYS){const x=o[k];
+  if(typeof x==='string')v[k]=x.slice(0,120);
+  else if(k==='mv1'&&Array.isArray(x))v.mv1=x.slice(0,12).map(r=>r&&typeof r==='object'?{industry:typeof r.industry==='string'?r.industry.slice(0,40):undefined,nick:typeof r.nick==='string'?r.nick.slice(0,60):'',does:typeof r.does==='string'?r.does.slice(0,120):''}:{});
+  else if(k==='c10'&&Array.isArray(x))v.c10=x.slice(0,40).map(r=>({tool:r&&typeof r.tool==='string'&&r.tool.trim()?'x':''}));}
+ return v;
+};
+/**
+ * The trade block's screen with no model call and nothing written (V20 order): for each block this intake gets, its
+ * title, mode, the fixed questions, and the last question set written for it (so a reload shows it again), plus the
+ * pinned copy. `writer:false` when the trade table is absent (the migration is unapplied): fixed questions only, and
+ * the button is not shown. body.v: the intake as it stands on screen (only the keys that decide the blocks are read).
+ */
+export async function viewTrade({call,clientId,assessment,body,log=defaultLog}){
+ need(body&&typeof body==='object'&&!Array.isArray(body),400,'Invalid request.');
+ need(assessment&&assessment.status==='intake',409,'Intake is already submitted.');
+ const v=viewAnswers(body.v);
+ const blocks=tradeBlocks(v);
+ let rows=[],writer=true;
+ if(blocks.length){
+  try{rows=await rest(call,TABLE,{client_id:'eq.'+clientId,select:'id,block,attempt,state,questions,starters,kpis,noun,normaliser'});}
+  catch(e){if(absent(e)){log({event:MIGRATION_ABSENT});writer=false;}else throw new HttpError(503,'Questions for your trade are unavailable right now.');}
+ }
+ rows=Array.isArray(rows)?rows:[];
+ return {ok:true,writer,copy:screenCopy(),blocks:blocks.map(b=>{
+  const mine=rows.filter(r=>r.block===b.key),ready=mine.filter(r=>r.state==='ready').sort((x,y)=>(y.attempt||0)-(x.attempt||0))[0];
+  const norm=ready&&ready.normaliser&&typeof ready.normaliser==='object'?ready.normaliser:{};
+  const unit=validNoun(norm.unit_noun),noun=validNoun(ready?.noun);
+  return {key:b.key,mode:b.mode,pack:b.pack,title:b.title,line:b.line,fixed:fixedFor(v,b,unit),rewrites_left:Math.max(0,MAX_SETS-mine.length),
+   ...(ready?{set:{set_id:ready.id,questions:Array.isArray(ready.questions)?ready.questions:[],starters:Array.isArray(ready.starters)?ready.starters:[],kpis:Array.isArray(ready.kpis)?ready.kpis:[],
+    noun,unit_noun:unit,noun_echo:TRADE_COPY.noun_echo.replace('{trade}',noun||TRADE_COPY.fallback_noun)}}:{})};
+ })};
+}
+
 /**
  * Runs one tap. Returns the screen's data: the fixed questions always; model questions, starters, KPI names and the
  * noun echo when the set was written; {fallback:true, message} otherwise. Throws HttpError for a refused request.
@@ -121,7 +165,7 @@ export async function runTradeStep({env,request=null,call,clientId,assessment,bo
  const v=assessment.answers&&typeof assessment.answers.v2==='object'&&assessment.answers.v2?assessment.answers.v2:{};
  const block=tradeBlocks(v).find(b=>b.key===body.block);
  need(block,400,'Unknown trade block.');
- const fixed=fixedQuestionsFor(v,block);
+ const fixed=fixedFor(v,block,null);
  const screen={ok:true,block:block.key,title:block.title,fixed,questions:[],starters:[],kpis:[]};
  const fallback=(reason,left)=>({...screen,fallback:true,reason,message:line('trade_failure'),...(left===undefined?{}:{rewrites_left:left})});
  let prior;
@@ -153,10 +197,10 @@ export async function runTradeStep({env,request=null,call,clientId,assessment,bo
   .catch(()=>log({event:'TRADE_SET_SAVE_FAILED'}));
  if(!written)return fallback(qr?'refused':'call',left);
  const trade=norm.trade_noun||TRADE_COPY.fallback_noun;
- return {...screen,set_id:row.id,
+ return {...screen,set_id:row.id,fixed:fixedFor(v,block,norm.unit_noun),unit_noun:norm.unit_noun||null,
   noun:norm.trade_noun,noun_echo:TRADE_COPY.noun_echo.replace('{trade}',trade),
   questions:qs.questions,starters:starters.names,kpis:kpis.names,
   counterparties:norm.counterparties,
-  ...(SWITCH_PACKS.includes(norm.closest_pack)&&norm.confidence==='high'&&block.pack!==norm.closest_pack?{switch_offer:{pack:norm.closest_pack}}:{}),
+  ...(SWITCH_PACKS.includes(norm.closest_pack)&&norm.confidence==='high'&&block.pack!==norm.closest_pack?{switch_offer:{pack:norm.closest_pack,label:INDUSTRIES.find(x=>x.id===norm.closest_pack)?.label||norm.closest_pack}}:{}),
   rewrites_left:left,tag:line('trade_tag')};
 }
