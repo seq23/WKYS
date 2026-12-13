@@ -4,13 +4,20 @@ import {need,rpc,remote,uuid,HttpError} from './funnel.mjs';
 import {AssessmentJobError,classifyModelFailure} from './assessment-jobs.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {assertCanStart,windowLeft,writerResume} from './writer-steps.mjs';
+import {assertUnderCeiling,callMicrousd} from './blueprint-spend.mjs';
 import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,maxOutputFor,modelTimeout,unstream} from './ai-providers.mjs';
 export const LEASE_RENEW_MS=15*60*1000;
+// The per-Blueprint ceiling (PD22, R16) checked in code before every reservation of a job's call: the claimed job row
+// carries the job's spend so far (spry_automation_jobs.reserved_microusd, raised by each reservation and mirrored on
+// the row here). A row without it is unread spend and stops the run (BLUEPRINT_SPEND_CEILING), never a pass. The
+// database reserve function keeps its own check of the stored ceiling beside this one.
+function underCeiling(job,purpose,input,output){const cost=callMicrousd(purpose,input,output);assertUnderCeiling(job?.reserved_microusd??NaN,cost);return cost;}
 export async function reserveProvider(call,{provider,purpose,model=provider,input=0,output=0,job=null,client=null,revision=null,actor=null}){
  need(typeof call==='function',503,'Provider database reservation required.');
+ const cost=job?underCeiling(job,purpose,input,output):0;
  const id=await rpc(call,'spry_reserve_assessment_provider',{p_provider:provider,p_purpose:purpose,p_model:model,p_input:input,p_output:output,p_job:job?.id??null,p_lease:job?.lease_id??null,p_client:client,p_revision:revision,p_actor:actor});
  if(!uuid.test(id||'')){if(job)throw new AssessmentJobError('BUDGET_OR_LEASE_BLOCKED','Assessment provider budget unavailable, eligibility changed or lease lost.');throw new HttpError(503,'Approved provider budget unavailable or exhausted.');}
- if(job&&typeof job==='object'&&!Object.isFrozen(job)){const renewed=Math.max(Date.parse(job.lease_until||'')||0,Date.now()+LEASE_RENEW_MS);job.lease_until=new Date(renewed).toISOString();}
+ if(job&&typeof job==='object'&&!Object.isFrozen(job)){job.reserved_microusd=Number(job.reserved_microusd)+cost;const renewed=Math.max(Date.parse(job.lease_until||'')||0,Date.now()+LEASE_RENEW_MS);job.lease_until=new Date(renewed).toISOString();}
  return id;
 }
 export async function recordUsage(call,id,state,usage=null){const n=v=>Number.isSafeInteger(v)&&v>=0&&v<=10000000;const has=usage&&n(usage.prompt_tokens)&&n(usage.completion_tokens);const ok=await rpc(call,'spry_record_assessment_usage',{p_id:id,p_state:state,p_input:has?usage.prompt_tokens:null,p_output:has?usage.completion_tokens:null});need(ok===true,502,'Provider usage receipt requires reconciliation.');}
@@ -60,8 +67,10 @@ export async function assessmentModel(env,call,messages,context){
 }
 export async function meteredFallbackRemote(call,primaryId,context,url,options){
  need(typeof call==='function',503,'Fallback requires durable budget control.');
+ const cost=context.job?underCeiling(context.job,context.purpose,context.input,context.output):0;
  const id=await rpc(call,'spry_reserve_ai_cloudflare_fallback',{p_primary:primaryId,p_model:context.model,p_input:context.input,p_output:context.output,p_lease:context.job?.lease_id??null});
  need(uuid.test(id||''),503,'Cloudflare fallback budget, permissions, or role unavailable.');
+ if(context.job&&typeof context.job==='object'&&!Object.isFrozen(context.job))context.job.reserved_microusd=Number(context.job.reserved_microusd)+cost;
  let data;
  try{data=await remote(url,options,modelTimeout({provider:'cloudflare'},context.job));}catch(error){
   const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';
