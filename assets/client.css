@@ -373,6 +373,21 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 #assessment-panel .iv2-trade-words input,#assessment-panel .iv2-trade-q input:not([type=checkbox]){display:block;width:100%;max-width:100%;min-height:44px;box-sizing:border-box}
 #assessment-panel .iv2-trade-tag{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font-size:12px;font-weight:400;color:var(--muted)}
 #assessment-panel .iv2-trade .iv2-chips{flex-wrap:wrap}
+/* P5 review digest and Stuck queue */
+.cockpit-digest{overflow-wrap:anywhere}
+.cockpit-digest-status{margin:0 0 10px;padding:8px 10px;border-radius:8px;font-weight:700;font-size:14px;line-height:1.45}
+.cockpit-digest-status.tone-green{background:#ecfdf3;border:1px solid #abefc6;color:#067647}
+.cockpit-digest-status.tone-amber{background:#fffaeb;border:1px solid #fedf89;color:#93370d}
+.cockpit-digest-status.tone-red{background:#fef3f2;border:1px solid #fecdca;color:#b42318}
+.cockpit-digest-status.tone-quiet{background:#f8f7f2;border:1px solid var(--line);color:#344054}
+.cockpit-digest-banner{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:#fffaeb;border:1px solid #fedf89;color:#93370d;font-size:13px;font-weight:600}
+.cockpit-digest-sec{margin:12px 0}.cockpit-digest-sec ul{margin:4px 0 0;padding-left:18px}
+.cockpit-digest-flags{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:12px 0}
+.cockpit-digest-flag{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:flex-start;margin:6px 0;font-size:14px;line-height:1.45}
+.cockpit-digest-flag input{width:20px;height:20px;margin:1px 0 0;flex:none}
+.cockpit-digest-flag span{flex:1 1 0;min-width:0}.cockpit-digest-flag span.muted{flex-basis:100%;padding-left:28px}
+.cockpit-digest textarea{width:100%;box-sizing:border-box}
+.cockpit-stuck-near strong{color:#b42318}
 #readiness-result fieldset.bill-country{border:0;padding:0 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)}
 #readiness-result fieldset.bill-country legend{font-weight:700;padding:0}
 #readiness-result .bill-country-stop{margin:6px 0 0;font-weight:700}

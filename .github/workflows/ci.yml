@@ -94,6 +94,11 @@ jobs:
           [ "$n" -ge 3 ] && echo "refused; $n live test_mode=false checks intact" || { echo "live checks: $n"; exit 1; }
       - name: Every migration reads true on its production probe (none would be re-applied)
         run: node scripts/db-probe-gate.mjs
+      - name: Unapplied P5 digest migration and its rollback fixture (this disposable database only, never production)
+        run: |
+          psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/unapplied/blueprint-digest-v7.sql
+          psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/unapplied/blueprint-digest-v7-smoke.sql
+          echo "P5 digest migration applied and its fixture passed on the disposable database"
 
   e2e:
     # One e2e at a time across all branches: every run shares the Stripe TEST account and SignWell, and a run's

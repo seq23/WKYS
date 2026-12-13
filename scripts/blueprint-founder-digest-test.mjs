@@ -1,0 +1,237 @@
+// P5 founder cockpit digest (frozen v7 PD20, PD49, PD85, PD147; plan row P5). The plan's three checks:
+//  A. a flagged order can be one-click approved -> red;  B. digest content kept after delivery -> red;
+//  C. a figure with no source is not flagged -> red.
+// The database half (the approval trigger, the purge at delivery, privileges) runs on a real Postgres in the CI database
+// job: supabase/unapplied/blueprint-digest-v7-smoke.sql.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {buildDigest,traceFigures,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
+import {blueprintFounder} from '../server/blueprint-founder.mjs';
+import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue} from '../assets/blueprint-founder.js';
+
+const client='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),dsha='d'.repeat(64);
+const records={flags:[],asks_heard:[{ask:'TEST cut quoting time',landed:'Prioritized opportunities'}],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money']}};
+const candidate=(over={})=>({client_id:client,revision:2,assessment_revision:0,state:'ready_for_founder_review',intake:{budget_usd:'2000',notes:'we spend $450 a month on software'},
+ export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST budget of $2,000 and $450 of software'}]},evidence:[],render_records:records},...over});
+const ids=d=>d.blocking.map(b=>b.kind);
+
+// C. Figures: every figure the model wrote has a source, or it is flagged.
+{
+ const clean=buildDigest(candidate());
+ assert.equal(clean.one_click,true,'complete records and sourced figures: one-click allowed: '+JSON.stringify(clean.blocking));
+ assert.equal(clean.numbers.total,2);assert.deepEqual(clean.numbers.flagged,[]);
+ const unsourced=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999 a year'}]}}}));
+ assert.equal(unsourced.one_click,false);assert.deepEqual(ids(unsourced),['figure_unsourced']);
+ assert.match(unsourced.blocking[0].where,/^Notes › row 1 › text$/);
+ // Sources: intake field (bare _usd number too), library price line, the code money block, shown arithmetic.
+ const t=traceFigures({S:[{a:'$2,000',b:'$19 per seat',c:'25%',d:'$2,000 + $450 = $2,450',e:'$7 + $8 = $15'}]},{budget_usd:'2000',x:'spend $450'},[{id:'ev1',price_lines:['Plan: $19 per seat']}],'Payback 25%');
+ const by=k=>t.filter(f=>f.where.endsWith(k));
+ assert.deepEqual(by('› a').map(f=>[f.status,f.sources[0].kind,f.sources[0].ref]),[['sourced','intake','budget_usd']]);
+ assert.equal(by('› b')[0].sources[0].ref,'ev1');assert.equal(by('› c')[0].sources[0].kind,'computed');
+ assert.deepEqual(by('› d').map(f=>f.status),['sourced','sourced','sourced']);assert.equal(by('› d')[2].sources[0].kind,'arithmetic');
+ assert.deepEqual(by('› e').map(f=>f.status),['unsourced','unsourced','unsourced'],'arithmetic on unsourced operands is not a source');
+ // A percentage with no source, and a writer-named field that does not hold the figure (mismatch), are flagged.
+ assert.equal(traceFigures({S:[{x:'grows 40%'}]},{})[0].status,'unsourced');
+ const mm=traceFigures({S:[{x:'$2,000'}]},{budget_usd:'2000',other_usd:'5'},[],'',[{where:'S › row 1 › x',figure:'$2,000',field:'other_usd'}]);
+ assert.equal(mm[0].status,'mismatched');
+ // Multi-venture: each venture's figure is traced separately; only the unsourced one is flagged.
+ const mv=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Ventures:[{venture:'TEST Bakery',text:'$2,000'},{venture:'TEST Studio',text:'$3,100'}]}}}));
+ assert.deepEqual(mv.blocking.filter(b=>b.kind==='figure_unsourced').map(b=>b.where),['Ventures › TEST Studio › text']);
+ // Numbers default view shows only flagged figures; the full trace is kept one click away (PD85).
+ assert.equal(mv.numbers.flagged.length,1);assert.equal(mv.numbers.all.length,2);
+}
+
+// Fit checks one-click rests on (PD85, g9 S3) and the other flags (PD20, PD49).
+{
+ const none=buildDigest(candidate({export_json:{...candidate().export_json,render_records:undefined}}));
+ assert.equal(none.one_click,false);assert.ok(ids(none).includes('fit_check_missing'),'no writer records: refused, never clean');
+ const noAsks=buildDigest(candidate({export_json:{...candidate().export_json,render_records:{...records,asks_heard:undefined}}}));assert.ok(ids(noAsks).includes('fit_check_missing'));
+ const noSections=buildDigest(candidate({export_json:{...candidate().export_json,sections:{}}}));assert.ok(ids(noSections).includes('fit_check_missing'));
+ const r=(extra)=>buildDigest(candidate({export_json:{...candidate().export_json,render_records:{...records,...extra}}}));
+ assert.deepEqual(ids(r({flags:[{kind:'repair',section:'Notes',text:'TEST repaired'}]})),['flag']);
+ assert.deepEqual(ids(r({contradictions:[{where:'tile 1 vs G2',a:'TEST 10 h',b:'TEST 12 h'}]})),['contradiction']);
+ assert.deepEqual(r({contradictions:[{where:'x',a:'TEST A',b:'TEST B'}]}).blocking[0].a,'TEST A','both sentences side by side');
+ assert.deepEqual(ids(r({held:[{section:'Notes',text:'TEST held'}]})),['held']);
+ assert.deepEqual(ids(r({legal_lines:{fired:{},expected:['R5']}})),['legal_set_missing']);
+ assert.deepEqual(ids(r({money_rows:{printed:0,from_buyer:0}})),['money_rows_zero']);
+ assert.deepEqual(ids(r({money_rows:undefined})),['money_rows_zero'],'Money rows unknown is flagged, never clean');
+ // Listed for her eye, never a block: low-confidence items and star legal calls.
+ const eye=r({low_confidence:[{where:'card 3',text:'TEST unsure'}],legal_calls:[{where:'card 2',text:'TEST legal call'}]});
+ assert.equal(eye.one_click,true);assert.equal(eye.low_confidence.length,1);assert.equal(eye.legal_calls.length,1);
+ // Calls left beside the rewrite button: 30 for a Blueprint, 15 for a revision.
+ assert.equal(r({calls_used:12}).calls.left,18);assert.equal(buildDigest(candidate({assessment_revision:1,export_json:{...candidate().export_json,render_records:{...records,calls_used:16}}})).calls.left,0);
+ // Vendor rows: only a price or plan row older than 180 days blocks; a "to confirm" row is one line, never a block.
+ const now=new Date('2026-12-12T15:00:00Z'),ago=n=>new Date(Date.parse('2026-12-12T00:00:00Z')-n*86400000).toISOString();
+ const v=(e)=>buildDigest(candidate({export_json:{...candidate().export_json,evidence:[e]}}),{now});
+ assert.equal(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(VENDOR_STALE_DAYS)}).one_click,true,'exactly 180 days: allowed');
+ assert.deepEqual(ids(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(VENDOR_STALE_DAYS+1)})),['vendor_stale']);
+ assert.equal(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(400),status:'to_confirm'}).one_click,true);
+ assert.equal(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(400),status:'to_confirm'}).low_confidence.length,1);
+ // Deterministic: the same records give the same digest and the same flag ids (the database hashes the content).
+ assert.equal(JSON.stringify(buildDigest(candidate(),{now})),JSON.stringify(buildDigest(candidate(),{now})));
+ const a=r({flags:[{kind:'soft',section:'Notes',text:'TEST one'}]}),b=r({flags:[{kind:'soft',section:'Notes',text:'TEST one'}]});
+ assert.deepEqual(a.blocking.map(x=>x.id),b.blocking.map(x=>x.id));assert.match(a.blocking[0].id,/^[a-z0-9_]{1,40}:[a-f0-9]{8}$/,'ids fit the database check');
+}
+
+// PD49 Trade block: every normaliser field with what it switched on, and the four flags that stop one-click.
+{
+ const trade={c1b_line:'TEST we tow cars',normaliser:{trade_noun:'towing',closest_pack:'other',fits_pack:'adjacent',confidence:'high',regulated_acts:[],safety_flag:false,unit_noun:'tow'},
+  inserted:{unit_noun:['UNIT_WORD = tow']},questions:{asked:4,answered:3,refused:[{question:'TEST q',reason:'asked already'}]},research:{admitted:{rule:2,price:1},oldest_as_of:'2026-11-01'}};
+ const t=(n,extra={})=>buildDigest(candidate({export_json:{...candidate().export_json,render_records:{...records,trade:{...trade,...extra,normaliser:{...trade.normaliser,...n}}}}}));
+ const ok=t({});assert.equal(ok.one_click,true);assert.equal(ok.trade.fields.length,14);
+ assert.deepEqual(ok.trade.fields.find(f=>f.field==='unit_noun').inserted,['UNIT_WORD = tow']);
+ assert.equal(ok.trade.questions.refused[0].reason,'asked already');
+ assert.deepEqual(ids(t({regulated_acts:['release_property']},{research:{admitted:{rule:0}}})),['trade_no_rule_rows']);
+ assert.deepEqual(ids(t({confidence:'low'})),['trade_low_confidence']);
+ assert.deepEqual(ids(t({fits_pack:'no'})),['trade_pack_mismatch']);assert.match(t({fits_pack:'no'}).trade.pack_label,/^pack: dynamic \(towing\)$/);
+ assert.deepEqual(ids(t({safety_flag:true,closest_pack:'other'})),['trade_safety_line_missing']);
+ assert.equal(t({safety_flag:true,closest_pack:'home_services'}).one_click,true);
+ assert.equal(t({safety_flag:true,closest_pack:'other'},{inserted:{safety_flag:['danger_911']}}).one_click,true);
+ const lost=buildDigest(candidate({intake:{...candidate().intake,v2:{trade:{c1b:'TEST'}}}}));assert.ok(ids(lost).includes('fit_check_missing'),'trade ran but no record: flagged');
+}
+
+// Routes. ownerRpc is the founder's JWT; serviceRpc stores the digest. Every approval path checks the digest.
+const harness=({cand=candidate(),put,stuck=[],dbDigest=null}={})=>{
+ const calls=[];
+ const ownerRpc=async(fn,args)=>{calls.push([fn,args]);if(fn==='spry_blueprint_owner_allowed')return true;if(fn==='spry_blueprint_get')return cand;
+  if(fn==='spry_blueprint_stuck_queue')return stuck;if(fn==='spry_blueprint_digest_get')return dbDigest;if(fn==='spry_blueprint_queue')return [{client_id:client,revision:cand.revision,state:cand.state}];
+  if(fn==='spry_blueprint_policy')return {};return {ok:true};};
+ const serviceRpc=async(path,method,body)=>{calls.push(['service:'+path.split('/').pop(),body]);if(put instanceof Error)throw put;return put?put(body):{digest_sha256:dsha,flag_count:body.p_content.blocking.length,cleared:false};};
+ const go=(path,method,body={},query=new URLSearchParams())=>blueprintFounder({path:'admin/blueprints'+path,method,body,query,ownerRpc,serviceRpc,env:{},user:{id:'u'}});
+ return {calls,go,approved:()=>calls.filter(c=>['spry_blueprint_approve','spry_blueprint_approve_batch','spry_blueprint_schedule_release'].includes(c[0])).length};
+};
+const flaggedCand=candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999'}]}}});
+const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
+
+// A. A flagged order cannot be approved in one click, by any path.
+{
+ for(const action of ['approve','approve_and_release']){const h=harness({cand:flaggedCand});
+  await assert.rejects(h.go('/action','POST',{client_id:client,revision:2,action}),e=>e.status===409&&/flag/.test(e.message));assert.equal(h.approved(),0,action+' refused');}
+ const hb=harness({cand:flaggedCand});await assert.rejects(hb.go('/batch','POST',{items:[item],release:false}),e=>e.status===409);assert.equal(hb.approved(),0,'batch refused');
+ const hbc=harness({cand:flaggedCand,put:b=>({digest_sha256:dsha,flag_count:b.p_content.blocking.length,cleared:true})});
+ await assert.rejects(hbc.go('/batch','POST',{items:[item],release:false}),e=>e.status===409);assert.equal(hbc.approved(),0,'a batch never carries a flagged order, even cleared');
+ const hs=harness({cand:flaggedCand});await assert.rejects(hs.go('/schedule','POST',{client_id:client,revision:2,report_sha256:sha,release_at:'2026-12-13T12:00:00Z'}),e=>e.status===409);assert.equal(hs.approved(),0,'schedule refused');
+ // Two steps: after the clearance is recorded, the single approve goes through.
+ const two=harness({cand:flaggedCand,put:b=>({digest_sha256:dsha,flag_count:b.p_content.blocking.length,cleared:true})});
+ await two.go('/action','POST',{client_id:client,revision:2,action:'approve'});assert.equal(two.approved(),1);
+ // A clean order approves in one click, single or batch.
+ const clean=harness();await clean.go('/batch','POST',{items:[item],release:true});assert.equal(clean.approved(),1);
+ // Outage: the digest cannot be stored, or the store answers with a different flag count -> refused, never approved.
+ for(const put of [new Error('network down'),()=>null,b=>({digest_sha256:dsha,flag_count:0,cleared:true,_:b})]){
+  const h=harness({cand:flaggedCand,put});await assert.rejects(h.go('/action','POST',{client_id:client,revision:2,action:'approve'}),e=>e.status===503);assert.equal(h.approved(),0);
+  if(put instanceof Error||put({p_content:{blocking:[]}})===null){const hc=harness({put});await assert.rejects(hc.go('/batch','POST',{items:[item],release:false}),e=>e.status===503);assert.equal(hc.approved(),0,'clean batch with no stored digest refused');}
+ }
+}
+
+// Step one: clearing flags needs every tick, the current digest hash and a note.
+{
+ const d=buildDigest(flaggedCand),all=d.blocking.map(b=>b.id),body={client_id:client,revision:2,digest_sha256:dsha,flag_ids:all,note:'TEST checked the $9,999 figure'};
+ const h=()=>harness({cand:flaggedCand});
+ await assert.rejects(h().go('/digest/clear','POST',{...body,digest_sha256:'e'.repeat(64)}),e=>e.status===409);
+ await assert.rejects(h().go('/digest/clear','POST',{...body,flag_ids:all.slice(1)}),e=>e.status===400);
+ await assert.rejects(h().go('/digest/clear','POST',{...body,flag_ids:[...all,'flag:00000000']}),e=>e.status===400);
+ await assert.rejects(h().go('/digest/clear','POST',{...body,note:'ok'}),e=>e.status===400);
+ const ok=h();await ok.go('/digest/clear','POST',body);
+ const sent=ok.calls.find(c=>c[0]==='spry_blueprint_digest_clear')[1];
+ assert.deepEqual(sent.p_flag_ids,all);assert.equal(sent.p_digest_sha256,dsha,'the stored hash, never the browser\'s');
+ await assert.rejects(harness({cand:{...flaggedCand,state:'published'}}).go('/digest/clear','POST',body),e=>e.status===409);
+}
+
+// B. After delivery the cockpit shows counts only, never content, even if a stale row still held some.
+{
+ const leaked={revision:2,content:{blocking:[{text:'TEST buyer detail'}]},counts:{flags:2},content_deleted_at:null};
+ for(const state of ['releasing','published']){
+  const out=await harness({cand:{...candidate(),state},dbDigest:leaked}).go('/digest','GET',{},new URLSearchParams({client}));
+  assert.equal(out.delivered,true);assert.equal(out.digest,null);assert.ok(!JSON.stringify(out).includes('TEST buyer detail'),state+': no content');assert.deepEqual(out.counts,{flags:2});
+ }
+ const del=await harness({cand:{...candidate(),state:'approved'},dbDigest:{...leaked,content:null,content_deleted_at:'2026-12-12T00:00:00Z'}}).go('/digest','GET',{},new URLSearchParams({client}));
+ assert.equal(del.digest,null);
+ // Before delivery the digest is built and stored, never served from the browser.
+ const pre=await harness({cand:flaggedCand}).go('/digest','GET',{},new URLSearchParams({client}));
+ assert.equal(pre.approvable,false);assert.equal(pre.digest.blocking.length,1);assert.equal(pre.digest_sha256,dsha);
+ const down=await harness({cand:candidate(),put:new Error('down')}).go('/digest','GET',{},new URLSearchParams({client}));
+ assert.equal(down.stored,false);assert.equal(down.approvable,false,'a digest that could not be stored is never approvable');
+ // The migration deletes content at delivery and refuses a rewrite after it (proven live by the CI smoke).
+ const sql=readFileSync('supabase/unapplied/blueprint-digest-v7.sql','utf8');
+ assert.match(sql,/after update of state on public\.spry_blueprint_revisions[\s\S]{0,200}'releasing','published'/);
+ assert.match(sql,/set content=null,content_deleted_at=now\(\)/);assert.match(sql,/before insert on public\.spry_blueprint_approvals/);
+ assert.match(sql,/c\.cleared_at<now\(\)/,'a clearance counts only from an earlier request');
+ assert.doesNotMatch(readFileSync('scripts/activation/acceptance-inventory.mjs','utf8'),/blueprint-digest-v7/,'the migration stays unapplied');
+ assert.match(readFileSync('.github/workflows/ci.yml','utf8'),/supabase\/unapplied\/blueprint-digest-v7-smoke\.sql/,'CI runs the database fixture');
+}
+
+// Queue: each ready order carries its digest state; a failed store is unknown and never one-click.
+{
+ const q=await harness().go('','GET');assert.equal(q.queue[0].digest.one_click,true);assert.equal(q.stuck_count,0);
+ const qf=await harness({cand:flaggedCand}).go('','GET');assert.deepEqual([qf.queue[0].digest.one_click,qf.queue[0].digest.flag_count],[false,1]);
+ const qd=await harness({put:new Error('down')}).go('','GET');assert.equal(qd.queue[0].digest.one_click,false);
+}
+
+// PD147 Stuck queue and PD85 clocks.
+{
+ const day=s=>new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short'}).format(new Date(s));
+ assert.equal(day(replyDue('2026-12-11T23:00:00Z')),'Mon','Friday 5 pm Central: due Monday');
+ assert.equal(day(replyDue('2026-12-12T16:00:00Z')),'Mon','Saturday: due Monday');
+ assert.equal(day(replyDue('2026-12-14T16:00:00Z')),'Tue','Monday: due Tuesday');
+ assert.equal(day(replyDue('2026-10-31T15:00:00Z')),'Mon','across the clock change (1 Nov 2026): still Monday');
+ assert.equal(replyDue('nope'),null);
+ const rows=[{id:'1',client_id:client,customer:'TEST Co',subject:'Step 4: connector failed',message:'TEST unauthorised',status:'open',created_at:'2026-12-14T15:00:00Z'},
+  {id:'2',subject:'TEST billing question',message:'x',status:'open',created_at:'2026-12-14T15:00:00Z'},
+  {id:'3',subject:'step 2 again',message:'TEST',status:'resolved',created_at:'2026-12-14T15:00:00Z'}];
+ const s=stuckQueue(rows,new Date('2026-12-15T12:00:00Z'));
+ assert.deepEqual(s.map(x=>[x.id,x.step,x.reason,x.near,x.overdue]),[['1','Step 4','TEST unauthorised',true,false]]);
+ assert.equal(stuckQueue(rows,new Date('2026-12-15T16:00:00Z'))[0].overdue,true);
+ assert.deepEqual(stuckQueue([]),[]);
+ const h=heldClock({ready_at:'2026-12-10T00:00:00Z'},new Date('2026-12-12T00:00:00Z'));assert.deepEqual(h,{hours:48,banner:true,target_email_due:false});
+ assert.equal(heldClock({ready_at:'2026-12-10T00:00:00Z'},new Date('2026-12-12T12:00:00Z')).target_email_due,true);
+ assert.equal(heldClock({ready_at:'2026-12-10T00:00:01Z'},new Date('2026-12-12T00:00:00Z')).banner,false,'47.99 h: no banner');
+}
+
+// Cockpit screen: one-click only for zero-flag orders; a flagged order's Clear button waits for every tick and a note.
+{
+ const q=[{client_id:'a',state:'ready_for_founder_review',digest:{one_click:true}},{client_id:'b',state:'ready_for_founder_review',digest:{one_click:false,flag_count:2}},
+  {client_id:'c',state:'ready_for_founder_review',digest:{unknown:true,one_click:false}},{client_id:'d',state:'ready_for_founder_review'}];
+ assert.deepEqual(batchEligible(q,{}).map(r=>r.client_id),['a'],'the batch lists only zero-flag orders with a saved digest');
+ assert.deepEqual(batchEligible(q,{global_pause:true}),[]);
+ assert.equal(digestHeadline({error:'x'}).tone,'red');assert.equal(digestHeadline(null).tone,'red');
+ const mk=tag=>{const n={tagName:tag,textContent:'',children:[],attrs:{},dataset:{},listeners:{},value:'',checked:false,disabled:false,hidden:false,
+  append(...k){this.children.push(...k);},setAttribute(k,v){this.attrs[k]=v;},addEventListener(e,f){(this.listeners[e]||=[]).push(f);},fire(e){for(const f of this.listeners[e]||[])f();}};return n;};
+ const prev=globalThis.document;globalThis.document={createElement:mk};
+ try{
+  const walk=(n,out=[])=>{out.push(n);for(const k of n.children||[])walk(k,out);return out;};
+  const text=n=>walk(n).map(x=>x.textContent).join(' ');
+  const d=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999'},{text:'TEST and 40% more'}]}}}));
+  let sent=null;const card=renderDigestCard({digest:d,stored:true,cleared:false,digest_sha256:dsha,approvable:false},{onClear:async(ids,note,sha)=>{sent={ids,note,sha};}});
+  const nodes=walk(card),boxes=nodes.filter(n=>n.tagName==='input'&&n.type==='checkbox'),btn=nodes.find(n=>n.tagName==='button'),note=nodes.find(n=>n.tagName==='textarea');
+  assert.equal(boxes.length,2);assert.equal(btn.disabled,true);
+  assert.ok(nodes.some(n=>n.tagName==='legend')&&nodes.some(n=>n.tagName==='label'&&n.children.includes(note)),'checkboxes sit in a fieldset with a legend; the note has a label');
+  assert.equal(nodes.find(n=>n.attrs.role==='status')?.textContent,digestHeadline({digest:d,stored:true}).text);
+  boxes[0].checked=true;boxes[0].fire('change');note.value='TEST checked both figures';note.fire('input');assert.equal(btn.disabled,true,'one flag unticked: locked');
+  boxes[1].checked=true;boxes[1].fire('change');assert.equal(btn.disabled,false);
+  btn.fire('click');await new Promise(r=>setTimeout(r,0));assert.deepEqual(sent,{ids:d.blocking.map(b=>b.id),note:'TEST checked both figures',sha:dsha});
+  assert.match(text(card),/\$9,999/);
+  const after=renderDigestCard({delivered:true,digest:null,counts:{flags:2,unsourced:2}});
+  assert.ok(!/\$9,999|TEST/.test(text(after)),'after delivery the screen shows counts only');assert.match(text(after),/flags 2/);
+  const clean=renderDigestCard({digest:buildDigest(candidate()),stored:true,cleared:false,approvable:true},{onClear:()=>{}});
+  assert.ok(!walk(clean).some(n=>n.tagName==='button'),'a clean order has no clear step');
+  const st=renderStuckQueue(stuckQueue([{id:'1',customer:'TEST Co',subject:'Step 3: login',message:'TEST it says denied',status:'open',created_at:'2026-12-14T15:00:00Z'}],new Date('2026-12-15T13:00:00Z')));
+  assert.match(text(st),/Stuck queue · 1 open[\s\S]*Step 3 · TEST Co[\s\S]*due soon[\s\S]*TEST it says denied/);
+  assert.match(text(renderStuckQueue(null)),/unavailable/,'an unreadable queue says so, never "No open stuck requests"');
+ }finally{globalThis.document=prev;}
+}
+
+// Rollout: before supabase/unapplied/blueprint-digest-v7.sql is applied the store function is missing (PostgREST 404).
+// The digest is shown, approval works as before and the screen says the gate is off. Any other failure refuses.
+{
+ const missing=new Error('Provider request failed (404).'),down=new Error('Provider request failed (502).');
+ const h=harness({cand:flaggedCand,put:missing});await h.go('/action','POST',{client_id:client,revision:2,action:'approve'});assert.equal(h.approved(),1,'unmigrated: approval as before');
+ const hb=harness({cand:flaggedCand,put:missing});await hb.go('/batch','POST',{items:[item],release:false});assert.equal(hb.approved(),1);
+ const h5=harness({cand:flaggedCand,put:down});await assert.rejects(h5.go('/action','POST',{client_id:client,revision:2,action:'approve'}),e=>e.status===503);assert.equal(h5.approved(),0,'a 502 is an outage, never "not migrated"');
+ const g=await harness({cand:flaggedCand,put:missing}).go('/digest','GET',{},new URLSearchParams({client}));
+ assert.deepEqual([g.gate_off,g.approvable,g.digest.blocking.length],[true,true,1]);
+ assert.equal(digestHeadline(g).tone,'amber');assert.match(digestHeadline(g).text,/gate is off/);
+ await assert.rejects(harness({cand:flaggedCand,put:missing}).go('/digest/clear','POST',{client_id:client,revision:2,digest_sha256:dsha,flag_ids:g.digest.blocking.map(b=>b.id),note:'TEST checked the figure'}),e=>e.status===409);
+ const q=await harness({cand:flaggedCand,put:missing}).go('','GET');assert.equal(q.queue[0].digest.gate_off,true);
+ assert.deepEqual(batchEligible(q.queue,{}).length,1,'unmigrated: the batch drawer lists orders as before');
+}
+console.log('BLUEPRINT_FOUNDER_DIGEST_TEST_PASS one-click refused when flagged (action, batch, schedule, outage), two-step approve, figure trace, fit checks, trade block, vendor 180 days, no content after delivery, stuck queue clocks.');
