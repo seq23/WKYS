@@ -20,7 +20,7 @@ import {readFileSync} from 'node:fs';
 import {writeBlueprint,checkPart,partPlan,mergeParts,FINISH_SECTIONS,PART_CALLS_MAX,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow,sharedPrompt,partPrompt,finishPrompt} from '../server/blueprint-writer.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture} from './assessment-structure-fixture.mjs';
 
-const parse=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:4}),answers,[]);
+const parse=(doc,answers)=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:5}),answers,[]);
 const refused=(doc,answers,re)=>assert.throws(()=>parse(doc,answers),re);
 const clone=d=>structuredClone(d);
 
@@ -104,8 +104,8 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
  const w3=fakeWriter(doc,{bad:{W1:'once',W3:'once'}});await assert.rejects(writeBlueprint(w3.run,' RULES',input,{left:1}),/Structured assessment:/);}
 // A part that also writes a record for a workflow outside its batch is refused (the merge would carry a duplicate).
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),own=['W1','W2','W3'];const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>own.includes(r.workflow_id))]));
- checkPart(JSON.stringify({version:4,sections}),own,8);sections.Architecture.push(doc.sections.Architecture.find(r=>r.workflow_id==='W5'));
- assert.throws(()=>checkPart(JSON.stringify({version:4,sections}),own,8),/Unknown workflow reference: Architecture/);}
+ checkPart(JSON.stringify({version:5,sections}),own,8);sections.Architecture.push(doc.sections.Architecture.find(r=>r.workflow_id==='W5'));
+ assert.throws(()=>checkPart(JSON.stringify({version:5,sections}),own,8),/Unknown workflow reference: Architecture/);}
 // D7 merge order is the rank order, whatever order the parts come back in.
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id);
  const shared={sections:Object.fromEntries(sharedSections(8).map(h=>[h,doc.sections[h]]))};

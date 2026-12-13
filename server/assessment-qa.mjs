@@ -198,7 +198,10 @@ export function publicationDetails(report,answers,evidence=[]){
    const prefix='Unknowns / assumptions: ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / assumptions`);r.unknowns_or_assumptions=line.slice(prefix.length);rows.push(r);
    if(lines[pos]===''&&lines[pos+1]===`${rows.length+1}. ${s.heading} record`)pos++;else break;
   }doc.sections[s.heading]=rows;}
-  if(index<schema.length-1)expect('',s.heading);
+  // A blank line separates this section from the next one rendered. The later sections may all be absent (a report
+  // before version 5 ends at Acceptance and rollback): then this section is the last and nothing follows it.
+  const later=schema.slice(index+1),allOptional=later.every(t=>t.optional||t.since>1);
+  if(later.length&&!(allOptional&&!(lines[pos]===''&&later.some(t=>lines[pos+1]===t.heading))))expect('',s.heading);
  }
  // Version 1 is preserved for legacy reports. New reports carry the complete
  // four-way comparison inside the existing 19-section record contract.

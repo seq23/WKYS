@@ -14,7 +14,7 @@ import {structureFixture,answersFixture} from './assessment-structure-fixture.mj
 
 // Version 4 (elevation, 6 Dec 2026) adds four required sections to new reports only; the 19 every report carries are unchanged.
 assert.equal(schema.filter(x=>!x.optional&&x.since===1).length,19,'Contract must remain exactly 19 required sections in every version');
-assert.deepEqual(schema.filter(x=>!x.optional&&x.since>1).map(x=>[x.heading,x.since]),[['Finished work',4],['What we would skip',4],['First five weeks',4],['For your situation',4]],'Version 4 adds exactly the four finishing sections');
+assert.deepEqual(schema.filter(x=>!x.optional&&x.since>1).map(x=>[x.heading,x.since]),[['Finished work',4],['What we would skip',4],['First five weeks',4],['For your situation',4],['Workflow card',5]],'Version 4 adds exactly the four finishing sections; version 5 the R4c Workflow card');
 assert.deepEqual(schema.filter(x=>x.optional).map(x=>x.heading),['Suggested next workflows','Workflows we ranked but did not plan in detail'],'The only optional sections: suggestions under 3 workflows, the ranked list past 20');
 const root=resolve('public');
 const home=readFileSync(resolve(root,'index.html'),'utf8');

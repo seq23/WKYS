@@ -1,0 +1,102 @@
+// R4c card parts (frozen design v7; P4 step 4): the model writes the card, code writes the expert lens, the stop line,
+// the approval point and the per-card line. Every new key is admitted by the checker that owns it.
+import assert from 'node:assert/strict';
+import {CARD,SEP,cardFrame,cardFrames,cardIssue,cardContext,cardKinds,cardAreas,perCardLine,approvalPoint,numberedSteps,NO_INTAKE_WORKFLOW} from '../server/card-parts.mjs';
+import {ROW_TEXT} from '../server/money-keep.mjs';
+import {line} from '../server/line-sets.mjs';
+import {schema,writtenSections,parseStructure,structurePrompt,inferVersion,CURRENT_VERSION} from '../server/assessment-structure.mjs';
+import {checkPart,PART_SECTIONS,FINISH_SECTIONS,sharedSections,partPrompt,writeBlueprint,VERSION} from '../server/blueprint-writer.mjs';
+import {answersFixture,multiAnswersFixture,structureFixtureV3,cardFixture,writerReply} from './assessment-structure-fixture.mjs';
+
+const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['customer_messages','spending'],c5_spend_over:'750',wf:[{id:'wf_a',name:'Dispatch board',needed:'not_sure'},{id:'wf_b',name:'Estimate follow-up',needed:'duplicates',needed_other:'CRM reminders'},{id:'wf_c',name:'Permit log',needed:'required'},{id:'wf_d',name:'Callbacks',needed:'used'}],...o}});
+
+// 1. Admission covers every key the writer asks for: each section the current version writes is owned by exactly one
+// call's checker (shared, part or finishing), and a part reply with a key its checker does not know is refused.
+{const owned=[...sharedSections(15,true),...PART_SECTIONS,...FINISH_SECTIONS];
+ for(const s of writtenSections(VERSION,15,true))assert.equal(owned.filter(h=>h===s.heading).length,1,`${s.heading} is admitted by exactly one writer call`);
+ assert.equal(VERSION,CURRENT_VERSION);assert.equal(VERSION,5);
+ assert.ok(PART_SECTIONS.includes(CARD),'the Workflow card is written and admitted by the part calls');
+ assert.ok(partPrompt(['W1'],1).includes(CARD)&&structurePrompt().includes('card_context.kinds'),'the part prompt asks for the card and its closed kind list');
+ const doc=structureFixtureV3(multiAnswersFixture,{n:3}),part=JSON.parse(writerReply(doc,[{role:'system',content:partPrompt(['W1','W2'],3)}]));
+ assert.ok(checkPart(JSON.stringify(part),['W1','W2'],3));
+ const extra={...part,sections:{...part.sections,'Workflow growth':[]}};
+ assert.throws(()=>checkPart(JSON.stringify(extra),['W1','W2'],3),/Unexpected version or section set/,'a new key the checker does not know: admission refuses');
+ const {[CARD]:_,...without}=part.sections;
+ assert.throws(()=>checkPart(JSON.stringify({...part,sections:without}),['W1','W2'],3),/Unexpected version or section set/,'a part without its card: refused');
+ const v4={...part,version:4};assert.throws(()=>checkPart(JSON.stringify(v4),['W1','W2'],3),/Unexpected version/,'a version 4 part (no card era) is refused by the version 5 writer');
+ const oneCard={...part,sections:{...part.sections,[CARD]:part.sections[CARD].slice(0,1)}};
+ assert.throws(()=>checkPart(JSON.stringify(oneCard),['W1','W2'],3),/Missing workflow coverage: Workflow card/);}
+
+// 2. The card's own fields: closed kind, the buyer's own workflow row, list counts, who does each step.
+{const ctx=cardContext(v2()),ok=cardFixture('W1');
+ assert.equal(cardIssue([{...ok,expert_kind:'dispatch'}],ctx),null);
+ assert.equal(cardIssue([{...ok,intake_workflow:'wf_a'}],ctx),null);
+ assert.match(cardIssue([{...ok,expert_kind:'a veteran wizard'}],ctx),/expert_kind must be one of/);
+ assert.match(cardIssue([{...ok,intake_workflow:'wf_zz'}],ctx),/intake_workflow must be one of/);
+ assert.match(cardIssue([{...ok,mistakes:'Only one mistake'}],ctx),/mistakes needs 2 to 3/);
+ assert.match(cardIssue([{...ok,recommendations:Array(6).fill('Do the thing: wins time').join(SEP)}],ctx),/recommendations needs 3 to 5/);
+ assert.match(cardIssue([{...ok,steps:['AI: drafts it','Office manager: checks it','then it is sent'].join(SEP)}],ctx),/open with who does it/);
+ assert.match(cardIssue([{...ok,steps:'AI: drafts it'+SEP+'Owner: checks it'}],ctx),/steps needs 3 to 12/);
+ assert.deepEqual(numberedSteps(ok).map(s=>s.slice(0,3)),['1. ','2. ','3. ','4. '],'code numbers the steps');
+ // A home-services kind is not a law-firm kind: the pack decides the list, never the model.
+ assert.ok(cardKinds('home_services').includes('dispatch')&&!cardKinds('law_pi').includes('dispatch'));
+ assert.match(cardIssue([{...ok,expert_kind:'dispatch'}],cardContext({intake_version:2,v2:{c1:'owner',c1b:'law_pi',wf:[]}})),/expert_kind/);}
+
+// 3. End to end through admission: parseStructure refuses a version 5 card with a bad kind; stored version 4 still parses.
+{const a=answersFixture,d=structureFixtureV3(a,{n:1});
+ assert.equal(parseStructure(JSON.stringify(d),a,{version:5}).version,5);
+ const bad=structuredClone(d);bad.sections[CARD][0].expert_kind='astrologer';
+ assert.throws(()=>parseStructure(JSON.stringify(bad),a,{version:5}),/Workflow card W1 expert_kind/);
+ const old=structureFixtureV3(a,{n:1,version:4});assert.ok(!(CARD in old.sections));assert.equal(parseStructure(JSON.stringify(old),a).version,4,'a stored version 4 report still parses');
+ assert.equal(inferVersion(d.sections),5);assert.equal(inferVersion(old.sections),4);}
+
+// 4. The code parts. EXPERT LENS from the pack table; "(process only)" for a licensed role.
+{const f=cardFrame({workflow_id:'W1',expert_kind:'dispatch',intake_workflow:'wf_a'},v2(),{name:'Dispatch board',supervisor:'Office manager'});
+ assert.equal(f.lens,"EXPERT LENS: a veteran HVAC dispatcher's lens");
+ const law=cardFrame({workflow_id:'W1',expert_kind:'demands',intake_workflow:NO_INTAKE_WORKFLOW},{intake_version:2,v2:{c1:'owner',c1b:'law_pi',wf:[]}});
+ assert.ok(law.lens.endsWith(line('expert_lens_licensed_suffix'))&&law.lens.includes('PI pre-litigation attorney'),law.lens);
+ assert.throws(()=>cardFrame({workflow_id:'W1',expert_kind:'wizard',intake_workflow:'added'},v2()),/not one of this pack's kinds/);}
+// STOP OR SIMPLIFY FIRST? from the buyer's own pick; the fixed check question when there is none.
+{const a=v2(),stop=id=>cardFrame({workflow_id:'W1',expert_kind:'dispatch',intake_workflow:id},a,{name:'Dispatch board'}).stop;
+ assert.equal(stop('wf_a'),ROW_TEXT.stop_test);
+ assert.equal(stop('wf_b'),ROW_TEXT.stop_merge('CRM reminders'));
+ assert.equal(stop('wf_c'),ROW_TEXT.stop_keep);
+ assert.equal(stop('wf_d'),ROW_TEXT.stop_ask('Dispatch board'),'"used" is no stop item: the check question prints');
+ assert.equal(stop(NO_INTAKE_WORKFLOW),ROW_TEXT.stop_ask('Dispatch board'));}
+// The APPROVAL POINT: the buyer's C5 picks (bank and payment changes always on), their limit, the trade's person-only
+// acts and who signs off.
+{const p=approvalPoint(v2({trade:{regulated_acts:['write_bond','not_a_real_act']}}),{family:'owner',supervisor:'Office manager'});
+ assert.equal(p.who,'Office manager');
+ assert.ok(p.line.startsWith('Office manager approves')&&p.line.includes('Messages to customers')&&p.line.includes('spending over $750')&&p.line.includes('Changes to bank or payment details'),p.line);
+ assert.deepEqual(p.acts,[line('act_write_bond')],'unknown act ids are dropped, never printed');
+ const none=approvalPoint({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo',supervisor:'Bookkeeper'});
+ assert.ok(none.line.startsWith('You approve before')&&none.line.includes('Changes to bank or payment details'),'a solo plan: the buyer signs off, and pay changes are locked on: '+none.line);
+ assert.equal(approvalPoint(v2(),{family:'owner',supervisor:''}).who,'The owner');}
+// The R4b per-card line: regulated areas only, bracket picked by code, the rest of the line word for word.
+{assert.deepEqual(cardAreas('accounting','season capacity'),['tax','accounting']);
+ assert.deepEqual(cardAreas('pro_services','outreach'),[]);
+ assert.deepEqual(cardAreas('pro_services','cash and AR'),['financial']);
+ assert.deepEqual(cardAreas('home_services','dispatch'),['safety']);
+ assert.equal(perCardLine([]),null);
+ const pinned=line('r4b_per_card_line'),l=perCardLine(['tax','accounting']);
+ assert.equal(l,pinned.replace(/\[[^\]]+\]/,'tax / accounting'));assert.ok(!/\[|\]/.test(l));
+ assert.equal(cardFrame({workflow_id:'W1',expert_kind:'outreach',intake_workflow:'added'},{intake_version:2,v2:{c1:'owner',c1b:'pro_services'}}).per_card_line,null);}
+// cardFrames reads the whole document in rank order with each workflow's name and supervisor.
+{const a=multiAnswersFixture,d=structureFixtureV3(a,{n:3});const frames=cardFrames(d.sections,a,'owner');
+ assert.deepEqual(frames.map(f=>f.workflow_id),['W1','W2','W3']);
+ assert.ok(frames.every(f=>f.lens.startsWith('EXPERT LENS: ')&&f.stop&&f.approval.line&&f.per_card_line),'every card carries all four code parts');}
+
+// 5. The split writer writes, admits and merges a card for every workflow, at version 5, and passes the buyer's own
+// workflow rows to the part calls.
+{const a=multiAnswersFixture,doc=structureFixtureV3(a,{n:3});const seen=[];
+ const run=async messages=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');if(/WORKFLOW PART/.test(sys))seen.push(JSON.parse(messages.find(m=>m.role==='user').content).card_context);return writerReply(doc,messages);};
+ const input=JSON.stringify({answers:a,card_context:cardContext(v2())});
+ const out=await writeBlueprint(run,' RULES',input);const merged=JSON.parse(out.raw);
+ assert.equal(merged.version,5);assert.deepEqual(merged.sections[CARD].map(r=>r.workflow_id),['W1','W2','W3']);
+ assert.ok(seen.length&&seen.every(c=>c.kinds.includes('dispatch')&&c.workflows.some(w=>w.id==='wf_a')),'each part call receives the card context');
+ // A card the model writes with a kind outside the buyer's pack is a structure refusal of that part (its one rewrite).
+ const badDoc=structuredClone(doc);badDoc.sections[CARD][1].expert_kind='astrologer';let calls=0;
+ const run2=async messages=>{calls++;const sys=messages.map(m=>m.content).join('\n');if(/failed structure admission: Workflow card W2 expert_kind/.test(sys))return writerReply(doc,messages);return writerReply(badDoc,messages);};
+ const budget={left:1};const out2=await writeBlueprint(run2,' RULES',input,budget);
+ assert.equal(out2.repairs,1,'the bad card was rewritten once');assert.equal(JSON.parse(out2.raw).sections[CARD][1].expert_kind,'cash and AR');}
+console.log('card parts: ok');

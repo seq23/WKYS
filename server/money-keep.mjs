@@ -58,6 +58,7 @@ export const ROW_TEXT=Object.freeze({
  stop_merge:other=>`Merge it into ${other||'the other workflow'} before automating either.`,
  stop_keep:'Keep: required.',
  stop_refused:'Required: keep.',
+ stop_ask:name=>`Check first: if ${name||'this workflow'} stopped for two weeks, would anyone ask for it? If not, stop it instead of automating it.`,
 });
 // The record a regulated pack must keep, named on every cancel or seat line (PD127).
 export const RECORD_DUTY=Object.freeze({wealth:'books and records',insurance:'books and records',accounting:'client files',law_pi:'client files',law_other:'client files',health_practice:'patient records'});
@@ -141,13 +142,7 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
  }
  // PD131: stop or simplify first, per full card; never a stop item on a required step.
  const stop_box=[];
- const cardStops=arr(cards).map(c=>{
-  if(c?.required===true)return {id:c.id,line:ROW_TEXT.stop_refused};
-  if(c?.needed==='not_sure'){stop_box.push(str(c.name));return {id:c.id,line:ROW_TEXT.stop_test};}
-  if(c?.needed==='duplicates')return {id:c.id,line:ROW_TEXT.stop_merge(str(c.needed_other))};
-  if(c?.needed==='required')return {id:c.id,line:ROW_TEXT.stop_keep};
-  return {id:c?.id,line:null};
- });
+ const cardStops=arr(cards).map(c=>{if(c?.required!==true&&c?.needed==='not_sure')stop_box.push(str(c.name));return {id:c?.id,line:cardStop(c)};});
  // Net line per lane (PD127): A = new monthly spend in this plan, B = what the buyer said they'd cut.
  const lanes={};
  for(const lane of individual?['personal']:type==='combined'?['business','personal']:['business']){
@@ -164,6 +159,15 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
  return {opener,rows,card_stops:cardStops,stop_box,lanes,row_count:rows.length,figure_rows:rows.filter(r=>r.figure_usd_year!=null).length,
   // Page 1 (C4, PD127): a business buyer's page 1 shows the business lane only; an individual's shows the personal lane.
   page1:individual?lanes.personal:lanes.business};
+}
+// PD131: one card's "Stop or simplify first?" line, from its intake pick wf.<id>.needed. A required step never gets a
+// stop item. No pick at all (and "used" is no stop line): null; the card writer prints the fixed check question.
+export function cardStop(c){
+ if(c?.required===true)return ROW_TEXT.stop_refused;
+ if(c?.needed==='not_sure')return ROW_TEXT.stop_test;
+ if(c?.needed==='duplicates')return ROW_TEXT.stop_merge(str(c.needed_other));
+ if(c?.needed==='required')return ROW_TEXT.stop_keep;
+ return null;
 }
 // Whole dollars with thousands commas; cents only when the buyer gave cents.
 const fmt=n=>Number.isInteger(Math.round(n*100)/100)?Math.round(n).toLocaleString('en-US'):(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
