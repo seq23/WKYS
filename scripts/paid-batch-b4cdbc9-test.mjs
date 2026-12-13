@@ -146,9 +146,14 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
  const g=body('independent_review');assert.equal(g.maxOutputTokens,REVIEW_MAX_OUTPUT,'the request carries the review output limit');
  assert.ok(REVIEW_MAX_OUTPUT>=3*15356&&REVIEW_MAX_OUTPUT<=64000,'room for at least 3x the most thinking seen, inside the 64K output limit');
  assert.deepEqual(g.thinkingConfig,{thinkingLevel:'high'},'the checker gets the deepest thinking level');
- {const sql=readFileSync(new URL('../supabase/unapplied/review-high-thinking.sql',import.meta.url),'utf8');
-  assert.ok(new RegExp(`role_name='independent_review' and p_output<=(\\d+)`).exec(sql)?.[1]>=REVIEW_MAX_OUTPUT,'the database lets the checker reserve its whole cap (migration for the coordinator to apply)');
-  assert.match(readFileSync(new URL('../.github/workflows/ci.yml',import.meta.url),'utf8'),/supabase\/unapplied\/review-high-thinking-smoke\.sql/,'CI runs its fixture');}
+ {const sql=readFileSync(new URL('../supabase/review-high-thinking.sql',import.meta.url),'utf8');
+  const cap=n=>`role_name='independent_review' and p_output<=${n})`;
+  assert.ok(sql.includes('old_text constant text:=$s$'+cap(16000)+'$s$;')&&sql.includes('new_text constant text:=$s$'+cap(REVIEW_MAX_OUTPUT)+'$s$;'),'the database lets the checker reserve exactly its cap, one token changed in place');
+  assert.match(sql,/if position\(new_text in def\)>0 then return;end if;/,'already applied is a no-op');assert.match(sql,/if hits<>1 then raise exception/,'old text exactly once or roll back');
+  assert.doesNotMatch(sql,/create or replace function public\.spry_reserve_assessment_provider/,'never re-created from a copy (which would roll back the later changes)');
+  const inv=await import('./activation/acceptance-inventory.mjs');
+  assert.equal(inv.additiveMigrations.at(-1)[1],'review-high-thinking.sql','applied after every earlier change to the function');
+  assert.ok(inv.smokeFixtures.includes('review-high-thinking-smoke.sql')&&inv.schemaProbeSQL.includes(cap(REVIEW_MAX_OUTPUT)),'smoked, and probed on the raised cap');}
  assert.equal(body('blueprint_generation').thinkingConfig,undefined,'only the review calls are bounded here');
  assert.equal(body('independent_review',{thinking:false}).thinkingConfig,undefined);
  const jenv=await jobEnv(),original=globalThis.fetch,realWarn=console.warn,notes=[],bodies=[];console.warn=(...a)=>notes.push(a.join(' '));
