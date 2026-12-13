@@ -10,6 +10,7 @@ import {hash,catalog} from './commercial.mjs';
 import {decisionDocuments,documentText} from './assessment-decision.mjs';
 import {leadershipDeck} from './assessment-leadership-deck.mjs';
 import {handoffZip} from './handoff-zip.mjs';
+import {renderVolume,VOLUME_FILES} from './blueprint-render.mjs';
 const enc=new TextEncoder();
 const bytes=s=>enc.encode(s);
 const join=parts=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
@@ -72,7 +73,7 @@ export async function publicationExport(pub,answers={}){
    // mismatches are explicitly flagged, never silently rewritten.
    claims=evidenceClaimMap({version:1,sections:x.sections},publicEvidence,{strictBasis:false});
   }catch{fail();}
-  return {...base,format:'structured',sections:x.sections,financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims};
+  return {...base,format:'structured',sections:x.sections,financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{})};
  }
  // Legacy structured records can be recovered losslessly; numerical exports
  // are admitted only if persisted intake reproduces the exact printed block.
@@ -128,12 +129,12 @@ export function workbookExport(data){const sheets=[{name:'Read me',rows:[['SPRY 
 // The PDF (layout, fonts, WinAnsi fallbacks) lives in assessment-pdf.mjs.
 export {pdfExport,unsupportedPdfCodepoints,NOT_QUOTED,readableCitation} from './assessment-pdf.mjs';
 import {pdfExport} from './assessment-pdf.mjs';
-export async function exportResponse(pub,answers,format,{preparedFor='',sampleLabel='',complimentary=null}={}){
- const mime={'handoff-zip':'application/zip','llm-handoff':'text/plain; charset=utf-8',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json; charset=utf-8','decision-zip':'application/zip','leadership-pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
+export async function exportResponse(pub,answers,format,{preparedFor='',sampleLabel='',complimentary=null,render=null}={}){
+ const mime={'blueprint-pdf':'application/pdf','workbook-pdf':'application/pdf','handoff-zip':'application/zip','llm-handoff':'text/plain; charset=utf-8',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json; charset=utf-8','decision-zip':'application/zip','leadership-pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
  need(Object.hasOwn(mime,format),400,'Invalid assessment export format.');
  const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});let body,filename='SPRY-assessment.'+format;
  if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=renderLLMHandoff(data,answers,{preparedFor,setupFiles:true});filename=HANDOFF_FILE;}
- else if(format==='handoff-zip'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');({body,name:filename}=handoffZip(data,answers,{preparedFor}));}else if(format==='pdf')body=pdfExport(data,{preparedFor,sampleLabel,answers,complimentary});else if(format==='xlsx')body=workbookExport(data);else if(format==='json')body=JSON.stringify(data,null,2);else{
+ else if(format==='handoff-zip'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');({body,name:filename}=handoffZip(data,answers,{preparedFor}));}else if(format==='blueprint-pdf'||format==='workbook-pdf'){need(!!data.sections,409,'Verified structured publication required for the Blueprint volumes.');const volume=format.split('-')[0];body=await renderVolume(render,data,volume,{answers,preparedFor,complimentary});filename=VOLUME_FILES[volume];}else if(format==='pdf')body=pdfExport(data,{preparedFor,sampleLabel,answers,complimentary});else if(format==='xlsx')body=workbookExport(data);else if(format==='json')body=JSON.stringify(data,null,2);else{
   const packet=decisionDocuments(data),deck=leadershipDeck(packet,storedZip);
   if(format==='leadership-pptx'){body=deck;filename='SPRY-leadership-brief.pptx';}else{
    const files={'START-HERE.txt':['Private SPRY decision packet.',`Source report SHA-256: ${packet.meta.source_sha256}`,`Scope: ${packet.meta.scope_label}`,'All files are deterministic derivatives of a verified publication. Review and redact before sharing. No purchase, permission, approval or guaranteed outcome is established. Consult the canonical Blueprint and actual quotations before implementation.','Each memo, business case, implementation plan and procurement brief includes a printable PDF and editable text. The leadership presentation is an editable PowerPoint file.'].join('\n'),'leadership-brief.pptx':deck};

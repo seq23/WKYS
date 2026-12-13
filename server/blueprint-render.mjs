@@ -1,0 +1,19 @@
+// The Pages side of the Blueprint renderer: builds one volume's HTML (server/blueprint-html.mjs) and asks the private
+// render Worker (render/worker.mjs, service binding BLUEPRINT_RENDER) to print and check it. No binding, a refusal or
+// anything that is not a PDF is an error with a status, never an empty or unchecked file.
+import {need} from './funnel.mjs';
+import {blueprintVolumes} from './blueprint-html.mjs';
+export const VOLUME_FILES=Object.freeze({blueprint:'SPRY-AI-Blueprint.pdf',workbook:'SPRY-AI-Blueprint-Workbook.pdf'});
+export async function renderVolume(render,data,volume,opts={}){
+ need(Object.hasOwn(VOLUME_FILES,volume),400,'Invalid Blueprint volume.');
+ need(render&&typeof render.fetch==='function',503,'The PDF renderer is not connected yet. Please try again later.');
+ const vol=blueprintVolumes(data,opts)[volume];
+ let res;
+ try{res=await render.fetch('https://blueprint-render.internal/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({html:vol.html,bookmarks:vol.outline.length})});}
+ catch{need(false,503,'The PDF renderer did not answer. Please try again shortly.');}
+ if(res.status===422){const r=await res.json().catch(()=>({}));need(false,500,'The PDF failed its print checks: '+(r.findings||[]).map(f=>f.id).join(', '));}
+ need(res.ok,503,'The PDF renderer is unavailable. Please try again shortly.');
+ const bytes=new Uint8Array(await res.arrayBuffer());
+ need(bytes.length>1000&&String.fromCharCode(...bytes.subarray(0,5))==='%PDF-',502,'The PDF renderer returned something that is not a PDF.');
+ return bytes;
+}
