@@ -255,17 +255,17 @@ try{
   assert.deepEqual([h.receipts[0].p_input,h.receipts[0].p_output],[null,null],'the receipt reports nothing, so the full reservation stays');}
 
  // R6 request shape: thinking is adaptive and bounded by the same output the database reserves: 96000 for Claude
- // writing the Blueprint (thinking + the whole Blueprint), 16000 for the Gemini check, 6000 for every other call.
+ // writing the Blueprint (thinking + the whole Blueprint), REVIEW_MAX_OUTPUT for the Gemini check (high thinking), 6000 for every other call.
  {const msgs=[{role:'system',content:'s'},{role:'user',content:'u'}];const body=route=>JSON.parse(modelRequest(route,msgs).options.body);
   const b=body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'blueprint_generation'});
   // Generous (her ruling 5 Dec 2026): high effort, 96000 tokens (p10 batch, 10 Dec 2026), streamed.
-  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'high');assert.equal(b.stream,true);assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,96000,'1.5x the 63,198 most ever used (p10 batch, 10 Dec 2026)');assert.equal(REVIEW_MAX_OUTPUT,16000);assert.equal(MODEL_MAX_OUTPUT,6000);
+  assert.deepEqual(b.thinking,{type:'adaptive'});assert.equal(b.output_config.effort,'high');assert.equal(b.stream,true);assert.equal(b.max_tokens,CLAUDE_WRITER_MAX_OUTPUT);assert.equal(CLAUDE_WRITER_MAX_OUTPUT,96000,'1.5x the 63,198 most ever used (p10 batch, 10 Dec 2026)');assert.ok(REVIEW_MAX_OUTPUT>=3*15356&&REVIEW_MAX_OUTPUT<=64000,'the check has room for 3x the most thinking seen, inside the 64K limit');assert.equal(MODEL_MAX_OUTPUT,6000);
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY,role:'independent_review'}).max_tokens,6000,'Claude outside the writer role keeps 6000');
   assert.equal(body({provider:'anthropic',model:'claude-opus-5-5',key:CLAUDE_KEY}).max_tokens,6000,'no role means the 6000 cap, never the writer cap');
   const g=JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'blueprint_generation'},[{role:'user',content:'u'}]).options.body);assert.equal(g.generationConfig.maxOutputTokens,6000);
-  assert.equal(JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'independent_review'},[{role:'user',content:'u'}]).options.body).generationConfig.maxOutputTokens,16000,'the Gemini check gets 16000 (its thinking bills as output)');assert.equal(g.generationConfig.responseMimeType,'application/json','Gemini must be asked for JSON (every assessment call expects JSON)');
+  assert.equal(JSON.parse(modelRequest({provider:'gemini',model:'gemini-3.1-pro-preview',key:GEMINI_KEY,role:'independent_review'},[{role:'user',content:'u'}]).options.body).generationConfig.maxOutputTokens,REVIEW_MAX_OUTPUT,'the Gemini check gets its own cap (its thinking bills as output)');assert.equal(g.generationConfig.responseMimeType,'application/json','Gemini must be asked for JSON (every assessment call expects JSON)');
   const h=harness([...writes(goodDoc),['gemini',gemini(pass)]]);await h.run();
-  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',96000],['anthropic',96000],['anthropic',96000],['anthropic',96000],['gemini',16000]],'each call reserves exactly its own cap');
+  assert.deepEqual(h.reservations.map(x=>[x.provider,x.output]),[['anthropic',96000],['anthropic',96000],['anthropic',96000],['anthropic',96000],['gemini',REVIEW_MAX_OUTPUT]],'each call reserves exactly its own cap');
   assert.equal(h.receipts[0].p_input,1000,'streamed usage: input plus cache writes');assert.equal(h.receipts[0].p_output,1400,'streamed usage: final output count');
   assert.deepEqual(h.sent.map(x=>x.vendor==='anthropic'?x.body.max_tokens:x.body.generationConfig.maxOutputTokens),h.reservations.map(x=>x.output),'max tokens sent equal the reservation');
   // Gemini thought parts are never read as the answer.

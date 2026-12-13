@@ -24,12 +24,14 @@ export const MODEL_MAX_OUTPUT=6000;
 // cap, where a paid draft is lost at max_tokens. 96,000 is 1.5x the most ever seen; Opus 5.5 streams up to 128K. At
 // $20 per million it costs at most $1.92 of output per call (was $1.28).
 export const CLAUDE_WRITER_MAX_OUTPUT=96000;
-export const REVIEW_MAX_OUTPUT=16000;
-// Paid TEST p3 on b4cdbc9 (11 Dec 2026): the reviewer spent 15,356 of its 16,000 output tokens thinking at the default
-// (high) level and answered "...". Google's thinking guide (read 10 Dec 2026) gives gemini-3.1-pro-preview the levels
-// low, medium and high (default high) and counts thinking inside maxOutputTokens; medium leaves the verdict room. The
-// output limit itself is unchanged. A 400 naming the thinking config is retried once without it (assessment-metering.mjs).
-export const REVIEW_THINKING_LEVEL='medium';
+// Paid TEST p3 on b4cdbc9 (11 Dec 2026): the reviewer spent 15,356 of its 16,000 output tokens thinking at the high level
+// and answered "...". Google's thinking guide (read 10 Dec 2026) gives gemini-3.1-pro-preview the levels low, medium and
+// high and counts thinking inside maxOutputTokens. The checker now thinks at high again (coordinator, 13 Dec 2026: the
+// checks are right and decide a $1,500 deliverable, so they get the deepest read) with room for it: 48,000 is about 3x
+// the most it has used (15,356) and inside Gemini 3.1 Pro's 64K output limit; at $18 per million output that is at most
+// about $0.86 per check call. A 400 naming the thinking config is retried once without it (assessment-metering.mjs).
+export const REVIEW_MAX_OUTPUT=48000;
+export const REVIEW_THINKING_LEVEL='high';
 export const CLAUDE_WRITER_EFFORT='high';
 export const maxOutputFor=route=>route?.provider==='anthropic'&&route?.role==='blueprint_generation'?CLAUDE_WRITER_MAX_OUTPUT:route?.provider==='gemini'&&route?.role==='independent_review'?REVIEW_MAX_OUTPUT:MODEL_MAX_OUTPUT;
 // A generous Claude write takes minutes (streamed); other model calls get 5. Inside a draft job a call never

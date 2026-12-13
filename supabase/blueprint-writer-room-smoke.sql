@@ -37,7 +37,7 @@ declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used b
  -- The per-purpose cap is unchanged: a second shared writer call in the same attempt is refused, budget or not.
  update public.spry_ai_budget set assessment_microusd=100000000 where id;
  if public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',1000,96000,k,j.lease_id,null,null,null) is not null then raise exception 'second shared writer call reserved';end if;
- -- The check keeps 16000.
- if public.spry_reserve_assessment_provider('gemini','draft_review','synthetic-checker',1000,16001,k,j.lease_id,null,null,null) is not null then raise exception 'Gemini checker reserved past 16000 output tokens';end if;
+ -- The check keeps its own cap (48000 since review-high-thinking.sql).
+ if public.spry_reserve_assessment_provider('gemini','draft_review','synthetic-checker',1000,48001,k,j.lease_id,null,null,null) is not null then raise exception 'Gemini checker reserved past 48000 output tokens';end if;
 end $$;
 rollback;

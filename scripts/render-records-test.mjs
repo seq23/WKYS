@@ -14,7 +14,8 @@ import {answersFixture,structureFixtureV3,writerReply} from './assessment-struct
 const v2=(o={})=>({...answersFixture,intake_version:2,v2:{c1:'owner',c1b:'home_services',o1_size:'6_15',c2:'Northside Heating',...o}});
 const pass='{"version":1,"verdict":"pass","findings":[]}';
 async function publish(answers){
- const doc=structureFixtureV3(answers),jenv=await jobEnv(),original=globalThis.fetch;
+ // Every listed row is planned (decided-facts.mjs workflowRanking), so the fixture plans as many workflows as rows.
+ const doc=structureFixtureV3(answers,{n:Math.max(1,Math.min(3,answers?.v2?.wf?.length||1))}),jenv=await jobEnv(),original=globalThis.fetch;
  try{const h=await blueprintJob(jenv,(m,vendor)=>vendor==='gemini'?pass:writerReply(doc,m));
   const job={...h.job,ai_calls:0};
   const r=await advancedDraft(jenv,{answers},[],h.call,job);
@@ -24,7 +25,7 @@ async function publish(answers){
 
 // 1. The real path: a written publication carries every key the digest reads, and the digest reads them as records
 //    (not "records missing").
-{const answers=v2({wf:[{id:'w1',name:'Dispatch calls'},{id:'w9',name:'TEST ask nobody planned'}]});
+{const answers={...v2({wf:[{id:'w1',name:'Dispatch calls'},{id:'w9',name:'TEST ask nobody planned'}]}),workflows:answersFixture.workflows+'; monthly client status reports'};
  const {pub,job,reserved}=await publish(answers),rec=pub.export.render_records;
  // The job row mirrors every reservation, the independent review's included (its frozen copy syncs back), so the
  // ceiling check before the next call sees the whole spend so far.
@@ -36,9 +37,13 @@ async function publish(answers){
  assert.ok(Number.isSafeInteger(rec.calls_used)&&rec.calls_used>0&&rec.calls_used<=job.ai_calls,`calls_used ${rec.calls_used} of ${job.ai_calls}`);
  // The notices print in the rendered volumes, read back from the renderer's own output.
  assert.ok(rec.legal_lines.expected.includes('notices'));assert.equal(rec.legal_lines.fired.notices,11,'all 11 notices printed');
- // Every ask is heard: a workflow the draft never planned lands as not placed, never dropped.
+ // Every ask is heard: each row lands on the card code assigned it (decided-facts.mjs: intake rows by code, never a
+ // model), and a row no card plans (a replay of an older draft) lands as not placed, never dropped.
  assert.equal(rec.asks_heard.length,2);
- assert.ok(rec.asks_heard.some(a=>a.ask==='TEST ask nobody planned'&&/not placed/.test(a.landed)),JSON.stringify(rec.asks_heard));
+ assert.ok(rec.asks_heard.every(a=>/^Card \d$/.test(a.landed)),'every listed row is planned on a card: '+JSON.stringify(rec.asks_heard));
+ {const ex=structuredClone(pub.export);ex.sections['Workflow card'].find(c=>c.intake_workflow==='w9').intake_workflow='added';
+  const again=renderRecords({answers,ex,report:ex.report||''});
+  assert.ok(again.asks_heard.some(a=>a.ask==='TEST ask nobody planned'&&/not placed/.test(a.landed)),JSON.stringify(again.asks_heard));}
  assert.equal(typeof rec.page_one==='string'||rec.page_one===null,true);
  assert.ok(Array.isArray(rec.figure_sources)&&Array.isArray(rec.flags)&&Array.isArray(rec.held)&&Array.isArray(rec.contradictions));
  const digest=buildDigest({export_json:pub.export,intake:answers,revision:0});

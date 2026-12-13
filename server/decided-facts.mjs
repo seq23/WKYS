@@ -1,0 +1,159 @@
+// Decided once (free run of 13 Dec 2026: 0 of 11 passed; every held draft contradicted itself across sections, and five
+// orders were refused on a mechanical shape). What code can decide is decided here, from the buyer's own answers, and
+// carried to every writer call; what the shared call decides (owner, setup hours, setup and go-live weeks, which AI tool
+// receives client text, seats) comes back once as data (`decisions`), is checked here against the buyer's own data rules,
+// and every later section is checked against it by name.
+//  - workflowRanking: W1..Wn are the buyer's own rows in the order code ranks them (blueprint-plan.mjs rankCards), so
+//    each card's intake_workflow is assigned by code, never by a model;
+//  - ventureScope: the ventures the buyer put in scope (mv2) and the ones they listed but excluded;
+//  - dataRules: the buyer's C7a answer and a company policy answer, as which data may go to which tool class;
+//  - decisionsIssue / decidedFindings: the shared call's decisions obey the data rules; every section agrees with them;
+//  - cleanText / cleanSections / plainHours / weekNumber: mechanical shapes built by code before admission.
+import {rankCards,setupFor} from './blueprint-plan.mjs';
+import {FIRST_WEEKS,planHours} from './assessment-structure.mjs';
+import {dataRule,typeOf,NOT_SURE} from '../assets/intake-v2.js';
+
+const str=v=>typeof v==='string'?v.trim():'';
+const arr=v=>Array.isArray(v)?v:[];
+const v2Of=a=>a?.v2&&typeof a.v2==='object'?a.v2:a&&typeof a==='object'&&Array.isArray(a.wf)?a:null;
+const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+
+// ---- what code decides from the answers ----
+export function workflowRanking(answers={},max=15){
+ const v=v2Of(answers);if(!v||!arr(v.wf).length)return null;
+ const r=rankCards(v);
+ const row=(c,i)=>({workflow_id:'W'+(i+1),intake_workflow:c.id,name:c.name,lane:c.lane,hours_week_now:c.hours,...(c.venture?{venture:c.venture}:{}),...(c.unit?{unit:c.unit}:{})});
+ return {planned:r.full.slice(0,max).map(row),not_planned:[...r.full.slice(max),...r.rest].map(c=>c.name)};
+}
+export function ventureScope(answers={}){
+ const v=v2Of(answers);if(!v||typeOf(v)!=='multi_venture')return null;
+ const listed=arr(v.mv1).map(x=>str(x?.nick)).filter(Boolean),inScope=arr(v.mv2).map(str).filter(Boolean);
+ if(!inScope.length)return null;
+ return {in_scope:inScope,excluded:listed.filter(n=>!inScope.includes(n)),kept_separate:arr(v.mv4_separate).map(str).filter(Boolean)};
+}
+// Individual (consumer-terms) AI plans: no commercial confidentiality terms, so data the buyer allows only in "approved
+// tools under confidentiality terms" never goes to them (vendor-prices.mjs TOOL_PRIVACY: their defaults train on chats).
+export const CONSUMER_PLANS=Object.freeze(['ChatGPT Plus','ChatGPT Pro','ChatGPT Free','Claude Pro','Claude Max','Claude Free','Gemini Advanced','Google One AI Premium','Copilot Pro','Perplexity Pro']);
+const POLICY_FIELDS=['f6_customer_data','ch2_customer_data','d8_customer_data'];
+export function dataRules(answers={}){
+ const v=v2Of(answers);if(!v)return null;
+ const d=dataRule(v),policy=POLICY_FIELDS.find(k=>v[k]==='no');
+ const customer=d.never.some(l=>/customer/i.test(l))||!!policy?'never':d.approved.some(l=>/customer/i.test(l))?'approved':d.fine.some(l=>/customer/i.test(l))?'fine':'open';
+ return {never:d.never,approved_tools_only:d.approved,fine:d.fine,...(d.open.length?{not_answered:d.open}:{}),
+  ...(str(v.c7a_other)?{other_rule:str(v.c7a_other)}:{}),
+  ...(policy?{company_policy:'Company policy does not allow customer data in AI tools (the buyer\'s own answer).'}:{}),
+  ...(v[POLICY_FIELDS.find(k=>v[k]===NOT_SURE)]?{company_policy_unknown:true}:{}),
+  customer_text:customer,
+  consumer_plans:CONSUMER_PLANS};
+}
+export function decidedInput(answers={}){
+ const ranking=workflowRanking(answers),ventures=ventureScope(answers),data=dataRules(answers);
+ // The one setup (frozen design v7 PD116): about one to two working days in week 1, its time the computed step sum that
+ // page 1 prints (setup-time.mjs); every workflow's configuration falls inside it.
+ const v=v2Of(answers),setup=v&&ranking?setupFor(v,ranking.planned.length):null;
+ return {...(ranking?{workflow_ranking:ranking}:{}),...(setup?{setup:{week:1,line:setup.line,hours:setup.hours,days:setup.days}}:{}),...(ventures?{ventures}:{}),...(data?{data_rules:data}:{})};
+}
+
+// The rule every writer call carries with decided_facts.
+export const DECIDED_RULE=' DECIDED FACTS RULE: decided_facts (when supplied) is fixed by code from the buyer\'s own answers. workflow_ranking.planned gives W1..Wn: Workflow inventory and Prioritized opportunities carry exactly those workflows in that order (W1 is workflow_ranking.planned[0]); workflow_ranking.not_planned are the ranked-but-not-planned ones. hours_week_now is the hours a week the work takes today by the buyer\'s answers: a workflow\'s hours_week (hours it frees) is above 0 and at most that. ventures.excluded are ventures the buyer excluded: never plan, move, price or schedule anything for them. data_rules says what may go into which AI tool: a category in never goes into no AI tool (no names, record, job, ticket, order, case or invoice numbers from it either); a category in approved_tools_only goes only into a tool under commercial confidentiality terms, never into a consumer plan (data_rules.consumer_plans); company_policy (when present) overrides every other answer; when customer_text is never, no AI step receives customer text, identifiers removed or not: the AI works only on the buyer\'s own policies, templates, counts and non-customer text. decisions (supplied to later calls) were made once by the shared call: use each workflow\'s owner, setup_hours, setup_week, go_live_week, client_text_tool, other_ai_tools and output_unit, and the plan\'s seats, exactly as stated in every record. ONE SETUP RULE: every piece of configuration the plan itself writes (prompts, saved views, filters, columns, macros, rules, templates, access, workbook formulas) is done in the one setup in week 1 (decided_facts.setup: about one to two working days, with pause points); outside clocks (an IT approval, a vendor review) are named as waiting on others; later weeks and the 60 and 90 day windows hold use, review and tuning only, never new configuration.';
+// The shared call's own extra field, written once (never printed).
+export const DECISIONS_SHAPE='Also return, beside "sections", "decisions": {"workflows":[{"workflow_id":"W1","owner":"<the Prioritized opportunities owner>","setup_hours":<one number of hours, never a range>,"go_live_week":<1 to 5>,"client_text_tool":"<the one AI tool that receives client or customer text for this workflow, or none>","other_ai_tools":["<AI tools this workflow uses on non-client text only>"],"output_unit":"<one short phrase: one X per Y>"}, ... one per Workflow inventory record, in order],"seats":[{"tool":"<a tool the plan buys or assigns seats on>","count":<whole number>}]}. Every workflow is set up in week 1, the one setup. client_text_tool follows decided_facts.data_rules: none when customer_text is never; never a consumer plan when customer_text is approved_tools_only.';
+
+// ---- the shared call's decisions ----
+const num=v=>typeof v==='number'?v:typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v.trim())?Number(v):NaN;
+const isNone=t=>/^(?:none|no ai tool|n\/a)$/i.test(str(t));
+const consumer=t=>CONSUMER_PLANS.some(p=>new RegExp(`^${esc(p)}\\b`,'i').test(str(t)));
+// The first refusal for the shared call's decisions, or null. ids: the Workflow inventory ids; owners: id -> owner.
+export function decisionsIssue(d,ids,{owners={},data=null}={}){
+ if(!d||typeof d!=='object'||!Array.isArray(d.workflows)||!Array.isArray(d.seats))return 'decisions needs workflows and seats';
+ if(d.workflows.map(w=>w?.workflow_id).join(',')!==ids.join(','))return `decisions.workflows needs one record for each of ${ids.join(', ')} in order`;
+ for(const w of d.workflows){const id=w.workflow_id;
+  if(!(num(w.setup_hours)>0))return `decisions ${id} setup_hours must be one number of hours above 0, never a range`;
+  const gw=num(w.go_live_week);
+  if(!Number.isInteger(gw)||gw<1||gw>5)return `decisions ${id} go_live_week must be a week from 1 to 5`;
+  if(owners[id]!=null&&str(w.owner)!==str(owners[id]))return `decisions ${id} owner must be its Prioritized opportunities owner`;
+  if(!str(w.client_text_tool))return `decisions ${id} client_text_tool must name one tool or none`;
+  if(!Array.isArray(w.other_ai_tools)||w.other_ai_tools.some(t=>!str(t)))return `decisions ${id} other_ai_tools must be a list of tool names`;
+  if(!str(w.output_unit))return `decisions ${id} output_unit must be one short phrase`;
+  if(data?.customer_text==='never'&&!isNone(w.client_text_tool))return `decisions ${id} client_text_tool must be none: the buyer's data rules allow no customer text in any AI tool`;
+  if(data?.customer_text==='approved'&&consumer(w.client_text_tool))return `decisions ${id} client_text_tool must be a tool under commercial confidentiality terms, never a consumer plan: the buyer allows customer records only in approved tools`;
+ }
+ for(const s of d.seats)if(!str(s?.tool)||!Number.isInteger(num(s?.count))||num(s.count)<0)return 'decisions seats need a tool and a whole-number count';
+ return null;
+}
+
+// ---- every section against the decisions ----
+const SKIP=new Set(['workflow_id','fact_key','fact_quote','kind','window','week','move_id','expert_kind','intake_workflow']);
+const strings=sections=>{const out=[];for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP.has(k))out.push({section,id:str(r.workflow_id),field:k,text:v});return out;};
+const NUMBER='(\\d+(?:\\.\\d+)?)';
+// Where a data path is described: these sections name which tool receives what.
+const PATH_FIELDS=Object.freeze({'Security and permissions':['tool_data_rules','data_classification','permission'],'Architecture':['components','data_flow','access_boundary'],'AI workforce blueprint':['ai_work','permissions']});
+// Sections where an excluded venture may be named as excluded (the reasons, never a plan).
+const EXCLUDED_OK=new Set(['What we would skip','Executive summary','Workflows we ranked but did not plan in detail']);
+export function decidedFindings(sections={},{decisions=null,ventures=null,data=null}={}){
+ const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ const all=strings(sections);
+ for(const name of arr(ventures?.excluded)){const re=new RegExp(`(?<![\\w-])${esc(name)}(?![\\w-])`,'i');
+  for(const s of all)if(!EXCLUDED_OK.has(s.section)&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} plans for ${name}, a venture the buyer excluded from this Blueprint: leave it out.`);}
+ const ws=new Map(arr(decisions?.workflows).map(w=>[w.workflow_id,w]));
+ for(const s of all){const w=ws.get(s.id);if(!w)continue;
+  const sh=num(w.setup_hours);
+  for(const m of s.text.matchAll(new RegExp(`${NUMBER}(?:\\s*(?:to|-|–)\\s*${NUMBER})?\\s+(?:setup hours|hours? (?:of|for) set-?up|set-?up hours)`,'gi'))){
+   if(m[2]||Math.abs(Number(m[1])-sh)>1e-9)add(s.section,`${s.id} ${s.field} says "${m[0]}", but the plan decided ${sh} setup hours for ${s.id}: use the decided figure.`);}
+  for(const m of s.text.matchAll(/\bgo(?:es)?[- ]live\b[^.;]{0,24}?\bweek (\d)\b|\bweek (\d)\b[^.;]{0,16}?\bgo(?:es)?[- ]live\b/gi)){const k=Number(m[1]||m[2]);
+   if(k!==num(w.go_live_week))add(s.section,`${s.id} ${s.field} puts go-live in week ${k}, but the plan decided week ${num(w.go_live_week)} for ${s.id}: use the decided week.`);}
+  const fields=PATH_FIELDS[s.section];
+  if(fields?.includes(s.field)){const allowed=[w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!isNone(t));
+   for(const p of CONSUMER_PLANS)if(new RegExp(`(?<![\\w-])${esc(p)}(?![\\w-])`,'i').test(s.text)&&!allowed.some(a=>a.toLowerCase().startsWith(p.toLowerCase())))add(s.section,`${s.id} ${s.field} routes work to ${p}, which is not one of the AI tools the plan decided for ${s.id} (${allowed.join(', ')||'none'}): use the decided tools only.`);
+   if(data?.customer_text==='approved'&&consumer(w.client_text_tool))add(s.section,`${s.id} sends customer text to ${w.client_text_tool}, a consumer plan, but the buyer allows customer records only in approved tools under confidentiality terms.`);}
+ }
+ // The one setup: week 1 of First five weeks holds every workflow's decided setup hours (25% margin), not a later week.
+ const setupTotal=[...ws.values()].reduce((a,w)=>a+(num(w.setup_hours)||0),0),w1=arr(sections[FIRST_WEEKS]).find(r=>String(r?.week)==='1');
+ if(w1&&setupTotal>0&&planHours(w1.hours)<0.75*setupTotal)add(FIRST_WEEKS,`week 1 plans ${w1.hours} hours, but the decided setup is ${setupTotal} hours across the workflows: all configuration is done in the one setup in week 1; later weeks hold use, review and tuning only.`);
+ for(const seat of arr(decisions?.seats)){const tool=str(seat.tool),n=num(seat.count);if(!tool)continue;const re=new RegExp(`(?<![\\w-])${esc(tool)}(?![\\w-])`,'i');
+  for(const s of all)for(const m of s.text.matchAll(/\b(\d{1,4})\s+(?:(?:named|paid|user|new|monthly|annual|business|team)\s+){0,2}(?:seats?|licen[cs]es?)\b/gi)){
+   const near=s.text.slice(Math.max(0,m.index-60),m.index+m[0].length+60);
+   if(re.test(near)&&Number(m[1])!==n&&!/\b(?:of|out of)\s+$/.test(s.text.slice(Math.max(0,m.index-8),m.index)))add(s.section,`${s.id?s.id+' ':''}${s.field} says "${m[0]}" for ${tool}, but the plan decided ${n}: use the decided seat count everywhere.`);}}
+ return out;
+}
+
+// ---- mechanical shapes, built by code before admission ----
+const WORDS=Object.freeze({one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,half:0.5});
+// An hours value admitted only when it holds exactly one unambiguous number: "about 3 hours a week" -> "3"; "3-4" stays.
+export function plainHours(value){
+ if(typeof value==='number'&&Number.isFinite(value))return String(+value.toFixed(2));
+ const s=str(value);if(!s||/ personal$/.test(s))return value;
+ const m=/^(?:about|around|approximately|roughly|~|≈)?\s*(\d+(?:\.\d+)?|[a-z]+)\s*(?:h|hrs?|hours?)?(?:\s*(?:a|per|\/|each)\s*(?:week|wk))?\.?$/i.exec(s);
+ if(!m)return value;
+ const n=/^\d/.test(m[1])?Number(m[1]):WORDS[m[1].toLowerCase()];
+ return Number.isFinite(n)?String(+n.toFixed(2)):value;
+}
+// A week label with one leading number: 1, "Week 1", "1 (week of Mon 14 Dec)" -> "1".
+export function weekNumber(value){
+ if(Number.isInteger(value))return String(value);
+ const m=/^\s*(?:week\s*)?(\d)\b/i.exec(str(value));return m?m[1]:value;
+}
+const MD=[[/\*\*([^*\n]+)\*\*/g,'$1'],[/__([^_\n]+)__/g,'$1'],[/^#{1,6}\s+/gm,''],[/```[a-z]*\n?/gi,''],[/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g,'$1 ($2)']];
+const INTERNAL=[/(?:^|(?<=[.;!?]\s))CHECK:[^\n]*?(?:[.;!?](?=\s|$)|$)\s*/gm,/(?:^|(?<=[.;!?]\s))Facts used\b[^\n]*?(?:[.;!?](?=\s|$)|$)\s*/gim];
+const EVIDENCE_TAG=/\s*[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/g;
+const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
+const STEP_SECTIONS=new Set(['Workflow card','Growth moves']);
+// Sample text (a prompt, a deliverable, an expected output) is the buyer's own working text: formatting marks inside a
+// sample are left for the checks to judge; internal lines and evidence tags are never sample text.
+const SAMPLE=new Set(['prompt','example_input','expected_output','deliverable','input_boundary','output_format']);
+export function cleanText(t,{section='',field=''}={}){
+ if(typeof t!=='string')return t;
+ let s=t;
+ for(const re of INTERNAL)s=s.replace(re,'');
+ if(!EVIDENCE_SECTIONS.has(section))s=s.replace(EVIDENCE_TAG,'');
+ if(!SAMPLE.has(field))for(const [re,to] of MD)s=s.replace(re,to);
+ // A card's or move's steps are numbered by code and each opens with who does it: a typed number ("1. ", "Step 2: ")
+ // is removed and a lower-case opening role ("you: ") is capitalised; a step with no "who:" is left for the check.
+ if(field==='steps'&&STEP_SECTIONS.has(section))s=s.split(/\s+\|\s+/).map(x=>x.trim().replace(/^(?:step\s*)?\d{1,2}\s*[.):—–-]\s*/i,'').replace(/^[a-z](?=[\w'’&/ -]{0,40}:\s+\S)/,c=>c.toUpperCase())).join(' | ');
+ return s.replace(/[ \t]{2,}/g,' ').trim();
+}
+// Every string field of every record, in place; returns the sections.
+export function cleanSections(sections){
+ for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP.has(k))r[k]=cleanText(v,{section,field:k});
+ return sections;
+}
