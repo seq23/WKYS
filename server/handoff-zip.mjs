@@ -5,8 +5,11 @@
 // no second wording of the plan. Customer-private: served only by the signed-in export route.
 import {renderLLMHandoff,AI_WORKS} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
+import {buyerFamily} from './assessment-structure.mjs';
+import {line} from './line-sets.mjs';
+import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness} from './blueprint-lanes.mjs';
 
-// Every click path and command in 1-set-up/ was read on these vendor pages on this date (brief rule: never invent a menu
+// Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
 // name; a step no official page confirmed is written generically and listed in the PR's ## Not built).
 export const VENDOR_DOCS={checked:'2026-12-11',sources:{
  chatgpt_projects:'https://help.openai.com/en/articles/10169521-projects-in-chatgpt',
@@ -29,159 +32,347 @@ export const VENDOR_DOCS={checked:'2026-12-11',sources:{
  cursor_rules:'https://docs.grok.com/build/agents-window/rules'}};
 const CHECKED=new Date(VENDOR_DOCS.checked+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 export const ONE_FILE='everything-in-one.txt';
-// The nine set-up paths (brief scope 1). Order = START-HERE's table.
+// The three setup modes (frozen v7 design PD156). Every setup guide ships all three, the buyer's recommended mode first.
+export const MODES=Object.freeze([
+ {id:'web',title:'Web',what:'clicks in your browser, with your AI on the web (ChatGPT, Claude or Gemini)',good:'nothing to install; works on any computer, a work laptop included; the gentlest start',cost:'more clicks and copy-paste between tabs; files you share are uploaded to the AI provider; the least automation'},
+ {id:'desktop',title:'Desktop app',what:'the Claude or ChatGPT desktop app, with its connectors',good:'the AI can reach your files and approved tools, so less copy-paste; still no commands to type',cost:'installed on one computer; permissions and connectors to manage; company IT may block it'},
+ {id:'terminal',title:'Terminal',what:'Claude Code, Codex CLI or Gemini CLI, and the Cursor editor',good:'fastest: your AI agent does the setup steps from one ready-to-paste prompt file while you approve each step; repeatable',cost:'a learning curve and an install; an agent can change or delete things, so the four safety lines apply'}]);
+export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
+export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
+const INSIDE=['functional','champion','division','ai_leader','technology'];
+const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
+// PD156: code recommends the mode. "Not yet", "you decide" and no answer mean web; a technology buyer is offered terminal
+// first (PD120); an inside-company buyer gets a mode their IT allows (it_modes; "not sure" or no answer means web).
+export function recommendMode(answers={}){
+ const family=buyerFamily(answers),said=AI_MODE[String(answers.ai_mode||'').toLowerCase()]||null;
+ let mode=said||(family==='technology'?'terminal':'web');
+ if(INSIDE.includes(family)){
+  // Not yet asked (no it_modes): the type's own default, with the other modes marked for IT. "Not sure": web.
+  const said_it=(Array.isArray(answers.it_modes)?answers.it_modes:[answers.it_modes]).filter(v=>v!=null&&v!=='');
+  const allowed=new Set(said_it.map(v=>AI_MODE[String(v).toLowerCase()]).filter(Boolean));
+  if(said_it.length&&!allowed.has(mode))mode=allowed.size?MODES.find(m=>allowed.has(m.id)).id:'web';
+  return {mode,inside:true,allowed:allowed.size?allowed:new Set([mode])};
+ }
+ return {mode,inside:false,allowed:new Set(MODES.map(m=>m.id))};
+}
+const modeOrder=rec=>[rec.mode,...MODES.map(m=>m.id).filter(m=>m!==rec.mode)];
+const itNote=(rec,m)=>rec.inside&&!rec.allowed.has(m)?`\n\n**This mode ${line('it_mode_needs_ok')}** before you use it on a work computer. Your IT request (ready-to-send/it-security-request.md) names it.`:'';
+// The per-tool guides of the AI system kit, in their mode folders (the nine vendor paths checked on VENDOR_DOCS.checked).
 export const SETUP_PATHS=[
- ['chatgpt-web','ChatGPT in a browser','about 10 minutes'],['chatgpt-desktop','ChatGPT desktop app (Mac or Windows)','about 15 minutes'],
- ['claude-web','Claude in a browser','about 10 minutes'],['claude-desktop','Claude desktop app (Mac or Windows)','about 15 minutes'],
- ['claude-code-terminal','Claude Code in a terminal','about 20 minutes'],['gemini-web','Gemini in a browser','about 10 minutes'],
- ['gemini-terminal','Gemini CLI or Antigravity CLI in a terminal','about 20 minutes'],['codex-terminal','Codex CLI in a terminal','about 20 minutes'],
- ['cursor','Cursor (desktop editor)','about 20 minutes']];
+ ['web/chatgpt','web','ChatGPT in a browser','about 10 minutes'],['web/claude','web','Claude in a browser','about 10 minutes'],['web/gemini','web','Gemini in a browser','about 10 minutes'],
+ ['desktop/chatgpt','desktop','ChatGPT desktop app (Mac or Windows)','about 15 minutes'],['desktop/claude','desktop','Claude desktop app (Mac or Windows)','about 15 minutes'],
+ ['terminal-mode/claude-code','terminal','Claude Code in a terminal','about 20 minutes'],['terminal-mode/gemini-cli','terminal','Gemini CLI or Antigravity CLI in a terminal','about 20 minutes'],
+ ['terminal-mode/codex-cli','terminal','Codex CLI in a terminal','about 20 minutes'],['terminal-mode/cursor','terminal','Cursor (desktop editor)','about 20 minutes']];
+const AI='your-ai-system';
 // Ready-to-send records ("For your situation") get their own file so the person who sends them can find them.
 const READY={team_note:'A note to your team',approval_request:'The approval request',exec_sponsor_memo:'Executive sponsor memo',dept_head_brief:'Department head alignment brief',sponsor_pitch:'Pitch to your sponsor',it_precheck:'IT and security pre-check'};
 const slug=(v,n=40)=>String(v||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n).replace(/-+$/,'');
-export const handoffZipName=company=>{const s=String(company||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'');return `SPRY-AI-Handoff-${s||'Blueprint'}.zip`;};
-// Plain lines read as separate paragraphs in any Markdown viewer and stay readable in a text editor.
+export const handoffZipName=(company,lane='')=>{const s=String(company||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'');return lane?`kit-${lane}.zip`:`SPRY-AI-Kit-${s||'Blueprint'}.zip`;};
 const paras=t=>String(t||'').split('\n').map(l=>l.trimEnd()).join('\n\n').replace(/\n{3,}/g,'\n\n');
 const steps=list=>list.map((s,i)=>`${i+1}. ${s}`).join('\n');
-const sources=keys=>`Steps checked against the vendors' own help pages on ${CHECKED}:\n${keys.map(k=>`- ${VENDOR_DOCS.sources[k]}`).join('\n')}\nMenus change. If a button is not where a step says, look for the same word nearby, or use another path in 1-set-up/.`;
+const sources=keys=>`Steps checked against the vendors' own help pages on ${CHECKED}:\n${keys.map(k=>`- ${VENDOR_DOCS.sources[k]}`).join('\n')}\nMenus change. If a button is not where a step says, look for the same word nearby, or use another guide in ${AI}/.`;
+const safetyBlock=()=>`**Safety lines for terminal mode. Keep them in front of you:**\n\n${TERMINAL_SAFETY.map(l=>`- ${l}`).join('\n')}`;
 
 function guides(p){
  const first=`Start with ${p.start}.`,label=`${p.company||'Our'} AI Blueprint`;
  const check=`Check it works. Ask it: "What is my first workflow, who signs it off, and what will you never do without a yes first?" A good answer names ${p.start} — ${p.startName}, says ${p.ownerStart} signs it off, and lists asking first before live data, sending anything, spending money, deleting anything and changing accounts or settings.`;
- const fix=file=>/terminal|cursor/.test(file)?'If it says it cannot see the Blueprint, it did not start inside the unzipped folder: go into the folder and start it again.':'If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.';
- const unzip='Unzip this download (double-click it on a Mac; on Windows right-click it and choose Extract All). Keep the folder somewhere you can find it, such as Documents.';
- const folder=`Unzip this download into a folder of its own, for example Documents/${p.folder}. The unzipped folder already holds CLAUDE.md, AGENTS.md and GEMINI.md at its top level, so the tool reads your setup the moment it starts there.`;
- const cd=`In the terminal, go into that folder. Mac or Linux: cd ~/Documents/${p.folder} — Windows PowerShell: cd $HOME\\Documents\\${p.folder}`;
- const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} first, then run the opening interview." It interviews you briefly (${AI_WORKS}), then drafts ${p.start}'s first piece in this folder for you to read. Nothing is sent, bought or connected without your yes.`;
- const g=(file,title,who,needs,list,keys,extra='')=>[file,`# Set up: ${title}\n\n${who}\n\n**You need:** ${needs}\n\n**Time:** ${SETUP_PATHS.find(x=>x[0]===file)[2]} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(file)}${extra?`\n\n${extra}`:''}\n\n---\n\n${sources(keys)}\n`];
+ const fix=mode=>mode==='terminal'?`If it says it cannot see the Blueprint, it did not start inside the ${AI} folder: go into that folder and start it again.`:'If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.';
+ const unzip=`Unzip your kit (Mac: double-click it. Windows: right-click it and choose Extract All. Chromebook: open it in the Files app and copy the folder out). Keep the folder somewhere you can find it, such as Documents. The files below are in its ${AI} folder.`;
+ const folder=`Unzip your kit into a folder of its own, for example Documents/${p.folder}. Its ${AI} folder already holds CLAUDE.md, AGENTS.md and GEMINI.md, so the tool reads your setup the moment it starts there.`;
+ const cd=`In the terminal, go into that folder. Mac or Linux: cd ~/Documents/${p.folder}/${AI} — Windows PowerShell: cd $HOME\\Documents\\${p.folder}\\${AI}`;
+ const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} first, then run the opening interview in INTERVIEW-ME.md." It interviews you briefly (${AI_WORKS}), then drafts ${p.start}'s first piece in this folder for you to read. Nothing is sent, bought or connected without your yes.`;
+ const g=(file,who,needs,list,keys,extra='')=>{const [,mode,title,time]=SETUP_PATHS.find(x=>x[0]===file);
+  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode)}${extra?`\n\n${extra}`:''}\n\n---\n\n${sources(keys)}\n`];};
  return Object.fromEntries([
-  g('chatgpt-web','ChatGPT in a browser','For you if you already use ChatGPT at chatgpt.com.','a ChatGPT account. A project holds 5 files on Free, 25 on Go and Plus, 40 on Business and Enterprise; you add 1.',[
+  g('web/chatgpt','For you if you already use ChatGPT at chatgpt.com.','a ChatGPT account. A project holds 5 files on Free, 25 on Go and Plus, 40 on Business and Enterprise; you add 1.',[
    unzip,'Go to chatgpt.com and sign in.',
    `In the sidebar, hover over **Projects** and select the **+** next to it. Name the project "${label}" and select **Create project**.`,
    'In the project, open the **•••** menu at the top right and choose **Project settings**.',
-   'Open 2-paste-in/chatgpt-instructions.txt from the folder, copy all of it, and paste it into the **Instructions** field.',
-   `Upload ${ONE_FILE} from the folder to the project's files.`,
+   `Open ${AI}/chatgpt-instructions.txt, copy all of it, and paste it into the **Instructions** field.`,
+   `Upload ${AI}/${ONE_FILE} to the project's files.`,
    `Start a new chat inside the project and send: "${first}"`,
    `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['chatgpt_projects']),
-  g('chatgpt-desktop','ChatGPT desktop app','For you if you prefer an app on your Mac or Windows computer. The app uses the same ChatGPT account and projects as the website.','a ChatGPT account. Mac: macOS 14 or later (Apple silicon or Intel). Windows: Windows 10 or later.',[
-   'Make the project first in a browser: follow steps 1 to 6 of chatgpt-web.md. Projects you already have appear in the app under **Projects**.',
+  g('desktop/chatgpt','For you if you prefer an app on your Mac or Windows computer. The app uses the same ChatGPT account and projects as the website.','a ChatGPT account. Mac: macOS 14 or later (Apple silicon or Intel). Windows: Windows 10 or later.',[
+   `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/chatgpt.md. Projects you already have appear in the app under **Projects**.`,
    'Download the app from chatgpt.com/download, open the file and install it.',
    'Open the app and sign in with the same ChatGPT account.',
    'Select **ChatGPT** from the menu, then **Chat** from the toggle.',
    `Under **Projects**, open "${label}" and choose **Chat**. Send: "${first}"`,
    `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['chatgpt_desktop','chatgpt_mac']),
-  g('claude-web','Claude in a browser','For you if you use Claude at claude.ai.','a Claude account. Projects are on every plan; the free plan allows up to five projects.',[
+  g('web/claude','For you if you use Claude at claude.ai.','a Claude account. Projects are on every plan; the free plan allows up to five projects.',[
    unzip,'Go to claude.ai and sign in.',
    'Move your pointer to the left edge to open the sidebar and select **Projects** (or go to claude.ai/projects).',
    `Click **+ New Project** at the top right. Name it "${label}" and add a one-line description. If you see **Project coordinator**, turn it off for a classic project.`,
-   'Click **Set project instructions**. Open 2-paste-in/CLAUDE.md from the folder, copy all of it, paste it in and click **Save instructions**.',
-   `On the project's main page, click **+** and add ${ONE_FILE} from the folder.`,
+   `Click **Set project instructions**. Open ${AI}/CLAUDE.md, copy all of it, paste it in and click **Save instructions**.`,
+   `On the project's main page, click **+** and add ${AI}/${ONE_FILE}.`,
    `Start a chat in the project and send: "${first}"`,
    `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['claude_projects']),
-  g('claude-desktop','Claude desktop app','For you if you prefer an app on your Mac or Windows computer. It signs in to the same Claude account as the website.','a Claude account. Mac: macOS 13 (Ventura) or later. Windows: Windows 10 or later.',[
-   'Make the project first in a browser: follow steps 1 to 6 of claude-web.md.',
+  g('desktop/claude','For you if you prefer an app on your Mac or Windows computer. It signs in to the same Claude account as the website.','a Claude account. Mac: macOS 13 (Ventura) or later. Windows: Windows 10 or later.',[
+   `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/claude.md.`,
    'Go to claude.ai/download, choose the Mac or Windows version and click **Download**.',
    'Open the downloaded file to install. Launch Claude from Applications (Mac) or the Start menu (Windows).',
    'Sign in with the same account you used for the project.',
    `Open the "${label}" project and start a chat in it. Send: "${first}" If the project does not show in the app, use it on claude.ai in your browser: it is the same account.`,
    `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['claude_desktop','claude_projects']),
-  g('claude-code-terminal','Claude Code in a terminal','For you, or the person who builds for you, if you want Claude to make real files (templates, checklists, small scripts) in a folder on your computer.','a Claude Pro, Max, Team or Enterprise plan, or a Console account (the free plan does not include Claude Code). Mac: macOS 13 or later. Windows: Windows 10 (1809) or later.',[
+  g('terminal-mode/claude-code','For you, or the person who builds for you, if you want Claude to make real files (templates, checklists, small scripts) in a folder on your computer.','a Claude Pro, Max, Team or Enterprise plan, or a Console account (the free plan does not include Claude Code). Mac: macOS 13 or later. Windows: Windows 10 (1809) or later.',[
    'Open a terminal. Mac: the Terminal app. Windows: PowerShell. New to terminals? Anthropic\'s guide: code.claude.com/docs/en/terminal-guide',
    'Install Claude Code. Mac, Linux or WSL: curl -fsSL https://claude.ai/install.sh | bash — Windows PowerShell: irm https://claude.ai/install.ps1 | iex — Windows CMD: curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd',
    'Open a new terminal window and run: claude --version — it prints a version number. If it says claude is not found, follow "Fix your PATH" on Anthropic\'s setup page.',
    folder,cd,
    'Run: claude — the first time, follow the browser prompts to log in.',
    'Claude Code reads CLAUDE.md from this folder at the start of every session. To see it, type /context and look for CLAUDE.md under Memory files.',
+   `To have it run the kit's setup steps for you, paste terminal-mode/SETUP-PROMPT.md as your first message instead, and approve each command it asks to run.`,
    firstPrompt],['claude_code','claude_code_memory']),
-  g('gemini-web','Gemini in a browser','For you if you use Gemini at gemini.google.com. On personal Google accounts, Gems became skills on 17 November 2026 and are removed on 17 December 2026. Work (Google Workspace) accounts keep Gems until March 2027, so they have a second option below.','a Google account signed in to Gemini (18 or over for skills).',[
+  g('web/gemini','For you if you use Gemini at gemini.google.com. On personal Google accounts, Gems became skills on 17 November 2026 and are removed on 17 December 2026. Work (Google Workspace) accounts keep Gems until March 2027, so they have a second option below.','a Google account signed in to Gemini (18 or over for skills).',[
    unzip,'Go to gemini.google.com and sign in.',
    'In the sidebar, click **Customize** (if you do not see it, click **More** first), then click **Skills** at the top.',
-   'Click **Create**, then **Upload**. Select the folder 2-paste-in/gemini-skill from the unzipped folder (it holds SKILL.md and the Blueprint file). Click **Open**, then **Upload**, review the skill and click **Create**.',
+   `Click **Create**, then **Upload**. Select the folder ${AI}/skills/gemini-skill (it holds SKILL.md and the Blueprint file). Click **Open**, then **Upload**, review the skill and click **Create**.`,
    `In a new chat, type / (or @) and select the skill spry-ai-blueprint. Then send: "${first}"`,
    `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['gemini_skills','gemini_transition','gemini_gems'],
-   `## Work account that still has Gems (until March 2027)\n\n${steps(['On gemini.google.com, open **Settings**, then select **Gems**, then click **New Gem**.','Name it, then paste all of 2-paste-in/gemini-gem.txt into the instructions.',`Under **Knowledge**, click **Add files** and add ${ONE_FILE}.`,`Click **Save**, open the Gem and send: "${first}"`])}`),
-  g('gemini-terminal','Gemini in a terminal','Google has two terminal tools. **Gemini CLI** is now for Gemini Code Assist Standard or Enterprise licences (Google Cloud). Personal Google accounts on Free, Google AI Pro or Ultra moved to **Antigravity CLI** on 18 June 2026. Pick the one your plan uses.','a terminal (Mac: Terminal; Windows: PowerShell) and the Google plan named above.',[
+   `## Work account that still has Gems (until March 2027)\n\n${steps(['On gemini.google.com, open **Settings**, then select **Gems**, then click **New Gem**.',`Name it, then paste all of ${AI}/gemini-gem.txt into the instructions.`,`Under **Knowledge**, click **Add files** and add ${AI}/${ONE_FILE}.`,`Click **Save**, open the Gem and send: "${first}"`])}`),
+  g('terminal-mode/gemini-cli','Google has two terminal tools. **Gemini CLI** is now for Gemini Code Assist Standard or Enterprise licences (Google Cloud). Personal Google accounts on Free, Google AI Pro or Ultra moved to **Antigravity CLI** on 18 June 2026. Pick the one your plan uses.','a terminal (Mac: Terminal; Windows: PowerShell) and the Google plan named above.',[
    folder,
    '**Gemini CLI (Code Assist licence):** install it with npm install -g @google/gemini-cli (needs Node.js) or, on a Mac with Homebrew, brew install gemini-cli.',
-   '**Antigravity CLI (personal Google account):** Mac or Linux: curl -fsSL https://antigravity.google/cli/install.sh | bash — Windows PowerShell: irm https://antigravity.google/cli/install.ps1 | iex',
+   '**Antigravity CLI (personal Google account):** Mac or Linux: curl -fsSL https://antigravity.google/cli/install.sh | bash — Windows PowerShell: irm https://antigravity.google/cli/install.ps1 | iex — a downloaded .ps1 may be blocked at first: run Unblock-File on it once.',
    cd,
    'Start the tool in the folder. Gemini CLI: run gemini and choose **Sign in with Google** (for an organisation licence, set your Google Cloud project first). Antigravity CLI: run agy; it opens your browser to sign in with your Google account.',
    'Both read GEMINI.md from the top of this folder; Antigravity CLI also reads AGENTS.md. Both files are already there.',
    firstPrompt],['gemini_cli','gemini_cli_context','antigravity_download','antigravity_install']),
-  g('codex-terminal','Codex CLI in a terminal','For you, or the person who builds for you, if you use ChatGPT and want its coding agent to make real files in a folder on your computer.','a paid ChatGPT plan is recommended (an OpenAI API key also works), and a terminal (Mac: Terminal; Windows: PowerShell).',[
+  g('terminal-mode/codex-cli','For you, or the person who builds for you, if you use ChatGPT and want its coding agent to make real files in a folder on your computer.','a paid ChatGPT plan is recommended (an OpenAI API key also works), and a terminal (Mac: Terminal; Windows: PowerShell).',[
    'Install Codex: npm install -g @openai/codex (needs Node.js) or, on a Mac with Homebrew, brew install --cask codex',
    folder,cd,
    'Run: codex — choose **Sign in with ChatGPT**.',
    'Codex reads AGENTS.md from this folder before it starts work. It is already there.',
    firstPrompt],['codex_cli','codex_agents_md']),
-  g('cursor','Cursor (desktop editor)','For you, or the person who builds for you, if you use Cursor. Its site now shows "Cursor is now Grok Build" and its documentation sits on docs.grok.com; the app is still downloaded from cursor.com.','a Cursor account. Mac, Windows or Linux.',[
+  g('terminal-mode/cursor','For you, or the person who builds for you, if you use Cursor. Its site now shows "Cursor is now Grok Build" and its documentation sits on docs.grok.com; the app is still downloaded from cursor.com.','a Cursor account. Mac, Windows or Linux.',[
    'Download Cursor from cursor.com/download for your computer, install it and open it. Sign in when it asks.',
    folder,
-   'In Cursor, open the unzipped folder.',
-   'Cursor reads AGENTS.md from the top of the folder, so your setup is already in place. Optional: to make it an always-on project rule, the same text is in 2-paste-in/.cursor/rules/spry-blueprint.mdc; copy the .cursor folder to the top of any project you want it in (the folder name starts with a dot, so your file browser may hide it).',
-   `Open Cursor's agent chat and send: "${first} Read ${ONE_FILE} first, then run the opening interview."`,
+   `In Cursor, open the ${AI} folder.`,
+   `Cursor reads AGENTS.md from the top of the folder, so your setup is already in place. Optional: to make it an always-on project rule, the same text is in ${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc; copy the .cursor folder to the top of any project you want it in (the folder name starts with a dot, so your file browser may hide it).`,
+   `Open Cursor's agent chat and send: "${first} Read ${ONE_FILE} first, then run the opening interview in INTERVIEW-ME.md."`,
    `Answer its short opening interview. It then drafts ${p.start}'s first piece in this folder for you to read.`],['cursor_download','cursor_rules'])]);
 }
 
-// Returns {name, files}: every file of the zip, as text.
-export function handoffZipFiles(approved,answers={},{preparedFor=''}={}){
+// One setup guide in all three modes, the recommended one first (PD156). sections: {web, desktop, terminal} bodies.
+function modeGuide(title,intro,rec,sections){
+ const order=modeOrder(rec),table=['| Mode | What it is | Strengths | Trade-offs |','|---|---|---|---|',...order.map(id=>{const m=MODES.find(x=>x.id===id);return `| ${m.title}${id===rec.mode?' (recommended for you)':''} | ${m.what} | ${m.good} | ${m.cost} |`;})].join('\n');
+ return [`# ${title}`,intro,'## Choose how you\'ll set up',table,
+  ...order.map(id=>`${MODE_HEADING[id]}${id===rec.mode?' (recommended for you)':''}\n\n${id==='terminal'?safetyBlock()+'\n\n':''}${sections[id]}${itNote(rec,id)}`)].join('\n\n')+'\n';
+}
+const toolList=mode=>SETUP_PATHS.filter(x=>x[1]===mode).map(([f,,t,m])=>`- ${t}: open ${AI}/${f}.md (${m})`).join('\n');
+
+// The terminal agent prompt (PD156): the buyer pastes it into their terminal agent, which runs one guide's steps with the
+// buyer approving every command. Same questions as the click-only coach (PD157).
+function setupPrompt(p,guide){
+ return [`# Terminal setup prompt: ${guide}`,safetyBlock(),'Paste everything below the line into Claude Code, Codex CLI or Gemini CLI, started inside the unzipped kit folder.','---',
+  `You are my setup guide for ${p.company||'my'} SPRY AI Blueprint kit. Read START-HERE.md, your-answers.json and SETUP-GUIDE-PROMPT.md in this folder first.`,
+  'Before any step, ask me: how much time I have today, which computer I am on, whether I have the logins for my domain, email and website, and who else must sign off.',
+  `Then work through ${guide} one step at a time. Before each command, show it to me, say in one line what it changes, and wait for my yes. Never run a delete, a payment or an account change without showing it first.`,
+  ...TERMINAL_SAFETY.map(l=>`Rule: ${l}`),
+  'Never ask me for a password, card number, two-step code or key in this chat. When a key is needed, tell me where in the tool\'s secret store to put it myself.',
+  'After each step, ask me whether its "done looks like" line is true. When something fails, use that step\'s "If this fails" lines first. At each pause point, write a "where we stopped" note I can paste back next time.'].join('\n\n')+'\n';
+}
+
+// The Day 1 box (PD157): routes by device (IF162 `device`; the live i2_computer = none maps to the phone or tablet path).
+const DEVICE={mac:'Mac: double-click the zip in Downloads; a folder with the same name appears beside it.',windows:'Windows: right-click the zip in Downloads and choose Extract All, then Extract.',chromebook:'Chromebook: open the Files app, double-click the zip, then copy the folder inside it to My files.'};
+function dayOne(p,answers,rec){
+ const d=String(answers.device||'').toLowerCase(),phone=/tablet|ipad|phone/.test(d)||answers.i2_computer==='none';
+ const unzip=phone?'Open START-HERE.pdf from your download page, save the files into your own Files app or Drive, then share them to your AI app. There is no zip step, and nothing is hosted by us.'
+  :`Download your files and unzip them. ${DEVICE[d]?DEVICE[d]:Object.values(DEVICE).join(' ')}`;
+ const vendor=rec.inside?'your company\'s approved AI':'your AI (ChatGPT at chatgpt.com, Claude at claude.ai or Gemini at gemini.google.com)';
+ return ['## Day 1: start here',steps([unzip,
+  `Turn off training${p.v.solo&&buyerFamily(answers)==='personal'?'':' and memory'} in ${vendor} before you attach anything: your files describe ${buyerFamily(answers)==='personal'?'your household':'your business'}. Nothing in them is a customer record.`,
+  `Open ${vendor}.`,
+  'Attach START-HERE.md (this file: the .md copy is the one your AI reads), your-answers.json and SETUP-GUIDE-PROMPT.md. At each step the coach tells you which other file to attach.',
+  'Paste the Day 1 prompt below.','Answer its questions.']),
+  '```\nYou are my setup guide. Use the three files I attached. Follow SETUP-GUIDE-PROMPT.md exactly: ask your questions first, then take me through one step at a time.\n```'].join('\n\n');
+}
+
+// The step list the coach walks (PD117 order); each names the kit files it needs, and every named file is in the tree.
+function coachSteps(p,answers,rec,files){
+ const inside=rec.inside,family=buyerFamily(answers);
+ const s=[];
+ s.push(['0','Choose and open your AI plan, if you do not have one yet'+(inside?' (your company\'s approved AI)':''),['SIGN-UP-AND-BUY.md']]);
+ if(!inside)s.push(['0b','Get your two safety apps: an authenticator app and a password manager',['SIGN-UP-AND-BUY.md','ONLY-YOU-CAN-DO.md']]);
+ s.push(['1','Start the clocks: sign in to your AI plan and begin the accounts the plan needs',['SIGN-UP-AND-BUY.md']]);
+ s.push(['2',`Your first win: use ${p.start}'s finished work for real`,[p.wfFile(p.start)]]);
+ s.push(['3','Your AI plan settings: training and memory off, two-step on',[`${AI}/SETUP.md`]]);
+ s.push(['4',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode`,[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,'INTERVIEW-ME.md']]);
+ s.push(['5',`${p.start} live in shadow mode`,[p.wfFile(p.start),`${AI}/rollout.md`]]);
+ if(files['dashboard/SETUP.md'])s.push(['6','Your dashboard',['dashboard/SETUP.md']]);
+ s.push(['7','Every other workflow configured and tested on made-up data',[`${AI}/rollout.md`,'workflows/']]);
+ s.push(['8','Outside approvals still open: the one action that switches each on',['ONLY-YOU-CAN-DO.md',...(files['ready-to-send/it-security-request.md']?['ready-to-send/it-security-request.md']:[])]]);
+ return s;
+}
+export const COACH_FILE=/`([A-Za-z0-9_./-]+)`/g;
+function coachPrompt(p,answers,rec,files){
+ const inside=rec.inside;
+ return ['# Your setup coach','Attach this file to your AI with START-HERE.md and your-answers.json, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.',
+  '## Instructions for the AI',
+  'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. Before step 1, ask, one question per message:',
+  ['- How much time do you have today?','- Which computer are you on?','- Do you have the logins for your domain, email and website?','- Who else must sign off?',inside?'- Do you sign in with your work account and your company\'s two-step?':'- Do you have an authenticator app and a password manager?'].join('\n'),
+  'Set the order and the pause points from the answers (pause after steps 2, 4 and 6). Before each step, ask what they see on screen. After each step, ask whether its "done looks like" line is true.',
+  '## Rules',['- One action per message.','- When something fails, use the step\'s "If this fails" lines before anything else.','- At each pause point, write a "where we stopped" note for them to paste back next time.','- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
+  '## The steps, and the files each needs',coachSteps(p,answers,rec,files).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
+}
+
+// "What only you can do" (PD157 part 3): code-built; each item with its step and why.
+const ONLY_TOP=line('day1_never_do_for_you');
+function onlyYou(rec,{dashboard,it}){
+ const rows=[['0 and 1','Create each account','an account is a promise in your name'],['every step','Type passwords and two-step codes','they never go into a chat'],
+  ...(rec.inside?[]:[['0 and 1','Enter a card','only you decide what you pay for']]),['1','Click each verification email','it proves the address is yours'],
+  ...(dashboard&&!rec.inside?[['1','Change nameservers at your registrar, if your plan moves your domain','your registrar login stays yours']]:[]),
+  ['4 and 6','Approve each agent command in terminal mode','you stay in charge of every change'],['5','Tell your staff or household what is changing','people hear it from you'],
+  ...(it?[['8','Send the IT request','it goes from your work account']]:[]),['8','Sign any agreement (a BAA or any other)','only you can bind yourself or your company'],['8','Switch on each item in "Waiting on others"','each needs someone else first']];
+ return ['# What only you can do',ONLY_TOP,['| Step | What | Why |','|---|---|---|',...rows.map(r=>`| ${r.join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
+}
+// "What you'll sign up for, and what may cost money" (PD157 part 4). Accounts and the plan's own cost rows, as written in
+// the Blueprint. Who pays is always the buyer, never us.
+function signUp(p,approved,rec,{dashboard}){
+ const rows=[];
+ if(!rec.inside){rows.push(['An authenticator app, for two-step codes','Required','Free options exist','You','No','A free authenticator app']);
+  rows.push(['A password manager','Required','Free options exist','You','No','A free password manager']);}
+ rows.push([rec.inside?'Your company\'s approved AI plan, through your IT team, on your work account':'A paid AI plan for each person who will use it (or the one you already pay for)','Required','See the vendor\'s price page','You'+(rec.inside?'r company':''),'Yes','The plan you already have']);
+ if(dashboard&&!rec.inside){rows.push(['A Cloudflare account, for your private dashboard page','Required for the dashboard','Free plan','You','It may ask for a card even on the free plan','The free plan']);
+  rows.push(['A GitHub account, to hold the dashboard files','Required for the dashboard','Free plan','You','No','The free plan']);}
+ for(const r of approved.sections?.['Cost assumptions']||[])rows.push([`${r.workflow_id} — ${p.names[r.workflow_id]||'workflow'}: ${String(r.setup_cost||'').trim()} setup; ${String(r.recurring_cost||'').trim()} recurring`,'Optional until you start this workflow','As written in your Blueprint: '+String(r.verification||'check the vendor\'s page').trim(),'You','Check the vendor\'s page','The lowest tier that passes the workflow\'s test']);
+ const cell=v=>String(v).replace(/\|/g,'/').replace(/\s+/g,' ');
+ return ['# What you\'ll sign up for, and what may cost money',rec.inside?'Every account below is set up through your IT team, on your work account. Nothing here goes on a personal email or card.':'You pay each provider directly. We are paid by no provider named here.',
+  ['| What and why | Required? | Price | Who pays | Card asked? | Cheapest that works |','|---|---|---|---|---|---|',...rows.map(r=>`| ${r.map(cell).join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
+}
+// One send-ready IT request for inside-company buyers (PD150, PD124), naming the setup mode.
+function itRequest(p,approved,rec){
+ const sec=approved.sections?.['Security and permissions']||[],tools=[...new Set((approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'').trim()).filter(Boolean))];
+ return [`# IT and security request${p.company?` — ${p.company}`:''}`,'Ready to send from your work account. Read it once, change anything that is not right, then send it to your IT or security team.',
+  '## What I am asking for',`Permission to set up the workflows below with our company's approved AI, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode (${MODES.find(m=>m.id===rec.mode).what}). ${MODES.filter(m=>m.id!==rec.mode).map(m=>m.title).join(' and ')} mode${MODES.length>2?'s':''} would also need your OK if we use them.`,
+  '## Tools named in the plan',tools.length?tools.map(t=>`- ${t}`).join('\n'):'- Only our company\'s approved AI.',
+  '## Data, permissions and human review, per workflow',sec.length?sec.map(r=>`### ${r.workflow_id} — ${p.names[r.workflow_id]||''}\n\n- Data: ${r.data_classification}\n- Permission: ${r.permission}\n- Retention: ${r.retention}\n- Human review: ${r.human_review||r.escalation}`).join('\n\n'):'No workflow in the plan needs new access.',
+  '## What will never happen','- No personal account or personal card is used for company data.\n- No password, key or code is pasted into an AI chat.\n- Every agent step is approved by a person before it runs.'].join('\n\n')+'\n';
+}
+
+// Returns {name, files, workflowIds}: every file of one kit, as text. lane: '' (one kit), 'business' or 'personal'.
+export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={}){
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
  const agents=blocks['AGENTS.md'],claude=blocks['CLAUDE.md'];
- const ownerStart=p.owner(p.start)||'the owner';
- const folder=slug(p.company?`${p.company} ai`:'spry ai handoff',40)||'spry-ai-handoff';
- const wfFile=id=>`4-workflows/${id}-${slug(p.names[id])||'workflow'}.md`;
+ const rec=recommendMode(answers),family=buyerFamily(answers);
+ p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
+ const folder=slug(p.company?`${p.company} ai${lane?' '+lane:''}`:`spry ai kit${lane?' '+lane:''}`,40)||'spry-ai-kit';
+ p.wfFile=id=>`workflows/${id}-${slug(p.names[id])||'workflow'}.md`;
  const ready=p.situation.filter(r=>READY[r.kind]&&String(r.body||'').trim());
- const readyFile=r=>`7-ready-to-send/${slug(READY[r.kind])}.md`;
+ const readyFile=r=>`ready-to-send/${slug(READY[r.kind])}.md`;
  const startRow=p.roadmapRows.find(r=>r.workflow_id===p.start),startName=p.names[p.start];
  const files={};
- files['START-HERE.md']=[`# Your AI handoff${p.company?` — ${p.company}`:''}`,
-  `This folder sets up the AI tool you already use so it knows your business, works through your Blueprint one workflow at a time, and asks before it does anything that matters. It is private to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}.`,
-  '## Do this first (about 10 minutes)',
-  steps(['Pick the tool you already use from the table below and open its file in 1-set-up/.','Follow its numbered steps. Each one ends with a question to ask, so you know it worked.',`Send "Start with ${p.start}." It asks a few questions, then starts ${p.start} — ${startName}.`]),
-  ['| You use | Open | Time |','|---|---|---|',...SETUP_PATHS.map(([f,t,m])=>`| ${t} | 1-set-up/${f}.md | ${m} |`)].join('\n'),
-  '## Your first workflow',
-  `${p.start} — ${startName}. Owner: ${ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${startRow.action}`:''} Done when: ${p.done(p.start)}`,
-  '## What is in this folder',
-  ['- 1-set-up/ — one file per tool, step by step.','- 2-paste-in/ — the text you paste into each tool (instructions files, a Gemini skill, a Cursor rule).',`- 3-your-business.md — your setup, rules and how your AI works with you.`,`- 4-workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,'- 5-prompts.md — every ready prompt in one place.','- 6-rollout.md — the 30/60/90-day plan, each workflow\'s acceptance test and rollback.',...(ready.length?[`- 7-ready-to-send/ — ${ready.map(r=>READY[r.kind].toLowerCase()).join(', ')}, ready to send.`]:[]),`- ${ONE_FILE} — all of it in one file, for chat apps that take one upload.`,'- CLAUDE.md, AGENTS.md, GEMINI.md — read by terminal tools that start in this folder.'].join('\n'),
-  `Set-up steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
- for(const [name,text] of Object.entries(guides({start:p.start,startName,ownerStart,company:p.company,folder})))files[`1-set-up/${name}.md`]=text;
- files['2-paste-in/CLAUDE.md']=claude;files['2-paste-in/AGENTS.md']=agents;files['2-paste-in/GEMINI.md']=agents;
- files['2-paste-in/chatgpt-instructions.txt']=blocks['ChatGPT Project or custom GPT instructions'];
- files['2-paste-in/gemini-gem.txt']=blocks['Gemini Gem instructions'];
- files['2-paste-in/gemini-skill/SKILL.md']=`---\nname: spry-ai-blueprint\ndescription: ${JSON.stringify(`Work from ${p.company?p.company+"'s":p.v.our} SPRY AI Blueprint: setup, rules, workflows, owners and acceptance tests. Use for any task in the Blueprint.`)}\n---\n${claude}`;
- files[`2-paste-in/gemini-skill/${ONE_FILE}`]=p.text;
- files['2-paste-in/.cursor/rules/spry-blueprint.mdc']=blocks['.cursor/rules/spry-blueprint.mdc'];
+ for(const [name,text] of Object.entries(guides({start:p.start,startName,ownerStart:p.ownerStart,company:p.company,folder})))files[`${AI}/${name}.md`]=text;
+ files[`${AI}/SETUP.md`]=modeGuide('Set up your AI system',`Your AI system is the rules file, skills and prompts in this folder, loaded into the AI you use. Pick one tool in the mode you choose; every tool reads the same rules.${rec.inside?' Use only the AI your company has approved.':''}`,rec,{
+  web:`Nothing to install. Pick your AI:\n\n${toolList('web')}`,
+  desktop:`Install the app once, then use it like the website. Pick your AI:\n\n${toolList('desktop')}`,
+  terminal:`Your AI agent can do the setup for you from ${AI}/terminal-mode/SETUP-PROMPT.md while you approve each step. Pick your tool:\n\n${toolList('terminal')}`});
+ files[`${AI}/terminal-mode/SETUP-PROMPT.md`]=setupPrompt(p,`${AI}/SETUP.md (your AI system)`);
+ files[`${AI}/CLAUDE.md`]=claude;files[`${AI}/AGENTS.md`]=agents;files[`${AI}/GEMINI.md`]=agents;
+ files[`${AI}/chatgpt-instructions.txt`]=blocks['ChatGPT Project or custom GPT instructions'];
+ files[`${AI}/gemini-gem.txt`]=blocks['Gemini Gem instructions'];
+ files[`${AI}/skills/gemini-skill/SKILL.md`]=`---\nname: spry-ai-blueprint\ndescription: ${JSON.stringify(`Work from ${p.company?p.company+"'s":p.v.our} SPRY AI Blueprint: setup, rules, workflows, owners and acceptance tests. Use for any task in the Blueprint.`)}\n---\n${claude}`;
+ files[`${AI}/skills/gemini-skill/${ONE_FILE}`]=p.text;
+ files[`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`]=blocks['.cursor/rules/spry-blueprint.mdc'];
  const nonReady=p.general.filter(r=>!READY[r.kind]);
- files['3-your-business.md']=[`# ${p.v.factsHead}`,paras(p.setup),`# ${AI_WORKS}`,paras(p.works),
-  ...(nonReady.length?['# FOR YOUR SITUATION',nonReady.map(r=>`## ${String(r.title||r.kind).trim()}\n\n${paras(r.body)}`).join('\n\n')]:[]),
-  ...(p.skips.length?['# WHAT NOT TO DO YET',p.skips.join('\n')]:[])].join('\n\n')+'\n';
+ files[`${AI}/your-business.md`]=[`# ${p.v.factsHead}`,paras(p.setup),`# ${AI_WORKS}`,paras(p.works),
+  ...(nonReady.length?['# FOR YOUR SITUATION',nonReady.map(r=>`## ${String(r.title||r.kind).trim()}\n\n${paras(r.body)}`).join('\n\n')]:[])].join('\n\n')+'\n';
+ files[`${AI}/prompts.md`]=['# Ready prompts','Copy a prompt as written and fill only the [square brackets]. Each says what may go in and how to check the answer.',
+  ...p.order.map(id=>`## ${id} — ${p.names[id]}\n\n${(p.promptsById[id]||[]).length?p.promptsById[id].map(paras).join('\n\n'):`No ready prompt in the Blueprint for this workflow; ${p.wfFile(id)} has the steps.`}`)].join('\n\n')+'\n';
+ files[`${AI}/rollout.md`]=['# Rollout: the first 90 days',paras(p.how),'## Roadmap',paras(p.roadmap)||'See the roadmap in your Blueprint.',
+  '## Acceptance and rollback, per workflow',p.order.map(id=>{const a=p.acceptance[id];return `### ${id} — ${p.names[id]}\n\n- Owner: ${a.owner}\n- Test: ${a.test}\n- Expected: ${a.expected}\n- If it fails: ${a.failure}\n- Rollback: ${a.rollback}`;}).join('\n\n'),
+  ...(p.sharedOwnership?['## Shared ownership and transfer',p.sharedOwnership]:[]),...(p.unplanned?['## Ranked, not planned in this Blueprint',paras(p.unplanned)]:[])].join('\n\n')+'\n';
+ files[`${AI}/${ONE_FILE}`]=p.text;
+ // governance/: the rules the AI works under, per workflow, and what not to do yet.
+ const sec=approved.sections?.['Security and permissions']||[],gate=approved.sections?.['Automation inventory']||[];
+ files['governance/rules.md']=['# Rules your AI works under','Every workflow keeps a person at its approval point. Nothing is sent, bought, deleted or changed on an account without a yes.',
+  ...p.order.map(id=>{const s=sec.find(r=>r.workflow_id===id),g=gate.find(r=>r.workflow_id===id);return `## ${id} — ${p.names[id]}\n\n- Who says yes: ${p.acceptance[id].owner}${g?`\n- Human gate: ${g.human_gate}`:''}${s?`\n- Data: ${s.data_classification}\n- Permission: ${s.permission}\n- Kept for: ${s.retention}\n- Tool data rules: ${s.tool_data_rules||'as in your Blueprint'}`:''}`;}),
+  ...(p.skips.length?['## What not to do yet',p.skips.join('\n')]:[])].join('\n\n')+'\n';
+ // grow/: the growth moves, when the Blueprint has them (business buyers).
+ const moves=approved.sections?.['Growth moves']||[];
+ if(moves.length)files['grow/growth-moves.md']=['# Growth moves',...moves.map(m=>`## ${m.move_id}\n\n${paras(m.why)}\n\n${paras(m.pitch)}\n\n${paras(m.strategy)}`)].join('\n\n')+'\n';
  for(const id of p.order){
   const a=p.acceptance[id],rows=p.roadmapRows.filter(r=>r.workflow_id===id);
-  files[wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,
+  files[p.wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,
    '## Done-test',`- Test: ${a.test}\n- Expected: ${a.expected}\n- If it fails: ${a.failure}\n- Rollback: ${a.rollback}`,
    ...(rows.length?['## When',rows.map(r=>`- Days ${r.window||'?'}: ${r.action} (exit gate: ${r.exit_gate})`).join('\n')]:[]),
    '## Steps, settings and prompts',paras(p.plannedById[id])].join('\n\n')+'\n';
  }
- files['5-prompts.md']=['# Ready prompts','Copy a prompt as written and fill only the [square brackets]. Each says what may go in and how to check the answer.',
-  ...p.order.map(id=>`## ${id} — ${p.names[id]}\n\n${(p.promptsById[id]||[]).length?p.promptsById[id].map(paras).join('\n\n'):'No ready prompt in the Blueprint for this workflow; its file in 4-workflows/ has the steps.'}`)].join('\n\n')+'\n';
- files['6-rollout.md']=['# Rollout: 30, 60 and 90 days',paras(p.how),'## Roadmap',paras(p.roadmap)||'See the roadmap in your Blueprint.',
-  '## Acceptance and rollback, per workflow',p.order.map(id=>{const a=p.acceptance[id];return `### ${id} — ${p.names[id]}\n\n- Owner: ${a.owner}\n- Test: ${a.test}\n- Expected: ${a.expected}\n- If it fails: ${a.failure}\n- Rollback: ${a.rollback}`;}).join('\n\n'),
-  ...(p.sharedOwnership?['## Shared ownership and transfer',p.sharedOwnership]:[]),...(p.unplanned?['## Ranked, not planned in this Blueprint',paras(p.unplanned)]:[])].join('\n\n')+'\n';
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
- files[ONE_FILE]=p.text;
- // Unzipped, the folder is a ready terminal project: Claude Code, Codex, Gemini/Antigravity CLI and Cursor read these.
- files['CLAUDE.md']=claude;files['AGENTS.md']=agents;files['GEMINI.md']=agents;
- return {name:handoffZipName(p.company),files,workflowIds:Object.keys(p.names)};
+ if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec);
+ const dashboard=!!files['dashboard/SETUP.md'];
+ files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI once your AI system is set up (step 4). It asks you a few questions, then starts ${p.start} — ${startName}.`,
+  '```\nInterview me before we start. Ask one question at a time: what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Then tell me the first step of my first workflow and wait for my yes.\n```',
+  rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
+ files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
+ files['ONLY-YOU-CAN-DO.md']=onlyYou(rec,{dashboard,it:rec.inside});
+ files['SIGN-UP-AND-BUY.md']=signUp(p,approved,rec,{dashboard});
+ files['your-answers.json']=JSON.stringify(answers,null,2)+'\n';
+ const label=lane==='personal'?'Your personal kit':lane==='business'?'Your business kit':'Your AI kit';
+ files['START-HERE.md']=[`# ${label}${p.company&&lane!=='personal'?` — ${p.company}`:''}`,
+  `This folder sets up the AI you use so it knows ${family==='personal'||lane==='personal'?'your household':'your business'}, works through your Blueprint one workflow at a time, and asks before it does anything that matters. It is private${family==='personal'||lane==='personal'?'':` to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}`}.`,
+  dayOne(p,answers,rec),
+  `## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
+  '## Your first workflow',
+  `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${startRow.action}`:''} Done when: ${p.done(p.start)}`,
+  '## What is in this folder',
+  [`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
+   ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
+   `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
+   '- governance/ — the rules your AI works under, and what not to do yet.',...(moves.length?['- grow/ — your growth moves.']:[]),
+   ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
+   '- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — the steps only you can do.',
+   '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 1.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
+  `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
+ return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology'};
 }
-// A zip missing any set-up path, paste-in file, START-HERE or a workflow's file is never served (fails closed, 500).
-export const REQUIRED_FILES=['START-HERE.md',...SETUP_PATHS.map(([f])=>`1-set-up/${f}.md`),'2-paste-in/CLAUDE.md','2-paste-in/AGENTS.md','2-paste-in/GEMINI.md',
- '2-paste-in/chatgpt-instructions.txt','2-paste-in/gemini-gem.txt','2-paste-in/gemini-skill/SKILL.md','2-paste-in/.cursor/rules/spry-blueprint.mdc',
- '3-your-business.md','5-prompts.md','6-rollout.md',ONE_FILE,'CLAUDE.md','AGENTS.md','GEMINI.md'];
-export function checkHandoffTree(files,workflowIds){
- const missing=REQUIRED_FILES.filter(f=>!String(files[f]||'').trim());
- for(const id of workflowIds)if(!Object.keys(files).some(f=>f.startsWith(`4-workflows/${id}-`)&&String(files[f]).trim()))missing.push(`4-workflows/${id}-*.md`);
- if(missing.length)throw Object.assign(Error('Handoff zip incomplete: '+missing.join(', ')),{status:500});
+// The PD88 tree. A kit missing any of these, a workflow's file, a setup mode or a safety line is never served (500).
+export const REQUIRED_FILES=['START-HERE.md','SETUP-GUIDE-PROMPT.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md','INTERVIEW-ME.md','your-answers.json',
+ ...SETUP_PATHS.map(([f])=>`${AI}/${f}.md`),`${AI}/SETUP.md`,`${AI}/terminal-mode/SETUP-PROMPT.md`,`${AI}/CLAUDE.md`,`${AI}/AGENTS.md`,`${AI}/GEMINI.md`,
+ `${AI}/chatgpt-instructions.txt`,`${AI}/gemini-gem.txt`,`${AI}/skills/gemini-skill/SKILL.md`,`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`,
+ `${AI}/your-business.md`,`${AI}/prompts.md`,`${AI}/rollout.md`,`${AI}/${ONE_FILE}`,'governance/rules.md'];
+const SHELL=/(^|\s)(cd|curl|npm|npx|git|brew|irm|wrangler|node|python3?)\s+\S|\bwrangler\b|\$ /m;
+const AFFILIATE=/[?&](ref|aff[a-z_]*|via)=|utm_source=partner/i;
+export function kitFindings(files,workflowIds,{rec={mode:'web'},technical=false}={}){
+ const out=[],has=f=>String(files[f]||'').trim().length>0;
+ for(const f of REQUIRED_FILES)if(!has(f))out.push(`missing ${f}`);
+ for(const id of workflowIds)if(!Object.keys(files).some(f=>f.startsWith(`workflows/${id}-`)&&has(f)))out.push(`missing workflows/${id}-*.md`);
+ // PD156 TEST: every setup guide carries all three modes; every terminal guide carries the four safety lines.
+ for(const f of Object.keys(files).filter(f=>/(^|\/)SETUP\.md$/.test(f)))for(const m of MODES)if(!String(files[f]).includes(MODE_HEADING[m.id]))out.push(`setup mode missing: ${f} lacks ${m.title} mode`);
+ for(const f of Object.keys(files).filter(f=>/(^|\/)terminal-mode\//.test(f)||/(^|\/)SETUP\.md$/.test(f)))for(const l of TERMINAL_SAFETY)if(!String(files[f]).includes(l))out.push(`terminal safety line missing in ${f}: ${l}`);
+ // PD120/PD156 hard check: a non-technology buyer's recommended mode has no shell, git or wrangler step.
+ if(!technical&&rec.mode!=='terminal')for(const f of Object.keys(files).filter(f=>/(^|\/)SETUP\.md$/.test(f))){
+  const t=String(files[f]),at=t.indexOf(MODE_HEADING[rec.mode]),next=MODES.map(m=>t.indexOf(MODE_HEADING[m.id],at+1)).filter(i=>i>at),body=t.slice(at,next.length?Math.min(...next):undefined);
+  if(SHELL.test(body))out.push(`recommended ${rec.mode} mode in ${f} carries a terminal command`);
+  for(const [p,mode] of SETUP_PATHS.map(([p,m])=>[p,m]))if(mode===rec.mode&&body.includes(p)&&SHELL.test(files[`${AI}/${p}.md`]||''))out.push(`recommended guide ${p} carries a terminal command`);
+ }
+ // PD157 TEST: every file the coach names exists in the tree.
+ for(const m of String(files['SETUP-GUIDE-PROMPT.md']||'').matchAll(COACH_FILE)){const f=m[1];if(!(f.endsWith('/')?Object.keys(files).some(k=>k.startsWith(f)):has(f)))out.push(`coach names a missing file: ${f}`);}
+ // Notice 2 ("no commission"): no link in the kit carries an affiliate or referral parameter.
+ for(const [f,t] of Object.entries(files))if(typeof t==='string'&&(t.match(/https?:\/\/\S+/g)||[]).some(u=>AFFILIATE.test(u)))out.push(`affiliate parameter in a link: ${f}`);
+ return out;
+}
+export function checkHandoffTree(files,workflowIds,opts){
+ const f=kitFindings(files,workflowIds,opts);
+ if(f.length)throw Object.assign(Error('Handoff kit incomplete: '+f.slice(0,8).join('; ')),{status:500});
  return true;
 }
-export function handoffZip(approved,answers,opts){const {name,files,workflowIds}=handoffZipFiles(approved,answers,opts);checkHandoffTree(files,workflowIds);return {name,body:storedZip(files)};}
+const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof b==='string'?new TextEncoder().encode(b):b)),x=>x.toString(16).padStart(2,'0')).join('');
+// CHECKSUMS.txt (PD88): the SHA-256 of every file, in the sha256sum format, so `sha256sum -c` or any checker reads it.
+export async function withChecksums(files){
+ const lines=[];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
+ return {...files,'CHECKSUMS.txt':lines.join('\n')+'\n'};
+}
+// One kit, or for a combined buyer the business kit (lane 'business') or the personal kit (lane 'personal'). The business
+// kit is refused if any personal-lane workflow, answer or bill is in it (PD87/PD88 hard check).
+export async function handoffZip(approved,answers={},opts={}){
+ const lane=opts.lane||(isCombined(answers)?'business':'');
+ if(lane&&!isCombined(answers))throw Object.assign(Error('Only a combined buyer has a business and a personal kit.'),{status:409});
+ const data=lane?laneData(approved,lane):approved,ans=lane?laneAnswers(answers,lane):answers;
+ const {name,files,workflowIds,rec,technical}=handoffZipFiles(data,ans,{...opts,lane});
+ checkHandoffTree(files,workflowIds,{rec,technical});
+ if(lane==='business')assertNoPersonalInBusiness(files,{data:approved,answers});
+ const all=await withChecksums(files);
+ return {name,body:storedZip(all),files:all};
+}

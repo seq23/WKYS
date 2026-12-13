@@ -10,6 +10,7 @@
 //  - The 11 notices and the never-relax lines print word for word from server/line-sets.mjs (blueprint-notices.mjs).
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
+import {laneData,laneAnswers} from './blueprint-lanes.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
@@ -191,7 +192,9 @@ function doc(title,body,lang='en-US'){
 
 // Both volumes for one publication. data: publicationExport() output (structured). Returns, per volume, the HTML and the
 // outline it must print: [{kind:'section'|'card', title, id}], in order.
-export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=null}={}){
+export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=null,lane=''}={}){
+ // Combined buyers (PD87): the Workbook is printed per lane; the personal lane is the separate Personal Workbook.
+ if(lane){data=laneData(data,lane);answers=laneAnswers(answers,lane);}
  if(!data?.sections)throw Object.assign(new Error('RENDER_NOT_STRUCTURED a verified structured publication is required'),{status:409});
  const missing=unplacedSections(data.sections);
  if(missing.length)throw Object.assign(new Error('RENDER_SECTION_UNPLACED '+missing.join(', ')),{status:500});
@@ -232,8 +235,8 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  for(const h of MODULE_SECTIONS)addW(h,'modules');
  for(const h of REFERENCE_SECTIONS)addW(h,'reference');
- const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your Workbook</p><p class="meta">Prepared for ${esc(customer)}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
- const workbook={html:doc('SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
+ const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
+ const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
  return {blueprint,workbook,notices:list,version:CURRENT_VERSION};
 }
 

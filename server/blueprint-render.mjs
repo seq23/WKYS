@@ -3,11 +3,19 @@
 // anything that is not a PDF is an error with a status, never an empty or unchecked file.
 import {need} from './funnel.mjs';
 import {blueprintVolumes} from './blueprint-html.mjs';
-export const VOLUME_FILES=Object.freeze({blueprint:'SPRY-AI-Blueprint.pdf',workbook:'SPRY-AI-Blueprint-Workbook.pdf'});
-export async function renderVolume(render,data,volume,opts={}){
+import {isCombined} from './blueprint-lanes.mjs';
+export const VOLUME_FILES=Object.freeze({blueprint:'SPRY-AI-Blueprint.pdf',workbook:'SPRY-AI-Blueprint-Workbook.pdf',personal:'SPRY-AI-Personal-Workbook.pdf'});
+// The volume and the lane it prints: a combined buyer's Workbook is the business lane; the Personal Workbook is theirs only.
+export function volumeSpec(volume,answers){
  need(Object.hasOwn(VOLUME_FILES,volume),400,'Invalid Blueprint volume.');
+ const combined=isCombined(answers);
+ if(volume==='personal'){need(combined,409,'Only a combined buyer has a Personal Workbook.');return {key:'workbook',lane:'personal'};}
+ return {key:volume,lane:combined&&volume==='workbook'?'business':''};
+}
+export async function renderVolume(render,data,volume,opts={}){
+ const spec=volumeSpec(volume,opts.answers);
  need(render&&typeof render.fetch==='function',503,'The PDF renderer is not connected yet. Please try again later.');
- const vol=blueprintVolumes(data,opts)[volume];
+ const vol=blueprintVolumes(data,{...opts,lane:spec.lane})[spec.key];
  let res;
  try{res=await render.fetch('https://blueprint-render.internal/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({html:vol.html,bookmarks:vol.outline.length})});}
  catch{need(false,503,'The PDF renderer did not answer. Please try again shortly.');}
