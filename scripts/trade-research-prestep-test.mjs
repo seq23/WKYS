@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {tradePreStep} from '../server/automation.mjs';
 import {executeAssessmentJob,AssessmentJobError} from '../server/assessment-jobs.mjs';
-import {stateCode,normsFromSets,withNormaliser,researchPass,orderResearch,writerBlock,RESEARCH_RETRIES,MAX_ROWS} from '../server/trade-research.mjs';
+import {stateCode,normsFromSets,withNormaliser,researchPass,orderResearch,writerBlock,RESEARCH_RETRIES,MAX_ROWS,MAX_LANES} from '../server/trade-research.mjs';
 import {capacity} from '../server/blueprint-plan.mjs';
 
 const realWarn=console.warn;console.warn=()=>{};
@@ -57,6 +57,13 @@ assert.equal(mv.v2.trade.blocks['mv:1'].normaliser.unit_noun,'pump out','each ve
  assert.equal(refused.retry,false);
  // A lane that throws is a transit failure, retried, never a crash.
  assert.equal((await researchPass({v,consented:true,runLane:async()=>{throw new Error('boom');}})).retry,true);
+ // A 60-venture intake researches at most MAX_LANES lanes a try; the rest are recorded as capped, never retried.
+ const nn=['beekeeping','septic pumping','dog grooming','tree trimming','pool cleaning','sign making','piano tuning','boat repair','locksmithing','tile setting','chimney sweeping','wedding planning'];
+ const many={c1:'multi_venture',mv1:Array.from({length:60},()=>({industry:'other'}))},mnorms=Object.fromEntries(Array.from({length:60},(_,i)=>['mv:'+i,{search_allowed:true,trade_noun:nn[i%12]}]));let calls=0;
+ const capped=await researchPass({v:many,norms:mnorms,consented:true,runLane:()=>{calls++;return down;}});
+ assert.equal(calls,MAX_LANES);assert.equal(Object.values(capped.state.lanes).filter(r=>r.reason==='lane cap').length,10,'the two trades past the cap: 5 ventures each');
+ {let n=0;await researchPass({v:{c1:'multi_venture',mv1:[{industry:'bail_bonds'},{industry:'bail_bonds'}]},consented:true,runLane:()=>{n++;return ok(1);}});assert.equal(n,1,'two ventures in one trade share one call');}
+ calls=0;await researchPass({v:many,norms:mnorms,consented:true,prior:capped.state,runLane:()=>{calls++;return down;}});assert.equal(calls,MAX_LANES,'capped lanes are not retried');
  // Per-order row cap, shared across lanes.
  const big=orderResearch({tries:0,lanes:{'mv:0':{...ok(20),noun:'a'},'mv:1':{...ok(20),noun:'b'}}});
  assert.equal(big.rows.length,MAX_ROWS);assert.equal(big.rows.filter(x=>x.lane==='mv:1').length,MAX_ROWS/2);

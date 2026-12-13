@@ -188,7 +188,7 @@ export async function researchLane(env,{noun,state=null,place=null,set=1,consent
 // (provider error, no answer, an unparseable answer) is retried on a later run of the same job, 15 minutes apart, never by
 // waiting inside a run; the last retry is a re-run and so runs PD83's second set instead of repeating the first.
 // Refusals (no consent, no valid noun, a closed route) are final and never retried.
-export const RESEARCH_RETRY='RESEARCH_RETRY',RESEARCH_RETRIES=2,RESEARCH_RETRY_MS=15*60*1000;
+export const RESEARCH_RETRY='RESEARCH_RETRY',RESEARCH_RETRIES=2,RESEARCH_RETRY_MS=15*60*1000,MAX_LANES=MAX_ROWS/2;
 export const retryable=r=>!!r&&r.ran!==true&&/^(provider|unparseable)/.test(String(r.reason||''));
 export const setFor=tries=>tries>=RESEARCH_RETRIES?2:1;
 const STATE_NAMES=Object.freeze({alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',california:'CA',colorado:'CO',connecticut:'CT',delaware:'DE','district of columbia':'DC',florida:'FL',georgia:'GA',hawaii:'HI',idaho:'ID',illinois:'IL',indiana:'IN',iowa:'IA',kansas:'KS',kentucky:'KY',louisiana:'LA',maine:'ME',maryland:'MD',massachusetts:'MA',michigan:'MI',minnesota:'MN',mississippi:'MS',missouri:'MO',montana:'MT',nebraska:'NE',nevada:'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',ohio:'OH',oklahoma:'OK',oregon:'OR',pennsylvania:'PA','rhode island':'RI','south carolina':'SC','south dakota':'SD',tennessee:'TN',texas:'TX',utah:'UT',vermont:'VT',virginia:'VA',washington:'WA','west virginia':'WV',wisconsin:'WI',wyoming:'WY'});
@@ -232,9 +232,14 @@ export function withNormaliser(answers,norms={}){
 export async function researchPass({v={},norms={},consented=false,prior=null,runLane}){
  const tries=Number.isSafeInteger(prior?.tries)?prior.tries:-1,now=tries+1,set=setFor(now);
  const state=stateCode(v.c3_region,v.c3_country||'US'),done={...(prior?.lanes&&typeof prior.lanes==='object'?prior.lanes:{})};
- const due=researchLanes(v,norms).filter(l=>!done[l.key]||retryable(done[l.key]));
- const results=await Promise.all(due.map(l=>Promise.resolve().then(()=>runLane({noun:l.noun,state,place:null,set,consented})).catch(()=>({rows:[],refused:[],ran:false,reason:'provider unreachable'}))));
- due.forEach((l,i)=>{done[l.key]={...results[i],set,noun:l.noun};});
+ // At most MAX_LANES lanes are researched (each then still has room for two of the order's MAX_ROWS rows), so a
+ // 60-venture intake cannot buy 60 grounded calls a try (counted in distinct trades); the lanes past the cap are recorded, never silently dropped.
+ // Ventures in the same trade share one call (the queries would be identical).
+ const lanes=researchLanes(v,norms),nouns=[...new Set(lanes.map(l=>l.noun))].slice(0,MAX_LANES);
+ for(const l of lanes)if(!nouns.includes(l.noun))done[l.key]={rows:[],refused:[],ran:false,reason:'lane cap',set,noun:l.noun};
+ const due=lanes.filter(l=>nouns.includes(l.noun)&&(!done[l.key]||retryable(done[l.key]))),ask=[...new Set(due.map(l=>l.noun))];
+ const results=new Map(await Promise.all(ask.map(noun=>Promise.resolve().then(()=>runLane({noun,state,place:null,set,consented})).catch(()=>({rows:[],refused:[],ran:false,reason:'provider unreachable'})).then(r=>[noun,r]))));
+ for(const l of due)done[l.key]={...results.get(l.noun),set,noun:l.noun};
  const retry=now<RESEARCH_RETRIES&&Object.values(done).some(retryable);
  return {state:{tries:now,lanes:done},retry};
 }
