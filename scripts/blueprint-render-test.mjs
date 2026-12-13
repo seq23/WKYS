@@ -43,6 +43,10 @@ for(const v of ['blueprint','workbook']){const h=vols[v].html;
  assert.deepEqual([...families].sort(),['Instrument Serif','Inter'],v+' names only the embedded families');
  assert.ok(h.includes(FONTS_SLOT)&&!/font-family:\s*(serif|sans-serif|Arial|Helvetica)/i.test(h),v+' no system font fallback');}
 
+// Buyer text is escaped: a card field carrying markup prints as text and never becomes an element Chromium would load.
+{const evil='<img src=https://example.invalid/x onerror=alert(1)><script>fetch(1)</script>';
+ const v=blueprintVolumes({...data,sections:{...data.sections,[CARD]:cards.map((c,i)=>i?c:{...c,strategy:evil+' '+c.strategy,one_number:evil})}},{answers,preparedFor:evil});
+ for(const k of ['blueprint','workbook'])assert.ok(!/<img|<script/i.test(v[k].html)&&v[k].html.includes('&lt;script&gt;'),k+' escapes buyer text');}
 // R2 a section the template has no place for is refused by name, never dropped.
 assert.deepEqual(unplacedSections(data.sections),[]);
 assert.throws(()=>blueprintVolumes({...data,sections:{...data.sections,'Growth moves':[{x:'1'}]}},{answers}),/RENDER_SECTION_UNPLACED Growth moves/);
