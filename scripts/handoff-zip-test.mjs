@@ -169,5 +169,5 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   const lReport=attachFinancialModel(renderStructure({version:cDoc.version,sections:leak}),cAnswers,{draft:true}),lDigest=await hash(lReport);
   await assert.rejects(exportResponse({...cPub,report:lReport,report_sha256:lDigest,export_json:{...cPub.export_json,report_sha256:lDigest,sections:leak}},cAnswers,'handoff-zip'),e=>e.status===500&&/PERSONAL_IN_BUSINESS_KIT/.test(e.message),'business kit with a personal workflow is refused');}
  // A non-combined buyer has no personal kit.
- await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===409);}
+ await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===404,'a non-combined buyer is refused the personal kit (not on their file list)');}
 console.log('handoff-zip-test: ok');

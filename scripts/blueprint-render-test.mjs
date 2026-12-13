@@ -108,7 +108,7 @@ await assert.rejects(renderVolume({fetch:async()=>{throw new Error('down');}},da
  assert.match(pb.last.html,/Your Personal Workbook/);
  const cards=[...pb.last.html.matchAll(/<article class="card" id="workbook-card-([a-z0-9-]+)"/g)].map(m=>m[1]);
  assert.deepEqual(cards,[pid.toLowerCase()],'Personal Workbook holds only the personal card');
- await assert.rejects(exportResponse(pub,answers,'personal-workbook-pdf',{render:binding(200,fixture('workbook'))}),e=>e.status===409);}
+ await assert.rejects(exportResponse(pub,answers,'personal-workbook-pdf',{render:binding(200,fixture('workbook'))}),e=>e.status===404,'a non-combined buyer gets no Personal Workbook');}
 
 // R8 the Worker is private, has the Browser Rendering binding, ships both OFL licences, and CI deploys it on main.
 const toml=readFileSync(new URL('../render/wrangler.toml',import.meta.url),'utf8');

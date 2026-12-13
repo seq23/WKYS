@@ -58,7 +58,7 @@ try {
  {const kept=publication;publication={...structured,report:'[Deleted when the download window closed]',export_json:null,files_deleted_at:'2026-12-01T15:00:00Z'};
   for(const f of ['json','blueprint-pdf','workbook-pdf','handoff-zip','llm-handoff','plan-tracker','leadership-slides']){const r=await run(f);assert.equal(r.status,410,f);const err=(await r.json()).error;assert.match(err,/deleted from the live system; backup copies expire within 7 days/,f);assert.doesNotMatch(err,/from our systems/,f);}
   const view=await (await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment']}})).json();
-  assert.equal(view.files_deleted_at,'2026-12-01T15:00:00Z');assert.equal(view.report,'');assert.equal(view.decision_packet_available,false);
+  assert.equal(view.files_deleted_at,'2026-12-01T15:00:00Z');assert.equal(view.report,'');assert.deepEqual(view.delivery_files,[],'deleted files: no download buttons');
   publication=kept;}
  for(const format of ['json','blueprint-pdf','workbook-pdf','plan-tracker','leadership-slides','handoff-zip']){const r=await run(format);assert.equal(r.status,200,format);assert.match(r.headers.get('cache-control'),/no-store/);}
  for(const format of RETIRED_FORMATS)assert.equal((await run(format)).status,410,'retired '+format);
