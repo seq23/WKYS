@@ -1,6 +1,7 @@
 // P1.4A owner workflow. All persistent mutations use owner-guarded database RPCs
 // with the caller's JWT, never service-role calls or client-editable totals.
-import {need} from './funnel.mjs';
+import {need,rpc} from './funnel.mjs';
+import {buildDigest,heldClock,stuckQueue} from './blueprint-founder-digest.mjs';
 import {schema,parseStructure,renderStructure,structurePrompt,inferVersion,ROADMAP,buyerFamily} from './assessment-structure.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
 import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
@@ -32,6 +33,27 @@ export function buildEditedBlueprint(sections,answers,evidence,previous){
  return {report,sections:canonical.structured.sections};
 }
 function proposedComparison(oldSections,nextSections){return schema.filter(s=>s.min).filter(s=>JSON.stringify(oldSections[s.heading])!==JSON.stringify(nextSections[s.heading])).map(s=>({section:s.heading,before:oldSections[s.heading],after:nextSections[s.heading]}));}
+// P5 cockpit digest (PD20, PD85). The server builds the digest from the revision's own records and stores it with the
+// service role; the database derives the flags from it and refuses an approval until each flag is cleared in an earlier
+// request. A digest that cannot be stored is never treated as clean: nothing is approved. Rollout: the gate switches on
+// with supabase/unapplied/blueprint-digest-v7.sql. Until that migration is applied the store function does not exist
+// (PostgREST answers 404), the digest is still shown for her eye, and approval works as it did before, said on screen.
+// Any other store failure (network, 5xx, a wrong answer) refuses.
+const PRE_DELIVERY=['needs_qa','ready_for_founder_review','held'];
+async function storeDigest(serviceRpc,client,d,digest){
+ try{const r=await rpc(serviceRpc,'spry_blueprint_digest_put',{p_client:client,p_revision:d.revision,p_report_sha256:d.export_json?.report_sha256,p_content:digest});
+  return r&&/^[0-9a-f]{64}$/.test(r.digest_sha256||'')&&Number.isInteger(r.flag_count)&&r.flag_count===digest.blocking.length?r:null;}
+ catch(e){return /\(404\)/.test(String(e?.message))?{not_migrated:true}:null;}
+}
+const gateOff=stored=>stored?.not_migrated===true;
+const sameIds=(a,b)=>Array.isArray(a)&&a.every(x=>typeof x==='string')&&JSON.stringify([...new Set(a)].sort())===JSON.stringify([...new Set(b)].sort());
+async function digestGate(serviceRpc,client,d){
+ const digest=buildDigest({...d,client_id:client}),stored=await storeDigest(serviceRpc,client,d,digest);
+ need(stored,503,'The review digest could not be saved, so nothing was approved. Try again.');
+ if(gateOff(stored))return {digest,stored};
+ need(digest.one_click||stored.cleared===true,409,`This order has ${digest.blocking.length} flag${digest.blocking.length===1?'':'s'}: open its digest, clear each one, then approve. One-click approve covers only orders with zero flags.`);
+ return {digest,stored};
+}
 export async function blueprintFounder({path,method,body,query,ownerRpc,serviceRpc,env={},user}){
  need(await ownerRpc('spry_blueprint_owner_allowed',{})===true,403,'Blueprint owner access and MFA required.');
  if(path==='admin/blueprints/preview'&&method==='GET'){
@@ -54,7 +76,13 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  if(path==='admin/blueprints'&&method==='GET'){
   const rawQueue=await ownerRpc('spry_blueprint_queue',{});
   const queue=Array.isArray(rawQueue)?rawQueue.map(row=>({...row,recommended_proposal_route:defaultProposalRoute({screening:row?.screening_route?{route:row.screening_route}:null,buyerFamily:row?.buyer_family||row?.buyer,workflowCount:Number(row?.workflow_count)||0})})):rawQueue;
-  return {policy:await ownerRpc('spry_blueprint_policy',{}),queue,observed_time_enabled:env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_P3_CONVERSION_ENABLED==='true'&&env.SPRY_P3_MEASUREMENT_ENABLED==='true'&&env.SPRY_P3_OBSERVED_TIME_ENABLED==='true'};
+  if(Array.isArray(queue))for(const row of queue.filter(r=>r?.state==='ready_for_founder_review').slice(0,25)){
+   try{const d=await current(ownerRpc,row.client_id),digest=buildDigest({...d,client_id:row.client_id}),stored=await storeDigest(serviceRpc,row.client_id,d,digest);
+    row.digest=gateOff(stored)?{flag_count:digest.blocking.length,gate_off:true,cleared:false,stored:false,one_click:false}:{flag_count:digest.blocking.length,cleared:stored?.cleared===true,stored:Boolean(stored),one_click:Boolean(stored)&&digest.one_click};}
+   catch{row.digest={flag_count:null,cleared:false,stored:false,one_click:false,unknown:true};}
+  }
+  let stuck;try{stuck=stuckQueue(await ownerRpc('spry_blueprint_stuck_queue',{}));}catch{stuck=null;}
+  return {stuck,stuck_count:stuck?stuck.length:null,policy:await ownerRpc('spry_blueprint_policy',{}),queue,observed_time_enabled:env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_P3_CONVERSION_ENABLED==='true'&&env.SPRY_P3_MEASUREMENT_ENABLED==='true'&&env.SPRY_P3_OBSERVED_TIME_ENABLED==='true'};
  }
  if(path==='admin/blueprints/root-fix-log'&&method==='GET')return {entries:await ownerRpc('spry_blueprint_root_fix_log',{})};
  if(path==='admin/blueprints/team'&&method==='GET')return {team:await ownerRpc('spry_founder_team_list',{})};
@@ -105,6 +133,12 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
    need(Number.isSafeInteger(item.revision)&&item.revision>=1&&/^[0-9a-f]{64}$/.test(item.report_sha256||'')&&item.reviewed===true&&!seen.has(item.client_id),400,'Select each reviewed exact revision only once.');
    seen.add(item.client_id);
   }
+  for(const item of body.items){
+   const d=await current(ownerRpc,item.client_id);need(d.revision===item.revision&&d.export_json?.report_sha256===item.report_sha256,409,'A selected revision changed; reload.');
+   const digest=buildDigest({...d,client_id:item.client_id}),stored=await storeDigest(serviceRpc,item.client_id,d,digest);
+   need(stored,503,'A review digest could not be saved, so nothing was approved. Try again.');
+   need(gateOff(stored)||digest.one_click,409,'A flagged order cannot be approved in a batch: open its digest and clear each flag first. One-click approve covers only orders with zero flags.');
+  }
   return {batch:await ownerRpc('spry_blueprint_approve_batch',{p_items:body.items,p_release:body.release})};
  }
 
@@ -114,6 +148,32 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  }
  const client=method==='GET'?query.get('client'):body.client_id,rev=method==='GET'?Number(query.get('revision')):body.revision;
  assertId(client);
+ if(path==='admin/blueprints/digest'&&method==='GET'){
+  const d=await current(ownerRpc,client);
+  let stuck_count=null;try{stuck_count=stuckQueue(await ownerRpc('spry_blueprint_stuck_queue',{})).length;}catch{}
+  if(!PRE_DELIVERY.includes(d.state)){
+   // After approval the stored digest is read back; once delivered the database holds counts only, and so does this reply.
+   const g=await ownerRpc('spry_blueprint_digest_get',{p_client:client});
+   const delivered=['releasing','published'].includes(d.state)||Boolean(g?.content_deleted_at);
+   return {state:d.state,delivered,digest:delivered?null:(g?.content||null),counts:g?.counts||null,content_deleted_at:g?.content_deleted_at||null,stuck_count};
+  }
+  const digest=buildDigest({...d,client_id:client}),stored=await storeDigest(serviceRpc,client,d,digest);
+  if(gateOff(stored))return {state:d.state,delivered:false,digest,digest_sha256:null,stored:false,gate_off:true,cleared:false,approvable:true,held:heldClock(d),stuck_count};
+  return {state:d.state,delivered:false,digest,digest_sha256:stored?.digest_sha256||null,stored:Boolean(stored),cleared:stored?.cleared===true,
+   approvable:Boolean(stored)&&(digest.one_click||stored.cleared===true),held:heldClock(d),stuck_count};
+ }
+ if(path==='admin/blueprints/digest/clear'&&method==='POST'){
+  const d=await checked(ownerRpc,client,rev);need(PRE_DELIVERY.includes(d.state),409,'Flags are cleared before approval only.');
+  const digest=buildDigest({...d,client_id:client}),stored=await storeDigest(serviceRpc,client,d,digest);
+  need(stored,503,'The review digest could not be saved. Nothing was cleared.');
+  need(!gateOff(stored),409,'Clearing flags starts once the digest migration is applied; approval is not gated yet.');
+  need(body.digest_sha256===stored.digest_sha256,409,'The digest changed since you opened it; reload and check the new flags.');
+  need(digest.blocking.length>0,409,'This order has no flags to clear.');
+  need(sameIds(body.flag_ids,digest.blocking.map(b=>b.id)),400,'Tick every flag before clearing.');
+  need(typeof body.note==='string'&&body.note.trim().length>=8&&body.note.length<=500&&!/[<>\u0000-\u001f]/.test(body.note),400,'Add a safe note of 8–500 characters saying what you checked.');
+  assertNoSecrets(body.note,'digest clearance note');
+  return {clearance:await ownerRpc('spry_blueprint_digest_clear',{p_client:client,p_revision:rev,p_digest_sha256:stored.digest_sha256,p_flag_ids:digest.blocking.map(b=>b.id),p_note:body.note.trim()})};
+ }
  if(path==='admin/blueprints/detail'&&method==='GET'){
   const d=await current(ownerRpc,client),policy=await ownerRpc('spry_blueprint_policy',{});
   const costs=await ownerRpc('spry_blueprint_cost_list',{p_client:client,p_revision:d.revision});
@@ -146,6 +206,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   const d=await checked(ownerRpc,client,rev);
   need(typeof body.report_sha256==='string'&&/^[0-9a-f]{64}$/.test(body.report_sha256)&&body.report_sha256===d.export_json.report_sha256,409,'Blueprint hash changed; reload before scheduling.');
   need(typeof body.release_at==='string'&&Number.isFinite(Date.parse(body.release_at)),400,'Valid ISO release timestamp is required.');
+  if(d.state==='ready_for_founder_review')await digestGate(serviceRpc,client,d);
   const r=typeof body.reason==='string'?body.reason.trim():'';
   need(r.length<=500&&!/[<>\u0000-\u001f]/.test(r),400,'Schedule reason must be safe text up to 500 characters.');
   return {schedule:await ownerRpc('spry_blueprint_schedule_release',{p_client:client,p_revision:rev,p_report_sha256:body.report_sha256,p_release_at:body.release_at,p_reason:r})};
@@ -300,7 +361,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  if(path==='admin/blueprints/action'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);need(['hold','reject','resume','approve','release','approve_and_release'].includes(body.action),400,'Invalid editorial action.');
   if(['hold','reject','resume'].includes(body.action)){if(body.action!=='resume')reason(body.reason);return {ok:await ownerRpc('spry_blueprint_hold',{p_client:client,p_revision:rev,p_action:body.action,p_reason:body.reason||''})};}
-  if(body.action==='approve'||body.action==='approve_and_release'){await ownerRpc('spry_blueprint_approve',{p_client:client,p_revision:rev});if(body.action==='approve')return {ok:true,approved:true};}
+  if(body.action==='approve'||body.action==='approve_and_release'){await digestGate(serviceRpc,client,d);await ownerRpc('spry_blueprint_approve',{p_client:client,p_revision:rev});if(body.action==='approve')return {ok:true,approved:true};}
   return {ok:await ownerRpc('spry_blueprint_release',{p_client:client,p_revision:rev}),published:true,delivery:'PENDING_EXTERNAL_DISPATCH'};
  }
  need(false,404,'Unknown private Blueprint operation.');

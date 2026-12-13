@@ -83,8 +83,11 @@ assert.equal(withNotes.owner_notes,'Check operational ownership before expanding
 assert.equal(Buffer.from(pdfExport(withoutNotes)).toString('ascii').includes('(A note from our team)'),false);
 assert.equal(Buffer.from(pdfExport(withNotes)).toString('ascii').includes('(A note from our team)'),true);
 const uuid='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),actions=[];
-const rpc=async(name,args)=>{actions.push({name,args});if(name==='spry_blueprint_owner_allowed')return true;if(name==='spry_blueprint_approve_batch')return {count:args.p_items.length,released:args.p_release};throw Error('Unexpected RPC '+name);};
-const run=(items,release)=>blueprintFounder({path:'admin/blueprints/batch',method:'POST',ownerRpc:rpc,serviceRpc:()=>{},env:{},user:{},query:new URLSearchParams(),body:{items,release}});
+// P5: a batch item must have a clean review digest (zero flags), so the fixture revision carries complete writer records.
+const cleanCandidate={client_id:uuid,revision:3,state:'ready_for_founder_review',intake:{budget_usd:'2000'},export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST budget of $2,000'}]},evidence:[],
+ render_records:{flags:[],asks_heard:[{ask:'TEST ask',landed:'Notes'}],money_rows:{printed:2,from_buyer:1},legal_lines:{fired:{},expected:[]}}}};
+const rpc=async(name,args)=>{actions.push({name,args});if(name==='spry_blueprint_owner_allowed')return true;if(name==='spry_blueprint_get')return cleanCandidate;if(name==='spry_blueprint_approve_batch')return {count:args.p_items.length,released:args.p_release};throw Error('Unexpected RPC '+name);};
+const run=(items,release)=>blueprintFounder({path:'admin/blueprints/batch',method:'POST',ownerRpc:rpc,serviceRpc:async(path,method,b)=>path.endsWith('/spry_blueprint_digest_put')?{digest_sha256:'b'.repeat(64),flag_count:b.p_content.blocking.length,cleared:false}:null,env:{},user:{},query:new URLSearchParams(),body:{items,release}});
 const item={client_id:uuid,revision:3,report_sha256:sha,reviewed:true};
 assert.deepEqual((await run([item],false)).batch,{count:1,released:false});
 assert.deepEqual((await run([item],true)).batch,{count:1,released:true});
