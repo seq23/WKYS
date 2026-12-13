@@ -150,6 +150,11 @@
     "key": "663fc2b636bdef7e16dc67ec7208c68f",
     "key_location": "https://wekeepyouspry.com/663fc2b636bdef7e16dc67ec7208c68f.txt"
   },
+  "analytics": {
+    "ai_referrals": "cloudflare",
+    "ai_bot_hits": "cloudflare",
+    "zone": "wekeepyouspry.com"
+  },
   "conversions": {
     "source": "none"
   },

@@ -1,0 +1,18 @@
+{
+  "schema_version": "1.0.0",
+  "owner_policy": {
+    "quote": "nothing should be paid",
+    "doc": "docs/cost/zero-paid-llm.md"
+  },
+  "policy": {
+    "max_cost_usd": 0,
+    "paid_fallback": false,
+    "on_reported_cost": "search-loop/free-reader refuses any reported cost or off-plan model and stops the run",
+    "read_by": "seq23/search-loop reads the shared Boss OS model plan (kind 4, $0 lanes) through search-loop/free-reader; customer product runtime routes are listed separately in model-plan.allow.json"
+  },
+  "pricing_snapshot": {
+    "date": "2026-12-13",
+    "source": "boss-os shared model plan via seq23/search-loop"
+  },
+  "search_loop": "The search-loop engine (seq23/search-loop) reads the shared $0 model plan."
+}
