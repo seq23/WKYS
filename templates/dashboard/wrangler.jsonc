@@ -1,0 +1,22 @@
+// Your private dashboard: one Worker serves the page and the totals behind Cloudflare Access (PD118, PD120, PD158).
+// Click-only: you never run this file. Your only edit is REPLACE_WITH_YOUR_D1_DATABASE_ID below, in GitHub's web editor.
+{
+	"name": "my-dashboard",
+	"main": "./src/worker.js",
+	"compatibility_date": "2026-12-13",
+	// No public workers.dev address and no preview addresses: the page is reachable only on your own domain, behind Access.
+	"workers_dev": false,
+	"preview_urls": false,
+	"assets": {
+		"directory": "./public/",
+		"binding": "ASSETS",
+		// The Worker checks your Access login before any page file is served.
+		"run_worker_first": true
+	},
+	// 06:00 UTC every day: today's latest totals are kept as one daily row.
+	"triggers": { "crons": ["0 6 * * *"] },
+	"d1_databases": [
+		{ "binding": "DB", "database_name": "my-dashboard", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID" }
+	],
+	"kv_namespaces": [{ "binding": "LATEST", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" }]
+}
