@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {provider,evidence,signwellAdmin,customerSigning,archiveCompleted,signedArchiveResponse,customerSignedArchive} from '../server/signwell.mjs';
+import {retryWait,provider,evidence,signwellAdmin,customerSigning,archiveCompleted,signedArchiveResponse,customerSignedArchive} from '../server/signwell.mjs';
 import {beginUpgrade,continueUpgrade,agreementHTML,implementationPrice,upgradeStatus,cancelUpgrade,directSigning,verifyImplementation} from '../server/implementation-signing.mjs';
 import {hash} from '../server/commercial.mjs';
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -115,3 +115,9 @@ assert.throws(()=>implementationPrice({...order,kind:'assessment'}),/Invalid imp
  await assert.rejects(provider(env,'/documents'),e=>e.status===502);assert.equal(calls,1,'a non-429 failure is never retried');
  console.log('SignWell 429 retry tests passed.');
 }finally{globalThis.fetch=saved;}}
+{const H=o=>new Headers(o),now=Date.parse('2026-12-13T07:00:00Z');
+ assert.equal(retryWait(H({'Retry-After':'3'}),now),3000,'Retry-After wins');
+ assert.equal(retryWait(H({'X-RateLimit-Reset':'2026-12-13T07:00:20+00:00'}),now),20250,'waits until the window resets');
+ assert.equal(retryWait(H({'X-RateLimit-Reset':'2026-12-13T07:05:00+00:00'}),now),30000,'never more than 30 seconds');
+ assert.equal(retryWait(H({}),now),2000,'2 seconds when SignWell says nothing');
+ console.log('SignWell retry wait tests passed.');}
