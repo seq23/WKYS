@@ -7,7 +7,8 @@
 //    by name (unplacedSections), never silently dropped.
 //  - Every card prints its code frames (server/card-parts.mjs: EXPERT LENS, stop or simplify first, the approval point
 //    and its person-only acts, the R4b per-card line) beside the model's fields, steps numbered by code.
-//  - The 11 notices and the never-relax lines print word for word from server/line-sets.mjs (blueprint-notices.mjs).
+//  - The 11 notices and the never-relax lines print word for word from server/line-sets.mjs (blueprint-notices.mjs), at
+//    the end of both volumes (design v7 R4: "one section at the end of both PDFs").
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
 import {laneData,laneAnswers} from './blueprint-lanes.mjs';
@@ -247,6 +248,9 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  for(const h of ['Security and permissions','What we would skip'])addB(h,recordTable(h,arr(data.sections[h]),nm));
  const sponsorHtml=sponsorSection(data,answers,str(preparedFor));
  if(sponsorHtml){bOut.push({kind:'section',title:'For your sponsor',id:'blueprint-sponsor-memo'});bBody.push(`<section class="section" id="blueprint-sponsor-memo"><h1>For your sponsor</h1>${sponsorHtml}</section>`);}
+ // The founder's own note from her review (owner_notes), printed as she wrote it, before the notices.
+ const note=str(data.owner_notes).trim();
+ if(note){bOut.push({kind:'section',title:'A note from our team',id:'blueprint-owner-note'});bBody.push(`<section class="section" id="blueprint-owner-note"><h1>A note from our team</h1>${note.split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join('')}</section>`);}
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
@@ -263,6 +267,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  for(const h of MODULE_SECTIONS)addW(h,'modules');
  if(money){wOut.push({kind:'section',title:MONEY_TITLE+', in full',id:'workbook-money-you-can-keep'});wBody.push(`<section class="section modules" id="workbook-money-you-can-keep"><h1>${MONEY_TITLE}, in full</h1>${moneyHtml(money,{full:true})}</section>`);}
  for(const h of REFERENCE_SECTIONS)addW(h,'reference');
+ wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
  const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
  return {blueprint,workbook,notices:list,version:CURRENT_VERSION};

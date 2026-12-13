@@ -15,9 +15,8 @@
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS} from './blueprint-limits.mjs';
-import {calendarLine,planFacts,factsFindings,FACTS_RULE} from './plan-facts.mjs';
+import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel} from './plan-facts.mjs';
 import {quoteOnlyFindings} from './vendor-prices.mjs';
-import {weekOne,weekLabel} from './assessment-pdf.mjs';
 import {cardIssue,cardContext,CARD} from './card-parts.mjs';
 import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
@@ -59,7 +58,7 @@ const exactKeys=(o,keys)=>object(o)&&Object.keys(o).length===keys.length&&keys.e
 // then had no repair left and the owner's Blueprint stopped REVIEW_UNRESOLVED. A fenced reply is read as its object.
 function json(raw){const text=unfence(raw);try{return JSON.parse(text);}catch(e){const doc=withoutTrailingJunk(text,e);if(doc===undefined)fail('Invalid JSON.');return doc;}}
 
-// The run date and the dates the printed plan gives weeks 1 to 5 (the PDF's own weekOne/weekLabel), so approvals and
+// The run date and the dates the printed plan gives weeks 1 to 5 (plan-facts weekOne/weekLabel), so approvals and
 // purchases are planned around holidays and closes (buyer read of the 10 Dec 2026 TEST Blueprints: approvals landed in the
 // weeks of 21 Dec, 28 Dec and 4 Jan with no word about either). The writer, checker and repair all receive it.
 const isoToday=()=>new Date().toISOString().slice(0,10);
