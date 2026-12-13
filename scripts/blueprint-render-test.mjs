@@ -126,3 +126,19 @@ console.log('blueprint-render-test: ok');
  const d=log.guards.find(e=>e?.decide).decide;
  assert.equal(d('https://evil.example/x.png'),'abort','a network request is refused');
  assert.equal(d('data:font/ttf;base64,AAAA'),'continue','inline fonts load');}
+
+// R11 and the settled installation offer (coordinator decision, P6): the Blueprint ends with one closing line, before the
+// notices. A paid order reads the $1,500 credit toward the $10,000 30-day installation and the free 45-minute call within
+// 30 days of delivery; TEST100 or an unread order gets no credit claim; an individual gets the call only, no business offer.
+{const {shownText}=await import('../server/render-records.mjs');const {line}=await import('../server/line-sets.mjs');
+ const vol=(a,complimentary)=>{const v=blueprintVolumes(data,{answers:a,complimentary});return shownText(v.blueprint.html);};
+ const end=t=>t.slice(t.lastIndexOf('Your next step'),t.indexOf('Important notices',t.lastIndexOf('Your next step')));
+ const paid=end(vol(answers,false)),test100=end(vol(answers,true)),unread=end(vol(answers,null)),ind=end(vol({...answers,automation_scope:'personal',buyer_family:'individual'},false));
+ assert.ok(paid.length>40,'the closing line sits just before the notices');
+ assert.match(paid,/\$1,500 you paid for this Blueprint can count toward the \$10,000 30-day installation for eligible customers/);
+ for(const t of [paid,test100,unread,ind])assert.match(t,/45-minute call[^.]*within 30 days of delivery/,'every Blueprint names the 30-day call');
+ for(const t of [test100,unread])assert.doesNotMatch(t,/you paid|\$1,500/,'no credit claim without a paid order');
+ assert.doesNotMatch(ind,/installation|\$10,000|\$1,500/,'an individual gets no business offer');
+ const b=blueprintVolumes(data,{answers,complimentary:false});assert.equal(b.blueprint.outline.filter(e=>e.title==='Your next step').length,1,'one closing line per Blueprint');
+ assert.equal(b.workbook.outline.some(e=>e.title==='Your next step'),false,'the Workbook carries no closing line');}
+console.log('blueprint-render-test: closing line ok');

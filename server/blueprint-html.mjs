@@ -21,6 +21,7 @@ import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles} from './blueprint-plan.mjs';
+import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
 import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
@@ -137,6 +138,14 @@ function moneyBlock(report){
 // spend is known (A > 0): "$0 new spend" for a plan that names paid tools would be a money claim we cannot trace.
 // The lane total prints only when a row carries the buyer's own figure (the no-figure page-1 line points at §8b itself).
 export const MONEY_TITLE='Money you can keep';
+export const CLOSING_TITLE='Your next step';
+export function closingLine({household=false,paid=false}={}){
+ const call=`request one free 45-minute call with our team about this Blueprint within 30 days of delivery, subject to availability. Write to ${REPLY_TO} to ask.`;
+ if(household)return `Start with card 1 this week. If you want help, you can ${call}`;
+ const install=paid?`the ${usdCents(ASSESSMENT_CREDIT_CENTS)} you paid for this Blueprint can count toward the ${usdCents(IMPLEMENTATION_TOTAL_CENTS)} 30-day installation for eligible customers, under the installation agreement`
+  :`ask us about the ${usdCents(IMPLEMENTATION_TOTAL_CENTS)} 30-day installation, which runs under the installation agreement`;
+ return `Start with card 1 this week. If you want our team to build this plan with you, ${install}. You can also ${call}`;
+}
 // sections: the volume's own verified sections; figure A comes from their priced, cited monthly costs (all in this lane).
 export function moneyFor(answers={},lane,now,sections={}){
  const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
@@ -321,6 +330,11 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The founder's own note from her review (owner_notes), printed as she wrote it, before the notices.
  const note=str(data.owner_notes).trim();
  if(note){bOut.push({kind:'section',title:'A note from our team',id:'blueprint-owner-note'});bBody.push(`<section class="section" id="blueprint-owner-note"><h1>A note from our team</h1>${note.split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join('')}</section>`);}
+ // R11 and the settled installation offer: one closing line per Blueprint, before the notices. The credit prints only on
+ // an order read as paid (complimentary === false; TEST100 and an unread order carry no credit claim); an individual
+ // gets the call only, never a business offer.
+ const closing=closingLine({household,paid:complimentary===false});
+ bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1><p class="intro">${esc(closing)}</p></section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
