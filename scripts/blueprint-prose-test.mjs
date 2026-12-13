@@ -83,4 +83,13 @@ assert.ok(!writerFindings(row({failure_action:'Saves 37 hours a week.'}),{today}
  const s=structuredClone(doc);s.sections['Executive summary'][0].outcome='Frees 73,919 hours a week.';
  assert.ok(!structureFindings(a,s.sections,null,facts()).findings.some(f=>/73,919 hours/.test(f.issue)),'a shared section is the facts sheet');}
 
+// Wiring 4: the real job path (advancedDraft) hands the review rounds the writer's input as the facts sheet: a part figure
+// no answer states, kept after the writer's one rewrite, holds the draft with the prose finding.
+{const {advancedDraft}=await import('../server/automation.mjs');const {jobEnv,blueprintJob}=await import('./blueprint-job-harness.mjs');
+ const a=multiAnswersFixture,d=structureFixtureV3(a,{n:3});d.sections['Acceptance and rollback'][0].failure_action='Stop the run; this frees 73,919 hours a week.';
+ const jenv=await jobEnv(),original=globalThis.fetch;
+ try{const h=await blueprintJob(jenv,(m,vendor)=>vendor==='gemini'?'{"version":1,"verdict":"pass","findings":[]}':writerReply(d,m));
+  const e=await advancedDraft(jenv,{answers:a},[],h.call,h.job).then(()=>null,x=>x);
+  assert.ok(e&&(e.findings||[]).some(f=>f.section==='Acceptance and rollback'&&/prose check[\s\S]*73,919 hours/.test(f.issue)),'held with the prose finding: '+(e?.code||e?.message||'passed'));}
+ finally{globalThis.fetch=original;}}
 console.log('BLUEPRINT_PROSE_PASS: numbers, products, owners, internal lines and the emergency reply checked against the facts sheet in each writer call and the review rounds; calendar note in every call');

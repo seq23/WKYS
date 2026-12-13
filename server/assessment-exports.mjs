@@ -133,7 +133,7 @@ import {printedNoticeFindings} from './blueprint-notices.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 // R4 at publication: the Blueprint PDF a buyer downloads is read back, and one with a notice or the never-relax line
 // missing, cut, repeated or out of order is refused (never sent), named by code.
-export function assertNoticesPrinted(pdf,answers){const f=printedNoticeFindings(pdfShownText(pdf),{household:buyerFamily(answers||{})==='personal'});need(!f.length,500,'NOTICE_DROPPED: '+f.map(x=>x.id).join(', '));return pdf;}
+export function assertNoticesPrinted(pdf,answers){const f=printedNoticeFindings(pdfShownText(pdf),{household:buyerFamily(answers||{})==='personal'});need(!f.length,500,'Notice dropped from the Blueprint PDF: '+f.map(x=>x.id).join(', '));return pdf;}
 // render: the PDF renderer (a test passes one that drops a notice, to prove publication refuses it).
 export async function exportResponse(pub,answers,format,{preparedFor='',sampleLabel='',complimentary=null,render=pdfExport}={}){
  const mime={'handoff-zip':'application/zip','llm-handoff':'text/plain; charset=utf-8',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json; charset=utf-8','decision-zip':'application/zip','leadership-pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation'};
