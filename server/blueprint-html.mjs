@@ -35,13 +35,14 @@ const label=k=>k.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 const slug=(...p)=>p.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // Fields that are bookkeeping for the checks, never printed as a row of their own.
 const HIDDEN=new Set(['workflow_id','fact_key','fact_quote','intake_workflow','expert_kind']);
-const FIELD_LABEL=Object.freeze({unknowns_or_assumptions:'Assumptions to confirm',one_number:'The one number to watch',first_monday:'First Monday'});
+const FIELD_LABEL=Object.freeze({team_roles:'Who does what',unknowns_or_assumptions:'Assumptions to confirm',one_number:'The one number to watch',first_monday:'First Monday'});
 
 // Where each section prints. The Blueprint is the read (V1); the Workbook is the plan: cards, then modules, then reference.
 export const BLUEPRINT_SECTIONS=Object.freeze(['Executive summary','First five weeks','Finished work',FINANCIAL_HEADING,'Security and permissions','What we would skip']);
 export const MODULE_SECTIONS=Object.freeze(['For your situation','Three quick wins','30/60/90 roadmap','Personalized prompt library','Prioritized opportunities','Current technology','Cost assumptions','Learning curriculum','Ownership transfer',SUGGESTED,UNPLANNED]);
 export const REFERENCE_SECTIONS=REFERENCE;
-const TITLE=Object.freeze({'Executive summary':'Your plan on one page','Security and permissions':'Security summary',[UNPLANNED]:'The ranked rest'});
+// Buyer names for internal section names (the retired PDF's display headings, kept).
+const TITLE=Object.freeze({'Executive summary':'Your plan on one page','Security and permissions':'Security summary',[UNPLANNED]:'The ranked rest','Technology alternatives':'Other tools we weighed','Implementation options':'Options we weighed'});
 const placed=new Set([...BLUEPRINT_SECTIONS,...MODULE_SECTIONS,...REFERENCE_SECTIONS,CARD,GROWTH,SPONSOR]);
 // Sections the publication carries that no volume prints. An empty list is the only pass; the renderer refuses otherwise.
 export function unplacedSections(sections={}){
@@ -64,8 +65,11 @@ const cardTitle=(card,i,nm)=>`Card ${i+1}. ${nm.get(card.workflow_id)||card.work
 
 // What a buyer reads in a field: an evidence citation names where it was seen, never our evidence ID ("E3: …"), and an
 // unknown cost says a quote is needed (carried from the retired PDF, 5 Dec 2026).
+// Pipeline words a model sometimes copies into a field read as the buyer's words (carried from the retired PDF).
+const cleanBuyerText=t=>t.replace(/\bTechnology alternatives\b/g,TITLE['Technology alternatives']).replace(/\bImplementation options\b/g,TITLE['Implementation options'])
+ .replace(/\bnot (?:in the supplied evidence|on a supplied list)\b/gi,'not yet verified').replace(/\bheld as evidence source\s+/gi,'listed in source ');
 export function readableField(k,v){
- const t=String(v??'');
+ const t=cleanBuyerText(String(v??''));
  if(k==='verification')return t.replace(/^E\d+: (.+)$/s,'seen on a vendor’s public page: “$1”');
  if(k==='setup_cost'||k==='recurring_cost')return t.replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED);
  return t;
@@ -93,15 +97,21 @@ function optionsTable(t){
  const body=t.rows.map(r=>`<tr${r.chosen?' class="chosen"':''}><th scope="row">${esc(r.label)}${r.chosen?' <span class="pick">Chosen</span>':''}</th>${t.criteria.map(c=>`<td>${esc(r.cells[c.k]||'')}</td>`).join('')}</tr>`).join('');
  return `<table class="options"><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
+// Each "For your situation" record opens under its own name (the eyebrow the buyer was promised, carried from the retired
+// PDF): never the raw kind code.
+export const SITUATION_LABEL=Object.freeze({tonight:'Tonight',privacy_guard:'Personal & household privacy guard',firewall:'Personal vs. business firewall',portfolio:'Across your ventures',sequencing:'In what order, and why',monday_90_minutes:'Monday, the first 90 minutes',team_note:'A note to your team, ready to send',approval_request:'The approval request, ready to send',unit_sequencing:'Cross-unit lighthouse sequencing',exec_sponsor_memo:'Executive sponsor memo, ready to send',dept_head_brief:'Department head alignment brief, ready to send',eval:'How to test it',cost_per_run:'Cost per run, worked out',flow:'How it flows',security_arch_gate:'Security & architecture gate checklist',value_thesis:'Value-creation thesis & board summary',portco_100_day:'100-day portfolio company plan',repeatability:'Cross-portfolio repeatability playbook',sponsor_pitch:'Pitch to your sponsor, ready to send',zero_budget_pilot:'Two-week zero-budget proof pilot',it_precheck:'IT & security pre-check, ready to send',decision:'A decision only you can make',assumptions:'What we assumed'});
 function recordTable(h,rows,nm){
  return rows.map((r,i)=>{
-  const wf=str(r.workflow_id),head=wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
+  const wf=str(r.workflow_id),sitLabel=h==='For your situation'?SITUATION_LABEL[str(r.kind)]:'';
+  const head=sitLabel?esc(sitLabel):wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
   const options=h==='Implementation options'?tradeoffRows(r.tradeoff,r.approach):null;
-  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v))}</td></tr>`).join('');
+  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v))}</td></tr>`).join('');
   return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
  }).join('');
 }
-const para=t=>esc(t).split(/\n+/).join('<br>');
+// Multi-line text (a drafted email, a checklist) arrives on one stored line with " ¶ " or "\n" markers, or real newlines:
+// each is a line break, so no literal ¶ or \n ever prints (carried from the retired PDF).
+const para=t=>String(t).split(/\s*¶\s*|\\n|\n+/).map(x=>x.trim()).filter(Boolean).map(esc).join('<br>');
 const list=(xs,tag='ul')=>`<${tag}>${xs.map(x=>`<li>${esc(x)}</li>`).join('')}</${tag}>`;
 
 function section(h,inner,{volume}){
@@ -176,16 +186,18 @@ function growthFor(data,answers,family){
  if(arr(g.full).length!==rows.length||rows.some((r,i)=>str(g.full[i]?.move_id)!==str(r.move_id)))throw Object.assign(new Error('RENDER_FRAMES_MISMATCH the growth frames do not match the moves'),{status:409});
  return {rows,full:g.full,rest:arr(g.rest)};
 }
+// M14 for business buyers; an individual gets the personal version with no business labels (design v7 G2.4, line 2937).
+const GROWTH_TITLE=household=>household?{blueprint:'Use your time back',workbook:'Your time-back moves in full'}:{blueprint:'Grow the business',workbook:'Growth moves in full'};
 const moveTitle=(f,i)=>`Move ${i+1}. ${f.opportunity||'A move from your answers'}`;
 function growthSummary(g){
  const boxes=g.rows.map((m,i)=>{const f=g.full[i];return `<article class="summary"><h2>${esc(moveTitle(f,i))}</h2><p class="what">${para(m.why)}</p>${lensBox(f)}<p><span class="k">What it is worth</span> ${esc(f.worth)}</p><p><span class="k">Approval point</span> ${esc(f.approval.line)}</p>${r4bBox(f)}<p class="xref">Full plan: Workbook, growth move ${i+1}</p></article>`;}).join('');
  const rest=g.rest.length?`<p class="k">The other moves we ranked</p>${list(g.rest.map(r=>r.opportunity))}`:'';
  return boxes+rest;
 }
-function growthCard(m,f,i){
+function growthCard(m,f,i,household=false){
  return `<article class="card"><div class="strip"><span class="num">G${i+1}</span><span class="strip-lens">${esc(f.lens)}</span></div>
 <h2>${esc(moveTitle(f,i))}</h2>${r4bBox(f)}
-<p class="k">Why this move</p><p>${para(m.why)}</p>${m.pitch?`<p class="k">How to put it to your team</p><p>${para(m.pitch)}</p>`:''}
+<p class="k">Why this move</p><p>${para(m.why)}</p>${m.pitch?`<p class="k">${household?'How to put it to your household':'How to put it to your team'}</p><p>${para(m.pitch)}</p>`:''}
 <p class="k">What it is worth</p><p>${esc(f.worth)}</p>
 <p class="k">What good looks like</p><p>${para(m.strategy)}</p>
 <p class="k">Mistakes to avoid</p>${list(items(m.mistakes))}
@@ -276,7 +288,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const boxes=cards.map((c,i)=>{bOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('blueprint','card',c.workflow_id)});return summaryBox(c,frames[i],i,nm);}).join('');
   bBody.push(`<section class="section" id="blueprint-plan-at-a-glance"><h1>Plan at a glance</h1><p>Your ${cards.length} plans, each summed up in one box. The full plan for each is in the Workbook.</p>${boxes}</section>`);}
  const growth=growthFor(data,answers,family);
- if(growth){bOut.push({kind:'section',title:'Grow the business',id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>Grow the business</h1>${growthSummary(growth)}</section>`);}
+ if(growth){bOut.push({kind:'section',title:GROWTH_TITLE(household).blueprint,id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>${GROWTH_TITLE(household).blueprint}</h1>${growthSummary(growth)}</section>`);}
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
  const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at));
  if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
@@ -293,11 +305,11 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The Workbook (the plan).
  const wOut=[],wBody=[];
  wOut.push({kind:'section',title:'How the two volumes work',id:'workbook-how'});
- wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages your team builds from. Then open your download folder and start with START-HERE.</p></section>`);
+ wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages you build from. Then open your download folder and start with START-HERE.</p></section>`);
  if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
   wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}
- if(growth){wOut.push({kind:'section',title:'Growth moves in full',id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>Growth moves in full</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i)).join('')}</section>`);}
+ if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household)).join('')}</section>`);}
  const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  for(const h of MODULE_SECTIONS)addW(h,'modules');
  if(money){wOut.push({kind:'section',title:MONEY_TITLE+', in full',id:'workbook-money-you-can-keep'});wBody.push(`<section class="section modules" id="workbook-money-you-can-keep"><h1>${MONEY_TITLE}, in full</h1>${moneyHtml(money,{full:true})}</section>`);}
