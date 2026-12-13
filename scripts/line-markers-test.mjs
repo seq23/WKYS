@@ -22,4 +22,15 @@ const served=walk('public');
 for(const f of served.filter(f=>/\.(js|mjs)$/.test(f)))assert.ok(!read(f).includes('<!--@line:'),`${f}: an unfilled line marker is served`);
 assert.equal(fillLineMarkers("x='<!--@line:parent_line-->'",'js'),`x=${JSON.stringify(line('parent_line'))}`);
 assert.throws(()=>fillLineMarkers("x='<!--@line:no_such_line-->'",'js'),/UNKNOWN_LINE/,'an unknown id fails the build');
-console.log('Line markers: the served intake asset holds the champion notice word for word and nothing else of line-sets.mjs; no marker left in a served script.');
+// 3. Root HTML pages: every marker in a source page is filled with the exact words in its built page, and no built page
+//    still holds a marker. A page with no markers proves nothing, so the count of filled pages has a floor.
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+{let pages=0;
+ for(const f of readdirSync('.').filter(f=>f.endsWith('.html'))){
+  const ids=[...read(f).matchAll(/<!--@line:([a-z0-9_]+)-->/g)].map(m=>m[1]);if(!ids.length)continue;pages++;
+  assert.ok(existsSync('public/'+f),`${f}: holds line markers but is not built`);const out=read('public/'+f);
+  for(const id of new Set(ids)){const want=ids.filter(x=>x===id).length,got=out.split(esc(line(id))).length-1;
+   assert.ok(got>=want,`public/${f}: ${id} printed ${got} of ${want} times`);}}
+ assert.ok(pages>=7,`only ${pages} root pages hold line markers`);}
+for(const f of served.filter(f=>f.endsWith('.html')))assert.ok(!read(f).includes('<!--@line:'),`${f}: an unfilled line marker is served`);
+console.log('Line markers: the served intake asset holds the champion notice word for word and nothing else of line-sets.mjs; every root page prints its marked lines word for word; no marker left in any served page or script.');
