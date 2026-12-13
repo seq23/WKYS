@@ -1,9 +1,9 @@
 // The $0 saved-draft replay (npm run replay:saved): synthetic saved runs written to a temp folder, replayed through the
 // real job path (advancedDraft), with no network. Also the plan lane's guards and the two root fixes the replay found.
 import assert from 'node:assert/strict';
-import {mkdtempSync,mkdirSync,writeFileSync,rmSync,existsSync,readFileSync} from 'node:fs';
+import {appendFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,existsSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {dirname,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {EventEmitter} from 'node:events';
 import {confirmedFindings} from '../server/assessment-review.mjs';
@@ -110,9 +110,22 @@ try{
   writeFileSync(join(root,'on-a','p1-buyer-solo',`input-${RUN}.json`),JSON.stringify({public_vendor_evidence:[{id:'E1',product:'X'}]}));
   const exact=await evidenceFor(join(root,'on-a','p1-buyer-solo'),answers);assert.equal(exact.source,'saved');assert.deepEqual(exact.orders,[[{id:'E1',product:'X'}]]);}
  // 9. CLI: nothing saved is a named stop (exit 2), never a pass; --gate refuses (exit 1) while any buyer fails.
- {const cli=args=>spawnSync(process.execPath,['scripts/replay-saved.mjs',...args],{encoding:'utf8'});
+ {const log=join(root,'logs','replay.log');
+  const cli=args=>spawnSync(process.execPath,['scripts/replay-saved.mjs',...args],{encoding:'utf8',env:{...process.env,WKYS_REPLAY_LOG:log}});
+  const assertSummaries=(...runs)=>{
+   const entries=readFileSync(log,'utf8').trimEnd().split('\n');
+   assert.equal(entries.length,runs.length);
+   for(const [index,run] of runs.entries()){
+    const [timestamp,head,...summary]=entries[index].split(' ');
+    assert.equal(new Date(timestamp).toISOString(),timestamp);
+    assert.match(head,/^(?:[a-f0-9]{40}|[a-f0-9]{64}|unknown)$/);
+    assert.equal(summary.join(' '),run.stdout.split('\n').find(line=>line.startsWith('REPLAY ')));
+   }
+  };
   const empty=cli(['--root',join(root,'none'),'--out',join(root,'out0'),'--gate']);assert.equal(empty.status,2,empty.stdout);assert.match(empty.stdout,/REPLAY_NOTHING_SAVED/);
+  assertSummaries(empty);
   const gate=cli(['--root',root,'--batches','on-b','--out',join(root,'out1'),'--gate','--buyers','buyer-solo']);assert.equal(gate.status,1,gate.stdout);assert.match(gate.stdout,/REPLAY_GATE/);
+  assertSummaries(empty,gate);
   assert.ok(existsSync(join(root,'out1','buyer-solo','result.json')),'every buyer gets its result');}
 }finally{rmSync(root,{recursive:true,force:true});}
 
@@ -148,4 +161,9 @@ try{
  try{const env=await jobEnv();const {call,job}=await blueprintJob(env,async(m,v)=>{if(v==='gemini')return PASS_VERDICT;const s=m.filter(x=>x.role==='system').map(x=>x.content).join('');if(/SHARED PART/.test(s))sys=s;return writerReply(doc,m);});
   await advancedDraft(env,{answers},[],call,job).catch(e=>{throw Error("advancedDraft: "+e.message);});}finally{globalThis.fetch=original;}
  const rule=/Named sources \([^)]*\):([^]*?evidence ID)/.exec(sys)?.[1]||'';assert.match(rule,/evidence ID/);assert.match(rule,/For your situation/,'the rule reaches the situation cards: '+rule);}
+const guardLog=process.env.WKYS_REPLAY_LOG;
+if(guardLog){
+ mkdirSync(dirname(guardLog),{recursive:true,mode:0o700});
+ appendFileSync(guardLog,'replay-saved-test: ok — fresh repair goes to the lane\n',{mode:0o600});
+}
 console.log('replay-saved-test: ok');
