@@ -15,7 +15,7 @@ import {renderLLMHandoff} from '../server/assessment-llm-handoff.mjs';
 import {modelRequest} from '../server/ai-providers.mjs';
 import {reviewReport,REVIEW_BAR} from '../server/assessment-review.mjs';
 import {intakeQuestions,buyers,workflowExamples} from '../assets/assessment-questions.js';
-import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX} from '../server/blueprint-limits.mjs';
+import {REPORT_MAX,EXPORT_MAX,MESSAGE_MAX,REPORT_MAX_V6} from '../server/blueprint-limits.mjs';
 import {readFileSync} from 'node:fs';
 import {writeBlueprint,checkPart,partPlan,mergeParts,FINISH_SECTIONS,PART_CALLS_MAX,PART_SECTIONS,sharedSections,WORKFLOW_MAX,PART_PARALLEL,promptsPerWorkflow,sharedPrompt,partPrompt,finishPrompt} from '../server/blueprint-writer.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture,eightAnswersFixture,listedAnswersFixture,writerReply} from './assessment-structure-fixture.mjs';
@@ -143,11 +143,12 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  // Real drafts run longer than the floors: about 37,000 characters for one workflow and 18,000 per further one (TEST
  // Blueprints of 5 Dec 2026), plus up to 80 unplanned lines of about 400.
  assert.ok(REPORT_MAX>=37000+(WORKFLOW_MAX-1)*18000+80*400,'REPORT_MAX holds a real 15-workflow Blueprint');
- // The database enforces the same numbers (supabase/blueprint-richer-limits.sql).
+ // The database enforced the v6 numbers (supabase/blueprint-richer-limits.sql); v7 moves the report cap to REPORT_MAX
+ // (supabase/blueprint-report-v7-limits.sql, scripts/report-size-v7-test.mjs).
  const sql=readFileSync(new URL('../supabase/blueprint-richer-limits.sql',import.meta.url),'utf8');
- assert.equal((sql.match(new RegExp('not between 100 and '+REPORT_MAX+'\\$s\\$','g'))||[]).length,3,'three report guards carry REPORT_MAX');
+ assert.equal((sql.match(new RegExp('not between 100 and '+REPORT_MAX_V6+'\\$s\\$','g'))||[]).length,3,'three report guards carry the v6 cap');
  assert.equal((sql.match(new RegExp('octet_length\\(p_export::text\\)>'+EXPORT_MAX+'\\$s\\$','g'))||[]).length,3,'three export guards carry EXPORT_MAX');
- assert.match(sql,new RegExp("replace\\(c\\.d,'45000','"+REPORT_MAX+"'\\),'200000','"+EXPORT_MAX+"'\\)"));
+ assert.match(sql,new RegExp("replace\\(c\\.d,'45000','"+REPORT_MAX_V6+"'\\),'200000','"+EXPORT_MAX+"'\\)"));
  const big=text+JSON.stringify(doc.sections);assert.ok(big.length<=MESSAGE_MAX);
  for(const provider of ['anthropic','gemini','openai'])modelRequest({provider,model:'fixture-model',key:'fixture-key'},[{role:'system',content:'Check.'},{role:'user',content:big}]);
  assert.throws(()=>modelRequest({provider:'anthropic',model:'fixture-model',key:'fixture-key'},[{role:'user',content:'x'.repeat(MESSAGE_MAX+1)}]),/Invalid AI message content/);}

@@ -14,7 +14,8 @@ import {cardPackId,CARD} from './card-parts.mjs';
 import {numberFindings} from './blueprint-prose.mjs';
 import {factsFindings} from './plan-facts.mjs';
 import {moneyKeep} from './money-keep.mjs';
-import {pageOneFigures} from './assessment-financial.mjs';
+import {pageOneFigures,newToolsFromSections} from './assessment-financial.mjs';
+import {personalIds} from './blueprint-lanes.mjs';
 import {buyerFamily,UNPLANNED} from './assessment-structure.mjs';
 
 // The bound export is capped at 200,000 bytes (supabase/assessment-auto-publication.sql): the figure list is bounded so the
@@ -122,8 +123,11 @@ export function renderRecords({answers={},ex={},report='',structure={findings:[]
  const trade=tradeRecord(answers,research);
  if(trade&&!trade.research.ran)flags.push({section:'Trade',kind:'research',text:'The trade research did not run for this order; the plan carries no dated research rows.'});
  let money=null;
- try{const m=moneyKeep({answers:v2(answers),pack:cardPackId(answers)}),printed=text===null?[]:m.rows.filter(r=>str(r.what)&&text.includes(str(r.what).replace(/\s+/g,' ')));
-  money={printed:printed.length,from_buyer:printed.filter(r=>r.figure_usd_year!==null).length};}
+ try{const fam=buyerFamily(answers),mine=fam==='combined'?personalIds(sections):null;
+  // Figure A (PD127) comes from this publication's own priced, evidence-cited monthly costs, never an empty list.
+  const new_tools=newToolsFromSections(sections,id=>fam==='individual'||mine?.has(id)?'personal':'business');
+  const m=moneyKeep({answers:v2(answers),pack:cardPackId(answers),new_tools}),printed=text===null?[]:m.rows.filter(r=>str(r.what)&&text.includes(str(r.what).replace(/\s+/g,' ')));
+  money={printed:printed.length,from_buyer:printed.filter(r=>r.figure_usd_year!==null).length,new_spend:Object.fromEntries(Object.entries(m.lanes).map(([k,l])=>[k,l.A])),new_tools:new_tools.length};}
  catch(e){flags.push({section:'Money you can keep',kind:'money',text:'The Money rows could not be built: '+String(e?.message||e).slice(0,160)});}
  let page=null;try{page=pageOne(answers,sections);}catch{page=null;}
  return {
