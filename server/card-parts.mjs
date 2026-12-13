@@ -115,9 +115,14 @@ export function cardIssue(rows,ctx={}){
  for(const r of arr(rows)){const w=str(r?.workflow_id);
   if(!kinds.includes(str(r?.expert_kind)))return `${CARD} ${w} expert_kind must be one of card_context.kinds`;
   const wf=str(r?.intake_workflow);if(wf!==NO_INTAKE_WORKFLOW&&!ids.has(wf))return `${CARD} ${w} intake_workflow must be one of the buyer's workflow row ids or ${NO_INTAKE_WORKFLOW}`;
-  for(const [k,[lo,hi]] of Object.entries(CARD_LISTS)){const n=items(r?.[k]).length;if(n<lo||n>hi)return `${CARD} ${w} ${k} needs ${lo} to ${hi} items separated by a vertical bar, got ${n}`;}
-  if(items(r.steps).some(s=>!WHO.test(s)))return `${CARD} ${w} steps must each open with who does it and a colon`;
+  const lists=listIssue(`${CARD} ${w}`,r);if(lists)return lists;
  }
+ return null;
+}
+// The list counts and "who does it" of one card-shaped record (a Workflow card or a full growth move), or null.
+export function listIssue(label,r){
+ for(const [k,[lo,hi]] of Object.entries(CARD_LISTS)){const n=items(r?.[k]).length;if(n<lo||n>hi)return `${label} ${k} needs ${lo} to ${hi} items separated by a vertical bar, got ${n}`;}
+ if(items(r?.steps).some(s=>!WHO.test(s)))return `${label} steps must each open with who does it and a colon`;
  return null;
 }
 // The steps numbered by code, for the renderer.

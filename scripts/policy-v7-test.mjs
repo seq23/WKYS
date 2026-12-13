@@ -34,7 +34,7 @@ for(const [name,body] of [['agreement',agreement]])for(const line of [REVISION_S
 for(const [name,body] of [['privacy page',privacy],['IT page',it],['agreement',agreement],['privacy record',privacyRecord],['AI consent',consent]])assert.ok(body.includes(PROVIDER_SENTENCE),name+': PD145 provider sentence');
 
 // ---- 2. One policy version: the refund page, the agreement, the PDF notice and the activation step move together ----
-assert.match(POLICY_VERSION,/^2026-12-12-v6$/);
+assert.match(POLICY_VERSION,/^2026-12-12-v7$/);
 assert.ok(refund.includes('Policy version: '+POLICY_VERSION),'refund page cites the current version');
 assert.ok(agreement.includes('POLICY '+POLICY_VERSION),'agreement cites the current version');
 assert.ok(!agreement.includes(PRIOR_POLICY_VERSION),'agreement no longer cites the old version');
@@ -42,11 +42,17 @@ const activation=read('scripts/activation/shared-wkys.mjs');
 assert.match(activation,/'POLICY '\+POLICY_VERSION/,'activation publishes only a library text citing the current version');
 assert.ok(!/2026-12-07-v5/.test(activation),'activation names no stale version');
 // Older acceptances stay readable: the replaced refund page is kept, unchanged under its banner, and not indexed.
-const v5raw=read('public/refund-policy-'+PRIOR_POLICY_VERSION+'.html'),v5=text(v5raw);
-assert.ok(v5.includes('Policy version: '+PRIOR_POLICY_VERSION+'.')&&v5.includes('Free revision within one week of delivery'),'v5 kept as published');
-assert.ok(v5.includes('A purchase accepted under version '+PRIOR_POLICY_VERSION+' keeps these terms'),'v5 banner says its buyers keep it');
+const V5='2026-12-07-v5',v5raw=read('public/refund-policy-'+V5+'.html'),v5=text(v5raw);
+assert.ok(v5.includes('Policy version: '+V5+'.')&&v5.includes('Free revision within one week of delivery'),'v5 kept as published');
+assert.ok(v5.includes('A purchase accepted under version '+V5+' keeps these terms'),'v5 banner says its buyers keep it');
 assert.match(v5raw,/<meta name="robots" content="noindex/);
-assert.ok(read('public/refund-policy.html').includes('href="/refund-policy-'+PRIOR_POLICY_VERSION+'"'),'current policy links v5');
+assert.ok(read('public/refund-policy.html').includes('href="/refund-policy-'+V5+'"'),'current policy links v5');
+const v6raw=read('public/refund-policy-'+PRIOR_POLICY_VERSION+'.html'),v6=text(v6raw);
+assert.ok(v6.includes('Policy version: '+PRIOR_POLICY_VERSION+'.')&&v6.includes(REVISION_SENTENCE),'v6 kept as published');
+assert.ok(v6.includes('A purchase accepted under version '+PRIOR_POLICY_VERSION+' keeps these terms'),'v6 banner says its buyers keep it');
+assert.match(v6raw,/<meta name="robots" content="noindex/);
+assert.ok(read('public/refund-policy.html').includes('href="/refund-policy-'+PRIOR_POLICY_VERSION+'"'),'current policy links v6');
+assert.ok(existsSync('public/terms-2026-12-12-v3.html')&&read('public/terms.html').includes('href="/terms-2026-12-12-v3"'),'replaced website terms v3 kept and linked');
 assert.ok(existsSync('public/terms-2026-12-07-v2.html')&&read('public/terms.html').includes('href="/terms-2026-12-07-v2"'),'replaced website terms kept and linked');
 
 // ---- 3. The PDF notices (real render): design v7 R4's 11 notices from server/line-sets.mjs (word for word there) ----
@@ -70,7 +76,7 @@ for(const [name,t] of surfaces){
  assert.match(t,/before (this version|policy version|Policy )/i,name+': older orders keep their terms');
  // Counsel limits (PD70, PD149): no backup number we cannot prove, no unbuilt 7-year deletion, no absolute claims.
  assert.doesNotMatch(t,/backups? (roll off|expire) within \d|within \{N\}/i,name+': no backup-window number');
- assert.doesNotMatch(t,/7 years|seven years/i,name+': no 7-year deletion promise (no job deletes the record)');
+ assert.doesNotMatch(t,/(record|order|we keep|we delete)[^.]{0,80}\b(7|seven) years/i,name+': no 7-year deletion promise for our record (no job deletes it); a provider\'s own published period may name years');
  assert.doesNotMatch(t,/nothing is kept|keep nothing|zero retention|zero data|deleted (immediately|instantly)|all data is gone/i,name+': no absolute claim');
 }
 for(const [name,t] of [['privacy page',privacy],['agreement',agreement]]){
@@ -83,7 +89,7 @@ for(const [name,t] of [['privacy page',privacy],['agreement',agreement]]){
 assert.match(privacy,/90 days after delivery, and the delivered Blueprint stays in the private workspace until the customer asks/,'privacy: older orders keep what they were told');
 assert.match(privacy,/Parents may describe their children to plan family tasks; we use them only for the Blueprint and delete them when the download window closes\./,'privacy: PD72 parent line');
 assert.match(privacy,/Business and household details you describe are handled under the same terms/,'privacy: one set of terms for both lanes');
-assert.match(privacy,/checked December 2026/,'privacy: providers listed with dates (PD145)');
+assert.match(privacy,/Checked [0-9]{1,2} [A-Z][a-z]+ 20[0-9]{2}/,'privacy: providers listed with dates (PD145)');
 assert.match(terms,/7 days of delivery[\s\S]*14 days[\s\S]*Privacy Notice/,'terms: the windows with the privacy link');
 assert.match(refund,/14 days after the latest delivery/,'refund: the download window');
 

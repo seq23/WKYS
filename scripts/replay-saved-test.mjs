@@ -28,6 +28,7 @@ function savedRun(root,batch,buyer,doc,{dropFinish=false,breakPart=false,extra=[
  const replies=[JSON.stringify({version:5,sections:pick(sharedSections(n,UNPLANNED in doc.sections))})];
  for(const batchIds of partPlan(ids)){const part={version:5,sections:Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>batchIds.includes(r.workflow_id))]))};
   if(breakPart)part.sections[PART_SECTIONS[0]]=[];replies.push(JSON.stringify(part));}
+ replies.push(JSON.stringify({version:5,sections:pick(['Growth moves'])}));
  if(!dropFinish)replies.push(JSON.stringify({version:5,sections:pick(FINISH_SECTIONS)}));
  replies.push(...extra);
  replies.forEach((t,i)=>writeFileSync(join(dir,`claude-${RUN}-${i+1}.txt`),t));

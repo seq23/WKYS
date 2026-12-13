@@ -48,11 +48,11 @@ function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
 }
 // The provider: counts each writer step by its prompt and moves the clock by how long that step takes.
 function provider({took={},review=()=>pass,cut=null}={}){
- const calls={shared:0,part:0,finish:0,review:0,repair:0};
+ const calls={shared:0,part:0,growth:0,finish:0,review:0,repair:0};
  globalThis.fetch=async(u,o)=>{
   const messages=JSON.parse(o.body).messages,system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
   // Which call this is comes from the purpose the database reserved it for (a finishing call is a 'generation_part').
-  const purpose=purposes.shift(),kind={generation:'shared',repair:'repair',draft_review:'review',repair_review:'review'}[purpose]??(/FINISHING PART/.test(system)?'finish':'part');
+  const purpose=purposes.shift(),kind={generation:'shared',repair:'repair',draft_review:'review',repair_review:'review'}[purpose]??(/FINISHING PART/.test(system)?'finish':/GROWTH PART/.test(system)?'growth':'part');
   calls[kind]++;
   if(cut===kind){const e=new Error('The operation was aborted.');e.name='AbortError';throw e;}
   clock+=(typeof took[kind]==='function'?took[kind](calls[kind]):took[kind]??10)*S;
@@ -79,15 +79,15 @@ try{
  assert.equal(modelTimeout({provider:'openai',role:'independent_review'},null,T0),300*S);
 
  // 1. A long write cut at the run window resumes from its saved steps: three runs, and the shared call, the part and the
- //    finishing call are each paid once (4 provider calls, as an uncut write), never a second shared call.
+ //    growth (v7 PD21) and finishing calls are each paid once (5 provider calls, as an uncut write), never a second shared call.
  {const {db,call}=harness(),calls=provider({took:{shared:500,part:500,finish:100}});
   const a=await run(call),b=await run(call),c=await run(call);
   assert.deepEqual([a.state,b.state,c.state],['queued','queued','done']);
   assert.deepEqual(db.pauses,['WRITER_RESUME','WRITER_RESUME']);
-  assert.deepEqual(calls,{shared:1,part:1,finish:1,review:1,repair:0},'each writer step paid once across the resumed runs');
-  assert.equal(db.reservations,4);assert.equal(db.writerPauses,2);assert.equal(db.attempts,3);
+  assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:1,repair:0},'each writer step paid once across the resumed runs');
+  assert.equal(db.reservations,5);assert.equal(db.writerPauses,2);assert.equal(db.attempts,3);
   assert.ok(db.finishes.every(f=>f.p_outcome==='done'),'no attempt failed or retried');
-  assert.ok(['plan_date','research','shared','finish','draft:0'].every(k=>k in db.steps)&&Object.keys(db.steps).some(k=>k.startsWith('part:')));}
+  assert.ok(['plan_date','research','shared','growth','finish','draft:0'].every(k=>k in db.steps)&&Object.keys(db.steps).some(k=>k.startsWith('part:')));}
 
  // 2. A saved step is bound to its exact input: a different input hash is never reused (the shared call is paid again).
  {const {db,call}=harness(),calls=provider({took:{shared:500,part:500,finish:100}});
@@ -139,10 +139,10 @@ try{
  const failing=n=>n<=2?{version:1,verdict:'fail',findings:[{section:'Executive summary',issue:'Name who owns the intake step'}]}:pass;
  {const {db,call}=harness(),calls=provider({took:{shared:10,part:10,finish:10,review:n=>n===1?560:10},review:failing});
   const r=await run(call);assert.equal(r.state,'queued');assert.deepEqual(db.pauses,['WRITER_RESUME']);
-  assert.deepEqual(calls,{shared:1,part:1,finish:1,review:1,repair:0},'paused at the repair, with no repair started');
+  assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:1,repair:0},'paused at the repair, with no repair started');
   // The next run starts from the admitted draft (draft:0): no writer call again, a new review (its receipt binds this
   // attempt), the repair, its review, done.
-  const next=await run(call);assert.equal(next.state,'done');assert.deepEqual(calls,{shared:1,part:1,finish:1,review:3,repair:1});
+  const next=await run(call);assert.equal(next.state,'done');assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:3,repair:1});
   assert.ok('draft:1' in db.steps,'the repaired draft is saved');}
  {const {db,call}=harness({pause:'refused'});provider({took:{shared:10,part:10,finish:10,review:n=>n===1?560:10},review:failing});
   const r=await run(call);assert.equal(r.state,'failed');const f=db.finishes.at(-1);
@@ -150,8 +150,8 @@ try{
  // A repaired draft is saved (draft:1) before its review: a run that ends there resumes at the repaired draft, never
  // repeats the repair, and the published review counts the one repair.
  {const {db,call}=harness(),calls=provider({took:{shared:10,part:10,finish:10,review:10,repair:560},review:n=>n===1?failing(1):pass});
-  const a=await run(call);assert.equal(a.state,'queued');assert.ok('draft:1' in db.steps);assert.deepEqual(calls,{shared:1,part:1,finish:1,review:1,repair:1});
-  const b=await run(call);assert.equal(b.state,'done');assert.deepEqual(calls,{shared:1,part:1,finish:1,review:2,repair:1});
+  const a=await run(call);assert.equal(a.state,'queued');assert.ok('draft:1' in db.steps);assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:1,repair:1});
+  const b=await run(call);assert.equal(b.state,'done');assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:2,repair:1});
   assert.equal(JSON.parse(db.finishes.at(-1).p_review).repairs,1,'resumed at the repaired draft');}
  {const {db,call}=harness();
   const r=await executeAssessmentJob(env,call,(await call('/rest/v1/rpc/spry_claim_job'))[0],async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','x',{report:'r'.repeat(120),review:'{}',pause:'toString'});});

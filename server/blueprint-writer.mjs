@@ -8,7 +8,8 @@
 //     rounds (v7 PD21; plan ambiguity 1). A round that does not fit the run resumes next run from saved steps;
 //  3. after the parts, one finishing call writes the version 4 sections that serve the buyer directly (Finished work
 //     for the top three, What we would skip, First five weeks, For your situation) from the shared sections.
-// Calls per Blueprint: 2 + parts (3 to 10). The database caps live in server/blueprint-limits.mjs CALL_CAPS and
+// Then the growth call (G2 moves) and, for the D1 types, the sponsor call, both before the finishing call (v7 PD21).
+// Calls per Blueprint: 3 + parts + 1 sponsor (4 to 12). The database caps live in server/blueprint-limits.mjs CALL_CAPS and
 // supabase/blueprint-writer-v7.sql.
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
@@ -18,6 +19,7 @@ import {calendarLine,planFacts,factsFindings,FACTS_RULE} from './plan-facts.mjs'
 import {quoteOnlyFindings} from './vendor-prices.mjs';
 import {weekOne,weekLabel} from './assessment-pdf.mjs';
 import {cardIssue,cardContext,CARD} from './card-parts.mjs';
+import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
 import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
 // v7 (PD21, plan ambiguity 1): two workflows per part call, at most PART_PARALLEL at once, so 15 workflows are 8 parts
@@ -33,7 +35,10 @@ const hasWorkflow=s=>s.fields.includes('workflow_id');
 // ranking itself, so the shared call writes them; Three quick wins pick across workflows.
 export const FINISH_SECTIONS=Object.freeze([FINISHED,SKIP,FIRST_WEEKS,SITUATION]);
 export const PART_SECTIONS=Object.freeze(schema.filter(s=>s.min&&hasWorkflow(s)&&!['Workflow inventory','Prioritized opportunities','Three quick wins',...FINISH_SECTIONS].includes(s.heading)).map(s=>s.heading));
-export const sharedSections=(n,unplanned=false)=>writtenSections(VERSION,n,unplanned).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h)&&!FINISH_SECTIONS.includes(h));
+// v7 PD21 steps 3 and 4: the growth call owns the growth moves; the sponsor call owns the sponsor memo.
+export const GROWTH_SECTIONS=Object.freeze([GROWTH]),SPONSOR_SECTIONS=Object.freeze([SPONSOR]);
+const OWN_CALL=[...GROWTH_SECTIONS,...SPONSOR_SECTIONS];
+export const sharedSections=(n,unplanned=false)=>writtenSections(VERSION,n,unplanned).map(s=>s.heading).filter(h=>!PART_SECTIONS.includes(h)&&!FINISH_SECTIONS.includes(h)&&!OWN_CALL.includes(h));
 
 // Batches of workflow IDs in rank order, PART_SIZE each; the pool runs at most PART_PARALLEL at once (two rounds for 15).
 // checkShared has already refused more than WORKFLOW_MAX planned workflows (the rest are ranked, not planned).
@@ -86,6 +91,28 @@ export function finishPrompt(ids,family,today){
  return structurePrompt()+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers, rollout timing, target channel/deliverable, and prompt_1 output format (e.g., numbered vs. bulleted rows and exact check lines) so Finished work, First five weeks and For your situation match the workflow plans and Personalized prompt library verbatim in structure. FINISHED WORK PARITY: every Finished work prompt must explicitly request every section, sentence, and channel/format shown in its deliverable and expected_output (never omit a line or drift from the workflow's deliverable).${family==='solo'?' SOLO TONIGHT RULE: For your situation (tonight) must be a concrete tonight-ready AI chat action with the exact words to paste, never a multi-day checklist.':''}${planCalendar(today)} Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
 }
 
+// The growth call (G2): after the parts, from the final shared sections, the plan facts and each card's one number.
+export function growthPrompt(today=isoToday()){
+ return structurePrompt()+planCalendar(today)+` SPLIT WRITING, GROWTH PART: the shared sections (written_shared_sections) and the workflow cards (workflow_cards) are final; never rewrite them, and use their workflow names, tools, roles and numbers exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${GROWTH}. Write one record for each id in growth_context.full, in that order, plus the "from_answers" moves the growth rule allows. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
+}
+// The sponsor call (D1): only for the types with a sponsor edition, from the plan's own sentences.
+export function sponsorPrompt(today=isoToday()){
+ return structurePrompt()+planCalendar(today)+` SPLIT WRITING, SPONSOR PART: the shared sections, workflow cards and growth moves supplied are final; never rewrite them, and use their names, numbers and dates exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${SPONSOR}, one record. Business items only: never a personal item, an upsell or a per-person productivity figure. Every depth floor and field rule above applies.`+SAME_FACTS_RULE;
+}
+// The growth call's own shape: only the growth section, its moves admitted against growth_context.
+export function checkGrowth(raw,ctx){
+ const doc=json(raw);
+ if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,GROWTH_SECTIONS))fail('Unexpected version or section set.');
+ const issue=growthIssue(doc.sections[GROWTH],ctx);if(issue)fail(issue);
+ return doc;
+}
+// The sponsor call's own shape: only the sponsor memo, exactly one record.
+export function checkSponsor(raw){
+ const doc=json(raw);
+ if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,SPONSOR_SECTIONS))fail('Unexpected version or section set.');
+ const issue=sponsorIssue(doc.sections[SPONSOR]);if(issue)fail(issue);
+ return doc;
+}
 // The shared call's own shape: the set of sections it owns and a ranked Workflow inventory W1..Wn.
 export function checkShared(raw){
  const doc=json(raw);
@@ -121,15 +148,15 @@ export function checkFinish(raw,ids,answers){
 }
 // One document: shared sections plus every part, per-workflow records in rank order, the roadmap all 30 rows first,
 // then 60, then 90. Section order follows the schema (JSON order does not matter to the parser).
-export function mergeParts(shared,parts,ids,finish={sections:{}}){
+export function mergeParts(shared,parts,ids,finish={sections:{}},growth={sections:{}},sponsor=null){
  const rank=id=>ids.indexOf(id),win={30:0,60:1,90:2};
- const sections={...shared.sections,...finish.sections};
+ const sections={...shared.sections,...finish.sections,...growth.sections,...(sponsor?.sections||{})};
  for(const h of PART_SECTIONS){
   const rows=parts.flatMap(p=>p.sections[h]).map((r,i)=>[r,i]);
   rows.sort(([a,i],[b,j])=>(h===ROADMAP?(win[a.window]??9)-(win[b.window]??9):0)||rank(a.workflow_id)-rank(b.workflow_id)||i-j);
   sections[h]=rows.map(([r])=>r);
  }
- return {version:VERSION,sections:Object.fromEntries(writtenSections(VERSION,ids.length,Object.hasOwn(shared.sections,UNPLANNED)).map(s=>[s.heading,sections[s.heading]]))};
+ return {version:VERSION,sections:Object.fromEntries(writtenSections(VERSION,ids.length,Object.hasOwn(shared.sections,UNPLANNED),!!sponsor).map(s=>[s.heading,sections[s.heading]]))};
 }
 
 // Run fn over items, at most limit at once, results in input order. A failure stops new items but waits for the ones in
@@ -214,10 +241,19 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
    for(const m of hits)if(!alignment[k].markers.includes(m)&&alignment[k].markers.length<12)alignment[k].markers.push(m);
   }
  }
+ // The growth call (PD21 step 3): every card's name and one number, so moves link to the buyer's own cards.
+ const growth_context=JSON.parse(input).growth_context||growthContext(answers);
+ const workflow_cards=parts.flatMap(p=>p.sections[CARD]||[]).map(c=>({workflow_id:c.workflow_id,one_number:String(c.one_number||'').slice(0,300),rhythm:String(c.rhythm||'').slice(0,300)}));
+ const growthInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_cards,plan_facts,growth_context});
+ const growth=await step('growth',[{role:'system',content:growthPrompt(today)+system},{role:'user',content:growthInput}],'generation_part',raw=>checkGrowth(raw,growth_context),facts);
+ // The sponsor call (PD21 step 4): only when code supplied sponsor_context (champion, functional, division, PE); its input
+ // never carries a time-back answer (G2.1 privacy rule).
+ const sponsor_context=JSON.parse(input).sponsor_context||null;
+ const sponsor=sponsor_context?await step('sponsor',[{role:'system',content:sponsorPrompt(today)+system},{role:'user',content:JSON.stringify(sponsorInput({...JSON.parse(input),written_shared_sections:Object.fromEntries(SPONSOR_READS.map(h=>[h,shared.sections[h]]).filter(([,v])=>v)),workflow_cards,growth_moves:growthMoveNames(growth.sections[GROWTH],growth_context),plan_facts,sponsor_context}))}],'generation_part',checkSponsor,facts):null;
  const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment,plan_facts});
  const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today)+system},{role:'user',content:finishInput}],'generation_part',raw=>checkFinish(raw,ids,answers),facts);
- const merged=mergeParts(shared,parts,ids,finish);
+ const merged=mergeParts(shared,parts,ids,finish,growth,sponsor);
  // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.
  alignIntakeEvidence(merged.sections,answers);
- return {raw:JSON.stringify(merged),repairs,rewrites,calls:2+plan.length,suggested:ids.length<SUGGEST_TO};
+ return {raw:JSON.stringify(merged),repairs,rewrites,calls:3+plan.length+(sponsor?1:0),suggested:ids.length<SUGGEST_TO};
 }
