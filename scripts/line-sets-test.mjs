@@ -127,24 +127,36 @@ assert.throws(()=>expertLens(''),TypeError);
 //     here by SHA-256, so every surface reads one text and no legal line changes by a single word unnoticed.
 {const PINNED_SHA256={ai_consent_providers:'e2429103df6d17cc',ai_provider_retention_pd145:'6b8abca67a6fe75d',approach_planning_deliverable:'e79cd819db06f1e1',approval_definition:'197fb4d7054c3977',assessment_clause:'6c14bd568e5b5430',champion_pre_intake_line:'c9a5ae9c0c8c4bb9',checkout_windows_line:'33cab4805a1a1d6b',email_assessment_welcome:'b3e3f3d2365446f3',email_drip_521:'78ad917ecbc71aa6',email_in_review_subject:'594aefac47731859',health_admin_only_line:'d869582175180e8d',indemnity_household_limit:'dfed29269bb1181b',indemnity_my_company:'6995050d71902a26',indemnity_myself:'734b908fef6fd082',indemnity_spry_fault_carveout:'3b1ff860de11ec82',licence_client_delivery_sentence:'b4c907d4a2d22bd3',licence_pd13:'b8236b3151abd078',no_reliance_clause:'a4b30fd9fe7f4dff',own_business_use_phrase:'1bf51869d42a6598',parent_line:'9de8c45dcce6d037',pd150_it_doc_already_allowed:'32c6d6a17a29babe',pe_fund_payer_clause:'b179c44868080339',revision_14_day_remedy:'0a4fe44a0f87a4ee',revision_sentence_pd67:'e9444b5759f72aeb',setup_headline:'71747fd9ab6b6420',setup_inside_company_line:'b61345c482dd6cac',setup_support_line:'f4c9d24ee5220b14',terms_planning_deliverable:'0f14c0e351cc70d7'};
  for(const [id,sha] of Object.entries(PINNED_SHA256))assert.equal(createHash('sha256').update(line(id)).digest('hex').slice(0,16),sha,`${id}: pinned wording changed`);}
-// 9. One source: no two lines share words, and a line's words appear in no other file except the older live homes
-//    below, which each move to an import in the phase that owns that file (Not built in P1). A new copy anywhere, or a
-//    home that no longer holds the words, fails here.
+// 9. One source: no two lines share words, and a line's words appear in no other source file. Code reads line(id);
+//    browser assets and root pages hold <!--@line:id--> markers the build fills (scripts/line-markers-test.mjs). The
+//    only files still holding the words are frozen as published, pinned whole by SHA-256: a changed byte fails here,
+//    and so does a new copy anywhere else.
 {const texts=LINES.map(l=>l.text);assert.equal(new Set(texts).size,texts.length,'a pinned line is defined twice in line-sets.mjs');
  const ROOT=path.join(path.dirname(new URL(import.meta.url).pathname),'..'),files=[];
  const walk=d=>{for(const f of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,f.name);if(f.isDirectory()){if(!['node_modules','.git'].includes(f.name))walk(p);}else if(/\.(mjs|js|json|html|md|sql|txt|toml)$/.test(f.name))files.push(path.relative(ROOT,p));}};
  for(const d of ['server','functions','assets','site','data','scripts','supabase','docs','templates','scheduler','google-apps-script'])if(fs.existsSync(path.join(ROOT,d)))walk(path.join(ROOT,d));
  for(const f of fs.readdirSync(ROOT))if(/\.html$/.test(f))files.push(f);
  const SELF=new Set(['server/line-sets.mjs','scripts/line-sets-test.mjs']);
- const LIVE_ELSEWHERE={
-  'site/sample-preview.mjs':['setup_headline'],
-  'supabase/email-claims-v7.sql':['email_assessment_welcome','email_drip_521','email_in_review_subject'],
-  // Replaced versions, kept exactly as published for buyers who accepted them (policy v7 archive).
-  'refund-policy-2026-12-12-v6.html':['revision_sentence_pd67','revision_14_day_remedy','terms_planning_deliverable'],'refund-policy-2026-12-12-v7.html':['revision_sentence_pd67','revision_14_day_remedy','terms_planning_deliverable'],'terms-2026-12-12-v3.html':['terms_planning_deliverable'],
+ // Frozen word for word: the applied email migration (live rows came from it) and every replaced policy version, kept
+ // exactly as published for buyers who accepted it (policy archive). Never edited; a new version is a new file.
+ const FROZEN_SHA256={
+  'supabase/email-claims-v7.sql':'46d38e6ddc1c1bfc6412bbc4e5f55007f49126b60106d3805513b3e613e98dcb',
+  'refund-policy-2026-12-01-v2.html':'967c1bf5166ac58c4c25fd0d1fcbe8ecd67b98f817094179a89fac82e948a961',
+  'refund-policy-2026-12-06-v3.html':'eb4aae7b88898ccb11f5eea246c943a242e905078b25ac46a21e70989afbda29',
+  'refund-policy-2026-12-06-v4.html':'5a38976ec9dbd980ea5fda2645fcc1770aefd8ba4898e5bdc43d4985c6b9d5fd',
+  'refund-policy-2026-12-07-v5.html':'35a56fd56b105b154861bc1307a892273d132c5b55eb9b7309549d2d9edf9dfe',
+  'refund-policy-2026-12-12-v6.html':'99a269036e092445fd9f463cfed84862189e188b78d6dcffbbc8bd14bf597520',
+  'refund-policy-2026-12-12-v7.html':'9889212fd89ba80b1e28874097ef2e3667c7f26fa234b14e1efb99c0f9d420ac',
+  'terms-2026-12-07-v2.html':'3ca06d8348233bf99d6edc72b80f421345dc2c92e7c8bec058f4cc874619c1ab',
+  'terms-2026-12-12-v3.html':'4613db3a185769d285e17fbf07b8e008e871b1f2c88f790561dc0f3654aeb606',
  };
+ for(const [f,sha] of Object.entries(FROZEN_SHA256))assert.equal(createHash('sha256').update(fs.readFileSync(path.join(ROOT,f))).digest('hex'),sha,`${f} is frozen as published and was changed`);
+ // TEMPORARY, named exception: site/sample-preview.mjs belongs to the parallel P6 builder, which moves it to line(id).
+ // Remove this entry in that PR; the check below fails once the file no longer holds the words.
+ const TEMPORARY={'site/sample-preview.mjs':['setup_headline']};
  const found={};
  for(const f of files){if(SELF.has(f))continue;const t=fs.readFileSync(path.join(ROOT,f),'utf8');for(const l of LINES)if(l.text.length>=24&&t.includes(l.text))(found[f]??=[]).push(l.id);}
- for(const [f,ids] of Object.entries(found))assert.deepEqual(ids.sort(),[...(LIVE_ELSEWHERE[f]||[])].sort(),`pinned words copied outside server/line-sets.mjs in ${f}`);
- for(const f of Object.keys(LIVE_ELSEWHERE))assert.ok(found[f],`${f} no longer holds its pinned words: remove it from LIVE_ELSEWHERE`);
+ for(const [f,ids] of Object.entries(found))if(!FROZEN_SHA256[f])assert.deepEqual(ids.sort(),[...(TEMPORARY[f]||[])].sort(),`pinned words copied outside server/line-sets.mjs in ${f}: read line(id), or a build marker`);
+ for(const f of Object.keys(TEMPORARY))assert.ok(found[f],`${f} no longer holds its pinned words: remove its TEMPORARY entry`);
 }
-console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside the known live homes.`);
+console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside it except the SHA-256-frozen archive.`);
