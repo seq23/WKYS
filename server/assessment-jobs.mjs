@@ -105,6 +105,8 @@ export async function executeAssessmentJob(env,call,job,generate){
  let result;
  try{result=await generate(env,call,a,job);}
  catch(e){
+  // The trade research pre-step already queued its own 15-minute retry (server/automation.mjs tradePreStep).
+  if(e instanceof AssessmentJobError&&e.code==='RESEARCH_PAUSED'&&e.pause==='queued')return {processed:true,id:job.id,state:'queued',paused:'RESEARCH_RETRY'};
   // A pause is no failed attempt (supabase/blueprint-writer-resume.sql): a writer step that does not fit in this run
   // resumes next run (WRITER_RESUME) until the database's 60-minute writer ceiling holds it, and a call the rolling daily AI budget refused waits an hour (AI_DAILY_CAP_WAIT).
   // The database decides from its own records (a step saved this attempt, its own record of the daily-cap refusal) and
