@@ -13,6 +13,7 @@ import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs'
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
 import { SCENARIOS, scenarioHubBody, scenarioDetailBody } from '../site/scenarios.mjs';
 import { trustBlock, trustFaq } from '../site/trust-blocks.mjs';
+import { fillLineMarkers } from '../server/line-sets.mjs';
 
 await rm('public', { recursive: true, force: true });
 await mkdir('public');
@@ -20,7 +21,7 @@ await mkdir('public');
 const accepted = await acceptedQuestions();
 const foot = footer(LANDING);
 const acceptedLibrary = accepted.length ? `<section class="growth-panel" aria-labelledby="acquisition-library-title"><h2 id="acquisition-library-title">Practical AI worksheets</h2><ul>${accepted.map(p=>`<li><a href="/questions/${p.slug}/">${esc(p.title)}</a></li>`).join('')}</ul></section>` : ''; 
-const fill = (html, hasForm) => html
+const fill = (html, hasForm) => fillLineMarkers(html)
   .replace('<!--@header-->', header({ hasForm }))
   .replace('<!--@footer-->', foot)
   .replace('<!--@offers-->', homeOffers())
@@ -44,7 +45,7 @@ for (const page of PAGES) {
   let html = fill(src, hasForm);
   if (page.file === 'index.html') html=html.replace('</main>', sampleHomeSpotlight()+'</main>');
   if (page.file === 'ai-opportunity-assessment.html') html=html.replace('</main>', sampleHomeSpotlight()+'</main>');
-  const leftover = html.replace('<!--@head-->', '').match(/<!--@[a-z:]+-->/);
+  const leftover = html.replace('<!--@head-->', '').match(/<!--@[a-z0-9_:]+-->/);
   if (leftover) throw Error(`${page.file}: unknown marker ${leftover[0]}`);
   const faq = visibleFaq(html);
   const ld = page.path ? jsonld({ path: page.path, title: page.title, description: page.description, faq, home: page.home, offers: page.offers, updated: page.updated, crumb: page.title.split(' | ')[0], speakable: html.includes('class="answer"') }) : null;
@@ -108,6 +109,12 @@ for (const scenario of SCENARIOS) {
 const indexNowKey = (await readdir('.')).filter(f => /^[a-f0-9]{32}\.txt$/.test(f));
 if (indexNowKey.length !== 1) throw Error(`expected one IndexNow key file at the root, found ${indexNowKey.length}`);
 for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
+// Pinned lines in browser assets: the build writes each marked line's words (server/line-sets.mjs) into the served copy.
+{ const walk = async d => (await Promise.all((await readdir(d, { withFileTypes: true })).map(e => e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]))).flat();
+  for (const f of (await walk('public/assets')).filter(f => f.endsWith('.js'))) {
+    const src = await readFile(f, 'utf8'); if (!src.includes('<!--@line:')) continue;
+    const out = fillLineMarkers(src, 'js'); if (out.includes('<!--@line:')) throw Error(`${f}: a line marker is not a whole string literal`);
+    await writeFile(f, out); } }
 for (const icon of ['favicon.ico', 'apple-touch-icon.png']) await cp(`assets/${icon}`, `public/${icon}`);
 await writeFile('public/site.webmanifest', JSON.stringify({
   name: SITE.name,

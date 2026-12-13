@@ -923,7 +923,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    e.preventDefault();
    showErr(previewErr,'');
    try{
-    const url='/api/funnel/admin/blueprints/preview?'+new URLSearchParams({client:c.client_id,revision:String(c.revision),format:'pdf'});
+    const url='/api/funnel/admin/blueprints/preview?'+new URLSearchParams({client:c.client_id,revision:String(c.revision),format:'blueprint-pdf'});
     const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
     if(!response.ok){let err;try{err=(await response.json()).error;}catch{}throw Error(err||'PDF preview unavailable.');}
     const blob=await response.blob();
@@ -933,16 +933,17 @@ export async function renderBlueprintReview(root,token,isCurrent){
     window.open(activePdfUrl,'_blank','noopener');
    }catch(err){showErr(previewErr,err.message);status.textContent=err.message;}
   });
-  for(const [fmt,label] of [['pdf','PDF'],['handoff-zip','handoff.zip'],['llm-handoff','handoff.txt'],['xlsx','XLSX'],['json','JSON'],['decision-zip','Decision ZIP'],['leadership-pptx','PPTX']]){
+  // The files this buyer gets (server/assessment-exports.mjs deliveryFiles), the same list the portal and the route use.
+  for(const {format:fmt,label} of Array.isArray(d.delivery_files)?d.delivery_files:[]){
    dlRow.append(button('↓ '+label,async()=>{
     const url='/api/funnel/admin/blueprints/preview?'+new URLSearchParams({client:c.client_id,revision:String(c.revision),format:fmt});
     const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
     if(!response.ok){let e;try{e=(await response.json()).error;}catch{}throw Error(e||'Preview unavailable.');}
     const blob=await response.blob(),href=URL.createObjectURL(blob),a=el('a');
-    a.href=href;a.download=`SPRY-private-preview-r${c.revision}.${fmt==='decision-zip'||fmt==='handoff-zip'?'zip':fmt==='leadership-pptx'?'pptx':fmt==='llm-handoff'?'txt':fmt}`;
+    a.href=href;a.download=/filename="([^"]+)"/.exec(response.headers.get('Content-Disposition')||'')?.[1]||`SPRY-private-preview-r${c.revision}-${fmt}`;
     a.click();setTimeout(()=>URL.revokeObjectURL(href),1500);
    },'btn-quiet-sm',{busyLabel:'Downloading…',errNode:previewErr}));
-   if(fmt==='pdf')dlRow.append(pdfNewTabLink);
+   if(fmt==='blueprint-pdf')dlRow.append(pdfNewTabLink);
   }
   tabBar.append(pdfTabBtn,handoffTabBtn,dlRow);
   const previewBody=el('div',null,'cockpit-preview-body');
@@ -953,7 +954,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    pdfTabBtn.classList.toggle('is-active',tab==='pdf');
    handoffTabBtn.classList.toggle('is-active',tab==='handoff');
    previewBody.replaceChildren(el('p',tab==='pdf'?'Rendering live PDF preview…':'Loading handoff.txt preview…','muted'));
-   const fmt=tab==='pdf'?'pdf':'llm-handoff';
+   const fmt=tab==='pdf'?'blueprint-pdf':'llm-handoff';
    const url='/api/funnel/admin/blueprints/preview?'+new URLSearchParams({client:c.client_id,revision:String(c.revision),format:fmt});
    const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
    if(!isCurrent()||selected!==c.client_id)return;

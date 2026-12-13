@@ -6,6 +6,9 @@ import {newBlueprintId,BLUEPRINT_ID_RE,planFacts} from '../server/plan-facts.mjs
 import {moneyKeep} from '../server/money-keep.mjs';
 import {setupTime} from '../server/setup-time.mjs';
 import {line} from '../server/line-sets.mjs';
+import {pageOneFor,pageOneTiles,pageOneLines,setupFor} from '../server/blueprint-plan.mjs';
+import {fixturePublication,fixtureAnswers} from './render-fixture-data.mjs';
+import {volumeText} from './volume-text.mjs';
 
 const card=(id,o={})=>({id,name:'Card '+id,freq_n:10,freq_per:'week',minutes:'15',...o});
 // C1: value is the larger of win and risk, never their product; it changes rank only.
@@ -64,7 +67,7 @@ assert.equal(capacity({...pma,pm_managers:undefined}).line,null);
 const marina={c1:'owner',c1b:'other',time_back:['family'],trade:{constraint:'physical',physical_noun:'slips',unit_noun:'slip rentals',capacity_roles:['office']},wf:[card('renewals',{freq_n:40,minutes:'15',who_role:'office'})]};
 const mc=capacity(marina,rankCards(marina));
 assert.equal(mc.units,null,'no unit count for a physical limit');
-assert.equal(mc.line,'Your limit is slips, not time; the hours go to family');
+assert.equal(mc.line,'Your limit is slips, not time; the hours go to family and life','the time_back pick prints as words, never its option id');
 const mp=pageOneFacts({answers:marina});
 assert.doesNotMatch(mp.tiles.tile1,/more slip/,'tile 1 prints hours only');
 assert.equal(mp.tiles.limit_line,mc.line);
@@ -113,4 +116,51 @@ assert.equal(newBlueprintId(n=>new Uint8Array(n).fill(0)),'BP-2222-2222-2222','b
 
 // The emergency line is the one pinned R5 line, from the one source.
 assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
+// C4 in the real volume: page 1 ("Your plan on one page") prints the three tiles from the order's own answers: hours back
+// toward time_back, the cost the buyer would otherwise spend, and card 1's tracked number; never a banned money phrase.
+{const {pub,answers}=await fixturePublication(),v=await volumeText(pub,answers),p=pageOneFor(answers,pub.export_json.sections);
+ const start=v.blueprint.indexOf('Blueprint ID:'),page1=v.blueprint.slice(start,v.blueprint.indexOf('First five weeks',start));
+ assert.ok(start>=0&&page1.length>0,'page 1 found');
+ assert.ok(page1.includes(`${p.tiles.hours_week} h a week back`)&&page1.includes('put toward growing the business'),'tile 1: hours back toward time_back');
+ assert.equal(p.tiles.tile2.kind,'hard_lever');assert.ok(page1.includes('$'+p.tiles.tile2.usd_year.toLocaleString('en-US')+' a year you would otherwise spend'),'tile 2: the hard lever in dollars a year');
+ assert.equal(p.tiles.tile2.usd_year,Math.round((6+4)*80*52),'tile 2 = (overtime 6 h + outside 4 h) x the band midpoint x 52');
+ assert.ok(page1.includes('Invoices out by Friday: your week-1 count'),'tile 3: card 1\'s tracked number and target');
+ assert.deepEqual(pageOneFindings(page1),[],'no banned page-1 phrase');}
+// Each tile 2 case reads as what it is: no rate gives no dollars; time value says "not cash".
+{const base={...fixtureAnswers.v2};
+ const t2=v2=>pageOneTiles(pageOneFor({v2},{}))[1].text;
+ assert.match(t2({...base,wf:base.wf.map(w=>({...w,otherwise:undefined}))}),/time value, not cash/);
+ assert.match(t2({...base,c1:'owner',o1_size:'1',c13:undefined,wf:base.wf.map(w=>({...w,otherwise:undefined}))}),/No dollar figure|time value, not cash/);
+ assert.equal(pageOneFor({},{}),null,'no v7 answers: no page-1 tiles invented');}
+// C4's other lines in the real volume, in order: options, money (with the new spend beside it), setup time and the one
+// call, each a code fact from the order; dollars only from the buyer's own figures.
+{const {pub,answers}=await fixturePublication(),v=await volumeText(pub,answers),p=pageOneFor(answers,pub.export_json.sections);
+ const start=v.blueprint.indexOf('Blueprint ID:'),page1=v.blueprint.slice(start,v.blueprint.indexOf('First five weeks',start));
+ const lines=pageOneLines(p);assert.deepEqual(lines.map(l=>l.label),['Options','Money','Setup time','The one call']);
+ let at=0;for(const l of lines){const i=page1.indexOf(l.text,at);assert.ok(i>=at,`page 1 prints the ${l.label} line in order: ${l.text}`);at=i;}
+ assert.equal(p.setup_line,setupFor(answers.v2,p.cards.length).line,'the setup line is the order\'s own computed setup time');
+ assert.match(p.setup_line,/about \d+ hours of work, across 1 to 2 days/);
+ assert.ok(lines[1].text.includes(p.money_line.replace(/\.$/,''))&&lines[1].text.includes(p.new_spend_line),'money line with the new spend beside it');
+ assert.doesNotMatch(lines[1].text,/\$(?!0\b)\d/,'no dollar figure when the buyer named no cost to cut (new spend $0 aside)');
+ assert.ok(lines[3].text.includes(answers.v2.wf.find(w=>w.id===p.cards[0]).name),'the one call names card 1 in the buyer\'s own words');
+ assert.deepEqual(pageOneFindings(page1),[],'no banned page-1 phrase');}
+// The setup line follows the order: a setter who is not the owner adds the pre-check, a site move adds time, an
+// inside-company buyer has no domain step, a beginner (2 or fewer C27 ticks) takes longer; individuals have no site.
+{const base={c1:'owner',c11:'me',c27:['ai_plan_work','password_manager','two_factor'],site_has:'no_need'};
+ const m=a=>setupFor(a,3).minutes;
+ assert.ok(m({...base,c11:'my_team'})>m(base),'someone else setting up adds the pre-check');
+ assert.ok(m({...base,site_has:'yes'})>m(base),'moving a site\'s nameservers adds time');
+ assert.ok(m({...base,c27:[]})>m(base),'a beginner takes longer');
+ assert.ok(m({...base,c27:['password_manager','two_factor','separate_profile']})>m(base),'no AI plan yet adds choosing one');
+ assert.ok(setupFor(base,6).minutes>setupFor(base,3).minutes,'more cards, more setup');
+ assert.equal(setupFor({...base,c1:'functional',site_has:'yes'},3).home,'none','inside-company: no domain step');
+ assert.equal(setupFor({c1:'individual'},2).home,'none');
+ for(const a of [base,{...base,c1:'functional'},{c1:'individual'}]){const s=setupFor(a,15);assert.ok(s.hours*60>=s.minutes,'the printed hours never sit below the step sum');}}
+// The one call: the sponsor's yes for the types that need one, card 1 for everyone else; no fact, no line.
+{const card=(id,name)=>({id,name,freq_n:5,freq_per:'week',minutes:'30'});
+ const owner=pageOneFacts({answers:{c1:'owner',wf:[card('a','Quote follow-ups'),card('b','Invoice chasing')]}});
+ assert.match(owner.one_call.line,/card 1, (Quote follow-ups|Invoice chasing)\.$/);assert.equal(owner.one_call.role,null);
+ assert.match(pageOneFacts({answers:{c1:'division',d2:'the division president',wf:[card('a','x')]}}).one_call.line,/one yes you need, and from whom: the division president/);
+ assert.deepEqual(pageOneLines({options_line:'No new tools; everything uses what you already pay for.'}).map(l=>l.label),['Options'],'a line with no fact is left out');
+ assert.deepEqual(pageOneLines(null),[]);}
 console.log('page-one-test: ok');

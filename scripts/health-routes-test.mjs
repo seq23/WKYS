@@ -2,6 +2,7 @@
 // UNKNOWN or a named stop, no customer data in either answer, and the writer check never sends a prompt.
 import assert from 'node:assert/strict';
 import {realSaleProof,writerRouteCheck,healthRoute} from '../server/health.mjs';
+import {WRITER_GATES} from '../server/ai-providers.mjs';
 import {main as liveCheck} from './writer-live-check.mjs';
 
 const CONTACT='11111111-1111-4111-8111-111111111111',CLIENT='22222222-2222-4222-8222-222222222222';
@@ -12,7 +13,7 @@ function store({orders=[],contacts=[{client_id:CLIENT}],assessments=[],fail=null
   if(fail===table)throw Error('down');return {spry_orders:orders,spry_contacts:contacts,spry_assessments:assessments}[table];};
  return {call,seen};
 }
-const leaks=body=>JSON.stringify(body).match(/[0-9a-f]{8}-[0-9a-f]{4}|@|\$|cs_live|amount/i);
+const leaks=body=>JSON.stringify(body).match(/[0-9a-f]{8}-[0-9a-f]{4}|@|\$|cs_live|amount|sk-test-key|claude-opus/i);
 
 // 1. No live paid order: NOT PROVEN, with what is missing.
 {const s=store();const r=await realSaleProof(s.call);
@@ -39,7 +40,7 @@ for(const fail of ['spry_orders','spry_contacts','spry_assessments']){const s=st
 
 // Writer route.
 const route={provider:'anthropic',model:'claude-opus-5-5',key:'sk-test-key',role:'blueprint_generation'};
-const deps=(status,{ready=true,throws=false}={})=>{const calls=[];return {calls,ready:async()=>ready,resolve:async()=>route,fetcher:async(url,o)=>{calls.push({url,o});if(throws)throw new TypeError('network');return {status};}};};
+const deps=(status,{gate={ready:true},throws=false}={})=>{const calls=[];return {calls,gate:async()=>gate,resolve:async()=>route,fetcher:async(url,o)=>{calls.push({url,o});if(throws)throw new TypeError('network');return {status};}};};
 {const d=deps(200);const r=await writerRouteCheck({},()=>{},d);assert.equal(r.status,200);assert.equal(r.body.ok,true);assert.equal(r.body.state,'PASS');
  // Read-only and free: one GET of the model record, no body, no prompt, no messages endpoint.
  assert.equal(d.calls.length,1);assert.equal(d.calls[0].o.method,'GET');assert.equal(d.calls[0].o.body,undefined);assert.match(d.calls[0].url,/\/v1\/models\/claude-opus-5-5$/);assert.doesNotMatch(d.calls[0].url,/messages|generateContent|completions/);
@@ -47,8 +48,17 @@ const deps=(status,{ready=true,throws=false}={})=>{const calls=[];return {calls,
 for(const [status,stop] of [[401,'WRITER_KEY_REFUSED'],[403,'WRITER_KEY_REFUSED'],[404,'WRITER_MODEL_NOT_FOUND'],[429,'WRITER_PROVIDER_DOWN'],[529,'WRITER_PROVIDER_DOWN'],[302,'WRITER_CHECK_UNKNOWN']]){
  const r=await writerRouteCheck({},()=>{},deps(status));assert.equal(r.status,503);assert.equal(r.body.ok,false);assert.equal(r.body.stop,stop,String(status));}
 {const r=await writerRouteCheck({},()=>{},deps(200,{throws:true}));assert.equal(r.body.stop,'WRITER_PROVIDER_UNREACHABLE');}
-{const d=deps(200,{ready:false});const r=await writerRouteCheck({},()=>{},d);assert.equal(r.body.stop,'WRITER_ROUTE_NOT_READY');assert.equal(d.calls.length,0,'no provider call when the route is not ready');}
-{const r=await writerRouteCheck({},()=>{},{ready:async()=>{throw Error('db');},resolve:async()=>route,fetcher:async()=>({status:200})});assert.equal(r.body.stop,'WRITER_CHECK_UNKNOWN');}
+for(const gate of WRITER_GATES){
+ const role='BLUEPRINT_GENERATION';
+ const checkedAt=new Date('2026-12-10T15:00:00Z');
+ const d=deps(200,{gate:{ready:false,gate,role,key:route.key,model:route.model,account_id:CONTACT}});
+ const r=await writerRouteCheck({},()=>{},{...d,now:checkedAt});
+ assert.equal(r.status,503,gate);
+ assert.deepEqual(r.body,{ok:false,state:'STOP',stop:'WRITER_ROUTE_NOT_READY',checked_at:checkedAt.toISOString(),gate,role});
+ assert.equal(leaks(r.body),null,gate);
+ assert.equal(d.calls.length,0,'no provider call when the route is not ready');
+}
+{const r=await writerRouteCheck({},()=>{},{gate:async()=>{throw Error('db');},resolve:async()=>route,fetcher:async()=>({status:200})});assert.equal(r.body.stop,'WRITER_CHECK_UNKNOWN');}
 
 // The route: GET only, unknown names 404, no database configured is UNKNOWN / a stop, only 200 answers are cached.
 {const get=p=>new Request('https://wekeepyouspry.com/api/health/'+p);
@@ -65,6 +75,12 @@ for(const [status,stop] of [[401,'WRITER_KEY_REFUSED'],[403,'WRITER_KEY_REFUSED'
  const run=async fetcher=>liveCheck(['https://wekeepyouspry.com'],{fetcher,log});
  assert.equal(await run(async()=>new Response(JSON.stringify({ok:true,state:'PASS'}),{status:200})),0);
  assert.equal(await run(async()=>new Response(JSON.stringify({ok:false,state:'STOP',stop:'WRITER_KEY_REFUSED'}),{status:503})),2);assert.match(out.at(-1),/NAMED STOP \[WRITER_ROUTE_DOWN\] WRITER_KEY_REFUSED/);
+ for(const gate of WRITER_GATES){
+  assert.equal(await run(async()=>Response.json({ok:false,state:'STOP',stop:'WRITER_ROUTE_NOT_READY',gate,role:'INDEPENDENT_REVIEW'},{status:503})),2);
+  for(const word of ['WRITER_ROUTE_NOT_READY',gate,'INDEPENDENT_REVIEW'])assert.ok(out.at(-1).split(' ').includes(word),word);
+ }
+ assert.equal(await run(async()=>Response.json({ok:false,state:'STOP',stop:'WRITER_ROUTE_NOT_READY',gate:'secret\nKEY',role:['INDEPENDENT_REVIEW']},{status:503})),2);
+ assert.doesNotMatch(out.at(-1),/secret|INDEPENDENT_REVIEW/);
  assert.equal(await run(async()=>new Response('<html>',{status:200})),2);assert.match(out.at(-1),/WRITER_CHECK_NOT_JSON/);
  assert.equal(await run(async()=>new Response(JSON.stringify({ok:'true',state:'PASS'}),{status:200})),2,'ok must be exactly true');
  assert.equal(await run(async()=>new Response('Not found',{status:404})),2);assert.match(out.at(-1),/WRITER_CHECK_HTTP_404/);

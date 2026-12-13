@@ -15,9 +15,9 @@
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS} from './blueprint-limits.mjs';
-import {calendarLine,planFacts,factsFindings,FACTS_RULE} from './plan-facts.mjs';
+import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel} from './plan-facts.mjs';
+import {pageOneFor} from './blueprint-plan.mjs';
 import {quoteOnlyFindings} from './vendor-prices.mjs';
-import {weekOne,weekLabel} from './assessment-pdf.mjs';
 import {cardIssue,cardContext,CARD} from './card-parts.mjs';
 import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
@@ -59,7 +59,7 @@ const exactKeys=(o,keys)=>object(o)&&Object.keys(o).length===keys.length&&keys.e
 // then had no repair left and the owner's Blueprint stopped REVIEW_UNRESOLVED. A fenced reply is read as its object.
 function json(raw){const text=unfence(raw);try{return JSON.parse(text);}catch(e){const doc=withoutTrailingJunk(text,e);if(doc===undefined)fail('Invalid JSON.');return doc;}}
 
-// The run date and the dates the printed plan gives weeks 1 to 5 (the PDF's own weekOne/weekLabel), so approvals and
+// The run date and the dates the printed plan gives weeks 1 to 5 (plan-facts weekOne/weekLabel), so approvals and
 // purchases are planned around holidays and closes (buyer read of the 10 Dec 2026 TEST Blueprints: approvals landed in the
 // weeks of 21 Dec, 28 Dec and 4 Jan with no word about either). The writer, checker and repair all receive it.
 const isoToday=()=>new Date().toISOString().slice(0,10);
@@ -226,7 +226,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // The facts sheet, decided once: the plan dates (server code) and what the shared sections decided per workflow.
  // Each later call's prose is checked against the facts sheet it was given: its input, the plan facts and the shared
  // sections (server/blueprint-prose.mjs), plus what earlier calls wrote that it restates (cards, growth moves).
- const plan_facts=planFacts(shared.sections,answers,evidence,today),factsFor=(...extra)=>doc=>writerFindings(doc.sections,{evidence,today,facts:[input,{plan_facts},...extra],shared:shared.sections}),facts=factsFor();
+ const plan_facts=planFacts(shared.sections,answers,evidence,today,pageOneFor(answers,shared.sections)),factsFor=(...extra)=>doc=>writerFindings(doc.sections,{evidence,today,facts:[input,{plan_facts},...extra],shared:shared.sections}),facts=factsFor();
  // card_context (server/card-parts.mjs cardContext, in the input): the closed kind list a card's expert_kind is picked
  // from and the buyer's own workflow rows; code prints the named expert, never the model.
  // A caller that sends no card_context (a replay of the flat answers) is admitted against the answers' own pack.

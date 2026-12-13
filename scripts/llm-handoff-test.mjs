@@ -10,7 +10,7 @@ import {hash} from '../server/commercial.mjs';
 import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
 import {renderLLMHandoff,COMPACT_MAX,HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
-import {pdfPages} from './pdf-read.mjs';
+import {volumeText} from './volume-text.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
 
 const answers={...multiAnswersFixture,automation_scope:'business',buyer_family:'owner',
@@ -66,11 +66,11 @@ const json=JSON.parse(await (await exportResponse(pub,answers,'json')).text());a
 // The intake's rules print once, in YOUR RULES, never again in YOUR SETUP (owner's 12, one source of truth).
 {const t=renderLLMHandoff(data,{...answers,security:answers.approval_boundary},{});assert.equal(rulesOf(t).split(answers.approval_boundary).length-1,1,'repeated answer printed twice in YOUR RULES');
  const setup=t.split('\nYOUR SETUP — BUSINESS FACTS\n')[1].split('\nHOW YOUR AI WORKS')[0];for(const k of ['security','approval_boundary','constraints'])assert.ok(!setup.includes(answers[k]),'rule kept a second copy in setup: '+k);}
-// H8 the decision packet's PDFs are for leadership: no handoff (it quotes private intake answers); the main PDF keeps it.
-{const zip=readStoredZip(Buffer.from(await (await exportResponse(pub,answers,'decision-zip')).arrayBuffer()));let pdfs=0;
- for(const [n,b] of zip)if(n.endsWith('.pdf')){pdfs++;assert.ok(!pdfPages(b).flat().join(' ').includes('Implementation Handoff'),n+' carries the AI handoff');}
- assert.ok(pdfs>=3,'decision PDFs read');
- const main=pdfPages(Buffer.from(await (await exportResponse(pub,answers,'pdf')).arrayBuffer())).flat().join(' ');assert.ok(main.includes('Your AI handoff file')&&!main.includes('Implementation Handoff'),'main PDF points to the handoff file, never reprints it (buyer read 6 Dec 2026)');}
+// H8 the leadership slides are for leadership: no handoff (it quotes private intake answers); neither volume reprints it.
+{const deck=readStoredZip(Buffer.from(await (await exportResponse(pub,answers,'leadership-slides')).arrayBuffer()));
+ const slides=[...deck].filter(([n])=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).map(([,b])=>b.toString()).join(' ');
+ assert.ok(slides.length>0,'slides read');assert.ok(!slides.includes('Implementation Handoff')&&!slides.includes('YOUR RULES'),'the slides carry the AI handoff');
+ const v=await volumeText(pub,answers);for(const [n,t] of [['blueprint',v.blueprint],['workbook',v.workbook]])assert.ok(!t.includes('Implementation Handoff')&&!t.includes('YOUR RULES'),n+' reprints the handoff');}
 // H9-H16: the buyer's own AI (solo bookkeeper paste test, 6 Dec 2026). Rendered straight from a structured record so the
 // new Blueprint records (Finished work, What we would skip, the added fields) are covered before the writer emits them.
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';

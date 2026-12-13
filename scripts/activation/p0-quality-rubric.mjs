@@ -1,4 +1,7 @@
-import {inspectDecisionArtifacts} from './p1-decision-artifacts.mjs';
+import {readStoredZip} from './p1-decision-artifacts.mjs';
+// The files a local acceptance run downloads: the ones built without the render Worker (the two volumes need the
+// BLUEPRINT_RENDER binding, proven by blueprint-render-test and the render Worker's own run).
+export const ACCEPTANCE_EXPORTS=Object.freeze([['json','blueprint.json'],['plan-tracker','plan-tracker.xlsx'],['handoff-zip','kit.zip']]);
 // Acceptance-only, no network access. A human reviewer must supply substantive findings.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -72,13 +75,13 @@ export function inspectActualReceipt(receiptPath,sourceSha){
  const load=(name,expected)=>{assert.ok(hex(expected));const b=regular(resolve(dir,name));assert.equal(digest(b),expected,`Hash mismatch for ${name}`);return b;};
  const answers=JSON.parse(load('intake.json',a.intakeSha256));assert.deepEqual(answers,profileAnswers(profile));
  const usage=JSON.parse(load('usage.json',a.usageSha256)),sources=JSON.parse(load('research.json',a.researchSha256)),reviews=JSON.parse(load('reviews.json',a.reviewsSha256));
- const outputs={};for(const [f,filename] of [['pdf','blueprint.pdf'],['xlsx','blueprint.xlsx'],['json','blueprint.json'],['decision-zip','decision-packet.zip'],['leadership-pptx','leadership-brief.pptx']]){const b=load(filename,a.exports[f].sha256);assert.equal(b.length,a.exports[f].bytes);outputs[f]=b;}
- assert.equal(outputs.pdf.subarray(0,4).toString(),'%PDF');assert.equal(outputs.xlsx.subarray(0,2).toString(),'PK');const report=JSON.parse(outputs.json);const checks=inspectReport(report,answers,sources);assert.ok(checks.sourceCount>=1,'Actual retrieved evidence required');const decisionArtifacts=inspectDecisionArtifacts(outputs['decision-zip'],outputs['leadership-pptx'],report);assert.deepEqual(r.decisionArtifacts,decisionArtifacts);
+ const outputs={};for(const [f,filename] of ACCEPTANCE_EXPORTS){const b=load(filename,a.exports[f].sha256);assert.equal(b.length,a.exports[f].bytes);outputs[f]=b;}
+ for(const f of ['plan-tracker','handoff-zip'])assert.ok(readStoredZip(outputs[f]).size>0,f+' is not a readable zip');const report=JSON.parse(outputs.json);const checks=inspectReport(report,answers,sources);assert.ok(checks.sourceCount>=1,'Actual retrieved evidence required');
  const required=['candidate ZIP hash and extracted source manifest','actual Stripe test payment and concurrent verified event replay','real local invite, confirmed account, idempotent claim, private intake and tenant denial','concurrent authenticated intake: exactly one revision, consent and CRM transition; duplicate durable scan suppressed','actual AI generation, independent review, concurrent worker claim, single publication, tenant-private exports and single notice eligibility'];
  for(const name of required)assert.equal(r.steps.filter(s=>s.name===name&&s.status==='passed').length,1,`Missing acceptance step: ${name}`);
  const step=r.steps.find(s=>s.name===required.at(-1));assert.equal(step.report_hash,checks.reportSha256);assert.equal(step.externalResearch,true);assert.equal(step.emailSent,false);assert.equal(step.publications,1);assert.equal(step.reviews,1);assert.equal(step.snapshot,1);assert.ok(step.researchCalls>=1&&step.researchCalls<=3);assert.equal(stable(step.exports),stable(a.exports));assert.deepEqual(step.decisionArtifacts,decisionArtifacts);
  const {reserved}=inspectUsage({usage,reviews,step,caps:r.approvedCaps,finalHash:checks.reportSha256,sourceCount:sources.length});
- return {profileId:profile.id,sourceSha256:sourceSha,manifestSha256:r.sourceManifestSha256,runId:r.runId,receiptSha256:digest(receiptBytes),reportSha256:checks.reportSha256,checks:{...checks,decisionArtifacts},reservedMicrousd:reserved,approvedMicrousd:r.approvedCaps.combinedMicrousd,report,answers};
+ return {profileId:profile.id,sourceSha256:sourceSha,manifestSha256:r.sourceManifestSha256,runId:r.runId,receiptSha256:digest(receiptBytes),reportSha256:checks.reportSha256,checks,reservedMicrousd:reserved,approvedMicrousd:r.approvedCaps.combinedMicrousd,report,answers};
 }
 export function reviewTemplate(p){return {rubricVersion:RUBRIC_VERSION,profileId:p.profileId,sourceSha256:p.sourceSha256,runId:p.runId,receiptSha256:p.receiptSha256,reportSha256:p.reportSha256,reviewer:null,reviewedAt:null,independentReviewAttested:false,criteria:rubric.map(c=>({id:c.id,score:null,reportQuote:null,observation:null})),criticalFindings:[]};}
 export function verifyReview(p,r){

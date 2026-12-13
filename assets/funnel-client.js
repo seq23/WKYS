@@ -134,22 +134,13 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
    const bar=el('section',undefined,'bp-delivery-bar'+(isBottom?' bp-delivery-bar-bottom':''));
    const exportStatus=el('p','','bp-export-status');exportStatus.setAttribute('role','status');
    const primaryRow=el('div',undefined,'bp-delivery-actions');
-   const pdfBtn=makeExportBtn('pdf','Download Blueprint PDF','SPRY-AI-Blueprint.pdf','btn-primary',exportStatus);
-   const xlsxBtn=makeExportBtn('xlsx','Excel Workbook (.xlsx)','SPRY-AI-Blueprint.xlsx','btn-secondary',exportStatus);
-   const handoffBtn=makeExportBtn('handoff-zip','Download your AI handoff and setup files (.zip)',null,'btn-secondary',exportStatus);
-   primaryRow.append(pdfBtn,handoffBtn,xlsxBtn);
-   if(a.decision_packet_available){
-    primaryRow.append(
-     makeExportBtn('decision-zip','Decision Packet (.zip)','SPRY-AI-Blueprint-decision-packet.zip','quiet',exportStatus),
-     makeExportBtn('leadership-pptx','Leadership Presentation (.pptx)','SPRY-AI-Blueprint-leadership.pptx','quiet',exportStatus)
-    );
-   }
+   // The server lists the files this buyer gets (server/assessment-exports.mjs deliveryFiles); the route refuses any other.
+   const files=Array.isArray(a.delivery_files)?a.delivery_files:[];
+   files.filter(f=>!f.technical).forEach((f,i)=>primaryRow.append(makeExportBtn(f.format,'Download '+f.label,null,i===0?'btn-primary':'btn-secondary',exportStatus)));
    const setupNote=el('p','AI handoff and setup files: open START-HERE.md in the zip. It walks you through setting up ChatGPT, Claude, Gemini, Codex or Cursor (web, desktop or terminal) so your AI knows your tools, rules and checks.','bp-setup-note muted');
    const tech=el('details',undefined,'bp-tech-formats');
    tech.append(el('summary','Other formats (single setup file, JSON, plain text)'));
    const techRow=el('div',undefined,'bp-tech-actions');
-   const jsonBtn=makeExportBtn('json','Download Blueprint data (JSON)','SPRY-AI-Blueprint.json','quiet',exportStatus);
-   const setupBtn=makeExportBtn('llm-handoff','Single setup file (.txt)','SPRY-AI-Blueprint-setup.txt','quiet',exportStatus);
    const txtBtn=el('button','Download as plain text (.txt)','quiet');
    txtBtn.type='button';
    txtBtn.addEventListener('click',()=>{
@@ -158,10 +149,11 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
     setTimeout(()=>URL.revokeObjectURL(url),1000);
     exportStatus.textContent='Plain text download prepared.';
    });
-   techRow.append(setupBtn,jsonBtn,txtBtn);
+   files.filter(f=>f.technical).forEach(f=>techRow.append(makeExportBtn(f.format,'Download '+f.label,null,'quiet',exportStatus)));
+   techRow.append(txtBtn);
    tech.append(techRow);
    bar.append(primaryRow,setupNote);
-   if(a.decision_packet_available)bar.append(el('p','Decision packet: review and redact before sharing. It contains private recommendations and estimates, not approval to spend, send or deploy.','muted'));
+   if(files.some(f=>f.format==='leadership-slides'))bar.append(el('p','Leadership slides: review before sharing. They hold private recommendations and estimates, not approval to spend, send or deploy.','muted'));
    bar.append(tech,exportStatus);
    return bar;
   }

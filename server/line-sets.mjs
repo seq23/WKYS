@@ -95,7 +95,7 @@ export const LINES=Object.freeze([
  L("capacity_growth_line","money","capacity for growth without a new hire","C4; PD14","approved wording for freed capacity (division FTE line)"),
  L("money_record_keeping_guard","money","Before you cancel or remove a seat, export and keep any records your rules or contracts require you to keep, and check for annual terms or cancellation fees.","PD127","every cancel or seat-removal line (regulated packs name the duty)"),
  L("money_page1_line","money","Money you can stop spending: about ${total}/yr, from your own answers.","PD127","page 1 when §8b has a figure"),
- L("money_page1_line_nofigure","money","Money you can stop spending: see §8b for the checks to run on your bills.","PD127","page 1 when no §8b row has a figure"),
+ L("money_page1_line_nofigure","money","Money you can stop spending: the checks to run on your bills are in Money you can keep.","PD127","page 1 when no §8b row has a figure (the volume prints the section by its title, never §8b)"),
  L("money_math_line","money","You told us ${X}/mo for {tool} → {alternative} ${Y}/mo at its listed price (as of {date}) = about ${(X−Y)×12}/yr less. Trade-offs: {time, features lost, plan limits, fees}.","PD127","§8b row figure when every input is the buyer's own or a dated list price"),
  L("money_check_bill_line","money","Check your bill: plans run ${low}–${high}/mo (as of {date}).","PD127","§8b row with no stated cost"),
  L("money_net_line","money","New monthly spend in this plan: ${A}. Spend you said you'd cut: ${B}. Net: ${A−B} a month.","PD127","§8b net line"),
@@ -352,7 +352,7 @@ export const LINES=Object.freeze([
  L("ai_consent_providers","contract","AI generation, research and quality-check providers","PD101","ai-consent text"),
  L("call_window","contract","requested within 30 days of delivery, one call per Blueprint","PD101","free 45-minute call clause"),
  L("terms_planning_deliverable","contract","personalized planning deliverable","PD101","terms.html"),
- L("approach_planning_deliverable","contract","standalone planning deliverable","PD101","approach.html and assessment-pdf.mjs"),
+ L("approach_planning_deliverable","contract","standalone planning deliverable","PD101","approach.html and notice 1"),
  L("email_assessment_welcome","emails","Our team approves every Blueprint before it is released to you.","PD101","assessment_welcome"),
  L("email_drip_521","emails","Our team approves every Blueprint before it is released to you. We will email you the moment it is ready.","PD101","drip line 521"),
  L("email_in_review_subject","emails","Update: your Blueprint is on its way","PD101","blueprint_in_review subject"),
@@ -381,6 +381,14 @@ if(BY_ID.size!==LINES.length)throw new Error('LINE_ID_DUPLICATE');
 export const LINE_IDS=Object.freeze([...BY_ID.keys()]);
 // The words of one pinned line. An unknown id throws: a caller can never print a line that is not here.
 export function line(id){const l=BY_ID.get(id);if(!l)throw new Error(`UNKNOWN_LINE ${id}`);return l.text;}
+// Build markers: a root HTML page or a browser asset cannot import this module (serving it would publish the source
+// notes), so it holds <!--@line:<id>--> and scripts/build.mjs writes only that line's words in its place. In a browser
+// asset the marker is a whole string literal ('<!--@line:<id>-->'), replaced by the quoted words. An unknown id throws.
+export const LINE_MARKER=/<!--@line:([a-z0-9_]+)-->/g;
+const htmlText=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+export function fillLineMarkers(src,kind='html'){
+ if(kind==='js')return src.replace(/(['"])<!--@line:([a-z0-9_]+)-->\1/g,(_,q,id)=>JSON.stringify(line(id)));
+ return src.replace(LINE_MARKER,(_,id)=>htmlText(line(id)));}
 export const MISSING_WORDING=Object.freeze([]);
 export const SUPERSEDED_VARIANTS=Object.freeze({
  health_review_reply_pd8:"health_privacy_review_reply",

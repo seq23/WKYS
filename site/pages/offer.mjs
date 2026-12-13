@@ -1,5 +1,6 @@
 // P1.5 public offer positioning. Prices come exclusively from site/data.mjs.
 // Prior route slugs are retained for historical links. No checkout/routing mutations.
+import {line} from '../../server/line-sets.mjs';
 const P='2026-11-28', U='2026-12-01';
 export default [
 {
@@ -17,7 +18,7 @@ sections:[
 {h2:'What is outside these fees',list:{items:['Third-party subscriptions, vendor usage and provider accounts unless a written scope explicitly includes them.','Legal or regulatory determinations, security certification, enterprise-wide inspection or guaranteed AI performance.','Unlimited workflow coverage, cross-company data access or implementation merely because a Blueprint was delivered.','Any custom Partnership scope, implementation spending or account access before separate owner/customer approvals.']},p:['The Blueprint shows costs from dated vendor list prices and your own answers, with clear assumptions, never verified vendor pricing where no evidence exists. We do not publish our internal profitability assumptions or automatically calculated custom prices.']},
 {h2:'How to move forward',p:['Start with the [paid Blueprint](/ai-opportunity-assessment) without a mandatory diagnostic or discovery call. Complete an authorized, non-sensitive intake in your private workspace. Receive a checked, approved and published report.', 'You can use that advice independently, seek external proposals or ask whether a bounded implementation might qualify. To understand [eight possible scopes](/solutions), see our navigation guide. Nothing here constitutes a contract, automatic purchase authorization or promise to build every opportunity identified.']}
 ],faq:[
-{q:'Is the Blueprint useful if I never hire you?',a:'Yes. The {assessment} Blueprint is a standalone planning deliverable with its own first 30 days and leadership materials. No Transformation or Partnership purchase is required.'},
+{q:'Is the Blueprint useful if I never hire you?',a:'Yes. The {assessment} Blueprint is a '+line('approach_planning_deliverable')+' with its own first 30 days and leadership materials. No Transformation or Partnership purchase is required.'},
 {q:'Is the $10,000 Transformation available to everyone?',a:'No. The {install} Transformation requires a feasible and financially supported bounded scope, authorization and separately accepted terms.'},
 {q:'Does the $1,500 credit make Transformation $8,500 in total?',a:'No. Eligible credited Transformation still totals {install}; the verified Blueprint payment may reduce the remaining balance to $8,500 under the agreement.'},
 {q:'Is the Partnership price automatically calculated and sent to me?',a:'No. Partnership begins {engagement}. The final amount and schedule require a customized written statement of work and express owner and customer approval.'}

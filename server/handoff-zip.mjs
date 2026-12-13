@@ -3,10 +3,12 @@
 // to 1 page", "Our blueprint ... gives our customers the handoff for their own LLM to set up the config for everything").
 // Built only from the verified publication and the buyer's intake, through renderLLMHandoff's own parts: no model call,
 // no second wording of the plan. Customer-private: served only by the signed-in export route.
+import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
 import {renderLLMHandoff,AI_WORKS} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
+import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness} from './blueprint-lanes.mjs';
 
 // Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
@@ -59,6 +61,47 @@ export function recommendMode(answers={}){
 }
 const modeOrder=rec=>[rec.mode,...MODES.map(m=>m.id).filter(m=>m!==rec.mode)];
 const itNote=(rec,m)=>rec.inside&&!rec.allowed.has(m)?`\n\n**This mode ${line('it_mode_needs_ok')}** before you use it on a work computer. Your IT request (ready-to-send/it-security-request.md) names it.`:'';
+
+// The private dashboard (PD118 case a, PD120, PD121, PD153, PD156): the template files from templates/dashboard/ and
+// dashboard/SETUP.md in all three modes, the buyer's recommended mode first. Case a only: an inside-company buyer uses
+// the company's own tools (cases b, c, f), a phone or tablet path has no page (case e), and the personal kit follows
+// PD125. Web and desktop steps are clicks only: no shell, git or wrangler words; those live only in the terminal guide.
+export function dashboardFiles(rec,answers={},lane=''){
+ const d=String(answers.device||'').toLowerCase(),phone=/tablet|ipad|phone/.test(d)||answers.i2_computer==='none';
+ if(rec.inside||phone||lane==='personal')return {};
+ const files=Object.fromEntries(Object.entries(DASHBOARD_TEMPLATE).map(([k,v])=>['dashboard/'+k,v]));
+ const clicks=[
+  '### 6a. Make your private copy of the files (about 10 minutes)',
+  '1. Sign in to GitHub. Choose **New repository**, name it `my-dashboard`, and pick **Private**.',
+  '2. On the new repository, choose **Add file → Upload files**, then drag in everything inside this kit\'s `dashboard/` folder (not the folder itself). Choose **Commit changes**.',
+  '3. Under **Settings → Code security**, switch on **Secret scanning** and **Push protection**.',
+  '### 6b. Make the database and the store (about 10 minutes)',
+  '1. Sign in to Cloudflare. Go to **Storage & databases → D1**, choose **Create**, and name it `my-dashboard`. Copy its **Database ID**.',
+  '2. Open the database\'s **Console**, paste the whole of `schema.sql`, and run it.',
+  '3. Go to **Storage & databases → KV**, create a namespace called `my-dashboard-latest`, and copy its **ID**.',
+  '4. Back in GitHub, open the settings file in the top folder (the one ending `.jsonc`), choose the pencil icon, and paste the two IDs where it says `REPLACE_WITH_YOUR_D1_DATABASE_ID` and `REPLACE_WITH_YOUR_KV_NAMESPACE_ID`. Choose **Commit changes**. This is the only edit you make.',
+  '### 6c. Put the page online, behind your login (about 20 minutes)',
+  '1. In Cloudflare, go to **Workers & Pages → Create → Import a repository**, connect GitHub to the `my-dashboard` repository only, and deploy.',
+  '2. Under the Worker\'s **Settings → Domains & Routes**, add the custom domain `founder.` followed by your own domain (your domain must already be on Cloudflare).',
+  '3. Go to **Zero Trust → Access → Applications**, add a **Self-hosted** application for that same address, and allow only your own email with **One-time PIN**. Copy the application\'s **AUD tag** and your team domain (it ends in `cloudflareaccess.com`).',
+  '4. In the Worker\'s **Settings → Variables and Secrets**, add `TEAM_DOMAIN` (your team domain, starting `https://`) and `POLICY_AUD` (the AUD tag), each as a secret.',
+  '### 6d. Check it is private (about 5 minutes)',
+  '1. In the Worker\'s **Settings → Domains & Routes**, check that the workers.dev address and **Preview URLs** both show **Disabled**.',
+  '2. Open your dashboard address in a private browser window: you must be asked for your email and a one-time PIN before you see anything. If the page opens without that, stop and turn the Worker off until the Access step is fixed.'].join('\n\n');
+ const body={
+  web:`Use your AI on the web (ChatGPT, Claude or Gemini) beside these steps: paste a step in and ask it to explain anything unclear. Every step is a click; there is nothing to install.\n\n${clicks}`,
+  desktop:`Open the Claude or ChatGPT desktop app and give it this kit's \`dashboard/\` folder, so it can read the files with you and check each value you paste. The steps are the same clicks; the app saves you the copy-paste.\n\n${clicks}`,
+  terminal:[TERMINAL_SAFETY.map(l=>'- '+l).join('\n'),
+   'Open Claude Code, Codex CLI or Gemini CLI in a new, empty folder that holds a copy of this kit\'s `dashboard/` folder, and paste the whole of `dashboard/terminal-mode/SETUP-PROMPT.md`. Your agent runs these steps; you approve each one. The Cloudflare login, the Access application and the domain stay your own clicks (steps 6c.2 and 6c.3 above, in web mode).',
+   '```\nnpm install\nnpx wrangler login\nnpx wrangler d1 create my-dashboard\nnpx wrangler kv namespace create my-dashboard-latest\n# paste the two ids into wrangler.jsonc\nnpx wrangler d1 execute my-dashboard --remote --file=schema.sql\nnpx wrangler deploy\nnpx wrangler secret put TEAM_DOMAIN\nnpx wrangler secret put POLICY_AUD\nnode verify.mjs https://founder.<your domain> https://my-dashboard.<your subdomain>.workers.dev\n```',
+   '`verify.mjs` passes only when the page, a page file and the numbers are refused without your login, and the workers.dev address does not serve the page. If you used a deploy token, delete it now.'].join('\n\n')};
+ files['dashboard/SETUP.md']=['# Your private dashboard','One page with your daily numbers, on your own domain, behind your own login. It runs on your own Cloudflare and GitHub accounts (free plans); we never hold a copy or a key.',
+  `Recommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode**. The other two modes follow it.`,
+  ...modeOrder(rec).map(m=>`${MODE_HEADING[m]}\n\n${body[m]}${itNote(rec,m)}`)].join('\n\n')+'\n';
+ files['dashboard/terminal-mode/SETUP-PROMPT.md']=['# Set up my private dashboard',TERMINAL_SAFETY.map(l=>'- '+l).join('\n'),
+  'You are setting up my private dashboard from the files in this folder (wrangler.jsonc, src/worker.js, public/, schema.sql, verify.mjs). Follow the Terminal mode steps in SETUP.md one at a time. Before each command, say what it does and wait for my yes. Never ask me for a password, a two-step code or a key in this chat: I enter secrets myself when wrangler asks. I make the Cloudflare login, the Access application and the domain myself. When it is deployed, run verify.mjs and show me every line it prints. Stop at the first failure.'].join('\n\n')+'\n';
+ return files;
+}
 // The per-tool guides of the AI system kit, in their mode folders (the nine vendor paths checked on VENDOR_DOCS.checked).
 export const SETUP_PATHS=[
  ['web/chatgpt','web','ChatGPT in a browser','about 10 minutes'],['web/claude','web','Claude in a browser','about 10 minutes'],['web/gemini','web','Gemini in a browser','about 10 minutes'],
@@ -303,6 +346,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  }
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
  if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec);
+ Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI once your AI system is set up (step 4). It asks you a few questions, then starts ${p.start} — ${startName}.`,
   '```\nInterview me before we start. Ask one question at a time: what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Then tell me the first step of my first workflow and wait for my yes.\n```',
@@ -361,9 +405,11 @@ export function checkHandoffTree(files,workflowIds,opts){
  return true;
 }
 const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof b==='string'?new TextEncoder().encode(b):b)),x=>x.toString(16).padStart(2,'0')).join('');
-// CHECKSUMS.txt (PD88): the SHA-256 of every file, in the sha256sum format, so `sha256sum -c` or any checker reads it.
-export async function withChecksums(files){
- const lines=[];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
+// CHECKSUMS.txt (PD88): the SHA-256 of every file, in the sha256sum format, so `sha256sum -c` or any checker reads it,
+// headed by the order's Blueprint ID (PD142) as a # comment line, so the kit names the Blueprint it belongs to; an order
+// from before Blueprint IDs says so (blueprintIdText), never a blank.
+export async function withChecksums(files,{blueprintId=null,preview=false}={}){
+ const lines=[`# Blueprint ID: ${blueprintIdText(blueprintId,{preview})}`];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
  return {...files,'CHECKSUMS.txt':lines.join('\n')+'\n'};
 }
 // One kit, or for a combined buyer the business kit (lane 'business') or the personal kit (lane 'personal'). The business
@@ -375,6 +421,6 @@ export async function handoffZip(approved,answers={},opts={}){
  const {name,files,workflowIds,rec,technical}=handoffZipFiles(data,ans,{...opts,lane});
  checkHandoffTree(files,workflowIds,{rec,technical});
  if(lane==='business')assertNoPersonalInBusiness(files,{data:approved,answers});
- const all=await withChecksums(files);
+ const all=await withChecksums(files,{blueprintId:approved?.blueprint_id??null,preview:approved?.preview===true});
  return {name,body:storedZip(all),files:all};
 }

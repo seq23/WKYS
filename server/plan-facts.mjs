@@ -2,16 +2,23 @@
 // writer's shared call, parts and finishing call were written in parallel and none saw the others' decisions: day 30 on
 // two different dates, a Claude Pro price cited as the ChatGPT Business evidence, "4 hours a bid at 6 RFPs a week ... 16").
 // Server code computes what can be computed and checks what the model states against it; the model only writes words.
-//  - planDates / calendarFacts: day 1 of the 30/60/90 roadmap (the first Monday the printed plan uses, assessment-pdf.mjs
-//    weekOne), the date of every day number and every week the plan names. Every writer call, repair and check gets them.
+//  - planDates / calendarFacts: day 1 of the 30/60/90 roadmap (the first Monday the printed plan uses, weekOne below), the date of every day number and every week the plan names. Every writer call, repair and check gets them.
 //  - planFacts: per workflow, what the shared sections decided (name, owner, hours a week, setup effort, pilot gate, stop
 //    rule, tools) and the tools the buyer already owns; every part, the finishing call and each repair receives it.
 //  - factsFindings: code checks on what the model wrote: a day number or week number beside a date must be that day's
 //    date, a weekday must be that date's weekday, an evidence ID beside a product must be that product's evidence, and
 //    an equation shown (a x b = c, a + b = c) must be true.
-import {weekOne} from './assessment-pdf.mjs';
-
 const DAY=86400000;
+// Week 1 is the week of the first Monday on or after the Blueprint date (America/Chicago calendar day). Calendar
+// arithmetic in UTC days, so a clock change never shifts a label. weekLabel(start,k) names week k of the printed plan.
+export function weekOne(published){
+ if(typeof published!=='string'||!Number.isFinite(Date.parse(published)))return null;
+ const parts=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date(published)),g=t=>Number(parts.find(p=>p.type===t).value);
+ const d=Date.UTC(g('year'),g('month')-1,g('day'));return d+((8-new Date(d).getUTCDay())%7)*DAY;
+}
+const SHORT_DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],SHORT_MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dayMonth=(t,year)=>{const x=new Date(t);return x.getUTCDate()+' '+SHORT_MONTHS[x.getUTCMonth()]+(year!=null&&x.getUTCFullYear()!==year?' '+x.getUTCFullYear():'');};
+export const weekLabel=(start,k)=>{const t=start+(k-1)*7*DAY;return 'Week of '+SHORT_DAYS[new Date(t).getUTCDay()]+' '+dayMonth(t,new Date(start).getUTCFullYear());};
 const WEEKDAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 export const PLAN_DAYS=Object.freeze([1,7,14,30,45,60,90]);

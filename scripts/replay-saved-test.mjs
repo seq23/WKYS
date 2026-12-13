@@ -7,7 +7,8 @@ import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {EventEmitter} from 'node:events';
 import {confirmedFindings} from '../server/assessment-review.mjs';
-import {replayBuyer,classify,draftOf,evidenceFor,responder,NeedsRewrite,proposalFor,PASS_VERDICT} from './replay/saved-drafts.mjs';
+import {replayBuyer,classify,draftOf,evidenceFor,responder,NeedsRewrite,PASS_VERDICT,renderDelivery} from './replay/saved-drafts.mjs';
+import {deliveryFiles} from '../server/assessment-exports.mjs';
 import {planLaneEnv,planLaneResult,planLane,PlanLaneStop} from './replay/plan-lane.mjs';
 import {answersFixture,multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
@@ -44,11 +45,17 @@ try{
   assert.deepEqual([kinds[0],kinds.at(-2),kinds.at(-1)],['shared','repair','unreadable']);
   assert.ok(kinds.includes('part')&&kinds.includes('finish'),'parts and the finishing part are recognised: '+kinds);
   assert.equal(classify('{"version":4,"sections":{"Workflow inventory":[{"workflow_id":"W1"}]}}').kind,'shared');}
- // 2. A complete saved draft passes the current code end to end and its PDF renders with the installation offer.
+ // 2. A complete saved draft passes the current code end to end and every delivery file renders from it.
  {const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers});
   assert.equal(r.status,'PASS',JSON.stringify([r.code,r.message,r.detail]));assert.ok(r.report.length>5000,'a whole report');
   assert.ok(r.notes.some(n=>/answered pass/.test(n)),'check mode: our code decides, the model check is answered pass');
-  assert.match(proposalFor(r.publication,answers),/approve each stage/i,'the offer keeps the buyer approving each stage');}
+  // Every file the buyer gets is written from the replayed snapshot through the real download route; both volumes go
+  // to the render binding (here a stand-in), never the retired single PDF.
+  const printed=[],render={fetch:async(u,i)=>{printed.push(JSON.parse(i.body).bookmarks);return new Response(Buffer.concat([Buffer.from('%PDF-1.7'),Buffer.alloc(2000,32)]));}};
+  const files=await renderDelivery(r.report,answers,r.publication,{render,preparedFor:'Harbor Lane (TEST)'});
+  assert.deepEqual(files.map(f=>f.format),deliveryFiles(answers).map(f=>f.format));assert.equal(printed.length,2,'both volumes printed');
+  assert.ok(files.every(f=>f.body.length>0),'no empty file');
+  await assert.rejects(renderDelivery(r.report,answers,null),/DELIVERY_FAILED/,'no snapshot is a named failure');}
  // 3. No saved finishing part: named NEEDS_REWRITE, never a pass.
  {savedRun(root,'on-b','buyer-solo',doc,{dropFinish:true});
   const r=await replayBuyer({root,batches:['on-b'],buyer:'buyer-solo',answers});
