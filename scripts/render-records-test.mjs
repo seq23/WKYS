@@ -1,7 +1,9 @@
 // The writer's render records for the P5 founder digest (P4 step 7, coordinator scope add 1): every key the digest reads
 // is written by code into the publication export, from what the renderer prints, at the check that binds it.
 import assert from 'node:assert/strict';
-import {renderRecords,RENDER_RECORD_KEYS,shownText} from '../server/render-records.mjs';
+import {renderRecords,RENDER_RECORD_KEYS,shownText,legalLines} from '../server/render-records.mjs';
+import {blueprintVolumes} from '../server/blueprint-html.mjs';
+import {line} from '../server/line-sets.mjs';
 import {buildDigest} from '../server/blueprint-founder-digest.mjs';
 import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
@@ -51,7 +53,12 @@ async function publish(answers){
  const broken=renderRecords({answers,ex:{...ex,card_frames:[{workflow_id:'nope'}]},report:'x'});
  assert.deepEqual(broken.legal_lines.fired,{},'nothing counted as printed when the render did not run');
  assert.ok(broken.flags.some(f=>f.kind==='render'));
- assert.ok(buildDigest({export_json:{...ex,render_records:broken},intake:answers,revision:0}).blocking.some(b=>b.kind==='legal_set_missing'));}
+ assert.ok(buildDigest({export_json:{...ex,render_records:broken},intake:answers,revision:0}).blocking.some(b=>b.kind==='legal_set_missing'));
+ // A volume that drops notice 3 counts 10 fired, read from the printed text itself.
+ const vol=blueprintVolumes({...ex,report:'x'},{answers}),text=shownText(vol.blueprint.html);
+ assert.equal(legalLines(text,answers,null).fired.notices,11);
+ const lead=line('notice_3').split(' ').slice(0,6).join(' ');assert.ok(text.includes(lead));
+ assert.equal(legalLines(text.replace(lead,'TEST cut'),answers,null).fired.notices,10,'a dropped notice is not counted');}
 
 // 3. Held, contradictions and flags come from this draft's own code findings; warnings are flags, never holds.
 {const answers=v2();const {pub}=await publish(answers);

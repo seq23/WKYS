@@ -73,7 +73,7 @@ function asksHeard(sections,answers){
 
 // The line sets this buyer's plan should print: the notices for everyone, the pack's A3 sets, and the sets the trade
 // normaliser switched on that A3 allows. fired: how many of each set's lines the rendered volumes print.
-function legalLines(text,answers,trade){
+export function legalLines(text,answers,trade){
  const pack=PACKS[cardPackId(answers)]||PACKS.other,expected=['notices'];
  for(const s of [...arr(pack?.line_sets),...arr(trade?.normaliser?.line_sets)])if(Object.hasOwn(A3_SETS,s)&&!expected.includes(s))expected.push(s);
  const fired={};
