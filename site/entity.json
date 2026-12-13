@@ -1,0 +1,25 @@
+{
+  "_note": "We Keep You Spry's single identity record, read by site/data.mjs and emitted into Organization JSON-LD on every page by site/render.mjs. sameAs lists only real external profiles belonging to We Keep You Spry (never wekeepyouspry.com or a sibling site). scripts/entity-watch.mjs (.github/workflows/entity-backlink-watch.yml) checks every URL weekly.",
+  "@id": "https://wekeepyouspry.com/#org",
+  "name": "We Keep You Spry",
+  "alternateName": [
+    "WKYS",
+    "Spry Labs"
+  ],
+  "url": "https://wekeepyouspry.com/",
+  "logo": "https://wekeepyouspry.com/assets/mark.svg",
+  "description": "We Keep You Spry creates standalone $1,500 SPRY AI Blueprints and offers separately approved fixed-scope AI implementation and custom partnerships with full client ownership.",
+  "sameAs": [
+    "https://www.linkedin.com/company/we-keep-you-spry/",
+    "https://clutch.co/profile/we-keep-you-spry",
+    "https://github.com/seq23/WKYS"
+  ],
+  "parentOrganization": {
+    "@type": "Organization",
+    "@id": "https://billionairehighperformancecoach.com/spry-labs#organization",
+    "name": "Spry Labs",
+    "legalName": "Redwood Reserve Holdings LLC",
+    "url": "https://billionairehighperformancecoach.com/spry-labs"
+  },
+  "profiles_pending": []
+}

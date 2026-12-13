@@ -134,7 +134,7 @@ const strip = s => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&qu
 
 const ORG = {
   '@type': 'Organization',
-  '@id': SITE.url + '/#org',
+  '@id': SITE.entityId || (SITE.url + '/#org'),
   name: SITE.name,
   alternateName: SITE.alternateNames || SITE.short,
   url: SITE.url + '/',
@@ -142,6 +142,7 @@ const ORG = {
   email: SITE.email,
   slogan: SITE.slogan,
   ...(SITE.sameAs && SITE.sameAs.length ? { sameAs: SITE.sameAs } : {}),
+  ...(SITE.parentOrganization ? { parentOrganization: SITE.parentOrganization } : {}),
 };
 
 export const service = () => ({

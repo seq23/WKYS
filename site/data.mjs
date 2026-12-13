@@ -1,19 +1,21 @@
+import { readFileSync } from 'node:fs';
 import {offerFacts} from '../assets/offer-facts.js';
 // One source for the facts every page repeats: the name, the three offers and their prices,
-// and each hand-written page's search metadata. build.mjs renders heads, the offers block,
-// JSON-LD, llms.txt and the sitemap from this file, so a price can only change here.
+// and each hand-written page's search metadata. Identity, sameAs and parentOrganization come
+// from site/entity.json so nothing drifts across generators. build.mjs renders heads, the offers
+// block, JSON-LD, llms.txt and the sitemap from this file, so a price can only change here.
+export const ENTITY = JSON.parse(readFileSync(new URL('./entity.json', import.meta.url), 'utf8'));
 export const SITE = {
-  name: 'We Keep You Spry',
+  entityId: ENTITY['@id'],
+  name: ENTITY.name,
   short: 'WKYS',
-  alternateNames: ['WKYS', 'Spry Labs'],
-  sameAs: [
-    'https://www.linkedin.com/company/we-keep-you-spry/',
-    'https://clutch.co/profile/we-keep-you-spry',
-  ],
-  url: 'https://wekeepyouspry.com',
+  alternateNames: ENTITY.alternateName,
+  sameAs: ENTITY.sameAs,
+  parentOrganization: ENTITY.parentOrganization,
+  url: ENTITY.url.replace(/\/+$/, ''),
   email: 'hello@wekeepyouspry.com',
   ogImage: 'https://wekeepyouspry.com/assets/og.png?v=2',
-  logo: 'https://wekeepyouspry.com/assets/mark.svg',
+  logo: ENTITY.logo,
   slogan: 'The world moves fast. We keep you Spry.',
 };
 
