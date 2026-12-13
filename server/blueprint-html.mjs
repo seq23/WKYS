@@ -21,7 +21,7 @@ import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines} from './blueprint-notices.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
-import {plainDate} from '../assets/blueprint-view.js';
+import {plainDate,NOT_QUOTED} from '../assets/blueprint-view.js';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
 export const FONTS_SLOT='/*@font-faces*/';
@@ -62,10 +62,18 @@ export function framesFor(data,answers={}){
 const names=data=>new Map(arr(data.sections?.['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
 const cardTitle=(card,i,nm)=>`Card ${i+1}. ${nm.get(card.workflow_id)||card.workflow_id}`;
 
+// What a buyer reads in a field: an evidence citation names where it was seen, never our evidence ID ("E3: …"), and an
+// unknown cost says a quote is needed (carried from the retired PDF, 5 Dec 2026).
+export function readableField(k,v){
+ const t=String(v??'');
+ if(k==='verification')return t.replace(/^E\d+: (.+)$/s,'seen on a vendor’s public page: “$1”');
+ if(k==='setup_cost'||k==='recurring_cost')return t.replace(/^Unknown(?: pending (?:scope|provider verification))?$/i,NOT_QUOTED);
+ return t;
+}
 function recordTable(h,rows,nm){
  return rows.map((r,i)=>{
   const wf=str(r.workflow_id),head=wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
-  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(String(v))}</td></tr>`).join('');
+  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v))}</td></tr>`).join('');
   return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table></div>`;
  }).join('');
 }
@@ -75,9 +83,11 @@ const list=(xs,tag='ul')=>`<${tag}>${xs.map(x=>`<li>${esc(x)}</li>`).join('')}</
 function section(h,inner,{volume}){
  return `<section class="section" id="${slug(volume,h)}"><h1>${esc(TITLE[h]||h)}</h1>${inner}</section>`;
 }
+// The stored block's audit lines (its markers and fingerprints) stay in the JSON export; the buyer reads only the figures.
+export const AUDIT_LINE=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
 function moneyBlock(report){
  const block=financialBlockOf(report)||'';
- return block.split('\n').slice(1).filter(l=>l.trim()).map(l=>`<p>${esc(l)}</p>`).join('');
+ return block.split('\n').slice(1).filter(l=>l.trim()&&!AUDIT_LINE.test(l.trim())).map(l=>`<p>${esc(l)}</p>`).join('');
 }
 
 // §8b "Money you can keep" (frozen design v7 PD127, V30): built by code from the buyer's own answers (server/money-keep.mjs,

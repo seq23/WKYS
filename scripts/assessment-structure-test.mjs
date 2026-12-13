@@ -75,15 +75,15 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   if(!/financial_result:financialVerdict\(a\.answers\)/.test(auto))throw new Error('the writer input must carry financial_result');
 }
 { // What the customer reads in the PDF: no money-block delimiters or hashes; citations say where they were seen.
-  const {readableCitation}=await import('../server/assessment-exports.mjs');
-  if(readableCitation('verification: E3: Standard sync integrations')!=='verification: seen on a vendor’s public page: “Standard sync integrations”')throw new Error('citation wording: no evidence ID');
-  if(readableCitation('verification: IT confirms access')!=='verification: IT confirms access')throw new Error('plain verification must stay unchanged');
-  // Behaviour, not source shape (the PDF was redesigned 5 Dec 2026): audit lines never print, citations are reworded.
-  const {pdfExport}=await import('../server/assessment-exports.mjs');
-  const pdf=Buffer.from(pdfExport({report_sha256:'a'.repeat(64),published_at:'2026-12-05T00:00:00Z',proposal:'',report:'Cost assumptions\n--- SPRY FINANCIAL MODEL v1 ---\nSHA-256: '+'b'.repeat(64)+'\nverification: E3: Standard sync integrations\n--- END SPRY FINANCIAL MODEL ---'})).toString('latin1');
-  const shown=[...pdf.matchAll(/ActualText <FEFF([0-9A-F]*)>/g)].map(m=>m[1].match(/.{4}/g)?.map(h=>String.fromCharCode(parseInt(h,16))).join('')||'').join(' ').replace(/\s+/g,' ');
-  if(/SPRY FINANCIAL MODEL|bbbbbbbb/.test(shown)||/SPRY FINANCIAL MODEL|bbbbbbbb/.test(pdf))throw new Error('the PDF must hide audit lines');
-  if(!shown.includes('seen on a vendor’s public page: “Standard sync integrations”')||/\bE3\b/.test(shown))throw new Error('the PDF must reword citations without the evidence ID');
+  const {readableField}=await import('../server/blueprint-html.mjs');
+  if(readableField('verification','E3: Standard sync integrations')!=='seen on a vendor’s public page: “Standard sync integrations”')throw new Error('citation wording: no evidence ID');
+  if(readableField('verification','IT confirms access')!=='IT confirms access')throw new Error('plain verification must stay unchanged');
+  // Behaviour, not source shape (P6 volumes, 12 Dec 2026): the money block's audit lines never print in a volume.
+  const {volumeText}=await import('./volume-text.mjs'),{fixturePublication}=await import('./render-fixture-data.mjs');
+  const {pub:vp,answers:va}=await fixturePublication(),vt=await volumeText(vp,va);
+  if(!/--- SPRY FINANCIAL MODEL/.test(vp.report))throw new Error('fixture lost its audit lines: the check below proves nothing');
+  for(const k of ['blueprint','workbook'])if(/SPRY FINANCIAL MODEL|^SHA-256: /m.test(vt[k]))throw new Error('the '+k+' volume must hide audit lines');
+  if(!vt.blueprint.includes('Method: calculated from the estimates'))throw new Error('the money block itself still prints');
   const re=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
   for(const l of ['--- SPRY FINANCIAL MODEL v1 ---','--- END SPRY FINANCIAL MODEL ---','SHA-256: abc'])if(!re.test(l))throw new Error('hidden: '+l);
 }
@@ -150,10 +150,10 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
  const page='Compare all Workspace features\nStandard sync integrations included\n| ### Custom email | _check_ |';
  assert.deepEqual(explicitCapabilityLines(page),['Standard sync integrations included'],'page furniture is never offered as a capability');
  assert.throws(()=>validateEvidenceIndex([{id:'E1',product:'Google Workspace',source_url:'https://workspace.google.com/pricing.html',checked_at:'2026-12-06T00:21:31Z',evidence_hash:'c'.repeat(64),price_lines:[],capability_lines:['Compare all Workspace features']}]),/fragments/,'a stored page link is refused as a capability');
- const {readableCitation,NOT_QUOTED}=await import('../server/assessment-exports.mjs');
- for(const k of ['setup cost','recurring cost'])assert.equal(readableCitation(k+': Unknown'),k+': '+NOT_QUOTED,'PDF: '+k);
- assert.equal(readableCitation('setup cost: E1: $10 one-time setup'),'setup cost: E1: $10 one-time setup','a cited price is untouched');
- assert.equal(readableCitation('unknowns: Unknown'),'unknowns: Unknown','other fields untouched');}
+ const {readableField}=await import('../server/blueprint-html.mjs'),{NOT_QUOTED}=await import('../assets/blueprint-view.js');
+ for(const k of ['setup_cost','recurring_cost'])assert.equal(readableField(k,'Unknown'),NOT_QUOTED,'volume: '+k);
+ assert.equal(readableField('setup_cost','E1: $10 one-time setup'),'E1: $10 one-time setup','a cited price is untouched');
+ assert.equal(readableField('unknowns_or_assumptions','Unknown'),'Unknown','other fields untouched');}
 // Read of the paid TEST batch on 8d0188c (5 Dec 2026). p1 and p5 named the Google Workspace pricing page observation in
 // prose without its evidence ID, so the appendix (cited evidence only) never showed it; p3 cited a plan's audience line
 // ("For teams and departments who need ...") as the capability behind a sync option; p2 and p4 each had one sentence
@@ -182,7 +182,7 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
  const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
  assert.match(review,/Flag as a finding any record that calls data synthetic when it is made from real records/,'review flags real-derived data called synthetic');
  assert.match(review,/every contradiction between sections, including role, owner, access or edit right, who creates or types what, seat count, day number, decision day, how many live cycles/,'review flags cross-section disagreement');
- const {readableCitation}=await import('../server/assessment-exports.mjs');
- assert.match(readableCitation('setup cost: Unknown'),/costs and capacity figures use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
+ const {readableField}=await import('../server/blueprint-html.mjs');
+ assert.match(readableField('setup_cost','Unknown'),/costs and capacity figures use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
  }
 console.log('ddf341c batch-read rules: PASS');
