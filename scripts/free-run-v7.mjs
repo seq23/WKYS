@@ -24,10 +24,8 @@ import {tradeBlocks} from '../server/trade-step.mjs';
 import {tradeInputs,NORMALISER_SYSTEM,parseObject} from '../server/trade-route.mjs';
 import {validateNormaliser} from '../server/trade-step.mjs';
 import {discoveryPlan,withPriceList,projectEvidence,limits} from '../server/assessment-research.mjs';
-import {exportResponse,deliveryFiles} from '../server/assessment-exports.mjs';
-import {hash} from '../server/commercial.mjs';
 import {pool} from '../server/blueprint-writer.mjs';
-import {responder,BUYERS} from './replay/saved-drafts.mjs';
+import {responder,renderDelivery,BUYERS} from './replay/saved-drafts.mjs';
 import {planLane} from './replay/plan-lane.mjs';
 import {localRender} from './replay/local-render.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
@@ -68,7 +66,6 @@ const install=()=>{if(installed)return;installed=true;const refuse=async u=>{thr
  globalThis.fetch=(u,o)=>(jobs.getStore()||refuse)(u,o);};
 
 const countingLane=(lane,calls)=>async(messages,purpose)=>{calls[purpose]=(calls[purpose]||0)+1;return lane(messages,purpose);};
-const fileName=res=>/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition')||'')?.[1];
 
 // One buyer, end to end. Returns {buyer,status:'pass'|'held'|'refused'|'lane_stop',...}; files go to dir when given.
 export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoReads=false,now=Date.now(),write=writeFileSync}){
@@ -90,13 +87,8 @@ export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoR
   result.status=held?'held':'pass';
   if(held)result.findings=(held.findings||[]).map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`);
   save('draft.md',out.report);
-  const sha=out.publication.export.report_sha256||await hash(out.report);
-  const pub={report:out.report,report_sha256:sha,published_at:new Date(now).toISOString(),proposal:'',export_json:out.publication.export};
-  const preparedFor=a.answers?.v2?.c2||'';
-  for(const f of deliveryFiles(a.answers)){
-   const res=await exportResponse(pub,a.answers,f.format,{preparedFor,render});
-   const body=Buffer.from(await res.arrayBuffer());
-   const name=fileName(res)||f.format;save(name,body);result.files.push({format:f.format,name,bytes:body.length});
+  for(const f of await renderDelivery(out.report,a.answers,out.publication,{render,preparedFor:a.answers?.v2?.c2||'',publishedAt:new Date(now).toISOString()})){
+   save(f.name,f.body);result.files.push({format:f.format,name:f.name,bytes:f.body.length});
   }
  }catch(e){
   if(respond?.stop||e?.code?.startsWith?.('PLAN_LANE_')){const s=respond?.stop||e;result.status='lane_stop';result.code=s.code;result.message=s.message;}
