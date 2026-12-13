@@ -19,6 +19,7 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.equal(fullMoves(v2({c1:'solo',o1_size:undefined})),3);
  assert.equal(fullMoves(v2({c1:'pe',p1_size:'51_200',p7:['revenue','margin']})),3,'PE: one per p7 lever plus one');
  assert.equal(fullMoves(v2({c1:'pe',p7:['revenue']})),2);
+ assert.equal(fullMoves(v2({c1:'pe',p7:['revenue','margin','pricing','retention']})),5,'PE: four levers, five moves in full (no cap of 3)');
  const lib=growthLibrary('home_services');assert.ok(lib[0].lead,'the lead row is G1');assert.deepEqual(lib.map(m=>m.id),lib.map((_,i)=>'G'+(i+1)));
  const ctx=growthContext(v2({o1_size:'51_200'}));assert.equal(ctx.full.length,4);assert.equal(ctx.rest.length,lib.length-4,'every other library move is ranked, one line each, never cut');
  assert.equal(growthContext(v2({c1:'pe',c1b:'construction',p7:['revenue']})).pack,'pe_overlay','PE reads the value-creation overlay');}
@@ -117,3 +118,14 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
   assert.equal(pub.export.growth_frames.full.length,growthContext(ch).full.length);}
  finally{globalThis.fetch=original;}}
 console.log('growth-parts-test: ok');
+
+// G2.1 on the real intake projection (no hand-typed goals line): a champion's family and rest answers, and their own
+// words, never reach the sponsor call; their business goals do. Also when only their own words are given.
+{const {readFileSync}=await import('node:fs');const I=await import('../assets/intake-v2.js');
+ const f=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-champion-v2.json',import.meta.url),'utf8'));
+ for(const extra of [{time_back:['family','rest'],time_back_line:'Zorblat evenings with the kids'},{time_back:undefined,time_back_line:'Zorblat evenings with the kids'}]){
+  const v=I.normalizeIntakeV2({...f.v2,...extra});if(extra.time_back===undefined)delete v.time_back;
+  const p=I.legacyProjection(v);assert.ok(p.goals.includes('Zorblat'),'the projection carries the time-back words to the writer');
+  const s=JSON.stringify(sponsorInput({answers:p}).answers);
+  assert.ok(!s.includes('Zorblat')&&!/Family and life/.test(s),'no personal time-back answer reaches the sponsor call ('+(extra.time_back?'picks and words':'words only')+')');
+  assert.ok(sponsorInput({answers:p}).answers.goals.length>0,'the business goals stay');}}

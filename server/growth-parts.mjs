@@ -10,7 +10,7 @@
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,expertRole} from './packs.mjs';
 import {cardPackId,cardKinds,cardAreas,perCardLine,approvalPoint,listIssue,CARD_LISTS,SEP} from './card-parts.mjs';
-import {typeOf} from '../assets/intake-v2.js';
+import {typeOf,TIME_BACK_CLAUSE} from '../assets/intake-v2.js';
 
 export const GROWTH='Growth moves',SPONSOR='Sponsor memo';
 // A move the model adds from the buyer's own words (G2.2), never a library row; it carries no figure.
@@ -40,7 +40,7 @@ const HEADCOUNT_FULL=Object.freeze({'1':3,'2_5':3,'6_15':3,'16_50':3,'51_200':4,
 export function fullMoves(answers={}){
  const v=raw(answers),t=typeOf(v);
  if(['solo','combined','individual','ai_leader','technology'].includes(t))return 3;
- if(t==='pe')return Math.min(3,arr(v.p7).length+1)||1;
+ if(t==='pe')return arr(v.p7).length+1; // one per value-creation lever plus one (G2.2); capped by the library below
  return HEADCOUNT_FULL[str(v.o1_size)||str(v.p1_size)||str(v.f1_size)]||3;
 }
 // How many moves the model may add from the buyer's own words: one, or up to three when the library has no rows
@@ -106,12 +106,12 @@ export function sponsorContext(answers={}){
  return {type:t,role:str(v[SPONSOR_ROLE[t]]).slice(0,120)||'your sponsor',metric:(Array.isArray(metric)?metric.join(', '):str(metric)).slice(0,300)||'the plan\'s top workflow numbers'};
 }
 // The sponsor call's input: personal time-back answers are removed before any text leaves for the model (G2.1). The intake
-// projector appends the time-back clause last in goals ("... With 10 hours a week back they would: ..."), so it is cut to
-// the end. The plan text it reads is the business sections only (SPONSOR_READS), never the growth moves' model words.
+// projector appends the time-back clause (TIME_BACK_CLAUSE, shared with assets/intake-v2.js) last in goals, so it is cut
+// to the end; scripts/growth-parts-test.mjs runs the real projection through this cut. The plan text it reads is the business sections only (SPONSOR_READS), never the growth moves' model words.
 export function sponsorInput(input={}){
  const answers=object(input.answers)?{...input.answers}:{};
  for(const k of Object.keys(answers))if(/^time_back/.test(k))delete answers[k];
- if(typeof answers.goals==='string')answers.goals=answers.goals.replace(/\. With 10 hours a week back they would:[\s\S]*$/,'');
+ if(typeof answers.goals==='string'){const at=answers.goals.indexOf(TIME_BACK_CLAUSE);if(at>=0)answers.goals=answers.goals.slice(0,at);}
  return {...input,answers};
 }
 // The growth moves as the sponsor call sees them: the library's own names (code), never the model's why or pitch, which may
