@@ -73,7 +73,7 @@ export async function publicationExport(pub,answers={}){
    // mismatches are explicitly flagged, never silently rewritten.
    claims=evidenceClaimMap({version:1,sections:x.sections},publicEvidence,{strictBasis:false});
   }catch{fail();}
-  return {...base,format:'structured',sections:x.sections,financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{})};
+  return {...base,format:'structured',sections:x.sections,financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{})};
  }
  // Legacy structured records can be recovered losslessly; numerical exports
  // are admitted only if persisted intake reproduces the exact printed block.

@@ -33,10 +33,10 @@ cards.forEach((c,i)=>{const f=frames[i];
 assert.ok(frames.some(f=>f.per_card_line),'fixture exercises the R4b per-card line');
 // The 11 notices and the never-relax lines, word for word, once, in order (R4).
 assert.deepEqual(noticeFindings(bp,vols.notices),[]);
-// The outline is exactly the headings: <h1> per section, <h2> per card, no other heading level.
+// The outline is exactly the headings: <h1> per section, <h2> per card or growth move, no other heading level.
 for(const v of ['blueprint','workbook']){const h=vols[v].html;
  assert.equal((h.match(/<h1[ >]/g)||[]).length,vols[v].outline.filter(o=>o.kind==='section').length,v+' h1 = sections');
- assert.equal((h.match(/<h2[ >]/g)||[]).length,vols[v].outline.filter(o=>o.kind==='card').length,v+' h2 = cards');
+ assert.equal((h.match(/<h2[ >]/g)||[]).length,vols[v].outline.filter(o=>o.kind==='card'||o.kind==='move').length,v+' h2 = cards and growth moves');
  assert.ok(!/<h[3-6][ >]/.test(h),v+' has no other heading level (each would become a bookmark)');
  // Only the two embedded families are named; fonts arrive in the slot.
  const families=new Set([...h.matchAll(/font(?:-family)?:[^;}]*?"([^"]+)"/g)].map(m=>m[1]));
@@ -49,7 +49,7 @@ for(const v of ['blueprint','workbook']){const h=vols[v].html;
  for(const k of ['blueprint','workbook'])assert.ok(!/<img|<script/i.test(v[k].html)&&v[k].html.includes('&lt;script&gt;'),k+' escapes buyer text');}
 // R2 a section the template has no place for is refused by name, never dropped.
 assert.deepEqual(unplacedSections(data.sections),[]);
-assert.throws(()=>blueprintVolumes({...data,sections:{...data.sections,'Growth moves':[{x:'1'}]}},{answers}),/RENDER_SECTION_UNPLACED Growth moves/);
+assert.throws(()=>blueprintVolumes({...data,sections:{...data.sections,'Unplanned section':[{x:'1'}]}},{answers}),/RENDER_SECTION_UNPLACED Unplanned section/);
 // R3 stored frames that do not match the cards are refused; stored frames are used when present (intake may be deleted).
 assert.throws(()=>framesFor({...data,card_frames:frames.slice(1)},answers),/RENDER_FRAMES_MISMATCH/);
 assert.equal(framesFor({...data,card_frames:frames},{})[0].lens,frames[0].lens,'stored frames print with no answers');

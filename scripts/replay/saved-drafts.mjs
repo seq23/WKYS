@@ -11,7 +11,7 @@
 import {readdirSync,readFileSync,existsSync,statSync} from 'node:fs';
 import {join,basename} from 'node:path';
 import {advancedDraft} from '../../server/automation.mjs';
-import {checkShared,checkPart,checkFinish,PART_SECTIONS,FINISH_SECTIONS} from '../../server/blueprint-writer.mjs';
+import {checkShared,checkPart,checkFinish,PART_SECTIONS,FINISH_SECTIONS,GROWTH_SECTIONS,SPONSOR_SECTIONS} from '../../server/blueprint-writer.mjs';
 import {unfence,withoutTrailingJunk,buyerFamily} from '../../server/assessment-structure.mjs';
 import {discoveryPlan,withPriceList,projectEvidence,limits} from '../../server/assessment-research.mjs';
 import {exportResponse} from '../../server/assessment-exports.mjs';
@@ -40,6 +40,8 @@ export function classify(raw){
  if(doc.version>=4&&keys.includes('Workflow inventory'))return {kind:'shared',doc,ids:(doc.sections['Workflow inventory']||[]).map(r=>r?.workflow_id)};
  if(doc.version>=4&&keysEqual(doc.sections,PART_SECTIONS))return {kind:'part',doc,ids:[...new Set(Object.values(doc.sections).flat().map(r=>r?.workflow_id).filter(Boolean))]};
  if(doc.version>=4&&keysEqual(doc.sections,FINISH_SECTIONS))return {kind:'finish',doc};
+ if(doc.version>=5&&keysEqual(doc.sections,GROWTH_SECTIONS))return {kind:'growth',doc};
+ if(doc.version>=5&&keysEqual(doc.sections,SPONSOR_SECTIONS))return {kind:'sponsor',doc};
  if(doc.version===1)return {kind:'repair',doc,sections:keys};
  return {kind:'unreadable'};
 }
@@ -62,9 +64,11 @@ export function draftOf(dir,answers){
  for(const id of ids){const holders=partReplies.filter(r=>r.ids.includes(id));byWorkflow[id]=[...holders].reverse().find(r=>passes(()=>checkPart(r.raw,r.ids,ids.length)))||holders.at(-1)||null;}
  const finishes=replies.filter(r=>r.kind==='finish');
  const finish=[...finishes].reverse().find(r=>passes(()=>checkFinish(r.raw,ids,answers)))||finishes.at(-1)||null;
+ // Growth and sponsor parts (since version 5): the latest one saved; admission decides when it is replayed.
+ const growth=replies.filter(r=>r.kind==='growth').at(-1)||null,sponsor=replies.filter(r=>r.kind==='sponsor').at(-1)||null;
  const covered=ids.filter(id=>byWorkflow[id]).length;
  const score=(shared?1:0)+(ids.length?covered/ids.length:0)+(finish?1:0);
- return {dir,run:runIdOf(dir),replies,shared,ids,byWorkflow,finish,repairs:replies.filter(r=>r.kind==='repair'),score,complete:score===3};
+ return {dir,run:runIdOf(dir),replies,shared,ids,byWorkflow,finish,growth,sponsor,repairs:replies.filter(r=>r.kind==='repair'),score,complete:score===3};
 }
 export const runIdOf=dir=>{const f=existsSync(dir)?readdirSync(dir).find(f=>/^claude-[0-9a-f]+-\d+\.txt$/.test(f)):null;return f?f.slice(7).replace(/-\d+\.txt$/,''):null;};
 
@@ -128,6 +132,8 @@ export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false
   if(fresh&&lane){
    if(sys.includes('SPLIT WRITING, SHARED PART')){log('fresh: shared');return lane(messages,'shared');}
    if(sys.includes('SPLIT WRITING, FINISHING PART')){log('fresh: finish');return lane(messages,'finish');}
+   if(sys.includes('SPLIT WRITING, GROWTH PART')){log('fresh: growth');return lane(messages,'growth');}
+   if(sys.includes('SPLIT WRITING, SPONSOR PART')){log('fresh: sponsor');return lane(messages,'sponsor');}
    if(/WORKFLOW PART: /.test(sys)){log('fresh: part');return lane(messages,'part');}
   }
   // The writer's single-call rewrite appends a system line; the provider layer joins every system line into one.
@@ -135,6 +141,8 @@ export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false
   if(rewrite){const rule=/failed structure admission: ([^.]*)\./.exec(sys)?.[1]||'shape';log('writer rewrite asked: '+rule);
    if(lane)return lane(messages,'writer_rewrite');throw new NeedsRewrite('writer_rewrite',rule);}
   if(sys.includes('SPLIT WRITING, SHARED PART')){if(!draft.shared)throw new NeedsRewrite('shared','no saved shared part');return draft.shared.raw;}
+  // Saved drafts predate the growth and sponsor calls (v7 PD21 steps 3 and 4): a lane writes them, or the replay says so.
+  for(const [kind,tag] of [['growth','GROWTH PART'],['sponsor','SPONSOR PART']])if(sys.includes('SPLIT WRITING, '+tag)){if(draft[kind])return draft[kind].raw;if(lane)return lane(messages,kind);throw new NeedsRewrite(kind,'no saved '+kind+' part (written since version 5)');}
   if(sys.includes('SPLIT WRITING, FINISHING PART')){if(!draft.finish){if(lane)return lane(messages,'finish');throw new NeedsRewrite('finish','no saved finishing part');}return draft.finish.raw;}
   const part=/WORKFLOW PART: [\s\S]*?for only ((?:W\d+(?:, )?)+) of the/.exec(sys);
   if(part){const ids=part[1].split(', ');const missing=ids.filter(id=>!draft.byWorkflow[id]);

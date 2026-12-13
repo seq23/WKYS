@@ -5,15 +5,15 @@ import {CARD,SEP,cardFrame,cardFrames,cardIssue,cardContext,cardKinds,cardAreas,
 import {ROW_TEXT} from '../server/money-keep.mjs';
 import {line} from '../server/line-sets.mjs';
 import {schema,writtenSections,parseStructure,structurePrompt,inferVersion,CURRENT_VERSION} from '../server/assessment-structure.mjs';
-import {checkPart,PART_SECTIONS,FINISH_SECTIONS,sharedSections,partPrompt,writeBlueprint,VERSION} from '../server/blueprint-writer.mjs';
+import {checkPart,PART_SECTIONS,FINISH_SECTIONS,GROWTH_SECTIONS,SPONSOR_SECTIONS,sharedSections,partPrompt,writeBlueprint,VERSION} from '../server/blueprint-writer.mjs';
 import {answersFixture,multiAnswersFixture,structureFixtureV3,cardFixture,writerReply} from './assessment-structure-fixture.mjs';
 
 const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['customer_messages','spending'],c5_spend_over:'750',wf:[{id:'wf_a',name:'Dispatch board',needed:'not_sure'},{id:'wf_b',name:'Estimate follow-up',needed:'duplicates',needed_other:'CRM reminders'},{id:'wf_c',name:'Permit log',needed:'required'},{id:'wf_d',name:'Callbacks',needed:'used'}],...o}});
 
 // 1. Admission covers every key the writer asks for: each section the current version writes is owned by exactly one
 // call's checker (shared, part or finishing), and a part reply with a key its checker does not know is refused.
-{const owned=[...sharedSections(15,true),...PART_SECTIONS,...FINISH_SECTIONS];
- for(const s of writtenSections(VERSION,15,true))assert.equal(owned.filter(h=>h===s.heading).length,1,`${s.heading} is admitted by exactly one writer call`);
+{const owned=[...sharedSections(15,true),...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS];
+ for(const s of writtenSections(VERSION,15,true,true))assert.equal(owned.filter(h=>h===s.heading).length,1,`${s.heading} is admitted by exactly one writer call`);
  assert.equal(VERSION,CURRENT_VERSION);assert.equal(VERSION,5);
  assert.ok(PART_SECTIONS.includes(CARD),'the Workflow card is written and admitted by the part calls');
  assert.ok(partPrompt(['W1'],1).includes(CARD)&&structurePrompt().includes('card_context.kinds'),'the part prompt asks for the card and its closed kind list');
@@ -100,3 +100,10 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  const budget={left:1};const out2=await writeBlueprint(run2,' RULES',input,budget);
  assert.equal(out2.repairs,1,'the bad card was rewritten once');assert.equal(JSON.parse(out2.raw).sections[CARD][1].expert_kind,'cash and AR');}
 console.log('card parts: ok');
+
+// Every expert kind a card or growth move may name is a real role in every pack: no design note, internal id or
+// word about how the Blueprint is made can print as an expert lens (coordinator review of #142, 12 Dec 2026).
+{const {PACKS,expertRole}=await import('../server/packs.mjs');const {cardKinds:kinds}=await import('../server/card-parts.mjs');
+ for(const id of Object.keys(PACKS))for(const k of kinds(id)){const r=expertRole(id,k,{});if(!r)continue;
+  assert.ok(!/\bengine\b|\(R\d|\bPD\d|curveball|\bnote\b/i.test(r.role),`${id}/${k}: an expert lens must be a role, got "${r.role.slice(0,80)}"`);}}
+{const {expertRole}=await import('../server/packs.mjs');assert.ok(!/business businesses/.test(expertRole('other','cash and AR',{}).role),'the Other pack reads "small businesses", never "small business businesses"');}

@@ -13,6 +13,7 @@
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
+import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines} from './blueprint-notices.mjs';
 import {line} from './line-sets.mjs';
 import {REPLY_TO} from './contact.mjs';
@@ -37,7 +38,7 @@ export const BLUEPRINT_SECTIONS=Object.freeze(['Executive summary','First five w
 export const MODULE_SECTIONS=Object.freeze(['For your situation','Three quick wins','30/60/90 roadmap','Personalized prompt library','Prioritized opportunities','Current technology','Cost assumptions','Learning curriculum','Ownership transfer',SUGGESTED,UNPLANNED]);
 export const REFERENCE_SECTIONS=REFERENCE;
 const TITLE=Object.freeze({'Executive summary':'Your plan on one page','Security and permissions':'Security summary',[UNPLANNED]:'The ranked rest'});
-const placed=new Set([...BLUEPRINT_SECTIONS,...MODULE_SECTIONS,...REFERENCE_SECTIONS,CARD]);
+const placed=new Set([...BLUEPRINT_SECTIONS,...MODULE_SECTIONS,...REFERENCE_SECTIONS,CARD,GROWTH,SPONSOR]);
 // Sections the publication carries that no volume prints. An empty list is the only pass; the renderer refuses otherwise.
 export function unplacedSections(sections={}){
  return Object.keys(sections||{}).filter(h=>!placed.has(h)&&(arr(sections[h]).length||h===FINANCIAL_HEADING));
@@ -80,7 +81,8 @@ function approvalBox(f){
  return `<div class="callout approval"><p class="callout-label">Approval point</p><p>${esc(f.approval.line)}</p>${f.approval.acts.length?list(f.approval.acts):''}</div>`;
 }
 const r4bBox=f=>f.per_card_line?`<div class="callout r4b"><p>${esc(f.per_card_line)}</p></div>`:'';
-const lensBox=f=>`<div class="callout lens"><p class="callout-label">Expert lens</p><p>${esc(f.lens)}</p></div>`;
+// The lens is the pinned line ("EXPERT LENS: a veteran …'s lens"), which carries its own label.
+const lensBox=f=>`<div class="callout lens"><p>${esc(f.lens)}</p></div>`;
 
 // Plan at a glance: one summary box per card, three to a page (V1 card summary box).
 function summaryBox(card,f,i,nm){
@@ -105,6 +107,41 @@ function fullCard(card,f,i,nm){
 <p class="k">The one number to watch</p><p>${esc(card.one_number)}</p>
 <p class="k">Recommendations</p>${list(items(card.recommendations))}
 ${approvalBox(f)}${card.unknowns_or_assumptions?`<p class="k">Assumptions to confirm</p><p>${para(card.unknowns_or_assumptions)}</p>`:''}</article>`;
+}
+
+// Growth moves (G2) and the sponsor memo (D1): the model's judgement with the code frames stored at publication (or
+// computed from the answers while they still exist). A move's title is the library's own name, never model words.
+function growthFor(data,answers,family){
+ const rows=arr(data.sections?.[GROWTH]);if(!rows.length)return null;
+ const g=data.growth_frames&&Array.isArray(data.growth_frames.full)?data.growth_frames:growthFrames(data.sections,answers,family);
+ if(arr(g.full).length!==rows.length||rows.some((r,i)=>str(g.full[i]?.move_id)!==str(r.move_id)))throw Object.assign(new Error('RENDER_FRAMES_MISMATCH the growth frames do not match the moves'),{status:409});
+ return {rows,full:g.full,rest:arr(g.rest)};
+}
+const moveTitle=(f,i)=>`Move ${i+1}. ${f.opportunity||'A move from your answers'}`;
+function growthSummary(g){
+ const boxes=g.rows.map((m,i)=>{const f=g.full[i];return `<article class="summary"><h2>${esc(moveTitle(f,i))}</h2><p class="what">${para(m.why)}</p>${lensBox(f)}<p><span class="k">What it is worth</span> ${esc(f.worth)}</p><p><span class="k">Approval point</span> ${esc(f.approval.line)}</p>${r4bBox(f)}<p class="xref">Full plan: Workbook, growth move ${i+1}</p></article>`;}).join('');
+ const rest=g.rest.length?`<p class="k">The other moves we ranked</p>${list(g.rest.map(r=>r.opportunity))}`:'';
+ return boxes+rest;
+}
+function growthCard(m,f,i){
+ return `<article class="card"><div class="strip"><span class="num">G${i+1}</span><span class="strip-lens">${esc(f.lens)}</span></div>
+<h2>${esc(moveTitle(f,i))}</h2>${r4bBox(f)}
+<p class="k">Why this move</p><p>${para(m.why)}</p>${m.pitch?`<p class="k">How to put it to your team</p><p>${para(m.pitch)}</p>`:''}
+<p class="k">What it is worth</p><p>${esc(f.worth)}</p>
+<p class="k">What good looks like</p><p>${para(m.strategy)}</p>
+<p class="k">Mistakes to avoid</p>${list(items(m.mistakes))}
+<p class="k">Steps</p><ol class="steps">${numberedSteps(m).map(s=>`<li>${esc(s.replace(/^\d+\.\s/,''))}</li>`).join('')}</ol>
+<p class="k">When something is off</p><p>${para(m.exceptions)}</p>
+<p class="k">Rhythm</p><p>${para(m.rhythm)}</p>
+<p class="k">The one number to watch</p><p>${esc(m.one_number)}</p>
+<p class="k">Recommendations</p>${list(items(m.recommendations))}
+${approvalBox(f)}</article>`;
+}
+function sponsorSection(data,answers,customer){
+ const memo=arr(data.sections?.[SPONSOR])[0];if(!memo)return '';
+ const f=data.sponsor_frame&&Array.isArray(data.sponsor_frame.cover)?data.sponsor_frame:sponsorFrame(answers,customer);
+ if(!f)throw Object.assign(new Error('RENDER_SPONSOR_FRAME_MISSING a sponsor memo with no sponsor frame'),{status:409});
+ return `${f.cover.map(l=>`<p class="intro">${esc(l)}</p>`).join('')}<div class="callout approval"><p>${esc(f.one_yes)}</p></div><p>${para(memo.memo)}</p>${memo.metric_case?`<p class="k">What it does for ${esc(f.role)}</p><p>${para(memo.metric_case)}</p>`:''}`;
 }
 
 function noticesSection(list,{complimentary}){
@@ -174,8 +211,12 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  if(cards.length){bOut.push({kind:'section',title:'Plan at a glance',id:'blueprint-plan-at-a-glance'});
   const boxes=cards.map((c,i)=>{bOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('blueprint','card',c.workflow_id)});return summaryBox(c,frames[i],i,nm);}).join('');
   bBody.push(`<section class="section" id="blueprint-plan-at-a-glance"><h1>Plan at a glance</h1><p>Your ${cards.length} plans, each summed up in one box. The full plan for each is in the Workbook.</p>${boxes}</section>`);}
+ const growth=growthFor(data,answers,family);
+ if(growth){bOut.push({kind:'section',title:'Grow the business',id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>Grow the business</h1>${growthSummary(growth)}</section>`);}
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
  for(const h of ['Security and permissions','What we would skip'])addB(h,recordTable(h,arr(data.sections[h]),nm));
+ const sponsorHtml=sponsorSection(data,answers,str(preparedFor));
+ if(sponsorHtml){bOut.push({kind:'section',title:'For your sponsor',id:'blueprint-sponsor-memo'});bBody.push(`<section class="section" id="blueprint-sponsor-memo"><h1>For your sponsor</h1>${sponsorHtml}</section>`);}
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
@@ -187,6 +228,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
   wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}
+ if(growth){wOut.push({kind:'section',title:'Growth moves in full',id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>Growth moves in full</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i)).join('')}</section>`);}
  const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  for(const h of MODULE_SECTIONS)addW(h,'modules');
  for(const h of REFERENCE_SECTIONS)addW(h,'reference');

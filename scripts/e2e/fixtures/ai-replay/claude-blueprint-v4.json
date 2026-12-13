@@ -885,6 +885,56 @@
     "fact_quote": "prepare draft invoices for owner review",
     "unknowns_or_assumptions": "The invoice template fields and the studio's tax rules are unknown."
    }
+  ],
+  "Growth moves": [
+   {
+    "expert_kind": "cash and AR",
+    "strategy": "Good invoicing for W1 means every completed project row becomes a checked draft the same week, so cash arrives on the terms the client agreed and nothing waits on the owner's memory. The studio owner confirms this against the approved project rows during the weekly review, and the result is kept in the private review tab.",
+    "mistakes": "Invoicing only at month end, so completed work waits weeks to be billed | Letting the person who sends the invoice also change the rates without a second look | Chasing late payers by memory instead of a fixed schedule",
+    "steps": "Studio owner: marks the completed project rows in the sheet on Monday morning | AI: drafts each invoice summary from the marked rows and flags any row with missing hours | Studio owner: checks every total against its row and approves the draft | Studio owner: sends the approved invoice from Gmail and logs the date in the review tab",
+    "exceptions": "A row with missing hours or a rate that differs from the agreed rate is held back and listed for the owner; when the AI is unsure it writes NEEDS CHECK beside the line instead of guessing.",
+    "rhythm": "Monday morning the owner marks rows and reviews drafts; Friday afternoon the owner checks which invoices are still unpaid and who is due a reminder.",
+    "one_number": "Days from project completion to invoice sent",
+    "recommendations": "Invoice the day a project closes instead of at month end: cash arrives a cycle sooner | Agree a deposit on any project over two weeks: less money is at risk if a client stalls | Review a 13-week cash view every Monday: a short month is seen before it lands",
+    "fact_key": "workflows",
+    "fact_quote": "Weekly approved export of completed project rows",
+    "unknowns_or_assumptions": "The column that marks a project as completed must be confirmed.",
+    "move_id": "G1",
+    "why": "You said invoice preparation delays hold the studio back; this move puts the hours the invoice plan frees toward speed to lead.",
+    "pitch": "The studio owner runs this move inside the hours the plan frees each week and approves anything that goes to a client before it is sent."
+   },
+   {
+    "expert_kind": "cash and AR",
+    "strategy": "Good invoicing for W2 means every completed project row becomes a checked draft the same week, so cash arrives on the terms the client agreed and nothing waits on the owner's memory. The studio owner confirms this against the approved project rows during the weekly review, and the result is kept in the private review tab.",
+    "mistakes": "Invoicing only at month end, so completed work waits weeks to be billed | Letting the person who sends the invoice also change the rates without a second look | Chasing late payers by memory instead of a fixed schedule",
+    "steps": "Studio owner: marks the completed project rows in the sheet on Monday morning | AI: drafts each invoice summary from the marked rows and flags any row with missing hours | Studio owner: checks every total against its row and approves the draft | Studio owner: sends the approved invoice from Gmail and logs the date in the review tab",
+    "exceptions": "A row with missing hours or a rate that differs from the agreed rate is held back and listed for the owner; when the AI is unsure it writes NEEDS CHECK beside the line instead of guessing.",
+    "rhythm": "Monday morning the owner marks rows and reviews drafts; Friday afternoon the owner checks which invoices are still unpaid and who is due a reminder.",
+    "one_number": "Days from project completion to invoice sent",
+    "recommendations": "Invoice the day a project closes instead of at month end: cash arrives a cycle sooner | Agree a deposit on any project over two weeks: less money is at risk if a client stalls | Review a 13-week cash view every Monday: a short month is seen before it lands",
+    "fact_key": "workflows",
+    "fact_quote": "validate identifiers",
+    "unknowns_or_assumptions": "The identifier format rules are unknown.",
+    "move_id": "G2",
+    "why": "You said invoice preparation delays hold the studio back; this move puts the hours the invoice plan frees toward follow up open quotes and proposals.",
+    "pitch": "The studio owner runs this move inside the hours the plan frees each week and approves anything that goes to a client before it is sent."
+   },
+   {
+    "expert_kind": "cash and AR",
+    "strategy": "Good invoicing for W3 means every completed project row becomes a checked draft the same week, so cash arrives on the terms the client agreed and nothing waits on the owner's memory. The studio owner confirms this against the approved project rows during the weekly review, and the result is kept in the private review tab.",
+    "mistakes": "Invoicing only at month end, so completed work waits weeks to be billed | Letting the person who sends the invoice also change the rates without a second look | Chasing late payers by memory instead of a fixed schedule",
+    "steps": "Studio owner: marks the completed project rows in the sheet on Monday morning | AI: drafts each invoice summary from the marked rows and flags any row with missing hours | Studio owner: checks every total against its row and approves the draft | Studio owner: sends the approved invoice from Gmail and logs the date in the review tab",
+    "exceptions": "A row with missing hours or a rate that differs from the agreed rate is held back and listed for the owner; when the AI is unsure it writes NEEDS CHECK beside the line instead of guessing.",
+    "rhythm": "Monday morning the owner marks rows and reviews drafts; Friday afternoon the owner checks which invoices are still unpaid and who is due a reminder.",
+    "one_number": "Days from project completion to invoice sent",
+    "recommendations": "Invoice the day a project closes instead of at month end: cash arrives a cycle sooner | Agree a deposit on any project over two weeks: less money is at risk if a client stalls | Review a 13-week cash view every Monday: a short month is seen before it lands",
+    "fact_key": "workflows",
+    "fact_quote": "prepare draft invoices for owner review",
+    "unknowns_or_assumptions": "The invoice template fields and the studio's tax rules are unknown.",
+    "move_id": "G3",
+    "why": "You said invoice preparation delays hold the studio back; this move puts the hours the invoice plan frees toward repeat and lapsed customers.",
+    "pitch": "The studio owner runs this move inside the hours the plan frees each week and approves anything that goes to a client before it is sent."
+   }
   ]
  }
 }

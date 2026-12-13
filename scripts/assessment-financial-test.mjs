@@ -88,7 +88,7 @@ try{
     assert.equal(vendor,'gemini');const reviewInput=JSON.parse(messages[1].content);assert.equal(reviewInput.report,generatedFull);return '{"version":1,"verdict":"pass","findings":[]}';
   });
   const generated=await advancedDraft(jenv,{answers:{...answersFixture,...assumptions}},[],h.call,h.job);assert.equal(generated.report,generatedFull);
-  assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','gemini']); // shared, part, finishing (elevation 6 Dec 2026), review
+  assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','gemini']); // shared, part, growth (v7 PD21), finishing (elevation 6 Dec 2026), review
   h=await blueprintJob(jenv,()=>draft.replace(FINANCIAL_PLACEHOLDER,'Unsupported returns'));
   await assert.rejects(advancedDraft(jenv,{answers:assumptions},[],h.call,h.job),/Invalid JSON/);assert(h.vendors.length>0&&h.vendors.every(v=>v==='anthropic')); // a bad writer reply never reaches the checker
   let reviewVerdict='pass',founder=false,membership=true,record={client_id:client,answers:{},status:'intake',revision:0},published=null,patches=0;
