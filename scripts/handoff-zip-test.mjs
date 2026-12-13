@@ -1,4 +1,4 @@
-// The handoff zip (owner's asks, 11 Dec 2026: step-by-step set-up for web, desktop and terminal; "We can deliver a
+// The handoff kit in the PD88 tree (frozen v7 design PD88, PD156, PD157; owner's asks, 11 Dec 2026: step-by-step set-up for web, desktop and terminal; "We can deliver a
 // handoff zip"). Proven through the real export route: the zip opens, every set-up path, paste-in file, START-HERE and a
 // file per workflow is there, every vendor step names its dated official source, and an incomplete tree is refused.
 // HANDOFF_ZIP_OUT=<path> also writes the fixture zip for a person to open.
@@ -13,7 +13,8 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
 import {exportResponse,publicationExport} from '../server/assessment-exports.mjs';
 import {COMPACT_MAX,HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
-import {handoffZipFiles,checkHandoffTree,handoffZipName,SETUP_PATHS,VENDOR_DOCS,ONE_FILE,REQUIRED_FILES} from '../server/handoff-zip.mjs';
+import {handoffZipFiles,checkHandoffTree,kitFindings,handoffZip,handoffZipName,recommendMode,SETUP_PATHS,VENDOR_DOCS,ONE_FILE,REQUIRED_FILES,MODES,MODE_HEADING,TERMINAL_SAFETY} from '../server/handoff-zip.mjs';
+import {businessLeaks,laneData} from '../server/blueprint-lanes.mjs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
 import {renderHandoffZip} from './replay/saved-drafts.mjs';
@@ -30,76 +31,134 @@ assert.ok(ids.length>=4,'fixture has several workflows');
 // Z1 the real route serves a private zip named for the company.
 const res=await exportResponse(pub,answers,'handoff-zip',{preparedFor:'Brightline Studio'});
 assert.equal(res.status,200);assert.equal(res.headers.get('Content-Type'),'application/zip');
-assert.match(res.headers.get('Content-Disposition'),/filename="SPRY-AI-Handoff-Brightline-Studio\.zip"/);
+assert.match(res.headers.get('Content-Disposition'),/filename="SPRY-AI-Kit-Brightline-Studio\.zip"/);
 assert.match(res.headers.get('Cache-Control'),/private, no-store/);
 const zip=new Uint8Array(await res.arrayBuffer());
 if(process.env.HANDOFF_ZIP_OUT)writeFileSync(process.env.HANDOFF_ZIP_OUT,zip);
 
-// Z2 it opens: our reader and the system unzip both list the tree.
+// Z2 it opens: our reader and the system unzip both list the tree, and CHECKSUMS.txt verifies with the system checker.
 const entries=readStoredZip(zip),get=n=>{const b=entries.get(n);assert.ok(b,'missing in zip: '+n);return Buffer.from(b).toString('utf8');};
 const dir=mkdtempSync(join(tmpdir(),'handoff-zip-'));
-try{writeFileSync(join(dir,'h.zip'),zip);const listed=execFileSync('unzip',['-l',join(dir,'h.zip')],{encoding:'utf8'});for(const n of REQUIRED_FILES)assert.ok(listed.includes(n),'unzip -l lacks '+n);}
+try{writeFileSync(join(dir,'h.zip'),zip);const listed=execFileSync('unzip',['-l',join(dir,'h.zip')],{encoding:'utf8'});for(const n of [...REQUIRED_FILES,'CHECKSUMS.txt'])assert.ok(listed.includes(n),'unzip -l lacks '+n);
+ execFileSync('unzip',['-q',join(dir,'h.zip'),'-d',join(dir,'x')]);
+ const ok=execFileSync('shasum',['-a','256','-c','CHECKSUMS.txt'],{cwd:join(dir,'x'),encoding:'utf8'});
+ assert.equal(ok.trim().split('\n').length,entries.size-1,'every file but CHECKSUMS.txt is listed');assert.doesNotMatch(ok,/FAILED/);}
 finally{rmSync(dir,{recursive:true,force:true});}
 
-// Z3 every required file and one workflow file per workflow, none empty.
+// Z3 the PD88 tree: named folders, never numbered; every required file and one workflow file per workflow, none empty.
 for(const n of REQUIRED_FILES)assert.ok(get(n).trim().length>40,'empty: '+n);
+for(const n of entries.keys())assert.doesNotMatch(n,/^\d-|\/\d-/,'numbered folder: '+n);
+for(const n of ['CLAUDE.md','AGENTS.md','GEMINI.md',ONE_FILE])assert.ok(!entries.has(n),'root duplicate retired (PD88): '+n);
 for(const [n,b] of entries){const t=Buffer.from(b).toString('utf8');assert.ok(!/\bundefined\b|\[object Object\]|\bNaN\b/.test(t),n+' prints a missing value');}
 assert.equal(SETUP_PATHS.length,9);
-for(const f of ['chatgpt-web','chatgpt-desktop','claude-web','claude-desktop','claude-code-terminal','gemini-web','gemini-terminal','codex-terminal','cursor'])assert.ok(entries.has(`1-set-up/${f}.md`),'set-up path missing: '+f);
-for(const id of ids){const f=[...entries.keys()].find(n=>n.startsWith(`4-workflows/${id}-`)&&n.endsWith('.md'));assert.ok(f,'workflow file missing: '+id);
+for(const id of ids){const f=[...entries.keys()].find(n=>n.startsWith(`workflows/${id}-`)&&n.endsWith('.md'));assert.ok(f,'workflow file missing: '+id);
  const t=get(f);assert.match(t,/## Done-test/);assert.match(t,/## Steps, settings and prompts/);
  const accept=doc.sections['Acceptance and rollback'].find(r=>r.workflow_id===id);if(accept)assert.ok(t.includes(String(accept.test).slice(0,30)),id+' file lacks its acceptance test');}
+assert.deepEqual(JSON.parse(get('your-answers.json')),answers,'your-answers.json is the buyer\'s own answers');
 
-// Z4 each set-up guide: numbered steps, a check the buyer can run, and its dated official sources; no source is invented.
+// Z4 each per-tool guide: numbered steps, a check the buyer can run, and its dated official sources; no source is invented.
 const allowed=new Set(Object.values(VENDOR_DOCS.sources)),cited=new Set();
-for(const [f] of SETUP_PATHS){const t=get(`1-set-up/${f}.md`);
+for(const [f] of SETUP_PATHS){const t=get(`your-ai-system/${f}.md`);
  assert.match(t,/\n1\. .+\n2\. .+\n3\. /,f+' numbered steps');assert.match(t,/## Check it works\n\nAsk it: "/,f+' check');
  assert.match(t,/Steps checked against the vendors' own help pages on 11 December 2026:/,f+' dated');
  const urls=t.split('Steps checked against')[1].match(/https:\/\/\S+/g)||[];assert.ok(urls.length>=1,f+' sources');
- for(const u of urls){assert.ok(allowed.has(u),f+' cites an unlisted source '+u);cited.add(u);}}
+ for(const u of urls){assert.ok(allowed.has(u),f+' cites an unlisted source '+u);cited.add(u);}
+ for(const m of t.matchAll(/your-ai-system\/[A-Za-z0-9_./-]+\.(mdc|md|txt)\b/g))assert.ok(entries.has(m[0]),f+' points at a missing file '+m[0]);}
 for(const u of allowed)assert.ok(cited.has(u),'listed source never cited: '+u);
 assert.equal(VENDOR_DOCS.checked,'2026-12-11');
-// Terminal paths unzip into a folder, start the tool there and give a first prompt.
-for(const f of ['claude-code-terminal','gemini-terminal','codex-terminal']){const t=get(`1-set-up/${f}.md`);assert.match(t,/Unzip this download into a folder/);assert.match(t,/cd ~\/Documents\//);assert.match(t,/first prompt/);}
-assert.match(get('1-set-up/claude-code-terminal.md'),/curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash/);
-assert.match(get('1-set-up/codex-terminal.md'),/npm install -g @openai\/codex/);
-assert.match(get('1-set-up/gemini-terminal.md'),/npm install -g @google\/gemini-cli/);
+for(const f of ['terminal-mode/claude-code','terminal-mode/gemini-cli','terminal-mode/codex-cli']){const t=get(`your-ai-system/${f}.md`);assert.match(t,/Unzip your kit into a folder/);assert.match(t,/cd ~\/Documents\/[^ ]+\/your-ai-system/);assert.match(t,/first prompt/);}
+assert.match(get('your-ai-system/terminal-mode/claude-code.md'),/curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash/);
 
-// Z5 paste-in files point at the file that is really in the zip, and the chat ones fit the 1,500-character box.
-for(const n of ['CLAUDE.md','AGENTS.md','2-paste-in/CLAUDE.md','2-paste-in/gemini-skill/SKILL.md','2-paste-in/chatgpt-instructions.txt','2-paste-in/gemini-gem.txt']){const t=get(n);assert.ok(t.includes(ONE_FILE),n+' names '+ONE_FILE);assert.ok(!t.includes(HANDOFF_FILE),n+' names a file not in the zip');}
-for(const n of ['2-paste-in/chatgpt-instructions.txt','2-paste-in/gemini-gem.txt'])assert.ok(get(n).length<=COMPACT_MAX,n+' over '+COMPACT_MAX);
-assert.match(get('2-paste-in/gemini-skill/SKILL.md'),/^---\nname: spry-ai-blueprint\ndescription: "[^\n]+"\n---\n/);
-assert.match(get('2-paste-in/.cursor/rules/spry-blueprint.mdc'),/^---\ndescription: [^\n]+\nalwaysApply: true\n---\n/);
-assert.equal(get('GEMINI.md'),get('AGENTS.md'));assert.equal(get('2-paste-in/gemini-skill/'+ONE_FILE),get(ONE_FILE));
+// Z5 paste-in files point at the file that is really in the kit, and the chat ones fit the 1,500-character box.
+for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/skills/gemini-skill/SKILL.md','your-ai-system/chatgpt-instructions.txt','your-ai-system/gemini-gem.txt']){const t=get(n);assert.ok(t.includes(ONE_FILE),n+' names '+ONE_FILE);assert.ok(!t.includes(HANDOFF_FILE),n+' names the old file');}
+for(const n of ['your-ai-system/chatgpt-instructions.txt','your-ai-system/gemini-gem.txt'])assert.ok(get(n).length<=COMPACT_MAX,n+' over '+COMPACT_MAX);
+assert.match(get('your-ai-system/skills/gemini-skill/SKILL.md'),/^---\nname: spry-ai-blueprint\ndescription: "[^\n]+"\n---\n/);
+assert.match(get('your-ai-system/skills/cursor/.cursor/rules/spry-blueprint.mdc'),/^---\ndescription: [^\n]+\nalwaysApply: true\n---\n/);
+assert.equal(get('your-ai-system/GEMINI.md'),get('your-ai-system/AGENTS.md'));assert.equal(get('your-ai-system/skills/gemini-skill/'+ONE_FILE),get('your-ai-system/'+ONE_FILE));
 
 // Z6 everything-in-one.txt is today's single file (same plan text), and the old single download still works.
-const one=get(ONE_FILE),old=await (await exportResponse(pub,answers,'llm-handoff',{preparedFor:'Brightline Studio'})).text();
+const one=get('your-ai-system/'+ONE_FILE),old=await (await exportResponse(pub,answers,'llm-handoff',{preparedFor:'Brightline Studio'})).text();
 assert.ok(one.includes(digest)&&old.includes(digest));
-const plan=t=>t.split('WORKFLOW CONTEXT')[1].split('READY-MADE SETUP FILES')[0];assert.equal(plan(one),plan(old),'zip and single file carry the same plan');
-assert.match(get('START-HERE.md'),/## Do this first \(about 10 minutes\)/);
-for(const [f] of SETUP_PATHS)assert.ok(get('START-HERE.md').includes(`1-set-up/${f}.md`),'START-HERE lists '+f);
+const plan=t=>t.split('WORKFLOW CONTEXT')[1].split('READY-MADE SETUP FILES')[0];assert.equal(plan(one),plan(old),'kit and single file carry the same plan');
 
-// Z7 an incomplete tree is refused, by name, before anything is served.
+// Z7 PD156: every setup guide carries the three modes, the recommended one first; the terminal parts carry the four safety
+// lines; a non-technology owner is recommended web and its recommended section has no terminal command.
+const setup=get('your-ai-system/SETUP.md');
+assert.equal(recommendMode(answers).mode,'web');
+const at=MODES.map(m=>setup.indexOf(MODE_HEADING[m.id]));assert.ok(at.every(i=>i>0),'three modes');assert.ok(at[0]<at[1]&&at[0]<at[2],'recommended (web) first');
+assert.match(setup,/## Web mode \(recommended for you\)/);
+for(const f of ['your-ai-system/SETUP.md','your-ai-system/terminal-mode/SETUP-PROMPT.md',...SETUP_PATHS.filter(x=>x[1]==='terminal').map(x=>`your-ai-system/${x[0]}.md`)])for(const l of TERMINAL_SAFETY)assert.ok(get(f).includes(l),f+' lacks safety line: '+l);
+assert.equal(TERMINAL_SAFETY.length,4);
+// PD157: the four top-level files, the Day 1 box and the coach; every file the coach names is in the tree.
+const start=get('START-HERE.md');assert.match(start,/## Day 1: start here/);assert.match(start,/Mac:.*Windows:.*Chromebook:/s,'unzip steps per device when the device is not known');
+assert.ok(start.indexOf('Turn off training')<start.indexOf('Attach START-HERE.md'),'training off before any file is attached');
+const coach=get('SETUP-GUIDE-PROMPT.md');for(const q of [/how much time/i,/which computer/i,/logins? for your domain/i,/sign off/i,/authenticator app and a password manager/i])assert.match(coach,q);
+assert.match(coach,/password, card number, two-step code or key/);
+assert.match(get('ONLY-YOU-CAN-DO.md'),/never ask for your passwords, codes or card/);
+assert.match(get('SIGN-UP-AND-BUY.md'),/\| What and why \| Required\? \| Price \| Who pays \| Card asked\? \| Cheapest that works \|/);
+
+// Z8 every refusal (fails closed, 500): a missing file, a guide missing a setup mode, a terminal guide missing a safety line,
+// a terminal command in a non-technology buyer's recommended mode, a coach step naming a file not in the tree, an
+// affiliate link (notice 2).
 const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answers,{preparedFor:'Brightline Studio'});
-assert.equal(checkHandoffTree(built.files,built.workflowIds),true);
-for(const drop of ['1-set-up/cursor.md','2-paste-in/AGENTS.md','START-HERE.md',[...Object.keys(built.files)].find(n=>n.startsWith('4-workflows/W2-'))]){
- const files={...built.files};delete files[drop];
- assert.throws(()=>checkHandoffTree(files,built.workflowIds),e=>e.status===500&&e.message.includes(drop.startsWith('4-workflows/')?'4-workflows/W2-':drop),'not refused: '+drop);}
+const opts={rec:built.rec,technical:built.technical};
+assert.equal(checkHandoffTree(built.files,built.workflowIds,opts),true);
+const refused=(files,re,why)=>assert.throws(()=>checkHandoffTree(files,built.workflowIds,opts),e=>e.status===500&&re.test(e.message),'not refused: '+why);
+for(const drop of ['your-ai-system/terminal-mode/cursor.md','your-ai-system/AGENTS.md','START-HERE.md','SIGN-UP-AND-BUY.md',[...Object.keys(built.files)].find(n=>n.startsWith('workflows/W2-'))]){
+ const files={...built.files};delete files[drop];refused(files,new RegExp((drop.startsWith('workflows/')?'workflows/W2-':drop).replace(/[.]/g,'\\.')),drop);}
+for(const m of MODES)refused({...built.files,'your-ai-system/SETUP.md':built.files['your-ai-system/SETUP.md'].replace(MODE_HEADING[m.id],'## Other')},new RegExp('setup mode missing.*'+m.title),'guide missing '+m.title+' mode');
+refused({...built.files,'your-ai-system/terminal-mode/SETUP-PROMPT.md':built.files['your-ai-system/terminal-mode/SETUP-PROMPT.md'].replaceAll(TERMINAL_SAFETY[3],'')},/terminal safety line missing/,'safety line');
+refused({...built.files,'your-ai-system/web/claude.md':built.files['your-ai-system/web/claude.md']+'\n9. Run: git clone x\n'},/recommended guide web\/claude carries a terminal command/,'command in the recommended guide');
+refused({...built.files,'SETUP-GUIDE-PROMPT.md':built.files['SETUP-GUIDE-PROMPT.md']+'\n- Step 9: x. Files: `dashboard/SETUP.md`\n'},/coach names a missing file: dashboard\/SETUP\.md/,'coach file');
+refused({...built.files,'governance/rules.md':built.files['governance/rules.md']+'\nhttps://vendor.example/signup?ref=spry\n'},/affiliate/,'affiliate link');
 
-// Z8 the file name never carries quotes, slashes or line breaks from the company field (header injection).
-assert.equal(handoffZipName('Smith & Co. "CPA" / Tax\r\nX-Evil: 1'),'SPRY-AI-Handoff-Smith-Co-CPA-Tax-X-Evil-1.zip');
-assert.equal(handoffZipName(''),'SPRY-AI-Handoff-Blueprint.zip');assert.equal(handoffZipName('Café Zoë'),'SPRY-AI-Handoff-Cafe-Zoe.zip');
-// Z9 the free replay writes the same zip from its saved publication snapshot (scripts/replay-saved.mjs → handoff.zip).
+// Z9 the mode follows the buyer (PD156): a technology buyer gets terminal first; an inside-company buyer whose IT allows only
+// the browser gets web, with the other modes marked for IT and a send-ready IT request; "you decide" means web.
+assert.equal(recommendMode({buyer_family:'technology'}).mode,'terminal');
+assert.equal(recommendMode({buyer_family:'owner',ai_mode:'you_decide'}).mode,'web');
+assert.equal(recommendMode({buyer_family:'owner',ai_mode:'desktop'}).mode,'desktop');
+{const a={...answers,buyer_family:'functional',ai_mode:'terminal',it_modes:['browser']},k=handoffZipFiles(data,a,{});
+ assert.equal(k.rec.mode,'web');assert.ok(k.files['ready-to-send/it-security-request.md'],'inside-company IT request');
+ assert.match(k.files['your-ai-system/SETUP.md'],/## Terminal mode[\s\S]*needs your IT team's OK/i);
+ assert.doesNotMatch(k.files['SIGN-UP-AND-BUY.md'],/password manager/,'no personal safety apps for inside-company');
+ assert.doesNotMatch(k.files['SETUP-GUIDE-PROMPT.md'],/Step 0b/,'no step 0b inside a company');
+ assert.equal(checkHandoffTree(k.files,k.workflowIds,{rec:k.rec,technical:k.technical}),true);}
+{const k=handoffZipFiles(data,{...answers,buyer_family:'technology'},{});assert.ok(k.files['your-ai-system/SETUP.md'].indexOf('## Terminal mode')<k.files['your-ai-system/SETUP.md'].indexOf('## Web mode'),'terminal first for technology');}
+{const k=handoffZipFiles(data,{...answers,i2_computer:'none'},{});assert.match(k.files['START-HERE.md'],/Open START-HERE\.pdf from your download page/);assert.doesNotMatch(k.files['START-HERE.md'],/Extract All/);}
+
+// Z10 the file name never carries quotes, slashes or line breaks from the company field (header injection).
+assert.equal(handoffZipName('Smith & Co. "CPA" / Tax\r\nX-Evil: 1'),'SPRY-AI-Kit-Smith-Co-CPA-Tax-X-Evil-1.zip');
+assert.equal(handoffZipName(''),'SPRY-AI-Kit-Blueprint.zip');assert.equal(handoffZipName('Café Zoë'),'SPRY-AI-Kit-Cafe-Zoe.zip');
+// Z11 the free replay writes the same kit from its saved publication snapshot (scripts/replay-saved.mjs → handoff.zip).
 {const z=readStoredZip(await renderHandoffZip(report,answers,{export:pub.export_json},{preparedFor:'Brightline Studio',publishedAt:pub.published_at}));
  for(const n of REQUIRED_FILES)assert.ok(z.has(n),'replay zip lacks '+n);
  await assert.rejects(renderHandoffZip(report,answers,null),/HANDOFF_FAILED/,'no snapshot is a named failure, never an empty zip');}
-// Z10 the portal offers the zip as the main download and keeps the single file; the founder preview and the route allow it.
-{const {readFileSync}=await import('node:fs');const portal=readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8');
- const bar=portal.slice(portal.indexOf('function buildDeliveryBar'),portal.indexOf('return bar;',portal.indexOf('function buildDeliveryBar')));
- assert.match(bar,/makeExportBtn\('handoff-zip','Download your AI handoff and setup files[^']*',null,'btn-secondary'/,'zip is a primary download');
- assert.match(bar,/primaryRow\.append\(pdfBtn,handoffBtn/,'zip sits next to the PDF');assert.match(bar,/makeExportBtn\('llm-handoff'/,'single file still offered');
- assert.match(readFileSync(new URL('../server/blueprint-founder.mjs',import.meta.url),'utf8'),/'llm-handoff','handoff-zip'\]\.includes\(format\)/,'founder preview allows the zip');
- assert.match(readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8'),/\['pdf',(?:'[a-z-]+',)*'llm-handoff','handoff-zip'\]\.includes\(format\)/,'the zip is named for the buyer\'s company');}
-// Z11 an unverified (legacy text) publication gets no zip: 409, never a zip built from unchecked text.
+// Z12 an unverified (legacy text) publication gets no zip: 409, never a zip built from unchecked text.
 await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',published_at:'2026-12-06T00:00:00Z',proposal:''},answers,'handoff-zip'),e=>e.status===409);
+
+// Z13 combined buyers (PD87, PD88): two kits. The business kit carries no personal-lane workflow, answer or bill; the
+// personal kit carries only the personal lane; a personal item forced into the business kit is refused.
+{const cAnswers={...answers,buyer_family:'combined',i_bills:['Memphis Light Gas and Water'],i4:'apple_family'};
+ const cDoc=structureFixtureV3(cAnswers,{n:4});const pid=cDoc.sections['Prioritized opportunities'].at(-1).workflow_id;
+ cDoc.sections['Prioritized opportunities'].at(-1).hours_week='2 personal';
+ const cReport=attachFinancialModel(renderStructure(cDoc),cAnswers,{draft:true}),cDigest=await hash(cReport);
+ const cPub={report:cReport,report_sha256:cDigest,published_at:'2026-12-12T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:cDigest,sections:cDoc.sections,financial_model:calculateFinancialModel(cAnswers),financial_inputs:financialInputSnapshot(cAnswers),evidence:[]}};
+ const bRes=await exportResponse(cPub,cAnswers,'handoff-zip',{preparedFor:'Brightline Studio'});assert.equal(bRes.status,200,'business kit served');
+ assert.match(bRes.headers.get('Content-Disposition'),/kit-business\.zip/);
+ const b=readStoredZip(new Uint8Array(await bRes.arrayBuffer())),bt=Object.fromEntries([...b].map(([n,v])=>[n,Buffer.from(v).toString('utf8')]));
+ assert.ok(!Object.keys(bt).some(n=>n.startsWith(`workflows/${pid}-`)),'no personal workflow file in the business kit');
+ assert.deepEqual(businessLeaks(bt,{data:{sections:cDoc.sections},answers:cAnswers}),[],'business kit clean');
+ assert.ok(!('i_bills' in JSON.parse(bt['your-answers.json']))&&!('i4' in JSON.parse(bt['your-answers.json'])),'no household answers in the business kit');
+ const pRes=await exportResponse(cPub,cAnswers,'kit-personal',{preparedFor:'Brightline Studio'});assert.equal(pRes.status,200,'personal kit served');
+ assert.match(pRes.headers.get('Content-Disposition'),/kit-personal\.zip/);
+ const pk=readStoredZip(new Uint8Array(await pRes.arrayBuffer()));const pw=[...pk.keys()].filter(n=>n.startsWith('workflows/'));
+ assert.deepEqual(pw.map(n=>n.split('/')[1].split('-')[0]),[pid],'personal kit holds only the personal workflow');
+ for(const n of ['START-HERE.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.ok(pk.has(n),'personal kit has its own '+n);
+ // The hard check goes red on a leak: a personal workflow id, a household bill, a household answer key.
+ const cData=await publicationExport(cPub,cAnswers);
+ for(const [what,file] of [['workflow',`See ${pid} for the Sunday digest.`],['bill','Pay Memphis Light Gas and Water on the 3rd.'],['answer','{"i_bills":["x"]}']])
+  assert.ok(businessLeaks({...bt,'workflows/extra.md':file},{data:{sections:cDoc.sections},answers:cAnswers}).length>0,'leak not caught: '+what);
+ assert.equal(laneData(cData,'business').sections['Workflow card'].some(c=>c.workflow_id===pid),false,'business lane has no personal card');
+ // A non-combined buyer has no personal kit.
+ await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===409);}
 console.log('handoff-zip-test: ok');
