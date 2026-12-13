@@ -381,6 +381,14 @@ if(BY_ID.size!==LINES.length)throw new Error('LINE_ID_DUPLICATE');
 export const LINE_IDS=Object.freeze([...BY_ID.keys()]);
 // The words of one pinned line. An unknown id throws: a caller can never print a line that is not here.
 export function line(id){const l=BY_ID.get(id);if(!l)throw new Error(`UNKNOWN_LINE ${id}`);return l.text;}
+// Build markers: a root HTML page or a browser asset cannot import this module (serving it would publish the source
+// notes), so it holds <!--@line:<id>--> and scripts/build.mjs writes only that line's words in its place. In a browser
+// asset the marker is a whole string literal ('<!--@line:<id>-->'), replaced by the quoted words. An unknown id throws.
+export const LINE_MARKER=/<!--@line:([a-z0-9_]+)-->/g;
+const htmlText=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+export function fillLineMarkers(src,kind='html'){
+ if(kind==='js')return src.replace(/(['"])<!--@line:([a-z0-9_]+)-->\1/g,(_,q,id)=>JSON.stringify(line(id)));
+ return src.replace(LINE_MARKER,(_,id)=>htmlText(line(id)));}
 export const MISSING_WORDING=Object.freeze([]);
 export const SUPERSEDED_VARIANTS=Object.freeze({
  health_review_reply_pd8:"health_privacy_review_reply",

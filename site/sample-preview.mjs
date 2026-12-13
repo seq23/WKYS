@@ -1,4 +1,5 @@
 import {esc} from './render.mjs';
+import {line} from '../server/line-sets.mjs';
 import {scopes,buyers} from '../assets/assessment-questions.js';
 
 // Public Blueprint previews (frozen v7 design, 12 Dec 2026, public-pages table rows sample-preview.mjs:15-141).
@@ -76,7 +77,7 @@ const caseExcerpts={
 // Highlights: the pages a buyer meets first (design decision 1).
 const highlights=Object.freeze([
  {tag:'PAGE 1 · YOUR PLAN ON ONE PAGE',title:'Three numbers on page one',summary:'The hours you get back, tied to what you said you would do with them; what you would otherwise spend; and the one number your first plan tracks.',cue:'Fictional excerpt · page 1 tiles',blurred:'About 4 hours a week back · tools you can stop paying for · status updates sent by Friday noon.'},
- {tag:'SETUP · THEN 30 DAYS',title:'Set it up yourself, then your first 30 days',summary:'Everything arrives complete. You set it up yourself in about one to two working days, with pause points, then follow your first 30 days and days 31 to 90.',cue:'Fictional excerpt · setup steps',blurred:'Step 1: start your domain. Step 2: open your AI plan. Step 3: load your rules file. Step 4: dashboard live.'},
+ {tag:'SETUP · THEN 30 DAYS',title:'Set it up yourself, then your first 30 days',summary:line('setup_headline').replace(/\.$/,'')+', with pause points, then follow your first 30 days and days 31 to 90.',cue:'Fictional excerpt · setup steps',blurred:'Step 1: start your domain. Step 2: open your AI plan. Step 3: load your rules file. Step 4: dashboard live.'},
  {tag:'EVERY FULL PLAN',title:'Each plan seen through an expert lens',summary:'Up to 15 workflows planned in full, each written as a veteran of your field would run it, step by step, with who approves what.',cue:'Fictional excerpt · expert lens',blurred:'Through a veteran dispatcher’s lens: confirm the window before the truck rolls; one callback rule for every missed call.'},
  {tag:'DAILY DASHBOARD',title:'Your numbers every morning',summary:'A morning email and a private page with the numbers you need each day, on your own account, ready to plug in during setup.',cue:'Fictional excerpt · morning email',blurred:'Good morning. 3 updates due today · 1 invoice past 14 days · 4.5 hours logged this week.'},
  {tag:'BUSINESS BUYERS',title:'Grow the business',summary:'Ranked growth opportunities for your business, from past customers and referrals to quoting, each with a kit you run yourself.',cue:'Fictional excerpt · growth list',blurred:'1 Past customers: a quarterly check-in note. 2 Reviews: ask at every job close. 3 Quotes: same-day follow-up.'},

@@ -320,7 +320,7 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  assert.ok(vis('owner','billing')&&vis('owner','channels')&&vis('owner','o6_locations'),'owner: billing, channels, locations');
  {const v=structuredClone(fixtures['buyer-pe'].v2);delete v.p5;assert.ok(miss(v).includes('p5'),'PE: P5 required');assert.equal(status(()=>I.normalizeIntakeV2({...v,p5:'quarterly',p7:['revenue','margin','exit']})),400,'P7: up to 2');assert.ok(vis('pe','p5_next')&&vis('pe','p4_rows'));}
  {const v=structuredClone(fixtures['buyer-champion'].v2);delete v.ch4;assert.ok(miss(v).includes('ch4'),'champion: CH4 required');assert.ok(vis('champion','ch6'));}
- assert.equal(I.CHAMPION_VENDOR_LINE,'If your company limits what you share with outside vendors, use nicknames and made-up examples, or check with your manager first.');
+ // CHAMPION_VENDOR_LINE: the source holds a build marker; scripts/line-markers-test.mjs checks the served words.
  assert.equal(I.EMPLOYER_AI_LINE,'Don’t use an employer-provided AI (for example work Copilot) for family matters.');
  assert.equal(I.OTHER_ADULTS_LINE,'Before an AI reads another adult’s email, calendar or accounts, get their OK; for a parent’s finances, use the access their bank offers (authorised user or power of attorney), never their password.');
  for(const t of ['individual','combined']){const v=structuredClone(fixtures['buyer-'+t].v2);delete v.i5;assert.ok(miss(v).includes('i5'),t+': personal email and calendar required');}
