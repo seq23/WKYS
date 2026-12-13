@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {onRequest} from '../functions/api/funnel/[[path]].js';
-import {encryptProviderKey} from '../server/ai-providers.mjs';
+import {WRITER_GATES,encryptProviderKey} from '../server/ai-providers.mjs';
+import {healthRoute} from '../server/health.mjs';
 import {hash} from '../server/commercial.mjs';
 import {commercialContractLibrary} from '../server/contract-library.mjs';
 
@@ -49,22 +50,31 @@ const tookNoMoney=()=>{assert.ok(!seen.some(x=>x.endsWith(' stripe')),'no Stripe
 
 try{
  // Closed states: each must keep money out and name the reason in the log, never the key.
- const closed={
-  'no route rows (production today)':{roles:{},keys:{}},
-  'writer row only, no reviewer':{roles:{blueprint_generation:writer}},
-  'writer disabled by the owner':{roles:{blueprint_generation:{...writer,enabled:false},independent_review:reviewer}},
-  'writer key missing':{keys:{gemini:goodKeys.gemini}},
-  'writer key sealed with another secret':{keys:{...goodKeys,anthropic:{...goodKeys.anthropic,nonce:goodKeys.gemini.nonce}}},
-  'reviewer is the writer model':{roles:{blueprint_generation:writer,independent_review:{...writer,role:'independent_review'}}},
-  'Cloudflare writer (key present)':{roles:{blueprint_generation:{...writer,provider:'cloudflare',model:'@cf/meta/llama-3.1-8b-instruct'},independent_review:reviewer},keys:{...goodKeys,cloudflare:goodKeys.anthropic}},
-  'database outage on the route read':{outage:true},
-  'Gemini reviewer key not the paid key (fingerprint mismatch)':{fingerprint:'0'.repeat(64)},
-  'Gemini reviewer, no paid-key fingerprint recorded':{fingerprint:null}
- };
- for(const [name,s] of Object.entries(closed)){
+ const closed=[
+  ['no route rows','ROUTE_UNSET','BLUEPRINT_GENERATION',{roles:{},keys:{}}],
+  ['writer row only, no reviewer','ROUTE_UNSET','INDEPENDENT_REVIEW',{roles:{blueprint_generation:writer}}],
+  ['writer disabled by the owner','ROLE_DISABLED','BLUEPRINT_GENERATION',{roles:{blueprint_generation:{...writer,enabled:false},independent_review:reviewer}}],
+  ['writer routing policy invalid','ROUTE_INVALID','BLUEPRINT_GENERATION',{roles:{blueprint_generation:{...writer,input_rate:0},independent_review:reviewer}}],
+  ['writer key missing','KEY_UNREADABLE','BLUEPRINT_GENERATION',{keys:{gemini:goodKeys.gemini}}],
+  ['writer key sealed with another secret','KEY_UNREADABLE','BLUEPRINT_GENERATION',{keys:{...goodKeys,anthropic:{...goodKeys.anthropic,nonce:goodKeys.gemini.nonce}}}],
+  ['reviewer is the writer model','REVIEWER_NOT_INDEPENDENT','INDEPENDENT_REVIEW',{roles:{blueprint_generation:writer,independent_review:{...writer,role:'independent_review'}}}],
+  ['Cloudflare writer (key present)','PROVIDER_PROHIBITED','BLUEPRINT_GENERATION',{roles:{blueprint_generation:{...writer,provider:'cloudflare',model:'@cf/meta/llama-3.1-8b-instruct'},independent_review:reviewer},keys:{...goodKeys,cloudflare:goodKeys.anthropic}}],
+  ['database outage on the route read','CONFIG_UNREADABLE','BLUEPRINT_GENERATION',{outage:true}],
+  ['Gemini reviewer key not the paid key (fingerprint mismatch)','LANE_REFUSED','INDEPENDENT_REVIEW',{fingerprint:'0'.repeat(64)}],
+  ['Gemini reviewer, no paid-key fingerprint recorded','LANE_REFUSED','INDEPENDENT_REVIEW',{fingerprint:null}]
+ ];
+ assert.deepEqual(new Set(closed.map(([,gate])=>gate)),new Set(WRITER_GATES),'every gate has a real resolver fixture');
+ for(const [name,gate,role,s] of closed){
   set(s);assert.equal(await terms('assessment'),false,name+': purchase page must show checkout closed');
-  assert.ok(logs.some(l=>/^BLUEPRINT_WRITER_UNAVAILABLE (blueprint_generation|independent_review) /.test(l)),name+': named reason logged: '+logs.join('|'));
+  assert.ok(logs.some(line=>{
+   const [event,step,,reason]=line.split(' ');
+   return event==='BLUEPRINT_WRITER_UNAVAILABLE'&&step===role.toLowerCase()&&reason===gate;
+  }),name+': named reason logged: '+logs.join('|'));
   assert.ok(!logs.some(l=>/sk-ant-|AIza/.test(l)),name+': no key in logs');
+  set(s);const health=await healthRoute(new Request(prod+'/api/health/writer'),env,'writer',{cache:null});
+  assert.equal(health.status,503,name);
+  const diagnostic=await health.json();
+  assert.deepEqual(diagnostic,{ok:false,state:'STOP',stop:'WRITER_ROUTE_NOT_READY',checked_at:diagnostic.checked_at,gate,role},name);
   set(s);const r=await buy();assert.equal(r.status,503,name+': '+JSON.stringify(r.body));assert.match(r.body.error,/opens shortly/i);assert.match(r.body.error,/nothing has been charged/i);tookNoMoney();
  }
  // Country first (PD31, her yes 12 Dec 2026): outside the US, or no answer, is refused before any order or Stripe call.
@@ -77,4 +87,4 @@ try{
  set({});assert.equal(await terms('assessment'),true,'routes present: checkout opens by itself');assert.deepEqual(logs,[]);
  set({});await buy();assert.ok(seen.some(x=>/ spry_orders$/.test(x)),'routes present: checkout proceeds to the order: '+seen.join());
 }finally{globalThis.fetch=original;console.error=originalError;}
-console.log('Blueprint checkout guard: closed with no writer/reviewer route (10 cases, outage and unpaid Gemini key included), no order or Stripe call, opens by itself when routes exist: PASS');
+console.log('Blueprint checkout guard: closed with no writer/reviewer route (all named gates, including an outage and unpaid Gemini key), no order or Stripe call, opens by itself when routes exist: PASS');

@@ -12,6 +12,8 @@ export async function main(argv=process.argv.slice(2),{fetcher=fetch,log=console
  try{res=await fetcher(origin+'/api/health/writer',{headers:{accept:'application/json'},signal:AbortSignal.timeout(30000)});}catch{return stop('WRITER_CHECK_UNREACHABLE');}
  try{body=await res.json();}catch{return stop(res.status===200?'WRITER_CHECK_NOT_JSON':'WRITER_CHECK_HTTP_'+res.status);}
  if(res.status===200&&body?.ok===true&&body?.state==='PASS'){log('WRITER_LIVE PASS '+(body.checked_at||''));return 0;}
- return stop(/^WRITER_[A-Z_]{3,40}$/.test(body?.stop||'')?body.stop:'WRITER_CHECK_HTTP_'+res.status);
+ const name=/^WRITER_[A-Z_]{3,40}$/.test(body?.stop||'')?body.stop:'WRITER_CHECK_HTTP_'+res.status;
+ const details=[body?.gate,body?.role].filter(word=>typeof word==='string'&&/^[A-Z_]{3,40}$/.test(word));
+ return stop([name,...details].join(' '));
 }
 if(import.meta.url===pathToFileURL(process.argv[1]||'').href)process.exit(await main());
