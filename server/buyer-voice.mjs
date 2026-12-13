@@ -22,7 +22,7 @@ function sourceNumbers(report,firstStepEarly){
  const map=new Map(),vendors=new Map();
  if(typeof report==='string'){
   for(const m of report.matchAll(/^(E[1-9]\d?) — (.+)$/gm))vendors.set(m[2].trim(),m[1]);
-  const app=parseBlueprint(report,{firstStepEarly}).sections.find(s=>s.appendix);
+  const app=parseBlueprint(report,{firstStepEarly})?.sections.find(s=>s.appendix);
   for(const e of app?.appendix||[]){const m=/^(\d+)\. (.+)$/.exec(e.title);const id=m&&vendors.get(m[2].trim());if(id)map.set(id,Number(m[1]));}
  }
  last={report,early:firstStepEarly,map};return map;

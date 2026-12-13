@@ -11,7 +11,9 @@ import {buyerFamily,unfence} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
 import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE} from '../assets/intake-v2.js';
-import {MONEY_BANS} from './money-keep.mjs';
+import {MONEY_BANS,moneyKeep} from './money-keep.mjs';
+import {newToolsFromSections} from './assessment-financial.mjs';
+import {cardPackId} from './card-parts.mjs';
 import {capacityDollars,todayVolume,pmProjects} from './capacity-dollars.mjs';
 
 const DAY=86400000;
@@ -357,13 +359,16 @@ export const CAPACITY=Object.freeze({
 });
 export const HIRE_HOURS=20;
 const TIME_BACK_DEFAULT='growing the business';
+// The time_back pick as words in a sentence ("put toward growing the business"), never the stored option id.
+const TIME_BACK_WORDS=Object.freeze({grow:'growing the business',serve:'serving customers better',plan:'thinking and planning',lead:'leading the team',build:'building something new',family:'family and life',rest:'rest',health:'your health',learning:'learning',career:'your career',side_project:'a side project'});
+const timeBackWords=answers=>{const id=arr(answers.time_back).find(x=>x&&x!==NOT_SURE);return id?TIME_BACK_WORDS[id]||String(id):TIME_BACK_DEFAULT;};
 export function capacity(answers={},ranked=rankCards(answers)){
  const t=typeOf(answers),packId=getPack(answers.c1b).id,trade=answers.trade&&typeof answers.trade==='object'?answers.trade:{};
  const spec=packId==='other'?{constraint:['role','physical','demand'].includes(trade.constraint)?trade.constraint:'role',roles:arr(trade.capacity_roles),unit:str(trade.unit_noun),count:null}
   :t==='solo'?{constraint:'role',roles:['owner'],unit:'clients',count:null,solo:true}:CAPACITY[packId]||{constraint:'role',roles:[],unit:'',count:null};
  const cards=ranked.full.filter(r=>r.lane==='business'),byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const hours=r1(cards.reduce((a,r)=>a+r.hours,0));
- const timeBack=arr(answers.time_back).find(x=>x&&x!==NOT_SURE)||TIME_BACK_DEFAULT;
+ const timeBack=timeBackWords(answers);
  const unit=spec.unitBySub?.[answers.c1b_sub]||(spec.unitCommercial&&arr(answers.ins_lines).includes('commercial')?spec.unitCommercial:spec.unit);
  const out={pack:packId,constraint:spec.constraint,hours_week:hours,unit:unit||null,volume_field:spec.volume||null,win_unit:spec.bid?unitWord(answers):null,role_hours_week:0,units:null,unit_minutes:null,role_cards:[],priced:spec.priced===true||spec.solo===true,bid:spec.bid===true,solo:spec.solo===true,line:null,hire_counts:false,fte:null};
  if(spec.constraint!=='role'){
@@ -419,7 +424,7 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  else tile2={kind:'none',usd_year:null};
  const first=cards[0]&&byId.get(cards[0].id);
  const tile3=first&&str(first.metric)?{metric:str(first.metric),line:`${str(first.metric)}: your week-1 count → ${str(first.good)||'your target'}`}:{metric:null,line:null};
- const timeBack=arr(answers.time_back).find(x=>x&&x!==NOT_SURE)||TIME_BACK_DEFAULT;
+ const timeBack=timeBackWords(answers);
  const tools=arr(new_tools).filter(x=>(x?.lane==='personal'?'personal':'business')===lane);
  const monthly=tools.reduce((a,x)=>a+nn(x.usd_month),0);
  const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
@@ -431,6 +436,31 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
   // G2.2: the one dollar figure freed time may carry, from the buyer's own unit_value (and hit_rate on bid work).
   capacity_dollars:individual?null:capacityDollars(answers,cap)};
 }
+// Page 1 from the real order: the v2 answers, the Money rows (PD127) and the plan's priced new tools from the verified
+// sections, worked out once in code. The writer gets it on the facts sheet (restates, never recomputes); the Blueprint
+// volume prints its three tiles. sections: the shared or published sections (their cited monthly costs give figure A).
+export function pageOneFor(answers={},sections={},{now}={}){
+ const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
+ if(!arr(v.wf).length)return null;
+ const individual=typeOf(v)==='individual',lane=individual?'personal':'business';
+ const new_tools=newToolsFromSections(sections||{},()=>lane);
+ const money=moneyKeep({answers:v,pack:cardPackId(answers),new_tools,...(Number.isFinite(now)?{now}:{})});
+ return pageOneFacts({answers:v,money,new_tools});
+}
+const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
+const rateWords=l=>{const t=str(l);return t?t[0].toLowerCase()+t.slice(1):'your hourly cost';};
+// The three tiles as the buyer reads them (C4). Tile 2 never claims cash it cannot trace: the hard lever and the cuts
+// are the buyer's own figures; with neither, the time value is labelled "time value, not cash"; with no rate, no dollars.
+export function pageOneTiles(p){
+ if(!p?.tiles)return [];
+ const t=p.tiles,t2=t.tile2||{};
+ const cost=t2.kind==='hard_lever'?`About ${usd(t2.usd_year)} a year you would otherwise spend on new hires, overtime or outside services, by your answers, at ${rateWords(t2.rate_label)}.`
+  :t2.kind==='cuts_only'?`About ${usd(t2.usd_year)} a year in tools you told us you would cut, by your answers.`
+  :t2.kind==='time_value'?`About ${usd(t2.usd_year)} a year of your team's time: time value, not cash, at ${rateWords(t2.rate_label)}.`
+  :'No dollar figure: your answers name no cost this plan replaces, so we do not guess one.';
+ return [{label:'Hours back',text:t.tile1+'.'},{label:'Cost you would otherwise spend',text:cost},{label:'The number you track first',text:t.tile3?.line?t.tile3.line+'.':'Card 1 names the number to track in week 1.'}];
+}
+
 // The settled page-1 bans (C4) and the money bans (PD127), as code. Headcount wording is judged by meaning in the
 // writer's checks; these are the literal phrases the design bans outright.
 export const PAGE_ONE_BANS=Object.freeze([['payback',/\bpay(?:s|ing)?\s?back\b/i],['fee covered',/\bfee\s+(?:is\s+)?covered\b/i],['ROI',/\bROI\b|return on investment/i],['pays for itself',/\bpays?\s+for\s+itself\b/i],['save $',/\bsave\s+\$/i],['EBITDA',/\bEBITDA\b/]]);

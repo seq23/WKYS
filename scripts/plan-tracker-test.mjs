@@ -39,7 +39,7 @@ const titles=slides.map(n=>[...p[n].matchAll(/name="Title"[\s\S]*?<\/p:sp>/g)][0
 assert.equal(new Set(titles).size,titles.length,'unique slide titles');
 for(const n of slides)assert.doesNotMatch(p[n],TRACKER_BANS,'money model word on a slide');
 assert.ok(slides.some(n=>p[n].includes(opp[0].workflow_id)),'the slides carry the plan');
-await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'leadership-slides',{}),e=>e.status===409);
+await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'leadership-slides',{}),e=>e.status===404,'an individual is never offered or served the slides');
 // A sponsor edition leads the slides with the sponsor's metric.
 {const g=slideGroups({...data,sections:{...data.sections,'Sponsor memo':[{memo:'Memo text for the sponsor.',metric_case:'Days to close the month drop from 9 to 5.'}]}},answers);assert.equal(g[0].title,'The metric this plan moves');}
 
@@ -56,5 +56,5 @@ await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'
  const pc=cells(text(await pr.arrayBuffer())['xl/worksheets/sheet1.xml']).filter(v=>/^W\d+ — /.test(v));
  assert.deepEqual(pc.map(v=>v.split(' ')[0]),[pid],'personal tracker holds only the personal workflow');
  assert.ok(cells(text(await (await exportResponse(c.pub,cA,'plan-tracker-personal',{})).arrayBuffer())['xl/worksheets/sheet1.xml']).includes('Check before it acts'),'personal tracker speaks to a household');
- await assert.rejects(exportResponse(pub,answers,'plan-tracker-personal',{}),e=>e.status===409);}
+ await assert.rejects(exportResponse(pub,answers,'plan-tracker-personal',{}),e=>e.status===404,'a business-only buyer gets no personal tracker');}
 console.log('plan-tracker-test: ok');

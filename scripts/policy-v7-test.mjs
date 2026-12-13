@@ -8,13 +8,9 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {contractLibrary,POLICY_VERSION,PRIOR_POLICY_VERSION,REVISION_SENTENCE,REMEDY_SENTENCE,PROVIDER_SENTENCE} from '../server/contract-library.mjs';
 import {CHECKOUT} from '../site/trust-blocks.mjs';
+import {volumeText} from './volume-text.mjs';
+import {fixturePublication} from './render-fixture-data.mjs';
 import {line} from '../server/line-sets.mjs';
-import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
-import {renderStructure} from '../server/assessment-structure.mjs';
-import {attachFinancialModel} from '../server/assessment-financial.mjs';
-import {calculateFinancialModel} from '../assets/assessment-financial.js';
-import {pdfExport} from '../server/assessment-pdf.mjs';
-import {pdfPages} from './pdf-read.mjs';
 
 const read=p=>readFileSync(p,'utf8');
 const text=html=>html.replace(/<\/?(strong|a|em|b|span|code)\b[^>]*>/g,'').replace(/<[^>]*>/g,' ').replace(/&#39;|&rsquo;|’/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ');
@@ -57,15 +53,14 @@ assert.ok(read('public/refund-policy.html').includes('href="/refund-policy-'+PRI
 assert.ok(existsSync('public/terms-2026-12-12-v3.html')&&read('public/terms.html').includes('href="/terms-2026-12-12-v3"'),'replaced website terms v3 kept and linked');
 assert.ok(existsSync('public/terms-2026-12-07-v2.html')&&read('public/terms.html').includes('href="/terms-2026-12-07-v2"'),'replaced website terms kept and linked');
 
-// ---- 3. The PDF notices (real render): design v7 R4's 11 notices from server/line-sets.mjs (word for word there) ----
-const ready={...answersFixture,automation_scope:'department',finance_total_hours_week:'100',finance_eligible_hours_week:'40',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'2000',finance_setup_usd:'10000',finance_recurring_usd:'500'};
-const pages=pdfPages(pdfExport({report:attachFinancialModel(renderStructure(structureFixture(ready)),ready,{draft:true}),report_sha256:'f'.repeat(64),published_at:'2026-12-12T02:30:00Z',proposal:'',financial_model:calculateFinancialModel(ready)}));
-const flatPages=pages.map(p=>p.join(' ').replace(/\s+/g,' ')),at=flatPages.findIndex(p=>p.includes('1. What this is.'));
-assert.ok(at>=0,'the notices page prints');
-const notices=flatPages.slice(at).join(' ');
-assert.ok(notices.includes(line('approach_planning_deliverable'))&&!/advisory deliverable/i.test(notices),'notice 1: planning deliverable');
-{const n4=line('notice_4').replace('{N}','7');
- assert.ok(notices.includes(n4),'notice 4: the v7 privacy and deletion notice, word for word (7-day answers, 14-day download, no-content record)');}
+// ---- 3. The volume notices: design v7 R4's 11 notices from server/line-sets.mjs (word for word there), in both volumes ----
+{const {pub:vp,answers:va}=await fixturePublication(),v=await volumeText(vp,va);
+ for(const [name,t] of [['blueprint',v.blueprint],['workbook',v.workbook]]){
+  const flat=t.replace(/\s+/g,' '),at=flat.lastIndexOf('Important notices');assert.ok(at>=0,name+': the notices print');
+  const notices=flat.slice(at);
+  assert.ok(notices.includes(line('approach_planning_deliverable'))&&!/advisory deliverable/i.test(notices),name+' notice 1: planning deliverable');
+  const n4=line('notice_4').replace('{N}','7');
+  assert.ok(notices.includes(n4),name+' notice 4: the v7 privacy and deletion notice, word for word (7-day answers, 14-day download, no-content record)');}}
 // ---- 4. Every surface says what the deletion code does (meaning, not phrasing) ----
 const surfaces=[['privacy page',privacy],['agreement',agreement],['privacy record',privacyRecord],['AI consent',consent]];
 for(const [name,t] of surfaces){
@@ -139,4 +134,4 @@ assert.match(who,/paid-tier AI providers/,'IT page: AI processing is disclosed')
 assert.doesNotMatch(who,/Anthropic|OpenAI|Gemini|Claude|Workers AI/,'IT page names no AI vendor for the intake');
 for(const v of ['Anthropic','OpenAI','Gemini','Cloudflare'])assert.ok(privacy.includes(v),'privacy notice lists '+v);
 
-console.log(`POLICY_V7_PASS version ${POLICY_VERSION} on refund page, agreement, PDF notice and activation; V25 and PD145 lines pinned on ${surfaces.length} surfaces; deletion meaning matches the code; IF45 terms; cap sentence matches the agreement`);
+console.log(`POLICY_V7_PASS version ${POLICY_VERSION} on refund page, agreement, both volumes' notices and activation; V25 and PD145 lines pinned on ${surfaces.length} surfaces; deletion meaning matches the code; IF45 terms; cap sentence matches the agreement`);

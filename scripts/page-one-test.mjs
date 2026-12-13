@@ -6,6 +6,9 @@ import {newBlueprintId,BLUEPRINT_ID_RE,planFacts} from '../server/plan-facts.mjs
 import {moneyKeep} from '../server/money-keep.mjs';
 import {setupTime} from '../server/setup-time.mjs';
 import {line} from '../server/line-sets.mjs';
+import {pageOneFor,pageOneTiles} from '../server/blueprint-plan.mjs';
+import {fixturePublication,fixtureAnswers} from './render-fixture-data.mjs';
+import {volumeText} from './volume-text.mjs';
 
 const card=(id,o={})=>({id,name:'Card '+id,freq_n:10,freq_per:'week',minutes:'15',...o});
 // C1: value is the larger of win and risk, never their product; it changes rank only.
@@ -64,7 +67,7 @@ assert.equal(capacity({...pma,pm_managers:undefined}).line,null);
 const marina={c1:'owner',c1b:'other',time_back:['family'],trade:{constraint:'physical',physical_noun:'slips',unit_noun:'slip rentals',capacity_roles:['office']},wf:[card('renewals',{freq_n:40,minutes:'15',who_role:'office'})]};
 const mc=capacity(marina,rankCards(marina));
 assert.equal(mc.units,null,'no unit count for a physical limit');
-assert.equal(mc.line,'Your limit is slips, not time; the hours go to family');
+assert.equal(mc.line,'Your limit is slips, not time; the hours go to family and life','the time_back pick prints as words, never its option id');
 const mp=pageOneFacts({answers:marina});
 assert.doesNotMatch(mp.tiles.tile1,/more slip/,'tile 1 prints hours only');
 assert.equal(mp.tiles.limit_line,mc.line);
@@ -113,4 +116,20 @@ assert.equal(newBlueprintId(n=>new Uint8Array(n).fill(0)),'BP-2222-2222-2222','b
 
 // The emergency line is the one pinned R5 line, from the one source.
 assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
+// C4 in the real volume: page 1 ("Your plan on one page") prints the three tiles from the order's own answers: hours back
+// toward time_back, the cost the buyer would otherwise spend, and card 1's tracked number; never a banned money phrase.
+{const {pub,answers}=await fixturePublication(),v=await volumeText(pub,answers),p=pageOneFor(answers,pub.export_json.sections);
+ const start=v.blueprint.indexOf('Blueprint ID:'),page1=v.blueprint.slice(start,v.blueprint.indexOf('First five weeks',start));
+ assert.ok(start>=0&&page1.length>0,'page 1 found');
+ assert.ok(page1.includes(`${p.tiles.hours_week} h a week back`)&&page1.includes('put toward growing the business'),'tile 1: hours back toward time_back');
+ assert.equal(p.tiles.tile2.kind,'hard_lever');assert.ok(page1.includes('$'+p.tiles.tile2.usd_year.toLocaleString('en-US')+' a year you would otherwise spend'),'tile 2: the hard lever in dollars a year');
+ assert.equal(p.tiles.tile2.usd_year,Math.round((6+4)*80*52),'tile 2 = (overtime 6 h + outside 4 h) x the band midpoint x 52');
+ assert.ok(page1.includes('Invoices out by Friday: your week-1 count'),'tile 3: card 1\'s tracked number and target');
+ assert.deepEqual(pageOneFindings(page1),[],'no banned page-1 phrase');}
+// Each tile 2 case reads as what it is: no rate gives no dollars; time value says "not cash".
+{const base={...fixtureAnswers.v2};
+ const t2=v2=>pageOneTiles(pageOneFor({v2},{}))[1].text;
+ assert.match(t2({...base,wf:base.wf.map(w=>({...w,otherwise:undefined}))}),/time value, not cash/);
+ assert.match(t2({...base,c1:'owner',o1_size:'1',c13:undefined,wf:base.wf.map(w=>({...w,otherwise:undefined}))}),/No dollar figure|time value, not cash/);
+ assert.equal(pageOneFor({},{}),null,'no v7 answers: no page-1 tiles invented');}
 console.log('page-one-test: ok');

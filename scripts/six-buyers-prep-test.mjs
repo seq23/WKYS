@@ -11,17 +11,16 @@ import {complete} from '../assets/assessment-questions.js';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {parseStructure,renderStructure,buyerFamily,customerFigures,SITUATION_KINDS,SITUATION} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,voiceFinding} from '../server/assessment-qa.mjs';
-import {attachFinancialModel,withPlanFromSections,financialVerdict,pageOneFigures} from '../server/assessment-financial.mjs';
+import {attachFinancialModel,withPlanFromSections,financialVerdict,pageOneFigures,financialInputSnapshot} from '../server/assessment-financial.mjs';
 import {selectedVendors,discoveryPlan} from '../server/assessment-research.mjs';
 import {priceListEntry,QUOTE_ONLY_TOOLS,TOOL_PRIVACY} from '../server/vendor-prices.mjs';
-import {pdfExport} from '../server/assessment-pdf.mjs';
 import {renderLLMHandoff} from '../server/assessment-llm-handoff.mjs';
 import {soloBuyer} from '../server/buyer-voice.mjs';
 import {hash} from '../server/commercial.mjs';
 import {structureFixtureV3} from './assessment-structure-fixture.mjs';
 import {buyerProfiles,DEFERRED_BUYER_PROFILES,profileById,profileAnswers} from './activation/p0-quality-profiles.mjs';
-import {lintBlueprintDir} from './blueprint-buyer-lint.mjs';
-import {pdfPages,actualText} from './pdf-read.mjs';
+import {lintBlueprintText} from './blueprint-buyer-lint.mjs';
+import {volumeText} from './volume-text.mjs';
 
 // Existing 5 buyerProfiles stay untouched; all 6 deferred profiles are exported and reachable via profileById.
 assert.equal(buyerProfiles.length,5,'default 5 buyer profiles unchanged');
@@ -168,31 +167,25 @@ try{
    assert.ok(handoff.includes('for a division executive across operating units'),p.id+': division handoff uses division family');
   }
 
-  // 5. PDF export + bespoke eyebrow checks
-  const pdfBuf=pdfExport({...published,llm_handoff:handoff},{preparedFor:p.company,answers});
-  const pg=pdfPages(pdfBuf);
-  const flat=pg.map(x=>x.join(' ')).join(' ').replace(/\s+/g,' ');
-  const text=actualText(pdfBuf);
+  // 5. Both volumes (P6) + bespoke eyebrow checks, from the verified publication the export route reads
+  const pub={report,report_sha256:sha,published_at:published.published_at,proposal:'',export_json:{version:1,report_sha256:sha,sections:checked.sections,financial_model,financial_inputs:financialInputSnapshot(withPlanFromSections(answers,checked.sections)),evidence:[]}};
+  const vol=await volumeText(pub,answers,{preparedFor:p.company});
+  const flat=(vol.blueprint+' '+vol.workbook).replace(/\s+/g,' ');
   for(const eb of spec.eyebrows){
-   assert.ok(flat.includes(eb),`${p.id}: PDF missing eyebrow "${eb}"`);
+   assert.ok(flat.toUpperCase().includes(eb),`${p.id}: volumes missing eyebrow "${eb}"`);
   }
-  assert.ok(!/\bE\d+\b/.test(flat+text),p.id+': no leaked evidence codes in PDF');
-  assert.ok(!/\b(leverage|streamline|seamless|unlock|game-changer)\b/i.test(flat),p.id+': no banned words in PDF');
+  assert.ok(!/\bE\d+\b/.test(flat),p.id+': no leaked evidence codes in the volumes');
+  assert.ok(!/\b(leverage|streamline|seamless|unlock|game-changer)\b/i.test(flat),p.id+': no banned words in the volumes');
   if(spec.solo){
-   assert.ok(!/\byour team\b|\bTEAM ROLES\b/i.test(flat),p.id+': personal PDF never says team');
-   assert.ok(flat.includes('HOURS BACK EACH MONTH')&&!flat.includes('Your intake does not hold every figure'),p.id+': personal PDF page 1 shows personal tiles');
-   assert.ok(flat.includes('outside your household'),p.id+': personal PDF cover says household');
+   assert.ok(!/grow the business|growth moves/i.test(flat)&&flat.includes('Use your time back'),p.id+': an individual gets "Use your time back", never business growth wording (design v7 G2.4)');
+   {const m=flat.match(/.{120}(?:\byour team\b|\bTEAM ROLES\b).{80}/i);assert.ok(!m,p.id+': personal volumes never say team: '+m?.[0]);}
   }
 
-  // 6. Free buyer PDF + Handoff linter (0 defects)
-  const dir=join(root,p.id);
-  mkdirSync(dir,{recursive:true});
-  writeFileSync(join(dir,'blueprint.pdf'),pdfBuf);
-  writeFileSync(join(dir,'handoff.txt'),handoff,'utf8');
-  const errs=lintBlueprintDir(dir,{family:spec.family,answers});
-  assert.deepEqual(errs,[],`${p.id}: lintBlueprintDir defects: ${errs.join('; ')}`);
+  // 6. Buyer lint on the volumes + handoff (0 defects)
+  const errs=lintBlueprintText(flat,handoff,{family:spec.family,answers});
+  assert.deepEqual(errs,[],`${p.id}: buyer lint defects: ${errs.join('; ')}`);
 
-  summary.push(`${p.id}(${spec.family}, ${pg.length}p, lint=0)`);
+  summary.push(`${p.id}(${spec.family}, ${vol.volumes.blueprint.outline.length}+${vol.volumes.workbook.outline.length} parts, lint=0)`);
  }
 }finally{
  rmSync(root,{recursive:true,force:true});

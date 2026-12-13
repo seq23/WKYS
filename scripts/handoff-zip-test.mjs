@@ -114,7 +114,7 @@ for(const m of MODES)refused({...built.files,'your-ai-system/SETUP.md':built.fil
 refused({...built.files,'your-ai-system/terminal-mode/SETUP-PROMPT.md':built.files['your-ai-system/terminal-mode/SETUP-PROMPT.md'].replaceAll(TERMINAL_SAFETY[3],'')},/terminal safety line missing/,'safety line');
 refused({...built.files,'your-ai-system/web/claude.md':built.files['your-ai-system/web/claude.md']+'\n9. Run: git clone x\n'},/recommended guide web\/claude carries a terminal command/,'command in the recommended guide');
 refused({...built.files,'your-ai-system/SETUP.md':built.files['your-ai-system/SETUP.md'].replace('Nothing to install.','Nothing to install. Run: npm install -g x')},/recommended web mode in your-ai-system\/SETUP\.md carries a terminal command/,'command in the recommended section');
-refused({...built.files,'SETUP-GUIDE-PROMPT.md':built.files['SETUP-GUIDE-PROMPT.md']+'\n- Step 9: x. Files: `dashboard/SETUP.md`\n'},/coach names a missing file: dashboard\/SETUP\.md/,'coach file');
+refused({...built.files,'SETUP-GUIDE-PROMPT.md':built.files['SETUP-GUIDE-PROMPT.md']+'\n- Step 9: x. Files: `dashboard/NOT-SHIPPED.md`\n'},/coach names a missing file: dashboard\/NOT-SHIPPED\.md/,'coach file');
 refused({...built.files,'governance/rules.md':built.files['governance/rules.md']+'\nhttps://vendor.example/signup?ref=spry\n'},/affiliate/,'affiliate link');
 
 // Z9 the mode follows the buyer (PD156): a technology buyer gets terminal first; an inside-company buyer whose IT allows only
@@ -169,5 +169,5 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   const lReport=attachFinancialModel(renderStructure({version:cDoc.version,sections:leak}),cAnswers,{draft:true}),lDigest=await hash(lReport);
   await assert.rejects(exportResponse({...cPub,report:lReport,report_sha256:lDigest,export_json:{...cPub.export_json,report_sha256:lDigest,sections:leak}},cAnswers,'handoff-zip'),e=>e.status===500&&/PERSONAL_IN_BUSINESS_KIT/.test(e.message),'business kit with a personal workflow is refused');}
  // A non-combined buyer has no personal kit.
- await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===409);}
+ await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===404,'a non-combined buyer is refused the personal kit (not on their file list)');}
 console.log('handoff-zip-test: ok');

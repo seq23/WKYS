@@ -151,12 +151,8 @@ assert.throws(()=>expertLens(''),TypeError);
   'terms-2026-12-12-v3.html':'4613db3a185769d285e17fbf07b8e008e871b1f2c88f790561dc0f3654aeb606',
  };
  for(const [f,sha] of Object.entries(FROZEN_SHA256))assert.equal(createHash('sha256').update(fs.readFileSync(path.join(ROOT,f))).digest('hex'),sha,`${f} is frozen as published and was changed`);
- // TEMPORARY, named exception: site/sample-preview.mjs belongs to the parallel P6 builder, which moves it to line(id).
- // Remove this entry in that PR; the check below fails once the file no longer holds the words.
- const TEMPORARY={'site/sample-preview.mjs':['setup_headline']};
  const found={};
  for(const f of files){if(SELF.has(f))continue;const t=fs.readFileSync(path.join(ROOT,f),'utf8');for(const l of LINES)if(l.text.length>=24&&t.includes(l.text))(found[f]??=[]).push(l.id);}
- for(const [f,ids] of Object.entries(found))if(!FROZEN_SHA256[f])assert.deepEqual(ids.sort(),[...(TEMPORARY[f]||[])].sort(),`pinned words copied outside server/line-sets.mjs in ${f}: read line(id), or a build marker`);
- for(const f of Object.keys(TEMPORARY))assert.ok(found[f],`${f} no longer holds its pinned words: remove its TEMPORARY entry`);
+ for(const [f,ids] of Object.entries(found))if(!FROZEN_SHA256[f])assert.deepEqual(ids,[],`pinned words copied outside server/line-sets.mjs in ${f}: read line(id), or a build marker`);
 }
 console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside it except the SHA-256-frozen archive.`);
