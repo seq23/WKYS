@@ -68,6 +68,9 @@ const COST_SHAPES='exactly one of: "None: <why nothing new is bought, e.g. uses 
 // A figure on a Quote needed item: a currency amount, a planning band or a price range (design v7: quote-only tools
 // print no invented figure). Seat and unit counts ("for 4 technicians") are not figures.
 export const QUOTE_FIGURE=/(?:\$|\bUSD\b)\s?\d|\bplanning (?:band|estimate)\b|\bper (?:user|seat|tech|month)\b.*\d|\d\s?(?:–|-|to)\s?\$?\d[\d,]*\s?(?:\/|a |per )(?:month|user|seat|year)/i;
+// The ending code gives a tool billed per token (decided-fills.mjs recurring): it publishes a price, so it is never
+// called priced on request.
+export const BILLED_BY_USE=' (billed by use)';
 // The items of a plan_quote_needed list ("W1 monthly: <what>; W2 setup: <what>"), each as its <what>.
 export const quoteItems=items=>String(items??'').split(/; (?=\S+ (?:setup|monthly): )/).filter(Boolean).map(q=>q.replace(/^\S+ (?:setup|monthly): /,'').replace(/\s*\(priced on request\)$/i,'').trim());
 export const COST_FIELD_RULE='each Cost assumptions setup_cost and recurring_cost is '+COST_SHAPES;
@@ -217,7 +220,7 @@ function costsAndCapacity(answers,m,wording=FINANCIAL_WORDING){
   lines.push(`${planned?'Hours a week the planned workflows free (Prioritized opportunities)':'Hours a week you said AI could help with'}: ${hrs(weekly)}. To stay conservative this plan counts ${b.realization_percent}% of them: ${hrs(month)} a month, worth ${money(Math.round(b.annual_capacity_value_cents/1200)*100)} a month of capacity at your hourly value of ${money(rate)}; it is time, not cash.`);
   const setup=priced?m.plan_setup_cents:i.finance_setup_usd,monthly=priced?m.plan_recurring_cents:i.finance_recurring_usd;
   // Quote-only items (design v7, p1b): named beside the total as priced on request (line-sets vendor_quote_only_total), never a figure.
-  const notCounting=quotes?', '+quoteItems(quotes).map(q=>line('vendor_quote_only_total').replace('[Vendor]',q)).join('; '):'';
+  const notCounting=quotes?', '+quoteItems(quotes).map(q=>q.endsWith(BILLED_BY_USE)?'not counting '+q.slice(0,-BILLED_BY_USE.length)+', billed by use':line('vendor_quote_only_total').replace('[Vendor]',q)).join('; '):'';
   lines.push(priced?(setup===0&&monthly===0&&!quotes?'The plan\'s own costs (Cost assumptions): nothing new to buy, so $0.00 one-time and $0.00/month.':`The plan's own costs (Cost assumptions): ${money(setup)} one-time and ${money(monthly)}/month${notCounting}.`)
    :`Costs you entered: ${money(setup)} one-time and ${money(monthly)}/month.`);
   const cash=i.finance_avoidable_cash_month_usd;

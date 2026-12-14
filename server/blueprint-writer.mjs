@@ -17,9 +17,9 @@ import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS} from './blueprint-limits.mjs';
 import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel} from './plan-facts.mjs';
 import {pageOneFor} from './blueprint-plan.mjs';
-import {DECIDED_RULE,DECISIONS_SHAPE,decisionsIssue,decidedFindings,cleanSections,plainHours,weekNumber} from './decided-facts.mjs';
+import {DECIDED_RULE,DECISIONS_SHAPE,tokensShape,decisionsIssue,decidedFindings,cleanSections,plainHours,weekNumber} from './decided-facts.mjs';
 import {applyFills,namedPlan,shareSetup,FILL_RULE} from './decided-fills.mjs';
-import {quoteOnlyFindings} from './vendor-prices.mjs';
+import {quoteOnlyFindings,tokenPrices} from './vendor-prices.mjs';
 import {cardIssue,cardContext,CARD} from './card-parts.mjs';
 import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
@@ -83,8 +83,10 @@ export const SAME_FACTS_RULE=FACTS_RULE+DECIDED_RULE+FILL_RULE;
 // the facts sheet (plan-facts), no figure beside a tool priced on request (design v7 quote-only line) and, when the
 // facts sheet is supplied (ctx.shared, ctx.facts), the prose checks ported from #103 (server/blueprint-prose.mjs).
 export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,ctx.decided):[])];
-export function sharedPrompt(today=isoToday(),note=''){
- return structurePrompt()+planCalendar(today)+note+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') and the finishing sections ('+FINISH_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":'+VERSION+',"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking. RANKING RULE (locked after this call): put the workflow the buyer\'s goals answer names first as W1, and never rank an occasional or secondary workflow above a daily, blocking, or #1-goal workflow. QUICK WINS RULE: a quick win for W1, W2 or W3 never writes out a template, email, macro or checklist text: that text is written once, in its Finished work record, and the steps here say where to save it, what to fill in and what to check; a quick win for any other workflow writes its finished, ready-to-paste text right there. Never tell the buyer to write or draft a text themselves. EXECUTIVE SUMMARY RULE: never promise a dollar figure, or say when one will appear, beyond what financial_result states. HOURS RULE: Prioritized opportunities hours_week is the hours a week the workflow frees, written as one plain number such as 3, 4.5 or 0.75 (a personal-lane workflow: "2 personal"), never a range, a unit or words. '+DECISIONS_SHAPE+DECIDED_RULE+FILL_RULE;
+// The per-token prices an order works a cost per run from: only a buyer type whose For your situation holds one.
+const costPerRunPrices=(answers,evidence)=>SITUATION_KINDS[buyerFamily(answers)]?.cost_per_run?tokenPrices(evidence):[];
+export function sharedPrompt(today=isoToday(),note='',token_prices=[]){
+ return structurePrompt()+planCalendar(today)+note+' SPLIT WRITING, SHARED PART: this call writes only the cross-workflow sections; each workflow\'s own sections ('+PART_SECTIONS.join(', ')+') and the finishing sections ('+FINISH_SECTIONS.join(', ')+') are written in separate calls from your Workflow inventory and Prioritized opportunities, so omit them. Return ONLY {"version":'+VERSION+',"sections":{...}} with exactly these sections: Executive summary, Current technology, Prioritized opportunities, Suggested next workflows (only when the intake lists fewer than three workflows), '+UNPLANNED+' (only when it lists more than '+WORKFLOW_MAX+'), Three quick wins, Workflow inventory, Learning curriculum, Ownership transfer. Workflow inventory carries one record for every workflow the intake lists, up to the '+WORKFLOW_MAX+' with the biggest impact, ranked W1 first; Prioritized opportunities follows the same ranking. RANKING RULE (locked after this call): put the workflow the buyer\'s goals answer names first as W1, and never rank an occasional or secondary workflow above a daily, blocking, or #1-goal workflow. QUICK WINS RULE: a quick win for W1, W2 or W3 never writes out a template, email, macro or checklist text: that text is written once, in its Finished work record, and the steps here say where to save it, what to fill in and what to check; a quick win for any other workflow writes its finished, ready-to-paste text right there. Never tell the buyer to write or draft a text themselves. EXECUTIVE SUMMARY RULE: never promise a dollar figure, or say when one will appear, beyond what financial_result states. HOURS RULE: Prioritized opportunities hours_week is the hours a week the workflow frees, written as one plain number such as 3, 4.5 or 0.75 (a personal-lane workflow: "2 personal"), never a range, a unit or words. '+DECISIONS_SHAPE+tokensShape(token_prices)+DECIDED_RULE+FILL_RULE;
 }
 export function partPrompt(ids,n,today=isoToday(),note=''){
  const [lo,hi]=promptsPerWorkflow(n);
@@ -124,6 +126,7 @@ export function checkSponsor(raw){
 // workflows and returns its decisions once; they are checked against the buyer's own data rules here, kept beside the
 // document (never printed) and given to every later call.
 export function checkShared(raw,decided=null,{answers=null,evidence=null,today=isoToday()}={}){
+ const token_prices=costPerRunPrices(answers||{},evidence);
  const doc=json(raw);
  const keys=decided?['version','sections','decisions']:['version','sections'];
  if(!exactKeys(doc,keys)||doc.version!==VERSION||!object(doc.sections))fail(decided&&object(doc)&&!Object.hasOwn(doc,'decisions')?'decisions missing: return decisions beside sections':'Unexpected version or section set.');
@@ -142,9 +145,9 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
  cleanSections(doc.sections);
  let decisions=null;
  if(decided){decisions=doc.decisions;
-  const planned=arr(decided.workflow_ranking?.planned),issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence});if(issue)fail(issue);
+  const planned=arr(decided.workflow_ranking?.planned),issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices});if(issue)fail(issue);
   if(decisions)decisions={...decisions,workflows:shareSetup(decisions.workflows,decided.setup?.hours)};
-  applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null});
+  applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}
  return {doc,ids,decisions};
 }
@@ -253,9 +256,9 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // The server's calendar (blocked weeks, approval lead time; #103 calendarNote) rides in every writer call.
  const note=calendarNote(JSON.parse(input).answers||{},today);
  const decided_facts=JSON.parse(input).decided_facts||null;
- const {doc:shared,ids,decisions=null}=await step('shared',[{role:'system',content:sharedPrompt(today,note)+system},{role:'user',content:input}],'generation',raw=>checkShared(raw,decided_facts,{answers:JSON.parse(input).answers||{},evidence:JSON.parse(input).public_vendor_evidence||[],today}));
+ const {doc:shared,ids,decisions=null}=await step('shared',[{role:'system',content:sharedPrompt(today,note,costPerRunPrices(JSON.parse(input).answers||{},JSON.parse(input).public_vendor_evidence||[]))+system},{role:'user',content:input}],'generation',raw=>checkShared(raw,decided_facts,{answers:JSON.parse(input).answers||{},evidence:JSON.parse(input).public_vendor_evidence||[],today}));
  // What every later call is checked against by name: the decisions, the excluded ventures and the data rules.
- const decided=decided_facts?{decisions,ventures:decided_facts.ventures||null,data:decided_facts.data_rules||null,planned:namedPlan(decided_facts.workflow_ranking?.planned,shared.sections),today}:null,filled=doc=>{applyFills(doc.sections,decided);return doc;};
+ const decided=decided_facts?{decisions,ventures:decided_facts.ventures||null,data:decided_facts.data_rules||null,planned:namedPlan(decided_facts.workflow_ranking?.planned,shared.sections),today,token_prices:costPerRunPrices(JSON.parse(input).answers||{},JSON.parse(input).public_vendor_evidence||[])}:null,filled=doc=>{applyFills(doc.sections,decided);return doc;};
  const plan=partPlan(ids);
  // The shared sections ride in the same user message as the intake: final context for every part, never rewritten.
  const answers=JSON.parse(input).answers||{},evidence=JSON.parse(input).public_vendor_evidence||[];

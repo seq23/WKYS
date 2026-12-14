@@ -61,13 +61,18 @@ export const DECIDED_RULE=' DECIDED FACTS RULE: decided_facts (when supplied) is
 // The shared call's own extra field, written once (never printed).
 export const DECISIONS_SHAPE='Also return, beside "sections", "decisions": {"workflows":[{"workflow_id":"W1","owner":"<the Prioritized opportunities owner>","setup_hours":<one number of hours, never a range>,"go_live_week":<1 to 5>,"hours_now":<hours a week this workflow takes today>,"hours_freed":<hours a week the plan frees, above 0 and at most hours_now>,"client_text_tool":"<the one AI tool that receives client or customer text for this workflow, or none>","other_ai_tools":["<AI tools this workflow uses on non-client text only>"],"output_unit":"<one short phrase: one X per Y>"}, ... one per Workflow inventory record, in order],"seats":[{"tool":"<a tool the plan buys or assigns seats on>","count":<whole number, every seat the plan needs counted once>,"for":"<the roles that hold them>","already_paid":<true when the buyer already pays for these seats, else false>,"evidence_id":"<E<n> that prices it, or empty when already paid or priced on request>","unit_usd_month":<the monthly per-user price in that evidence, or null>}],"hours_pool":{"business":<the hours a week the buyer says all these business workflows take today, or null when no answer gives one>,"personal":<the same for personal workflows, or null>,"fact_quote":"<the buyer\'s exact words that give it, or empty>"}}. HOURS ARITHMETIC: hours_now is this workflow\'s own share of the pool, so the hours_now of all workflows in a lane add up to at most hours_pool of that lane; a figure the buyer wrote for one workflow (about 10 hours a week, goal 2) is its hours_now, even above decided_facts hours_week_now; size hours_freed for the whole change the plan makes, not one step of it. SETUP ARITHMETIC: setup_hours of all workflows add up to decided_facts.setup.hours. Every workflow is set up in week 1, the one setup. client_text_tool follows decided_facts.data_rules: none when customer_text is never; never a consumer plan when customer_text is approved_tools_only.';
 
+// Added to DECISIONS_SHAPE only when the order carries a per-token price and this buyer gets a cost per run.
+export const tokensShape=prices=>arr(prices).length?' TOKEN COST RULE: in decisions, every workflow whose client_text_tool or other_ai_tools is '+prices.map(p=>p.product).join(' or ')+' also carries "run_tokens":{"input":<whole number>,"output":<whole number>}: your planning size of one full run of that workflow, every model call in the run added together. Code multiplies it by the supplied price; never write the product yourself.':'';
+// The per-token price one workflow runs on, or null: the plan's own tool for it, by the names on the price row.
+export const tokenPriceFor=(w,prices)=>arr(prices).find(p=>[w?.client_text_tool,...arr(w?.other_ai_tools)].some(t=>p.names.some(n=>new RegExp(`^${esc(n)}(?![\\w-])`,'i').test(str(t)))))||null;
+
 // ---- the shared call's decisions ----
 const num=v=>typeof v==='number'?v:typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v.trim())?Number(v):NaN;
 const isNone=t=>/^(?:none|no ai tool|n\/a)$/i.test(str(t));
 const consumer=t=>CONSUMER_PLANS.some(p=>new RegExp(`^${esc(p)}\\b`,'i').test(str(t)));
 // The first refusal for the shared call's decisions, or null. ids: the Workflow inventory ids; roles: the
 // Executive summary team_roles; answers and evidence (when supplied): a pool is the buyer's own words, a seat price its source's.
-export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=null,evidence=null}={}){
+export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=null,evidence=null,token_prices=[]}={}){
  if(!d||typeof d!=='object'||!Array.isArray(d.workflows)||!Array.isArray(d.seats))return 'decisions needs workflows and seats';
  if(d.workflows.map(w=>w?.workflow_id).join(',')!==ids.join(','))return `decisions.workflows needs one record for each of ${ids.join(', ')} in order`;
  for(const w of d.workflows){const id=w.workflow_id;
@@ -78,6 +83,7 @@ export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=nu
   if(!(num(w.hours_now)>0)||!(num(w.hours_freed)>0)||num(w.hours_freed)>num(w.hours_now))return `decisions ${id} hours_now and hours_freed must be numbers above 0 with hours_freed at most hours_now`;
   if(!str(w.client_text_tool))return `decisions ${id} client_text_tool must name one tool or none`;
   if(!Array.isArray(w.other_ai_tools)||w.other_ai_tools.some(t=>!str(t)))return `decisions ${id} other_ai_tools must be a list of tool names`;
+  if(tokenPriceFor(w,token_prices)&&![w.run_tokens?.input,w.run_tokens?.output].every(n=>Number.isInteger(n)&&n>0))return `decisions ${id} run_tokens needs input and output, each a whole number of tokens above 0: ${id} runs on a tool billed per token`;
   if(!str(w.output_unit))return `decisions ${id} output_unit must be one short phrase`;
   if(data?.customer_text==='never'&&!isNone(w.client_text_tool))return `decisions ${id} client_text_tool must be none: the buyer's data rules allow no customer text in any AI tool`;
   if(data?.customer_text==='approved'&&consumer(w.client_text_tool))return `decisions ${id} client_text_tool must be a tool under commercial confidentiality terms, never a consumer plan: the buyer allows customer records only in approved tools`;

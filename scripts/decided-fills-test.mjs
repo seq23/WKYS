@@ -6,6 +6,12 @@ import {FILLS,applyFills,stripFills,shareSetup,fillContext} from '../server/deci
 import {decisionsIssue,decidedFindings,cleanText} from '../server/decided-facts.mjs';
 import {referenceFinding,voiceFinding} from '../server/assessment-qa.mjs';
 import {growthContext} from '../server/growth-parts.mjs';
+import {SITUATION} from '../server/assessment-structure.mjs';
+import {consistencyIssues,allowedFigures} from '../server/blueprint-consistency.mjs';
+import {costFieldIssue,renderFinancialModel} from '../server/assessment-financial.mjs';
+import {tokenPrices} from '../server/vendor-prices.mjs';
+import {sharedPrompt} from '../server/blueprint-writer.mjs';
+import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
 const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',setup_hours:2,go_live_week:3,hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',...x});
 const seat={tool:'ChatGPT Business',count:5,for:'the finance analysts',already_paid:false,evidence_id:'E1',unit_usd_month:20};
@@ -65,5 +71,32 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
 
 // An excluded venture gets no growth move.
 {const g=growthContext({v2:{c1:'multi_venture',c1b:'other',mv1:[{nick:'Loop'},{nick:'Tide'}],mv2:['Loop'],wf:[]}});assert.ok(!JSON.stringify(g).includes('Tide'));assert.ok(JSON.stringify(g).includes('Loop'));}
+// The technology buyer's cost of one run (AWS Bedrock, billed per token): the dated price row reaches the writer, code
+// multiplies it by the plan's own run size, and nothing is printed from a price that is missing, altered or undated.
+{const tech=intakeAnswers('buyer-technology'),ev=await priceListEvidence(tech),prices=tokenPrices(ev),bed={client_text_tool:'AWS Bedrock (US regions)',run_tokens:{input:12000,output:3000}};
+ assert.equal(ev[0].product,'AWS Bedrock');assert.equal(ev[0].price_lines.length,2,'both per-token lines are admitted as evidence');
+ assert.deepEqual(prices.map(p=>[p.product,p.input_usd,p.output_usd]),[['AWS Bedrock',2.2,11]]);
+ assert.deepEqual(tokenPrices([{...ev[0],checked_at:'2026-01-01T00:00:00.000Z'}]),[],'a row dated otherwise gives no price');
+ assert.deepEqual(tokenPrices([{...ev[0],provenance:{source_type:'observed'}}]),[],'a scraped row gives no typed price');
+ const d={...make(4,{w:i=>i===2?{}:bed,seats:[]}),token_prices:prices},s={...blank(4),[SITUATION]:[{kind:'cost_per_run',body:'The invocation log shows the real counts.'},{kind:'eval',body:'Case 1.'}]};applyFills(s,d);
+ const body=s[SITUATION][0].body;
+ assert.match(body,/^Price read on the AWS Bedrock pricing page on Monday 14 December 2026: Claude Sonnet 5\.5, .*US East \(Ohio\), USD 2\.20 per million input tokens and USD 11 per million output tokens\./);
+ assert.match(body,/W1, Job 1: 12,000 input and 3,000 output tokens a run = USD 0\.0594; W3, Job 3: /,'12,000 x 2.20 / 1M + 3,000 x 11 / 1M');
+ assert.ok(!/W2, /.test(body)&&body.endsWith('The invocation log shows the real counts.'),'a workflow on another tool is left out; the writer\'s words stay');
+ assert.equal(s[SITUATION][1].body,'Case 1.','only the cost per run record');
+ assert.equal(s[C][0].recurring_cost,'Quote needed: AWS Bedrock use for Job 1, with the cost of one run worked out in For your situation (billed by use)');
+ assert.equal(costFieldIssue(s[C][0].recurring_cost,'recurring_cost'),null);assert.equal(s[C][1].recurring_cost,'Wrong 99.');
+ const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once);assert.ok(stripFills(s,d)[SITUATION][0].body==='The invocation log shows the real counts.');
+ const cost=b=>consistencyIssues({[SITUATION]:[{kind:'cost_per_run',body:b}]},allowedFigures({},ev)).map(x=>x.issue).join();
+ assert.equal(cost(body),'');assert.equal(cost('The page says $2.20 in and USD 11 out.'),'','a supplied price line counts in either spelling');assert.match(cost('About USD 9.99 a run.'),/\$9\.99, which is no supplied price/);
+ const bad={...d,decisions:{...d.decisions,workflows:d.decisions.workflows.map(w=>({...w,run_tokens:undefined}))}};
+ assert.throws(()=>applyFills({[SITUATION]:[{kind:'cost_per_run',body:''}]},bad),/Decided facts missing: W1 run_tokens/);
+ const no=w=>decisionsIssue({...d.decisions,workflows:d.decisions.workflows.map((x,i)=>i?x:{...x,...w})},['W1','W2','W3','W4'],{token_prices:prices});
+ assert.equal(no({}),null);for(const t of [undefined,{input:12000},{input:0,output:5},{input:1.5,output:5}])assert.match(no({run_tokens:t}),/W1 run_tokens needs input and output/);
+ const plain={...blank(1),[SITUATION]:[{kind:'cost_per_run',body:'As written.'}]};applyFills(plain,{...make(1),token_prices:[]});assert.equal(plain[SITUATION][0].body,'As written.','no supplied price: code writes no figure');
+ assert.match(sharedPrompt('2026-12-14','',prices),/TOKEN COST RULE: .*AWS Bedrock/);assert.doesNotMatch(sharedPrompt('2026-12-14'),/TOKEN COST RULE/);
+ // Page 1's total names it as billed by use, never as priced on request.
+ const money=renderFinancialModel({finance_total_hours_week:'100',finance_eligible_hours_week:'8',finance_hourly_value_usd:'95',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'25000',finance_recurring_usd:'3000',plan_setup_usd:'0.00',plan_recurring_usd:'0.00',plan_quote_needed:'W1 monthly: '+s[C][0].recurring_cost.replace('Quote needed: ','')});
+ assert.match(money,/not counting AWS Bedrock use for Job 1, .*, billed by use/);assert.doesNotMatch(money,/priced on request/);}
 assert.ok(fillContext(make(1)).ws.size===1);
 console.log('DECIDED_FILLS_PASS every decided fact written by code in every section; missing decisions held by name; contradictions in prose still found');
