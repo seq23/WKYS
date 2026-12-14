@@ -59,28 +59,23 @@ export function approvalLabels(answers={}){
 export function actLines(answers={}){
  return arr(raw(answers).trade?.regulated_acts).map(id=>{try{return line('act_'+id);}catch{return null;}}).filter(Boolean);
 }
-// Who signs off on C5 spend/customer/contract approvals: the buyer for a solo/personal plan; an explicit True North
-// c5Approver when supplied; for multi_venture, the Founder (never a junior venture editor); otherwise a non-junior
-// supervisor or the owner/designated approver so an analyst or editor is never stamped as approving spend over $X.
-const JUNIOR_ROLE=/\b(analyst|editor|assistant|coordinator|clerk|specialist|rep|intern|associate)\b/i;
-export function approverFor(family,supervisor,c5Approver=''){
+// Who signs off: the buyer for a solo or personal plan; otherwise the approver the plan decided once (decided-facts.mjs).
+// With no decision (a draft from before it existed) the line names no role: who checks an AI's daily work (the AI
+// workforce blueprint supervisor) is not who holds the buyer's approvals, so it is never read as the approver.
+export function approverFor(family,approver=''){
  if(family==='solo'||family==='personal')return 'You';
- if(str(c5Approver))return str(c5Approver);
- if(family==='multi_venture')return 'The founder';
- const sup=str(supervisor);
- if(sup&&!JUNIOR_ROLE.test(sup))return sup;
- return family==='owner'?'The owner':'The designated approver';
+ return str(approver)||(family==='multi_venture'?'The founder':family==='owner'?'The owner':'The designated approver');
 }
-export function approvalPoint(answers,{family,supervisor,c5Approver}={}){
+export function approvalPoint(answers,{family,approver}={}){
  const labels=approvalLabels(answers),spend=Number(raw(answers).c5_spend_over);
  const touches=labels.map(l=>l==='Spending over an amount'&&Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:l);
- const who=approverFor(family,supervisor,c5Approver);
+ const who=approverFor(family,approver);
  return {who,line:`${who} ${who==='You'?'approve':'approves'} before any step goes ahead that touches: ${touches.join('; ')}.`,acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 
 // One card's code parts. card: the model's Workflow card record; name: the workflow's name in Workflow inventory;
-// supervisor: its AI workforce blueprint supervisor; family: buyerFamily(answers).
-export function cardFrame(card,answers={},{name='',supervisor='',c5Approver='',family='owner'}={}){
+// approver: who the plan decided signs off for this workflow; family: buyerFamily(answers).
+export function cardFrame(card,answers={},{name='',approver='',family='owner'}={}){
  const packId=cardPackId(answers),kind=str(card?.expert_kind);
  if(!cardKinds(packId).includes(kind))throw new Error(`Workflow card ${str(card?.workflow_id)} names expert_kind "${kind.slice(0,60)}", not one of this pack's kinds`);
  const role=expertRole(packId,kind,{});
@@ -91,13 +86,14 @@ export function cardFrame(card,answers={},{name='',supervisor='',c5Approver='',f
  return {workflow_id:str(card?.workflow_id),pack:packId,expert_kind:kind,
   lens:expertLens(role.role,role.process_only),
   stop:stop||ROW_TEXT.stop_ask(str(name)),
-  approval:approvalPoint(answers,{family,supervisor,c5Approver}),
+  approval:approvalPoint(answers,{family,approver}),
   areas,per_card_line:perCardLine(areas)};
 }
-// Every card of a written document, in rank order. sections: the merged document's sections.
-export function cardFrames(sections={},answers={},family='owner',c5Approver=''){
- const inv=arr(sections['Workflow inventory']),ai=arr(sections['AI workforce blueprint']);
- return arr(sections[CARD]).map(c=>cardFrame(c,answers,{family,c5Approver,name:inv.find(r=>r?.workflow_id===c?.workflow_id)?.name,supervisor:ai.find(r=>r?.workflow_id===c?.workflow_id)?.supervisor}));
+// Every card of a written document, in rank order. sections: the merged document's sections; decisions: the plan's one
+// record of shared facts, whose approver for each workflow is the one its card prints.
+export function cardFrames(sections={},answers={},family='owner',decisions=null){
+ const inv=arr(sections['Workflow inventory']),decided=arr(decisions?.workflows);
+ return arr(sections[CARD]).map(c=>cardFrame(c,answers,{family,name:inv.find(r=>r?.workflow_id===c?.workflow_id)?.name,approver:decided.find(w=>w?.workflow_id===c?.workflow_id)?.approver||decisions?.c5_approver}));
 }
 // The text the card frames render to, for the checks (notices and banned claims read the whole deliverable).
 export const cardFramesText=frames=>frames.map(f=>[f.lens,f.stop,f.approval.line,...f.approval.acts,f.per_card_line].filter(Boolean).join('\n')).join('\n');

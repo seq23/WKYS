@@ -51,7 +51,7 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.equal(inferVersion(d.sections),5);assert.equal(inferVersion(old.sections),4);}
 
 // 4. The code parts. EXPERT LENS from the pack table; "(process only)" for a licensed role.
-{const f=cardFrame({workflow_id:'W1',expert_kind:'dispatch',intake_workflow:'wf_a'},v2(),{name:'Dispatch board',supervisor:'Office manager'});
+{const f=cardFrame({workflow_id:'W1',expert_kind:'dispatch',intake_workflow:'wf_a'},v2(),{name:'Dispatch board',approver:'Office manager'});
  assert.equal(f.lens,"EXPERT LENS: a veteran HVAC dispatcher's lens");
  const law=cardFrame({workflow_id:'W1',expert_kind:'demands',intake_workflow:NO_INTAKE_WORKFLOW},{intake_version:2,v2:{c1:'owner',c1b:'law_pi',wf:[]}});
  assert.ok(law.lens.endsWith(line('expert_lens_licensed_suffix'))&&law.lens.includes('PI pre-litigation attorney'),law.lens);
@@ -65,16 +65,16 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.equal(stop(NO_INTAKE_WORKFLOW),ROW_TEXT.stop_ask('Dispatch board'));}
 // The APPROVAL POINT: the buyer's C5 picks (bank and payment changes always on), their limit, the trade's person-only
 // acts and who signs off.
-{const p=approvalPoint(v2({trade:{regulated_acts:['write_bond','not_a_real_act']}}),{family:'owner',supervisor:'Office manager'});
+{const p=approvalPoint(v2({trade:{regulated_acts:['write_bond','not_a_real_act']}}),{family:'owner',approver:'Office manager'});
  assert.equal(p.who,'Office manager');
  assert.ok(p.line.startsWith('Office manager approves')&&p.line.includes('Messages to customers')&&p.line.includes('spending over $750')&&p.line.includes('Changes to bank or payment details'),p.line);
  assert.deepEqual(p.acts,[line('act_write_bond')],'unknown act ids are dropped, never printed');
- const none=approvalPoint({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo',supervisor:'Bookkeeper'});
+ const none=approvalPoint({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo',approver:'Bookkeeper'});
  assert.ok(none.line.startsWith('You approve before')&&none.line.includes('Changes to bank or payment details'),'a solo plan: the buyer signs off, and pay changes are locked on: '+none.line);
- assert.equal(approvalPoint(v2(),{family:'owner',supervisor:''}).who,'The owner');
- assert.equal(approvalPoint(v2(),{family:'pe',supervisor:'Finance analyst'}).who,'The designated approver','junior analyst is never stamped as C5 spend approver');
- assert.equal(approvalPoint(v2(),{family:'multi_venture',supervisor:'Fieldnote editor'}).who,'The founder','multi_venture defaults C5 approvals to The founder');
- assert.equal(approvalPoint(v2(),{family:'pe',supervisor:'Finance analyst',c5Approver:'COO'}).who,'COO','explicit True North c5Approver wins');}
+ assert.equal(approvalPoint(v2(),{family:'owner'}).who,'The owner');
+ assert.equal(approvalPoint(v2(),{family:'pe'}).who,'The designated approver','no decision: no role is guessed');
+ assert.equal(approvalPoint(v2(),{family:'multi_venture'}).who,'The founder');
+ assert.equal(approvalPoint(v2(),{family:'pe',approver:'COO or CFO'}).line.split(' approves')[0],'COO or CFO','the decided approver prints as decided');}
 // The R4b per-card line: regulated areas only, bracket picked by code, the rest of the line word for word.
 {assert.deepEqual(cardAreas('accounting','season capacity'),['tax','accounting']);
  assert.deepEqual(cardAreas('pro_services','outreach'),[]);
@@ -87,7 +87,14 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
 // cardFrames reads the whole document in rank order with each workflow's name and supervisor.
 {const a=multiAnswersFixture,d=structureFixtureV3(a,{n:3});const frames=cardFrames(d.sections,a,'owner');
  assert.deepEqual(frames.map(f=>f.workflow_id),['W1','W2','W3']);
- assert.ok(frames.every(f=>f.lens.startsWith('EXPERT LENS: ')&&f.stop&&f.approval.line&&f.per_card_line),'every card carries all four code parts');}
+ assert.ok(frames.every(f=>f.lens.startsWith('EXPERT LENS: ')&&f.stop&&f.approval.line&&f.per_card_line),'every card carries all four code parts');
+ // The card prints the plan's one decided approver for its workflow, never the role that checks the AI's daily work
+ // (free runs of 14 Dec 2026: an analyst and an editor were printed as approving spend the buyer kept for a C-level role).
+ const ws=['W1','W2','W3'].map((workflow_id,i)=>({workflow_id,approver:i===1?'Founder and COO':''}));
+ const by=cardFrames(d.sections,a,'pe',{c5_approver:'COO or CFO',workflows:ws});
+ assert.deepEqual(by.map(f=>f.approval.who),['COO or CFO','Founder and COO','COO or CFO']);
+ const supervisors=d.sections['AI workforce blueprint'].map(r=>r.supervisor);
+ assert.ok(cardFrames(d.sections,a,'pe').every(f=>!supervisors.includes(f.approval.who)),'the daily checker is never read as the approver');}
 
 // 5. The split writer writes, admits and merges a card for every workflow, at version 5, and passes the buyer's own
 // workflow rows to the part calls.

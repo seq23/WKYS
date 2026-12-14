@@ -65,7 +65,7 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.match(f.approval.line,/spending over \$500/);
  const own=growthFrame({...move,move_id:FROM_ANSWERS},a);assert.equal(own.opportunity,null);assert.equal(own.worth,'your week-1 count → your target','a move from their answers carries the tracked number, no figure');
  assert.throws(()=>growthFrame({...move,expert_kind:'wizard'},a),/not one of this pack's kinds/);
- const g=growthFrames({[GROWTH]:growthFixture(a)},a);assert.equal(g.full.length,ctx.full.length);assert.equal(g.rest.length,ctx.rest.length);
+ const g=growthFrames({[GROWTH]:growthFixture(a)},a);assert.equal(g.full.length,ctx.full.length);assert.ok(growthFrames({[GROWTH]:growthFixture(a)},a,'pe',{c5_approver:'COO or CFO'}).full.every(f=>f.approval.who==='COO or CFO'),'growth moves print the decided approver');assert.equal(g.rest.length,ctx.rest.length);
  const text=growthFramesText(g);assert.ok(text.includes(f.lens)&&text.includes(lib.at(-1).opportunity),'the frames text carries the lens and the ranked rest for the checks');}
 
 // 4. Sponsor: only the D1 types; the role and metric come from their own answers; personal time-back never reaches it.
@@ -122,12 +122,17 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
 // and memo through advancedDraft, and the publication export carries the growth and sponsor frames.
 {const ch=v2({c1:'champion',ch3:'VP Operations',ch4:'Fewer late invoices'}),doc=structureFixtureV3(ch),seen=[];
  const jenv=await jobEnv(),original=globalThis.fetch;
- try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return '{"version":1,"verdict":"pass","findings":[]}';seen.push(m.filter(x=>x.role==='system').map(x=>x.content).join('\n'));return writerReply(doc,m);});
+ try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini'){checked.push(m.map(x=>x.content).join('\n'));return '{"version":1,"verdict":"pass","findings":[]}';}seen.push(m.filter(x=>x.role==='system').map(x=>x.content).join('\n'));return writerReply(doc,m);}),checked=[];
   const r=await advancedDraft(jenv,{answers:ch},[],h.call,h.job);
   assert.ok(seen.some(s=>/SPONSOR PART/.test(s)),'the job asks for the sponsor memo');
   const pub=typeof r.publication==='string'?JSON.parse(r.publication):r.publication;
   assert.equal(pub.export.sponsor_frame.one_yes,'The one yes you need, and from whom: VP Operations');
   assert.equal(pub.export.growth_frames.full.length,growthContext(ch).full.length);
+  // One record of shared facts, end to end: the approver decided once is the one every card and growth move prints, and
+  // the checker reads the same record.
+  const who=doc.sections['Prioritized opportunities'][0].owner;assert.equal(pub.export.decisions.c5_approver,who);
+  assert.ok([...pub.export.card_frames,...pub.export.growth_frames.full].every(f=>f.approval.who===who),'printed approvers: '+[...pub.export.card_frames,...pub.export.growth_frames.full].map(f=>f.approval.who));
+  assert.ok(checked.length&&checked.every(t=>t.includes('"c5_approver":"'+who+'"')&&t.includes('"folder_access_rule"')),'the checker is given the record');
   assert.deepEqual(pub.export.module_frames,moduleFrames(ch),'the job stores the code-built module frames (Part G, F, E, I) in the export');}
  finally{globalThis.fetch=original;}}
 // 8. P4 step 6: the frames code prints go through the banned-claim checks. A sponsor role typed as "Payback lead"

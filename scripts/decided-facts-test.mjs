@@ -29,7 +29,7 @@ assert.equal(ventureScope(fixture('buyer-solo')),null,'only a multi-venture buye
 assert.deepEqual(decidedInput(answersFixture),{},'a v1 intake carries no decided facts');
 
 // 2. The shared call's decisions.
-const ok={workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:3,go_live_week:2,hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email'},{workflow_id:'W2',owner:'Office manager',setup_hours:2,go_live_week:3,hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week'}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
+const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email'},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week'}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
 const roles=['Owner','Office manager'],approved={customer_text:'approved'},never={customer_text:'never'};
 assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound set of decisions is admitted');
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
@@ -38,6 +38,12 @@ assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'a
 assert.match(bad(d=>{d.workflows[0].setup_hours='4 to 6';}),/one number/,'a range of setup hours is refused');
 assert.match(bad(d=>{d.workflows[1].go_live_week=7;}),/go_live_week/,'a go-live outside the five weeks is refused');
 assert.match(bad(d=>{d.workflows[0].owner='COO';}),/owner/,'an owner who is not one of the plan roles is refused');
+for(const k of ['c5_approver','redaction_rule','folder_access_rule'])assert.match(bad(d=>{delete d[k];}),new RegExp(k),'a missing shared fact is refused by name: '+k);
+for(const k of ['approver','cutoff','canonical_fields','canonical_files'])assert.match(bad(d=>{delete d.workflows[1][k];}),new RegExp('W2 '+k),'a missing shared fact is refused by name: '+k);
+assert.match(bad(d=>{d.workflows[0].canonical_fields=[];}),/canonical_fields/,'an empty field list is no decision');
+assert.match(bad(d=>{d.c5_approver='Finance analyst';}),/c5_approver/,'an approver who is not one of the plan roles is refused');
+for(const who of ['Owner or Office manager','the Owner and the Office manager','You'])assert.equal(bad(d=>{d.c5_approver=who;}),null,'accepted: '+who);
+assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Founder and CEO or Owner'},['W1','W2'],{roles:[...roles,'Founder and CEO'],data:approved}),null,'a role name that holds "and" is one role');
 assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
 assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
 assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
@@ -75,8 +81,8 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
 // 5. The writer: decisions required, carried beside the document, inventory = the ranking, hours built into shape.
 {const doc=structureFixtureV3(answersFixture,{n:2}),n=2,shared=Object.fromEntries(sharedSections(n).map(h=>[h,doc.sections[h]]));
  const ranking={workflow_ranking:{planned:[{workflow_id:'W1',intake_workflow:'w2'},{workflow_id:'W2',intake_workflow:'w1'}],not_planned:[]},data_rules:approved};
- const own=Object.fromEntries(shared['Prioritized opportunities'].map(r=>[r.workflow_id,r.owner]));
- const dec={...structuredClone(ok),workflows:ok.workflows.map(w=>({...w,owner:own[w.workflow_id]}))};
+ const own=Object.fromEntries(shared['Prioritized opportunities'].map(r=>[r.workflow_id,r.owner])),first=Object.values(own)[0];
+ const dec={...structuredClone(ok),c5_approver:first,workflows:ok.workflows.map(w=>({...w,owner:own[w.workflow_id],approver:first}))};
  const raw=(extra={})=>JSON.stringify({version:5,sections:structuredClone(shared),...extra});
  assert.throws(()=>checkShared(raw(),ranking),/decisions missing/,'the shared call without decisions is refused by name');
  const got=checkShared(raw({decisions:dec}),ranking);assert.deepEqual(got.decisions,dec);assert.ok(!('decisions' in got.doc),'decisions never enter the printed document');
