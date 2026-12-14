@@ -12,16 +12,15 @@
 import {appendFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import {dirname,isAbsolute,join} from 'node:path';
 import {anthropicMessageFromStream} from '../../server/ai-providers.mjs';
-// 14 calls and $15 a run (6 Dec 2026; $22 since 10 Dec, below): the v4 split writer adds a finishing call (shared + up to 3 parts + finishing
-// + rewrite + checks), and each call reserves its worst case first. Total suite cap stays $100 (her raise 6 Dec 2026).
-// 14 matches the database's own per-attempt call cap.
-// $22 a run (10 Dec 2026, paid TEST batch on 0d713fa): the Claude writer's output cap rose from 64,000 to 96,000 tokens, so
-// each writer call's worst case rose by 32,000 x $20 per million = $0.64; an attempt makes at most 10 writer calls
-// (1 shared + 7 part + 2 repair), so the cap rises by $6.40, from $15 to $21.40, rounded up to $22. The switch value
-// names the new cap, so a paid run needs a yes to the new amount.
-export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_14_USD_22';
-export const MAX_CALLS=14;
-export const MAX_USD=22;
+import {GENEROUS_BUDGET} from '../activation/acceptance-inventory.mjs';
+// 30 calls and $80 a run: production's own limits for one Blueprint (spry_reserve_assessment_provider: 30 calls a job;
+// GENEROUS_BUDGET.blueprint: $80), so a paid TEST run is refused where production would be and nowhere sooner. It was 14
+// calls and $22, set for the one-piece writer: the v7 writer makes 6 to 8 calls an attempt (free runs, 13 Dec 2026) before
+// the trade step, the owner's checks and one retry, so a run could be cut off after its money was spent. Her yes: "NO
+// SPEND LIMIT FOR THE PAID TEST FOR JUST 3 AND FOR THE 8". The switch value names the cap, so a new cap needs a new yes.
+export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_30_USD_80';
+export const MAX_CALLS=30;
+export const MAX_USD=GENEROUS_BUDGET.blueprint/1e6;
 // USD per million tokens. Conservative: Gemini at its >200K-prompt tier; checked 4 Dec 2026 (Anthropic model table,
 // Google AI Studio pricing page, OpenAI pricing).
 export const PRICES=Object.freeze({
