@@ -32,8 +32,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
  return {repository:'seq23/WKYS',sourceSha256,sourceManifestSha256:sha(bytes),sourceFilesVerified:Object.keys(manifest).length};
 }
 export function sameCandidate(r,c){assert.equal(r.repository,c.repository);assert.equal(r.sourceSha256,c.sourceSha256);assert.equal(r.sourceManifestSha256,c.sourceManifestSha256);assert.equal(r.productionChanges,false);}
+// The release buyer whose run also proves local delivery (Mailpit notice, signed synthetic booking).
+export const DELIVERY_PROFILE='buyer-owner';
 export function deliveryProof(r,c){
- sameCandidate(r,c);assert.equal(r.state,'passed');assert.equal(r.generation,'passed');assert.equal(r.profileId,'owner-services');assert.equal(r.auth,'local_supabase_mailpit');
+ sameCandidate(r,c);assert.equal(r.state,'passed');assert.equal(r.generation,'passed');assert.equal(r.profileId,DELIVERY_PROFILE);assert.equal(r.auth,'local_supabase_mailpit');
  const d=r.delivery;assert.ok(d);assert.equal(d.mode,'local_mailpit_signed_synthetic_callbacks');assert.equal(d.state,'passed');for(const k of ['realEmailProvider','realCalendarProvider','hostedCron'])assert.equal(d[k],false);
  const m=d.mail,b=d.booking;assert.ok(m&&b);assert.equal(m.sendCount,1);assert.match(m.jobId,/^[a-f0-9-]{36}$/);for(const k of ['mailpitId','invitationMailpitId'])assert.match(m[k],/^[A-Za-z0-9_-]+$/);assert.notEqual(m.mailpitId,m.invitationMailpitId);assert.ok(hex(m.payloadSha256)&&hex(m.syntheticEventSha256));assert.ok(Array.isArray(m.schedulerReceipts)&&m.schedulerReceipts.length>=3&&m.schedulerReceipts.length<=10&&m.schedulerReceipts.every(x=>x.failed===false&&x.lanes?.business&&x.lanes?.notifications));
  assert.equal(b.ownership,2);assert.equal(b.distinctEvents,3);assert.equal(b.realAppointment,false);assert.equal(b.uids.length,2);assert.equal(new Set(b.uids).size,2);assert.equal(b.callbackHashes.length,3);assert.equal(new Set(b.callbackHashes).size,3);assert.ok(b.callbackHashes.every(hex));assert.deepEqual(b.finalStates,['cancelled','superseded']);
