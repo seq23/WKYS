@@ -11,8 +11,8 @@ import {profiles,profileById,profileAnswers,releaseProfiles} from './p0-quality-
 import {calculateFinancialModel} from '../../assets/assessment-financial.js';
 import {publicationDetails} from '../../server/assessment-qa.mjs';
 import {withoutReturns} from '../../server/assessment-exports.mjs';
-import {explicitPriceLines,explicitCapabilityLines,discoveryPlan,evidenceClaimMap} from '../../server/assessment-research.mjs';
-import {catalog} from '../../server/commercial.mjs';
+import {discoveryPlan,evidenceClaimMap,evidenceIdentity,projectEvidence} from '../../server/assessment-research.mjs';
+import {priceListEntry,priceListEvidence} from '../../server/vendor-prices.mjs';
 import {parseReview} from '../../server/assessment-review.mjs';
 export const RUBRIC_VERSION='P0.4-v1';
 export const rubric=Object.freeze([
@@ -33,11 +33,25 @@ function json(path){return JSON.parse(regular(path));}
 export function inspectReport(report,answers,rawSources){
  assert.equal(report.format,'structured');assert.equal(digest(report.report),report.report_sha256);assert.ok(Array.isArray(rawSources)&&rawSources.length<=3);
  assert.equal(rawSources.length,report.evidence.length);
- const candidates=discoveryPlan(answers).candidates;
+ // A source row is one of the engine's own three kinds, each checked against its own record (14 Dec 2026: this rule knew only
+ // the first, so every report that cites our dated price list was refused, good or bad): a cataloged vendor's page; our
+ // dated price list, whose text must be the listed entry itself; or a vendor page the live search read, by its identity rule.
+ const plan=discoveryPlan(answers),known=new Set([...plan.candidates,...plan.pool].flatMap(p=>[p,priceListEntry(p)?.product||p]));
+ const projected=projectEvidence(rawSources);
  const evidence=rawSources.map((row,i)=>{
-  const e=report.evidence[i];assert.equal(e.id,'E'+(i+1));assert.equal(e.product,row.product);assert.ok(candidates.includes(row.product));assert.equal(row.source_url,catalog[row.product]);assert.equal(e.source_url,row.source_url);assert.equal(e.checked_at,row.checked_at);assert.ok(Number.isFinite(Date.parse(e.checked_at)));assert.equal(e.evidence_hash,row.evidence_hash);assert.equal(digest(row.evidence),row.evidence_hash);assert.deepEqual(e.price_lines,explicitPriceLines(row.evidence));assert.deepEqual(e.capability_lines,explicitCapabilityLines(row.evidence));return {...e,excerpt:row.evidence.slice(0,1200)};
+  const e=report.evidence[i],kind=row.provenance?.version;
+  assert.ok(evidenceIdentity(row),'source identity: '+row.product);
+  if(kind===4){const listed=priceListEntry(row.product);assert.ok(listed&&row.source_url===listed.source_url&&row.checked_at===listed.checked_at&&row.evidence===priceListEvidence(listed),'not the dated price list entry: '+row.product);}
+  if(kind!==3)assert.ok(known.has(row.product),'source outside the discovery plan: '+row.product);
+  assert.ok(Number.isFinite(Date.parse(e.checked_at)));assert.equal(digest(row.evidence),row.evidence_hash);
+  // The download prints every evidence field but the raw excerpt; what it prints is exactly what the engine projects.
+  const {excerpt,...shown}=projected[i],{excerpt:_,...printed}=e;assert.equal(stable(printed),stable(shown),'evidence row differs from its source: '+row.product);return {...e,excerpt};
  });
- const result=publicationDetails(report.report,answers,evidence);assert.equal(result.report,report.report);assert.equal(stable(result.structured.sections),stable(report.sections));assert.equal(stable(withoutReturns(calculateFinancialModel(answers))),stable(report.financial_model));assert.equal(report.financial_model.status,'ready');assert.equal(stable(evidenceClaimMap(result.structured,evidence)),stable(report.evidence_claims));
+ const result=publicationDetails(report.report,answers,evidence);assert.equal(result.report,report.report);assert.equal(stable(result.structured.sections),stable(report.sections));assert.equal(stable(withoutReturns(calculateFinancialModel(answers))),stable(report.financial_model));assert.equal(stable(evidenceClaimMap(result.structured,evidence)),stable(report.evidence_claims));
+ // The money block equals the one calculated from this buyer's own answers (above). A buyer who left a figure out gets the
+ // block that says so and names what is missing, never a number; every buyer who gave them all is worked out again here.
+ if(report.financial_model.status!=='ready'){assert.equal(report.financial_model.status,'incomplete');assert.ok(!report.financial_model.scenarios?.length,'an incomplete money block states no scenario');
+  return {reportSha256:report.report_sha256,sourceCount:evidence.length,scenarios:0,workflowCount:report.sections['Workflow inventory'].length};}
  // Independent arithmetic for the fixed integer-valued acceptance inputs.
  const hours=Number(answers.finance_eligible_hours_week),hourly=Number(answers.finance_hourly_value_usd),cash=Number(answers.finance_avoidable_cash_month_usd),setup=Number(answers.finance_setup_usd),recurring=Number(answers.finance_recurring_usd);
  assert.deepEqual(report.financial_model.scenarios.map(s=>s.realization_percent),[25,50,75]);for(const s of report.financial_model.scenarios){const rate=s.realization_percent/100,monthly=Math.round(cash*100*rate)-recurring*100;assert.equal(s.annual_freed_hours_hundredths,Math.round(hours*52*rate*100));assert.equal(s.annual_capacity_value_cents,Math.round(hours*52*rate*hourly*100));assert.equal(s.monthly_net_cash_cents,monthly);assert.equal(s.year_one_net_cash_cents,monthly*12-setup*100);assert.ok(!('cash_payback_months_hundredths' in s)&&!('year_one_cash_roi_basis_points' in s),'no payback or ROI in the download');}

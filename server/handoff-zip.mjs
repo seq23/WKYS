@@ -295,54 +295,41 @@ function itRequest(p,approved,rec){
   '## What will never happen','- No personal account or personal card is used for company data.\n- No password, key or code is pasted into an AI chat.\n- Every agent step is approved by a person before it runs.'].join('\n\n')+'\n';
 }
 
-// Buyer efficiency rules baked into every platform instructions file (CLAUDE.md, AGENTS.md, GEMINI.md) and 1-page guide.
-const RUN_LEAN_RULES=`## Run lean, fast, and without waste
+// Run lean (her ruling 14 Dec 2026: customers get our efficiency rules): the rules in every platform file (CLAUDE.md,
+// AGENTS.md, GEMINI.md) and the one-page guide. Plain words for everyone; the build rules only where the buyer's setup
+// runs code (rec.mode terminal), and the background-job rules only for a business. No figure without a source (PD3).
+const leanRules=({personal,builds})=>['## Run lean',
+ '- **Fit the model to the job.** Use the faster, lighter model for sorting, tagging, short summaries and routine drafts. Keep the strongest one for writing a customer or a decision depends on.',
+ '- **Work in small batches.** Take 3 to 5 items at a time and save the result before the next batch. If a batch gives nothing usable, stop and say why instead of running the rest.',
+ '- **Check what changed, not everything.** On a second pass, read only the new or changed parts, and the parts that touch money, privacy or a promise.',
+ '- **Stop at a limit.** When a usage limit is reached, note when it resets and stop. Never keep retrying.',
+ ...(personal?[]:['- **Every scheduled job earns its place.** If nobody has acted on a job\'s result in 14 days, say so and suggest pausing it.']),
+ ...(builds?['- **One change per build.** Run only the test for the part you changed while you work, and the full set once before it goes live. Test what people rely on (data saved, access refused, a page that works), never exact wording.']:[])].join('\n\n').replace(/\n\n- /g,'\n- ').replace('lean\n-','lean\n\n-');
 
-- **Match the model to the job:** Use fast, lighter models (and low reasoning effort) for sorting, formatting, mechanical edits, and routine builds. Save top-tier models for hard architecture, customer-facing writing, and high-stakes decisions.
-- **Keep runs small and chunked:** Never cram 20+ items into one giant prompt. Process work in small batches (3–5 items at a time) and save progress after each batch. If a batch produces zero usable output, stop immediately instead of burning through the rest.
-- **Fast, diff-scoped reviews:** Review only what changed and what could actually break in production. Do not re-read the whole codebase or run multi-agent review loops on small mechanical fixes.
-- **Lean, high-signal tests only:** Test real behavior and edge cases that matter to customers—never write brittle tests for exact wording, copy length, or formatting. Run only the relevant test file while iterating; run the full suite once right before shipping.
-- **Never loop on limits:** If a tool or model hits a rate limit, record the reset time and stop. Never retry in a tight loop.
-- **Every automation must earn its keep:** Do not add background watchers that only watch other watchers. If a recurring job produces no action for 14 days, pause or delete it.`;
-
-const RUN_LEAN_GUIDE=`# Run Your AI System Lean, Fast, and Cheap
-
-Most teams waste 50%+ of their AI budget and usage limits on slow, oversized runs, redundant reviews, and background jobs that never stop retrying. Use these five rules from Day 1 so your setup stays fast, predictable, and under budget.
-
-## 1. Use your subscription for interactive work—and API keys for automations
-- **Your monthly subscription** (Claude Pro/Max, ChatGPT Plus/Pro, Google AI Pro) is best for **hands-on daily work**: planning, writing, building in your terminal, and reviewing drafts. It gives you a flat, predictable monthly bill.
-- **API keys are strongly encouraged for scheduled jobs, webhooks, and batch runs** (anything that runs unattended in the background).
-  - **Why:** Subscriptions have 5-hour and weekly usage caps. If background jobs run on your subscription, one busy night can drain your allowance and lock you out of your own chats.
-  - **How to stay safe on API:** Set a **hard monthly spend cap** in your provider's billing console (e.g., $20–$50/month to start) and route routine jobs to fast, low-cost models—most background automations cost pennies per day on the API.
-  - **If you run unattended jobs on a subscription:** Keep a **30% weekly reserve** so automated jobs stop automatically before they ever lock out your own interactive work.
-
-## 2. Match the model to the work
-Don't pay frontier-model speed or quota for routine tasks:
-- **Sorting, tagging, extracting, summarizing, mechanical code fixes:** Cheapest fast model available (and low reasoning effort on coding agents).
-- **Customer-facing writing, real feature builds, code reviews:** Mid-tier model (e.g., Sonnet / standard Gemini / standard Codex).
-- **Hard architecture, legal/financial checks, high-stakes decisions:** Top-tier model—and only when needed.
-
-## 3. Keep builders small and chunked
-- **One clear change per build.** Small, focused tasks finish in minutes with fewer mistakes.
-- **Chunk bulk work (3–5 items per batch).** Feeding 30 items into one prompt balloons context, slows every turn, and risks timing out with zero saved progress.
-- **Stop on empty runs.** If a batch fails or hits a limit with zero output, stop the queue instead of burning through the next 10 batches.
-
-## 4. Keep reviewers fast and tests high-signal
-- **Review the diff, not the whole repo.** A good reviewer checks: *Did it solve the ask? Could it break production, billing, or privacy?* Skip heavy multi-agent review rounds on small mechanical fixes.
-- **No excess testing.** Write tests that prove real behavior (data saved, access enforced, checkout works)—never petty tests on exact wording or line counts. Run only the targeted test while building, and the full suite once before you ship.
-
-## 5. Back off on limits and prune dead jobs
-- **Respect rate limits.** When a provider returns a reset time, pause that lane until the reset instead of retrying every few minutes.
-- **Audit recurring jobs monthly.** Every scheduled job should directly protect uptime/compliance or move revenue. Turn off any monitor or report nobody has acted on in 14 days.
-`;
+const leanGuide=({personal,builds})=>{const out=['# Run your AI lean',
+ 'Slow, oversized runs and jobs nobody reads are what use up an AI plan. These habits keep yours quick and its cost predictable. Your AI already has the same rules in its instructions.',
+ '## 1. Use your plan for the work you do yourself',
+ 'Planning, drafting and checking in the chat belong on the AI plan this Blueprint names: one known price a month. Most plans also have usage limits that reset, so long jobs are best started when you do not need the chat for something else.',
+ ...(personal?[]:['If you later run a job that works with nobody watching, use an API key for it instead of your plan. API use is billed by the amount of text, so first set a monthly spending limit in the provider\'s billing page, start low, and raise it only after you have seen a normal week\'s bill. That keeps a busy night from using up the plan you work in. Follow the same data rules as in your Security summary: a new key is a new place your data goes.']),
+ '## 2. Fit the model to the job',
+ '- Sorting, tagging, pulling out details, short summaries: the fast, light model.\n- Messages to customers and reports people act on: the standard model.\n- Hard decisions and anything with money or legal weight: the strongest model, and a person decides.',
+ '## 3. Work in small batches',
+ 'Give the AI 3 to 5 items at a time and save each result. Thirty items in one go is slower, harder to check, and can end with nothing saved. If a batch comes back wrong, fix the instruction before you run the next one.',
+ '## 4. Check the part that matters',
+ 'Read every message before it goes out. On a second pass, look only at what changed, and at names, amounts, dates and promises. You do not need to review the whole thing again.',
+ '## 5. Stop at limits and clear out what nobody uses',
+ personal?'When you reach a limit, note the reset time and come back then. Once a month, delete saved prompts and chats you no longer use.':'When you reach a limit, note the reset time and come back then. Once a month, list every scheduled job and report. If nobody acted on it in the last 14 days, turn it off.',
+ ...(builds?['## 6. If you build with code',
+ '- **One clear change per build.** Small tasks finish sooner and are easier to undo.\n- **Review the change, not the whole project.** Ask: does it do what was asked, and could it break live use, billing or privacy?\n- **Keep tests few and useful.** Prove that data is saved, access is refused and the page works. Skip tests of exact wording. Run the one that matters while you build, and all of them once before it goes live.']:[])];
+ return out.join('\n\n')+'\n';};
 
 // Returns {name, files, workflowIds}: every file of one kit, as text. lane: '' (one kit), 'business' or 'personal'.
 export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={}){
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
- const agents=[blocks['AGENTS.md']?.trimEnd(),RUN_LEAN_RULES].filter(Boolean).join('\n\n')+'\n';
- const claude=[blocks['CLAUDE.md']?.trimEnd(),RUN_LEAN_RULES].filter(Boolean).join('\n\n')+'\n';
- const rec=recommendMode(answers),family=buyerFamily(answers);
+ const rec=recommendMode(answers),family=buyerFamily(answers),lean={personal:family==='personal'||lane==='personal',builds:rec.mode==='terminal'};
+ const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean)].filter(Boolean).join('\n\n')+'\n';
+ const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean)].filter(Boolean).join('\n\n')+'\n';
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
  const folder=slug(p.company?`${p.company} ai${lane?' '+lane:''}`:`spry ai kit${lane?' '+lane:''}`,40)||'spry-ai-kit';
  p.wfFile=id=>`workflows/${id}-${slug(p.names[id])||'workflow'}.md`;
@@ -396,7 +383,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  files['ONLY-YOU-CAN-DO.md']=onlyYou(rec,{dashboard,it:rec.inside});
  files['SIGN-UP-AND-BUY.md']=signUp(p,approved,rec,{dashboard});
- files['RUN-LEAN.md']=RUN_LEAN_GUIDE;
+ files['RUN-LEAN.md']=leanGuide(lean);
  files['your-answers.json']=JSON.stringify(answers,null,2)+'\n';
  const label=lane==='personal'?'Your personal kit':lane==='business'?'Your business kit':'Your AI kit';
  files['START-HERE.md']=[`# ${label}${p.company&&lane!=='personal'?` — ${p.company}`:''}`,
@@ -412,7 +399,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
    '- governance/ — the rules your AI works under, and what not to do yet.',...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
    '- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — the steps only you can do.',
-   '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 1.','- RUN-LEAN.md — how to keep your AI fast, cheap, and under limits (subscription vs. API, model tiering, lean reviews and tests).','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
+   '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 1.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
  return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology'};
 }

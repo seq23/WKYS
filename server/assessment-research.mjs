@@ -5,7 +5,7 @@ import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
-import {priceListEntry,priceListEvidence,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
+import {priceListEntry,priceListEvidence,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {parseCostField} from './assessment-financial.mjs';
 export const limits=Object.freeze({vendors:3,rows:10,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
@@ -227,7 +227,8 @@ export function validateEvidenceIndex(evidence){
 // ChatGPT Business line (the same plan, renamed). A dated or observed source matched only its product's literal name, so
 // the cost was refused, and its repair (Cost assumptions only) could never change the plan text the match reads. A source
 // now matches its product's name or a known name of the same product (the alias table), for every kind of source.
-const vendorNamed=(e,text)=>(!!e.provenance&&nameMatches(e.product,text))||aliases[e.product]?.test(text)===true;
+// (Free run of 14 Dec 2026: the combined plan runs on Notion, the dated row is Notion Business, and the order was refused.)
+const vendorNamed=(e,text)=>(!!e.provenance&&nameMatches(e.product,text))||[e.product,...otherNamesOf(e.product)].some(n=>aliases[n]?.test(text)===true);
 function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].find(x=>x.workflow_id===row.workflow_id),alt=doc.sections['Technology alternatives'].find(x=>x.workflow_id===row.workflow_id),arch=doc.sections.Architecture.find(x=>x.workflow_id===row.workflow_id);const text=[inv?.tools,alt?.option,alt?.alternative,arch?.components].filter(Boolean).join(' ');return vendorNamed(e,text);}
 // Money fix (6 Dec 2026): a "USD <amount>[ a month]: <what>, source E<n>" cost is admitted only when the cited evidence
 // carries a price line of the same basis whose USD amount times a whole seat count (1 to 1000) is that amount, so a

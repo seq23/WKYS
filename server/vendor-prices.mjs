@@ -236,6 +236,8 @@ export function priceListEvidence(e){
 }
 // Pack names for the same product (data/packs/*.json software lists) -> the library's product name.
 const PRODUCT_ALIASES=Object.freeze({Notion:'Notion Business',QuickBooks:'QuickBooks Online',Zendesk:'Zendesk Copilot',ProShop:'ProShop ERP','Global Shop':'Global Shop Solutions',RentManager:'Rent Manager','E2 Shoptech':'E2 Shoptech (ECI E2 MFG)','Infor CloudSuite Distribution':'Infor CloudSuite Distribution (SX.e)'});
+// The plain names a listed product is also known by in a plan (Notion for Notion Business): the same row, never another.
+export const otherNamesOf=product=>Object.keys(PRODUCT_ALIASES).filter(k=>PRODUCT_ALIASES[k]===product);
 export function priceListEntry(product){const name=PRODUCT_ALIASES[product]||product;return VENDOR_PRICES.find(e=>e.product===name&&priceSourced(e))||null;}
 // The per-token prices among the evidence supplied to one order: only a row of this dated list (its page and date are the
 // row's own), never a scraped line. Typed, so code works out the cost of one run and no model multiplies.
