@@ -43,7 +43,8 @@ const named=(rows,col)=>arr(rows).map(r=>str(r?.[col]).slice(0,60)).filter(Boole
 /** Who each full move is for, in order: [{for, kind:'venture'|'unit'|'shared'}], or null when the moves are the business's. */
 export function moveOwners(answers={}){
  const v=raw(answers),t=typeOf(v);
- if(t==='multi_venture'){const n=named(v.mv1,'nick');return n.length?[...n.map(x=>({for:x,kind:'venture'})),{for:'all ventures',kind:'shared'}]:null;}
+ if(t==='multi_venture'){const inScope=arr(v.mv2).map(str).filter(Boolean),n=named(v.mv1,'nick').filter(x=>!inScope.length||inScope.includes(x)); // a venture the buyer excluded gets no move
+  return n.length?[...n.map(x=>({for:x,kind:'venture'})),{for:'all ventures',kind:'shared'}]:null;}
  if(t==='division'){const n=named(v.d1_unit_rows,'unit');if(n.length)return n.map(x=>({for:x,kind:'unit'}));const b=UNIT_BAND_MIN[str(v.d1_units)];return b?Array.from({length:b},(_,i)=>({for:'unit '+(i+1),kind:'unit'})):null;}
  return null;
 }

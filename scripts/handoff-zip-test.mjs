@@ -100,6 +100,8 @@ const coach=get('SETUP-GUIDE-PROMPT.md');for(const q of [/how much time/i,/which
 assert.match(coach,/password, card number, two-step code or key/);
 assert.match(get('ONLY-YOU-CAN-DO.md'),/never ask for your passwords, codes or card/);
 assert.match(get('SIGN-UP-AND-BUY.md'),/\| What and why \| Required\? \| Price \| Who pays \| Card asked\? \| Cheapest that works \|/);
+assert.match(get('RUN-LEAN.md'),/Use your subscription for interactive work/);
+for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])assert.match(get(n),/## Run lean, fast, and without waste/,n+' carries the lean efficiency rules');
 
 // Z8 every refusal (fails closed, 500): a missing file, a guide missing a setup mode, a terminal guide missing a safety line,
 // a terminal command in a non-technology buyer's recommended mode, a coach step naming a file not in the tree, an

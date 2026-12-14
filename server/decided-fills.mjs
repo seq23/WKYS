@@ -1,0 +1,142 @@
+// Code fills (free run of 13 Dec 2026, v8: 0 of 11 passed). A fact the plan decided once is written into every section by
+// code, never typed again by the model. One table, FILLS: each row names the section, the field, and the sentence code
+// composes from the decisions.
+//  - whole: the field IS the fact (an owner, hours_week, a seat's monthly cost); code writes the field.
+//  - lead: the field holds the fact and the writer's judgement; code writes the first sentence, the writer the rest.
+// applyFills runs on the shared part, on the merged document and after every repair; stripFills takes the code sentences
+// out before a repair, so a repair is never asked to keep or retype them. Both are exact (the same decisions give the
+// same sentence), so applying twice changes nothing. A missing decision holds the draft by name; code never guesses one.
+// What a fill cannot settle (free prose that says otherwise) is still found: decidedFindings, and the review step.
+import {need} from './funnel.mjs';
+import {planDates,weekLabel,longDate} from './plan-facts.mjs';
+import {tokenPriceFor} from './decided-facts.mjs';
+import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,planHours} from './assessment-structure.mjs';
+import {voiceFinding} from './assessment-qa.mjs';
+import {BILLED_BY_USE} from './assessment-financial.mjs';
+
+const str=v=>typeof v==='string'?v.trim():'';
+const arr=v=>Array.isArray(v)?v:[];
+const num=v=>typeof v==='number'?v:typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v.trim())?Number(v):NaN;
+export const round2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const hrs=n=>`${round2(n)} hour${round2(n)===1?'':'s'}`;
+const list=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a.at(-1);
+const none=t=>/^(?:none|no ai tool|n\/a)$/i.test(str(t));
+const NAMED_MAX=5; // workflows named one by one in a sentence; a longer plan prints the total
+
+// The setup hours of each workflow add up to the one setup code computed (decided_facts.setup.hours, the figure page 1
+// prints): the decided hours are the shares, code makes them sum, in quarter hours, the first workflow taking the remainder.
+export function shareSetup(workflows,total){
+ const sum=workflows.reduce((a,w)=>a+(num(w.setup_hours)||0),0);
+ if(!(total>0)||!(sum>0)||Math.abs(sum-total)<1e-9)return workflows;
+ const parts=workflows.map(w=>Math.max(0.25,Math.round(num(w.setup_hours)/sum*total*4)/4));
+ const rest=round2(total-parts.reduce((a,b)=>a+b,0)),big=parts.indexOf(Math.max(...parts));
+ if(parts[big]+rest>0)parts[big]=round2(parts[big]+rest);
+ return workflows.map((w,i)=>({...w,setup_hours:parts[i]}));
+}
+
+// The ranked rows with the name the shared part gave each workflow: the one name every code sentence prints.
+export const namedPlan=(planned,sections)=>{const n=new Map(arr(sections?.['Workflow inventory']).map(r=>[r?.workflow_id,str(r?.name)]));return arr(planned).map(p=>({...p,name:n.get(p.workflow_id)||p.name}));};
+// Everything the table reads, worked out once. null when the order carries no decided facts (a version 1 intake).
+export function fillContext(decided){
+ if(!decided)return null;
+ const d=decided.decisions;
+ need(d&&arr(d.workflows).length,502,'Decided facts missing: decisions');
+ const planned=new Map(arr(decided.planned).map(p=>[p.workflow_id,p]));
+ const ws=new Map(d.workflows.map(w=>{for(const k of ['owner','setup_hours','go_live_week','hours_now','hours_freed','client_text_tool'])need(w?.[k]!=null&&w[k]!=='',502,`Decided facts missing: ${w?.workflow_id||'workflow'} ${k}`);
+  const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,name:str(p.name)||w.workflow_id,personal:p.lane==='personal',checker:str(p.checker),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
+ const dates=planDates(decided.today);need(dates,502,'Decided facts missing: plan dates');
+ return {ws,dates,pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
+}
+
+const toolLine=w=>{const other=arr(w.other_ai_tools).map(str).filter(t=>t&&!none(t)),client=none(w.client_text_tool)?null:str(w.client_text_tool);
+ return (client?`Customer text goes into ${client} and no other AI tool.`:'No customer text goes into any AI tool.')+(other.length?` ${list(other)} ${other.length>1?'work':'works'} on non-customer text only.`:'')+(w.consumer_barred?' A personal (consumer) AI plan gets none of it.':'');};
+const sumOf=(c,personal,key)=>round2([...c.ws.values()].filter(w=>w.personal===personal).reduce((a,w)=>a+num(w[key]),0));
+const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.business;return p>0?`the ${hrs(p)} a week you entered`:null;};
+function hoursLine(c,w){
+ const pool=poolWords(c,w.personal),now=hrs(num(w.hours_now)),freed=round2(num(w.hours_freed));
+ return pool?`Hours: this work takes ${now} of ${pool}; the plan frees ${freed} of them.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan frees ${freed} of them.`;
+}
+function totalLine(c){
+ const one=personal=>{const ws=[...c.ws.values()].filter(w=>w.personal===personal);if(!ws.length)return null;
+  const pool=poolWords(c,personal),total=sumOf(c,personal,'hours_freed'),of=pool?` of ${pool}`:`, planning figures the week 1 log replaces`;
+  return `${personal?'In your personal time the':'The'} plan frees ${hrs(total)} a week${of}`+(ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.hours_freed))}`).join(', '):'')+'.';};
+ return [one(false),one(true)].filter(Boolean).join(' ');
+}
+const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
+// The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
+const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;
+
+// Which Cost assumptions record carries each tool's seats: the first workflow in rank order that uses the tool and carries
+// no other tool yet, so a seat is priced exactly once. uncarried: tools no record can carry (named as a finding).
+export function seatCarriers(c){
+ const uses=(w,tool)=>[w.client_text_tool,...arr(w.other_ai_tools)].map(t=>str(t).toLowerCase()).includes(str(tool).toLowerCase());
+ const at=new Map(),uncarried=[];
+ for(const s of c.seats.filter(s=>num(s.count)>0)){const w=[...c.ws.values()].find(w=>uses(w,s.tool)&&!at.has(w.workflow_id));if(w)at.set(w.workflow_id,s);else uncarried.push(str(s.tool));}
+ return {at,uncarried,uses};
+}
+const plainSeat=s=>`${num(s.count)} ${str(s.tool)} seat${num(s.count)===1?'':'s'}${str(s.for)?' for '+str(s.for):''}`;
+const usd=n=>Number.isInteger(n)?n.toLocaleString('en-US'):n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+// The cost of one run, worked out by code: the dated per-token price times the plan's own run size, for the first three
+// ranked workflows that run on that tool. A run size that is missing holds the draft (decisionsIssue, and need here).
+const many=n=>n.toLocaleString('en-US');
+const perRun=n=>n>=0.01?String(Math.round(n*1e4)/1e4):n.toPrecision(2).replace(/0+$/,'');
+function costPerRun(c){
+ const on=[...c.ws.values()].map(w=>({w,p:tokenPriceFor(w,c.token_prices)})).filter(x=>x.p).slice(0,3);if(!on.length)return null;
+ const p=on[0].p,runs=on.filter(x=>x.p===p).map(({w})=>{const i=num(w.run_tokens?.input),o=num(w.run_tokens?.output);need(i>0&&o>0,502,`Decided facts missing: ${w.workflow_id} run_tokens`);
+  return `${w.workflow_id}, ${w.name}: ${many(i)} input and ${many(o)} output tokens a run = USD ${perRun((i*p.input_usd+o*p.output_usd)/1e6)}`;});
+ return `Price read on the ${p.product} pricing page on ${longDate(Date.parse(p.checked_at))}: ${p.model}, ${p.terms}, USD ${usd(p.input_usd)} per million input tokens and USD ${usd(p.output_usd)} per million output tokens. Cost of one run at planning sizes, until your own test calls give the real counts: ${runs.join('; ')}. Another model or region has its own price on that page.`;
+}
+function recurring(c,w){
+ const {at,uses}=seatCarriers(c),s=at.get(w.workflow_id),byUse=tokenPriceFor(w,c.token_prices);
+ // A tool billed per token has no monthly price to add up and no quote to ask for: it is named beside the total.
+ if(!s&&byUse)return `Quote needed: ${byUse.product} use for ${w.name}, with the cost of one run worked out in For your situation${BILLED_BY_USE}`;
+ if(!s){const shared=c.seats.find(x=>num(x.count)>0&&uses(w,x.tool));if(!shared)return null;
+  const home=[...at].find(([,x])=>x===shared);return home?`None: uses the plan's ${num(shared.count)} ${str(shared.tool)} seat${num(shared.count)===1?'':'s'}, counted once under ${c.ws.get(home[0]).name}`:null;}
+ if(s.already_paid===true)return `None: uses ${plainSeat(s)}, which you already pay for`;
+ if(str(s.evidence_id)&&num(s.unit_usd_month)>0)return `USD ${usd(round2(num(s.count)*num(s.unit_usd_month)))} a month: ${plainSeat(s)}, the whole plan's seats, at USD ${usd(num(s.unit_usd_month))} per user per month, source ${str(s.evidence_id)}`;
+ return `Quote needed: ${plainSeat(s)} (priced on request)`;
+}
+
+// The table. compose(context, workflow or null, record) -> the sentence or value; null: nothing decided for this record.
+const own=(_c,w)=>w&&str(w.owner);
+export const FILLS=Object.freeze([
+ {section:'Workflow inventory',field:'name',mode:'whole',compose:(_c,w)=>w&&w.name},
+ {section:'Prioritized opportunities',field:'owner',mode:'whole',compose:own},
+ {section:'Build specifications',field:'owner',mode:'whole',compose:own},
+ {section:'Acceptance and rollback',field:'owner',mode:'whole',compose:own},
+ {section:ROADMAP,field:'owner',mode:'whole',compose:own},
+ {section:'Prioritized opportunities',field:'hours_week',mode:'whole',compose:(_c,w)=>w&&String(round2(num(w.hours_freed)))+(w.personal?' personal':'')},
+ {section:'Prioritized opportunities',field:'baseline',mode:'lead',compose:(c,w)=>w&&hoursLine(c,w)},
+ {section:'Executive summary',field:'outcome',mode:'lead',compose:c=>totalLine(c)},
+ {section:'Prioritized opportunities',field:'effort',mode:'lead',compose:(c,w)=>w&&`${hrs(num(w.setup_hours))} of setup in week 1; live in ${goLive(c,num(w.go_live_week))} (week ${num(w.go_live_week)}).`},
+ {section:'Security and permissions',field:'tool_data_rules',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
+ {section:'Architecture',field:'access_boundary',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
+ {section:'AI workforce blueprint',field:'permissions',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
+ {section:'Security and permissions',field:'human_review',mode:'lead',compose:(_c,w)=>w&&checkerLine(w)},
+ {section:ROADMAP,field:'exit_gate',mode:'lead',compose:(c,_w,r)=>/^(?:30|60|90)$/.test(String(r.window))?`Checked on ${longDate(c.dates.day(Number(r.window)))}.`:null},
+ {section:'Acceptance and rollback',field:'check_at_30_days',mode:'lead',compose:c=>`Checked on ${longDate(c.dates.day(30))}.`},
+ {section:'Cost assumptions',field:'recurring_cost',mode:'whole',compose:(c,w)=>w&&recurring(c,w)},
+ {section:SITUATION,field:'body',mode:'lead',only:'cost_per_run records when a per-token price is supplied: the price, its date and the worked cost of one run; write only how the real token counts get measured and what would change the cost, with no dollar figure',compose:(c,_w,r)=>r.kind==='cost_per_run'?costPerRun(c):null},
+ {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],live=ws.filter(w=>num(w.go_live_week)===k).map(w=>w.name);
+  const setup=k===1?`One setup, ${hrs(c.setup)}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
+  return [setup,live.length?`Live this week: ${list(live)}.`:''].filter(Boolean).join(' ')||null;}},
+ // Week 1 holds the whole setup: its hours are never below it.
+ {section:FIRST_WEEKS,field:'hours',mode:'whole',compose:(c,_w,r)=>num(r.week)===1&&!(planHours(r.hours)>=c.setup)?String(c.setup):null},
+ // One version of each template: a quick win points to the Starter Kit's single canonical copy (no workflow code or section heading).
+ {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Use the ready-to-paste template supplied for ${w.name} in your Starter Kit (its single canonical version).`:null}
+]);
+const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[f.section])){if(!r||typeof r!=='object')continue;
+ const w=Object.hasOwn(r,'workflow_id')?c.ws.get(r.workflow_id)||null:null;fn(f,r,f.compose(c,w,r));}};
+const without=(text,sentence)=>{let t=str(text);while(sentence&&t.startsWith(sentence))t=t.slice(sentence.length).trim();return t;};
+export function applyFills(sections,decided){
+ const c=fillContext(decided);if(!c)return sections;
+ each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
+ return sections;
+}
+export function stripFills(sections,decided){
+ const c=fillContext(decided);if(!c)return sections;
+ each(sections,c,(f,r,value)=>{if(value&&f.mode==='lead')r[f.field]=without(r[f.field],value);});
+ return sections;
+}
+// What the writer is told: which fields code writes, so no reply restates or contradicts them.
+export const FILL_RULE=' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole').map(f=>f.section+' '+f.field).join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the Starter Kit template). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';

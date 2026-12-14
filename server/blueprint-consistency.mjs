@@ -11,7 +11,7 @@ const key=s=>s.trim().toLowerCase();
 
 // Every dollar amount in a text, as whole cents ("$1,500", "$52,000.00", "$2.5k", "$1M").
 export function dollarAmounts(text){
- return [...String(text).matchAll(/\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s?([kKmM])\b)?/g)].map(m=>Math.round(Number(m[1].replaceAll(',',''))*(m[2]?(/k/i.test(m[2])?1000:1e6):1)*100));
+ return [...String(text).matchAll(/(?:\$|\bUSD)\s?(\d[\d,]*(?:\.\d+)?)(?:\s?([kKmM])\b)?/g)].map(m=>Math.round(Number(m[1].replaceAll(',',''))*(m[2]?(/k/i.test(m[2])?1000:1e6):1)*100));
 }
 
 // sections: a parsed version 3 document's sections. allowed.dollars: whole cents the text may name (intake answers,
@@ -27,7 +27,7 @@ export function consistencyIssues(sections,{dollars=new Set(),eligibleHours=NaN}
  // First five weeks (version 4): each week's hours fit the eligible hours a week the buyer entered.
  // An ai_leader's cost per run (the one place a dollar amount is allowed outside the cost fields): each amount is a figure
  // the intake, the evidence price lines or Costs and capacity holds, or the result of the arithmetic shown (after "= ").
- for(const r of sections[SITUATION]||[])if(r.kind==='cost_per_run'){const shown=new Set([...String(r.body).matchAll(/=\s*(\$\s?\d[\d,]*(?:\.\d+)?)/g)].flatMap(m=>dollarAmounts(m[1])));for(const c of dollarAmounts(r.body))if(!dollars.has(c)&&!shown.has(c))add(SITUATION,`cost_per_run names $${(c/100).toFixed(2)}, which is no supplied price and no shown result`);}
+ for(const r of sections[SITUATION]||[])if(r.kind==='cost_per_run'){const shown=new Set([...String(r.body).matchAll(/=\s*((?:\$|USD)\s?\d[\d,]*(?:\.\d+)?)/g)].flatMap(m=>dollarAmounts(m[1])));for(const c of dollarAmounts(r.body))if(!dollars.has(c)&&!shown.has(c))add(SITUATION,`cost_per_run names $${(c/100).toFixed(2)}, which is no supplied price and no shown result`);}
  // Week 1 is the one setup (frozen design v7 PD116: about one to two working days, every configuration done there), so
  // its hours are setup time, not the weekly work the eligible hours measure; weeks 2 to 5 stay inside the eligible hours.
  if(Number.isFinite(eligibleHours))for(const r of sections[FIRST_WEEKS]||[]){const h=planHours(r.hours);if(h>eligibleHours+(String(r.week)==='1'?SETUP_ROOM_HOURS:0)+1e-9)add(FIRST_WEEKS,String(r.week)==='1'?`week 1 plans ${h} hours, more than the ${eligibleHours} eligible hours a week entered plus the one setup (at most ${SETUP_ROOM_HOURS} hours, two working days)`:`week ${r.week} plans ${h} hours, more than the ${eligibleHours} eligible hours a week entered`);}

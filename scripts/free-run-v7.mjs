@@ -89,7 +89,7 @@ export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoR
   try{out=await jobs.run(handler,()=>advancedDraft(env,a,evidence,call,job,[],null,null,[]));}
   catch(e){if(e?.code==='REVIEW_UNRESOLVED'&&e.report&&e.publication){held=e;out={report:e.report,publication:e.publication};}else throw e;}
   result.status=held?'held':'pass';
-  if(held)result.findings=(held.findings||[]).map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`);
+  if(held)result.findings=(held.findings||[]).map(f=>`${f.section}: ${String(f.issue)}`);
   save('draft.md',out.report);
   for(const f of await renderDelivery(out.report,a.answers,out.publication,{render,preparedFor:a.answers?.v2?.c2||'',publishedAt:new Date(now).toISOString()})){
    save(f.name,f.body);result.files.push({format:f.format,name:f.name,bytes:f.body.length});
@@ -97,7 +97,7 @@ export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoR
  }catch(e){
   if(respond?.stop||e?.code?.startsWith?.('PLAN_LANE_')){const s=respond?.stop||e;result.status='lane_stop';result.code=s.code;result.message=s.message;}
   else{result.status=result.status==='pass'||result.status==='held'?'render_failed':'refused';result.code=e?.code||e?.status||null;result.message=String(e?.message||e).slice(0,400);
-   if(e?.findings?.length)result.findings=e.findings.map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`);}
+   if(e?.findings?.length)result.findings=e.findings.map(f=>`${f.section}: ${String(f.issue)}`);}
  }
  return result;
 }

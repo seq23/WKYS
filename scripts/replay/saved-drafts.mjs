@@ -16,13 +16,17 @@ import {unfence,withoutTrailingJunk} from '../../server/assessment-structure.mjs
 import {discoveryPlan,withPriceList,projectEvidence,limits} from '../../server/assessment-research.mjs';
 import {exportResponse,deliveryFiles} from '../../server/assessment-exports.mjs';
 import {evidenceIdFindings} from '../../server/plan-facts.mjs';
-import {parseReview,confirmedFindings} from '../../server/assessment-review.mjs';
+import {parseReview,confirmedFindings,moneyAnswers} from '../../server/assessment-review.mjs';
 import {profileAnswers,profileById} from '../activation/p0-quality-profiles.mjs';
 import {jobEnv,blueprintJob} from '../blueprint-job-harness.mjs';
 
 export const BUYERS=Object.freeze(['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader','buyer-pe','buyer-champion','buyer-individual','buyer-combined','buyer-division','buyer-technology']);
 export const DEFAULT_BATCHES=Object.freeze(['on-83f09d4','on-b4cdbc9','on-ab3ffb2']);
 export const PASS_VERDICT='{"version":1,"verdict":"pass","findings":[]}';
+// What the check was asked about the buyer's limit amounts (server/assessment-review.mjs money_uses), read from the call.
+const usesAsked=messages=>{for(const m of messages)if(m.role==='user')try{const u=JSON.parse(m.content).money_uses;if(Array.isArray(u))return u;}catch{}return [];};
+// A stand-in check that passes everything: code alone decides, so it judges no money use either.
+export const passFor=messages=>{const uses=usesAsked(messages);return uses.length?JSON.stringify({version:1,verdict:'pass',findings:[],money_uses:uses.map(u=>({id:u.id,use:'limit'}))}):PASS_VERDICT;};
 
 export class NeedsRewrite extends Error{constructor(kind,detail){super('NEEDS_REWRITE '+kind);this.code='NEEDS_REWRITE';this.kind=kind;this.detail=detail;}}
 
@@ -120,13 +124,16 @@ export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false
  // so the replay reads the cause from here, never from whatever error reaches the job.
  const answer=async(messages,vendor)=>{
   const sys=sysOf(messages);
-  if(vendor==='gemini'){if(!lane){log('check: answered pass (code checks decide)');return PASS_VERDICT;}
+  if(vendor==='gemini'){if(!lane){log('check: answered pass (code checks decide)');return passFor(messages);}
    if(!twoReads){log('check: plan lane');return lane(messages,'review');}
    const a=await lane(messages,'review'),b=await lane(messages,'review');
-   let ra,rb;try{ra=parseReview(a,{proposal:true});rb=parseReview(b,{proposal:true});}catch{log('check: a read was not a verdict, first read used');return a;}
+   // A use of a limit amount counts as the limit only when both reads say so (the server's own check asks once, and
+   // turns anything but "limit" into a finding).
+   const uses=usesAsked(messages),split=raw=>{const t=unfence(raw),v=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)),m=moneyAnswers(v,uses);delete v.money_uses;return [parseReview(JSON.stringify(v),{proposal:true}),m];};
+   let ra,rb,ma,mb;try{[ra,ma]=split(a);[rb,mb]=split(b);}catch{log('check: a read was not a verdict, first read used');return a;}
    const {verdict,dropped}=confirmedFindings(ra,rb);
    log(`check: two reads, ${verdict.findings.length} confirmed, ${dropped.length} unconfirmed dropped`+(dropped.length?': '+dropped.map(f=>f.section).join(', '):''));
-   return JSON.stringify(verdict);}
+   return JSON.stringify({...verdict,...(uses.length?{money_uses:uses.map(u=>({id:u.id,use:ma.get(u.id)==='limit'&&mb.get(u.id)==='limit'?'limit':[ma.get(u.id),mb.get(u.id)].find(x=>x&&x!=='limit')||'unsure'}))}:{})});}
   if(fresh&&lane){
    if(sys.includes('SPLIT WRITING, SHARED PART')){log('fresh: shared');return lane(messages,'shared');}
    if(sys.includes('SPLIT WRITING, FINISHING PART')){log('fresh: finish');return lane(messages,'finish');}

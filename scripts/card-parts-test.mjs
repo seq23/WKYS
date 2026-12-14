@@ -71,7 +71,10 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.deepEqual(p.acts,[line('act_write_bond')],'unknown act ids are dropped, never printed');
  const none=approvalPoint({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo',supervisor:'Bookkeeper'});
  assert.ok(none.line.startsWith('You approve before')&&none.line.includes('Changes to bank or payment details'),'a solo plan: the buyer signs off, and pay changes are locked on: '+none.line);
- assert.equal(approvalPoint(v2(),{family:'owner',supervisor:''}).who,'The owner');}
+ assert.equal(approvalPoint(v2(),{family:'owner',supervisor:''}).who,'The owner');
+ assert.equal(approvalPoint(v2(),{family:'pe',supervisor:'Finance analyst'}).who,'The designated approver','junior analyst is never stamped as C5 spend approver');
+ assert.equal(approvalPoint(v2(),{family:'multi_venture',supervisor:'Fieldnote editor'}).who,'The founder','multi_venture defaults C5 approvals to The founder');
+ assert.equal(approvalPoint(v2(),{family:'pe',supervisor:'Finance analyst',c5Approver:'COO'}).who,'COO','explicit True North c5Approver wins');}
 // The R4b per-card line: regulated areas only, bracket picked by code, the rest of the line word for word.
 {assert.deepEqual(cardAreas('accounting','season capacity'),['tax','accounting']);
  assert.deepEqual(cardAreas('pro_services','outreach'),[]);

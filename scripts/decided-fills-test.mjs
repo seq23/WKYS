@@ -1,0 +1,119 @@
+// Code fills (server/decided-fills.mjs): a decided fact is written by code in every section that prints it; a missing
+// decision holds the draft by name; a contradiction in free prose is still found. Edges: 1 and 15 workflows, no hours
+// pool, an individual, a combined buyer, a buyer who allows no customer text in any AI tool.
+import assert from 'node:assert/strict';
+import {FILLS,applyFills,stripFills,shareSetup,fillContext} from '../server/decided-fills.mjs';
+import {decisionsIssue,decidedFindings,cleanText} from '../server/decided-facts.mjs';
+import {referenceFinding,voiceFinding} from '../server/assessment-qa.mjs';
+import {growthContext} from '../server/growth-parts.mjs';
+import {SITUATION,parseStructure} from '../server/assessment-structure.mjs';
+import {consistencyIssues,allowedFigures} from '../server/blueprint-consistency.mjs';
+import {costFieldIssue,renderFinancialModel} from '../server/assessment-financial.mjs';
+import {tokenPrices} from '../server/vendor-prices.mjs';
+import {sharedPrompt,writeBlueprint,writerFindings} from '../server/blueprint-writer.mjs';
+import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
+import {repairSections} from '../server/assessment-review.mjs';
+import {multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
+
+const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',setup_hours:2,go_live_week:3,hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',...x});
+const seat={tool:'ChatGPT Business',count:5,for:'the finance analysts',already_paid:false,evidence_id:'E1',unit_usd_month:20};
+const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats,hours_pool:{...pool,fact_quote:''}}});
+const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
+const P='Prioritized opportunities',S='Security and permissions',C='Cost assumptions';
+
+for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stringify(s);
+ assert.ok(s[P].every(r=>r.owner==='Owner'&&r.hours_week==='3'),'owner and hours_week are the decided values');
+ for(const h of ['Build specifications','Acceptance and rollback','30/60/90 roadmap'])assert.ok(s[h].every(r=>r.owner==='Owner'),h+' owner is code\'s');
+ assert.match(s[P][0].effort,/^2 hours of setup in week 1; live in week of Mon 28 Dec \(week 3\)\. Wrong 99\.$/);
+ assert.match(s[P][0].baseline,new RegExp(`takes 4 hours of the ${4*n} hours a week you entered; the plan frees 3 of them`));
+ assert.match(s['Executive summary'][0].outcome,new RegExp(`frees ${3*n} hours a week of the ${4*n} hours`),'the total is the sum, inside the pool');
+ assert.equal(s['First five weeks'][0].hours,String(2*n),'week 1 holds the whole setup');
+ assert.equal((text.match(/USD 100 a month/g)||[]).length,1,'the plan\'s seats are priced exactly once');
+ if(n>1)assert.match(s[C][1].recurring_cost,/^None: uses the plan's 5 ChatGPT Business seats, counted once under Job 1$/);
+ assert.match(s['Three quick wins'][0].steps,/^Use the ready-to-paste template supplied for Job 1 in your Starter Kit \(its single canonical version\)\./,'one version of each template (no W1 code or heading pointer)');
+ const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once,'filling twice changes nothing');
+ assert.equal(stripFills(s,d)[P][0].effort,'Wrong 99.','a repair never sees the code sentence');
+ assert.equal(JSON.stringify(applyFills(s,d)),once,'and it is written again after it');}
+
+// A missing decision holds the draft by name; an order with no decided facts (version 1) is left alone.
+for(const k of ['owner','setup_hours','go_live_week','hours_now','hours_freed','client_text_tool']){const d=make(2);delete d.decisions.workflows[1][k];assert.throws(()=>applyFills(blank(2),d),new RegExp('Decided facts missing: W2 '+k));}
+assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided facts missing: decisions/);
+{const s=blank(1),was=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,null)),was);}
+
+// No customer text allowed: code says so, and no tool is named as receiving it.
+{const s=applyFills(blank(1),make(1,{data:{customer_text:'never'},w:()=>({client_text_tool:'none',other_ai_tools:['ChatGPT Business']})}));
+ for(const [h,f] of [[S,'tool_data_rules'],['Architecture','access_boundary'],['AI workforce blueprint','permissions']])assert.match(s[h][0][f],/^No customer text goes into any AI tool\. ChatGPT Business works on non-customer text only\. A personal \(consumer\) AI plan gets none of it\./);}
+// Free prose that contradicts a fill is still found.
+{const d=make(1),s=applyFills(blank(1),d);assert.deepEqual(decidedFindings(s,d),[],'code\'s own sentences agree with the checks');
+ s[S][0].tool_data_rules+=' Client rows go into ChatGPT Plus.';s[P][0].effort+=' About 8 setup hours.';
+ const f=decidedFindings(s,d).map(x=>x.issue).join();assert.match(f,/ChatGPT Plus/);assert.match(f,/8 setup hours/);}
+// Individual and combined buyers: personal hours stay apart, and no dollar figure is made from them.
+{const s=applyFills(blank(1),make(1,{lane:()=>'personal',pool:{business:null,personal:5},seats:[]}));assert.equal(s[P][0].hours_week,'3 personal');assert.match(s['Executive summary'][0].outcome,/^In your personal time the plan frees 3 hours a week of the 5 hours/);assert.doesNotMatch(JSON.stringify(s),/USD/);}
+{const s=applyFills(blank(2),make(2,{lane:i=>i===2?'personal':'business',pool:{business:6,personal:5}}));assert.match(s['Executive summary'][0].outcome,/^The plan frees 3 hours a week of the 6 hours a week you entered\. In your personal time the plan frees 3 hours a week of the 5 hours/);}
+{const s=applyFills(blank(1),make(1,{pool:{business:null,personal:null}}));assert.match(s[P][0].baseline,/planning figure the week 1 log replaces/,'no stated pool is said, never invented');}
+assert.match(applyFills(blank(1),make(1,{checker:'Claims lead reviews every claim draft'}))[S][0].human_review,/^You named who checks this work: "Claims lead reviews every claim draft"\./);
+assert.match(applyFills(blank(1),make(1,{seats:[{...seat,already_paid:true}]}))[C][0].recurring_cost,/^None: uses 5 ChatGPT Business seats/);
+assert.match(applyFills(blank(1),make(1,{seats:[{...seat,evidence_id:'',unit_usd_month:null}]}))[C][0].recurring_cost,/^Quote needed: 5 ChatGPT Business seats/);
+assert.equal(shareSetup([wf(1,{setup_hours:3}),wf(2,{setup_hours:1})],9).reduce((a,w)=>a+w.setup_hours,0),9,'setup shares add up to the one setup');
+
+// The hours arithmetic and the seat price are checked against their sources before any fill.
+const ids=['W1','W2'],issue=(f,o={})=>{const d=make(2).decisions;d.hours_pool={business:8,personal:null,fact_quote:'about 8 hours a week'};f(d);return decisionsIssue(d,ids,{roles:['Owner'],answers:{notes:'It takes about 8 hours a week now.'},evidence:[{id:'E1',price_lines:['USD 20 per user per month']}],...o});};
+assert.equal(issue(()=>{}),null);
+assert.match(issue(d=>{d.workflows[0].hours_now=7;}),/add up to 11, more than the 8/);
+assert.match(issue(d=>{d.workflows[0].hours_freed=5;}),/hours_freed at most hours_now/);
+assert.match(issue(d=>{d.hours_pool.fact_quote='about 80 hours a week';}),/exact words/);
+assert.match(issue(d=>{d.hours_pool.business=9;}),/figure its fact_quote states/);
+assert.match(issue(d=>{d.seats[0].unit_usd_month=30;}),/price lines hold/);
+
+// Evidence IDs: a cell is not one; a known ID in prose is named by code; an ID with no row is still refused.
+const F='Add a column with =E2-TODAY() and =IF(E3<=30, "due", ""); check cell E4 and E2:E40.',ev=[{id:'E1',product:'ChatGPT Business'}],at={heading:'Three quick wins',key:'steps',evidence:ev};
+assert.equal(voiceFinding(F,at),null);assert.equal(referenceFinding(F,at),null);assert.equal(cleanText(F,{section:'Three quick wins',field:'steps',evidence:ev}),F);
+assert.equal(cleanText('Prices come from E1.',{section:'Three quick wins',field:'steps',evidence:ev}),'Prices come from the ChatGPT Business pricing page.');
+assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three quick wins',evidence:ev}),at),'UNVERIFIED_REFERENCE');
+
+// An excluded venture gets no growth move.
+{const g=growthContext({v2:{c1:'multi_venture',c1b:'other',mv1:[{nick:'Loop'},{nick:'Tide'}],mv2:['Loop'],wf:[]}});assert.ok(!JSON.stringify(g).includes('Tide'));assert.ok(JSON.stringify(g).includes('Loop'));}
+// The technology buyer's cost of one run (AWS Bedrock, billed per token): the dated price row reaches the writer, code
+// multiplies it by the plan's own run size, and nothing is printed from a price that is missing, altered or undated.
+{const tech=intakeAnswers('buyer-technology'),ev=await priceListEvidence(tech),prices=tokenPrices(ev),bed={client_text_tool:'AWS Bedrock (US regions)',run_tokens:{input:12000,output:3000}};
+ assert.equal(ev[0].product,'AWS Bedrock');assert.equal(ev[0].price_lines.length,2,'both per-token lines are admitted as evidence');
+ assert.deepEqual(prices.map(p=>[p.product,p.input_usd,p.output_usd]),[['AWS Bedrock',2.2,11]]);
+ assert.deepEqual(tokenPrices([{...ev[0],checked_at:'2026-01-01T00:00:00.000Z'}]),[],'a row dated otherwise gives no price');
+ assert.deepEqual(tokenPrices([{...ev[0],provenance:{source_type:'observed'}}]),[],'a scraped row gives no typed price');
+ const d={...make(4,{w:i=>i===2?{}:bed,seats:[]}),token_prices:prices},s={...blank(4),[SITUATION]:[{kind:'cost_per_run',body:'The invocation log shows the real counts.'},{kind:'eval',body:'Case 1.'}]};applyFills(s,d);
+ const body=s[SITUATION][0].body;
+ assert.match(body,/^Price read on the AWS Bedrock pricing page on Monday 14 December 2026: Claude Sonnet 5\.5, .*US East \(Ohio\), USD 2\.20 per million input tokens and USD 11 per million output tokens\./);
+ assert.match(body,/W1, Job 1: 12,000 input and 3,000 output tokens a run = USD 0\.0594; W3, Job 3: /,'12,000 x 2.20 / 1M + 3,000 x 11 / 1M');
+ assert.ok(!/W2, /.test(body)&&body.endsWith('The invocation log shows the real counts.'),'a workflow on another tool is left out; the writer\'s words stay');
+ assert.equal(s[SITUATION][1].body,'Case 1.','only the cost per run record');
+ assert.equal(s[C][0].recurring_cost,'Quote needed: AWS Bedrock use for Job 1, with the cost of one run worked out in For your situation (billed by use)');
+ assert.equal(costFieldIssue(s[C][0].recurring_cost,'recurring_cost'),null);assert.equal(s[C][1].recurring_cost,'Wrong 99.');
+ const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once);assert.ok(stripFills(s,d)[SITUATION][0].body==='The invocation log shows the real counts.');
+ const cost=b=>consistencyIssues({[SITUATION]:[{kind:'cost_per_run',body:b}]},allowedFigures({},ev)).map(x=>x.issue).join();
+ assert.equal(cost(body),'');assert.equal(cost('The page says $2.20 in and USD 11 out.'),'','a supplied price line counts in either spelling');assert.match(cost('About USD 9.99 a run.'),/\$9\.99, which is no supplied price/);
+ const bad={...d,decisions:{...d.decisions,workflows:d.decisions.workflows.map(w=>({...w,run_tokens:undefined}))}};
+ assert.throws(()=>applyFills({[SITUATION]:[{kind:'cost_per_run',body:''}]},bad),/Decided facts missing: W1 run_tokens/);
+ const no=w=>decisionsIssue({...d.decisions,workflows:d.decisions.workflows.map((x,i)=>i?x:{...x,...w})},['W1','W2','W3','W4'],{token_prices:prices});
+ assert.equal(no({}),null);for(const t of [undefined,{input:12000},{input:0,output:5},{input:1.5,output:5}])assert.match(no({run_tokens:t}),/W1 run_tokens needs input and output/);
+ const plain={...blank(1),[SITUATION]:[{kind:'cost_per_run',body:'As written.'}]};applyFills(plain,{...make(1),token_prices:[]});assert.equal(plain[SITUATION][0].body,'As written.','no supplied price: code writes no figure');
+ assert.match(sharedPrompt('2026-12-14','',prices),/TOKEN COST RULE: .*AWS Bedrock/);assert.doesNotMatch(sharedPrompt('2026-12-14'),/TOKEN COST RULE/);
+ // Page 1's total names it as billed by use, never as priced on request.
+ const money=renderFinancialModel({finance_total_hours_week:'100',finance_eligible_hours_week:'8',finance_hourly_value_usd:'95',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'25000',finance_recurring_usd:'3000',plan_setup_usd:'0.00',plan_recurring_usd:'0.00',plan_quote_needed:'W1 monthly: '+s[C][0].recurring_cost.replace('Quote needed: ','')});
+ assert.match(money,/not counting AWS Bedrock use for Job 1, .*, billed by use/);assert.doesNotMatch(money,/priced on request/);}
+// The whole writer for a technology buyer (model calls mocked): the shared call is asked for run sizes, the printed cost of
+// one run is code's, the draft is admitted with it, no code check objects to it, and a repair writes it again.
+{const v=multiAnswersFixture,a={...v,buyer_family:'technology',automation_scope:'department'},ev=await priceListEvidence(intakeAnswers('buyer-technology')),doc=structureFixtureV3(a,{n:4}),asked=[];
+ const own=doc.sections[SITUATION].find(r=>r.kind==='cost_per_run');own.body='The invocation log shows the real token counts after the first test calls, and Platform Engineering updates the sizes from it.';
+ const planned=doc.sections['Workflow inventory'].map(r=>({workflow_id:r.workflow_id,name:'Job '+r.workflow_id,lane:'business',intake_workflow:'added'}));
+ const reply=sizes=>async m=>{const raw=writerReply(doc,m),d=JSON.parse(raw);if(!d.decisions)return raw;asked.push(m[0].content);d.decisions.workflows.forEach(w=>Object.assign(w,{other_ai_tools:['AWS Bedrock'],...(sizes?{run_tokens:{input:6000,output:1500}}:{})}));return JSON.stringify(d);};
+ const input=JSON.stringify({answers:a,decided_facts:{workflow_ranking:{planned,not_planned:[]}},public_vendor_evidence:ev});
+ const out=await writeBlueprint(reply(true),'',input,{left:1},{today:'2026-12-14'}),sections=JSON.parse(out.raw).sections,body=sections[SITUATION].find(r=>r.kind==='cost_per_run').body;
+ assert.match(asked[0],/TOKEN COST RULE/);assert.match(body,/^Price read on the AWS Bedrock pricing page on Monday 14 December 2026.*W1, Workflow 1: Weekly invoice preparation: 6,000 input and 1,500 output tokens a run = USD 0\.0297; W2, .*; W3, .*invocation log/);assert.doesNotMatch(body,/W4/);
+ const checked=validateAssessmentQuality(parseStructure(out.raw,a),a,ev);
+ assert.ok(checked);assert.deepEqual(writerFindings({[SITUATION]:sections[SITUATION]},{evidence:ev,today:'2026-12-14',decided:out.decided}),[],'no code check objects to the code sentence');
+ const fixed=await repairSections(async()=>JSON.stringify({version:1,sections:{[SITUATION]:doc.sections[SITUATION]}}),JSON.parse(out.raw),{version:1,verdict:'fail',findings:[{section:SITUATION,issue:'The body is thin here.'}]},a,ev,'2026-12-14',out.decided);
+ assert.equal(fixed.sections[SITUATION].find(r=>r.kind==='cost_per_run').body,body,'a repair keeps the same price and cost');
+ await assert.rejects(writeBlueprint(reply(false),'',input,{left:1},{today:'2026-12-14'}),/run_tokens needs input and output/,'no run size: held by name');}
+assert.ok(fillContext(make(1)).ws.size===1);
+console.log('DECIDED_FILLS_PASS every decided fact written by code in every section; missing decisions held by name; contradictions in prose still found');

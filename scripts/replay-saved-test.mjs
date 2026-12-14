@@ -83,6 +83,13 @@ try{
   const out=JSON.parse(await responder({repairs:[],byWorkflow:{},shared:null,finish:null},{lane,twoReads:true,log:x=>notes.push(x)})([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini'));
   assert.equal(n,2,'the check ran twice');assert.deepEqual(out.findings.map(x=>x.section),['Cost assumptions']);assert.ok(notes.some(x=>/1 confirmed, 1 unconfirmed/.test(x)),notes.join('|'));
   n=0;const one=await responder({repairs:[],byWorkflow:{},shared:null,finish:null},{lane})([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini');assert.equal(n,1,'one read without twoReads');assert.equal(one,reads[0]);}
+ // 5c2. Money uses: a limit amount counts as the limit only when both reads say so; words around a verdict are no excuse;
+ // the code-only check answers each one it was asked about, so it never fails a buyer on a question nobody judged.
+ {const asked={role:'user',content:JSON.stringify({money_uses:[{id:'M1'},{id:'M2'},{id:'M3'}]})},read=(...u)=>'Here it is: '+JSON.stringify({version:1,verdict:'pass',findings:[],money_uses:u.map((use,i)=>({id:'M'+(i+1),use}))})+' Done.';
+  const reads=[read('limit','limit','limit'),read('limit','other')];let n=0;const lane=async()=>reads[n++],msgs=[{role:'system',content:'Independent critical review.'},asked],none={repairs:[],byWorkflow:{},shared:null,finish:null};
+  const out=JSON.parse(await responder(none,{lane,twoReads:true})(msgs,'gemini'));assert.equal(n,2);assert.deepEqual(out.money_uses.map(x=>x.use),['limit','other','unsure']);assert.equal(out.verdict,'pass');
+  assert.deepEqual(JSON.parse(await responder(none)(msgs,'gemini')).money_uses.map(x=>x.use),['limit','limit','limit']);
+  assert.equal(await responder(none)([{role:'system',content:'Independent critical review.'},{role:'user',content:'{}'}],'gemini'),PASS_VERDICT);}
  // 5d. Fresh mode: the shared call, a workflow part and the finishing call go to the lane even when a saved reply exists.
  {const purposes=[];const lane=async(m,purpose)=>{purposes.push(purpose);return 'NEW '+purpose;};
   const draft={repairs:[],byWorkflow:{W1:{doc:{sections:{}}}},shared:{raw:'OLD shared'},finish:{raw:'OLD finish'}};

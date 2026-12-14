@@ -31,6 +31,15 @@ const HAND_ROWS=Object.freeze([
  {product:'Microsoft 365 Copilot',category:'ai',source_url:'https://www.microsoft.com/en-us/microsoft-365/copilot/copilot-for-work',checked_at:D,checked_by:BY,paid_relationship:false,
   page_words:['$30.00 user/month with an annual subscription'],
   price_lines:['Microsoft 365 Copilot add-on on annual commitment: USD 30 per user per month']},
+ // Read in the open page on 14 Dec 2026 (the price tables load by script; a plain fetch of the page shows none). The page
+ // has two Anthropic tables: "Global Cross-region Inference" (USD 2.00 and 10.00, may run outside the US) and "Geo and
+ // In-region Cross-region Inference". The second is used: a buyer with a US-only data rule can use only that one.
+ // token_price: the same two figures, typed, for the cost of one run (server/decided-fills.mjs).
+ {product:'AWS Bedrock',category:'ai',source_url:'https://aws.amazon.com/bedrock/pricing/',checked_at:'2026-12-14T13:30:00.000Z',checked_by:BY,paid_relationship:false,
+  page_words:['Anthropic: On-Demand and Batch pricing, Geo and In-region Cross-region Inference, Region: US East (Ohio)','Price per 1M input tokens | Price per 1M output tokens','Claude Sonnet 5.5 $2.20 $11.00'],
+  price_lines:['AWS Bedrock Claude Sonnet 5.5 on demand, geo and in-region inference in US East (Ohio), input: USD 2.20 per 1M tokens','AWS Bedrock Claude Sonnet 5.5 on demand, geo and in-region inference in US East (Ohio), output: USD 11.00 per 1M tokens'],
+  token_price:Object.freeze({names:Object.freeze(['AWS Bedrock','Amazon Bedrock']),model:'Claude Sonnet 5.5',terms:'on demand, geo and in-region inference in US East (Ohio)',input_usd:2.2,output_usd:11}),
+  note:'Bedrock bills by use, per token, with no seat fee. Each model and region has its own price on the page.'},
  {product:'Perplexity Pro',category:'ai',source_url:'https://www.perplexity.ai/pro',checked_at:D,checked_by:BY,paid_relationship:false,
   page_words:['Pro $20/month','Enterprise Pro $40/seat/month'],
   price_lines:['Perplexity Pro individual plan: USD 20 per user per month','Perplexity Enterprise Pro seat: USD 40 per seat per month']},
@@ -228,6 +237,10 @@ export function priceListEvidence(e){
 // Pack names for the same product (data/packs/*.json software lists) -> the library's product name.
 const PRODUCT_ALIASES=Object.freeze({Notion:'Notion Business',QuickBooks:'QuickBooks Online',Zendesk:'Zendesk Copilot',ProShop:'ProShop ERP','Global Shop':'Global Shop Solutions',RentManager:'Rent Manager','E2 Shoptech':'E2 Shoptech (ECI E2 MFG)','Infor CloudSuite Distribution':'Infor CloudSuite Distribution (SX.e)'});
 export function priceListEntry(product){const name=PRODUCT_ALIASES[product]||product;return VENDOR_PRICES.find(e=>e.product===name&&priceSourced(e))||null;}
+// The per-token prices among the evidence supplied to one order: only a row of this dated list (its page and date are the
+// row's own), never a scraped line. Typed, so code works out the cost of one run and no model multiplies.
+export const tokenPrices=evidence=>(Array.isArray(evidence)?evidence:[]).flatMap(e=>{const row=e?.provenance?.source_type==='dated_price_list'?priceListEntry(e.product):null;
+ return row?.token_price&&row.source_url===e.source_url&&Date.parse(row.checked_at)===Date.parse(e.checked_at)?[{product:row.product,checked_at:e.checked_at,...row.token_price}]:[];});
 export const fresh=(e,now)=>Date.parse(e.checked_at)<=now&&Date.parse(e.checked_at)>now-PRICE_LIST_MAX_AGE_MS;
 
 // ---- The dated vendor library (design v7 PD23, A4, V17) ----

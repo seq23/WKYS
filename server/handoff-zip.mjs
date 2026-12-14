@@ -295,11 +295,53 @@ function itRequest(p,approved,rec){
   '## What will never happen','- No personal account or personal card is used for company data.\n- No password, key or code is pasted into an AI chat.\n- Every agent step is approved by a person before it runs.'].join('\n\n')+'\n';
 }
 
+// Buyer efficiency rules baked into every platform instructions file (CLAUDE.md, AGENTS.md, GEMINI.md) and 1-page guide.
+const RUN_LEAN_RULES=`## Run lean, fast, and without waste
+
+- **Match the model to the job:** Use fast, lighter models (and low reasoning effort) for sorting, formatting, mechanical edits, and routine builds. Save top-tier models for hard architecture, customer-facing writing, and high-stakes decisions.
+- **Keep runs small and chunked:** Never cram 20+ items into one giant prompt. Process work in small batches (3–5 items at a time) and save progress after each batch. If a batch produces zero usable output, stop immediately instead of burning through the rest.
+- **Fast, diff-scoped reviews:** Review only what changed and what could actually break in production. Do not re-read the whole codebase or run multi-agent review loops on small mechanical fixes.
+- **Lean, high-signal tests only:** Test real behavior and edge cases that matter to customers—never write brittle tests for exact wording, copy length, or formatting. Run only the relevant test file while iterating; run the full suite once right before shipping.
+- **Never loop on limits:** If a tool or model hits a rate limit, record the reset time and stop. Never retry in a tight loop.
+- **Every automation must earn its keep:** Do not add background watchers that only watch other watchers. If a recurring job produces no action for 14 days, pause or delete it.`;
+
+const RUN_LEAN_GUIDE=`# Run Your AI System Lean, Fast, and Cheap
+
+Most teams waste 50%+ of their AI budget and usage limits on slow, oversized runs, redundant reviews, and background jobs that never stop retrying. Use these five rules from Day 1 so your setup stays fast, predictable, and under budget.
+
+## 1. Use your subscription for interactive work—and API keys for automations
+- **Your monthly subscription** (Claude Pro/Max, ChatGPT Plus/Pro, Google AI Pro) is best for **hands-on daily work**: planning, writing, building in your terminal, and reviewing drafts. It gives you a flat, predictable monthly bill.
+- **API keys are strongly encouraged for scheduled jobs, webhooks, and batch runs** (anything that runs unattended in the background).
+  - **Why:** Subscriptions have 5-hour and weekly usage caps. If background jobs run on your subscription, one busy night can drain your allowance and lock you out of your own chats.
+  - **How to stay safe on API:** Set a **hard monthly spend cap** in your provider's billing console (e.g., $20–$50/month to start) and route routine jobs to fast, low-cost models—most background automations cost pennies per day on the API.
+  - **If you run unattended jobs on a subscription:** Keep a **30% weekly reserve** so automated jobs stop automatically before they ever lock out your own interactive work.
+
+## 2. Match the model to the work
+Don't pay frontier-model speed or quota for routine tasks:
+- **Sorting, tagging, extracting, summarizing, mechanical code fixes:** Cheapest fast model available (and low reasoning effort on coding agents).
+- **Customer-facing writing, real feature builds, code reviews:** Mid-tier model (e.g., Sonnet / standard Gemini / standard Codex).
+- **Hard architecture, legal/financial checks, high-stakes decisions:** Top-tier model—and only when needed.
+
+## 3. Keep builders small and chunked
+- **One clear change per build.** Small, focused tasks finish in minutes with fewer mistakes.
+- **Chunk bulk work (3–5 items per batch).** Feeding 30 items into one prompt balloons context, slows every turn, and risks timing out with zero saved progress.
+- **Stop on empty runs.** If a batch fails or hits a limit with zero output, stop the queue instead of burning through the next 10 batches.
+
+## 4. Keep reviewers fast and tests high-signal
+- **Review the diff, not the whole repo.** A good reviewer checks: *Did it solve the ask? Could it break production, billing, or privacy?* Skip heavy multi-agent review rounds on small mechanical fixes.
+- **No excess testing.** Write tests that prove real behavior (data saved, access enforced, checkout works)—never petty tests on exact wording or line counts. Run only the targeted test while building, and the full suite once before you ship.
+
+## 5. Back off on limits and prune dead jobs
+- **Respect rate limits.** When a provider returns a reset time, pause that lane until the reset instead of retrying every few minutes.
+- **Audit recurring jobs monthly.** Every scheduled job should directly protect uptime/compliance or move revenue. Turn off any monitor or report nobody has acted on in 14 days.
+`;
+
 // Returns {name, files, workflowIds}: every file of one kit, as text. lane: '' (one kit), 'business' or 'personal'.
 export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={}){
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
- const agents=blocks['AGENTS.md'],claude=blocks['CLAUDE.md'];
+ const agents=[blocks['AGENTS.md']?.trimEnd(),RUN_LEAN_RULES].filter(Boolean).join('\n\n')+'\n';
+ const claude=[blocks['CLAUDE.md']?.trimEnd(),RUN_LEAN_RULES].filter(Boolean).join('\n\n')+'\n';
  const rec=recommendMode(answers),family=buyerFamily(answers);
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
  const folder=slug(p.company?`${p.company} ai${lane?' '+lane:''}`:`spry ai kit${lane?' '+lane:''}`,40)||'spry-ai-kit';
@@ -354,6 +396,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  files['ONLY-YOU-CAN-DO.md']=onlyYou(rec,{dashboard,it:rec.inside});
  files['SIGN-UP-AND-BUY.md']=signUp(p,approved,rec,{dashboard});
+ files['RUN-LEAN.md']=RUN_LEAN_GUIDE;
  files['your-answers.json']=JSON.stringify(answers,null,2)+'\n';
  const label=lane==='personal'?'Your personal kit':lane==='business'?'Your business kit':'Your AI kit';
  files['START-HERE.md']=[`# ${label}${p.company&&lane!=='personal'?` — ${p.company}`:''}`,
@@ -369,12 +412,12 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
    '- governance/ — the rules your AI works under, and what not to do yet.',...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
    '- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — the steps only you can do.',
-   '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 1.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
+   '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 1.','- RUN-LEAN.md — how to keep your AI fast, cheap, and under limits (subscription vs. API, model tiering, lean reviews and tests).','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
  return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology'};
 }
 // The PD88 tree. A kit missing any of these, a workflow's file, a setup mode or a safety line is never served (500).
-export const REQUIRED_FILES=['START-HERE.md','SETUP-GUIDE-PROMPT.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md','INTERVIEW-ME.md','your-answers.json',
+export const REQUIRED_FILES=['START-HERE.md','SETUP-GUIDE-PROMPT.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md','RUN-LEAN.md','INTERVIEW-ME.md','your-answers.json',
  ...SETUP_PATHS.map(([f])=>`${AI}/${f}.md`),`${AI}/SETUP.md`,`${AI}/terminal-mode/SETUP-PROMPT.md`,`${AI}/CLAUDE.md`,`${AI}/AGENTS.md`,`${AI}/GEMINI.md`,
  `${AI}/chatgpt-instructions.txt`,`${AI}/gemini-gem.txt`,`${AI}/skills/gemini-skill/SKILL.md`,`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`,
  `${AI}/your-business.md`,`${AI}/prompts.md`,`${AI}/rollout.md`,`${AI}/${ONE_FILE}`,'governance/rules.md'];
