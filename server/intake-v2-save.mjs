@@ -2,7 +2,7 @@
 // lying: the v2 object is whitelisted field by field, the v1 keys the current engine reads are rebuilt here from it
 // (never taken from the client), and the submit acknowledgement is recorded with a server timestamp only when the
 // buyer ticked it on a real submit. A client-sent ack_record is never kept.
-import {need} from './funnel.mjs';
+import {need,HttpError} from './funnel.mjs';
 import {storedPurchase} from './purchase-record.mjs';
 import {validateTradeAnswers,pruneStaleTrade} from './trade-step.mjs';
 import {normalizeIntakeV2,missingIntakeV2,legacyProjection,IntakeError,SUBMIT_ACK,SUBMIT_ACK_VERSION,INTAKE_VERSION} from '../assets/intake-v2.js';
@@ -35,4 +35,27 @@ export function buildV2Answers(body,{now=()=>new Date(),prior=null,tradeSets={}}
   answers.ack_record={accepted_at:now().toISOString(),text:SUBMIT_ACK,text_version:SUBMIT_ACK_VERSION};
  }
  return answers;
+}
+
+// The database keeps at most this many bytes of answers (supabase/p0-fulfillment.sql, octet_length(p_answers::text)).
+export const STORED_MAX=180000;
+export const TOO_LONG_TO_SAVE='Your answers are too long to save. Shorten your longest notes, then click Save again.';
+/** Bytes of a value as Postgres prints it: jsonb text puts a space after every comma and colon. */
+export function storedBytes(x){
+ const gaps=y=>Array.isArray(y)?Math.max(0,y.length-1)+y.reduce((n,z)=>n+gaps(z),0):y&&typeof y==='object'?(k=>Math.max(0,2*k.length-1)+k.reduce((n,z)=>n+gaps(y[z]),0))(Object.keys(y).filter(z=>y[z]!==undefined)):0;
+ return new TextEncoder().encode(JSON.stringify(x)).length+gaps(x);
+}
+/**
+ * The answers as they can be stored. The engine's copy of the answers repeats the buyer's text, so a long intake can
+ * outgrow the database limit (nightly check on #106). A draft then keeps the buyer's own answers without that copy
+ * (it is rebuilt on every save); a submit needs the copy, so the buyer is told to shorten, by how much.
+ * Call it after the safety check, which reads the whole copy.
+ */
+export function fitForStorage(answers,{submit=false}={}){
+ const size=storedBytes(answers);if(size<=STORED_MAX)return answers;
+ if(submit)throw new HttpError(400,`Your answers are about ${(Math.ceil((size-STORED_MAX)/1000)*1000).toLocaleString('en-US')} characters too long to submit. Click Save to keep your draft, then shorten your longest notes and submit again.`);
+ const keep=['intake_version','buyer_family','automation_scope','tracks','v2','purchase'];
+ const draft=Object.fromEntries(keep.filter(k=>answers[k]!==undefined).map(k=>[k,answers[k]]));
+ need(storedBytes(draft)<=STORED_MAX,413,TOO_LONG_TO_SAVE);
+ return draft;
 }

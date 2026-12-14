@@ -197,7 +197,9 @@ export function unitWord(v={}){const i=industriesOf(v);if(i.length!==1||!UNIT_WO
  if(i[0]==='insurance')return Array.isArray(v.ins_lines)&&v.ins_lines.includes('commercial')?'account':'policy';
  return UNIT_BY_SUB[i[0]]?.[v.c1b_sub]||UNIT_WORD[i[0]];}
 // PD90, PD15: up to 4 money rows {label, usd, kind} (owner, solo and multi-venture with several revenue lines; every
-// other buyer gets one row), and each workflow card picks its row (`unit_row`, the row's 1-based position as stored).
+// other buyer gets one row), and each workflow card picks its row (`unit_row`, the row's own id, below).
+// A row keeps its id when another row is removed, so a card's dollars never move to a different line (nightly check on
+// #123). Rows saved before ids existed read as their 1-based position, which is what their cards stored.
 // kind: gross_profit (what the question asks, so a blank kind) or sales; "not sure" is treated as sales, so a figure
 // is never called profit unless the buyer said it was. An old single-number answer loads as one gross-profit row.
 // A figure is computed from one row only: rows are never added together (server/capacity-dollars.mjs).
@@ -206,6 +208,18 @@ const UNIT_WHY='Blank or “not sure” is fine: we never fill in a number for y
 export const UNIT_ROWS_MAX=4;
 export const UNIT_ROW_TYPES=Object.freeze(['owner','solo','multi_venture']);
 export const unitRowsList=raw=>typeof raw==='string'&&raw!==NOT_SURE?[{usd:raw}]:Array.isArray(raw)?raw:[];
+const UNIT_ROW_IDS=Object.freeze(['1','2','3','4']);
+/** Each row's id, by position: its own, else its position when free, else the lowest free id. */
+export function unitRowIds(list){
+ const rows=list.slice(0,UNIT_ROWS_MAX),ids=rows.map(r=>UNIT_ROW_IDS.includes(r?.id)?r.id:null),used=new Set(ids.filter(Boolean));
+ const take=id=>{used.add(id);return id;};
+ rows.forEach((_,i)=>{if(!ids[i]&&!used.has(String(i+1)))ids[i]=take(String(i+1));});
+ return ids.map(id=>id||take(UNIT_ROW_IDS.find(x=>!used.has(x))));
+}
+/** Gives every row its id, in place, so it keeps it when the list changes. */
+export function keepUnitRowIds(rows){const ids=unitRowIds(rows);rows.forEach((r,i)=>{if(ids[i])r.id=ids[i];});return rows;}
+/** Removes row i, in place. A card that picked it is asked again; every other card keeps its own line. */
+export function removeUnitRow(rows,i,cards=[]){keepUnitRowIds(rows);const [gone]=rows.splice(i,1);for(const c of cards)if(gone&&c.unit_row===gone.id)delete c.unit_row;return rows;}
 export function unitRows(v={}){
  return unitRowsList(v.unit_value).slice(0,UNIT_ROWS_MAX).map((r,i)=>{
   if(!isObj(r))return null;const n=typeof r.usd==='string'&&r.usd!==NOT_SURE?Number(r.usd):NaN;if(!(n>0))return null;
@@ -214,8 +228,8 @@ export function unitRows(v={}){
  }).filter(Boolean);
 }
 /** The row one card's figure comes from: the only row, or the row the card picked; null when several rows and no pick. */
-export function cardUnitRow(v,w){const rows=unitRows(v);if(rows.length===1)return rows[0];const n=Number(w?.unit_row);return rows.find(r=>r.row===n)||null;}
-export function unitRowOptions(v){return v?unitRows(v).map(r=>({id:String(r.row),label:r.label||`Figure ${r.row}`})):o(['1','Figure 1'],['2','Figure 2'],['3','Figure 3'],['4','Figure 4']);}
+export function cardUnitRow(v,w){const rows=unitRows(v);if(rows.length===1)return rows[0];const ids=unitRowIds(unitRowsList(v.unit_value));return rows.find(r=>ids[r.row-1]===w?.unit_row)||null;}
+export function unitRowOptions(v){const ids=v?unitRowIds(unitRowsList(v.unit_value)):[];return v?unitRows(v).map(r=>({id:ids[r.row-1],label:r.label||`Figure ${r.row}`})):o(['1','Figure 1'],['2','Figure 2'],['3','Figure 3'],['4','Figure 4']);}
 export function industryTools(v={}){return [...new Set(industriesOf(v).flatMap(i=>INDUSTRY_BY_ID.get(i).tools))];}
 const PRO_INDUSTRIES=INDUSTRIES.filter(x=>x.pro).map(x=>x.id);
 const NOT_IND_MV=TYPE_IDS.filter(t=>t!=='individual'&&t!=='multi_venture');
@@ -295,7 +309,7 @@ export const CORE=Object.freeze([
  // matters". Optional; individuals get personal picks only.
  F('time_back','If AI took 10 hours a week off your plate, what would you do with them? Pick up to 2','multi',{max:2,opts:timeBackOptions,why:'The plan points the time it frees at what matters to you.'}),
  F('time_back_line','The same, in your own words','line',{max:300}),
- F('unit_value','What you keep from one more job, client or sale after direct costs (gross profit), roughly (US$)','rows',{types:TYPE_IDS.filter(t=>t!=='individual'),maxRows:UNIT_ROWS_MAX,maxRowsFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_ROWS_MAX:1,startRow:true,colsFor:t=>UNIT_ROW_TYPES.includes(t)?3:2,cols:[['usd','US$','number',12,true],['kind','Gross profit or sales','pick',o(['gross_profit','Gross profit (after direct costs)'],['sales','Sales (before your costs)']),false],['label','Which business or line','line',60,false]],labelForV:v=>`What you keep from one more ${unitWord(v)} after direct costs (gross profit), roughly (US$)${industriesOf(v).length===1&&industriesOf(v)[0]==='home_services'?': average across service calls and installs, after parts and labour':''}`,why:UNIT_WHY,whyFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_WHY+' Run more than one business or service line? Add up to 4 figures, one per line; each workflow then picks its line, and figures are never added together.':null}),
+ F('unit_value','What you keep from one more job, client or sale after direct costs (gross profit), roughly (US$)','rows',{types:TYPE_IDS.filter(t=>t!=='individual'),rowIds:true,maxRows:UNIT_ROWS_MAX,maxRowsFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_ROWS_MAX:1,startRow:true,colsFor:t=>UNIT_ROW_TYPES.includes(t)?3:2,cols:[['usd','US$','number',12,true],['kind','Gross profit or sales','pick',o(['gross_profit','Gross profit (after direct costs)'],['sales','Sales (before your costs)']),false],['label','Which business or line','line',60,false]],labelForV:v=>`What you keep from one more ${unitWord(v)} after direct costs (gross profit), roughly (US$)${industriesOf(v).length===1&&industriesOf(v)[0]==='home_services'?': average across service calls and installs, after parts and labour':''}`,why:UNIT_WHY,whyFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_WHY+' Run more than one business or service line? Add up to 4 figures, one per line; each workflow then picks its line, and figures are never added together.':null}),
  F('hit_rate','Of the bids or quotes you send, how many do you win? (1 in __)','number',{types:TYPE_IDS.filter(t=>t!=='individual'),showIf:v=>industriesOf(v).some(i=>BID_PACKS.includes(i)),minNum:1,maxNum:1000,why:'Blank or “not sure” is fine: with no win rate the plan prints no dollar figure for bids.'}),
  F('c5','Nothing happens without your OK on','multi',{req:true,labelFor:t=>t==='champion'?'What your company requires a yes on':null,opts:(t,v)=>[...(v?recipientsFor(v):t==='individual'?PERSONAL_RECIPIENTS:ALL_RECIPIENTS),...(t==='individual'?C5_REST.filter(x=>x.id!=='prices'):C5_REST)],locked:[LOCKED_APPROVAL],prefill:t=>t==='individual'?['msg_personal','spending','publishing','deleting','access','sharing',LOCKED_APPROVAL]:['customer_messages','msg_suppliers','spending','prices','publishing','deleting','access','sharing',LOCKED_APPROVAL],why:'Every step that touches these keeps a person approving it. A change to bank or payment details always needs a person: it is verified by phone to a number already on file.'}),
  F('c5_spend_over','Spending over (US$)','number',{why:'The amount above which a person must approve.'}),
@@ -706,7 +720,7 @@ function cleanValue(f,v,ref,t){
   case 'tri':{const ids=allOptionIds(f),ch=new Set(f.choices.map(x=>x.id));if(!isObj(v)||!Object.entries(v).every(([k,x])=>ids.has(k)&&(ch.has(x)||x===NOT_SURE)))throw new IntakeError(ref,`${ref}: never, approved tools only, or fine, for each listed kind of information.`);return {...v};}
   case 'bool':if(typeof v!=='boolean')throw new IntakeError(ref,`${ref}: yes or no.`);return v;
   case 'tags':case 'order':{if(!Array.isArray(v)||v.length>60)throw new IntakeError(ref,`${ref}: a list.`);return v.map((x,i)=>cleanText(x,80,`${ref}[${i}]`));}
-  case 'rows':{const lim=f.maxRows||60;if(!Array.isArray(v)||v.length>lim)throw new IntakeError(ref,`${ref}: up to ${lim} rows.`);return v.map((r,i)=>{if(!isObj(r))throw new IntakeError(ref,`${ref}[${i}]: a row.`);const out={};for(const k of Object.keys(r))if(!f.cols.some(([c])=>c===k))throw new IntakeError(ref,`${ref}[${i}].${k}: unknown column.`);for(const [c,,kind,lim] of f.cols){if(r[c]===undefined||r[c]==='')continue;if(kind==='pick'){if(!lim.map(x=>typeof x==='string'?x:x.id).includes(r[c])&&r[c]!==NOT_SURE)throw new IntakeError(ref,`${ref}[${i}].${c}: not one of the choices.`);out[c]=r[c];}else if(kind==='number'){if(typeof r[c]!=='string'||!/^\d{1,9}(?:\.\d{1,2})?$/.test(r[c]))throw new IntakeError(ref,`${ref}[${i}].${c}: a number.`);out[c]=r[c];}else out[c]=cleanText(r[c],lim,`${ref}[${i}].${c}`);}return out;});}
+  case 'rows':{const lim=f.maxRows||60;if(!Array.isArray(v)||v.length>lim)throw new IntakeError(ref,`${ref}: up to ${lim} rows.`);return v.map((r,i)=>{if(!isObj(r))throw new IntakeError(ref,`${ref}[${i}]: a row.`);const out={};if(f.rowIds&&r.id!==undefined){if(!UNIT_ROW_IDS.includes(r.id)||v.some((x,j)=>j<i&&x?.id===r.id))throw new IntakeError(ref,`${ref}[${i}].id: each row needs its own id.`);out.id=r.id;}for(const k of Object.keys(r))if(!(f.rowIds&&k==='id')&&!f.cols.some(([c])=>c===k))throw new IntakeError(ref,`${ref}[${i}].${k}: unknown column.`);for(const [c,,kind,lim] of f.cols){if(r[c]===undefined||r[c]==='')continue;if(kind==='pick'){if(!lim.map(x=>typeof x==='string'?x:x.id).includes(r[c])&&r[c]!==NOT_SURE)throw new IntakeError(ref,`${ref}[${i}].${c}: not one of the choices.`);out[c]=r[c];}else if(kind==='number'){if(typeof r[c]!=='string'||!/^\d{1,9}(?:\.\d{1,2})?$/.test(r[c]))throw new IntakeError(ref,`${ref}[${i}].${c}: a number.`);out[c]=r[c];}else out[c]=cleanText(r[c],lim,`${ref}[${i}].${c}`);}return out;});}
  }
  throw new IntakeError(ref,`${ref}: unknown field kind.`);
 }
@@ -742,7 +756,7 @@ export function normalizeIntakeV2(raw,{checkTrade=null}={}){
    return c;
   });
  }
- const rowIds=new Set(unitRows(out).map(r=>String(r.row)));
+ const rowIds=new Set(unitRowOptions(out).map(r=>r.id));
  for(const w of out.wf||[])if(w.unit_row!==undefined&&w.unit_row!==NOT_SURE&&!rowIds.has(w.unit_row))throw new IntakeError(workflowRef(w.id,'unit_row'),`${workflowRef(w.id,'unit_row')}: not one of your money figures.`);
  const wfIds=new Set((out.wf||[]).map(w=>w.id));
  if(raw.star!==undefined&&raw.star!==null&&raw.star!==''){if(typeof raw.star!=='string'||!wfIds.has(raw.star))throw new IntakeError('star','The starred workflow must be one of yours.');out.star=raw.star;}
