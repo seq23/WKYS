@@ -31,7 +31,7 @@ for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stri
  assert.equal(s['First five weeks'][0].hours,String(2*n),'week 1 holds the whole setup');
  assert.equal((text.match(/USD 100 a month/g)||[]).length,1,'the plan\'s seats are priced exactly once');
  if(n>1)assert.match(s[C][1].recurring_cost,/^None: uses the plan's 5 ChatGPT Business seats, counted once under Job 1$/);
- assert.match(s['Three quick wins'][0].steps,/^The text to paste is the Finished work item for W1/,'one version of each template');
+ assert.match(s['Three quick wins'][0].steps,/^Use the ready-to-paste template supplied for Job 1 in your Starter Kit \(its single canonical version\)\./,'one version of each template (no W1 code or heading pointer)');
  const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once,'filling twice changes nothing');
  assert.equal(stripFills(s,d)[P][0].effort,'Wrong 99.','a repair never sees the code sentence');
  assert.equal(JSON.stringify(applyFills(s,d)),once,'and it is written again after it');}
