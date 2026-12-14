@@ -36,6 +36,7 @@ try{
  assert.equal(broken(d=>rmSync(join(d,ID),{recursive:true}),/MISSING buyer-owner: no result/).passed,10);
  broken(d=>truncateSync(receipt(d),0),/MISSING buyer-owner[\s\S]*the result file is empty or cut off/);
  broken(d=>truncateSync(receipt(d),200),/the result file is empty or cut off/);
+ assert.equal(broken(d=>writeFileSync(join(d,ID,`payment-${'0'.repeat(24)}.json`),''),/the result file is empty or cut off/).passed,11,'eleven passes beside an unreadable result are not a clean batch');
  broken(d=>edit(receipt(d),r=>({...r,state:'failed',failure:{phase:'actual_fulfillment',message:'Blueprint job not done: failed QA_UNSAFE_TEXT'}})),/HELD buyer-owner: run failed: actual_fulfillment: .*QA_UNSAFE_TEXT/);
  broken(d=>edit(receipt(d),r=>({...r,aiMode:'replay'})),/HELD buyer-owner: AI mode is replay, not a paid run/);
  // Every output file: gone, empty, cut off.

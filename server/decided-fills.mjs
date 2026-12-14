@@ -84,7 +84,7 @@ function costPerRun(c){
  const on=[...c.ws.values()].map(w=>({w,p:tokenPriceFor(w,c.token_prices)})).filter(x=>x.p).slice(0,3);if(!on.length)return null;
  const p=on[0].p,runs=on.filter(x=>x.p===p).map(({w})=>{const i=num(w.run_tokens?.input),o=num(w.run_tokens?.output);need(i>0&&o>0,502,`Decided facts missing: ${w.workflow_id} run_tokens`);
   return `${w.workflow_id}, ${w.name}: ${many(i)} input and ${many(o)} output tokens a run = USD ${perRun((i*p.input_usd+o*p.output_usd)/1e6)}`;});
- return `Price read on the ${p.product} pricing page on ${longDate(Date.parse(p.checked_at))}: ${p.model}, ${p.terms}, USD ${usd(p.input_usd)} per million input tokens and USD ${usd(p.output_usd)} per million output tokens. Cost of one run at planning sizes, before your own test calls: ${runs.join('; ')}. Another model or region has its own price on that page.`;
+ return `Price read on the ${p.product} pricing page on ${longDate(Date.parse(p.checked_at))}: ${p.model}, ${p.terms}, USD ${usd(p.input_usd)} per million input tokens and USD ${usd(p.output_usd)} per million output tokens. Cost of one run at planning sizes, until your own test calls give the real counts: ${runs.join('; ')}. Another model or region has its own price on that page.`;
 }
 function recurring(c,w){
  const {at,uses}=seatCarriers(c),s=at.get(w.workflow_id),byUse=tokenPriceFor(w,c.token_prices);

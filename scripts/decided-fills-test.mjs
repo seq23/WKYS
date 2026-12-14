@@ -6,11 +6,14 @@ import {FILLS,applyFills,stripFills,shareSetup,fillContext} from '../server/deci
 import {decisionsIssue,decidedFindings,cleanText} from '../server/decided-facts.mjs';
 import {referenceFinding,voiceFinding} from '../server/assessment-qa.mjs';
 import {growthContext} from '../server/growth-parts.mjs';
-import {SITUATION} from '../server/assessment-structure.mjs';
+import {SITUATION,parseStructure} from '../server/assessment-structure.mjs';
 import {consistencyIssues,allowedFigures} from '../server/blueprint-consistency.mjs';
 import {costFieldIssue,renderFinancialModel} from '../server/assessment-financial.mjs';
 import {tokenPrices} from '../server/vendor-prices.mjs';
-import {sharedPrompt} from '../server/blueprint-writer.mjs';
+import {sharedPrompt,writeBlueprint,writerFindings} from '../server/blueprint-writer.mjs';
+import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
+import {repairSections} from '../server/assessment-review.mjs';
+import {multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
 const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',setup_hours:2,go_live_week:3,hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',...x});
@@ -98,5 +101,19 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  // Page 1's total names it as billed by use, never as priced on request.
  const money=renderFinancialModel({finance_total_hours_week:'100',finance_eligible_hours_week:'8',finance_hourly_value_usd:'95',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'25000',finance_recurring_usd:'3000',plan_setup_usd:'0.00',plan_recurring_usd:'0.00',plan_quote_needed:'W1 monthly: '+s[C][0].recurring_cost.replace('Quote needed: ','')});
  assert.match(money,/not counting AWS Bedrock use for Job 1, .*, billed by use/);assert.doesNotMatch(money,/priced on request/);}
+// The whole writer for a technology buyer (model calls mocked): the shared call is asked for run sizes, the printed cost of
+// one run is code's, the draft is admitted with it, no code check objects to it, and a repair writes it again.
+{const v=multiAnswersFixture,a={...v,buyer_family:'technology',automation_scope:'department'},ev=await priceListEvidence(intakeAnswers('buyer-technology')),doc=structureFixtureV3(a,{n:4}),asked=[];
+ const own=doc.sections[SITUATION].find(r=>r.kind==='cost_per_run');own.body='The invocation log shows the real token counts after the first test calls, and Platform Engineering updates the sizes from it.';
+ const planned=doc.sections['Workflow inventory'].map(r=>({workflow_id:r.workflow_id,name:'Job '+r.workflow_id,lane:'business',intake_workflow:'added'}));
+ const reply=sizes=>async m=>{const raw=writerReply(doc,m),d=JSON.parse(raw);if(!d.decisions)return raw;asked.push(m[0].content);d.decisions.workflows.forEach(w=>Object.assign(w,{other_ai_tools:['AWS Bedrock'],...(sizes?{run_tokens:{input:6000,output:1500}}:{})}));return JSON.stringify(d);};
+ const input=JSON.stringify({answers:a,decided_facts:{workflow_ranking:{planned,not_planned:[]}},public_vendor_evidence:ev});
+ const out=await writeBlueprint(reply(true),'',input,{left:1},{today:'2026-12-14'}),sections=JSON.parse(out.raw).sections,body=sections[SITUATION].find(r=>r.kind==='cost_per_run').body;
+ assert.match(asked[0],/TOKEN COST RULE/);assert.match(body,/^Price read on the AWS Bedrock pricing page on Monday 14 December 2026.*W1, Workflow 1: Weekly invoice preparation: 6,000 input and 1,500 output tokens a run = USD 0\.0297; W2, .*; W3, .*invocation log/);assert.doesNotMatch(body,/W4/);
+ const checked=validateAssessmentQuality(parseStructure(out.raw,a),a,ev);
+ assert.ok(checked);assert.deepEqual(writerFindings({[SITUATION]:sections[SITUATION]},{evidence:ev,today:'2026-12-14',decided:out.decided}),[],'no code check objects to the code sentence');
+ const fixed=await repairSections(async()=>JSON.stringify({version:1,sections:{[SITUATION]:doc.sections[SITUATION]}}),JSON.parse(out.raw),{version:1,verdict:'fail',findings:[{section:SITUATION,issue:'The body is thin here.'}]},a,ev,'2026-12-14',out.decided);
+ assert.equal(fixed.sections[SITUATION].find(r=>r.kind==='cost_per_run').body,body,'a repair keeps the same price and cost');
+ await assert.rejects(writeBlueprint(reply(false),'',input,{left:1},{today:'2026-12-14'}),/run_tokens needs input and output/,'no run size: held by name');}
 assert.ok(fillContext(make(1)).ws.size===1);
 console.log('DECIDED_FILLS_PASS every decided fact written by code in every section; missing decisions held by name; contradictions in prose still found');
