@@ -184,6 +184,8 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
 // 11. The real save route: the v2 body is whitelisted, saved, and the acceptance recorded; v1 saves are untouched.
 {const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
  const origin='https://wekeepyouspry.com',client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222';
+  // What the database does (supabase/p0-fulfillment.sql): the answers as jsonb text, refused with null over 180,000 bytes.
+ const jsonbText=x=>Array.isArray(x)?'['+x.map(jsonbText).join(', ')+']':x&&typeof x==='object'?'{'+Object.entries(x).map(([k,y])=>JSON.stringify(k)+': '+jsonbText(y)).join(', ')+'}':JSON.stringify(x);
  let record={client_id:client,answers:{},status:'intake',revision:0},patches=0;const original=globalThis.fetch;
  globalThis.fetch=async(url,opts)=>{const p=new URL(url).pathname,body=opts?.body?JSON.parse(opts.body):null;
   if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});
@@ -191,7 +193,7 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
   if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);
   if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);
   if(p.endsWith('/spry_assessments'))return Response.json([record]);
-  if(p.endsWith('/spry_save_p0_intake')){patches++;record={...record,answers:body.p_answers,revision:record.revision+1,status:body.p_submit?'submitted':'intake'};return Response.json({revision:record.revision,status:record.status});}
+  if(p.endsWith('/spry_save_p0_intake')){if(Buffer.byteLength(jsonbText(body.p_answers))>180000)return Response.json(null);patches++;record={...record,answers:body.p_answers,revision:record.revision+1,status:body.p_submit?'submitted':'intake'};return Response.json({revision:record.revision,status:record.status});}
   if(p.endsWith('/spry_contacts'))return Response.json([]);
   throw Error('Unexpected fixture call: '+p);};
  const run=body=>onRequest({request:new Request(origin+'/api/funnel/assessment',{method:'POST',headers:{Authorization:'Bearer mock.jwt.value',Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({client_id:client,revision:record.revision,...body})}),env,params:{path:['assessment']}});
@@ -203,6 +205,19 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
   assert.equal((await run({answers:{intake_version:2,v2:noAck},submit:true,ai_consent:true})).status,400);assert.equal(patches,1,'no confirmation, no submit');
   const before=Date.now();assert.equal((await run({answers:{intake_version:2,v2:v},submit:true,ai_consent:true})).status,200);
   assert.equal(record.status,'submitted');assert.equal(record.answers.ack_record.text,I.SUBMIT_ACK);assert.equal(record.answers.ack_record.text_version,I.SUBMIT_ACK_VERSION,'the accepted text version is stored');assert.ok(Date.parse(record.answers.ack_record.accepted_at)>=before-1000,'timestamped by the server');
+  // Nightly check on #106: a long intake fits the request limit but its stored copy outgrows the database. The draft is
+  // kept whole, the submit says how much to shorten, and shortening it goes through. Never "Reload and retry".
+  record={...record,status:'intake'};
+  const long=n=>({...v,wf:Array.from({length:n},(_,i)=>({...v.wf[0],id:'w'+i.toString(36)+'z',name:'Task '+i,notes:'n'.repeat(1900)}))});
+  const size=x=>Buffer.byteLength(JSON.stringify(x)),big=long(45);delete big.star;delete big.order;
+  assert.ok(size(big)>90000&&size(big)<119000,'the fixture fits one request: '+size(big));
+  const n=patches,r1=await run({answers:{intake_version:2,v2:big}});assert.equal(r1.status,200,'a long draft saves: '+JSON.stringify(await r1.clone().json()));
+  assert.equal(patches,n+1);assert.deepEqual(record.answers.v2,I.normalizeIntakeV2(big),'every answer of the buyer is kept');assert.equal(record.answers.buyer_family,'owner');
+  const r2=await run({answers:{intake_version:2,v2:big},submit:true,ai_consent:true}),e2=(await r2.json()).error;
+  assert.equal(r2.status,400);assert.equal(record.status,'intake');assert.match(e2,/\d+,000 characters too long/);assert.match(e2,/shorten/i);assert.match(e2,/draft/i);
+  const ok=long(20);delete ok.star;delete ok.order;assert.equal((await run({answers:{intake_version:2,v2:ok},submit:true,ai_consent:true})).status,200,'shortened, it submits');assert.ok(record.answers.friction,'with the engine copy');
+  record={...record,status:'intake'};const r3=await run({answers:{intake_version:2,v2:long(70)}});assert.equal(r3.status,413);assert.match((await r3.json()).error,/Shorten your longest notes/);
+  const {storedBytes}=await import('../server/intake-v2-save.mjs');for(const x of [{},[],{a:[1,2,{b:'é"\n'}],c:null,d:true},record.answers])assert.equal(storedBytes(x),Buffer.byteLength(jsonbText(x)),'size counted the way the database counts it');
  }finally{globalThis.fetch=original;}}
 
 // 12. Up-front questions (owner + revised design, 11 Dec 2026): agents, daily view, website W1-W9 (W10 hidden), ads AD1-AD7.
