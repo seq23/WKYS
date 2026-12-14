@@ -75,3 +75,10 @@ set `blueprint_generation` = anthropic / `claude-opus-5-5` (rates 5 in / 20 out 
 `independent_review` = gemini / `gemini-3.1-pro-preview` (4 / 18), then lift the AI emergency pause. Until then the
 app keeps the legacy OpenAI environment route. The database meters Claude and Gemini only through these dashboard
 routes, so they are not read from environment secrets.
+
+## Did a paid TEST batch pass?
+
+`node scripts/paid-batch-check.mjs <batch folder> [--source <build sha256>]` reads each run's result file and output
+files and prints PASS, HELD (with the reason) or MISSING for each of the eleven buyer types. Exit 0 only when all eleven
+passed on one build; exit 2 when the folder holds no result. It never reads a log or a task sheet, so a typed pass line
+proves nothing.

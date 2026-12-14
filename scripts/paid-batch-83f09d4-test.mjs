@@ -3,7 +3,7 @@
 // below are copied from those drafts and from scripts/activation/p0-quality-profiles.mjs), through the real code path.
 import assert from 'node:assert/strict';
 import {parseStructure,planHours,FINISHED} from '../server/assessment-structure.mjs';
-import {validateAssessmentQuality,intakeThresholds} from '../server/assessment-qa.mjs';
+import {validateAssessmentQuality,buyerLimits,limitUses} from '../server/assessment-qa.mjs';
 import {admissionCode} from '../server/assessment-jobs.mjs';
 import {validateResearchCosts} from '../server/assessment-research.mjs';
 import {REVIEW_BAR,reviewReport} from '../server/assessment-review.mjs';
@@ -47,13 +47,33 @@ const evidence=[{...gws,id:'E1',price_lines:['USD 20 a month per user']},{...gws
 // p4 functional: the buyer's own approval limits ("procurement handles contracts over USD 10,000") repeated in the plan
 // were refused as financial claims, and the made-up ticket in Finished work was refused for its item price.
 const p4=profileAnswers(profileById('buyer-functional')),functional={...multiAnswersFixture,...Object.fromEntries(['tracks','automation_scope','department_scope','buyer_family','corporate_approvals'].map(k=>[k,p4[k]]))};
-assert.deepEqual([...intakeThresholds(functional)].sort(),['10000','5000'],'the p4 intake states its two approval limits');
+assert.deepEqual([...buyerLimits(functional).keys()].sort(),['10000','5000'],'the p4 intake states its two approval limits');
 {const put=(f)=>{const d=structureFixtureV3(functional,{n:4});f(d);return d;};
  const DEP='IT security approves the AI add-on before it touches customer data. The COO approves spend over USD 5,000, and procurement handles the contract if it passes USD 10,000.'; // p4 call 1, verbatim
  admit(put(d=>{d.sections['Prioritized opportunities'][0].dependency=DEP;}),functional);
  // Still refused: an amount the intake never gave, and a value claim on the buyer's own figure.
  assert.match(refusal(put(d=>{d.sections['Prioritized opportunities'][0].dependency=DEP.replace('10,000','12,000');}),functional).message,/UNSUPPORTED_FINANCIAL_CLAIM/);
- assert.match(refusal(put(d=>{d.sections['Prioritized opportunities'][0].outcome='Triage saves USD 10,000 a year once the add-on runs on every ticket.';}),functional).message,/UNSUPPORTED_FINANCIAL_CLAIM/,'a savings claim stays refused');
+ assert.match(refusal(put(d=>{d.sections['Prioritized opportunities'][0].outcome='Triage saves USD 9,000 a year once the add-on runs on every ticket.';}),functional).message,/UNSUPPORTED_FINANCIAL_CLAIM/,'a savings claim with no source stays refused in code');
+ // One amount, two meanings (nightly check on PR 87): the buyer's limit, and a saving that happens to be the same figure.
+ // No verb list tells them apart: both are listed with the source of the amount, and the review answers each one.
+ const both=put(d=>{d.sections['Prioritized opportunities'][0].dependency=DEP;d.sections['Prioritized opportunities'][0].outcome='Triage frees up USD 10,000 a year once the add-on runs on every ticket.';});
+ admit(both,functional);const uses=limitUses(both.sections,functional),pub={publication_snapshot:{export:{sections:both.sections}}};
+ assert.deepEqual(uses.map(u=>[u.id,u.amount,u.places[0].field]),[['M1','USD 10,000','outcome'],['M2','USD 5,000','dependency'],['M3','USD 10,000','dependency']]);
+ assert.ok(uses.every(u=>u.sources.length&&u.sources.every(s=>s.type==='buyer_limit'&&functional[s.field].includes(s.quote))),'each amount carries the intake answer it came from, in the buyer\'s words');
+ const judge=async(answer,proposal=pub)=>{let sent=null;const v=await reviewReport(async m=>{sent={sys:m[0].content,user:JSON.parse(m[1].content)};return JSON.stringify({version:1,verdict:'pass',findings:[],...answer});},functional,'x'.repeat(200),[],proposal);return {v,sent};};
+ const all=use=>({money_uses:uses.map(u=>({id:u.id,use:use(u)}))}),saving=uses.find(u=>u.places[0].field==='outcome').id;
+ {const {v,sent}=await judge(all(()=>'limit'));assert.equal(v.verdict,'pass');assert.deepEqual(Object.keys(v),['version','verdict','findings'],'the stored verdict keeps its one shape');
+  assert.match(sent.sys,/MONEY USE CHECK/);assert.deepEqual(sent.user.money_uses,uses);}
+ {const {v}=await judge(all(u=>u.id===saving?'other':'limit'));assert.equal(v.verdict,'fail');assert.equal(v.findings.length,1);assert.equal(v.findings[0].section,'Prioritized opportunities');
+  assert.match(v.findings[0].issue,/outcome uses USD 10,000, which the buyer gave only as a limit \(\w+: ".*10,000.*"\); here it is used for something else/);assert.doesNotMatch(v.findings[0].issue,/dependency/,'the limit used as a limit is not a finding');}
+ // Outage: no answers, one missing, an unknown word, a repeated id: never a pass, each held by name.
+ for(const a of [{},{money_uses:[]},{money_uses:all(()=>'limit').money_uses.slice(1)},all(()=>'unsure'),all(()=>'yes'),{money_uses:[...all(()=>'limit').money_uses,{id:'M1',use:'limit'}]}]){const {v}=await judge(a);assert.equal(v.verdict,'fail',JSON.stringify(a));assert.match(v.findings[0].issue,/Money source check: .*could not confirm/);}
+ await assert.rejects(judge({},null),/needs the Blueprint sections to check the buyer limit amounts/,'no sections to read: refused, never skipped');
+ // No limit in the intake: nothing is asked, and the prompt is as it was.
+ {let sys='';await reviewReport(async m=>{sys=m[0].content;return pass;},answersFixture,'x'.repeat(200),[],pub);assert.equal(buyerLimits(answersFixture).size,0);assert.doesNotMatch(sys,/MONEY USE CHECK/);}
+ // One key per amount however it is written: $5k is USD 5,000; USD 10k is not a USD 10 limit.
+ assert.deepEqual([...buyerLimits({...functional,constraints:'Spend over $5k needs me, and over USD 10 is logged.'}).keys()].filter(k=>['5000','10'].includes(k)).sort(),['10','5000']);
+ assert.match(refusal(put(d=>{d.sections['Prioritized opportunities'][0].dependency='Support signs off each $10k batch before it is sent to the customer list.';}),{...functional,constraints:'Anything over USD 10 is logged by support.',corporate_approvals:'IT security approves add-ons.'}).message,/UNSUPPORTED_FINANCIAL_CLAIM/,'ten thousand is not the ten the buyer named');
  const TICKET='Made-up ticket tagged returns_exchange and damaged_item, received 10 December: My stand mixer came yesterday and the bowl is dented. I want to return it for a full refund. Photo attached. Priya. Sidebar: order BW-51907; requester email matches order email; delivered 9 December; item 5-quart stand mixer, sage, USD 249.'; // p4 call 4, verbatim
  const at=f=>put(d=>{const r=d.sections[FINISHED][0];r.example_input=TICKET;f(r);});
  admit(at(r=>{r.expected_output=r.expected_output+' Refund USD 249 to the original card once the photo is checked.';}),functional);

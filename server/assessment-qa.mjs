@@ -85,27 +85,55 @@ export function voiceFinding(value,{heading='',key='',solo=false,personal=false}
 // product return) with "9 hours", and "save the summary prompt" with "four weeks", as financial claims. A buyer's own
 // approval threshold ("refunds over USD 100 stay with a team lead") repeated from the intake is their policy, not a claim.
 // These three are taken out before the money test; "saves USD 100" or "returns of 20%" are still refused.
-const AMOUNT=String.raw`(?:(?:USD|\$)\s?\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s?(?:USD|dollars?))`;
+const AMOUNT=String.raw`(?:(?:USD|\$)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|thousand|m|million)\b)?|\d[\d,]*(?:\.\d+)?\s?(?:USD|dollars?))`;
 const THRESHOLD=new RegExp(String.raw`\b(?:over|above|under|below|up to|more than|less than|at least|exceeding|beyond)\s+(${AMOUNT})`,'gi');
-const amountKey=a=>a.replace(/USD|dollars?|\$|,|\s/gi,'');
-export function intakeThresholds(answers={}){const out=new Set();for(const v of Object.values(intakeFacts(answers)))for(const m of String(v).matchAll(THRESHOLD))out.add(amountKey(m[1]));return out;}
+// One key per amount however it is written: USD 5,000, $5,000.00 and $5k are the same figure, $10 and $10k never are.
+const amountKey=a=>String(Number(/\d[\d,]*(?:\.\d+)?/.exec(a)[0].replaceAll(',',''))*(/\d\s?(?:k|thousand)\b/i.test(a)?1e3:/\d\s?(?:m|million)\b/i.test(a)?1e6:1));
+const around=(s,at,len,room)=>s.slice(Math.max(0,at-room),at+len+room).trim();
+// Each limit the buyer stated, by amount, with where it came from: [{field, quote}], the intake answer and its own words.
+// An amount with no entry here has no source in prose and is refused; an entry says what the amount IS, never that a
+// sentence using it is true.
+export function buyerLimits(answers={}){
+ const out=new Map();
+ for(const [field,v] of Object.entries(intakeFacts(answers)))for(const m of String(v).matchAll(THRESHOLD)){const k=amountKey(m[1]);out.set(k,[...(out.get(k)||[]),{type:'buyer_limit',field,quote:around(String(v),m.index,m[0].length,120)}]);}
+ return out;
+}
 const DIRECT_FINANCIAL_PERCENT=/(?:\b(?:ROI|return on investment|cost savings?|cost reduction|savings?|revenue(?: growth| lift| increase)?|profit(?:ability)?|margin|EBITDA|payback)\s*(?:of|by|at|up to|over|around)?\s*\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)|\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)\s*(?:ROI|return on investment|cost savings?|cost reduction|savings?|revenue|profit|margin|EBITDA|payback|cheaper|less (?:cost|spend))|\b(?:save|cut|reduce|lower|increase|boost|lift)\s+(?:your\s+)?(?:costs?|spend|expenses?|fees?|budget|revenue|margin|profit)\s+(?:by\s+)?(?:up to\s+)?\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b)|\breturns?\s+of\s+\d+(?:[.,]\d+)?\s*(?:%|percent\b|per cent\b))/i;
 function hasUnsupportedPercent(value){
  return DIRECT_FINANCIAL_PERCENT.test(value);
 }
 // Paid TEST p4 on 83f09d4 (10 Dec 2026): "procurement handles the contract if it passes USD 10,000" was refused because
-// "passes" is not one of the comparison words above, though USD 10,000 is the buyer's own procurement limit from the
-// intake. A limit the buyer stated is theirs wherever the report repeats it, whatever word stands before it: the amount's
-// source decides, never the phrasing. One safety stop stays: an amount said to be saved, earned or returned is a value
-// claim even when it equals a limit, and is left for the money test to refuse.
+// "passes" is not one of the comparison words above, though USD 10,000 is the buyer's own procurement limit. The amount's
+// source decides in code, never the phrasing around it: no source, refused here; the buyer's limit, admitted here and
+// listed with its source by limitUses. Whether the sentence uses it AS that limit, or claims a saving, a price or a return
+// with the same figure, is meaning: the independent review answers it for each use, and anything but a clear yes is a
+// finding (assessment-review.mjs). A list of verbs used to decide that here (nightly check on PR 87).
 const AMOUNT_ANY=new RegExp(AMOUNT,'gi');
-const VALUE_CLAIM=new RegExp(String.raw`\b(?:sav(?:e|es|ed|ing|ings)|earn(?:s|ed|ing|ings)?|gain(?:s|ed)?|returns?|profits?|worth|cuts?|reduc(?:e|es|ed|ing|tion)|recover(?:s|ed)?)\s+(?:of\s+|by\s+|about\s+|around\s+|up to\s+|over\s+|more than\s+)?${AMOUNT}`,'i');
-export function moneyText(value,thresholds=new Set()){if(!thresholds.size||VALUE_CLAIM.test(value))return value;return value.replace(AMOUNT_ANY,all=>thresholds.has(amountKey(all))?'the threshold you set':all);}
+const withoutLimits=(value,limits)=>limits.size?value.replace(AMOUNT_ANY,all=>limits.has(amountKey(all))?'the limit you set':all):value;
 // A Finished work example_input is a realistic MADE-UP input by the schema (an invented ticket, order or invoice), so a
 // price inside it is sample data, never a claim about this business; its expected_output may carry the same amounts on.
 // Any other amount in the expected_output is still read by the money test.
 export function sampleText(value,sample){const keys=new Set((String(sample||'').match(AMOUNT_ANY)||[]).map(amountKey));return keys.size?value.replace(AMOUNT_ANY,all=>keys.has(amountKey(all))?'the sample amount':all):value;}
-export function qaPrompt(){return ' Voice QA, refused in code: never the words '+BANNED_WORDS.join(', ')+' (any form); an evidence ID (E1, E2 ...) only in Cost assumptions and Technology alternatives; for a one-person buyer never team or your team; never Approved as a stamp or status (APPROVED, Status: approved).'+' Deterministic QA: every operational field must contain a concrete instruction or condition (not a generic placeholder). Exactly one record per workflow in each workflow-linked section other than the 30/60/90 roadmap (three per workflow), quick wins and prompts. No unsourced dollar amounts, financial percentages, projections or guarantees outside exact approved Cost assumptions cost fields, cost_per_run, verbatim intake approval thresholds, or explicitly labeled planning bands ("Planning band only, not a vendor quote") in Cost assumptions verification/unknowns_or_assumptions; financial inputs are modeled separately by the server. These phrases are refused in every field even when neutral: '+REFUSED_MONEY_PHRASES.map(p=>'"'+p+'"').join(', ')+'. No fabricated URLs, unknown evidence IDs, DOIs, credentials, active markup, or instructions to bypass security. A prompt-injection test case (text that tells a model to ignore or override its instructions) is quoted in quotation marks, never written as bare words. Vendor capabilities must be stated as candidates requiring verification, not certified facts. Do not repeat records. For each workflow keep the accountable owner consistent: the owner field of that workflow in Prioritized opportunities, Build specifications and Acceptance and rollback must be the identical role name (one accountable role, such as Coordinator); say who approves in another field. Reference only listed workflow IDs (W1..Wn) and keep workflow dependencies, triggers, acceptance criteria, fallback, rollback and failure paths semantically consistent; independent review evaluates workflow dependency logic and semantic consistency. Cover every workflow in the prompt library and quick wins. Keep private or restricted data out of public destinations, preserve the same human approval boundary in architecture, automation and build steps, and never automate payments where the implementation scope excludes them. In Technology alternatives verification only, you may use an exact supplied E1: capability_lines fragment tied to a matching vendor, not an inferred capability.';}
+const NOT_PROSE=new Set(['fact_key','fact_quote','workflow_id','window','setup_cost','recurring_cost']);
+// The text the money test reads in one field, or null where an amount has its own check (a cost field, the cost of one
+// run) or is sample data (example_input; the expected_output may carry the sample's amounts on).
+function moneyProse(heading,row,key,value){
+ if(NOT_PROSE.has(key)||heading===FINISHED&&key==='example_input'||heading===SITUATION&&row.kind==='cost_per_run'&&key==='body')return null;
+ return heading===FINISHED&&key==='expected_output'?sampleText(value,row.example_input):value;
+}
+// Every place the Blueprint repeats an amount the buyer stated as a limit, with the source of that amount, for the review
+// to judge. The same words in two sections are one use with two places. Returns [{id, amount, passage, places, sources}].
+export function limitUses(sections={},answers={}){
+ const limits=buyerLimits(answers),uses=new Map();if(!limits.size)return [];
+ for(const [heading,rows] of Object.entries(sections))for(const row of Array.isArray(rows)?rows:[])for(const [key,raw] of Object.entries(row||{})){
+  const text=typeof raw==='string'?moneyProse(heading,row,key,normalized(raw)):null;if(text===null)continue;
+  for(const m of text.matchAll(AMOUNT_ANY)){const k=amountKey(m[0]),sources=limits.get(k);if(!sources)continue;
+   const passage=around(text,m.index,m[0].length,240),id=k+'\n'+passage,use=uses.get(id)||{amount:m[0].replace(/,$/,''),passage,places:[],sources};
+   if(!use.places.some(p=>p.section===heading&&p.field===key&&p.workflow_id===(row.workflow_id||'')))use.places.push({section:heading,field:key,workflow_id:row.workflow_id||''});uses.set(id,use);}
+ }
+ return [...uses.values()].map((u,i)=>({id:'M'+(i+1),...u}));
+}
+export function qaPrompt(){return ' Voice QA, refused in code: never the words '+BANNED_WORDS.join(', ')+' (any form); an evidence ID (E1, E2 ...) only in Cost assumptions and Technology alternatives; for a one-person buyer never team or your team; never Approved as a stamp or status (APPROVED, Status: approved).'+' Deterministic QA: every operational field must contain a concrete instruction or condition (not a generic placeholder). Exactly one record per workflow in each workflow-linked section other than the 30/60/90 roadmap (three per workflow), quick wins and prompts. No unsourced dollar amounts, financial percentages, projections or guarantees outside exact approved Cost assumptions cost fields, cost_per_run, verbatim intake approval thresholds (used only as that same limit, never as a saving, price or return), or explicitly labeled planning bands ("Planning band only, not a vendor quote") in Cost assumptions verification/unknowns_or_assumptions; financial inputs are modeled separately by the server. These phrases are refused in every field even when neutral: '+REFUSED_MONEY_PHRASES.map(p=>'"'+p+'"').join(', ')+'. No fabricated URLs, unknown evidence IDs, DOIs, credentials, active markup, or instructions to bypass security. A prompt-injection test case (text that tells a model to ignore or override its instructions) is quoted in quotation marks, never written as bare words. Vendor capabilities must be stated as candidates requiring verification, not certified facts. Do not repeat records. For each workflow keep the accountable owner consistent: the owner field of that workflow in Prioritized opportunities, Build specifications and Acceptance and rollback must be the identical role name (one accountable role, such as Coordinator); say who approves in another field. Reference only listed workflow IDs (W1..Wn) and keep workflow dependencies, triggers, acceptance criteria, fallback, rollback and failure paths semantically consistent; independent review evaluates workflow dependency logic and semantic consistency. Cover every workflow in the prompt library and quick wins. Keep private or restricted data out of public destinations, preserve the same human approval boundary in architecture, automation and build steps, and never automate payments where the implementation scope excludes them. In Technology alternatives verification only, you may use an exact supplied E1: capability_lines fragment tied to a matching vendor, not an inferred capability.';}
 // Writer quality v2 (6 Dec 2026): owners, hours and dollar figures agree across sections, in
 // code (blueprint-consistency.mjs). Every conflict rides on the refusal as a finding, so the one repair rewrites exactly
 // the sections named, each with its own reason.
@@ -140,7 +168,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
  const facts=intakeFacts(answers);
  let checked;try{checked=parseStructure(JSON.stringify(doc),answers);validateResearchCosts(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment QA structure or evidence invalid.');}
  for(const s of schema.filter(s=>s.min)){
-  const rows=checked.sections[s.heading]||[];const ids=new Set();const signatures=new Set();const solo=soloBuyer(answers),personal=buyerFamily(answers)==='personal',thresholds=intakeThresholds(answers);
+  const rows=checked.sections[s.heading]||[];const ids=new Set();const signatures=new Set();const solo=soloBuyer(answers),personal=buyerFamily(answers)==='personal',limits=buyerLimits(answers);
   for(const [i,row] of rows.entries()){
    const location=`${s.heading} / record ${i+1}`;
    if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
@@ -165,8 +193,8 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
     // Deterministic financial guard: unsourced currency amounts (planning bands are retired: a quote-only tool is priced
     // on request, design v7; excepted are Cost assumptions cost fields, cost_per_run, spreadsheet cell
     // references, and verbatim intake thresholds), spelled amounts, unsupported financial percentages, and refused phrases.
-    const value_=value;
-    if(!(s.heading===SITUATION&&row.kind==='cost_per_run'&&key==='body')){const sample=s.heading===FINISHED&&key==='example_input',value=moneyText(s.heading===FINISHED&&key==='expected_output'?sampleText(value_,row.example_input):value_,thresholds);if((!sample&&money.test(value.replace(sheetRef,'A1')))||(!sample&&spelledAmount.test(value))||hasUnsupportedPercent(value)||refusedMoneyPhrase.test(value))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);}
+    const prose=moneyProse(s.heading,row,key,value),sample=s.heading===FINISHED&&key==='example_input'; // sample data: only a percent claim or a refused phrase is read there
+    if(prose!==null||sample){const text=prose===null?value:withoutLimits(prose,limits);if((!sample&&(money.test(text.replace(sheetRef,'A1'))||spelledAmount.test(text)))||hasUnsupportedPercent(text)||refusedMoneyPhrase.test(text))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);}
    }
   }
  }

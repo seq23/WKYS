@@ -5,7 +5,7 @@
 // money check admits the paid TEST p3 functional draft's wording while still refusing a real savings claim.
 import assert from 'node:assert/strict';
 import {parseStructure,structurePrompt,alignIntakeEvidence,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema} from '../server/assessment-structure.mjs';
-import {validateAssessmentQuality,voiceFinding,intakeThresholds,moneyText} from '../server/assessment-qa.mjs';
+import {validateAssessmentQuality,voiceFinding,buyerLimits,limitUses} from '../server/assessment-qa.mjs';
 import {pageOneFigures,pageOneBusiness,attachFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pageOneIssues,assertPageOne} from '../server/blueprint-consistency.mjs';
@@ -184,11 +184,11 @@ const P3_EFFORT='Low to medium: map dashboard fields once, save the summary prom
  refused(put('Returns of 20% on the support spend within four weeks of the pilot, measured on the weekly report. The COO receives a weekly report you check rather than build.'),a,/UNSUPPORTED_FINANCIAL_CLAIM/,'returns of 20%');
  refused(put(null,'Low: it saves 4 hours and USD 300 a month once the summary prompt runs every week for the team lead.'),a,/UNSUPPORTED_FINANCIAL_CLAIM/,'saves USD 300 a month');
  // The buyer's own approval threshold, repeated from the intake, is their policy; an amount they never gave is not.
- const t={...a,constraints:'Every refund over USD 100 stays with a team lead'};assert.deepEqual([...intakeThresholds(t)],['100']);
+ const t={...a,constraints:'Every refund over USD 100 stays with a team lead'};assert.deepEqual([...buyerLimits(t).keys()],['100']);assert.deepEqual(buyerLimits(t).get('100'),[{type:'buyer_limit',field:'constraints',quote:'Every refund over USD 100 stays with a team lead'}]);
  const line='Refunds over USD 100 go to the team lead group before any reply is sent, and every draft stays unsent until a lead checks it in the shared review queue that morning.';
  admit(put(line,null,t),t);refused(put(line,null,a),a,/UNSUPPORTED_FINANCIAL_CLAIM/,'a threshold the intake never gave');
  refused(put(line.replace('USD 100','USD 250'),null,t),t,/UNSUPPORTED_FINANCIAL_CLAIM/,'a different amount than the intake threshold');
- assert.doesNotMatch(moneyText('Refunds over USD 100 stay with a lead',new Set(['100'])),/USD|\d/,'the buyer\'s own limit is not read as money');}
+ assert.deepEqual(limitUses(put(line,null,t).sections,t).flatMap(u=>u.places.map(p=>p.section)),['Executive summary'],'the repeated limit is listed for the review with its source');}
 
 // S1 report size (6 Dec 2026): the version 4 fields have ceilings sized against REPORT_MAX, and a draft past DRAFT_MAX is
 // refused with a reason that names the finishing sections (so the one repair shortens them), never at the database.
