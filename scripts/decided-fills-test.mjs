@@ -31,7 +31,7 @@ for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stri
  assert.equal(s['First five weeks'][0].hours,String(2*n),'week 1 holds the whole setup');
  assert.equal((text.match(/USD 100 a month/g)||[]).length,1,'the plan\'s seats are priced exactly once');
  if(n>1)assert.match(s[C][1].recurring_cost,/^None: uses the plan's 5 ChatGPT Business seats, counted once under Job 1$/);
- assert.match(s['Three quick wins'][0].steps,/^Use the ready-to-paste template supplied for Job 1 in your Starter Kit \(its single canonical version\)\./,'one version of each template (no W1 code or heading pointer)');
+ assert.match(s['Three quick wins'][0].steps,/^Open the finished text for Job 1: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit\./,'one version of each template (no W1 code or heading pointer)');
  const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once,'filling twice changes nothing');
  assert.equal(stripFills(s,d)[P][0].effort,'Wrong 99.','a repair never sees the code sentence');
  assert.equal(JSON.stringify(applyFills(s,d)),once,'and it is written again after it');}
@@ -94,7 +94,7 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  assert.equal(cost(body),'');assert.equal(cost('The page says $2.20 in and USD 11 out.'),'','a supplied price line counts in either spelling');assert.match(cost('About USD 9.99 a run.'),/\$9\.99, which is no supplied price/);
  const bad={...d,decisions:{...d.decisions,workflows:d.decisions.workflows.map(w=>({...w,run_tokens:undefined}))}};
  assert.throws(()=>applyFills({[SITUATION]:[{kind:'cost_per_run',body:''}]},bad),/Decided facts missing: W1 run_tokens/);
- const no=w=>decisionsIssue({...d.decisions,workflows:d.decisions.workflows.map((x,i)=>i?x:{...x,...w})},['W1','W2','W3','W4'],{token_prices:prices});
+ const no=w=>decisionsIssue({...d.decisions,seats:[seat,...d.decisions.workflows.flatMap(x=>[x.client_text_tool,...x.other_ai_tools]).filter(t=>!/^none$/i.test(t)&&t!==seat.tool&&!/Bedrock/.test(t)).map(tool=>({...seat,tool,already_paid:true}))],workflows:d.decisions.workflows.map((x,i)=>i?x:{...x,...w})},['W1','W2','W3','W4'],{token_prices:prices});
  assert.equal(no({}),null);for(const t of [undefined,{input:12000},{input:0,output:5},{input:1.5,output:5}])assert.match(no({run_tokens:t}),/W1 run_tokens needs input and output/);
  const plain={...blank(1),[SITUATION]:[{kind:'cost_per_run',body:'As written.'}]};applyFills(plain,{...make(1),token_prices:[]});assert.equal(plain[SITUATION][0].body,'As written.','no supplied price: code writes no figure');
  assert.match(sharedPrompt('2026-12-14','',prices),/TOKEN COST RULE: .*AWS Bedrock/);assert.doesNotMatch(sharedPrompt('2026-12-14'),/TOKEN COST RULE/);

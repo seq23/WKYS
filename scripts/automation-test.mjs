@@ -20,8 +20,8 @@ const exampleAnswers={goals:'Example',workflows:'Example weekly invoice workflow
 // The live path (scripts/blueprint-job-harness.mjs): a durable job, Claude Opus writes, Gemini Pro checks; no other vendor is ever called.
 {const realFetch=globalThis.fetch,jenv=await jobEnv(env);try{const h=await blueprintJob(jenv,messages=>writerReply(exampleDoc,messages)??'{"version":1,"verdict":"pass","findings":[]}');
  const result=await advancedDraft(jenv,{answers:exampleAnswers},[],h.call,h.job);assert(validateReport(result.report,exampleAnswers));assert.match(result.report,/costs and capacity figures unavailable/);assert(!result.report.includes(FINANCIAL_PLACEHOLDER));assert.equal(JSON.parse(result.review).verdict,'pass');
- // shared, one part, growth (v7 PD21 step 3), finish, then the check.
- assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(h.reservations.length,5);}finally{globalThis.fetch=realFetch;}}
+ // shared, one part, growth (v7 PD21 step 3), finish, three desk readers (no fault found, so no edit), then the check.
+ assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(h.reservations.length,8);}finally{globalThis.fetch=realFetch;}}
 console.log('Automation mock tests passed: authorization, report completeness, two-pass review, leased job completion/failure. Live SQL/provider behavior unproven.');
 // Signed payment exceptions are recorded; unknown or unauthenticated callers cannot mutate them.
 const {createHmac}=await import('node:crypto');

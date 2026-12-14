@@ -11,7 +11,7 @@ import {buyerFamily} from '../server/assessment-structure.mjs';
 import {renderFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {releaseProfiles,profileAnswers} from './activation/p0-quality-profiles.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
-import {structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+import {isEditorCall,isDeskRead,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
 
 const priced=doc=>{for(const r of doc.sections['Cost assumptions']){r.setup_cost='None: uses tools the business already pays for';r.recurring_cost='USD 40 a month: two add-on seats, source E1';}return doc;};
 // Design v7 (p1b quote-only line): a tool that publishes no price is "Quote needed: <what> (priced on request)", with no
@@ -77,7 +77,7 @@ const base=structureFixtureV3(answers);
  assert.ok(r.out,'a complete Blueprint the checker passes is filed: '+(r.error?.code||r.error?.message));
  const checker=r.seen.filter(c=>c.vendor==='gemini'),writer=r.seen.filter(c=>c.vendor==='anthropic');
  assert.equal(checker.length,1);assert.match(checker[0].sys,/BUYER READ/,'the checker reads the buyer read');
- assert.ok(writer.length&&writer.every(c=>!/BUYER READ/.test(c.sys+c.user)),'the writer never sees the internal read');
+ assert.ok(writer.length&&writer.every(c=>(isEditorCall(c.sys)||isDeskRead(c.sys))===/BUYER READ/.test(c.sys+c.user)),'the calls that write a part never see the internal read; the desk readers and the editor finish the draft against it');
  assert.ok(!/BUYER READ|buyer read|internal gate/i.test(r.out.report),'the delivered Blueprint never mentions the gate');}
 // The gap: a business workflow whose hours a week cannot be read (the money cannot be shown). Since the free run of
 // 13 Dec 2026 the shared call that writes Prioritized opportunities is refused on it by name, and that one call is

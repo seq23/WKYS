@@ -1,4 +1,4 @@
-import {structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+import {isDeskRead,structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
 import {renderStructure,REPORT_MAX} from '../server/assessment-structure.mjs';
 import assert from 'node:assert/strict';
 import {calculateFinancialModel,inspectFinancialInputs,financialFields} from '../assets/assessment-financial.js';
@@ -84,11 +84,11 @@ try{
   let h=await blueprintJob(jenv,(messages,vendor)=>{
     // Every split-writer call (shared and each workflow part) carries the rule and never the raw financial inputs.
     const written=writerReply(structured,messages);
-    if(written){assert.equal(vendor,'anthropic');assert.match(messages[0].content,/Do not calculate/i);const input=JSON.parse(messages[1].content);assert(!Object.hasOwn(input.answers,setup));return written;}
+    if(written){assert.equal(vendor,'anthropic');if(!isDeskRead(messages[0].content))assert.match(messages[0].content,/Do not calculate/i);const input=JSON.parse(messages[1].content);const given=input.answers??input.buyer_answers;assert(given&&!Object.hasOwn(given,setup));return written;}
     assert.equal(vendor,'gemini');const reviewInput=JSON.parse(messages[1].content);assert.equal(reviewInput.report,generatedFull);return '{"version":1,"verdict":"pass","findings":[]}';
   });
   const generated=await advancedDraft(jenv,{answers:{...answersFixture,...assumptions}},[],h.call,h.job);assert.equal(generated.report,generatedFull);
-  assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','gemini']); // shared, part, growth (v7 PD21), finishing (elevation 6 Dec 2026), review
+  assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','gemini']); // shared, part, growth (v7 PD21), finishing (elevation 6 Dec 2026), three desk readers, review
   h=await blueprintJob(jenv,()=>draft.replace(FINANCIAL_PLACEHOLDER,'Unsupported returns'));
   await assert.rejects(advancedDraft(jenv,{answers:assumptions},[],h.call,h.job),/Invalid JSON/);assert(h.vendors.length>0&&h.vendors.every(v=>v==='anthropic')); // a bad writer reply never reaches the checker
   let reviewVerdict='pass',founder=false,membership=true,record={client_id:client,answers:{},status:'intake',revision:0},published=null,patches=0;

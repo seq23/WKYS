@@ -116,8 +116,17 @@ export function elevate(sections,answers,ids){
 // Like a model, each reply carries the version its call's own instruction names (the last 'Return ONLY {"version":N'),
 // so a split prompt that names the wrong version fails here as it would in a paid run.
 export const askedVersion=(system,fallback)=>{const all=[...String(system).matchAll(/Return ONLY (?:a JSON object )?\{"version":(\d+)/g)];return all.length?Number(all.at(-1)[1]):fallback;};
+// The managing editor's answers (server/blueprint-editor.mjs). NO_EDITS: its first read finds nothing to change. asEdits
+// turns a set of rewritten sections into the field edits that make them.
+export const NO_FAULTS='{"version":1,"faults":[]}';
+export const isDeskRead=system=>/You are one of three desk readers/.test(system);
+export const NO_EDITS='{"version":1,"edits":[]}';
+export const isEditorCall=system=>/You are the managing editor/.test(system),isEditorRepair=system=>isEditorCall(system)&&/filed checker_findings/.test(system);
+export const asEdits=(doc,{sections})=>JSON.stringify({version:1,edits:Object.entries(sections).flatMap(([h,rows])=>rows.flatMap((r,i)=>Object.entries(r).filter(([k,v])=>JSON.stringify(doc.sections[h]?.[i]?.[k])!==JSON.stringify(v)).map(([field,value])=>({at:h+'#'+(i+1),field,value}))))});
 export function writerReply(doc,messages){
  const system=(Array.isArray(messages)?messages:[]).filter(m=>m?.role==='system').map(m=>m.content).join('\n'),n=doc.sections['Workflow inventory'].length;
+ if(isDeskRead(system))return NO_FAULTS;
+ if(isEditorCall(system))return isEditorRepair(system)?undefined:NO_EDITS;
  const version=askedVersion(system,doc.version);
  // A writer input that carries decided_facts (server/decided-facts.mjs) gets the shared call's decisions beside the sections,
  // made from the fixture's own owners: one setup in week 1, no AI tool receiving client text, no seats.

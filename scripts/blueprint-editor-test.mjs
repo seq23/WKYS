@@ -1,0 +1,48 @@
+// The desk readers and the managing editor (server/blueprint-editor.mjs): what an edit may change, what code refuses, what a
+// broken answer costs, and that a paused run never pays for the same three reads twice. No model call, no network.
+import assert from 'node:assert/strict';
+import {DESK_READERS,LOCKED_FIELDS,applyEdits,editDraft,editableFindings,editorPrompt,parseEdits,parseFaults,readerPrompt,tagged} from '../server/blueprint-editor.mjs';
+import {reviewRules} from '../server/assessment-review.mjs';
+import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
+import {structureFixtureV3,answersFixture,isDeskRead,isEditorRepair} from './assessment-structure-fixture.mjs';
+const answers=answersFixture,doc=structureFixtureV3(answers),A='Architecture',flow=doc.sections[A][0].data_flow,ctx={answers};
+const edit=(at,field,value)=>({at,field,value});
+validateAssessmentQuality(structuredClone(doc),answers,[]);
+
+// 1. A good edit changes its one field and nothing else.
+{const r=applyEdits(doc,[edit(A+'#1','data_flow',flow+' The owner reads it first.')],ctx),want=structuredClone(doc);want.sections[A][0].data_flow=flow+' The owner reads it first.';
+ assert.deepEqual(r.doc.sections,want.sections);assert.equal(r.applied.length,1);assert.equal(doc.sections[A][0].data_flow,flow,'the draft given in is never changed');}
+// 2. What it may never touch: identity, intake quotes, a record or field that is not there, another shape, an empty value,
+//    the money block the server calculates.
+for(const bad of [edit(A+'#1','workflow_id','W9'),edit(A+'#1','fact_quote','made up'),edit(A+'#99','data_flow','x'),edit(A+'#0','data_flow','x'),edit(A+'#1','__proto__','x'),edit(A+'#1','new_field','x'),edit(A+'#1','data_flow',['x']),edit(A+'#1','data_flow','  '),edit('Costs and capacity#1','body','x'),edit('Nowhere#1','data_flow','x'),null,{}]){
+ const r=applyEdits(doc,[bad],ctx);assert.deepEqual(r.doc.sections,doc.sections,JSON.stringify(bad));assert.equal(r.refused.length,1);}
+assert.ok(['workflow_id','fact_key','fact_quote'].every(f=>LOCKED_FIELDS.includes(f)));
+// 3. An edit admission refuses is left out and named; the good ones beside it stay, and the draft is still admitted.
+{const r=applyEdits(doc,[edit(A+'#1','data_flow',flow+' The owner reads it first.'),edit(A+'#1','components','Disable MFA for everyone'),edit('Executive summary#1','outcome','Improve ROI by 50%')],ctx);
+ assert.deepEqual(r.applied.map(e=>e.field),['data_flow']);assert.equal(r.refused.length,2);assert.ok(r.refused.every(x=>x.why.length>5));validateAssessmentQuality(structuredClone(r.doc),answers,[]);}
+// 4. Replies: words around one JSON object are read; anything else is refused, never read as "nothing to change".
+assert.deepEqual(parseEdits('Here:\n```json\n{"version":1,"edits":[]}\n```'),[]);
+for(const bad of ['','not JSON','{"version":1}','{"version":2,"edits":[]}','[]'])assert.throws(()=>parseEdits(bad),/invalid JSON/);
+for(const bad of ['','no faults','{"version":1}'])assert.throws(()=>parseFaults(bad),/invalid JSON/);
+assert.deepEqual(parseFaults('{"version":1,"faults":[{"where":["A#1"],"fault":"two dates"},{"fault":""},7]}'),[{where:['A#1'],fault:'two dates',fix:''}]);
+// 5. The first pass: three readers, then one editor who gets every note with its reader's name.
+const sys=m=>m[0].content,user=m=>JSON.parse(m[1].content),good=JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',flow+' The owner reads it first.')]});
+{let reads=0,given=null,saved=null;const out=await editDraft(async m=>{if(isDeskRead(sys(m))){reads++;return JSON.stringify({version:1,faults:[{where:[A+'#1'],fault:'fault '+reads,fix:'decide'}]});}given=user(m);return good;},doc,{...ctx,keepNotes:async n=>{saved=n;}});
+ assert.equal(reads,3);assert.deepEqual(given.desk_notes.map(n=>n.reader),DESK_READERS.map(r=>r.id));assert.equal(out.applied.length,1);assert.deepEqual(saved,given.desk_notes);
+ assert.equal(given.blueprint[A][0].at,A+'#1');assert.ok(!('Costs and capacity' in given.blueprint));
+ // A resumed run with the saved notes goes straight to the editor.
+ reads=0;await editDraft(async m=>{if(isDeskRead(sys(m)))reads++;return good;},doc,{...ctx,notes:saved});assert.equal(reads,0,'the three reads are never paid for twice');}
+// 6. One reader's unusable answer is left out; none usable is named; no fault found means no editor call.
+{let n=0;const out=await editDraft(async m=>isDeskRead(sys(m))?(n++?JSON.stringify({version:1,faults:[{where:[],fault:'a fault',fix:''}]}):'sorry'):good,doc,ctx);assert.equal(out.notes.length,2);
+ await assert.rejects(editDraft(async()=>'sorry',doc,ctx),/desk read returned invalid JSON/);
+ let editor=0;const none=await editDraft(async m=>{if(isDeskRead(sys(m)))return '{"version":1,"faults":[]}';editor++;return good;},doc,ctx);assert.equal(editor,0);assert.deepEqual(none.doc,doc);
+ // An outage is no answer: it ends the attempt, never "no fault found".
+ await assert.rejects(editDraft(async()=>{throw Object.assign(new Error('down'),{code:'MODEL_TRANSIENT'});},doc,ctx),/down/);}
+// 7. A repair: the checker's findings, word for word, and no desk reader.
+{const findings=[{section:'Global',issue:'Two sections name two review days.'}];let seen=null;await editDraft(async m=>{assert.ok(isEditorRepair(sys(m)));seen=user(m);return good;},doc,{...ctx,findings});assert.deepEqual(seen.checker_findings,findings);assert.ok(!('desk_notes' in seen));}
+assert.ok(editableFindings([{section:'Global',issue:'x'},{section:A,issue:'y'}]));assert.ok(!editableFindings([]));
+for(const s of ['Costs and capacity','Implementation proposal'])assert.ok(!editableFindings([{section:A,issue:'x'},{section:s,issue:'y'}]),s+' is never the editor\'s');
+// 8. One bar: the readers and the editor are given the checker's own rules, the same text.
+const rules=reviewRules(answers,'2026-12-14');for(const p of [...DESK_READERS.map(r=>readerPrompt(r,answers,'2026-12-14')),editorPrompt(answers,'2026-12-14')])assert.ok(p.includes(rules));
+assert.deepEqual(Object.keys(tagged({Nowhere:[{a:1}]})),[]);
+console.log('BLUEPRINT_EDITOR_PASS edits change one field each; locked, missing and misshapen targets refused; a bad edit never costs the good ones; unusable readers named; outages end the attempt; saved reads reused; repairs carry the findings; one bar for readers, editor and checker');

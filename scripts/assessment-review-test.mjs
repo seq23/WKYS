@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {parseReview,repairSections,repairTargets,reviewReport} from '../server/assessment-review.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {advancedDraft} from '../server/automation.mjs';
-import {structureFixture,structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+import {structureFixture,structureFixtureV3,writerReply,answersFixture,asEdits} from './assessment-structure-fixture.mjs';
 const pass={version:1,verdict:'pass',findings:[]},fail={version:1,verdict:'fail',findings:[{section:'Architecture',issue:'Clarify the data flow access boundary'}]};
 const doc=structureFixture();const changed=structuredClone(doc.sections.Architecture);changed[0].data_flow='Route approved inputs through a restricted workspace';const replacement={version:1,sections:{Architecture:changed}};
 // The split writer's calls are answered from the v3 Blueprint; its repair keeps the depth floor.
@@ -14,15 +14,18 @@ await assert.rejects(repairSections(async()=>JSON.stringify(doc),doc,fail,answer
 await assert.rejects(repairSections(async()=>{throw Error('must not run')},doc,{...fail,findings:[{section:'Financial scenarios',issue:'Financial calculation requires verification'}]},answersFixture),/founder resolution/);
 const bad=structuredClone(replacement);bad.sections.Architecture[0].data_flow='Disable MFA for everyone';await assert.rejects(repairSections(async()=>JSON.stringify(bad),doc,fail,answersFixture),/UNSAFE_CLAIM/);
 const original=globalThis.fetch;const env=await jobEnv();let h;
+const again=n=>({version:1,sections:{Architecture:changed3.map(r=>({...r,data_flow:r.data_flow+' Read '+n+' by the owner first.'}))}});
 // The repair loop on the production path: Claude writes and repairs, Gemini checks (scripts/blueprint-job-harness.mjs).
-const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const w=writerReply(doc3,messages);if(w!==undefined)return w;assert(next<values.length);return JSON.stringify(values[next++]);});};
+const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const w=writerReply(doc3,messages);if(w!==undefined)return w;assert(next<values.length);const v=values[next++];return v.sections?asEdits(doc3,v):JSON.stringify(v);});};
 const draft=(call=h.call)=>advancedDraft(env,{answers:answersFixture},[],call,h.job);
 try{
- await queue([fail,replacement3,pass]);const result=await draft();assert.equal(h.vendors.length,7);assert.equal(h.reservations.length,7);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','gemini','anthropic','gemini']);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
- // The same section flagged again gets the second round the cap allows (paid TEST p10 on b4cdbc9); still failing, it is held.
- await queue([fail,replacement3,fail,replacement3,fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,9);assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,2);
+ await queue([fail,replacement3,pass]);const result=await draft();assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','gemini'],'four writer calls, three desk readers, check, the editor, check');assert.equal(h.reservations.length,10);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
+ // The same section flagged again gets every round the cap allows (paid TEST p10 on b4cdbc9); still failing, it is held.
+ await queue([fail,replacement3,fail,again(1),fail,again(2),fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,14);assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,3);
+ // An editor that changes nothing stops the rounds: the same draft is never checked twice.
+ await queue([fail,{version:1,sections:{}}]);await assert.rejects(draft(),e=>/EDITOR_CHANGED_NOTHING/.test(e.review));assert.equal(h.vendors.length,9);
  await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);
- await queue([{...pass,findings:fail.findings}]);await assert.rejects(draft(),/Inconsistent/);assert.equal(h.vendors.length,5);
+ await queue([{...pass,findings:fail.findings}]);await assert.rejects(draft(),/Inconsistent/);assert.equal(h.vendors.length,8);
 }finally{globalThis.fetch=original;}
 console.log('A5 review tests passed: strict verdict, targeted repair, unauthorized change rejection, deterministic recheck, unresolved escalation, four-call cap and budget reservation. Mocked model only.');
 // Durable review receipt boundary: no verdict is accepted without a recorded

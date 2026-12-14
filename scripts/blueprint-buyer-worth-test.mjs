@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
-import {structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+import {structureFixtureV3,writerReply,answersFixture,isEditorRepair,asEdits} from './assessment-structure-fixture.mjs';
 
 const answers={...answersFixture,automation_scope:'business'};
 const doc=structureFixtureV3(answersFixture),arch=structuredClone(doc.sections.Architecture);arch[0].data_flow+=' Route approved inputs through a restricted workspace.';
@@ -13,10 +13,10 @@ const doc=structureFixtureV3(answersFixture),arch=structuredClone(doc.sections.A
 const replies=[{version:1,verdict:'fail',findings:[{section:'Global',issue:'Architecture names two seats while Cost assumptions prices one.'}]},{version:1,sections:{Architecture:arch,'Cost assumptions':doc.sections['Cost assumptions']}},{version:1,verdict:'pass',findings:[]}];
 const original=globalThis.fetch,env=await jobEnv(),seen=[];
 try{let next=0;
- const h=await blueprintJob(env,(messages,vendor)=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');seen.push({vendor,sys});const w=writerReply(doc,messages);if(w!==undefined)return w;return JSON.stringify(replies[next++]);});
+ const h=await blueprintJob(env,(messages,vendor)=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');seen.push({vendor,sys});const w=writerReply(doc,messages);if(w!==undefined)return w;const r=replies[next++];return r.sections?asEdits(doc,r):JSON.stringify(r);});
  const out=await advancedDraft(env,{answers},[],h.call,h.job);assert.equal(JSON.parse(out.review).repairs,1,'the Global contradiction was repaired once');
 }finally{globalThis.fetch=original;}
-const writer=seen.filter(c=>c.vendor==='anthropic'&&/SPLIT WRITING/.test(c.sys)),checker=seen.filter(c=>c.vendor==='gemini'),repair=seen.filter(c=>c.vendor==='anthropic'&&/REPAIR MODE/.test(c.sys));
+const writer=seen.filter(c=>c.vendor==='anthropic'&&/SPLIT WRITING/.test(c.sys)),checker=seen.filter(c=>c.vendor==='gemini'),repair=seen.filter(c=>c.vendor==='anthropic'&&isEditorRepair(c.sys));
 for(const kind of ['SHARED PART','WORKFLOW PART','FINISHING PART'])assert.ok(writer.some(c=>c.sys.includes('SPLIT WRITING, '+kind)),'writer call seen: '+kind);
 assert.equal(checker.length,2,'review and recheck');assert.equal(repair.length,1,'one repair');
 const every=(calls,re,why)=>{for(const c of calls)assert.match(c.sys,re,why);};

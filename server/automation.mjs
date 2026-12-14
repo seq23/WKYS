@@ -14,6 +14,7 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {attachFinancialModel,isFinancialHeading,financialInputSnapshot,withPlanFromSections,financialVerdict,COST_FIELD_RULE} from './assessment-financial.mjs';
 const one=async(call,t,q)=> (await rest(call,t,{...q,limit:'1'}))?.[0];
 const patch=(call,t,q,b)=>rest(call,t,q,'PATCH',b);
+import {ADMISSION_REPAIRS_MAX,REVIEW_REPAIRS_MAX,CALL_CAPS} from './blueprint-limits.mjs';
 import {writeBlueprint,PART_SECTIONS,FINISH_SECTIONS,GROWTH_SECTIONS,SPONSOR_SECTIONS} from './blueprint-writer.mjs';
 import {cardContext,cardFrames,CARD} from './card-parts.mjs';
 import {growthContext,growthFrames,sponsorContext,sponsorFrame,GROWTH,SPONSOR} from './growth-parts.mjs';
@@ -63,9 +64,9 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // The furthest draft an earlier attempt saved: draft:0 is the admitted draft, draft:n the draft after review repair n.
  let round=0,structured,repairs=0,written;
  const resumed=saved&&[2,1,0].map(n=>[n,saved.get('draft:'+n)]).find(([,d])=>d&&typeof d==='object'&&d.structured&&d.written);
- let edited=false;
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,...(written.decided?{decided:written.decided}:{})}}):null;
- if(resumed){[round,{structured,repairs,written,edited=false}]=[resumed[0],resumed[1]];}
+ let edited=false,desk_notes=null;
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,...(written.decided?{decided:written.decided}:{})}}):null;
+ if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];}
  else{
  written=await writeBlueprint(run,rules,input,{left:1},resume?{steps:saved,today:resume.today}:{});
  try{structured=validateAssessmentQuality(parseStructure(written.raw,a.answers,{version:CURRENT_VERSION}),a.answers,evidence);}catch(e){
@@ -85,7 +86,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   for(;;){
    // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
    const rule=err.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);
-   if(seen.includes(rule)||written.repairs+repairs>=2)throw err;
+   if(seen.includes(rule)||written.repairs+repairs>=ADMISSION_REPAIRS_MAX)throw err;
    // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
    // batches on 401c50e and 76d8e89). A refusal naming no section is not regenerated whole: a many-workflow Blueprint
    // cannot be rewritten inside the lease, and each call's own shape was already admitted (and rewritten once if needed).
@@ -106,10 +107,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  }
  await keep(0,structured);
  }
- const runRepair=async messages=>{try{return await run(messages,'repair');}catch(err){if(transient(err)&&written.repairs+repairs<1){repairs++;await new Promise(r=>setTimeout(r,4000));return await run(messages,'repair');}throw err;}};
- // The managing editor (blueprint-editor.mjs): one read of the whole admitted draft before anyone judges it. An answer
+ const runRepair=async messages=>{try{return await run(messages,'repair');}catch(err){if(transient(err)&&written.repairs+repairs<CALL_CAPS.repair-1){repairs++;await new Promise(r=>setTimeout(r,4000));return await run(messages,'repair');}throw err;}};
+ // The managing editor (blueprint-editor.mjs): the desk readers and the editor go over the whole admitted draft before anyone judges it. An answer
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
- const editWith=(purpose,findings=null)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):run(messages,purpose)),structured,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input)});
+ const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
+ const editWith=(purpose,findings=null)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),structured,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);}});
  if(!edited&&round===0){
   try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);}
   catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));}
@@ -117,14 +119,13 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  }
  const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
  let report=render(),checked=await runReview(report,'draft_review'),review=checked.verdict,repairError=null,pausedBy=null;({publication,receipt}=checked);
- // Bounded repair: two 'repair' calls in all (written.repairs+repairs<2, the database's 'repair' cap). Paid TEST p3 and p4
- // (10 Dec 2026): the second check raised a finding in a section no earlier check named, and the draft stopped for the
- // founder. Paid TEST p10 on b4cdbc9 (11 Dec 2026): the second check flagged a section the first repair had rewritten
- // (for a new reason), and a rule that stopped on any section seen before held the draft after 1 of its 2 repairs. Every
- // round the cap allows now runs; the cap alone bounds the loop.
- while(review.verdict==='fail'&&written.repairs+repairs<2&&editableFindings(review.findings)){
+ // Bounded repair: the editor answers the checker's findings with field edits (blueprint-editor.mjs), at most
+ // REVIEW_REPAIRS_MAX rounds and never past the database's 'repair' cap; the checker then reads the whole again. A finding
+ // in a section no earlier check named, or named before for another reason, is answered like any other (paid TESTs p3, p4
+ // and p10, 10 and 11 Dec 2026). A round that changes nothing stops: the same draft would be checked again for nothing.
+ while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(review.findings)){
   let next,nextReport;
-  try{next=(await editWith('repair',review.findings)).doc;repairs++;nextReport=render(next);if(round<2)await keep(++round,next);}
+  try{const out=await editWith('repair',review.findings);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}

@@ -69,7 +69,7 @@ try{
   const later=await replayBuyer({root,batches:['on-a','on-d'],buyer:'buyer-solo',answers});assert.match(later.dir,/on-a/,'a missing batch is skipped');
   savedRun(root,'on-e','buyer-solo',doc);const tie=await replayBuyer({root,batches:['on-a','on-e'],buyer:'buyer-solo',answers});assert.match(tie.dir,/on-e/);}
  // 5b. Rewrite mode: a draft our code passes still goes to the model check on the lane (never answered pass).
- {const purposes=[];const lane=async(m,purpose)=>{purposes.push(purpose);if(purpose==='review')return {version:1,verdict:'pass',findings:[]};throw new Error('unexpected lane call '+purpose);};
+ {const purposes=[];const lane=async(m,purpose)=>{purposes.push(purpose);if(purpose==='desk')return '{"version":1,"faults":[]}';if(purpose==='review')return {version:1,verdict:'pass',findings:[]};throw new Error('unexpected lane call '+purpose);};
   const r=await replayBuyer({root,batches:['on-a'],buyer:'buyer-solo',answers,lane});
   assert.ok(purposes.includes('review'),'the model check ran on the lane: '+purposes);
   assert.ok(!r.notes.some(n=>/answered pass/.test(n)),'rewrite mode never answers the check pass by itself');}
