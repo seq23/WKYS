@@ -2,7 +2,7 @@
 // structure checks, not a substitute for semantic review or source verification.
 import {HttpError} from './funnel.mjs';
 import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,buyerFamily,ROADMAP,V3_ONLY,V4_ONLY,UNPLANNED,UNPLANNED_LEAD,FINISHED,SITUATION,BANNED_WORDS} from './assessment-structure.mjs';
-import {soloBuyer,maskLicenseSkus} from './buyer-voice.mjs';
+import {soloBuyer,maskLicenseSkus,maskCellRefs} from './buyer-voice.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
 import {attachFinancialModel,renderFinancialModel,FINANCIAL_HEADING,withPlanFromSections,withPlanFromReport,pageOneFigures} from './assessment-financial.mjs';
@@ -34,7 +34,7 @@ export function referenceFinding(value,{heading='',key='',evidence=[],facts={}}=
  // A Finished work prompt is a paste-each-run template too; its deliverable keeps only [client first name]-style slots.
  const template=heading==='Personalized prompt library'&&TEMPLATE_FIELDS.has(key)||heading===FINISHED&&(key==='prompt'||key==='example_input');
  const ids=new Set(evidence.map(e=>e?.id).filter(Boolean)),urls=new Set(evidence.map(e=>e?.source_url).filter(Boolean).map(bareUrl));
- const masked=maskLicenseSkus(value);
+ const masked=maskCellRefs(maskLicenseSkus(value));
  for(const m of value.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"'\]]+/gi))if(!urls.has(bareUrl(m[0])))return 'UNVERIFIED_REFERENCE';
  for(const m of masked.matchAll(/\bE[1-9][0-9]*\b/g))if(!ids.has(m[0]))return 'UNVERIFIED_REFERENCE';
  if(/\bdoi:\s*10\./i.test(value))return 'UNVERIFIED_REFERENCE';
@@ -74,7 +74,7 @@ export function claimFindings(value){
 export function voiceFinding(value,{heading='',key='',solo=false,personal=false}={}){
  if(key==='fact_key'||key==='fact_quote')return null; // the buyer's own words
  if(bannedWord.test(value))return 'BANNED_WORD';
- if(!EVIDENCE_SECTIONS.has(heading)&&/\bE[1-9]\d?\b/.test(maskLicenseSkus(value)))return 'EVIDENCE_CODE';
+ if(!EVIDENCE_SECTIONS.has(heading)&&/\bE[1-9]\d?\b/.test(maskCellRefs(maskLicenseSkus(value))))return 'EVIDENCE_CODE';
  // A plan or product name (Claude Team, ChatGPT Team, Microsoft Teams) is not the buyer's team (paid read 10 Dec 2026, p8).
  if(solo&&key!=='team_roles'&&/\bteams?\b/i.test(value.replace(PRODUCT_TEAM,'')))return 'SOLO_TEAM';
  if(personal&&PERSONAL_JARGON.test(value))return 'PERSONAL_JARGON';

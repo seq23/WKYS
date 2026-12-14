@@ -39,3 +39,15 @@ export function citeDeep(value,report){
  else if(value&&typeof value==='object')for(const k of Object.keys(value)){const v=value[k];if(typeof v==='string')value[k]=buyerSourceCitations(v,report);else citeDeep(v,report);}
  return value;
 }
+// A spreadsheet cell is not an evidence ID (v8 owner, 13 Dec 2026: the quick win formula =E2-TODAY() was refused as
+// evidence code E2 and the order ended 502). What a spreadsheet itself marks as a reference is blanked before evidence IDs
+// are read: a formula (from its = to the first space outside brackets), a range (E2:E40), a $ reference, "cell E2".
+export function maskCellRefs(text){
+ const s=String(text??'');let out='';
+ for(let i=0;i<s.length;i++){
+  if(s[i]==='='&&/[A-Za-z($+\-"]/.test(s[i+1]||'')&&(i===0||/[\s("'`:|]/.test(s[i-1]))){let depth=0,j=i+1;for(;j<s.length;j++){const c=s[j];if(c==='(')depth++;else if(c===')')depth--;if(depth<0||depth===0&&/\s/.test(c))break;}
+   if(depth<=0){out+=' '.repeat(j-i);i=j-1;continue;}}
+  out+=s[i];
+ }
+ return out.replace(/\$?\b[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d*\b|\$[A-Z]{1,3}\$?\d+\b|\b[A-Z]{1,3}\$\d+\b|\b(?:cells?|cell range)\s+[A-Z]{1,3}\d+\b(?:(?:\s*(?:,|and|or|to)\s*|:)[A-Z]{1,3}\d+\b)*/g,m=>' '.repeat(m.length));
+}

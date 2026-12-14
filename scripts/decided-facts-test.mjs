@@ -27,15 +27,15 @@ assert.equal(ventureScope(fixture('buyer-solo')),null,'only a multi-venture buye
 assert.deepEqual(decidedInput(answersFixture),{},'a v1 intake carries no decided facts');
 
 // 2. The shared call's decisions.
-const ok={workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:3,go_live_week:2,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email'},{workflow_id:'W2',owner:'Office manager',setup_hours:2,go_live_week:3,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week'}],seats:[{tool:'ChatGPT Business',count:2}]};
-const owners={W1:'Owner',W2:'Office manager'},approved={customer_text:'approved'},never={customer_text:'never'};
-assert.equal(decisionsIssue(ok,['W1','W2'],{owners,data:approved}),null,'a sound set of decisions is admitted');
-const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{owners,data:approved});};
+const ok={workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:3,go_live_week:2,hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email'},{workflow_id:'W2',owner:'Office manager',setup_hours:2,go_live_week:3,hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week'}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
+const roles=['Owner','Office manager'],approved={customer_text:'approved'},never={customer_text:'never'};
+assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound set of decisions is admitted');
+const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
 assert.match(bad(d=>{d.workflows[0].client_text_tool='ChatGPT Plus';}),/never a consumer plan/,'customer text to a consumer plan is refused when the buyer allows approved tools only');
-assert.match(decisionsIssue(ok,['W1','W2'],{owners,data:never}),/must be none/,'any AI tool for customer text is refused when the buyer allows none');
+assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'any AI tool for customer text is refused when the buyer allows none');
 assert.match(bad(d=>{d.workflows[0].setup_hours='4 to 6';}),/one number/,'a range of setup hours is refused');
 assert.match(bad(d=>{d.workflows[1].go_live_week=7;}),/go_live_week/,'a go-live outside the five weeks is refused');
-assert.match(bad(d=>{d.workflows[0].owner='COO';}),/owner/,'an owner other than the Prioritized owner is refused');
+assert.match(bad(d=>{d.workflows[0].owner='COO';}),/owner/,'an owner who is not one of the plan roles is refused');
 assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
 assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
 assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
