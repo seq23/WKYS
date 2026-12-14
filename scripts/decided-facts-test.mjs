@@ -1,11 +1,13 @@
 // Decided once (server/decided-facts.mjs), from the $0 free run of 13 Dec 2026 (0 of 11 passed): the ranking and each
 // card's intake row are code's, the shared call's decisions obey the buyer's own data rules, every section is checked
 // against them by name, and the mechanical shapes (hours, week labels, internal tags, formatting marks) are built by code.
+import {applyFills} from '../server/decided-fills.mjs';
+import {repairSections,REVIEW_VERSION} from '../server/assessment-review.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
-import {structureFixtureV3,answersFixture} from './assessment-structure-fixture.mjs';
+import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
 
 const fixture=b=>JSON.parse(readFileSync(new URL(`./fixtures/intake-v2/${b}-v2.json`,import.meta.url),'utf8'));
@@ -78,6 +80,13 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const raw=(extra={})=>JSON.stringify({version:5,sections:structuredClone(shared),...extra});
  assert.throws(()=>checkShared(raw(),ranking),/decisions missing/,'the shared call without decisions is refused by name');
  const got=checkShared(raw({decisions:dec}),ranking);assert.deepEqual(got.decisions,dec);assert.ok(!('decisions' in got.doc),'decisions never enter the printed document');
+ // The wires: the shared part and every repair carry code's values, whatever the model typed.
+ {const p=got.doc.sections['Prioritized opportunities'];assert.equal(p[0].hours_week,'3','hours_week is the decision, not the typed figure');assert.match(p[0].effort,/^3 hours of setup in week 1;/,'the shared part is filled by code');}
+ {const d={decisions:dec,planned:ranking.workflow_ranking.planned.map(x=>({...x,name:x.workflow_id+' work'})),data:approved,today:'2026-12-14'},full=applyFills(structuredClone(structureFixtureV3(multiAnswersFixture,{n:2}).sections),d);let seen=null;
+  const typed=structuredClone(full['Prioritized opportunities']).map(r=>({...r,hours_week:'1',effort:'The office manager saves the prompt and tests it on five past emails.'}));
+  const out=await repairSections(async m=>{seen=JSON.parse(m[1].content);return JSON.stringify({version:1,sections:{'Prioritized opportunities':typed}});},{version:5,sections:full},{version:REVIEW_VERSION,verdict:'fail',findings:[{section:'Prioritized opportunities',issue:'The effort is thin.'}]},multiAnswersFixture,[],'2026-12-14',d);
+  assert.doesNotMatch(seen.assessment.sections['Prioritized opportunities'][0].effort,/^3 hours of setup/,'the repair never sees the code sentence');
+  assert.equal(out.sections['Prioritized opportunities'][0].hours_week,'3','a repair that retypes the hours is overwritten');assert.match(out.sections['Prioritized opportunities'][0].effort,/^3 hours of setup in week 1;.*The office manager saves/,'a repair is filled again by code');}
  assert.throws(()=>checkShared(raw({decisions:dec}),{...ranking,workflow_ranking:{planned:[{workflow_id:'W1'}],not_planned:[]}}),/exactly the 1 workflows/,'an inventory that departs from the ranking is refused');
  const words=structuredClone(shared);words['Prioritized opportunities'][0].hours_week='about 2 hours a week';
  assert.equal(checkShared(JSON.stringify({version:5,sections:words})).doc.sections['Prioritized opportunities'][0].hours_week,'2','hours in words of one number are built into shape');
