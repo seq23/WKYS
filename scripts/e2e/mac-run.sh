@@ -43,7 +43,7 @@ fi; done
 for a in "$@"; do if [ "$a" = "--fulfillment" ] && [ -n "${WKYS_ACCEPTANCE_AI_REPLAY_DIR:-}" ]; then
   # $0 replay (scripts/e2e/ai-replay.mjs): saved answers, no model network, no real key reaches the harness.
   case "$WKYS_ACCEPTANCE_AI_REPLAY_DIR" in /*) ;; *) echo "WKYS_ACCEPTANCE_AI_REPLAY_DIR must be absolute" >&2; exit 2;; esac
-  unset ANTHROPIC_API_KEY GEMINI_API_KEY PBS_GEMINI_API_KEY OPENAI_API_KEY WKYS_ACCEPTANCE_PAID_AI_ALLOW
+  unset ANTHROPIC_API_KEY ANTHROPIC_WKYS_API_KEY GEMINI_WKYS_API_KEY GEMINI_API_KEY PBS_GEMINI_API_KEY OPENAI_API_KEY WKYS_ACCEPTANCE_PAID_AI_ALLOW
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 elif [ "$a" = "--fulfillment" ]; then
   # Claude writes the Blueprint, Gemini (a different company) checks it, gpt-4.1-mini writes one more for comparison.
@@ -51,7 +51,9 @@ elif [ "$a" = "--fulfillment" ]; then
   # Read gate (her ruling 5 Dec 2026): every output of the previous paid batch read and fixed first (scripts/e2e/read-gate.mjs).
   node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2
   [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_30_USD_80" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_30_USD_80 on the command to run paid AI calls" >&2; exit 3; }
-  case "${ANTHROPIC_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_API_KEY)" >&2; exit 2;; esac
+  # Claude key: WKYS's own (ANTHROPIC_WKYS_API_KEY), the one the live site writes with, so a test runs exactly as live and
+  # spends only inside the We Keep You Spry workspace's own monthly limit. The shared ANTHROPIC_API_KEY is never used here.
+  case "${ANTHROPIC_WKYS_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_WKYS_API_KEY)" >&2; exit 2;; esac
   # Gemini key chosen by its vault NAME only (her yes 4 Dec 2026: the Peace Be Still paid-tier key may run the WKYS check).
   # Default is WKYS's own key, the one the live site checks with (GEMINI_WKYS_API_KEY, "WKYS-key" in the paid
   # PBS WKYS PRODUCTION project, Tier 2; her AI Studio screenshots 11 Dec 2026), so a test runs exactly as live.
@@ -61,7 +63,7 @@ elif [ "$a" = "--fulfillment" ]; then
   gemini_key="${!gemini_name:-}"
   case "$gemini_key" in AIza*|AQ.*) ;; *) echo "NAMED STOP GEMINI_KEY_MISSING: run under vault:run ($gemini_name)" >&2; exit 2;; esac
   case "${OPENAI_API_KEY:-}" in sk-*) ;; *) echo "NAMED STOP OPENAI_KEY_MISSING: run under vault:run (OPENAI_API_KEY, comparison only)" >&2; exit 2;; esac
-  export WKYS_ACCEPTANCE_ANTHROPIC_KEY="$ANTHROPIC_API_KEY" WKYS_ACCEPTANCE_GEMINI_KEY="$gemini_key"
+  export WKYS_ACCEPTANCE_ANTHROPIC_KEY="$ANTHROPIC_WKYS_API_KEY" WKYS_ACCEPTANCE_GEMINI_KEY="$gemini_key"
   export WKYS_ACCEPTANCE_CLAUDE_MODEL=claude-opus-5-5 WKYS_ACCEPTANCE_GEMINI_MODEL=gemini-3.1-pro-preview
   export WKYS_ACCEPTANCE_AI_KEY="$OPENAI_API_KEY" WKYS_ACCEPTANCE_AI_APPROVAL=DEDICATED_TEST_PROJECT_BOUNDED_SYNTHETIC_ONLY
   export WKYS_ACCEPTANCE_AI_MODEL=gpt-4.1-mini                                         # comparison writer (the old production default)

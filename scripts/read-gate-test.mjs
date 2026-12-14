@@ -40,6 +40,8 @@ assert.equal(readGate({root,current:cur,isAncestor:yes}),null);
 assert.equal(readGate({root:join(root,'none'),current:cur,isAncestor:yes}),null,'no earlier batch: first run may go');
 const sh=readFileSync(new URL('./e2e/mac-run.sh',import.meta.url),'utf8');
 const call=sh.indexOf('node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2');assert.ok(call>0&&call<sh.indexOf('PAID_AI_TEST_CALLS_MAX_30_USD_80" ] ||'),'the gate runs before any paid call');
+// The paid run writes with WKYS's own Claude key, as the live site does; the shared key is another account's money.
+assert.match(sh,/WKYS_ACCEPTANCE_ANTHROPIC_KEY="\$ANTHROPIC_WKYS_API_KEY"/);assert.doesNotMatch(sh,/\$\{?ANTHROPIC_API_KEY/,'the shared Claude key is never read');
 // Paid batch on 76d8e89: a run that died on a plain error left no FAILED line, so the gate could not list it. The
 // real cleanup trap from mac-run.sh, run in bash with a forced failure, must name it; a clean exit stays silent.
 import('node:child_process').then(({spawnSync})=>{
