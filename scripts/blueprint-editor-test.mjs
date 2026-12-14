@@ -1,7 +1,7 @@
 // The desk readers and the managing editor (server/blueprint-editor.mjs): what an edit may change, what code refuses, what a
 // broken answer costs, and that a paused run never pays for the same three reads twice. No model call, no network.
 import assert from 'node:assert/strict';
-import {DESK_READERS,LOCKED_FIELDS,applyEdits,editDraft,editableFindings,editorPrompt,parseEdits,parseFaults,readerPrompt,tagged} from '../server/blueprint-editor.mjs';
+import {DESK_READERS,LOCKED_FIELDS,applyEdits,editDraft,editRecord,editableFindings,editorPrompt,parseEdits,parseFaults,readerPrompt,tagged} from '../server/blueprint-editor.mjs';
 import {reviewRules} from '../server/assessment-review.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {structureFixtureV3,answersFixture,isDeskRead,isEditorRepair} from './assessment-structure-fixture.mjs';
@@ -42,6 +42,13 @@ const sys=m=>m[0].content,user=m=>JSON.parse(m[1].content),good=JSON.stringify({
 {const findings=[{section:'Global',issue:'Two sections name two review days.'}];let seen=null;await editDraft(async m=>{assert.ok(isEditorRepair(sys(m)));seen=user(m);return good;},doc,{...ctx,findings});assert.deepEqual(seen.checker_findings,findings);assert.ok(!('desk_notes' in seen));}
 assert.ok(editableFindings([{section:'Global',issue:'x'},{section:A,issue:'y'}]));assert.ok(!editableFindings([]));
 for(const s of ['Costs and capacity','Implementation proposal'])assert.ok(!editableFindings([{section:A,issue:'x'},{section:s,issue:'y'}]),s+' is never the editor\'s');
+// 7b. The record moves with the document, its descriptive facts only, and never on its own.
+{const decided={decisions:{c5_approver:'Owner',redaction_rule:'none',folder_access_rule:'none',seats:[],workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:2,cutoff:'on demand',canonical_fields:['Item'],canonical_files:['Log'],output_unit:'one per week'}]}};
+ const rec=x=>editRecord(decided,x),field=edit('decisions#W1','canonical_fields',['Item','Status']);
+ assert.deepEqual(rec([field]).decided.decisions.workflows[0].canonical_fields,['Item','Status']);assert.deepEqual(decided.decisions.workflows[0].canonical_fields,['Item'],'the record given in is never changed');
+ assert.equal(rec([edit('decisions#plan','redaction_rule','Remove card numbers.')]).decided.decisions.redaction_rule,'Remove card numbers.');
+ for(const bad of [edit('decisions#W1','setup_hours',9),edit('decisions#W1','owner','Someone'),edit('decisions#plan','c5_approver','Someone'),edit('decisions#plan','seats',[]),edit('decisions#W9','cutoff','Friday'),edit('decisions#W1','canonical_fields',[]),edit('decisions#W1','canonical_fields',['']),edit('decisions#W1','cutoff','<when>')]){const x=rec([bad]);assert.deepEqual(x.decided,decided,JSON.stringify(bad));assert.equal(x.refused.length,1);}
+ assert.equal(rec([field,edit(A+'#1','data_flow','x')]).rest.length,1,'the document\'s own edits go on');}
 // 8. One bar: the readers and the editor are given the checker's own rules, the same text.
 const rules=reviewRules(answers,'2026-12-14');for(const p of [...DESK_READERS.map(r=>readerPrompt(r,answers,'2026-12-14')),editorPrompt(answers,'2026-12-14')])assert.ok(p.includes(rules));
 assert.deepEqual(Object.keys(tagged({Nowhere:[{a:1}]})),[]);

@@ -113,7 +113,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
  const editWith=(purpose,findings=null)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),structured,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);}});
  if(!edited&&round===0){
-  try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);}
+  try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);}
   catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));}
   if(edited)await keep(0,structured);
  }
@@ -125,7 +125,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // and p10, 10 and 11 Dec 2026). A round that changes nothing stops: the same draft would be checked again for nothing.
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',review.findings);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;nextReport=render(next);if(round<=2)await keep(round,next);}
+  try{const out=await editWith('repair',review.findings);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}
