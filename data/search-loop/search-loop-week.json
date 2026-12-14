@@ -2,13 +2,13 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W50",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-12T04:51:23.053Z",
+  "generated_at": "2026-12-14T01:54:41.100Z",
   "state": "off",
   "published": 0,
   "indexed": 0,
   "pace": 0,
-  "ai_visitors": "not read: no day this week was collected",
-  "ai_bot_hits": "not read: no day this week was collected",
+  "ai_visitors": "not read: Cloudflare analytics refused the referral query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba; Cloudflare analytics refused the bot query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba",
+  "ai_bot_hits": "not read: Cloudflare analytics refused the referral query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba; Cloudflare analytics refused the bot query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba",
   "conversions": "not read: no conversion source configured for this site (form fills / checkouts)",
   "wins": 0,
   "undone": 0,
@@ -68,7 +68,7 @@
     "queued": []
   },
   "seeds": {
-    "configured": 5,
+    "configured": 8,
     "built": [],
     "strengthened": [],
     "answered_by": [],
@@ -93,8 +93,20 @@
       {
         "query": "what guarantees to ask for in an ai implementation contract",
         "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "what should an ai readiness assessment deliver for a small business",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "ai implementation handover checklist so staff can run tools themselves",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "which property management tasks to automate with ai first",
+        "reason": "FIND has not read this seed yet"
       }
     ]
   },
-  "run_url": null
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/49194798878"
 }
