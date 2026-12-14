@@ -1,7 +1,7 @@
 -- WKYS engine P4 (frozen v7 design PD21, PD22, R10; plan ambiguity 1, coordinator ruling 12 Dec 2026): the v7 call plan.
--- WRITTEN, NOT APPLIED: this runs on the live database only after her AUTHORIZE line, after blueprint-review-rounds.sql.
--- It is not yet listed in scripts/activation/acceptance-inventory.mjs, so no switch-on script applies it.
--- Until it is applied the old caps hold: a 15-workflow v7 Blueprint needs 8 part calls plus growth, sponsor and finishing,
+-- APPLIED to the live database 13 Dec 2026 (spry_schema_version blueprint-writer-v7; generation_part limit 12 read back 14 Dec).
+-- It is not listed in scripts/activation/acceptance-inventory.mjs: no switch-on script re-applies it.
+-- On a database without it the old caps hold: a 15-workflow v7 Blueprint needs 8 part calls plus growth, sponsor and finishing,
 -- and the database refuses the reservation past the seventh 'generation_part' call (the writer then pauses or holds the
 -- draft for the founder; nothing is published).
 -- The numbers are server/blueprint-limits.mjs CALL_CAPS, ATTEMPT_CALLS_MAX and JOB_CALLS_MAX:

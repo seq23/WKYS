@@ -91,7 +91,19 @@ assert.ok(ids('phone_setup').includes('landline'));for(const x of ['nonprofit','
  assert.deepEqual([...pick.types].sort(),['multi_venture','owner','solo']);
  assert.ok(!I.wfFieldsFor('owner',{},{c1:'owner',unit_value:[rows[0]]}).includes(pick),'one row: no pick asked');
  assert.ok(I.wfFieldsFor('owner',{},{c1:'owner',unit_value:rows}).includes(pick),'two rows: each card picks');
- assert.deepEqual(I.unitRowOptions({unit_value:rows}).map(o=>o.label),['Service calls','Installs']);}
+ assert.deepEqual(I.unitRowOptions({unit_value:rows}).map(o=>o.label),['Service calls','Installs']);
+ // Nightly check on #123: removing a row never moves a card's dollars to another line.
+ {const list=[{usd:'180',label:'Calls'},{usd:'9000',label:'Installs'},{usd:'75',label:'Parts'}],cards=[{id:'w1',name:'A',unit_row:'1'},{id:'w2',name:'B',unit_row:'2'},{id:'w3',name:'C',unit_row:'3'}];
+  const v={c1:'owner',unit_value:list,wf:cards},line=id=>I.cardUnitRow(v,v.wf.find(w=>w.id===id))?.label??null;
+  assert.deepEqual(['w1','w2','w3'].map(line),['Calls','Installs','Parts'],'answers saved before ids read as before');
+  I.removeUnitRow(list,0,cards);
+  assert.equal(line('w2'),'Installs','its own line after an earlier row goes');assert.equal(line('w3'),'Parts');
+  assert.equal(cards[0].unit_row,undefined,'the card of the removed line is asked again');assert.equal(line('w1'),null,'and earns nothing meanwhile');
+  assert.equal(save(v),200,'the server keeps the ids');const kept=buildV2Answers({answers:{intake_version:2,v2:v}}).v2;assert.equal(I.cardUnitRow(kept,kept.wf[1]).label,'Installs','after a save');
+  assert.deepEqual(I.unitRowOptions(kept).map(o=>[o.id,o.label]),[['2','Installs'],['3','Parts']]);
+  list.push({usd:'40',label:'Tune-ups'});I.keepUnitRowIds(list);assert.equal(line('w1'),null,'a new row is nobody’s until picked');assert.equal(line('w3'),'Parts');
+  assert.equal(new Set(list.map(r=>r.id)).size,3,'every row has its own id');
+  for(const bad of [[{usd:'1',id:'2'},{usd:'2',id:'2'}],[{usd:'1',id:'9'}],[{usd:'1',id:2}]])assert.equal(save({c1:'owner',unit_value:bad}),400,'a repeated or unknown row id is refused');}}
 // PD90 unit words: each industry counts its own unit of work in its own words.
 {const w=(c1b,x={})=>I.unitWord({c1:'owner',c1b,...x});
  assert.equal(w('home_services'),'booked call');assert.equal(w('property_mgmt'),'door a month (your fee)');assert.equal(w('manufacturing'),'job');
