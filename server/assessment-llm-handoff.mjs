@@ -32,8 +32,9 @@ const num=v=>Number(v).toLocaleString('en-US',{maximumFractionDigits:2});
 const usd=cents=>'USD '+num(Number(cents)/100);
 const perWeek=hundredths=>{const n=Number(hundredths)/100;return `${num(n)} hour${n===1?'':'s'}/week`;};
 // The intake numbers the Blueprint's money section was computed from (its own verified model, never re-read intake).
-function numbers(m){
- if(m?.scope_economics?.scope==='personal'){
+// lane 'personal' (a combined buyer's personal kit) reads only the personal figures; the business hours and rate never print there.
+function numbers(m,lane=''){
+ if(m?.scope_economics?.scope==='personal'||lane==='personal'){
   const p=m.scope_economics.personal,out=[];
   if(p?.time?.status==='ready'){
    const ti=p.time.inputs;
@@ -111,7 +112,10 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const first=(name,id)=>rows(name,id)[0]||{};
  const names=Object.fromEntries(workflows.map(w=>[w.workflow_id,flat(w.name)]));
  const exec=(s['Executive summary']||[])[0]||{};
- const roles=flat(exec.team_roles).split(';').map(r=>r.trim()).filter(Boolean);
+ // A combined buyer's lane kit (hostile read 15 Dec 2026: the personal kit named the studio's designers and hours) keeps
+ // only the roles its own workflows name, and leaves out the whole-plan outcome and constraints the other lane shares.
+ const lane=approved.lane||'',laneText=lane?JSON.stringify(Object.entries(s).filter(([h])=>h!=='Executive summary').map(([,r])=>r)).toLowerCase():'';
+ const roles=flat(exec.team_roles).split(';').map(r=>r.trim()).filter(Boolean).filter(r=>!lane||laneText.includes(r.toLowerCase()));
  const company=clip(preparedFor,120);
  const scopeAnswer=SCOPE_KEYS.map(ans).find(Boolean)||'';
  const v=buyerVoice(a),who=company||v.fallback;
@@ -133,9 +137,9 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
   ...SETUP.filter(([,k],i)=>ans(k)&&ans(k)!==scopeAnswer&&SETUP.findIndex(([,j])=>ans(j)===ans(k))===i).map(([label,k])=>item(label,ans(k))),
   ...(!ans('tools')&&systems.length?[item('Systems named in the plan',systems.join('; '))]:[]),
   ...(ans('workflows')?[`Workflows you listed: ${ans('workflows')}`]:[]),
-  ...(exec.outcome?[item('Outcome the Blueprint aims for',exec.outcome)]:[]),
-  ...(exec.constraints?[item('Constraints the Blueprint keeps',exec.constraints)]:[]),
-  ...numbers(approved.financial_model)
+  ...(exec.outcome&&!lane?[item('Outcome the Blueprint aims for',exec.outcome)]:[]),
+  ...(exec.constraints&&!lane?[item('Constraints the Blueprint keeps',exec.constraints)]:[]),
+  ...numbers(approved.financial_model,lane)
  ].join('\n');
 
  const startFlow=workflows.find(w=>w.workflow_id===start)||{},startWork=rows('Finished work',start).length>0;

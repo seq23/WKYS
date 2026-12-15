@@ -174,6 +174,12 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
  const pk=readStoredZip(new Uint8Array(await pRes.arrayBuffer()));const pw=[...pk.keys()].filter(n=>n.startsWith('workflows/'));
  assert.deepEqual(pw.map(n=>n.split('/')[1].split('-')[0]),[pid],'personal kit holds only the personal workflow');
  for(const n of ['START-HERE.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.ok(pk.has(n),'personal kit has its own '+n);
+ // K6 (hostile read 15 Dec 2026): the personal kit carries no studio-only role, the whole-plan outcome or constraints, or the business hours and rate.
+ {const all=[...pk].map(([,v])=>Buffer.from(v).toString('utf8')).join('\n'),ex=cDoc.sections['Executive summary'][0];
+  const pRows=JSON.stringify(Object.entries(cDoc.sections).filter(([h])=>h!=='Executive summary').map(([,r])=>r.filter?.(x=>x?.workflow_id===pid))).toLowerCase();
+  for(const r of String(ex.team_roles||'').split(';').map(x=>x.trim()).filter(Boolean))if(!pRows.includes(r.toLowerCase()))assert.ok(!all.includes(r+';')&&!new RegExp(`Roles in this plan[^\n]*\b${r.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\b`).test(all),'studio role in the personal kit: '+r);
+  if(ex.outcome)assert.ok(!all.includes(ex.outcome.slice(0,60)),'whole-plan outcome in the personal kit');
+  assert.doesNotMatch(all,/Hours a week the planned workflows free|Value of one freed hour/,'business hours or rate in the personal kit');}
  // Each kit says which account it goes into, and the two projects never share a name.
  {const txt=m=>[...m].filter(([n])=>n.endsWith('.md')).map(([,v])=>Buffer.from(v).toString('utf8')).join('\n');const pt=txt(pk),btx=txt(b);
   assert.match(pt,/sign in with your personal account/,'personal kit guides name the personal account');assert.match(pt,/personal AI account, never the one you use for work/,'personal START-HERE names the account');
