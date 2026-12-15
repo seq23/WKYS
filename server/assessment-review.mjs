@@ -133,7 +133,7 @@ export async function repairSections(run,doc,review,answers,evidence=[],today=un
  alignIntakeEvidence(merged.sections,answers);applyFills(merged.sections,decided);
  // The merged draft rides on an admission refusal (never past this process), so the admission loop in automation.mjs can
  // repair a NEW rule on the draft that already holds the earlier fix (paid TEST batch on 83f09d4, 10 Dec 2026).
- let checked;try{checked=validateAssessmentQuality(merged,answers,evidence);}catch(e){if(e&&typeof e==='object')e.draft=merged;throw e;}
+ let checked;try{checked=validateAssessmentQuality(merged,answers,evidence,502,{soft:[]});}catch(e){if(e&&typeof e==='object')e.draft=merged;throw e;}
  need(JSON.stringify(checked.sections['Workflow inventory'].map(r=>r.workflow_id))===JSON.stringify(doc.sections['Workflow inventory'].map(r=>r.workflow_id)),502,'Assessment repair changed workflow identities.');
  return checked;
 }

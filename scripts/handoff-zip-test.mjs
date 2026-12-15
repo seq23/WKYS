@@ -21,6 +21,7 @@ import {readFileSync} from 'node:fs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
 import {renderDelivery} from './replay/saved-drafts.mjs';
+import {listItems} from '../server/card-parts.mjs';
 
 const answers={...multiAnswersFixture,automation_scope:'business',buyer_family:'owner',
  business_scope:'Brightline Studio, a 14-person brand design studio in Memphis',
@@ -44,7 +45,7 @@ const entries=readStoredZip(zip),get=n=>{const b=entries.get(n);assert.ok(b,'mis
 // K7 (trial 15 Dec 2026): grow/growth-moves.md carries each move's steps (week-1 steps point at its prompt), and each
 // workflow's review rule carries its Automation inventory gate as well as the Security and permissions review point.
 {const moves=doc.sections['Growth moves']||[];assert.ok(moves.length,'fixture has growth moves');const gm=get('grow/growth-moves.md');
- for(const m of moves){assert.match(gm,/### Steps/);for(const step of String(m.steps).split(' | '))assert.ok(gm.includes(step.trim()),'growth move step missing: '+step.slice(0,40));}
+ for(const m of moves){assert.match(gm,/### Steps/);for(const step of listItems(m.steps))assert.ok(gm.includes(step.trim()),'growth move step missing: '+step.slice(0,40));}
  const one=get(`your-ai-system/${ONE_FILE}`);
  for(const id of ids){const g=doc.sections['Automation inventory'].find(r=>r.workflow_id===id).human_gate;const line=one.split('\n').find(l=>l.includes(`${id} `)&&l.includes('a person reviews before anything is used for real'))||'';assert.ok(line.includes(g.trim().replace(/[.\s]*$/,'')),`${id} gate missing from its review rule`);}}
 const dir=mkdtempSync(join(tmpdir(),'handoff-zip-'));

@@ -9,7 +9,7 @@
 //    answers ("Family and life", "Rest") never reach the sponsor call's input: a privacy rule, kept in code.
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,expertRole} from './packs.mjs';
-import {cardPackId,cardKinds,cardAreas,perCardLine,approvalPoint,listIssue,CARD_LISTS,SEP} from './card-parts.mjs';
+import {cardPackId,cardKinds,cardAreas,perCardLine,approvalPoint,listIssue,CARD_LISTS} from './card-parts.mjs';
 import {typeOf,TIME_BACK_CLAUSE} from '../assets/intake-v2.js';
 
 export const GROWTH='Growth moves',SPONSOR='Sponsor memo';
@@ -69,10 +69,13 @@ export function growthContext(answers={}){
   personal:typeOf(raw(answers))==='individual'};
 }
 export const GROWTH_FIELDS='move_id expert_kind why pitch strategy mistakes steps exceptions rhythm one_number recommendations';
-export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. A growth_context.full id with a for value is written for that venture or unit only, never blended with another's; a \"${FROM_ANSWERS}\" move takes the next growth_context.owners name not yet covered. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each opening with who does it and a colon), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, lists separated by "${SEP}". Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`;
+export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. A growth_context.full id with a for value is written for that venture or unit only, never blended with another's; a \"${FROM_ANSWERS}\" move takes the next growth_context.owners name not yet covered. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each opening with who does it and a colon), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, each list a JSON array of strings. Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`;
 
 // The first refusal for one growth reply's records, or null.
-export function growthIssue(rows,ctx){
+// soft: as cardIssue (three strikes, 15 Dec 2026); list counts and the from-answers count are held with a flag, while
+// an unknown or repeated move, a wrong kind or a missing full move still stops.
+export function growthIssue(rows,ctx,soft=null){
+ const held=issue=>{if(!soft)return issue;soft.push({section:GROWTH,issue});return null;};
  if(!Array.isArray(rows))return `${GROWTH} must be a list`;
  const ids=ctx.full.map(m=>m.id),seen=new Set();let added=0;
  for(const r of rows){
@@ -82,13 +85,13 @@ export function growthIssue(rows,ctx){
   else if(seen.has(id))return `${label} appears twice`;
   seen.add(id);
   if(!ctx.kinds.includes(str(r?.expert_kind)))return `${label} expert_kind must be one of growth_context.kinds`;
-  const lists=listIssue(label,r);if(lists)return lists;
+  const lists=listIssue(label,r);if(lists&&held(lists))return lists;
  }
  const missing=ids.filter(id=>!seen.has(id));
  if(missing.length)return `${GROWTH} is missing the full moves ${missing.join(', ')}`;
- if(added>ctx.extra)return `${GROWTH} holds at most ${ctx.extra} ${FROM_ANSWERS} moves, got ${added}`;
+ if(added>ctx.extra){const i=held(`${GROWTH} holds at most ${ctx.extra} ${FROM_ANSWERS} moves, got ${added}`);if(i)return i;}
  const need=Math.max(0,Math.min(ctx.wanted,ids.length+ctx.extra)-ids.length);
- if(added<need)return `${GROWTH} needs ${need} ${FROM_ANSWERS} move${need===1?'':'s'} (the library has fewer rows than the moves this buyer gets in full), got ${added}`;
+ if(added<need)return held(`${GROWTH} needs ${need} ${FROM_ANSWERS} move${need===1?'':'s'} (the library has fewer rows than the moves this buyer gets in full), got ${added}`);
  return null;
 }
 

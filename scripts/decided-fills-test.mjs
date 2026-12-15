@@ -69,6 +69,10 @@ assert.match(issue(d=>{d.seats[0].unit_usd_month=30;}),/price lines hold/);
 // Evidence IDs: a cell is not one; a known ID in prose is named by code; an ID with no row is still refused.
 const F='Add a column with =E2-TODAY() and =IF(E3<=30, "due", ""); check cell E4 and E2:E40.',ev=[{id:'E1',product:'ChatGPT Business'}],at={heading:'Three quick wins',key:'steps',evidence:ev};
 assert.equal(voiceFinding(F,at),null);assert.equal(referenceFinding(F,at),null);assert.equal(cleanText(F,{section:'Three quick wins',field:'steps',evidence:ev}),F);
+// A cell named beside a formula is a cell (15 Dec 2026 trial: "E2 =C2-D2" and "in E1 with =COUNTIF(...) in E2" were
+// printed as "the Notion Business pricing page").
+for(const c of ['Row 2: C2 =SUM(B:B), E2 =C2-D2, F2 =C2/2.','Type Closed now in E1 with =COUNTIF(Month!L2:L23,"Closed") in E2.','Count rows in E1 to E3 of Month!A2:F40.'])
+ {assert.equal(cleanText(c,{section:'Build specifications',field:'steps',evidence:ev}),c);assert.equal(referenceFinding(c,at),null);}
 assert.equal(cleanText('Prices come from E1.',{section:'Three quick wins',field:'steps',evidence:ev}),'Prices come from the ChatGPT Business pricing page.');
 assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three quick wins',evidence:ev}),at),'UNVERIFIED_REFERENCE');
 

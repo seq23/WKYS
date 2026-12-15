@@ -161,12 +161,14 @@ function crossSectionChecks(checked,answers,evidence,status,pageOne=pageOneFigur
  throw e;
 }
 // pageOne: how page 1's figures are built (pageOneFigures; a test passes a drifted one to prove the refusal).
-export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pageOne=pageOneFigures}={}){
+// soft: parseStructure's (three strikes); a draft on its way to the founder collects its hand-settled slips there. Publication
+// and every founder edit pass none, so nothing held is ever published unread.
+export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pageOne=pageOneFigures,soft=null}={}){
  validateIntakeSafety(answers,status);
  validateModelInput(answers,evidence);
  // Reparse even when caller supplies an object: never trust the caller to have validated it.
  const facts=intakeFacts(answers);
- let checked;try{checked=parseStructure(JSON.stringify(doc),answers);validateResearchCosts(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment QA structure or evidence invalid.');}
+ let checked;try{checked=parseStructure(JSON.stringify(doc),answers,{soft});validateResearchCosts(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment QA structure or evidence invalid.');}
  for(const s of schema.filter(s=>s.min)){
   const rows=checked.sections[s.heading]||[];const ids=new Set();const signatures=new Set();const solo=soloBuyer(answers),personal=buyerFamily(answers)==='personal',limits=buyerLimits(answers);
   for(const [i,row] of rows.entries()){
@@ -223,7 +225,7 @@ export function validateModelInput(answers,evidence){validateIntakeSafety(answer
 // Parse the founder-editable rendered form using the exact ordered schema; a
 // heading-only document, injected field, extra section or missing record fails.
 // Financial figures are replaced from current persisted answers before parsing.
-export function publicationDetails(report,answers,evidence=[]){
+export function publicationDetails(report,answers,evidence=[],{soft=null}={}){
  validateIntakeSafety(answers);
  if(typeof report!=='string'||!report.includes('\n--- SPRY FINANCIAL MODEL v1 ---\n')||!report.includes('\n--- END SPRY FINANCIAL MODEL ---'))reject('FINANCIAL_BOUNDARY',FINANCIAL_HEADING);
  const fixed=attachFinancialModel(report,answers);const lines=fixed.split('\n');let pos=0;const doc={version:1,sections:{}};
@@ -254,7 +256,7 @@ export function publicationDetails(report,answers,evidence=[]){
  // A report without appendix may be published only when no cost field cites evidence.
  if((remaining||evidence.length)&&'\n'+remaining!==canonicalAppendix)reject('RESEARCH_APPENDIX_CHANGED','Research evidence');
  const effective=remaining?evidence:[];
- const checked=validateAssessmentQuality(doc,answers,effective,400);
+ const checked=validateAssessmentQuality(doc,answers,effective,400,{soft});
  const canonical=attachFinancialModel(renderStructure(checked),answers,{draft:true})+(effective.length?researchAppendix(effective,checked.sections):'');
  if(canonical!==fixed)reject('NONCANONICAL_REPORT','report');
  return {report:canonical,structured:checked,evidence:effective};

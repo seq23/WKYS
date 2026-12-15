@@ -296,13 +296,16 @@ export const DELIVERABLE_KINDS=Object.freeze(['email','email sequence','template
 export function situationCounts(family){return Object.entries(SITUATION_KINDS[family]).map(([kind,c])=>c==='top'?`one ${kind} record for each of the first three ranked workflows`:`${c[0]===c[1]?'exactly '+c[0]:c[0]+' to '+c[1]} ${kind} record${c[1]===1?'':'s'}`).join(', ');}
 export const SITUATION_KINDS=Object.freeze({solo:{tonight:[1,2]},personal:{tonight:[1,2],privacy_guard:[1,1]},combined:{firewall:[1,1],portfolio:[1,1],sequencing:[1,1]},multi_venture:{portfolio:[1,1],sequencing:[1,1]},functional:{monday_90_minutes:[1,1],team_note:[1,1],approval_request:[1,1]},division:{unit_sequencing:[1,1],exec_sponsor_memo:[1,1],dept_head_brief:[1,1]},ai_leader:{eval:'top',cost_per_run:[1,1],flow:'top'},technology:{eval:'top',cost_per_run:[1,1],flow:'top',security_arch_gate:[1,1]},pe:{value_thesis:[1,1],portco_100_day:[1,1],repeatability:[1,1]},champion:{sponsor_pitch:[1,1],zero_budget_pilot:[1,1],it_precheck:[1,1]},owner:{decision:[3,3],assumptions:[1,1]}});
 // Version 4 record rules (elevation spec items 1, 2, 5, 6; items 3, 4 and 7 are fields with depth floors). Returns the
-// first refusal, or null.
-export function elevationIssue(x,ids,answers){
+// first refusal, or null. soft (three strikes, her ruling 15 Dec 2026): when given an array, a count, hours or title slip
+// a founder can settle by hand is pushed there as {section,issue} and the check goes on; a wrong workflow, kind or
+// deliverable_kind (fields code reads to render) still refuses.
+export function elevationIssue(x,ids,answers,soft=null){
+ const held=(section,issue)=>{if(!soft)return issue;soft.push({section,issue});return null;};
  const top=ids.slice(0,3),fin=x[FINISHED]||[];
  if(fin.map(r=>r.workflow_id).join(',')!==top.join(','))return `${FINISHED} needs one record for each of ${top.join(', ')} in rank order`;
  for(const r of fin)if(!DELIVERABLE_KINDS.includes(r.deliverable_kind))return `${FINISHED} ${r.workflow_id} deliverable_kind must be one of ${DELIVERABLE_KINDS.join(', ')}`;
- const weeks=x[FIRST_WEEKS]||[];if(weeks.length!==5||weeks.some((r,i)=>r.week!==String(i+1)))return `${FIRST_WEEKS} needs exactly 5 records, week 1 to 5 in order`;
- for(const r of weeks)if(!(planHours(r.hours)>0))return `${FIRST_WEEKS} week ${r.week} hours must be a plain number of hours above 0, such as 3 or 4.5`;
+ const weeks=x[FIRST_WEEKS]||[];if(weeks.length!==5||weeks.some((r,i)=>r.week!==String(i+1))){const i=held(FIRST_WEEKS,`${FIRST_WEEKS} needs exactly 5 records, week 1 to 5 in order`);if(i)return i;}
+ for(const r of weeks)if(!(planHours(r.hours)>0)){const i=held(FIRST_WEEKS,`${FIRST_WEEKS} week ${r.week} hours must be a plain number of hours above 0, such as 3 or 4.5`);if(i)return i;}
  const family=buyerFamily(answers),want=SITUATION_KINDS[family],rows=x[SITUATION]||[];
  // Trial 15 Dec 2026 (combined, hostile architect): the personal kit had no WHAT NOT TO DO YET because skips carried no
  // workflow and stayed in the business lane (blueprint-lanes.mjs laneData). A combined buyer's skips each name a planned
@@ -311,16 +314,19 @@ export function elevationIssue(x,ids,answers){
  if(skips.some(r=>r&&Object.hasOwn(r,'workflow_id')&&!ids.includes(String(r.workflow_id))))return `${SKIP} workflow_id must be one of ${ids.join(', ')}`;
  if(family==='combined'){const pids=new Set((x['Prioritized opportunities']||[]).filter(r=>personalHours(r?.hours_week)).map(r=>String(r.workflow_id)));
   if(skips.some(r=>!ids.includes(String(r?.workflow_id))))return `${SKIP} for a combined buyer: each record needs workflow_id, one of ${ids.join(', ')}`;
-  if(pids.size&&!skips.some(r=>pids.has(String(r.workflow_id))))return `${SKIP} for a combined buyer needs at least one record about a personal-lane workflow (${[...pids].join(', ')})`;
-  if(ids.some(id=>!pids.has(id))&&!skips.some(r=>!pids.has(String(r.workflow_id))))return `${SKIP} for a combined buyer needs at least one record about a business-lane workflow`;}
+  if(pids.size&&!skips.some(r=>pids.has(String(r.workflow_id)))){const i=held(SKIP,`${SKIP} for a combined buyer needs at least one record about a personal-lane workflow (${[...pids].join(', ')})`);if(i)return i;}
+  if(ids.some(id=>!pids.has(id))&&!skips.some(r=>!pids.has(String(r.workflow_id)))){const i=held(SKIP,`${SKIP} for a combined buyer needs at least one record about a business-lane workflow`);if(i)return i;}}
  for(const r of rows)if(!Object.hasOwn(want,r.kind))return `${SITUATION} kind ${String(r.kind).slice(0,24)} is not one for this buyer; the ${family} records are ${Object.keys(want).join(', ')}`;
  for(const [kind,count] of Object.entries(want)){const mine=rows.filter(r=>r.kind===kind);
-  if(count==='top'){if(mine.map(r=>(/^(W[1-9]\d?):/.exec(r.title)||[])[1]).join(',')!==top.join(','))return `${SITUATION} needs one ${kind} record for each of ${top.join(', ')} in rank order, each title starting with its ID and a colon`;}
-  else if(mine.length<count[0]||mine.length>count[1])return `${SITUATION} needs ${count[0]===count[1]?count[0]:count[0]+' to '+count[1]} ${kind} record${count[1]===1?'':'s'} for a ${family} buyer, got ${mine.length}`;
+  if(count==='top'){if(mine.map(r=>(/^(W[1-9]\d?):/.exec(r.title)||[])[1]).join(',')!==top.join(',')){const i=held(SITUATION,`${SITUATION} needs one ${kind} record for each of ${top.join(', ')} in rank order, each title starting with its ID and a colon`);if(i)return i;}}
+  else if(mine.length<count[0]||mine.length>count[1]){const i=held(SITUATION,`${SITUATION} needs ${count[0]===count[1]?count[0]:count[0]+' to '+count[1]} ${kind} record${count[1]===1?'':'s'} for a ${family} buyer, got ${mine.length}`);if(i)return i;}
  }
  return null;
 }
-export function parseStructure(raw,answers,{version:required}={}){
+// soft (three strikes, her ruling 15 Dec 2026): an array collects, as {section,issue}, the slips a founder settles by hand
+// (a finishing section's record count, a depth floor, the elevation and card counts) and the parse goes on, so a draft
+// past its rewrites is held with a founder flag. Without it every rule refuses, as publication and the founder's edits do.
+export function parseStructure(raw,answers,{version:required,soft=null}={}){
  let doc;try{doc=JSON.parse(raw);}catch(e){doc=withoutTrailingJunk(raw,e);if(doc===undefined)fail('Invalid JSON.');}
  if(!object(doc)||![1,2,3,4,5].includes(doc.version)||required&&doc.version!==required)fail('Unexpected version or section set.');
  const v=doc.version,n=Array.isArray(doc.sections?.['Workflow inventory'])?doc.sections['Workflow inventory'].length:0;
@@ -330,7 +336,9 @@ export function parseStructure(raw,answers,{version:required}={}){
  if(!exact(doc,['version','sections'])||!exact(doc.sections,definitions.map(s=>s.heading)))fail('Unexpected version or section set.');
  const common=['fact_key','fact_quote','unknowns_or_assumptions'];
  for(const s of definitions){const rows=doc.sections[s.heading],[min,max]=v>=3?rowRange(s.heading,n):[s.min,s.max],fields=fieldsFor(s,v);
-  if(!Array.isArray(rows)||rows.length<min||rows.length>max)fail(v>=3?`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${Array.isArray(rows)?rows.length:0}`:'Invalid row count: '+s.heading);
+  const countSlip=Array.isArray(rows)&&(rows.length<min||rows.length>max)&&[FINISHED,SKIP,FIRST_WEEKS,SITUATION].includes(s.heading)&&rows.length>0&&rows.every(object);
+  if(soft&&countSlip)soft.push({section:s.heading,issue:`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${rows.length}`});
+  else if(!Array.isArray(rows)||rows.length<min||rows.length>max)fail(v>=3?`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${Array.isArray(rows)?rows.length:0}`:'Invalid row count: '+s.heading);
   for(const r of rows){if(!exact(r,[...common,...fields,...optionalPresent(s,r)]))fail('Invalid fields: '+s.heading);for(const k of [...common,...fields])if(!plain(r[k],fieldMax(s.heading,k)))fail('Invalid text: '+s.heading+' / '+k);for(const k of optionalPresent(s,r))if(!plain(r[k],40))fail('Invalid text: '+s.heading+' / '+k);
    if(!Object.hasOwn(facts,r.fact_key)||r.fact_quote.length<3||!facts[r.fact_key].includes(r.fact_quote))fail('Unmatched intake evidence: '+s.heading);
   }
@@ -348,9 +356,9 @@ export function parseStructure(raw,answers,{version:required}={}){
  for(const s of definitions.filter(s=>fieldsFor(s,v).includes('workflow_id')&&!(v>=3&&s.heading===QUICK_WINS)&&s.heading!==FINISHED)){const rows=doc.sections[s.heading];if(rows.some(r=>!ids.includes(r.workflow_id)))fail('Unknown workflow reference: '+s.heading);if(ids.some(id=>!rows.some(r=>r.workflow_id===id)))fail('Missing workflow coverage: '+s.heading);}
  if(v<3&&doc.sections[ROADMAP].map(r=>r.window).join(',')!=='30,60,90')fail('Roadmap must be ordered 30/60/90.');
  for(const [heading,key] of [['Three quick wins','action'],['Personalized prompt library','prompt']]){const values=doc.sections[heading].map(r=>r[key].toLowerCase().replace(/\s+/g,' '));if(new Set(values).size!==values.length)fail('Duplicate '+heading);}
- if(v>=3)for(const s of definitions)for(const r of doc.sections[s.heading])for(const [k,min] of Object.entries(DEPTH[s.heading]||{}))if(Object.hasOwn(r,k)&&r[k].length<Math.min(20,Math.floor(min*0.5)))fail(`Depth floor: ${s.heading} / ${k}${r.workflow_id?' '+r.workflow_id:''} is under ${Math.min(20,Math.floor(min*0.5))} characters. Add substance from the intake, never filler`);
- if(v>=4){const issue=elevationIssue(doc.sections,doc.sections['Workflow inventory'].map(r=>r.workflow_id),answers);if(issue)fail(issue);}
- if(v>=5){const issue=cardIssue(doc.sections[CARD],answers)||growthIssue(doc.sections[GROWTH],growthContext(answers))||(hasSponsor(answers)!==sponsorIn(doc.sections)?`${SPONSOR} is written only for a champion, functional lead, division head or PE buyer, and always for them`:sponsorIn(doc.sections)?sponsorIssue(doc.sections[SPONSOR]):null);if(issue)fail(issue);}
+ if(v>=3)for(const s of definitions)for(const r of doc.sections[s.heading])for(const [k,min] of Object.entries(DEPTH[s.heading]||{}))if(Object.hasOwn(r,k)&&r[k].length<Math.min(20,Math.floor(min*0.5))){const issue=`Depth floor: ${s.heading} / ${k}${r.workflow_id?' '+r.workflow_id:''} is under ${Math.min(20,Math.floor(min*0.5))} characters. Add substance from the intake, never filler`;if(soft)soft.push({section:s.heading,issue});else fail(issue);}
+ if(v>=4){const issue=elevationIssue(doc.sections,doc.sections['Workflow inventory'].map(r=>r.workflow_id),answers,soft);if(issue)fail(issue);}
+ if(v>=5){const issue=cardIssue(doc.sections[CARD],answers,soft)||growthIssue(doc.sections[GROWTH],growthContext(answers),soft)||(hasSponsor(answers)!==sponsorIn(doc.sections)?`${SPONSOR} is written only for a champion, functional lead, division head or PE buyer, and always for them`:sponsorIn(doc.sections)?sponsorIssue(doc.sections[SPONSOR]):null);if(issue)fail(issue);}
  // The database refuses a report past REPORT_MAX at publication. A draft that would not fit is refused here, naming the
  // finishing sections, so the one repair shortens them instead of the paid job failing after review.
  if(v>=4){const size=renderStructure(doc).length;if(size>DRAFT_MAX)fail(`Report too long: ${size} characters, at most ${DRAFT_MAX}. Shorten ${FINISHED}, ${SITUATION} and ${FIRST_WEEKS}`);}

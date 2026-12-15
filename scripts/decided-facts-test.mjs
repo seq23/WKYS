@@ -78,8 +78,8 @@ assert.equal(cleanText('Use the rate card (E2). Facts used: c13.',{section:'Auto
 assert.equal(cleanText('Seat price (E2).',{section:'Cost assumptions',field:'verification'}),'Seat price (E2).','an evidence ID stays where evidence belongs');
 assert.equal(cleanText('**Owner:** reads the [guide](https://example.com/a).',{section:'Workflow card',field:'strategy'}),'Owner: reads the guide (https://example.com/a).','formatting marks become plain text');
 assert.equal(cleanText('# Subject\n**Hi**',{section:'Finished work',field:'deliverable'}),'# Subject\n**Hi**','sample text is the buyer\'s own working text');
-assert.equal(cleanText('1. you: list the bills | Step 2: AI: drafts the reminder | Partner: checks it',{section:'Growth moves',field:'steps'}),'You: list the bills | AI: drafts the reminder | Partner: checks it','typed step numbers go and a lower-case who is capitalised');
-assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',field:'steps'}),'list the bills | AI: drafts','a step with no who is left for the check');
+assert.equal(cleanText('1. you: list the bills | Step 2: AI: drafts the reminder | Partner: checks it',{section:'Growth moves',field:'steps'}),'You: list the bills ¦ AI: drafts the reminder ¦ Partner: checks it','typed step numbers go and a lower-case who is capitalised');
+assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',field:'steps'}),'list the bills ¦ AI: drafts','a step with no who is left for the check');
 {const s={'Workflow card':[{workflow_id:'W1',intake_workflow:'w1',exceptions:'Hold it. CHECK: x.'}]};cleanSections(s);assert.equal(s['Workflow card'][0].exceptions,'Hold it.');assert.equal(s['Workflow card'][0].intake_workflow,'w1');}
 
 // 5. The writer: decisions required, carried beside the document, inventory = the ranking, hours built into shape.

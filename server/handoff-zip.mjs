@@ -11,6 +11,7 @@ import {line} from './line-sets.mjs';
 import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness} from './blueprint-lanes.mjs';
 import {dashboardPage} from './module-frames.mjs';
+import {listItems} from './card-parts.mjs';
 
 // Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
 // name; a step no official page confirmed is written generically and listed in the PR's ## Not built).
@@ -378,7 +379,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  const moves=approved.sections?.['Growth moves']||[];
  if(moves.length)files['grow/growth-moves.md']=['# Growth moves',...moves.map(m=>[`## ${m.move_id}`,paras(m.why),paras(m.pitch),paras(m.strategy),
   // Trial 15 Dec 2026: week-1 steps point at a move's prompt, which lives in its steps; the file printed only why, pitch and strategy.
-  ...[['Steps',m.steps],['Mistakes to avoid',m.mistakes],['Exceptions',m.exceptions],['Rhythm',m.rhythm],['The one number',m.one_number]].filter(([,v])=>String(v||'').trim()).map(([h,v])=>`### ${h}\n\n${String(v).includes(' | ')?String(v).split(' | ').map(x=>'- '+x.trim()).join('\n'):paras(v)}`)].join('\n\n'))].join('\n\n')+'\n';
+  ...[['Steps',m.steps],['Mistakes to avoid',m.mistakes],['Exceptions',m.exceptions],['Rhythm',m.rhythm],['The one number',m.one_number]].filter(([,v])=>String(v||'').trim()).map(([h,v])=>`### ${h}\n\n${listItems(v).length>1?listItems(v).map(x=>'- '+x).join('\n'):paras(v)}`)].join('\n\n'))].join('\n\n')+'\n';
  for(const id of p.order){
   const a=p.acceptance[id],rows=p.roadmapRows.filter(r=>r.workflow_id===id);
   files[p.wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,

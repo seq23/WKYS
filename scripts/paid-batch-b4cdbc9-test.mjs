@@ -82,8 +82,9 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
  assert.match(p,/solo \([^)]*\): tonight \([^)]*exact words to paste \(where their own data goes[^)]*never a bracket slot/);}
 
 // p1 solo, end to end: the writer's own rewrite cut 3 tonight records to 2, admission refused a [paste ...] slot, and
-// the admission repair brought back 3 tonight records. The repair now carries the writer's rule; a repair that still
-// breaks it ends inside the cap of two 'repair' calls with the rule's name, never the catch-all.
+// the admission repair brought back 3 tonight records. The repair now carries the writer's rule. Since three strikes (her
+// ruling 15 Dec 2026), a record count still off after every rewrite is held for the founder, never failed: the review
+// repair is told the rule, and the draft ends REVIEW_UNRESOLVED (founder resolution) inside the 'repair' cap.
 {const a={...answersFixture,automation_scope:'business',buyer_family:'solo'},good=structureFixtureV3(a);
  const tonight=good.sections[SITUATION][0],three=structuredClone(good),slot=structuredClone(good);
  three.sections[SITUATION]=[1,2,3].map(i=>({...tonight,title:tonight.title+' '+i}));
@@ -95,12 +96,14 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
    try{return {r:await advancedDraft(jenv,{answers:a},[],h.call,h.job),repairs,reservations:h.reservations};}catch(e){return {e,repairs,reservations:h.reservations};}}
   finally{globalThis.fetch=original;}};
  const lost=await run(three);
- assert.ok(lost.e,'3 tonight records are still refused');assert.equal(lost.repairs.length,1,'one admission repair: the writer spent the other');
- assert.equal(lost.reservations.filter(x=>x.purpose==='repair').length,2,'two metered repair calls, the cap');
+ assert.equal(lost.e?.code,'REVIEW_UNRESOLVED','3 tonight records after every rewrite are held for the founder, never failed: '+lost.e?.message);
+ assert.equal(lost.repairs.length,2,'one admission repair, then one review repair of the held slip');
+ assert.equal(lost.reservations.filter(x=>x.purpose==='repair').length,3,'writer rewrite, admission repair, review repair: metered inside the cap');
+ assert.match(JSON.stringify(lost.repairs[1]),/needs 1 to 2 tonight records/,'the review repair is told the held rule');
+ assert.ok(lost.e.findings.some(f=>/1 to 2 tonight records/.test(f.issue)),'the founder is shown the held rule');
  const sent=JSON.parse(lost.repairs[0][1].content);assert.deepEqual(sent.targets,[SITUATION]);
  assert.match(sent.findings[0].issue,/TEMPLATE_PLACEHOLDER/,'the repair is told the rule it is for');
  assert.match(sent.findings[0].issue,/Keep these earlier admission fixes: Structured assessment: For your situation needs 1 to 2 tonight records/,'the writer\'s own rewrite rides into the repair');
- const code=admissionCode(lost.e);assert.match(code,/^STRUCTURE_FOR_YOUR_SITUATION_NEEDS/,'named, never the catch-all: '+code);
  const kept=await run(good);assert.ok(kept.r,'a repair that keeps both rules is admitted: '+kept.e?.message);}
 // p2 owner: the Blueprint passed, then owner QA refused the proposal: "The office manager approves each stage, signs
 // acceptance" against the buyer's "I sign off on any spend over USD 500 and any change to how we talk to customers".

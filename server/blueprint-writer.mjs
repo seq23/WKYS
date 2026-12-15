@@ -14,7 +14,7 @@
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
-import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS} from './blueprint-limits.mjs';
+import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS,WRITER_CALL_REWRITES} from './blueprint-limits.mjs';
 import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel} from './plan-facts.mjs';
 import {pageOneFor} from './blueprint-plan.mjs';
 import {DECIDED_RULE,DECISIONS_SHAPE,tokensShape,decisionsIssue,decidedFindings,cleanSections,plainHours,weekNumber} from './decided-facts.mjs';
@@ -107,11 +107,13 @@ export function sponsorPrompt(today=isoToday(),note=''){
  return structurePrompt()+planCalendar(today)+note+` SPLIT WRITING, SPONSOR PART: the shared sections, workflow cards and growth moves supplied are final; never rewrite them, and use their names, numbers and dates exactly. Return ONLY {"version":${VERSION},"sections":{...}} with exactly this section: ${SPONSOR}, one record. Business items only: never a personal item, an upsell or a per-person productivity figure. Every depth floor and field rule above applies.`+SAME_FACTS_RULE;
 }
 // The growth call's own shape: only the growth section, its moves admitted against growth_context.
-export function checkGrowth(raw,ctx){
+// soft (three strikes, after a call's two rewrites): the growth section's list and count slips go here, held for the
+// founder with a flag; an unknown or missing move still stops.
+export function checkGrowth(raw,ctx,soft=null){
  const doc=json(raw);
  if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,GROWTH_SECTIONS))fail('Unexpected version or section set.');
  cleanSections(doc.sections);
- const issue=growthIssue(doc.sections[GROWTH],ctx);if(issue)fail(issue);
+ const issue=growthIssue(doc.sections[GROWTH],ctx,soft);if(issue)fail(issue);
  return doc;
 }
 // The sponsor call's own shape: only the sponsor memo, exactly one record.
@@ -160,7 +162,7 @@ export function assignIntakeRows(cards,decided){
  return cards;
 }
 // A part's own shape: its sections and only its workflows, with the record count each section needs.
-export function checkPart(raw,ids,n,cards=cardContext({}),decided=null){
+export function checkPart(raw,ids,n,cards=cardContext({}),decided=null,soft=null){
  const doc=json(raw);
  if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,PART_SECTIONS))fail('Unexpected version or section set.');
  const [lo,hi]=promptsPerWorkflow(n);
@@ -170,19 +172,20 @@ export function checkPart(raw,ids,n,cards=cardContext({}),decided=null){
  }
  // R4c: the card's closed picks and list counts are admitted here, so a part is rewritten on its own (that call only).
  assignIntakeRows(doc.sections[CARD],decided);cleanSections(doc.sections);
- const issue=cardIssue(doc.sections[CARD],cards);if(issue)fail(issue);
+ const issue=cardIssue(doc.sections[CARD],cards,soft);if(issue)fail(issue);
  return doc;
 }
 // The finishing call's own shape: its four sections and their record rules (top-3 order, five weeks, the family's kinds).
-export function checkFinish(raw,ids,answers,prioritized=[]){
+export function checkFinish(raw,ids,answers,prioritized=[],soft=null){
  const doc=json(raw);
  if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,FINISH_SECTIONS))fail('Unexpected version or section set.');
  // The five weeks' labels and hours are mechanical: "Week 1" or 1 is week "1"; "about 4 hours" is "4".
  for(const r of arr(doc.sections[FIRST_WEEKS]))if(r&&typeof r==='object'){r.week=weekNumber(r.week);r.hours=plainHours(r.hours);}
  cleanSections(doc.sections);
- for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r)))fail(`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`);}
+ // A record count off by some, on a non-empty list of records, is held with a flag after three strikes (soft); no list stops.
+ for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r))){const issue=`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`;if(soft&&Array.isArray(rows)&&rows.length&&rows.every(object))soft.push({section:h,issue});else fail(issue);}}
  // The shared part's ranking says which workflows are personal-lane ("2 personal"), for the combined buyer's skip lanes.
- const issue=elevationIssue({...doc.sections,'Security and permissions':[],'Prioritized opportunities':prioritized},ids,answers);if(issue)fail(issue);
+ const issue=elevationIssue({...doc.sections,'Security and permissions':[],'Prioritized opportunities':prioritized},ids,answers,soft);if(issue)fail(issue);
  return doc;
 }
 // One document: shared sections plus every part, per-workflow records in rank order, the roadmap all 30 rows first,
@@ -206,17 +209,20 @@ export async function pool(items,limit,fn){const out=new Array(items.length);let
  if(failed)throw failed.e;return out;}
 
 // run(messages,purpose) returns the model's text. system: the shared rules (scope, evidence, QA, voice); input: the
-// user message JSON (intake facts and evidence). Returns the merged document as minified JSON, and how many calls
-// needed their one rewrite.
-// budget.left: how many single-call rewrites this attempt may spend here (the database allows two 'repair' calls per
-// attempt: one for the writer's calls, one for the merged document's admission or review repair).
+// user message JSON (intake facts and evidence). Returns the merged document as minified JSON, how many rewrites it
+// took, and flags: what a call still missed after its three strikes, held for the founder.
+// Three strikes (her ruling 15 Dec 2026, "why cant each call get 2 retries---like 3 strikes or you are out?"): each call
+// gets its first write plus WRITER_CALL_REWRITES rewrites, each told the rules it missed. A call out of strikes whose only
+// misses are soft (a list or record count, a week's hours) is held with a flag, never failed; a hard miss (an unknown
+// kind, a missing safety line, the wrong workflows) still stops. budget.left caps the rewrites for the whole writer
+// (WRITER_REWRITES_MAX, inside the database's 'repair' cap, supabase/blueprint-writer-strikes.sql).
 // steps (optional, server/writer-steps.mjs bound to this exact system and input): get(key) returns a step an earlier
-// attempt of this job saved, put(key,value) saves one. A saved step is reused, never paid for again; its single-call
-// rewrite still counts against budget.left, as it did when it was written.
+// attempt of this job saved, put(key,value) saves one. A saved step is reused, never paid for again; its rewrites
+// still count against budget.left, as they did when it was written, and its flags ride along.
 export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10),transientRetries=1,retryDelayMs=4000,steps=null}={}){
  // rewrites: each structure rule a single-call rewrite already fixed here (our own schema words, allowlisted), carried
  // into any later admission repair so that repair never undoes it (paid TEST p1 on b4cdbc9, 11 Dec 2026).
- let repairs=0,transientLeft=transientRetries;const rewrites=[];
+ let repairs=0,transientLeft=transientRetries;const rewrites=[],flags=[];
  const callWithTransientRetry=async(messages,purpose)=>{
   try{return await run(messages,purpose);}
   catch(e){
@@ -230,28 +236,46 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
    throw e;
   }
  };
- const once=async(messages,purpose,check,mine={repairs:0,rewrites:[]})=>{const raw=await callWithTransientRetry(messages,purpose);try{return check(raw);}catch(e){
-  if(!(e instanceof HttpError)||!/^Structured assessment:/.test(e.message)||budget.left<1)throw e;
-  budget.left--;repairs++;mine.repairs++;const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);if(named){rewrites.push(rule);mine.rewrites.push(rule);}
-  return check(await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: '+(named?rule:'shape')+'. Return the same part again, complete and in the required shape. Return only the JSON.'}],'repair'));
- }};
+ const ruleOf=e=>{const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,'');return /^[\w .:\/,()-]{1,200}$/.test(rule)?rule:'';};
+ const admission=e=>e instanceof HttpError&&/^Structured assessment:/.test(e.message);
+ const once=async(messages,purpose,check,mine={repairs:0,rewrites:[],flags:[]})=>{
+  let raw=await callWithTransientRetry(messages,purpose);const seen=[];
+  for(;;){
+   try{return check(raw,null);}catch(e){
+    if(!admission(e))throw e;
+    const rule=ruleOf(e);if(rule&&!seen.includes(rule))seen.push(rule);
+    if(mine.repairs>=WRITER_CALL_REWRITES||budget.left<1){
+     // Out of strikes: held for the founder with a flag when every miss left is soft; a hard miss still stops.
+     const soft=[];let doc;try{doc=check(raw,soft);}catch{throw e;}
+     mine.flags.push(...soft.map(f=>({section:String(f.section),issue:String(f.issue).slice(0,900)})));return doc;
+    }
+    budget.left--;repairs++;mine.repairs++;if(rule){rewrites.push(rule);mine.rewrites.push(rule);}
+    raw=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: ${rule||'shape'}. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}.${seen.length>1?' Every rule this part has missed so far: '+seen.join(' | ')+'.':''} Return the same part again, complete and in the required shape, meeting every one of those rules. Return only the JSON.`}],'repair');
+   }
+  }
+ };
  // A part or the finishing call that departs from the facts sheet (a date that is not the plan's, an evidence ID beside
  // another product, an equation that does not hold) is rewritten, that call only, while the rewrite budget lasts; past it,
  // the same code check rides into the review rounds as a finding (server/blueprint-buyer-read.mjs structureFindings).
  const checked=async(messages,purpose,check,mine,facts)=>{
-  const doc=await once(messages,purpose,check,mine),issues=facts(doc);
-  if(!issues.length||budget.left<1)return doc;
-  budget.left--;repairs++;mine.repairs++;
-  const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
-  const again=await callWithTransientRetry([...messages,{role:'system',content:'The first output failed structure admission: facts sheet. It departs from the plan facts in code checks: '+list+' Return the same part again, complete and in the required shape, with every date, evidence ID and figure as the facts sheet states. Return only the JSON.'}],'repair');
-  try{return check(again);}catch(e){if(e instanceof HttpError)return doc;throw e;}
+  let doc=await once(messages,purpose,check,mine),issues=facts(doc);
+  while(issues.length&&mine.repairs<WRITER_CALL_REWRITES&&budget.left>0){
+   budget.left--;repairs++;mine.repairs++;
+   const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
+   const again=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: facts sheet. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}. It departs from the plan facts in code checks: `+list+' Return the same part again, complete and in the required shape, with every date, evidence ID and figure as the facts sheet states. Return only the JSON.'}],'repair');
+   // A facts rewrite is kept only when it passes admission whole (no held slips); else the earlier draft stands.
+   let next;try{next=check(again,null);}catch(e){if(e instanceof HttpError)break;throw e;}
+   mine.flags.length=0;doc=next;issues=facts(doc);
+  }
+  return doc;
  };
  // One writer step: reused when saved (its rewrite counted again), else written, checked and saved.
  const step=async(key,messages,purpose,check,facts=null)=>{
   const saved=steps?.get(key);
-  if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;budget.left-=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);return saved.value;}
-  const mine={repairs:0,rewrites:[]},value=facts?await checked(messages,purpose,check,mine,facts):await once(messages,purpose,check,mine);
+  if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;budget.left-=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);for(const f of Array.isArray(saved.flags)?saved.flags:[])if(f&&typeof f==='object')flags.push({section:String(f.section),issue:String(f.issue),call:key});return saved.value;}
+  const mine={repairs:0,rewrites:[],flags:[]},value=facts?await checked(messages,purpose,check,mine,facts):await once(messages,purpose,check,mine);
   if(steps)await steps.put(key,{value,...mine});
+  flags.push(...mine.flags.map(f=>({...f,call:key})));
   return value;
  };
  // The server's calendar (blocked weeks, approval lead time; #103 calendarNote) rides in every writer call.
@@ -273,7 +297,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const cards=JSON.parse(input).card_context||cardContext(answers);
  const partInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,plan_facts});
  // Run workflow parts first so finishing receives exact roadmap windows and flag/sentinel markers (eliminating prompt-vs-workflow drift).
- const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today,note)+system},{role:'user',content:partInput}],'generation_part',raw=>filled(checkPart(raw,batch,ids.length,cards,decided_facts)),facts));
+ const parts=await pool(plan,PART_PARALLEL,batch=>step('part:'+batch.join(','),[{role:'system',content:partPrompt(batch,ids.length,today,note)+system},{role:'user',content:partInput}],'generation_part',(raw,soft)=>filled(checkPart(raw,batch,ids.length,cards,decided_facts,soft)),facts));
  const alignment={};
  for(const p of parts){
   for(const r of p.sections[ROADMAP]||[]){const k=r.workflow_id;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].roadmap.push(`day ${r.window}: ${String(r.action||'').slice(0,140)}`);}
@@ -291,7 +315,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const growth_context=JSON.parse(input).growth_context||growthContext(answers);
  const workflow_cards=parts.flatMap(p=>p.sections[CARD]||[]).map(c=>({workflow_id:c.workflow_id,one_number:String(c.one_number||'').slice(0,300),rhythm:String(c.rhythm||'').slice(0,300)}));
  const growthInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_cards,plan_facts,growth_context});
- const growth=await step('growth',[{role:'system',content:growthPrompt(today,note)+system},{role:'user',content:growthInput}],'generation_part',raw=>checkGrowth(raw,growth_context),factsFor({workflow_cards}));
+ const growth=await step('growth',[{role:'system',content:growthPrompt(today,note)+system},{role:'user',content:growthInput}],'generation_part',(raw,soft)=>checkGrowth(raw,growth_context,soft),factsFor({workflow_cards}));
  // The sponsor call (PD21 step 4): only when code supplied sponsor_context (champion, functional, division, PE); its input
  // never carries a time-back answer (G2.1 privacy rule).
  const sponsor_context=JSON.parse(input).sponsor_context||null;
@@ -300,10 +324,10 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const start=weekOne(/^\d{4}-\d{2}-\d{2}$/.test(today)?today+'T18:00:00Z':today);
  const first_five_weeks=[1,2,3,4,5].map(k=>({week:String(k),...(start!=null?{dates:weekLabel(start,k)}:{})}));
  const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment,plan_facts,first_five_weeks});
- const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today,note)+system},{role:'user',content:finishInput}],'generation_part',raw=>filled(checkFinish(raw,ids,answers,shared.sections['Prioritized opportunities']||[])),factsFor({workflow_alignment:alignment,parts:parts.map(p=>p.sections)}));
+ const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today,note)+system},{role:'user',content:finishInput}],'generation_part',(raw,soft)=>filled(checkFinish(raw,ids,answers,shared.sections['Prioritized opportunities']||[],soft)),factsFor({workflow_alignment:alignment,parts:parts.map(p=>p.sections)}));
  const merged=mergeParts(shared,parts,ids,finish,growth,sponsor);
  cleanSections(merged.sections,{evidence});applyFills(merged.sections,decided);
  // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.
  alignIntakeEvidence(merged.sections,answers);
- return {raw:JSON.stringify(merged),repairs,rewrites,calls:3+plan.length+(sponsor?1:0),suggested:ids.length<SUGGEST_TO,decided};
+ return {raw:JSON.stringify(merged),repairs,rewrites,flags,calls:3+plan.length+(sponsor?1:0),suggested:ids.length<SUGGEST_TO,decided};
 }

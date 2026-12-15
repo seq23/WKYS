@@ -74,7 +74,8 @@ function target(sections,e){
  if(!record||typeof e.field!=='string'||!Object.hasOwn(record,e.field)||LOCKED_FIELDS.includes(e.field)||!sameShape(record[e.field],e.value))return null;
  return {record,field:e.field,section:m[1]};
 }
-const refusal=(doc,answers,evidence)=>{try{validateAssessmentQuality(structuredClone(doc),answers,evidence);return '';}catch(e){return String(e?.message||e);}};
+// A held draft's flagged slips (three strikes) never refuse an edit; the edit may settle them, and the checker reads again.
+const refusal=(doc,answers,evidence)=>{try{validateAssessmentQuality(structuredClone(doc),answers,evidence,502,{soft:[]});return '';}catch(e){return String(e?.message||e);}};
 
 // The record the parts were written from moves with the document: the checker judges against it, so a column the editor adds
 // to a tracker is added to the record too. Only the descriptive facts; hours, seats, tools, owners, approvers and dates are
