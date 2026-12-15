@@ -1,7 +1,7 @@
 // Deterministic admission checks. These are deliberately conservative pattern and
 // structure checks, not a substitute for semantic review or source verification.
 import {HttpError} from './funnel.mjs';
-import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,buyerFamily,ROADMAP,V3_ONLY,V4_ONLY,UNPLANNED,UNPLANNED_LEAD,FINISHED,SITUATION,BANNED_WORDS} from './assessment-structure.mjs';
+import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,buyerFamily,ROADMAP,V3_ONLY,V4_ONLY,OPTIONAL_FIELDS,UNPLANNED,UNPLANNED_LEAD,FINISHED,SITUATION,BANNED_WORDS} from './assessment-structure.mjs';
 import {soloBuyer,maskLicenseSkus,maskCellRefs} from './buyer-voice.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
@@ -171,7 +171,8 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
   const rows=checked.sections[s.heading]||[];const ids=new Set();const signatures=new Set();const solo=soloBuyer(answers),personal=buyerFamily(answers)==='personal',limits=buyerLimits(answers);
   for(const [i,row] of rows.entries()){
    const location=`${s.heading} / record ${i+1}`;
-   if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
+   // Several skips may be about the same workflow (an optional workflow_id, K7 15 Dec 2026).
+   if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP,...Object.keys(OPTIONAL_FIELDS)].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
    const signature=s.fields.filter(k=>Object.hasOwn(row,k)&&k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))reject('DUPLICATE_RECORD',location,status);signatures.add(signature);
    for(const [key,raw] of Object.entries(row)){
     const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);
@@ -233,6 +234,7 @@ export function publicationDetails(report,answers,evidence=[]){
   else {expect(s.heading,s.heading);if(s.heading===UNPLANNED)expect(UNPLANNED_LEAD,s.heading);const rows=[];while(lines[pos]===`${rows.length+1}. ${s.heading} record`){
    if(rows.length>=ROW_LIMIT)reject('ROW_COUNT',s.heading);pos++;const r={};
    for(const key of s.fields){if((key==='workflow_id'&&s.heading===ROADMAP||V3_ONLY[s.heading]?.includes(key)||V4_ONLY[s.heading]?.includes(key))&&!String(lines[pos]).startsWith(key.replaceAll('_',' ')+': '))continue;const prefix=key.replaceAll('_',' ')+': ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / ${key}`);r[key]=line.slice(prefix.length);}
+   for(const key of OPTIONAL_FIELDS[s.heading]||[]){const prefix=key.replaceAll('_',' ')+': ';if(String(lines[pos]).startsWith(prefix))r[key]=lines[pos++].slice(prefix.length);}
    const match=/^Intake evidence \(([a-z0-9_]+)\): (.+)$/.exec(lines[pos++]||'');if(!match)reject('REPORT_FORMAT',`${s.heading} / intake evidence`);r.fact_key=match[1];r.fact_quote=match[2];
    const prefix='Unknowns / assumptions: ';const line=lines[pos++];if(typeof line!=='string'||!line.startsWith(prefix))reject('REPORT_FORMAT',`${s.heading} / assumptions`);r.unknowns_or_assumptions=line.slice(prefix.length);rows.push(r);
    if(lines[pos]===''&&lines[pos+1]===`${rows.length+1}. ${s.heading} record`)pos++;else break;

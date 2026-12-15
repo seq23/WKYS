@@ -72,6 +72,10 @@ export const TRADEOFF_MAX=2000;
 export const longField=(heading,key)=>key==='approach'||(heading==='Executive summary'&&key==='strategy')||(heading==='Implementation options'&&key==='tradeoff')||(heading==='Build specifications'&&key==='steps')||(heading==='Personalized prompt library'&&key==='prompt');
 const plain=(v,max=600)=>typeof v==='string'&&v.trim()===v&&v.length>=1&&v.length<=max&&!/[\u0000-\u001f\u007f\u2028\u2029]/u.test(v)&&!v.includes(FINANCIAL_PLACEHOLDER)&&!v.includes('--- BEGIN SPRY FINANCIAL MODEL ---')&&!v.includes('--- END SPRY FINANCIAL MODEL ---');
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+// Fields a record may carry and is never required to: printed after the record's own fields when present, and read
+// back the same way (assessment-qa.mjs publicationDetails). A combined buyer's skips name their workflow (K7, 15 Dec 2026).
+export const OPTIONAL_FIELDS=Object.freeze({'What we would skip':Object.freeze(['workflow_id'])});
+export const optionalPresent=(s,r)=>(OPTIONAL_FIELDS[s.heading]||[]).filter(k=>object(r)&&Object.hasOwn(r,k));
 const exact=(obj,keys)=>object(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
 // Version 3 (her rulings 5 Dec 2026: "they should all be thick packets"; "if the client gives mroe than 3 workflows we
 // should provide as many as they give us"). Every workflow the intake lists gets its own full plan, ranked W1 (first) to
@@ -162,7 +166,7 @@ const sponsorIn=x=>object(x)&&Object.hasOwn(x,SPONSOR);
 export function shapeOk(sections){
  if(!object(sections))return false;const v=inferVersion(sections),n=Array.isArray(sections['Workflow inventory'])?sections['Workflow inventory'].length:0,defs=writtenSections(v,n,Object.hasOwn(sections,UNPLANNED),sponsorIn(sections));
  if(Object.keys(sections).length!==defs.length||defs.some(s=>!Array.isArray(sections[s.heading])))return false;
- return defs.every(s=>{const rows=sections[s.heading],[min,max]=v>=3?rowRange(s.heading,n):[s.min,s.max],keys=[...fieldsFor(s,v),'fact_key','fact_quote','unknowns_or_assumptions'];return rows.length>=min&&rows.length<=max&&rows.every(r=>{const ks=s.heading===SKIP&&object(r)&&Object.hasOwn(r,'workflow_id')?[...keys,'workflow_id']:keys;return object(r)&&Object.keys(r).length===ks.length&&ks.every(k=>typeof r[k]==='string');});});
+ return defs.every(s=>{const rows=sections[s.heading],[min,max]=v>=3?rowRange(s.heading,n):[s.min,s.max],keys=[...fieldsFor(s,v),'fact_key','fact_quote','unknowns_or_assumptions'];return rows.length>=min&&rows.length<=max&&rows.every(r=>{const ks=[...keys,...optionalPresent(s,r)];return object(r)&&Object.keys(r).length===ks.length&&ks.every(k=>typeof r[k]==='string');});});
 }
 // The figures the customer typed (hours, value, cash, setup, monthly). The financial model owns the maths; the writer
 // sees them only so it never tells the customer a figure they entered is unknown (5 Dec 2026: 2 of 4 TEST Blueprints
@@ -327,7 +331,7 @@ export function parseStructure(raw,answers,{version:required}={}){
  const common=['fact_key','fact_quote','unknowns_or_assumptions'];
  for(const s of definitions){const rows=doc.sections[s.heading],[min,max]=v>=3?rowRange(s.heading,n):[s.min,s.max],fields=fieldsFor(s,v);
   if(!Array.isArray(rows)||rows.length<min||rows.length>max)fail(v>=3?`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${Array.isArray(rows)?rows.length:0}`:'Invalid row count: '+s.heading);
-  for(const r of rows){if(!exact(r,[...common,...fields,...(s.heading===SKIP&&object(r)&&Object.hasOwn(r,'workflow_id')?['workflow_id']:[])]))fail('Invalid fields: '+s.heading);for(const k of [...common,...fields])if(!plain(r[k],fieldMax(s.heading,k)))fail('Invalid text: '+s.heading+' / '+k);if(Object.hasOwn(r,'workflow_id')&&s.heading===SKIP&&!plain(r.workflow_id,40))fail('Invalid text: '+s.heading+' / workflow_id');
+  for(const r of rows){if(!exact(r,[...common,...fields,...optionalPresent(s,r)]))fail('Invalid fields: '+s.heading);for(const k of [...common,...fields])if(!plain(r[k],fieldMax(s.heading,k)))fail('Invalid text: '+s.heading+' / '+k);for(const k of optionalPresent(s,r))if(!plain(r[k],40))fail('Invalid text: '+s.heading+' / '+k);
    if(!Object.hasOwn(facts,r.fact_key)||r.fact_quote.length<3||!facts[r.fact_key].includes(r.fact_quote))fail('Unmatched intake evidence: '+s.heading);
   }
  }
@@ -365,5 +369,5 @@ function rankedChecks(x,ids){const n=ids.length,rest=x[UNPLANNED]||[],total=n+re
  const wins=new Set(x[QUICK_WINS].map(r=>r.workflow_id));if([...wins].some(id=>!ids.includes(id))||ids.slice(0,3).some(id=>!wins.has(id)))fail('Three quick wins must cover '+ids.slice(0,3).join(', ')+' and name only listed workflows');
 }
 // Content decides the printed fields (a v3 roadmap row prints its workflow); an absent optional section prints nothing.
-export const rowFields=(s,r)=>s.fields.filter(k=>Object.hasOwn(r,k)||!(k==='workflow_id'&&s.heading===ROADMAP||V3_ONLY[s.heading]?.includes(k)||V4_ONLY[s.heading]?.includes(k)));
+export const rowFields=(s,r)=>[...s.fields.filter(k=>Object.hasOwn(r,k)||!(k==='workflow_id'&&s.heading===ROADMAP||V3_ONLY[s.heading]?.includes(k)||V4_ONLY[s.heading]?.includes(k))),...optionalPresent(s,r)];
 export function renderStructure(doc){return schema.filter(s=>!s.optional&&s.since<=1||Object.hasOwn(doc.sections,s.heading)).map(s=>{if(!s.min)return s.heading+'\n'+FINANCIAL_PLACEHOLDER;return s.heading+'\n'+(s.heading===UNPLANNED?UNPLANNED_LEAD+'\n':'')+doc.sections[s.heading].map((r,i)=>[`${i+1}. ${s.heading} record`,...rowFields(s,r).map(k=>`${k.replaceAll('_',' ')}: ${r[k]}`),`Intake evidence (${r.fact_key}): ${r.fact_quote}`,`Unknowns / assumptions: ${r.unknowns_or_assumptions}`].join('\n')).join('\n\n');}).join('\n\n');}
