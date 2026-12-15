@@ -9,7 +9,7 @@
 //    answers ("Family and life", "Rest") never reach the sponsor call's input: a privacy rule, kept in code.
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,expertRole} from './packs.mjs';
-import {cardPackId,cardKinds,cardAreas,perCardLine,approvalPoint,listIssue,CARD_LISTS} from './card-parts.mjs';
+import {cardPackId,cardKinds,cardAreas,perCardLine,approvalPoint,listIssue,slotIssue,NO_SLOTS,CARD_LISTS} from './card-parts.mjs';
 import {typeOf,TIME_BACK_CLAUSE} from '../assets/intake-v2.js';
 
 export const GROWTH='Growth moves',SPONSOR='Sponsor memo';
@@ -69,7 +69,7 @@ export function growthContext(answers={}){
   personal:typeOf(raw(answers))==='individual'};
 }
 export const GROWTH_FIELDS='move_id expert_kind why pitch strategy mistakes steps exceptions rhythm one_number recommendations';
-export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. A growth_context.full id with a for value is written for that venture or unit only, never blended with another's; a \"${FROM_ANSWERS}\" move takes the next growth_context.owners name not yet covered. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each opening with who does it and a colon), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, each list a JSON array of strings. Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`;
+export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. A growth_context.full id with a for value is written for that venture or unit only, never blended with another's; a \"${FROM_ANSWERS}\" move takes the next growth_context.owners name not yet covered. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each opening with who does it and a colon), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, each list a JSON array of strings. Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`+' '+NO_SLOTS;
 
 // The first refusal for one growth reply's records, or null.
 // soft: as cardIssue (three strikes, 15 Dec 2026); list counts and the from-answers count are held with a flag, while
@@ -85,6 +85,7 @@ export function growthIssue(rows,ctx,soft=null){
   else if(seen.has(id))return `${label} appears twice`;
   seen.add(id);
   if(!ctx.kinds.includes(str(r?.expert_kind)))return `${label} expert_kind must be one of growth_context.kinds`;
+  const slot=slotIssue(label,r);if(slot)return slot;
   const lists=listIssue(label,r);if(lists&&held(lists))return lists;
  }
  const missing=ids.filter(id=>!seen.has(id));

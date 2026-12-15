@@ -111,7 +111,18 @@ export const joinList=v=>listItems(Array.isArray(v)?v.map(x=>str(x).replace(/¦/
 const items=listItems;
 // A step opens with who does it: "AI:" or a named role ("Office manager:"), then the action (R4c).
 const WHO=/^[A-Z][\w'’&/ -]{0,40}:\s+\S/;
-export const CARD_RULE=`${CARD}: one record per workflow. expert_kind is exactly one of card_context.kinds (code prints the named expert from it); intake_workflow is the id of the buyer's own workflow row (card_context.workflows) this card plans, or "${NO_INTAKE_WORKFLOW}" for a card none of their rows names. strategy: what good looks like, in words (a figure only from a cited evidence row), and how a top operator runs this work, from that expert's point of view. mistakes: the ${CARD_LISTS.mistakes.join(' to ')} mistakes most businesses make here, as a JSON array of strings, one item each. steps: ${CARD_LISTS.steps.join(' to ')} steps as a JSON array of strings, one item each, from what starts it to what it ends up as; each step opens with who does it ("AI:" or a role named in team_roles, then a colon) and names the hand-off; never number them (code numbers them). exceptions: what happens on an exception and when the AI is unsure. rhythm: who looks at what and when, day to day. one_number: the one number to watch. recommendations: ${CARD_LISTS.recommendations.join(' to ')} changes to how the work itself is done, beyond the tool, each saying what it wins, as a JSON array of strings, one item each. Never write the expert lens, a stop line, the approval point or a disclaimer: code adds them.`;
+// A bare fill-in slot ("[paste the returns policy text]", "[...]", "{{name}}"): the published Blueprint never carries
+// one outside the paste-each-run prompt templates (assessment-qa TEMPLATE_PLACEHOLDER). The card and growth calls refuse
+// it at admission so the writer rewrites it inside its own three strikes (K11, trial run 2, 15 Dec 2026).
+export const BARE_SLOT=/\[\s*(?:\.{3}|\u2026)\s*\]|\[\s*(?:insert|paste|add|tbd|todo|fill in)\b[^\]]{0,60}\]|\{\{[^}]{1,60}\}\}/i;
+export const NO_SLOTS='Never write a bracketed fill-in slot such as [paste the policy text] or [...] or {{name}}: say it in plain words (for example "paste the current returns policy into the reply").';
+export function slotIssue(label,r){
+ for(const [k,v] of Object.entries(r||{})){const vals=Array.isArray(v)?v:[v];
+  const hit=vals.find(x=>typeof x==='string'&&BARE_SLOT.test(x));
+  if(hit)return `${label} ${k} holds a bracketed fill-in slot ${hit.match(BARE_SLOT)[0]}; write it in plain words with no brackets`;}
+ return null;
+}
+export const CARD_RULE=`${CARD}: one record per workflow. expert_kind is exactly one of card_context.kinds (code prints the named expert from it); intake_workflow is the id of the buyer's own workflow row (card_context.workflows) this card plans, or "${NO_INTAKE_WORKFLOW}" for a card none of their rows names. strategy: what good looks like, in words (a figure only from a cited evidence row), and how a top operator runs this work, from that expert's point of view. mistakes: the ${CARD_LISTS.mistakes.join(' to ')} mistakes most businesses make here, as a JSON array of strings, one item each. steps: ${CARD_LISTS.steps.join(' to ')} steps as a JSON array of strings, one item each, from what starts it to what it ends up as; each step opens with who does it ("AI:" or a role named in team_roles, then a colon) and names the hand-off; never number them (code numbers them). exceptions: what happens on an exception and when the AI is unsure. rhythm: who looks at what and when, day to day. one_number: the one number to watch. recommendations: ${CARD_LISTS.recommendations.join(' to ')} changes to how the work itself is done, beyond the tool, each saying what it wins, as a JSON array of strings, one item each. Never write the expert lens, a stop line, the approval point or a disclaimer: code adds them.`+' '+NO_SLOTS;
 // What the writer's part calls receive and admit against: the closed kind list and the buyer's own workflow rows
 // (id and name only).
 export function cardContext(answers={}){
@@ -126,6 +137,7 @@ export function cardIssue(rows,ctx={},soft=null){
  for(const r of arr(rows)){const w=str(r?.workflow_id);
   if(!kinds.includes(str(r?.expert_kind)))return `${CARD} ${w} expert_kind must be one of card_context.kinds`;
   const wf=str(r?.intake_workflow);if(wf!==NO_INTAKE_WORKFLOW&&!ids.has(wf))return `${CARD} ${w} intake_workflow must be one of the buyer's workflow row ids or ${NO_INTAKE_WORKFLOW}`;
+  const slot=slotIssue(`${CARD} ${w}`,r);if(slot)return slot;
   const lists=listIssue(`${CARD} ${w}`,r);if(lists){if(soft){soft.push({section:CARD,issue:lists});continue;}return lists;}
  }
  return null;

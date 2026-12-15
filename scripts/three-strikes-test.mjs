@@ -45,3 +45,24 @@ const four=structuredClone(good);four.sections[FIRST_WEEKS]=four.sections[FIRST_
  await assert.rejects(writeBlueprint(async m=>{if(/failed structure admission: [^.]*expert_kind/.test(sys(m)))parts++;return writerReply(bad,m);},' RULES',input,{left:WRITER_REWRITES_MAX}),/expert_kind must be one of/);
  assert.equal(parts,WRITER_CALL_REWRITES,'a first write and exactly two rewrites, then it stops');}
 console.log('THREE_STRIKES_PASS two rewrites a call, each told why; soft slips held with a flag; hard rules stop; publishing strict');
+
+// K11 (trial run 2, 15 Dec 2026): a growth move whose steps said "[paste the returns policy text]" passed admission and the
+// whole Blueprint was refused at publication (TEMPLATE_PLACEHOLDER). The card and growth calls now refuse a bracketed
+// slot at admission, hard (never held: publication would refuse it anyway), so the call rewrites it inside its strikes.
+{const {cardIssue}=await import('../server/card-parts.mjs');
+ const {growthIssue,growthContext}=await import('../server/growth-parts.mjs');
+ const {cardFixture,growthFixture,answersFixture}=await import('./assessment-structure-fixture.mjs');
+ const slot='Support lead: opens the macro and adds [paste the current returns policy text] before sending';
+ const g=growthFixture(answersFixture),ctx=growthContext(answersFixture);
+ assert.equal(growthIssue(g,ctx),null,'the clean growth fixture is admitted');
+ const bad=structuredClone(g);bad[0].steps=[slot,'AI: drafts the reply','Support lead: approves and sends it'];
+ const soft=[];
+ assert.match(growthIssue(bad,ctx,soft)||'',/steps holds a bracketed fill-in slot \[paste the current returns policy text\]/,'growth refuses the slot');
+ assert.equal(soft.length,0,'a slot is never held soft');
+ const card=cardFixture('W1',answersFixture);card.steps=[slot,'AI: drafts the reply','Support lead: approves and sends it'];
+ assert.match(cardIssue([card],answersFixture)||'',/bracketed fill-in slot/,'the card call refuses it too');
+ for(const ok of['Support lead: pastes the current returns policy into the reply','Owner: checks cell [B4] totals']){const c=structuredClone(g);c[0].steps=[ok,'AI: drafts the reply','Support lead: approves and sends it'];assert.equal(growthIssue(c,ctx),null,`plain words are admitted: ${ok}`);}
+ const {GROWTH_RULE}=await import('../server/growth-parts.mjs'),{CARD_RULE}=await import('../server/card-parts.mjs');
+ for(const r of[GROWTH_RULE,CARD_RULE])assert.match(r,/Never write a bracketed fill-in slot/,'both prompts say so up front');
+}
+console.log('three-strikes-test: slot refusal ok');

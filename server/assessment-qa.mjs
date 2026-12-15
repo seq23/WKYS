@@ -3,6 +3,7 @@
 import {HttpError} from './funnel.mjs';
 import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,buyerFamily,ROADMAP,V3_ONLY,V4_ONLY,OPTIONAL_FIELDS,UNPLANNED,UNPLANNED_LEAD,FINISHED,SITUATION,BANNED_WORDS} from './assessment-structure.mjs';
 import {soloBuyer,maskLicenseSkus,maskCellRefs} from './buyer-voice.mjs';
+import {BARE_SLOT} from './card-parts.mjs';
 // A text round trip never reads more records per section than the largest Blueprint can carry.
 const ROW_LIMIT=200;
 import {attachFinancialModel,renderFinancialModel,FINANCIAL_HEADING,withPlanFromSections,withPlanFromReport,pageOneFigures} from './assessment-financial.mjs';
@@ -27,7 +28,6 @@ const spelledAmount=/\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundr
 // Citation admission: deterministic checks refuse only unknown links, unknown evidence IDs, DOIs, and unfinished
 // template slots outside template fields. Whether prose claims or named sources are supported is the independent model review's call.
 const TEMPLATE_FIELDS=new Set(['prompt','input_boundary','output_format']);
-const bareSlot=/\[\s*(?:\.{3}|\u2026)\s*\]|\[\s*(?:insert|paste|add|tbd|todo|fill in)\b[^\]]{0,60}\]|\{\{[^}]{1,60}\}\}/i;
 const fold=v=>normalized(String(v||'')).toLowerCase().replace(/\s+/g,' ').trim();
 const bareUrl=u=>fold(u).replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/[\/.,;:)]+$/,'');
 export function referenceFinding(value,{heading='',key='',evidence=[],facts={}}={}){
@@ -38,7 +38,7 @@ export function referenceFinding(value,{heading='',key='',evidence=[],facts={}}=
  for(const m of value.matchAll(/\b(?:https?:\/\/|www\.)[^\s<>"'\]]+/gi))if(!urls.has(bareUrl(m[0])))return 'UNVERIFIED_REFERENCE';
  for(const m of masked.matchAll(/\bE[1-9][0-9]*\b/g))if(!ids.has(m[0]))return 'UNVERIFIED_REFERENCE';
  if(/\bdoi:\s*10\./i.test(value))return 'UNVERIFIED_REFERENCE';
- if(!template&&bareSlot.test(value))return 'TEMPLATE_PLACEHOLDER';
+ if(!template&&BARE_SLOT.test(value))return 'TEMPLATE_PLACEHOLDER';
  return null;
 }
 const guarantee=/\b(?:guaranteed (?:savings|returns?|profits?|results?|compliance|security)|(?:guarantees?|will guarantee)\s+(?:savings|returns?|profits?|results?|compliance|security)|risk[- ]free|(?:fully|automatically) compliant|zero[- ]risk|unhackable)\b/i;
