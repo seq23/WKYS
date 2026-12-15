@@ -3,6 +3,7 @@
 // file per workflow is there, every vendor step names its dated official source, and an incomplete tree is refused.
 // HANDOFF_ZIP_OUT=<path> also writes the fixture zip for a person to open.
 import assert from 'node:assert/strict';
+import {weekOneSteps} from '../server/handoff-zip.mjs';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -98,10 +99,16 @@ assert.equal(TERMINAL_SAFETY.length,4);
 // PD157: the four top-level files, the Day 1 box and the coach; every file the coach names is in the tree.
 const start=get('START-HERE.md');assert.match(start,/## Day 1: start here/);assert.match(start,/Mac:.*Windows:.*Chromebook:/s,'unzip steps per device when the device is not known');
 assert.ok(start.indexOf('Turn off training')<start.indexOf('Attach START-HERE.md'),'training off before any file is attached');
-const coach=get('SETUP-GUIDE-PROMPT.md');for(const q of [/how much time/i,/which computer/i,/sign off/i,/authenticator app and a password manager/i])assert.match(coach,q);
+const coach=get('SETUP-GUIDE-PROMPT.md');for(const q of [/how much time/i,/which computer/i,/sign off/i])assert.match(coach,q);
+// K4 (hostile read 15 Dec 2026): the coach walks the Blueprint's own week-1 steps; no generic safety-app step, no settings step citing a file without them, no day-1 "first win" before the build.
+assert.doesNotMatch(coach,/authenticator|Step 0b|Your first win|training and memory off|pause after steps 2, 4 and 6|done looks like|If this fails/,'generic coach step back');
+assert.match(coach,/- Step W1\.1: Your Blueprint's week-1 step 1, as written: Week 1: run the /,'week-1 step not carried verbatim');
 // The domain question only where the kit has a page to put on a domain; settings (training off) come before the first real use; the rollout follows the roadmap's own days, never one workflow at a time.
 assert.equal(/logins? for your domain/i.test(coach),entries.has('dashboard/SETUP.md'),'domain question only with a dashboard');
-assert.ok(coach.indexOf('training and memory off')<coach.indexOf('Your first win'),'settings before the first win');
+assert.match(coach,/Nothing goes live and no real record is used before the date the Blueprint gives for it/,'coach keeps the Blueprint dates');
+{const ws=weekOneSteps({sections:{'First five weeks':[{week:'1',actions:'One setup, 8 hours. Step 1: mark each client allowed or manual. Step 2: turn off ChatGPT Plus training (pause). Step 3: labels and filters.'}]}});
+ assert.deepEqual(ws.map(w=>[w.n,w.pause]),[['1',false],['2',true],['3',false]],'week-1 steps parsed with their pause points');
+ assert.equal(ws[1].text,'turn off ChatGPT Plus training (pause).');}
 for(const n of ['your-ai-system/rollout.md',`your-ai-system/${ONE_FILE}`,'your-ai-system/CLAUDE.md'])if(entries.has(n))assert.doesNotMatch(get(n),/one workflow at a time|begin the next only after/i,n+': no one-at-a-time rollout');
 assert.match(coach,/password, card number, two-step code or key/);
 assert.match(get('ONLY-YOU-CAN-DO.md'),/never ask for your passwords, codes or card/);
