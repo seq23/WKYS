@@ -42,7 +42,7 @@ const rulesOf=t=>t.split('. YOUR RULES (part A, always on)\n')[1].split('\n\n')[
 {const r=rulesOf(txt);for(const a of ['live data','sending, posting or publishing','spending money','deleting or overwriting','changing accounts, permissions'])assert.match(r,new RegExp('^\\d+\\. Ask you[^\\n]* first, every time, before: .*'+a,'m'),'ask-first: '+a);}
 assert.ok(txt.includes(`"${answers.approval_boundary}"`),'their own approval words quoted');
 assert.match(txt,/^Who signs off: W1 [^;\n]+;/m);
-assert.match(txt,/Done means: the workflow's acceptance test, run as written[^\n]+gives its expected result, and its owner signs it off/);assert.match(rulesOf(txt),/^\d+\. Made-up examples only until you say real records may come in/m);
+assert.match(txt,/Done means: the workflow's acceptance test, run as written[^\n]+gives its expected result, and its owner signs it off/);assert.match(rulesOf(txt),/^\d+\. Made-up examples only, unless the "what may go into each tool" rule below names this chat's own tool and plan/m);
 assert.match(txt,/ASSUMPTION/);
 // H3 every planned workflow carries its acceptance test and its ready prompts.
 for(const id of ids){const w=txt.split('WORKFLOW '+id+' — ')[1];assert.ok(w,'workflow '+id);const own=w.split('\nWORKFLOW ')[0];assert.match(own,/\nAcceptance test: \S/);}
@@ -168,6 +168,9 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
   assert.ok(part(t,'YOUR RULES').includes(`"${an.security}"`),f+': security rule not from the intake');
   if(an.approval_boundary)assert.ok(part(t,'YOUR RULES').includes(`"${an.approval_boundary}"`),f+': approval rule not from the intake');
   for(const id of ids)assert.match(part(t,'TASK SHEETS'),new RegExp(`(?:^|\\n)${id} — [^\\n]+\\nSTATUS: not started — 6 Dec 2026\\nNext step: [^\\n]+\\nOwner: [^\\n]+\\nLast result: none yet\\nOpen question: [^\\n]+`),f+': task sheet '+id);
+  // K1 a workflow with a roadmap row points at its roadmap days, never only "starts after <other> is signed off".
+  {const rm=d.sections['30/60/90 roadmap']||[],st=rm[0]?.workflow_id;for(const id of ids){if(id===st)continue;const row=rm.find(x=>x.workflow_id===id);if(!row?.window)continue;
+   const sh=part(t,'TASK SHEETS').split(`${id} — `)[1].split('\n')[2];assert.match(sh,/^Next step: days [^\n]+ on the 30\/60\/90 roadmap: /,f+': task sheet '+id+' ignores its roadmap days: '+sh);}}
   for(const id of ids)assert.match(part(t,'HOW WORK GETS DONE'),new RegExp(`\\n${id} — [^\\n]+: Brief: [^.]+\\. Make: [^\\n]+ Check: [^\\n]+ Release: [^\\n]+ Prove: `),f+': routine row '+id);
   // H18 every rule says WHEN and WHO checks.
   const rules=part(t,'YOUR RULES').split('\n').filter(l=>/^\d+\. /.test(l));assert.ok(rules.length>=10,f+': rules');
@@ -237,3 +240,11 @@ console.log('llm-handoff-test: ok');
  const a={...legacyProjection(v),v2:v},d={...mk(soloAnswers),financial_model:calculateFinancialModel({...a,plan_hours_week:'6.00',plan_setup_usd:'1200.00',plan_recurring_usd:'90.00'})};
  const t=renderLLMHandoff(d,a,{});assert.match(t,/AI budget: USD 600(\.00)? a month \(one-time setup at most USD 6,000(\.00)?\), the figures you gave\./);assert.doesNotMatch(t,/budget band you picked/);
  console.log('llm-handoff-test: v2 exact budget ok');}
+
+// K3: real records only where the Blueprint clears this chat's own tool and plan; a bare yes never overrides it.
+{const t=txt;const r=rulesOf(t);
+assert.match(r,/names this chat's own tool and plan as allowed[^\n]*AND you said yes/,'records rule must need the tool cleared AND a yes');
+assert.match(r,/consumer plan[^\n]*stays on made-up examples, whatever the answer/,'consumer plan must stay on made-up examples');
+assert.match(t,/hich AI tool and plan is this chat on/,'interview must ask which tool and plan');
+assert.ok(!/real records come into this chat now[^\n]*\(yes\)/.test(t),'old bare yes/no records question still present');
+console.log('records gated by tool ok');}

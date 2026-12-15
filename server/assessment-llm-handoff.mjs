@@ -289,7 +289,7 @@ function aiWorks(c){
  // YOUR RULES: every rule names WHEN and WHO checks. The rule numbers below are the ones the other parts cite.
  const R=[],rule=(text,when,whoText,id,tail=[])=>{R.push([`${R.length+1}. ${text} WHEN: ${when}. WHO checks: ${who(whoText,id)}.`,...tail].join('\n'));return R.length;};
  rule(`${security?`Nothing your intake keeps private goes into this chat or any AI tool: "${security}". `:''}${dataRule?`Your intake's data rule: ${(ownData?dataRule.replace(` Other: ${ownData}.`,''):dataRule).replace(/\.?$/,'.')} `:''}${ownData?`In your words: "${ownData}". `:''}Your information stays where ${v.factsHead} says it lives.`,WHEN.draft,'the AI itself');
- const recordsRule=rule(`Made-up examples only until you say real records may come in (the opening interview asks once); after that, only what each ready prompt's Input limit allows. It never asks for or pastes passwords, keys or account numbers.`,WHEN.draft,'the AI itself');
+ const recordsRule=rule(`Made-up examples only, unless the "what may go into each tool" rule below names this chat's own tool and plan as allowed to hold that kind of record, AND you said yes to real records (the opening interview asks once). A consumer plan (ChatGPT Plus, Claude Pro, Gemini in a personal account) or a plan not named there stays on made-up examples, whatever the answer. When real records are allowed, only what each ready prompt's Input limit allows. It never asks for or pastes passwords, keys or account numbers.`,WHEN.draft,'the AI itself');
  for(const id of c.workflows.map(w=>w.workflow_id)){const t=flat(first('Security and permissions',id).tool_data_rules);if(t)rule(`${id} — what may go into each tool: ${t}${bar(id)}`,WHEN.draft,'the AI itself',id);}
  const reviewRule={};
  for(const id of c.workflows.map(w=>w.workflow_id)){const p=reviewPoint(id);reviewRule[id]=rule(`${id} ${names[id]} — a person reviews before anything is used for real: ${p||'its owner reads every draft'}${/[.!?]$/.test(p)?'':'.'}${bar(id)}`,WHEN.send,checker(id),id);}
@@ -316,7 +316,7 @@ function aiWorks(c){
  // OPENING INTERVIEW: one message, at most 6 questions, recommended setup by buyer type plus the intake facts it depends on.
  const rec=RECOMMEND[family],on=TOGGLES.map(([l])=>l).filter(l=>!rec.off.includes(l));
  const Q=[`My recommended setup ${rec.why}: ${on.join(', ')} on${rec.off.length?'':' (all of them)'}; ${rec.offWhy}. Reply "yes", the letters you want, or "skip the setup".\n${TOGGLES.map(([l,t])=>`   ${l}. ${t}`).join('\n')}`];
- Q.push(`${security?`Your intake says: "${security}". Is that still the rule, and may`:'May'} real records come into this chat now, cleaned as each ready prompt's Input limit says (yes), or made-up examples only for now (no)?`);
+ Q.push(`${security?`Your intake says: "${security}". Is that still the rule? And w`:'W'}hich AI tool and plan is this chat on (for example ChatGPT Plus, ChatGPT Business, Claude Pro, Claude for business, Gemini in Google Workspace)? Real records come in only if YOUR RULES' "what may go into each tool" lines name that tool and plan as allowed, and you say yes; anything else stays on made-up examples.`);
  Q.push(solo?(approval?`Is this still how you approve: "${approval}"?`:`Do you still read and approve every piece of ${start} yourself before it is used?`)
   :`Does ${owner(start)||'the person your intake names'} still sign off ${start} ${names[start]}${approval?`, and is this still your approval rule: "${approval}"`:''}?`);
  if(c.budget)Q.push(`Is ${c.budget.replace(/^"|"$/g,'')} still your limit for AI tools?`);
@@ -338,7 +338,7 @@ function aiWorks(c){
   'Each choice your AI took on your behalf goes on its own line just above it: ⭐ <what it chose> — <why>. When more than one applies, the last line is the most urgent: 🔴, then 🟡, then ✅.'].join('\n');
  const date=longDate(c.date)||longDate(new Date().toISOString());// the Blueprint's date; a record without one reads today
  const sheet=id=>{const r=c.roadmapRows.find(x=>x.workflow_id===id),i=c.order.indexOf(id),open=sentences(c.workflows.find(w=>w.workflow_id===id)?.unknowns)[0];
-  return [`${id} — ${names[id]}`,`STATUS: not started — ${date}`,`Next step: ${id===start?`the opening interview, then: ${flat(r?.action)||'the first step of its plan'}`:i>0?`starts after ${c.order[i-1]} is signed off${r?.action?`; then ${flat(r.action)}`:''}`:flat(r?.action)||'the first step of its plan'}`,
+  return [`${id} — ${names[id]}`,`STATUS: not started — ${date}`,`Next step: ${id===start?`the opening interview, then: ${flat(r?.action)||'the first step of its plan'}`:r&&days(r.window)?`days ${days(r.window)} on the 30/60/90 roadmap: ${flat(r.action)||'the first step of its plan'}`:i>0?`starts after ${c.order[i-1]} is signed off${r?.action?`; then ${flat(r.action)}`:''}`:flat(r?.action)||'the first step of its plan'}`,
    `Owner: ${wfOwner(id)}`,'Last result: none yet',`Open question: ${open||'none'}`].join('\n');};
  const sheets=['TASK SHEETS (part C)','One per workflow, 5 lines under its name. STATUS is one of: not started, setting up, running, paused, with the date it last changed. Your AI updates a sheet when its work moves and shows them all when you say "status".','',c.order.map(sheet).join('\n\n')].join('\n');
  const note=['WHERE WE LEFT OFF (part D)',
