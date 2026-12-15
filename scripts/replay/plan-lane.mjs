@@ -19,13 +19,21 @@ export function planLaneEnv(src,configDir){
  return {PATH:src.PATH||'/usr/bin:/bin',HOME:src.HOME||'',CLAUDE_CONFIG_DIR:configDir,CLAUDE_CODE_OAUTH_TOKEN:token,CLAUDE_CODE_MAX_OUTPUT_TOKENS:'64000',DISABLE_TELEMETRY:'1'};
 }
 export function planLaneArgs(system,model=PLAN_MODEL){
- return ['-p','--model',model,'--system-prompt',system,'--tools','','--output-format','json','--no-session-persistence','--strict-mcp-config','--disable-slash-commands'];
+ return ['-p','--model',model,'--system-prompt',system,'--tools','','--output-format','stream-json','--verbose','--no-session-persistence','--strict-mcp-config','--disable-slash-commands'];
 }
-// The CLI's JSON result: its text, or a named stop (a plan limit, an API error, an empty reply).
+// The CLI's stream: every assistant text block joined (a json result keeps only the LAST block, so a reply split across
+// blocks came back cut), or a named stop (a plan limit, an API error, a reply cut at the output limit, an empty reply).
 export function planLaneResult(stdout){
- let o;try{o=JSON.parse(stdout);}catch{throw new PlanLaneStop('PLAN_LANE_UNREADABLE','the CLI did not return JSON');}
- const text=typeof o.result==='string'?o.result:'';
- if(o.is_error){if(/limit/i.test(text))throw new PlanLaneStop('PLAN_LANE_LIMIT',text.slice(0,160));throw new PlanLaneStop('PLAN_LANE_FAILED',(o.api_error_status||'')+' '+text.slice(0,160));}
+ const lines=String(stdout).split('\n').map(l=>l.trim()).filter(Boolean);const events=[];
+ for(const l of lines){try{events.push(JSON.parse(l));}catch{}}
+ if(!events.length)throw new PlanLaneStop('PLAN_LANE_UNREADABLE','the CLI did not return JSON');
+ const fin=events.filter(e=>e.type==='result'||(!e.type&&'result' in e)).pop()||{};
+ const finText=typeof fin.result==='string'?fin.result:'';
+ if(fin.is_error){if(/limit/i.test(finText))throw new PlanLaneStop('PLAN_LANE_LIMIT',finText.slice(0,160));throw new PlanLaneStop('PLAN_LANE_FAILED',(fin.api_error_status||'')+' '+finText.slice(0,160));}
+ const turns=events.filter(e=>e.type==='assistant'&&e.message);
+ if(turns.some(e=>e.message.stop_reason==='max_tokens')||fin.stop_reason==='max_tokens')throw new PlanLaneStop('PLAN_LANE_CUT','the reply hit the output limit');
+ const blocks=turns.flatMap(e=>(e.message.content||[]).filter(b=>b&&b.type==='text').map(b=>b.text));
+ const text=blocks.length?blocks.join(''):finText;
  if(!text.trim())throw new PlanLaneStop('PLAN_LANE_EMPTY','no text returned');
  return text;
 }
