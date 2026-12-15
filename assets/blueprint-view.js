@@ -137,7 +137,9 @@ const eids=s=>s.match(/E[1-9]\d?/g)||[];
 // License SKUs like "Microsoft 365 E3", "Office 365 E5", or "E5 licensing/plan/agreement/seat" are product names, never evidence IDs.
 const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
 // Spreadsheet cells and ranges ("E2:E1000", "$E2", "=E2") are never evidence IDs: a kit step read "select source 2:E1000".
-const CELL=/\$E\$?[1-9]\d*\b|\bE[1-9]\d*(?=:\$?[A-Z])|(?<=:\$?)E[1-9]\d*\b|(?<=[=(,+*\/-]\s?)E[1-9]\d*(?=[*+\/<>=-])/g;
+// A cell reference is never a source id (hostile read 15 Dec 2026: "TODAY()-E2" became "TODAY()-source 2"): after an operator or a
+// function's open paren or a comma with no space, as in formulas; around a colon range; or after the word cell.
+const CELL=/\$E\$?[1-9]\d*\b|\bE[1-9]\d*(?=:\$?[A-Z])|(?<=:\$?)E[1-9]\d*\b|(?<=[=(,+*\/-]\s?)E[1-9]\d*(?=[*+\/<>=-])|(?<=[=+*\/<>&^-]|[A-Za-z0-9_]\(|,)E[1-9]\d*\b|(?<=\bcells?\s)E[1-9]\d*\b/gi;
 export const maskLicenseSkus=text=>typeof text==='string'?text.replace(SKU,'M365_SKU'):text;
 export function citeIds(text,map){
  if(typeof text!=='string'||!EANY.test(text))return text;
