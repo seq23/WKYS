@@ -19,7 +19,7 @@ const ui=await read('assets/growth-ui.js');
 assert(ui.includes("if(slug!=='discover')")&&ui.includes("el('a','Start your Blueprint'"),'tool-specific results should contain CTA');
 for(const [slug] of tools){
  const html=await read(`public/${slug}.html`);
- assert(html.includes('href="/ai-opportunity-assessment"'),slug+' static CTA');
+ assert(html.includes('href="/blueprint"'),slug+' static CTA');
  assert(html.includes('id="diagnostic-result"'),slug+' results container');
 }
 const founder=await read('public/index.html');

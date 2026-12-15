@@ -12,7 +12,7 @@ import { FLAGS } from '../site/flags.mjs';
 
 const page = p => readFileSync(`public/${p}.html`, 'utf8');
 const text = h => h.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;|’/g, "'").replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ');
-const SALES = ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing', 'faq', 'approach', 'intake-questions', 'solutions', 'assessment-start'];
+const SALES = ['index', 'blueprint', 'ai-assessment', 'pricing', 'faq', 'approach', 'intake-questions', 'solutions', 'assessment-start'];
 const built = Object.fromEntries(SALES.map(p => [p, text(page(p))]));
 // Alex's knowledge rows are [retrieval keywords, answer]: only the answers are copy a person reads.
 const alex = text(readFileSync('assets/concierge-sales.js', 'utf8') + readFileSync('assets/concierge-knowledge.js', 'utf8').replace(/\[\s*'[^']*',/g, '['));
@@ -102,31 +102,31 @@ assert.match(scenario('harbor-lane-bookkeeping'), /morning email/i, 'solo scenar
 
 // 2. Placement (design rows: PD116 offer pages + FAQ; PD150 home, offer pages, pricing; PD157 offer page + FAQ).
 const has = (p, re, what) => assert.match(built[p], re, `${p}: ${what}`);
-for (const p of ['ai-opportunity-assessment', 'ai-assessment', 'faq', 'pricing', 'index']) {
+for (const p of ['blueprint', 'ai-assessment', 'faq', 'pricing', 'index']) {
   has(p, /set it up yourself in about one to two working days/i, 'the one-to-two working days setup headline');
 }
-for (const p of ['ai-opportunity-assessment', 'ai-assessment', 'faq', 'pricing']) {
+for (const p of ['blueprint', 'ai-assessment', 'faq', 'pricing']) {
   has(p, /someone else's sign-off[^.]*starts during setup and finishes on their timeline/i, 'the outside-approval qualifier beside the setup time');
 }
-for (const p of ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing', 'faq']) {
+for (const p of ['index', 'blueprint', 'ai-assessment', 'pricing', 'faq']) {
   has(p, /middle managers handed AI/i, 'Inside a company? names middle managers handed AI');
   has(p, /request for your IT and security team/i, 'Inside a company? promises the IT request');
 }
-for (const p of ['ai-opportunity-assessment', 'faq', 'ai-assessment', 'pricing']) {
+for (const p of ['blueprint', 'faq', 'ai-assessment', 'pricing']) {
   has(p, /an email you control/i, "What you'll need starts with an email you control");
   has(p, /per person per month[^.]*as of \w+ \d+, \d{4}|prices on the vendor's site/i, "What you'll need dates the AI plan price or points to the vendor");
   has(p, /tablet or phone works for the email-only path/i, "What you'll need names the email-only path");
   has(p, /money check/i, 'the money check line');
 }
-has('ai-opportunity-assessment', /web browser, in a desktop AI app, or in a terminal/i, 'the three setup modes');
-has('ai-opportunity-assessment', /one Blueprint that covers your ventures/i, 'multi-venture: one Blueprint covers the ventures');
-has('ai-opportunity-assessment', /keeps the two lanes apart/i, 'combined buyer: the two lanes kept apart');
-has('ai-opportunity-assessment', /portfolio company/i, 'PE: the portfolio-company purchase');
-has('ai-opportunity-assessment', /No dollar figures/i, 'individual: no dollars');
+has('blueprint', /web browser, in a desktop AI app, or in a terminal/i, 'the three setup modes');
+has('blueprint', /one Blueprint that covers your ventures/i, 'multi-venture: one Blueprint covers the ventures');
+has('blueprint', /keeps the two lanes apart/i, 'combined buyer: the two lanes kept apart');
+has('blueprint', /portfolio company/i, 'PE: the portfolio-company purchase');
+has('blueprint', /No dollar figures/i, 'individual: no dollars');
 
 // 2b. The checkout acceptance block sits inside each checkout, above its pay button (V4 "Checkout", PD25, PD116,
 // PD148): the AI planning line, the cap sentence, the setup time with its qualifier and the data line with its link.
-for (const [p, button] of [['ai-opportunity-assessment', 'purchase-submit'], ['assessment-start', 'id="checkout"']]) {
+for (const [p, button] of [['blueprint', 'purchase-submit'], ['assessment-start', 'id="checkout"']]) {
   const html = page(p), at = html.indexOf('id="checkout-acceptance"'), pay = html.indexOf(button, at);
   assert.ok(at > 0 && pay > at, `${p}: the acceptance block sits above the pay button`);
   const block = text(html.slice(at, html.indexOf('</div>', at)));
@@ -147,7 +147,7 @@ assert.match(page('faq'), /<a href="\/client.html">send a company purchase reque
 // what the design commits to; no certification or approval claim; nothing about how a Blueprint is made.
 {
   const itHtml = page('for-your-it-and-security-team'), it = text(itHtml);
-  for (const p of ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing', 'faq'])
+  for (const p of ['index', 'blueprint', 'ai-assessment', 'pricing', 'faq'])
     assert.match(page(p), /href="\/for-your-it-and-security-team"/, `${p}: links the IT and security page`);
   assert.match(it, /Please don't enter customer names or details; describe how the work runs\./, 'IT page: the pinned free-text line (PD149)');
   assert.match(it, /never (to )?enter[\s\S]*credentials[\s\S]*records/i, 'IT page: what never to enter');
@@ -168,21 +168,21 @@ assert.match(page('faq'), /<a href="\/client.html">send a company purchase reque
 // 3. The 14-day file deletion is live in this same change (supabase/file-deletion-v7.sql), so the switch is on: the
 // privacy block (PD149), the PD148 windows line and PD149's line above both pay buttons, and the day-14 sentences.
 assert.equal(FLAGS.privacyBlock, true, 'privacyBlock is on: the 14-day file deletion ships with it');
-for (const p of ['index', 'ai-opportunity-assessment', 'ai-assessment', 'pricing']) {
+for (const p of ['index', 'blueprint', 'ai-assessment', 'pricing']) {
   const html = page(p), at = html.indexOf('id="trust-privacy"');
   assert.ok(at > 0, `${p}: the privacy block renders`);
   const block = html.slice(at, html.indexOf('</section>', at));
   assert.match(text(block), /never for your customers' records[\s\S]*14-day download window/i, `${p}: the privacy block names the 7- and 14-day windows`);
   assert.match(block, /href="\/privacy"/, `${p}: the privacy block links to the qualifiers`);
 }
-for (const [p, button] of [['ai-opportunity-assessment', 'purchase-submit'], ['assessment-start', 'id="checkout"']]) {
+for (const [p, button] of [['blueprint', 'purchase-submit'], ['assessment-start', 'id="checkout"']]) {
   const html = page(p), at = html.indexOf('id="checkout-acceptance"'), end = html.indexOf('</div>', at), block = text(html.slice(at, end));
   assert.ok(html.indexOf(button, at) > end, `${p}: the windows and privacy lines sit above the pay button`);
   assert.match(block, /Download it within 14 days, and ask for your free revision within 7/, `${p}: the PD148 windows line at checkout`);
   assert.match(block, /once your 14-day download window does[\s\S]*If a dispute about an order is open/, `${p}: the PD149 privacy line with its dispute qualifier above the pay button`);
 }
-has('ai-opportunity-assessment', /download for 14 days, then we delete them/i, 'the day-14 data sentence');
-has('ai-opportunity-assessment', /copy inside your download files is deleted with them on day 14/i, 'the PD67 remedy sentence in the FAQ');
+has('blueprint', /download for 14 days, then we delete them/i, 'the day-14 data sentence');
+has('blueprint', /copy inside your download files is deleted with them on day 14/i, 'the PD67 remedy sentence in the FAQ');
 for (const [p, txt] of Object.entries(built)) assert.doesNotMatch(txt, /Blueprint stays in your private workspace|kept until you ask/i, `${p}: no "kept until asked" sentence beside the 14-day deletion`);
 for (const [p, txt] of Object.entries(built)) assert.doesNotMatch(txt, /backups? expire|nothing is kept|zero (data|retention)|deleted (instantly|immediately)/i, `${p}: counsel limits (PD70) on every built page`);
 

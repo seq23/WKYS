@@ -32,7 +32,7 @@ try:
   page.screenshot(path=str(evidence/'discover-desktop.png'),full_page=True)
   page.goto(a.base_url+'/ai-for-finance-directors',wait_until='domcontentloaded')
   for where in ('top','bottom'):
-   assert page.locator(f'[data-blueprint-cta="{where}"] a').get_attribute('href')=='/ai-opportunity-assessment'
+   assert page.locator(f'[data-blueprint-cta="{where}"] a').get_attribute('href')=='/blueprint'
   r['checks'].append('Role landing: top and bottom direct Blueprint CTAs')
   page.goto(a.base_url+'/how-much-does-ai-implementation-cost',wait_until='domcontentloaded')
   assert page.locator('.lp-free-tool a[href="/free-ai-tools"]').count()==1

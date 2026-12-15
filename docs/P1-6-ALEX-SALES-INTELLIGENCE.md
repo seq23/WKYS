@@ -25,7 +25,7 @@ node scripts/p1-6-alex-intelligence-test.mjs
 npm test
 ```
 
-Verify `public/index.html` and `public/ai-opportunity-assessment.html` are generated and served without enabling any API; no actual login, card, model call or production credential is required. Avoid production provider calls or real personal details in tests.
+Verify `public/index.html` and `public/blueprint.html` are generated and served without enabling any API; no actual login, card, model call or production credential is required. Avoid production provider calls or real personal details in tests.
 
 ## External acceptance transferred to PRIVATE-HANDOFF
 The single canonical external queue is `PRIVATE-HANDOFF/CURRENT-EXTERNAL-ACCEPTANCE-QUEUE.json`, with P1.6 synthetic browser and staging provider/analytics items. Browser requirements: local Node build, `python -m pip install playwright`, `python -m playwright install chromium`, then `python scripts/p1-6-browser-smoke.py --evidence-dir ./alex-acceptance-evidence`. It intercepts all `/api/**` traffic; use only synthetic questions. Evidence: receipt JSON, screenshots, browser engine/version and any failing trace. Negative scenarios: private secrets/identifiers refused, sensitive cases human-reviewed, opt-outs across both surfaces, no unconsented AI, mobile width, legacy purchase CTA intact.

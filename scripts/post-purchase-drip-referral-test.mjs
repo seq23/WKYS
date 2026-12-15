@@ -265,7 +265,7 @@ try{
 }
 
 // 8. Quiet small-print revision checks on public pages & client portal.
-const buyHtml=readFileSync('ai-opportunity-assessment.html','utf8');
+const buyHtml=readFileSync('blueprint.html','utf8');
 assert.ok(!buyHtml.includes('One free targeted revision within 7 days'),'Short Version no longer spotlights revision');
 assert.ok(!buyHtml.includes('Free revision within 1 week'),'Guarantee strip no longer spotlights revision');
 const clientJs=readFileSync('assets/funnel-client.js','utf8');

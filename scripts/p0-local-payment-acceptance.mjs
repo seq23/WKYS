@@ -137,7 +137,7 @@ async function serve(req,res){
    replyHTTP(res,response.status,Buffer.from(await response.arrayBuffer()),Object.fromEntries(response.headers));return;
   }
   if(req.method!=='GET'){replyHTTP(res,405,'Method not allowed');return;}
-  const path=u.pathname==='/'?'ai-opportunity-assessment.html':u.pathname.slice(1);const candidate=extname(path)?path:path+'.html';const base=resolve(root,'public'),file=resolve(base,candidate);if(!file.startsWith(base+'/')||!existsSync(file)||!mime[extname(file)]){replyHTTP(res,404,'Not found');return;}
+  const path=u.pathname==='/'?'blueprint.html':u.pathname.slice(1);const candidate=extname(path)?path:path+'.html';const base=resolve(root,'public'),file=resolve(base,candidate);if(!file.startsWith(base+'/')||!existsSync(file)||!mime[extname(file)]){replyHTTP(res,404,'Not found');return;}
   replyHTTP(res,200,readFileSync(file),{'Content-Type':mime[extname(file)],'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"});
  }catch(e){console.error('ISOLATED_REQUEST_ERROR '+String(req.url).split('?')[0].slice(0,80)+' '+(e?.name||'Error')+': '+String(e?.message||'').split('\n')[0].replace(/(sk|rk)_(test|live)_[A-Za-z0-9]+|whsec_[A-Za-z0-9+/=]+|eyJ[A-Za-z0-9_.-]+|sb_secret_[A-Za-z0-9_-]+/g,'<redacted>').slice(0,200));if(!res.headersSent)replyHTTP(res,500,'Isolated request failed');else res.end();}
 }

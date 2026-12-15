@@ -44,7 +44,7 @@ for (const page of PAGES) {
   const hasForm = src.includes('<!--@inquiry-->');
   let html = fill(src, hasForm);
   if (page.file === 'index.html') html=html.replace('</main>', sampleHomeSpotlight()+'</main>');
-  if (page.file === 'ai-opportunity-assessment.html') html=html.replace('</main>', sampleHomeSpotlight()+'</main>');
+  if (page.file === 'blueprint.html') html=html.replace('</main>', sampleHomeSpotlight()+'</main>');
   const leftover = html.replace('<!--@head-->', '').match(/<!--@[a-z0-9_:]+-->/);
   if (leftover) throw Error(`${page.file}: unknown marker ${leftover[0]}`);
   const faq = visibleFaq(html);

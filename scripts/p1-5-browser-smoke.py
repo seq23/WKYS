@@ -54,7 +54,7 @@ def main():
                 assert '$' not in hero.inner_text()
                 primary=desktop.locator('.hero-actions a.cta-primary').first
                 assert primary.inner_text().strip().startswith('Start your Blueprint')
-                assert primary.get_attribute('href')=='/ai-opportunity-assessment'
+                assert primary.get_attribute('href')=='/blueprint'
                 assert desktop.locator('#navlinks a[href="/resources"]').count()==1
                 assert desktop.locator('#navlinks a[href="/free-ai-tools"]').count()==1
                 assert desktop.locator('#navlinks a[href="/experiences"]').count()==1
@@ -89,7 +89,7 @@ def main():
                 assert desktop.locator('[data-blueprint-cta="bottom"] a.cta-primary').count()==1
                 assert desktop.locator('.lp-free-tool a[href="/free-ai-tools"]').count()==1
                 receipt['checks'].append('Search-intent page links paid hero offer and seven free resources')
-                desktop.goto(url+'/ai-opportunity-assessment',wait_until='domcontentloaded')
+                desktop.goto(url+'/blueprint',wait_until='domcontentloaded')
                 assert desktop.locator('#direct-purchase').count()==1
                 assert desktop.locator('#purchase-terms').count()==1
                 assert desktop.locator('script[src^="/assets/direct-checkout.js"]').count()==1
@@ -113,7 +113,7 @@ def main():
                     assert mobile.locator('.menu').get_attribute('aria-expanded')=='true'
                     assert mobile.locator('#navlinks a[href="/resources"]').is_visible()
                     assert mobile.locator('#navlinks a[href="/free-ai-tools"]').is_visible()
-                    assert mobile.locator('#navlinks a[href="/ai-opportunity-assessment"]').is_visible()
+                    assert mobile.locator('#navlinks a[href="/blueprint"]').is_visible()
                     mobile.keyboard.press('Escape')
                     assert mobile.locator('.menu').get_attribute('aria-expanded')=='false',(width,'Escape did not close menu')
                     mobile.goto(url+'/pricing',wait_until='domcontentloaded')

@@ -20,7 +20,7 @@ assert.deepEqual(schema.filter(x=>!x.optional&&x.since>1).map(x=>[x.heading,x.si
 assert.deepEqual(schema.filter(x=>x.optional).map(x=>x.heading),['Suggested next workflows','Workflows we ranked but did not plan in detail','Sponsor memo'],'The only optional sections: suggestions under 3 workflows, the ranked list past 20, the D1 sponsor memo');
 const root=resolve('public');
 const home=readFileSync(resolve(root,'index.html'),'utf8');
-const price=readFileSync(resolve(root,'ai-opportunity-assessment.html'),'utf8');
+const price=readFileSync(resolve(root,'blueprint.html'),'utf8');
 for(const page of [home,price])assert.match(page,/href="\/sample-blueprint"/);
 // Public previews follow the frozen v7 design (12 Dec 2026), judged by meaning, never by a section count:
 // the two volumes, the pages a buyer meets first, the AI system kit, team approval, fictional and blurred, and

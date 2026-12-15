@@ -10,9 +10,9 @@ answers.tracks=['personal'];assert.deepEqual(missingIntake(answers).map(([k])=>k
 answers.personal='Calendar workflow';assert(complete(answers));
 answers.tools='  ';assert.deepEqual(missingIntake(answers).map(([k])=>k),['tools']);
 for(const slug of ['discover','ai-readiness-assessment','ai-roi-calculator','build-your-ai-team','ai-ecosystem-builder','ai-time-savings-audit','industry-ai-opportunity-audit','free-ai-tools','index','pricing']){
- const html=await readFile('public/'+slug+'.html','utf8');assert(html.includes('href="/ai-opportunity-assessment"'),slug+' missing direct purchase link');assert(!html.includes('href="/assessment-start"'),slug+' still requires quiz');
+ const html=await readFile('public/'+slug+'.html','utf8');assert(html.includes('href="/blueprint"'),slug+' missing direct purchase link');assert(!html.includes('href="/assessment-start"'),slug+' still requires quiz');
 }
-const sales=await readFile('public/ai-opportunity-assessment.html','utf8');assert(sales.includes('Free Discovery Tools versus your paid AI Blueprint'));assert(sales.includes('FAQPage'));assert(sales.includes('id="direct-purchase"'));assert(sales.includes('No financial return is guaranteed.'));
+const sales=await readFile('public/blueprint.html','utf8');assert(sales.includes('Free Discovery Tools versus your paid AI Blueprint'));assert(sales.includes('FAQPage'));assert(sales.includes('id="direct-purchase"'));assert(sales.includes('No financial return is guaranteed.'));
 console.log('Customer journey: adaptive missing inputs, duplicate tracks, direct acquisition CTAs and visible sales FAQ passed.');
 
 // Route-level owner, workspace, payment and immutable agreement verification.
@@ -36,7 +36,7 @@ assert.equal(verifyCheckoutSession(valid,checkoutOrder,purchaser),valid);
 assert.equal(verifyCheckoutSession(valid,checkoutOrder,purchaser,valid.id),valid);
 for(const invalid of [{livemode:false},{id:'cs_test_Example1'},{status:'expired'},{status:'complete'},{payment_status:'paid'},{client_reference_id:id},{metadata:{order_id:id}},{amount_total:1},{currency:'eur'},{customer_email:'other@example.com'},{url:'https://checkout.stripe.com.evil.example/'},{url:'https://user@checkout.stripe.com/'},{url:'not a url'}])assert.throws(()=>verifyCheckoutSession({...valid,...invalid},checkoutOrder,purchaser));
 assert.throws(()=>verifyCheckoutSession(valid,checkoutOrder,purchaser,'cs_live_Other'));
-assert((await readFile('functions/api/funnel/[[path]].js','utf8')).includes("'/client':'/ai-opportunity-assessment'"));
+assert((await readFile('functions/api/funnel/[[path]].js','utf8')).includes("'/client':'/blueprint'"));
 console.log('Checkout session integrity and direct cancellation return passed.');
 
 const {presalesAnswer}=await import('../assets/presales-concierge.js');

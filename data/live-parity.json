@@ -796,6 +796,17 @@
     {
       "path": "/terms-2026-12-12-v3",
       "why": "The replaced website terms version 2026-12-12-v3, kept unchanged and noindex (WKYS pre-reopen PR, website terms 2026-12-12-v4, 12 Dec 2026)."
+    },
+    {
+      "path": "/blueprint",
+      "why": "Owner's ask (15 Dec 2026): renamed the Blueprint landing/checkout page from /ai-opportunity-assessment to /blueprint; old URL permanently redirects 301 -> /blueprint."
+    }
+  ],
+  "allowRedirected": [
+    {
+      "path": "/ai-opportunity-assessment",
+      "to": "/blueprint",
+      "why": "Owner's ask (15 Dec 2026): renamed the Blueprint landing/checkout page to /blueprint; /ai-opportunity-assessment redirects 301 -> /blueprint in _redirects."
     }
   ]
 }

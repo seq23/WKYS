@@ -1271,7 +1271,7 @@ ${scenario.grow ? `
         <p class="scenario-cta-back"><a href="/scenarios">← Browse all illustrative scenarios</a></p>
       </div>
       <div class="site-cta-actions">
-        <a class="button lime cta-primary" href="/ai-opportunity-assessment#buy">Start your Blueprint ↗</a>
+        <a class="button lime cta-primary" href="/blueprint#buy">Start your Blueprint ↗</a>
         <a class="button ghost" href="/sample-blueprint">See inside a Blueprint ↗</a>
       </div>
     </div>

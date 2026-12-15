@@ -9,7 +9,7 @@ const read=path=>readFile(path,'utf8');
 assert.deepEqual(scopePaths.map(x=>x.id).sort(),Object.keys(taxonomy.scopes).sort(),'eight scopes preserved');
 assert.deepEqual(buyerPaths.map(x=>x.id).sort(),Object.keys(taxonomy.buyers).sort(),'eleven buyer perspectives preserved');
 for(const b of buyerPaths) assert(scopePaths.some(x=>x.id===b.scope));
-const paths=['index','solutions','pricing','ai-assessment','30-day-ai-implementation','90-day-ai-engagement','ai-opportunity-assessment','approach','experiences','faq','resources','free-ai-tools'];
+const paths=['index','solutions','pricing','ai-assessment','30-day-ai-implementation','90-day-ai-engagement','blueprint','approach','experiences','faq','resources','free-ai-tools'];
 const pages=Object.fromEntries(await Promise.all(paths.map(async key=>[key,await read(`public/${key}.html`)])));
 const home=pages.index;
 assert(home.includes('We build your AI system.')&&home.includes('We hand you the keys.'),'handover differentiator prominent');
@@ -24,7 +24,7 @@ for(const x of ['SPRY AI Blueprint.','SPRY AI Transformation.','SPRY AI Partners
 assert(cards.indexOf('SPRY AI Blueprint.') < cards.indexOf('SPRY AI Transformation.') && cards.indexOf('SPRY AI Transformation.') < cards.indexOf('SPRY AI Partnership.'),'offer cards in hero-offer order');
 assert(pages.pricing.includes('class="pricing-card-grid"')&&pages.pricing.includes('What you receive'),'pricing has actual differentiated cards');
 assert(!pages['ai-assessment'].includes('class="lp-offers"'),'offer detail does not repeat comparison grid');
-for(const p of ['approach','experiences','resources','faq'])assert(pages[p].includes('href="/ai-opportunity-assessment"')&&pages[p].includes('href="/pricing"'),p+' conversion path');
+for(const p of ['approach','experiences','resources','faq'])assert(pages[p].includes('href="/blueprint"')&&pages[p].includes('href="/pricing"'),p+' conversion path');
 assert(pages.experiences.includes('Owners and founders')&&pages.experiences.includes('Private-equity and portfolio operators'),'customer segments visible');
 assert.equal((pages.experiences.match(/What your \$1,500 Blueprint tailors:/g)||[]).length,buyerPaths.length,'every /experiences persona card shows Blueprint tailoring');
 assert.equal((pages.experiences.match(/Typical alternative:/g)||[]).length,buyerPaths.length,'every /experiences persona card shows typical alternative');
@@ -32,8 +32,8 @@ assert(pages.approach.includes('What “hand you the keys” actually means'),'h
 assert(pages.faq.includes('without buying a Blueprint first'),'FAQ does not imply mandatory first purchase');
 assert(pages.resources.includes('id="resource-grid"')&&pages.resources.includes('id="resource-search"'),'Resources browse/search');
 for(const [id,amount] of [['assessment',1500],['install',10000],['engagement',25000]])assert.equal(OFFERS.find(x=>x.id===id)?.price,amount);
-for(const name of paths)for(const target of ['/approach','/experiences','/pricing','/free-ai-tools','/resources','/faq','/ai-opportunity-assessment'])assert(pages[name].includes(`href="${target}"`),`${name} missing ${target} in navigation`);
-const checkout=pages['ai-opportunity-assessment'];
+for(const name of paths)for(const target of ['/approach','/experiences','/pricing','/free-ai-tools','/resources','/faq','/blueprint'])assert(pages[name].includes(`href="${target}"`),`${name} missing ${target} in navigation`);
+const checkout=pages['blueprint'];
 for(const x of ['id="direct-purchase"','name="terms"','assets/direct-checkout.js','id="buy"'])assert(checkout.includes(x),'checkout invariant '+x);
 const scope=pages.solutions;
 for(const s of scopePaths)assert(scope.includes(`id="scope-${s.id}"`),'scope removed: '+s.id);

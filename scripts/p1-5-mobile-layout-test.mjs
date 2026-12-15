@@ -24,7 +24,7 @@ for(const slug of ['index','pricing','approach','experiences','faq','resources',
  assert(html.includes('name="viewport"'),`${slug}: responsive viewport`);
  assert(html.includes('class="foot-links"'),`${slug}: compact global footer`);
  assert(html.includes('aria-controls="navlinks"'),`${slug}: responsive navigation control`);
- assert(html.includes('href="/ai-opportunity-assessment"'),`${slug}: Blueprint route`);
+ assert(html.includes('href="/blueprint"'),`${slug}: Blueprint route`);
 }
 const free=await read('assets/growth-ui.js');
 assert(free.includes("el('a','Start your Blueprint'"),'free tool results need action');

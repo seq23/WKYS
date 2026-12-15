@@ -603,7 +603,7 @@ export default [
         ['Ownership after finish', 'Set up on your laptop and accounts', 'Built in your own accounts with manuals, training and full handover'],
       ] } },
       { h2: 'How to get practical AI workflows without an hourly meter', p: ['When you work with We Keep You Spry, you pick the level of help that fits your stage—with published fixed pricing up front and zero long-term retainer lock-in.'], list: { type: 'ol', items: [
-        'Start with the standalone [SPRY AI Blueprint](/ai-opportunity-assessment) ({assessment}): a custom, plain-English implementation plan mapping your highest-return workflows, tool stack, and week-by-week rollout so you or your team can execute right away.',
+        'Start with the standalone [SPRY AI Blueprint](/blueprint) ({assessment}): a custom, plain-English implementation plan mapping your highest-return workflows, tool stack, and week-by-week rollout so you or your team can execute right away.',
         'Want it built and handed over? Inquire directly about an eligible [30-day Transformation](/30-day-ai-implementation) ({install})—where we build, test, train your team and hand over every account.',
         'Need multi-department rollout? [Partnership](/pricing) starts {engagement} with a custom written scope.',
       ] } },
@@ -631,7 +631,7 @@ export default [
         ['Done-For-You Build', '$160 / hour', 'Their technician builds the workflow for you face-to-face'],
         ['Remote / Zoom Sessions', 'Not offered', 'Strictly in-person in Charleston, SC ([ai-chs.com](https://ai-chs.com))'],
       ] } },
-      { h2: 'What if you want practical AI help outside South Carolina?', p: ['If you watched the viral story and wished a plain-English AI shop existed near you, you do not have to fly to Charleston or sign an open-ended hourly meter.', 'At We Keep You Spry, we deliver fixed-price remote AI planning and implementation nationwide: the standalone [SPRY AI Blueprint](/ai-opportunity-assessment) is {assessment}, an eligible [30-day Transformation](/30-day-ai-implementation) build-and-handover is {install}, and [Partnership](/pricing) starts {engagement}—always built inside your own accounts.'] },
+      { h2: 'What if you want practical AI help outside South Carolina?', p: ['If you watched the viral story and wished a plain-English AI shop existed near you, you do not have to fly to Charleston or sign an open-ended hourly meter.', 'At We Keep You Spry, we deliver fixed-price remote AI planning and implementation nationwide: the standalone [SPRY AI Blueprint](/blueprint) is {assessment}, an eligible [30-day Transformation](/30-day-ai-implementation) build-and-handover is {install}, and [Partnership](/pricing) starts {engagement}—always built inside your own accounts.'] },
     ],
     faq: [
       { q: 'Did Charleston AI really make $16 million?', a: 'No. The $16 million figure came from a viral December 2026 social media meme riffing on Tech Twitter satire. Charleston AI is a real, small, unfunded local service shop in Charleston, South Carolina.' },

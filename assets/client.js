@@ -55,7 +55,7 @@ function offerCheckoutRecovery(){
  $('login').hidden=true;$('logout').hidden=false;
  const activeToken=token;renderDirectCustomer($('direct-transformation-panel'),activeToken,()=>token===activeToken);renderCorporateProcurement($('direct-transformation-panel'),activeToken,()=>token===activeToken);notice('No paid workspace is assigned yet. If you previously started a Blueprint purchase, you can recover the pending checkout using this verified account.');
  const button=el('button','Recover pending checkout');button.type='button';$('notice').append(document.createTextNode(' '),button);
- button.addEventListener('click',async()=>{if(!token||token!==activeToken)return;button.disabled=true;try{await funnelRequest(token,'checkout-recovery',{checkout_recovery_token:checkoutRecoveryToken()});if(token!==activeToken)return;clear();location.assign('/ai-opportunity-assessment#buy');}catch(err){notice(err.message+' Sign out to try another account, or contact SPRY.');}});
+ button.addEventListener('click',async()=>{if(!token||token!==activeToken)return;button.disabled=true;try{await funnelRequest(token,'checkout-recovery',{checkout_recovery_token:checkoutRecoveryToken()});if(token!==activeToken)return;clear();location.assign('/blueprint#buy');}catch(err){notice(err.message+' Sign out to try another account, or contact SPRY.');}});
 }
 async function acceptEmailLink(){
  const fragment=new URLSearchParams(location.hash.slice(1));

@@ -66,7 +66,7 @@ def api(route, sample_dir):
         assert data['email'] == EMAIL and data['name'] == 'Synthetic buyer'
         assert data['consent'] is True and data['terms_accept'] is True and data['terms_id'] == TERMS
         assert data['marketing'] is False and re.fullmatch('[0-9a-f]{64}',data['checkout_recovery_token'])
-        assert data['attribution']['landing']=='/ai-opportunity-assessment' and data['attribution']['utm_source']=='fixture'
+        assert data['attribution']['landing']=='/blueprint' and data['attribution']['utm_source']=='fixture'
         assert state['profile'] is None, 'Direct purchase must not require a readiness profile'
         state['direct'].append(data)
         return out({'url':state['checkout_url']})
@@ -169,7 +169,7 @@ try:
                     return route.fulfill(status=500,body='Fixture assertion failed')
             context.route('**/*',handle)
             # Disabled offer is not purchasable, even with a public return link.
-            offer=origin+'/ai-opportunity-assessment?utm_source=fixture'
+            offer=origin+'/blueprint?utm_source=fixture'
             page.goto(offer,timeout=15000)
             form=page.locator('#direct-purchase');button=form.locator('button')
             # Closed checkout says so (any wording) and the button stays disabled.

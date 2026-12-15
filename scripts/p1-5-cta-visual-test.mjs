@@ -4,7 +4,7 @@ import {LANDING} from '../site/pages/index.mjs';
 
 const read = path => readFile(path, 'utf8');
 const CHECK = ['index','pricing','ai-assessment','30-day-ai-implementation','90-day-ai-engagement',
-  'ai-opportunity-assessment','approach','experiences','resources','faq','solutions','discover','free-ai-tools'];
+  'blueprint','approach','experiences','resources','faq','solutions','discover','free-ai-tools'];
 const opening = html => html.match(/<section\b[^>]*class="[^"]*\b(?:hero|lp-hero|editorial-hero|growth-hero|tools-intro)\b[^>]*>[\s\S]*?<\/section>/)?.[0];
 function text(html){return html.replace(/<[^>]+>/g,' ').replace(/&[^;]+;/g,' ').replace(/\s+/g,' ');}
 for (const slug of CHECK){
@@ -15,7 +15,7 @@ for (const slug of CHECK){
   assert(html.includes('href="/free-ai-tools"') && html.includes('href="/resources"'),`${slug}: site resources must stay discoverable`);
 }
 const homepage = await read('public/index.html');
-assert(homepage.includes('class="button lime cta-primary" href="/ai-opportunity-assessment"'));
+assert(homepage.includes('class="button lime cta-primary" href="/blueprint"'));
 assert(homepage.includes('class="navcta cta-primary"'));
 const pricing = await read('public/pricing.html');
 for (const price of ['$1,500','$10,000','$25,000']) assert(pricing.includes(price),`Pricing page hides ${price}`);
@@ -26,7 +26,7 @@ for (const page of LANDING){
  assert(!/\$\s*\d[\d,]*/.test(text(hero)),`${page.slug}: price in first-fold hero`);
  const buttons=[...html.matchAll(/<a\b([^>]*class="[^"]*(?:\bbutton\b|\bnavcta\b)[^"]*"[^>]*)>([\s\S]*?)<\/a>/g)];
  for (const [,props,contents] of buttons) {
-  if (props.includes('href="/ai-opportunity-assessment"')) {
+  if (props.includes('href="/blueprint"')) {
    assert(!/\$\s*\d[\d,]*/.test(text(contents)),`${page.slug}: priced Blueprint CTA`);
    assert(props.includes('cta-primary'),`${page.slug}: Blueprint CTA lacks high visual weight`);
   }

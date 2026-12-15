@@ -135,7 +135,7 @@ assert.deepEqual(B.cleanBuyingFor({}),{buying_for:'myself'},'default myself');
 for(const bad of [{buying_for:'fund'},{buying_for:'company',authority:true},{buying_for:'company',legal_name:'Acme LLC'},{buying_for:'portfolio',legal_name:'Acme LLC',authority:'yes'},{buying_for:'company',legal_name:'Acme LLC',authority:true,po:'<script>'}])assert.equal(status(()=>B.cleanBuyingFor(bad)),400,JSON.stringify(bad));
 assert.deepEqual(B.buyingForMetadata(B.cleanBuyingFor({buying_for:'portfolio',legal_name:'  Acme   Holdings LLC ',authority:true,po:'PO-7'})),{buying_for:'portfolio',bill_to:'Acme Holdings LLC',po_number:'PO-7'});
 assert.equal(B.PE_LINE,'Bill to: the portfolio company. I’m authorised to approve this purchase for it.');
-const page=readFileSync(new URL('../ai-opportunity-assessment.html',import.meta.url),'utf8');
+const page=readFileSync(new URL('../blueprint.html',import.meta.url),'utf8');
 assert.match(page,/name="buying_for" value="myself" checked/);assert.ok(page.includes(B.PE_LINE),'PE line on the checkout page');
 for(const row of [/An email you control/,/paid AI plan for each person/,/A domain, about \$10 a year/,/tablet or phone works for the email-only path/,/One to two working days/,/Possibly paid tools you choose/])assert.match(page,row,'What you’ll need: '+row);
 
@@ -201,7 +201,7 @@ let startPageMeta;
 // The start page offers the same choice as checkout: same default, PE line, legal name, authority tick and request link,
 // wired by the one shared module (never a second copy of the logic).
 {const start=readFileSync(new URL('../assessment-start.html',import.meta.url),'utf8'),js=readFileSync(new URL('../assets/assessment-start.js',import.meta.url),'utf8');
- const checkoutPage=readFileSync(new URL('../ai-opportunity-assessment.html',import.meta.url),'utf8');
+ const checkoutPage=readFileSync(new URL('../blueprint.html',import.meta.url),'utf8');
  const fieldset=h=>h.match(/<fieldset class="buying-for" id="buying-for">[\s\S]*?<\/fieldset>/)?.[0].replace(/\s+/g,' ').replace(/> </g,'><');
  assert.ok(fieldset(start),'Buying for on the start page');assert.equal(fieldset(start),fieldset(checkoutPage),'the same choice, wording and fields as checkout');
  assert.match(start,/name="buying_for" value="myself" checked/);assert.ok(start.includes(B.PE_LINE));

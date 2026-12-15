@@ -62,11 +62,11 @@ def main():
                     report['checks'].append(f'Widget fit/Partnership/opt-out/reset/no-provider, width {width}px')
                     page.close()
                 page=browser.new_page();page.route('**/api/**',lambda route:route.fulfill(status=503,body='{}'))
-                page.goto(base+'/ai-opportunity-assessment',wait_until='domcontentloaded')
+                page.goto(base+'/blueprint',wait_until='domcontentloaded')
                 page.locator('#presales-question').fill('I am the CFO of a department and want a plan to implement ourselves')
                 page.locator('#presales-question-form [data-alex-ai-send]').click()
                 assert page.locator('.inline-alex-insight').is_visible()
-                assert page.locator('.inline-alex-insight a[href*="ai-opportunity-assessment"]').count()==1
+                assert page.locator('.inline-alex-insight a[href*="blueprint"]').count()==1
                 report['checks'].append('Inline advisor shares same bounded pricing/consent/fit model')
                 page.close()
                 report['status']='PASS'
