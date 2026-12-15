@@ -1,5 +1,6 @@
 import {calculateFinancialModel,planHoursHundredths,financialFields,inspectFinancialInputs,inspectScopedFinancialInputs,scopedFinancialFieldRegistry,scopedFinancialFields} from '../assets/assessment-financial.js';
 import {HttpError} from './funnel.mjs';
+import {ROLE_MEDIANS} from '../assets/intake-v2.js';
 import {REPORT_MAX} from './blueprint-limits.mjs';
 import {ASSESSMENT_CREDIT_CENTS} from './prices.mjs';
 import {line} from './line-sets.mjs';
@@ -53,6 +54,11 @@ export function financialInputSnapshot(answers={}){
   if(model.scope_economics){snapshot.automation_scope=answers.automation_scope;const inspected=inspectScopedFinancialInputs(answers);for(const f of scopedFinancialFieldRegistry){if(Object.hasOwn(inspected.values,f.key))snapshot[f.key]=(inspected.values[f.key]/100).toFixed(2);else if(Object.hasOwn(answers,f.key)&&(!scopedActive(answers,f.key)||typeof answers[f.key]!=='string'||answers[f.key].trim()))snapshot[f.key]='invalid';}}
   const plan=planHoursHundredths(answers.plan_hours_week);if(plan!==null&&model.status==='ready')snapshot.plan_hours_week=(Number(plan)/100).toFixed(2);
   if(model.status==='ready'&&model.cost_source==='plan'){snapshot.plan_setup_usd=(model.plan_setup_cents/100).toFixed(2);snapshot.plan_recurring_usd=(model.plan_recurring_cents/100).toFixed(2);if(typeof answers.plan_quote_needed==='string'&&answers.plan_quote_needed.trim())snapshot.plan_quote_needed=answers.plan_quote_needed.trim();}
+  // The v2 intake's own markers (intake-v2.js moneyInputs): hours from the plan, the labelled national median for a
+  // "Not sure" hourly value (only one of the intake's own labels, never free text) and budgets read from bands.
+  if(answers.finance_hours_from_plan==='yes')snapshot.finance_hours_from_plan='yes';
+  if(Object.values(ROLE_MEDIANS).some(r=>r.label===answers.finance_hourly_note))snapshot.finance_hourly_note=answers.finance_hourly_note;
+  if(answers.finance_v2==='yes')snapshot.finance_v2='yes';
   return snapshot;
 }
 
@@ -217,7 +223,11 @@ function costsAndCapacity(answers,m,wording=FINANCIAL_WORDING){
   const lines=[headingFor(wording),BEGIN,wording>=5?lead[0].toUpperCase()+lead.slice(1):'Costs and capacity: '+lead];
   // Page 1 restates these two figures (pageOneFigures, same base): hours a month and their worth a month, never a second figure.
   const b=m.scenarios.find(x=>x.name==='base'),month=Math.round(b.annual_freed_hours_hundredths/12);
-  lines.push(`${planned?'Hours a week the planned workflows free (Prioritized opportunities)':'Hours a week you said AI could help with'}: ${hrs(weekly)}. To stay conservative this plan counts ${b.realization_percent}% of them: ${hrs(month)} a month, worth ${money(Math.round(b.annual_capacity_value_cents/1200)*100)} a month of capacity at your hourly value of ${money(rate)}; it is time, not cash.`);
+  // v2 markers (moneyInputs): hours the buyer could not yet size come from the plan, and a "Not sure" hourly value is the
+  // labelled national median; each is said as such, never as the buyer's own figure.
+  const fromPlan=planned&&answers.finance_hours_from_plan==='yes',note=Object.values(ROLE_MEDIANS).find(r=>r.label===answers.finance_hourly_note)?.label;
+  const value=note?`at ${money(rate)} an hour (you answered Not sure, so this uses the ${note})`:`at your hourly value of ${money(rate)}`;
+  lines.push(`${planned?'Hours a week the planned workflows free (Prioritized opportunities)':'Hours a week you said AI could help with'}: ${hrs(weekly)}${fromPlan?' (the plan\'s own estimates, because you were not sure of the minutes; week 1 measures them)':''}. To stay conservative this plan counts ${b.realization_percent}% of them: ${hrs(month)} a month, worth ${money(Math.round(b.annual_capacity_value_cents/1200)*100)} a month of capacity ${value}; it is time, not cash.`);
   const setup=priced?m.plan_setup_cents:i.finance_setup_usd,monthly=priced?m.plan_recurring_cents:i.finance_recurring_usd;
   // Quote-only items (design v7, p1b): named beside the total as priced on request (line-sets vendor_quote_only_total), never a figure.
   const notCounting=quotes?', '+quoteItems(quotes).map(q=>q.endsWith(BILLED_BY_USE)?'not counting '+q.slice(0,-BILLED_BY_USE.length)+', billed by use':line('vendor_quote_only_total').replace('[Vendor]',q)).join('; '):'';
@@ -225,8 +235,13 @@ function costsAndCapacity(answers,m,wording=FINANCIAL_WORDING){
    :`Costs you entered: ${money(setup)} one-time and ${money(monthly)}/month.`);
   const cash=i.finance_avoidable_cash_month_usd;
   if(cash>0)lines.push(`Spending you said this could replace (your own estimate, not checked by this Blueprint): ${money(cash)}/month.`);
-  if(priced){const bs=i.finance_setup_usd,bm=i.finance_recurring_usd,over=[setup>bs?`its one-time cost of ${money(setup)} is above your ${money(bs)} setup budget`:null,monthly>bm?`its running cost of ${money(monthly)}/month is above your ${money(bm)}/month budget`:null].filter(Boolean);
-   lines.push(over.length?`Over the budget you entered (${money(bs)} setup and ${money(bm)} a month): ${over.join(' and ')}.`:`Within the budget you entered: ${money(bs)} setup and ${money(bm)} a month${quotes?' (priced items only; the items that need a quote are not counted)':''}.`);}
+  if(priced){const bs=i.finance_setup_usd,bm=i.finance_recurring_usd,band=answers.finance_v2==='yes';
+   // A v2 budget is the top of the band picked; a band with no top (or none picked) sets no ceiling and is never quoted.
+   const parts=[bs!==undefined?`${money(bs)} setup`:null,bm!==undefined?`${money(bm)} a month`:null].filter(Boolean);
+   const over=[bs!==undefined&&setup>bs?`its one-time cost of ${money(setup)} is above your ${money(bs)} setup budget`:null,bm!==undefined&&monthly>bm?`its running cost of ${money(monthly)}/month is above your ${money(bm)}/month budget`:null].filter(Boolean);
+   const what=band?'the top of the budget band you picked':'the budget you entered';
+   if(!parts.length)lines.push('No budget ceiling is checked: the budget bands you picked have no upper limit.');
+   else lines.push(over.length?`Over ${what} (${parts.join(' and ')}): ${over.join(' and ')}.`:`Within ${what}: ${parts.join(' and ')}${quotes?' (priced items only; the items that need a quote are not counted)':''}.`);}
   lines.push('Validate the hours actually freed, the vendor quotes and adoption before committing funds.',END);
   return lines.join('\n');
 }
@@ -245,8 +260,9 @@ export function renderFinancialModel(answers,{wording=FINANCIAL_WORDING}={}){
  if(c.status==='invalid')lines.push('Scoped estimates invalid; correct the input before relying on any scoped estimate.');
  if(c.personal&&wording>=4){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');
   const tb=time.scenarios?.find(x=>x.name==='base');
-  lines.push(time.status==='ready'?`Personal hours a week in scope: ${hrs(time.inputs.personal_total_hours_week)}; hours a week AI could help with: ${hrs(time.inputs.personal_eligible_hours_week)}. Counted conservatively at ${tb.realization_percent}%: ${hrs(Math.round(tb.annual_recovered_hours_hundredths/52))} a week back.`:'Personal time estimate unavailable; enter total and eligible personal hours.');
-  lines.push(cash.status==='ready'?`Personal costs you entered: ${money(cash.inputs.personal_setup_usd)} one-time and ${money(cash.inputs.personal_recurring_usd)}/month.${cash.inputs.personal_avoidable_cash_month_usd>0?` Personal spending you said this could replace (your own estimate): ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month.`:''}`:'Personal costs unavailable; enter the personal cost estimates.');}
+  const v2=answers.finance_v2==='yes';
+  lines.push(time.status==='ready'?`Personal hours a week in scope: ${hrs(time.inputs.personal_total_hours_week)}; hours a week AI could help with: ${hrs(time.inputs.personal_eligible_hours_week)}. Counted conservatively at ${tb.realization_percent}%: ${hrs(Math.round(tb.annual_recovered_hours_hundredths/52))} a week back.`:v2?'Personal hours: you were not sure of the minutes for some personal tasks, so week 1 measures them; no personal time figure is given before then.':'Personal time estimate unavailable; enter total and eligible personal hours.');
+  lines.push(cash.status!=='ready'&&v2?'Personal costs: the intake asked for no personal spending figure, so none is restated here; the plan\'s own costs are in its Cost assumptions.':cash.status==='ready'?`Personal costs you entered: ${money(cash.inputs.personal_setup_usd)} one-time and ${money(cash.inputs.personal_recurring_usd)}/month.${cash.inputs.personal_avoidable_cash_month_usd>0?` Personal spending you said this could replace (your own estimate): ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month.`:''}`:'Personal costs unavailable; enter the personal cost estimates.');}
  else if(c.personal){const {time,cash}=c.personal;lines.push('Personal time recovery (not money):');if(time.status==='ready'){lines.push(`Scoped personal time: ${hrs(time.inputs.personal_total_hours_week)}/week; eligible personal time: ${hrs(time.inputs.personal_eligible_hours_week)}/week.`);for(const s of time.scenarios)lines.push(`${s.name}: ${hrs(s.annual_recovered_hours_hundredths)}/year at ${s.realization_percent}% assumed realization.`);}else lines.push('Personal time estimate unavailable; enter total and eligible personal hours.');lines.push('Personal cash costs only (no valuation of time):');if(cash.status==='ready'){lines.push(`Avoidable personal cash: ${money(cash.inputs.personal_avoidable_cash_month_usd)}/month; one-time personal investment: ${money(cash.inputs.personal_setup_usd)}; incremental cost: ${money(cash.inputs.personal_recurring_usd)}/month.`);for(const s of cash.scenarios)lines.push(`${s.name} (${s.realization_percent}%): monthly net cash ${money(s.monthly_net_cash_cents)}; year-one net cash ${money(s.year_one_net_cash_cents)}; cash payback ${s.cash_payback_months_hundredths===null?'not reached':decimal(s.cash_payback_months_hundredths)+' months'}.`);}else lines.push('Personal cash scenario unavailable; enter all three personal cash estimates.');}
  if(c.ventures){lines.push(m.status==='ready'?'Combined estimate across the scoped workflows in this Blueprint. Keep each venture\'s billing, accounts and budgets separate when rolling out.':(wording>=4?'Priority ventures are shown separately; their figures are never added together. Additional ventures remain inventory only.':'Priority ventures are modeled separately. No portfolio-wide ROI or combined budget is calculated. Additional ventures remain inventory only.'));if(m.status!=='ready')for(const v of c.ventures){lines.push(`Priority venture ${v.slot}: ${v.model.status}.`);if(v.model.status==='ready'){const a=Object.fromEntries(Object.entries(v.model.inputs).map(([k,x])=>[k,(x/100).toFixed(2)]));lines.push(...renderBusinessModel(a,wording).split('\n').slice(2,-1));}else lines.push('Separate venture estimate unavailable; enter all six estimates for that venture.');}}
  if(c.scope==='personal')return [headingFor(wording),BEGIN,...lines,END].join('\n');

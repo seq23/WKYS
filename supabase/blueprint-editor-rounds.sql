@@ -1,4 +1,5 @@
 -- WKYS: room for the managing editor (14 Dec 2026, server/blueprint-editor.mjs).
+-- APPLIED to the live database 15 Dec 2026 (generation_part 16, repair 5, attempt calls 29 read back after apply).
 -- The numbers are server/blueprint-limits.mjs CALL_CAPS, ATTEMPT_CALLS_MAX and JOB_CALLS_MAX:
 --   'generation_part' 12 -> 16 an attempt (three desk readers and the editor's one pass over the whole draft);
 --   'repair' 2 -> 5 an attempt (the writer's own rewrite and one admission rewrite, then three rounds of the editor answering the
