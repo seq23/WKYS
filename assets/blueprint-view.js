@@ -136,11 +136,13 @@ const listText=(ids,map)=>{const ns=[...new Set(ids.map(i=>map.get(i)).filter(Bo
 const eids=s=>s.match(/E[1-9]\d?/g)||[];
 // License SKUs like "Microsoft 365 E3", "Office 365 E5", or "E5 licensing/plan/agreement/seat" are product names, never evidence IDs.
 const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
+// Spreadsheet cells and ranges ("E2:E1000", "$E2", "=E2") are never evidence IDs: a kit step read "select source 2:E1000".
+const CELL=/\$E\$?[1-9]\d*\b|\bE[1-9]\d*(?=:\$?[A-Z])|(?<=:\$?)E[1-9]\d*\b|(?<=[=(,+*\/-]\s?)E[1-9]\d*(?=[*+\/<>=-])/g;
 export const maskLicenseSkus=text=>typeof text==='string'?text.replace(SKU,'M365_SKU'):text;
 export function citeIds(text,map){
  if(typeof text!=='string'||!EANY.test(text))return text;
  const skus=[];
- const masked=text.replace(SKU,(m)=>{skus.push(m);return `\u0000SKU${skus.length-1}\u0000`;});
+ const masked=text.replace(SKU,(m)=>{skus.push(m);return `\u0000SKU${skus.length-1}\u0000`;}).replace(CELL,(m)=>{skus.push(m);return `\u0000SKU${skus.length-1}\u0000`;});
  if(!EANY.test(masked))return text;
  let out=masked.replace(ESOURCE_WORD,(all,list)=>listText(eids(list),map)||'a vendor page');
  out=out.replace(/\s*\(([^()]*)\)/g,(all,inner)=>{if(!EANY.test(inner))return all;const kept=eids(inner).some(i=>map.has(i));

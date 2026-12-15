@@ -99,7 +99,7 @@ assert.equal(voiceFinding('we leverage',{heading:'Architecture',key:'fact_quote'
  // The live path (scripts/blueprint-job-harness.mjs): Claude writes and repairs, Gemini checks; answered by what each call is.
  const repairs=[],jenv=await jobEnv(),original=globalThis.fetch;
  try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return '{"version":1,"verdict":"pass","findings":[]}';const w=writerReply(bad,m);if(w!==undefined)return w;repairs.push(m);return JSON.stringify({version:1,sections:{Architecture:good.sections.Architecture}});});
-  const r=await advancedDraft(jenv,{answers:a},[],h.call,h.job);assert.equal(JSON.parse(r.review).repairs,1);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(repairs.length,1);
+  const r=await advancedDraft(jenv,{answers:a},[],h.call,h.job);assert.equal(JSON.parse(r.review).repairs,1);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(repairs.length,1);
   assert.match(JSON.stringify(repairs[0]),/Admission refused it for: Assessment QA BANNED_WORD: Architecture/);}finally{globalThis.fetch=original;}}
 // V3b PERSONAL_JARGON also reaches the one admission repair allowlist on a personal buyer Blueprint.
 {const a={...answersFixture,buyer_family:'personal',automation_scope:'personal'},good=structureFixtureV3(a);
@@ -107,7 +107,7 @@ assert.equal(voiceFinding('we leverage',{heading:'Architecture',key:'fact_quote'
  // The live path (scripts/blueprint-job-harness.mjs): Claude writes and repairs, Gemini checks; answered by what each call is.
  const repairs=[],jenv=await jobEnv(),original=globalThis.fetch;
  try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return '{"version":1,"verdict":"pass","findings":[]}';const w=writerReply(bad,m);if(w!==undefined)return w;repairs.push(m);return JSON.stringify({version:1,sections:{Architecture:good.sections.Architecture}});});
-  const r=await advancedDraft(jenv,{answers:a},[],h.call,h.job);assert.equal(JSON.parse(r.review).repairs,1);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(repairs.length,1);
+  const r=await advancedDraft(jenv,{answers:a},[],h.call,h.job);assert.equal(JSON.parse(r.review).repairs,1);assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(repairs.length,1);
   assert.match(JSON.stringify(repairs[0]),/Admission refused it for: Assessment QA PERSONAL_JARGON: Architecture/);}finally{globalThis.fetch=original;}}
 
 // P1 page 1: the business name's source is said, never guessed.

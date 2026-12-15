@@ -61,7 +61,7 @@
   "c14": "m3",
   "c15": "o2",
   "c18": "Division analysts know Excel and Power BI; plant managers have basic Microsoft 365 skills; no division AI standard yet.",
-  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: all 3 plants publish standardized monthly operating reviews 2 days earlier, escalation routing under 4 hours, and executive sponsor sign-off across all 3 plants. Exact figures: about 1,400 staff hours a week, about 110 of them on these workflows; average hourly cost USD 68; about USD 500 a month avoidable cost; budget up to USD 20,000 setup and USD 2,500 a month within my authority (I approve budget up to USD 25,000). Human sign-off on all customer communications and financial narratives. Plant production and quality metrics live in SAP and Power BI; escalation logs in ServiceNow; monthly decks in division SharePoint; plant GMs see their own plant, division staff see all 3.",
+  "core_notes": "Success: all 3 plants publish standardized monthly operating reviews 2 days earlier, escalation routing under 4 hours, and executive sponsor sign-off across all 3 plants. Exact figures: about 1,400 staff hours a week, about 110 of them on these workflows; average hourly cost USD 68; about USD 500 a month avoidable cost; budget up to USD 20,000 setup and USD 2,500 a month within my authority (I approve budget up to USD 25,000). Human sign-off on all customer communications and financial narratives. Plant production and quality metrics live in SAP and Power BI; escalation logs in ServiceNow; monthly decks in division SharePoint; plant GMs see their own plant, division staff see all 3.",
   "d1_nick": "Commercial Packaging",
   "d1_units": "2_3",
   "d2": [

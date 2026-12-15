@@ -54,11 +54,11 @@ for(const [answers,n] of [[multiAnswersFixture,4],[eightAnswersFixture,8]]){cons
 {const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
  assert.deepEqual(partPlan(ids(1)),[['W1']]);assert.deepEqual(partPlan(ids(8)).map(b=>b.length),[2,2,2,2]);
  // v7 (PD21, plan ambiguity 1): two workflows a part call, 15 workflows are 8 parts in two rounds of at most PART_PARALLEL;
- // the caps are pinned in scripts/blueprint-call-plan-test.mjs against supabase/blueprint-writer-v7.sql.
+ // the caps are pinned in scripts/blueprint-call-plan-test.mjs against supabase/blueprint-editor-rounds.sql.
  assert.deepEqual(partPlan(ids(15)).map(b=>b.length),[2,2,2,2,2,2,2,1]);assert.deepEqual(partPlan(ids(13)).map(b=>b.length),[2,2,2,2,2,2,1]);
  assert.ok(partPlan(ids(WORKFLOW_MAX)).every(b=>b.length<=2));
- {const sql=readFileSync(new URL('../supabase/blueprint-writer-v7.sql',import.meta.url),'utf8');
-  assert.ok(sql.includes("$s$when 'generation_part' then "+PART_CALLS_MAX+" when 'repair' then 2"),'the migration sets the cap the writer relies on');}
+ {const sql=readFileSync(new URL('../supabase/blueprint-editor-rounds.sql',import.meta.url),'utf8');
+  assert.ok(sql.includes("$s$when 'generation_part' then "+PART_CALLS_MAX+" when 'repair' then 5"),'the migration sets the cap the writer relies on');}
  assert.equal(WORKFLOW_MAX,15);
  // Paid TEST batch on 0d713fa (10 Dec 2026, p3 p4 p7): a check retried once on a network failure and a second repair round
  // need the database to reserve them; blueprint-review-rounds.sql raises only the two check caps, after finishing-part.

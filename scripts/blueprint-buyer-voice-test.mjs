@@ -65,3 +65,8 @@ assert.equal(buyerSourceCitations('$40 setup (Example Forms tool, source E2); so
 assert.equal(buyerSourceCitations('Prices in E1, E2 and E8 vary.',report),'Prices in sources 1 and 2 vary.');
 
 console.log('BLUEPRINT_BUYER_VOICE_PASS volumes: handoff not reprinted, no proposal, solo "you", never Approved, no E-codes; source-number citations');
+
+// A spreadsheet cell or range is never read as an evidence ID (ed3 kit: "select source 2:E1000", "$source 2").
+{const {citeIds}=await import('../assets/blueprint-view.js');const m=new Map([['E2',2]]);
+ assert.equal(citeIds('select E2:E1000, then =OR($D2="CHECK",$E2="CHECK") and =E2*3',m),'select E2:E1000, then =OR($D2="CHECK",$E2="CHECK") and =E2*3');
+ assert.equal(citeIds('seat price (E2) and listed in E2',m),'seat price (source 2) and listed in source 2');}

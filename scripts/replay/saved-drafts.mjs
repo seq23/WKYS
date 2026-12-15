@@ -152,6 +152,10 @@ export function responder(draft,{lane=null,log=()=>{},fresh=false,twoReads=false
   const part=/WORKFLOW PART: [\s\S]*?for only ((?:W\d+(?:, )?)+) of the/.exec(sys);
   if(part){const ids=part[1].split(', ');const missing=ids.filter(id=>!draft.byWorkflow[id]);
    if(missing.length){if(lane)return lane(messages,'part');throw new NeedsRewrite('part','no saved plan for '+missing.join(', '));}return partFor(ids);}
+  // The managing editor (server/blueprint-editor.mjs), first read or repair: never answered from a saved file, its edits
+  // belong to one exact draft. Check mode returns no edits, so the code checks judge the saved draft itself.
+  if(sys.startsWith('You are one of three desk readers')){log('desk read');return lane?lane(messages,'desk'):'{"version":1,"faults":[]}';}
+  if(sys.startsWith('You are the managing editor')){const kind=/"checker_findings"/.test(userOf(messages))?'edit_repair':'edit';log('editor: '+kind);if(lane)return lane(messages,kind);if(kind==='edit')return '{"version":1,"edits":[]}';throw new NeedsRewrite('repair','the checker found problems');}
   if(sys.includes('REPAIR MODE')){let req={};try{req=JSON.parse(userOf(messages));}catch{}
    const targets=Array.isArray(req.targets)?req.targets:[],findings=(req.findings||[]).map(f=>`${f.section}: ${String(f.issue).slice(0,300)}`);
    // Fresh mode never answers a repair from a saved file: those repaired the old draft's text, not this one.

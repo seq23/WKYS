@@ -48,7 +48,9 @@ export function fillContext(decided){
  return {ws,dates,pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
 }
 
-const toolLine=w=>{const other=arr(w.other_ai_tools).map(str).filter(t=>t&&!none(t)),client=none(w.client_text_tool)?null:str(w.client_text_tool);
+// A household plan has no customers: the same rule in its own words (trial of 14 Dec 2026).
+const personalLine=w=>{const tools=[...new Set([w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!none(t)))];return tools.length?`${list(tools)} ${tools.length>1?'get':'gets'} only text you have cleaned first, and never anything on your keep-out list.`:'Nothing from this work goes into any AI tool.';};
+const toolLine=w=>{if(w.personal)return personalLine(w);const other=arr(w.other_ai_tools).map(str).filter(t=>t&&!none(t)),client=none(w.client_text_tool)?null:str(w.client_text_tool);
  return (client?`Customer text goes into ${client} and no other AI tool.`:'No customer text goes into any AI tool.')+(other.length?` ${list(other)} ${other.length>1?'work':'works'} on non-customer text only.`:'')+(w.consumer_barred?' A personal (consumer) AI plan gets none of it.':'');};
 const sumOf=(c,personal,key)=>round2([...c.ws.values()].filter(w=>w.personal===personal).reduce((a,w)=>a+num(w[key]),0));
 const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.business;return p>0?`the ${hrs(p)} a week you entered`:null;};
@@ -122,8 +124,8 @@ export const FILLS=Object.freeze([
   return [setup,live.length?`Live this week: ${list(live)}.`:''].filter(Boolean).join(' ')||null;}},
  // Week 1 holds the whole setup: its hours are never below it.
  {section:FIRST_WEEKS,field:'hours',mode:'whole',compose:(c,_w,r)=>num(r.week)===1&&!(planHours(r.hours)>=c.setup)?String(c.setup):null},
- // One version of each template: a quick win points to the Starter Kit's single canonical copy (no workflow code or section heading).
- {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Use the ready-to-paste template supplied for ${w.name} in your Starter Kit (its single canonical version).`:null}
+ // One version of each template: a quick win names where the one finished text is, in words the buyer can find (no workflow code, heading or name nothing carries).
+ {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
 const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[f.section])){if(!r||typeof r!=='object')continue;
  const w=Object.hasOwn(r,'workflow_id')?c.ws.get(r.workflow_id)||null:null;fn(f,r,f.compose(c,w,r));}};
@@ -139,4 +141,4 @@ export function stripFills(sections,decided){
  return sections;
 }
 // What the writer is told: which fields code writes, so no reply restates or contradicts them.
-export const FILL_RULE=' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole').map(f=>f.section+' '+f.field).join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the Starter Kit template). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';
+export const FILL_RULE=' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole').map(f=>f.section+' '+f.field).join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';

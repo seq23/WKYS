@@ -218,3 +218,9 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
   for(const n of ['CLAUDE.md','ChatGPT Project or custom GPT instructions'])assert.match(/===== BEGIN NAME =====\n([\s\S]*?)\n===== END /.exec(t.replace('BEGIN '+n,'BEGIN NAME'))[1],/OPENING INTERVIEW[^\n]*HOW YOUR AI WORKS WITH YOU/,f+': '+n+' does not point at the interview');}
 }
 console.log('llm-handoff-test: ok');
+// A personal-lane kit never takes the business model's figure as its budget (hostile review 14 Dec 2026): it says no
+// budget is set instead.
+{const d={...mk(soloAnswers),lane:'personal'},t=renderLLMHandoff(d,soloAnswers,{});
+ assert.ok(d.financial_model.status==='ready','fixture model is ready, so the figure would print');
+ assert.doesNotMatch(t,/AI budget: USD/,'personal lane takes the business figure');assert.match(t,/No AI budget is set in this file/);
+ console.log('llm-handoff-test: personal lane budget ok');}

@@ -7,7 +7,7 @@ import {admissionCode,executeAssessmentJob} from '../server/assessment-jobs.mjs'
 import {HttpError} from '../server/funnel.mjs';
 import {advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
-import {answersFixture,multiAnswersFixture,structureFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
+import {answersFixture,multiAnswersFixture,structureFixture,structureFixtureV3,writerReply,asEdits,isEditorCall} from './assessment-structure-fixture.mjs';
 import {implementationProposal} from '../server/implementation-proposal.mjs';
 import {parseReview} from '../server/assessment-review.mjs';
 import {modelRequest,REVIEW_MAX_OUTPUT} from '../server/ai-providers.mjs';
@@ -199,10 +199,10 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
 
 // ---- Round 2 of the b4cdbc9 batch (p5-p11 and the p4 buyer read), from the saved outputs, through the real paths ----
 // A draft run through advancedDraft with a fake writer, checker and repair (the harness meters every call).
-const draftRun=async(a,{finish,reviews=[pass],repair})=>{const repairs=[],systems=[],jenv=await jobEnv(),original=globalThis.fetch;let r=0;
+const draftRun=async(a,{finish,reviews=[pass],repair})=>{let edits=0;const base=structureFixtureV3(a),edit=()=>asEdits(base,{sections:{Architecture:base.sections.Architecture.map(r=>({...r,data_flow:r.data_flow+' The owner reads it first, round '+(++edits)+'.'}))}});const repairs=[],systems=[],jenv=await jobEnv(),original=globalThis.fetch;let r=0;
  try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return reviews[Math.min(r++,reviews.length-1)];const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');systems.push(sys);
    if(finish&&/SPLIT WRITING, FINISHING PART/.test(sys)&&!/failed structure admission/.test(sys))return writerReply(finish,m);
-   const w=writerReply(structureFixtureV3(a),m);if(w!==undefined)return w;repairs.push(m);return repair(JSON.parse(m[1].content));});
+   const w=writerReply(structureFixtureV3(a),m);if(w!==undefined)return w;repairs.push(m);return isEditorCall(sys)?edit():repair(JSON.parse(m[1].content));});
   try{return {r:await advancedDraft(jenv,{answers:a},[],h.call,h.job),repairs,systems,reservations:h.reservations};}catch(e){return {e,repairs,systems,reservations:h.reservations};}}
  finally{globalThis.fetch=original;}};
 const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,doc.sections[t]]))});
@@ -277,12 +277,12 @@ const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEn
  assert.deepEqual(renderedFindings(shown(row)).filter(f=>/pipes/.test(f.issue)),[],'the pasted sample row is no table');}
 
 // p10 division: the second check flagged a section the first repair had rewritten (for a new reason), and the loop
-// stopped after 1 of its 2 repairs. The second round runs; the cap alone bounds the loop.
+// stopped after 1 of its 2 repairs. Every round the cap allows runs; the cap alone bounds the loop.
 {const a=answersFixture,good=structureFixtureV3(a),fail=issue=>JSON.stringify({version:1,verdict:'fail',findings:[{section:'Executive summary',issue}]});
  const two=await draftRun(a,{reviews:[fail('The summary names a week-5 publish date the roadmap does not have.'),fail('The summary repeats the scope boundary stated again in another section.'),pass],repair:req=>sectionsOf(good,req.targets)});
- assert.ok(two.r,'the second repair round runs and its check passes: '+two.e?.message);assert.equal(two.reservations.filter(x=>x.purpose==='repair').length,2,'two repair calls, the cap');
+ assert.ok(two.r,'the second repair round runs and its check passes: '+two.e?.message);assert.equal(two.reservations.filter(x=>x.purpose==='repair').length,2,'two rounds');
  const three=await draftRun(a,{reviews:[fail('The summary names a week-5 publish date the roadmap does not have.')],repair:req=>sectionsOf(good,req.targets)});
- assert.ok(three.e,'still failing after the cap is held for the founder, never passed');assert.equal(three.e.code,'REVIEW_UNRESOLVED');assert.equal(three.reservations.filter(x=>x.purpose==='repair').length,2,'never a third repair');}
+ assert.ok(three.e,'still failing after the cap is held for the founder, never passed');assert.equal(three.e.code,'REVIEW_UNRESOLVED');assert.equal(three.reservations.filter(x=>x.purpose==='repair').length,3,'three rounds, never a fourth');}
 
 // p8 individual: maintenance "scoped to your systems and team size ... as your business changes" offered to one person
 // with no business. The words that depend on who is buying come from one table, by buyer family.

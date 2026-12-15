@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {freeRunBuyer,freeRun,intakeAnswers,tradeStep,priceListEvidence,summaryLine,RESEARCH_NOT_RUN} from './free-run-v7.mjs';
 import {PlanLaneStop} from './replay/plan-lane.mjs';
 import {BUYERS,PASS_VERDICT} from './replay/saved-drafts.mjs';
-import {answersFixture,structureFixtureV3} from './assessment-structure-fixture.mjs';
+import {answersFixture,structureFixtureV3,NO_FAULTS,asEdits} from './assessment-structure-fixture.mjs';
 import {sharedSections,PART_SECTIONS,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {UNPLANNED} from '../server/assessment-structure.mjs';
 import {deliveryFiles} from '../server/assessment-exports.mjs';
@@ -27,6 +27,8 @@ function fixtureLane({review=PASS_VERDICT,stopOn=null}={}){
   if(purpose==='growth')return JSON.stringify({version:5,sections:pick(['Growth moves'])});
   if(purpose==='finish')return JSON.stringify({version:5,sections:pick(FINISH_SECTIONS)});
   if(purpose==='repair'){const req=JSON.parse(messages.filter(m=>m.role==='user').map(m=>m.content).join(''));return JSON.stringify({version:1,sections:pick(req.targets)});}
+  if(purpose==='desk')return NO_FAULTS;
+  if(purpose==='edit_repair')return asEdits(doc,{sections:{Architecture:doc.sections.Architecture.map(r=>({...r,data_flow:r.data_flow+' The owner reads it first.'}))}});
   if(purpose==='trade_normaliser')return JSON.stringify({trade_noun:'bookkeeping',closest_pack:'accounting',fits_pack:'yes',confidence:'high',unit_noun:'client file',safety_flag:false,regulated_flags:[],regulated_acts:[],other_act:'',patterns:[],counterparties:[],constraint:'role',capacity_role:'bookkeeping',physical_noun:'',operates:[],line_sets:[],data_sources:[],restricted_commerce:[],roles:['bookkeeper']});
   throw Error('fake lane: unexpected purpose '+purpose);
  };
@@ -59,7 +61,7 @@ try{
  // F4 a check that never passes: held with its findings (rendered for the founder's read), never pass.
  {const fail=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Cost assumptions',issue:'the seat price contradicts the cited band'}]});
   const r=await freeRunBuyer({buyer:'buyer-solo',lane:fixtureLane({review:fail}),render,answers});
-  assert.equal(r.status,'held',JSON.stringify([r.code,r.message]));assert.ok(r.findings.some(f=>/^Cost assumptions/.test(f)),r.findings.join('|'));assert.ok(r.calls.repair>=1,'repairs were tried first');}
+  assert.equal(r.status,'held',JSON.stringify([r.code,r.message]));assert.ok(r.findings.some(f=>/^Cost assumptions/.test(f)),r.findings.join('|'));assert.ok(r.calls.edit_repair>=1,'repairs were tried first');}
  // F5 a draft the writer cannot repair: refused with its code, never pass or held.
  {const r=await freeRunBuyer({buyer:'buyer-solo',lane:async(m,p)=>p==='review'?PASS_VERDICT:'{"version":5,"sections":{}}',render,answers});
   assert.equal(r.status,'refused');assert.ok(r.code,'named');}

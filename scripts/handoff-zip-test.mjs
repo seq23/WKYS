@@ -14,7 +14,9 @@ import {hash} from '../server/commercial.mjs';
 import {exportResponse,publicationExport} from '../server/assessment-exports.mjs';
 import {COMPACT_MAX,HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
 import {handoffZipFiles,checkHandoffTree,kitFindings,handoffZip,handoffZipName,recommendMode,SETUP_PATHS,VENDOR_DOCS,ONE_FILE,REQUIRED_FILES,MODES,MODE_HEADING,TERMINAL_SAFETY} from '../server/handoff-zip.mjs';
-import {businessLeaks,laneData} from '../server/blueprint-lanes.mjs';
+import {businessLeaks,laneData,laneAnswers} from '../server/blueprint-lanes.mjs';
+import {legacyProjection} from '../assets/intake-v2.js';
+import {readFileSync} from 'node:fs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
 import {renderDelivery} from './replay/saved-drafts.mjs';
@@ -96,12 +98,16 @@ assert.equal(TERMINAL_SAFETY.length,4);
 // PD157: the four top-level files, the Day 1 box and the coach; every file the coach names is in the tree.
 const start=get('START-HERE.md');assert.match(start,/## Day 1: start here/);assert.match(start,/Mac:.*Windows:.*Chromebook:/s,'unzip steps per device when the device is not known');
 assert.ok(start.indexOf('Turn off training')<start.indexOf('Attach START-HERE.md'),'training off before any file is attached');
-const coach=get('SETUP-GUIDE-PROMPT.md');for(const q of [/how much time/i,/which computer/i,/logins? for your domain/i,/sign off/i,/authenticator app and a password manager/i])assert.match(coach,q);
+const coach=get('SETUP-GUIDE-PROMPT.md');for(const q of [/how much time/i,/which computer/i,/sign off/i,/authenticator app and a password manager/i])assert.match(coach,q);
+// The domain question only where the kit has a page to put on a domain; settings (training off) come before the first real use; the rollout follows the roadmap's own days, never one workflow at a time.
+assert.equal(/logins? for your domain/i.test(coach),entries.has('dashboard/SETUP.md'),'domain question only with a dashboard');
+assert.ok(coach.indexOf('training and memory off')<coach.indexOf('Your first win'),'settings before the first win');
+for(const n of ['your-ai-system/rollout.md',`your-ai-system/${ONE_FILE}`,'your-ai-system/CLAUDE.md'])if(entries.has(n))assert.doesNotMatch(get(n),/one workflow at a time|begin the next only after/i,n+': no one-at-a-time rollout');
 assert.match(coach,/password, card number, two-step code or key/);
 assert.match(get('ONLY-YOU-CAN-DO.md'),/never ask for your passwords, codes or card/);
 assert.match(get('SIGN-UP-AND-BUY.md'),/\| What and why \| Required\? \| Price \| Who pays \| Card asked\? \| Cheapest that works \|/);
-assert.match(get('RUN-LEAN.md'),/Use your subscription for interactive work/);
-for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])assert.match(get(n),/## Run lean, fast, and without waste/,n+' carries the lean efficiency rules');
+assert.match(get('RUN-LEAN.md'),/Use your plan for the work you do yourself/);
+for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])assert.match(get(n),/## Run lean/,n+' carries the lean efficiency rules');
 
 // Z8 every refusal (fails closed, 500): a missing file, a guide missing a setup mode, a terminal guide missing a safety line,
 // a terminal command in a non-technology buyer's recommended mode, a coach step naming a file not in the tree, an
@@ -161,6 +167,12 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
  const pk=readStoredZip(new Uint8Array(await pRes.arrayBuffer()));const pw=[...pk.keys()].filter(n=>n.startsWith('workflows/'));
  assert.deepEqual(pw.map(n=>n.split('/')[1].split('-')[0]),[pid],'personal kit holds only the personal workflow');
  for(const n of ['START-HERE.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.ok(pk.has(n),'personal kit has its own '+n);
+ // Each kit says which account it goes into, and the two projects never share a name.
+ {const txt=m=>[...m].filter(([n])=>n.endsWith('.md')).map(([,v])=>Buffer.from(v).toString('utf8')).join('\n');const pt=txt(pk),btx=txt(b);
+  assert.match(pt,/sign in with your personal account/,'personal kit guides name the personal account');assert.match(pt,/personal AI account, never the one you use for work/,'personal START-HERE names the account');
+  assert.match(btx,/sign in with your work account/,'business kit guides name the work account');
+  assert.match(pt,/AI Blueprint \(personal\)/);assert.match(btx,/AI Blueprint \(business\)/);}
+ {const pc=Buffer.from(pk.get('SETUP-GUIDE-PROMPT.md')).toString('utf8');assert.doesNotMatch(pc,/logins? for your domain|who else must sign off/i,'a household coach asks neither the domain nor the sign-off question');}
  // The hard check goes red on a leak: a personal workflow id, a household bill, a household answer key.
  const cData=await publicationExport(cPub,cAnswers);
  for(const [what,file] of [['workflow',`See ${pid} for the Sunday digest.`],['bill','Pay Memphis Light Gas and Water on the 3rd.'],['answer','{"i_bills":["x"]}']])
@@ -170,6 +182,27 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
  {const leak=structuredClone(cPub.export_json.sections);leak['What we would skip'][0].item+=` Then ${pid} runs the Sunday digest.`;
   const lReport=attachFinancialModel(renderStructure({version:cDoc.version,sections:leak}),cAnswers,{draft:true}),lDigest=await hash(lReport);
   await assert.rejects(exportResponse({...cPub,report:lReport,report_sha256:lDigest,export_json:{...cPub.export_json,report_sha256:lDigest,sections:leak}},cAnswers,'handoff-zip'),e=>e.status===500&&/PERSONAL_IN_BUSINESS_KIT/.test(e.message),'business kit with a personal workflow is refused');}
+ // A v2 combined buyer's personal answers are re-read as the individual: no studio tools, goals, notes, budget band or
+ // work workflows reach the personal kit (hostile review 14 Dec 2026: the personal kit carried the whole business intake).
+ {const v2=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-combined-v2.json',import.meta.url),'utf8')).v2;
+  const saved={...legacyProjection(v2),intake_version:2,v2},pa=laneAnswers(saved,'personal'),flat=JSON.stringify(pa);
+  assert.equal(pa.buyer_family,'individual');assert.ok(pa.v2.wf.length>0&&pa.v2.wf.every(w=>w.lane==='personal'),'only personal workflows');
+  assert.ok(v2.wf.some(w=>w.lane!=='personal'),'fixture has work workflows to keep out');
+  for(const w of v2.wf.filter(w=>w.lane!=='personal'))assert.ok(!flat.includes(w.name),'work workflow kept out: '+w.name);
+  assert.doesNotMatch(flat,/HoneyBook|Reply to customers|Messages to customers|Monthly: (?!not given)/,'no business answer in the personal lane');
+  assert.ok(!('c14' in pa.v2)&&!('cb1_business' in pa.v2),'no business budget band or business line');
+  assert.equal(laneAnswers(saved,'business').buyer_family,'combined','business lane unchanged');
+  // The rules quote only what the buyer typed: never a code summary ("Security level: …", "Start: …; off limits: …")
+  // presented as their words (hostile review 14 Dec 2026).
+  for(const kind of ['handoff-zip','kit-personal']){const r=await exportResponse(cPub,saved,kind,{preparedFor:'Brightline Studio'});assert.equal(r.status,200,kind);
+   const z=readStoredZip(new Uint8Array(await r.arrayBuffer())),one=Buffer.from(z.get(`your-ai-system/${ONE_FILE}`)).toString('utf8');
+   assert.doesNotMatch(one,/"Security level:|Never: "Start:|in your words: "Needs a yes|In (my|our) words: "(Security level|Needs a yes)/i,kind+': a code summary quoted as the buyer\'s words');
+   if(v2.c7a_other)assert.ok(one.includes(`In your words: "${v2.c7a_other.trim()}"`),kind+': their own data line is quoted');
+   assert.match(one,/Needs a yes first \(from your intake\)/,kind+': approvals come from the intake');
+   assert.doesNotMatch(one,/AI budget: "/,kind+': a v2 band summary is never quoted as their budget');
+   // The combined model's figures are the business's; the personal kit has no budget of its own here, so it says so.
+   if(kind==='kit-personal'){assert.doesNotMatch(one,/AI budget: USD/,'personal kit never takes the business budget');assert.match(one,/No AI budget is set in this file/);}
+   else assert.match(one,/AI budget: USD|No AI budget is set in this file/,'business kit: the model\'s figure or the no-budget rule, never a quoted band');}}
  // A non-combined buyer has no personal kit.
  await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===404,'a non-combined buyer is refused the personal kit (not on their file list)');}
 // Z13 CHECKSUMS.txt names the Blueprint ID the kit belongs to (PD142); an order from before IDs says so, never a blank;

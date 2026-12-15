@@ -46,7 +46,8 @@ const packsOf=v=>{const t=typeOf(v);if(t==='individual')return ['household'];con
 const m1On=v=>['agents','mix'].includes(str(v.agents_pref));
 const unionOrWary=v=>v.d7==='yes'||MOOD_FIELDS.some(k=>v[k]==='wary');
 const companyPolicy=v=>POLICY_FIELDS.some(k=>v[k]==='yes');
-const dashboardPage=v=>typeOf(v)==='individual'?v.home_page==='page':DASH_HOME_TYPES.includes(typeOf(v))&&PAGE_HOMES.includes(str(v.dash_home));
+// Exported: the kit carries dashboard/ only for a buyer whose answers ask for a page (server/handoff-zip.mjs dashboardFiles).
+export const dashboardPage=v=>arr(v.daily_how).includes('own_site')||(typeOf(v)==='individual'?v.home_page==='page':DASH_HOME_TYPES.includes(typeOf(v))&&PAGE_HOMES.includes(str(v.dash_home)));
 const hasDomain=v=>dashboardPage(v)||(typeOf(v)!=='individual'&&(DASH_HOME_TYPES.includes(typeOf(v))||hasSite(v)));
 const clientServing=v=>packsOf(v).some(p=>CLIENT_SERVING_PACKS.includes(p));
 
@@ -97,10 +98,19 @@ export function websiteFrame(answers={}){
 // §12 B rows: [id, risk, strict, balanced, convenience]; null = "—" or "Not offered: never relaxes" (the row stays strict).
 // Cells are the F2 words; a cell F2 marks "unchanged" carries the earlier design's words (v2 §12 B), with v7's changes.
 const ROW=(id,risk,strict,balanced,convenience)=>Object.freeze({id,risk,strict,balanced,convenience});
-const CHILD_ROW=ROW('childrens_details','Children’s details',
- 'Don’t put children’s names, photos or schools into saved instructions or AI memory; roles in anything shared outside the family.',
- 'Fine in a family or consumer account with memory and training off, and no third-party add-ons.',
- 'Names in memory. Tradeoff: they can surface in later answers and in any shared history.');
+// The row follows the buyer's own c7a answer for children (trial 14 Dec 2026: a fixed "fine in a family or consumer
+// account" cell contradicted a buyer who allowed children's details only in approved tools): never → the strict cell
+// and it never relaxes; approved → only the approved tools, at every level below strict; fine or unanswered → as before.
+const CHILD_STRICT='Don’t put children’s names, photos or schools into saved instructions or AI memory; roles in anything shared outside the family.';
+const CHILD_APPROVED='Only in the AI tools you approved, with memory and training off, and no third-party add-ons.';
+function childRow(v){
+ const a=v.c7a&&typeof v.c7a==='object'?v.c7a.children:undefined;
+ if(a==='never')return ROW('childrens_details','Children’s details',CHILD_STRICT,null,null);
+ if(a==='approved')return ROW('childrens_details','Children’s details',CHILD_STRICT,CHILD_APPROVED,CHILD_APPROVED);
+ return ROW('childrens_details','Children’s details',CHILD_STRICT,
+  'Fine in a family or consumer account with memory and training off, and no third-party add-ons.',
+  'Names in memory. Tradeoff: they can surface in later answers and in any shared history.');
+}
 function rowsB(v){
  const t=typeOf(v),business=t!=='individual',rows=[
   ROW('browser_agents','Browser agents','A separate computer login (OS user) or a dedicated VM / cloud browser, with no email, banking, payroll or admin sessions.','A separate browser profile with no email or banking.','Main browser with approval on every submit. Tradeoff: a malicious page can steer the agent toward anything you are signed into.'),
@@ -112,7 +122,7 @@ function rowsB(v){
  if(dashboardPage(v))rows.push(ROW('cloudflare_account','Your Cloudflare account and any deploy token',`${line('cloudflare_account_protect')} Two-step with an authenticator app or security key, never SMS; recovery codes in the password manager; a second admin only by full address; no Global API Key is ever created; a deploy token, if the technology path needs one, is scoped to exactly Workers Scripts edit, Workers Routes edit on that one zone, D1 edit and Workers KV edit, with no DNS, Access, registrar or account-settings permission; kept in the tool’s secret store, never pasted in chat; deleted by you at the end of step 6. ${line('cloudflare_never_give')}`,null,null));
  if(business)rows.push(ROW('customer_data','Customer data in AI','Approved-only categories use only the tools you approved under confidentiality terms (the vertical tool inside its security boundary, or an enterprise tier with training off), with made-up examples while testing.','Real data from week 2 in those tools.','“Never” categories are not offered. Export-controlled data never goes into a commercial tier.'));
  // Part E2 / F1: children leave list A and become a recommended row, never a hard rule.
- if(['individual','combined'].includes(t)||(v.c7a&&typeof v.c7a==='object'&&Object.hasOwn(v.c7a,'children')))rows.push(CHILD_ROW);
+ if(['individual','combined'].includes(t)||(v.c7a&&typeof v.c7a==='object'&&Object.hasOwn(v.c7a,'children')))rows.push(childRow(v));
  rows.push(ROW('approvals','Approvals','An approval step on every workflow that sends, posts or changes a record.','Approval only on customer-facing and money workflows; internal drafts go without.','Spot-check 1 in 10. Tradeoff: on average about 10 runs pass before a check catches a repeating error, and sometimes many more.'));
  if(business&&unionOrWary(v))rows.push(ROW('measuring_people','Measuring people','Team-level, anonymous counts only; agree any measurement of individual work with labour representatives first.',null,null));
  const level=['strict','balanced','convenience'].includes(v.security_level)?v.security_level:'balanced',policy=companyPolicy(v);

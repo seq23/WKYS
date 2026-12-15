@@ -10,7 +10,7 @@ import {durableAssessmentResearch} from '../server/assessment-research.mjs';
 import {modelTimeout} from '../server/ai-providers.mjs';
 import {SCHEDULER_ABORT_MS,RUN_WINDOW_MS,WRITER_START_MS} from '../server/writer-steps.mjs';
 import {BUSINESS_LANE_TIMEOUT_MS,execute} from '../scheduler/worker.mjs';
-import {structureFixtureV3,writerReply,answersFixture} from './assessment-structure-fixture.mjs';
+import {structureFixtureV3,writerReply,answersFixture,asEdits,isDeskRead} from './assessment-structure-fixture.mjs';
 import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
 
 const S=1000,T0=Date.UTC(2026,11,11,21,0,0);
@@ -48,16 +48,16 @@ function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
 }
 // The provider: counts each writer step by its prompt and moves the clock by how long that step takes.
 function provider({took={},review=()=>pass,cut=null}={}){
- const calls={shared:0,part:0,growth:0,finish:0,review:0,repair:0};
+ const calls={shared:0,part:0,growth:0,finish:0,desk:0,review:0,repair:0};
  globalThis.fetch=async(u,o)=>{
   const messages=JSON.parse(o.body).messages,system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
   // Which call this is comes from the purpose the database reserved it for (a finishing call is a 'generation_part').
-  const purpose=purposes.shift(),kind={generation:'shared',repair:'repair',draft_review:'review',repair_review:'review'}[purpose]??(/FINISHING PART/.test(system)?'finish':/GROWTH PART/.test(system)?'growth':'part');
+  const purpose=purposes.shift(),kind={generation:'shared',repair:'repair',draft_review:'review',repair_review:'review'}[purpose]??(isDeskRead(system)?'desk':/FINISHING PART/.test(system)?'finish':/GROWTH PART/.test(system)?'growth':'part');
   calls[kind]++;
   if(cut===kind){const e=new Error('The operation was aborted.');e.name='AbortError';throw e;}
   clock+=(typeof took[kind]==='function'?took[kind](calls[kind]):took[kind]??10)*S;
-  // A review repair returns the flagged section as written (the fixture's section already passes admission).
-  const content=kind==='review'?JSON.stringify(review(calls.review)):kind==='repair'?JSON.stringify({version:1,sections:{'Executive summary':doc.sections['Executive summary']}}):writerReply(doc,messages)??JSON.stringify(pass);
+  // A review repair is the editor's: it changes one sentence of the flagged section, a different one each round.
+  const content=kind==='review'?JSON.stringify(review(calls.review)):kind==='repair'?asEdits(doc,{sections:{'Executive summary':doc.sections['Executive summary'].map(r=>({...r,strategy:r.strategy+' Round '+calls.repair+' is done.'}))}}):writerReply(doc,messages)??JSON.stringify(pass);
   return Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content}}]});
  };
  return calls;
@@ -78,14 +78,14 @@ try{
  assert.equal(modelTimeout({provider:'anthropic',role:'blueprint_generation'},{lease_until:new Date(T0+900*S).toISOString(),window_until:new Date(T0+400*S).toISOString()},T0),400*S);
  assert.equal(modelTimeout({provider:'openai',role:'independent_review'},null,T0),300*S);
 
- // 1. A long write cut at the run window resumes from its saved steps: three runs, and the shared call, the part and the
- //    growth (v7 PD21) and finishing calls are each paid once (5 provider calls, as an uncut write), never a second shared call.
+ // 1. A long write cut at the run window resumes from its saved steps: four runs (the desk readers start in their own), and the shared call, the part and the
+ //    growth (v7 PD21) and finishing calls are each paid once (8 provider calls, as an uncut write), never a second shared call.
  {const {db,call}=harness(),calls=provider({took:{shared:500,part:500,finish:100}});
-  const a=await run(call),b=await run(call),c=await run(call);
-  assert.deepEqual([a.state,b.state,c.state],['queued','queued','done']);
-  assert.deepEqual(db.pauses,['WRITER_RESUME','WRITER_RESUME']);
-  assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:1,repair:0},'each writer step paid once across the resumed runs');
-  assert.equal(db.reservations,5);assert.equal(db.writerPauses,2);assert.equal(db.attempts,3);
+  const states=[];for(let i=0;i<4;i++)states.push((await run(call)).state);
+  assert.deepEqual(states,['queued','queued','queued','done']);
+  assert.deepEqual(db.pauses,Array(3).fill('WRITER_RESUME'));
+  assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,desk:3,review:1,repair:0},'each writer step paid once across the resumed runs');
+  assert.equal(db.reservations,8);assert.equal(db.writerPauses,3);assert.equal(db.attempts,4);
   assert.ok(db.finishes.every(f=>f.p_outcome==='done'),'no attempt failed or retried');
   assert.ok(['plan_date','research','shared','growth','finish','draft:0'].every(k=>k in db.steps)&&Object.keys(db.steps).some(k=>k.startsWith('part:')));}
 
@@ -139,10 +139,10 @@ try{
  const failing=n=>n<=2?{version:1,verdict:'fail',findings:[{section:'Executive summary',issue:'Name who owns the intake step'}]}:pass;
  {const {db,call}=harness(),calls=provider({took:{shared:10,part:10,finish:10,review:n=>n===1?560:10},review:failing});
   const r=await run(call);assert.equal(r.state,'queued');assert.deepEqual(db.pauses,['WRITER_RESUME']);
-  assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:1,repair:0},'paused at the repair, with no repair started');
+  assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,desk:3,review:1,repair:0},'paused at the repair, with no repair started');
   // The next run starts from the admitted draft (draft:0): no writer call again, a new review (its receipt binds this
   // attempt), the repair, its review, done.
-  const next=await run(call);assert.equal(next.state,'done');assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:3,repair:1});
+  const next=await run(call);assert.equal(next.state,'done');assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,desk:3,review:3,repair:1});
   assert.ok('draft:1' in db.steps,'the repaired draft is saved');}
  {const {db,call}=harness({pause:'refused'});provider({took:{shared:10,part:10,finish:10,review:n=>n===1?560:10},review:failing});
   const r=await run(call);assert.equal(r.state,'failed');const f=db.finishes.at(-1);
@@ -150,8 +150,8 @@ try{
  // A repaired draft is saved (draft:1) before its review: a run that ends there resumes at the repaired draft, never
  // repeats the repair, and the published review counts the one repair.
  {const {db,call}=harness(),calls=provider({took:{shared:10,part:10,finish:10,review:10,repair:560},review:n=>n===1?failing(1):pass});
-  const a=await run(call);assert.equal(a.state,'queued');assert.ok('draft:1' in db.steps);assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:1,repair:1});
-  const b=await run(call);assert.equal(b.state,'done');assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,review:2,repair:1});
+  const a=await run(call);assert.equal(a.state,'queued');assert.ok('draft:1' in db.steps);assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,desk:3,review:1,repair:1});
+  const b=await run(call);assert.equal(b.state,'done');assert.deepEqual(calls,{shared:1,part:1,growth:1,finish:1,desk:3,review:2,repair:1});
   assert.equal(JSON.parse(db.finishes.at(-1).p_review).repairs,1,'resumed at the repaired draft');}
  {const {db,call}=harness();
   const r=await executeAssessmentJob(env,call,(await call('/rest/v1/rpc/spry_claim_job'))[0],async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','x',{report:'r'.repeat(120),review:'{}',pause:'toString'});});
@@ -165,6 +165,6 @@ try{
  {let landed=false;
   await assert.rejects(pool([0,1,2],3,async i=>{if(i===0)throw writerStop();if(i===1){await new Promise(r=>setTimeout(r,20));landed=true;}return i;}),/fit/);
   assert.equal(landed,true,'a part in flight was dropped');}
- console.log('Writer resume PASS: a cut write resumes with each step paid once (4 calls over 3 runs), steps bound to their input, a run-cut call pauses, a daily-cap refusal waits then completes, refused pauses are ordinary attempts, failed checkpoint reads stop before any paid call, a repair that does not fit pauses, parts in flight are kept.');
+ console.log('Writer resume PASS: a cut write resumes with each step paid once (8 calls over 4 runs), steps bound to their input, a run-cut call pauses, a daily-cap refusal waits then completes, refused pauses are ordinary attempts, failed checkpoint reads stop before any paid call, a repair that does not fit pauses, parts in flight are kept.');
 }finally{Date.now=realNow;globalThis.fetch=realFetch;console.warn=realWarn;}
 function writerStop(){return new AssessmentJobError('WRITER_RESUME','Writer step does not fit in this run.',{retryable:true});}

@@ -946,3 +946,31 @@ export function legacyProjection(raw={}){
  for(const k of Object.keys(out))if(out[k]===undefined||out[k]==='')delete out[k];
  return out;
 }
+// The combined buyer's personal kit (PD87, PD88): only what an individual buyer would have been asked, with the personal
+// side's own answers in the individual's places. Business-only fields (industry, billing, site, packs, budget bands set
+// for the business, the business notes) never reach it, and only personal-lane workflows and bills carry over.
+// Typed lines that describe the work side (goals in their words, daily software, what they tried) stay out too.
+const PERSONAL_DROP=new Set(['c14','c15','core_notes','pack_notes','final_notes','extra_asks','c4_line','c10','c18']);
+export function personalProjection(v={}){
+ if(typeOf(v)!=='combined')return v;
+ const asked=new Set([...CORE,...MONEY].filter(f=>visibleFor(f,'individual')&&!PERSONAL_DROP.has(f.id)).map(f=>f.id));
+ const p={};
+ for(const [k,x] of Object.entries(v))if(asked.has(k))p[k]=x;
+ p.c1='individual';
+ // A pick or multi keeps only the choices an individual is offered (no "Reply to customers faster", no customer messages).
+ for(const k of Object.keys(p)){const f=ALL_FIELDS.get(k);if(!f?.opts||!['pick','multi'].includes(f.kind))continue;
+  const ok=new Set(f.opts('individual',p).map(x=>x.id??x[0]));
+  if(f.kind==='multi'&&Array.isArray(p[k]))p[k]=p[k].filter(x=>ok.has(x)||x===NOT_SURE);else if(f.kind==='pick'&&!ok.has(p[k])&&p[k]!==NOT_SURE)delete p[k];}
+ if(v.cb1_personal!==undefined)p.i1=v.cb1_personal;
+ if(v.cb4)p.i3=v.cb4;
+ if(v.c11_personal!==undefined)p.c11=v.c11_personal;else delete p.c11;
+ if(v.daily_view_personal!==undefined)p.daily_view=v.daily_view_personal;else delete p.daily_view;
+ delete p.daily_view_line;
+ p.wf=(Array.isArray(v.wf)?v.wf:[]).filter(w=>w?.lane==='personal');
+ const ids=new Set(p.wf.map(w=>w.id));
+ if(Array.isArray(v.c21))p.c21=v.c21.filter(r=>r?.lane==='personal');
+ if(ids.has(v.star))p.star=v.star;
+ if(Array.isArray(v.order))p.order=v.order.filter(id=>ids.has(id));
+ for(const k of ['ack','health_consent'])if(v[k]!==undefined)p[k]=v[k];
+ return p;
+}
