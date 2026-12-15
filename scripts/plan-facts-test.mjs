@@ -7,7 +7,8 @@ import {DECIDED_RULE} from '../server/decided-facts.mjs';
 import {planDates,calendarFacts,calendarLine,planFacts,dateFindings,evidenceIdFindings,arithmeticFindings,factsFindings,FACTS_RULE,longDate,weekOne,weekLabel} from '../server/plan-facts.mjs';
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
 import {writeBlueprint,SAME_FACTS_RULE,planCalendar} from '../server/blueprint-writer.mjs';
-import {structurePrompt,PLAN_RULES} from '../server/assessment-structure.mjs';
+import {structurePrompt,PLAN_RULES,TRUE_NORTH} from '../server/assessment-structure.mjs';
+import {planPrompt} from '../server/blueprint-plan.mjs';
 import {repairSections,parseReview} from '../server/assessment-review.mjs';
 import {structureFixtureV3,writerReply,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {byEvidenceFit} from './replay/saved-drafts.mjs';
@@ -76,6 +77,10 @@ const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fa
  assert.equal(pf.tools_already_owned,'Microsoft 365 E5');assert.equal(pf.calendar.day_30,'Tuesday 12 January 2027');}
 
 // Rules written once: the plan rules ride in the structure prompt once; the facts rule replaces the same-facts rule.
+// One true north (15 Dec 2026): the plan writer, the section writers and repairs, and the review all carry the same
+// rule text, once each, so no writer works to a different bar.
+{for(const [name,p] of [['structure',structurePrompt()],['plan',planPrompt({})]])assert.equal(p.split(TRUE_NORTH).length,2,name+' carries the true north once');
+ assert.ok(PLAN_RULES.endsWith(TRUE_NORTH));}
 {const p=structurePrompt();for(const r of ['GROUNDING RULE','GOALS AS FINISHED WORK RULE','ONE PLACE RULE'])assert.equal(p.split(r).length,2,r+' once');
  assert.ok(p.endsWith(PLAN_RULES));assert.equal(SAME_FACTS_RULE,FACTS_RULE+DECIDED_RULE+FILL_RULE,'the facts rule, the decided rule and the code-fills rule, once each');
  assert.match(p,/first_monday: the one first concrete action for Monday \(a single action/);
