@@ -236,21 +236,25 @@ function dayOne(p,answers,rec){
   '```\nYou are my setup guide. Use the three files I attached. Follow SETUP-GUIDE-PROMPT.md exactly: ask your questions first, then take me through one step at a time.\n```'].join('\n\n');
 }
 
-// The step list the coach walks (PD117 order); each names the kit files it needs, and every named file is in the tree.
+// The Blueprint's own week-1 steps, verbatim, from "First five weeks" (hostile read 15 Dec 2026: a generic step list
+// contradicted the Blueprint's dates and pause points). Returns [{n,text,pause}]; one step when the row has no "Step n:".
+export function weekOneSteps(approved){
+ const row=(approved?.sections?.['First five weeks']||[]).find(r=>String(r.week).trim()==='1');
+ const a=String(row?.actions||'').replace(/\s+/g,' ').trim();if(!a)return [];
+ const parts=a.split(/\bStep (\d+): /);
+ if(parts.length<3)return [{n:'1',text:a,pause:false}];
+ const out=[];for(let i=1;i<parts.length;i+=2){const t=parts[i+1].trim();out.push({n:parts[i],text:t,pause:/\(pause\)\.?$/i.test(t)});}
+ return out;
+}
+// The step list the coach walks: the AI plan, then the Blueprint's week-1 steps as written, then the kit's AI setup on made-up examples.
 function coachSteps(p,answers,rec,files){
- const inside=rec.inside,family=buyerFamily(answers);
+ const inside=rec.inside;
  const s=[];
  s.push(['0','Choose and open your AI plan, if you do not have one yet'+(inside?' (your company\'s approved AI)':''),['SIGN-UP-AND-BUY.md']]);
- if(!inside)s.push(['0b','Get your two safety apps: an authenticator app and a password manager',['SIGN-UP-AND-BUY.md','ONLY-YOU-CAN-DO.md']]);
- s.push(['1','Start the clocks: sign in to your AI plan and begin the accounts the plan needs',['SIGN-UP-AND-BUY.md']]);
- // Settings come before any real use (hostile read 14 Dec 2026): training and memory are off before the first win touches real data.
- s.push(['2','Your AI plan settings: training and memory off, two-step on',[`${AI}/SETUP.md`]]);
- s.push(['3',`Your first win: use ${p.start}'s finished work for real`,[p.wfFile(p.start)]]);
- s.push(['4',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode`,[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,'INTERVIEW-ME.md']]);
- s.push(['5',`${p.start} live in shadow mode`,[p.wfFile(p.start),`${AI}/rollout.md`]]);
- if(files['dashboard/SETUP.md'])s.push(['6','Your dashboard',['dashboard/SETUP.md']]);
- s.push(['7','Every other workflow configured and tested on made-up data',[`${AI}/rollout.md`,'workflows/']]);
- s.push(['8','Outside approvals still open: the one action that switches each on',['ONLY-YOU-CAN-DO.md',...(files['ready-to-send/it-security-request.md']?['ready-to-send/it-security-request.md']:[])]]);
+ for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
+ s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`,[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,'INTERVIEW-ME.md']]);
+ if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
+ s.push(['C','Outside approvals still open: the one action that switches each on',['ONLY-YOU-CAN-DO.md',...(files['ready-to-send/it-security-request.md']?['ready-to-send/it-security-request.md']:[])]]);
  return s;
 }
 export const COACH_FILE=/`([A-Za-z0-9_./-]+)`/g;
@@ -258,23 +262,23 @@ function coachPrompt(p,answers,rec,files){
  const inside=rec.inside;
  return ['# Your setup coach','Attach this file to your AI with START-HERE.md and your-answers.json, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.',
   '## Instructions for the AI',
-  'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. Before step 1, ask, one question per message:',
+  'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. Before step 0, ask, one question per message:',
   ['- How much time do you have today?','- Which computer are you on?',
    // Asked only where the kit needs them (hostile read 14 Dec 2026): a household or a buyer with no page has no domain, and a solo buyer has no one else to sign off.
-   ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),inside?'- Do you sign in with your work account and your company\'s two-step?':'- Do you have an authenticator app and a password manager?'].join('\n'),
-  'Set the order and the pause points from the answers (pause after steps 2, 4 and 6). Before each step, ask what they see on screen. After each step, ask whether its "done looks like" line is true.',
-  '## Rules',['- One action per message.','- When something fails, use the step\'s "If this fails" lines before anything else.','- At each pause point, write a "where we stopped" note for them to paste back next time.','- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
+   ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),...(inside?['- Do you sign in with your work account and your company\'s two-step?']:[])].join('\n'),
+  `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: keep them on those dates and never move a step earlier. ${(p.week1||[]).some(w=>w.pause)?'Pause where a step ends with "(pause)", and after step A.':'Pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says.`,
+  '## Rules',['- One action per message.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.','- At each pause point, write a "where we stopped" note for them to paste back next time.','- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
   '## The steps, and the files each needs',coachSteps(p,answers,rec,files).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
 }
 
 // "What only you can do" (PD157 part 3): code-built; each item with its step and why.
 const ONLY_TOP=line('day1_never_do_for_you');
 function onlyYou(rec,{dashboard,it}){
- const rows=[['0 and 1','Create each account','an account is a promise in your name'],['every step','Type passwords and two-step codes','they never go into a chat'],
-  ...(rec.inside?[]:[['0 and 1','Enter a card','only you decide what you pay for']]),['1','Click each verification email','it proves the address is yours'],
-  ...(dashboard&&!rec.inside?[['1','Change nameservers at your registrar, if your plan moves your domain','your registrar login stays yours']]:[]),
-  ['4 and 6','Approve each agent command in terminal mode','you stay in charge of every change'],['5','Tell your staff or household what is changing','people hear it from you'],
-  ...(it?[['8','Send the IT request','it goes from your work account']]:[]),['8','Sign any agreement (a BAA or any other)','only you can bind yourself or your company'],['8','Switch on each item in "Waiting on others"','each needs someone else first']];
+ const rows=[['0','Create each account','an account is a promise in your name'],['every step','Type passwords and two-step codes','they never go into a chat'],
+  ...(rec.inside?[]:[['0','Enter a card','only you decide what you pay for']]),['0','Click each verification email','it proves the address is yours'],
+  ...(dashboard&&!rec.inside?[['B','Change nameservers at your registrar, if your plan moves your domain','your registrar login stays yours']]:[]),
+  ['A and B','Approve each agent command in terminal mode','you stay in charge of every change'],['the week-1 steps','Tell your staff or household what is changing','people hear it from you'],
+  ...(it?[['C','Send the IT request','it goes from your work account']]:[]),['C','Sign any agreement (a BAA or any other)','only you can bind yourself or your company'],['C','Switch on each item in "Waiting on others"','each needs someone else first']];
  return ['# What only you can do',ONLY_TOP,['| Step | What | Why |','|---|---|---|',...rows.map(r=>`| ${r.join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
 }
 // "What you'll sign up for, and what may cost money" (PD157 part 4). Accounts and the plan's own cost rows, as written in
@@ -339,6 +343,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
  const folder=slug(p.company?`${p.company} ai${lane?' '+lane:''}`:`spry ai kit${lane?' '+lane:''}`,40)||'spry-ai-kit';
  p.wfFile=id=>`workflows/${id}-${slug(p.names[id])||'workflow'}.md`;
+ p.week1=weekOneSteps(approved);
  const ready=p.situation.filter(r=>READY[r.kind]&&String(r.body||'').trim());
  const readyFile=r=>`ready-to-send/${slug(READY[r.kind])}.md`;
  const startRow=p.roadmapRows.find(r=>r.workflow_id===p.start),startName=p.names[p.start];
@@ -371,7 +376,9 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   ...(p.skips.length?['## What not to do yet',p.skips.join('\n')]:[])].join('\n\n')+'\n';
  // grow/: the growth moves, when the Blueprint has them (business buyers).
  const moves=approved.sections?.['Growth moves']||[];
- if(moves.length)files['grow/growth-moves.md']=['# Growth moves',...moves.map(m=>`## ${m.move_id}\n\n${paras(m.why)}\n\n${paras(m.pitch)}\n\n${paras(m.strategy)}`)].join('\n\n')+'\n';
+ if(moves.length)files['grow/growth-moves.md']=['# Growth moves',...moves.map(m=>[`## ${m.move_id}`,paras(m.why),paras(m.pitch),paras(m.strategy),
+  // Trial 15 Dec 2026: week-1 steps point at a move's prompt, which lives in its steps; the file printed only why, pitch and strategy.
+  ...[['Steps',m.steps],['Mistakes to avoid',m.mistakes],['Exceptions',m.exceptions],['Rhythm',m.rhythm],['The one number',m.one_number]].filter(([,v])=>String(v||'').trim()).map(([h,v])=>`### ${h}\n\n${String(v).includes(' | ')?String(v).split(' | ').map(x=>'- '+x.trim()).join('\n'):paras(v)}`)].join('\n\n'))].join('\n\n')+'\n';
  for(const id of p.order){
   const a=p.acceptance[id],rows=p.roadmapRows.filter(r=>r.workflow_id===id);
   files[p.wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,
@@ -383,7 +390,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec);
  Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
- files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI once your AI system is set up (step 4). It asks you a few questions, then starts ${p.start} — ${startName}.`,
+ files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI once your AI system is set up (step A of SETUP-GUIDE-PROMPT.md). It asks you a few questions, then starts ${p.start} — ${startName}.`,
   '```\nInterview me before we start. Ask one question at a time: what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Then tell me the first step of my first workflow and wait for my yes.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
@@ -405,7 +412,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
    '- governance/ — the rules your AI works under, and what not to do yet.',...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
    '- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — the steps only you can do.',
-   '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 1.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
+   '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 0.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
  return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology'};
 }

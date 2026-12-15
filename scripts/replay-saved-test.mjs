@@ -144,6 +144,12 @@ try{
  assert.throws(()=>planLaneResult(JSON.stringify({is_error:true,result:'overloaded',api_error_status:529})),/PLAN_LANE_FAILED/);
  assert.throws(()=>planLaneResult('not json'),/PLAN_LANE_UNREADABLE/);assert.throws(()=>planLaneResult('{"result":""}'),/PLAN_LANE_EMPTY/);
  assert.equal(planLaneResult('{"result":"{\\"ok\\":1}"}'),'{"ok":1}');
+ // Stream: a reply split across text blocks comes back whole (the old json result kept only the last block).
+ {const ev=(...x)=>x.map(o=>JSON.stringify(o)).join('\n');const turn=(texts,stop='end_turn')=>({type:'assistant',message:{stop_reason:stop,content:texts.map(text=>({type:'text',text}))}});
+  assert.equal(planLaneResult(ev({type:'system'},turn(['{"a":','1}']),{type:'result',result:'1}'})),'{"a":1}');
+  assert.equal(planLaneResult(ev(turn(['part one ']),turn(['part two']),{type:'result',result:'part two'})),'part one part two');
+  assert.throws(()=>planLaneResult(ev(turn(['{"a":'],'max_tokens'),{type:'result',result:'{"a":'})),/PLAN_LANE_CUT/);
+  assert.throws(()=>planLaneResult(ev({type:'result',is_error:true,result:'5-hour limit reached'})),/PLAN_LANE_LIMIT/);}
  // The real spawn path with a stand-in claude: what it is given (no tools, the system prompt, the user text on stdin).
  let seen;const spawnImpl=(bin,args,opts)=>{const c=new EventEmitter();c.stdout=new EventEmitter();c.kill=()=>{};c.stdin={end:t=>{seen={bin,args,env:opts.env,input:t};setImmediate(()=>{c.stdout.emit('data',JSON.stringify({result:'done'}));c.emit('close',0);});}};return c;};
  const out=await planLane({env:{ANTHROPIC_CLAUDE_CODE_OAUTH_TOKEN:'sk-ant-oat01-z',ANTHROPIC_API_KEY:'sk-ant-api03-x',PATH:'/bin'},spawnImpl})([{role:'system',content:'SYS'},{role:'user',content:'USER'}],'repair');

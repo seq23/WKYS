@@ -157,6 +157,9 @@
     "notes": "Quarterly, covering about 45 renewals a year, from Okta app-assignment exports. Reviews miss unused seats today."
    }
   ],
-  "ack": true
+  "ack": true,
+  "c13_exact": "95",
+  "c14_exact": "3000",
+  "c15_exact": "25000"
  }
 }

@@ -4,7 +4,7 @@
 // order, dated data rules; the four voice refusals reach the one repair; page 1 equals Financial scenarios; and the
 // money check admits the paid TEST p3 functional draft's wording while still refusing a real savings claim.
 import assert from 'node:assert/strict';
-import {parseStructure,structurePrompt,alignIntakeEvidence,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema} from '../server/assessment-structure.mjs';
+import {parseStructure,structurePrompt,alignIntakeEvidence,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,SKIP,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,voiceFinding,buyerLimits,limitUses} from '../server/assessment-qa.mjs';
 import {pageOneFigures,pageOneBusiness,attachFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
@@ -54,6 +54,16 @@ for(const f of Object.keys(SITUATION_KINDS)){
  // Fewer than three workflows: every workflow, in order.
  const one=structureFixtureV3(a,{n:1});assert.deepEqual(one.sections[FINISHED].map(r=>r.workflow_id),['W1']);admit(one,a);
  assert.equal(elevationIssue({...one.sections,[FINISHED]:[]},['W1'],a),'Finished work needs one record for each of W1 in rank order');}
+// E3b A combined buyer's skips name a planned workflow, and each lane gets one (trial 15 Dec 2026: the personal kit had no
+// WHAT NOT TO DO YET because untagged skips all stayed in the business lane).
+{const a=family('combined');
+ const d=structureFixtureV3(a,{n:4});delete d.sections[SKIP][0].workflow_id;refused(d,a,/each record needs workflow_id/,'combined skip without workflow');
+ const e=structureFixtureV3(a,{n:4});e.sections[SKIP][0].workflow_id='W9';refused(e,a,/workflow_id must be one of/,'skip about an unplanned workflow');
+ const p=structureFixtureV3(a,{n:4});p.sections['Prioritized opportunities'][3].hours_week='1 personal';
+ assert.match(elevationIssue(p.sections,ids(4),a),/at least one record about a personal-lane workflow \(W4\)/,'no personal skip');
+ p.sections[SKIP][1].workflow_id='W4';assert.equal(elevationIssue(p.sections,ids(4),a),null,'one skip per lane');
+ p.sections[SKIP][0].workflow_id='W4';assert.match(elevationIssue(p.sections,ids(4),a),/business-lane workflow/,'no business skip');
+ const o=structureFixtureV3(family('owner'),{n:4});assert.ok(o.sections[SKIP].every(r=>!Object.hasOwn(r,'workflow_id')));admit(o,family('owner'));}
 // E4 First five weeks: exactly weeks 1 to 5 in order, hours a plain number above 0.
 {const a=family('owner');
  const d=structureFixtureV3(a,{n:4});const w=d.sections[FIRST_WEEKS];[w[3],w[4]]=[w[4],w[3]];refused(d,a,/week 1 to 5 in order/,'weeks 5 before 4');

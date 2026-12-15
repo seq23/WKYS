@@ -69,4 +69,7 @@ console.log('BLUEPRINT_BUYER_VOICE_PASS volumes: handoff not reprinted, no propo
 // A spreadsheet cell or range is never read as an evidence ID (ed3 kit: "select source 2:E1000", "$source 2").
 {const {citeIds}=await import('../assets/blueprint-view.js');const m=new Map([['E2',2]]);
  assert.equal(citeIds('select E2:E1000, then =OR($D2="CHECK",$E2="CHECK") and =E2*3',m),'select E2:E1000, then =OR($D2="CHECK",$E2="CHECK") and =E2*3');
- assert.equal(citeIds('seat price (E2) and listed in E2',m),'seat price (source 2) and listed in source 2');}
+ assert.equal(citeIds('seat price (E2) and listed in E2',m),'seat price (source 2) and listed in source 2');
+ // K5 (hostile read 15 Dec 2026): every formula keeps its cell references, whatever follows them; prose citations still read as sources.
+ for(const f of ['=IF(ISBLANK(I2),MAX(0,TODAY()-E2),0)','=SUM(E2,E3)','=AND($C2<>"",E2-TODAY()<=7)','=MIN(E2)','check cell E2'])assert.equal(citeIds(f,m),f,'formula rewritten: '+f);
+ assert.equal(citeIds('the pricing page (E1, E2), checked. E2 prices Notion',new Map([['E1',1],['E2',2]])),'the pricing page (sources 1 and 2), checked. Source 2 prices Notion');}

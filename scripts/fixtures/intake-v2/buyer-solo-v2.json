@@ -131,6 +131,9 @@
     "notes": "About 3.5 hours a week in total, counted as 3.5 one-hour sittings; the number of emails is not stated. Clients send receipts by email or Drive upload."
    }
   ],
-  "ack": true
+  "ack": true,
+  "c13_exact": "85",
+  "c14_exact": "80",
+  "c15_exact": "1200"
  }
 }

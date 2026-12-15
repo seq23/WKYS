@@ -32,8 +32,9 @@ const num=v=>Number(v).toLocaleString('en-US',{maximumFractionDigits:2});
 const usd=cents=>'USD '+num(Number(cents)/100);
 const perWeek=hundredths=>{const n=Number(hundredths)/100;return `${num(n)} hour${n===1?'':'s'}/week`;};
 // The intake numbers the Blueprint's money section was computed from (its own verified model, never re-read intake).
-function numbers(m){
- if(m?.scope_economics?.scope==='personal'){
+// lane 'personal' (a combined buyer's personal kit) reads only the personal figures; the business hours and rate never print there.
+function numbers(m,lane=''){
+ if(m?.scope_economics?.scope==='personal'||lane==='personal'){
   const p=m.scope_economics.personal,out=[];
   if(p?.time?.status==='ready'){
    const ti=p.time.inputs;
@@ -57,15 +58,18 @@ function numbers(m){
 // The monthly AI budget as one number, from the same verified model (else a v1 intake answer, quoted). A combined buyer's
 // personal kit takes only the personal figure: the business model's numbers are never its budget. A v2 band summary is
 // our wording, never quoted as theirs.
-function budgetLine(m,typed,{lane='',v2=false}={}){
+function budgetLine(m,typed,{lane='',v2=false,exact=''}={}){
  if(m?.scope_economics?.scope==='personal'&&m.scope_economics.personal?.cash?.status==='ready'){
   const ci=m.scope_economics.personal.cash.inputs;
   if(ci?.personal_recurring_usd!=null&&Number.isFinite(Number(ci.personal_recurring_usd)))return `${usd(ci.personal_recurring_usd)} a month${ci?.personal_setup_usd!=null&&Number.isFinite(Number(ci.personal_setup_usd))?` (one-time setup at most ${usd(ci.personal_setup_usd)})`:''}`;
  }
  if(lane==='personal')return '';
  const i=m?.status==='ready'&&m.inputs||{},ok=k=>i[k]!=null&&Number.isFinite(Number(i[k]));
- // A v2 budget is the top of the band the buyer picked (intake-v2.js moneyInputs), said as such.
- if(ok('finance_recurring_usd'))return `${usd(i.finance_recurring_usd)} a month${ok('finance_setup_usd')?` (one-time setup at most ${usd(i.finance_setup_usd)})`:''}${v2?', the top of the budget band you picked':''}`;
+ // A v2 budget is the buyer's exact figure when given (moneyInputs finance_budget_exact), else the top of the band they
+ // picked; each is said as what it is, the same words as the Blueprint's money section.
+ const exM=exact==='both'||exact==='monthly',exS=exact==='both'||exact==='setup',hasS=ok('finance_setup_usd');
+ const src=!v2?'':exM&&(!hasS||exS)?', the figures you gave':exM||exS&&hasS?', your exact figure where you gave one, else the top of the band you picked':', the top of the budget band you picked';
+ if(ok('finance_recurring_usd'))return `${usd(i.finance_recurring_usd)} a month${hasS?` (one-time setup at most ${usd(i.finance_setup_usd)})`:''}${src}`;
  return typed&&!v2?`"${typed}"`:'';
 }
 const clip=(v,n)=>{const s=flat(v);return s.length<=n?s:s.slice(0,n-1).replace(/\s+\S*$/,'')+'…';};
@@ -108,7 +112,10 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const first=(name,id)=>rows(name,id)[0]||{};
  const names=Object.fromEntries(workflows.map(w=>[w.workflow_id,flat(w.name)]));
  const exec=(s['Executive summary']||[])[0]||{};
- const roles=flat(exec.team_roles).split(';').map(r=>r.trim()).filter(Boolean);
+ // A combined buyer's lane kit (hostile read 15 Dec 2026: the personal kit named the studio's designers and hours) keeps
+ // only the roles its own workflows name, and leaves out the whole-plan outcome and constraints the other lane shares.
+ const lane=approved.lane||'',laneText=lane?JSON.stringify(Object.entries(s).filter(([h])=>h!=='Executive summary').map(([,r])=>r)).toLowerCase():'';
+ const roles=flat(exec.team_roles).split(';').map(r=>r.trim()).filter(Boolean).filter(r=>!lane||laneText.includes(r.toLowerCase()));
  const company=clip(preparedFor,120);
  const scopeAnswer=SCOPE_KEYS.map(ans).find(Boolean)||'';
  const v=buyerVoice(a),who=company||v.fallback;
@@ -130,9 +137,9 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
   ...SETUP.filter(([,k],i)=>ans(k)&&ans(k)!==scopeAnswer&&SETUP.findIndex(([,j])=>ans(j)===ans(k))===i).map(([label,k])=>item(label,ans(k))),
   ...(!ans('tools')&&systems.length?[item('Systems named in the plan',systems.join('; '))]:[]),
   ...(ans('workflows')?[`Workflows you listed: ${ans('workflows')}`]:[]),
-  ...(exec.outcome?[item('Outcome the Blueprint aims for',exec.outcome)]:[]),
-  ...(exec.constraints?[item('Constraints the Blueprint keeps',exec.constraints)]:[]),
-  ...numbers(approved.financial_model)
+  ...(exec.outcome&&!lane?[item('Outcome the Blueprint aims for',exec.outcome)]:[]),
+  ...(exec.constraints&&!lane?[item('Constraints the Blueprint keeps',exec.constraints)]:[]),
+  ...numbers(approved.financial_model,lane)
  ].join('\n');
 
  const startFlow=workflows.find(w=>w.workflow_id===start)||{},startWork=rows('Finished work',start).length>0;
@@ -147,7 +154,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const passBar=id=>{const b=perFlow('eval',id).map(r=>/^\s*pass bar\b[^\n]*/im.exec(String(r.body||''))?.[0]).find(Boolean);return b?flat(b).replace(/[.;]+$/,''):'';};
  const works=aiWorks({a,v,ans,v2,typed,company,start,order,top:top.length?top:order.slice(0,3),names,workflows,first,rows,owner,passBar,decisions,ventures,
   skipItems:(s['What we would skip']||[]).map(r=>flat(r.item)).filter(Boolean),startWork,startFlow,roadmapRows,
-  budget:budgetLine(approved.financial_model,ans('budget'),{lane:approved.lane,v2:!!v2}),date:approved.published_at});
+  budget:budgetLine(approved.financial_model,ans('budget'),{lane:approved.lane,v2:!!v2,exact:a.finance_budget_exact}),date:approved.published_at});
 
  const how=[
   `Start here: ${start} — ${names[start]}. Your first reply is the OPENING INTERVIEW in ${AI_WORKS} above; then start ${start}.${startRow.action?` First step (days ${days(startRow.window)||'1-30'}): ${flat(startRow.action)}`:''}${startRow.exit_gate?` It is finished when: ${flat(startRow.exit_gate)}`:''}`,
@@ -277,7 +284,10 @@ function aiWorks(c){
  const you=solo||!role?'you':`you (${role})`;
  const wfOwner=id=>solo?'you':owner(id)||you;
  const checker=id=>solo?'you':flat(first('AI workforce blueprint',id).supervisor)||wfOwner(id);
- const reviewPoint=id=>flat(first('Security and permissions',id).human_review)||flat(first('Automation inventory',id).human_gate);
+ // Trial 15 Dec 2026 (combined, hostile architect): the review point printed only human_review, so the gate's own yes
+ // ("No booking, payment or message goes anywhere without your own yes") never reached the rules. Both lines print.
+ const reviewPoint=id=>{const r=flat(first('Security and permissions',id).human_review),g=flat(first('Automation inventory',id).human_gate);
+  return r&&g&&!r.includes(g)?`${r.replace(/[.\s]*$/,'')}. Gate: ${g}`:r||g;};
  const bar=id=>{const b=passBar(id);return b?` ${/^pass bar/i.test(b)?b:'Pass bar: '+b}.`:'';};
  const who=(x,id)=>solo?x:x==='the AI itself'?`the AI itself, then ${id?wfOwner(id):you}`:x;
  const security=v2?'':ans('security'),constraints=v2?'':ans('constraints'),approval=v2?ans('approval_boundary'):ans('approval_boundary')!==security?ans('approval_boundary'):'',agentPrefs=ans('agent_preferences'),safetyComfort=ans('safety_comfort');
@@ -286,7 +296,7 @@ function aiWorks(c){
  // YOUR RULES: every rule names WHEN and WHO checks. The rule numbers below are the ones the other parts cite.
  const R=[],rule=(text,when,whoText,id,tail=[])=>{R.push([`${R.length+1}. ${text} WHEN: ${when}. WHO checks: ${who(whoText,id)}.`,...tail].join('\n'));return R.length;};
  rule(`${security?`Nothing your intake keeps private goes into this chat or any AI tool: "${security}". `:''}${dataRule?`Your intake's data rule: ${(ownData?dataRule.replace(` Other: ${ownData}.`,''):dataRule).replace(/\.?$/,'.')} `:''}${ownData?`In your words: "${ownData}". `:''}Your information stays where ${v.factsHead} says it lives.`,WHEN.draft,'the AI itself');
- const recordsRule=rule(`Made-up examples only until you say real records may come in (the opening interview asks once); after that, only what each ready prompt's Input limit allows. It never asks for or pastes passwords, keys or account numbers.`,WHEN.draft,'the AI itself');
+ const recordsRule=rule(`Made-up examples only, unless the "what may go into each tool" rule below names this chat's own tool and plan as allowed to hold that kind of record, AND you said yes to real records (the opening interview asks once). A consumer plan (ChatGPT Plus, Claude Pro, Gemini in a personal account) or a plan not named there stays on made-up examples, whatever the answer. When real records are allowed, only what each ready prompt's Input limit allows. It never asks for or pastes passwords, keys or account numbers.`,WHEN.draft,'the AI itself');
  for(const id of c.workflows.map(w=>w.workflow_id)){const t=flat(first('Security and permissions',id).tool_data_rules);if(t)rule(`${id} — what may go into each tool: ${t}${bar(id)}`,WHEN.draft,'the AI itself',id);}
  const reviewRule={};
  for(const id of c.workflows.map(w=>w.workflow_id)){const p=reviewPoint(id);reviewRule[id]=rule(`${id} ${names[id]} — a person reviews before anything is used for real: ${p||'its owner reads every draft'}${/[.!?]$/.test(p)?'':'.'}${bar(id)}`,WHEN.send,checker(id),id);}
@@ -313,7 +323,7 @@ function aiWorks(c){
  // OPENING INTERVIEW: one message, at most 6 questions, recommended setup by buyer type plus the intake facts it depends on.
  const rec=RECOMMEND[family],on=TOGGLES.map(([l])=>l).filter(l=>!rec.off.includes(l));
  const Q=[`My recommended setup ${rec.why}: ${on.join(', ')} on${rec.off.length?'':' (all of them)'}; ${rec.offWhy}. Reply "yes", the letters you want, or "skip the setup".\n${TOGGLES.map(([l,t])=>`   ${l}. ${t}`).join('\n')}`];
- Q.push(`${security?`Your intake says: "${security}". Is that still the rule, and may`:'May'} real records come into this chat now, cleaned as each ready prompt's Input limit says (yes), or made-up examples only for now (no)?`);
+ Q.push(`${security?`Your intake says: "${security}". Is that still the rule? And w`:'W'}hich AI tool and plan is this chat on (for example ChatGPT Plus, ChatGPT Business, Claude Pro, Claude for business, Gemini in Google Workspace)? Real records come in only if YOUR RULES' "what may go into each tool" lines name that tool and plan as allowed, and you say yes; anything else stays on made-up examples.`);
  Q.push(solo?(approval?`Is this still how you approve: "${approval}"?`:`Do you still read and approve every piece of ${start} yourself before it is used?`)
   :`Does ${owner(start)||'the person your intake names'} still sign off ${start} ${names[start]}${approval?`, and is this still your approval rule: "${approval}"`:''}?`);
  if(c.budget)Q.push(`Is ${c.budget.replace(/^"|"$/g,'')} still your limit for AI tools?`);
@@ -335,7 +345,7 @@ function aiWorks(c){
   'Each choice your AI took on your behalf goes on its own line just above it: ⭐ <what it chose> — <why>. When more than one applies, the last line is the most urgent: 🔴, then 🟡, then ✅.'].join('\n');
  const date=longDate(c.date)||longDate(new Date().toISOString());// the Blueprint's date; a record without one reads today
  const sheet=id=>{const r=c.roadmapRows.find(x=>x.workflow_id===id),i=c.order.indexOf(id),open=sentences(c.workflows.find(w=>w.workflow_id===id)?.unknowns)[0];
-  return [`${id} — ${names[id]}`,`STATUS: not started — ${date}`,`Next step: ${id===start?`the opening interview, then: ${flat(r?.action)||'the first step of its plan'}`:i>0?`starts after ${c.order[i-1]} is signed off${r?.action?`; then ${flat(r.action)}`:''}`:flat(r?.action)||'the first step of its plan'}`,
+  return [`${id} — ${names[id]}`,`STATUS: not started — ${date}`,`Next step: ${id===start?`the opening interview, then: ${flat(r?.action)||'the first step of its plan'}`:r&&days(r.window)?`days ${days(r.window)} on the 30/60/90 roadmap: ${flat(r.action)||'the first step of its plan'}`:i>0?`starts after ${c.order[i-1]} is signed off${r?.action?`; then ${flat(r.action)}`:''}`:flat(r?.action)||'the first step of its plan'}`,
    `Owner: ${wfOwner(id)}`,'Last result: none yet',`Open question: ${open||'none'}`].join('\n');};
  const sheets=['TASK SHEETS (part C)','One per workflow, 5 lines under its name. STATUS is one of: not started, setting up, running, paused, with the date it last changed. Your AI updates a sheet when its work moves and shows them all when you say "status".','',c.order.map(sheet).join('\n\n')].join('\n');
  const note=['WHERE WE LEFT OFF (part D)',
