@@ -174,14 +174,15 @@ export function checkPart(raw,ids,n,cards=cardContext({}),decided=null){
  return doc;
 }
 // The finishing call's own shape: its four sections and their record rules (top-3 order, five weeks, the family's kinds).
-export function checkFinish(raw,ids,answers){
+export function checkFinish(raw,ids,answers,prioritized=[]){
  const doc=json(raw);
  if(!exactKeys(doc,['version','sections'])||doc.version!==VERSION||!exactKeys(doc.sections,FINISH_SECTIONS))fail('Unexpected version or section set.');
  // The five weeks' labels and hours are mechanical: "Week 1" or 1 is week "1"; "about 4 hours" is "4".
  for(const r of arr(doc.sections[FIRST_WEEKS]))if(r&&typeof r==='object'){r.week=weekNumber(r.week);r.hours=plainHours(r.hours);}
  cleanSections(doc.sections);
  for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r)))fail(`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`);}
- const issue=elevationIssue({...doc.sections,'Security and permissions':[]},ids,answers);if(issue)fail(issue);
+ // The shared part's ranking says which workflows are personal-lane ("2 personal"), for the combined buyer's skip lanes.
+ const issue=elevationIssue({...doc.sections,'Security and permissions':[],'Prioritized opportunities':prioritized},ids,answers);if(issue)fail(issue);
  return doc;
 }
 // One document: shared sections plus every part, per-workflow records in rank order, the roadmap all 30 rows first,
@@ -299,7 +300,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const start=weekOne(/^\d{4}-\d{2}-\d{2}$/.test(today)?today+'T18:00:00Z':today);
  const first_five_weeks=[1,2,3,4,5].map(k=>({week:String(k),...(start!=null?{dates:weekLabel(start,k)}:{})}));
  const finishInput=JSON.stringify({...JSON.parse(input),written_shared_sections:shared.sections,workflow_alignment:alignment,plan_facts,first_five_weeks});
- const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today,note)+system},{role:'user',content:finishInput}],'generation_part',raw=>filled(checkFinish(raw,ids,answers)),factsFor({workflow_alignment:alignment,parts:parts.map(p=>p.sections)}));
+ const finish=await step('finish',[{role:'system',content:finishPrompt(ids,buyerFamily(answers),today,note)+system},{role:'user',content:finishInput}],'generation_part',raw=>filled(checkFinish(raw,ids,answers,shared.sections['Prioritized opportunities']||[])),factsFor({workflow_alignment:alignment,parts:parts.map(p=>p.sections)}));
  const merged=mergeParts(shared,parts,ids,finish,growth,sponsor);
  cleanSections(merged.sections,{evidence});applyFills(merged.sections,decided);
  // Align fact_key and normalize minor case/punctuation differences in fact_quote across all sections.

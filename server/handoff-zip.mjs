@@ -376,7 +376,9 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   ...(p.skips.length?['## What not to do yet',p.skips.join('\n')]:[])].join('\n\n')+'\n';
  // grow/: the growth moves, when the Blueprint has them (business buyers).
  const moves=approved.sections?.['Growth moves']||[];
- if(moves.length)files['grow/growth-moves.md']=['# Growth moves',...moves.map(m=>`## ${m.move_id}\n\n${paras(m.why)}\n\n${paras(m.pitch)}\n\n${paras(m.strategy)}`)].join('\n\n')+'\n';
+ if(moves.length)files['grow/growth-moves.md']=['# Growth moves',...moves.map(m=>[`## ${m.move_id}`,paras(m.why),paras(m.pitch),paras(m.strategy),
+  // Trial 15 Dec 2026: week-1 steps point at a move's prompt, which lives in its steps; the file printed only why, pitch and strategy.
+  ...[['Steps',m.steps],['Mistakes to avoid',m.mistakes],['Exceptions',m.exceptions],['Rhythm',m.rhythm],['The one number',m.one_number]].filter(([,v])=>String(v||'').trim()).map(([h,v])=>`### ${h}\n\n${String(v).includes(' | ')?String(v).split(' | ').map(x=>'- '+x.trim()).join('\n'):paras(v)}`)].join('\n\n'))].join('\n\n')+'\n';
  for(const id of p.order){
   const a=p.acceptance[id],rows=p.roadmapRows.filter(r=>r.workflow_id===id);
   files[p.wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,

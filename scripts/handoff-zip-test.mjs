@@ -41,6 +41,12 @@ if(process.env.HANDOFF_ZIP_OUT)writeFileSync(process.env.HANDOFF_ZIP_OUT,zip);
 
 // Z2 it opens: our reader and the system unzip both list the tree, and CHECKSUMS.txt verifies with the system checker.
 const entries=readStoredZip(zip),get=n=>{const b=entries.get(n);assert.ok(b,'missing in zip: '+n);return Buffer.from(b).toString('utf8');};
+// K7 (trial 15 Dec 2026): grow/growth-moves.md carries each move's steps (week-1 steps point at its prompt), and each
+// workflow's review rule carries its Automation inventory gate as well as the Security and permissions review point.
+{const moves=doc.sections['Growth moves']||[];assert.ok(moves.length,'fixture has growth moves');const gm=get('grow/growth-moves.md');
+ for(const m of moves){assert.match(gm,/### Steps/);for(const step of String(m.steps).split(' | '))assert.ok(gm.includes(step.trim()),'growth move step missing: '+step.slice(0,40));}
+ const one=get(`your-ai-system/${ONE_FILE}`);
+ for(const id of ids){const g=doc.sections['Automation inventory'].find(r=>r.workflow_id===id).human_gate;const line=one.split('\n').find(l=>l.includes(`${id} `)&&l.includes('a person reviews before anything is used for real'))||'';assert.ok(line.includes(g.trim().replace(/[.\s]*$/,'')),`${id} gate missing from its review rule`);}}
 const dir=mkdtempSync(join(tmpdir(),'handoff-zip-'));
 try{writeFileSync(join(dir,'h.zip'),zip);const listed=execFileSync('unzip',['-l',join(dir,'h.zip')],{encoding:'utf8'});for(const n of [...REQUIRED_FILES,'CHECKSUMS.txt'])assert.ok(listed.includes(n),'unzip -l lacks '+n);
  execFileSync('unzip',['-q',join(dir,'h.zip'),'-d',join(dir,'x')]);
@@ -161,6 +167,8 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
 {const cAnswers={...answers,buyer_family:'combined',i_bills:['Memphis Light Gas and Water'],i4:'apple_family'};
  const cDoc=structureFixtureV3(cAnswers,{n:4});const pid=cDoc.sections['Prioritized opportunities'].at(-1).workflow_id;
  cDoc.sections['Prioritized opportunities'].at(-1).hours_week='2 personal';
+ // K7 (trial 15 Dec 2026): a combined buyer's skips each name their workflow, so each kit keeps its own WHAT NOT TO DO YET.
+ const cSkips=cDoc.sections['What we would skip'];cSkips[0].workflow_id=cDoc.sections['Prioritized opportunities'][0].workflow_id;cSkips[1].workflow_id=pid;
  const cReport=attachFinancialModel(renderStructure(cDoc),cAnswers,{draft:true}),cDigest=await hash(cReport);
  const cPub={report:cReport,report_sha256:cDigest,published_at:'2026-12-12T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:cDigest,sections:cDoc.sections,financial_model:calculateFinancialModel(cAnswers),financial_inputs:financialInputSnapshot(cAnswers),evidence:[]}};
  const bRes=await exportResponse(cPub,cAnswers,'handoff-zip',{preparedFor:'Brightline Studio'});assert.equal(bRes.status,200,'business kit served');
@@ -180,6 +188,11 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   for(const r of String(ex.team_roles||'').split(';').map(x=>x.trim()).filter(Boolean))if(!pRows.includes(r.toLowerCase()))assert.ok(!all.includes(r+';')&&!new RegExp(`Roles in this plan[^\n]*\b${r.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\b`).test(all),'studio role in the personal kit: '+r);
   if(ex.outcome)assert.ok(!all.includes(ex.outcome.slice(0,60)),'whole-plan outcome in the personal kit');
   assert.doesNotMatch(all,/Hours a week the planned workflows free|Value of one freed hour/,'business hours or rate in the personal kit');}
+ // K7: the personal skip reaches only the personal kit; the business skip only the business kit.
+ {const one=m=>Buffer.from(m.get(`your-ai-system/${ONE_FILE}`)).toString('utf8'),pOne=one(pk),bOne=one(b);
+  assert.match(pOne,/WHAT NOT TO DO YET/,'personal kit has its own WHAT NOT TO DO YET');
+  assert.ok(pOne.includes(cSkips[1].item)&&!pOne.includes(cSkips[0].item),'personal kit carries only the personal skip');
+  assert.ok(bOne.includes(cSkips[0].item)&&!bOne.includes(cSkips[1].item),'business kit carries only the business skip');}
  // Each kit says which account it goes into, and the two projects never share a name.
  {const txt=m=>[...m].filter(([n])=>n.endsWith('.md')).map(([,v])=>Buffer.from(v).toString('utf8')).join('\n');const pt=txt(pk),btx=txt(b);
   assert.match(pt,/sign in with your personal account/,'personal kit guides name the personal account');assert.match(pt,/personal AI account, never the one you use for work/,'personal START-HERE names the account');

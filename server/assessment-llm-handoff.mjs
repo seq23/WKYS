@@ -284,7 +284,10 @@ function aiWorks(c){
  const you=solo||!role?'you':`you (${role})`;
  const wfOwner=id=>solo?'you':owner(id)||you;
  const checker=id=>solo?'you':flat(first('AI workforce blueprint',id).supervisor)||wfOwner(id);
- const reviewPoint=id=>flat(first('Security and permissions',id).human_review)||flat(first('Automation inventory',id).human_gate);
+ // Trial 15 Dec 2026 (combined, hostile architect): the review point printed only human_review, so the gate's own yes
+ // ("No booking, payment or message goes anywhere without your own yes") never reached the rules. Both lines print.
+ const reviewPoint=id=>{const r=flat(first('Security and permissions',id).human_review),g=flat(first('Automation inventory',id).human_gate);
+  return r&&g&&!r.includes(g)?`${r.replace(/[.\s]*$/,'')}. Gate: ${g}`:r||g;};
  const bar=id=>{const b=passBar(id);return b?` ${/^pass bar/i.test(b)?b:'Pass bar: '+b}.`:'';};
  const who=(x,id)=>solo?x:x==='the AI itself'?`the AI itself, then ${id?wfOwner(id):you}`:x;
  const security=v2?'':ans('security'),constraints=v2?'':ans('constraints'),approval=v2?ans('approval_boundary'):ans('approval_boundary')!==security?ans('approval_boundary'):'',agentPrefs=ans('agent_preferences'),safetyComfort=ans('safety_comfort');
