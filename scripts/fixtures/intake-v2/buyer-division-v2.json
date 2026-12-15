@@ -149,6 +149,9 @@
    }
   ],
   "ack": true,
-  "spend": "with_approval"
+  "spend": "with_approval",
+  "c13_exact": "68",
+  "c14_exact": "2500",
+  "c15_exact": "20000"
  }
 }

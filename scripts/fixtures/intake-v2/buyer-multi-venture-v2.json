@@ -182,6 +182,9 @@
     "checker": "Me (member-wide posts)"
    }
   ],
-  "ack": true
+  "ack": true,
+  "c13_exact": "150",
+  "c14_exact": "400",
+  "c15_exact": "3300"
  }
 }

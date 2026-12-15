@@ -172,6 +172,9 @@
    }
   ],
   "ack": true,
-  "spend": "own_budget"
+  "spend": "own_budget",
+  "c13_exact": "32",
+  "c14_exact": "2000",
+  "c15_exact": "15000"
  }
 }

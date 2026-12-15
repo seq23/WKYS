@@ -226,8 +226,14 @@ console.log('llm-handoff-test: ok');
  console.log('llm-handoff-test: personal lane budget ok');}
 // A v2 business kit: the budget is the top of the budget band they picked, and says so (v2 money, 15 Dec 2026).
 {const fs=await import('node:fs'),{legacyProjection}=await import('../assets/intake-v2.js');
- const j=JSON.parse(fs.readFileSync('scripts/fixtures/intake-v2/buyer-owner-v2.json','utf8')),v=j.v2||j.answers?.v2||j;
+ const j=JSON.parse(fs.readFileSync('scripts/fixtures/intake-v2/buyer-owner-v2.json','utf8')),v={...(j.v2||j.answers?.v2||j),c13_exact:undefined,c14_exact:undefined,c15_exact:undefined};
  const a={...legacyProjection(v),v2:v},d={...mk(soloAnswers),financial_model:calculateFinancialModel({...a,plan_hours_week:'6.00',plan_setup_usd:'1200.00',plan_recurring_usd:'90.00'})};
  assert.equal(d.financial_model.status,'ready');
  assert.match(renderLLMHandoff(d,a,{}),/AI budget: USD [\d,.]+ a month \(one-time setup at most USD [\d,.]+\), the top of the budget band you picked\./);
  console.log('llm-handoff-test: v2 band budget ok');}
+// Exact figures given (trial hostile read 15 Dec 2026): the kit quotes the buyer's own figures as theirs, never as a band.
+{const fs=await import('node:fs'),{legacyProjection}=await import('../assets/intake-v2.js');
+ const j=JSON.parse(fs.readFileSync('scripts/fixtures/intake-v2/buyer-owner-v2.json','utf8')),v={...(j.v2||j.answers?.v2||j),c14_exact:'600',c15_exact:'6000'};
+ const a={...legacyProjection(v),v2:v},d={...mk(soloAnswers),financial_model:calculateFinancialModel({...a,plan_hours_week:'6.00',plan_setup_usd:'1200.00',plan_recurring_usd:'90.00'})};
+ const t=renderLLMHandoff(d,a,{});assert.match(t,/AI budget: USD 600(\.00)? a month \(one-time setup at most USD 6,000(\.00)?\), the figures you gave\./);assert.doesNotMatch(t,/budget band you picked/);
+ console.log('llm-handoff-test: v2 exact budget ok');}

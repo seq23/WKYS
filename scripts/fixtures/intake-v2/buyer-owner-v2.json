@@ -206,6 +206,9 @@
     "ends": "document"
    }
   ],
-  "ack": true
+  "ack": true,
+  "c13_exact": "42",
+  "c14_exact": "600",
+  "c15_exact": "6000"
  }
 }

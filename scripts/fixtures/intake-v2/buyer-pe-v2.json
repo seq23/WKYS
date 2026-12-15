@@ -139,6 +139,9 @@
     "notes": "Rolled up from five department leads. The tracker goes stale today."
    }
   ],
-  "ack": true
+  "ack": true,
+  "c13_exact": "95",
+  "c14_exact": "1200",
+  "c15_exact": "12000"
  }
 }

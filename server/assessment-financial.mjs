@@ -59,6 +59,7 @@ export function financialInputSnapshot(answers={}){
   if(answers.finance_hours_from_plan==='yes')snapshot.finance_hours_from_plan='yes';
   if(Object.values(ROLE_MEDIANS).some(r=>r.label===answers.finance_hourly_note))snapshot.finance_hourly_note=answers.finance_hourly_note;
   if(answers.finance_v2==='yes')snapshot.finance_v2='yes';
+  if(['setup','monthly','both'].includes(answers.finance_budget_exact))snapshot.finance_budget_exact=answers.finance_budget_exact;
   return snapshot;
 }
 
@@ -239,7 +240,10 @@ function costsAndCapacity(answers,m,wording=FINANCIAL_WORDING){
    // A v2 budget is the top of the band picked; a band with no top (or none picked) sets no ceiling and is never quoted.
    const parts=[bs!==undefined?`${money(bs)} setup`:null,bm!==undefined?`${money(bm)} a month`:null].filter(Boolean);
    const over=[bs!==undefined&&setup>bs?`its one-time cost of ${money(setup)} is above your ${money(bs)} setup budget`:null,bm!==undefined&&monthly>bm?`its running cost of ${money(monthly)}/month is above your ${money(bm)}/month budget`:null].filter(Boolean);
-   const what=band?'the top of the budget band you picked':'the budget you entered';
+   // An exact figure the buyer gave (moneyInputs finance_budget_exact) is said as their figure, never as a band's top.
+   const ex=answers.finance_budget_exact,exS=ex==='both'||ex==='setup',exM=ex==='both'||ex==='monthly';
+   const allExact=(bs===undefined||exS)&&(bm===undefined||exM),anyExact=(bs!==undefined&&exS)||(bm!==undefined&&exM);
+   const what=!band?'the budget you entered':allExact?'the budget figures you gave':anyExact?'your budget (the exact figure you gave, and the top of the band you picked for the other)':'the top of the budget band you picked';
    if(!parts.length)lines.push('No budget ceiling is checked: the budget bands you picked have no upper limit.');
    else lines.push(over.length?`Over ${what} (${parts.join(' and ')}): ${over.join(' and ')}.`:`Within ${what}: ${parts.join(' and ')}${quotes?' (priced items only; the items that need a quote are not counted)':''}.`);}
   lines.push('Validate the hours actually freed, the vendor quotes and adoption before committing funds.',END);

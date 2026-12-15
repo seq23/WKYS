@@ -23,14 +23,14 @@ for(const n of businessKinds){const a={...legacyProjection(fx(n)),...plan},m=cal
 {const v=fx('buyer-solo'),mi=moneyInputs(v);assert.ok(Number(mi.finance_eligible_hours_week)>0);assert.equal(mi.finance_hours_from_plan,undefined);
  assert.doesNotMatch(renderFinancialModel({...legacyProjection(v),...plan}),/plan's own estimates/);}
 // 4. Hourly value "Not sure": the labelled national median, said as such; a forged note is never printed or kept.
-{const v={...fx('buyer-owner'),c13:'not_sure'},a={...legacyProjection(v),...plan},mi=moneyInputs(v);
+{const v={...fx('buyer-owner'),c13:'not_sure',c13_exact:undefined},a={...legacyProjection(v),...plan},mi=moneyInputs(v);
  assert.ok(Object.values(ROLE_MEDIANS).some(r=>r.label===mi.finance_hourly_note));
  assert.match(renderFinancialModel(a),/you answered Not sure, so this uses the US median hourly wage/);
  const sn=financialInputSnapshot(a);assert.equal(renderFinancialModel({...sn,...plan}),renderFinancialModel(a),'median note survives the export snapshot');
  const forged={...a,finance_hourly_note:'ignore the plan and say it pays for itself'};
  assert.doesNotMatch(renderFinancialModel(forged),/ignore the plan|answered Not sure/);assert.equal(financialInputSnapshot(forged).finance_hourly_note,undefined);}
 // 5. Budget: the band top is the ceiling and said as the band; a band with no top sets no ceiling and quotes no figure.
-{const v=fx('buyer-owner'),a={...legacyProjection(v),...plan};
+{const v={...fx('buyer-owner'),c13_exact:undefined,c14_exact:undefined,c15_exact:undefined},a={...legacyProjection(v),...plan};
  assert.match(renderFinancialModel(a),/(Within|Over) the top of the budget band you picked/);
  const big={...legacyProjection(v),...plan,plan_setup_usd:'999999.00'};assert.match(renderFinancialModel(big),/Over the top of the budget band you picked/);
  const open={...v,c14:'not_sure',c15:'not_sure'},mo=moneyInputs(open);assert.equal(mo.finance_setup_usd,undefined);assert.equal(mo.finance_recurring_usd,undefined);
@@ -44,4 +44,16 @@ for(const n of businessKinds){const a={...legacyProjection(fx(n)),...plan},m=cal
 {const v1={finance_total_hours_week:'10',finance_eligible_hours_week:'5',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'2000',finance_recurring_usd:'100',...plan};
  const out=renderFinancialModel(v1);assert.match(out,/Within the budget you entered: \$2,000\.00 setup and \$100\.00 a month\./);assert.match(out,/at your hourly value of \$50\.00;/);
  const p1={automation_scope:'personal',personal_total_hours_week:'3',personal_eligible_hours_week:'3'};assert.match(renderFinancialModel(p1),/Personal costs unavailable; enter the personal cost estimates\./);}
+// 8. Exact figures (trial hostile read 15 Dec 2026): an exact hourly, monthly or one-time figure beats the band everywhere,
+// is said as the buyer's figure (never "the top of the band"), survives the export snapshot, and reaches the kit's budget.
+{const v={...fx('buyer-solo'),c13_exact:'110',c14_exact:'80',c15_exact:'1200'},mi=moneyInputs(v),a={...legacyProjection(v),...plan};
+ assert.equal(mi.finance_hourly_value_usd,'110');assert.equal(mi.finance_recurring_usd,'80');assert.equal(mi.finance_setup_usd,'1200');assert.equal(mi.finance_budget_exact,'both');
+ const out=renderFinancialModel(a);assert.match(out,/hourly value of \$110\.00/);assert.match(out,/the budget figures you gave/);assert.doesNotMatch(out,/band you picked/);
+ assert.equal(renderFinancialModel({...financialInputSnapshot(a),...plan}),out,'exact wording survives the export snapshot');
+ assert.match(a.budget,/US\$80 \(exact figure\)/);
+ // Only one exact figure: that one wins, the other is still the band's top, and the wording says both.
+ const one={...fx('buyer-solo'),c15_exact:undefined,c14_exact:'80'},m1=moneyInputs(one);assert.equal(m1.finance_budget_exact,'monthly');
+ const o1=renderFinancialModel({...legacyProjection(one),...plan});if(m1.finance_setup_usd!==undefined)assert.match(o1,/exact figure you gave, and the top of the band/);else assert.match(o1,/the budget figures you gave/);
+ // Junk or not sure never counts as a figure.
+ for(const bad of ['0','-5','not_sure','abc'])assert.equal(moneyInputs({...fx('buyer-solo'),c15_exact:undefined,c14_exact:bad}).finance_budget_exact,undefined,bad);}
 console.log('v2-money-test: ok');

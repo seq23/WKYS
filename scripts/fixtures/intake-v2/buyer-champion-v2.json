@@ -132,6 +132,7 @@
    }
   ],
   "ack": true,
-  "spend": "no_budget"
+  "spend": "no_budget",
+  "c13_exact": "52"
  }
 }

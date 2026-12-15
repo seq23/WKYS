@@ -149,6 +149,9 @@
   "daily_view_personal": [
    "today",
    "bills_due"
-  ]
+  ],
+  "c13_exact": "110",
+  "c14_exact": "250",
+  "c15_exact": "2000"
  }
 }

@@ -410,6 +410,11 @@ export const CORE=Object.freeze([
  F('c13','Average hourly cost of the people doing this work','pick',{req:notIndividual,types:TYPE_IDS.filter(notIndividual),labelFor:t=>t==='solo'?'Your hourly rate (or what an hour of your time is worth)':t==='owner'?'Average hourly cost of the staff doing this work (pay plus about 30%)':t==='combined'?'Business side only: average hourly cost of whoever does the work':t==='pe'?'At the company: average hourly cost of the people doing this work':null,opts:()=>o(...HOURLY_BANDS.map(b=>[b.id,b.label])),why:'It turns hours saved into a dollar value. “Not sure” uses the labelled national median for the role.'}),
  F('c14','New monthly spend you’d be comfortable with','pick',{req:notIndividual,opts:monthlyOptions,why:'Every tool the plan suggests fits inside this.'}),
  F('c15','One-time budget','pick',{opts:onceOptions,why:'For setup help or a one-off build.'}),
+ // Exact figures (trial hostile read 15 Dec 2026: buyers gave $110 an hour and a $2,000 budget in their notes while the plan
+ // used the band's midpoint and top). Optional; when given, the exact figure is the one money source everywhere.
+ F('c13_exact','Exact hourly figure, if you know it (US$)','number',{types:TYPE_IDS.filter(notIndividual),maxNum:10000,why:'Optional. If you give it, the plan uses this figure instead of the band.'}),
+ F('c14_exact','Exact monthly limit, if you have one (US$)','number',{types:TYPE_IDS.filter(notIndividual),maxNum:1000000,why:'Optional. If you give it, every tool the plan suggests fits inside this figure instead of the band.'}),
+ F('c15_exact','Exact one-time limit, if you have one (US$)','number',{types:TYPE_IDS.filter(notIndividual),maxNum:10000000,why:'Optional. If you give it, the plan uses this figure instead of the band.'}),
  F('c16_start','Start week','date',{why:'Blank means the Monday after delivery, labelled in the plan.'}),
  F('c16_off','Weeks that are off limits','line',{max:200,why:'Holidays, busy seasons or launches to plan around.'}),
  F('c17_date','Any deadline you’re working to?','date'),
@@ -806,6 +811,7 @@ export function businessShare(t,w){if(personalLane(t,w))return 0;if(w?.lane==='s
 export function securityLevel(v={}){return ['strict','balanced','convenience'].includes(v.security_level)?{level:v.security_level,source:'given'}:{level:'balanced',source:v.security_level===NOT_SURE?'not sure: planned as Balanced':'default: Balanced'};}
 export function hourlyRate(v){
  const t=typeOf(v);if(t==='individual')return null;
+ const exact=num(v.c13_exact);if(exact)return {usd:exact,source:'given',label:'Your exact figure',ref:'c13_exact'};
  const band=HOURLY_BANDS.find(b=>b.id===v.c13);
  if(band)return {usd:band.mid,source:'given',label:`Your band ${band.label} (midpoint)`,ref:'c13'};
  const m=ROLE_MEDIANS[MEDIAN_FOR[t]||'all'];return {usd:m.usd,source:'median',label:m.label,ref:'c13'};
@@ -884,7 +890,7 @@ export function intakeSummary(answers={}){
   goals:(Array.isArray(v.c4_goals)?v.c4_goals:[]).slice(0,3).map(label),goal_line:v.c4_line||'',
   time_back:v.time_back===NOT_SURE?['Not sure']:(Array.isArray(v.time_back)?v.time_back:[]).map(id=>pick('time_back',id)||id),time_back_line:v.time_back_line||'',
   hours_week:tot.hours_week,value_week_usd:tot.value_week_usd,value_year_usd:tot.annualised?tot.value_year_usd:null,hourly:tot.rate?{usd:tot.rate.usd,source:tot.rate.source,label:tot.rate.label}:null,
-  budget:{monthly:pick('c14',v.c14),once:pick('c15',v.c15)},setup:{who:pick('c11',v.c11),hours:pick('c12',v.c12)},
+  budget:{monthly:num(v.c14_exact)?`$${num(v.c14_exact)} a month (exact)`:pick('c14',v.c14),once:num(v.c15_exact)?`$${num(v.c15_exact)} (exact)`:pick('c15',v.c15)},setup:{who:pick('c11',v.c11),hours:pick('c12',v.c12)},
   workflow_count:ranked.length,top:ranked.slice(0,FULL_PLANS).map(r=>({rank:r.rank,name:r.name,hours:r.hours,reason:r.reason,starred:r.starred,ref:workflowRef(r.id,'name')})),
   industry:t==='multi_venture'?industriesOf(v).map(i=>INDUSTRY_BY_ID.get(i).label).join(', ')||null:v.c1b?[pick('c1b',v.c1b),v.c1b_sub?pick('c1b_sub',v.c1b_sub):null,v.c1b_line||null].filter(Boolean).join(' · '):null,
   safety_critical:safetyCritical(v),after_hours:v.after_hours===undefined?null:pick('after_hours',v.after_hours),
@@ -935,9 +941,13 @@ export function moneyInputs(v={}){
  if(known){out.finance_total_hours_week=dec(tot.hours_week);out.finance_eligible_hours_week=dec(tot.business_hours_week);}else out.finance_hours_from_plan='yes';
  out.finance_hourly_value_usd=dec(tot.rate.usd);if(tot.rate.source==='median')out.finance_hourly_note=tot.rate.label;
  out.finance_avoidable_cash_month_usd='0';
- const once=bandTop(ALL_FIELDS.get('c15'),t,v.c15),monthly=bandTop(ALL_FIELDS.get('c14'),t,v.c14);
+ // An exact figure the buyer gave beats the band's top (one money source: the Blueprint, the money section and the kit
+ // all read these keys); finance_budget_exact says which, so the wording says "the figure you gave", never "the band".
+ const eo=num(v.c15_exact),em=num(v.c14_exact);
+ const once=eo||bandTop(ALL_FIELDS.get('c15'),t,v.c15),monthly=em||bandTop(ALL_FIELDS.get('c14'),t,v.c14);
  if(once!==null)out.finance_setup_usd=dec(once);
  if(monthly!==null)out.finance_recurring_usd=dec(monthly);
+ const ex=[eo&&'setup',em&&'monthly'].filter(Boolean);if(ex.length)out.finance_budget_exact=ex.length===2?'both':ex[0];
  return out;
 }
 /** The v1 answer keys the current engine reads, written from the v2 intake. */
@@ -957,7 +967,7 @@ export function legacyProjection(raw={}){
   data:(()=>{const d=dataRule(v);return `Never into AI: ${d.never.join(', ')||'none'}. Only in approved tools under confidentiality terms: ${d.approved.join(', ')||'none'}. Fine: ${d.fine.join(', ')||'none'}.${d.open.length?' Not chosen: '+d.open.join(', ')+'.':''}${v.c7a_other?' Other: '+v.c7a_other+'.':''} Regulated by: ${g('c7b')}.`;})(),
   friction:wfText||'not given',workflows:wfText||'not given',
   skills:`Setup by ${g('c11')}; kept running by ${g('c11b')}${v.c11b_role?' ('+v.c11b_role+')':''}; ${g('c12')} hours a week for 5 weeks. Tried before: ${g('c18')}.`,
-  budget:`Monthly: ${g('c14')}. One-time: ${g('c15')}. Tools to cut: ${g('c21')}.`,
+  budget:`Monthly: ${num(v.c14_exact)?'US$'+num(v.c14_exact)+' (exact figure)':g('c14')}. One-time: ${num(v.c15_exact)?'US$'+num(v.c15_exact)+' (exact figure)':g('c15')}.${num(v.c13_exact)?' Exact hourly figure: US$'+num(v.c13_exact)+'.':''} Tools to cut: ${g('c21')}.`,
   security:`Security level: ${securityLevel(v).level}${securityLevel(v).source==='given'?'':' ('+securityLevel(v).source+')'}${v.security_notes?' ('+v.security_notes+')':''}. Needs a yes on: ${many(F_('c5'),t,approvalsOf(v))}${v.c5_spend_over?' (spending over $'+v.c5_spend_over+')':''}. AI may: ${g('c6')}.`,
   success:`${many(F_('c4_goals'),t,v.c4_goals)}. ${t==='ai_leader'?'Proof: '+g('a3')+'.':''}`.trim(),
   team:isTeamType(t)?`Roles: ${pack}`:'Works alone.',

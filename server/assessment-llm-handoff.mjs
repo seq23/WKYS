@@ -57,15 +57,18 @@ function numbers(m){
 // The monthly AI budget as one number, from the same verified model (else a v1 intake answer, quoted). A combined buyer's
 // personal kit takes only the personal figure: the business model's numbers are never its budget. A v2 band summary is
 // our wording, never quoted as theirs.
-function budgetLine(m,typed,{lane='',v2=false}={}){
+function budgetLine(m,typed,{lane='',v2=false,exact=''}={}){
  if(m?.scope_economics?.scope==='personal'&&m.scope_economics.personal?.cash?.status==='ready'){
   const ci=m.scope_economics.personal.cash.inputs;
   if(ci?.personal_recurring_usd!=null&&Number.isFinite(Number(ci.personal_recurring_usd)))return `${usd(ci.personal_recurring_usd)} a month${ci?.personal_setup_usd!=null&&Number.isFinite(Number(ci.personal_setup_usd))?` (one-time setup at most ${usd(ci.personal_setup_usd)})`:''}`;
  }
  if(lane==='personal')return '';
  const i=m?.status==='ready'&&m.inputs||{},ok=k=>i[k]!=null&&Number.isFinite(Number(i[k]));
- // A v2 budget is the top of the band the buyer picked (intake-v2.js moneyInputs), said as such.
- if(ok('finance_recurring_usd'))return `${usd(i.finance_recurring_usd)} a month${ok('finance_setup_usd')?` (one-time setup at most ${usd(i.finance_setup_usd)})`:''}${v2?', the top of the budget band you picked':''}`;
+ // A v2 budget is the buyer's exact figure when given (moneyInputs finance_budget_exact), else the top of the band they
+ // picked; each is said as what it is, the same words as the Blueprint's money section.
+ const exM=exact==='both'||exact==='monthly',exS=exact==='both'||exact==='setup',hasS=ok('finance_setup_usd');
+ const src=!v2?'':exM&&(!hasS||exS)?', the figures you gave':exM||exS&&hasS?', your exact figure where you gave one, else the top of the band you picked':', the top of the budget band you picked';
+ if(ok('finance_recurring_usd'))return `${usd(i.finance_recurring_usd)} a month${hasS?` (one-time setup at most ${usd(i.finance_setup_usd)})`:''}${src}`;
  return typed&&!v2?`"${typed}"`:'';
 }
 const clip=(v,n)=>{const s=flat(v);return s.length<=n?s:s.slice(0,n-1).replace(/\s+\S*$/,'')+'…';};
@@ -147,7 +150,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const passBar=id=>{const b=perFlow('eval',id).map(r=>/^\s*pass bar\b[^\n]*/im.exec(String(r.body||''))?.[0]).find(Boolean);return b?flat(b).replace(/[.;]+$/,''):'';};
  const works=aiWorks({a,v,ans,v2,typed,company,start,order,top:top.length?top:order.slice(0,3),names,workflows,first,rows,owner,passBar,decisions,ventures,
   skipItems:(s['What we would skip']||[]).map(r=>flat(r.item)).filter(Boolean),startWork,startFlow,roadmapRows,
-  budget:budgetLine(approved.financial_model,ans('budget'),{lane:approved.lane,v2:!!v2}),date:approved.published_at});
+  budget:budgetLine(approved.financial_model,ans('budget'),{lane:approved.lane,v2:!!v2,exact:a.finance_budget_exact}),date:approved.published_at});
 
  const how=[
   `Start here: ${start} — ${names[start]}. Your first reply is the OPENING INTERVIEW in ${AI_WORKS} above; then start ${start}.${startRow.action?` First step (days ${days(startRow.window)||'1-30'}): ${flat(startRow.action)}`:''}${startRow.exit_gate?` It is finished when: ${flat(startRow.exit_gate)}`:''}`,
