@@ -9,7 +9,7 @@ for(const phrase of [POLICY_VERSION,'Free revision within one week (7 days) of d
 // Risk brain 10 Nov 2026 and her yes 4 Dec 2026: never a test or discount code printed on a customer page.
 assert(!/TEST\d+/i.test(policy),'Policy prints a test discount code');
 assert(!/no refunds on anything|unconditionally non-refundable|all sales final regardless/.test(policy));
-const buy=await read('public/ai-opportunity-assessment.html');
+const buy=await read('public/blueprint.html');
 assert(buy.includes('href="/refund-policy"'), 'Checkout must expose policy');
 assert(/type="checkbox" name="terms" required/.test(buy),'Checkout needs affirmative acceptance');
 assert(buy.indexOf('href="/refund-policy"')<buy.indexOf('name="terms"'),'Refund disclosure must precede acceptance');

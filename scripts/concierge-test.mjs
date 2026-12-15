@@ -28,7 +28,7 @@ assert.equal(sales.recommend('automation'),null);
 sales.reset();
 assert.equal(sales.recommend('I want to purchase the Blueprint'),'blueprint');
 assert.match(opening('/free-ai-tools'),/discovery/);
-assert.equal(salesLinks.blueprint.href,'/ai-opportunity-assessment');
+assert.equal(salesLinks.blueprint.href,'/blueprint');
 
 import {objections,relevantObjections} from '../assets/concierge-knowledge.js';
 assert.ok(objections.length>0);softMin(objections.length,20,'concierge objections');
@@ -59,7 +59,7 @@ import {advisorOfferLink,allowsAdvice} from '../assets/concierge-sales.js';
 assert.equal(advisorOfferLink('unknown'),null);
 assert.equal(advisorOfferLink('blueprint','unknown'),null);
 const tagged=new URL(advisorOfferLink('blueprint','inline'),'https://example.com');
-assert.equal(tagged.pathname,'/ai-opportunity-assessment');
+assert.equal(tagged.pathname,'/blueprint');
 assert.equal(tagged.searchParams.get('utm_source'),'spry_alex');
 assert.equal(tagged.searchParams.get('utm_content'),'inline');
 assert.equal(allowsAdvice('Buy the Blueprint',{rejected:['blueprint']}),false);

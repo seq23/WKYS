@@ -189,7 +189,7 @@ check(existsSync(`${dir}/BingSiteAuth.xml`), 'BingSiteAuth.xml not shipped');
 const js = await read('assets/site.js');
 check(!/\$\d/.test(js), 'assets/site.js: a hard-coded price (the quiz must read prices from discover.html)');
 check(!/\bSPRY\b/.test(js), 'assets/site.js: "SPRY" used alone');
-for (const slug of ['discover','ai-readiness-assessment','ai-roi-calculator','build-your-ai-team','ai-ecosystem-builder','ai-time-savings-audit','industry-ai-opportunity-audit']) { const page=await read(slug+'.html'); check(page.includes('growth-ui.js') && page.includes('diagnostic-form'), `${slug}: diagnostic engine/form missing`); check(page.includes('href="/ai-opportunity-assessment"'),`${slug}: paid assessment CTA missing`); }
+for (const slug of ['discover','ai-readiness-assessment','ai-roi-calculator','build-your-ai-team','ai-ecosystem-builder','ai-time-savings-audit','industry-ai-opportunity-audit']) { const page=await read(slug+'.html'); check(page.includes('growth-ui.js') && page.includes('diagnostic-form'), `${slug}: diagnostic engine/form missing`); check(page.includes('href="/blueprint"'),`${slug}: paid assessment CTA missing`); }
 
 if (fail.length) { console.error(`check-pages: ${fail.length} problem(s)\n- ` + fail.join('\n- ')); process.exit(1); }
 console.log(`check-pages: ${all.length} pages, ${locs.length} sitemap URLs, ${formPages.length} identical forms, protected sections 02–03 unchanged: pass`);

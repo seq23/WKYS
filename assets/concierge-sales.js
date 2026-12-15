@@ -21,7 +21,7 @@ export function createSalesPolicy(){
  }};
 }
 export const salesLinks=Object.freeze({
- blueprint:{label:`Start your ${offerFacts.assessment.name}`,href:'/ai-opportunity-assessment'},
+ blueprint:{label:`Start your ${offerFacts.assessment.name}`,href:'/blueprint'},
  transformation:{label:`Explore ${offerFacts.install.name}`,href:'/30-day-ai-implementation'},
  partnership:{label:`Discuss ${offerFacts.engagement.name}`,href:'/90-day-ai-engagement'}
 });

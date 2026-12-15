@@ -106,7 +106,7 @@ export default [
       {
         h2: 'How to start from anywhere in the US',
         p: [
-          'Compare [our three packages](/pricing), read [local AI consultant near me vs. remote AI setup](/local-ai-consultant-near-me-vs-remote-ai-setup), or start directly with the standalone {assessment} [SPRY AI Blueprint](/ai-opportunity-assessment) without a sales call.',
+          'Compare [our three packages](/pricing), read [local AI consultant near me vs. remote AI setup](/local-ai-consultant-near-me-vs-remote-ai-setup), or start directly with the standalone {assessment} [SPRY AI Blueprint](/blueprint) without a sales call.',
         ],
       },
     ],

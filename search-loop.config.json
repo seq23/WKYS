@@ -9,7 +9,7 @@
     "logo": "https://wekeepyouspry.com/assets/mark.svg"
   },
   "audience": "US individuals, solopreneurs, multi-venture operators, owners, division executives, department leaders, AI mandate owners, technology approvers and portfolio operations leaders seeking bounded AI planning or implementation. Distinguish buyer, champion and approver; never infer budget or authority.",
-  "voice": "calm, plain and editorial; short sentences; second person; answer first. Never call the business SPRY on its own: it is We Keep You Spry, or WKYS. Never promise sales, revenue, growth, savings figures or results; never say guaranteed, compliant or best; never imply past clients, case studies, logos or results (there are none to cite). Never ask the reader for a call or a meeting: the first purchase CTA is the $1,500 Blueprint at /ai-opportunity-assessment; include seven free tools through /free-ai-tools. Where a law or rule applies (Fair Housing, TCPA texting consent, state bail or insurance licensing, GLBA), state it as a sourced fact and say the reader's own counsel checks it; never give legal advice. Name other firms or products only with a source and fairly. Prices, when used, are exactly: Blueprint $1,500 (eligible credit only toward separately accepted Transformation), bounded Transformation $10,000, Partnership starting at $25,000 with individually approved price and scope. No robot imagery or exaggerated technology claims.",
+  "voice": "calm, plain and editorial; short sentences; second person; answer first. Never call the business SPRY on its own: it is We Keep You Spry, or WKYS. Never promise sales, revenue, growth, savings figures or results; never say guaranteed, compliant or best; never imply past clients, case studies, logos or results (there are none to cite). Never ask the reader for a call or a meeting: the first purchase CTA is the $1,500 Blueprint at /blueprint; include seven free tools through /free-ai-tools. Where a law or rule applies (Fair Housing, TCPA texting consent, state bail or insurance licensing, GLBA), state it as a sourced fact and say the reader's own counsel checks it; never give legal advice. Name other firms or products only with a source and fairly. Prices, when used, are exactly: Blueprint $1,500 (eligible credit only toward separately accepted Transformation), bounded Transformation $10,000, Partnership starting at $25,000 with individually approved price and scope. No robot imagery or exaggerated technology claims.",
   "topics": [
     "AI transformation roadmap for a department",
     "90-day AI strategy for a new transformation lead",
@@ -53,7 +53,7 @@
   },
   "action": {
     "label": "Start the $1,500 Blueprint",
-    "url": "https://wekeepyouspry.com/ai-opportunity-assessment"
+    "url": "https://wekeepyouspry.com/blueprint"
   },
   "allowed_link_targets": [
     "https://wekeepyouspry.com"
@@ -72,7 +72,7 @@
     "_redirects",
     "_routes.json",
     "ai-ecosystem-builder.html",
-    "ai-opportunity-assessment.html",
+    "blueprint.html",
     "ai-readiness-assessment.html",
     "ai-roi-calculator.html",
     "ai-time-savings-audit.html",
@@ -133,7 +133,7 @@
       "width": 1200,
       "height": 630
     },
-    "header_html": "<header class=\"nav\"><a class=\"logo\" href=\"/\" aria-label=\"We Keep You Spry home\"><span class=\"wky\">we keep you</span>spry<span>.</span></a><a href=\"/ai-opportunity-assessment\">Start with the Blueprint ↗</a></header>",
+    "header_html": "<header class=\"nav\"><a class=\"logo\" href=\"/\" aria-label=\"We Keep You Spry home\"><span class=\"wky\">we keep you</span>spry<span>.</span></a><a href=\"/blueprint\">Start with the Blueprint ↗</a></header>",
     "footer_html": "<footer><div class=\"foot-top\"><a class=\"logo\" href=\"/\">We Keep You Spry</a><p>Start with a $1,500 Blueprint. Eligible Transformation $10,000; custom Partnership from $25,000. We build and hand over agreed systems, or you implement your Blueprint yourself.</p></div><div class=\"foot-base\"><a href=\"/pricing\">Pricing</a><a href=\"/sample-blueprint\">Blueprint preview</a><a href=\"/free-ai-tools\">Free tools</a><a href=\"/privacy\">Privacy</a></div></footer>"
   },
   "related": {
@@ -281,7 +281,7 @@
         "name": "Experiences: what working with us looks like"
       },
       {
-        "url": "https://wekeepyouspry.com/ai-opportunity-assessment",
+        "url": "https://wekeepyouspry.com/blueprint",
         "name": "The AI Opportunity Assessment"
       },
       {

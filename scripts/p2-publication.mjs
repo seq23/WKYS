@@ -27,7 +27,7 @@ export async function acceptedQuestions(root='.'){
    }
   }else if(p.previous_record!==undefined||p.previous_sha256!==undefined)throw Error('Unexpected revision history pointer');
   const bytes=await readFile(join(root,p.content_path??`questions/${p.slug}/index.html`));if(digest(bytes)!==p.sha256)throw Error(`Frozen question changed: ${p.slug}`);const html=bytes.toString();
-  if(!html.includes(`<link rel="canonical" href="https://wekeepyouspry.com/questions/${p.slug}/">`)||!html.includes('/ai-opportunity-assessment')||!html.includes('/free-ai-tools')||!html.includes('/sample-blueprint'))throw Error(`Missing canonical or conversion links: ${p.slug}`);
+  if(!html.includes(`<link rel="canonical" href="https://wekeepyouspry.com/questions/${p.slug}/">`)||!html.includes('/blueprint')||!html.includes('/free-ai-tools')||!html.includes('/sample-blueprint'))throw Error(`Missing canonical or conversion links: ${p.slug}`);
   out.push({slug:p.slug,html,modified:p.accepted_at,title:p.title,description:p.description,canonical_parent:p.canonical_parent});
  }
  return out;

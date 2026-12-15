@@ -208,7 +208,7 @@ export async function resolveBlueprintPromoDiscount(call,rawCode,buyerEmail,now=
 export function formatReferralBlock(code){
   const normalized=normalizeReferralCode(code);
   if(!normalized)return {text:'',html:''};
-  const shareUrl=`${ORIGIN}/ai-opportunity-assessment?ref=${encodeURIComponent(normalized)}`;
+  const shareUrl=`${ORIGIN}/blueprint?ref=${encodeURIComponent(normalized)}`;
   const text=`P.S. Share with a friend or colleague ($100 off): Give up to 3 peers $100 off their own SPRY AI Blueprint with code ${normalized} (valid for 60 days): ${shareUrl}`;
   const html=`<div style="margin:24px 0 0;padding:16px 18px;background:#f8fafc;border:1px solid #e2e8f0;border-left:3px solid #84cc16;border-radius:8px;font-size:14px;line-height:1.55;color:#1e293b;"><strong style="color:#0f172a;">P.S. Share with a friend or colleague ($100 off)</strong><br>Give up to 3 peers $100 off their own SPRY AI Blueprint with code <span style="display:inline-block;padding:2px 7px;background:#0f172a;color:#b5f23d;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;letter-spacing:0.04em;">${escapeHtml(normalized)}</span> (valid for 60 days): <a href="${escapeHtml(shareUrl)}" style="color:#0f172a;font-weight:600;text-decoration:underline;">${escapeHtml(shareUrl)}</a></div>`;
   return {text,html};

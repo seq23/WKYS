@@ -44,7 +44,7 @@ Names only. The duty looks each up in the vault (exact name, then vendor prefix)
 
 - `npm run build && npm test` — builds `public/` (excluding internal docs) and runs the repo's offline test suite, including `scripts/maintenance-switch-test.mjs`; a PR is not green without it.
 - `node scripts/live-parity.mjs` — pins every file in `public/` against the live baseline deployment and fails on any un-allowlisted byte change or missing baseline sitemap URL.
-- `node scripts/check-live.mjs <url> [--compare https://wekeepyouspry.com]` — live read-back run on every branch preview and after every production deploy; verifies every sitemap URL answers 200 with zero hard-coded `maintenance-notice`, verifies the Blueprint checkout maintenance-switch contract (`/api/funnel/terms?kind=assessment`, `/ai-opportunity-assessment`, deployed `direct-checkout.js` and `purchase.css`), strict CSP on `/founder`, `/client`, and `/portal`, search files, and inquiry API refusals.
+- `node scripts/check-live.mjs <url> [--compare https://wekeepyouspry.com]` — live read-back run on every branch preview and after every production deploy; verifies every sitemap URL answers 200 with zero hard-coded `maintenance-notice`, verifies the Blueprint checkout maintenance-switch contract (`/api/funnel/terms?kind=assessment`, `/blueprint`, deployed `direct-checkout.js` and `purchase.css`), strict CSP on `/founder`, `/client`, and `/portal`, search files, and inquiry API refusals.
 
 ## Outcome proof
 

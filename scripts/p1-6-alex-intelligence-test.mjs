@@ -68,7 +68,7 @@ assert.equal((await onRequestPost({request:req(['Please give me a quote']),env:{
 const metricReq=new Request('https://example.com/api/concierge-metrics',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({consent:true,event:'partnership_click',surface:'widget'})});
 const points=[];assert.equal((await metricsRequest({request:metricReq,env:{SPRY_CONCIERGE_METRICS_ENABLED:'true',CONCIERGE_METRICS:{writeDataPoint:x=>points.push(x)},CONCIERGE_RATE:{limit:async()=>({success:true})}}})).status,204);assert.equal(points.length,1);
 const widget=await readFile('public/index.html','utf8');assert.match(widget,/>Discuss Partnership<\/a>/);
-const inline=await readFile('public/ai-opportunity-assessment.html','utf8');assert.match(inline,/data-alex-offer="partnership"/);
+const inline=await readFile('public/blueprint.html','utf8');assert.match(inline,/data-alex-offer="partnership"/);
 const scripts=await Promise.all(['assets/alex-widget.js','assets/presales-concierge.js'].map(p=>readFile(p,'utf8')));
 for(const js of scripts)assert.match(js,/showAlexInsight/);
 assert.ok(widget.includes('/assets/alex-widget.js'));

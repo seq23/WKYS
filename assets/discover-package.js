@@ -30,7 +30,7 @@ export function recommendPackage(input){
  return conclusion('transformation',['A bounded project involving one team, one to three workflows and known integration boundaries may fit Transformation review.'],['$10,000 Transformation is a preliminary possibility only; independently supported scope, costs, approvals and contract are still required.','30 days is a target for accepted, eligible scopes, not a guarantee.']);
 }
 export const packageDisplay=Object.freeze({
- blueprint:{title:'Begin with the $1,500 Blueprint',url:'/ai-opportunity-assessment',button:'Start the $1,500 Blueprint'},
+ blueprint:{title:'Begin with the $1,500 Blueprint',url:'/blueprint',button:'Start the $1,500 Blueprint'},
  transformation:{title:'Potential fit: $10,000 Transformation',url:'/30-day-ai-implementation',button:'Explore the $10,000 Transformation'},
  partnership:{title:'Potential fit: Partnership scoping review',url:'/90-day-ai-engagement',button:'Explore custom Partnership from $25,000'}
 });

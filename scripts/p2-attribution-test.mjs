@@ -4,7 +4,7 @@ import {importDiscovery} from './p2-discovery-import.mjs';
 let start='https://example.com/sample-blueprint?utm_source=google&utm_campaign=pilot';
 let tools=forwardAttribution('/free-ai-tools',start,'https://search.example/query?q=private');
 let calc=forwardAttribution('/ai-roi-calculator',tools);
-let checkout=forwardAttribution('/ai-opportunity-assessment',calc);
+let checkout=forwardAttribution('/blueprint',calc);
 assert.deepEqual(readAttribution(checkout),{landing:'/sample-blueprint',utm_source:'google',utm_campaign:'pilot',referrer_host:'search.example'});
 assert.equal(forwardAttribution('https://other.example/',start),null);
 assert.equal(forwardAttribution('/client',start),null);

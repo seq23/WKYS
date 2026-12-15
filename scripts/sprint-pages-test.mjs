@@ -82,7 +82,7 @@ for (const slug of LIVE) {
   // No sprint-equivalence claim on a live page (counsel: only after the paid TEST batch, on the switched-off pages).
   assert.doesNotMatch(t, /same (eight|8) deliverables|same as (a|an) (ai )?(readiness )?sprint|equivalent to/i, `${slug}: no sprint-equivalence claim`);
 }
-for (const f of ['faq.html', 'ai-opportunity-assessment.html']) assert.ok(read(f).includes('href="/ai-readiness-assessment-cost"'), `${f} links the price guide`);
+for (const f of ['faq.html', 'blueprint.html']) assert.ok(read(f).includes('href="/ai-readiness-assessment-cost"'), `${f} links the price guide`);
 
 // Every price row on the guide names its public source; the read date is on the page.
 const guide = read('ai-readiness-assessment-cost.html');

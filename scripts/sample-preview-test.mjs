@@ -59,5 +59,5 @@ assert.ok(scanned>=100,'scanned the built site');
 
 // Her ruling (6 Dec 2026): do not link a whole page-by-page Blueprint from the public previews index or Blueprint page;
 // /sample-blueprint is the main preview landing page.
-for(const page of ['public/sample-blueprint.html','public/ai-opportunity-assessment.html'])assert.ok(!(await readFile(page,'utf8')).includes('href="/sample-blueprint-manufacturing"'),page+' does not link the whole-Blueprint sample');
+for(const page of ['public/sample-blueprint.html','public/blueprint.html'])assert.ok(!(await readFile(page,'utf8')).includes('href="/sample-blueprint-manufacturing"'),page+' does not link the whole-Blueprint sample');
 console.log(`SAMPLE_PREVIEW_PASS earlier edition, ${readable.length} readable, ${m.pages.length-readable.length} blurred at the file, ${m.withheld.length} withheld, ${scanned} public files clean`);

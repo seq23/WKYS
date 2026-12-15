@@ -26,7 +26,7 @@ assert.ok(US_BILLING_LINE.length<=1200,'within Stripe custom_text limit (1,200 c
 for(const [s,ok] of [[{customer_details:{address:{country:'US'}}},true],[{customer_details:{address:{country:'CA'}}},false],[{customer_details:{address:{country:'us'}}},false],[{customer_details:{address:{}}},false],[{customer_details:{}},false],[null,false]])
  assert.equal(billingCountryAllowed(s),ok,JSON.stringify(s));
 // Before payment, on every surface: both checkouts (above the pay button), the agreement, terms, refund policy, privacy.
-for(const [p,button] of [['ai-opportunity-assessment','purchase-submit'],['assessment-start','id="checkout"']]){
+for(const [p,button] of [['blueprint','purchase-submit'],['assessment-start','id="checkout"']]){
  const html=read(`public/${p}.html`),at=html.indexOf('id="checkout-acceptance"'),end=html.indexOf('</div>',at);
  assert.ok(at>0&&html.indexOf(button,at)>end,`${p}: acceptance block above the pay button`);
  assert.ok(text(html.slice(at,end)).includes(text(US_BILLING_LINE)),`${p}: US-only billing line at checkout, before payment`);

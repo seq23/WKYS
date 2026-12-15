@@ -12,7 +12,9 @@ const i = process.argv.indexOf('--baseline');
 const base = (i > 0 ? process.argv[i + 1] : cfg.baseline).replace(/\/$/, '');
 const allowed = new Map(cfg.allowChanged.map(a => [a.path, a.why]));
 const allowedNew = new Map(cfg.allowNew.map(a => [a.path, a.why]));
+const allowedRedirected = new Map((cfg.allowRedirected || []).map(a => [a.path, a]));
 for (const [p, why] of [...allowed, ...allowedNew]) if (!why || why.length < 10) throw Error(`allowlist entry ${p} needs a reason`);
+for (const [p, entry] of allowedRedirected) if (!entry.to || !entry.why || entry.why.length < 10) throw Error(`allowRedirected entry ${p} needs to and a reason`);
 
 async function walk(dir) {
   const out = [];
@@ -50,14 +52,29 @@ await Promise.all(Array.from({length: 8}, async () => {
     else fails.push(`${path}: differs from the live baseline (${live.body.length} vs ${local.length} bytes)`);
   }
 }));
-// Nothing live may disappear: every baseline sitemap URL must be built.
+// Nothing live may disappear: every baseline sitemap URL must be built, or explicitly redirected to a built page.
 const sm = await get('/sitemap.xml');
 if (sm.status !== 200) fails.push(`baseline sitemap.xml returned ${sm.status}`);
 else {
   const built = new Set(files.map(toPath));
+  const redirects = new Map(
+    (await readFile('public/_redirects', 'utf8')).split(/\r?\n/)
+      .map(l => l.trim()).filter(l => l && !l.startsWith('#'))
+      .map(l => l.split(/\s+/)).filter(p => p.length >= 2)
+      .map(([from, to, code]) => [from, {to, code: Number(code || 301)}])
+  );
   const urls = [...sm.body.toString().matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]).pathname);
   if (urls.length < 10) fails.push(`baseline sitemap lists only ${urls.length} URLs`);
-  for (const u of urls) if (!built.has(u) && !built.has(u.replace(/\/$/, '') || '/')) fails.push(`${u}: live page missing from the build`);
+  for (const u of urls) {
+    if (built.has(u) || built.has(u.replace(/\/$/, '') || '/')) continue;
+    const allow = allowedRedirected.get(u);
+    const rule = redirects.get(u);
+    if (allow && rule && rule.to === allow.to && built.has(rule.to)) {
+      notes.push(`REDIRECTED ${u} -> ${rule.to} (${allow.why})`);
+      continue;
+    }
+    fails.push(`${u}: live page missing from the build`);
+  }
 }
 for (const n of notes.sort()) console.log(n);
 if (fails.length) {

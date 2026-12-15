@@ -118,12 +118,12 @@ const pre=fn=>async(path,m,b)=>path.endsWith('spry_restore_gate')?{state:'clean'
 // 3. Public copy promises match what the code does, and never say how a Blueprint is made.
 {
  // The offer page and the FAQ print the shared data sentences (site/trust-blocks.mjs), so read the built pages.
- const assess=readFileSync('public/ai-opportunity-assessment.html','utf8');
+ const assess=readFileSync('public/blueprint.html','utf8');
  const faq=readFileSync('public/faq.html','utf8');
  const privacy=readFileSync('privacy.html','utf8');
  const doc=readFileSync('docs/PRIVACY-RETENTION.md','utf8');
  assert.ok(assess.includes('Your information stays private'),'before-you-pay box carries privacy promise');
- for(const [name,html] of [['ai-opportunity-assessment',assess],['faq',faq]]){
+ for(const [name,html] of [['blueprint',assess],['faq',faq]]){
   // supabase/retention-v7.sql: new orders' intake answers go 7 days after delivery; earlier deliveries keep 90.
   assert.match(html,/intake answers 7 days after delivery/i,name+' states the 7-day intake deletion');
   assert.match(html,/earlier orders keep the terms they were given/i,name+' keeps earlier orders on the terms they were told');

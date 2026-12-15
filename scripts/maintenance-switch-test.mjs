@@ -8,10 +8,10 @@ const closed=js.indexOf('if(!d.checkout_enabled)'),notice=js.indexOf("className=
 assert.ok(closed>=0&&notice>closed&&placed>notice&&placed<open,'the notice is added and placed at the checkout form only while checkout is closed, before the button can be enabled');
 const css=fs.readFileSync('assets/purchase.css','utf8');
 assert.ok(css.includes('.maintenance-notice{'),'assets/purchase.css must define the .maintenance-notice rule');
-const checkoutPage=fs.readFileSync('ai-opportunity-assessment.html','utf8');
-assert.match(checkoutPage,/id="direct-purchase"/,'ai-opportunity-assessment.html must include #direct-purchase');
-assert.match(checkoutPage,/id="purchase-terms"/,'ai-opportunity-assessment.html must include #purchase-terms');
-assert.match(checkoutPage,/id="purchase-status"/,'ai-opportunity-assessment.html must include #purchase-status');
-assert.match(checkoutPage,/<link\b[^>]*\bhref=["']\/assets\/purchase\.css(?:\?[^"']*)?["']/i,'ai-opportunity-assessment.html must link /assets/purchase.css');
-assert.match(checkoutPage,/<script\b[^>]*\bsrc=["']\/assets\/direct-checkout\.js(?:\?[^"']*)?["']/i,'ai-opportunity-assessment.html must load /assets/direct-checkout.js');
+const checkoutPage=fs.readFileSync('blueprint.html','utf8');
+assert.match(checkoutPage,/id="direct-purchase"/,'blueprint.html must include #direct-purchase');
+assert.match(checkoutPage,/id="purchase-terms"/,'blueprint.html must include #purchase-terms');
+assert.match(checkoutPage,/id="purchase-status"/,'blueprint.html must include #purchase-status');
+assert.match(checkoutPage,/<link\b[^>]*\bhref=["']\/assets\/purchase\.css(?:\?[^"']*)?["']/i,'blueprint.html must link /assets/purchase.css');
+assert.match(checkoutPage,/<script\b[^>]*\bsrc=["']\/assets\/direct-checkout\.js(?:\?[^"']*)?["']/i,'blueprint.html must load /assets/direct-checkout.js');
 console.log('MAINTENANCE_SWITCH_PASS: no page hard-codes it; styled and wired at the Blueprint checkout form only while checkout is closed');

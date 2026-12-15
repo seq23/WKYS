@@ -23,7 +23,7 @@ assert(!ui.includes('Your personal learning path'),'old learning diagnostic must
 assert(!ui.includes('Weekly time available to learn'),'learning-time intake removed');
 const discover=await read('public/discover.html');
 assert(discover.includes('FREE IMPLEMENTATION PACKAGE FINDER'));
-assert(discover.includes('href="/ai-opportunity-assessment"'));
+assert(discover.includes('href="/blueprint"'));
 const hub=await read('public/free-ai-tools.html');
 for(const [slug] of tools){assert(hub.includes(`href="/${slug}"`),'missing free tool '+slug);await stat(`public/${slug}.html`);}
 for (const page of LANDING){
@@ -31,7 +31,7 @@ for (const page of LANDING){
  assert.equal((html.match(/data-blueprint-cta="top"/g)||[]).length,1,page.slug+' top');
  assert.equal((html.match(/data-blueprint-cta="bottom"/g)||[]).length,1,page.slug+' bottom');
  const parts=[html.match(/<div class="lp-blueprint-action" data-blueprint-cta="top">([\s\S]*?)<\/div>/)?.[1],html.match(/<div class="lp-blueprint-action" data-blueprint-cta="bottom">([\s\S]*?)<\/div>/)?.[1]];
- for(const part of parts)assert(part?.includes('href="/ai-opportunity-assessment"')&&part.includes('Start your Blueprint'),page.slug+' must directly link to paid initial offer');
+ for(const part of parts)assert(part?.includes('href="/blueprint"')&&part.includes('Start your Blueprint'),page.slug+' must directly link to paid initial offer');
  if(page.kind==='question'){
   assert(html.includes('href="/free-ai-tools"'),page.slug+' free tool hub');
   assert(html.includes('class="lp-free-tool"'),page.slug+' specific free tool');
@@ -45,7 +45,7 @@ assert.equal(new Set(blitz.map(x=>x.title)).size,12);
 // Word and section counts are our own copy, so they only warn (no-petty-tests); an empty answer or no sections still fails.
 for(const page of blitz){assert(page.answer.trim().length>0,page.slug+' answer');assert(page.sections.length>0,page.slug+' sections');softMin(page.answer.split(/\s+/).length,30,page.slug+' answer words');softMin(page.sections.length,4,page.slug+' sections');softMin(page.sections.map(s=>(s.p||[]).join(' ')).join(' ').split(/\s+/).length,225,page.slug+' section words');}
 const config=await read('search-loop.config.json');
-assert(JSON.parse(config).action.url.endsWith('/ai-opportunity-assessment'),'future Search Loop uses direct Blueprint route');
-const old=await read('public/ai-opportunity-assessment.html');
+assert(JSON.parse(config).action.url.endsWith('/blueprint'),'future Search Loop uses direct Blueprint route');
+const old=await read('public/blueprint.html');
 assert(old.includes('id="direct-purchase"')&&old.includes('assets/direct-checkout.js'),'protected purchase form remains');
 console.log(JSON.stringify({test:'P1.5 Discover package finder and sitewide conversion',landings:LANDING.length,queryPages:LANDING.filter(x=>x.kind==='question').length,newEditorial:blitz.length,freeTools:tools.length,passed:true}));

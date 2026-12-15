@@ -6,7 +6,7 @@ Recorded: 2026-12-13 (repair `rc_m9py5p2vgbtzswxv` for `seq23/WKYS#104`)
 
 The maintenance notice is driven by a single server-side boolean: `checkout_enabled` returned by `GET /api/funnel/terms?kind=assessment`.
 
-- When `checkout_enabled` is `false`, `assets/direct-checkout.js` inserts `<p class="maintenance-notice" role="status">…</p>` immediately before `#direct-purchase` on `/ai-opportunity-assessment`, leaves the submit button disabled, and returns early.
+- When `checkout_enabled` is `false`, `assets/direct-checkout.js` inserts `<p class="maintenance-notice" role="status">…</p>` immediately before `#direct-purchase` on `/blueprint`, leaves the submit button disabled, and returns early.
 - When `checkout_enabled` becomes `true`, the notice does not render and the submit button is enabled.
 - Styles live in `assets/purchase.css` under `.maintenance-notice{…}`.
 - **No public HTML page hard-codes `maintenance-notice`.**
@@ -38,7 +38,7 @@ node scripts/check-live.mjs https://wekeepyouspry.com
 This is the repo's existing live read-back (also run by `.github/workflows/deploy.yml` on every branch preview and after every production deploy). It checks:
 
 1. `GET /api/funnel/terms?kind=assessment` returns `200` with a boolean `checkout_enabled` (on branch previews run with `--compare https://wekeepyouspry.com`, previews leave `SPRY_FUNNEL_ENABLED` off and return `503`, so the check verifies `checkout_enabled` on the compared production host while checking the preview's own HTML, JS, CSS, and sitemap pages).
-2. `GET /ai-opportunity-assessment` returns `200`, contains `#direct-purchase`, `#purchase-terms`, and `#purchase-status`, and links both `/assets/direct-checkout.js` and `/assets/purchase.css` (parsed dynamically from the page so `?v=` cache-busts stay current).
+2. `GET /blueprint` returns `200`, contains `#direct-purchase`, `#purchase-terms`, and `#purchase-status`, and links both `/assets/direct-checkout.js` and `/assets/purchase.css` (parsed dynamically from the page so `?v=` cache-busts stay current).
 3. The deployed checkout script contains `if(!d.checkout_enabled)`, `className='maintenance-notice'`, and `form.before(notice)` in order before `button.disabled=false;`.
 4. The deployed stylesheet contains `.maintenance-notice{`.
 5. Every URL in `/sitemap.xml` returns `200` and contains **zero** hard-coded `maintenance-notice` strings.
@@ -51,7 +51,7 @@ Verified directly against `https://wekeepyouspry.com` on 2026-12-13:
 
 - `GET /` → `200`, no `maintenance-notice` in HTML (correct per PR #105).
 - `GET /api/funnel/terms?kind=assessment` → `200`, `"checkout_enabled": false`.
-- `GET /ai-opportunity-assessment` → `200`, contains `id="direct-purchase"`, `id="purchase-terms"`, `id="purchase-status"`, and loads `/assets/direct-checkout.js?v=5` and `/assets/purchase.css?v=5`.
+- `GET /blueprint` → `200`, contains `id="direct-purchase"`, `id="purchase-terms"`, `id="purchase-status"`, and loads `/assets/direct-checkout.js?v=5` and `/assets/purchase.css?v=5`.
 - `GET /assets/direct-checkout.js?v=5` → `200`, byte-identical to `origin/main`, containing `if(!d.checkout_enabled)` → `notice.className='maintenance-notice'` → `form.before(notice)` → `return` before `button.disabled=false;` with `load()` invoked at top level.
 - `GET /assets/purchase.css?v=5` → `200`, carries `.maintenance-notice{margin:0 0 16px;padding:13px 15px;background:#101418;color:#fff;border-radius:4px;font-weight:600;font-size:15px;line-height:1.45}`.
 - `node scripts/check-live.mjs https://wekeepyouspry.com` → exit `0`, reporting `checkout_enabled=false`, notice wired at the Blueprint checkout form, and `0` of `106` sitemap pages hard-coding it.

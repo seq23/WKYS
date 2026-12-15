@@ -64,17 +64,21 @@ if (terms.status === 200) {
   check(false, `/api/funnel/terms?kind=assessment answered ${terms.status}, not 200`);
 }
 
-const checkoutRes = await get(base + '/ai-opportunity-assessment');
-check(checkoutRes.status === 200, `/ai-opportunity-assessment answered ${checkoutRes.status}, not 200`);
+const legacyCheckoutRes = await get(base + '/ai-opportunity-assessment');
+const legacyLoc = legacyCheckoutRes.headers.get('location') || '';
+check(legacyCheckoutRes.status === 301 && (legacyLoc === '/blueprint' || legacyLoc.endsWith('/blueprint')), `/ai-opportunity-assessment answered ${legacyCheckoutRes.status} (${legacyLoc || 'no location'}), expected 301 -> /blueprint`);
+
+const checkoutRes = await get(base + '/blueprint');
+check(checkoutRes.status === 200, `/blueprint answered ${checkoutRes.status}, not 200`);
 if (checkoutRes.status === 200) {
   const checkoutHtml = await checkoutRes.text();
   for (const id of ['direct-purchase', 'purchase-terms', 'purchase-status']) {
-    check(checkoutHtml.includes(`id="${id}"`), `/ai-opportunity-assessment is missing id="${id}"`);
+    check(checkoutHtml.includes(`id="${id}"`), `/blueprint is missing id="${id}"`);
   }
   const jsMatch = checkoutHtml.match(/<script\b[^>]*\bsrc=["']([^"']*\/assets\/direct-checkout\.js(?:\?[^"']*)?)["']/i);
   const cssMatch = checkoutHtml.match(/<link\b[^>]*\bhref=["']([^"']*\/assets\/purchase\.css(?:\?[^"']*)?)["']/i);
-  check(Boolean(jsMatch), '/ai-opportunity-assessment does not load /assets/direct-checkout.js');
-  check(Boolean(cssMatch), '/ai-opportunity-assessment does not link /assets/purchase.css');
+  check(Boolean(jsMatch), '/blueprint does not load /assets/direct-checkout.js');
+  check(Boolean(cssMatch), '/blueprint does not link /assets/purchase.css');
   if (jsMatch) {
     const jsUrl = new URL(jsMatch[1], base + '/');
     check(jsUrl.origin === new URL(base).origin, `checkout script ${jsMatch[1]} leaves ${base}`);
