@@ -62,7 +62,7 @@
   "c14": "m3",
   "c15": "o2",
   "c18": "40 Copilot users trained on basics; one analyst writes Power Automate flows.",
-  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: hours saved per appeal and per help-desk question, measured against the January baseline; zero privacy incidents. Exact figures: about 4,200 staff hours a week in scope, about 520 of them on these workflows; average hourly cost USD 48; budget up to USD 40,000 setup and USD 4,000 a month for the pilots. Patient and claims data live in Epic; denial reports export to Power BI; staff work in Teams and Outlook. No AI output sent to payers or patients without a human; full audit logging. Any new tool, any PHI data flow, anything sent to payers or patients, and any change to Epic need approval. The country is implied by HIPAA and BAAs; the state is not given.",
+  "core_notes": "Success: hours saved per appeal and per help-desk question, measured against the January baseline; zero privacy incidents. Exact figures: about 4,200 staff hours a week in scope, about 520 of them on these workflows; average hourly cost USD 48; budget up to USD 40,000 setup and USD 4,000 a month for the pilots. Patient and claims data live in Epic; denial reports export to Power BI; staff work in Teams and Outlook. No AI output sent to payers or patients without a human; full audit logging. Any new tool, any PHI data flow, anything sent to payers or patients, and any change to Epic need approval. The country is implied by HIPAA and BAAs; the state is not given.",
   "a1_mandate": "Safe AI help for revenue cycle and patient access teams (non-clinical only), 120 users in the pilot",
   "a1_sponsor": "CFO",
   "a2": [

@@ -44,7 +44,12 @@ for(const [n,t] of Object.entries(DASHBOARD_TEMPLATE))assert.doesNotMatch(t,/sk-
 
 // The kit: the owner gets dashboard/ with SETUP.md in all three modes, the recommended one first; web and desktop steps
 // are clicks only (PD120 hard check); the terminal guide and its prompt file carry the four pinned safety lines.
-const {data,answers}=await fixturePublication();
+const {data,answers:asked}=await fixturePublication(),answers={...asked,daily_how:['own_site']};
+// A buyer who never asked for a page gets no dashboard/ and no Cloudflare or GitHub sign-up (ed3: a household and a
+// "Daily view: not sure" studio were sent through D1, KV and Zero Trust for a page that could never show a number).
+{const none=handoffZipFiles(data,{...asked,dash_home:undefined,daily_how:['morning_email']},{preparedFor:'Brightline Studio (TEST)'}).files;
+ assert.ok(!Object.keys(none).some(k=>k.startsWith('dashboard/')),'no page asked: no dashboard/');
+ assert.doesNotMatch(none['SIGN-UP-AND-BUY.md']||'',/Cloudflare|GitHub/,'no page asked: no Cloudflare or GitHub sign-up');}
 const kit=handoffZipFiles(data,answers,{preparedFor:'Brightline Studio (TEST)'}).files,setup=kit['dashboard/SETUP.md'];
 assert.ok(setup,'owner kit carries dashboard/SETUP.md');
 for(const k of Object.keys(DASHBOARD_TEMPLATE))assert.ok(kit['dashboard/'+k],'kit ships dashboard/'+k);

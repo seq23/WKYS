@@ -46,7 +46,8 @@ const packsOf=v=>{const t=typeOf(v);if(t==='individual')return ['household'];con
 const m1On=v=>['agents','mix'].includes(str(v.agents_pref));
 const unionOrWary=v=>v.d7==='yes'||MOOD_FIELDS.some(k=>v[k]==='wary');
 const companyPolicy=v=>POLICY_FIELDS.some(k=>v[k]==='yes');
-const dashboardPage=v=>typeOf(v)==='individual'?v.home_page==='page':DASH_HOME_TYPES.includes(typeOf(v))&&PAGE_HOMES.includes(str(v.dash_home));
+// Exported: the kit carries dashboard/ only for a buyer whose answers ask for a page (server/handoff-zip.mjs dashboardFiles).
+export const dashboardPage=v=>arr(v.daily_how).includes('own_site')||(typeOf(v)==='individual'?v.home_page==='page':DASH_HOME_TYPES.includes(typeOf(v))&&PAGE_HOMES.includes(str(v.dash_home)));
 const hasDomain=v=>dashboardPage(v)||(typeOf(v)!=='individual'&&(DASH_HOME_TYPES.includes(typeOf(v))||hasSite(v)));
 const clientServing=v=>packsOf(v).some(p=>CLIENT_SERVING_PACKS.includes(p));
 

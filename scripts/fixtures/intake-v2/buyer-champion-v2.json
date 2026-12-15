@@ -52,7 +52,7 @@
   "c14": "zero",
   "c15": "zero",
   "c18": "I use ChatGPT Plus to rewrite emails and summarize PDFs.",
-  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Budget: USD 0 new budget for the two-week proof pilot; up to USD 1,500 setup and USD 150 a month only after CFO sign-off on pilot results. Success: cut RFP spec-extraction time in half on 6 live bids during the two-week pilot with zero missed scope exclusions, verified by the VP of Preconstruction. Exact figures: about 200 department hours a week, about 24 of them on these workflows; average hourly cost USD 52. ChatGPT Plus is a company-permitted account with training off. RFP packets and specs live in Procore and SharePoint; bid log in Excel; subcontractor quotes arrive in Outlook; only the estimating department sees bid pricing. Nothing sent to general contractors or subs without estimator review.",
+  "core_notes": "Budget: USD 0 new budget for the two-week proof pilot; up to USD 1,500 setup and USD 150 a month only after CFO sign-off on pilot results. Success: cut RFP spec-extraction time in half on 6 live bids during the two-week pilot with zero missed scope exclusions, verified by the VP of Preconstruction. Exact figures: about 200 department hours a week, about 24 of them on these workflows; average hourly cost USD 52. ChatGPT Plus is a company-permitted account with training off. RFP packets and specs live in Procore and SharePoint; bid log in Excel; subcontractor quotes arrive in Outlook; only the estimating department sees bid pricing. Nothing sent to general contractors or subs without estimator review.",
   "ch1_role": "Senior Bid Coordinator (RFP intake, bid schedules, sub follow-ups)",
   "ch1_sponsor": "VP of Preconstruction",
   "ch2_tools": [

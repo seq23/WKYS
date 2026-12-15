@@ -4,6 +4,7 @@
 // personal-lane workflow is the one whose Prioritized opportunities hours_week is written "N personal"
 // (assessment-structure.mjs), and personal answers are the intake's household keys (i…, c11_personal).
 import {buyerFamily,personalHours} from './assessment-structure.mjs';
+import {legacyProjection,personalProjection} from '../assets/intake-v2.js';
 const arr=v=>Array.isArray(v)?v:[];
 export const LANES=Object.freeze(['business','personal']);
 export const isCombined=answers=>buyerFamily(answers)==='combined';
@@ -35,7 +36,12 @@ export function laneData(data,lane){
 }
 export function laneAnswers(answers={},lane){
  const a=answers&&typeof answers==='object'?answers:{};
- if(lane==='personal')return {...a,buyer_family:'individual',automation_scope:'personal'};
+ if(lane==='personal'){
+  // A v2 intake is re-read as the individual buyer the personal side is, so no business answer (profile, tools, budget
+  // band, notes, studio workflows) reaches the personal kit. An old v1 save keeps the household override.
+  if(a.v2&&typeof a.v2==='object'){const p=personalProjection(a.v2);return {...legacyProjection(p),intake_version:a.intake_version??2,v2:p,buyer_family:'individual',automation_scope:'personal'};}
+  return {...a,buyer_family:'individual',automation_scope:'personal'};
+ }
  return Object.fromEntries(Object.entries(a).filter(([k])=>!PERSONAL_ANSWER.test(k)));
 }
 // Hard check (PD87, PD88): no personal-lane workflow id, personal answer key or household bill in any business file.

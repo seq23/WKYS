@@ -60,7 +60,7 @@
   "c14": "m3",
   "c15": "o2",
   "c18": "I use Claude daily for writing; the Loop Labs engineers use Copilot for code; nobody has built an automation.",
-  "core_notes": "Converted from the 5 Dec 2026 v1 test intake (synthetic test buyer). Success: Monday pack ready by 9:00 with no manual pulls; sponsor replies within 24 hours; investor update drafted in under 1 hour. Exact figures: about 110 working hours a week, about 9 of them on these workflows; my hour is worth USD 150; budget up to USD 3,300 setup across both ventures (Loop Labs USD 2,500, Fieldnote USD 800) and USD 400 a month. Claude Pro is my personal account. Nothing is sent to investors or sponsors without a human send; Stripe is read-only and no tool may write to Stripe. Every investor update, sponsor price and member-wide post needs my approval.",
+  "core_notes": "Success: Monday pack ready by 9:00 with no manual pulls; sponsor replies within 24 hours; investor update drafted in under 1 hour. Exact figures: about 110 working hours a week, about 9 of them on these workflows; my hour is worth USD 150; budget up to USD 3,300 setup across both ventures (Loop Labs USD 2,500, Fieldnote USD 800) and USD 400 a month. Claude Pro is my personal account. Nothing is sent to investors or sponsors without a human send; Stripe is read-only and no tool may write to Stripe. Every investor update, sponsor price and member-wide post needs my approval.",
   "mv1": [
    {
     "nick": "Loop Labs",

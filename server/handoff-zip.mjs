@@ -10,6 +10,7 @@ import {buyerFamily} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
 import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness} from './blueprint-lanes.mjs';
+import {dashboardPage} from './module-frames.mjs';
 
 // Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
 // name; a step no official page confirmed is written generically and listed in the PR's ## Not built).
@@ -68,7 +69,7 @@ const itNote=(rec,m)=>rec.inside&&!rec.allowed.has(m)?`\n\n**This mode ${line('i
 // PD125. Web and desktop steps are clicks only: no shell, git or wrangler words; those live only in the terminal guide.
 export function dashboardFiles(rec,answers={},lane=''){
  const d=String(answers.device||'').toLowerCase(),phone=/tablet|ipad|phone/.test(d)||answers.i2_computer==='none';
- if(rec.inside||phone||lane==='personal')return {};
+ if(rec.inside||phone||lane==='personal'||!dashboardPage(answers))return {};
  const files=Object.fromEntries(Object.entries(DASHBOARD_TEMPLATE).map(([k,v])=>['dashboard/'+k,v]));
  const clicks=[
   '### 6a. Make your private copy of the files (about 10 minutes)',
@@ -119,7 +120,9 @@ const sources=keys=>`Steps checked against the vendors' own help pages on ${CHEC
 const safetyBlock=()=>`**Safety lines for terminal mode. Keep them in front of you:**\n\n${TERMINAL_SAFETY.map(l=>`- ${l}`).join('\n')}`;
 
 function guides(p){
- const first=`Start with ${p.start}.`,label=`${p.company||'Our'} AI Blueprint`;
+ const first=`Start with ${p.start}.`,label=`${p.company||'Our'} AI Blueprint${p.lane?` (${p.lane})`:''}`;
+ // A combined buyer's two kits go into two accounts (PD87, PD88): each guide says which one.
+ const who=p.lane==='personal'?' with your personal account, not the one you use for work':p.lane==='business'?' with your work account, not your personal one':'';
  const check=`Check it works. Ask it: "What is my first workflow, who signs it off, and what will you never do without a yes first?" A good answer names ${p.start} — ${p.startName}, says ${p.ownerStart} signs it off, and lists asking first before live data, sending anything, spending money, deleting anything and changing accounts or settings.`;
  const fix=mode=>mode==='terminal'?`If it says it cannot see the Blueprint, it did not start inside the ${AI} folder: go into that folder and start it again.`:'If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.';
  const unzip=`Unzip your kit (Mac: double-click it. Windows: right-click it and choose Extract All. Chromebook: open it in the Files app and copy the folder out). Keep the folder somewhere you can find it, such as Documents. The files below are in its ${AI} folder.`;
@@ -130,7 +133,7 @@ function guides(p){
   return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode)}${extra?`\n\n${extra}`:''}\n\n---\n\n${sources(keys)}\n`];};
  return Object.fromEntries([
   g('web/chatgpt','For you if you already use ChatGPT at chatgpt.com.','a ChatGPT account. A project holds 5 files on Free, 25 on Go and Plus, 40 on Business and Enterprise; you add 1.',[
-   unzip,'Go to chatgpt.com and sign in.',
+   unzip,`Go to chatgpt.com and sign in${who}.`,
    `In the sidebar, hover over **Projects** and select the **+** next to it. Name the project "${label}" and select **Create project**.`,
    'In the project, open the **•••** menu at the top right and choose **Project settings**.',
    `Open ${AI}/chatgpt-instructions.txt, copy all of it, and paste it into the **Instructions** field.`,
@@ -145,7 +148,7 @@ function guides(p){
    `Under **Projects**, open "${label}" and choose **Chat**. Send: "${first}"`,
    `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['chatgpt_desktop','chatgpt_mac']),
   g('web/claude','For you if you use Claude at claude.ai.','a Claude account. Projects are on every plan; the free plan allows up to five projects.',[
-   unzip,'Go to claude.ai and sign in.',
+   unzip,`Go to claude.ai and sign in${who}.`,
    'Move your pointer to the left edge to open the sidebar and select **Projects** (or go to claude.ai/projects).',
    `Click **+ New Project** at the top right. Name it "${label}" and add a one-line description. If you see **Project coordinator**, turn it off for a classic project.`,
    `Click **Set project instructions**. Open ${AI}/CLAUDE.md, copy all of it, paste it in and click **Save instructions**.`,
@@ -169,7 +172,7 @@ function guides(p){
    `To have it run the kit's setup steps for you, paste terminal-mode/SETUP-PROMPT.md as your first message instead, and approve each command it asks to run.`,
    firstPrompt],['claude_code','claude_code_memory']),
   g('web/gemini','For you if you use Gemini at gemini.google.com. On personal Google accounts, Gems became skills on 17 November 2026 and are removed on 17 December 2026. Work (Google Workspace) accounts keep Gems until March 2027, so they have a second option below.','a Google account signed in to Gemini (18 or over for skills).',[
-   unzip,'Go to gemini.google.com and sign in.',
+   unzip,`Go to gemini.google.com and sign in${who}.`,
    'In the sidebar, click **Customize** (if you do not see it, click **More** first), then click **Skills** at the top.',
    `Click **Create**, then **Upload**. Select the folder ${AI}/skills/gemini-skill (it holds SKILL.md and the Blueprint file). Click **Open**, then **Upload**, review the skill and click **Create**.`,
    `In a new chat, type / (or @) and select the skill spry-ai-blueprint. Then send: "${first}"`,
@@ -240,8 +243,9 @@ function coachSteps(p,answers,rec,files){
  s.push(['0','Choose and open your AI plan, if you do not have one yet'+(inside?' (your company\'s approved AI)':''),['SIGN-UP-AND-BUY.md']]);
  if(!inside)s.push(['0b','Get your two safety apps: an authenticator app and a password manager',['SIGN-UP-AND-BUY.md','ONLY-YOU-CAN-DO.md']]);
  s.push(['1','Start the clocks: sign in to your AI plan and begin the accounts the plan needs',['SIGN-UP-AND-BUY.md']]);
- s.push(['2',`Your first win: use ${p.start}'s finished work for real`,[p.wfFile(p.start)]]);
- s.push(['3','Your AI plan settings: training and memory off, two-step on',[`${AI}/SETUP.md`]]);
+ // Settings come before any real use (hostile read 14 Dec 2026): training and memory are off before the first win touches real data.
+ s.push(['2','Your AI plan settings: training and memory off, two-step on',[`${AI}/SETUP.md`]]);
+ s.push(['3',`Your first win: use ${p.start}'s finished work for real`,[p.wfFile(p.start)]]);
  s.push(['4',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode`,[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,'INTERVIEW-ME.md']]);
  s.push(['5',`${p.start} live in shadow mode`,[p.wfFile(p.start),`${AI}/rollout.md`]]);
  if(files['dashboard/SETUP.md'])s.push(['6','Your dashboard',['dashboard/SETUP.md']]);
@@ -255,7 +259,9 @@ function coachPrompt(p,answers,rec,files){
  return ['# Your setup coach','Attach this file to your AI with START-HERE.md and your-answers.json, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.',
   '## Instructions for the AI',
   'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. Before step 1, ask, one question per message:',
-  ['- How much time do you have today?','- Which computer are you on?','- Do you have the logins for your domain, email and website?','- Who else must sign off?',inside?'- Do you sign in with your work account and your company\'s two-step?':'- Do you have an authenticator app and a password manager?'].join('\n'),
+  ['- How much time do you have today?','- Which computer are you on?',
+   // Asked only where the kit needs them (hostile read 14 Dec 2026): a household or a buyer with no page has no domain, and a solo buyer has no one else to sign off.
+   ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),inside?'- Do you sign in with your work account and your company\'s two-step?':'- Do you have an authenticator app and a password manager?'].join('\n'),
   'Set the order and the pause points from the answers (pause after steps 2, 4 and 6). Before each step, ask what they see on screen. After each step, ask whether its "done looks like" line is true.',
   '## Rules',['- One action per message.','- When something fails, use the step\'s "If this fails" lines before anything else.','- At each pause point, write a "where we stopped" note for them to paste back next time.','- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
   '## The steps, and the files each needs',coachSteps(p,answers,rec,files).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
@@ -337,7 +343,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  const readyFile=r=>`ready-to-send/${slug(READY[r.kind])}.md`;
  const startRow=p.roadmapRows.find(r=>r.workflow_id===p.start),startName=p.names[p.start];
  const files={};
- for(const [name,text] of Object.entries(guides({start:p.start,startName,ownerStart:p.ownerStart,company:p.company,folder})))files[`${AI}/${name}.md`]=text;
+ for(const [name,text] of Object.entries(guides({start:p.start,startName,ownerStart:p.ownerStart,company:p.company,folder,lane})))files[`${AI}/${name}.md`]=text;
  files[`${AI}/SETUP.md`]=modeGuide('Set up your AI system',`Your AI system is the rules file, skills and prompts in this folder, loaded into the AI you use. Pick one tool in the mode you choose; every tool reads the same rules.${rec.inside?' Use only the AI your company has approved.':''}`,rec,{
   web:`Nothing to install. Pick your AI:\n\n${toolList('web')}`,
   desktop:`Install the app once, then use it like the website. Pick your AI:\n\n${toolList('desktop')}`,
@@ -387,7 +393,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  files['your-answers.json']=JSON.stringify(answers,null,2)+'\n';
  const label=lane==='personal'?'Your personal kit':lane==='business'?'Your business kit':'Your AI kit';
  files['START-HERE.md']=[`# ${label}${p.company&&lane!=='personal'?` — ${p.company}`:''}`,
-  `This folder sets up the AI you use so it knows ${family==='personal'||lane==='personal'?'your household':'your business'}, works through your Blueprint one workflow at a time, and asks before it does anything that matters. It is private${family==='personal'||lane==='personal'?'':` to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}`}.`,
+  `This folder sets up the AI you use so it knows ${family==='personal'||lane==='personal'?'your household':'your business'}, works through your Blueprint on its own 30/60/90 schedule, and asks before it does anything that matters. It is private${family==='personal'||lane==='personal'?'':` to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}`}.${lane?` Set it up in your ${lane==='personal'?'personal AI account, never the one you use for work':'work AI account, never your personal one'}; the ${lane==='personal'?'business':'personal'} kit goes in the other.`:''}`,
   dayOne(p,answers,rec),
   `## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
   '## Your first workflow',
