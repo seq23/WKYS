@@ -1,8 +1,8 @@
 {
   "schema": "search-loop-week-v1",
-  "week": "2026-W50",
+  "week": "2026-W51",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-14T01:54:41.100Z",
+  "generated_at": "2026-12-15T07:39:30.213Z",
   "state": "off",
   "published": 0,
   "indexed": 0,
@@ -16,10 +16,10 @@
   "held_by_cap": 0,
   "redirected": [],
   "cap": {
-    "max_live_pages": 17,
+    "max_live_pages": 19,
     "live": 0,
-    "room": 17,
-    "why": "up from 15 to 17: Google impressions 1015 in the last 28 days beat 0 in the 28 before (Search Console has no rows for 2026-10-15..2026-11-11: the site had no impressions before 2026-11-12)"
+    "room": 19,
+    "why": "up from 17 to 19: Google impressions 1160 in the last 28 days beat 0 in the 28 before (Search Console has no rows for 2026-10-18..2026-11-14: the site had no impressions before 2026-11-15)"
   },
   "notes": [
     "Search loop is switched off (mode=off)",
@@ -108,5 +108,5 @@
       }
     ]
   },
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/49194798878"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/49489922247"
 }

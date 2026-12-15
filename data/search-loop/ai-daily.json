@@ -21,6 +21,9 @@
     },
     "2026-12-13": {
       "not_read": "Cloudflare analytics refused the referral query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba; Cloudflare analytics refused the bot query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba"
+    },
+    "2026-12-15": {
+      "not_read": "Cloudflare analytics refused the referral query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba; Cloudflare analytics refused the bot query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba"
     }
   }
 }

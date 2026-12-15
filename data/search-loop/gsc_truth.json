@@ -1,8 +1,8 @@
 {
   "property": "sc-domain:wekeepyouspry.com",
-  "collected_at": "2026-12-14T01:54:41.100Z",
-  "startDate": "2026-11-14",
-  "endDate": "2026-12-11",
+  "collected_at": "2026-12-15T07:39:30.213Z",
+  "startDate": "2026-11-15",
+  "endDate": "2026-12-12",
   "queries": [
     {
       "keys": [
@@ -29,9 +29,9 @@
         "https://wekeepyouspry.com/is-charleston-ai-real-16-million-and-pricing"
       ],
       "clicks": 3,
-      "impressions": 26,
-      "ctr": 0.11538461538461539,
-      "position": 4.538461538461538
+      "impressions": 32,
+      "ctr": 0.09375,
+      "position": 5.09375
     },
     {
       "keys": [
@@ -218,9 +218,9 @@
         "https://wekeepyouspry.com/ai-for-wholesale-distribution"
       ],
       "clicks": 0,
-      "impressions": 15,
+      "impressions": 23,
       "ctr": 0,
-      "position": 27.466666666666665
+      "position": 25.217391304347824
     },
     {
       "keys": [
@@ -245,18 +245,18 @@
         "https://wekeepyouspry.com/ai-implementation-charlotte"
       ],
       "clicks": 0,
-      "impressions": 1,
+      "impressions": 3,
       "ctr": 0,
-      "position": 64
+      "position": 71.33333333333333
     },
     {
       "keys": [
         "https://wekeepyouspry.com/ai-implementation-houston"
       ],
       "clicks": 0,
-      "impressions": 2,
+      "impressions": 4,
       "ctr": 0,
-      "position": 8
+      "position": 8.75
     },
     {
       "keys": [
@@ -272,9 +272,9 @@
         "https://wekeepyouspry.com/ai-implementation-new-york"
       ],
       "clicks": 0,
-      "impressions": 3,
+      "impressions": 4,
       "ctr": 0,
-      "position": 81
+      "position": 82.25
     },
     {
       "keys": [
@@ -290,18 +290,18 @@
         "https://wekeepyouspry.com/ai-implementation-partners-for-property-management"
       ],
       "clicks": 0,
-      "impressions": 13,
+      "impressions": 14,
       "ctr": 0,
-      "position": 37.69230769230769
+      "position": 35.714285714285715
     },
     {
       "keys": [
         "https://wekeepyouspry.com/ai-implementation-roadmap"
       ],
       "clicks": 0,
-      "impressions": 95,
+      "impressions": 100,
       "ctr": 0,
-      "position": 81.38947368421053
+      "position": 81.78
     },
     {
       "keys": [
@@ -344,9 +344,9 @@
         "https://wekeepyouspry.com/discover"
       ],
       "clicks": 0,
-      "impressions": 3,
+      "impressions": 6,
       "ctr": 0,
-      "position": 21.666666666666668
+      "position": 55.333333333333336
     },
     {
       "keys": [
@@ -380,9 +380,9 @@
         "https://wekeepyouspry.com/fixed-scope-ai-implementation-vs-agency-retainers"
       ],
       "clicks": 0,
-      "impressions": 1,
+      "impressions": 2,
       "ctr": 0,
-      "position": 85
+      "position": 81
     },
     {
       "keys": [
@@ -416,9 +416,9 @@
         "https://wekeepyouspry.com/how-much-does-ai-implementation-cost"
       ],
       "clicks": 0,
-      "impressions": 17,
+      "impressions": 19,
       "ctr": 0,
-      "position": 61.588235294117645
+      "position": 61.63157894736842
     },
     {
       "keys": [
@@ -497,9 +497,9 @@
         "https://wekeepyouspry.com/sample-blueprint"
       ],
       "clicks": 0,
-      "impressions": 1,
+      "impressions": 2,
       "ctr": 0,
-      "position": 76
+      "position": 43
     },
     {
       "keys": [
@@ -745,25 +745,34 @@
       "impressions": 53,
       "ctr": 0.018867924528301886,
       "position": 33.20754716981132
+    },
+    {
+      "keys": [
+        "2026-12-12"
+      ],
+      "clicks": 0,
+      "impressions": 32,
+      "ctr": 0,
+      "position": 43.8125
     }
   ],
   "sitemap_status": {
     "url": "https://wekeepyouspry.com/sitemap.xml",
     "status": "submitted",
-    "lastDownloaded": "2026-12-12T22:33:38.066Z",
+    "lastDownloaded": "2026-12-14T18:47:47.643Z",
     "errors": "0",
     "warnings": "0"
   },
   "query_history": [
     {
       "query": "ai implementation consultant",
-      "last_observed_window_end": "2026-12-11",
+      "last_observed_window_end": "2026-12-12",
       "clicks": 0,
       "impressions": 292
     },
     {
       "query": "ai readiness assessment",
-      "last_observed_window_end": "2026-12-11",
+      "last_observed_window_end": "2026-12-12",
       "clicks": 0,
       "impressions": 80
     }
