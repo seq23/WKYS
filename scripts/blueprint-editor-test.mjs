@@ -53,3 +53,7 @@ for(const s of ['Costs and capacity','Implementation proposal'])assert.ok(!edita
 const rules=reviewRules(answers,'2026-12-14');for(const p of [...DESK_READERS.map(r=>readerPrompt(r,answers,'2026-12-14')),editorPrompt(answers,'2026-12-14')])assert.ok(p.includes(rules));
 assert.deepEqual(Object.keys(tagged({Nowhere:[{a:1}]})),[]);
 console.log('BLUEPRINT_EDITOR_PASS edits change one field each; locked, missing and misshapen targets refused; a bad edit never costs the good ones; unusable readers named; outages end the attempt; saved reads reused; repairs carry the findings; one bar for readers, editor and checker');
+// Trial 14 Dec 2026: tab-only undo, keep before delete, and items that post in another period reach readers and editor.
+{const m=await import('../server/blueprint-editor.mjs');
+ for(const re of [/duplicate the tab before a paste/,/Nothing is deleted .* before what the plan keeps/,/posts in another/])assert.match(m.EDITOR_STEPS,re);
+ const b=m.DESK_READERS.find(r=>r.id==='builder').job;for(const re of [/whole file.s earlier version/,/delete that comes before/,/posts in another/])assert.match(b,re);}

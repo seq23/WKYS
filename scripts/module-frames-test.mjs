@@ -83,7 +83,13 @@ const row=(f,id)=>f.rows_b.find(r=>r.id===id);
  assert.ok(row(securityFrame(A({c1:'division',c1b:'manufacturing',d6:'wary'})),'measuring_people'),'a wary team: team-level counts only');
  const kid=securityFrame(A({c1:'individual'}));assert.ok(row(kid,'childrens_details'),'children: a recommended §12 B row');
  assert.ok(!kid.never_relax.some(l=>/child/i.test(l.text)),'children are never a never-relax item');
- assert.ok(!row(kid,'customer_data'),'a household has no customer-data row');}
+ assert.ok(!row(kid,'customer_data'),'a household has no customer-data row');
+ // The children's row follows the buyer's own answer (trial 14 Dec 2026): approved tools only never reads "fine in a consumer account".
+ const kidA=row(securityFrame(A({c1:'individual',c7a:{children:'approved'}})),'childrens_details');
+ assert.doesNotMatch(kidA.applied,/consumer/i,'approved-only children: no consumer-account cell');assert.match(kidA.applied,/approved/i);
+ const kidN=row(securityFrame(A({c1:'individual',security_level:'convenience',c7a:{children:'never'}})),'childrens_details');
+ assert.match(kidN.applied,/Don’t put children’s names/);assert.equal(kidN.never_relaxes,true,'never children: the row never relaxes');
+ assert.match(row(securityFrame(A({c1:'individual',c7a:{children:'fine'}})),'childrens_details').applied,/family or consumer account/,'fine: as before');}
 // §12 F, every buyer, word for word, plus the lost-phone step.
 {for(const t of ['owner','individual','technology']){const f=securityFrame(A({c1:t}));
   assert.deepEqual(f.incident.map(l=>l.text),['f3_step_1','f3_step_2','f3_step_3','f3_step_4','f3_step_5','lost_phone_line'].map(line));}}
