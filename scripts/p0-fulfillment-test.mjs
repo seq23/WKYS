@@ -18,7 +18,8 @@ const original=globalThis.fetch;
 try{
  // Writer calls: shared (+ its one rewrite), one workflow part, growth (v7 PD21), the finishing part (elevation 6 Dec 2026), then the review.
  let r=await run(['not JSON',good,good,good,good,good,good,good,pass]);assert.equal(calls.length,9);assert.deepEqual(vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(JSON.parse(r.review).repairs,1);assert(!JSON.stringify(calls[1]).includes('not JSON'));
- await assert.rejects(run(['not JSON','still invalid']));assert.equal(calls.length,2);
+ // Three strikes (her ruling 15 Dec 2026): a call whose JSON stays broken gets its first write and two rewrites, then stops.
+ await assert.rejects(run(['not JSON','still invalid','still invalid']));assert.equal(calls.length,3);
  // Unsafe text is rewritten like any other refusal (ADMISSION_REFUSALS, paid TEST p5 on b4cdbc9): a rewrite that keeps
  // it is refused with its code, never passed; a rewrite that drops it is admitted and checked.
  const summary=d=>()=>JSON.stringify({version:1,sections:{'Executive summary':d.sections['Executive summary']}});

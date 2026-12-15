@@ -16,7 +16,7 @@ import {moneyKeep} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
-import {CARD,cardFrames,numberedSteps,SEP} from './card-parts.mjs';
+import {CARD,cardFrames,numberedSteps,listItems} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
 import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
@@ -34,7 +34,7 @@ const PALETTE=Object.freeze({forest:'#14251E',lime:'#D9FCA0',oat:'#F6F4EB',sage:
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
-const items=v=>str(v).split(/\s+\|\s+/).map(s=>s.trim()).filter(Boolean);
+const items=listItems;
 const label=k=>k.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 const slug=(...p)=>p.join('-').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // Fields that are bookkeeping for the checks, never printed as a row of their own.

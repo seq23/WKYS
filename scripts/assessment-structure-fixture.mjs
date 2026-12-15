@@ -1,4 +1,4 @@
-import {CARD,SEP} from '../server/card-parts.mjs';
+import {CARD,LIST_SEP} from '../server/card-parts.mjs';
 import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,hasSponsor} from '../server/growth-parts.mjs';
 import {CURRENT_VERSION,schema,writtenSections,fieldsFor,rowRange,DEPTH,SUGGESTED,UNPLANNED,WORKFLOW_MAX,ROADMAP,QUICK_WINS,PROMPTS,FINISHED,SKIP,FIRST_WEEKS,SITUATION,SITUATION_KINDS,buyerFamily} from '../server/assessment-structure.mjs';
 import {PART_SECTIONS,FINISH_SECTIONS,sharedSections} from '../server/blueprint-writer.mjs';
@@ -75,12 +75,12 @@ const BODY={
 export function cardFixture(id,answers=answersFixture){
  return {workflow_id:id,expert_kind:'cash and AR',intake_workflow:'added',
   strategy:pad(`Good invoicing for ${id} means every completed project row becomes a checked draft the same week, so cash arrives on the terms the client agreed and nothing waits on the owner's memory.`,DEPTH[CARD].strategy),
-  mistakes:['Invoicing only at month end, so completed work waits weeks to be billed','Letting the person who sends the invoice also change the rates without a second look','Chasing late payers by memory instead of a fixed schedule'].join(SEP),
-  steps:['Studio owner: marks the completed project rows in the sheet on Monday morning','AI: drafts each invoice summary from the marked rows and flags any row with missing hours','Studio owner: checks every total against its row and approves the draft','Studio owner: sends the approved invoice from Gmail and logs the date in the review tab'].join(SEP),
+  mistakes:['Invoicing only at month end, so completed work waits weeks to be billed','Letting the person who sends the invoice also change the rates without a second look','Chasing late payers by memory instead of a fixed schedule'].join(LIST_SEP),
+  steps:['Studio owner: marks the completed project rows in the sheet on Monday morning','AI: drafts each invoice summary from the marked rows and flags any row with missing hours','Studio owner: checks every total against its row and approves the draft','Studio owner: sends the approved invoice from Gmail and logs the date in the review tab'].join(LIST_SEP),
   exceptions:'A row with missing hours or a rate that differs from the agreed rate is held back and listed for the owner; when the AI is unsure it writes NEEDS CHECK beside the line instead of guessing.',
   rhythm:'Monday morning the owner marks rows and reviews drafts; Friday afternoon the owner checks which invoices are still unpaid and who is due a reminder.',
   one_number:'Days from project completion to invoice sent',
-  recommendations:['Invoice the day a project closes instead of at month end: cash arrives a cycle sooner','Agree a deposit on any project over two weeks: less money is at risk if a client stalls','Review a 13-week cash view every Monday: a short month is seen before it lands'].join(SEP),
+  recommendations:['Invoice the day a project closes instead of at month end: cash arrives a cycle sooner','Agree a deposit on any project over two weeks: less money is at risk if a client stalls','Review a 13-week cash view every Monday: a short month is seen before it lands'].join(LIST_SEP),
   ...ev(answers)};
 }
 // Version 5 growth moves (G2): one per growth_context.full id, plus the moves from the buyer's own words the context needs.

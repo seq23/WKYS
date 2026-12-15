@@ -1,7 +1,8 @@
 // R4c card parts (frozen design v7; P4 step 4): the model writes the card, code writes the expert lens, the stop line,
 // the approval point and the per-card line. Every new key is admitted by the checker that owns it.
 import assert from 'node:assert/strict';
-import {CARD,SEP,cardFrame,cardFrames,cardIssue,cardContext,cardKinds,cardAreas,perCardLine,approvalPoint,numberedSteps,NO_INTAKE_WORKFLOW} from '../server/card-parts.mjs';
+import {cleanSections} from '../server/decided-facts.mjs';
+import {CARD,LIST_SEP,listItems,joinList,cardFrame,cardFrames,cardIssue,cardContext,cardKinds,cardAreas,perCardLine,approvalPoint,numberedSteps,NO_INTAKE_WORKFLOW} from '../server/card-parts.mjs';
 import {ROW_TEXT} from '../server/money-keep.mjs';
 import {line} from '../server/line-sets.mjs';
 import {schema,writtenSections,parseStructure,structurePrompt,inferVersion,CURRENT_VERSION} from '../server/assessment-structure.mjs';
@@ -34,10 +35,17 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.match(cardIssue([{...ok,expert_kind:'a veteran wizard'}],ctx),/expert_kind must be one of/);
  assert.match(cardIssue([{...ok,intake_workflow:'wf_zz'}],ctx),/intake_workflow must be one of/);
  assert.match(cardIssue([{...ok,mistakes:'Only one mistake'}],ctx),/mistakes needs 2 to 3/);
- assert.match(cardIssue([{...ok,recommendations:Array(6).fill('Do the thing: wins time').join(SEP)}],ctx),/recommendations needs 3 to 5/);
- assert.match(cardIssue([{...ok,steps:['AI: drafts it','Office manager: checks it','then it is sent'].join(SEP)}],ctx),/open with who does it/);
- assert.match(cardIssue([{...ok,steps:'AI: drafts it'+SEP+'Owner: checks it'}],ctx),/steps needs 3 to 12/);
+ assert.match(cardIssue([{...ok,recommendations:Array(6).fill('Do the thing: wins time').join(LIST_SEP)}],ctx),/recommendations needs 3 to 5/);
+ assert.match(cardIssue([{...ok,steps:['AI: drafts it','Office manager: checks it','then it is sent'].join(LIST_SEP)}],ctx),/open with who does it/);
+ assert.match(cardIssue([{...ok,steps:'AI: drafts it'+LIST_SEP+'Owner: checks it'}],ctx),/steps needs 3 to 12/);
  assert.deepEqual(numberedSteps(ok).map(s=>s.slice(0,3)),['1. ','2. ','3. ','4. '],'code numbers the steps');
+ // K8 (trial 15 Dec 2026): the writer returns lists as JSON arrays, so a step quoting a pipe table stays one step.
+ {const steps=['Office manager: opens the sheet','AI: fills the table | Client | Due | Amount | from the marked rows','Owner: checks it','AI: sends it'];
+  const rows={[CARD]:[{...ok,steps}]};cleanSections(rows);
+  assert.equal(listItems(rows[CARD][0].steps).length,4,'a pipe table inside a step is not split into steps');
+  assert.equal(cardIssue(rows[CARD],ctx),null,'the array card is admitted');
+  assert.equal(listItems(joinList(['a ¦ b','c'])).length,2,'a typed ¦ inside an item never splits it');
+  assert.equal(listItems('AI: drafts it | Owner: checks it | AI: sends it').length,3,'lists stored before 15 Dec 2026 still read');}
  // A home-services kind is not a law-firm kind: the pack decides the list, never the model.
  assert.ok(cardKinds('home_services').includes('dispatch')&&!cardKinds('law_pi').includes('dispatch'));
  assert.match(cardIssue([{...ok,expert_kind:'dispatch'}],cardContext({intake_version:2,v2:{c1:'owner',c1b:'law_pi',wf:[]}})),/expert_kind/);}

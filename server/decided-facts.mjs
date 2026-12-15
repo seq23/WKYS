@@ -12,6 +12,7 @@
 import {rankCards,setupFor} from './blueprint-plan.mjs';
 import {FIRST_WEEKS,planHours} from './assessment-structure.mjs';
 import {maskLicenseSkus,maskCellRefs} from './buyer-voice.mjs';
+import {listItems,joinList,LIST_SEP,LIST_FIELDS} from './card-parts.mjs';
 import {dataRule,typeOf,NOT_SURE} from '../assets/intake-v2.js';
 
 const str=v=>typeof v==='string'?v.trim():'';
@@ -206,11 +207,11 @@ export function cleanText(t,{section='',field='',evidence=[]}={}){
  if(!SAMPLE.has(field))for(const [re,to] of MD)s=s.replace(re,to);
  // A card's or move's steps are numbered by code and each opens with who does it: a typed number ("1. ", "Step 2: ")
  // is removed and a lower-case opening role ("you: ") is capitalised; a step with no "who:" is left for the check.
- if(field==='steps'&&STEP_SECTIONS.has(section))s=s.split(/\s+\|\s+/).map(x=>x.trim().replace(/^(?:step\s*)?\d{1,2}\s*[.):—–-]\s*/i,'').replace(/^[a-z](?=[\w'’&/ -]{0,40}:\s+\S)/,c=>c.toUpperCase())).join(' | ');
+ if(field==='steps'&&STEP_SECTIONS.has(section))s=listItems(s).map(x=>x.replace(/^(?:step\s*)?\d{1,2}\s*[.):—–-]\s*/i,'').replace(/^[a-z](?=[\w'’&/ -]{0,40}:\s+\S)/,c=>c.toUpperCase())).join(LIST_SEP);
  return s.replace(/[ \t]{2,}/g,' ').trim();
 }
 // Every string field of every record, in place; returns the sections.
 export function cleanSections(sections,{evidence=[]}={}){
- for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP.has(k))r[k]=cleanText(v,{section,field:k,evidence});
+ for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){if(Array.isArray(v)&&LIST_FIELDS.includes(k)&&STEP_SECTIONS.has(section))r[k]=cleanText(joinList(v),{section,field:k,evidence});else if(typeof v==='string'&&!SKIP.has(k))r[k]=cleanText(v,{section,field:k,evidence});}
  return sections;
 }

@@ -1,7 +1,7 @@
 // WKYS engine P4 step 1: the v7 call plan (PD21, R10, plan ambiguity 1) and the per-Blueprint spend ceiling (PD22, R16).
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ADMISSION_REPAIRS_MAX,REVIEW_REPAIRS_MAX,CALL_CAPS,ATTEMPT_CALLS_MAX,JOB_CALLS_MAX,PARTS_MAX,PART_ROUNDS,WORKFLOW_MAX} from '../server/blueprint-limits.mjs';
+import {WRITER_CALL_REWRITES,WRITER_REWRITES_MAX,ADMISSION_REPAIRS_MAX,REVIEW_REPAIRS_MAX,CALL_CAPS,ATTEMPT_CALLS_MAX,JOB_CALLS_MAX,PARTS_MAX,PART_ROUNDS,WORKFLOW_MAX} from '../server/blueprint-limits.mjs';
 import {partPlan,pool,PART_CALLS_MAX,PART_PARALLEL} from '../server/blueprint-writer.mjs';
 import {worstCase,planCeilingUsd,ceilingUsd,ceilingMicrousd,storedCeilingFinding,assertUnderCeiling,RATES,callMicrousd} from '../server/blueprint-spend.mjs';
 import {reserveProvider,meteredFallbackRemote} from '../server/assessment-metering.mjs';
@@ -22,20 +22,20 @@ assert.ok(partPlan(ids(15)).every(b=>b.length<=2),'never more than 2 workflows a
 
 // 2. Caps: parts + growth + sponsor + finishing + three desk readers + the editor + one inline retry; the attempt cap is the sum; R10 job limit 30.
 assert.equal(CALL_CAPS.generation_part,16);assert.equal(PART_CALLS_MAX,16);
-assert.equal(CALL_CAPS.repair,ADMISSION_REPAIRS_MAX+REVIEW_REPAIRS_MAX);assert.ok(CALL_CAPS.repair_review>REVIEW_REPAIRS_MAX,'every repair round can be checked, with one retry');
-assert.equal(ATTEMPT_CALLS_MAX,Object.values(CALL_CAPS).reduce((a,b)=>a+b,0));assert.equal(ATTEMPT_CALLS_MAX,29);
+assert.equal(CALL_CAPS.repair,WRITER_REWRITES_MAX+ADMISSION_REPAIRS_MAX+REVIEW_REPAIRS_MAX);assert.equal(WRITER_CALL_REWRITES,2,"three strikes: a first write and two rewrites a call");assert.ok(WRITER_REWRITES_MAX>=3*WRITER_CALL_REWRITES,"the pool lets three calls each strike out");assert.ok(CALL_CAPS.repair_review>REVIEW_REPAIRS_MAX,'every repair round can be checked, with one retry');
+assert.equal(ATTEMPT_CALLS_MAX,Object.values(CALL_CAPS).reduce((a,b)=>a+b,0));assert.equal(ATTEMPT_CALLS_MAX,35);
 assert.equal(JOB_CALLS_MAX,30);
 
 // 3. The migration holds the same numbers, is additive, re-runnable and carries its schema_version row.
-{const sql=read('supabase/blueprint-editor-rounds.sql'),body=sql.replace(/--.*$/gm,'');
+{const sql=read('supabase/blueprint-writer-strikes.sql'),body=sql.replace(/--.*$/gm,'');
  assert.ok(sql.includes(`$s$when 'generation_part' then ${CALL_CAPS.generation_part} when 'repair' then ${CALL_CAPS.repair} when 'draft_review' then ${CALL_CAPS.draft_review} when 'repair_review' then ${CALL_CAPS.repair_review} else 1 end)$s$`),'generation_part cap in the database equals CALL_CAPS');
  assert.equal(sql.split(`$s$j.attempt_ai_calls>=${ATTEMPT_CALLS_MAX} or j.ai_calls>=${JOB_CALLS_MAX}$s$`).length-1,2,'attempt and job caps in both reserve functions');
- // The old text it swaps is the text the earlier migrations leave (blueprint-writer-v7.sql).
- for(const left of ["$s$when 'generation_part' then 12 when 'repair' then 2 when 'draft_review' then 2 when 'repair_review' then 4 else 1 end)$s$",'$s$j.attempt_ai_calls>=22 or j.ai_calls>=30$s$'])assert.ok(read('supabase/blueprint-writer-v7.sql').includes(left)&&sql.includes(left),'swaps exactly what blueprint-writer-v7 left: '+left);
- assert.match(sql,/insert into public\.spry_schema_version\(migration\) values\('blueprint-editor-rounds'\) on conflict do nothing;/);
+ // The old text it swaps is the text the earlier migrations leave (blueprint-editor-rounds.sql).
+ for(const left of ["$s$when 'generation_part' then 16 when 'repair' then 5 when 'draft_review' then 2 when 'repair_review' then 4 else 1 end)$s$",'$s$j.attempt_ai_calls>=29 or j.ai_calls>=30$s$'])assert.ok(read('supabase/blueprint-editor-rounds.sql').includes(left)&&sql.includes(left),'swaps exactly what blueprint-editor-rounds left: '+left);
+ assert.match(sql,/insert into public\.spry_schema_version\(migration\) values\('blueprint-writer-strikes'\) on conflict do nothing;/);
  assert.match(sql,/if hits=0 and position\(s\.new_text in def\)>0 then continue;end if;/,'already applied is a no-op');
  assert.doesNotMatch(body,/\b(drop |delete from|truncate|alter table (?!public\.spry_schema_version))/i,'no destructive SQL');
- assert.doesNotMatch(read('scripts/activation/acceptance-inventory.mjs'),/blueprint-editor-rounds/,'not applied by any switch-on script before AUTHORIZE');}
+ assert.doesNotMatch(read('scripts/activation/acceptance-inventory.mjs'),/blueprint-writer-strikes/,'not applied by any switch-on script before AUTHORIZE');}
 
 // 4. Spend ceiling: computed from the caps; 2x the worst case by default; one setting; named stops.
 {const w=worstCase();

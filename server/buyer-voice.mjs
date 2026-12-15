@@ -49,5 +49,9 @@ export function maskCellRefs(text){
    if(depth<=0){out+=' '.repeat(j-i);i=j-1;continue;}}
   out+=s[i];
  }
- return out.replace(/\$?\b[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d*\b|\$[A-Z]{1,3}\$?\d+\b|\b[A-Z]{1,3}\$\d+\b|\b(?:cells?|cell range)\s+[A-Z]{1,3}\d+\b(?:(?:\s*(?:,|and|or|to)\s*|:)[A-Z]{1,3}\d+\b)*/g,m=>' '.repeat(m.length));
+ const blank=m=>' '.repeat(m.length);
+ const masked=out.replace(/\$?\b[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d*\b|\$[A-Z]{1,3}\$?\d+\b|\b[A-Z]{1,3}\$\d+\b|\b(?:cells?|cell range)\s+[A-Z]{1,3}\d+\b(?:(?:\s*(?:,|and|or|to)\s*|:)[A-Z]{1,3}\d+\b)*|\b[A-Z]{1,3}\d+(?=\s*=)/g,blank);
+ // Text that holds a formula or a cell range is spreadsheet text: every cell-shaped token in it is a cell
+ // ("type Closed now in E1 with =COUNTIF(...) in E2"), never an evidence ID (15 Dec 2026 trial, K10).
+ return masked===s?masked:masked.replace(/\b[A-Z]{1,3}\d+\b/g,blank);
 }

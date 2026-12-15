@@ -4,7 +4,7 @@ import {scopePolicy} from './assessment-scope.mjs';
 import {AssessmentJobError,admissionCode,executeAssessmentJob,repairableRefusal} from './assessment-jobs.mjs';
 import {repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
 import {editDraft,editableFindings} from './blueprint-editor.mjs';
-import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationReport,publicationDetails} from './assessment-qa.mjs';
+import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
 import {researchAppendix,durableAssessmentResearch} from './assessment-research.mjs';
 import {remote,rest,rpc,need,HttpError} from './funnel.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
@@ -14,7 +14,7 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {attachFinancialModel,isFinancialHeading,financialInputSnapshot,withPlanFromSections,financialVerdict,COST_FIELD_RULE} from './assessment-financial.mjs';
 const one=async(call,t,q)=> (await rest(call,t,{...q,limit:'1'}))?.[0];
 const patch=(call,t,q,b)=>rest(call,t,q,'PATCH',b);
-import {ADMISSION_REPAIRS_MAX,REVIEW_REPAIRS_MAX,CALL_CAPS} from './blueprint-limits.mjs';
+import {ADMISSION_REPAIRS_MAX,REVIEW_REPAIRS_MAX,WRITER_REWRITES_MAX,CALL_CAPS} from './blueprint-limits.mjs';
 import {writeBlueprint,PART_SECTIONS,FINISH_SECTIONS,GROWTH_SECTIONS,SPONSOR_SECTIONS} from './blueprint-writer.mjs';
 import {cardContext,cardFrames,CARD} from './card-parts.mjs';
 import {growthContext,growthFrames,sponsorContext,sponsorFrame,GROWTH,SPONSOR} from './growth-parts.mjs';
@@ -29,7 +29,9 @@ const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 export {sections};
 // The Blueprint is a paid client deliverable: it must read as written by a senior operator for this one business.
 export const VOICE=' Voice: write as a senior operator advising this owner directly. Plain, specific sentences tied to their intake facts, tools, people and numbers. No hype, filler, stock consulting phrases, rhetorical questions, or padding; never describe yourself or the document. If a sentence would fit any business, rewrite it for this one or cut it. Reread every sentence before returning: each is complete, grammatical and clear on the first reading. Output: minified JSON (no indentation or blank space between fields). Never drop a required field or workflow.';
-export function validateReport(report,answers,evidence=[]){try{publicationReport(report,answers,evidence);return true;}catch{return false;}}
+// soft: an array for a draft on its way to the founder (three strikes, 15 Dec 2026): hand-settled slips are collected there
+// instead of refusing. Without it, the publication rules in full.
+export function validateReport(report,answers,evidence=[],soft=null){try{publicationDetails(report,answers,evidence,{soft});return true;}catch{return false;}}
 // resume (a draft job only): {steps,today} from server/writer-steps.mjs. Every writer step and each admitted or repaired
 // draft is saved bound to this exact rule set and input; a later attempt of the job starts from the furthest one saved.
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null,liveToolNotes=[],resume=null){
@@ -37,14 +39,17 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let publication=null,receipt=null;const warnings=new Set();
  // One check of one report: its verdict, publication snapshot and receipt travel together, so a draft filed for the founder
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
- const checkOnce=async(report,purpose)=>{const verified=publicationDetails(report,a.answers,evidence);need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,...(Array.isArray(verified.structured.sections[CARD])?{card_frames:cardFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[GROWTH])?{growth_frames:growthFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[SPONSOR])?{sponsor_frame:sponsorFrame(a.answers,a.answers?.v2?.c2)}:{}),module_frames:moduleFrames(a.answers),financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence,...(written?.decided?.decisions?{decisions:written.decided.decisions}:{})}};
+ const checkOnce=async(report,purpose)=>{const slips=[],verified=publicationDetails(report,a.answers,evidence,{soft:slips});need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,...(Array.isArray(verified.structured.sections[CARD])?{card_frames:cardFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[GROWTH])?{growth_frames:growthFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[SPONSOR])?{sponsor_frame:sponsorFrame(a.answers,a.answers?.v2?.c2)}:{}),module_frames:moduleFrames(a.answers),financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence,...(written?.decided?.decisions?{decisions:written.decided.decisions}:{})}};
  // The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
  // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
  const structure=structureFindings(a.answers,verified.structured.sections,report,{evidence,today:resume?.today,...(written?.decided?{decided:written.decided}:{}),prose:{facts:[input],checked:[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS]}}),frames=frameFindings(pub.export);
  // The founder digest's records (server/render-records.mjs) are sealed into this export before the check binds it, so they
  // always describe this exact draft. calls_used counts the check about to run.
  pub.export.render_records=renderRecords({answers:a.answers,ex:pub.export,report,structure,frames,callsUsed:Number.isSafeInteger(job?.ai_calls)?job.ai_calls+1:null,research:a.trade_research??null,today:resume?.today,facts:[input]});
- const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...frames);for(const w of structure.warnings)warnings.add(w);
+ // Three strikes (her ruling 15 Dec 2026): a slip still in this draft after its writer's rewrites (a record count, a depth
+ // floor) is a finding for the editor's rounds and a founder flag, so an unsettled one holds the draft for her, never fails it.
+ pub.export.render_records.flags=[...(pub.export.render_records.flags||[]),...slips.map(f=>({section:f.section,kind:'held after three tries',text:f.issue}))];
+ const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
  return {verdict:withStructure(result.verdict,structure),publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
@@ -65,11 +70,12 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let round=0,structured,repairs=0,written;
  const resumed=saved&&[2,1,0].map(n=>[n,saved.get('draft:'+n)]).find(([,d])=>d&&typeof d==='object'&&d.structured&&d.written);
  let edited=false,desk_notes=null;
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,...(written.decided?{decided:written.decided}:{})}}):null;
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{})}}):null;
  if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];}
  else{
- written=await writeBlueprint(run,rules,input,{left:1},resume?{steps:saved,today:resume.today}:{});
- try{structured=validateAssessmentQuality(parseStructure(written.raw,a.answers,{version:CURRENT_VERSION}),a.answers,evidence);}catch(e){
+ written=await writeBlueprint(run,rules,input,{left:WRITER_REWRITES_MAX},resume?{steps:saved,today:resume.today}:{});
+ // A draft holding a writer call's flagged slips is admitted (soft); every other rule refuses as before.
+ try{structured=validateAssessmentQuality(parseStructure(written.raw,a.answers,{version:CURRENT_VERSION,soft:[]}),a.answers,evidence,502,{soft:[]});}catch(e){
   // Never forward malformed model text, secrets, or untrusted error details to another call. Which refusals are rewritten
   // is one table, ADMISSION_REFUSALS in server/assessment-jobs.mjs (paid TEST p5 on b4cdbc9: a hand-written allowlist here
   // missed QA_UNSAFE_TEXT and ended a paid draft with no rewrite).
@@ -81,12 +87,12 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   // attempt, counted with the writer's own rewrites; never raised here). A rule refused again after its rewrite stops: a
   // rewrite that already failed is not repeated. Every rule seen so far rides in the prompt, so a later rewrite keeps the
   // earlier fixes.
-  const original=JSON.parse(written.raw),seen=[];let doc=original,err=e;
+  const original=JSON.parse(written.raw),seen=[],before=repairs;let doc=original,err=e;
   const ids=d=>JSON.stringify((d.sections['Workflow inventory']||[]).map(r=>r.workflow_id));
   for(;;){
    // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
    const rule=err.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);
-   if(seen.includes(rule)||written.repairs+repairs>=ADMISSION_REPAIRS_MAX)throw err;
+   if(seen.includes(rule)||repairs-before>=ADMISSION_REPAIRS_MAX)throw err;
    // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
    // batches on 401c50e and 76d8e89). A refusal naming no section is not regenerated whole: a many-workflow Blueprint
    // cannot be rewritten inside the lease, and each call's own shape was already admitted (and rewritten once if needed).
@@ -117,7 +123,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));}
   if(edited)await keep(0,structured);
  }
- const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence),502,'Assessment report failed deterministic publication checks.');return report;};
+ const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence,[]),502,'Assessment report failed deterministic publication checks.');return report;};
  let report=render(),checked=await runReview(report,'draft_review'),review=checked.verdict,repairError=null,pausedBy=null;({publication,receipt}=checked);
  // Bounded repair: the editor answers the checker's findings with field edits (blueprint-editor.mjs), at most
  // REVIEW_REPAIRS_MAX rounds and never past the database's 'repair' cap; the checker then reads the whole again. A finding
@@ -131,7 +137,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}
   structured=next;report=nextReport;review=checked.verdict;({publication,receipt}=checked);
  }
- const reviewJson=JSON.stringify({...review,...(repairError?{repair_error:repairError}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(warnings.size?{warnings:[...warnings]}:{})});
+ const reviewJson=JSON.stringify({...review,...(repairError?{repair_error:repairError}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};
