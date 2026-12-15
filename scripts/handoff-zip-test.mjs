@@ -202,7 +202,9 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
    assert.doesNotMatch(one,/AI budget: "/,kind+': a v2 band summary is never quoted as their budget');
    // The combined model's figures are the business's; the personal kit has no budget of its own here, so it says so.
    if(kind==='kit-personal'){assert.doesNotMatch(one,/AI budget: USD/,'personal kit never takes the business budget');assert.match(one,/No AI budget is set in this file/);}
-   else assert.match(one,/AI budget: USD|No AI budget is set in this file/,'business kit: the model\'s figure or the no-budget rule, never a quoted band');}}
+   else{assert.match(one,/AI budget: USD|No AI budget is set in this file/,'business kit: the model\'s figure or the no-budget rule, never a quoted band');
+    // A v2 budget figure is the top of the band they picked, and says so (v2 money, 15 Dec 2026).
+    if(/AI budget: USD/.test(one))assert.match(one,/AI budget: USD [\d,.]+ a month[^\n]*, the top of the budget band you picked/,'v2 budget said as the band top');}}}
  // A non-combined buyer has no personal kit.
  await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===404,'a non-combined buyer is refused the personal kit (not on their file list)');}
 // Z13 CHECKSUMS.txt names the Blueprint ID the kit belongs to (PD142); an order from before IDs says so, never a blank;

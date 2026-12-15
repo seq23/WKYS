@@ -64,7 +64,8 @@ function budgetLine(m,typed,{lane='',v2=false}={}){
  }
  if(lane==='personal')return '';
  const i=m?.status==='ready'&&m.inputs||{},ok=k=>i[k]!=null&&Number.isFinite(Number(i[k]));
- if(ok('finance_recurring_usd'))return `${usd(i.finance_recurring_usd)} a month${ok('finance_setup_usd')?` (one-time setup at most ${usd(i.finance_setup_usd)})`:''}`;
+ // A v2 budget is the top of the band the buyer picked (intake-v2.js moneyInputs), said as such.
+ if(ok('finance_recurring_usd'))return `${usd(i.finance_recurring_usd)} a month${ok('finance_setup_usd')?` (one-time setup at most ${usd(i.finance_setup_usd)})`:''}${v2?', the top of the budget band you picked':''}`;
  return typed&&!v2?`"${typed}"`:'';
 }
 const clip=(v,n)=>{const s=flat(v);return s.length<=n?s:s.slice(0,n-1).replace(/\s+\S*$/,'')+'…';};

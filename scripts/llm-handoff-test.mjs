@@ -224,3 +224,10 @@ console.log('llm-handoff-test: ok');
  assert.ok(d.financial_model.status==='ready','fixture model is ready, so the figure would print');
  assert.doesNotMatch(t,/AI budget: USD/,'personal lane takes the business figure');assert.match(t,/No AI budget is set in this file/);
  console.log('llm-handoff-test: personal lane budget ok');}
+// A v2 business kit: the budget is the top of the budget band they picked, and says so (v2 money, 15 Dec 2026).
+{const fs=await import('node:fs'),{legacyProjection}=await import('../assets/intake-v2.js');
+ const j=JSON.parse(fs.readFileSync('scripts/fixtures/intake-v2/buyer-owner-v2.json','utf8')),v=j.v2||j.answers?.v2||j;
+ const a={...legacyProjection(v),v2:v},d={...mk(soloAnswers),financial_model:calculateFinancialModel({...a,plan_hours_week:'6.00',plan_setup_usd:'1200.00',plan_recurring_usd:'90.00'})};
+ assert.equal(d.financial_model.status,'ready');
+ assert.match(renderLLMHandoff(d,a,{}),/AI budget: USD [\d,.]+ a month \(one-time setup at most USD [\d,.]+\), the top of the budget band you picked\./);
+ console.log('llm-handoff-test: v2 band budget ok');}

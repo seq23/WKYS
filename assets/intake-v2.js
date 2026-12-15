@@ -913,6 +913,33 @@ export function fromLegacy(answers={}){
 }
 const lbl=(f,t,id)=>id===NOT_SURE?'not sure':optionsFor(f,t).find(x=>x.id===id)?.label||id;
 const many=(f,t,ids)=>ids===NOT_SURE?'not sure':(Array.isArray(ids)?ids:[]).map(i=>lbl(f,t,i)).join(', ')||'none';
+// The money section's inputs (the v1 finance_* answers), from the intake's own arithmetic: total and business hours a week
+// (totals, when every workflow has its minutes), the hourly value (the buyer's band midpoint, or the labelled national median for "Not sure"), and each budget
+// band's top as the ceiling the plan's own costs are checked against. A band with no top ("$1,000+", "pays back within 3
+// months", "Not sure", unanswered) sets no ceiling, so no budget figure is ever quoted that the buyer did not pick. The v2
+// intake does not ask for spending it could remove: 0 here, and the money section prints that line only when it is above 0.
+const bandTop=(f,t,id)=>{if(id==='zero')return 0;const lab=(f.opts(t)||[]).find(x=>(x.id??x[0])===id);const s=lab&&(lab.label??lab[1]);
+ if(!s||/\+$|pays back/i.test(s))return null;const nums=[...s.matchAll(/\$?([\d,]+)/g)].map(m=>Number(m[1].replace(/,/g,'')));return nums.length?Math.max(...nums):null;};
+const dec=n=>String(Math.round(n*100)/100);
+export function moneyInputs(v={}){
+ const t=typeOf(v),tot=totals(v),out={};
+ const personal=Math.max(0,tot.hours_week-tot.business_hours_week);
+ // A workflow whose minutes are "Not sure" has no hours yet (week 1 measures it), so the intake's total is then only a
+ // floor: no total is set (no cap on the plan, as before) and the money section uses the plan's own hours, said as such.
+ const known=tot.to_measure===0;
+ if(known&&(t==='individual'||t==='combined')){out.personal_total_hours_week=dec(t==='individual'?tot.hours_week:personal);out.personal_eligible_hours_week=out.personal_total_hours_week;}
+ // The marker that these figures came from the v2 intake, so the money section words them as bands and plan estimates and
+ // never asks the buyer to "enter" a figure the v2 intake does not ask for.
+ out.finance_v2='yes';
+ if(t==='individual'||!tot.rate)return out;
+ if(known){out.finance_total_hours_week=dec(tot.hours_week);out.finance_eligible_hours_week=dec(tot.business_hours_week);}else out.finance_hours_from_plan='yes';
+ out.finance_hourly_value_usd=dec(tot.rate.usd);if(tot.rate.source==='median')out.finance_hourly_note=tot.rate.label;
+ out.finance_avoidable_cash_month_usd='0';
+ const once=bandTop(ALL_FIELDS.get('c15'),t,v.c15),monthly=bandTop(ALL_FIELDS.get('c14'),t,v.c14);
+ if(once!==null)out.finance_setup_usd=dec(once);
+ if(monthly!==null)out.finance_recurring_usd=dec(monthly);
+ return out;
+}
 /** The v1 answer keys the current engine reads, written from the v2 intake. */
 export function legacyProjection(raw={}){
  const v=raw,t=typeOf(v),F_=id=>ALL_FIELDS.get(id),g=id=>v[id]===undefined||v[id]===''?'not given':typeof v[id]==='string'&&!F_(id).opts?v[id]:F_(id).kind==='multi'?many(F_(id),t,v[id]):F_(id).kind==='rows'?(v[id]===NOT_SURE?'not sure':v[id].map(r=>Object.values(r).join(' / ')).join('; ')):F_(id).kind==='tri'?(v[id]===NOT_SURE?'not sure':Object.entries(dataRule(v)).filter(([,l])=>l.length).map(([k,l])=>`${k}: ${l.join(', ')}`).join('; ')):F_(id).kind==='tags'||F_(id).kind==='order'?(v[id]===NOT_SURE?'not sure':v[id].join(', ')):lbl(F_(id),t,v[id]);
@@ -943,6 +970,7 @@ export function legacyProjection(raw={}){
  for(const k of ['business','personal'])out[k]=k==='personal'?(t==='individual'||t==='combined'?`Parts of life: ${g(t==='individual'?'i1':'cb1_personal')}.`:undefined):(t!=='individual'?`${pack}`:undefined);
  const scoped={personal:['personal_priorities','personal_permissions'],business:['business_scope','business_authority'],department:['department_scope','corporate_approvals'],division:['division_scope','corporate_approvals'],initiative:['initiative_scope','corporate_approvals'],portfolio_company:['portfolio_scope','corporate_approvals'],multi_venture:['venture_inventory','venture_1','venture_2','venture_isolation'],combined:['personal_priorities','venture_inventory','venture_1','venture_isolation','personal_permissions']}[scope]||[];
  for(const k of scoped)out[k]=k.includes('approval')||k.includes('authority')||k.includes('permissions')?`Needs a yes on: ${g('c5')}. ${pack}`:k==='venture_isolation'?`Keep separate: ${g(t==='combined'?'cb2':'mv4_separate')}.`:k==='venture_2'?`${g('mv1')}`:`${pack}`;
+ Object.assign(out,moneyInputs(v));
  for(const k of Object.keys(out))if(out[k]===undefined||out[k]==='')delete out[k];
  return out;
 }

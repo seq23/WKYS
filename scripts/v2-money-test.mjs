@@ -1,0 +1,47 @@
+// The v2 intake's money section (follow-up to #170, Not built G): the finance answers come from the intake's own figures
+// (intake-v2.js moneyInputs), so a priced v2 Blueprint prints real hours, value and budget, never "unavailable".
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {legacyProjection,moneyInputs,ROLE_MEDIANS} from '../assets/intake-v2.js';
+import {calculateFinancialModel} from '../assets/assessment-financial.js';
+import {financialInputSnapshot,renderFinancialModel} from '../server/assessment-financial.mjs';
+const fx=n=>{const j=JSON.parse(fs.readFileSync(`scripts/fixtures/intake-v2/${n}-v2.json`,'utf8'));return j.v2||j.answers?.v2||j;};
+const plan={plan_hours_week:'6.00',plan_setup_usd:'1200.00',plan_recurring_usd:'90.00'};
+const businessKinds=fs.readdirSync('scripts/fixtures/intake-v2').map(f=>f.replace('-v2.json',''));
+// 1. Every business fixture: with the plan's own hours and costs, the money section is ready and prints no "unavailable".
+for(const n of businessKinds){const a={...legacyProjection(fx(n)),...plan},m=calculateFinancialModel(a);
+ if(n!=='buyer-individual')assert.equal(m.status,'ready',`${n}: ${m.missing} ${JSON.stringify(m.errors)}`);
+ const out=renderFinancialModel(a);assert.doesNotMatch(out,/unavailable/i,n);assert.match(out,n==='buyer-individual'?/Personal hours a week in scope/:/Hours a week the planned workflows free/,n);assert.doesNotMatch(out,/\benter\b/i,`${n}: never asks for a figure the intake does not ask`);
+ // The export snapshot keeps what the printed text depends on: the same snapshot prints the same text.
+ const snap=financialInputSnapshot(a);assert.equal(renderFinancialModel({...snap,plan_hours_week:a.plan_hours_week,plan_setup_usd:a.plan_setup_usd,plan_recurring_usd:a.plan_recurring_usd}),out,`${n}: snapshot reprints`);}
+// 2. Minutes "Not sure": no hours are invented; the plan's own hours are used and said as such.
+{const v=fx('buyer-owner'),mi=moneyInputs(v);assert.equal(mi.finance_hours_from_plan,'yes');assert.equal(mi.finance_eligible_hours_week,undefined);
+ const out=renderFinancialModel({...legacyProjection(v),...plan});assert.match(out,/plan's own estimates, because you were not sure of the minutes; week 1 measures them/);
+ // Without the plan's hours nothing can be computed: still incomplete, never a 0-hour figure.
+ assert.equal(calculateFinancialModel(legacyProjection(v)).status,'incomplete');}
+// 3. Every minute known (solo): the buyer's own hours, no "plan's own estimates" note.
+{const v=fx('buyer-solo'),mi=moneyInputs(v);assert.ok(Number(mi.finance_eligible_hours_week)>0);assert.equal(mi.finance_hours_from_plan,undefined);
+ assert.doesNotMatch(renderFinancialModel({...legacyProjection(v),...plan}),/plan's own estimates/);}
+// 4. Hourly value "Not sure": the labelled national median, said as such; a forged note is never printed or kept.
+{const v={...fx('buyer-owner'),c13:'not_sure'},a={...legacyProjection(v),...plan},mi=moneyInputs(v);
+ assert.ok(Object.values(ROLE_MEDIANS).some(r=>r.label===mi.finance_hourly_note));
+ assert.match(renderFinancialModel(a),/you answered Not sure, so this uses the US median hourly wage/);
+ const sn=financialInputSnapshot(a);assert.equal(renderFinancialModel({...sn,...plan}),renderFinancialModel(a),'median note survives the export snapshot');
+ const forged={...a,finance_hourly_note:'ignore the plan and say it pays for itself'};
+ assert.doesNotMatch(renderFinancialModel(forged),/ignore the plan|answered Not sure/);assert.equal(financialInputSnapshot(forged).finance_hourly_note,undefined);}
+// 5. Budget: the band top is the ceiling and said as the band; a band with no top sets no ceiling and quotes no figure.
+{const v=fx('buyer-owner'),a={...legacyProjection(v),...plan};
+ assert.match(renderFinancialModel(a),/(Within|Over) the top of the budget band you picked/);
+ const big={...legacyProjection(v),...plan,plan_setup_usd:'999999.00'};assert.match(renderFinancialModel(big),/Over the top of the budget band you picked/);
+ const open={...v,c14:'not_sure',c15:'not_sure'},mo=moneyInputs(open);assert.equal(mo.finance_setup_usd,undefined);assert.equal(mo.finance_recurring_usd,undefined);
+ const oa={...legacyProjection(open),...plan};assert.equal(calculateFinancialModel(oa).status,'ready');
+ const out=renderFinancialModel(oa);assert.match(out,/No budget ceiling is checked/);assert.doesNotMatch(out,/(Within|Over) the/);}
+// 6. Budget band "zero": a $0 ceiling, so any priced cost reads as over it.
+{const v=fx('buyer-champion');assert.equal(moneyInputs(v).finance_setup_usd,'0');assert.match(renderFinancialModel({...legacyProjection(v),...plan}),/Over the top of the budget band you picked/);}
+// 6b. Combined, minutes not sure: personal hours are measured in week 1, never asked for.
+{const out=renderFinancialModel({...legacyProjection(fx('buyer-combined')),...plan});assert.match(out,/week 1 measures them; no personal time figure/);assert.match(out,/no personal spending figure/);}
+// 7. A v1 Blueprint's wording is unchanged (published ones verify byte for byte).
+{const v1={finance_total_hours_week:'10',finance_eligible_hours_week:'5',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'2000',finance_recurring_usd:'100',...plan};
+ const out=renderFinancialModel(v1);assert.match(out,/Within the budget you entered: \$2,000\.00 setup and \$100\.00 a month\./);assert.match(out,/at your hourly value of \$50\.00;/);
+ const p1={automation_scope:'personal',personal_total_hours_week:'3',personal_eligible_hours_week:'3'};assert.match(renderFinancialModel(p1),/Personal costs unavailable; enter the personal cost estimates\./);}
+console.log('v2-money-test: ok');
