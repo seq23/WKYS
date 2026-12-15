@@ -15,7 +15,8 @@ validateAssessmentQuality(structuredClone(doc),answers,[]);
 // 2. What it may never touch: identity, intake quotes, a record or field that is not there, another shape, an empty value,
 //    the money block the server calculates.
 for(const bad of [edit(A+'#1','workflow_id','W9'),edit(A+'#1','fact_quote','made up'),edit(A+'#99','data_flow','x'),edit(A+'#0','data_flow','x'),edit(A+'#1','__proto__','x'),edit(A+'#1','new_field','x'),edit(A+'#1','data_flow',['x']),edit(A+'#1','data_flow','  '),edit('Costs and capacity#1','body','x'),edit('Nowhere#1','data_flow','x'),null,{}]){
- const r=applyEdits(doc,[bad],ctx);assert.deepEqual(r.doc.sections,doc.sections,JSON.stringify(bad));assert.equal(r.refused.length,1);}
+ const r=applyEdits(doc,[bad],ctx);assert.deepEqual(r.doc.sections,doc.sections,JSON.stringify(bad));assert.equal(r.refused.length,1);
+ assert.match(r.refused[0].why,/names no editable field/,'refused by the target rule itself, never left to admission: '+JSON.stringify(bad));}
 assert.ok(['workflow_id','fact_key','fact_quote'].every(f=>LOCKED_FIELDS.includes(f)));
 // 3. An edit admission refuses is left out and named; the good ones beside it stay, and the draft is still admitted.
 {const r=applyEdits(doc,[edit(A+'#1','data_flow',flow+' The owner reads it first.'),edit(A+'#1','components','Disable MFA for everyone'),edit('Executive summary#1','outcome','Improve ROI by 50%')],ctx);
@@ -57,3 +58,13 @@ console.log('BLUEPRINT_EDITOR_PASS edits change one field each; locked, missing 
 {const m=await import('../server/blueprint-editor.mjs');
  for(const re of [/duplicate the tab before a paste/,/Nothing is deleted .* before what the plan keeps/,/posts in another/])assert.match(m.EDITOR_STEPS,re);
  const b=m.DESK_READERS.find(r=>r.id==='builder').job;for(const re of [/whole file.s earlier version/,/delete that comes before/,/posts in another/])assert.match(b,re);}
+
+// 9. In the writer itself: when no desk reader's answer can be used, the admitted draft goes to the checker unchanged, the
+//    review record says EDITOR_NOT_APPLIED, and the checker still decides. The job never ends on the editor alone.
+{const {advancedDraft}=await import('../server/automation.mjs'),{jobEnv,blueprintJob}=await import('./blueprint-job-harness.mjs'),{writerReply,isDeskRead}=await import('./assessment-structure-fixture.mjs');
+ const original=globalThis.fetch,env=await jobEnv();
+ try{const h=await blueprintJob(env,(messages,vendor)=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');if(isDeskRead(sys))return 'not json';const w=writerReply(doc,messages);return w!==undefined?w:JSON.stringify({version:1,verdict:'pass',findings:[]});});
+  const out=await advancedDraft(env,{answers},[],h.call,h.job),review=JSON.parse(out.review);
+  assert.equal(review.verdict,'pass','the checker decided');assert.ok(review.warnings?.includes('EDITOR_NOT_APPLIED'),'the record names the editor pass that was not applied');}
+ finally{globalThis.fetch=original;}}
+console.log('BLUEPRINT_EDITOR_WRITER_PASS an unusable editor answer leaves the draft to the checker and is named');
