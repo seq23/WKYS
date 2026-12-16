@@ -48,6 +48,12 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.equal(traceFigures({S:[{x:'grows 40%'}]},{})[0].status,'unsourced');
  const mm=traceFigures({S:[{x:'$2,000'}]},{budget_usd:'2000',other_usd:'5'},[],'',[{where:'S › row 1 › x',figure:'$2,000',field:'other_usd'}]);
  assert.equal(mm[0].status,'mismatched');
+ // T2: "USD n" is traced, and a total equal to seat count x a sourced unit price in the same text is sourced; any other total is not.
+ const seat=traceFigures({S:[{x:'Slack Pro for 5 named seats at USD 25 each is USD 125 a month',y:'5 seats at USD 25 is USD 120'}]},{},[{id:'ev1',price_lines:['Slack Pro: USD 25 per seat']}]);
+ const at=(k,f)=>seat.find(r=>r.where.endsWith('› '+k)&&r.figure===f);
+ assert.equal(at('x','USD 125').status,'sourced','seat count x sourced unit price is a source');
+ assert.equal(at('y','USD 120').status,'unsourced','a total that is not seats x unit price stays flagged');
+ assert.equal(traceFigures({S:[{x:'costs USD 40'}]},{})[0].status,'unsourced','USD figures are traced, not skipped');
  // Multi-venture: each venture's figure is traced separately; only the unsourced one is flagged.
  const mv=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Ventures:[{venture:'TEST Bakery',text:'$2,000'},{venture:'TEST Studio',text:'$3,100'}]}}}));
  assert.deepEqual(mv.blocking.filter(b=>b.kind==='figure_unsourced').map(b=>b.where),['Ventures › TEST Studio › text']);

@@ -4,7 +4,7 @@
 // derives the flag list from those ids, refuses an approval while any id is uncleared, and deletes the content at delivery.
 // The writer's records arrive as export_json.render_records (the P4 writer interface); while they are absent the digest
 // still traces every figure and runs the code checks, and "records missing" is itself a flag, so one-click is refused.
-import {consistencyIssues,allowedFigures,dollarAmounts} from './blueprint-consistency.mjs';
+import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
 import {heldFindings} from '../assets/held-findings.js';
 
@@ -34,7 +34,7 @@ function leaves(value,path='',out=[],depth=0){
  else if(value&&typeof value==='object')for(const [k,v] of Object.entries(value))leaves(v,path?`${path}.${k}`:k,out,depth+1);
  return out;
 }
-const MONEY=/\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s?([kKmM])\b)?/g,PERCENT=/(\d+(?:\.\d+)?)\s?%/g;
+const MONEY=new RegExp(MONEY_SOURCE,'g'),PERCENT=/(\d+(?:\.\d+)?)\s?%/g;
 // Each figure occurrence in a text: {raw, key, start}. key is 'usd:<cents>' or 'pct:<number>'.
 export function figuresIn(text){
  const t=String(text),out=[];
@@ -68,6 +68,10 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
     let sources=idx.get(f.key)||[];
     // The result of arithmetic shown in the same text ("= $4,200") is sourced only when every other figure there is.
     if(!sources.length&&/=\s*$/.test(value.slice(Math.max(0,f.start-3),f.start))&&found.every((g,k)=>k===j||sourced[k]))sources=[{kind:'arithmetic',ref:'shown in the same line'}];
+    // A seat total (v8 P6, owner run 15 Dec 2026: "USD 125 a month: 5 ChatGPT Business seats ... at USD 25 per user per
+    // month") is sourced only when it is the seat count in the same text times a sourced unit price there; any other sum stays unsourced.
+    if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/\b(\d{1,4})\s+(?:[A-Za-z][\w.+-]*\s+){0,4}seats?\b/g)].map(m=>Number(m[1]));
+     if(found.some((g,k)=>k!==j&&sourced[k]&&g.key.startsWith('usd:')&&counts.some(n=>n*Number(g.key.slice(4))===cents)))sources=[{kind:'arithmetic',ref:'seat count × unit price in the same line'}];}
     const named=claims.get(`${where}|${f.raw}`);
     const status=!sources.length?'unsourced':named&&!sources.some(s=>s.kind==='intake'&&s.ref===named)?'mismatched':'sourced';
     out.push({where,figure:f.raw,status,sources,...(named?{claimed_field:named}:{})});

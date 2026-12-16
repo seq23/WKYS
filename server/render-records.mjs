@@ -6,6 +6,7 @@
 //    from what the plan meant to print: a notice or line set the template drops is a missing line, and Money rows the
 //    template does not print count 0 (the digest then refuses one-click, as it must).
 //  - A record that cannot be built is recorded as unread with a flag, never left out quietly or filled with a pass.
+import {MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {blueprintVolumes} from './blueprint-html.mjs';
 import {printedNoticeFindings,NOTICE_IDS} from './blueprint-notices.mjs';
 import {A3_SETS,line} from './line-sets.mjs';
@@ -39,7 +40,7 @@ function answerNumbers(value,path='',out=[],depth=0){
  else if(value&&typeof value==='object')for(const [k,x] of Object.entries(value))if(k!=='v2'||!path)answerNumbers(x,path?`${path}.${k}`:k,out,depth+1);
  return out;
 }
-const MONEY=/\$\s?(\d[\d,]*(?:\.\d+)?)(?:\s?([kKmM])\b)?/g;
+const MONEY=new RegExp(MONEY_SOURCE,'g');
 // figure_sources: each dollar figure the model wrote, with the answer field that holds it ({where, figure, field}), in
 // the digest's own `where` form. A figure no field holds is left to the digest to flag (it traces every figure itself);
 // a figure numberFindings refused is recorded in held, so it is never claimed as sourced here.

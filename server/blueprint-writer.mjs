@@ -17,7 +17,7 @@ import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS,WRITER_CALL_REWRITES} from './blueprint-limits.mjs';
 import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel,planHolidays} from './plan-facts.mjs';
 import {pageOneFor} from './blueprint-plan.mjs';
-import {DECIDED_RULE,DECISIONS_SHAPE,tokensShape,decisionsIssue,decidedFindings,cleanSections,plainHours,weekNumber} from './decided-facts.mjs';
+import {DECIDED_RULE,DECISIONS_SHAPE,tokensShape,decisionsIssue,snapHours,decidedFindings,cleanSections,plainHours,weekNumber} from './decided-facts.mjs';
 import {applyFills,namedPlan,shareSetup,FILL_RULE} from './decided-fills.mjs';
 import {quoteOnlyFindings,tokenPrices} from './vendor-prices.mjs';
 import {cardIssue,cardContext,CARD} from './card-parts.mjs';
@@ -146,8 +146,8 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
  if(!decided)for(const r of arr(doc.sections['Prioritized opportunities'])){const h=planHours(r?.hours_week);if(!(h>0&&(h<=168||!personalHours(r.hours_week))))fail('Prioritized opportunities hours_week must be a plain number of hours a week above 0 with at most 2 decimals, such as 3, 4.5 or 0.75 (a personal-lane workflow: 2 personal, at most 168)');}
  cleanSections(doc.sections);
  let decisions=null;
- if(decided){decisions=doc.decisions;
-  const planned=arr(decided.workflow_ranking?.planned),issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today)});if(issue)fail(issue);
+ if(decided){const planned=arr(decided.workflow_ranking?.planned);decisions=snapHours(doc.decisions,planned);
+  const issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today)});if(issue)fail(issue);
   if(decisions)decisions={...decisions,workflows:shareSetup(decisions.workflows,decided.setup?.hours)};
   applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}

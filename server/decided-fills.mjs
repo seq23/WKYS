@@ -43,7 +43,7 @@ export function fillContext(decided){
  need(d&&arr(d.workflows).length,502,'Decided facts missing: decisions');
  const planned=new Map(arr(decided.planned).map(p=>[p.workflow_id,p]));
  const ws=new Map(d.workflows.map(w=>{for(const k of ['owner','setup_hours','go_live_week','hours_now','hours_freed','client_text_tool'])need(w?.[k]!=null&&w[k]!=='',502,`Decided facts missing: ${w?.workflow_id||'workflow'} ${k}`);
-  const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,name:str(p.name)||w.workflow_id,personal:p.lane==='personal',checker:str(p.checker),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
+  const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,name:str(p.name)||w.workflow_id,venture:str(p.venture),personal:p.lane==='personal',checker:str(p.checker),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
  const dates=planDates(decided.today);need(dates,502,'Decided facts missing: plan dates');
  // Each holiday inside the plan with code's one sentence for it (decisions.holidays): printed in its week row and its 30/60/90 row.
  const holidays=decidedHolidays(decided.today,d);
@@ -64,9 +64,15 @@ function hoursLine(c,w){
  return pool?`Hours: this work takes ${now} of ${pool}; the plan aims to free ${freed} of them${measured(w)}.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan aims to free ${freed} of them${measured(w)}.`;
 }
 function totalLine(c){
+ const named=ws=>ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.hours_freed))}`).join(', '):'';
  const one=personal=>{const ws=[...c.ws.values()].filter(w=>w.personal===personal);if(!ws.length)return null;
+  // D-N3 (v8): hours of different ventures are never added together, and one buyer pool never stands for two ventures:
+  // a lane that spans ventures gets one line per venture, each its own sum, with no grand total.
+  const vs=[...new Set(ws.map(w=>w.venture))];
+  if(!personal&&vs.length>1&&vs.every(Boolean))return vs.map(v=>{const vw=ws.filter(w=>w.venture===v);
+   return `For ${v} the plan aims to free ${hrs(round2(vw.reduce((a,w)=>a+num(w.hours_freed),0)))} a week, planning figures the week 1 log replaces`+named(vw)+'.';}).join(' ');
   const pool=poolWords(c,personal),total=sumOf(c,personal,'hours_freed'),of=pool?` of ${pool}`:`, planning figures the week 1 log replaces`;
-  return `${personal?'In your personal time the':'The'} plan aims to free ${hrs(total)} a week${of}`+(ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.hours_freed))}`).join(', '):'')+'.';};
+  return `${personal?'In your personal time the':'The'} plan aims to free ${hrs(total)} a week${of}`+named(ws)+'.';};
  const lines=[one(false),one(true)].filter(Boolean);
  return lines.length?[...lines,'Each workflow is measured against the before-count in its Prioritized opportunities row.'].join(' '):'';
 }
