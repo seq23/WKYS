@@ -53,6 +53,19 @@ assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Founder and CEO
 assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
 assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
 assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
+// Class F (solo buyer, 15 Dec 2026): the evidence priced Google Workspace Business Standard at USD 14 and Plus at USD 22,
+// inside the USD 80 a month budget, yet the plan called the seat "priced on request". A priced tool takes its price.
+{const ev=[{id:'E3',product:'Google Workspace',price_lines:['Business Standard: USD 14 per user per month','Business Plus: USD 22 per user per month']},
+  {id:'E4',product:'Coupler.io',status:'to_confirm',price_lines:['USD 49 a month']},{id:'E5',product:'Zapier',price_lines:['Pricing on request']}];
+ const seat=x=>({tool:'Google Workspace Business Standard',count:1,for:'You',already_paid:false,workflows:['W1'],evidence_id:'',unit_usd_month:null,...x});
+ const withEv=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved,evidence:ev});};
+ assert.match(withEv(d=>{d.seats=[...d.seats,seat()];}),/Google Workspace Business Standard is priced in E3 \(Google Workspace\)/,'a seat the evidence prices is never left priced on request');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({evidence_id:'E3',unit_usd_month:14})];}),null,'priced from its evidence row, it is admitted');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({already_paid:true})];}),null,'a seat already paid for needs no price');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({tool:'Coupler.io'})];}),null,'a row marked to confirm prices nothing');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({tool:'Zapier'})];}),null,'a row with no dollar price leaves the quote');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({tool:'Notion'})];}),null,'a tool no row names stays priced on request');
+}
 // Class E: someone other than the account holder uses a tool: the build steps give them access, with the role and a date.
 {assert.match(bad(d=>{delete d.workflows[1].access;}),/W2 access must list/,'every workflow says who needs access ([] when none)');
  assert.match(bad(d=>{d.workflows[1].access=[{person:'Office manager',tool:'HubSpot',role:'',given_by:'Owner'}];}),/W2 access/,'the role is named');
