@@ -6,7 +6,7 @@ import {repairSections,REVIEW_VERSION,DECIDED_CHECK,reviewRules} from '../server
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
-import {DECIDED_RULE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
@@ -252,5 +252,32 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  assert.equal(s.workflows[1].hours_now,2.5,'a gap of 0.05 or more is the writer\'s own and is checked as written');
  assert.equal(snapHours({hours_pool:{business:4.25,personal:null},workflows:[{workflow_id:'W1',hours_now:1.25,hours_freed:1},{workflow_id:'W2',hours_now:3,hours_freed:2}]},[{workflow_id:'W1',hours_week_now:1.27,lane:'business'},{workflow_id:'W2',hours_week_now:3,lane:'business'}]).workflows[0].hours_now,1.25,'a snap that would pass the pool is not made');
  assert.equal(snapHours({workflows:[{workflow_id:'W1',hours_now:1.3,hours_freed:1.3}]},[{workflow_id:'W1',hours_week_now:1.27}]).workflows[0].hours_freed,1.27,'freed is held at the snapped figure');}
+
+// Busy seasons (v8 P2b, frozen v7 §C3 and PD78): the buyer's off-limits line and the industry pack's busy seasons reach the
+// shared call as decided_facts.busy; each becomes one record quoted from its source; code keeps every held go-live out of it.
+{const inp=decidedInput({v2:{c1:'business',c1b:'accounting',c16_off:'  two weeks at Easter '}});
+ assert.equal(inp.busy.intake,'two weeks at Easter','the buyer\'s off-limits line reaches the writer as typed');
+ assert.match(inp.busy.pack,/^15 Jan–15 Apr/,'the accounting pack\'s busy seasons reach the writer');
+ assert.equal(decidedInput({v2:{c1:'business',c1b:'law_other'}}).busy,undefined,'a pack whose busy seasons are "none" and no buyer line adds nothing');
+ const T='2026-12-16',busy={intake:'two weeks at Easter',pack:inp.busy.pack},opt={roles,data:approved,busy,today:T};
+ const tax={name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-15',to:'2027-04-15',holds:['W2'],moves:'new work is practice only'};
+ const withB=bs=>({...structuredClone(ok),blackouts:bs});
+ assert.match(decisionsIssue(structuredClone(ok),['W1','W2'],opt),/decisions blackouts must be a list/,'busy sources with no blackouts decision are refused');
+ assert.equal(decisionsIssue(withB([]),['W1','W2'],opt),null,'no busy period inside the plan is an empty list');
+ assert.equal(decisionsIssue(withB([tax]),['W1','W2'],opt),null,'a quoted, dated period that holds a workflow going live before it is admitted');
+ assert.match(decisionsIssue(withB([{...tax,quote:'January to April'}]),['W1','W2'],opt),/quote must be words copied/,'a period the sources never name is refused');
+ assert.match(decisionsIssue(withB([{...tax,from:'15 Jan'}]),['W1','W2'],opt),/real dates/,'dates are ISO days');
+ assert.match(decisionsIssue(withB([{...tax,from:'2027-05-01'}]),['W1','W2'],opt),/real dates/,'from after to is refused');
+ assert.match(decisionsIssue(withB([{...tax,holds:['W9']}]),['W1','W2'],opt),/holds W9: only the plan's workflow ids/,'a held id must be a plan workflow');
+ const late=withB([tax]);late.workflows[1].go_live_week=4;
+ assert.match(decisionsIssue(late,['W1','W2'],opt),/W2 go_live_week 4 falls inside Tax season \(weeks 4–13\), which holds it: go live before week 4/,'a held go-live inside the period is refused with the first clear week');
+ const easter=withB([{name:'Easter break',quote:'two weeks at Easter',from:'2026-12-28',to:'2027-01-08',holds:['W2'],moves:'the team is away'}]);easter.workflows[1].go_live_week=3;
+ assert.match(decisionsIssue(easter,['W1','W2'],opt),/go live in week 4, the first clear week/,'a period ending inside the plan names the week after it');
+ easter.workflows[1].go_live_week=4;assert.equal(decisionsIssue(easter,['W1','W2'],opt),null,'the first clear week is admitted');
+ const free=withB([{...tax,holds:[]}]);free.workflows[1].go_live_week=4;
+ assert.equal(decisionsIssue(free,['W1','W2'],opt),null,'a workflow where a person approves each message is not held (PD78)');
+ assert.equal(decisionsIssue(structuredClone(ok),['W1','W2'],{roles,data:approved}),null,'a buyer with no busy sources is not asked for the record');
+ assert.match(decisionsIssue(withB([tax]),['W1','W2'],{roles,data:approved}),/quote must be words copied/,'with no sources, a made-up busy period is refused');
+ assert.ok(DECISIONS_SHAPE.includes('"blackouts"'),'the writer is told the record\'s shape');}
 
 console.log('DECIDED_FACTS_PASS ranking, ventures and data rules from the answers; decisions checked against the data rules; every section checked by name; mechanical shapes built by code');

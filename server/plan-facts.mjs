@@ -74,6 +74,30 @@ export function decidedHolidays(today,decisions){
  const by=new Map(arr(decisions?.holidays).filter(x=>x&&typeof x==='object').map(x=>[str(x.id),x]));
  return planHolidays(today).filter(h=>by.has(h.id)).map(h=>({...h,window:windowOf(h.day),sentence:holidaySentence(h,by.get(h.id))}));
 }
+// Busy seasons (v8 P2b, 16 Dec 2026; frozen v7 §C3 and PD78): a busy period the buyer named (c16_off) or the industry pack
+// lists (blackouts) is one decided record {name, quote, from, to, holds, moves}. The model reads the sources and gives the
+// real dates and which workflows change what a caller hears or how jobs are dispatched (holds); code works out the plan
+// weeks, keeps every held go-live out of them, prints the one sentence and moves the day 60 and day 90 checks past them.
+// A period outside the plan's 13 weeks is left out here.
+const isoDay=v=>/^\d{4}-\d{2}-\d{2}$/.test(str(v))&&Number.isFinite(Date.parse(v+'T00:00:00Z'))?Date.parse(v+'T00:00:00Z'):null;
+export function planBlackouts(today,decisions,names=new Map()){
+ const p=planDates(today);if(!p)return [];
+ const lastDay=PLAN_WEEKS*7,dayOf=t=>Math.floor((t-p.start)/DAY)+1;
+ return arr(decisions?.blackouts).filter(b=>b&&typeof b==='object').flatMap(b=>{
+  const f=isoDay(b.from),t=isoDay(b.to);if(f==null||t==null||t<f)return [];
+  const a=Math.max(1,dayOf(f)),z=Math.min(lastDay,dayOf(t));if(a>z)return [];
+  const from_week=Math.ceil(a/7),to_week=Math.ceil(z/7),held=arr(b.holds).map(str).filter(Boolean);
+  const who=held.map(id=>names.get(id)||id),span=from_week===to_week?`week ${from_week}`:`weeks ${from_week}–${to_week}`;
+  const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${who.length?`light weeks, practice only for ${joinAnd(who)}`:'no go-live moves'}${clause(b.moves)?'; '+clause(b.moves):''}.`;
+  return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,holds:held,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
+}
+const joinAnd=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(', ')+' and '+xs.at(-1);
+// Day 60 and day 90 move to the first day after a busy period that holds them (§C3: "both dates print").
+export function checkDay(n,dates,blackouts=[]){
+ if(n!==60&&n!==90)return {t:dates.day(n),moved:null};
+ const b=arr(blackouts).find(x=>x.first_day<=n&&n<=x.last_day);
+ return b?{t:dates.week(b.to_week+1),moved:{from:dates.day(n),name:b.name}}:{t:dates.day(n),moved:null};
+}
 // One line for every prompt (writer, repair and check): the dates are computed here, never by the model.
 export function calendarLine(today=isoToday()){
  const c=calendarFacts(today);if(!c)return '';
