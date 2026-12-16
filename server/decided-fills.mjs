@@ -8,7 +8,7 @@
 // same sentence), so applying twice changes nothing. A missing decision holds the draft by name; code never guesses one.
 // What a fill cannot settle (free prose that says otherwise) is still found: decidedFindings, and the review step.
 import {need} from './funnel.mjs';
-import {planDates,weekLabel,longDate,decidedHolidays} from './plan-facts.mjs';
+import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay} from './plan-facts.mjs';
 import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
@@ -36,6 +36,8 @@ export function shareSetup(workflows,total){
 
 // The ranked rows with the name the shared part gave each workflow: the one name every code sentence prints.
 export const namedPlan=(planned,sections)=>{const n=new Map(arr(sections?.['Workflow inventory']).map(r=>[r?.workflow_id,str(r?.name)]));return arr(planned).map(p=>({...p,name:n.get(p.workflow_id)||p.name}));};
+// A check's date; day 60 or day 90 inside a busy period moves to the first day after it, and both dates print (§C3).
+const checkedOn=(c,n)=>{const x=checkDay(n,c.dates,c.blackouts);return x.moved?`Checked on ${longDate(x.t)}, moved from ${longDate(x.moved.from)} (day ${n}) because ${x.moved.name} runs through it.`:`Checked on ${longDate(x.t)}.`;};
 // Everything the table reads, worked out once. null when the order carries no decided facts (a version 1 intake).
 export function fillContext(decided){
  if(!decided)return null;
@@ -47,7 +49,9 @@ export function fillContext(decided){
  const dates=planDates(decided.today);need(dates,502,'Decided facts missing: plan dates');
  // Each holiday inside the plan with code's one sentence for it (decisions.holidays): printed in its week row and its 30/60/90 row.
  const holidays=decidedHolidays(decided.today,d);
- return {ws,dates,holidays,pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
+ // Busy seasons (decisions.blackouts, plan-facts planBlackouts): code's one sentence in their week rows and 30/60/90 rows.
+ const blackouts=planBlackouts(decided.today,d,new Map(arr(decided.planned).map(p=>[p.workflow_id,str(p.name)||p.workflow_id])));
+ return {ws,dates,holidays,blackouts,pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
 }
 
 // A household plan has no customers: the same rule in its own words (trial of 14 Dec 2026).
@@ -135,18 +139,20 @@ export const FILLS=Object.freeze([
  {section:'Architecture',field:'access_boundary',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
  {section:'AI workforce blueprint',field:'permissions',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
  {section:'Security and permissions',field:'human_review',mode:'lead',compose:(_c,w)=>w&&checkerLine(w)},
- {section:ROADMAP,field:'exit_gate',mode:'lead',compose:(c,_w,r)=>/^(?:30|60|90)$/.test(String(r.window))?`Checked on ${longDate(c.dates.day(Number(r.window)))}.`:null},
- {section:'Acceptance and rollback',field:'check_at_30_days',mode:'lead',compose:c=>`Checked on ${longDate(c.dates.day(30))}.`},
+ {section:ROADMAP,field:'exit_gate',mode:'lead',compose:(c,_w,r)=>/^(?:30|60|90)$/.test(String(r.window))?checkedOn(c,Number(r.window)):null},
+ {section:'Acceptance and rollback',field:'check_at_30_days',mode:'lead',compose:c=>checkedOn(c,30)},
  {section:'Cost assumptions',field:'recurring_cost',mode:'whole',compose:(c,w)=>w&&recurring(c,w)},
  {section:SITUATION,field:'body',mode:'lead',only:'cost_per_run records when a per-token price is supplied: the price, its date and the worked cost of one run; write only how the real token counts get measured and what would change the cost, with no dollar figure',compose:(c,_w,r)=>r.kind==='cost_per_run'?costPerRun(c):null},
  {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],live=ws.filter(w=>num(w.go_live_week)===k).map(w=>w.name);
   const setup=k===1?`One setup, ${hrs(c.setup)}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
   // v8 calendar record (16 Dec 2026): a holiday week's row carries code's one sentence for that holiday.
   const said=arr(c.holidays).filter(h=>h.week===k).map(h=>h.sentence);
-  return [setup,live.length?`Live this week: ${list(live)}.`:'',...said].filter(Boolean).join(' ')||null;}},
+  // A busy period's first printed week carries its sentence; its later weeks say only that they are light.
+  const busy=arr(c.blackouts).filter(b=>k>=b.from_week&&k<=b.to_week).map(b=>k===b.from_week?b.sentence:`Light week: ${b.name}.`);
+  return [setup,live.length?`Live this week: ${list(live)}.`:'',...said,...busy].filter(Boolean).join(' ')||null;}},
  // ...and the 30/60/90 window that covers the holiday's day carries the same sentence once, in the first workflow's row
  // (HVAC, 16 Dec 2026: "which day do we run it MLK week?" had no answer in the 30/60/90 rows).
- {section:ROADMAP,field:'action',mode:'lead',compose:(c,_w,r)=>{if(r.workflow_id&&r.workflow_id!==[...c.ws.keys()][0])return null;const said=arr(c.holidays).filter(h=>String(h.window)===String(r.window)).map(h=>h.sentence);return said.length?said.join(' '):null;}},
+ {section:ROADMAP,field:'action',mode:'lead',compose:(c,_w,r)=>{if(r.workflow_id&&r.workflow_id!==[...c.ws.keys()][0])return null;const said=[...arr(c.holidays).filter(h=>String(h.window)===String(r.window)).map(h=>h.sentence),...arr(c.blackouts).filter(b=>b.windows.map(String).includes(String(r.window))).map(b=>b.sentence)];return said.length?said.join(' '):null;}},
  // Week 1 holds the whole setup: its hours are never below it.
  {section:FIRST_WEEKS,field:'hours',mode:'whole',compose:(c,_w,r)=>num(r.week)===1&&!(planHours(r.hours)>=c.setup)?String(c.setup):null},
  // One version of each template: a quick win names where the one finished text is, in words the buyer can find (no workflow code, heading or name nothing carries).

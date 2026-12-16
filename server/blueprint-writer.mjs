@@ -147,7 +147,7 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
  cleanSections(doc.sections);
  let decisions=null;
  if(decided){const planned=arr(decided.workflow_ranking?.planned);decisions=snapHours(doc.decisions,planned);
-  const issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today)});if(issue)fail(issue);
+  const issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today),busy:decided.busy||null,today});if(issue)fail(issue);
   if(decisions)decisions={...decisions,workflows:shareSetup(decisions.workflows,decided.setup?.hours)};
   applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}

@@ -50,6 +50,23 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
  s[S][0].tool_data_rules+=' Client rows go into ChatGPT Plus.';s[P][0].effort+=' About 8 setup hours.';
  const f=decidedFindings(s,d).map(x=>x.issue).join();assert.match(f,/ChatGPT Plus/);assert.match(f,/8 setup hours/);}
 // Individual and combined buyers: personal hours stay apart, and no dollar figure is made from them.
+// Busy seasons (v8 P2b, frozen v7 §C3): code prints one sentence in the period's first week row and in each 30/60/90 row it
+// touches (first workflow's row only), "Light week" in its later weeks, and moves the day 60 check past it with both dates.
+{const c=make(2);c.decisions.blackouts=[{name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-04',to:'2027-02-26',holds:['W2'],moves:'new work is practice only'}];
+ const s=applyFills(blank(2),c),fw=s['First five weeks'],rm=s['30/60/90 roadmap'];
+ const line='Tax season, Monday 4 January 2027 to Friday 26 February 2027 (weeks 4–11): light weeks, practice only for Job 2; new work is practice only.';
+ assert.ok(fw[3].actions.startsWith(line)||fw[3].actions.includes(line),'the first week of the period carries code\'s sentence: '+fw[3].actions);
+ assert.match(fw[4].actions,/Light week: Tax season\./,'a later week says only that it is light');
+ assert.ok(!/Tax season/.test(fw[2].actions||''),'a week before the period says nothing of it');
+ for(const w of ['30','60','90']){const rows=rm.filter(r=>String(r.window)===w);
+  assert.equal(rows.filter(r=>(r.action||'').includes(line)).length,1,`the ${w}-day window carries the sentence once`);}
+ const gate=w=>rm.find(r=>String(r.window)===w).exit_gate;
+ assert.match(gate('60'),/^Checked on Monday 1 March 2027, moved from Thursday 11 February 2027 \(day 60\) because Tax season runs through it\./,'day 60 inside the period moves past it and both dates print');
+ assert.match(gate('90'),/^Checked on Saturday 13 March 2027\./,'day 90 outside the period stays');
+ assert.match(gate('30'),/^Checked on Tuesday 12 January 2027\./,'day 30 never moves');
+ const none=applyFills(blank(2),make(2));assert.ok(!JSON.stringify(none).includes('Light week'),'no busy period prints nothing');}
+console.log('busy seasons ok');
+
 // Class A (HVAC, 15 Dec 2026): a holiday week's row carries the decided plan rule word for word, written by code, so
 // the week plan, the rule and the checks agree; a week with no holiday gets none, and the rule passes the plan rule check.
 {const c=make(2);c.decisions.holidays=planHolidays(c.today).map(h=>({id:h.id,moves:'the Monday review moves to Tuesday',live:'the daily work still runs'}));
