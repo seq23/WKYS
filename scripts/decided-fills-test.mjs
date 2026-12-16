@@ -31,7 +31,7 @@ for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stri
  assert.match(s['Executive summary'][0].outcome,new RegExp(`aims to free ${3*n} hours a week of the ${4*n} hours`),'the total is the sum, inside the pool');
  assert.equal(s['First five weeks'][0].hours,String(2*n),'week 1 holds the whole setup');
  assert.equal((text.match(/USD 100 a month/g)||[]).length,1,'the plan\'s seats are priced exactly once');
- assert.match(s[C][0].setup_cost,/^None: nothing one-time is bought; setup is \d+(\.\d+)? hours? of .+ time in week 1\.$/,'code writes the one-time line');
+ assert.match(s[C][0].setup_cost,/^None: nothing one-time is bought; setup is \d+(\.\d+)? hours? inside the week 1 setup\.$/,'code writes the one-time line, naming no setup person the record does not decide');
  if(n>1)assert.match(s[C][1].recurring_cost,/^None: uses the plan's 5 ChatGPT Business seats, counted once under Job 1$/);
  assert.match(s['Three quick wins'][0].steps,/^Open the finished text for Job 1: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit\./,'one version of each template (no W1 code or heading pointer)');
  const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once,'filling twice changes nothing');
@@ -66,6 +66,16 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
  assert.match(gate('90'),/^Checked on Saturday 13 March 2027\./,'day 90 outside the period stays');
  assert.match(gate('30'),/^Checked on Tuesday 12 January 2027\./,'day 30 never moves');
  const none=applyFills(blank(2),make(2));assert.ok(!JSON.stringify(none).includes('Light week'),'no busy period prints nothing');}
+// Solo free run, 16 Dec 2026: a busy period that outlasts the plan moved the gate to the week after the plan, still inside
+// the period, and the writer's own check date printed after code's. The gate moves to the Monday after the real last day,
+// and a writer's "Checked on" sentence is dropped.
+{const c=make(2);c.decisions.blackouts=[{name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-04',to:'2027-04-15',holds:[],moves:'no new tuning'}];
+ const b=blank(2);for(const r of b['30/60/90 roadmap'])r.exit_gate='Checked on Thursday 11 February 2027. The count sits below week 2.';
+ const gate=w=>applyFills(b,c)['30/60/90 roadmap'].find(r=>String(r.window)===w).exit_gate;
+ assert.match(gate('60'),/^Checked on Monday 19 April 2027, moved from Thursday 11 February 2027 \(day 60\)/,'day 60 moves past the real end of the period');
+ assert.match(gate('90'),/^Checked on Monday 19 April 2027, moved from Saturday 13 March 2027 \(day 90\)/,'day 90 too');
+ assert.equal((gate('60').match(/Checked on/g)||[]).length,1,'one check date per gate: '+gate('60'));
+ assert.match(gate('60'),/The count sits below week 2\.$/,'the writer\'s judgement stays');}
 console.log('busy seasons ok');
 
 // Class A (HVAC, 15 Dec 2026): a holiday week's row carries the decided plan rule word for word, written by code, so
@@ -206,4 +216,4 @@ console.log('named rules ok');
  assert.match(text,/ChatGPT Business receives only these kinds of information from your data rules: customer records and contact details\./,'the customer tool\'s kinds are printed');
  assert.match(text,/Claude Pro receives none of the kinds of information your data rules list\./,'a tool with no kinds says so');
  assert.equal(text.split('ChatGPT Business receives only').length-1,3,'once in each of the three tool-line fields');}
-{const one=applyFills(blank(1),make(1,{w:()=>({owner:'You'})}))[C][0].setup_cost;assert.match(one,/of your time in week 1\.$/,'a solo owner reads your time');}
+{const one=applyFills(blank(2),make(2,{w:()=>({owner:'the Fieldnote editor'})}))[C][0].setup_cost;assert.doesNotMatch(one,/editor/,'the workflow owner is never named as who sets it up');}

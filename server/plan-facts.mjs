@@ -89,14 +89,16 @@ export function planBlackouts(today,decisions,names=new Map()){
   const from_week=Math.ceil(a/7),to_week=Math.ceil(z/7),held=arr(b.holds).map(str).filter(Boolean);
   const who=held.map(id=>names.get(id)||id),span=from_week===to_week?`week ${from_week}`:`weeks ${from_week}–${to_week}`;
   const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${who.length?`light weeks, practice only for ${joinAnd(who)}`:'no go-live moves'}${clause(b.moves)?'; '+clause(b.moves):''}.`;
-  return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,holds:held,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
+  return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,end_day:dayOf(t),holds:held,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
 }
 const joinAnd=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(', ')+' and '+xs.at(-1);
 // Day 60 and day 90 move to the first day after a busy period that holds them (§C3: "both dates print").
 export function checkDay(n,dates,blackouts=[]){
  if(n!==60&&n!==90)return {t:dates.day(n),moved:null};
  const b=arr(blackouts).find(x=>x.first_day<=n&&n<=x.last_day);
- return b?{t:dates.week(b.to_week+1),moved:{from:dates.day(n),name:b.name}}:{t:dates.day(n),moved:null};
+ // The Monday after the busy period's real last day, even past the plan's 13 weeks: a period that outlasts the plan
+ // moved the check to the week after the plan, still inside it (solo free run, 16 Dec 2026: tax season to 15 April).
+ return b?{t:dates.week(Math.ceil((b.end_day??b.last_day)/7)+1),moved:{from:dates.day(n),name:b.name}}:{t:dates.day(n),moved:null};
 }
 // One line for every prompt (writer, repair and check): the dates are computed here, never by the model.
 export function calendarLine(today=isoToday()){
