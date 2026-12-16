@@ -6,7 +6,7 @@ import {repairSections,REVIEW_VERSION,DECIDED_CHECK,reviewRules} from '../server
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
-import {DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,SHEET_RULES,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {nameFindings,DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,SHEET_RULES,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
@@ -288,5 +288,15 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  assert.match(bad(d=>{d.workflows[0].sheet.file='Jobs tracker';}),/W1 sheet file must be one of its canonical_files: Weekly log/,'the sheet is one of the workflow\'s own files');
  assert.match(bad(d=>{d.workflows[0].sheet=['Weekly log'];}),/W1 sheet must be null when .* or one record/);
  assert.ok(DECISIONS_SHAPE.includes('"sheet"')&&SHEET_RULES.every(k=>DECISIONS_SHAPE.includes(`"${k}"`)),'the writer is told the sheet record\'s shape');}
+
+// v8 D-N2 (panel 16 Dec 2026): a rule, file or tab is called by the one name decisions gives it.
+{const dec={redaction_rule:'Remove card numbers.',folder_access_rule:'none',workflows:[{workflow_id:'W1',canonical_files:['Time Log','Renewal Tracker workbook'],sheet:{file:'Time Log'},messages:[{name:'Late payment reminder'}]}]};
+ const at=text=>nameFindings([{section:'Build specifications',id:'W1',field:'steps',text}],dec).map(f=>f.issue).join('\n');
+ assert.equal(at('Owner: log minutes in the Time Log tab and the time log, then the Monday Time Log, the Excel Renewal Tracker and the Late payment reminder under the Paste rule.'),'','defined names, a tool word before one and letter case alone pass');
+ assert.match(at('Owner: open the Week Plan Log each Monday.'),/names "Week Plan Log", a file or tab decisions does not define \(Time Log, Renewal Tracker workbook, Late payment reminder\)/,'an undefined Title Case log is a finding');
+ assert.match(at('Apply the redaction rule first.'),/calls the plan's paste rule "redaction rule": its one name is the Paste rule/,'a rule\'s field name is not its name');
+ assert.match(at('Follow the folder access rule.'),/"the folder access rule" without defining it/,'a rule decided as none is never cited');
+ assert.match(decidedFindings({'Build specifications':[{workflow_id:'W1',steps:'Owner: fill the Week Plan Log.'}]},{decisions:dec}).map(f=>f.issue).join('\n'),/Week Plan Log/,'decidedFindings runs the names check');
+ assert.ok(DECIDED_RULE.includes('NAMES RULE')&&DECISIONS_SHAPE.includes('each deadline more than one section states'),'the writer is told the names rule and that deadlines and counts are decided once');}
 
 console.log('DECIDED_FACTS_PASS ranking, ventures and data rules from the answers; decisions checked against the data rules; every section checked by name; mechanical shapes built by code');
