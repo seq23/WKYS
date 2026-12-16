@@ -149,6 +149,9 @@ export const FILLS=Object.freeze([
  {section:'Security and permissions',field:'human_review',mode:'lead',compose:(_c,w)=>w&&checkerLine(w)},
  {section:ROADMAP,field:'exit_gate',mode:'lead',compose:(c,_w,r)=>/^(?:30|60|90)$/.test(String(r.window))?checkedOn(c,Number(r.window)):null},
  {section:'Acceptance and rollback',field:'check_at_30_days',mode:'lead',compose:c=>checkedOn(c,30)},
+ // v8 T2 (16 Dec 2026): the decided record holds no one-time purchase (183 of 183 run rows said None in the model's
+ // own words), so code writes the one-time line from it: nothing bought, and the setup hours and their owner.
+ {section:'Cost assumptions',field:'setup_cost',mode:'whole',compose:(_c,w)=>w&&`None: nothing one-time is bought; setup is ${hrs(num(w.setup_hours))} of ${/^you$/i.test(str(w.owner))?'your':str(w.owner)+'\'s'} time in week 1.`},
  {section:'Cost assumptions',field:'recurring_cost',mode:'whole',compose:(c,w)=>w&&recurring(c,w)},
  {section:SITUATION,field:'body',mode:'lead',only:'cost_per_run records when a per-token price is supplied: the price, its date and the worked cost of one run; write only how the real token counts get measured and what would change the cost, with no dollar figure',compose:(c,_w,r)=>r.kind==='cost_per_run'?costPerRun(c):null},
  {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],live=ws.filter(w=>num(w.go_live_week)===k).map(w=>w.name);
