@@ -202,7 +202,41 @@ const NUMBER='(\\d+(?:\\.\\d+)?)';
 const PATH_FIELDS=Object.freeze({'Security and permissions':['tool_data_rules','data_classification','permission'],'Architecture':['components','data_flow','access_boundary'],'AI workforce blueprint':['ai_work','permissions']});
 // Sections where an excluded venture may be named as excluded (the reasons, never a plan).
 const EXCLUDED_OK=new Set(['What we would skip','Executive summary','Workflows we ranked but did not plan in detail']);
-export function decidedFindings(sections={},{decisions=null,ventures=null,data=null}={}){
+// Plan rules checked by code, not judged (class A, structural; trial of 15 Dec 2026: MLK Day handled three ways for the HVAC
+// owner, two pass bars for the multi-venture buyer, a tier bought and not bought for the solo buyer).
+// 1. A holiday: every passage that names a holiday the record has a rule for carries that rule word for word.
+// 2. A pass or acceptance bar: every "N of M" a passage states as a pass bar is a ratio the record's bar states.
+// 3. A tier: no passage outside Technology alternatives names another tier of the evidence row a bought seat is priced in.
+const HOLIDAY_NAMES=[[/\b(?:martin luther king(?: jr\.?)?(?: day)?|mlk(?: day)?)\b/i,'Martin Luther King Jr. Day'],[/\bnew year'?s(?: day)?\b/i,"New Year's Day"],[/\bchristmas(?: day)?\b/i,'Christmas Day'],
+ [/\b(?:presidents'? day|washington'?s birthday)\b/i,"Presidents' Day"],[/\bmemorial day\b/i,'Memorial Day'],[/\bjuneteenth\b/i,'Juneteenth'],[/\b(?:independence day|fourth of july|july 4(?:th)?)\b/i,'Independence Day'],
+ [/\blabor day\b/i,'Labor Day'],[/\b(?:columbus day|indigenous peoples'? day)\b/i,'Columbus Day'],[/\bveterans'? day\b/i,'Veterans Day'],[/\bthanksgiving(?: day)?\b/i,'Thanksgiving Day']];
+const flat=t=>str(t).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').replace(/[.\s]+$/,'').trim();
+const RATIO=/\b(?:(all|every one of(?: the)?)\s+)?(\d{1,3})\s*(?:of|out of|\/)\s*(?:the\s+)?(\d{1,3})\b|\ball\s+(\d{1,3})\b/gi;
+// Each ratio with the thing it counts (the next two words, plural folded): "all 5 of 5 test rows" counts test and row.
+const STOP=new Set(['the','a','an','of','are','is','must','should','match','matches','pass','passes','in','on','by','and','or','to','be','that','which']);
+const counted=t=>new Set(flat(t).split(/[^a-z]+/).filter(w=>w&&!STOP.has(w)).slice(0,2).map(w=>w.replace(/(?:ies)$/,'y').replace(/s$/,'')));
+const ratios=t=>[...str(t).matchAll(RATIO)].map(m=>[...(m[4]?[Number(m[4]),Number(m[4])]:[Number(m[2]),Number(m[3])]),counted(str(t).slice(m.index+m[0].length))]);
+const same=(x,y)=>[...x].some(w=>y.has(w));
+// Price line labels that name a billing term, not a tier: never a second tier to flag.
+const BILLING=/^(?:(?:billed\s+)?(?:monthly|annual(?:ly)?|yearly|month[- ]to[- ]month)(?:\s+(?:billing|plan|price|pricing|rate))?|per (?:user|seat|month|year)|price|pricing|cost|list price|setup(?: fee)?|one[- ]time(?: fee)?|discount|promo(?:tion)?|trial|free trial)$/i;
+const BAR=/\b(?:pass(?:es|ed|ing)?|pass bar|passing|accept(?:ed|ance)?|go-?live bar|sign-?off bar)\b/i;
+export function planRuleFindings(sections={},decisions=null,evidence=[]){
+ const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ const rules=arr(decisions?.plan_rules).filter(r=>r&&typeof r==='object'&&str(r.rule)),all=strings(sections);
+ for(const [re,name] of HOLIDAY_NAMES){const r=rules.find(x=>re.test(str(x.topic)+' '+str(x.rule)));if(!r)continue;
+  for(const s of all)if(re.test(s.text)&&!flat(s.text).includes(flat(r.rule)))add(s.section,`${s.id?s.id+' ':''}${s.field} names ${name} without the plan rule for it, word for word ("${str(r.rule)}"): copy that rule's words here, or leave ${name} out.`);}
+ const bars=rules.filter(r=>BAR.test(str(r.topic)+' '+str(r.rule))),allowed=bars.flatMap(r=>ratios(r.rule));
+ if(allowed.length)for(const s of all)for(const sentence of s.text.split(/(?<=[.!?;])\s+|\n+/)){if(!BAR.test(sentence))continue;
+  for(const [a,b,what] of ratios(sentence))if(allowed.some(([,y,w])=>y===b&&same(what,w))&&!allowed.some(([x,y,w])=>x===a&&y===b&&same(what,w)))add(s.section,`${s.id?s.id+' ':''}${s.field} states a pass bar of ${a} of ${b}, but the plan rule is "${str(bars.find(r=>ratios(r.rule).some(([,y])=>y===b)).rule)}": use that rule's words.`);}
+ for(const seat of arr(decisions?.seats)){if(seat?.already_paid===true||!str(seat?.evidence_id)||!(num(seat?.unit_usd_month)>0))continue;
+  const e=arr(evidence).find(x=>x?.id===str(seat.evidence_id));if(!e)continue;
+  const label=l=>(/^([^:]{3,60}):/.exec(str(l))||[])[1]?.trim()||'',lines=arr(e.price_lines).map(String);
+  const chosen=lines.find(l=>[...l.matchAll(/\d+(?:\.\d+)?/g)].some(m=>Number(m[0])===num(seat.unit_usd_month))),mine=label(chosen);if(!mine||BILLING.test(mine))continue;
+  for(const other of new Set(lines.map(label).filter(x=>x&&!BILLING.test(x)&&flat(x)!==flat(mine)&&!flat(mine).includes(flat(x))))){const re=new RegExp(`(?<![\\w-])${esc(other)}(?![\\w-])`,'i');
+   for(const s of all)if(s.section!=='Technology alternatives'&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} names ${other}, but the plan buys ${mine} (decisions seats, ${str(e.id)}): name the tier the plan buys, or move ${other} to Technology alternatives.`);}}
+ return out;
+}
+export function decidedFindings(sections={},{decisions=null,ventures=null,data=null,evidence=[]}={}){
  const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
  const all=strings(sections);
  for(const s of all){
@@ -238,6 +272,7 @@ export function decidedFindings(sections={},{decisions=null,ventures=null,data=n
   for(const s of all)for(const m of s.text.matchAll(/\b(\d{1,4})\s+(?:(?:named|paid|user|new|monthly|annual|business|team)\s+){0,2}(?:seats?|licen[cs]es?)\b/gi)){
    const near=s.text.slice(Math.max(0,m.index-60),m.index+m[0].length+60);
    if(re.test(near)&&Number(m[1])!==n&&!/\b(?:of|out of)\s+$/.test(s.text.slice(Math.max(0,m.index-8),m.index)))add(s.section,`${s.id?s.id+' ':''}${s.field} says "${m[0]}" for ${tool}, but the plan decided ${n}: use the decided seat count everywhere.`);}}
+ out.push(...planRuleFindings(sections,decisions,evidence).filter(f=>!out.some(x=>x.section===f.section&&x.issue===f.issue)));
  return out;
 }
 

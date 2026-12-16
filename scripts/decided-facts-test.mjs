@@ -6,7 +6,7 @@ import {repairSections,REVIEW_VERSION,DECIDED_CHECK,reviewRules} from '../server
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {planHolidays} from '../server/plan-facts.mjs';
-import {DECIDED_RULE,OUTCOME_RULE,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {DECIDED_RULE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
@@ -53,6 +53,34 @@ assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Founder and CEO
 assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
 assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
 assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
+// Class A, made mechanical (15 Dec 2026 buyers): one rule, decided once in decisions.plan_rules, is checked by code in
+// every passage that touches it, not left to the reader. HVAC: Martin Luther King Jr. Day was handled three ways;
+// multi-venture: the pass bar read 5 of 5 in one section and at least 4 of 5 in another; solo: the plan bought
+// Business Standard while another section named Business Plus.
+{const dec={plan_rules:[{topic:'Martin Luther King Jr. Day',rule:'Martin Luther King Jr. Day falls in week 5: the Monday review moves to Tuesday and nothing goes live that day.'},
+  {topic:'pass bar',rule:'A test run passes when all 5 of 5 test rows match.'}],
+  seats:[{tool:'Google Workspace',count:1,already_paid:false,evidence_id:'E3',unit_usd_month:14}]};
+ const ev=[{id:'E3',product:'Google Workspace',price_lines:['Business Standard: USD 14 per user per month','Business Plus: USD 22 per user per month']}];
+ const rule=dec.plan_rules[0].rule,good={'First five weeks':[{week:'5',focus:'Go live on W2. '+rule}],
+  'Roadmap':[{phase:'Weeks 4 to 5',actions:'W2 passes when all 5 of 5 test rows match. '+rule.replace('Martin Luther King Jr.','Martin Luther King Jr.')}],
+  'Build specifications':[{workflow_id:'W1',steps:'Set up Business Standard for You on Monday, 4 Jan.'}],
+  'Technology alternatives':[{option:'Business Plus at USD 22 adds more storage.'}]};
+ assert.deepEqual(planRuleFindings(good,dec,ev),[],'the decided rule in its own words, the decided pass bar and the bought tier pass; an alternative may name another tier');
+ const mlk=structuredClone(good);mlk['First five weeks'][0].focus='Go live on W2 on MLK Day; the review stays on Monday.';
+ assert.match(planRuleFindings(mlk,dec,ev).map(f=>f.section+': '+f.issue).join('\n'),/First five weeks: focus names Martin Luther King Jr\. Day without the plan rule/,'a holiday handled another way than the plan rule is a finding');
+ const bar=structuredClone(good);bar['Roadmap'][0].actions='W2 passes when at least 4 of 5 test rows match. '+rule;
+ const fb=planRuleFindings(bar,dec,ev);assert.equal(fb.length,1);assert.match(fb[0].issue,/pass bar of 4 of 5.*all 5 of 5/,'a second pass bar is a finding');
+ const ten=structuredClone(good);ten['Roadmap'][0].actions='Spot-check 2 of 10 invoices before they pass to the owner. '+rule;
+ assert.deepEqual(planRuleFindings(ten,dec,ev),[],'a ratio over another count is not the pass bar');
+ const five=structuredClone(good);five['Roadmap'][0].actions='By week 3, 3 of 5 workflows are live and passing. '+rule;
+ assert.deepEqual(planRuleFindings(five,dec,ev),[],'a ratio of something else over the same count is not the pass bar');
+ const tier=structuredClone(good);tier['Build specifications'][0].steps='Set up Business Plus for You on Monday, 4 Jan.';
+ assert.match(planRuleFindings(tier,dec,ev).map(f=>f.issue).join('\n'),/names Business Plus, but the plan buys Business Standard/,'another tier than the one bought is a finding outside Technology alternatives');
+ assert.match(decidedFindings(tier,{decisions:dec,evidence:ev}).map(f=>f.issue).join('\n'),/Business Plus/,'decidedFindings runs the plan rule checks');
+ const billing=[{id:'E3',product:'Google Workspace',price_lines:['Monthly: USD 14 per user per month','Annual: USD 12 per user per month']}],annual=structuredClone(good);annual['Roadmap'][0].actions+=' Review the Annual plan in month 3.';
+ assert.deepEqual(planRuleFindings(annual,dec,billing),[],'a billing term in a price line is not a second tier');
+ assert.doesNotMatch(decidedFindings(tier,{decisions:dec}).map(f=>f.issue).join('\n'),/Business Plus/,'with no evidence the tier check has nothing to read');
+ assert.ok(structureFindings(answersFixture,tier,null,{evidence:ev,decided:{decisions:dec}}).findings.some(f=>/names Business Plus/.test(f.issue)),'the merged draft is checked against the evidence the plan bought from');}
 // Class F (solo buyer, 15 Dec 2026): the evidence priced Google Workspace Business Standard at USD 14 and Plus at USD 22,
 // inside the USD 80 a month budget, yet the plan called the seat "priced on request". A priced tool takes its price.
 {const ev=[{id:'E3',product:'Google Workspace',price_lines:['Business Standard: USD 14 per user per month','Business Plus: USD 22 per user per month']},
