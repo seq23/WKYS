@@ -54,15 +54,19 @@ const toolLine=w=>{if(w.personal)return personalLine(w);const other=arr(w.other_
  return (client?`Customer text goes into ${client} and no other AI tool.`:'No customer text goes into any AI tool.')+(other.length?` ${list(other)} ${other.length>1?'work':'works'} on non-customer text only.`:'')+(w.consumer_barred?' A personal (consumer) AI plan gets none of it.':'');};
 const sumOf=(c,personal,key)=>round2([...c.ws.values()].filter(w=>w.personal===personal).reduce((a,w)=>a+num(w[key]),0));
 const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.business;return p>0?`the ${hrs(p)} a week you entered`:null;};
+// Class C, 15 Dec 2026: code's own outcome sentences state the hours as an aim measured against the decided before-count,
+// never as a result, so no writer or editor can turn them into a promise (OUTCOME_RULE judges the writers' own words).
+const measured=w=>{const bw=num(w.baseline_week);return Number.isInteger(bw)&&bw>0?`, measured against the before-count taken in week ${bw}`:'';};
 function hoursLine(c,w){
  const pool=poolWords(c,w.personal),now=hrs(num(w.hours_now)),freed=round2(num(w.hours_freed));
- return pool?`Hours: this work takes ${now} of ${pool}; the plan frees ${freed} of them.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan frees ${freed} of them.`;
+ return pool?`Hours: this work takes ${now} of ${pool}; the plan aims to free ${freed} of them${measured(w)}.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan aims to free ${freed} of them${measured(w)}.`;
 }
 function totalLine(c){
  const one=personal=>{const ws=[...c.ws.values()].filter(w=>w.personal===personal);if(!ws.length)return null;
   const pool=poolWords(c,personal),total=sumOf(c,personal,'hours_freed'),of=pool?` of ${pool}`:`, planning figures the week 1 log replaces`;
-  return `${personal?'In your personal time the':'The'} plan frees ${hrs(total)} a week${of}`+(ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.hours_freed))}`).join(', '):'')+'.';};
- return [one(false),one(true)].filter(Boolean).join(' ');
+  return `${personal?'In your personal time the':'The'} plan aims to free ${hrs(total)} a week${of}`+(ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.hours_freed))}`).join(', '):'')+'.';};
+ const lines=[one(false),one(true)].filter(Boolean);
+ return lines.length?[...lines,'Each workflow is measured against the before-count in its Prioritized opportunities row.'].join(' '):'';
 }
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
