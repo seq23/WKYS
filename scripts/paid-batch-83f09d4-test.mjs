@@ -107,10 +107,27 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
  // A rule refused again after its rewrite stops: the same section comes back unchanged, no second rewrite of it.
  const same=await run(bad,(targets)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,bad.sections[t]]))}));
  assert.ok(same.e,'a repeated rule is not admitted');assert.equal(same.repairs.length,1,'a rewrite that already failed is not repeated');
+ // Held, never failed (her words 16 Dec 2026): the draft out of rewrites is filed for the founder with a flag, never a 502.
+ const isHeld=(x,why)=>{assert.equal(x.e.code,'REVIEW_UNRESOLVED',why+': held for the founder, not failed');assert.ok(x.e.report.length>=100,why+': the draft is saved');
+  const rv=JSON.parse(x.e.review);assert.match(rv.held,/^QA_/,why+': the refusal is named');assert.equal(rv.founder_flags[0].kind,'held after three tries');
+  assert.match(x.e.findings[0].issue,/^Held after three tries \(QA_/,why+': the finding names it');};
+ isHeld(same,'repeated rule');
  // A third rule after two repairs: the cap holds (no third 'repair' call) and the refusal is named.
  const three=structuredClone(bad);three.sections['Implementation options'][0].approach='Leverage '+three.sections['Implementation options'][0].approach;
  const capped=await run(three,targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,(t==='Implementation options'?three:good).sections[t]]))}));
- assert.ok(capped.e,'third rule refused');assert.equal(capped.repairs.length,2,'never a third repair call');assert.equal(capped.reservations.filter(x=>x.purpose==='repair').length,2);assert.match(admissionCode(capped.e),/^QA_/);}
+ assert.ok(capped.e,'third rule refused');assert.equal(capped.repairs.length,2,'never a third repair call');assert.equal(capped.reservations.filter(x=>x.purpose==='repair').length,2);isHeld(capped,'third rule');assert.match(JSON.parse(capped.e.review).held,/^QA_/);}
+
+// Writer stage (no-model replay, 16 Dec 2026): a part still refused after its three tries ended the job as a 502 and
+// nothing was saved. Now it is held for the founder with what was written, marked incomplete: run again, never approve.
+{const {good}=twoRules(answersFixture);const broken=JSON.stringify({version:1,sections:{}});
+ const w=await run(good,()=>broken);const wr=await(async()=>{const jenv=await jobEnv(),original=globalThis.fetch;
+  try{const h=await blueprintJob(jenv,(m,vendor)=>vendor==='gemini'?pass:(writerReply(good,m)===undefined?broken:broken));
+   try{return {r:await advancedDraft(jenv,{answers:answersFixture},[],h.call,h.job)};}catch(e){return {e};}}finally{globalThis.fetch=original;}})();
+ assert.ok(w.r||w.e,'baseline ran');assert.ok(wr.e,'a writer that never passes is not admitted');
+ assert.equal(wr.e.code,'REVIEW_UNRESOLVED','writer stage: held for the founder, not a 502: '+wr.e.message);
+ const rv=JSON.parse(wr.e.review);assert.equal(rv.verdict,'fail','a held draft never carries a passing receipt, so it cannot publish');
+ assert.equal(rv.founder_flags[0].kind,'held after three tries');assert.match(wr.e.findings[0].issue,/incomplete: run it again; never approve it as is/);
+ assert.ok(wr.e.report.length>=100,'what was written is saved');}
 
 // p2 end to end: the named holder reaches the repair of Cost assumptions (it is on the admission allowlist), never a dead end.
 {const bad=structureFixtureV3(answersFixture),good=structureFixtureV3(answersFixture);bad.sections['Cost assumptions'][0].recurring_cost='USD 40 a month: 2 Google Workspace seats at USD 20, source E2';

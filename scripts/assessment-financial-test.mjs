@@ -90,7 +90,7 @@ try{
   const generated=await advancedDraft(jenv,{answers:{...answersFixture,...assumptions}},[],h.call,h.job);assert.equal(generated.report,generatedFull);
   assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','gemini']); // shared, part, growth (v7 PD21), finishing (elevation 6 Dec 2026), three desk readers, review
   h=await blueprintJob(jenv,()=>draft.replace(FINANCIAL_PLACEHOLDER,'Unsupported returns'));
-  await assert.rejects(advancedDraft(jenv,{answers:assumptions},[],h.call,h.job),/Invalid JSON/);assert(h.vendors.length>0&&h.vendors.every(v=>v==='anthropic')); // a bad writer reply never reaches the checker
+  await assert.rejects(advancedDraft(jenv,{answers:assumptions},[],h.call,h.job),e=>e.code==='REVIEW_UNRESOLVED'&&/Invalid JSON/.test(e.findings[0].issue)&&JSON.parse(e.review).verdict==='fail'); // held as incomplete, never approvableassert(h.vendors.length>0&&h.vendors.every(v=>v==='anthropic')); // a bad writer reply never reaches the checker
   let reviewVerdict='pass',founder=false,membership=true,record={client_id:client,answers:{},status:'intake',revision:0},published=null,patches=0;
   globalThis.fetch=async(url,opts)=>{
     const p=new URL(url).pathname,body=opts.body?JSON.parse(opts.body):null;

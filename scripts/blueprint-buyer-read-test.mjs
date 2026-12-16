@@ -95,7 +95,9 @@ async function run2(first,second,replies){
  assert.ok(r.out,'a code-layer gap is rewritten and then filed: '+(r.error?.code||r.error?.message));
  const rewrite=r.seen.find(c=>c.vendor==='anthropic'&&/failed structure admission/.test(c.sys));assert.match(rewrite.sys,/hours_week/,'the rewrite reason reaches the writer');}
 {const r=await run2(hoursGap(structuredClone(base)),hoursGap(structuredClone(base)),[pass,pass]);
- assert.ok(!r.out&&/hours_week/.test(r.error?.message||''),'a gap still open after the rewrite is refused by name, never delivered');}
+ // Held for the founder by name since 16 Dec 2026 (a writer part out of tries), never delivered and never approvable as is.
+ assert.ok(!r.out&&r.error?.code==='REVIEW_UNRESOLVED'&&/hours_week/i.test(r.error.findings[0].issue),'a gap still open after the rewrite is held by name, never delivered: '+(r.error?.code||r.error?.message));
+ assert.equal(JSON.parse(r.error.review).verdict,'fail','a held draft carries no passing receipt');}
 {const words=structuredClone(base);words.sections['Prioritized opportunities'][0].hours_week='about 3 hours a week';
  const r=await run(words,[pass]);assert.ok(r.out,'one unambiguous number in words of hours is built into shape by code: '+(r.error?.message||''));
  assert.ok(!r.seen.some(c=>/failed structure admission/.test(c.sys)),'and costs no rewrite');}

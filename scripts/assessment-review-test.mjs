@@ -159,3 +159,15 @@ assert.equal(repairTargets([{section:'Global',issue:'Material claims require ind
 assert.equal(repairTargets([{section:'Architecture',issue:'Names no owner'},{section:'Costs and capacity',issue:'Cost assumptions disagree with these figures'}]),null);
 assert.equal(repairTargets([{section:'Financial scenarios',issue:'A stored report names the old heading'}]),null,'the old heading still escalates, never repaired');
 assert.equal(repairTargets([]),null);
+// T5, the hold rule (her "go", 16 Dec 2026: the lock blocks only on action facts): a cleanup finding never holds.
+{const tidy={section:'Architecture',issue:'Tighten the wording of the data flow line',class:'cleanup'},wrong={section:'Architecture',issue:'The approver changes from Dana to Lee between sections',class:'hold'};
+ const onlyTidy=parseReview(JSON.stringify({version:1,verdict:'pass',findings:[tidy]}));
+ assert.equal(onlyTidy.verdict,'pass','cleanup alone passes');assert.deepEqual(onlyTidy.findings,[],'cleanup is not a finding that holds');assert.deepEqual(onlyTidy.cleanup,[{section:tidy.section,issue:tidy.issue}],'cleanup goes to the editor');
+ const mixed=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[tidy,wrong]}));
+ assert.equal(mixed.verdict,'fail');assert.deepEqual(mixed.findings,[{section:wrong.section,issue:wrong.issue}],'only the action fact holds, without its class key');assert.equal(mixed.cleanup.length,1);
+ const plain=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Architecture',issue:'A finding with no class'}]}));assert.equal(plain.verdict,'fail','no class holds (fail closed)');
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'pass',findings:[wrong]})),/Inconsistent/,'a hold finding never rides with a pass');
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{...wrong,class:'minor'}]})),/finding/,'an unknown class is refused');
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Implementation proposal',issue:'Tidy the proposal words',class:'cleanup'}]}),{proposal:true,proposalOnly:true}),/finding/,'the proposal check has no class');
+ let prompt='';await reviewReport(async m=>{prompt=m[0].content;return JSON.stringify(pass);},answersFixture,'Exact report');assert.match(prompt,/"class":"hold" or "cleanup"/);assert.match(prompt,/Pass only with no hold findings/);
+ console.log('T5 hold rule: cleanup never holds; action facts and unclassed findings do');}
