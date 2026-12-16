@@ -31,7 +31,7 @@ assert.equal(ventureScope(fixture('buyer-solo')),null,'only a multi-venture buye
 assert.deepEqual(decidedInput(answersFixture),{},'a v1 intake carries no decided facts');
 
 // 2. The shared call's decisions.
-const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'}],workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',messages:[]},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week',messages:[]}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
+const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'}],workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',messages:[],access:[]},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week',messages:[],access:[]}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
 const roles=['Owner','Office manager'],approved={customer_text:'approved'},never={customer_text:'never'};
 assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound set of decisions is admitted');
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
@@ -53,11 +53,22 @@ assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Founder and CEO
 assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
 assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
 assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
+// Class E: someone other than the account holder uses a tool: the build steps give them access, with the role and a date.
+{assert.match(bad(d=>{delete d.workflows[1].access;}),/W2 access must list/,'every workflow says who needs access ([] when none)');
+ assert.match(bad(d=>{d.workflows[1].access=[{person:'Office manager',tool:'HubSpot',role:'',given_by:'Owner'}];}),/W2 access/,'the role is named');
+ const dec={workflows:[{...ok.workflows[0],access:[{person:'Office manager',tool:'HubSpot',role:'Sales Hub editor',given_by:'Owner'}]}]};
+ const spec=steps=>({'Build specifications':[{workflow_id:'W1',steps}]}),miss=t=>decidedFindings(spec(t),{decisions:dec}).filter(f=>/never give Office manager the Sales Hub editor role in HubSpot/.test(f.issue));
+ assert.equal(miss('1. Open HubSpot and build the Inbox view. 2. Test five emails.').length,1,'no access step: a finding naming the person, tool and role');
+ assert.equal(miss('1. The Owner gives the office manager HubSpot access. 2. Test five emails.').length,1,'access with no role and no date is not the step');
+ assert.equal(miss('1. By Wednesday 23 December the Owner gives the Office manager HubSpot access. 2. Test five emails.').length,1,'access with a date and no role is not the step');
+ assert.equal(miss('1. By Wednesday 23 December the Owner gives the Office manager the Sales Hub editor role in HubSpot, and the Office manager confirms they can open the Inbox view. 2. Test five emails.').length,0,'named, with the role and the date: settled');
+ assert.equal(miss('1. In week 1 the Owner adds the office manager to HubSpot as a Sales Hub editor. 2. Test.').length,0,'a week number is a date');
+ assert.match(DECIDED_RULE,/ACCESS RULE: /,'every writer call is told');}
 // Class D: a template a step points to is written in that same workflow (free run of 15 Dec 2026: W4 said "send the Invoice
 // Chase email" and its text was nowhere in W4). Code finds the printed text by its line, never by wording or length.
 {assert.match(bad(d=>{delete d.workflows[0].messages;}),/W1 messages must list/,'every workflow says which texts it sends ([] when none)');
  assert.match(bad(d=>{d.workflows[0].messages=[{name:'Chase',to:'Client'},{name:'chase',to:'Client'}];}),/names one text twice/);
- const dec={workflows:[{workflow_id:'W2',messages:[]},{workflow_id:'W4',messages:[{name:'Invoice Chase email',to:'the client'}]}]};
+ const dec={workflows:[{workflow_id:'W2',messages:[],access:[]},{workflow_id:'W4',messages:[{name:'Invoice Chase email',to:'the client'}]}]};
  const text=textMarker('Invoice Chase email')+', sent only after the approver\'s yes: Hi [client first name], invoice [number] is now [days] days past due.';
  const step={workflow_id:'W4',steps:'Day 7: send the Invoice Chase email from the shared inbox.'};
  const only=messageFindings({'Build specifications':[{workflow_id:'W2',steps:text},step]},dec);
