@@ -6,13 +6,17 @@ import {HttpError,need,rpc,CREDIT_EXHAUSTED} from './funnel.mjs';
 // the draft was not saved, so the founder saw no flags. Both are cut to fit, longest issue first, only when over the limit;
 // every finding keeps its section, and the verdict stays a fail.
 const FINDINGS_MAX=12,FINDINGS_BYTES=16000,REVIEW_CHARS=16000;
-const bytes=v=>new TextEncoder().encode(JSON.stringify(v)).length;
+// The database measures octet_length(p_findings::text): PostgreSQL prints jsonb with a space after every comma and colon
+// between members (Codex review on PR 178), so the size is measured the way the database prints it.
+const jsonbText=v=>Array.isArray(v)?'['+v.map(jsonbText).join(', ')+']':v&&typeof v==='object'?'{'+Object.entries(v).filter(([,x])=>x!==undefined).map(([k,x])=>JSON.stringify(k)+': '+jsonbText(x)).join(', ')+'}':JSON.stringify(v)??'null';
+const bytes=v=>new TextEncoder().encode(jsonbText(v)).length;
 function shorten(list,over){
  const out=list.map(f=>({...f}));
  while(over(out)){let i=-1;for(let k=0;k<out.length;k++)if(typeof out[k].issue==='string'&&out[k].issue.length>40&&(i<0||out[k].issue.length>out[i].issue.length))i=k;
   if(i<0)break;const t=out[i].issue;out[i].issue=t.slice(0,Math.max(40,Math.floor(t.length*0.8))-1).trimEnd()+'\u2026';}
  return out;
 }
+export {jsonbText};
 export function fitFindings(findings){
  const list=(Array.isArray(findings)?findings:[]).filter(f=>f&&typeof f==='object').slice(0,FINDINGS_MAX);
  return bytes(list)<=FINDINGS_BYTES?list:shorten(list,l=>bytes(l)>FINDINGS_BYTES);

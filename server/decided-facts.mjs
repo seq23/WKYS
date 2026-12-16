@@ -219,6 +219,8 @@ const ratios=t=>[...str(t).matchAll(RATIO)].map(m=>[...(m[4]?[Number(m[4]),Numbe
 const same=(x,y)=>[...x].some(w=>y.has(w));
 // Price line labels that name a billing term, not a tier: never a second tier to flag.
 const BILLING=/^(?:(?:billed\s+)?(?:monthly|annual(?:ly)?|yearly|month[- ]to[- ]month)(?:\s+(?:billing|plan|price|pricing|rate))?|per (?:user|seat|month|year)|price|pricing|cost|list price|setup(?: fee)?|one[- ]time(?: fee)?|discount|promo(?:tion)?|trial|free trial)$/i;
+// A billing qualifier on a tier label ("... seat on the annual plan", "(billed monthly)"): the same tier, billed another way.
+const unbilled=l=>str(l).replace(/\s+/g,' ').trim().replace(/\s*[,(]?\s*(?:(?:on|with|under)\s+)?(?:the\s+|an?\s+)?(?:annual(?:ly)?|yearly|monthly|month[- ]to[- ]month)\s+(?:plan|billing|commitment|contract|term|subscription)\)?$|\s*[,(]?\s*(?:billed|paid|charged)\s+(?:annually|yearly|monthly|per (?:year|month))\)?$/i,'').trim();
 const BAR=/\b(?:pass(?:es|ed|ing)?|pass bar|passing|accept(?:ed|ance)?|go-?live bar|sign-?off bar)\b/i;
 export function planRuleFindings(sections={},decisions=null,evidence=[]){
  const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
@@ -232,7 +234,7 @@ export function planRuleFindings(sections={},decisions=null,evidence=[]){
   const e=arr(evidence).find(x=>x?.id===str(seat.evidence_id));if(!e)continue;
   const label=l=>(/^([^:]{3,60}):/.exec(str(l))||[])[1]?.trim()||'',lines=arr(e.price_lines).map(String);
   const chosen=lines.find(l=>[...l.matchAll(/\d+(?:\.\d+)?/g)].some(m=>Number(m[0])===num(seat.unit_usd_month))),mine=label(chosen);if(!mine||BILLING.test(mine))continue;
-  for(const other of new Set(lines.map(label).filter(x=>x&&!BILLING.test(x)&&flat(x)!==flat(mine)&&!flat(mine).includes(flat(x))))){const re=new RegExp(`(?<![\\w-])${esc(other)}(?![\\w-])`,'i');
+  const mineU=flat(unbilled(mine));for(const other of new Set(lines.map(label).filter(x=>x&&!BILLING.test(x)).map(unbilled).filter(x=>x&&flat(x)!==mineU&&!mineU.includes(flat(x))))){const re=new RegExp(`(?<![\\w-])${esc(other)}(?![\\w-])`,'i');
    for(const s of all)if(s.section!=='Technology alternatives'&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} names ${other}, but the plan buys ${mine} (decisions seats, ${str(e.id)}): name the tier the plan buys, or move ${other} to Technology alternatives.`);}}
  return out;
 }

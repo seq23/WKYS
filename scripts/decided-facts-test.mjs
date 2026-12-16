@@ -79,6 +79,13 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
  assert.match(decidedFindings(tier,{decisions:dec,evidence:ev}).map(f=>f.issue).join('\n'),/Business Plus/,'decidedFindings runs the plan rule checks');
  const billing=[{id:'E3',product:'Google Workspace',price_lines:['Monthly: USD 14 per user per month','Annual: USD 12 per user per month']}],annual=structuredClone(good);annual['Roadmap'][0].actions+=' Review the Annual plan in month 3.';
  assert.deepEqual(planRuleFindings(annual,dec,billing),[],'a billing term in a price line is not a second tier');
+ // Codex review on PR 178: the supplied ChatGPT Business and Claude Team lines differ only in billing (annual or monthly
+ // plan); naming the other billing is not another tier.
+ const gpt=[{id:'E1',product:'ChatGPT Business',price_lines:['ChatGPT Business standard seat on the annual plan: USD 20 per user per month','ChatGPT Business standard seat on the monthly plan: USD 25 per user per month']}];
+ const gdec={...dec,seats:[{tool:'ChatGPT Business',count:2,already_paid:false,evidence_id:'E1',unit_usd_month:20}]},gs=structuredClone(good);gs['Roadmap'][0].actions+=' The plan buys the ChatGPT Business standard seat on the annual plan, not the ChatGPT Business standard seat on the monthly plan.';
+ assert.deepEqual(planRuleFindings(gs,gdec,gpt),[],'the same tier billed another way is not another tier');
+ const pro=[{id:'E1',product:'ChatGPT',price_lines:['ChatGPT Business seat (billed annually): USD 20 per user per month','ChatGPT Enterprise seat (billed annually): USD 60 per user per month']}],ps=structuredClone(good);ps['Roadmap'][0].actions+=' Start on ChatGPT Enterprise seat.';
+ assert.match(planRuleFindings(ps,{...dec,seats:[{tool:'ChatGPT Business',count:2,already_paid:false,evidence_id:'E1',unit_usd_month:20}]},pro).map(f=>f.issue).join('\n'),/names ChatGPT Enterprise seat/,'a real second tier is still found when both lines carry a billing qualifier');
  assert.doesNotMatch(decidedFindings(tier,{decisions:dec}).map(f=>f.issue).join('\n'),/Business Plus/,'with no evidence the tier check has nothing to read');
  assert.ok(structureFindings(answersFixture,tier,null,{evidence:ev,decided:{decisions:dec}}).findings.some(f=>/names Business Plus/.test(f.issue)),'the merged draft is checked against the evidence the plan bought from');}
 // Class F (solo buyer, 15 Dec 2026): the evidence priced Google Workspace Business Standard at USD 14 and Plus at USD 22,
