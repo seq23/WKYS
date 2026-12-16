@@ -14,7 +14,7 @@ import {proseFindings} from './blueprint-prose.mjs';
 import {claimFindings} from './assessment-qa.mjs';
 import {cardFramesText,CARD} from './card-parts.mjs';
 import {growthFramesText,sponsorFrameText,GROWTH,SPONSOR} from './growth-parts.mjs';
-import {decidedFindings} from './decided-facts.mjs';
+import {decidedFindings,messageFindings} from './decided-facts.mjs';
 
 // The peer in the buyer's own seat, per buyer family (server/assessment-structure.mjs buyerFamily), and what that peer
 // would check first. Every family has its line; one missing is a test failure (scripts/blueprint-buyer-read-test.mjs).
@@ -72,6 +72,8 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  if(facts)findings.push(...factsFindings(sections,facts));
  // The shared call's decisions, the excluded ventures and the buyer's data rules (server/decided-facts.mjs), by name.
  if(facts?.decided)findings.push(...decidedFindings(sections,facts.decided));
+ // Every message or template a workflow names is printed in that workflow (class D, decided-facts.mjs messageFindings).
+ if(facts?.decided)findings.push(...messageFindings(sections,facts.decided.decisions));
  // facts.prose ({facts:[the writer's input], checked:[headings a later call wrote]}): the #103 prose checks read those
  // sections against the facts sheet (the input and every other section, the shared ones), as the writer did per call.
  if(facts?.prose){const checked=new Set(facts.prose.checked||[]),own=Object.fromEntries(Object.entries(sections||{}).filter(([h])=>checked.has(h))),shared=Object.fromEntries(Object.entries(sections||{}).filter(([h])=>!checked.has(h)));
