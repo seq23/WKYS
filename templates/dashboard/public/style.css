@@ -5,6 +5,7 @@
 main{max-width:960px;margin:0 auto;padding:16px}h1{font-size:1.6rem;margin:0 0 8px}h2{font-size:1.15rem;margin:24px 0 8px}
 .tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
 .tiles li{background:var(--tile);border-top:3px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:2px}
-.tiles strong{font-size:1.6rem;font-variant-numeric:tabular-nums}
+.tiles strong{font-size:1.6rem;font-variant-numeric:tabular-nums}.tiles small{font-size:.85rem;overflow-wrap:anywhere}.note{margin:0 0 8px}
+tfoot td,tfoot th{font-size:.85rem;white-space:normal;text-align:left}
 .scroll{overflow-x:auto}table{border-collapse:collapse;min-width:100%}th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right;white-space:nowrap}
 th[scope=row],thead th:first-child{text-align:left}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

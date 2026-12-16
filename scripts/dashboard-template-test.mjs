@@ -35,12 +35,23 @@ for(const [n,t] of Object.entries(DASHBOARD_TEMPLATE))assert.doesNotMatch(t,/sk-
  assert.equal(assets,0,'no page file is served before the login check passes');
  assert.equal((await w.fetch(req('/','good'),env)).status,200);assert.equal(assets,1);
  assert.equal(globalThis.__seen.o.issuer,'https://team.cloudflareaccess.com');assert.equal(globalThis.__seen.o.audience,'aud-1');assert.equal(globalThis.__seen.k.url,'https://team.cloudflareaccess.com/cdn-cgi/access/certs');
- for(const bad of [{totals:{a:'1'}},{totals:{}},{totals:[1]},{x:1},{totals:Object.fromEntries(Array.from({length:41},(_,i)=>['m'+i,i]))}])
+ // Card N (16 Dec 2026): no number without its source; a total sent with no source, an empty one or a long one refuses the post.
+ for(const bad of [{totals:{a:'1'},sources:{a:'x'}},{totals:{},sources:{}},{totals:[1],sources:{}},{x:1},{totals:Object.fromEntries(Array.from({length:41},(_,i)=>['m'+i,i])),sources:Object.fromEntries(Array.from({length:41},(_,i)=>['m'+i,'s']))},
+  {totals:{'Calls answered':12}},{totals:{'Calls answered':12},sources:{}},{totals:{'Calls answered':12},sources:{'Calls answered':'  '}},{totals:{'Calls answered':12},sources:{'Calls answered':'x'.repeat(121)}},
+  {totals:{'Calls answered':12,'New leads':3},sources:{'Calls answered':'Phone system daily report'}}])
   assert.equal((await w.fetch(req('/api/totals','good',{method:'POST',body:JSON.stringify(bad)}),env)).status,400,'refused: '+JSON.stringify(bad).slice(0,40));
  await w.scheduled({scheduledTime:Date.parse('2026-12-14T06:00:00Z')},env);assert.equal(rows.length,0,'nothing posted: no daily row');
- assert.equal((await w.fetch(req('/api/totals','good',{method:'POST',body:JSON.stringify({totals:{'Calls answered':12}})}),env)).status,200);
- await w.scheduled({scheduledTime:Date.parse('2026-12-14T06:00:00Z')},env);assert.deepEqual(rows,[{day:'2026-12-14',totals:'{"Calls answered":12}'}]);
- const got=await (await w.fetch(req('/api/totals','good'),env)).json();assert.equal(got.latest.totals['Calls answered'],12);assert.equal(got.days.length,1);}
+ assert.equal((await w.fetch(req('/api/totals','good',{method:'POST',body:JSON.stringify({totals:{'Calls answered':12},sources:{'Calls answered':'Phone system daily report'}})}),env)).status,200);
+ await w.scheduled({scheduledTime:Date.parse('2026-12-14T06:00:00Z')},env);assert.deepEqual(rows,[{day:'2026-12-14',totals:'{"Calls answered":{"value":12,"source":"Phone system daily report"}}'}]);
+ // A day written before sources were required comes back with no source, so the page leaves its number out.
+ rows.push({day:'2026-12-13',totals:'{"Calls answered":9}'});
+ const got=await (await w.fetch(req('/api/totals','good'),env)).json();assert.equal(got.latest.totals['Calls answered'],12);assert.equal(got.latest.sources['Calls answered'],'Phone system daily report');
+ assert.equal(got.days.length,2);assert.deepEqual(got.days[0],{day:'2026-12-14',totals:{'Calls answered':12},sources:{'Calls answered':'Phone system daily report'}});assert.deepEqual(got.days[1],{day:'2026-12-13',totals:{'Calls answered':9},sources:{}});}
+// The page: the number first, then its source; a number with no source prints a dash, never the number.
+{const j=DASHBOARD_TEMPLATE['public/app.js'];
+ assert.match(j,/cell\('strong',fmt\(value\)\),cell\('small','Source: '\+from\[name\]\)/,'tile: number first, then its source');
+ assert.match(j,/!d\.sources\?\.\[n\]\?'—'/,'table: no source, no number');assert.match(DASHBOARD_TEMPLATE['public/index.html'],/<tfoot>/);
+ assert.match(DASHBOARD_TEMPLATE['README.md'],/No number without its source/);}
 
 // The kit: the owner gets dashboard/ with SETUP.md in all three modes, the recommended one first; web and desktop steps
 // are clicks only (PD120 hard check); the terminal guide and its prompt file carry the four pinned safety lines.
