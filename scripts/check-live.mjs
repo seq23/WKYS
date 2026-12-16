@@ -22,10 +22,12 @@ const get = async (url, init = {}) => {
 
 // A new branch preview can answer 404 for its first seconds after `pages deploy` returns (seen on
 // #2 and #3, 28 Nov 2026). Wait, up to 120 s, until the copy is serving — its sitemap answers 200
-// and the inquiry function answers GET with 405 — before judging it. Never longer: a copy that is
-// still not serving after that is judged as it is, so a broken deploy still fails.
+// and the inquiry function answers GET with 405, and the portal function is no longer 404 (each function
+// can come up on its own: #180's preview answered 404 there seconds after inquiry was serving, 16 Dec 2026)
+// — before judging it. Never longer: a copy that is still not serving after that is judged as it is, so a
+// broken deploy, or a portal route that is really missing, still fails.
 const serving = async () => {
-  try { return (await get(base + '/sitemap.xml')).status === 200 && (await get(base + '/api/inquiry')).status === 405; } catch { return false; }
+  try { return (await get(base + '/sitemap.xml')).status === 200 && (await get(base + '/api/inquiry')).status === 405 && (await get(base + '/api/portal/session')).status !== 404; } catch { return false; }
 };
 for (let waited = 0; waited < 120 && !(await serving()); waited += 5) await new Promise(r => setTimeout(r, 5000));
 
