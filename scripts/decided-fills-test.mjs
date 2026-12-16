@@ -31,6 +31,7 @@ for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stri
  assert.match(s['Executive summary'][0].outcome,new RegExp(`aims to free ${3*n} hours a week of the ${4*n} hours`),'the total is the sum, inside the pool');
  assert.equal(s['First five weeks'][0].hours,String(2*n),'week 1 holds the whole setup');
  assert.equal((text.match(/USD 100 a month/g)||[]).length,1,'the plan\'s seats are priced exactly once');
+ assert.match(s[C][0].setup_cost,/^None: nothing one-time is bought; setup is \d+(\.\d+)? hours? of .+ time in week 1\.$/,'code writes the one-time line');
  if(n>1)assert.match(s[C][1].recurring_cost,/^None: uses the plan's 5 ChatGPT Business seats, counted once under Job 1$/);
  assert.match(s['Three quick wins'][0].steps,/^Open the finished text for Job 1: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit\./,'one version of each template (no W1 code or heading pointer)');
  const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once,'filling twice changes nothing');
@@ -205,3 +206,4 @@ console.log('named rules ok');
  assert.match(text,/ChatGPT Business receives only these kinds of information from your data rules: customer records and contact details\./,'the customer tool\'s kinds are printed');
  assert.match(text,/Claude Pro receives none of the kinds of information your data rules list\./,'a tool with no kinds says so');
  assert.equal(text.split('ChatGPT Business receives only').length-1,3,'once in each of the three tool-line fields');}
+{const one=applyFills(blank(1),make(1,{w:()=>({owner:'You'})}))[C][0].setup_cost;assert.match(one,/of your time in week 1\.$/,'a solo owner reads your time');}
