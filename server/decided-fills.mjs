@@ -70,6 +70,8 @@ function totalLine(c){
  const lines=[one(false),one(true)].filter(Boolean);
  return lines.length?[...lines,'Each workflow is measured against the before-count in its Prioritized opportunities row.'].join(' '):'';
 }
+const aimLine=(c,w)=>{const a=w.aim,k=num(a?.read_week);if(!str(a?.metric)||!str(a?.where)||!Number.isInteger(k)||k<1)return null;
+ const t=s=>str(s).replace(/[.\s]+$/,'');return `Aim: ${t(a.metric)} at ${t(a.where)}, read in week ${k} (${weekLabel(c.dates.start,k).replace(/^Week/,'the week')}). This is a target to measure, not a guarantee.`;};
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;
@@ -119,6 +121,8 @@ export const FILLS=Object.freeze([
  {section:ROADMAP,field:'owner',mode:'whole',compose:own},
  {section:'Prioritized opportunities',field:'hours_week',mode:'whole',compose:(_c,w)=>w&&String(round2(num(w.hours_freed)))+(w.personal?' personal':'')},
  {section:'Prioritized opportunities',field:'baseline',mode:'lead',compose:(c,w)=>w&&hoursLine(c,w)},
+ // v8 P1 (panel 16 Dec 2026): the aim is a measure, never a promise; one fixed sentence, written by code.
+ {section:'Prioritized opportunities',field:'outcome',mode:'lead',compose:(c,w)=>w&&aimLine(c,w)},
  {section:'Executive summary',field:'outcome',mode:'lead',compose:c=>totalLine(c)},
  {section:'Prioritized opportunities',field:'effort',mode:'lead',compose:(c,w)=>w&&`${hrs(num(w.setup_hours))} of setup in week 1; live in ${goLive(c,num(w.go_live_week))} (week ${num(w.go_live_week)}).`},
  {section:'Security and permissions',field:'tool_data_rules',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
@@ -140,6 +144,9 @@ export const FILLS=Object.freeze([
  // Week 1 holds the whole setup: its hours are never below it.
  {section:FIRST_WEEKS,field:'hours',mode:'whole',compose:(c,_w,r)=>num(r.week)===1&&!(planHours(r.hours)>=c.setup)?String(c.setup):null},
  // One version of each template: a quick win names where the one finished text is, in words the buyer can find (no workflow code, heading or name nothing carries).
+ // CAN-SPAM (v8 D-N4, panel legal 16 Dec 2026): code writes the send line for the workflow's marketing texts.
+ {section:'Build specifications',field:'messages',mode:'lead',compose:(_c,w)=>{const m=arr(w?.messages).filter(x=>str(x?.kind)==='marketing').map(x=>`"${str(x.name)}"`);
+  return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
 const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[f.section])){if(!r||typeof r!=='object')continue;
@@ -147,7 +154,9 @@ const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[
 // The writer sometimes repeats code's lead sentence, whole or cut short (quick wins, 15 Dec 2026): a leading sentence that is code's sentence, or its start, is dropped.
 const firstSentence=t=>{const m=/[.!?](?:\s|$)/.exec(t);return m?t.slice(0,m.index+1):t;};
 const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,'');return k.length>=20&&(sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,'')));};
-const without=(text,sentence)=>{let t=str(text);while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence))break;t=t.slice(s.length).trim();}return t;};
+// A labelled code sentence ("Aim: …", "Hours: …") owns its label: a writer's own sentence under that label is dropped too (v8 P1).
+const labelOf=s=>/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
+const without=(text,sentence)=>{let t=str(text);const label=labelOf(str(sentence));while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence)&&!(label&&labelOf(s)===label))break;t=t.slice(s.length).trim();}return t;};
 export function applyFills(sections,decided){
  const c=fillContext(decided);if(!c)return sections;
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
@@ -155,8 +164,8 @@ export function applyFills(sections,decided){
 }
 export function stripFills(sections,decided){
  const c=fillContext(decided);if(!c)return sections;
- each(sections,c,(f,r,value)=>{if(value&&f.mode==='lead')r[f.field]=without(r[f.field],value);});
+ each(sections,c,(f,r,value)=>{if(value&&f.mode==='lead'&&r[f.field]!==undefined)r[f.field]=without(r[f.field],value);});
  return sections;
 }
 // What the writer is told: which fields code writes, so no reply restates or contradicts them.
-export const FILL_RULE=' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole').map(f=>f.section+' '+f.field).join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';
+export const FILL_RULE=' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole').map(f=>f.section+' '+f.field).join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text; the send rule for marketing emails; the Aim sentence). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';

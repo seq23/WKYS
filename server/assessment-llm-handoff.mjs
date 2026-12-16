@@ -202,7 +202,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
    item('Goal',w.outputs),item('Trigger',w.trigger),item(promptRows.length?'Inputs (what the owner works from; only what a ready prompt\'s Input limit allows goes into this chat)':'Inputs',w.inputs),item('Systems',w.tools),item('Dependency',spec.dependency),
    ...work,
    ...(ai.ai_work?[item('What the AI does',ai.ai_work),item('Never does',ai.prohibited_actions),item('Escalate to',ai.escalation||ai.supervisor)]:[]),
-   item('Buy/configure/build/hybrid options',options.approach),item('Implementation steps (review, do not execute automatically)',spec.steps),
+   item('Buy/configure/build/hybrid options',options.approach),item('Implementation steps (review, do not execute automatically)',spec.steps),...(flat(spec.messages)?[item('Ready-to-send texts (sent only after the approver\'s yes)',spec.messages)]:[]),
    item('Data flow',design.data_flow),item('Access boundary',design.access_boundary),item('Human approval gate',human.human_gate),
    item('Permission',controls.permission),
    ...(controls.tool_data_rules?[item('What may go into each tool',controls.tool_data_rules)]:[]),...(controls.human_review?[item('Human review point',controls.human_review)]:[]),

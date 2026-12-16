@@ -174,7 +174,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
   for(const [i,row] of rows.entries()){
    const location=`${s.heading} / record ${i+1}`;
    // Several skips may be about the same workflow (an optional workflow_id, K7 15 Dec 2026).
-   if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP,...Object.keys(OPTIONAL_FIELDS)].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
+   if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP,'What we would skip'].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
    const signature=s.fields.filter(k=>Object.hasOwn(row,k)&&k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))reject('DUPLICATE_RECORD',location,status);signatures.add(signature);
    for(const [key,raw] of Object.entries(row)){
     const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);

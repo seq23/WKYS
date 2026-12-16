@@ -31,7 +31,7 @@ assert.equal(ventureScope(fixture('buyer-solo')),null,'only a multi-venture buye
 assert.deepEqual(decidedInput(answersFixture),{},'a v1 intake carries no decided facts');
 
 // 2. The shared call's decisions.
-const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'}],workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',messages:[],access:[]},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week',messages:[],access:[]}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
+const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'}],workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[]},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[]}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
 const roles=['Owner','Office manager'],approved={customer_text:'approved'},never={customer_text:'never'};
 assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound set of decisions is admitted');
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
@@ -113,18 +113,26 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
  assert.match(DECIDED_RULE,/ACCESS RULE: /,'every writer call is told');}
 // Class D: a template a step points to is written in that same workflow (free run of 15 Dec 2026: W4 said "send the Invoice
 // Chase email" and its text was nowhere in W4). Code finds the printed text by its line, never by wording or length.
+// v8 P1: each workflow's aim is decided once, read from one of its own files, after it goes live.
+{assert.match(bad(d=>{delete d.workflows[0].aim;}),/W1 aim needs metric and where/);
+ assert.match(bad(d=>{d.workflows[0].aim.where='the dashboard';}),/W1 aim where must name one of its canonical_files: Weekly log/);
+ assert.match(bad(d=>{d.workflows[0].aim.read_week=d.workflows[0].go_live_week;}),/W1 aim read_week must be a whole week after go_live_week/);
+ assert.match(bad(d=>{d.workflows[0].aim.read_week=14;}),/at most 13/);
+ assert.match(DECIDED_RULE,/never state another outcome figure for it\. A text the buyer sends to a client or customer \(a messages field\) never promises them a result/,'every writer and the checker are told');}
 {assert.match(bad(d=>{delete d.workflows[0].messages;}),/W1 messages must list/,'every workflow says which texts it sends ([] when none)');
  assert.match(bad(d=>{d.workflows[0].messages=[{name:'Chase',to:'Client'},{name:'chase',to:'Client'}];}),/names one text twice/);
- const dec={workflows:[{workflow_id:'W2',messages:[],access:[]},{workflow_id:'W4',messages:[{name:'Invoice Chase email',to:'the client'}]}]};
+ const dec={workflows:[{workflow_id:'W2',messages:[],access:[]},{workflow_id:'W4',messages:[{name:'Invoice Chase email',to:'the client',kind:'client'}]}]};
+ assert.match(bad(d=>{d.workflows[0].messages=[{name:'Chase',to:'Client',kind:'promo'}];}),/kind must be one of marketing, client, staff, vendor/,'every text says what kind it is');
  const text=textMarker('Invoice Chase email')+', sent only after the approver\'s yes: Hi [client first name], invoice [number] is now [days] days past due.';
  const step={workflow_id:'W4',steps:'Day 7: send the Invoice Chase email from the shared inbox.'};
- const only=messageFindings({'Build specifications':[{workflow_id:'W2',steps:text},step]},dec);
+ const only=messageFindings({'Build specifications':[{workflow_id:'W2',messages:text},step]},dec);
  assert.equal(only.length,1,'a text printed only in another workflow is a finding');assert.equal(only[0].section,'Build specifications');
  assert.match(only[0].issue,/W4 uses "Invoice Chase email" .* printed only in another workflow, in Build specifications/);
  assert.equal(messageFindings({'Build specifications':[step]},dec).length,1,'a text printed nowhere is a finding');
- assert.deepEqual(messageFindings({'Build specifications':[{...step,steps:step.steps+' '+text}]},dec),[],'printed in the step that uses it: settled');
+ assert.deepEqual(messageFindings({'Build specifications':[{...step,messages:text}]},dec),[],'printed in its own workflow\'s messages field: settled');
+ assert.equal(messageFindings({'Build specifications':[{...step,steps:step.steps+' '+text}]},dec).length,1,'printed inside the steps is a finding: texts have their own field');
  assert.deepEqual(messageFindings({'Finished work':[{workflow_id:'W4',deliverable:'Ready-to-send text \u201cInvoice Chase email\u201d, sent only after the approver\'s yes: Hi [name].'}],'Build specifications':[step]},dec),[],'curly quotes around the name are the same line');
- assert.ok(structureFindings(answersFixture,{'Build specifications':[{workflow_id:'W2',steps:text},step]},null,{decided:{decisions:dec}}).findings.some(f=>/W4 uses "Invoice Chase email"/.test(f.issue)),'the merged draft is checked before the checker reads it');
+ assert.ok(structureFindings(answersFixture,{'Build specifications':[{workflow_id:'W2',messages:text},step]},null,{decided:{decisions:dec}}).findings.some(f=>/W4 uses "Invoice Chase email"/.test(f.issue)),'the merged draft is checked before the checker reads it');
  assert.match(DECIDED_RULE,/WRITTEN TEXT RULE: .*Ready-to-send text "<its name>", sent only after the approver's yes:/,'every writer call is told the line');}
 // Class C: one outcome rule, the same words in every writer call, every desk reader, the editor and the checker.
 {const t='2026-12-16',all={shared:sharedPrompt(t),part:partPrompt(['W1','W2'],2,t),finish:finishPrompt(['W1'],'owner',t),growth:growthPrompt(t),sponsor:sponsorPrompt(t),editor:editorPrompt(answersFixture,t,{decided:{decisions:ok}}),repair:editorPrompt(answersFixture,t,{decided:{decisions:ok},findings:[{section:'Global',issue:'x'}]}),checker:reviewRules(answersFixture,t),...Object.fromEntries(DESK_READERS.map(r=>['reader '+r.id,readerPrompt(r,answersFixture,t)]))};

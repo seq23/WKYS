@@ -17,7 +17,7 @@ import {repairSections} from '../server/assessment-review.mjs';
 import {multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
-const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',messages:[],access:[],...x});
+const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[],...x});
 const seat={tool:'ChatGPT Business',count:5,for:'the finance analysts',already_paid:false,evidence_id:'E1',unit_usd_month:20};
 const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'}],workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
 const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
@@ -143,3 +143,21 @@ console.log('DECIDED_FILLS_PASS every decided fact written by code in every sect
  applyFills(s,d);assert.equal((q.steps.match(/Open the finished text/g)||[]).length,1,q.steps);assert.match(q.steps,/workflows folder of your kit\. Open Apple Notes and paste it\.$/);
  q.steps='Open the shared sheet first. Then paste.';const t=JSON.parse(JSON.stringify(s));applyFills(t,d);assert.match(t['Three quick wins'].find(r=>r.workflow_id==='W1').steps,/kit\. Open the shared sheet first\. Then paste\.$/,'a different first sentence is kept');}
 console.log('quick-win repeat ok');
+// D-N4 (v8, panel legal 16 Dec 2026): a marketing email's send rule is code's sentence in its workflow's messages field,
+// created when the writer left the field out; client, staff and vendor texts get none.
+{const d=make(2,{w:i=>i===1?{messages:[{name:'Spring offer',to:'past clients',kind:'marketing'},{name:'Invoice chase',to:'the client',kind:'client'}]}:{messages:[{name:'Rota note',to:'staff',kind:'staff'}]}});
+ const s={'Build specifications':[{workflow_id:'W1',steps:'Send it.'},{workflow_id:'W2',steps:'Send it.',messages:'Ready-to-send text "Rota note", sent only after the approver\'s yes: Hi.'}]};applyFills(s,d);
+ const [a,b]=s['Build specifications'];
+ assert.match(a.messages,/^"Spring offer" is a marketing email: send it only from an email tool that adds a working unsubscribe link and your business's postal address to every send, .*CAN-SPAM/,a.messages);
+ assert.doesNotMatch(a.messages,/Invoice chase/,'a client text is not marketing');assert.doesNotMatch(b.messages,/unsubscribe/,'no marketing text, no send rule');
+ a.messages+=' Ready-to-send text "Spring offer", sent only after the approver\'s yes: Hi.';applyFills(s,d);assert.equal((a.messages.match(/CAN-SPAM/g)||[]).length,1,'applied twice, written once');
+ stripFills(s,d);assert.match(a.messages,/^Ready-to-send text "Spring offer"/,'stripped back to the writer\'s text');
+ const e={'Build specifications':[{workflow_id:'W1',steps:'x'}]};stripFills(e,d);assert.ok(!('messages' in e['Build specifications'][0]),'strip never adds an empty field');}
+console.log('marketing send rule ok');
+// v8 P1 (panel 16 Dec 2026): each workflow's aim is code's one fixed sentence, set apart at the start of its outcome.
+{const d=make(2),s=blank(2);s['Prioritized opportunities'][0].outcome='Aim: replies in one hour at the inbox, read in week 2. Faster replies keep clients.';applyFills(s,d);
+ const [a,b]=s['Prioritized opportunities'];
+ assert.match(a.outcome,/^Aim: share of items closed on time at Weekly log, Status column, read in week 8 \(the week of \w{3} \d+ \w{3} \d{4}\)\. This is a target to measure, not a guarantee\. /,a.outcome);
+ assert.equal((a.outcome.match(/Aim: /g)||[]).length,1,'a model\'s own aim sentence is replaced, never printed beside code\'s');assert.match(a.outcome,/Faster replies keep clients\.$/);
+ assert.match(b.outcome,/^Aim: .*not a guarantee\. Wrong 99\.$/,'leads whatever the writer wrote');}
+console.log('aim sentence ok');
