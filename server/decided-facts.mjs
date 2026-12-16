@@ -192,7 +192,9 @@ export function weekNumber(value){
 }
 const MD=[[/\*\*([^*\n]+)\*\*/g,'$1'],[/__([^_\n]+)__/g,'$1'],[/^#{1,6}\s+/gm,''],[/```[a-z]*\n?/gi,''],[/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g,'$1 ($2)']];
 const INTERNAL=[/(?:^|(?<=[.;!?]\s))CHECK:[^\n]*?(?:[.;!?](?=\s|$)|$)\s*/gm,/(?:^|(?<=[.;!?]\s))Facts used\b[^\n]*?(?:[.;!?](?=\s|$)|$)\s*/gim];
-const EVIDENCE_TAG=/\s*[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/g;
+// A bracket straight after a function name or a formula operator is a formula's argument, never a citation: free run of
+// 15 Dec 2026 printed =IF(ISNUMBER,E2-TODAY(),"") after the tag removal took ISNUMBER(E2)'s (E2).
+const EVIDENCE_TAG=/\s*(?<![\w=(,:;+*\/&<>^-])[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/g;
 const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
 const STEP_SECTIONS=new Set(['Workflow card','Growth moves']);
 // Sample text (a prompt, a deliverable, an expected output) is the buyer's own working text: formatting marks inside a

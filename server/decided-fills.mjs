@@ -133,7 +133,10 @@ export const FILLS=Object.freeze([
 ]);
 const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[f.section])){if(!r||typeof r!=='object')continue;
  const w=Object.hasOwn(r,'workflow_id')?c.ws.get(r.workflow_id)||null:null;fn(f,r,f.compose(c,w,r));}};
-const without=(text,sentence)=>{let t=str(text);while(sentence&&t.startsWith(sentence))t=t.slice(sentence.length).trim();return t;};
+// The writer sometimes repeats code's lead sentence, whole or cut short (quick wins, 15 Dec 2026): a leading sentence that is code's sentence, or its start, is dropped.
+const firstSentence=t=>{const m=/[.!?](?:\s|$)/.exec(t);return m?t.slice(0,m.index+1):t;};
+const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,'');return k.length>=20&&(sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,'')));};
+const without=(text,sentence)=>{let t=str(text);while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence))break;t=t.slice(s.length).trim();}return t;};
 export function applyFills(sections,decided){
  const c=fillContext(decided);if(!c)return sections;
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
