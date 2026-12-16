@@ -79,10 +79,11 @@ assert.deepEqual([...buyerLimits(functional).keys()].sort(),['10000','5000'],'th
  admit(at(r=>{r.expected_output=r.expected_output+' Refund USD 249 to the original card once the photo is checked.';}),functional);
  assert.match(refusal(at(r=>{r.expected_output=r.expected_output+' This saves USD 900 a month in refunds.';}),functional).message,/UNSUPPORTED_FINANCIAL_CLAIM/,'an amount not in the sample stays refused');}
 
-// p3 multi-venture: owner QA asked for a Finished work record for workflow 4. The checker reads the writer's own reach.
-{assert.match(REVIEW_BAR,/first three ranked workflows/);let sys='';
+// p3 multi-venture: owner QA asked for a Finished work record for workflow 4. The checker reads the writer's own reach,
+// which since v8 P7 (16 Dec 2026) is every ranked workflow: code refuses a missing record before the checker reads it.
+{assert.match(REVIEW_BAR,/Finished work holds one record for each ranked workflow, in rank order/);let sys='';
  await reviewReport(async m=>{sys=m[0].content;return pass;},answersFixture,'x'.repeat(200),[]);
- assert.match(sys,/Finished work holds one record for each of the first three ranked workflows[^.]*: a later-ranked workflow with no Finished work record is the design, never a finding/,'checker and owner QA carry the top-three reach');}
+ assert.match(sys,/Finished work holds one record for each ranked workflow, in rank order: code admits a draft only when every workflow has its record, so the record count is never a finding/,'checker and owner QA carry the every-workflow reach');assert.doesNotMatch(sys,/is the design, never a finding/);}
 
 // Shared cause: admission named only the FIRST failing rule and got ONE repair, so a draft with two rules was lost.
 // Now a NEW rule after a repair is repaired again, within the database cap of two 'repair' calls an attempt.
