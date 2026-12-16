@@ -129,3 +129,9 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  await assert.rejects(writeBlueprint(reply(false),'',input,{left:1},{today:'2026-12-14'}),/run_tokens needs input and output/,'no run size: held by name');}
 assert.ok(fillContext(make(1)).ws.size===1);
 console.log('DECIDED_FILLS_PASS every decided fact written by code in every section; missing decisions held by name; contradictions in prose still found');
+// The writer repeats code's quick-win lead cut short (individual buyer, 15 Dec 2026): it is printed once.
+{const d=make(1),s=blank(1),q=s['Three quick wins'].find(r=>r.workflow_id==='W1');
+ q.steps='Open the finished text for Job 1: it is printed with that workflow in this Blueprint. Open Apple Notes and paste it.';
+ applyFills(s,d);assert.equal((q.steps.match(/Open the finished text/g)||[]).length,1,q.steps);assert.match(q.steps,/workflows folder of your kit\. Open Apple Notes and paste it\.$/);
+ q.steps='Open the shared sheet first. Then paste.';const t=JSON.parse(JSON.stringify(s));applyFills(t,d);assert.match(t['Three quick wins'].find(r=>r.workflow_id==='W1').steps,/kit\. Open the shared sheet first\. Then paste\.$/,'a different first sentence is kept');}
+console.log('quick-win repeat ok');

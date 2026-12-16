@@ -39,6 +39,7 @@ assert.deepEqual(ownerFindings({'30/60/90 roadmap':[{workflow_id:'W1',owner:''}]
 for(const t of ['Done. CHECK: hours match W1.','Facts used: hours_admin.','Use the flow (E1) each night.'])assert.equal(internalFindings(row({failure_action:t})).length,1,t);
 assert.deepEqual(internalFindings({'Cost assumptions':[{workflow_id:'W1',verification:'Price from (E1).'}]}),[],'an evidence ID belongs in Cost assumptions');
 assert.deepEqual(internalFindings(row({failure_action:'Check the totals each Friday.'})),[]);
+assert.deepEqual(internalFindings(row({failure_action:'In F2 type =IF(ISNUMBER(E2),E2-TODAY(),"") and =SUM(E1, E2).'})),[],'a formula argument is no evidence tag');
 
 // 5. the emergency reply: safety only.
 assert.equal(typeof EMERGENCY_LINE,'string');assert.ok(EMERGENCY_LINE.length>20);
