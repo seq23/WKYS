@@ -110,6 +110,12 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),own=['W1','W2','W3'];const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>own.includes(r.workflow_id))]));
  checkPart(JSON.stringify({version:5,sections}),own,8);sections.Architecture.push(doc.sections.Architecture.find(r=>r.workflow_id==='W5'));
  assert.throws(()=>checkPart(JSON.stringify({version:5,sections}),own,8),/Unknown workflow reference: Architecture/);}
+// v8 P7: each part writes its own workflows' Finished work, in any order (the merge ranks it), each a named finished piece.
+{const doc=structureFixtureV3(eightAnswersFixture,{n:8}),own=['W1','W2','W3'];const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>own.includes(r.workflow_id))]));
+ sections['Finished work'].reverse();checkPart(JSON.stringify({version:5,sections}),own,8);
+ sections['Finished work'][0]={...sections['Finished work'][0],deliverable_kind:'advice'};
+ assert.throws(()=>checkPart(JSON.stringify({version:5,sections}),own,8),/deliverable_kind must be one of/,'a part whose finished piece is advice is refused');
+ sections['Finished work'].pop();assert.throws(()=>checkPart(JSON.stringify({version:5,sections}),own,8),/Missing workflow coverage: Finished work/,'a part missing a workflow\'s record is refused');}
 // D7 merge order is the rank order, whatever order the parts come back in.
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id);
  const shared={sections:Object.fromEntries(sharedSections(8).map(h=>[h,doc.sections[h]]))};
