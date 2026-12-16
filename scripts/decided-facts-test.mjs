@@ -208,6 +208,11 @@ for(const [v,want] of [['3','3'],[3,'3'],['about 3 hours a week','3'],['4.5 hour
 for(const [v,want] of [[1,'1'],['Week 2','2'],['3 (week of Mon 28 Dec)','3'],['5','5'],['later','later']])assert.equal(weekNumber(v),want,'week '+v);
 assert.equal(cleanText('Escalate to the owner. CHECK: confirm the threshold. Then close.',{section:'Workflow card',field:'exceptions'}),'Escalate to the owner. Then close.','an internal CHECK line is removed');
 assert.equal(cleanText('Use the rate card (E2). Facts used: c13.',{section:'Automation inventory',field:'automation'}),'Use the rate card.','an evidence tag and a Facts used line are removed outside the evidence sections');
+// Multi-venture free run, 16 Dec 2026: a sentence or step printed twice in one field keeps its first copy; decimals and
+// sample texts are untouched.
+assert.equal(cleanText('Setup is 4.5 hours in week 1. For Fieldnote the plan aims to free 4 hours a week. Then more. For fieldnote, the plan aims to free 4 hours a week.',{section:'Executive summary',field:'outcome'}),'Setup is 4.5 hours in week 1. For Fieldnote the plan aims to free 4 hours a week. Then more.','a repeated sentence is printed once');
+assert.equal(cleanText('Open the finished text for W2 and paste it. ¦ Check it. ¦ open the finished text for W2 and paste it.',{section:'Three quick wins',field:'steps'}),'Open the finished text for W2 and paste it. ¦ Check it.','a repeated step is printed once');
+assert.equal(cleanText('Paste the whole message here. Paste the whole message here.',{field:'prompt'}),'Paste the whole message here. Paste the whole message here.','a sample text is left as written');
 {const f='In F2 type =IF(A2="","",IF(ISNUMBER(E2),E2-TODAY(),"")) and in G2 =IF(NOT(ISNUMBER(E2)),"Check",SUM(E2, E3)).';
  assert.equal(cleanText(f,{section:'Build specifications',field:'steps',evidence:[{id:'E2',product:'Gemini'},{id:'E3',product:'Zapier'}]}),f,'a formula argument is never taken for an evidence tag');
  assert.equal(cleanText('Use the rate card (E2) and =SUM(E2).',{section:'Automation inventory',field:'automation'}),'Use the rate card and =SUM(E2).','the tag goes, the formula stays');}
