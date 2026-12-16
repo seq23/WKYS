@@ -16,12 +16,25 @@ const bad=structuredClone(replacement);bad.sections.Architecture[0].data_flow='D
 const original=globalThis.fetch;const env=await jobEnv();let h;
 const again=n=>({version:1,sections:{Architecture:changed3.map(r=>({...r,data_flow:r.data_flow+' Read '+n+' by the owner first.'}))}});
 // The repair loop on the production path: Claude writes and repairs, Gemini checks (scripts/blueprint-job-harness.mjs).
-const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const w=writerReply(doc3,messages);if(w!==undefined)return w;assert(next<values.length);const v=values[next++];return v.sections?asEdits(doc3,v):JSON.stringify(v);});};
+const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const w=writerReply(doc3,messages);if(w!==undefined)return w;assert(next<values.length);const v=values[next++];if(typeof v==='function')return v(messages);return v.sections?asEdits(doc3,v):JSON.stringify(v);});};
 const draft=(call=h.call)=>advancedDraft(env,{answers:answersFixture},[],call,h.job);
 try{
  await queue([fail,replacement3,pass]);const result=await draft();assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','gemini'],'four writer calls, three desk readers, check, the editor, check');assert.equal(h.reservations.length,10);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
  // The same section flagged again gets every round the cap allows (paid TEST p10 on b4cdbc9); still failing, it is held.
  await queue([fail,replacement3,fail,again(1),fail,again(2),fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,14);assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,3);
+ // Class A (multi-venture free run of 15 Dec 2026): a contradiction is one Global finding naming every section involved.
+ // An editor that rewrites one of them leaves the contradiction in place: that half repair is never checked; it goes back
+ // to the editor with only the sections still open, and the check reads the draft once both are rewritten.
+ {const contra={version:1,verdict:'fail',findings:[{section:'Global',issue:'The pass bar reads all 5 of 5 in Architecture but at least 4 of 5 in Learning curriculum.'}]};
+  const lc=structuredClone(doc3.sections['Learning curriculum']);lc[0].success='All 5 of 5 test rows match, the same pass bar as Architecture.';
+  let second=null;
+  await queue([contra,replacement3,m=>{second=JSON.parse(m.find(x=>x.role==='user').content).checker_findings;return asEdits(doc3,{sections:{'Learning curriculum':lc}});},pass]);
+  const result=await draft();
+  assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','anthropic','gemini'],'the half repair is never checked: editor, editor again, then one check');
+  assert.deepEqual(second.map(f=>f.sections),[['Learning curriculum']],'the second round is told only the section still open');
+  assert.equal(result.structured.sections['Learning curriculum'][0].success,lc[0].success);assert.deepEqual(result.structured.sections.Architecture,changed3,'the first round\'s edit is kept');
+  // Rounds that run out with a section still open hold the last CHECKED draft under its own verdict, and say why.
+  await queue([contra,replacement3,replacement3,replacement3]);await assert.rejects(draft(),e=>/EDITOR_LEFT_SECTIONS_UNREPAIRED/.test(e.review)&&!e.report.includes('Route approved inputs through a restricted workspace')&&/^[0-9a-f]{64}$/.test(JSON.parse(e.review).report_sha256)&&JSON.parse(e.review).report_sha256===e.publication.export.report_sha256);assert.equal(h.vendors.filter(v=>v==='gemini').length,1,'never checked while half repaired');}
  // An editor that changes nothing stops the rounds: the same draft is never checked twice.
  await queue([fail,{version:1,sections:{}}]);await assert.rejects(draft(),e=>/EDITOR_CHANGED_NOTHING/.test(e.review));assert.equal(h.vendors.length,9);
  await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);

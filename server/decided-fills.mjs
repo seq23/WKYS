@@ -8,7 +8,7 @@
 // same sentence), so applying twice changes nothing. A missing decision holds the draft by name; code never guesses one.
 // What a fill cannot settle (free prose that says otherwise) is still found: decidedFindings, and the review step.
 import {need} from './funnel.mjs';
-import {planDates,weekLabel,longDate} from './plan-facts.mjs';
+import {planDates,weekLabel,longDate,planHolidays} from './plan-facts.mjs';
 import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
@@ -45,7 +45,9 @@ export function fillContext(decided){
  const ws=new Map(d.workflows.map(w=>{for(const k of ['owner','setup_hours','go_live_week','hours_now','hours_freed','client_text_tool'])need(w?.[k]!=null&&w[k]!=='',502,`Decided facts missing: ${w?.workflow_id||'workflow'} ${k}`);
   const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,name:str(p.name)||w.workflow_id,personal:p.lane==='personal',checker:str(p.checker),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
  const dates=planDates(decided.today);need(dates,502,'Decided facts missing: plan dates');
- return {ws,dates,pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
+ // The plan rule for each holiday inside the plan (decisions plan_rules), keyed by week: code prints it in that week's row.
+ const lower=t=>str(t).toLowerCase(),holidays=planHolidays(decided.today).map(h=>({...h,rule:str(arr(d.plan_rules).find(r=>lower(str(r?.topic)+' '+str(r?.rule)).includes(lower(h.name)))?.rule)})).filter(h=>h.rule);
+ return {ws,dates,holidays,pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
 }
 
 // A household plan has no customers: the same rule in its own words (trial of 14 Dec 2026).
@@ -54,15 +56,19 @@ const toolLine=w=>{if(w.personal)return personalLine(w);const other=arr(w.other_
  return (client?`Customer text goes into ${client} and no other AI tool.`:'No customer text goes into any AI tool.')+(other.length?` ${list(other)} ${other.length>1?'work':'works'} on non-customer text only.`:'')+(w.consumer_barred?' A personal (consumer) AI plan gets none of it.':'');};
 const sumOf=(c,personal,key)=>round2([...c.ws.values()].filter(w=>w.personal===personal).reduce((a,w)=>a+num(w[key]),0));
 const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.business;return p>0?`the ${hrs(p)} a week you entered`:null;};
+// Class C, 15 Dec 2026: code's own outcome sentences state the hours as an aim measured against the decided before-count,
+// never as a result, so no writer or editor can turn them into a promise (OUTCOME_RULE judges the writers' own words).
+const measured=w=>{const bw=num(w.baseline_week);return Number.isInteger(bw)&&bw>0?`, measured against the before-count taken in week ${bw}`:'';};
 function hoursLine(c,w){
  const pool=poolWords(c,w.personal),now=hrs(num(w.hours_now)),freed=round2(num(w.hours_freed));
- return pool?`Hours: this work takes ${now} of ${pool}; the plan frees ${freed} of them.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan frees ${freed} of them.`;
+ return pool?`Hours: this work takes ${now} of ${pool}; the plan aims to free ${freed} of them${measured(w)}.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan aims to free ${freed} of them${measured(w)}.`;
 }
 function totalLine(c){
  const one=personal=>{const ws=[...c.ws.values()].filter(w=>w.personal===personal);if(!ws.length)return null;
   const pool=poolWords(c,personal),total=sumOf(c,personal,'hours_freed'),of=pool?` of ${pool}`:`, planning figures the week 1 log replaces`;
-  return `${personal?'In your personal time the':'The'} plan frees ${hrs(total)} a week${of}`+(ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.hours_freed))}`).join(', '):'')+'.';};
- return [one(false),one(true)].filter(Boolean).join(' ');
+  return `${personal?'In your personal time the':'The'} plan aims to free ${hrs(total)} a week${of}`+(ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.hours_freed))}`).join(', '):'')+'.';};
+ const lines=[one(false),one(true)].filter(Boolean);
+ return lines.length?[...lines,'Each workflow is measured against the before-count in its Prioritized opportunities row.'].join(' '):'';
 }
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
@@ -125,7 +131,9 @@ export const FILLS=Object.freeze([
  {section:SITUATION,field:'body',mode:'lead',only:'cost_per_run records when a per-token price is supplied: the price, its date and the worked cost of one run; write only how the real token counts get measured and what would change the cost, with no dollar figure',compose:(c,_w,r)=>r.kind==='cost_per_run'?costPerRun(c):null},
  {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],live=ws.filter(w=>num(w.go_live_week)===k).map(w=>w.name);
   const setup=k===1?`One setup, ${hrs(c.setup)}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
-  return [setup,live.length?`Live this week: ${list(live)}.`:''].filter(Boolean).join(' ')||null;}},
+  // Class A, 15 Dec 2026: a holiday week's row carries the plan rule word for word, so the week plan and the rule agree.
+  const rules=[...new Set(arr(c.holidays).filter(h=>h.week===k).map(h=>h.rule))];
+  return [setup,live.length?`Live this week: ${list(live)}.`:'',...rules].filter(Boolean).join(' ')||null;}},
  // Week 1 holds the whole setup: its hours are never below it.
  {section:FIRST_WEEKS,field:'hours',mode:'whole',compose:(c,_w,r)=>num(r.week)===1&&!(planHours(r.hours)>=c.setup)?String(c.setup):null},
  // One version of each template: a quick win names where the one finished text is, in words the buyer can find (no workflow code, heading or name nothing carries).

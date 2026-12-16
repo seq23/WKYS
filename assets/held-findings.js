@@ -1,0 +1,18 @@
+// The findings that hold a Blueprint draft for the founder (class H, 16 Dec 2026). A draft held as REVIEW_UNRESOLVED was
+// saved with its verdict in ai_review: the checker's findings merged with the code's own (structure, decided facts,
+// templates, access, slips, frames). qa_findings carries only the checker's stored verdict, so a draft held by a code
+// finding alone showed no flag at all. ai_review counts only when it was written for this exact draft (report_sha256).
+// Used by the founder cockpit's Reviewer Flags panel (assets/blueprint-founder.js) and the review digest
+// (server/blueprint-founder-digest.mjs), so both show the same list. Pure: no DOM.
+const parse=v=>{if(v&&typeof v==='object')return v;if(typeof v!=='string')return null;try{return JSON.parse(v);}catch{return null;}};
+const row=f=>{if(!f||typeof f!=='object'||typeof f.issue!=='string'||!f.issue.trim())return null;
+ const section=typeof f.section==='string'&&f.section.trim()?f.section.trim():'General',sections=Array.isArray(f.sections)?f.sections.filter(s=>typeof s==='string'&&s.trim()):[];
+ return {section,issue:f.issue.trim(),...(sections.length?{sections}:{})};};
+export function heldFindings(c){
+ const qa=(Array.isArray(c?.qa_findings)?c.qa_findings:[]).map(row).filter(Boolean);
+ const ai=parse(c?.ai_review),sha=c?.export_json?.report_sha256;
+ const own=ai&&ai.verdict==='fail'&&typeof sha==='string'&&sha&&ai.report_sha256===sha?(Array.isArray(ai.findings)?ai.findings:[]).map(row).filter(Boolean):[];
+ const seen=new Set(),out=[];
+ for(const f of [...own,...qa]){const k=f.section+'\u0000'+f.issue;if(!seen.has(k)){seen.add(k);out.push(f);}}
+ return out;
+}

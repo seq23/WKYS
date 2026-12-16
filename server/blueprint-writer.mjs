@@ -15,7 +15,7 @@
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS,WRITER_CALL_REWRITES} from './blueprint-limits.mjs';
-import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel} from './plan-facts.mjs';
+import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel,planHolidays} from './plan-facts.mjs';
 import {pageOneFor} from './blueprint-plan.mjs';
 import {DECIDED_RULE,DECISIONS_SHAPE,tokensShape,decisionsIssue,decidedFindings,cleanSections,plainHours,weekNumber} from './decided-facts.mjs';
 import {applyFills,namedPlan,shareSetup,FILL_RULE} from './decided-fills.mjs';
@@ -82,7 +82,7 @@ export const SAME_FACTS_RULE=FACTS_RULE+DECIDED_RULE+FILL_RULE;
 // The code checks one part or the finishing call must pass before it is kept (each failure is that call's one rewrite):
 // the facts sheet (plan-facts), no figure beside a tool priced on request (design v7 quote-only line) and, when the
 // facts sheet is supplied (ctx.shared, ctx.facts), the prose checks ported from #103 (server/blueprint-prose.mjs).
-export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,ctx.decided):[])];
+export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,{...ctx.decided,evidence:ctx.evidence||[]}):[])];
 // The per-token prices an order works a cost per run from: only a buyer type whose For your situation holds one.
 const costPerRunPrices=(answers,evidence)=>SITUATION_KINDS[buyerFamily(answers)]?.cost_per_run?tokenPrices(evidence):[];
 export function sharedPrompt(today=isoToday(),note='',token_prices=[]){
@@ -147,7 +147,7 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
  cleanSections(doc.sections);
  let decisions=null;
  if(decided){decisions=doc.decisions;
-  const planned=arr(decided.workflow_ranking?.planned),issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices});if(issue)fail(issue);
+  const planned=arr(decided.workflow_ranking?.planned),issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today)});if(issue)fail(issue);
   if(decisions)decisions={...decisions,workflows:shareSetup(decisions.workflows,decided.setup?.hours)};
   applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}

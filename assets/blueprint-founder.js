@@ -3,6 +3,7 @@ import {funnelRequest} from './funnel-client.js';
 import {renderPrivacyControls} from './privacy-controls-founder.js';
 import {mountOrderFinancials} from './order-financials-founder.js';
 import {intakeSummaryCard} from './intake-summary-founder.js';
+import {heldFindings} from './held-findings.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -830,7 +831,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   let sectionDrawerRef=null,sectionNodes={},regenDrawerRef=null,regenSectionSelect=null,regenInstructions=null;
 
   // 3. Top Flags Panel (shown when flagged / needs_qa)
-  const findings=Array.isArray(c.qa_findings)?c.qa_findings:[];
+  const findings=heldFindings(c);
   if(c.state==='needs_qa'||findings.length>0){
    const flagPanel=el('section',null,'cockpit-card cockpit-flags');
    flagPanel.dataset.helpTarget='flags';

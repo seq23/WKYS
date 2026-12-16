@@ -1,7 +1,7 @@
 // The desk readers and the managing editor (server/blueprint-editor.mjs): what an edit may change, what code refuses, what a
 // broken answer costs, and that a paused run never pays for the same three reads twice. No model call, no network.
 import assert from 'node:assert/strict';
-import {DESK_READERS,LOCKED_FIELDS,applyEdits,editDraft,editRecord,editableFindings,editorPrompt,parseEdits,parseFaults,readerPrompt,tagged} from '../server/blueprint-editor.mjs';
+import {DESK_READERS,LOCKED_FIELDS,applyEdits,editDraft,editRecord,editableFindings,editorPrompt,parseEdits,parseFaults,parseKept,namedSections,unrepairedSections,stillOpen,readerPrompt,tagged} from '../server/blueprint-editor.mjs';
 import {reviewRules} from '../server/assessment-review.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {structureFixtureV3,answersFixture,isDeskRead,isEditorRepair} from './assessment-structure-fixture.mjs';
@@ -68,3 +68,17 @@ console.log('BLUEPRINT_EDITOR_PASS edits change one field each; locked, missing 
   assert.equal(review.verdict,'pass','the checker decided');assert.ok(review.warnings?.includes('EDITOR_NOT_APPLIED'),'the record names the editor pass that was not applied');}
  finally{globalThis.fetch=original;}}
 console.log('BLUEPRINT_EDITOR_WRITER_PASS an unusable editor answer leaves the draft to the checker and is named');
+// Class A: a contradiction is one Global finding naming every section involved; each named section is rewritten or named as
+// already agreeing, or the repair is still open (server/automation.mjs sends it back before any check).
+{const f={section:'Global',issue:'The pass bar reads all 5 exact in Acceptance and rollback but at least 4 of 5 in Learning curriculum and First five weeks.'};
+ assert.deepEqual(namedSections(f).sort(),['Acceptance and rollback','First five weeks','Learning curriculum'],'every exact heading the Global finding names');
+ assert.deepEqual(namedSections({section:'Architecture',issue:'Learning curriculum disagrees'}),[],'a one-section finding names no contradiction');
+ assert.deepEqual(namedSections({section:'Global',sections:['Learning curriculum','Nowhere'],issue:'x'}),['Learning curriculum'],'a carried list names only real headings');
+ const one=[{at:'Learning curriculum#1',field:'success',value:'All 5 of 5.'}];
+ assert.deepEqual(unrepairedSections([f],one).map(u=>u.sections.sort()),[['Acceptance and rollback','First five weeks']],'rewriting one section leaves the others open');
+ assert.deepEqual(unrepairedSections([f],[...one,{at:'First five weeks#2',field:'tasks',value:'x'}],['Acceptance and rollback']),[],'each named section rewritten or kept with its words: settled');
+ assert.deepEqual(parseKept('{"version":1,"edits":[],"kept":[{"section":"Acceptance and rollback","why":"all 5 of 5"},{"section":"Acceptance and rollback","why":""},{"section":"Nowhere","why":"x"}]}'),['Acceptance and rollback'],'kept counts only a real heading with the words that agree');
+ assert.deepEqual(stillOpen(unrepairedSections([f],one)).map(x=>[x.section,x.sections.length]),[['Global',2]],'the next round is told only what is open');
+ assert.match(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/"kept":\[/,'a repair may name a section that already agrees');
+ assert.match(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/plan_rules never change here/,'a plan rule is settled in the rule\'s own words');}
+console.log('BLUEPRINT_EDITOR_CONTRADICTION_PASS a contradiction is repaired in every section it names, or stays open');

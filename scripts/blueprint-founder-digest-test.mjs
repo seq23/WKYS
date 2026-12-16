@@ -5,6 +5,7 @@
 // job: supabase/unapplied/blueprint-digest-v7-smoke.sql.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {heldFindings} from '../assets/held-findings.js';
 import {buildDigest,traceFigures,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue} from '../assets/blueprint-founder.js';
@@ -14,6 +15,19 @@ const records={flags:[],asks_heard:[{ask:'TEST cut quoting time',landed:'Priorit
 const candidate=(over={})=>({client_id:client,revision:2,assessment_revision:0,state:'ready_for_founder_review',intake:{budget_usd:'2000',notes:'we spend $450 a month on software'},
  export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST budget of $2,000 and $450 of software'}]},evidence:[],render_records:records},...over});
 const ids=d=>d.blocking.map(b=>b.kind);
+
+// H. Every finding that held a draft shows to the founder by section and issue (class H, 16 Dec 2026). A draft held by a
+// code finding alone (the checker passed it) showed no flag: qa_findings carries only the checker's stored verdict.
+{const code={section:'Build specifications',issue:'W2 never gives the office manager the editor role in HubSpot.'},check={section:'Executive summary',issue:'The pass bar reads 4 of 5 here.'};
+ const held=over=>candidate({state:'needs_qa',qa_findings:[check],ai_review:JSON.stringify({version:1,verdict:'fail',findings:[code,check,{section:'Global',sections:['Architecture','Learning curriculum'],issue:'Two pass bars.'}],report_sha256:sha}),...over});
+ assert.deepEqual(heldFindings(held()).map(f=>f.section),['Build specifications','Executive summary','Global'],'the code finding shows beside the checker finding, once each');
+ assert.deepEqual(heldFindings(held()).at(-1).sections,['Architecture','Learning curriculum'],'a Global finding keeps every section it names');
+ assert.deepEqual(heldFindings(held({ai_review:JSON.stringify({version:1,verdict:'fail',findings:[code],report_sha256:'b'.repeat(64)})})),[check],'a review written for another draft adds nothing');
+ assert.deepEqual(heldFindings(held({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],report_sha256:sha}),qa_findings:[]})),[],'a passing review holds nothing');
+ assert.deepEqual(heldFindings(held({qa_findings:[],ai_review:{version:1,verdict:'fail',findings:[code],report_sha256:sha}})),[code],'a draft held by a code finding alone shows that finding');
+ const d=buildDigest(held());assert.equal(d.one_click,false);
+ assert.deepEqual(d.blocking.filter(b=>b.kind==='held_finding').map(b=>[b.where,b.text]),[[code.section,code.issue],[check.section,check.issue],['Global','Two pass bars.']],'the digest lists each finding as a flag with its section and issue');
+ const ui=readFileSync(new URL('../assets/blueprint-founder.js',import.meta.url),'utf8');assert.match(ui,/const findings=heldFindings\(c\);/,'the Reviewer Flags panel reads the same list');}
 
 // C. Figures: every figure the model wrote has a source, or it is flagged.
 {

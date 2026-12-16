@@ -10,7 +10,7 @@
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,SHARED_EXPERTS,SAFETY_CRITICAL_PACKS,getPack,expertRole} from './packs.mjs';
 import {ROW_TEXT,cardStop} from './money-keep.mjs';
-import {ALL_FIELDS,LOCKED_APPROVAL,approvalsOf,optionsFor} from '../assets/intake-v2.js';
+import {ALL_FIELDS,LOCKED_APPROVAL,approvalsOf,optionsFor,typeOf} from '../assets/intake-v2.js';
 
 export const CARD='Workflow card';
 // A card that plans none of the buyer's listed workflows (a suggested or curveball card) names this instead of a wf id.
@@ -66,11 +66,23 @@ export function approverFor(family,approver=''){
  if(family==='solo'||family==='personal')return 'You';
  return str(approver)||(family==='multi_venture'?'The founder':family==='owner'?'The owner':'The designated approver');
 }
-export function approvalPoint(answers,{family,approver}={}){
+// A multi-venture buyer's own sign-off answer for each venture (intake mv3 "Per venture, who signs off"), in their words.
+// Multi-venture free run of 15 Dec 2026: every growth move printed the plan-wide "Founder and COO approves", while the
+// buyer had answered that the COO approves only what goes to Loop Labs investors and they alone approve Fieldnote's
+// sponsor replies and prices. ventures: one name, or the in-scope ventures for a move shared by all of them.
+export function ventureSignoffs(answers,ventures=[]){
+ const v=raw(answers);if(typeOf(v)!=='multi_venture')return [];
+ const want=[].concat(ventures).map(x=>str(x).toLowerCase()).filter(Boolean);
+ return arr(v.mv3).filter(r=>str(r?.signoff)&&want.includes(str(r?.nick).toLowerCase())).map(r=>({venture:str(r.nick),signoff:str(r.signoff)}));
+}
+export function approvalPoint(answers,{family,approver,venture=null}={}){
  const labels=approvalLabels(answers),spend=Number(raw(answers).c5_spend_over);
  const touches=labels.map(l=>l==='Spending over an amount'&&Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:l);
- const who=approverFor(family,approver);
- return {who,line:`${who} ${who==='You'?'approve':'approves'} before any step goes ahead that touches: ${touches.join('; ')}.`,acts:actLines(answers),locked:LOCKED_APPROVAL};
+ // Multi-venture: the C5 answer is the buyer's own OK; each venture's own answer says who else signs off, and for what.
+ // Code prints that answer word for word and never the plan-wide approver in its place.
+ const own=family==='multi_venture'&&venture?ventureSignoffs(answers,venture):[];
+ const who=own.length?'You':approverFor(family,approver);
+ return {who,line:`${who} ${who==='You'?'approve':'approves'} before any step goes ahead that touches: ${touches.join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 
 // One card's code parts. card: the model's Workflow card record; name: the workflow's name in Workflow inventory;
@@ -86,7 +98,7 @@ export function cardFrame(card,answers={},{name='',approver='',family='owner'}={
  return {workflow_id:str(card?.workflow_id),pack:packId,expert_kind:kind,
   lens:expertLens(role.role,role.process_only),
   stop:stop||ROW_TEXT.stop_ask(str(name)),
-  approval:approvalPoint(answers,{family,approver}),
+  approval:approvalPoint(answers,{family,approver,venture:str(row?.venture)||null}),
   areas,per_card_line:perCardLine(areas)};
 }
 // Every card of a written document, in rank order. sections: the merged document's sections; decisions: the plan's one

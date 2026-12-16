@@ -16,9 +16,9 @@ import {repairSections} from '../server/assessment-review.mjs';
 import {multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
-const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',...x});
+const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',messages:[],access:[],...x});
 const seat={tool:'ChatGPT Business',count:5,for:'the finance analysts',already_paid:false,evidence_id:'E1',unit_usd_month:20};
-const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
+const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'}],workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
 const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
 const P='Prioritized opportunities',S='Security and permissions',C='Cost assumptions';
 
@@ -26,8 +26,8 @@ for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stri
  assert.ok(s[P].every(r=>r.owner==='Owner'&&r.hours_week==='3'),'owner and hours_week are the decided values');
  for(const h of ['Build specifications','Acceptance and rollback','30/60/90 roadmap'])assert.ok(s[h].every(r=>r.owner==='Owner'),h+' owner is code\'s');
  assert.match(s[P][0].effort,/^2 hours of setup in week 1; live in week of Mon 28 Dec \(week 3\)\. Wrong 99\.$/);
- assert.match(s[P][0].baseline,new RegExp(`takes 4 hours of the ${4*n} hours a week you entered; the plan frees 3 of them`));
- assert.match(s['Executive summary'][0].outcome,new RegExp(`frees ${3*n} hours a week of the ${4*n} hours`),'the total is the sum, inside the pool');
+ assert.match(s[P][0].baseline,new RegExp(`takes 4 hours of the ${4*n} hours a week you entered; the plan aims to free 3 of them, measured against the before-count taken in week \\d`));
+ assert.match(s['Executive summary'][0].outcome,new RegExp(`aims to free ${3*n} hours a week of the ${4*n} hours`),'the total is the sum, inside the pool');
  assert.equal(s['First five weeks'][0].hours,String(2*n),'week 1 holds the whole setup');
  assert.equal((text.match(/USD 100 a month/g)||[]).length,1,'the plan\'s seats are priced exactly once');
  if(n>1)assert.match(s[C][1].recurring_cost,/^None: uses the plan's 5 ChatGPT Business seats, counted once under Job 1$/);
@@ -49,8 +49,14 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
  s[S][0].tool_data_rules+=' Client rows go into ChatGPT Plus.';s[P][0].effort+=' About 8 setup hours.';
  const f=decidedFindings(s,d).map(x=>x.issue).join();assert.match(f,/ChatGPT Plus/);assert.match(f,/8 setup hours/);}
 // Individual and combined buyers: personal hours stay apart, and no dollar figure is made from them.
-{const s=applyFills(blank(1),make(1,{lane:()=>'personal',pool:{business:null,personal:5},seats:[]}));assert.equal(s[P][0].hours_week,'3 personal');assert.match(s['Executive summary'][0].outcome,/^In your personal time the plan frees 3 hours a week of the 5 hours/);assert.doesNotMatch(JSON.stringify(s),/USD/);}
-{const s=applyFills(blank(2),make(2,{lane:i=>i===2?'personal':'business',pool:{business:6,personal:5}}));assert.match(s['Executive summary'][0].outcome,/^The plan frees 3 hours a week of the 6 hours a week you entered\. In your personal time the plan frees 3 hours a week of the 5 hours/);}
+// Class A (HVAC, 15 Dec 2026): a holiday week's row carries the decided plan rule word for word, written by code, so
+// the week plan, the rule and the checks agree; a week with no holiday gets none, and the rule passes the plan rule check.
+{const c=make(1),rule='Christmas Day falls in week 2: nothing goes live that week and the Monday review moves to Tuesday.';c.decisions.plan_rules.push({topic:'Christmas Day',rule});
+ const s=applyFills(blank(1),c),fw=s['First five weeks'];
+ assert.ok(fw[1].actions.includes(rule),'week 2 carries the Christmas rule');assert.ok(!fw.some((r,i)=>i!==1&&r.actions.includes(rule)),'no other week carries it');
+ assert.deepEqual(decidedFindings({'First five weeks':fw},{decisions:c.decisions}).filter(f=>/Christmas/.test(f.issue)),[],'the code-written rule passes the plan rule check');}
+{const s=applyFills(blank(1),make(1,{lane:()=>'personal',pool:{business:null,personal:5},seats:[]}));assert.equal(s[P][0].hours_week,'3 personal');assert.match(s['Executive summary'][0].outcome,/^In your personal time the plan aims to free 3 hours a week of the 5 hours/);assert.doesNotMatch(JSON.stringify(s),/USD/);}
+{const s=applyFills(blank(2),make(2,{lane:i=>i===2?'personal':'business',pool:{business:6,personal:5}}));assert.match(s['Executive summary'][0].outcome,/^The plan aims to free 3 hours a week of the 6 hours a week you entered\. In your personal time the plan aims to free 3 hours a week of the 5 hours[^]*\. Each workflow is measured against the before-count in its Prioritized opportunities row\. Wrong 99\.$/);}
 {const s=applyFills(blank(1),make(1,{pool:{business:null,personal:null}}));assert.match(s[P][0].baseline,/planning figure the week 1 log replaces/,'no stated pool is said, never invented');}
 assert.match(applyFills(blank(1),make(1,{checker:'Claims lead reviews every claim draft'}))[S][0].human_review,/^You named who checks this work: "Claims lead reviews every claim draft"\./);
 assert.match(applyFills(blank(1),make(1,{seats:[{...seat,already_paid:true}]}))[C][0].recurring_cost,/^None: uses 5 ChatGPT Business seats/);
