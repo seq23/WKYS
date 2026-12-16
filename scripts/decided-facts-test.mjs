@@ -115,16 +115,18 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
 // Chase email" and its text was nowhere in W4). Code finds the printed text by its line, never by wording or length.
 {assert.match(bad(d=>{delete d.workflows[0].messages;}),/W1 messages must list/,'every workflow says which texts it sends ([] when none)');
  assert.match(bad(d=>{d.workflows[0].messages=[{name:'Chase',to:'Client'},{name:'chase',to:'Client'}];}),/names one text twice/);
- const dec={workflows:[{workflow_id:'W2',messages:[],access:[]},{workflow_id:'W4',messages:[{name:'Invoice Chase email',to:'the client'}]}]};
+ const dec={workflows:[{workflow_id:'W2',messages:[],access:[]},{workflow_id:'W4',messages:[{name:'Invoice Chase email',to:'the client',kind:'client'}]}]};
+ assert.match(bad(d=>{d.workflows[0].messages=[{name:'Chase',to:'Client',kind:'promo'}];}),/kind must be one of marketing, client, staff, vendor/,'every text says what kind it is');
  const text=textMarker('Invoice Chase email')+', sent only after the approver\'s yes: Hi [client first name], invoice [number] is now [days] days past due.';
  const step={workflow_id:'W4',steps:'Day 7: send the Invoice Chase email from the shared inbox.'};
- const only=messageFindings({'Build specifications':[{workflow_id:'W2',steps:text},step]},dec);
+ const only=messageFindings({'Build specifications':[{workflow_id:'W2',messages:text},step]},dec);
  assert.equal(only.length,1,'a text printed only in another workflow is a finding');assert.equal(only[0].section,'Build specifications');
  assert.match(only[0].issue,/W4 uses "Invoice Chase email" .* printed only in another workflow, in Build specifications/);
  assert.equal(messageFindings({'Build specifications':[step]},dec).length,1,'a text printed nowhere is a finding');
- assert.deepEqual(messageFindings({'Build specifications':[{...step,steps:step.steps+' '+text}]},dec),[],'printed in the step that uses it: settled');
+ assert.deepEqual(messageFindings({'Build specifications':[{...step,messages:text}]},dec),[],'printed in its own workflow\'s messages field: settled');
+ assert.equal(messageFindings({'Build specifications':[{...step,steps:step.steps+' '+text}]},dec).length,1,'printed inside the steps is a finding: texts have their own field');
  assert.deepEqual(messageFindings({'Finished work':[{workflow_id:'W4',deliverable:'Ready-to-send text \u201cInvoice Chase email\u201d, sent only after the approver\'s yes: Hi [name].'}],'Build specifications':[step]},dec),[],'curly quotes around the name are the same line');
- assert.ok(structureFindings(answersFixture,{'Build specifications':[{workflow_id:'W2',steps:text},step]},null,{decided:{decisions:dec}}).findings.some(f=>/W4 uses "Invoice Chase email"/.test(f.issue)),'the merged draft is checked before the checker reads it');
+ assert.ok(structureFindings(answersFixture,{'Build specifications':[{workflow_id:'W2',messages:text},step]},null,{decided:{decisions:dec}}).findings.some(f=>/W4 uses "Invoice Chase email"/.test(f.issue)),'the merged draft is checked before the checker reads it');
  assert.match(DECIDED_RULE,/WRITTEN TEXT RULE: .*Ready-to-send text "<its name>", sent only after the approver's yes:/,'every writer call is told the line');}
 // Class C: one outcome rule, the same words in every writer call, every desk reader, the editor and the checker.
 {const t='2026-12-16',all={shared:sharedPrompt(t),part:partPrompt(['W1','W2'],2,t),finish:finishPrompt(['W1'],'owner',t),growth:growthPrompt(t),sponsor:sponsorPrompt(t),editor:editorPrompt(answersFixture,t,{decided:{decisions:ok}}),repair:editorPrompt(answersFixture,t,{decided:{decisions:ok},findings:[{section:'Global',issue:'x'}]}),checker:reviewRules(answersFixture,t),...Object.fromEntries(DESK_READERS.map(r=>['reader '+r.id,readerPrompt(r,answersFixture,t)]))};

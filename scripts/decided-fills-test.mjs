@@ -143,3 +143,14 @@ console.log('DECIDED_FILLS_PASS every decided fact written by code in every sect
  applyFills(s,d);assert.equal((q.steps.match(/Open the finished text/g)||[]).length,1,q.steps);assert.match(q.steps,/workflows folder of your kit\. Open Apple Notes and paste it\.$/);
  q.steps='Open the shared sheet first. Then paste.';const t=JSON.parse(JSON.stringify(s));applyFills(t,d);assert.match(t['Three quick wins'].find(r=>r.workflow_id==='W1').steps,/kit\. Open the shared sheet first\. Then paste\.$/,'a different first sentence is kept');}
 console.log('quick-win repeat ok');
+// D-N4 (v8, panel legal 16 Dec 2026): a marketing email's send rule is code's sentence in its workflow's messages field,
+// created when the writer left the field out; client, staff and vendor texts get none.
+{const d=make(2,{w:i=>i===1?{messages:[{name:'Spring offer',to:'past clients',kind:'marketing'},{name:'Invoice chase',to:'the client',kind:'client'}]}:{messages:[{name:'Rota note',to:'staff',kind:'staff'}]}});
+ const s={'Build specifications':[{workflow_id:'W1',steps:'Send it.'},{workflow_id:'W2',steps:'Send it.',messages:'Ready-to-send text "Rota note", sent only after the approver\'s yes: Hi.'}]};applyFills(s,d);
+ const [a,b]=s['Build specifications'];
+ assert.match(a.messages,/^"Spring offer" is a marketing email: send it only from an email tool that adds a working unsubscribe link and your business's postal address to every send, .*CAN-SPAM/,a.messages);
+ assert.doesNotMatch(a.messages,/Invoice chase/,'a client text is not marketing');assert.doesNotMatch(b.messages,/unsubscribe/,'no marketing text, no send rule');
+ a.messages+=' Ready-to-send text "Spring offer", sent only after the approver\'s yes: Hi.';applyFills(s,d);assert.equal((a.messages.match(/CAN-SPAM/g)||[]).length,1,'applied twice, written once');
+ stripFills(s,d);assert.match(a.messages,/^Ready-to-send text "Spring offer"/,'stripped back to the writer\'s text');
+ const e={'Build specifications':[{workflow_id:'W1',steps:'x'}]};stripFills(e,d);assert.ok(!('messages' in e['Build specifications'][0]),'strip never adds an empty field');}
+console.log('marketing send rule ok');
