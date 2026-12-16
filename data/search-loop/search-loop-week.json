@@ -2,7 +2,7 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W51",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-15T07:39:30.213Z",
+  "generated_at": "2026-12-16T04:45:01.583Z",
   "state": "off",
   "published": 0,
   "indexed": 0,
@@ -108,5 +108,5 @@
       }
     ]
   },
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/49489922247"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/49720712586"
 }
