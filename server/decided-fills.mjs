@@ -71,9 +71,13 @@ const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true
 // Which Cost assumptions record carries each tool's seats: the first workflow in rank order that uses the tool and carries
 // no other tool yet, so a seat is priced exactly once. uncarried: tools no record can carry (named as a finding).
 export function seatCarriers(c){
- const uses=(w,tool)=>[w.client_text_tool,...arr(w.other_ai_tools)].map(t=>str(t).toLowerCase()).includes(str(tool).toLowerCase());
+ const seatOf=tool=>typeof tool==='object'?tool:c.seats.find(x=>str(x.tool).toLowerCase()===str(tool).toLowerCase());
+ const uses=(w,tool)=>{const name=str(typeof tool==='object'?tool.tool:tool).toLowerCase();
+  return [w.client_text_tool,...arr(w.other_ai_tools)].map(t=>str(t).toLowerCase()).includes(name)||arr(seatOf(tool)?.workflows).map(str).includes(str(w.workflow_id));};
  const at=new Map(),uncarried=[];
- for(const s of c.seats.filter(s=>num(s.count)>0)){const w=[...c.ws.values()].find(w=>uses(w,s.tool)&&!at.has(w.workflow_id));if(w)at.set(w.workflow_id,s);else uncarried.push(str(s.tool));}
+ // New purchases first: a seat the buyer already pays for adds nothing, so it never takes the record a purchase needs.
+ const order=c.seats.filter(s=>num(s.count)>0).sort((a,b)=>(a.already_paid===true)-(b.already_paid===true));
+ for(const s of order){const w=[...c.ws.values()].find(w=>uses(w,s)&&!at.has(w.workflow_id));if(w)at.set(w.workflow_id,s);else uncarried.push(str(s.tool));}
  return {at,uncarried,uses};
 }
 const plainSeat=s=>`${num(s.count)} ${str(s.tool)} seat${num(s.count)===1?'':'s'}${str(s.for)?' for '+str(s.for):''}`;
@@ -92,7 +96,7 @@ function recurring(c,w){
  const {at,uses}=seatCarriers(c),s=at.get(w.workflow_id),byUse=tokenPriceFor(w,c.token_prices);
  // A tool billed per token has no monthly price to add up and no quote to ask for: it is named beside the total.
  if(!s&&byUse)return `Quote needed: ${byUse.product} use for ${w.name}, with the cost of one run worked out in For your situation${BILLED_BY_USE}`;
- if(!s){const shared=c.seats.find(x=>num(x.count)>0&&uses(w,x.tool));if(!shared)return null;
+ if(!s){const shared=c.seats.find(x=>num(x.count)>0&&uses(w,x));if(!shared)return null;
   const home=[...at].find(([,x])=>x===shared);return home?`None: uses the plan's ${num(shared.count)} ${str(shared.tool)} seat${num(shared.count)===1?'':'s'}, counted once under ${c.ws.get(home[0]).name}`:null;}
  if(s.already_paid===true)return `None: uses ${plainSeat(s)}, which you already pay for`;
  if(str(s.evidence_id)&&num(s.unit_usd_month)>0)return `USD ${usd(round2(num(s.count)*num(s.unit_usd_month)))} a month: ${plainSeat(s)}, the whole plan's seats, at USD ${usd(num(s.unit_usd_month))} per user per month, source ${str(s.evidence_id)}`;
