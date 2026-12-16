@@ -5,11 +5,12 @@ export const WORKFLOW_MAX=15;
 // One workflow writes about 37,000 characters; each further workflow about 18,000, so WORKFLOW_MAX needs about 290,000,
 // plus the short list of unplanned ones (up to 80 lines). v7 (frozen design PD21, R3: nothing is cut for length) adds
 // 15 full cards of about 6,000 characters, up to 11 growth moves and the sponsor edition: the largest case measures
-// 436,028 characters (scripts/report-size-v7-test.mjs), so REPORT_MAX is that plus a 25% margin, rounded up. The database
+// 436,028 characters; v8 (16 Dec 2026) gives every workflow a Finished work record (median real record 3,600 characters),
+// so the largest case measures 486,506 (scripts/report-size-v7-test.mjs) and REPORT_MAX is that plus a 25% margin, rounded up. The database
 // checks the same number once supabase/blueprint-report-v7-limits.sql is applied (it replaces REPORT_MAX_V6, the cap
 // supabase/blueprint-richer-limits.sql set).
 export const REPORT_MAX_V6=340000;
-export const REPORT_MAX=560000;
+export const REPORT_MAX=610000;
 // The stored structured snapshot (sections, financial model, evidence) of the largest report: JSON keys and escaping
 // take about 2.8 times the printed text.
 export const EXPORT_MAX=1000000;
