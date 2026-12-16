@@ -63,6 +63,9 @@ const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.busines
 // Class C, 15 Dec 2026: code's own outcome sentences state the hours as an aim measured against the decided before-count,
 // never as a result, so no writer or editor can turn them into a promise (OUTCOME_RULE judges the writers' own words).
 const measured=w=>{const bw=num(w.baseline_week);return Number.isInteger(bw)&&bw>0?`, measured against the before-count taken in week ${bw}`:'';};
+// v8 D-N1: a sheet's five edge-row rules, decided once, as the first sentence of its build steps.
+const bare=t=>str(t).replace(/[.;\s]+$/,'');
+const sheetLine=sh=>`Sheet rules: in ${bare(sh.file)}, a row with no date: ${bare(sh.no_date)}; a blank count: ${bare(sh.no_count)}; recurring items: ${bare(sh.recurring)}; delivered or closed rows: ${bare(sh.closed)}; empty rows: ${bare(sh.empty_rows)}.`;
 function hoursLine(c,w){
  const pool=poolWords(c,w.personal),now=hrs(num(w.hours_now)),freed=round2(num(w.hours_freed));
  return pool?`Hours: this work takes ${now} of ${pool}; the plan aims to free ${freed} of them${measured(w)}.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan aims to free ${freed} of them${measured(w)}.`;
@@ -159,6 +162,7 @@ export const FILLS=Object.freeze([
  // CAN-SPAM (v8 D-N4, panel legal 16 Dec 2026): code writes the send line for the workflow's marketing texts.
  {section:'Build specifications',field:'messages',mode:'lead',compose:(_c,w)=>{const m=arr(w?.messages).filter(x=>str(x?.kind)==='marketing').map(x=>`"${str(x.name)}"`);
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(_c,w)=>w?.sheet?sheetLine(w.sheet):null},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
 const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[f.section])){if(!r||typeof r!=='object')continue;
