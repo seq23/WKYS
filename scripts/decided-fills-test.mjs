@@ -49,6 +49,12 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
  s[S][0].tool_data_rules+=' Client rows go into ChatGPT Plus.';s[P][0].effort+=' About 8 setup hours.';
  const f=decidedFindings(s,d).map(x=>x.issue).join();assert.match(f,/ChatGPT Plus/);assert.match(f,/8 setup hours/);}
 // Individual and combined buyers: personal hours stay apart, and no dollar figure is made from them.
+// Class A (HVAC, 15 Dec 2026): a holiday week's row carries the decided plan rule word for word, written by code, so
+// the week plan, the rule and the checks agree; a week with no holiday gets none, and the rule passes the plan rule check.
+{const c=make(1),rule='Christmas Day falls in week 2: nothing goes live that week and the Monday review moves to Tuesday.';c.decisions.plan_rules.push({topic:'Christmas Day',rule});
+ const s=applyFills(blank(1),c),fw=s['First five weeks'];
+ assert.ok(fw[1].actions.includes(rule),'week 2 carries the Christmas rule');assert.ok(!fw.some((r,i)=>i!==1&&r.actions.includes(rule)),'no other week carries it');
+ assert.deepEqual(decidedFindings({'First five weeks':fw},{decisions:c.decisions}).filter(f=>/Christmas/.test(f.issue)),[],'the code-written rule passes the plan rule check');}
 {const s=applyFills(blank(1),make(1,{lane:()=>'personal',pool:{business:null,personal:5},seats:[]}));assert.equal(s[P][0].hours_week,'3 personal');assert.match(s['Executive summary'][0].outcome,/^In your personal time the plan aims to free 3 hours a week of the 5 hours/);assert.doesNotMatch(JSON.stringify(s),/USD/);}
 {const s=applyFills(blank(2),make(2,{lane:i=>i===2?'personal':'business',pool:{business:6,personal:5}}));assert.match(s['Executive summary'][0].outcome,/^The plan aims to free 3 hours a week of the 6 hours a week you entered\. In your personal time the plan aims to free 3 hours a week of the 5 hours[^]*\. Each workflow is measured against the before-count in its Prioritized opportunities row\. Wrong 99\.$/);}
 {const s=applyFills(blank(1),make(1,{pool:{business:null,personal:null}}));assert.match(s[P][0].baseline,/planning figure the week 1 log replaces/,'no stated pool is said, never invented');}
