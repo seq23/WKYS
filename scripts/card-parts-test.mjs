@@ -36,7 +36,11 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.match(cardIssue([{...ok,intake_workflow:'wf_zz'}],ctx),/intake_workflow must be one of/);
  assert.match(cardIssue([{...ok,mistakes:'Only one mistake'}],ctx),/mistakes needs 2 to 3/);
  assert.match(cardIssue([{...ok,recommendations:Array(6).fill('Do the thing: wins time').join(LIST_SEP)}],ctx),/recommendations needs 3 to 5/);
- assert.match(cardIssue([{...ok,steps:['AI: drafts it','Office manager: checks it','then it is sent'].join(LIST_SEP)}],ctx),/open with who does it/);
+ assert.match(cardIssue([{...ok,steps:['AI: drafts it','Office manager: checks it','then it is sent'].join(LIST_SEP)}],ctx),/must each give who does it/);
+ // v8 D-N2: a step is {who, action}; code writes the opener, so it cannot be lost, and a step with no who is refused.
+ assert.equal(joinList([{who:'Office manager',action:'checks it'},{who:'AI:',action:'drafts it'}]),'Office manager: checks it'+LIST_SEP+'AI: drafts it');
+ assert.equal(cardIssue([{...ok,steps:[{who:'AI',action:'drafts it'},{who:'Office manager',action:'checks it'},{who:'Owner',action:'sends it'}]}],ctx),null);
+ assert.match(cardIssue([{...ok,steps:[{who:'AI',action:'drafts it'},{who:'',action:'checks it'},{who:'Owner',action:'sends it'}]}],ctx),/must each give who does it/);
  assert.match(cardIssue([{...ok,steps:'AI: drafts it'+LIST_SEP+'Owner: checks it'}],ctx),/steps needs 3 to 12/);
  assert.deepEqual(numberedSteps(ok).map(s=>s.slice(0,3)),['1. ','2. ','3. ','4. '],'code numbers the steps');
  // K8 (trial 15 Dec 2026): the writer returns lists as JSON arrays, so a step quoting a pipe table stays one step.

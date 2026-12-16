@@ -47,7 +47,7 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.throws(()=>checkGrowth(reply([{...ok[0],move_id:'G9'},...ok.slice(1)]),ctx),/move_id must be one of/);
  assert.throws(()=>checkGrowth(reply([{...ok[0],expert_kind:'a veteran wizard'},...ok.slice(1)]),ctx),/expert_kind must be one of/);
  assert.throws(()=>checkGrowth(reply([{...ok[0],steps:'AI: drafts it'+LIST_SEP+'Owner: checks it'},...ok.slice(1)]),ctx),/steps needs 3 to 12/);
- assert.throws(()=>checkGrowth(reply([{...ok[0],steps:['AI: drafts it','Owner: checks it','then it is sent'].join(LIST_SEP)},...ok.slice(1)]),ctx),/open with who does it/);
+ assert.throws(()=>checkGrowth(reply([{...ok[0],steps:['AI: drafts it','Owner: checks it','then it is sent'].join(LIST_SEP)},...ok.slice(1)]),ctx),/must each give who does it/);
  const own={...ok[0],move_id:FROM_ANSWERS};
  assert.ok(checkGrowth(reply([...ok,own]),ctx),'one move from their own words is allowed');
  assert.throws(()=>checkGrowth(reply([...ok,own,own]),ctx),/at most 1 from_answers/);

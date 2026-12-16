@@ -10,8 +10,10 @@ const OWNER_FIELDS=Object.freeze([['Prioritized opportunities','owner'],[FIRST_W
 const key=s=>s.trim().toLowerCase();
 
 // Every dollar amount in a text, as whole cents ("$1,500", "$52,000.00", "$2.5k", "$1M").
+// One pattern for a money figure, "$" or "USD" (code's own sentences write "USD 125"): every money reader uses it.
+export const MONEY_SOURCE=String.raw`(?:\$|\bUSD)\s?(\d[\d,]*(?:\.\d+)?)(?:\s?([kKmM])\b)?`;
 export function dollarAmounts(text){
- return [...String(text).matchAll(/(?:\$|\bUSD)\s?(\d[\d,]*(?:\.\d+)?)(?:\s?([kKmM])\b)?/g)].map(m=>Math.round(Number(m[1].replaceAll(',',''))*(m[2]?(/k/i.test(m[2])?1000:1e6):1)*100));
+ return [...String(text).matchAll(new RegExp(MONEY_SOURCE,'g'))].map(m=>Math.round(Number(m[1].replaceAll(',',''))*(m[2]?(/k/i.test(m[2])?1000:1e6):1)*100));
 }
 
 // sections: a parsed version 3 document's sections. allowed.dollars: whole cents the text may name (intake answers,

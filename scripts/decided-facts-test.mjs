@@ -6,7 +6,7 @@ import {repairSections,REVIEW_VERSION,DECIDED_CHECK,reviewRules} from '../server
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
-import {DECIDED_RULE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {DECIDED_RULE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
@@ -244,5 +244,12 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const fin=Object.fromEntries(FINISH_SECTIONS.map(h=>[h,structuredClone(doc.sections[h])]));fin['First five weeks'].forEach((r,i)=>{r.week='Week '+(i+1);r.hours='about 3 hours';});
  const f=checkFinish(JSON.stringify({version:5,sections:fin}),['W1','W2'],answersFixture);
  assert.deepEqual(f.sections['First five weeks'].map(r=>[r.week,r.hours]),[1,2,3,4,5].map(k=>[String(k),'3']),'week labels and hours are built into shape');}
+
+// Rounding: a writer's 1.26 for the buyer's 1.27 is the buyer's figure (freed held at it); a real gap is left as written.
+{const pl=[{workflow_id:'W1',hours_week_now:1.27},{workflow_id:'W2',hours_week_now:3}];
+ const s=snapHours({workflows:[{workflow_id:'W1',hours_now:1.26,hours_freed:1.26},{workflow_id:'W2',hours_now:2.5,hours_freed:2}]},pl);
+ assert.equal(s.workflows[0].hours_now,1.27);assert.equal(s.workflows[0].hours_freed,1.26,'freed below the figure is kept');
+ assert.equal(s.workflows[1].hours_now,2.5,'a gap of 0.05 or more is the writer\'s own and is checked as written');
+ assert.equal(snapHours({workflows:[{workflow_id:'W1',hours_now:1.3,hours_freed:1.3}]},[{workflow_id:'W1',hours_week_now:1.27}]).workflows[0].hours_freed,1.27,'freed is held at the snapped figure');}
 
 console.log('DECIDED_FACTS_PASS ranking, ventures and data rules from the answers; decisions checked against the data rules; every section checked by name; mechanical shapes built by code');
