@@ -17,7 +17,7 @@ import {repairSections} from '../server/assessment-review.mjs';
 import {multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
-const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[],sheet:null,...x});
+const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[],sheet:null,...x,tool_data:x.tool_data??[x.client_text_tool??'ChatGPT Business',...(x.other_ai_tools??[])].filter(t=>!/^none$/i.test(t)).map(tool=>({tool,classes:[]}))});
 const seat={tool:'ChatGPT Business',count:5,for:'the finance analysts',already_paid:false,evidence_id:'E1',unit_usd_month:20};
 const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'}],workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
 const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
@@ -148,7 +148,7 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
 {const v=multiAnswersFixture,a={...v,buyer_family:'technology',automation_scope:'department'},ev=await priceListEvidence(intakeAnswers('buyer-technology')),doc=structureFixtureV3(a,{n:4}),asked=[];
  const own=doc.sections[SITUATION].find(r=>r.kind==='cost_per_run');own.body='The invocation log shows the real token counts after the first test calls, and Platform Engineering updates the sizes from it.';
  const planned=doc.sections['Workflow inventory'].map(r=>({workflow_id:r.workflow_id,name:'Job '+r.workflow_id,lane:'business',intake_workflow:'added'}));
- const reply=sizes=>async m=>{const raw=writerReply(doc,m),d=JSON.parse(raw);if(!d.decisions)return raw;asked.push(m[0].content);d.decisions.workflows.forEach(w=>Object.assign(w,{other_ai_tools:['AWS Bedrock'],...(sizes?{run_tokens:{input:6000,output:1500}}:{})}));return JSON.stringify(d);};
+ const reply=sizes=>async m=>{const raw=writerReply(doc,m),d=JSON.parse(raw);if(!d.decisions)return raw;asked.push(m[0].content);d.decisions.workflows.forEach(w=>Object.assign(w,{other_ai_tools:['AWS Bedrock'],tool_data:[{tool:'AWS Bedrock',classes:[]}],...(sizes?{run_tokens:{input:6000,output:1500}}:{})}));return JSON.stringify(d);};
  const input=JSON.stringify({answers:a,decided_facts:{workflow_ranking:{planned,not_planned:[]}},public_vendor_evidence:ev});
  const out=await writeBlueprint(reply(true),'',input,{left:1},{today:'2026-12-14'}),sections=JSON.parse(out.raw).sections,body=sections[SITUATION].find(r=>r.kind==='cost_per_run').body;
  assert.match(asked[0],/TOKEN COST RULE/);assert.match(body,/^Price read on the AWS Bedrock pricing page on Monday 14 December 2026.*W1, Workflow 1: Weekly invoice preparation: 6,000 input and 1,500 output tokens a run = USD 0\.0297; W2, .*; W3, .*invocation log/);assert.doesNotMatch(body,/W4/);
@@ -198,3 +198,10 @@ console.log('sheet rules ok');
  stripFills(s,d);assert.equal(s['Executive summary'][0].constraints,'No budget beyond the seats.');
  const n=make(1);n.decisions.redaction_rule='none';n.decisions.folder_access_rule='none';const t={'Executive summary':[{constraints:'No budget.'}]};applyFills(t,n);assert.equal(t['Executive summary'][0].constraints,'No budget.','a rule decided as none is not printed');}
 console.log('named rules ok');
+
+// v8 D-N5: code prints each tool's decided kinds of information in the tool lines.
+{const c=make(1,{w:()=>({other_ai_tools:['Claude Pro'],tool_data:[{tool:'ChatGPT Business',classes:['Customer records and contact details']},{tool:'Claude Pro',classes:[]}]})});
+ const text=JSON.stringify(applyFills(blank(1),c));
+ assert.match(text,/ChatGPT Business receives only these kinds of information from your data rules: customer records and contact details\./,'the customer tool\'s kinds are printed');
+ assert.match(text,/Claude Pro receives none of the kinds of information your data rules list\./,'a tool with no kinds says so');
+ assert.equal(text.split('ChatGPT Business receives only').length-1,3,'once in each of the three tool-line fields');}

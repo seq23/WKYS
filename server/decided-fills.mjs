@@ -55,9 +55,12 @@ export function fillContext(decided){
 }
 
 // A household plan has no customers: the same rule in its own words (trial of 14 Dec 2026).
-const personalLine=w=>{const tools=[...new Set([w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!none(t)))];return tools.length?`${list(tools)} ${tools.length>1?'get':'gets'} only text you have cleaned first, and never anything on your keep-out list.`:'Nothing from this work goes into any AI tool.';};
+// v8 D-N5: the kinds of information each AI tool receives, as decided (decisions tool_data), in one sentence per tool.
+const kindsLine=w=>arr(w.tool_data).filter(x=>str(x?.tool)).map(x=>{const k=arr(x.classes).map(c=>str(c).toLowerCase()).filter(Boolean);
+ return k.length?` ${str(x.tool)} receives only these kinds of information from your data rules: ${list(k)}.`:` ${str(x.tool)} receives none of the kinds of information your data rules list.`;}).join('');
+const personalLine=w=>{const tools=[...new Set([w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!none(t)))];return tools.length?`${list(tools)} ${tools.length>1?'get':'gets'} only text you have cleaned first, and never anything on your keep-out list.${kindsLine(w)}`:'Nothing from this work goes into any AI tool.';};
 const toolLine=w=>{if(w.personal)return personalLine(w);const other=arr(w.other_ai_tools).map(str).filter(t=>t&&!none(t)),client=none(w.client_text_tool)?null:str(w.client_text_tool);
- return (client?`Customer text goes into ${client} and no other AI tool.`:'No customer text goes into any AI tool.')+(other.length?` ${list(other)} ${other.length>1?'work':'works'} on non-customer text only.`:'')+(w.consumer_barred?' A personal (consumer) AI plan gets none of it.':'');};
+ return (client?`Customer text goes into ${client} and no other AI tool.`:'No customer text goes into any AI tool.')+(other.length?` ${list(other)} ${other.length>1?'work':'works'} on non-customer text only.`:'')+(w.consumer_barred?' A personal (consumer) AI plan gets none of it.':'')+kindsLine(w);};
 const sumOf=(c,personal,key)=>round2([...c.ws.values()].filter(w=>w.personal===personal).reduce((a,w)=>a+num(w[key]),0));
 const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.business;return p>0?`the ${hrs(p)} a week you entered`:null;};
 // Class C, 15 Dec 2026: code's own outcome sentences state the hours as an aim measured against the decided before-count,
