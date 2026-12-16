@@ -5,7 +5,7 @@ import {applyFills} from '../server/decided-fills.mjs';
 import {repairSections,REVIEW_VERSION,DECIDED_CHECK,reviewRules} from '../server/assessment-review.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {planHolidays} from '../server/plan-facts.mjs';
+import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
 import {DECIDED_RULE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
@@ -57,28 +57,27 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
 // every passage that touches it, not left to the reader. HVAC: Martin Luther King Jr. Day was handled three ways;
 // multi-venture: the pass bar read 5 of 5 in one section and at least 4 of 5 in another; solo: the plan bought
 // Business Standard while another section named Business Plus.
-{const dec={plan_rules:[{topic:'Martin Luther King Jr. Day',rule:'Martin Luther King Jr. Day falls in week 5: the Monday review moves to Tuesday and nothing goes live that day.'},
-  {topic:'pass bar',rule:'A test run passes when all 5 of 5 test rows match.'}],
+{const T='2026-12-16',dec={holidays:[{id:'mlk',moves:'the Monday review moves to Tuesday',live:'nothing goes live that day'}],plan_rules:[{topic:'pass bar',rule:'A test run passes when all 5 of 5 test rows match.'}],
   seats:[{tool:'Google Workspace',count:1,already_paid:false,evidence_id:'E3',unit_usd_month:14}]};
  const ev=[{id:'E3',product:'Google Workspace',price_lines:['Business Standard: USD 14 per user per month','Business Plus: USD 22 per user per month']}];
- const rule=dec.plan_rules[0].rule,good={'First five weeks':[{week:'5',focus:'Go live on W2. '+rule}],
+ const rule=decidedHolidays(T,dec)[0].sentence,good={'First five weeks':[{week:'5',focus:'Go live on W2. '+rule}],
   'Roadmap':[{phase:'Weeks 4 to 5',actions:'W2 passes when all 5 of 5 test rows match. '+rule.replace('Martin Luther King Jr.','Martin Luther King Jr.')}],
   'Build specifications':[{workflow_id:'W1',steps:'Set up Business Standard for You on Monday, 4 Jan.'}],
   'Technology alternatives':[{option:'Business Plus at USD 22 adds more storage.'}]};
- assert.deepEqual(planRuleFindings(good,dec,ev),[],'the decided rule in its own words, the decided pass bar and the bought tier pass; an alternative may name another tier');
+ assert.deepEqual(planRuleFindings(good,dec,ev,T),[],'the decided rule in its own words, the decided pass bar and the bought tier pass; an alternative may name another tier');
  const mlk=structuredClone(good);mlk['First five weeks'][0].focus='Go live on W2 on MLK Day; the review stays on Monday.';
- assert.match(planRuleFindings(mlk,dec,ev).map(f=>f.section+': '+f.issue).join('\n'),/First five weeks: focus names Martin Luther King Jr\. Day without the plan rule/,'a holiday handled another way than the plan rule is a finding');
+ assert.match(planRuleFindings(mlk,dec,ev,T).map(f=>f.section+': '+f.issue).join('\n'),/First five weeks: focus names Martin Luther King Jr\. Day in its own words: code prints the one sentence/,'a holiday handled another way than the plan rule is a finding');
  const bar=structuredClone(good);bar['Roadmap'][0].actions='W2 passes when at least 4 of 5 test rows match. '+rule;
- const fb=planRuleFindings(bar,dec,ev);assert.equal(fb.length,1);assert.match(fb[0].issue,/pass bar of 4 of 5.*all 5 of 5/,'a second pass bar is a finding');
+ const fb=planRuleFindings(bar,dec,ev,T);assert.equal(fb.length,1);assert.match(fb[0].issue,/pass bar of 4 of 5.*all 5 of 5/,'a second pass bar is a finding');
  const ten=structuredClone(good);ten['Roadmap'][0].actions='Spot-check 2 of 10 invoices before they pass to the owner. '+rule;
- assert.deepEqual(planRuleFindings(ten,dec,ev),[],'a ratio over another count is not the pass bar');
+ assert.deepEqual(planRuleFindings(ten,dec,ev,T),[],'a ratio over another count is not the pass bar');
  const five=structuredClone(good);five['Roadmap'][0].actions='By week 3, 3 of 5 workflows are live and passing. '+rule;
- assert.deepEqual(planRuleFindings(five,dec,ev),[],'a ratio of something else over the same count is not the pass bar');
+ assert.deepEqual(planRuleFindings(five,dec,ev,T),[],'a ratio of something else over the same count is not the pass bar');
  const tier=structuredClone(good);tier['Build specifications'][0].steps='Set up Business Plus for You on Monday, 4 Jan.';
- assert.match(planRuleFindings(tier,dec,ev).map(f=>f.issue).join('\n'),/names Business Plus, but the plan buys Business Standard/,'another tier than the one bought is a finding outside Technology alternatives');
- assert.match(decidedFindings(tier,{decisions:dec,evidence:ev}).map(f=>f.issue).join('\n'),/Business Plus/,'decidedFindings runs the plan rule checks');
+ assert.match(planRuleFindings(tier,dec,ev,T).map(f=>f.issue).join('\n'),/names Business Plus, but the plan buys Business Standard/,'another tier than the one bought is a finding outside Technology alternatives');
+ assert.match(decidedFindings(tier,{decisions:dec,evidence:ev,today:T}).map(f=>f.issue).join('\n'),/Business Plus/,'decidedFindings runs the plan rule checks');
  const billing=[{id:'E3',product:'Google Workspace',price_lines:['Monthly: USD 14 per user per month','Annual: USD 12 per user per month']}],annual=structuredClone(good);annual['Roadmap'][0].actions+=' Review the Annual plan in month 3.';
- assert.deepEqual(planRuleFindings(annual,dec,billing),[],'a billing term in a price line is not a second tier');
+ assert.deepEqual(planRuleFindings(annual,dec,billing,T),[],'a billing term in a price line is not a second tier');
  // Codex review on PR 178: the supplied ChatGPT Business and Claude Team lines differ only in billing (annual or monthly
  // plan); naming the other billing is not another tier.
  const gpt=[{id:'E1',product:'ChatGPT Business',price_lines:['ChatGPT Business standard seat on the annual plan: USD 20 per user per month','ChatGPT Business standard seat on the monthly plan: USD 25 per user per month']}];
@@ -147,16 +146,34 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
 // Class A: every rule several sections rely on is decided once (free runs of 15 Dec 2026: the owner's Martin Luther King Jr.
 // Day week handled three ways; "all 5 exact" against "at least 4 of 5"). The holidays are named by code, never the model.
 {const mlk=planHolidays('2026-12-16').find(h=>h.name==='Martin Luther King Jr. Day');
- assert.deepEqual(mlk,{name:'Martin Luther King Jr. Day',date:'Monday 18 January 2027',week:5},'code names the holiday, its date and its week');
+ assert.deepEqual(mlk,{id:'mlk',name:'Martin Luther King Jr. Day',date:'Monday 18 January 2027',week:5,day:29},'code names the holiday, its id, its date, its week and its plan day');
  assert.deepEqual(planHolidays('2026-02-20'),[],'a plan with no holiday inside it names none');
  const hol={roles,data:approved,holidays:[mlk]};
  assert.match(bad(d=>{delete d.plan_rules;}),/plan_rules/,'the plan rules are required');
  assert.match(bad(d=>{d.plan_rules=[];}),/plan_rules/,'an empty list decides nothing');
  assert.match(bad(d=>{d.plan_rules.push({topic:'Pass bar',rule:'At least 4 of 5 rows match.'});}),/two rules for Pass bar/,'one topic is decided once, never twice');
- assert.match(decisionsIssue(ok,['W1','W2'],hol),/Martin Luther King Jr\. Day \(Monday 18 January 2027, week 5\)/,'a holiday inside the plan with no rule is refused by name');
- const ruled=structuredClone(ok);ruled.plan_rules.push({topic:'Martin Luther King Jr. Day week',rule:'Week 5 starts on the holiday: the Monday review moves to Tuesday and nothing goes live.'});
- assert.equal(decisionsIssue(ruled,['W1','W2'],hol),null,'one rule for the holiday is enough');
- assert.ok(sharedPrompt('2026-12-16').includes('Martin Luther King Jr. Day on Monday 18 January 2027 (week 5)'),'the shared call is told the holiday');
+ assert.match(decisionsIssue(ok,['W1','W2'],hol),/decisions holidays needs mlk \(Martin Luther King Jr\. Day, Monday 18 January 2027, week 5\)/,'a holiday inside the plan with no decision is refused by id and name');
+ const ruled=structuredClone(ok);ruled.holidays=[{id:'mlk',moves:'the Monday review moves to Tuesday',live:'nothing goes live that week'}];
+ assert.equal(decisionsIssue(ruled,['W1','W2'],hol),null,'one decision for the holiday is enough');
+ // v8 calendar record (16 Dec 2026): the model gives only what moves and what still runs; it never spells the holiday, so
+ // "Presidents Day" without the apostrophe can no longer be refused, and an id the calendar does not hold is.
+ assert.match(decisionsIssue({...ruled,holidays:[...ruled.holidays,{id:'presidents',moves:'x',live:'y'}]},['W1','W2'],hol),/names presidents: only the ids the CALENDAR lists inside the plan \(mlk\)/,'a holiday outside the plan is refused');
+ assert.match(decisionsIssue({...ruled,holidays:[...ruled.holidays,...ruled.holidays]},['W1','W2'],hol),/two entries for mlk/,'one holiday is decided once');
+ assert.match(decisionsIssue({...ruled,holidays:[{id:'mlk',moves:'the review moves',live:''}]},['W1','W2'],hol),/mlk must say what moves and what still runs/,'what still runs is required');
+ assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved,holidays:[]}),null,'a plan with no holiday needs no holiday decisions');
+ {const T='2026-12-16',dec={holidays:[{id:'presidents',moves:'the Monday review moves to Tuesday',live:'the daily invoice check still runs'}]},said=decidedHolidays(T,dec)[0].sentence;
+  assert.equal(said,"Presidents' Day, Monday 15 February 2027 (week 9): the Monday review moves to Tuesday; the daily invoice check still runs.",'code writes the one holiday sentence');
+  assert.deepEqual(planRuleFindings({'Roadmap':[{window:'60',action:said+' Go live on W2.'}]},dec,[],T),[],'code\'s own sentence passes');
+  for(const own of ['Presidents Day: review on Tuesday.',"Washington's Birthday is a day off.","PRESIDENTS' DAY week runs as normal."])
+   assert.match(planRuleFindings({'Roadmap':[{window:'60',action:own}]},dec,[],T).map(f=>f.issue).join(),/names Presidents' Day in its own words/,'any spelling of the holiday in a writer\'s words is found: '+own);
+  assert.match(planRuleFindings({'Roadmap':[{window:'60',action:'Martin Luther King Jr. Day is quiet.'}]},dec,[],T).map(f=>f.issue).join(),/names Martin Luther King Jr\. Day in its own words: code prints the one sentence for it in its week row and its 30\/60\/90 row; leave/,'a plan holiday with no decision is still found');
+  assert.deepEqual(planRuleFindings({'Roadmap':[{window:'60',action:'Memorial Day is quiet.'}]},dec,[],T),[],'a holiday outside the plan is not ours to police');
+  assert.equal(planRuleFindings({'Roadmap':[{window:'60',action:said}]},dec,[]).length,0,'with no plan date there is no plan holiday to find');
+  {const d={...dec,holidays:[{id:'christmas',moves:'nothing goes live that week',live:'the daily invoice check still runs'}],workflows:[{workflow_id:'W1',go_live_week:3}]},x=decidedHolidays(T,d)[0].sentence;
+   assert.match(x,/\(week 1\): nothing goes live/,'the fixture sentence names a week beside go-live');
+   assert.ok(!decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 3.'}]},{decisions:d,today:T}).some(f=>/puts go-live/.test(f.issue)),'code\'s holiday sentence is never read as the writer moving go-live');
+   assert.ok(decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 4.'}]},{decisions:d,today:T}).some(f=>/puts go-live in week 4/.test(f.issue)),'the writer\'s own go-live week is still checked');}}
+ assert.ok(sharedPrompt('2026-12-16').includes('Martin Luther King Jr. Day (id mlk) on Monday 18 January 2027 (week 5)'),'the shared call is told the holiday');
  assert.match(DECIDED_RULE,/PLAN RULES: .*uses that rule's own words/,'every writer call carries the plan rules');
  assert.match(DECIDED_CHECK,/ONE finding under Global, naming the rule's topic and the exact heading of every section/,'the checker files one finding naming every section');}
 
@@ -198,7 +215,7 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const ranking={workflow_ranking:{planned:[{workflow_id:'W1',intake_workflow:'w2'},{workflow_id:'W2',intake_workflow:'w1'}],not_planned:[]},data_rules:approved};
  const own=Object.fromEntries(shared['Prioritized opportunities'].map(r=>[r.workflow_id,r.owner])),first=Object.values(own)[0];
  const dec={...structuredClone(ok),c5_approver:first,workflows:ok.workflows.map(w=>({...w,owner:own[w.workflow_id],approver:first}))};
- dec.plan_rules.push(...planHolidays().map(h=>({topic:h.name,rule:h.name+' falls in week '+h.week+': nothing goes live that week.'})));
+ dec.holidays=planHolidays().map(h=>({id:h.id,moves:'nothing goes live that week',live:'the daily work still runs'}));
  const raw=(extra={})=>JSON.stringify({version:5,sections:structuredClone(shared),...extra});
  assert.throws(()=>checkShared(raw(),ranking),/decisions missing/,'the shared call without decisions is refused by name');
  const got=checkShared(raw({decisions:dec}),ranking);assert.deepEqual(got.decisions,dec);assert.ok(!('decisions' in got.doc),'decisions never enter the printed document');

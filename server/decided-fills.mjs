@@ -8,7 +8,7 @@
 // same sentence), so applying twice changes nothing. A missing decision holds the draft by name; code never guesses one.
 // What a fill cannot settle (free prose that says otherwise) is still found: decidedFindings, and the review step.
 import {need} from './funnel.mjs';
-import {planDates,weekLabel,longDate,planHolidays} from './plan-facts.mjs';
+import {planDates,weekLabel,longDate,decidedHolidays} from './plan-facts.mjs';
 import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
@@ -45,8 +45,8 @@ export function fillContext(decided){
  const ws=new Map(d.workflows.map(w=>{for(const k of ['owner','setup_hours','go_live_week','hours_now','hours_freed','client_text_tool'])need(w?.[k]!=null&&w[k]!=='',502,`Decided facts missing: ${w?.workflow_id||'workflow'} ${k}`);
   const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,name:str(p.name)||w.workflow_id,personal:p.lane==='personal',checker:str(p.checker),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
  const dates=planDates(decided.today);need(dates,502,'Decided facts missing: plan dates');
- // The plan rule for each holiday inside the plan (decisions plan_rules), keyed by week: code prints it in that week's row.
- const lower=t=>str(t).toLowerCase(),holidays=planHolidays(decided.today).map(h=>({...h,rule:str(arr(d.plan_rules).find(r=>lower(str(r?.topic)+' '+str(r?.rule)).includes(lower(h.name)))?.rule)})).filter(h=>h.rule);
+ // Each holiday inside the plan with code's one sentence for it (decisions.holidays): printed in its week row and its 30/60/90 row.
+ const holidays=decidedHolidays(decided.today,d);
  return {ws,dates,holidays,pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
 }
 
@@ -131,9 +131,12 @@ export const FILLS=Object.freeze([
  {section:SITUATION,field:'body',mode:'lead',only:'cost_per_run records when a per-token price is supplied: the price, its date and the worked cost of one run; write only how the real token counts get measured and what would change the cost, with no dollar figure',compose:(c,_w,r)=>r.kind==='cost_per_run'?costPerRun(c):null},
  {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],live=ws.filter(w=>num(w.go_live_week)===k).map(w=>w.name);
   const setup=k===1?`One setup, ${hrs(c.setup)}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
-  // Class A, 15 Dec 2026: a holiday week's row carries the plan rule word for word, so the week plan and the rule agree.
-  const rules=[...new Set(arr(c.holidays).filter(h=>h.week===k).map(h=>h.rule))];
-  return [setup,live.length?`Live this week: ${list(live)}.`:'',...rules].filter(Boolean).join(' ')||null;}},
+  // v8 calendar record (16 Dec 2026): a holiday week's row carries code's one sentence for that holiday.
+  const said=arr(c.holidays).filter(h=>h.week===k).map(h=>h.sentence);
+  return [setup,live.length?`Live this week: ${list(live)}.`:'',...said].filter(Boolean).join(' ')||null;}},
+ // ...and the 30/60/90 window that covers the holiday's day carries the same sentence once, in the first workflow's row
+ // (HVAC, 16 Dec 2026: "which day do we run it MLK week?" had no answer in the 30/60/90 rows).
+ {section:ROADMAP,field:'action',mode:'lead',compose:(c,_w,r)=>{if(r.workflow_id&&r.workflow_id!==[...c.ws.keys()][0])return null;const said=arr(c.holidays).filter(h=>String(h.window)===String(r.window)).map(h=>h.sentence);return said.length?said.join(' '):null;}},
  // Week 1 holds the whole setup: its hours are never below it.
  {section:FIRST_WEEKS,field:'hours',mode:'whole',compose:(c,_w,r)=>num(r.week)===1&&!(planHours(r.hours)>=c.setup)?String(c.setup):null},
  // One version of each template: a quick win names where the one finished text is, in words the buyer can find (no workflow code, heading or name nothing carries).

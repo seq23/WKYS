@@ -71,7 +71,7 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  if(main>MAIN_READ_CHARS*1.1)warnings.push('MAIN_READ_LONG');
  if(facts)findings.push(...factsFindings(sections,facts));
  // The shared call's decisions, the excluded ventures and the buyer's data rules (server/decided-facts.mjs), by name.
- if(facts?.decided)findings.push(...decidedFindings(sections,{...facts.decided,evidence:facts.evidence||[]}));
+ if(facts?.decided)findings.push(...decidedFindings(sections,{...facts.decided,evidence:facts.evidence||[],today:facts.today||facts.decided.today||null}));
  // Every message or template a workflow names is printed in that workflow (class D, decided-facts.mjs messageFindings).
  if(facts?.decided)findings.push(...messageFindings(sections,facts.decided.decisions));
  // facts.prose ({facts:[the writer's input], checked:[headings a later call wrote]}): the #103 prose checks read those

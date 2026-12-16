@@ -10,6 +10,7 @@ import {SITUATION,parseStructure} from '../server/assessment-structure.mjs';
 import {consistencyIssues,allowedFigures} from '../server/blueprint-consistency.mjs';
 import {costFieldIssue,renderFinancialModel} from '../server/assessment-financial.mjs';
 import {tokenPrices} from '../server/vendor-prices.mjs';
+import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
 import {sharedPrompt,writeBlueprint,writerFindings} from '../server/blueprint-writer.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {repairSections} from '../server/assessment-review.mjs';
@@ -51,10 +52,11 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
 // Individual and combined buyers: personal hours stay apart, and no dollar figure is made from them.
 // Class A (HVAC, 15 Dec 2026): a holiday week's row carries the decided plan rule word for word, written by code, so
 // the week plan, the rule and the checks agree; a week with no holiday gets none, and the rule passes the plan rule check.
-{const c=make(1),rule='Christmas Day falls in week 2: nothing goes live that week and the Monday review moves to Tuesday.';c.decisions.plan_rules.push({topic:'Christmas Day',rule});
- const s=applyFills(blank(1),c),fw=s['First five weeks'];
- assert.ok(fw[1].actions.includes(rule),'week 2 carries the Christmas rule');assert.ok(!fw.some((r,i)=>i!==1&&r.actions.includes(rule)),'no other week carries it');
- assert.deepEqual(decidedFindings({'First five weeks':fw},{decisions:c.decisions}).filter(f=>/Christmas/.test(f.issue)),[],'the code-written rule passes the plan rule check');}
+{const c=make(2);c.decisions.holidays=planHolidays(c.today).map(h=>({id:h.id,moves:'the Monday review moves to Tuesday',live:'the daily work still runs'}));
+ const hs=decidedHolidays(c.today,c.decisions),s=applyFills(blank(2),c),fw=s['First five weeks'],rm=s['30/60/90 roadmap'];assert.ok(hs.length>=2,'the fixture plan holds holidays');
+ for(const h of hs){const inWeek=fw.filter(r=>r.actions?.includes(h.sentence)).map(r=>Number(r.week));assert.deepEqual(inWeek,h.week<=5?[h.week]:[],h.name+' is in its own week row only');
+  const inRoad=rm.filter(r=>r.action?.includes(h.sentence)).map(r=>r.window+' '+r.workflow_id);assert.deepEqual(inRoad,[h.window+' W1'],h.name+' is in its 30/60/90 window once');}
+ assert.deepEqual(decidedFindings({'First five weeks':fw,'30/60/90 roadmap':rm},{decisions:c.decisions,today:c.today}).filter(f=>/in its own words/.test(f.issue)),[],'the code-written sentences pass the holiday check');}
 {const s=applyFills(blank(1),make(1,{lane:()=>'personal',pool:{business:null,personal:5},seats:[]}));assert.equal(s[P][0].hours_week,'3 personal');assert.match(s['Executive summary'][0].outcome,/^In your personal time the plan aims to free 3 hours a week of the 5 hours/);assert.doesNotMatch(JSON.stringify(s),/USD/);}
 {const s=applyFills(blank(2),make(2,{lane:i=>i===2?'personal':'business',pool:{business:6,personal:5}}));assert.match(s['Executive summary'][0].outcome,/^The plan aims to free 3 hours a week of the 6 hours a week you entered\. In your personal time the plan aims to free 3 hours a week of the 5 hours[^]*\. Each workflow is measured against the before-count in its Prioritized opportunities row\. Wrong 99\.$/);}
 {const s=applyFills(blank(1),make(1,{pool:{business:null,personal:null}}));assert.match(s[P][0].baseline,/planning figure the week 1 log replaces/,'no stated pool is said, never invented');}
