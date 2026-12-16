@@ -246,7 +246,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
     const rule=ruleOf(e);if(rule&&!seen.includes(rule))seen.push(rule);
     if(mine.repairs>=WRITER_CALL_REWRITES||budget.left<1){
      // Out of strikes: held for the founder with a flag when every miss left is soft; a hard miss still stops.
-     const soft=[];let doc;try{doc=check(raw,soft);}catch{throw e;}
+     const soft=[];let doc;try{doc=check(raw,soft);}catch{if(typeof raw==='string')e.raw??=raw;throw e;}
      mine.flags.push(...soft.map(f=>({section:String(f.section),issue:String(f.issue).slice(0,900)})));return doc;
     }
     budget.left--;repairs++;mine.repairs++;if(rule){rewrites.push(rule);mine.rewrites.push(rule);}

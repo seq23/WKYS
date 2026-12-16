@@ -62,9 +62,10 @@ try{
  {const fail=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Cost assumptions',issue:'the seat price contradicts the cited band'}]});
   const r=await freeRunBuyer({buyer:'buyer-solo',lane:fixtureLane({review:fail}),render,answers});
   assert.equal(r.status,'held',JSON.stringify([r.code,r.message]));assert.ok(r.findings.some(f=>/^Cost assumptions/.test(f)),r.findings.join('|'));assert.ok(r.calls.edit_repair>=1,'repairs were tried first');}
- // F5 a draft the writer cannot repair: refused with its code, never pass or held.
+ // F5 a draft the writer cannot repair: held for the founder as incomplete (her words 16 Dec 2026: held, never failed),
+ // its refusal named; never pass, never a rendered or approvable kit.
  {const r=await freeRunBuyer({buyer:'buyer-solo',lane:async(m,p)=>p==='review'?PASS_VERDICT:'{"version":5,"sections":{}}',render,answers});
-  assert.equal(r.status,'refused');assert.ok(r.code,'named');}
+  assert.equal(r.status,'held_incomplete');assert.match(r.findings[0],/Held after three tries \(STRUCTURE_[A-Z0-9_]+\)[^]*incomplete/,'named: '+r.findings.join('|'));assert.equal(r.files.length,0,'nothing rendered');}
  // F6 a broken renderer: render_failed, never a pass with missing files.
  {const r=await freeRunBuyer({buyer:'buyer-solo',lane:fixtureLane(),render:{fetch:async()=>new Response('{}',{status:503})},answers});
   assert.equal(r.status,'render_failed');assert.equal(r.code,503);}
@@ -74,10 +75,10 @@ try{
   assert.ok(lines.some(l=>/NAMED STOP PLAN_LANE_LIMIT/.test(l)),lines.join('\n'));}
  // F8 Rule 0: no buyer produced is a named stop with exit 2, never a pass; zero buyers likewise.
  {const lines=[];assert.equal((await freeRun({buyers:[],lane:fixtureLane(),render,log:x=>lines.push(x)})).code,2);assert.ok(lines.some(l=>/FREE_RUN_NOTHING/.test(l)));
-  assert.equal((await freeRun({buyers:['buyer-individual'],lane:async()=>'{}',render,log:()=>{}})).code,2,'every buyer refused is exit 2');}
+  assert.equal((await freeRun({buyers:['buyer-individual'],lane:async()=>'{}',render,log:()=>{}})).code,2,'every buyer refused or held incomplete is exit 2');}
  // F9 the run writes result.json per buyer and nothing reaches an outside route: the global fetch refuses outside a job.
  {const out=join(root,'run');const {code}=await freeRun({buyers:['buyer-individual'],lane:async()=>'{}',render,out,log:()=>{}});
-  assert.equal(code,2);const r=JSON.parse(readFileSync(join(out,'buyer-individual','result.json'),'utf8'));assert.equal(r.status,'refused');assert.ok(readdirSync(join(out,'buyer-individual')).includes('result.json'));
+  assert.equal(code,2);const r=JSON.parse(readFileSync(join(out,'buyer-individual','result.json'),'utf8'));assert.equal(r.status,'held_incomplete','an unparseable writer is held as incomplete, still nothing produced');assert.ok(readdirSync(join(out,'buyer-individual')).includes('result.json'));
   await assert.rejects(globalThis.fetch('https://api.anthropic.com/v1/messages',{method:'POST',body:'{}'}),/refused/,'no paid route outside a job');}
 }finally{rmSync(root,{recursive:true,force:true});}
 console.log('free-run-v7-test: ok');

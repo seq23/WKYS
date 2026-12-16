@@ -1,7 +1,7 @@
 import {REPLY_TO} from './contact.mjs';
 import {renderBrandedEmailHtml,DEFAULT_PHYSICAL_ADDRESS} from './referral-codes.mjs';
 import {scopePolicy} from './assessment-scope.mjs';
-import {AssessmentJobError,admissionCode,executeAssessmentJob,repairableRefusal} from './assessment-jobs.mjs';
+import {AssessmentJobError,admissionCode,executeAssessmentJob,repairableRefusal,ADMISSION_REFUSALS,refusalKey} from './assessment-jobs.mjs';
 import {repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
 import {editDraft,editableFindings,stillOpen} from './blueprint-editor.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
@@ -34,6 +34,13 @@ export const VOICE=' Voice: write as a senior operator advising this owner direc
 export function validateReport(report,answers,evidence=[],soft=null){try{publicationDetails(report,answers,evidence,{soft});return true;}catch{return false;}}
 // resume (a draft job only): {steps,today} from server/writer-steps.mjs. Every writer step and each admitted or repaired
 // draft is saved bound to this exact rule set and input; a later attempt of the job starts from the furthest one saved.
+// The plain text of a held draft our renderer refused: every section heading and its records' fields, so the founder
+// always has the words to read and fix, never an empty hold.
+export function heldText(doc){const out=['# Held draft (not finished: run it again)'];
+ for(const [h,rows] of Object.entries(doc?.sections&&typeof doc.sections==='object'?doc.sections:{})){out.push('','## '+h);
+  for(const r of Array.isArray(rows)?rows:[rows])out.push('- '+(r&&typeof r==='object'?Object.entries(r).map(([k,v])=>k+': '+(typeof v==='string'?v:JSON.stringify(v))).join(' | '):String(r)));}
+ const t=out.join('\n');return t.length>=100?t:t+'\n\nNo part of this draft passed its checks before it stopped, so there is nothing to approve. Run it again.\n\n'+JSON.stringify(doc??null).slice(0,20000);}
+
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null,liveToolNotes=[],resume=null){
  need(job&&typeof call==='function',503,'Durable generation requires database reservation.');validateModelInput(a.answers,evidence);const run=(messages,purpose='generation')=>assessmentModel(env,call,messages,{purpose,job}).then(r=>r.value);
  let publication=null,receipt=null;const warnings=new Set();
@@ -50,7 +57,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // floor) is a finding for the editor's rounds and a founder flag, so an unsettled one holds the draft for her, never fails it.
  pub.export.render_records.flags=[...(pub.export.render_records.flags||[]),...slips.map(f=>({section:f.section,kind:'held after three tries',text:f.issue}))];
  const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
- return {verdict:withStructure(result.verdict,structure),publication:pub,receipt:result.receipt};};
+ return {verdict:withStructure(result.verdict,structure),cleanup:result.cleanup||[],publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
@@ -71,16 +78,33 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const resumed=saved&&[2,1,0].map(n=>[n,saved.get('draft:'+n)]).find(([,d])=>d&&typeof d==='object'&&d.structured&&d.written);
  let edited=false,desk_notes=null;
  const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{})}}):null;
+ // Held, never failed (her words 16 Dec 2026: "fix all of this and then just re-run all 11"; three strikes, 15 Dec): a draft
+ // refusal still standing after its rewrites never ends a job. The latest draft is filed for the founder exactly as an
+ // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
+ // 'held after three tries' flag. Only a secret-shaped value, a fault of our own code, a pause or a remote failure still stop.
+ const holds=e=>{if(!job||!(e instanceof HttpError)||e instanceof AssessmentJobError||transient(e))return false;const c=admissionCode(e);
+  return c==='PUBLICATION_CHECKS_FAILED'||(Object.hasOwn(ADMISSION_REFUSALS,refusalKey(c))&&c!=='QA_CREDENTIAL_PATTERN'&&c!=='QUALITY_OR_PROCESSING_FAILURE');};
+ const heldOn=(doc,e,code=null,next=' Fix it or approve it by hand.')=>{if(!code&&!holds(e))return e;code=code||admissionCode(e);
+  const rule=String(e.message||'').replace(/ Correct the indicated field and retry\.$/,''),issue=('Held after three tries ('+code+')'+(/^[\w .:\/,()-]{1,200}$/.test(rule)?': '+rule.replace(/\.?$/,'.'):'.')+next).slice(0,500);
+  const finding={section:'Global',issue};let report='';
+  try{report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');}
+  catch{report=heldText(doc);}
+  const review=JSON.stringify({version:REVIEW_VERSION,verdict:'fail',findings:[finding],held:code,founder_flags:[{section:'Global',kind:'held after three tries',text:issue}],repairs:repairs+(written?.repairs||0),writer_calls:written?.calls??null,...(written?.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
+  return new AssessmentJobError('REVIEW_UNRESOLVED','Assessment held for the founder after three tries; founder resolution required.',{findings:[finding],report,review,structured:doc});};
  if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];}
  else{
- written=await writeBlueprint(run,rules,input,{left:WRITER_REWRITES_MAX},resume?{steps:saved,today:resume.today}:{});
+ // A writer call still refused after its three tries is held with what it wrote, marked incomplete: the founder runs it
+ // again (a held draft's review fails, and publishing needs a passing receipt, so it can never go out as is).
+ try{written=await writeBlueprint(run,rules,input,{left:WRITER_REWRITES_MAX},resume?{steps:saved,today:resume.today}:{});}
+ catch(e){if(!holds(e))throw e;let part=null;try{part=JSON.parse(String(e.raw).replace(/^\s*```(?:json)?|```\s*$/g,''));}catch{}
+  throw heldOn(part&&typeof part==='object'?part:{sections:{}},e,null,' The writer stopped here, so this draft is incomplete: run it again; never approve it as is.');}
  // A draft holding a writer call's flagged slips is admitted (soft); every other rule refuses as before.
  try{structured=validateAssessmentQuality(parseStructure(written.raw,a.answers,{version:CURRENT_VERSION,soft:[]}),a.answers,evidence,502,{soft:[]});}catch(e){
   // Never forward malformed model text, secrets, or untrusted error details to another call. Which refusals are rewritten
   // is one table, ADMISSION_REFUSALS in server/assessment-jobs.mjs (paid TEST p5 on b4cdbc9: a hand-written allowlist here
   // missed QA_UNSAFE_TEXT and ended a paid draft with no rewrite).
   const admissible=repairableRefusal;
-  if(!admissible(e))throw e;
+  if(!admissible(e)){let raw=null;try{raw=JSON.parse(written.raw);}catch{}throw raw?heldOn(raw,e):e;}
   // Paid TEST batch on 83f09d4 (10 Dec 2026, 4 of 6 lost): admission names only the FIRST failing rule, so the one repair
   // fixed it and the re-check stopped on the NEXT rule, ending a paid draft before any review. A repaired draft refused on
   // a NEW rule is now repaired again for the sections that rule names, inside the same database 'repair' cap (two calls an
@@ -92,7 +116,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   for(;;){
    // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
    const rule=err.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);
-   if(seen.includes(rule)||repairs-before>=ADMISSION_REPAIRS_MAX)throw err;
+   if(seen.includes(rule)||repairs-before>=ADMISSION_REPAIRS_MAX)throw heldOn(doc,err);
    // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
    // batches on 401c50e and 76d8e89). A refusal naming no section is not regenerated whole: a many-workflow Blueprint
    // cannot be rewritten inside the lease, and each call's own shape was already admitted (and rewritten once if needed).
@@ -100,16 +124,16 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    // repair then targets the sections whose records cite evidence (E1:, E2: ...), the only places such a refusal can come from.
    const cites=h=>(doc.sections[h]||[]).some(r=>Object.values(r).some(v=>/\bE[1-9]\d?:/.test(v)));
    const named_=sections.filter(h=>!isFinancialHeading(h)&&rule.includes(h)),targets=named_.length?named_:sections.filter(h=>!isFinancialHeading(h)&&cites(h));
-   if(!targets.length)throw err;
+   if(!targets.length)throw heldOn(doc,err);
    // The writer's own single-call rewrites ride too: paid TEST p1 on b4cdbc9 (11 Dec 2026) lost a solo draft when the
    // admission repair of For your situation brought back the 3 tonight records the writer's rewrite had just cut to 2.
    const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
    seen.push(rule);
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
    try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today,written.decided||null);break;}
-   catch(next){if(!admissible(next)||!next.draft)throw next;doc=next.draft;err=next;}
+   catch(next){if(!admissible(next)||!next.draft)throw heldOn(next.draft||doc,next);doc=next.draft;err=next;}
   }
-  need(ids(structured)===ids(original),502,'Assessment repair changed workflow identities.');
+  if(ids(structured)!==ids(original)){const e=new HttpError(502,'Assessment repair changed workflow identities.');throw job?heldOn(original,e,'REPAIR_CHANGED_WORKFLOWS'):e;}
  }
  await keep(0,structured);
  }
@@ -124,7 +148,8 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   if(edited)await keep(0,structured);
  }
  const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence,[]),502,'Assessment report failed deterministic publication checks.');return report;};
- let report=render(),checked=await runReview(report,'draft_review'),review=checked.verdict,repairError=null,pausedBy=null;({publication,receipt}=checked);
+ let report;try{report=render();}catch(e){throw heldOn(structured,e);}
+ let checked=await runReview(report,'draft_review'),review=checked.verdict,cleanup=checked.cleanup,repairError=null,pausedBy=null;({publication,receipt}=checked);
  // Bounded repair: the editor answers the checker's findings with field edits (blueprint-editor.mjs), at most
  // REVIEW_REPAIRS_MAX rounds and never past the database's 'repair' cap; the checker then reads the whole again. A finding
  // in a section no earlier check named, or named before for another reason, is answered like any other (paid TESTs p3, p4
@@ -135,15 +160,24 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',pending?.findings||review.findings,pending?.doc||structured);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',pending?.findings||[...review.findings,...cleanup].slice(0,12),pending?.doc||structured);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}
-  structured=next;report=nextReport;review=checked.verdict;({publication,receipt}=checked);
+  structured=next;report=nextReport;review=checked.verdict;cleanup=checked.cleanup;({publication,receipt}=checked);
  }
- const reviewJson=JSON.stringify({...review,...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
+ // T5: a passing draft's cleanup findings get one editor round while the caps allow. The edit is kept only when its own
+ // check passes too; anything else keeps the passing draft as it was, and its cleanup rides to the founder as notes.
+ if(job&&review.verdict==='pass'&&cleanup.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(cleanup)){
+  try{const out=await editWith('repair',cleanup,structured);repairs++;round++;
+   if(out.applied.length&&!out.unrepaired?.length){const nextReport=render(out.doc),c=await runReview(nextReport,'repair_review');
+    if(c.verdict.verdict==='pass'){structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;({publication,receipt}=c);if(out.decided)written.decided=out.decided;}
+    else warnings.add('CLEANUP_EDIT_NOT_KEPT');}}
+  catch(e){warnings.add('CLEANUP_EDIT_NOT_KEPT');console.warn('CLEANUP_EDIT_NOT_KEPT',e instanceof AssessmentJobError?e.code:admissionCode(e));}
+ }
+ const reviewJson=JSON.stringify({...review,...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};
