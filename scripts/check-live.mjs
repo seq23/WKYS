@@ -9,7 +9,16 @@ const [base, flag, compareBase] = process.argv.slice(2).map(s => s && s.replace(
 if (!/^(https:\/\/|http:\/\/localhost:)/.test(base || '')) { console.error('usage: node scripts/check-live.mjs https://<host> [--compare https://<host>]'); process.exit(2); }
 const fail = [];
 const check = (ok, msg) => { if (!ok) fail.push(msg); };
-const get = (url, init = {}) => fetch(url, { redirect: 'manual', ...init, signal: AbortSignal.timeout(20000) });
+// One slow answer is not a broken site: a read that times out or drops is tried up to 3 times
+// (production's read-back after 8e559a6 failed on a single 20 s timeout, 16 Dec 2026). Only a
+// thrown read is retried; any answer, right or wrong, is judged at once, and a read that fails
+// all 3 tries still throws and fails the check.
+const get = async (url, init = {}) => {
+  for (let attempt = 1; ; attempt++) {
+    try { return await fetch(url, { redirect: 'manual', ...init, signal: AbortSignal.timeout(20000) }); }
+    catch (err) { if (attempt >= 3) throw err; }
+  }
+};
 
 // A new branch preview can answer 404 for its first seconds after `pages deploy` returns (seen on
 // #2 and #3, 28 Nov 2026). Wait, up to 120 s, until the copy is serving — its sitemap answers 200
