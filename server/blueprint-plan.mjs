@@ -6,7 +6,7 @@
 // plan as data; code computes every hour, cost, value and date from it and from the buyer's own answers; code checks
 // the plan for free and sends its findings back to the plan call (a bounded loop, separate from the review's repair
 // cap). The writer then only describes the approved plan (server/blueprint-writer.mjs).
-import {planDates,longDate,PLAN_WEEKS} from './plan-facts.mjs';
+import {planDates,longDate,PLAN_WEEKS,HOLIDAYS} from './plan-facts.mjs';
 import {buyerFamily,unfence,TRUE_NORTH} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
@@ -48,9 +48,10 @@ const quoted=(answers,q)=>{const s=norm(q);return s.length>=3&&norm(intakeText(a
 
 // ---- calendar ----
 // US federal holidays and closes inside the 13 plan weeks: no approval, purchase, go-live or first measurement there.
-const nthWeekday=(y,m,wd,n)=>{const first=new Date(Date.UTC(y,m,1)).getUTCDay();return Date.UTC(y,m,1+((wd-first+7)%7)+(n-1)*7);};
-const lastWeekday=(y,m,wd)=>{const last=new Date(Date.UTC(y,m+1,0));return Date.UTC(y,m+1,0)-((last.getUTCDay()-wd+7)%7)*DAY;};
-function holidays(y){return [[Date.UTC(y,0,1),'New Year\'s Day'],[nthWeekday(y,0,1,3),'Martin Luther King Jr. Day'],[nthWeekday(y,1,1,3),'Presidents\' Day'],[lastWeekday(y,4,1),'Memorial Day'],[Date.UTC(y,5,19),'Juneteenth'],[Date.UTC(y,6,4),'Independence Day'],[nthWeekday(y,8,1,1),'Labor Day'],[nthWeekday(y,10,4,4),'Thanksgiving'],[Date.UTC(y,11,24),'Christmas Eve'],[Date.UTC(y,11,25),'Christmas'],[Date.UTC(y,11,31),'year-end close']];}
+// The federal names and dates come from the one holiday table (plan-facts HOLIDAYS); Columbus and Veterans Day keep most
+// businesses open, so they block no week here. Christmas Eve and the year-end close are closes, not public holidays.
+const OPEN_HOLIDAYS=new Set(['columbus','veterans']);
+function holidays(y){return [...HOLIDAYS.filter(h=>!OPEN_HOLIDAYS.has(h.id)).map(h=>[h.on(y),h.name]),[Date.UTC(y,11,24),'Christmas Eve'],[Date.UTC(y,11,31),'year-end close']];}
 // Weeks a corporate approver needs before anything goes live (security, IT or finance sign-off), by buyer family.
 export const APPROVAL_LEAD_WEEKS=Object.freeze({ai_leader:2,technology:2,division:2,functional:2,champion:2,pe:2,owner:1,multi_venture:1,solo:0,personal:0,combined:0});
 export function planCalendar(answers={},today=new Date().toISOString().slice(0,10)){

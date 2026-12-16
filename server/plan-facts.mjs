@@ -42,17 +42,43 @@ export function calendarFacts(today=isoToday()){
 // (decisions plan_rules, server/decided-facts.mjs).
 const nthWeekday=(y,m,wd,n)=>{const first=Date.UTC(y,m,1),off=(wd-new Date(first).getUTCDay()+7)%7;return first+(off+(n-1)*7)*DAY;};
 const lastWeekday=(y,m,wd)=>{const last=Date.UTC(y,m+1,0),off=(new Date(last).getUTCDay()-wd+7)%7;return last-off*DAY;};
-const US_HOLIDAYS=y=>[["New Year's Day",Date.UTC(y,0,1)],['Martin Luther King Jr. Day',nthWeekday(y,0,1,3)],["Presidents' Day",nthWeekday(y,1,1,3)],['Memorial Day',lastWeekday(y,4,1)],['Juneteenth',Date.UTC(y,5,19)],['Independence Day',Date.UTC(y,6,4)],['Labor Day',nthWeekday(y,8,1,1)],['Columbus Day',nthWeekday(y,9,1,2)],['Veterans Day',Date.UTC(y,10,11)],['Thanksgiving',nthWeekday(y,10,4,4)],['Christmas Day',Date.UTC(y,11,25)]];
+const str=v=>typeof v==='string'?v:v==null?'':String(v),arr=v=>Array.isArray(v)?v:[];
+// One table: each US public holiday's id, name, date and the one matcher that finds it in a writer's text (v8, 16 Dec 2026:
+// three matchers spelled it three ways, so "Presidents Day" was refused in one place and passed in another).
+export const HOLIDAYS=Object.freeze([
+ {id:'new_year',name:"New Year's Day",on:y=>Date.UTC(y,0,1),re:/\bnew year'?s(?: day| eve)?\b/i},
+ {id:'mlk',name:'Martin Luther King Jr. Day',on:y=>nthWeekday(y,0,1,3),re:/\b(?:martin luther king(?: jr\.?)?(?: day)?|mlk(?: day)?)\b/i},
+ {id:'presidents',name:"Presidents' Day",on:y=>nthWeekday(y,1,1,3),re:/\b(?:presidents'? day|washington'?s birthday)\b/i},
+ {id:'memorial',name:'Memorial Day',on:y=>lastWeekday(y,4,1),re:/\bmemorial day\b/i},
+ {id:'juneteenth',name:'Juneteenth',on:y=>Date.UTC(y,5,19),re:/\bjuneteenth\b/i},
+ {id:'independence',name:'Independence Day',on:y=>Date.UTC(y,6,4),re:/\b(?:independence day|fourth of july|july 4(?:th)?)\b/i},
+ {id:'labor',name:'Labor Day',on:y=>nthWeekday(y,8,1,1),re:/\blabor day\b/i},
+ {id:'columbus',name:'Columbus Day',on:y=>nthWeekday(y,9,1,2),re:/\b(?:columbus day|indigenous peoples'? day)\b/i},
+ {id:'veterans',name:'Veterans Day',on:y=>Date.UTC(y,10,11),re:/\bveterans'? day\b/i},
+ {id:'thanksgiving',name:'Thanksgiving',on:y=>nthWeekday(y,10,4,4),re:/\bthanksgiving(?: day)?\b/i},
+ {id:'christmas',name:'Christmas Day',on:y=>Date.UTC(y,11,25),re:/\bchristmas(?: day)?\b/i}]);
 export function planHolidays(today=isoToday()){
  const p=planDates(today);if(!p)return [];
  const end=p.week(PLAN_WEEKS)+7*DAY,y=new Date(p.start).getUTCFullYear();
- return [y,y+1].flatMap(US_HOLIDAYS).filter(([,t])=>t>=p.start&&t<end).sort((a,b)=>a[1]-b[1]).map(([name,t])=>({name,date:longDate(t),week:Math.floor((t-p.start)/(7*DAY))+1}));
+ return [y,y+1].flatMap(yr=>HOLIDAYS.map(h=>[h,h.on(yr)])).filter(([,t])=>t>=p.start&&t<end).sort((a,b)=>a[1]-b[1])
+  .map(([h,t])=>({id:h.id,name:h.name,date:longDate(t),week:Math.floor((t-p.start)/(7*DAY))+1,day:Math.round((t-p.start)/DAY)+1}));
+}
+// The 30/60/90 window that holds a plan day: days 1-30, 31-60, 61 to the end.
+export const windowOf=day=>day<=30?30:day<=60?60:90;
+const clause=t=>str(t).replace(/\s+/g,' ').trim().replace(/[.;,\s]+$/,'');
+// The one sentence that names a holiday anywhere in a Blueprint: code writes it from the decided record (decisions.holidays
+// {id, moves, live}); the model decides only what moves and what still runs.
+export const holidaySentence=(h,d)=>`${h.name}, ${h.date} (week ${h.week}): ${[clause(d?.moves),clause(d?.live)].filter(Boolean).join('; ')}.`;
+// Each holiday inside the plan with its decided sentence; a holiday with no decision is left out (decisionsIssue refuses it first).
+export function decidedHolidays(today,decisions){
+ const by=new Map(arr(decisions?.holidays).filter(x=>x&&typeof x==='object').map(x=>[str(x.id),x]));
+ return planHolidays(today).filter(h=>by.has(h.id)).map(h=>({...h,window:windowOf(h.day),sentence:holidaySentence(h,by.get(h.id))}));
 }
 // One line for every prompt (writer, repair and check): the dates are computed here, never by the model.
 export function calendarLine(today=isoToday()){
  const c=calendarFacts(today);if(!c)return '';
  const h=planHolidays(today);
- return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`+(h.length?` US public holidays inside the plan: ${h.map(x=>x.name+' on '+x.date+' (week '+x.week+')').join('; ')}. How the plan handles each is one plan rule in decisions, stated the same way in every section.`:'');
+ return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`+(h.length?` US public holidays inside the plan: ${h.map(x=>x.name+' (id '+x.id+') on '+x.date+' (week '+x.week+')').join('; ')}. How the plan handles each is decided once in decisions.holidays (its id, what moves, what still runs), and code prints the one sentence that names it in its week row and its 30/60/90 row: never name a holiday in your own words anywhere else.`:'');
 }
 
 // PD142: page 1 carries a Blueprint ID: random and order-specific, never derived from content (the PDF's fingerprint

@@ -82,7 +82,7 @@ export const SAME_FACTS_RULE=FACTS_RULE+DECIDED_RULE+FILL_RULE;
 // The code checks one part or the finishing call must pass before it is kept (each failure is that call's one rewrite):
 // the facts sheet (plan-facts), no figure beside a tool priced on request (design v7 quote-only line) and, when the
 // facts sheet is supplied (ctx.shared, ctx.facts), the prose checks ported from #103 (server/blueprint-prose.mjs).
-export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,{...ctx.decided,evidence:ctx.evidence||[]}):[])];
+export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,{...ctx.decided,evidence:ctx.evidence||[],today:ctx.today||ctx.decided.today||null}):[])];
 // The per-token prices an order works a cost per run from: only a buyer type whose For your situation holds one.
 const costPerRunPrices=(answers,evidence)=>SITUATION_KINDS[buyerFamily(answers)]?.cost_per_run?tokenPrices(evidence):[];
 export function sharedPrompt(today=isoToday(),note='',token_prices=[]){
