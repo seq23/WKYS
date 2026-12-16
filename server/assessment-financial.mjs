@@ -35,8 +35,10 @@ const END='--- END SPRY FINANCIAL MODEL ---';
 // still verify and export byte for byte; nothing new is ever printed in them.
 // Wording 5 (P2d, 12 Dec 2026): wording 4 under the design's heading "Costs and capacity", so its opening line no
 // longer repeats the name. Wording 4 is kept, like 1-3, only so stored blocks verify.
-export const FINANCIAL_WORDING=5;
-export const FINANCIAL_WORDINGS=Object.freeze([5,4,3,2,1]);
+// Wording 6 (class G, 16 Dec 2026): wording 5 plus, when a quote is still open inside the budget, what the priced items
+// commit, what is left for the quote and what happens to a quote above it. Wording 5 is kept only so stored blocks verify.
+export const FINANCIAL_WORDING=6;
+export const FINANCIAL_WORDINGS=Object.freeze([6,5,4,3,2,1]);
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=cents=>usd.format(cents/100);
 const decimal=n=>(n/100).toFixed(2);
@@ -245,7 +247,11 @@ function costsAndCapacity(answers,m,wording=FINANCIAL_WORDING){
    const allExact=(bs===undefined||exS)&&(bm===undefined||exM),anyExact=(bs!==undefined&&exS)||(bm!==undefined&&exM);
    const what=!band?'the budget you entered':allExact?'the budget figures you gave':anyExact?'your budget (the exact figure you gave, and the top of the band you picked for the other)':'the top of the budget band you picked';
    if(!parts.length)lines.push('No budget ceiling is checked: the budget bands you picked have no upper limit.');
-   else lines.push(over.length?`Over ${what} (${parts.join(' and ')}): ${over.join(' and ')}.`:`Within ${what}: ${parts.join(' and ')}${quotes?' (priced items only; the items that need a quote are not counted)':''}.`);}
+   else lines.push(over.length?`Over ${what} (${parts.join(' and ')}): ${over.join(' and ')}.`:`Within ${what}: ${parts.join(' and ')}${quotes?' (priced items only; the items that need a quote are not counted)':''}.`);
+   // Class G (multi-venture buyer, 15 Dec 2026): a yes on the budget with a quote still open named neither what the priced
+   // items already commit nor what happens if the quote comes in over the rest. Code says both, from the same figures.
+   if(wording>=6&&!over.length&&parts.length&&quotes){const left=[bs!==undefined?`${money(Math.max(0,bs-setup))} setup`:null,bm!==undefined?`${money(Math.max(0,bm-monthly))} a month`:null].filter(Boolean).join(' and ');
+    lines.push(`Committed to the priced items: ${money(setup)} one-time and ${money(monthly)}/month. Left for the items that need a quote: ${left}. A quote above what is left is not signed: it goes to the plan's approver, who either says yes to the higher figure in writing or picks the other option in Technology alternatives.`);}}
   lines.push('Validate the hours actually freed, the vendor quotes and adoption before committing funds.',END);
   return lines.join('\n');
 }

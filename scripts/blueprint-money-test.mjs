@@ -66,6 +66,16 @@ const priced=(a,setup,monthly)=>{const d=doc(a);d.sections['Cost assumptions'][0
  assert.equal(b.upfront_cost_cents,0);assert.equal(b.year_one_total_cost_cents,24000);
  const block=renderFinancialModel(a);assert.match(block,/\/month, not counting e-signature setup for 22 clients, priced on request\./,'a quote-only item is named beside the total as priced on request (vendor_quote_only_total)');assert.doesNotMatch(block,/planning band/);
  assert.match(block,/\(priced items only; the items that need a quote are not counted\)/);assert.doesNotMatch(block,/Unknown/);}
+// Class G (multi-venture buyer, 15 Dec 2026): a budget yes with a quote still open names the ceiling, what the priced items
+// commit and what is left, and what happens to a quote above what is left.
+{const d=priced(owner,'Quote needed: Coupler.io for the COO','USD 20 a month: 1 seat at USD 20, source E1');
+ const a=withPlanFromSections(owner,d.sections),block=renderFinancialModel(a),bs=Number(a.finance_setup_usd),bm=Number(a.finance_recurring_usd);
+ const m=/Committed to the priced items: \$0\.00 one-time and \$20\.00\/month\. Left for the items that need a quote: \$([\d,.]+) setup and \$([\d,.]+) a month\. A quote above what is left is not signed: it goes to the plan's approver, who either says yes to the higher figure in writing or picks the other option in Technology alternatives\./.exec(block);
+ assert.ok(m,'the budget line with a quote open names what is committed, what is left and what happens to a quote over it');
+ assert.equal(Number(m[1].replaceAll(',','')),bs,'what is left of the setup budget is the ceiling less the priced setup');assert.equal(Number(m[2].replaceAll(',','')),bm-20,'what is left each month is the ceiling less the priced monthly cost');
+ const none=renderFinancialModel(withPlanFromSections(owner,priced(owner,'None: no new subscription is needed','USD 20 a month: 1 seat at USD 20, source E1').sections));
+ assert.doesNotMatch(none,/Left for the items that need a quote/,'with no quote open there is nothing left to hold back');
+ assert.doesNotMatch(renderFinancialModel(a,{wording:5}),/Left for the items that need a quote/,'a stored wording 5 block still reproduces byte for byte');}
 {const a=withPlanFromSections(solo,priced(solo,'Quote needed: e-signature setup for 22 clients','None: no new subscription is needed').sections);
  const block=renderFinancialModel(a,{wording:3});assert.match(block,/no cost is priced yet/,'the plan says its costs still need a quote');assert.doesNotMatch(block,/cash ROI[^:\n]*: (?!not calculated: the costs still need a quote)/i,'no cash ROI figure is stated while the costs wait on a quote');assert.doesNotMatch(block,/nothing to buy|no new spending/,'a plan waiting on a quote is never "no new spending"');}
 

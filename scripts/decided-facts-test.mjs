@@ -95,7 +95,8 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
 // Class C: one outcome rule, the same words in every writer call, every desk reader, the editor and the checker.
 {const t='2026-12-16',all={shared:sharedPrompt(t),part:partPrompt(['W1','W2'],2,t),finish:finishPrompt(['W1'],'owner',t),growth:growthPrompt(t),sponsor:sponsorPrompt(t),editor:editorPrompt(answersFixture,t,{decided:{decisions:ok}}),repair:editorPrompt(answersFixture,t,{decided:{decisions:ok},findings:[{section:'Global',issue:'x'}]}),checker:reviewRules(answersFixture,t),...Object.fromEntries(DESK_READERS.map(r=>['reader '+r.id,readerPrompt(r,answersFixture,t)]))};
  for(const [name,p] of Object.entries(all))assert.ok(p.includes(OUTCOME_RULE),'the outcome rule rides in the '+name+' prompt');
- assert.match(OUTCOME_RULE,/judge by meaning, never by a word list/,'judged by meaning');assert.match(OUTCOME_RULE,/naming where it is measured \(the file or tab and the column or metric\)/,'an aim names its tab and metric');}
+ assert.match(OUTCOME_RULE,/judge by meaning, never by a word list/,'judged by meaning');assert.match(OUTCOME_RULE,/naming where it is measured \(the file or tab and the column or metric\)/,'an aim names its tab and metric');
+ assert.match(OUTCOME_RULE,/A budget fit is such a claim: .*names the budget figure the buyer gave, says that Costs and capacity shows what the priced items already commit and what is left, and says that a quote above what is left is not signed/,'class G: every budget yes names the ceiling, the committed and left figures, and the over-quote step');}
 // Class B: a multi-venture buyer answers per venture who signs off (mv3). The record is checked against that answer before
 // any card or growth move prints it (free run of 15 Dec 2026: "Founder and COO" on moves the buyer kept to themself).
 {const mv=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-multi-venture-v2.json',import.meta.url),'utf8'));
