@@ -157,7 +157,9 @@ try{
   // heading, gets the one rewrite of exactly those sections and a second check, instead of stopping for the founder.
   {const crossFlag=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:"'Executive summary' recommends one seat while 'Cost assumptions' prices two seats."}]});
    
-   const h=harness([...writes(goodDoc),['gemini',gemini(crossFlag)],['anthropic',fix],['gemini',gemini(pass)]]);const r=await h.run();
+   // The editor rewrites one side and names the other as already agreeing (class A, 15 Dec 2026): every named section is answered.
+   const fixBoth=()=>claude(asEdits(goodDoc,{sections:{'Executive summary':goodDoc.sections['Executive summary'].map((r,i)=>i?r:{...r,strategy:r.strategy+' One seat, as Cost assumptions prices.'})},kept:[{section:'Cost assumptions',why:'prices the seats the summary now recommends'}]}))();
+   const h=harness([...writes(goodDoc),['gemini',gemini(crossFlag)],['anthropic',fixBoth],['gemini',gemini(pass)]]);const r=await h.run();
    assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(7),['gemini:draft_review','anthropic:repair','gemini:repair_review']);
    assert.match(JSON.stringify(h.sent[5].body),/prices two seats/,'the editor is given the contradiction word for word, with the whole draft');
    assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,1);}

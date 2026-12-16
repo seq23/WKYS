@@ -124,7 +124,8 @@ export const NO_FAULTS='{"version":1,"faults":[]}';
 export const isDeskRead=system=>/You are one of three desk readers/.test(system);
 export const NO_EDITS='{"version":1,"edits":[]}';
 export const isEditorCall=system=>/You are the managing editor/.test(system),isEditorRepair=system=>isEditorCall(system)&&/filed checker_findings/.test(system);
-export const asEdits=(doc,{sections})=>JSON.stringify({version:1,edits:Object.entries(sections).flatMap(([h,rows])=>rows.flatMap((r,i)=>Object.entries(r).filter(([k,v])=>JSON.stringify(doc.sections[h]?.[i]?.[k])!==JSON.stringify(v)).map(([field,value])=>({at:h+'#'+(i+1),field,value}))))});
+// kept (checker repairs only): the named sections the editor leaves as they are, each with the words that already agree.
+export const asEdits=(doc,{sections,kept})=>JSON.stringify({version:1,edits:Object.entries(sections).flatMap(([h,rows])=>rows.flatMap((r,i)=>Object.entries(r).filter(([k,v])=>JSON.stringify(doc.sections[h]?.[i]?.[k])!==JSON.stringify(v)).map(([field,value])=>({at:h+'#'+(i+1),field,value})))),...(kept?{kept}:{})});
 // The fixture's plan rules: the pass bar, plus one rule for each US public holiday the calendar line names (code requires one).
 const planRulesFor=system=>[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'},...[...String(system).matchAll(/(?:inside the plan: |; )([^;]+?) on \w+day \d+ \w+ \d{4} \(week (\d+)\)/g)].map(m=>({topic:m[1],rule:`${m[1]} falls in week ${m[2]}: nothing goes live that week and the weekly review moves to the next working day.`}))];
 export function writerReply(doc,messages){
