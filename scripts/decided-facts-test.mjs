@@ -168,7 +168,11 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
    assert.match(planRuleFindings({'Roadmap':[{window:'60',action:own}]},dec,[],T).map(f=>f.issue).join(),/names Presidents' Day in its own words/,'any spelling of the holiday in a writer\'s words is found: '+own);
   assert.match(planRuleFindings({'Roadmap':[{window:'60',action:'Martin Luther King Jr. Day is quiet.'}]},dec,[],T).map(f=>f.issue).join(),/names Martin Luther King Jr\. Day in its own words: code prints the one sentence for it in its week row and its 30\/60\/90 row; leave/,'a plan holiday with no decision is still found');
   assert.deepEqual(planRuleFindings({'Roadmap':[{window:'60',action:'Memorial Day is quiet.'}]},dec,[],T),[],'a holiday outside the plan is not ours to police');
-  assert.equal(planRuleFindings({'Roadmap':[{window:'60',action:said}]},dec,[]).length,0,'with no plan date there is no plan holiday to find');}
+  assert.equal(planRuleFindings({'Roadmap':[{window:'60',action:said}]},dec,[]).length,0,'with no plan date there is no plan holiday to find');
+  {const d={...dec,holidays:[{id:'christmas',moves:'nothing goes live that week',live:'the daily invoice check still runs'}],workflows:[{workflow_id:'W1',go_live_week:3}]},x=decidedHolidays(T,d)[0].sentence;
+   assert.match(x,/\(week 1\): nothing goes live/,'the fixture sentence names a week beside go-live');
+   assert.ok(!decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 3.'}]},{decisions:d,today:T}).some(f=>/puts go-live/.test(f.issue)),'code\'s holiday sentence is never read as the writer moving go-live');
+   assert.ok(decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 4.'}]},{decisions:d,today:T}).some(f=>/puts go-live in week 4/.test(f.issue)),'the writer\'s own go-live week is still checked');}}
  assert.ok(sharedPrompt('2026-12-16').includes('Martin Luther King Jr. Day (id mlk) on Monday 18 January 2027 (week 5)'),'the shared call is told the holiday');
  assert.match(DECIDED_RULE,/PLAN RULES: .*uses that rule's own words/,'every writer call carries the plan rules');
  assert.match(DECIDED_CHECK,/ONE finding under Global, naming the rule's topic and the exact heading of every section/,'the checker files one finding naming every section');}
