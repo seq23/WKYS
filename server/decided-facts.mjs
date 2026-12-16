@@ -95,9 +95,13 @@ export function pricingRow(evidence,tool){
 export function snapHours(d,planned=[]){
  if(!d||!Array.isArray(d.workflows))return d;
  const own=new Map(arr(planned).map(p=>[p?.workflow_id,num(p?.hours_week_now)]));
- return {...d,workflows:d.workflows.map(w=>{const b=own.get(w?.workflow_id),h=num(w?.hours_now);
+ const workflows=d.workflows.map(w=>{const b=own.get(w?.workflow_id),h=num(w?.hours_now);
   if(!(b>0)||!(h>0)||Math.abs(h-b)>=0.05||h===b)return w;
-  const f=num(w.hours_freed);return {...w,hours_now:b,...(f>b&&f-b<0.05?{hours_freed:b}:{})};})};
+  const f=num(w.hours_freed);return {...w,hours_now:b,...(f>b&&f-b<0.05?{hours_freed:b}:{})};});
+ // A writer that trimmed hours to fit the buyer's pool keeps its figures: the snap never pushes a lane past hours_pool.
+ const lane=new Map(arr(planned).map(p=>[p?.workflow_id,p?.lane==='personal'?'personal':'business']));
+ const over=['business','personal'].some(k=>{const pool=num(d.hours_pool?.[k]);return pool>0&&workflows.filter(w=>lane.get(w.workflow_id)===k).reduce((a,w)=>a+num(w.hours_now),0)>pool+0.011;});
+ return over?d:{...d,workflows};
 }
 export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=null,evidence=null,token_prices=[],holidays=[]}={}){
  if(!d||typeof d!=='object'||!Array.isArray(d.workflows)||!Array.isArray(d.seats))return 'decisions needs workflows and seats';

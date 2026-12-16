@@ -250,6 +250,7 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const s=snapHours({workflows:[{workflow_id:'W1',hours_now:1.26,hours_freed:1.26},{workflow_id:'W2',hours_now:2.5,hours_freed:2}]},pl);
  assert.equal(s.workflows[0].hours_now,1.27);assert.equal(s.workflows[0].hours_freed,1.26,'freed below the figure is kept');
  assert.equal(s.workflows[1].hours_now,2.5,'a gap of 0.05 or more is the writer\'s own and is checked as written');
+ assert.equal(snapHours({hours_pool:{business:4.25,personal:null},workflows:[{workflow_id:'W1',hours_now:1.25,hours_freed:1},{workflow_id:'W2',hours_now:3,hours_freed:2}]},[{workflow_id:'W1',hours_week_now:1.27,lane:'business'},{workflow_id:'W2',hours_week_now:3,lane:'business'}]).workflows[0].hours_now,1.25,'a snap that would pass the pool is not made');
  assert.equal(snapHours({workflows:[{workflow_id:'W1',hours_now:1.3,hours_freed:1.3}]},[{workflow_id:'W1',hours_week_now:1.27}]).workflows[0].hours_freed,1.27,'freed is held at the snapped figure');}
 
 console.log('DECIDED_FACTS_PASS ranking, ventures and data rules from the answers; decisions checked against the data rules; every section checked by name; mechanical shapes built by code');
