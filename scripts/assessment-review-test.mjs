@@ -34,7 +34,7 @@ try{
   assert.deepEqual(second.map(f=>f.sections),[['Learning curriculum']],'the second round is told only the section still open');
   assert.equal(result.structured.sections['Learning curriculum'][0].success,lc[0].success);assert.deepEqual(result.structured.sections.Architecture,changed3,'the first round\'s edit is kept');
   // Rounds that run out with a section still open hold the last CHECKED draft under its own verdict, and say why.
-  await queue([contra,replacement3,replacement3,replacement3]);await assert.rejects(draft(),e=>/EDITOR_LEFT_SECTIONS_UNREPAIRED/.test(e.review)&&!e.report.includes('Route approved inputs through a restricted workspace'));assert.equal(h.vendors.filter(v=>v==='gemini').length,1,'never checked while half repaired');}
+  await queue([contra,replacement3,replacement3,replacement3]);await assert.rejects(draft(),e=>/EDITOR_LEFT_SECTIONS_UNREPAIRED/.test(e.review)&&!e.report.includes('Route approved inputs through a restricted workspace')&&/^[0-9a-f]{64}$/.test(JSON.parse(e.review).report_sha256)&&JSON.parse(e.review).report_sha256===e.publication.export.report_sha256);assert.equal(h.vendors.filter(v=>v==='gemini').length,1,'never checked while half repaired');}
  // An editor that changes nothing stops the rounds: the same draft is never checked twice.
  await queue([fail,{version:1,sections:{}}]);await assert.rejects(draft(),e=>/EDITOR_CHANGED_NOTHING/.test(e.review));assert.equal(h.vendors.length,9);
  await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);
