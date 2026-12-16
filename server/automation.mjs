@@ -3,7 +3,7 @@ import {renderBrandedEmailHtml,DEFAULT_PHYSICAL_ADDRESS} from './referral-codes.
 import {scopePolicy} from './assessment-scope.mjs';
 import {AssessmentJobError,admissionCode,executeAssessmentJob,repairableRefusal} from './assessment-jobs.mjs';
 import {repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
-import {editDraft,editableFindings} from './blueprint-editor.mjs';
+import {editDraft,editableFindings,stillOpen} from './blueprint-editor.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
 import {researchAppendix,durableAssessmentResearch} from './assessment-research.mjs';
 import {remote,rest,rpc,need,HttpError} from './funnel.mjs';
@@ -117,7 +117,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // The managing editor (blueprint-editor.mjs): the desk readers and the editor go over the whole admitted draft before anyone judges it. An answer
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
- const editWith=(purpose,findings=null)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),structured,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);}});
+ const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);}});
  if(!edited&&round===0){
   try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);}
   catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));}
@@ -129,9 +129,15 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // REVIEW_REPAIRS_MAX rounds and never past the database's 'repair' cap; the checker then reads the whole again. A finding
  // in a section no earlier check named, or named before for another reason, is answered like any other (paid TESTs p3, p4
  // and p10, 10 and 11 Dec 2026). A round that changes nothing stops: the same draft would be checked again for nothing.
- while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(review.findings)){
+ // A contradiction finding (one Global finding naming every section involved) is repaired in every section it names, or
+ // the half-repaired draft is never checked: it goes back to the editor with what is still open (pending), inside the same
+ // rounds and repair cap. Rounds that run out with it still open hold the last checked draft under its own verdict.
+ let pending=null;
+ while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',review.findings);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;nextReport=render(next);if(round<=2)await keep(round,next);}
+  try{const out=await editWith('repair',pending?.findings||review.findings,pending?.doc||structured);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
+   if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
+   pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}

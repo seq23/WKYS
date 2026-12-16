@@ -2,11 +2,12 @@
 // card's intake row are code's, the shared call's decisions obey the buyer's own data rules, every section is checked
 // against them by name, and the mechanical shapes (hours, week labels, internal tags, formatting marks) are built by code.
 import {applyFills} from '../server/decided-fills.mjs';
-import {repairSections,REVIEW_VERSION} from '../server/assessment-review.mjs';
+import {repairSections,REVIEW_VERSION,DECIDED_CHECK} from '../server/assessment-review.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
-import {checkShared,checkFinish,assignIntakeRows,sharedSections,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
+import {planHolidays} from '../server/plan-facts.mjs';
+import {DECIDED_RULE,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
 
@@ -29,7 +30,7 @@ assert.equal(ventureScope(fixture('buyer-solo')),null,'only a multi-venture buye
 assert.deepEqual(decidedInput(answersFixture),{},'a v1 intake carries no decided facts');
 
 // 2. The shared call's decisions.
-const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email'},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week'}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
+const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'}],workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email'},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week'}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
 const roles=['Owner','Office manager'],approved={customer_text:'approved'},never={customer_text:'never'};
 assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound set of decisions is admitted');
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
@@ -51,6 +52,21 @@ assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Founder and CEO
 assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
 assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
 assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
+// Class A: every rule several sections rely on is decided once (free runs of 15 Dec 2026: the owner's Martin Luther King Jr.
+// Day week handled three ways; "all 5 exact" against "at least 4 of 5"). The holidays are named by code, never the model.
+{const mlk=planHolidays('2026-12-16').find(h=>h.name==='Martin Luther King Jr. Day');
+ assert.deepEqual(mlk,{name:'Martin Luther King Jr. Day',date:'Monday 18 January 2027',week:5},'code names the holiday, its date and its week');
+ assert.deepEqual(planHolidays('2026-02-20'),[],'a plan with no holiday inside it names none');
+ const hol={roles,data:approved,holidays:[mlk]};
+ assert.match(bad(d=>{delete d.plan_rules;}),/plan_rules/,'the plan rules are required');
+ assert.match(bad(d=>{d.plan_rules=[];}),/plan_rules/,'an empty list decides nothing');
+ assert.match(bad(d=>{d.plan_rules.push({topic:'Pass bar',rule:'At least 4 of 5 rows match.'});}),/two rules for Pass bar/,'one topic is decided once, never twice');
+ assert.match(decisionsIssue(ok,['W1','W2'],hol),/Martin Luther King Jr\. Day \(Monday 18 January 2027, week 5\)/,'a holiday inside the plan with no rule is refused by name');
+ const ruled=structuredClone(ok);ruled.plan_rules.push({topic:'Martin Luther King Jr. Day week',rule:'Week 5 starts on the holiday: the Monday review moves to Tuesday and nothing goes live.'});
+ assert.equal(decisionsIssue(ruled,['W1','W2'],hol),null,'one rule for the holiday is enough');
+ assert.ok(sharedPrompt('2026-12-16').includes('Martin Luther King Jr. Day on Monday 18 January 2027 (week 5)'),'the shared call is told the holiday');
+ assert.match(DECIDED_RULE,/PLAN RULES: .*uses that rule's own words/,'every writer call carries the plan rules');
+ assert.match(DECIDED_CHECK,/ONE finding under Global, naming the rule's topic and the exact heading of every section/,'the checker files one finding naming every section');}
 
 // 3. Every section against the decisions, by name.
 const decided={decisions:ok,ventures:{excluded:['Tidewater Capital Partners']},data:approved};
@@ -90,6 +106,7 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const ranking={workflow_ranking:{planned:[{workflow_id:'W1',intake_workflow:'w2'},{workflow_id:'W2',intake_workflow:'w1'}],not_planned:[]},data_rules:approved};
  const own=Object.fromEntries(shared['Prioritized opportunities'].map(r=>[r.workflow_id,r.owner])),first=Object.values(own)[0];
  const dec={...structuredClone(ok),c5_approver:first,workflows:ok.workflows.map(w=>({...w,owner:own[w.workflow_id],approver:first}))};
+ dec.plan_rules.push(...planHolidays().map(h=>({topic:h.name,rule:h.name+' falls in week '+h.week+': nothing goes live that week.'})));
  const raw=(extra={})=>JSON.stringify({version:5,sections:structuredClone(shared),...extra});
  assert.throws(()=>checkShared(raw(),ranking),/decisions missing/,'the shared call without decisions is refused by name');
  const got=checkShared(raw({decisions:dec}),ranking);assert.deepEqual(got.decisions,dec);assert.ok(!('decisions' in got.doc),'decisions never enter the printed document');

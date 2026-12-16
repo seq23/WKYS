@@ -36,10 +36,23 @@ export function calendarFacts(today=isoToday()){
  const p=planDates(today);if(!p)return null;
  return {today,...Object.fromEntries(PLAN_DAYS.map(n=>['day_'+n,longDate(p.day(n))])),weeks:Array.from({length:PLAN_WEEKS},(_,i)=>'week '+(i+1)+': '+longDate(p.week(i+1)))};
 }
+// The US public holidays that fall inside the printed plan (day 1 to the end of week 13), each with its week. The HVAC
+// owner's free run of 15 Dec 2026 handled the Martin Luther King Jr. Day week three different ways in three sections,
+// because each writer call met the holiday on its own: code now names every one, and the shared call decides each once
+// (decisions plan_rules, server/decided-facts.mjs).
+const nthWeekday=(y,m,wd,n)=>{const first=Date.UTC(y,m,1),off=(wd-new Date(first).getUTCDay()+7)%7;return first+(off+(n-1)*7)*DAY;};
+const lastWeekday=(y,m,wd)=>{const last=Date.UTC(y,m+1,0),off=(new Date(last).getUTCDay()-wd+7)%7;return last-off*DAY;};
+const US_HOLIDAYS=y=>[["New Year's Day",Date.UTC(y,0,1)],['Martin Luther King Jr. Day',nthWeekday(y,0,1,3)],["Presidents' Day",nthWeekday(y,1,1,3)],['Memorial Day',lastWeekday(y,4,1)],['Juneteenth',Date.UTC(y,5,19)],['Independence Day',Date.UTC(y,6,4)],['Labor Day',nthWeekday(y,8,1,1)],['Columbus Day',nthWeekday(y,9,1,2)],['Veterans Day',Date.UTC(y,10,11)],['Thanksgiving',nthWeekday(y,10,4,4)],['Christmas Day',Date.UTC(y,11,25)]];
+export function planHolidays(today=isoToday()){
+ const p=planDates(today);if(!p)return [];
+ const end=p.week(PLAN_WEEKS)+7*DAY,y=new Date(p.start).getUTCFullYear();
+ return [y,y+1].flatMap(US_HOLIDAYS).filter(([,t])=>t>=p.start&&t<end).sort((a,b)=>a[1]-b[1]).map(([name,t])=>({name,date:longDate(t),week:Math.floor((t-p.start)/(7*DAY))+1}));
+}
 // One line for every prompt (writer, repair and check): the dates are computed here, never by the model.
 export function calendarLine(today=isoToday()){
  const c=calendarFacts(today);if(!c)return '';
- return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`;
+ const h=planHolidays(today);
+ return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`+(h.length?` US public holidays inside the plan: ${h.map(x=>x.name+' on '+x.date+' (week '+x.week+')').join('; ')}. How the plan handles each is one plan rule in decisions, stated the same way in every section.`:'');
 }
 
 // PD142: page 1 carries a Blueprint ID: random and order-specific, never derived from content (the PDF's fingerprint
