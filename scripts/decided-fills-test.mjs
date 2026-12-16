@@ -192,3 +192,9 @@ console.log('aim sentence ok');
  a.steps='Sheet rules: hide rows with no date. '+a.steps;applyFills(s,d);assert.equal((a.steps.match(/Sheet rules: /g)||[]).length,1,'a writer\'s own sheet rules are replaced, never printed beside code\'s');
  stripFills(s,d);assert.equal(a.steps,'1. Add the Status formula.','stripped back to the writer\'s steps');}
 console.log('sheet rules ok');
+// v8 D-N2: the two named rules are code's one first sentence of Executive summary constraints, under their one names.
+{const d=make(1),s={'Executive summary':[{constraints:'Paste rule: strip only names. No budget beyond the seats.'}]};applyFills(s,d);
+ assert.equal(s['Executive summary'][0].constraints,'Paste rule: Remove card and bank numbers before pasting. Folder access rule: The five seat holders, confirmed in week 1. No budget beyond the seats.','code defines both rules once; a writer\'s own Paste rule is replaced');
+ stripFills(s,d);assert.equal(s['Executive summary'][0].constraints,'No budget beyond the seats.');
+ const n=make(1);n.decisions.redaction_rule='none';n.decisions.folder_access_rule='none';const t={'Executive summary':[{constraints:'No budget.'}]};applyFills(t,n);assert.equal(t['Executive summary'][0].constraints,'No budget.','a rule decided as none is not printed');}
+console.log('named rules ok');

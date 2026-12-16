@@ -51,7 +51,7 @@ export function fillContext(decided){
  const holidays=decidedHolidays(decided.today,d);
  // Busy seasons (decisions.blackouts, plan-facts planBlackouts): code's one sentence in their week rows and 30/60/90 rows.
  const blackouts=planBlackouts(decided.today,d,new Map(arr(decided.planned).map(p=>[p.workflow_id,str(p.name)||p.workflow_id])));
- return {ws,dates,holidays,blackouts,pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
+ return {ws,dates,holidays,blackouts,rules:rulesLine(d),pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
 }
 
 // A household plan has no customers: the same rule in its own words (trial of 14 Dec 2026).
@@ -63,6 +63,8 @@ const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.busines
 // Class C, 15 Dec 2026: code's own outcome sentences state the hours as an aim measured against the decided before-count,
 // never as a result, so no writer or editor can turn them into a promise (OUTCOME_RULE judges the writers' own words).
 const measured=w=>{const bw=num(w.baseline_week);return Number.isInteger(bw)&&bw>0?`, measured against the before-count taken in week ${bw}`:'';};
+// v8 D-N2: the plan's two named rules, defined once by code under the names every section uses (NAMES RULE).
+const rulesLine=d=>{const t=[['Paste rule',d?.redaction_rule],['Folder access rule',d?.folder_access_rule]].filter(([,v])=>str(v)&&!none(v)).map(([k,v])=>`${k}: ${bare(v)}.`).join(' ');return t||null;};
 // v8 D-N1: a sheet's five edge-row rules, decided once, as the first sentence of its build steps.
 const bare=t=>str(t).replace(/[.;\s]+$/,'');
 const sheetLine=sh=>`Sheet rules: in ${bare(sh.file)}, a row with no date: ${bare(sh.no_date)}; a blank count: ${bare(sh.no_count)}; recurring items: ${bare(sh.recurring)}; delivered or closed rows: ${bare(sh.closed)}; empty rows: ${bare(sh.empty_rows)}.`;
@@ -163,6 +165,7 @@ export const FILLS=Object.freeze([
  {section:'Build specifications',field:'messages',mode:'lead',compose:(_c,w)=>{const m=arr(w?.messages).filter(x=>str(x?.kind)==='marketing').map(x=>`"${str(x.name)}"`);
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  {section:'Build specifications',field:'steps',mode:'lead',compose:(_c,w)=>w?.sheet?sheetLine(w.sheet):null},
+ {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
 const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[f.section])){if(!r||typeof r!=='object')continue;
