@@ -18,7 +18,7 @@ import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
 const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',...x});
 const seat={tool:'ChatGPT Business',count:5,for:'the finance analysts',already_paid:false,evidence_id:'E1',unit_usd_month:20};
-const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats,hours_pool:{...pool,fact_quote:''}}});
+const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
 const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
 const P='Prioritized opportunities',S='Security and permissions',C='Cost assumptions';
 
@@ -65,6 +65,14 @@ assert.match(issue(d=>{d.workflows[0].hours_freed=5;}),/hours_freed at most hour
 assert.match(issue(d=>{d.hours_pool.fact_quote='about 80 hours a week';}),/exact words/);
 assert.match(issue(d=>{d.hours_pool.business=9;}),/figure its fact_quote states/);
 assert.match(issue(d=>{d.seats[0].unit_usd_month=30;}),/price lines hold/);
+// A tool the plan buys that is no AI tool (a connector) names its workflows, or its cost is lost (free run 15 Dec 2026).
+const coupler={tool:'Coupler.io',count:1,for:'the COO',already_paid:false,evidence_id:'',unit_usd_month:null};
+assert.match(issue(d=>{d.seats.push(coupler);}),/Coupler\.io is a new purchase no workflow uses/);
+assert.equal(issue(d=>{d.seats.push({...coupler,workflows:['W1']});}),null);
+assert.equal(issue(d=>{d.seats.push({...coupler,already_paid:true});}),null,'a tool already paid for adds no cost to carry');
+{const s=applyFills(blank(2),make(2,{seats:[{...seat,already_paid:true},{...coupler,workflows:['W1']}]}));
+ assert.match(s[C][0].recurring_cost,/^Quote needed: 1 Coupler\.io seat for the COO \(priced on request\)$/,'the new purchase takes W1 before the seat already paid for');
+ assert.match(s[C][1].recurring_cost,/^None: uses 5 ChatGPT Business seats/);}
 
 // Evidence IDs: a cell is not one; a known ID in prose is named by code; an ID with no row is still refused.
 const F='Add a column with =E2-TODAY() and =IF(E3<=30, "due", ""); check cell E4 and E2:E40.',ev=[{id:'E1',product:'ChatGPT Business'}],at={heading:'Three quick wins',key:'steps',evidence:ev};
