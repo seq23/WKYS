@@ -52,6 +52,18 @@ assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Founder and CEO
 assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
 assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
 assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
+// Class B: a multi-venture buyer answers per venture who signs off (mv3). The record is checked against that answer before
+// any card or growth move prints it (free run of 15 Dec 2026: "Founder and COO" on moves the buyer kept to themself).
+{const mv=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-multi-venture-v2.json',import.meta.url),'utf8'));
+ assert.deepEqual(ventureScope(mv).signoff,[{venture:'Loop Labs',signoff:'COO approves anything sent to investors'},{venture:'Fieldnote',signoff:'Me (every sponsor reply and sponsor pricing)'}],'the writer is given each venture\'s own answer');
+ const r3=['Founder','COO','Editor'],plannedMv=[{workflow_id:'W1',venture:'Loop Labs',checker:'COO approves anything sent to investors'},{workflow_id:'W2',venture:'Fieldnote'}];
+ const mvDec=f=>{const d=structuredClone(ok);d.c5_approver='Founder';d.workflows=d.workflows.map((w,i)=>({...w,owner:'Founder',approver:i?'Founder':'COO'}));d.hours_pool={business:null,personal:null,fact_quote:''};f(d);return decisionsIssue(d,['W1','W2'],{roles:r3,data:approved,planned:plannedMv,answers:mv});};
+ assert.equal(mvDec(()=>{}),null,'the COO for the Loop Labs investor workflow, the buyer for Fieldnote: admitted');
+ assert.match(mvDec(d=>{d.c5_approver='Founder and COO';}),/c5_approver must be You/,'a plan-wide joint approver is refused for a multi-venture plan');
+ assert.match(mvDec(d=>{d.workflows[1].approver='Founder and COO';}),/W2 approver names COO, whom the buyer's sign-off answer for Fieldnote does not name/,'Fieldnote: the COO is never added');
+ assert.match(mvDec(d=>{d.workflows[1].approver='Editor';}),/W2 approver names Editor/,'Fieldnote: only the buyer, as they answered');
+ assert.equal(mvDec(d=>{d.c5_approver='You';d.workflows[1].approver='You';}),null,'You is always the buyer');
+ assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Owner or Office manager',hours_pool:{business:null,personal:null,fact_quote:''}},['W1','W2'],{roles,data:approved,answers:answersFixture}),null,'a plan that is not multi-venture keeps its own approvers');}
 // Class A: every rule several sections rely on is decided once (free runs of 15 Dec 2026: the owner's Martin Luther King Jr.
 // Day week handled three ways; "all 5 exact" against "at least 4 of 5"). The holidays are named by code, never the model.
 {const mlk=planHolidays('2026-12-16').find(h=>h.name==='Martin Luther King Jr. Day');

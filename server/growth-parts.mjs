@@ -105,7 +105,7 @@ export function growthFrame(move,answers={},{family='owner',approver=''}={}){
  const row=growthLibrary(packId).find(m=>m.id===id)||null,areas=cardAreas(cardPackId(answers),kind),owner=growthContext(answers).full.find(m=>m.id===id)?.for;
  return {move_id:id,pack:packId,...(owner?{for:owner}:{}),expert_kind:kind,opportunity:row?.opportunity||null,from_answers:id===FROM_ANSWERS,
   lens:expertLens(role.role,role.process_only),worth:row?.worth||'your week-1 count → your target',
-  approval:approvalPoint(answers,{family,approver}),areas,per_card_line:perCardLine(areas)};
+  approval:approvalPoint(answers,{family,approver,venture:owner?(owner==='all ventures'?growthContext(answers).owners.filter(o=>o!=='all ventures'):owner):null}),areas,per_card_line:perCardLine(areas)};
 }
 // Every growth part of a written document: the full moves (model + code) and the ranked rest (code only, one line each).
 export function growthFrames(sections={},answers={},family='owner',decisions=null){
