@@ -48,7 +48,11 @@ export function admissionCode(error){
  // HttpError whose message opens with our own words, so it is named by them: the catch-all is left for a message that
  // opens with no word at all.
  // Our sentences open with a capital or a number (a lower-case opening, such as bare model text, stays the catch-all).
- const body=String(error.message||'').replace(/^Structured assessment: /,''),list=/^[A-Z0-9]/.test(body)?words(body):[];
+ // The "Structured assessment: " prefix is only ever added by our own fail() (server/assessment-structure.mjs,
+ // server/blueprint-writer.mjs), so a prefixed message is ours whatever its first letter (no-model replay of 16 Dec 2026:
+ // every decided-record refusal opens "decisions …" and was the catch-all, so a shared part out of tries ended as a 502).
+ const ours=/^Structured assessment: /.test(String(error.message||''));
+ const body=String(error.message||'').replace(/^Structured assessment: /,''),list=ours||/^[A-Z0-9]/.test(body)?words(body):[];
  if(!list.length)return code;
  return /^Structured assessment: /.test(error.message)?coded('STRUCTURE',list):coded('',list).replace(/^_/,'');
 }

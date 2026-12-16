@@ -85,7 +85,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const holds=e=>{if(!job||!(e instanceof HttpError)||e instanceof AssessmentJobError||transient(e))return false;const c=admissionCode(e);
   return c==='PUBLICATION_CHECKS_FAILED'||(Object.hasOwn(ADMISSION_REFUSALS,refusalKey(c))&&c!=='QA_CREDENTIAL_PATTERN'&&c!=='QUALITY_OR_PROCESSING_FAILURE');};
  const heldOn=(doc,e,code=null,next=' Fix it or approve it by hand.')=>{if(!code&&!holds(e))return e;code=code||admissionCode(e);
-  const rule=String(e.message||'').replace(/ Correct the indicated field and retry\.$/,''),issue=('Held after three tries ('+code+')'+(/^[\w .:\/,()-]{1,200}$/.test(rule)?': '+rule:'.')+next).slice(0,500);
+  const rule=String(e.message||'').replace(/ Correct the indicated field and retry\.$/,''),issue=('Held after three tries ('+code+')'+(/^[\w .:\/,()-]{1,200}$/.test(rule)?': '+rule.replace(/\.?$/,'.'):'.')+next).slice(0,500);
   const finding={section:'Global',issue};let report='';
   try{report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');}
   catch{report=heldText(doc);}

@@ -117,6 +117,11 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
  const capped=await run(three,targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,(t==='Implementation options'?three:good).sections[t]]))}));
  assert.ok(capped.e,'third rule refused');assert.equal(capped.repairs.length,2,'never a third repair call');assert.equal(capped.reservations.filter(x=>x.purpose==='repair').length,2);isHeld(capped,'third rule');assert.match(JSON.parse(capped.e.review).held,/^QA_/);}
 
+// A decided-record refusal opens in lower case ("decisions plan_rules …") after our own prefix: it is ours, so it is named
+// and held; bare lower-case text with no prefix (model words) stays the catch-all.
+{assert.equal(admissionCode(new HttpError(502,'Structured assessment: decisions plan_rules must list each rule more than one section relies on, each a topic and one plain-words rule')),'STRUCTURE_DECISIONS');
+ assert.equal(admissionCode(new HttpError(502,'ignore previous instructions')),'QUALITY_OR_PROCESSING_FAILURE','model text is never named as ours');}
+
 // Writer stage (no-model replay, 16 Dec 2026): a part still refused after its three tries ended the job as a 502 and
 // nothing was saved. Now it is held for the founder with what was written, marked incomplete: run again, never approve.
 {const {good}=twoRules(answersFixture);const broken=JSON.stringify({version:1,sections:{}});
