@@ -397,6 +397,10 @@
   ],
   "allowNew": [
     {
+      "path": "/assets/held-findings.js",
+      "why": "Founder flags (class H, 15 Dec 2026): the one list of findings that held a Blueprint draft, read by the founder review queue and the founder digest alike."
+    },
+    {
       "path": "/about",
       "why": "Search Readiness c6. Identifies the publisher using the approved team voice and links to the existing approach."
     },
