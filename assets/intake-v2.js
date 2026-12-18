@@ -690,8 +690,8 @@ export const SUGGEST_FIELDS=Object.freeze([...ALL_FIELDS.values()].filter(f=>f.k
 /** One answer as plain words (option labels, rows as "item at price"), or '' when not given, not sure, or not asked of this buyer. */
 export function answerText(v={},id){
  const t=typeOf(v),f=ALL_FIELDS.get(id),x=v[id];if(!f||x===undefined||x===''||x===NOT_SURE||!visibleFor(f,t))return '';
- if(f.kind==='multi')return Array.isArray(x)&&x.length?many(f,t,x):'';
- if(f.kind==='pick')return lbl(f,t,x);
+ if(f.kind==='multi'){const opts=optionsFor(f,t,v);const l=(Array.isArray(x)?x:[]).map(i=>opts.find(o=>o.id===i)?.label).filter(Boolean);return l.join(', ');}
+ if(f.kind==='pick')return optionsFor(f,t,v).find(o=>o.id===x)?.label||''; // an unknown or retired code prints nothing, never the raw id
  if(f.kind==='rows')return Array.isArray(x)?x.filter(isObj).map(r=>[r[f.cols[0][0]],...f.cols.slice(1).map(([c])=>r[c])].filter(y=>typeof y==='string'&&y.trim()).map(y=>y.trim()).join(' at ')).filter(Boolean).join('; '):'';
  return typeof x==='string'?x.trim():'';
 }

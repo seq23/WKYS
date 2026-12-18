@@ -80,3 +80,6 @@ console.log('understand-business: questions for every business buyer, services w
  const k=handoffZipFiles(data,{...answers,v2:{...answers.v2,site_has:'no_need'}},{}).files;
  assert.ok(k['website/website-skill/SKILL.md'],'a business kit with no site still gets the website skill');}
 console.log('understand-business: website skill in every business kit: PASS');
+// 9. A code a buyer could not have picked (a retired or wrong id) prints nothing, never the raw id.
+assert.deepEqual(understandBusiness({c1:'owner',c1b:'pro_services'}).rows,[],'no raw industry code in the playback');
+console.log('understand-business: no raw codes: PASS');
