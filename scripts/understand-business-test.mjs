@@ -65,3 +65,18 @@ assert.ok(ctx.length<=1500);
 const sys=buildCoachPrompt({mode:'question',questionKey:'top_offer',questionLabel:'x',answerContext:ctx,scopeContext:{}});
 assert.match(sys,/untrusted context/);assert.match(sys,/not sure or has no good answer, recommend/);
 console.log('understand-business: questions for every business buyer, services without a site, suggested marks, playback first, Alex on v2 questions: PASS');
+
+// 8. The website skill (her ruling 18 Dec 2026): every business kit carries it, website or not; it starts a site for a
+// buyer with none and improves the one they have, opens with their own message, and asks for what they did not answer.
+{const {websiteSkillFile,kitUpgrades}=await import('../server/kit-upgrades.mjs');
+ const start=websiteSkillFile({v2:{...base,site_has:'no_need',channels:['maps']}}),improve=websiteSkillFile({v2:{...base,site_has:'yes'}});
+ assert.match(start,/^---\nname: website-growth\ndescription: Start my business website[^\n]+\n---\n/,'loads as a skill: contiguous frontmatter');
+ assert.match(start,/# Start your website/);assert.match(start,/Google Business Profile/);assert.match(improve,/# Improve your website/);assert.doesNotMatch(improve,/Start small and real/);
+ assert.match(start,/Homeowners in older houses who want it fixed today/);assert.match(start,/What you sell: \(not answered yet: ask me/,'a gap is asked for, never filled');
+ for(const k of ['definition or answer','FAQPage','llms.txt','Search Console','IndexNow','Never invent a number'])assert.ok(start.includes(k),'skill covers '+k);
+ assert.doesNotMatch(start+improve,/seq23|wekeepyouspry|@/i,'no internal names or addresses in the buyer file');
+ const {data,answers}=await fixturePublication();
+ const {handoffZipFiles}=await import('../server/handoff-zip.mjs');
+ const k=handoffZipFiles(data,{...answers,v2:{...answers.v2,site_has:'no_need'}},{}).files;
+ assert.ok(k['website/website-skill/SKILL.md'],'a business kit with no site still gets the website skill');}
+console.log('understand-business: website skill in every business kit: PASS');
