@@ -104,3 +104,31 @@ console.log(`directory-test: ${ENTRIES.length} entries, pages and email path pas
   assert.equal(await onRequest({ request: new Request('https://wekeepyouspry.com/'), next: () => 'next' }), 'next');
   assert.equal(await onRequest({ request: new Request('https://wekeepyouspry.com/api/inquiry'), next: () => 'next' }), 'next'); }
 console.log('directory-test: subdomain redirect passed');
+
+
+// 6. Plain words for owners who are not technical (her words 18 Dec 2026: "make sure this page speaks to people who
+// run businesses who are non technical"), a start-here guide and question links for searchers, and the directory's
+// own dark look ("style the directory differently than the main site ... dark mode").
+{ const { wordsFor, entryText: text } = await import('../site/directory.mjs');
+  const { GLOSSARY, QUESTIONS, START_HERE } = await import('../site/directory-data.mjs');
+  const known = new Set(GLOSSARY.flatMap(([t]) => t));
+  for (const e of ENTRIES) for (const [n] of e.tools) assert.ok(known.has(n), `${e.slug}: tool "${n}" has no plain-words line`);
+  assert.ok(wordsFor(findEntry('missed-call-text-back')).some(([t]) => /Zapier/.test(t)), 'a page naming Zapier explains it');
+  assert.match(text(findEntry('missed-call-text-back'), 'https://x.test'), /Words on this page:\n- .*Zapier/, 'the email carries the same plain words');
+  assert.ok(START_HERE.every(s => findEntry(s)?.level === 'Beginner'), 'start-here picks are the easy ones');
+  if (existsSync('public/directory.html')) {
+    const hub = await readFile('public/directory.html', 'utf8'), start = await readFile('public/directory/start-here/index.html', 'utf8');
+    const one = await readFile('public/directory/missed-call-text-back/index.html', 'utf8'), sitemap = await readFile('public/sitemap.xml', 'utf8'), llms = await readFile('public/llms.txt', 'utf8');
+    for (const [n, h] of [['hub', hub], ['start', start], ['one-pager', one]]) {
+      assert.match(h, /<body class="dir-dark">/, `${n}: the directory's own dark look`);
+      assert.doesNotMatch(h.replace(/<script[\s\S]*?<\/script>/g, ''), />\s*(Beginner|Intermediate)\s*</, `${n}: skill shown in plain words, not Beginner/Intermediate`);
+    }
+    assert.match(hub, /New to AI\? Start here/); assert.match(hub, /href="\/directory\/start-here\/"/); assert.match(hub, /data-filter-text/, 'search box');
+    assert.match(one, /Words on this page/); assert.match(one, /Skill needed<\/dt><dd>No tech skills needed/);
+    assert.match(start, /"@type":"FAQPage"/); assert.doesNotMatch(start, /noindex/);
+    assert.match(sitemap, /\/directory\/start-here\//); assert.match(llms, /directory\/start-here\//);
+    for (const [, href] of QUESTIONS) { assert.ok(hub.includes(`href="${href}"`), `hub links ${href}`); assert.ok(existsSync(`public${href}.html`) || existsSync(`public${href}/index.html`), `question page ${href} is built`); }
+    for (const slug of Object.keys(INDUSTRY_PAGES)) assert.ok(hub.includes(`href="/${slug}"`), `hub links the ${slug} guide`);
+  }
+}
+console.log('DIRECTORY_PLAIN_WORDS_PASS');

@@ -358,3 +358,75 @@ export const ENTRIES = [
     tools: [T.claude, T.chatgpt], watch: 'Have your lawyer or compliance person read it if you are in a regulated field.',
     sources: [S.nist, S.cisa] },
 ];
+
+// Plain words for owners who are not technical (her words 18 Dec 2026: "make sure this page speaks to people who
+// run businesses who are non technical"). Each one-pager shows the lines below whose terms appear on it, under
+// "Words on this page"; scripts/directory-test.mjs fails a one-pager that names a listed tool with no plain line.
+export const LEVELS = {
+  Beginner: 'No tech skills needed',
+  Intermediate: 'Some setup: an afternoon, or a tech-savvy helper',
+};
+export const GLOSSARY = [
+  [['Zapier', 'n8n', 'Make', 'Microsoft Power Automate', 'Power Automate'], 'Apps that connect your other apps, so one thing (a missed call, a new email) sets off the next (a text, a new row) without anyone doing it by hand. Zapier is the easiest to start with.'],
+  [['trigger'], 'The event that starts an automation: "when a call is missed", "when a form comes in".'],
+  [['automation', 'workflow'], 'A job the computer does the same way every time once you set it up.'],
+  [['CRM', 'HubSpot CRM', 'HubSpot', 'Redtail CRM', 'Wealthbox'], 'Customer list software: where you keep every customer, lead and conversation in one place.'],
+  [['Twilio', 'Twilio messaging'], 'A service that sends and receives business text messages from your number. You pay a few cents a message.'],
+  [['ChatGPT', 'Claude', 'Gemini', 'Microsoft Copilot', 'Copilot', 'AI assistant'], 'AI chat assistants: you type (or talk) in plain English and they write, summarize and answer. All have free versions; paid plans keep your data out of training.'],
+  [['Gemini in Google Workspace', 'Workspace'], 'The AI built into Gmail, Google Docs and Sheets, if your business uses Google for email.'],
+  [['Perplexity'], 'An AI search tool that answers with links to its sources, so you can check them.'],
+  [['Otter', 'Fathom', 'transcript'], 'Note-takers that join your calls, write down what was said (the transcript) and pull out the next steps.'],
+  [['Calendly'], 'A booking link: people pick a free time on your calendar without back-and-forth emails.'],
+  [['Loom'], 'Records your screen and voice so you can show someone how to do a task once.'],
+  [['Airtable', 'Notion AI', 'Notion'], 'Smarter spreadsheets and shared notes your team can work in together, with AI built in.'],
+  [['Google Business Profile'], 'Your free business listing on Google Search and Maps, where reviews show up.'],
+  [['DocuSign'], 'Lets customers sign documents online.'],
+  [['Nanonets'], 'Reads PDFs and scanned documents (like purchase orders) and pulls the details out into your systems.'],
+  [['Ollama', 'LM Studio', 'local model'], 'Free apps that run an AI model on your own computer, so private documents never leave it. Needs a fairly recent computer.'],
+  [['Model Context Protocol', 'MCP', 'MCP reference servers', 'Claude Desktop'], 'A standard way to let an AI assistant on your computer open files or apps you choose, with your permission each time.'],
+  [['ServiceTitan', 'Housecall Pro', 'field-service'], 'Field-service apps: software home-service companies use to book jobs, dispatch techs and send invoices.'],
+  [['Xero', 'Karbon', 'Canopy'], 'Accounting and practice software: books, client tasks and document requests for accounting firms.'],
+  [['Procore', 'Buildertrend', 'submittal'], 'Construction project software. A submittal is the product data or drawings a contractor sends for approval before installing.'],
+  [['CASEpeer', 'Filevine', 'Smokeball'], 'Case-management software for law firms.'],
+  [['Ascend TMS', 'TMS', 'DAT load board', 'Truckstop', 'load board', 'check-call'], 'Freight software: a TMS tracks every load; a load board is where brokers find trucks; a check-call is the driver status update.'],
+  [['Bullhorn', 'Loxo', 'ATS'], 'Recruiting software (an ATS, applicant tracking system) that holds candidates, jobs and submittals.'],
+  [['ConnectWise', 'NinjaOne', 'PSA', 'runbook'], 'IT-company software for tickets and managing client computers. A runbook is a written step-by-step fix.'],
+  [['Applied Systems', 'EZLynx', 'AMS'], 'Insurance agency management systems (AMS): where an agency keeps policies, clients and renewals.'],
+  [['AppFolio', 'Buildium'], 'Property management software for rent, tenants and maintenance requests.'],
+  [['DealCloud', 'Affinity', 'board pack'], 'Deal and relationship software for investment firms. A board pack is the monthly report a company sends its board.'],
+  [['Fishbowl inventory', 'PO'], 'Inventory software for distributors and manufacturers. A PO is a purchase order.'],
+  [['RFQ'], 'A request for quote: a customer asking you to price a job or part.'],
+  [['Shopify'], 'An online store builder.'],
+  [['template'], 'A ready-made starting document you fill in.'],
+];
+export const START_HERE = ['missed-call-text-back', 'meeting-notes-to-follow-up', 'inbox-triage-drafts'];
+
+// Questions owners search for, answered on the site's own question pages (built by the search loop and by hand);
+// the hub and the start-here guide link to them so a reader and a search engine can fan out from one page.
+export const QUESTIONS = [
+  ['Is it safe to put client data into AI tools?', '/is-it-safe-to-put-client-data-into-ai-tools'],
+  ['How much do AI tools cost per month?', '/how-much-do-ai-tools-cost-per-month'],
+  ['Should a small business use an AI receptionist?', '/should-a-small-business-use-an-ai-receptionist'],
+  ['What is an AI agent, in plain words?', '/what-is-an-ai-agent-for-a-small-business'],
+  ['Will AI replace my staff?', '/will-ai-replace-my-staff'],
+  ['How do I get my team to keep using AI tools?', '/how-to-get-staff-to-keep-using-ai-tools'],
+  ['Is there a simple AI use policy template?', '/ai-acceptable-use-policy-template-for-a-small-business'],
+  ['Why do AI projects fail?', '/why-do-ai-implementations-fail'],
+];
+
+// The start-here guide (/directory/start-here/), written for an owner who has never set up an AI tool.
+export const START_STEPS = [
+  ['Pick one annoying, repeated job', 'Not "use AI". One job you or your team do the same way every week: answering the same questions, chasing paperwork, writing up notes. The one-pagers below are all jobs like that.'],
+  ['Start with a free chat assistant', 'Open ChatGPT, Claude, Gemini or Copilot (all have free versions) and ask it to help with that one job, in plain English, the way you would ask a new assistant. You cannot break anything by trying.'],
+  ['Keep private details out until you have a business plan', 'On free plans, do not paste in customer names, account numbers or health or legal details. Paid business plans let you keep your data out of training; check the setting before you share anything private.'],
+  ['Follow one one-pager, start to finish', 'Each one-pager lists the steps, the tools and what to watch out for. Do one this week. If a step names a tool you have not heard of, the "Words on this page" box explains it.'],
+  ['Check the work, then let it run', 'Read what the AI writes before it goes to a customer, for the first few weeks at least. Once it is right most of the time, let it run and spot-check.'],
+];
+export const START_FAQ = [
+  ['Do I need to be technical to use AI in my business?', 'No. Most one-pagers here are marked "No tech skills needed": you type or talk in plain English, and the tools have free versions to try first. The ones marked "Some setup" take an afternoon, or an hour with a tech-savvy helper.'],
+  ['What does it cost to start?', 'Nothing to try. The chat assistants have free versions, and most tools in these one-pagers have a free plan or trial. Each one-pager lists what it costs to keep using.'],
+  ['Which AI tool should I start with?', 'Whichever chat assistant fits what you already use: Copilot if your business runs on Microsoft 365 and Outlook, Gemini if it runs on Gmail and Google Docs, or ChatGPT or Claude on their own. They all do the basics well.'],
+  ['Do I need a website first?', 'No. Most of these jobs (missed calls, notes, email, reviews, paperwork) work without one. If you want one, there is a one-pager on starting a simple site with an AI assistant.'],
+  ['Is my business data safe in AI tools?', 'It depends on the plan. Free plans may use what you type to improve their models; business plans let you turn that off. Keep private customer details out until you have checked the setting.'],
+  ['What if I get stuck?', 'Every one-pager lists its sources: the tool makers\' own help pages. You can also email any one-pager to yourself and work through it later, or ask a chat assistant to explain a step in simpler words.'],
+];
