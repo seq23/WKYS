@@ -64,3 +64,32 @@
 
   render();
 })();
+
+(() => {
+  const endpoint = window.WKYS_EMAIL_WEBHOOK_URL || "";
+  document.addEventListener("click", (ev) => {
+    const card = ev.target.closest("article");
+    if (!card || !ev.target.closest("a[href='https://wekeepyouspry.com']")) return;
+    const title = card.querySelector("h2")?.textContent?.trim() || "Blueprint";
+    const existing = document.getElementById("wkys-email-modal");
+    if (existing) existing.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "wkys-email-modal";
+    wrap.setAttribute("data-email-modal", "1");
+    wrap.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50";
+    wrap.innerHTML = '<div style="background:#fff;padding:20px;border-radius:10px;max-width:420px;width:100%"><h3 style="margin:0 0 8px">Email me: ' + title.replace(/</g,"&lt;") + '</h3><form id="wkys-email-form"><input type="email" required placeholder="you@company.com" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;margin-bottom:10px"/><button type="submit" style="padding:8px 14px;background:#000;color:#fff;border:0;border-radius:6px">Send Setup</button></form><p id="wkys-email-status" style="font-size:12px;margin-top:8px"></p><button type="button" id="wkys-email-close" style="margin-top:8px;font-size:12px;text-decoration:underline;background:none;border:0">Close</button></div>';
+    document.body.appendChild(wrap);
+    wrap.querySelector("#wkys-email-close").onclick = () => wrap.remove();
+    wrap.querySelector("#wkys-email-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const email = wrap.querySelector("input[type=email]").value.trim();
+      const status = wrap.querySelector("#wkys-email-status");
+      if (!endpoint) { status.textContent = "Webhook URL not set yet."; return; }
+      status.textContent = "Sending...";
+      try {
+        const r = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, title, source: "directory.wekeepyouspry.com" }) });
+        status.textContent = r.ok ? "Sent. Check your inbox." : "Error " + r.status;
+      } catch { status.textContent = "Network error."; }
+    };
+  });
+})();
