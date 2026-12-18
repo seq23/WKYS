@@ -228,6 +228,11 @@ assert.match(find({'First five weeks':[{week:'1',hours:'1',actions:'Open the pla
 for(const [v,want] of [['3','3'],[3,'3'],['about 3 hours a week','3'],['4.5 hours','4.5'],['two','2'],['2 personal','2 personal'],['3-4','3-4'],['several hours','several hours'],['0','0']])assert.equal(plainHours(v),want,'hours '+v);
 for(const [v,want] of [[1,'1'],['Week 2','2'],['3 (week of Mon 28 Dec)','3'],['5','5'],['later','later']])assert.equal(weekNumber(v),want,'week '+v);
 assert.equal(cleanText('Escalate to the owner. CHECK: confirm the threshold. Then close.',{section:'Workflow card',field:'exceptions'}),'Escalate to the owner. Then close.','an internal CHECK line is removed');
+// A CHECK: line inside a prompt is the buyer's own marker (free run of 18 Dec 2026: removing it broke the prompt and
+// undid every editor fix for four rounds); Facts used is still removed there.
+{const p='Source: the words, quoted. CHECK: Not in the procedure, if the text does not answer the question; otherwise CHECK: none. Never guess.';
+ assert.equal(cleanText(p,{section:'Personalized prompt library',field:'prompt'}),p,'a prompt keeps its CHECK line');
+ assert.equal(cleanText('Answer. Facts used: c5. Then stop.',{section:'Finished work',field:'prompt'}),'Answer. Then stop.','Facts used never stays, even in a prompt');}
 assert.equal(cleanText('Use the rate card (E2). Facts used: c13.',{section:'Automation inventory',field:'automation'}),'Use the rate card.','an evidence tag and a Facts used line are removed outside the evidence sections');
 // Multi-venture free run, 16 Dec 2026: a sentence or step printed twice in one field keeps its first copy; decimals and
 // sample texts are untouched.

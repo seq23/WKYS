@@ -438,7 +438,10 @@ function dropRepeats(t){const seen=new Set(),keep=k=>{if(k.length<25)return true
 export function cleanText(t,{section='',field='',evidence=[]}={}){
  if(typeof t!=='string')return t;
  let s=t;
- for(const re of INTERNAL)s=s.replace(re,'');
+ // A CHECK: line inside sample text is the buyer's own marker, the line their AI writes (free run of 18 Dec 2026: this
+ // removed "CHECK: Not in the procedure, if the text does not answer the question;" from a prompt, the checker held it as
+ // broken four rounds running, and each editor fix was removed again). Outside sample text it is an internal line.
+ for(const re of SAMPLE.has(field)?INTERNAL.slice(1):INTERNAL)s=s.replace(re,'');
  if(!EVIDENCE_SECTIONS.has(section))s=nameEvidence(s.replace(EVIDENCE_TAG,''),evidence);
  if(!SAMPLE.has(field))for(const [re,to] of MD)s=s.replace(re,to);
  // A card's or move's steps are numbered by code and each opens with who does it: a typed number ("1. ", "Step 2: ")

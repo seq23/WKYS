@@ -37,6 +37,7 @@ assert.deepEqual(ownerFindings({'30/60/90 roadmap':[{workflow_id:'W1',owner:''}]
 
 // 4. internal lines: CHECK:, Facts used and a bracketed evidence tag outside the evidence sections.
 for(const t of ['Done. CHECK: hours match W1.','Facts used: hours_admin.','Use the flow (E1) each night.'])assert.equal(internalFindings(row({failure_action:t})).length,1,t);
+assert.equal(internalFindings({'Personalized prompt library':[{workflow_id:'W1',prompt:'Quote the source. CHECK: Not in the procedure, if it is not there; otherwise CHECK: none.'}]}).length,0,'a CHECK line in a prompt is the buyer\'s marker, not internal (18 Dec 2026)');
 assert.deepEqual(internalFindings({'Cost assumptions':[{workflow_id:'W1',verification:'Price from (E1).'}]}),[],'an evidence ID belongs in Cost assumptions');
 assert.deepEqual(internalFindings(row({failure_action:'Check the totals each Friday.'})),[]);
 assert.deepEqual(internalFindings(row({failure_action:'In F2 type =IF(ISNUMBER(E2),E2-TODAY(),"") and =SUM(E1, E2).'})),[],'a formula argument is no evidence tag');

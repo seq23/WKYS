@@ -108,10 +108,12 @@ export function ownerFindings(sections,ctx={}){
 
 // ---- lines a buyer must never see ----
 const INTERNAL=[/(?:^|[.;]\s*)CHECK:/,/\bFacts used\b/i];
+const BUYER_TEXT=new Set(['prompt','example_input','expected_output','deliverable','input_boundary','output_format']);
 const EVIDENCE_TAG=/(?<![\w=(,:;+*\/&<>^-])[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/; // a formula's argument is no tag (decided-facts.mjs)
 export function internalFindings(sections){
  const out=[];
- for(const {section,row,field,text:t} of fields(sections))if(INTERNAL.some(r=>r.test(t))||!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.test(t))
+ // A CHECK: line in sample text is the buyer's own marker, never internal (decided-facts.mjs cleanText, 18 Dec 2026).
+ for(const {section,row,field,text:t} of fields(sections))if((BUYER_TEXT.has(field)?INTERNAL.slice(1):INTERNAL).some(r=>r.test(t))||!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.test(t))
   out.push({section,issue:`${where(row,field)} carries an internal line (CHECK:, Facts used or a bracketed evidence tag) a buyer must never see.`});
  return out;
 }
