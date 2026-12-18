@@ -35,7 +35,7 @@ async function downloads(pub){const out={};
  return out;}
 
 assert.equal(FINANCIAL_WORDING,FINANCIAL_WORDINGS[0],'new Blueprints print the newest wording');
-assert.throws(()=>renderFinancialModel({},{wording:6}),/Unknown/,'an unknown wording is refused, never guessed');
+assert.throws(()=>renderFinancialModel({},{wording:FINANCIAL_WORDING+1}),/Unknown/,'an unknown wording is refused, never guessed');
 
 // A new order (wording 4, frozen v7 design): no payback, ROI, fee-covered or scenario line in the block or in any
 // download a buyer gets (both volumes, JSON, AI handoff), whatever cash was entered.

@@ -15,12 +15,24 @@ async function allowed(request,env){
   catch{return false;}
 }
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store'}});
-// Totals are numbers only: a name (up to 80 characters) and a finite number, at most 40 of them.
-function cleanTotals(x){
-  if(!x||typeof x!=='object'||Array.isArray(x))return null;
-  const out={};let n=0;
-  for(const [k,v] of Object.entries(x)){if(++n>40||typeof k!=='string'||!k.trim()||k.length>80||typeof v!=='number'||!Number.isFinite(v))return null;out[k.trim()]=v;}
-  return n?out:null;
+// Totals are numbers with their source: a name (up to 80 characters), a finite number, and where the number came from
+// (up to 120 characters), at most 40 of them. No number without its source: a total with no source refuses the whole post.
+function cleanTotals(x,sources){
+  if(!x||typeof x!=='object'||Array.isArray(x)||!sources||typeof sources!=='object'||Array.isArray(sources))return null;
+  const totals={},from={};let n=0;
+  for(const [k,v] of Object.entries(x)){
+    const s=typeof sources[k]==='string'?sources[k].trim():'';
+    if(++n>40||typeof k!=='string'||!k.trim()||k.length>80||typeof v!=='number'||!Number.isFinite(v)||!s||s.length>120)return null;
+    totals[k.trim()]=v;from[k.trim()]=s;
+  }
+  return n?{totals,sources:from}:null;
+}
+// A stored day is {"name":{"value":number,"source":"text"}}; a day written before sources were required is {"name":number}
+// and comes back with no source, so the page leaves that number out.
+function readDay(text){
+  const t=JSON.parse(text),totals={},sources={};
+  for(const [k,v] of Object.entries(t||{})){if(v&&typeof v==='object'){totals[k]=v.value;if(v.source)sources[k]=v.source;}else totals[k]=v;}
+  return {totals,sources};
 }
 
 export default {
@@ -30,14 +42,14 @@ export default {
     if(url.pathname==='/api/totals'&&request.method==='GET'){
       const latest=await env.LATEST.get('latest','json');
       const {results}=await env.DB.prepare('select day,totals from daily order by day desc limit 14').all();
-      return json({latest,days:(results||[]).map(r=>({day:r.day,totals:JSON.parse(r.totals)}))});
+      return json({latest,days:(results||[]).map(r=>({day:r.day,...readDay(r.totals)}))});
     }
-    // Your morning-email script or flow posts today's totals here with an Access service token.
+    // Your morning-email script or flow posts today's totals here with an Access service token, each with its source.
     if(url.pathname==='/api/totals'&&request.method==='POST'){
       let body=null;try{body=await request.json();}catch{}
-      const totals=cleanTotals(body?.totals);
-      if(!totals)return json({error:'Send {"totals":{"name":number}} with up to 40 numbers.'},400);
-      await env.LATEST.put('latest',JSON.stringify({totals,at:new Date().toISOString()}));
+      const clean=cleanTotals(body?.totals,body?.sources);
+      if(!clean)return json({error:'Send {"totals":{"name":number},"sources":{"name":"where the number came from"}} with up to 40 numbers, each with its source.'},400);
+      await env.LATEST.put('latest',JSON.stringify({...clean,at:new Date().toISOString()}));
       return json({ok:true});
     }
     return env.ASSETS.fetch(request);
@@ -48,6 +60,6 @@ export default {
     if(!latest?.totals){console.log('DASHBOARD_NO_TOTALS: nothing posted yet; no daily row written');return;}
     const day=new Date(event.scheduledTime).toISOString().slice(0,10);
     await env.DB.prepare('insert into daily(day,totals,written_at) values(?1,?2,?3) on conflict(day) do update set totals=excluded.totals,written_at=excluded.written_at')
-      .bind(day,JSON.stringify(latest.totals),new Date().toISOString()).run();
+      .bind(day,JSON.stringify(Object.fromEntries(Object.entries(latest.totals).map(([k,v])=>[k,{value:v,source:latest.sources?.[k]||''}]))),new Date().toISOString()).run();
   }
 };

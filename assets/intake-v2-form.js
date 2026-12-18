@@ -3,7 +3,7 @@
 // for every workflow, no cap), anything else, and review. Saves as you go (autosave after 2.5 s, on tab hide and on
 // leave), resumes from the last save, and loads a saved v1 intake into the new form.
 import {buyerGuides,buyers} from './assessment-questions.js';
-import {NOTE_HINT,BRIEFING_STARTER,CALENDAR_STARTER,CORE,MONEY,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
+import {NOTE_HINT,answerContext,BRIEFING_STARTER,CALENDAR_STARTER,CORE,MONEY,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
  AI_PLANNING_LINE,CHAMPION_VENDOR_LINE,OTHER_ADULTS_LINE,EMPLOYER_AI_LINE,INDUSTRY_FIELDS,DATA_CHOICES,MEASURE,keepUnitRowIds,removeUnitRow,
  typeOf,visibleFor,shown,requiredFor,homePick,householdNotes,phonePath,preselectHome,PHONE_PATH_LINE,ALL_FIELDS,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType,DATA_HELP,ALWAYS_PREFILLED,INDUSTRY_UPDATED_NOTE,retireIndustries} from './intake-v2.js';
 import {createTradeBlock} from './intake-v2-trade.js';
@@ -83,6 +83,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   if(max)box.setAttribute('aria-describedby',msg.id);
   const out=document.createDocumentFragment();out.append(box,msg);return out;
  }
+ // An answer Alex drafted stays marked as our suggestion only until the buyer edits it (then it is their answer).
+ function unsuggest(id){if(Array.isArray(v.suggested)){v.suggested=v.suggested.filter(k=>k!==id);if(!v.suggested.length)delete v.suggested;}}
  function input(f,get,set,{list}={}){
   const n=fk(f.kind==='text'?el('textarea'):el('input'),'in');
   if(f.kind==='text')n.rows=f.note?4:3;else n.type=f.kind==='number'?'text':f.kind==='date'?'date':'text';
@@ -90,7 +92,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   if(f.max)n.maxLength=f.max;
   const cur=get();n.value=cur===NOT_SURE||cur===undefined?'':String(cur);n.disabled=cur===NOT_SURE;
   if(list){const id='iv2l-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const s of list)dl.append(Object.assign(el('option'),{value:s}));n.setAttribute('list',id);n._dl=dl;}
-  n.addEventListener('input',()=>{set(n.value===''?undefined:n.value);changed(false);});
+  n.addEventListener('input',()=>{set(n.value===''?undefined:n.value);unsuggest(f.id);changed(false);});
   return n;
  }
  function rowsWidget(f,get,set,labelId){
@@ -136,6 +138,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   const group=['multi','rows','tri','order'].includes(f.kind);
   if(opts.required&&group)lab.append(el('span',' (required)','iv2-sr'));
   if(coach&&TEXT_KINDS.has(f.kind)&&!opts.ref){const ask=el('button','Ask Alex to help with this question','ask-alex-btn');ask.type='button';ask.addEventListener('click',()=>coach.focusQuestion(f.id,fieldLabel(f,t)));head.append(ask);}
+  // Her ruling 18 Dec 2026: a buyer who does not know gets Alex's best-guess answer to accept or edit.
+  if(coach&&f.suggest&&!opts.ref){const sg=el('button','Not sure? Let Alex suggest one','ask-alex-btn');sg.type='button';sg.addEventListener('click',()=>coach.focusQuestion(f.id,fieldLabel(f,t),{suggest:true}));head.append(sg);}
   box.append(head);
   let ctl=null;
   if(f.kind==='pick'){box.append(chips(f,t,get,set,{hints:f.id==='c1'?Object.fromEntries(BUYER_TYPES.map(b=>[b.id,b.hint])):f.hints||null,labelId:lab.id,required:opts.required}));ctl=box.querySelector('[role=radiogroup]');}
@@ -365,7 +369,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   getQuestionList:()=>[...CORE,...(PACKS[typeOf(v)]||[]),PACK_NOTES,...MONEY,FINAL_NOTES].filter(f=>TEXT_KINDS.has(f.kind)&&visibleFor(f,typeOf(v))).map(f=>[f.id,fieldLabel(f,typeOf(v))]),
   getAnswer:k=>typeof v[k]==='string'?v[k]:'',
   getUnansweredKeys:()=>missingIntakeV2(v).map(([k])=>k).filter(k=>!k.startsWith('wf')),
-  onInsertDraft:(k,draft)=>{const f=[...CORE,...MONEY,...Object.values(PACKS).flat(),PACK_NOTES,FINAL_NOTES].find(x=>x.id===k);if(!f||!TEXT_KINDS.has(f.kind))return;v[k]=String(draft).slice(0,f.max||2000);changed(true);wrap.querySelector(`[data-field="${CSS.escape(k)}"] textarea, [data-field="${CSS.escape(k)}"] input`)?.focus();}
+  getAnswerContext:()=>answerContext(v),
+  onInsertDraft:(k,draft,{undo=false}={})=>{const f=[...CORE,...MONEY,...Object.values(PACKS).flat(),PACK_NOTES,FINAL_NOTES].find(x=>x.id===k);if(!f||!TEXT_KINDS.has(f.kind))return;v[k]=String(draft).slice(0,f.max||2000);if(undo)unsuggest(k);else v.suggested=[...new Set([...(Array.isArray(v.suggested)?v.suggested:[]),k])];changed(true);wrap.querySelector(`[data-field="${CSS.escape(k)}"] textarea, [data-field="${CSS.escape(k)}"] input`)?.focus();}
  }):null;
 
  const intro=el('div',null,'intake-reminders');

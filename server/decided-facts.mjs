@@ -12,8 +12,10 @@
 import {rankCards,setupFor} from './blueprint-plan.mjs';
 import {FIRST_WEEKS,planHours} from './assessment-structure.mjs';
 import {maskLicenseSkus,maskCellRefs} from './buyer-voice.mjs';
-import {listItems,joinList,LIST_SEP,LIST_FIELDS} from './card-parts.mjs';
+import {listItems,joinList,LIST_SEP,LIST_FIELDS,ventureSignoffs,cardPackId} from './card-parts.mjs';
 import {dataRule,typeOf,NOT_SURE} from '../assets/intake-v2.js';
+import {HOLIDAYS,planHolidays,decidedHolidays,planBlackouts} from './plan-facts.mjs';
+import {PACKS} from './packs.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -32,7 +34,8 @@ export function ventureScope(answers={}){
  const v=v2Of(answers);if(!v||typeOf(v)!=='multi_venture')return null;
  const listed=arr(v.mv1).map(x=>str(x?.nick)).filter(Boolean),inScope=arr(v.mv2).map(str).filter(Boolean);
  if(!inScope.length)return null;
- return {in_scope:inScope,excluded:listed.filter(n=>!inScope.includes(n)),kept_separate:arr(v.mv4_separate).map(str).filter(Boolean)};
+ const signoff=ventureSignoffs(answers,inScope);
+ return {in_scope:inScope,excluded:listed.filter(n=>!inScope.includes(n)),kept_separate:arr(v.mv4_separate).map(str).filter(Boolean),...(signoff.length?{signoff}:{})};
 }
 // Individual (consumer-terms) AI plans: no commercial confidentiality terms, so data the buyer allows only in "approved
 // tools under confidentiality terms" never goes to them (vendor-prices.mjs TOOL_PRIVACY: their defaults train on chats).
@@ -54,13 +57,22 @@ export function decidedInput(answers={}){
  // The one setup (frozen design v7 PD116): about one to two working days in week 1, its time the computed step sum that
  // page 1 prints (setup-time.mjs); every workflow's configuration falls inside it.
  const v=v2Of(answers),setup=v&&ranking?setupFor(v,ranking.planned.length):null;
- return {...(ranking?{workflow_ranking:ranking}:{}),...(setup?{setup:{week:1,line:setup.line,hours:setup.hours,days:setup.days}}:{}),...(ventures?{ventures}:{}),...(data?{data_rules:data}:{})};
+ // Busy seasons (v8 P2b): the buyer's off-limits line (c16_off) and the industry pack's busy seasons, as written; the shared
+ // call turns each into decisions.blackouts. "none" packs add nothing.
+ const off=v&&typeof v.c16_off==='string'?v.c16_off.replace(/\s+/g,' ').trim():'',pk=v?str(PACKS[cardPackId(answers)]?.blackouts).trim():'';
+ const busy=off||(pk&&!/^none$/i.test(pk))?{...(off?{intake:off}:{}),...(pk&&!/^none$/i.test(pk)?{pack:pk}:{})}:null;
+ return {...(ranking?{workflow_ranking:ranking}:{}),...(busy?{busy}:{}),...(setup?{setup:{week:1,line:setup.line,hours:setup.hours,days:setup.days}}:{}),...(ventures?{ventures}:{}),...(data?{data_rules:data}:{})};
 }
 
+// Results stated as promises (free runs of 15 Dec 2026, read by the buyer and a lawyer: "this cuts your Monday pack to one
+// hour", "you will answer every sponsor within a day"): a paid plan that promises an outcome it cannot control is an
+// advertising claim the seller must back (FTC). One rule, judged by meaning, carried by every writer call, the desk
+// readers, the editor and the checker, so the plan is written, finished and judged against the same words.
+export const OUTCOME_RULE=' OUTCOME RULE (judge by meaning, never by a word list): a result the plan hopes for (hours freed, faster replies, more sponsors or sales, revenue, fewer errors, a pass rate, a payback) is stated only as an aim the plan measures, naming where it is measured (the file or tab and the column or metric) and when it is read; never as a promise, a guarantee or a fact about what will happen. A figure the buyer gave is said to be theirs; a figure worked out from their figures is said to be the plan\'s estimate. Each workflow\'s aim is its decisions aim, which code prints as that workflow\'s one Aim sentence: never state another outcome figure for it. A text the buyer sends to a client or customer (a messages field) never promises them a result (a date, a speed, an amount, an outcome); it says what the business will do. What the plan itself delivers (a written template, a configured view, a step) is stated plainly: it is in our control. A budget fit is such a claim: any passage that says a tool, a quote or the plan fits, is inside or is a yes on the buyer\'s budget (in any words) names the budget figure the buyer gave, says that Costs and capacity shows what the priced items already commit and what is left, and says that a quote above what is left is not signed until the plan\'s approver says yes to the higher figure in writing or picks the other option in Technology alternatives. Hours or money of different ventures are never added together into one figure, and one venture\'s hours are never stated against another venture\'s or the whole household\'s pool: each venture is totalled on its own.';
 // The rule every writer call carries with decided_facts.
-export const DECIDED_RULE=' DECIDED FACTS RULE: decided_facts (when supplied) is fixed by code from the buyer\'s own answers. workflow_ranking.planned gives W1..Wn: Workflow inventory and Prioritized opportunities carry exactly those workflows in that order (W1 is workflow_ranking.planned[0]); workflow_ranking.not_planned are the ranked-but-not-planned ones. hours_week_now is the hours a week the work takes today by the buyer\'s answers: when it is 0 the buyer gave no task time, and when their own words give a larger figure, their words win. ventures.excluded are ventures the buyer excluded: never plan, move, price or schedule anything for them. data_rules says what may go into which AI tool: a category in never goes into no AI tool (no names, record, job, ticket, order, case or invoice numbers from it either); a category in approved_tools_only goes only into a tool under commercial confidentiality terms, never into a consumer plan (data_rules.consumer_plans); company_policy (when present) overrides every other answer; when customer_text is never, no AI step receives customer text, identifiers removed or not: the AI works only on the buyer\'s own policies, templates, counts and non-customer text. TRUE NORTH RULE: decisions (supplied to every later call, repair and checker) is the single source of truth for every shared fact. Use each workflow\'s owner, approver, cutoff, canonical_fields, canonical_files, setup_hours, setup_week, go_live_week, baseline_week, baseline_how, client_text_tool, other_ai_tools and output_unit, plus top-level c5_approver, redaction_rule, folder_access_rule and the plan\'s seats, verbatim in every section—never invent a second approver, conflicting cut-off time, conflicting folder rule, undefined "paste rule", or mismatched tracker/prompt column list. Whenever any step requires an approval email, member notice, client consent note, or AI prompt, print its exact ready-to-paste words right there or in Finished work—never leave the buyer to draft it themselves. ONE SETUP RULE: every piece of configuration the plan itself writes (prompts, saved views, filters, columns, macros, rules, templates, access, workbook formulas) is done in the one setup in week 1 (decided_facts.setup: about one to two working days, with pause points); outside clocks (an IT approval, a vendor review) are named as waiting on others; later weeks and the 60 and 90 day windows hold use, review and tuning only, never new configuration.';
+export const DECIDED_RULE=OUTCOME_RULE+' DECIDED FACTS RULE: decided_facts (when supplied) is fixed by code from the buyer\'s own answers. workflow_ranking.planned gives W1..Wn: Workflow inventory and Prioritized opportunities carry exactly those workflows in that order (W1 is workflow_ranking.planned[0]); workflow_ranking.not_planned are the ranked-but-not-planned ones. hours_week_now is the hours a week the work takes today by the buyer\'s answers: when it is 0 the buyer gave no task time, and when their own words give a larger figure, their words win. ventures.excluded are ventures the buyer excluded: never plan, move, price or schedule anything for them. data_rules says what may go into which AI tool: a category in never goes into no AI tool (no names, record, job, ticket, order, case or invoice numbers from it either); a category in approved_tools_only goes only into a tool under commercial confidentiality terms, never into a consumer plan (data_rules.consumer_plans); company_policy (when present) overrides every other answer; when customer_text is never, no AI step receives customer text, identifiers removed or not: the AI works only on the buyer\'s own policies, templates, counts and non-customer text. SHEET RULE: when a workflow\'s decisions sheet is a record, every formula, column, filter and step for that sheet handles its five rules (no_date, no_count, recurring, closed, empty_rows) exactly as decided; code prints them as the first sentence of that workflow\'s Build specifications steps. NAMES RULE: every named rule, file and tab is defined once in decisions and written only by that name, letter for letter: redaction_rule is the Paste rule and folder_access_rule is the Folder access rule (code prints both, defined, as the first sentence of Executive summary constraints), each plan_rules topic is that rule\'s name, and every file, tab, log, tracker or template is a canonical_files name; refer to a rule by its name and never restate it in other or shorter words, and never write a rule, file or tab name that decisions does not define. TOOL DATA RULE: each workflow\'s decisions tool_data says which kinds of information each AI tool receives; a step, prompt, example or sample text for a tool uses only those kinds, and an example written for a consumer plan (or for a household\'s own chats) never holds a child\'s name, age, school or other detail or any health or medical detail: it uses a placeholder such as [child] or [appointment]. WHAT-IF RULE: every branch the plan follows when something is not yet known (a tier without a feature, an approval or quote that comes back no or too high, a test under its bar) is one decisions plan_rules rule, settled before any section is written; a section that states a branch uses that rule\'s words and never adds a branch the record does not hold. TRUE NORTH RULE: decisions (supplied to every later call, repair and checker) is the single source of truth for every shared fact. Use each workflow\'s owner, approver, cutoff, canonical_fields, canonical_files, aim, setup_hours, setup_week, go_live_week, baseline_week, baseline_how, client_text_tool, other_ai_tools, tool_data, output_unit and sheet, plus top-level c5_approver, redaction_rule, folder_access_rule, plan_rules and the plan\'s seats, verbatim in every section—never invent a second approver, conflicting cut-off time, conflicting folder rule, undefined "paste rule", or mismatched tracker/prompt column list. PLAN RULES: each decisions.plan_rules rule (how a closure week is handled, a pass or acceptance bar, a buy or no-buy or tier decision and what moves it, a review or cadence day) is decided once; every section that states or applies it uses that rule\'s own words, never another number, condition, day or outcome, and a section that needs a rule the record does not hold states none. WRITTEN TEXT RULE: every message or template in a workflow\'s decisions messages (an approval email, a member or customer notice, a consent note, a chase, a reply, a saved template) is printed in full in that same workflow\'s Build specifications messages field (its own field, never the steps; steps and every other section name it in plain words), each text opening with the words Ready-to-send text "<its name>", sent only after the approver\'s yes: and then the whole text, each per-use value in [brackets]; every other mention names it in plain words. Never leave the buyer to draft one, and never print it only in another workflow. ACCESS RULE: for each row of a workflow\'s decisions access, that workflow\'s Build specifications steps hold one sentence that names the person, the tool and the role and gives the date in week 1 (PLAN DATES) by which the given_by person sets it up and the person confirms they can open it. ONE SETUP RULE: every piece of configuration the plan itself writes (prompts, saved views, filters, columns, macros, rules, templates, access, workbook formulas) is done in the one setup in week 1 (decided_facts.setup: about one to two working days, with pause points); outside clocks (an IT approval, a vendor review) are named as waiting on others; later weeks and the 60 and 90 day windows hold use, review and tuning only, never new configuration.';
 // The shared call's own extra field, written once (never printed).
-export const DECISIONS_SHAPE='Also return, beside "sections", "decisions": {"c5_approver":"<who signs off across the whole plan on everything in the intake approvals answer (c5): exactly the role or roles the intake reserves it to, each a name from Executive summary team_roles, joined with and or or (COO or CFO); You for a solo or personal plan. The person who checks the AI output each day is not the approver unless the intake says so>","redaction_rule":"<one concrete plain-English rule for what staff remove before pasting into AI, or none>","folder_access_rule":"<who has access to the shared folders/trackers and when access is confirmed>","workflows":[{"workflow_id":"W1","owner":"<the Prioritized opportunities owner>","approver":"<who signs off in this workflow whenever a step touches something on the intake approvals answer (c5), written the same way as c5_approver and the same as it unless the intake names someone else for this workflow>","cutoff":"<exact schedule, deadline or cut-off time for this workflow, or on demand>","canonical_fields":["<exact shared column or field names used by tracker, prompt and output>"],"canonical_files":["<exact file, tab or template names this workflow uses>"],"setup_hours":<one number of hours, never a range>,"go_live_week":<1 to 5>,"baseline_week":<1 to 5, the week the before-number is taken, before any change: never after go_live_week>,"baseline_how":"<one sentence: what is counted or timed, who does it, and the one file and column it is logged in>","hours_now":<hours a week this workflow takes today>,"hours_freed":<hours a week the plan frees, above 0 and at most hours_now>,"client_text_tool":"<the one AI tool that receives client or customer text for this workflow, or none>","other_ai_tools":["<AI tools this workflow uses on non-client text only>"],"output_unit":"<one short phrase: one X per Y>"}, ... one per Workflow inventory record, in order],"seats":[{"tool":"<a tool the plan buys or assigns seats on>","count":<whole number, every seat the plan needs counted once>,"for":"<the roles that hold them>","already_paid":<true when the buyer already pays for these seats, else false>,"workflows":["<each workflow_id that uses this tool, AI or not: a connector, add-on or app the plan buys names the workflows that need it>"],"evidence_id":"<E<n> that prices it, or empty when already paid or priced on request>","unit_usd_month":<the monthly per-user price in that evidence, or null>}],"hours_pool":{"business":<the hours a week the buyer says all these business workflows take today, or null when no answer gives one>,"personal":<the same for personal workflows, or null>,"fact_quote":"<the buyer\'s exact words that give it, or empty>"}}. HOURS ARITHMETIC: hours_now is this workflow\'s own share of the pool, so the hours_now of all workflows in a lane add up to at most hours_pool of that lane; a figure the buyer wrote for one workflow (about 10 hours a week, goal 2) is its hours_now, even above decided_facts hours_week_now; size hours_freed for the whole change the plan makes, not one step of it. SETUP ARITHMETIC: setup_hours of all workflows add up to decided_facts.setup.hours. Every workflow is set up in week 1, the one setup. TOOL NAMES: every AI tool a workflow uses, bought or already owned, has exactly one seats row, and client_text_tool and other_ai_tools repeat that row\'s tool name letter for letter (the plan that is paid for, such as Notion Business, never its feature name, such as Notion AI). client_text_tool follows decided_facts.data_rules: none when customer_text is never; never a consumer plan when customer_text is approved_tools_only.';
+export const DECISIONS_SHAPE='Also return, beside "sections", "decisions": {"c5_approver":"<who signs off across the whole plan on everything in the intake approvals answer (c5): exactly the role or roles the intake reserves it to, each a name from Executive summary team_roles, joined with and or or (COO or CFO); You for a solo, personal or multi-venture plan (a multi-venture buyer answers per venture who else signs off, and for what). The person who checks the AI output each day is not the approver unless the intake says so>","redaction_rule":"<one concrete plain-English rule for what staff remove before pasting into AI, or none>","folder_access_rule":"<who has access to the shared folders/trackers and when access is confirmed>","holidays":[{"id":"<the id the CALENDAR gives a US public holiday inside the plan>","moves":"<what moves that week, one plain clause, for example the Monday review moves to Tuesday>","live":"<what still runs that week, one plain clause>"}, ... exactly one for each holiday the CALENDAR lists inside the plan, none for any other; code prints the one sentence that names each holiday, in its week row and its 30/60/90 row, so no section names a holiday in its own words],"blackouts":[{"name":"<the busy period in a few plain words, for example Tax season>","quote":"<the words of decided_facts.busy it comes from, copied exactly>","from":"<YYYY-MM-DD, its first day this year or next>","to":"<YYYY-MM-DD, its last day>","holds":["<the workflow_id of each workflow that changes what a caller or customer hears, phones or how jobs are dispatched or booked: it stays practice only inside the period and goes live outside it; a workflow where a person approves each outgoing message is not held>"],"moves":"<what changes in those weeks, one plain clause>"}, ... one for each busy period in decided_facts.busy that touches the plan\'s 13 weeks, [] when none does or decided_facts.busy is absent; code works out the weeks, prints the one sentence in those week rows and 30/60/90 rows and moves the day 60 and day 90 checks past it],"plan_rules":[{"topic":"<a few words naming what the rule settles>","rule":"<the rule in one plain sentence>"}, ... one for every rule more than one section relies on: each pass or acceptance bar (the exact count or share, for example all 5 of 5 or at least 4 of 5, never both), each buy or no-buy decision and what moves a tier up or down, each review or cadence day, each deadline more than one section states (the day and time, for example Friday 12:00; a deadline counted in hours or days also says, in the same rule, how weekends, after-hours arrivals and public holidays count, so every check that judges it uses the same clock) and each count of live items more than one section states (packs, clients, sites), and each what-if the plan depends on before it is known (a tier or plan that lacks a feature a step needs, an approval, access or vendor review that is refused or late, a quote above what is left of the budget, a test run under its pass bar): its topic names the condition, for example If the Zendesk quote is above what is left, and its rule says what the plan does then; every new seat priced on request has one whose topic names that tool],"workflows":[{"workflow_id":"W1","owner":"<the Prioritized opportunities owner>","approver":"<who signs off in this workflow whenever a step touches something on the intake approvals answer (c5), written the same way as c5_approver and the same as it unless the intake names someone else for this workflow; multi-venture: the person decided_facts.ventures.signoff names for this workflow\'s venture and this kind of item (COO approves anything sent to investors: the COO for an investor update, You for an internal pack), never a joint approver the answer does not name>","cutoff":"<exact schedule, deadline or cut-off time for this workflow, or on demand>","canonical_fields":["<exact shared column or field names used by tracker, prompt and output>"],"canonical_files":["<exact file, tab or template names this workflow uses>"],"setup_hours":<one number of hours, never a range>,"go_live_week":<1 to 5>,"baseline_week":<1 to 5, the week the before-number is taken, before any change: never after go_live_week>,"baseline_how":"<one sentence: what is counted or timed, who does it, and the one file and column it is logged in>","hours_now":<hours a week this workflow takes today>,"hours_freed":<hours a week the plan frees, above 0 and at most hours_now>,"client_text_tool":"<the one AI tool that receives client or customer text for this workflow, or none>","other_ai_tools":["<AI tools this workflow uses on non-client text only>"],"output_unit":"<one short phrase: one X per Y>","aim":{"metric":"<the one result besides hours this workflow aims to move, as a measure the buyer can read, e.g. share of invoices paid within 30 days>","where":"<the file and the tab or column it is read from, naming one of canonical_files exactly>","read_week":<the plan week it is read: after go_live_week, at most 13>},"messages":[{"name":"<the exact name of each customer-facing message or template a step in this workflow tells the buyer to send or save>","to":"<who receives it>","kind":"<marketing when it promotes the business to past, current or prospective clients or candidates; client for any other message to a client or customer; staff for the team; vendor for a supplier or partner>"}],"access":[{"person":"<each person other than the tool\'s account holder who uses a tool in this workflow, a name from team_roles>","tool":"<the tool, as named in the plan>","role":"<the role or permission level they need in it, as the tool names it>","given_by":"<who holds the account and gives that access>"}],"tool_data":[{"tool":"<each AI tool this workflow names in client_text_tool or other_ai_tools, exactly as named there, one record each; [] when it names none>","classes":["<each kind of information from decided_facts.data_rules that this tool receives in this workflow, copied exactly from its fine or approved_tools_only list; [] when it receives none of them. The tool that receives client or customer text lists the customer records kind. Never a never kind; a consumer plan never receives an approved_tools_only or not_answered kind, Children’s details or Health details>"]}],"sheet":<null when this workflow keeps no rows in a spreadsheet, tracker or table; otherwise {"file":"<the one canonical_files name where its rows live>","no_date":"<what a row with a blank date shows: it is shown and flagged, never hidden>","no_count":"<what a blank count or amount reads as in every total, and how it is flagged>","recurring":"<how a recurring item stays on the list after it is done>","closed":"<how a delivered, paid or closed row leaves the chase list>","empty_rows":"<how empty or filled-down rows are left out of every formula and count>"}>}, ... one per Workflow inventory record, in order],"seats":[{"tool":"<a tool the plan buys or assigns seats on>","count":<whole number, every seat the plan needs counted once>,"for":"<the roles that hold them>","already_paid":<true when the buyer already pays for these seats, else false>,"workflows":["<each workflow_id that uses this tool, AI or not: a connector, add-on or app the plan buys names the workflows that need it>"],"evidence_id":"<E<n> that prices it: a supplied evidence row whose price lines price this tool is always used, never priced on request; empty only when already paid or no supplied row prices it>","unit_usd_month":<the monthly per-user price in that evidence, or null>}],"hours_pool":{"business":<the hours a week the buyer says all these business workflows take today, or null when no answer gives one>,"personal":<the same for personal workflows, or null>,"fact_quote":"<the buyer\'s exact words that give it, or empty>"}}. HOURS ARITHMETIC: hours_now is this workflow\'s own share of the pool, so the hours_now of all workflows in a lane add up to at most hours_pool of that lane; a figure the buyer wrote for one workflow (about 10 hours a week, goal 2) is its hours_now, even above decided_facts hours_week_now; size hours_freed for the whole change the plan makes, not one step of it. SETUP ARITHMETIC: setup_hours of all workflows add up to decided_facts.setup.hours. Every workflow is set up in week 1, the one setup. TOOL NAMES: every AI tool a workflow uses, bought or already owned, has exactly one seats row, and client_text_tool and other_ai_tools repeat that row\'s tool name letter for letter (the plan that is paid for, such as Notion Business, never its feature name, such as Notion AI). client_text_tool follows decided_facts.data_rules: none when customer_text is never; never a consumer plan when customer_text is approved_tools_only.';
 
 // Added to DECISIONS_SHAPE only when the order carries a per-token price and this buyer gets a cost per run.
 export const tokensShape=prices=>arr(prices).length?' TOKEN COST RULE: in decisions, every workflow whose client_text_tool or other_ai_tools is '+prices.map(p=>p.product).join(' or ')+' also carries "run_tokens":{"input":<whole number>,"output":<whole number>}: your planning size of one full run of that workflow, every model call in the run added together. Code multiplies it by the supplied price; never write the product yourself.':'';
@@ -73,7 +85,53 @@ const isNone=t=>/^(?:none|no ai tool|n\/a)$/i.test(str(t));
 const consumer=t=>CONSUMER_PLANS.some(p=>new RegExp(`^${esc(p)}\\b`,'i').test(str(t)));
 // The first refusal for the shared call's decisions, or null. ids: the Workflow inventory ids; roles: the
 // Executive summary team_roles; answers and evidence (when supplied): a pool is the buyer's own words, a seat price its source's.
-export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=null,evidence=null,token_prices=[]}={}){
+// The supplied evidence row that prices a tool: same product by name (one name holds the other's words) and a price line
+// with a dollar figure. A row marked "to confirm" prices nothing.
+const nameWords=t=>str(t).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean);
+export function pricingRow(evidence,tool){
+ const t=nameWords(tool);if(!t.length)return null;
+ return arr(evidence).find(e=>{if(!e||e.status==='to_confirm'||!/^E\d+$/.test(str(e.id)))return false;
+  const p=nameWords(e.product);if(!p.length)return false;
+  const named=p.every(w=>t.includes(w))||t.every(w=>p.includes(w));
+  return named&&arr(e.price_lines).some(l=>/(?:\$|\bUSD\s?)\d/.test(String(l)));})||null;
+}
+// Rounding (v8, free run 16 Dec 2026: the writer typed 1.26 for the buyer's 1.27): a writer's hours_now within 0.05 of the
+// buyer's own hours for that workflow is the buyer's figure; hours_freed is held at or below it. A larger gap is left as written.
+export function snapHours(d,planned=[]){
+ if(!d||!Array.isArray(d.workflows))return d;
+ const own=new Map(arr(planned).map(p=>[p?.workflow_id,num(p?.hours_week_now)]));
+ const workflows=d.workflows.map(w=>{const b=own.get(w?.workflow_id),h=num(w?.hours_now);
+  if(!(b>0)||!(h>0)||Math.abs(h-b)>=0.05||h===b)return w;
+  const f=num(w.hours_freed);return {...w,hours_now:b,...(f>b&&f-b<0.05?{hours_freed:b}:{})};});
+ // A writer that trimmed hours to fit the buyer's pool keeps its figures: the snap never pushes a lane past hours_pool.
+ const lane=new Map(arr(planned).map(p=>[p?.workflow_id,p?.lane==='personal'?'personal':'business']));
+ const over=['business','personal'].some(k=>{const pool=num(d.hours_pool?.[k]);return pool>0&&workflows.filter(w=>lane.get(w.workflow_id)===k).reduce((a,w)=>a+num(w.hours_now),0)>pool+0.011;});
+ return over?d:{...d,workflows};
+}
+// Kinds of information a consumer (individual-terms) plan never receives, whatever the buyer picked: a family's children
+// and a person's health (panel 16 Dec 2026: "Leaves if: family details are sent to a consumer chat").
+export const CONSUMER_NEVER=Object.freeze(['Children’s details','Health details']);
+const kindKey=t=>str(t).toLowerCase().replace(/[’`]/g,"'");
+export function toolDataIssue(w,data){
+ const tools=[w?.client_text_tool,...arr(w?.other_ai_tools)].map(str).filter(t=>t&&!isNone(t)),td=w?.tool_data;
+ if(!Array.isArray(td)||td.some(x=>!x||typeof x!=='object'||!str(x.tool)||!Array.isArray(x.classes)||x.classes.some(c=>!str(c)||/<[^>]*>/.test(c))))return 'tool_data must list one record for each AI tool this workflow uses, each with tool and classes ([] when none)';
+ const k=t=>str(t).toLowerCase();
+ const gap=tools.find(t=>!td.some(x=>k(x.tool)===k(t)));if(gap)return `tool_data needs one record for ${gap}`;
+ const extra=td.find(x=>!tools.some(t=>k(t)===k(x.tool)));if(extra)return `tool_data names ${str(extra.tool)}, which is not this workflow's client_text_tool or other_ai_tools`;
+ if(!data)return null;
+ const lists={never:arr(data.never),approved:arr(data.approved_tools_only),fine:arr(data.fine),open:arr(data.not_answered)},all=Object.values(lists).flat();
+ const inList=(c,l)=>l.some(x=>kindKey(x)===kindKey(c));
+ for(const x of td){const cons=consumer(x.tool);
+  for(const c of x.classes){
+   if(all.length&&!inList(c,all))return `tool_data ${str(x.tool)} lists "${str(c)}", which is not a kind of information in decided_facts.data_rules: copy one exactly`;
+   if(inList(c,lists.never))return `tool_data ${str(x.tool)} lists ${str(c)}, which the buyer's data rules never allow in an AI tool`;
+   if(cons&&(inList(c,lists.approved)||inList(c,lists.open)))return `tool_data ${str(x.tool)} is a consumer plan and lists ${str(c)}, which the buyer allows only in approved tools under confidentiality terms`;
+   if(cons&&inList(c,CONSUMER_NEVER))return `tool_data ${str(x.tool)} is a consumer plan and lists ${str(c)}: a consumer plan never receives children's or health details`;}}
+ const client=isNone(w.client_text_tool)?null:str(w.client_text_tool),cust=[...lists.approved,...lists.fine].find(l=>/customer/i.test(l));
+ if(client&&cust&&!td.find(x=>k(x.tool)===k(client)).classes.some(c=>kindKey(c)===kindKey(cust)))return `tool_data ${client} receives client or customer text, so its classes list ${cust}`;
+ return null;
+}
+export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=null,evidence=null,token_prices=[],holidays=[],busy=null,today=null}={}){
  if(!d||typeof d!=='object'||!Array.isArray(d.workflows)||!Array.isArray(d.seats))return 'decisions needs workflows and seats';
  if(d.workflows.map(w=>w?.workflow_id).join(',')!==ids.join(','))return `decisions.workflows needs one record for each of ${ids.join(', ')} in order`;
  // The shared facts every section is written from. Missing ones are refused here, once, instead of being made up by each
@@ -83,7 +141,41 @@ export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=nu
  const approverOk=x=>{if(!said(x))return false;if(!roles||/^you$/i.test(str(x)))return true;
   const rest=names.reduce((s,n)=>s.replace(new RegExp(`(?<![\\w-])${esc(n)}(?![\\w-])`,'gi'),'#'),str(x));return rest.includes('#')&&/^(?:#|[\s,]|\b(?:the|and|or|both|either)\b)+$/i.test(rest);};
  if(!approverOk(d.c5_approver))return 'decisions c5_approver must be one or more names from Executive summary team_roles, joined with and or or';
+ // Multi-venture: who signs off is the buyer's own answer per venture (intake mv3), checked here before any card or
+ // growth move prints it (free run of 15 Dec 2026: "Founder and COO approves" printed for moves the buyer had reserved to
+ // the COO for investor items only, or to themself alone). The plan-wide approver is the buyer, and a workflow's approver
+ // is someone its own venture's answer (or the workflow's own checker answer) names, or the buyer.
+ const multi=answers&&typeOf(v2Of(answers))==='multi_venture'&&arr(v2Of(answers).mv3).some(r=>str(r?.signoff));
+ const rolesIn=x=>names.filter(n=>new RegExp(`(?<![\\w-])${esc(n)}(?![\\w-])`,'i').test(str(x)));
+ const self=n=>/\b(?:founder|owner|ceo|me|myself|you|principal)\b/i.test(n);
+ if(multi&&roles&&!/^you$/i.test(str(d.c5_approver))&&rolesIn(d.c5_approver).some(n=>!self(n)))return 'decisions c5_approver must be You (the buyer) for a multi-venture plan: each venture\'s own sign-off answer names anyone else, and only for what it names';
  for(const k of ['redaction_rule','folder_access_rule'])if(!said(d[k]))return `decisions ${k} must be one concrete rule in plain words, or none`;
+ // One rule for whatever several sections rely on (free runs of 15 Dec 2026: the owner's Martin Luther King Jr. Day week
+ // handled three ways, the multi-venture pass bar "all 5 exact" in one section and "at least 4 of 5" in another, the solo
+ // plan's Workspace tier bought in one section and not in another). Decided here once; every section states it as written.
+ if(!Array.isArray(d.plan_rules)||!d.plan_rules.length||d.plan_rules.some(r=>!r||typeof r!=='object'||!said(r.topic)||!said(r.rule)))return 'decisions plan_rules must list each rule more than one section relies on, each a topic and one plain-words rule';
+ {const seen=new Set();for(const r of d.plan_rules){const t=str(r.topic).toLowerCase();if(seen.has(t))return `decisions plan_rules has two rules for ${str(r.topic)}: decide it once`;seen.add(t);}}
+ // Holidays by id (v8, 16 Dec 2026): code names each holiday and writes its sentence; the model decides only what moves and what still runs.
+ {const want=new Map(arr(holidays).map(h=>[h.id,h])),got=new Set();
+  if(d.holidays!=null&&!Array.isArray(d.holidays))return 'decisions holidays must be a list';
+  for(const x of arr(d.holidays)){const id=str(x?.id);if(!want.has(id))return `decisions holidays names ${id||'no id'}: only the ids the CALENDAR lists inside the plan (${[...want.keys()].join(', ')||'none'})`;
+   if(got.has(id))return `decisions holidays has two entries for ${id}: decide it once`;got.add(id);
+   if(!said(x.moves)||!said(x.live))return `decisions holidays ${id} must say what moves and what still runs, each in plain words`;}
+  for(const [id,h] of want)if(!got.has(id))return `decisions holidays needs ${id} (${h.name}, ${h.date}, week ${h.week}): what moves and what still runs`;}
+ // Busy seasons (v8 P2b, frozen v7 §C3 and PD78): each busy period from the buyer's c16_off answer or the pack's list is one
+ // record quoted from its source, with real dates; code turns the dates into plan weeks and keeps every held go-live out.
+ {const src=[str(busy?.intake),str(busy?.pack)].filter(Boolean),flatq=t=>str(t).replace(/\s+/g,' ').trim().toLowerCase();
+  if(d.blackouts!=null&&!Array.isArray(d.blackouts))return 'decisions blackouts must be a list';
+  if(src.length&&!Array.isArray(d.blackouts))return 'decisions blackouts must be a list: one record for each busy period in decided_facts.busy that touches the plan\'s 13 weeks, or [] when none does';
+  const iso=v=>/^\d{4}-\d{2}-\d{2}$/.test(str(v))&&Number.isFinite(Date.parse(v+'T00:00:00Z'));
+  for(const b of arr(d.blackouts)){const n=str(b?.name)||'a busy period';
+   if(!said(b?.name)||!said(b?.moves))return `decisions blackouts ${n} needs a name and what changes in those weeks, each in plain words`;
+   if(!said(b?.quote)||!src.some(x=>flatq(x).includes(flatq(b.quote))))return `decisions blackouts ${n} quote must be words copied from decided_facts.busy (the buyer's off-limits answer or the industry's busy seasons)`;
+   if(!iso(b.from)||!iso(b.to)||b.to<b.from)return `decisions blackouts ${n} needs from and to as real dates YYYY-MM-DD, from on or before to`;
+   if(!Array.isArray(b.holds))return `decisions blackouts ${n} holds must be a list of workflow ids ([] when none goes live outside it)`;
+   for(const id of b.holds)if(!ids.includes(id))return `decisions blackouts ${n} holds ${str(id)||'no id'}: only the plan's workflow ids (${ids.join(', ')})`;}
+  for(const b of today?planBlackouts(today,d):[])for(const id of b.holds){const w=d.workflows.find(x=>x?.workflow_id===id),k=num(w?.go_live_week);
+   if(k>=b.from_week&&k<=b.to_week)return `decisions workflows ${id} go_live_week ${k} falls inside ${b.name} (weeks ${b.from_week}–${b.to_week}), which holds it: go live ${b.to_week<13?`in week ${b.to_week+1}, the first clear week,`:`before week ${b.from_week}`} or say why it need not be held`;}}
  for(const w of d.workflows){const id=w.workflow_id;
   if(!(num(w.setup_hours)>0))return `decisions ${id} setup_hours must be one number of hours above 0, never a range`;
   const gw=num(w.go_live_week);
@@ -95,6 +187,9 @@ export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=nu
   if(!said(w.baseline_how))return `decisions ${id} baseline_how must say in one sentence what is counted or timed, by whom, and where it is logged`;
   if(!str(w.owner)||roles&&!roles.some(x=>x.toLowerCase()===str(w.owner).toLowerCase()))return `decisions ${id} owner must be exactly one name from Executive summary team_roles`;
   if(!approverOk(w.approver))return `decisions ${id} approver must be one or more names from Executive summary team_roles, joined with and or or`;
+  if(multi&&roles){const row=arr(planned).find(x=>x?.workflow_id===id),said_=[...ventureSignoffs(answers,row?.venture||'').map(o=>o.signoff),str(row?.checker)].join(' ');
+   const other=rolesIn(w.approver).filter(n=>!self(n)&&!rolesIn(said_).includes(n));
+   if(other.length)return `decisions ${id} approver names ${other.join(' and ')}, whom the buyer's sign-off answer for ${str(row?.venture)||'this venture'} does not name: use who that answer names for this kind of item, or You`;}
   if(!said(w.cutoff))return `decisions ${id} cutoff must be one exact schedule or deadline, or on demand`;
   for(const k of ['canonical_fields','canonical_files'])if(!Array.isArray(w[k])||!w[k].length||w[k].some(x=>!said(x)))return `decisions ${id} ${k} must list at least one exact name`;
   if(!(num(w.hours_now)>0)||!(num(w.hours_freed)>0)||num(w.hours_freed)>num(w.hours_now))return `decisions ${id} hours_now and hours_freed must be numbers above 0 with hours_freed at most hours_now`;
@@ -102,8 +197,29 @@ export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=nu
   if(!Array.isArray(w.other_ai_tools)||w.other_ai_tools.some(t=>!str(t)))return `decisions ${id} other_ai_tools must be a list of tool names`;
   if(tokenPriceFor(w,token_prices)&&![w.run_tokens?.input,w.run_tokens?.output].every(n=>Number.isInteger(n)&&n>0))return `decisions ${id} run_tokens needs input and output, each a whole number of tokens above 0: ${id} runs on a tool billed per token`;
   if(!str(w.output_unit))return `decisions ${id} output_unit must be one short phrase`;
+  // v8 P1 (panel 16 Dec 2026): each workflow's aim is decided once; code prints it as the one Aim sentence.
+  {const a=w.aim,k=a?.read_week;if(!str(a?.metric)||!str(a?.where))return `decisions ${id} aim needs metric and where`;
+   if(!arr(w.canonical_files).some(f=>str(f)&&str(a.where).toLowerCase().includes(str(f).toLowerCase())))return `decisions ${id} aim where must name one of its canonical_files: ${arr(w.canonical_files).join(', ')}`;
+   if(!Number.isInteger(k)||k<=num(w.go_live_week)||k>13)return `decisions ${id} aim read_week must be a whole week after go_live_week (${num(w.go_live_week)}) and at most 13`;}
+  // Templates pointed to and never written (free runs of 15 Dec 2026: an HVAC step said "send the Invoice Chase email" and
+  // no page held it). Each one is named here once, with its workflow, and code finds its text in that workflow.
+  if(!Array.isArray(w.messages)||w.messages.some(m=>!m||!said(m.name)||!said(m.to)))return `decisions ${id} messages must list each message or template this workflow sends or saves, each a name and who receives it ([] when none)`;
+  if(new Set(w.messages.map(m=>str(m.name).toLowerCase())).size!==w.messages.length)return `decisions ${id} messages names one text twice`;
+  {const bad=w.messages.find(m=>!MESSAGE_KINDS.includes(str(m.kind)));if(bad)return `decisions ${id} messages "${str(bad.name)}" kind must be one of ${MESSAGE_KINDS.join(', ')}`;}
+  // A missing access step (free runs of 15 Dec 2026: the office manager ran the inbox triage in a tool only the owner had
+  // an account in, and no step gave them access). Each person who uses someone else's tool is named here with the role.
+  if(!Array.isArray(w.access)||w.access.some(a=>!a||!['person','tool','role','given_by'].every(k=>said(a[k]))))return `decisions ${id} access must list each person other than the account holder who uses a tool in this workflow, each with person, tool, role and given_by ([] when none)`;
+  // v8 D-N1 (panel 16 Dec 2026, writer rule R1): a sheet's edge rows are decided once (blank date, blank count, recurring,
+  // closed, empty rows) and code prints them in that workflow's build steps, so no formula is written against other rules.
+  if(w.sheet!==null){const sh=w.sheet;if(!sh||typeof sh!=='object'||Array.isArray(sh))return `decisions ${id} sheet must be null when this workflow keeps no rows in a spreadsheet, tracker or table, or one record of its sheet rules`;
+   if(!arr(w.canonical_files).some(f=>str(f).toLowerCase()===str(sh.file).toLowerCase()))return `decisions ${id} sheet file must be one of its canonical_files: ${arr(w.canonical_files).join(', ')}`;
+   const gap=SHEET_RULES.find(k=>!said(sh[k]));if(gap)return `decisions ${id} sheet ${gap} must say in plain words ${SHEET_ASKS[gap]}`;}
   if(data?.customer_text==='never'&&!isNone(w.client_text_tool))return `decisions ${id} client_text_tool must be none: the buyer's data rules allow no customer text in any AI tool`;
   if(data?.customer_text==='approved'&&consumer(w.client_text_tool))return `decisions ${id} client_text_tool must be a tool under commercial confidentiality terms, never a consumer plan: the buyer allows customer records only in approved tools`;
+  // v8 D-N5 (panel 16 Dec 2026, R5: financial statements sent to a tool the buyer never approved; a child's and a medical
+  // detail in a consumer-chat example): which kinds of information each AI tool receives is decided once, here, against
+  // the buyer's own data rules, and code prints it in the tool lines.
+  {const issue=toolDataIssue(w,data);if(issue)return `decisions ${id} ${issue}`;}
  }
  for(const s of d.seats)if(!str(s?.tool)||!Number.isInteger(num(s?.count))||num(s.count)<0)return 'decisions seats need a tool and a whole-number count';
  // Every AI tool a workflow uses is one of the plan's seats, by the same name: code prices and bans by that name (free run
@@ -120,6 +236,13 @@ export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=nu
   return `decisions seats ${str(s.tool)} is a new purchase no workflow uses: list in its workflows the workflow_id of each workflow that needs it`;
  for(const s of d.seats)if(s.already_paid!==true&&str(s.evidence_id)&&evidence){const e=evidence.find(x=>x?.id===str(s.evidence_id));
   if(!e||!arr(e.price_lines).some(l=>[...String(l).matchAll(/\d+(?:\.\d+)?/g)].some(m=>Number(m[0])===num(s.unit_usd_month))))return `decisions seats evidence_id must be a supplied evidence row whose price lines hold unit_usd_month`;}
+ // Class F: a new tool that a supplied evidence row prices is priced from that row, never left "priced on request".
+ for(const s of d.seats)if(s.already_paid!==true&&num(s.count)>0&&!str(s.evidence_id)){const e=pricingRow(evidence,s.tool);
+  if(e)return `decisions seats ${str(s.tool)} is priced in ${e.id} (${str(e.product)}): give that evidence_id and the unit_usd_month from its price line that fits the plan, never priced on request`;}
+ // v8 T3 (16 Dec 2026: sections disagreed on what the plan does if a quote or a tier is not what it assumed): every new seat
+ // priced on request carries one decided what-if rule, its topic naming that tool, before any section is written.
+ for(const s of d.seats)if(s.already_paid!==true&&num(s.count)>0&&!str(s.evidence_id)&&!(num(s.unit_usd_month)>0)&&!d.plan_rules.some(r=>str(r.topic).toLowerCase().includes(str(s.tool).toLowerCase())))
+  return `decisions plan_rules needs a what-if rule whose topic names ${str(s.tool)}: it is priced on request, so decide once what the plan does if the quote is above what is left`;
  // One hours arithmetic per lane: the workflows' shares fit the pool, and the pool is a figure the buyer wrote.
  const p=d.hours_pool;if(!p||typeof p!=='object')return 'decisions needs hours_pool';
  const lane=new Map(arr(planned).map(x=>[x.workflow_id,x.lane==='personal']));
@@ -133,6 +256,28 @@ export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=nu
  return null;
 }
 
+// ---- every message is written in its own workflow (class D) ----
+// The five edge rows every sheet's formulas must handle (v8 D-N1; R1 of the 15 Dec 2026 writer rules), and what each says.
+export const SHEET_RULES=Object.freeze(['no_date','no_count','recurring','closed','empty_rows']);
+const SHEET_ASKS=Object.freeze({no_date:'what a row with a blank date shows (shown and flagged, never hidden)',no_count:'what a blank count or amount reads as in every total',recurring:'how a recurring item stays on the list after it is done',closed:'how a delivered, paid or closed row leaves the chase list',empty_rows:'how empty or filled-down rows are left out of every formula and count'});
+export const MESSAGE_KINDS=Object.freeze(['marketing','client','staff','vendor']);
+export const textMarker=name=>`Ready-to-send text "${str(name)}"`;
+// The merged document's records that belong to one workflow, as strings.
+const deepText=v=>typeof v==='string'?v:Array.isArray(v)?v.map(deepText).join('\n'):v&&typeof v==='object'?Object.values(v).map(deepText).join('\n'):'';
+const records=(sections,keep)=>Object.entries(sections||{}).flatMap(([section,rows])=>arr(rows).filter(r=>r&&typeof r==='object'&&keep(str(r.workflow_id))).map(r=>({section,text:deepText(r).replace(/[\u201c\u201d]/g,'"')})));
+export function messageFindings(sections={},decisions=null){
+ const out=[];
+ for(const w of arr(decisions?.workflows))for(const m of arr(w?.messages)){
+  const id=str(w.workflow_id),mark=textMarker(m.name),has=t=>str(t).replace(/[\u201c\u201d]/g,'"').includes(mark);
+  // Its home is the workflow's Build specifications messages field; a workflow's Finished work may hold it as the finished text itself.
+  if(arr(sections?.['Build specifications']).some(r=>r&&str(r.workflow_id)===id&&has(r.messages))||arr(sections?.['Finished work']).some(r=>r&&str(r.workflow_id)===id&&Object.values(r).some(has)))continue;
+  const elsewhere=records(sections,x=>x!==id).filter(r=>r.text.includes(mark)).map(r=>r.section);
+  const where='Build specifications';
+  out.push({section:where,issue:`${id} uses "${str(m.name)}" (to ${str(m.to)}) and no ${id} record prints its text${elsewhere.length?` (it is printed only in another workflow, in ${[...new Set(elsewhere)].join(', ')})`:''}: print it in full in the ${id} Build specifications messages field, opening with ${mark}, sent only after the approver's yes:`});
+ }
+ return out;
+}
+
 // ---- every section against the decisions ----
 const SKIP=new Set(['workflow_id','fact_key','fact_quote','kind','window','week','move_id','expert_kind','intake_workflow']);
 const strings=sections=>{const out=[];for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r))if(typeof v==='string'&&!SKIP.has(k))out.push({section,id:str(r.workflow_id),field:k,text:v});return out;};
@@ -141,21 +286,78 @@ const NUMBER='(\\d+(?:\\.\\d+)?)';
 const PATH_FIELDS=Object.freeze({'Security and permissions':['tool_data_rules','data_classification','permission'],'Architecture':['components','data_flow','access_boundary'],'AI workforce blueprint':['ai_work','permissions']});
 // Sections where an excluded venture may be named as excluded (the reasons, never a plan).
 const EXCLUDED_OK=new Set(['What we would skip','Executive summary','Workflows we ranked but did not plan in detail']);
-export function decidedFindings(sections={},{decisions=null,ventures=null,data=null}={}){
+// Plan rules checked by code, not judged (class A, structural; trial of 15 Dec 2026: MLK Day handled three ways for the HVAC
+// owner, two pass bars for the multi-venture buyer, a tier bought and not bought for the solo buyer).
+// 1. A holiday: only code's sentence for it (decisions.holidays, plan-facts holidaySentence) names it; any other words that name it are a finding.
+// 2. A pass or acceptance bar: every "N of M" a passage states as a pass bar is a ratio the record's bar states.
+// 3. A tier: no passage outside Technology alternatives names another tier of the evidence row a bought seat is priced in.
+const flat=t=>str(t).toLowerCase().replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').replace(/[.\s]+$/,'').trim();
+const RATIO=/\b(?:(all|every one of(?: the)?)\s+)?(\d{1,3})\s*(?:of|out of|\/)\s*(?:the\s+)?(\d{1,3})\b|\ball\s+(\d{1,3})\b/gi;
+// Each ratio with the thing it counts (the next two words, plural folded): "all 5 of 5 test rows" counts test and row.
+const STOP=new Set(['the','a','an','of','are','is','must','should','match','matches','pass','passes','in','on','by','and','or','to','be','that','which']);
+const counted=t=>new Set(flat(t).split(/[^a-z]+/).filter(w=>w&&!STOP.has(w)).slice(0,2).map(w=>w.replace(/(?:ies)$/,'y').replace(/s$/,'')));
+const ratios=t=>[...str(t).matchAll(RATIO)].map(m=>[...(m[4]?[Number(m[4]),Number(m[4])]:[Number(m[2]),Number(m[3])]),counted(str(t).slice(m.index+m[0].length))]);
+const same=(x,y)=>[...x].some(w=>y.has(w));
+// Price line labels that name a billing term, not a tier: never a second tier to flag.
+const BILLING=/^(?:(?:billed\s+)?(?:monthly|annual(?:ly)?|yearly|month[- ]to[- ]month)(?:\s+(?:billing|plan|price|pricing|rate))?|per (?:user|seat|month|year)|price|pricing|cost|list price|setup(?: fee)?|one[- ]time(?: fee)?|discount|promo(?:tion)?|trial|free trial)$/i;
+// A billing qualifier on a tier label ("... seat on the annual plan", "(billed monthly)"): the same tier, billed another way.
+const unbilled=l=>str(l).replace(/\s+/g,' ').trim().replace(/\s*[,(]?\s*(?:(?:on|with|under)\s+)?(?:the\s+|an?\s+)?(?:annual(?:ly)?|yearly|monthly|month[- ]to[- ]month)\s+(?:plan|billing|commitment|contract|term|subscription)\)?$|\s*[,(]?\s*(?:billed|paid|charged)\s+(?:annually|yearly|monthly|per (?:year|month))\)?$/i,'').trim();
+const BAR=/\b(?:pass(?:es|ed|ing)?|pass bar|passing|accept(?:ed|ance)?|go-?live bar|sign-?off bar)\b/i;
+// Code's holiday sentences (decided-fills prints them) are code's words: checks on the writer's own words read the text without them.
+const withoutCode=(text,hs)=>hs.reduce((t,h)=>t.split(h.sentence).join(' '),text);
+export function planRuleFindings(sections={},decisions=null,evidence=[],today=null){
+ const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ const rules=arr(decisions?.plan_rules).filter(r=>r&&typeof r==='object'&&str(r.rule)),all=strings(sections);
+ // Code's own sentences are taken out first; what is left may not name a holiday the plan holds (one matcher per holiday, plan-facts HOLIDAYS).
+ const hs=today?decidedHolidays(today,decisions):[],held=today?planHolidays(today):[];
+ for(const s of all){const t=withoutCode(s.text,hs);
+  for(const h of held){if(!HOLIDAYS.find(x=>x.id===h.id).re.test(t))continue;const own=hs.find(x=>x.id===h.id);
+   add(s.section,`${s.id?s.id+' ':''}${s.field} names ${h.name} in its own words: code prints the one sentence for it in its week row and its 30/60/90 row`+(own?`, word for word ("${own.sentence}")`:'')+`; leave ${h.name} out here.`);}}
+ const bars=rules.filter(r=>BAR.test(str(r.topic)+' '+str(r.rule))),allowed=bars.flatMap(r=>ratios(r.rule));
+ if(allowed.length)for(const s of all)for(const sentence of s.text.split(/(?<=[.!?;])\s+|\n+/)){if(!BAR.test(sentence))continue;
+  for(const [a,b,what] of ratios(sentence))if(allowed.some(([,y,w])=>y===b&&same(what,w))&&!allowed.some(([x,y,w])=>x===a&&y===b&&same(what,w)))add(s.section,`${s.id?s.id+' ':''}${s.field} states a pass bar of ${a} of ${b}, but the plan rule is "${str(bars.find(r=>ratios(r.rule).some(([,y])=>y===b)).rule)}": use that rule's words.`);}
+ for(const seat of arr(decisions?.seats)){if(seat?.already_paid===true||!str(seat?.evidence_id)||!(num(seat?.unit_usd_month)>0))continue;
+  const e=arr(evidence).find(x=>x?.id===str(seat.evidence_id));if(!e)continue;
+  const label=l=>(/^([^:]{3,60}):/.exec(str(l))||[])[1]?.trim()||'',lines=arr(e.price_lines).map(String);
+  const chosen=lines.find(l=>[...l.matchAll(/\d+(?:\.\d+)?/g)].some(m=>Number(m[0])===num(seat.unit_usd_month))),mine=label(chosen);if(!mine||BILLING.test(mine))continue;
+  const mineU=flat(unbilled(mine));for(const other of new Set(lines.map(label).filter(x=>x&&!BILLING.test(x)).map(unbilled).filter(x=>x&&flat(x)!==mineU&&!mineU.includes(flat(x))))){const re=new RegExp(`(?<![\\w-])${esc(other)}(?![\\w-])`,'i');
+   for(const s of all)if(s.section!=='Technology alternatives'&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} names ${other}, but the plan buys ${mine} (decisions seats, ${str(e.id)}): name the tier the plan buys, or move ${other} to Technology alternatives.`);}}
+ return out;
+}
+// v8 D-N2 (panel 16 Dec 2026): a rule, file or tab is called by the one name decisions gives it. Code finds the names it
+// can read by their form: a rule's field name used as its name, and a Title Case log, tracker, tab or register that
+// decisions never defined ("Week Plan Log" beside Time Log). Letter case alone ("time log") is not a second name. Whether other words restate a named rule is meaning: the review judges it (DECIDED_CHECK).
+const NAMED_FILE=/\b(?!(?:The|A|An|Each|Every|This|That|These|Your|Our|My|One|Its|Their|Open|Update|Add|Use|Check|See|In|On|From|To|Log)\b)((?:[A-Z][\w&'’-]*\s+){1,3}(?:Log|Tracker|Tab|Register))\b/g;
+export function nameFindings(all,decisions){
+ const out=[],add=(s,issue)=>out.push({section:s.section,issue:`${s.id?s.id+' ':''}${s.field} ${issue}`});
+ const ws=arr(decisions?.workflows),names=[...new Set(ws.flatMap(w=>[...arr(w?.canonical_files),w?.sheet?.file,...arr(w?.messages).map(m=>m?.name)]).map(str).filter(Boolean))];
+ const low=names.map(n=>n.toLowerCase());
+ const accessNone=!str(decisions?.folder_access_rule)||isNone(decisions.folder_access_rule);
+ for(const s of all){
+  if(/\bredaction rule\b/i.test(s.text))add(s,'calls the plan\'s paste rule "redaction rule": its one name is the Paste rule.');
+  if(accessNone&&/\bfolder access rule\b/i.test(s.text))add(s,'refers to "the folder access rule" without defining it in decisions.folder_access_rule: state the concrete rule in plain words.');
+  // A tool word before the name ("Excel Renewal Tracker" for Renewal Tracker workbook) is the same name: any tail of two or more words that a defined name holds is that name.
+  for(const m of s.text.matchAll(NAMED_FILE)){const w=m[1].toLowerCase().split(/\s+/),tails=w.slice(0,-1).map((_,i)=>w.slice(i).join(' '));if(low.some(n=>tails.some(t=>n.includes(t)||t.includes(n))))continue;
+   add(s,`names "${m[1]}", a file or tab decisions does not define (${names.join(', ')||'none'}): use a canonical_files name or add it to canonical_files.`);}
+ }
+ return out.filter((f,i)=>out.findIndex(x=>x.section===f.section&&x.issue===f.issue)===i);
+}
+export function decidedFindings(sections={},{decisions=null,ventures=null,data=null,evidence=[],today=null}={}){
  const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
  const all=strings(sections);
  for(const s of all){
   if(/\bFinished work item for W\d+\b/i.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} sends the reader to "Finished work item for W..." by heading/code: name the template in plain words instead.`);
   if(/\bunder the paste rule\b/i.test(s.text)&&(!decisions?.redaction_rule||isNone(decisions.redaction_rule)))add(s.section,`${s.id?s.id+' ':''}${s.field} refers to "the paste rule" without defining it in decisions.redaction_rule: state the concrete rule in plain words.`);
  }
+ if(decisions)for(const f of nameFindings(all,decisions))add(f.section,f.issue);
  for(const name of arr(ventures?.excluded)){const re=new RegExp(`(?<![\\w-])${esc(name)}(?![\\w-])`,'i');
   for(const s of all)if(!EXCLUDED_OK.has(s.section)&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} plans for ${name}, a venture the buyer excluded from this Blueprint: leave it out.`);}
- const ws=new Map(arr(decisions?.workflows).map(w=>[w.workflow_id,w]));
+ const ws=new Map(arr(decisions?.workflows).map(w=>[w.workflow_id,w])),hs=today?decidedHolidays(today,decisions):[];
  for(const s of all){const w=ws.get(s.id);if(!w)continue;
   const sh=num(w.setup_hours);
   for(const m of s.text.matchAll(new RegExp(`${NUMBER}(?:\\s*(?:to|-|–)\\s*${NUMBER})?\\s+(?:setup hours|hours? (?:of|for) set-?up|set-?up hours)`,'gi'))){
    if(m[2]||Math.abs(Number(m[1])-sh)>1e-9)add(s.section,`${s.id} ${s.field} says "${m[0]}", but the plan decided ${sh} setup hours for ${s.id}: use the decided figure.`);}
-  for(const m of s.text.matchAll(/\bgo(?:es)?[- ]live\b[^.;]{0,24}?\bweek (\d)\b|\bweek (\d)\b[^.;]{0,16}?\bgo(?:es)?[- ]live\b/gi)){const k=Number(m[1]||m[2]);
+  for(const m of withoutCode(s.text,hs).matchAll(/\bgo(?:es)?[- ]live\b[^.;]{0,24}?\bweek (\d)\b|\bweek (\d)\b[^.;]{0,16}?\bgo(?:es)?[- ]live\b/gi)){const k=Number(m[1]||m[2]);
    if(k!==num(w.go_live_week))add(s.section,`${s.id} ${s.field} puts go-live in week ${k}, but the plan decided week ${num(w.go_live_week)} for ${s.id}: use the decided week.`);}
   const fields=PATH_FIELDS[s.section];
   if(fields?.includes(s.field)){const allowed=[w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!isNone(t));
@@ -164,6 +366,12 @@ export function decidedFindings(sections={},{decisions=null,ventures=null,data=n
    for(const p of CONSUMER_PLANS)if(new RegExp(`(?<![\\w-])${esc(p)}(?![\\w-])`,'i').test(s.text)&&!allowed.some(a=>a.toLowerCase().startsWith(p.toLowerCase())))add(s.section,`${s.id} ${s.field} routes work to ${p}, which is not one of the AI tools the plan decided for ${s.id} (${allowed.join(', ')||'none'}): use the decided tools only.`);
    if(data?.customer_text==='approved'&&consumer(w.client_text_tool))add(s.section,`${s.id} sends customer text to ${w.client_text_tool}, a consumer plan, but the buyer allows customer records only in approved tools under confidentiality terms.`);}
  }
+ // The access step: each decided access row appears as one Build specifications sentence of its own workflow naming the
+ // person, the tool and the role, with a date or week (decided names only; how it is worded is the writer's).
+ for(const r of arr(sections['Build specifications'])){const w=ws.get(str(r?.workflow_id));if(!w)continue;
+  const sentences=str(r.steps).split(/(?<=[.!?;])\s+|\n+/),has=(t,x)=>t.toLowerCase().includes(str(x).toLowerCase());
+  for(const a of arr(w.access))if(!sentences.some(t=>has(t,a.person)&&has(t,a.tool)&&has(t,a.role)&&/\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,? \d{1,2} [A-Z][a-z]+|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|\bweek \d\b/i.test(t)))
+   add('Build specifications',`${w.workflow_id} steps never give ${str(a.person)} the ${str(a.role)} role in ${str(a.tool)}: add one step sentence naming ${str(a.person)}, ${str(a.tool)} and ${str(a.role)}, with the date in week 1 by which ${str(a.given_by)} sets it up and ${str(a.person)} confirms they can open it.`);}
  // The one setup: week 1 of First five weeks holds every workflow's decided setup hours (25% margin), not a later week.
  const setupTotal=[...ws.values()].reduce((a,w)=>a+(num(w.setup_hours)||0),0),w1=arr(sections[FIRST_WEEKS]).find(r=>String(r?.week)==='1');
  if(w1&&setupTotal>0&&planHours(w1.hours)<0.75*setupTotal)add(FIRST_WEEKS,`week 1 plans ${w1.hours} hours, but the decided setup is ${setupTotal} hours across the workflows: all configuration is done in the one setup in week 1; later weeks hold use, review and tuning only.`);
@@ -171,6 +379,7 @@ export function decidedFindings(sections={},{decisions=null,ventures=null,data=n
   for(const s of all)for(const m of s.text.matchAll(/\b(\d{1,4})\s+(?:(?:named|paid|user|new|monthly|annual|business|team)\s+){0,2}(?:seats?|licen[cs]es?)\b/gi)){
    const near=s.text.slice(Math.max(0,m.index-60),m.index+m[0].length+60);
    if(re.test(near)&&Number(m[1])!==n&&!/\b(?:of|out of)\s+$/.test(s.text.slice(Math.max(0,m.index-8),m.index)))add(s.section,`${s.id?s.id+' ':''}${s.field} says "${m[0]}" for ${tool}, but the plan decided ${n}: use the decided seat count everywhere.`);}}
+ out.push(...planRuleFindings(sections,decisions,evidence,today).filter(f=>!out.some(x=>x.section===f.section&&x.issue===f.issue)));
  return out;
 }
 
@@ -192,7 +401,9 @@ export function weekNumber(value){
 }
 const MD=[[/\*\*([^*\n]+)\*\*/g,'$1'],[/__([^_\n]+)__/g,'$1'],[/^#{1,6}\s+/gm,''],[/```[a-z]*\n?/gi,''],[/\[([^\]\n]+)\]\((https?:[^)\s]+)\)/g,'$1 ($2)']];
 const INTERNAL=[/(?:^|(?<=[.;!?]\s))CHECK:[^\n]*?(?:[.;!?](?=\s|$)|$)\s*/gm,/(?:^|(?<=[.;!?]\s))Facts used\b[^\n]*?(?:[.;!?](?=\s|$)|$)\s*/gim];
-const EVIDENCE_TAG=/\s*[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/g;
+// A bracket straight after a function name or a formula operator is a formula's argument, never a citation: free run of
+// 15 Dec 2026 printed =IF(ISNUMBER,E2-TODAY(),"") after the tag removal took ISNUMBER(E2)'s (E2).
+const EVIDENCE_TAG=/\s*(?<![\w=(,:;+*\/&<>^-])[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/g;
 const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
 const STEP_SECTIONS=new Set(['Workflow card','Growth moves']);
 // Sample text (a prompt, a deliverable, an expected output) is the buyer's own working text: formatting marks inside a
@@ -205,6 +416,12 @@ export function nameEvidence(text,evidence=[]){
  if(masked.length!==text.length)return text;
  return [...masked.matchAll(/(?:\bsource\s+)?\b(E[1-9]\d?)\b/g)].reverse().reduce((s,m)=>rows.get(m[1])?s.slice(0,m.index)+`the ${rows.get(m[1])} pricing page`+s.slice(m.index+m[0].length):s,text);
 }
+// A sentence the writer or editor printed twice in one field (multi-venture free run, 16 Dec 2026: the Fieldnote outcome
+// sentence twice, a quick-win step twice with other capitals) keeps its first copy. Sample texts are left as written.
+const sameText=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function dropRepeats(t){const seen=new Set(),keep=k=>{if(k.length<25)return true;if(seen.has(k))return false;seen.add(k);return true;};
+ return t.split(LIST_SEP).filter(item=>keep("i:"+sameText(item))||sameText(item).length<25).map(item=>{const parts=item.split(/(?<=[.!?])(\s+)/),out=[];
+  for(let i=0;i<parts.length;i+=2)if(keep(sameText(parts[i])))out.push(parts[i],parts[i+1]??'');return out.join('').trim();}).join(LIST_SEP);}
 export function cleanText(t,{section='',field='',evidence=[]}={}){
  if(typeof t!=='string')return t;
  let s=t;
@@ -214,6 +431,7 @@ export function cleanText(t,{section='',field='',evidence=[]}={}){
  // A card's or move's steps are numbered by code and each opens with who does it: a typed number ("1. ", "Step 2: ")
  // is removed and a lower-case opening role ("you: ") is capitalised; a step with no "who:" is left for the check.
  if(field==='steps'&&STEP_SECTIONS.has(section))s=listItems(s).map(x=>x.replace(/^(?:step\s*)?\d{1,2}\s*[.):—–-]\s*/i,'').replace(/^[a-z](?=[\w'’&/ -]{0,40}:\s+\S)/,c=>c.toUpperCase())).join(LIST_SEP);
+ if(!SAMPLE.has(field))s=dropRepeats(s);
  return s.replace(/[ \t]{2,}/g,' ').trim();
 }
 // Every string field of every record, in place; returns the sections.

@@ -6,8 +6,8 @@
 //     the cross-workflow sections;
 //  2. per-workflow calls of PART_SIZE (2) workflows, at most PART_PARALLEL (5) at once: 15 workflows are 8 parts in two
 //     rounds (v7 PD21; plan ambiguity 1). A round that does not fit the run resumes next run from saved steps;
-//  3. after the parts, one finishing call writes the version 4 sections that serve the buyer directly (Finished work
-//     for the top three, What we would skip, First five weeks, For your situation) from the shared sections.
+//  3. after the parts, one finishing call writes the version 4 sections that serve the buyer directly (What we
+//     would skip, First five weeks, For your situation) from the shared sections; Finished work is in each part (v8 P7).
 // Then the growth call (G2 moves) and, for the D1 types, the sponsor call, both before the finishing call (v7 PD21).
 // Calls per Blueprint: 3 + parts + 1 sponsor (4 to 12). The database caps live in server/blueprint-limits.mjs CALL_CAPS and
 // supabase/blueprint-writer-v7.sql.
@@ -15,16 +15,16 @@
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
 import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS,WRITER_CALL_REWRITES} from './blueprint-limits.mjs';
-import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel} from './plan-facts.mjs';
+import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel,planHolidays} from './plan-facts.mjs';
 import {pageOneFor} from './blueprint-plan.mjs';
-import {DECIDED_RULE,DECISIONS_SHAPE,tokensShape,decisionsIssue,decidedFindings,cleanSections,plainHours,weekNumber} from './decided-facts.mjs';
+import {DECIDED_RULE,DECISIONS_SHAPE,tokensShape,decisionsIssue,snapHours,decidedFindings,cleanSections,plainHours,weekNumber} from './decided-facts.mjs';
 import {applyFills,namedPlan,shareSetup,FILL_RULE} from './decided-fills.mjs';
 import {quoteOnlyFindings,tokenPrices} from './vendor-prices.mjs';
 import {cardIssue,cardContext,CARD} from './card-parts.mjs';
 import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
 import {planHours,personalHours} from './assessment-structure.mjs';
-import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,buyerFamily,teamRoles,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
+import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,finishedIssue,buyerFamily,teamRoles,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
 // v7 (PD21, plan ambiguity 1): two workflows per part call, at most PART_PARALLEL at once, so 15 workflows are 8 parts
 // in two rounds (server/blueprint-limits.mjs). Any call that nears the output cap splits again, never shortens.
@@ -37,7 +37,9 @@ export {WORKFLOW_MAX};
 const hasWorkflow=s=>s.fields.includes('workflow_id');
 // Each workflow's own plan. Workflow inventory and Prioritized opportunities carry workflow IDs too, but they are the
 // ranking itself, so the shared call writes them; Three quick wins pick across workflows.
-export const FINISH_SECTIONS=Object.freeze([FINISHED,SKIP,FIRST_WEEKS,SITUATION]);
+// Finished work is written in each workflow's own part (v8 P7), from the prompts that same call writes, so every
+// workflow gets one and it never drifts from its own prompt library; the finishing call keeps the three sections below.
+export const FINISH_SECTIONS=Object.freeze([SKIP,FIRST_WEEKS,SITUATION]);
 export const PART_SECTIONS=Object.freeze(schema.filter(s=>s.min&&hasWorkflow(s)&&!['Workflow inventory','Prioritized opportunities','Three quick wins',...FINISH_SECTIONS].includes(s.heading)).map(s=>s.heading));
 // v7 PD21 steps 3 and 4: the growth call owns the growth moves; the sponsor call owns the sponsor memo.
 export const GROWTH_SECTIONS=Object.freeze([GROWTH]),SPONSOR_SECTIONS=Object.freeze([SPONSOR]);
@@ -82,7 +84,7 @@ export const SAME_FACTS_RULE=FACTS_RULE+DECIDED_RULE+FILL_RULE;
 // The code checks one part or the finishing call must pass before it is kept (each failure is that call's one rewrite):
 // the facts sheet (plan-facts), no figure beside a tool priced on request (design v7 quote-only line) and, when the
 // facts sheet is supplied (ctx.shared, ctx.facts), the prose checks ported from #103 (server/blueprint-prose.mjs).
-export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,ctx.decided):[])];
+export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,{...ctx.decided,evidence:ctx.evidence||[],today:ctx.today||ctx.decided.today||null}):[])];
 // The per-token prices an order works a cost per run from: only a buyer type whose For your situation holds one.
 const costPerRunPrices=(answers,evidence)=>SITUATION_KINDS[buyerFamily(answers)]?.cost_per_run?tokenPrices(evidence):[];
 export function sharedPrompt(today=isoToday(),note='',token_prices=[]){
@@ -90,12 +92,11 @@ export function sharedPrompt(today=isoToday(),note='',token_prices=[]){
 }
 export function partPrompt(ids,n,today=isoToday(),note=''){
  const [lo,hi]=promptsPerWorkflow(n);
- return structurePrompt()+planCalendar(today)+note+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). SAVED TEXT RULE: when a record relies on a saved template, macro, reminder or note, its full words are printed in this call (the prompt library or the Build specifications steps) or it is the workflow's Finished work; never name a text nobody wrote. CHECKED RULE: never say a setting, access or file was checked, confirmed or tested unless the intake or the evidence says so; say who checks it and when. AI-VS-FORMULA RULE: never assign AI workforce blueprint ai_work or duties to work a spreadsheet formula, filter, sort, lookup, dropdown, conditional format, or date rule can do without a model; AI must draft, classify or route free text, extract fields from emails/PDFs/forms, summarize long records, or answer questions from business documents. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
+ return structurePrompt()+planCalendar(today)+note+` SPLIT WRITING, WORKFLOW PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them. This call writes the plan for only ${ids.join(', ')} of the ${n} ranked workflows. Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${PART_SECTIONS.join(', ')}. In each, every record has a workflow_id from ${ids.join(', ')} and no other: one record per workflow in each section, except 30/60/90 roadmap (three per workflow: the window 30 rows for ${ids.join(', ')} in that order, then the 60 rows, then the 90 rows) and Personalized prompt library (${lo===hi?lo:lo+' to '+hi} per workflow). SAVED TEXT RULE: when a record relies on a saved template, macro, reminder or note, its full words are printed in this call (the prompt library or the Build specifications steps) or it is the workflow's Finished work; never name a text nobody wrote. FINISHED WORK: ${FINISHED} has one record per workflow; its deliverable is the customer-facing or decision-ready text itself for that workflow, complete enough to use today, and the only brackets allowed are the per-use values (a name, a date, a tracking link), never a bracketed instruction or a form the reader still has to write. Its prompt is the same task as that workflow's first Personalized prompt library record and asks for every section, sentence, channel and format its deliverable and expected_output show; run it on example_input yourself: expected_output is exactly what it returns, with every CHECK line the prompt asks for. CHECKED RULE: never say a setting, access or file was checked, confirmed or tested unless the intake or the evidence says so; say who checks it and when. AI-VS-FORMULA RULE: never assign AI workforce blueprint ai_work or duties to work a spreadsheet formula, filter, sort, lookup, dropdown, conditional format, or date rule can do without a model; AI must draft, classify or route free text, extract fields from emails/PDFs/forms, summarize long records, or answer questions from business documents. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
 }
 // The finishing call: the sections a buyer uses first, written from the final shared sections for this buyer's family.
 export function finishPrompt(ids,family,today,note=''){
- const top=ids.slice(0,3);
- return structurePrompt()+note+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers, rollout timing, target channel/deliverable, and prompt_1 output format (e.g., numbered vs. bulleted rows and exact check lines) so Finished work, First five weeks and For your situation match the workflow plans and Personalized prompt library verbatim in structure. REAL WORK RULE: the deliverable is the customer-facing or decision-ready text itself for that workflow, complete enough to use today; the only brackets allowed are the per-use values (a name, a date, a tracking link), never a bracketed instruction or a form the reader still has to write. Run the prompt on example_input yourself: expected_output is exactly what it returns, with every CHECK line the prompt asks for. FINISHED WORK PARITY: every Finished work prompt must explicitly request every section, sentence, and channel/format shown in its deliverable and expected_output (never omit a line or drift from the workflow's deliverable).${family==='solo'?' SOLO TONIGHT RULE: For your situation (tonight) must be a concrete tonight-ready AI chat action with the exact words to paste, never a multi-day checklist.':''}${planCalendar(today)} Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. ${FINISHED} has one record each for ${top.join(', ')}, in that order. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). ${FIRST_WEEKS} is exactly the five records of first_five_weeks, in that order, each week field exactly "1" to "5" and hours one plain number; the setup week holds every piece of configuration and its hours cover the decided setup hours. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
+ return structurePrompt()+note+` SPLIT WRITING, FINISHING PART: the shared sections (supplied as written_shared_sections) are final; never rewrite them, and use their workflow names, tools, roles and owners exactly. If workflow_alignment is supplied, use its exact flag/sentinel markers, rollout timing, target channel/deliverable, and prompt_1 output format (e.g., numbered vs. bulleted rows and exact check lines) so First five weeks and For your situation match the workflow plans and Personalized prompt library verbatim in structure. Every workflow already has its Finished work (workflow_alignment finished_work names its kind); when a week uses one, name that workflow's finished piece by its workflow name, never rewrite it.${family==='solo'?' SOLO TONIGHT RULE: For your situation (tonight) must be a concrete tonight-ready AI chat action with the exact words to paste, never a multi-day checklist.':''}${planCalendar(today)} Return ONLY {"version":${VERSION},"sections":{...}} with exactly these sections: ${FINISH_SECTIONS.join(', ')}. This buyer's family is ${family}: ${SITUATION} carries only the ${family} kinds (${Object.keys(SITUATION_KINDS[family]).join(', ')}). ${FIRST_WEEKS} is exactly the five records of first_five_weeks, in that order, each week field exactly "1" to "5" and hours one plain number; the setup week holds every piece of configuration and its hours cover the decided setup hours. Every depth floor and field rule above applies to each record.`+SAME_FACTS_RULE;
 }
 
 // The growth call (G2): after the parts, from the final shared sections, the plan facts and each card's one number.
@@ -146,8 +147,8 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
  if(!decided)for(const r of arr(doc.sections['Prioritized opportunities'])){const h=planHours(r?.hours_week);if(!(h>0&&(h<=168||!personalHours(r.hours_week))))fail('Prioritized opportunities hours_week must be a plain number of hours a week above 0 with at most 2 decimals, such as 3, 4.5 or 0.75 (a personal-lane workflow: 2 personal, at most 168)');}
  cleanSections(doc.sections);
  let decisions=null;
- if(decided){decisions=doc.decisions;
-  const planned=arr(decided.workflow_ranking?.planned),issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices});if(issue)fail(issue);
+ if(decided){const planned=arr(decided.workflow_ranking?.planned);decisions=snapHours(doc.decisions,planned);
+  const issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today),busy:decided.busy||null,today});if(issue)fail(issue);
   if(decisions)decisions={...decisions,workflows:shareSetup(decisions.workflows,decided.setup?.hours)};
   applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}
@@ -170,6 +171,9 @@ export function checkPart(raw,ids,n,cards=cardContext({}),decided=null,soft=null
   for(const id of ids){const k=rows.filter(r=>r?.workflow_id===id).length;const ok=h===ROADMAP?k===3:h===PROMPTS?k>=lo&&k<=hi:k===1;if(!ok)fail('Missing workflow coverage: '+h);}
   if(rows.some(r=>!ids.includes(r?.workflow_id)))fail('Unknown workflow reference: '+h);
  }
+ // The loop above counts one Finished work record per workflow; mergeParts puts them in rank order, so a part is read
+ // in any order and only each record's deliverable_kind is checked here.
+ {const fin=[...doc.sections[FINISHED]].sort((a,b)=>ids.indexOf(a.workflow_id)-ids.indexOf(b.workflow_id));const issue=finishedIssue(fin,ids);if(issue)fail(issue);}
  // R4c: the card's closed picks and list counts are admitted here, so a part is rewritten on its own (that call only).
  assignIntakeRows(doc.sections[CARD],decided);cleanSections(doc.sections);
  const issue=cardIssue(doc.sections[CARD],cards,soft);if(issue)fail(issue);
@@ -246,7 +250,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
     const rule=ruleOf(e);if(rule&&!seen.includes(rule))seen.push(rule);
     if(mine.repairs>=WRITER_CALL_REWRITES||budget.left<1){
      // Out of strikes: held for the founder with a flag when every miss left is soft; a hard miss still stops.
-     const soft=[];let doc;try{doc=check(raw,soft);}catch{throw e;}
+     const soft=[];let doc;try{doc=check(raw,soft);}catch{if(typeof raw==='string')e.raw??=raw;throw e;}
      mine.flags.push(...soft.map(f=>({section:String(f.section),issue:String(f.issue).slice(0,900)})));return doc;
     }
     budget.left--;repairs++;mine.repairs++;if(rule){rewrites.push(rule);mine.rewrites.push(rule);}
@@ -302,6 +306,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  for(const p of parts){
   for(const r of p.sections[ROADMAP]||[]){const k=r.workflow_id;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].roadmap.push(`day ${r.window}: ${String(r.action||'').slice(0,140)}`);}
   for(const r of p.sections['AI workforce blueprint']||[]){const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};if(r.ai_work)alignment[k].ai_work=String(r.ai_work).slice(0,500);if(r.role)alignment[k].role=String(r.role).slice(0,160);}
+  for(const r of p.sections[FINISHED]||[]){const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].finished_work=String(r.deliverable_kind||'');}
   for(const r of p.sections['Automation inventory']||[]){const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};alignment[k].automation=[r.trigger,r.automation,r.human_gate].filter(Boolean).join(' | ').slice(0,600);}
   for(const r of p.sections[PROMPTS]||[]){const k=r.workflow_id;if(!k)continue;alignment[k]=alignment[k]||{roadmap:[],markers:[]};if(!alignment[k].prompt_1&&r.prompt){alignment[k].prompt_1=String(r.prompt).slice(0,1500);if(r.output_format)alignment[k].output_format=String(r.output_format).slice(0,500);}}
   for(const r of [...(p.sections[PROMPTS]||[]),...(p.sections['Acceptance and rollback']||[])]){

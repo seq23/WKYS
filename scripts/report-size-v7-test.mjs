@@ -22,6 +22,10 @@ function largest(){
  const g=s[GROWTH][0];s[GROWTH]=Array.from({length:11},(_,i)=>({...g,move_id:g.move_id+i,strategy:fill(g.strategy,6000-(JSON.stringify(g).length-g.strategy.length))}));
  s[SPONSOR]=[{...sponsorFixture(answers),memo:fill('Memo.',6000),metric_case:fill('Metric.',2000)}];
  for(const r of s[UNPLANNED])r.why=fill(r.why||'',Math.max(String(r.why||'').length,300));
+ // Finished work (v8 P7): one per workflow at the median real record size, 3,600 characters (82 records in the TEST
+ // Blueprints of 10-16 Dec 2026; largest 7,500).
+ assert.equal(s['Finished work'].length,WORKFLOW_MAX);
+ for(const r of s['Finished work'])r.deliverable=fill(r.deliverable,Math.max(r.deliverable.length,3600-(JSON.stringify(r).length-r.deliverable.length)));
  // The plan sections: the real 5 Dec TEST size, 37,000 for the first workflow and 18,000 for each further one.
  const v3=t=>t.split('\n\n').filter(b=>![CARD,GROWTH,SPONSOR,UNPLANNED].includes(b.split('\n')[0])).join('\n\n').length;
  const short=37000+(WORKFLOW_MAX-1)*18000-v3(renderStructure(doc));

@@ -1,8 +1,8 @@
 {
   "property": "sc-domain:wekeepyouspry.com",
-  "collected_at": "2026-12-15T07:39:30.213Z",
-  "startDate": "2026-11-15",
-  "endDate": "2026-12-12",
+  "collected_at": "2026-12-18T16:14:28.198Z",
+  "startDate": "2026-11-18",
+  "endDate": "2026-12-15",
   "queries": [
     {
       "keys": [
@@ -305,21 +305,21 @@
     },
     {
       "keys": [
-        "https://wekeepyouspry.com/ai-opportunity-assessment"
-      ],
-      "clicks": 0,
-      "impressions": 2,
-      "ctr": 0,
-      "position": 5.5
-    },
-    {
-      "keys": [
         "https://wekeepyouspry.com/ai-readiness-assessment"
       ],
       "clicks": 0,
       "impressions": 2,
       "ctr": 0,
       "position": 69.5
+    },
+    {
+      "keys": [
+        "https://wekeepyouspry.com/ai-readiness-assessment-cost"
+      ],
+      "clicks": 0,
+      "impressions": 1,
+      "ctr": 0,
+      "position": 37
     },
     {
       "keys": [
@@ -389,9 +389,9 @@
         "https://wekeepyouspry.com/free-ai-tools"
       ],
       "clicks": 0,
-      "impressions": 10,
+      "impressions": 11,
       "ctr": 0,
-      "position": 9.3
+      "position": 8.545454545454547
     },
     {
       "keys": [
@@ -524,9 +524,9 @@
         "https://wekeepyouspry.com/scenarios/brightwell-home-goods/"
       ],
       "clicks": 0,
-      "impressions": 1,
+      "impressions": 2,
       "ctr": 0,
-      "position": 8
+      "position": 8.5
     },
     {
       "keys": [
@@ -754,25 +754,52 @@
       "impressions": 32,
       "ctr": 0,
       "position": 43.8125
+    },
+    {
+      "keys": [
+        "2026-12-13"
+      ],
+      "clicks": 0,
+      "impressions": 1,
+      "ctr": 0,
+      "position": 37
+    },
+    {
+      "keys": [
+        "2026-12-14"
+      ],
+      "clicks": 0,
+      "impressions": 1,
+      "ctr": 0,
+      "position": 1
+    },
+    {
+      "keys": [
+        "2026-12-15"
+      ],
+      "clicks": 0,
+      "impressions": 1,
+      "ctr": 0,
+      "position": 9
     }
   ],
   "sitemap_status": {
     "url": "https://wekeepyouspry.com/sitemap.xml",
     "status": "submitted",
-    "lastDownloaded": "2026-12-14T18:47:47.643Z",
+    "lastDownloaded": "2026-12-18T15:22:59.676Z",
     "errors": "0",
     "warnings": "0"
   },
   "query_history": [
     {
       "query": "ai implementation consultant",
-      "last_observed_window_end": "2026-12-12",
+      "last_observed_window_end": "2026-12-15",
       "clicks": 0,
       "impressions": 292
     },
     {
       "query": "ai readiness assessment",
-      "last_observed_window_end": "2026-12-12",
+      "last_observed_window_end": "2026-12-15",
       "clicks": 0,
       "impressions": 80
     }

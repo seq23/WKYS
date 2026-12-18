@@ -23,7 +23,7 @@ try{
  // Unsafe text is rewritten like any other refusal (ADMISSION_REFUSALS, paid TEST p5 on b4cdbc9): a rewrite that keeps
  // it is refused with its code, never passed; a rewrite that drops it is admitted and checked.
  const summary=d=>()=>JSON.stringify({version:1,sections:{'Executive summary':d.sections['Executive summary']}});
- await assert.rejects(run([from(bad),from(bad),from(bad),from(bad),summary(bad)]),/UNSAFE_TEXT/);assert.equal(calls.length,5);
+ await assert.rejects(run([from(bad),from(bad),from(bad),from(bad),summary(bad)]),e=>e.code==='REVIEW_UNRESOLVED'&&/UNSAFE_TEXT/.test(e.findings[0].issue)&&JSON.parse(e.review).verdict==='fail'); // held by name for the founder (16 Dec 2026), never publishedassert.equal(calls.length,5);
  r=await run([from(bad),from(bad),from(bad),from(bad),summary(structureFixture(answersFixture)),...desk,pass]);assert.equal(calls.length,9);assert.equal(JSON.parse(r.review).verdict,'pass');
  await assert.rejects(run(['not JSON',good,good,good,good,...desk,'{"version":1,"verdict":"fail","findings":[{"section":"Global","issue":"Material unresolved deficiency"}]}','{"version":1,"edits":[]}']));assert.equal(calls.length,10);
  const invalid=structureFixture(answersFixture);invalid.sections['Executive summary'][0].outcome='Improve ROI by 50%';r=await run([from(invalid),from(invalid),from(invalid),from(invalid),JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}),...desk,pass]);assert.equal(JSON.parse(r.review).repairs,1);

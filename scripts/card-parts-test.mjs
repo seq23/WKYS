@@ -36,7 +36,11 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.match(cardIssue([{...ok,intake_workflow:'wf_zz'}],ctx),/intake_workflow must be one of/);
  assert.match(cardIssue([{...ok,mistakes:'Only one mistake'}],ctx),/mistakes needs 2 to 3/);
  assert.match(cardIssue([{...ok,recommendations:Array(6).fill('Do the thing: wins time').join(LIST_SEP)}],ctx),/recommendations needs 3 to 5/);
- assert.match(cardIssue([{...ok,steps:['AI: drafts it','Office manager: checks it','then it is sent'].join(LIST_SEP)}],ctx),/open with who does it/);
+ assert.match(cardIssue([{...ok,steps:['AI: drafts it','Office manager: checks it','then it is sent'].join(LIST_SEP)}],ctx),/must each give who does it/);
+ // v8 D-N2: a step is {who, action}; code writes the opener, so it cannot be lost, and a step with no who is refused.
+ assert.equal(joinList([{who:'Office manager',action:'checks it'},{who:'AI:',action:'drafts it'}]),'Office manager: checks it'+LIST_SEP+'AI: drafts it');
+ assert.equal(cardIssue([{...ok,steps:[{who:'AI',action:'drafts it'},{who:'Office manager',action:'checks it'},{who:'Owner',action:'sends it'}]}],ctx),null);
+ assert.match(cardIssue([{...ok,steps:[{who:'AI',action:'drafts it'},{who:'',action:'checks it'},{who:'Owner',action:'sends it'}]}],ctx),/must each give who does it/);
  assert.match(cardIssue([{...ok,steps:'AI: drafts it'+LIST_SEP+'Owner: checks it'}],ctx),/steps needs 3 to 12/);
  assert.deepEqual(numberedSteps(ok).map(s=>s.slice(0,3)),['1. ','2. ','3. ','4. '],'code numbers the steps');
  // K8 (trial 15 Dec 2026): the writer returns lists as JSON arrays, so a step quoting a pipe table stays one step.
@@ -125,3 +129,13 @@ console.log('card parts: ok');
  for(const id of Object.keys(PACKS))for(const k of kinds(id)){const r=expertRole(id,k,{});if(!r)continue;
   assert.ok(!/\bengine\b|\(R\d|\bPD\d|curveball|\bnote\b/i.test(r.role),`${id}/${k}: an expert lens must be a role, got "${r.role.slice(0,80)}"`);}}
 {const {expertRole}=await import('../server/packs.mjs');assert.ok(!/business businesses/.test(expertRole('other','cash and AR',{}).role),'the Other pack reads "small businesses", never "small business businesses"');}
+// Class B: a multi-venture card prints its own venture's sign-off answer word for word, never the plan-wide approver.
+{const {readFileSync}=await import('node:fs');const {cardPackId}=await import('../server/card-parts.mjs');
+ const a={...answersFixture,intake_version:2,...JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-multi-venture-v2.json',import.meta.url),'utf8'))},kind=cardKinds(cardPackId(a))[0];
+ const fieldnote=a.v2.wf.find(w=>w.venture==='Fieldnote').id,loop=a.v2.wf.find(w=>w.venture==='Loop Labs').id;
+ const frames=cardFrames({[CARD]:[{workflow_id:'W1',intake_workflow:loop,expert_kind:kind},{workflow_id:'W2',intake_workflow:fieldnote,expert_kind:kind}]},a,'multi_venture',{c5_approver:'Founder and COO',workflows:[]});
+ assert.match(frames[0].approval.line,/For Loop Labs you answered: "COO approves anything sent to investors"\.$/);
+ assert.match(frames[1].approval.line,/^You approve .* For Fieldnote you answered: "Me \(every sponsor reply and sponsor pricing\)"\.$/);
+ assert.ok(frames.every(f=>!/Founder and COO/.test(f.approval.line)),'the plan-wide joint approver is never printed on a venture card');
+ assert.equal(approvalPoint(answersFixture,{family:'owner',approver:'Owner'}).who,'Owner','a single business keeps its decided approver');}
+console.log('card parts: venture sign-off ok');

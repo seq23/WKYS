@@ -9,8 +9,9 @@ import {structureFixtureV3,writerReply,answersFixture,isEditorRepair,asEdits} fr
 
 const answers={...answersFixture,automation_scope:'business'};
 const doc=structureFixtureV3(answersFixture),arch=structuredClone(doc.sections.Architecture);arch[0].data_flow+=' Route approved inputs through a restricted workspace.';
-// The review files a cross-section contradiction the Global way; the repair answers it; the recheck passes.
-const replies=[{version:1,verdict:'fail',findings:[{section:'Global',issue:'Architecture names two seats while Cost assumptions prices one.'}]},{version:1,sections:{Architecture:arch,'Cost assumptions':doc.sections['Cost assumptions']}},{version:1,verdict:'pass',findings:[]}];
+// The review files a cross-section contradiction the Global way; the repair answers it in every section it names (one
+// rewritten, the other named as already agreeing, class A of 15 Dec 2026); the recheck passes.
+const replies=[{version:1,verdict:'fail',findings:[{section:'Global',issue:'Architecture names two seats while Cost assumptions prices one.'}]},{version:1,sections:{Architecture:arch},kept:[{section:'Cost assumptions',why:'prices the one seat the repaired Architecture names'}]},{version:1,verdict:'pass',findings:[]}];
 const original=globalThis.fetch,env=await jobEnv(),seen=[];
 try{let next=0;
  const h=await blueprintJob(env,(messages,vendor)=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');seen.push({vendor,sys});const w=writerReply(doc,messages);if(w!==undefined)return w;const r=replies[next++];return r.sections?asEdits(doc,r):JSON.stringify(r);});

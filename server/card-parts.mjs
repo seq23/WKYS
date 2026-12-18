@@ -10,7 +10,7 @@
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,SHARED_EXPERTS,SAFETY_CRITICAL_PACKS,getPack,expertRole} from './packs.mjs';
 import {ROW_TEXT,cardStop} from './money-keep.mjs';
-import {ALL_FIELDS,LOCKED_APPROVAL,approvalsOf,optionsFor} from '../assets/intake-v2.js';
+import {ALL_FIELDS,LOCKED_APPROVAL,approvalsOf,optionsFor,typeOf} from '../assets/intake-v2.js';
 
 export const CARD='Workflow card';
 // A card that plans none of the buyer's listed workflows (a suggested or curveball card) names this instead of a wf id.
@@ -66,11 +66,23 @@ export function approverFor(family,approver=''){
  if(family==='solo'||family==='personal')return 'You';
  return str(approver)||(family==='multi_venture'?'The founder':family==='owner'?'The owner':'The designated approver');
 }
-export function approvalPoint(answers,{family,approver}={}){
+// A multi-venture buyer's own sign-off answer for each venture (intake mv3 "Per venture, who signs off"), in their words.
+// Multi-venture free run of 15 Dec 2026: every growth move printed the plan-wide "Founder and COO approves", while the
+// buyer had answered that the COO approves only what goes to Loop Labs investors and they alone approve Fieldnote's
+// sponsor replies and prices. ventures: one name, or the in-scope ventures for a move shared by all of them.
+export function ventureSignoffs(answers,ventures=[]){
+ const v=raw(answers);if(typeOf(v)!=='multi_venture')return [];
+ const want=[].concat(ventures).map(x=>str(x).toLowerCase()).filter(Boolean);
+ return arr(v.mv3).filter(r=>str(r?.signoff)&&want.includes(str(r?.nick).toLowerCase())).map(r=>({venture:str(r.nick),signoff:str(r.signoff)}));
+}
+export function approvalPoint(answers,{family,approver,venture=null}={}){
  const labels=approvalLabels(answers),spend=Number(raw(answers).c5_spend_over);
  const touches=labels.map(l=>l==='Spending over an amount'&&Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:l);
- const who=approverFor(family,approver);
- return {who,line:`${who} ${who==='You'?'approve':'approves'} before any step goes ahead that touches: ${touches.join('; ')}.`,acts:actLines(answers),locked:LOCKED_APPROVAL};
+ // Multi-venture: the C5 answer is the buyer's own OK; each venture's own answer says who else signs off, and for what.
+ // Code prints that answer word for word and never the plan-wide approver in its place.
+ const own=family==='multi_venture'&&venture?ventureSignoffs(answers,venture):[];
+ const who=own.length?'You':approverFor(family,approver);
+ return {who,line:`${who} ${who==='You'?'approve':'approves'} before any step goes ahead that touches: ${touches.join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 
 // One card's code parts. card: the model's Workflow card record; name: the workflow's name in Workflow inventory;
@@ -86,7 +98,7 @@ export function cardFrame(card,answers={},{name='',approver='',family='owner'}={
  return {workflow_id:str(card?.workflow_id),pack:packId,expert_kind:kind,
   lens:expertLens(role.role,role.process_only),
   stop:stop||ROW_TEXT.stop_ask(str(name)),
-  approval:approvalPoint(answers,{family,approver}),
+  approval:approvalPoint(answers,{family,approver,venture:str(row?.venture)||null}),
   areas,per_card_line:perCardLine(areas)};
 }
 // Every card of a written document, in rank order. sections: the merged document's sections; decisions: the plan's one
@@ -106,8 +118,11 @@ export const cardFramesText=frames=>frames.map(f=>[f.lens,f.stop,f.approval.line
 export const LIST_SEP=' ¦ ';
 export const LIST_FIELDS=Object.freeze(['mistakes','steps','recommendations']);
 export const CARD_LISTS=Object.freeze({mistakes:[2,3],steps:[3,12],recommendations:[3,5]});
-export const listItems=v=>(Array.isArray(v)?v.map(str):str(v).includes('¦')?str(v).split('¦'):str(v).split(/\s+\|\s+/)).map(s=>s.trim()).filter(Boolean);
-export const joinList=v=>listItems(Array.isArray(v)?v.map(x=>str(x).replace(/¦/g,'|')):v).join(LIST_SEP);
+// v8 (panel D-N2, 16 Dec 2026): a step comes back as {who, action} and code writes "Who: action", so no step can lose its
+// opener (4 buyers' runs were refused on a step that did not open with who does it, 15 Dec 2026).
+const stepText=x=>x&&typeof x==='object'&&!Array.isArray(x)?(str(x.who)?`${str(x.who).replace(/[:\s]+$/,'')}: ${str(x.action)}`:str(x.action)):str(x);
+export const listItems=v=>(Array.isArray(v)?v.map(stepText):str(v).includes('¦')?str(v).split('¦'):str(v).split(/\s+\|\s+/)).map(s=>s.trim()).filter(Boolean);
+export const joinList=v=>listItems(Array.isArray(v)?v.map(x=>stepText(x).replace(/¦/g,'|')):v).join(LIST_SEP);
 const items=listItems;
 // A step opens with who does it: "AI:" or a named role ("Office manager:"), then the action (R4c).
 const WHO=/^[A-Z][\w'’&/ -]{0,40}:\s+\S/;
@@ -122,7 +137,7 @@ export function slotIssue(label,r){
   if(hit)return `${label} ${k} holds a bracketed fill-in slot ${hit.match(BARE_SLOT)[0]}; write it in plain words with no brackets`;}
  return null;
 }
-export const CARD_RULE=`${CARD}: one record per workflow. expert_kind is exactly one of card_context.kinds (code prints the named expert from it); intake_workflow is the id of the buyer's own workflow row (card_context.workflows) this card plans, or "${NO_INTAKE_WORKFLOW}" for a card none of their rows names. strategy: what good looks like, in words (a figure only from a cited evidence row), and how a top operator runs this work, from that expert's point of view. mistakes: the ${CARD_LISTS.mistakes.join(' to ')} mistakes most businesses make here, as a JSON array of strings, one item each. steps: ${CARD_LISTS.steps.join(' to ')} steps as a JSON array of strings, one item each, from what starts it to what it ends up as; each step opens with who does it ("AI:" or a role named in team_roles, then a colon) and names the hand-off; never number them (code numbers them). exceptions: what happens on an exception and when the AI is unsure. rhythm: who looks at what and when, day to day. one_number: the one number to watch. recommendations: ${CARD_LISTS.recommendations.join(' to ')} changes to how the work itself is done, beyond the tool, each saying what it wins, as a JSON array of strings, one item each. Never write the expert lens, a stop line, the approval point or a disclaimer: code adds them.`+' '+NO_SLOTS;
+export const CARD_RULE=`${CARD}: one record per workflow. expert_kind is exactly one of card_context.kinds (code prints the named expert from it); intake_workflow is the id of the buyer's own workflow row (card_context.workflows) this card plans, or "${NO_INTAKE_WORKFLOW}" for a card none of their rows names. strategy: what good looks like, in words (a figure only from a cited evidence row), and how a top operator runs this work, from that expert's point of view. mistakes: the ${CARD_LISTS.mistakes.join(' to ')} mistakes most businesses make here, as a JSON array of strings, one item each. steps: ${CARD_LISTS.steps.join(' to ')} steps as a JSON array of objects {"who":"<AI or a role named in team_roles>","action":"<what they do and the hand-off>"}, one per step, from what starts it to what it ends up as (code writes each as who, a colon, then the action); never number them (code numbers them). exceptions: what happens on an exception and when the AI is unsure. rhythm: who looks at what and when, day to day. one_number: the one number to watch. recommendations: ${CARD_LISTS.recommendations.join(' to ')} changes to how the work itself is done, beyond the tool, each saying what it wins, as a JSON array of strings, one item each. Never write the expert lens, a stop line, the approval point or a disclaimer: code adds them.`+' '+NO_SLOTS;
 // What the writer's part calls receive and admit against: the closed kind list and the buyer's own workflow rows
 // (id and name only).
 export function cardContext(answers={}){
@@ -144,8 +159,8 @@ export function cardIssue(rows,ctx={},soft=null){
 }
 // The list counts and "who does it" of one card-shaped record (a Workflow card or a full growth move), or null.
 export function listIssue(label,r){
- for(const [k,[lo,hi]] of Object.entries(CARD_LISTS)){const n=items(r?.[k]).length;if(n<lo||n>hi)return `${label} ${k} needs ${lo} to ${hi} items (a JSON array of strings, one item each), got ${n}`;}
- if(items(r?.steps).some(s=>!WHO.test(s)))return `${label} steps must each open with who does it and a colon`;
+ for(const [k,[lo,hi]] of Object.entries(CARD_LISTS)){const n=items(r?.[k]).length;if(n<lo||n>hi)return `${label} ${k} needs ${lo} to ${hi} items (a JSON array, one item each), got ${n}`;}
+ if(items(r?.steps).some(s=>!WHO.test(s)))return `${label} steps must each give who does it: {"who":"AI or a team role","action":"..."}`;
  return null;
 }
 // The steps numbered by code, for the renderer.

@@ -109,13 +109,13 @@ try{
   const noOwner=structureFixture(answersFixture);noOwner.sections['30/60/90 roadmap'][1].owner='';const short=structureFixture(answersFixture).sections['30/60/90 roadmap'].slice(0,1);
   // Its rule is new, so it gets the second round; the same short roadmap back is the same rule again, and it stops there.
   const h2=harness([...writes(noOwner),['anthropic',claude(JSON.stringify({version:1,sections:{'30/60/90 roadmap':short}}))],['anthropic',claude(JSON.stringify({version:1,sections:{'30/60/90 roadmap':short}}))]]);
-  await assert.rejects(h2.run(),/Depth floor: 30\/60\/90 roadmap needs 3 records for 1 workflow, got 1/);
+  await assert.rejects(h2.run(),e=>e.code==='REVIEW_UNRESOLVED'&&e.report.length>=100&&/^Held after three tries .*Depth floor: 30\/60\/90 roadmap needs 3 records for 1 workflow, got 1/.test(e.findings[0].issue));
   // Parsing stops at the first refusal, so a second defect in a kept section (an intake quote the customer never wrote)
   // is found only after the named section is fixed: the whole document is admitted again before review, and that NEW
   // rule gets the second repair round (paid TEST batch on 83f09d4); kept unfixed, it is refused.
   const two=structureFixture(answersFixture);delete two.sections['Executive summary'][0].constraints;two.sections['Acceptance and rollback'][0].fact_quote='words the customer never wrote';
   const h3=harness([...writes(two),['anthropic',claude(JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}))],['anthropic',claude(JSON.stringify({version:1,sections:{'Acceptance and rollback':two.sections['Acceptance and rollback']}}))]]);
-  await assert.rejects(h3.run());assert.equal(h3.sent.length,6,'two repair rounds, no third call');assert.match(JSON.stringify(h3.sent[4].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[4].body),/REPAIR MODE/);}
+  await assert.rejects(h3.run(),e=>e.code==='REVIEW_UNRESOLVED');assert.equal(h3.sent.length,6,'two repair rounds, no third call');assert.match(JSON.stringify(h3.sent[4].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[4].body),/REPAIR MODE/);}
  // R1c paid TEST attempt 2 (5 Dec 2026): the writer cited a capability and added advice after the exact line. That refusal
  // now gets the one repair (told the rule by name), and a repair that cites the line exactly, with nothing after it, is admitted.
  {const line='Shared drives include access controls',evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:[line]}];
@@ -157,7 +157,9 @@ try{
   // heading, gets the one rewrite of exactly those sections and a second check, instead of stopping for the founder.
   {const crossFlag=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:"'Executive summary' recommends one seat while 'Cost assumptions' prices two seats."}]});
    
-   const h=harness([...writes(goodDoc),['gemini',gemini(crossFlag)],['anthropic',fix],['gemini',gemini(pass)]]);const r=await h.run();
+   // The editor rewrites one side and names the other as already agreeing (class A, 15 Dec 2026): every named section is answered.
+   const fixBoth=()=>claude(asEdits(goodDoc,{sections:{'Executive summary':goodDoc.sections['Executive summary'].map((r,i)=>i?r:{...r,strategy:r.strategy+' One seat, as Cost assumptions prices.'})},kept:[{section:'Cost assumptions',why:'prices the seats the summary now recommends'}]}))();
+   const h=harness([...writes(goodDoc),['gemini',gemini(crossFlag)],['anthropic',fixBoth],['gemini',gemini(pass)]]);const r=await h.run();
    assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(7),['gemini:draft_review','anthropic:repair','gemini:repair_review']);
    assert.match(JSON.stringify(h.sent[5].body),/prices two seats/,'the editor is given the contradiction word for word, with the whole draft');
    assert.equal(JSON.parse(r.review).verdict,'pass');assert.equal(JSON.parse(r.review).repairs,1);}

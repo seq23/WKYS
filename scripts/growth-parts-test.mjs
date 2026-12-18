@@ -1,6 +1,7 @@
 // The growth call and the sponsor call (frozen design v7 PD21 steps 3 and 4, G2, D1; P4 step 5): code picks the moves
 // and fills every fixed part, the model writes only the judgement, and each new key is admitted by the call that owns it.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,growthLibrary,growthIssue,growthFrame,growthFrames,fullMoves,hasSponsor,sponsorContext,sponsorInput,sponsorFrame,growthFramesText,sponsorFrameText,SPONSOR_TYPES} from '../server/growth-parts.mjs';
 import {line} from '../server/line-sets.mjs';
 import {moduleFrames} from '../server/module-frames.mjs';
@@ -46,7 +47,7 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.throws(()=>checkGrowth(reply([{...ok[0],move_id:'G9'},...ok.slice(1)]),ctx),/move_id must be one of/);
  assert.throws(()=>checkGrowth(reply([{...ok[0],expert_kind:'a veteran wizard'},...ok.slice(1)]),ctx),/expert_kind must be one of/);
  assert.throws(()=>checkGrowth(reply([{...ok[0],steps:'AI: drafts it'+LIST_SEP+'Owner: checks it'},...ok.slice(1)]),ctx),/steps needs 3 to 12/);
- assert.throws(()=>checkGrowth(reply([{...ok[0],steps:['AI: drafts it','Owner: checks it','then it is sent'].join(LIST_SEP)},...ok.slice(1)]),ctx),/open with who does it/);
+ assert.throws(()=>checkGrowth(reply([{...ok[0],steps:['AI: drafts it','Owner: checks it','then it is sent'].join(LIST_SEP)},...ok.slice(1)]),ctx),/must each give who does it/);
  const own={...ok[0],move_id:FROM_ANSWERS};
  assert.ok(checkGrowth(reply([...ok,own]),ctx),'one move from their own words is allowed');
  assert.throws(()=>checkGrowth(reply([...ok,own,own]),ctx),/at most 1 from_answers/);
@@ -67,6 +68,19 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.throws(()=>growthFrame({...move,expert_kind:'wizard'},a),/not one of this pack's kinds/);
  const g=growthFrames({[GROWTH]:growthFixture(a)},a);assert.equal(g.full.length,ctx.full.length);assert.ok(growthFrames({[GROWTH]:growthFixture(a)},a,'pe',{c5_approver:'COO or CFO'}).full.every(f=>f.approval.who==='COO or CFO'),'growth moves print the decided approver');assert.equal(g.rest.length,ctx.rest.length);
  const text=growthFramesText(g);assert.ok(text.includes(f.lens)&&text.includes(lib.at(-1).opportunity),'the frames text carries the lens and the ranked rest for the checks');}
+
+// Class B (multi-venture free run of 15 Dec 2026): growth moves G2 and G3 printed the plan-wide "Founder and COO approves"
+// while the buyer had reserved the COO to Loop Labs investor items and kept Fieldnote's sponsor replies and prices to
+// themself. Each move prints the buyer's own answer for its venture, word for word, never the plan-wide approver.
+{const raw=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-multi-venture-v2.json',import.meta.url),'utf8')),a={...answersFixture,intake_version:2,...raw},ctx=growthContext(a);
+ const moves=growthFixture(a).map((m,i)=>({...m,expert_kind:ctx.kinds[0],move_id:ctx.full[i]?.id||m.move_id}));
+ const g=growthFrames({[GROWTH]:moves},a,'multi_venture',{c5_approver:'Founder and COO'});
+ const by=Object.fromEntries(g.full.map(f=>[f.for,f.approval]));
+ assert.ok(g.full.every(f=>!/Founder and COO/.test(f.approval.line)),'no move prints the plan-wide joint approver');
+ assert.match(by.Fieldnote.line,/^You approve before .* For Fieldnote you answered: "Me \(every sponsor reply and sponsor pricing\)"\.$/,'a Fieldnote move: the buyer alone, in their own words');
+ assert.match(by['Loop Labs'].line,/For Loop Labs you answered: "COO approves anything sent to investors"\.$/,'a Loop Labs move: the COO only for what the buyer named');
+ assert.ok(!/Fieldnote/.test(by['Loop Labs'].line)&&!/Loop Labs/.test(by.Fieldnote.line),'a venture\'s move never carries another venture\'s answer');
+ assert.ok(/Loop Labs/.test(by['all ventures'].line)&&/Fieldnote/.test(by['all ventures'].line),'a shared move carries each venture\'s answer');}
 
 // 4. Sponsor: only the D1 types; the role and metric come from their own answers; personal time-back never reaches it.
 {assert.deepEqual(SPONSOR_TYPES,['champion','functional','division','pe']);

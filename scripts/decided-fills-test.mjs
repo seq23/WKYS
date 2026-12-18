@@ -10,15 +10,16 @@ import {SITUATION,parseStructure} from '../server/assessment-structure.mjs';
 import {consistencyIssues,allowedFigures} from '../server/blueprint-consistency.mjs';
 import {costFieldIssue,renderFinancialModel} from '../server/assessment-financial.mjs';
 import {tokenPrices} from '../server/vendor-prices.mjs';
+import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
 import {sharedPrompt,writeBlueprint,writerFindings} from '../server/blueprint-writer.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {repairSections} from '../server/assessment-review.mjs';
 import {multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
-const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',...x});
+const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[],sheet:null,...x,tool_data:x.tool_data??[x.client_text_tool??'ChatGPT Business',...(x.other_ai_tools??[])].filter(t=>!/^none$/i.test(t)).map(tool=>({tool,classes:[]}))});
 const seat={tool:'ChatGPT Business',count:5,for:'the finance analysts',already_paid:false,evidence_id:'E1',unit_usd_month:20};
-const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
+const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'},{topic:'If a Google Workspace or Coupler.io quote is above what is left',rule:'Buy no seat and keep the step by hand until the next review.'}],workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
 const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
 const P='Prioritized opportunities',S='Security and permissions',C='Cost assumptions';
 
@@ -26,10 +27,11 @@ for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stri
  assert.ok(s[P].every(r=>r.owner==='Owner'&&r.hours_week==='3'),'owner and hours_week are the decided values');
  for(const h of ['Build specifications','Acceptance and rollback','30/60/90 roadmap'])assert.ok(s[h].every(r=>r.owner==='Owner'),h+' owner is code\'s');
  assert.match(s[P][0].effort,/^2 hours of setup in week 1; live in week of Mon 28 Dec \(week 3\)\. Wrong 99\.$/);
- assert.match(s[P][0].baseline,new RegExp(`takes 4 hours of the ${4*n} hours a week you entered; the plan frees 3 of them`));
- assert.match(s['Executive summary'][0].outcome,new RegExp(`frees ${3*n} hours a week of the ${4*n} hours`),'the total is the sum, inside the pool');
+ assert.match(s[P][0].baseline,new RegExp(`takes 4 hours of the ${4*n} hours a week you entered; the plan aims to free 3 of them, measured against the before-count taken in week \\d`));
+ assert.match(s['Executive summary'][0].outcome,new RegExp(`aims to free ${3*n} hours a week of the ${4*n} hours`),'the total is the sum, inside the pool');
  assert.equal(s['First five weeks'][0].hours,String(2*n),'week 1 holds the whole setup');
  assert.equal((text.match(/USD 100 a month/g)||[]).length,1,'the plan\'s seats are priced exactly once');
+ assert.match(s[C][0].setup_cost,/^None: nothing one-time is bought; setup is \d+(\.\d+)? hours? inside the week 1 setup\.$/,'code writes the one-time line, naming no setup person the record does not decide');
  if(n>1)assert.match(s[C][1].recurring_cost,/^None: uses the plan's 5 ChatGPT Business seats, counted once under Job 1$/);
  assert.match(s['Three quick wins'][0].steps,/^Open the finished text for Job 1: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit\./,'one version of each template (no W1 code or heading pointer)');
  const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once,'filling twice changes nothing');
@@ -49,8 +51,47 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
  s[S][0].tool_data_rules+=' Client rows go into ChatGPT Plus.';s[P][0].effort+=' About 8 setup hours.';
  const f=decidedFindings(s,d).map(x=>x.issue).join();assert.match(f,/ChatGPT Plus/);assert.match(f,/8 setup hours/);}
 // Individual and combined buyers: personal hours stay apart, and no dollar figure is made from them.
-{const s=applyFills(blank(1),make(1,{lane:()=>'personal',pool:{business:null,personal:5},seats:[]}));assert.equal(s[P][0].hours_week,'3 personal');assert.match(s['Executive summary'][0].outcome,/^In your personal time the plan frees 3 hours a week of the 5 hours/);assert.doesNotMatch(JSON.stringify(s),/USD/);}
-{const s=applyFills(blank(2),make(2,{lane:i=>i===2?'personal':'business',pool:{business:6,personal:5}}));assert.match(s['Executive summary'][0].outcome,/^The plan frees 3 hours a week of the 6 hours a week you entered\. In your personal time the plan frees 3 hours a week of the 5 hours/);}
+// Busy seasons (v8 P2b, frozen v7 §C3): code prints one sentence in the period's first week row and in each 30/60/90 row it
+// touches (first workflow's row only), "Light week" in its later weeks, and moves the day 60 check past it with both dates.
+{const c=make(2);c.decisions.blackouts=[{name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-04',to:'2027-02-26',holds:['W2'],moves:'new work is practice only'}];
+ const s=applyFills(blank(2),c),fw=s['First five weeks'],rm=s['30/60/90 roadmap'];
+ const line='Tax season, Monday 4 January 2027 to Friday 26 February 2027 (weeks 4–11): light weeks, practice only for Job 2; new work is practice only.';
+ assert.ok(fw[3].actions.startsWith(line)||fw[3].actions.includes(line),'the first week of the period carries code\'s sentence: '+fw[3].actions);
+ assert.match(fw[4].actions,/Light week: Tax season\./,'a later week says only that it is light');
+ assert.ok(!/Tax season/.test(fw[2].actions||''),'a week before the period says nothing of it');
+ for(const w of ['30','60','90']){const rows=rm.filter(r=>String(r.window)===w);
+  assert.equal(rows.filter(r=>(r.action||'').includes(line)).length,1,`the ${w}-day window carries the sentence once`);}
+ const gate=w=>rm.find(r=>String(r.window)===w).exit_gate;
+ assert.match(gate('60'),/^Checked on Monday 1 March 2027, moved from Thursday 11 February 2027 \(day 60\) because Tax season runs through it\./,'day 60 inside the period moves past it and both dates print');
+ assert.match(gate('90'),/^Checked on Saturday 13 March 2027\./,'day 90 outside the period stays');
+ assert.match(gate('30'),/^Checked on Tuesday 12 January 2027\./,'day 30 never moves');
+ const none=applyFills(blank(2),make(2));assert.ok(!JSON.stringify(none).includes('Light week'),'no busy period prints nothing');}
+// Solo free run, 16 Dec 2026: a busy period that outlasts the plan moved the gate to the week after the plan, still inside
+// the period, and the writer's own check date printed after code's. The gate moves to the Monday after the real last day,
+// and a writer's "Checked on" sentence is dropped.
+{const c=make(2);c.decisions.blackouts=[{name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-04',to:'2027-04-15',holds:[],moves:'no new tuning'}];
+ const b=blank(2);for(const r of b['30/60/90 roadmap'])r.exit_gate='Checked on Thursday 11 February 2027. The count sits below week 2.';
+ const gate=w=>applyFills(b,c)['30/60/90 roadmap'].find(r=>String(r.window)===w).exit_gate;
+ assert.match(gate('60'),/^Checked on Monday 19 April 2027, moved from Thursday 11 February 2027 \(day 60\)/,'day 60 moves past the real end of the period');
+ assert.match(gate('90'),/^Checked on Monday 19 April 2027, moved from Saturday 13 March 2027 \(day 90\)/,'day 90 too');
+ assert.equal((gate('60').match(/Checked on/g)||[]).length,1,'one check date per gate: '+gate('60'));
+ assert.match(gate('60'),/The count sits below week 2\.$/,'the writer\'s judgement stays');}
+console.log('busy seasons ok');
+
+// Class A (HVAC, 15 Dec 2026): a holiday week's row carries the decided plan rule word for word, written by code, so
+// the week plan, the rule and the checks agree; a week with no holiday gets none, and the rule passes the plan rule check.
+{const c=make(2);c.decisions.holidays=planHolidays(c.today).map(h=>({id:h.id,moves:'the Monday review moves to Tuesday',live:'the daily work still runs'}));
+ const hs=decidedHolidays(c.today,c.decisions),s=applyFills(blank(2),c),fw=s['First five weeks'],rm=s['30/60/90 roadmap'];assert.ok(hs.length>=2,'the fixture plan holds holidays');
+ for(const h of hs){const inWeek=fw.filter(r=>r.actions?.includes(h.sentence)).map(r=>Number(r.week));assert.deepEqual(inWeek,h.week<=5?[h.week]:[],h.name+' is in its own week row only');
+  const inRoad=rm.filter(r=>r.action?.includes(h.sentence)).map(r=>r.window+' '+r.workflow_id);assert.deepEqual(inRoad,[h.window+' W1'],h.name+' is in its 30/60/90 window once');}
+ assert.deepEqual(decidedFindings({'First five weeks':fw,'30/60/90 roadmap':rm},{decisions:c.decisions,today:c.today}).filter(f=>/in its own words/.test(f.issue)),[],'the code-written sentences pass the holiday check');}
+{const s=applyFills(blank(1),make(1,{lane:()=>'personal',pool:{business:null,personal:5},seats:[]}));assert.equal(s[P][0].hours_week,'3 personal');assert.match(s['Executive summary'][0].outcome,/^In your personal time the plan aims to free 3 hours a week of the 5 hours/);assert.doesNotMatch(JSON.stringify(s),/USD/);}
+{const s=applyFills(blank(2),make(2,{lane:i=>i===2?'personal':'business',pool:{business:6,personal:5}}));assert.match(s['Executive summary'][0].outcome,/^The plan aims to free 3 hours a week of the 6 hours a week you entered\. In your personal time the plan aims to free 3 hours a week of the 5 hours[^]*\. Each workflow is measured against the before-count in its Prioritized opportunities row\. Wrong 99\.$/);}
+// D-N3: a business lane that spans two ventures prints one total per venture and never adds them or names one pool for both.
+{const d=make(3);d.planned=d.planned.map((p,i)=>({...p,venture:i<2?'TEST Bakery':'TEST Studio'}));const o=applyFills(blank(3),d)['Executive summary'][0].outcome;
+ assert.match(o,/^For TEST Bakery the plan aims to free 6 hours a week, planning figures the week 1 log replaces: Job 1 3, Job 2 3\. For TEST Studio the plan aims to free 3 hours a week, planning figures the week 1 log replaces\./);
+ assert.doesNotMatch(o,/9 hours|hours a week you entered/,'no grand total and no shared pool across ventures');
+ const one=make(2);one.planned=one.planned.map(p=>({...p,venture:'TEST Bakery'}));assert.match(applyFills(blank(2),one)['Executive summary'][0].outcome,/^The plan aims to free 6 hours a week of the 8 hours a week you entered/,'one venture keeps the pool line');}
 {const s=applyFills(blank(1),make(1,{pool:{business:null,personal:null}}));assert.match(s[P][0].baseline,/planning figure the week 1 log replaces/,'no stated pool is said, never invented');}
 assert.match(applyFills(blank(1),make(1,{checker:'Claims lead reviews every claim draft'}))[S][0].human_review,/^You named who checks this work: "Claims lead reviews every claim draft"\./);
 assert.match(applyFills(blank(1),make(1,{seats:[{...seat,already_paid:true}]}))[C][0].recurring_cost,/^None: uses 5 ChatGPT Business seats/);
@@ -118,7 +159,7 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
 {const v=multiAnswersFixture,a={...v,buyer_family:'technology',automation_scope:'department'},ev=await priceListEvidence(intakeAnswers('buyer-technology')),doc=structureFixtureV3(a,{n:4}),asked=[];
  const own=doc.sections[SITUATION].find(r=>r.kind==='cost_per_run');own.body='The invocation log shows the real token counts after the first test calls, and Platform Engineering updates the sizes from it.';
  const planned=doc.sections['Workflow inventory'].map(r=>({workflow_id:r.workflow_id,name:'Job '+r.workflow_id,lane:'business',intake_workflow:'added'}));
- const reply=sizes=>async m=>{const raw=writerReply(doc,m),d=JSON.parse(raw);if(!d.decisions)return raw;asked.push(m[0].content);d.decisions.workflows.forEach(w=>Object.assign(w,{other_ai_tools:['AWS Bedrock'],...(sizes?{run_tokens:{input:6000,output:1500}}:{})}));return JSON.stringify(d);};
+ const reply=sizes=>async m=>{const raw=writerReply(doc,m),d=JSON.parse(raw);if(!d.decisions)return raw;asked.push(m[0].content);d.decisions.workflows.forEach(w=>Object.assign(w,{other_ai_tools:['AWS Bedrock'],tool_data:[{tool:'AWS Bedrock',classes:[]}],...(sizes?{run_tokens:{input:6000,output:1500}}:{})}));return JSON.stringify(d);};
  const input=JSON.stringify({answers:a,decided_facts:{workflow_ranking:{planned,not_planned:[]}},public_vendor_evidence:ev});
  const out=await writeBlueprint(reply(true),'',input,{left:1},{today:'2026-12-14'}),sections=JSON.parse(out.raw).sections,body=sections[SITUATION].find(r=>r.kind==='cost_per_run').body;
  assert.match(asked[0],/TOKEN COST RULE/);assert.match(body,/^Price read on the AWS Bedrock pricing page on Monday 14 December 2026.*W1, Workflow 1: Weekly invoice preparation: 6,000 input and 1,500 output tokens a run = USD 0\.0297; W2, .*; W3, .*invocation log/);assert.doesNotMatch(body,/W4/);
@@ -129,3 +170,50 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  await assert.rejects(writeBlueprint(reply(false),'',input,{left:1},{today:'2026-12-14'}),/run_tokens needs input and output/,'no run size: held by name');}
 assert.ok(fillContext(make(1)).ws.size===1);
 console.log('DECIDED_FILLS_PASS every decided fact written by code in every section; missing decisions held by name; contradictions in prose still found');
+// The writer repeats code's quick-win lead cut short (individual buyer, 15 Dec 2026): it is printed once.
+{const d=make(1),s=blank(1),q=s['Three quick wins'].find(r=>r.workflow_id==='W1');
+ q.steps='Open the finished text for Job 1: it is printed with that workflow in this Blueprint. Open Apple Notes and paste it.';
+ applyFills(s,d);assert.equal((q.steps.match(/Open the finished text/g)||[]).length,1,q.steps);assert.match(q.steps,/workflows folder of your kit\. Open Apple Notes and paste it\.$/);
+ q.steps='Open the shared sheet first. Then paste.';const t=JSON.parse(JSON.stringify(s));applyFills(t,d);assert.match(t['Three quick wins'].find(r=>r.workflow_id==='W1').steps,/kit\. Open the shared sheet first\. Then paste\.$/,'a different first sentence is kept');}
+console.log('quick-win repeat ok');
+// D-N4 (v8, panel legal 16 Dec 2026): a marketing email's send rule is code's sentence in its workflow's messages field,
+// created when the writer left the field out; client, staff and vendor texts get none.
+{const d=make(2,{w:i=>i===1?{messages:[{name:'Spring offer',to:'past clients',kind:'marketing'},{name:'Invoice chase',to:'the client',kind:'client'}]}:{messages:[{name:'Rota note',to:'staff',kind:'staff'}]}});
+ const s={'Build specifications':[{workflow_id:'W1',steps:'Send it.'},{workflow_id:'W2',steps:'Send it.',messages:'Ready-to-send text "Rota note", sent only after the approver\'s yes: Hi.'}]};applyFills(s,d);
+ const [a,b]=s['Build specifications'];
+ assert.match(a.messages,/^"Spring offer" is a marketing email: send it only from an email tool that adds a working unsubscribe link and your business's postal address to every send, .*CAN-SPAM/,a.messages);
+ assert.doesNotMatch(a.messages,/Invoice chase/,'a client text is not marketing');assert.doesNotMatch(b.messages,/unsubscribe/,'no marketing text, no send rule');
+ a.messages+=' Ready-to-send text "Spring offer", sent only after the approver\'s yes: Hi.';applyFills(s,d);assert.equal((a.messages.match(/CAN-SPAM/g)||[]).length,1,'applied twice, written once');
+ stripFills(s,d);assert.match(a.messages,/^Ready-to-send text "Spring offer"/,'stripped back to the writer\'s text');
+ const e={'Build specifications':[{workflow_id:'W1',steps:'x'}]};stripFills(e,d);assert.ok(!('messages' in e['Build specifications'][0]),'strip never adds an empty field');}
+console.log('marketing send rule ok');
+// v8 P1 (panel 16 Dec 2026): each workflow's aim is code's one fixed sentence, set apart at the start of its outcome.
+{const d=make(2),s=blank(2);s['Prioritized opportunities'][0].outcome='Aim: replies in one hour at the inbox, read in week 2. Faster replies keep clients.';applyFills(s,d);
+ const [a,b]=s['Prioritized opportunities'];
+ assert.match(a.outcome,/^Aim: share of items closed on time at Weekly log, Status column, read in week 8 \(the week of \w{3} \d+ \w{3} \d{4}\)\. This is a target to measure, not a guarantee\. /,a.outcome);
+ assert.equal((a.outcome.match(/Aim: /g)||[]).length,1,'a model\'s own aim sentence is replaced, never printed beside code\'s');assert.match(a.outcome,/Faster replies keep clients\.$/);
+ assert.match(b.outcome,/^Aim: .*not a guarantee\. Wrong 99\.$/,'leads whatever the writer wrote');}
+console.log('aim sentence ok');
+// v8 D-N1: a sheet's five edge-row rules are code's one first sentence of that workflow's build steps; no sheet, no sentence.
+{const sheet={file:'Weekly log',no_date:'Status reads Check and the row stays on the list.',no_count:'a blank count reads as 0 and is flagged Missing',recurring:'a done recurring row gets its next due date and stays',closed:'a row marked Delivered leaves the chase list',empty_rows:'rows with no Client are left out of every count'};
+ const d=make(2,{w:i=>i===1?{sheet}:{}}),s={'Build specifications':[{workflow_id:'W1',steps:'1. Add the Status formula.'},{workflow_id:'W2',steps:'1. Open the log.'}]};applyFills(s,d);
+ const [a,b]=s['Build specifications'];
+ assert.equal(a.steps,'Sheet rules: in Weekly log, a row with no date: Status reads Check and the row stays on the list; a blank count: a blank count reads as 0 and is flagged Missing; recurring items: a done recurring row gets its next due date and stays; delivered or closed rows: a row marked Delivered leaves the chase list; empty rows: rows with no Client are left out of every count. 1. Add the Status formula.');
+ assert.equal(b.steps,'1. Open the log.','a workflow with no sheet gets no sheet sentence');
+ a.steps='Sheet rules: hide rows with no date. '+a.steps;applyFills(s,d);assert.equal((a.steps.match(/Sheet rules: /g)||[]).length,1,'a writer\'s own sheet rules are replaced, never printed beside code\'s');
+ stripFills(s,d);assert.equal(a.steps,'1. Add the Status formula.','stripped back to the writer\'s steps');}
+console.log('sheet rules ok');
+// v8 D-N2: the two named rules are code's one first sentence of Executive summary constraints, under their one names.
+{const d=make(1),s={'Executive summary':[{constraints:'Paste rule: strip only names. No budget beyond the seats.'}]};applyFills(s,d);
+ assert.equal(s['Executive summary'][0].constraints,'Paste rule: Remove card and bank numbers before pasting. Folder access rule: The five seat holders, confirmed in week 1. No budget beyond the seats.','code defines both rules once; a writer\'s own Paste rule is replaced');
+ stripFills(s,d);assert.equal(s['Executive summary'][0].constraints,'No budget beyond the seats.');
+ const n=make(1);n.decisions.redaction_rule='none';n.decisions.folder_access_rule='none';const t={'Executive summary':[{constraints:'No budget.'}]};applyFills(t,n);assert.equal(t['Executive summary'][0].constraints,'No budget.','a rule decided as none is not printed');}
+console.log('named rules ok');
+
+// v8 D-N5: code prints each tool's decided kinds of information in the tool lines.
+{const c=make(1,{w:()=>({other_ai_tools:['Claude Pro'],tool_data:[{tool:'ChatGPT Business',classes:['Customer records and contact details']},{tool:'Claude Pro',classes:[]}]})});
+ const text=JSON.stringify(applyFills(blank(1),c));
+ assert.match(text,/ChatGPT Business receives only these kinds of information from your data rules: customer records and contact details\./,'the customer tool\'s kinds are printed');
+ assert.match(text,/Claude Pro receives none of the kinds of information your data rules list\./,'a tool with no kinds says so');
+ assert.equal(text.split('ChatGPT Business receives only').length-1,3,'once in each of the three tool-line fields');}
+{const one=applyFills(blank(2),make(2,{w:()=>({owner:'the Fieldnote editor'})}))[C][0].setup_cost;assert.doesNotMatch(one,/editor/,'the workflow owner is never named as who sets it up');}

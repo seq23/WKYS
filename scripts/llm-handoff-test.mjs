@@ -20,6 +20,7 @@ const answers={...multiAnswersFixture,automation_scope:'business',buyer_family:'
  approval_boundary:'Every invoice, refund and client email needs the owner\'s yes',
  budget:'Up to USD 3,000 setup and USD 150 a month',customer_notes:'We care most about getting invoices out on Fridays'};
 const doc=structureFixtureV3(answers,{n:4});
+doc.sections['Build specifications'][0].messages='Ready-to-send text "Invoice reminder", sent only after the approver\'s yes: Hi [client first name], invoice [number] is due on [date].';
 validateAssessmentQuality(parseStructure(JSON.stringify(doc),answers,{version:5}),answers,[]); // the writer now returns version 4 (elevation, 6 Dec 2026)
 const report=attachFinancialModel(renderStructure(doc),answers,{draft:true}),digest=await hash(report);
 const pub={report,report_sha256:digest,published_at:'2026-12-06T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:digest,sections:doc.sections,financial_model:calculateFinancialModel(answers),financial_inputs:financialInputSnapshot(answers),evidence:[]}};
@@ -33,6 +34,8 @@ const block=name=>{const m=new RegExp(`Where it goes: ([^\\n]+)\\n===== BEGIN ${
 for(const k of ['business_scope','data','security','approval_boundary','customer_notes','tools','team','goals'])assert.ok(txt.includes(answers[k]),'intake answer missing from the handoff: '+k);
 assert.ok(txt.includes('Organization: Brightline Studio'));
 assert.ok(!/Not specified/.test(txt),'handoff prints Not specified');
+assert.ok(txt.includes('Ready-to-send texts (sent only after the approver\'s yes): Ready-to-send text "Invoice reminder"'),'a workflow\'s texts reach the kit (v8 P4)');
+assert.equal((txt.match(/Ready-to-send texts \(/g)||[]).length,1,'a workflow with no texts prints no empty line');
 assert.ok(txt.includes('Roles in this plan (use these names exactly): '),'roles line');
 // H2 how to work with this team (a 14-person studio reads "team"): start, order, ask-first list, sign-off owners, done = acceptance test.
 const ids=doc.sections['Workflow inventory'].map(w=>w.workflow_id),start=doc.sections['30/60/90 roadmap'][0].workflow_id;

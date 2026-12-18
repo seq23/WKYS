@@ -11,3 +11,7 @@ Follow `dashboard/SETUP.md` in your kit: it walks through this in your recommend
 - `public/` the page (numbers as text, readable at 320 px, light and dark)
 - `schema.sql` paste once into your D1 console
 - `verify.mjs` terminal mode: the four login checks
+
+No number without its source. Your morning flow posts each total with where it came from:
+`{"totals":{"Calls answered":12},"sources":{"Calls answered":"Phone system daily report"}}`. The page shows the number
+first and its source next to it; a total sent without a source is refused, and an older number with no source is not shown.

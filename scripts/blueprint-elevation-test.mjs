@@ -4,7 +4,7 @@
 // order, dated data rules; the four voice refusals reach the one repair; page 1 equals Financial scenarios; and the
 // money check admits the paid TEST p3 functional draft's wording while still refusing a real savings claim.
 import assert from 'node:assert/strict';
-import {parseStructure,structurePrompt,alignIntakeEvidence,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,SKIP,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema} from '../server/assessment-structure.mjs';
+import {parseStructure,structurePrompt,alignIntakeEvidence,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,SKIP,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema,shapeOk} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,voiceFinding,buyerLimits,limitUses} from '../server/assessment-qa.mjs';
 import {pageOneFigures,pageOneBusiness,attachFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
@@ -46,12 +46,17 @@ for(const f of Object.keys(SITUATION_KINDS)){
  const g=structureFixtureV3(a,{n:4});g.sections[SITUATION]=g.sections[SITUATION].filter((r,i,all)=>r.kind!=='decision'||all.findIndex(x=>x.kind==='decision')!==i);refused(g,a,/needs 3 decision records for a owner buyer, got 2/,'owner with two decisions');
  // "cost unknown" in Finished work / prompt is admitted cleanly (no prose COST_UNKNOWN regex).
  const cu=structureFixtureV3(a,{n:4});cu.sections[FINISHED][0].prompt+=' Note: if cost unknown, flag for manual confirmation.';admit(cu,a);}
-// E3 Finished work: the first three ranked workflows, in rank order, each a named kind of finished piece.
+// E3 Finished work (v8 P7, panel 16 Dec 2026): one record for every ranked workflow, in rank order, each a named kind of
+// finished piece.
 {const a=family('owner');
- const d=structureFixtureV3(a,{n:4});const f=d.sections[FINISHED];[f[0],f[1]]=[f[1],f[0]];refused(d,a,/Finished work needs one record for each of W1, W2, W3 in rank order/,'W2 before W1');
+ const d=structureFixtureV3(a,{n:4});const f=d.sections[FINISHED];[f[0],f[1]]=[f[1],f[0]];refused(d,a,/Finished work needs one record for each of W1, W2, W3, W4 in rank order/,'W2 before W1');
+ assert.deepEqual(structureFixtureV3(a,{n:4}).sections[FINISHED].map(r=>r.workflow_id),ids(4),'the fourth workflow has its own record');
+ const t=structureFixtureV3(a,{n:4});t.sections[FINISHED].pop();refused(t,a,/Finished work needs 4 records for 4 workflows, got 3/,'only the top three is refused');
+ // A Blueprint published before v8 P7 (top three only) stays downloadable; fewer than three is still a broken copy.
+ assert.ok(shapeOk(t.sections),'a published top-three Blueprint still exports');t.sections[FINISHED].pop();assert.ok(!shapeOk(t.sections),'two records is refused');
  const e=structureFixtureV3(a,{n:4});e.sections[FINISHED][2].workflow_id='W4';refused(e,a,/Finished work needs one record/,'W4 instead of W3');
  const g=structureFixtureV3(a,{n:4});g.sections[FINISHED][0].deliverable_kind='advice';refused(g,a,/deliverable_kind must be one of/,'advice is not a finished piece');
- // Fewer than three workflows: every workflow, in order.
+ // One workflow: its one record.
  const one=structureFixtureV3(a,{n:1});assert.deepEqual(one.sections[FINISHED].map(r=>r.workflow_id),['W1']);admit(one,a);
  assert.equal(elevationIssue({...one.sections,[FINISHED]:[]},['W1'],a),'Finished work needs one record for each of W1 in rank order');}
 // E3b A combined buyer's skips name a planned workflow, and each lane gets one (trial 15 Dec 2026: the personal kit had no

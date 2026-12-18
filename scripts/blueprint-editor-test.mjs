@@ -1,7 +1,7 @@
 // The desk readers and the managing editor (server/blueprint-editor.mjs): what an edit may change, what code refuses, what a
 // broken answer costs, and that a paused run never pays for the same three reads twice. No model call, no network.
 import assert from 'node:assert/strict';
-import {DESK_READERS,LOCKED_FIELDS,applyEdits,editDraft,editRecord,editableFindings,editorPrompt,parseEdits,parseFaults,readerPrompt,tagged} from '../server/blueprint-editor.mjs';
+import {DESK_READERS,LOCKED_FIELDS,applyEdits,editDraft,editRecord,editableFindings,editorPrompt,parseEdits,parseFaults,namedSections,unrepairedSections,stillOpen,readerPrompt,tagged} from '../server/blueprint-editor.mjs';
 import {reviewRules} from '../server/assessment-review.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {structureFixtureV3,answersFixture,isDeskRead,isEditorRepair} from './assessment-structure-fixture.mjs';
@@ -68,3 +68,27 @@ console.log('BLUEPRINT_EDITOR_PASS edits change one field each; locked, missing 
   assert.equal(review.verdict,'pass','the checker decided');assert.ok(review.warnings?.includes('EDITOR_NOT_APPLIED'),'the record names the editor pass that was not applied');}
  finally{globalThis.fetch=original;}}
 console.log('BLUEPRINT_EDITOR_WRITER_PASS an unusable editor answer leaves the draft to the checker and is named');
+// Class A: a contradiction is one Global finding naming every section involved. v8 P5 (16 Dec 2026): a named section is
+// answered when code re-checks it clean on the patched draft; one code still finds fault in is open and goes back to the
+// editor with code's words (server/automation.mjs sends it back before any check). The editor's own "kept" claim is gone.
+{const f={section:'Global',issue:'The pass bar reads all 5 exact in Acceptance and rollback but at least 4 of 5 in Learning curriculum and First five weeks.'};
+ assert.deepEqual(namedSections(f).sort(),['Acceptance and rollback','First five weeks','Learning curriculum'],'every exact heading the Global finding names');
+ assert.deepEqual(namedSections({section:'Architecture',issue:'Learning curriculum disagrees'}),[],'a one-section finding names no contradiction');
+ assert.deepEqual(namedSections({section:'Global',sections:['Learning curriculum','Nowhere'],issue:'x'}),['Learning curriculum'],'a carried list names only real headings');
+ const code=[{section:'First five weeks',issue:'week 2 tasks states the pass bar as at least 4 of 5.'},{section:'Architecture',issue:'not named by the finding'}];
+ assert.deepEqual(unrepairedSections([f],code).map(u=>u.sections),[['First five weeks']],'only a named section code still finds fault in is open');
+ assert.deepEqual(unrepairedSections([f],[]),[],'code clean on every named section: answered');
+ const open=stillOpen(unrepairedSections([f],code));
+ assert.deepEqual(open.map(x=>[x.section,x.sections]),[['Global',['First five weeks']]],'the next round is told only what is open');
+ assert.match(open[0].issue,/Code still finds in First five weeks: week 2 tasks states the pass bar as at least 4 of 5\./,'with code\'s own words');
+ assert.doesNotMatch(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/"kept"/,'the editor no longer claims a section agrees');
+ assert.match(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/code re-checks every named section on the edited draft/);
+ assert.match(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/plan_rules never change here/,'a plan rule is settled in the rule\'s own words');}
+// P5 wiring: editDraft re-runs the code checks on the patched draft itself.
+{const pasted=structuredClone(doc);pasted.sections[A][0].data_flow=flow+' Paste it in under the paste rule.';
+ const f=[{section:'Global',sections:[A],issue:'The paste rule is used before it is defined.'}];
+ const left=await editDraft(async()=>JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',flow+' Paste it in under the paste rule, as before.')]}),pasted,{...ctx,findings:f});
+ assert.deepEqual(left.unrepaired.map(u=>u.sections),[[A]],'an edit code still finds fault in leaves the section open');
+ const fixed=await editDraft(async()=>good,pasted,{...ctx,findings:f});
+ assert.deepEqual(fixed.unrepaired,[],'a section code re-checks clean is answered');}
+console.log('BLUEPRINT_EDITOR_CONTRADICTION_PASS a contradiction is repaired in every section it names, or stays open');

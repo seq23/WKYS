@@ -108,7 +108,7 @@ export function ownerFindings(sections,ctx={}){
 
 // ---- lines a buyer must never see ----
 const INTERNAL=[/(?:^|[.;]\s*)CHECK:/,/\bFacts used\b/i];
-const EVIDENCE_TAG=/[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/;
+const EVIDENCE_TAG=/(?<![\w=(,:;+*\/&<>^-])[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/; // a formula's argument is no tag (decided-facts.mjs)
 export function internalFindings(sections){
  const out=[];
  for(const {section,row,field,text:t} of fields(sections))if(INTERNAL.some(r=>r.test(t))||!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.test(t))

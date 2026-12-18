@@ -94,7 +94,8 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
  // before the finishing call (no sponsor call for an owner): shared + 4 parts + growth + finish = 7.
  assert.deepEqual(w.calls.map(c=>c.purpose),['generation','generation_part','generation_part','generation_part','generation_part','generation_part','generation_part']);assert.equal(out.calls,7);
  assert.ok(/SPLIT WRITING, GROWTH PART/.test(w.calls[5].sys),'the growth call follows the parts');
- assert.ok(/SPLIT WRITING, FINISHING PART/.test(w.calls[6].sys)&&/Finished work has one record each for W1, W2, W3, in that order\. This buyer's family is owner/.test(w.calls[6].sys),'the finishing call writes the top three for this buyer family');assert.equal(out.repairs,0);
+ assert.ok(/SPLIT WRITING, FINISHING PART/.test(w.calls[6].sys)&&/This buyer's family is owner/.test(w.calls[6].sys)&&!/Finished work has one record each/.test(w.calls[6].sys),'the finishing call writes this buyer family and no Finished work (v8 P7)');
+ assert.ok(w.calls.slice(1,5).every(c=>/FINISHED WORK: Finished work has one record per workflow/.test(c.sys)),'each part call writes its own workflows\' Finished work');assert.equal(out.repairs,0);
  assert.ok(w.peak()<=PART_CALLS_MAX&&w.peak()>=2,'parts run in parallel, never past the limit ('+w.peak()+')');
  assert.ok(w.calls.every(c=>c.sys.endsWith(' RULES')),'every call carries the shared scope, evidence and QA rules');
  assert.ok(/W1, W2 of the 8/.test(w.calls[1].sys)&&/W7, W8 of the 8/.test(w.calls[4].sys));
@@ -109,6 +110,12 @@ const ranked=doc=>{const d=clone(doc),n=id=>Number(id.slice(1));d.sections['Pers
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),own=['W1','W2','W3'];const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>own.includes(r.workflow_id))]));
  checkPart(JSON.stringify({version:5,sections}),own,8);sections.Architecture.push(doc.sections.Architecture.find(r=>r.workflow_id==='W5'));
  assert.throws(()=>checkPart(JSON.stringify({version:5,sections}),own,8),/Unknown workflow reference: Architecture/);}
+// v8 P7: each part writes its own workflows' Finished work, in any order (the merge ranks it), each a named finished piece.
+{const doc=structureFixtureV3(eightAnswersFixture,{n:8}),own=['W1','W2','W3'];const sections=Object.fromEntries(PART_SECTIONS.map(h=>[h,doc.sections[h].filter(r=>own.includes(r.workflow_id))]));
+ sections['Finished work'].reverse();checkPart(JSON.stringify({version:5,sections}),own,8);
+ sections['Finished work'][0]={...sections['Finished work'][0],deliverable_kind:'advice'};
+ assert.throws(()=>checkPart(JSON.stringify({version:5,sections}),own,8),/deliverable_kind must be one of/,'a part whose finished piece is advice is refused');
+ sections['Finished work'].pop();assert.throws(()=>checkPart(JSON.stringify({version:5,sections}),own,8),/Missing workflow coverage: Finished work/,'a part missing a workflow\'s record is refused');}
 // D7 merge order is the rank order, whatever order the parts come back in.
 {const doc=structureFixtureV3(eightAnswersFixture,{n:8}),ids=doc.sections['Workflow inventory'].map(r=>r.workflow_id);
  const shared={sections:Object.fromEntries(sharedSections(8).map(h=>[h,doc.sections[h]]))};
@@ -192,7 +199,7 @@ for(const listed of [16,20]){const answers=listedAnswersFixture(listed),doc=stru
  assert.match(sharedPrompt(),/RANKING RULE.*goals answer names first as W1/);
  assert.match(sharedPrompt(),/QUICK WINS RULE.*ready-to-paste text/);
  assert.match(partPrompt(['W1','W2'],3),/AI-VS-FORMULA RULE.*spreadsheet formula/);
- assert.match(finishPrompt(['W1','W2','W3'],'solo','2026-12-07'),/FINISHED WORK PARITY/);
+ assert.match(partPrompt(['W1','W2'],3),/FINISHED WORK: Finished work has one record per workflow/);assert.doesNotMatch(finishPrompt(['W1','W2','W3'],'solo','2026-12-07'),/FINISHED WORK:/);
  assert.match(finishPrompt(['W1','W2','W3'],'solo','2026-12-07'),/SOLO TONIGHT RULE/);
  assert.doesNotMatch(finishPrompt(['W1','W2','W3'],'owner','2026-12-07'),/SOLO TONIGHT RULE/);}
 console.log('blueprint-depth-test: ok');

@@ -70,7 +70,7 @@ const install=()=>{if(installed)return;installed=true;const refuse=async u=>{thr
 const countingLane=(lane,calls,keep=null)=>async(messages,purpose)=>{calls[purpose]=(calls[purpose]||0)+1;const n=Object.values(calls).reduce((a,b)=>a+b,0);
  const raw=await lane(messages,purpose);if(keep)keep(`calls/${String(n).padStart(2,'0')}-${purpose}.txt`,typeof raw==='string'?raw:JSON.stringify(raw));return raw;};
 
-// One buyer, end to end. Returns {buyer,status:'pass'|'held'|'refused'|'lane_stop',...}; files go to dir when given.
+// One buyer, end to end. Returns {buyer,status:'pass'|'held'|'held_incomplete'|'refused'|'lane_stop',...}; files go to dir when given.
 export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoReads=false,now=Date.now(),write=writeFileSync}){
  const result={buyer,status:null,calls:{},files:[],findings:[],research:RESEARCH_NOT_RUN,evidence:'dated price list (no live search)'};
  const save=(name,body)=>{if(dir){if(name.includes('/'))mkdirSync(join(dir,name.split('/')[0]),{recursive:true,mode:0o700});write(join(dir,name),body,{mode:0o600});}};
@@ -87,10 +87,12 @@ export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoR
   const {call,job}=await blueprintJob(env,respond);handler=globalThis.fetch;globalThis.fetch=saved;
   let out,held=null;
   try{out=await jobs.run(handler,()=>advancedDraft(env,a,evidence,call,job,[],null,null,[]));}
-  catch(e){if(e?.code==='REVIEW_UNRESOLVED'&&e.report&&e.publication){held=e;out={report:e.report,publication:e.publication};}else throw e;}
-  result.status=held?'held':'pass';
+  catch(e){if(e?.code==='REVIEW_UNRESOLVED'&&e.report){held=e;out={report:e.report,publication:e.publication};}else throw e;}
+  // A draft held before it could be published (a writer part out of tries) is saved as held_incomplete: nothing to render.
+  result.status=held?(out.publication?'held':'held_incomplete'):'pass';
   if(held)result.findings=(held.findings||[]).map(f=>`${f.section}: ${String(f.issue)}`);
   save('draft.md',out.report);
+  if(!out.publication)return result;
   for(const f of await renderDelivery(out.report,a.answers,out.publication,{render,preparedFor:a.answers?.v2?.c2||'',publishedAt:new Date(now).toISOString()})){
    save(f.name,f.body);result.files.push({format:f.format,name:f.name,bytes:f.body.length});
   }

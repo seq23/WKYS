@@ -2,11 +2,13 @@
 // card's intake row are code's, the shared call's decisions obey the buyer's own data rules, every section is checked
 // against them by name, and the mechanical shapes (hours, week labels, internal tags, formatting marks) are built by code.
 import {applyFills} from '../server/decided-fills.mjs';
-import {repairSections,REVIEW_VERSION} from '../server/assessment-review.mjs';
+import {repairSections,REVIEW_VERSION,DECIDED_CHECK,reviewRules} from '../server/assessment-review.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
-import {checkShared,checkFinish,assignIntakeRows,sharedSections,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
+import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
+import {toolDataIssue,CONSUMER_NEVER,nameFindings,DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,SHEET_RULES,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
+import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
 
@@ -29,7 +31,7 @@ assert.equal(ventureScope(fixture('buyer-solo')),null,'only a multi-venture buye
 assert.deepEqual(decidedInput(answersFixture),{},'a v1 intake carries no decided facts');
 
 // 2. The shared call's decisions.
-const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email'},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week'}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
+const ok={c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'},{topic:'If a ChatGPT Business, Claude Pro, Coupler.io, Zapier, Notion, HubSpot, Gemini or Google Workspace quote is above what is left',rule:'Buy no seat and keep the step by hand until the next review.'}],workflows:[{workflow_id:'W1',owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:3,go_live_week:2,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[],tool_data:[{tool:'ChatGPT Business',classes:[]}],sheet:{file:'Weekly log',no_date:'Status reads Check and the row stays on the list',no_count:'a blank count reads as 0 and is flagged Missing',recurring:'a done recurring row gets its next due date and stays',closed:'a row marked Delivered leaves the chase list',empty_rows:'rows with no Client are left out of every count'}},{workflow_id:'W2',owner:'Office manager',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:1,baseline_how:'The owner times one week by hand in the Weekly log, Minutes column.',hours_now:2,hours_freed:1,client_text_tool:'none',other_ai_tools:['ChatGPT Business'],output_unit:'one list per week',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[],tool_data:[{tool:'ChatGPT Business',classes:[]}],sheet:null}],hours_pool:{business:6,personal:null,fact_quote:'about 6 hours a week'},seats:[{tool:'ChatGPT Business',count:2}]};
 const roles=['Owner','Office manager'],approved={customer_text:'approved'},never={customer_text:'never'};
 assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound set of decisions is admitted');
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
@@ -51,6 +53,137 @@ assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Founder and CEO
 assert.match(bad(d=>{d.workflows.reverse();}),/in order/,'decisions follow the inventory order');
 assert.match(bad(d=>{d.seats=[{tool:'ChatGPT Business',count:2.5}];}),/whole-number/,'seats are whole');
 assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
+// Class A, made mechanical (15 Dec 2026 buyers): one rule, decided once in decisions.plan_rules, is checked by code in
+// every passage that touches it, not left to the reader. HVAC: Martin Luther King Jr. Day was handled three ways;
+// multi-venture: the pass bar read 5 of 5 in one section and at least 4 of 5 in another; solo: the plan bought
+// Business Standard while another section named Business Plus.
+{const T='2026-12-16',dec={holidays:[{id:'mlk',moves:'the Monday review moves to Tuesday',live:'nothing goes live that day'}],plan_rules:[{topic:'pass bar',rule:'A test run passes when all 5 of 5 test rows match.'}],
+  seats:[{tool:'Google Workspace',count:1,already_paid:false,evidence_id:'E3',unit_usd_month:14}]};
+ const ev=[{id:'E3',product:'Google Workspace',price_lines:['Business Standard: USD 14 per user per month','Business Plus: USD 22 per user per month']}];
+ const rule=decidedHolidays(T,dec)[0].sentence,good={'First five weeks':[{week:'5',focus:'Go live on W2. '+rule}],
+  'Roadmap':[{phase:'Weeks 4 to 5',actions:'W2 passes when all 5 of 5 test rows match. '+rule.replace('Martin Luther King Jr.','Martin Luther King Jr.')}],
+  'Build specifications':[{workflow_id:'W1',steps:'Set up Business Standard for You on Monday, 4 Jan.'}],
+  'Technology alternatives':[{option:'Business Plus at USD 22 adds more storage.'}]};
+ assert.deepEqual(planRuleFindings(good,dec,ev,T),[],'the decided rule in its own words, the decided pass bar and the bought tier pass; an alternative may name another tier');
+ const mlk=structuredClone(good);mlk['First five weeks'][0].focus='Go live on W2 on MLK Day; the review stays on Monday.';
+ assert.match(planRuleFindings(mlk,dec,ev,T).map(f=>f.section+': '+f.issue).join('\n'),/First five weeks: focus names Martin Luther King Jr\. Day in its own words: code prints the one sentence/,'a holiday handled another way than the plan rule is a finding');
+ const bar=structuredClone(good);bar['Roadmap'][0].actions='W2 passes when at least 4 of 5 test rows match. '+rule;
+ const fb=planRuleFindings(bar,dec,ev,T);assert.equal(fb.length,1);assert.match(fb[0].issue,/pass bar of 4 of 5.*all 5 of 5/,'a second pass bar is a finding');
+ const ten=structuredClone(good);ten['Roadmap'][0].actions='Spot-check 2 of 10 invoices before they pass to the owner. '+rule;
+ assert.deepEqual(planRuleFindings(ten,dec,ev,T),[],'a ratio over another count is not the pass bar');
+ const five=structuredClone(good);five['Roadmap'][0].actions='By week 3, 3 of 5 workflows are live and passing. '+rule;
+ assert.deepEqual(planRuleFindings(five,dec,ev,T),[],'a ratio of something else over the same count is not the pass bar');
+ const tier=structuredClone(good);tier['Build specifications'][0].steps='Set up Business Plus for You on Monday, 4 Jan.';
+ assert.match(planRuleFindings(tier,dec,ev,T).map(f=>f.issue).join('\n'),/names Business Plus, but the plan buys Business Standard/,'another tier than the one bought is a finding outside Technology alternatives');
+ assert.match(decidedFindings(tier,{decisions:dec,evidence:ev,today:T}).map(f=>f.issue).join('\n'),/Business Plus/,'decidedFindings runs the plan rule checks');
+ const billing=[{id:'E3',product:'Google Workspace',price_lines:['Monthly: USD 14 per user per month','Annual: USD 12 per user per month']}],annual=structuredClone(good);annual['Roadmap'][0].actions+=' Review the Annual plan in month 3.';
+ assert.deepEqual(planRuleFindings(annual,dec,billing,T),[],'a billing term in a price line is not a second tier');
+ // Codex review on PR 178: the supplied ChatGPT Business and Claude Team lines differ only in billing (annual or monthly
+ // plan); naming the other billing is not another tier.
+ const gpt=[{id:'E1',product:'ChatGPT Business',price_lines:['ChatGPT Business standard seat on the annual plan: USD 20 per user per month','ChatGPT Business standard seat on the monthly plan: USD 25 per user per month']}];
+ const gdec={...dec,seats:[{tool:'ChatGPT Business',count:2,already_paid:false,evidence_id:'E1',unit_usd_month:20}]},gs=structuredClone(good);gs['Roadmap'][0].actions+=' The plan buys the ChatGPT Business standard seat on the annual plan, not the ChatGPT Business standard seat on the monthly plan.';
+ assert.deepEqual(planRuleFindings(gs,gdec,gpt),[],'the same tier billed another way is not another tier');
+ const pro=[{id:'E1',product:'ChatGPT',price_lines:['ChatGPT Business seat (billed annually): USD 20 per user per month','ChatGPT Enterprise seat (billed annually): USD 60 per user per month']}],ps=structuredClone(good);ps['Roadmap'][0].actions+=' Start on ChatGPT Enterprise seat.';
+ assert.match(planRuleFindings(ps,{...dec,seats:[{tool:'ChatGPT Business',count:2,already_paid:false,evidence_id:'E1',unit_usd_month:20}]},pro).map(f=>f.issue).join('\n'),/names ChatGPT Enterprise seat/,'a real second tier is still found when both lines carry a billing qualifier');
+ assert.doesNotMatch(decidedFindings(tier,{decisions:dec}).map(f=>f.issue).join('\n'),/Business Plus/,'with no evidence the tier check has nothing to read');
+ assert.ok(structureFindings(answersFixture,tier,null,{evidence:ev,decided:{decisions:dec}}).findings.some(f=>/names Business Plus/.test(f.issue)),'the merged draft is checked against the evidence the plan bought from');}
+// Class F (solo buyer, 15 Dec 2026): the evidence priced Google Workspace Business Standard at USD 14 and Plus at USD 22,
+// inside the USD 80 a month budget, yet the plan called the seat "priced on request". A priced tool takes its price.
+{const ev=[{id:'E3',product:'Google Workspace',price_lines:['Business Standard: USD 14 per user per month','Business Plus: USD 22 per user per month']},
+  {id:'E4',product:'Coupler.io',status:'to_confirm',price_lines:['USD 49 a month']},{id:'E5',product:'Zapier',price_lines:['Pricing on request']}];
+ const seat=x=>({tool:'Google Workspace Business Standard',count:1,for:'You',already_paid:false,workflows:['W1'],evidence_id:'',unit_usd_month:null,...x});
+ const withEv=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved,evidence:ev});};
+ assert.match(withEv(d=>{d.seats=[...d.seats,seat()];}),/Google Workspace Business Standard is priced in E3 \(Google Workspace\)/,'a seat the evidence prices is never left priced on request');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({evidence_id:'E3',unit_usd_month:14})];}),null,'priced from its evidence row, it is admitted');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({already_paid:true})];}),null,'a seat already paid for needs no price');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({tool:'Coupler.io'})]}),null,'a row marked to confirm prices nothing');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({tool:'Zapier'})];}),null,'a row with no dollar price leaves the quote');
+ assert.equal(withEv(d=>{d.seats=[...d.seats,seat({tool:'Notion'})];}),null,'a tool no row names stays priced on request');
+}
+// Class E: someone other than the account holder uses a tool: the build steps give them access, with the role and a date.
+{assert.match(bad(d=>{delete d.workflows[1].access;}),/W2 access must list/,'every workflow says who needs access ([] when none)');
+ assert.match(bad(d=>{d.workflows[1].access=[{person:'Office manager',tool:'HubSpot',role:'',given_by:'Owner'}];}),/W2 access/,'the role is named');
+ const dec={workflows:[{...ok.workflows[0],access:[{person:'Office manager',tool:'HubSpot',role:'Sales Hub editor',given_by:'Owner'}]}]};
+ const spec=steps=>({'Build specifications':[{workflow_id:'W1',steps}]}),miss=t=>decidedFindings(spec(t),{decisions:dec}).filter(f=>/never give Office manager the Sales Hub editor role in HubSpot/.test(f.issue));
+ assert.equal(miss('1. Open HubSpot and build the Inbox view. 2. Test five emails.').length,1,'no access step: a finding naming the person, tool and role');
+ assert.equal(miss('1. The Owner gives the office manager HubSpot access. 2. Test five emails.').length,1,'access with no role and no date is not the step');
+ assert.equal(miss('1. By Wednesday 23 December the Owner gives the Office manager HubSpot access. 2. Test five emails.').length,1,'access with a date and no role is not the step');
+ assert.equal(miss('1. By Wednesday 23 December the Owner gives the Office manager the Sales Hub editor role in HubSpot, and the Office manager confirms they can open the Inbox view. 2. Test five emails.').length,0,'named, with the role and the date: settled');
+ assert.equal(miss('1. In week 1 the Owner adds the office manager to HubSpot as a Sales Hub editor. 2. Test.').length,0,'a week number is a date');
+ assert.match(DECIDED_RULE,/ACCESS RULE: /,'every writer call is told');}
+// Class D: a template a step points to is written in that same workflow (free run of 15 Dec 2026: W4 said "send the Invoice
+// Chase email" and its text was nowhere in W4). Code finds the printed text by its line, never by wording or length.
+// v8 P1: each workflow's aim is decided once, read from one of its own files, after it goes live.
+{assert.match(bad(d=>{delete d.workflows[0].aim;}),/W1 aim needs metric and where/);
+ assert.match(bad(d=>{d.workflows[0].aim.where='the dashboard';}),/W1 aim where must name one of its canonical_files: Weekly log/);
+ assert.match(bad(d=>{d.workflows[0].aim.read_week=d.workflows[0].go_live_week;}),/W1 aim read_week must be a whole week after go_live_week/);
+ assert.match(bad(d=>{d.workflows[0].aim.read_week=14;}),/at most 13/);
+ assert.match(DECIDED_RULE,/never state another outcome figure for it\. A text the buyer sends to a client or customer \(a messages field\) never promises them a result/,'every writer and the checker are told');}
+{assert.match(bad(d=>{delete d.workflows[0].messages;}),/W1 messages must list/,'every workflow says which texts it sends ([] when none)');
+ assert.match(bad(d=>{d.workflows[0].messages=[{name:'Chase',to:'Client'},{name:'chase',to:'Client'}];}),/names one text twice/);
+ const dec={workflows:[{workflow_id:'W2',messages:[],access:[]},{workflow_id:'W4',messages:[{name:'Invoice Chase email',to:'the client',kind:'client'}]}]};
+ assert.match(bad(d=>{d.workflows[0].messages=[{name:'Chase',to:'Client',kind:'promo'}];}),/kind must be one of marketing, client, staff, vendor/,'every text says what kind it is');
+ const text=textMarker('Invoice Chase email')+', sent only after the approver\'s yes: Hi [client first name], invoice [number] is now [days] days past due.';
+ const step={workflow_id:'W4',steps:'Day 7: send the Invoice Chase email from the shared inbox.'};
+ const only=messageFindings({'Build specifications':[{workflow_id:'W2',messages:text},step]},dec);
+ assert.equal(only.length,1,'a text printed only in another workflow is a finding');assert.equal(only[0].section,'Build specifications');
+ assert.match(only[0].issue,/W4 uses "Invoice Chase email" .* printed only in another workflow, in Build specifications/);
+ assert.equal(messageFindings({'Build specifications':[step]},dec).length,1,'a text printed nowhere is a finding');
+ assert.deepEqual(messageFindings({'Build specifications':[{...step,messages:text}]},dec),[],'printed in its own workflow\'s messages field: settled');
+ assert.equal(messageFindings({'Build specifications':[{...step,steps:step.steps+' '+text}]},dec).length,1,'printed inside the steps is a finding: texts have their own field');
+ assert.deepEqual(messageFindings({'Finished work':[{workflow_id:'W4',deliverable:'Ready-to-send text \u201cInvoice Chase email\u201d, sent only after the approver\'s yes: Hi [name].'}],'Build specifications':[step]},dec),[],'curly quotes around the name are the same line');
+ assert.ok(structureFindings(answersFixture,{'Build specifications':[{workflow_id:'W2',messages:text},step]},null,{decided:{decisions:dec}}).findings.some(f=>/W4 uses "Invoice Chase email"/.test(f.issue)),'the merged draft is checked before the checker reads it');
+ assert.match(DECIDED_RULE,/WRITTEN TEXT RULE: .*Ready-to-send text "<its name>", sent only after the approver's yes:/,'every writer call is told the line');}
+// Class C: one outcome rule, the same words in every writer call, every desk reader, the editor and the checker.
+{const t='2026-12-16',all={shared:sharedPrompt(t),part:partPrompt(['W1','W2'],2,t),finish:finishPrompt(['W1'],'owner',t),growth:growthPrompt(t),sponsor:sponsorPrompt(t),editor:editorPrompt(answersFixture,t,{decided:{decisions:ok}}),repair:editorPrompt(answersFixture,t,{decided:{decisions:ok},findings:[{section:'Global',issue:'x'}]}),checker:reviewRules(answersFixture,t),...Object.fromEntries(DESK_READERS.map(r=>['reader '+r.id,readerPrompt(r,answersFixture,t)]))};
+ for(const [name,p] of Object.entries(all))assert.ok(p.includes(OUTCOME_RULE),'the outcome rule rides in the '+name+' prompt');
+ assert.match(OUTCOME_RULE,/judge by meaning, never by a word list/,'judged by meaning');assert.match(OUTCOME_RULE,/naming where it is measured \(the file or tab and the column or metric\)/,'an aim names its tab and metric');
+ assert.match(OUTCOME_RULE,/A budget fit is such a claim: .*names the budget figure the buyer gave, says that Costs and capacity shows what the priced items already commit and what is left, and says that a quote above what is left is not signed/,'class G: every budget yes names the ceiling, the committed and left figures, and the over-quote step');}
+// Class B: a multi-venture buyer answers per venture who signs off (mv3). The record is checked against that answer before
+// any card or growth move prints it (free run of 15 Dec 2026: "Founder and COO" on moves the buyer kept to themself).
+{const mv=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-multi-venture-v2.json',import.meta.url),'utf8'));
+ assert.deepEqual(ventureScope(mv).signoff,[{venture:'Loop Labs',signoff:'COO approves anything sent to investors'},{venture:'Fieldnote',signoff:'Me (every sponsor reply and sponsor pricing)'}],'the writer is given each venture\'s own answer');
+ const r3=['Founder','COO','Editor'],plannedMv=[{workflow_id:'W1',venture:'Loop Labs',checker:'COO approves anything sent to investors'},{workflow_id:'W2',venture:'Fieldnote'}];
+ const mvDec=f=>{const d=structuredClone(ok);d.c5_approver='Founder';d.workflows=d.workflows.map((w,i)=>({...w,owner:'Founder',approver:i?'Founder':'COO'}));d.hours_pool={business:null,personal:null,fact_quote:''};f(d);return decisionsIssue(d,['W1','W2'],{roles:r3,data:approved,planned:plannedMv,answers:mv});};
+ assert.equal(mvDec(()=>{}),null,'the COO for the Loop Labs investor workflow, the buyer for Fieldnote: admitted');
+ assert.match(mvDec(d=>{d.c5_approver='Founder and COO';}),/c5_approver must be You/,'a plan-wide joint approver is refused for a multi-venture plan');
+ assert.match(mvDec(d=>{d.workflows[1].approver='Founder and COO';}),/W2 approver names COO, whom the buyer's sign-off answer for Fieldnote does not name/,'Fieldnote: the COO is never added');
+ assert.match(mvDec(d=>{d.workflows[1].approver='Editor';}),/W2 approver names Editor/,'Fieldnote: only the buyer, as they answered');
+ assert.equal(mvDec(d=>{d.c5_approver='You';d.workflows[1].approver='You';}),null,'You is always the buyer');
+ assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Owner or Office manager',hours_pool:{business:null,personal:null,fact_quote:''}},['W1','W2'],{roles,data:approved,answers:answersFixture}),null,'a plan that is not multi-venture keeps its own approvers');}
+// Class A: every rule several sections rely on is decided once (free runs of 15 Dec 2026: the owner's Martin Luther King Jr.
+// Day week handled three ways; "all 5 exact" against "at least 4 of 5"). The holidays are named by code, never the model.
+{const mlk=planHolidays('2026-12-16').find(h=>h.name==='Martin Luther King Jr. Day');
+ assert.deepEqual(mlk,{id:'mlk',name:'Martin Luther King Jr. Day',date:'Monday 18 January 2027',week:5,day:29},'code names the holiday, its id, its date, its week and its plan day');
+ assert.deepEqual(planHolidays('2026-02-20'),[],'a plan with no holiday inside it names none');
+ const hol={roles,data:approved,holidays:[mlk]};
+ assert.match(bad(d=>{delete d.plan_rules;}),/plan_rules/,'the plan rules are required');
+ assert.match(bad(d=>{d.plan_rules=[];}),/plan_rules/,'an empty list decides nothing');
+ assert.match(bad(d=>{d.plan_rules.push({topic:'Pass bar',rule:'At least 4 of 5 rows match.'});}),/two rules for Pass bar/,'one topic is decided once, never twice');
+ assert.match(decisionsIssue(ok,['W1','W2'],hol),/decisions holidays needs mlk \(Martin Luther King Jr\. Day, Monday 18 January 2027, week 5\)/,'a holiday inside the plan with no decision is refused by id and name');
+ const ruled=structuredClone(ok);ruled.holidays=[{id:'mlk',moves:'the Monday review moves to Tuesday',live:'nothing goes live that week'}];
+ assert.equal(decisionsIssue(ruled,['W1','W2'],hol),null,'one decision for the holiday is enough');
+ // v8 calendar record (16 Dec 2026): the model gives only what moves and what still runs; it never spells the holiday, so
+ // "Presidents Day" without the apostrophe can no longer be refused, and an id the calendar does not hold is.
+ assert.match(decisionsIssue({...ruled,holidays:[...ruled.holidays,{id:'presidents',moves:'x',live:'y'}]},['W1','W2'],hol),/names presidents: only the ids the CALENDAR lists inside the plan \(mlk\)/,'a holiday outside the plan is refused');
+ assert.match(decisionsIssue({...ruled,holidays:[...ruled.holidays,...ruled.holidays]},['W1','W2'],hol),/two entries for mlk/,'one holiday is decided once');
+ assert.match(decisionsIssue({...ruled,holidays:[{id:'mlk',moves:'the review moves',live:''}]},['W1','W2'],hol),/mlk must say what moves and what still runs/,'what still runs is required');
+ assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved,holidays:[]}),null,'a plan with no holiday needs no holiday decisions');
+ {const T='2026-12-16',dec={holidays:[{id:'presidents',moves:'the Monday review moves to Tuesday',live:'the daily invoice check still runs'}]},said=decidedHolidays(T,dec)[0].sentence;
+  assert.equal(said,"Presidents' Day, Monday 15 February 2027 (week 9): the Monday review moves to Tuesday; the daily invoice check still runs.",'code writes the one holiday sentence');
+  assert.deepEqual(planRuleFindings({'Roadmap':[{window:'60',action:said+' Go live on W2.'}]},dec,[],T),[],'code\'s own sentence passes');
+  for(const own of ['Presidents Day: review on Tuesday.',"Washington's Birthday is a day off.","PRESIDENTS' DAY week runs as normal."])
+   assert.match(planRuleFindings({'Roadmap':[{window:'60',action:own}]},dec,[],T).map(f=>f.issue).join(),/names Presidents' Day in its own words/,'any spelling of the holiday in a writer\'s words is found: '+own);
+  assert.match(planRuleFindings({'Roadmap':[{window:'60',action:'Martin Luther King Jr. Day is quiet.'}]},dec,[],T).map(f=>f.issue).join(),/names Martin Luther King Jr\. Day in its own words: code prints the one sentence for it in its week row and its 30\/60\/90 row; leave/,'a plan holiday with no decision is still found');
+  assert.deepEqual(planRuleFindings({'Roadmap':[{window:'60',action:'Memorial Day is quiet.'}]},dec,[],T),[],'a holiday outside the plan is not ours to police');
+  assert.equal(planRuleFindings({'Roadmap':[{window:'60',action:said}]},dec,[]).length,0,'with no plan date there is no plan holiday to find');
+  {const d={...dec,holidays:[{id:'christmas',moves:'nothing goes live that week',live:'the daily invoice check still runs'}],workflows:[{workflow_id:'W1',go_live_week:3}]},x=decidedHolidays(T,d)[0].sentence;
+   assert.match(x,/\(week 1\): nothing goes live/,'the fixture sentence names a week beside go-live');
+   assert.ok(!decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 3.'}]},{decisions:d,today:T}).some(f=>/puts go-live/.test(f.issue)),'code\'s holiday sentence is never read as the writer moving go-live');
+   assert.ok(decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 4.'}]},{decisions:d,today:T}).some(f=>/puts go-live in week 4/.test(f.issue)),'the writer\'s own go-live week is still checked');}}
+ assert.ok(sharedPrompt('2026-12-16').includes('Martin Luther King Jr. Day (id mlk) on Monday 18 January 2027 (week 5)'),'the shared call is told the holiday');
+ assert.match(DECIDED_RULE,/PLAN RULES: .*uses that rule's own words/,'every writer call carries the plan rules');
+ assert.match(DECIDED_CHECK,/ONE finding under Global, naming the rule's topic and the exact heading of every section/,'the checker files one finding naming every section');}
 
 // 3. Every section against the decisions, by name.
 const decided={decisions:ok,ventures:{excluded:['Tidewater Capital Partners']},data:approved};
@@ -75,6 +208,14 @@ for(const [v,want] of [['3','3'],[3,'3'],['about 3 hours a week','3'],['4.5 hour
 for(const [v,want] of [[1,'1'],['Week 2','2'],['3 (week of Mon 28 Dec)','3'],['5','5'],['later','later']])assert.equal(weekNumber(v),want,'week '+v);
 assert.equal(cleanText('Escalate to the owner. CHECK: confirm the threshold. Then close.',{section:'Workflow card',field:'exceptions'}),'Escalate to the owner. Then close.','an internal CHECK line is removed');
 assert.equal(cleanText('Use the rate card (E2). Facts used: c13.',{section:'Automation inventory',field:'automation'}),'Use the rate card.','an evidence tag and a Facts used line are removed outside the evidence sections');
+// Multi-venture free run, 16 Dec 2026: a sentence or step printed twice in one field keeps its first copy; decimals and
+// sample texts are untouched.
+assert.equal(cleanText('Setup is 4.5 hours in week 1. For Fieldnote the plan aims to free 4 hours a week. Then more. For fieldnote, the plan aims to free 4 hours a week.',{section:'Executive summary',field:'outcome'}),'Setup is 4.5 hours in week 1. For Fieldnote the plan aims to free 4 hours a week. Then more.','a repeated sentence is printed once');
+assert.equal(cleanText('Open the finished text for W2 and paste it. ¦ Check it. ¦ open the finished text for W2 and paste it.',{section:'Three quick wins',field:'steps'}),'Open the finished text for W2 and paste it. ¦ Check it.','a repeated step is printed once');
+assert.equal(cleanText('Paste the whole message here. Paste the whole message here.',{field:'prompt'}),'Paste the whole message here. Paste the whole message here.','a sample text is left as written');
+{const f='In F2 type =IF(A2="","",IF(ISNUMBER(E2),E2-TODAY(),"")) and in G2 =IF(NOT(ISNUMBER(E2)),"Check",SUM(E2, E3)).';
+ assert.equal(cleanText(f,{section:'Build specifications',field:'steps',evidence:[{id:'E2',product:'Gemini'},{id:'E3',product:'Zapier'}]}),f,'a formula argument is never taken for an evidence tag');
+ assert.equal(cleanText('Use the rate card (E2) and =SUM(E2).',{section:'Automation inventory',field:'automation'}),'Use the rate card and =SUM(E2).','the tag goes, the formula stays');}
 assert.equal(cleanText('Seat price (E2).',{section:'Cost assumptions',field:'verification'}),'Seat price (E2).','an evidence ID stays where evidence belongs');
 assert.equal(cleanText('**Owner:** reads the [guide](https://example.com/a).',{section:'Workflow card',field:'strategy'}),'Owner: reads the guide (https://example.com/a).','formatting marks become plain text');
 assert.equal(cleanText('# Subject\n**Hi**',{section:'Finished work',field:'deliverable'}),'# Subject\n**Hi**','sample text is the buyer\'s own working text');
@@ -87,6 +228,7 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const ranking={workflow_ranking:{planned:[{workflow_id:'W1',intake_workflow:'w2'},{workflow_id:'W2',intake_workflow:'w1'}],not_planned:[]},data_rules:approved};
  const own=Object.fromEntries(shared['Prioritized opportunities'].map(r=>[r.workflow_id,r.owner])),first=Object.values(own)[0];
  const dec={...structuredClone(ok),c5_approver:first,workflows:ok.workflows.map(w=>({...w,owner:own[w.workflow_id],approver:first}))};
+ dec.holidays=planHolidays().map(h=>({id:h.id,moves:'nothing goes live that week',live:'the daily work still runs'}));
  const raw=(extra={})=>JSON.stringify({version:5,sections:structuredClone(shared),...extra});
  assert.throws(()=>checkShared(raw(),ranking),/decisions missing/,'the shared call without decisions is refused by name');
  const got=checkShared(raw({decisions:dec}),ranking);assert.deepEqual(got.decisions,dec);assert.ok(!('decisions' in got.doc),'decisions never enter the printed document');
@@ -108,4 +250,91 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const f=checkFinish(JSON.stringify({version:5,sections:fin}),['W1','W2'],answersFixture);
  assert.deepEqual(f.sections['First five weeks'].map(r=>[r.week,r.hours]),[1,2,3,4,5].map(k=>[String(k),'3']),'week labels and hours are built into shape');}
 
+// Rounding: a writer's 1.26 for the buyer's 1.27 is the buyer's figure (freed held at it); a real gap is left as written.
+{const pl=[{workflow_id:'W1',hours_week_now:1.27},{workflow_id:'W2',hours_week_now:3}];
+ const s=snapHours({workflows:[{workflow_id:'W1',hours_now:1.26,hours_freed:1.26},{workflow_id:'W2',hours_now:2.5,hours_freed:2}]},pl);
+ assert.equal(s.workflows[0].hours_now,1.27);assert.equal(s.workflows[0].hours_freed,1.26,'freed below the figure is kept');
+ assert.equal(s.workflows[1].hours_now,2.5,'a gap of 0.05 or more is the writer\'s own and is checked as written');
+ assert.equal(snapHours({hours_pool:{business:4.25,personal:null},workflows:[{workflow_id:'W1',hours_now:1.25,hours_freed:1},{workflow_id:'W2',hours_now:3,hours_freed:2}]},[{workflow_id:'W1',hours_week_now:1.27,lane:'business'},{workflow_id:'W2',hours_week_now:3,lane:'business'}]).workflows[0].hours_now,1.25,'a snap that would pass the pool is not made');
+ assert.equal(snapHours({workflows:[{workflow_id:'W1',hours_now:1.3,hours_freed:1.3}]},[{workflow_id:'W1',hours_week_now:1.27}]).workflows[0].hours_freed,1.27,'freed is held at the snapped figure');}
+
+// Busy seasons (v8 P2b, frozen v7 §C3 and PD78): the buyer's off-limits line and the industry pack's busy seasons reach the
+// shared call as decided_facts.busy; each becomes one record quoted from its source; code keeps every held go-live out of it.
+{const inp=decidedInput({v2:{c1:'business',c1b:'accounting',c16_off:'  two weeks at Easter '}});
+ assert.equal(inp.busy.intake,'two weeks at Easter','the buyer\'s off-limits line reaches the writer as typed');
+ assert.match(inp.busy.pack,/^15 Jan–15 Apr/,'the accounting pack\'s busy seasons reach the writer');
+ assert.equal(decidedInput({v2:{c1:'business',c1b:'law_other'}}).busy,undefined,'a pack whose busy seasons are "none" and no buyer line adds nothing');
+ const T='2026-12-16',busy={intake:'two weeks at Easter',pack:inp.busy.pack},opt={roles,data:approved,busy,today:T};
+ const tax={name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-15',to:'2027-04-15',holds:['W2'],moves:'new work is practice only'};
+ const withB=bs=>({...structuredClone(ok),blackouts:bs});
+ assert.match(decisionsIssue(structuredClone(ok),['W1','W2'],opt),/decisions blackouts must be a list/,'busy sources with no blackouts decision are refused');
+ assert.equal(decisionsIssue(withB([]),['W1','W2'],opt),null,'no busy period inside the plan is an empty list');
+ assert.equal(decisionsIssue(withB([tax]),['W1','W2'],opt),null,'a quoted, dated period that holds a workflow going live before it is admitted');
+ assert.match(decisionsIssue(withB([{...tax,quote:'January to April'}]),['W1','W2'],opt),/quote must be words copied/,'a period the sources never name is refused');
+ assert.match(decisionsIssue(withB([{...tax,from:'15 Jan'}]),['W1','W2'],opt),/real dates/,'dates are ISO days');
+ assert.match(decisionsIssue(withB([{...tax,from:'2027-05-01'}]),['W1','W2'],opt),/real dates/,'from after to is refused');
+ assert.match(decisionsIssue(withB([{...tax,holds:['W9']}]),['W1','W2'],opt),/holds W9: only the plan's workflow ids/,'a held id must be a plan workflow');
+ const late=withB([tax]);late.workflows[1].go_live_week=4;
+ assert.match(decisionsIssue(late,['W1','W2'],opt),/W2 go_live_week 4 falls inside Tax season \(weeks 4–13\), which holds it: go live before week 4/,'a held go-live inside the period is refused with the first clear week');
+ const easter=withB([{name:'Easter break',quote:'two weeks at Easter',from:'2026-12-28',to:'2027-01-08',holds:['W2'],moves:'the team is away'}]);easter.workflows[1].go_live_week=3;
+ assert.match(decisionsIssue(easter,['W1','W2'],opt),/go live in week 4, the first clear week/,'a period ending inside the plan names the week after it');
+ easter.workflows[1].go_live_week=4;assert.equal(decisionsIssue(easter,['W1','W2'],opt),null,'the first clear week is admitted');
+ const free=withB([{...tax,holds:[]}]);free.workflows[1].go_live_week=4;
+ assert.equal(decisionsIssue(free,['W1','W2'],opt),null,'a workflow where a person approves each message is not held (PD78)');
+ assert.equal(decisionsIssue(structuredClone(ok),['W1','W2'],{roles,data:approved}),null,'a buyer with no busy sources is not asked for the record');
+ assert.match(decisionsIssue(withB([tax]),['W1','W2'],{roles,data:approved}),/quote must be words copied/,'with no sources, a made-up busy period is refused');
+ assert.ok(DECISIONS_SHAPE.includes('"blackouts"'),'the writer is told the record\'s shape');}
+
+// v8 D-N1 (panel 16 Dec 2026, writer rule R1): a workflow's sheet rules are decided once, all five edge rows named.
+{assert.equal(bad(()=>{}),null,'a sheet record with all five rules, and a null sheet, are admitted');
+ assert.match(bad(d=>{delete d.workflows[1].sheet;}),/W2 sheet must be null/,'every workflow says whether it keeps rows in a sheet');
+ for(const k of SHEET_RULES)assert.match(bad(d=>{d.workflows[0].sheet[k]='';}),new RegExp(`W1 sheet ${k} must say`),`a sheet with no ${k} rule is refused`);
+ assert.match(bad(d=>{d.workflows[0].sheet.recurring='<how a recurring item stays>';}),/W1 sheet recurring/,'a shape placeholder is not a rule');
+ assert.match(bad(d=>{d.workflows[0].sheet.file='Jobs tracker';}),/W1 sheet file must be one of its canonical_files: Weekly log/,'the sheet is one of the workflow\'s own files');
+ assert.match(bad(d=>{d.workflows[0].sheet=['Weekly log'];}),/W1 sheet must be null when .* or one record/);
+ assert.ok(DECISIONS_SHAPE.includes('"sheet"')&&SHEET_RULES.every(k=>DECISIONS_SHAPE.includes(`"${k}"`)),'the writer is told the sheet record\'s shape');}
+
+// v8 D-N2 (panel 16 Dec 2026): a rule, file or tab is called by the one name decisions gives it.
+{const dec={redaction_rule:'Remove card numbers.',folder_access_rule:'none',workflows:[{workflow_id:'W1',canonical_files:['Time Log','Renewal Tracker workbook'],sheet:{file:'Time Log'},messages:[{name:'Late payment reminder'}]}]};
+ const at=text=>nameFindings([{section:'Build specifications',id:'W1',field:'steps',text}],dec).map(f=>f.issue).join('\n');
+ assert.equal(at('Owner: log minutes in the Time Log tab and the time log, then the Monday Time Log, the Excel Renewal Tracker and the Late payment reminder under the Paste rule.'),'','defined names, a tool word before one and letter case alone pass');
+ assert.match(at('Owner: open the Week Plan Log each Monday.'),/names "Week Plan Log", a file or tab decisions does not define \(Time Log, Renewal Tracker workbook, Late payment reminder\)/,'an undefined Title Case log is a finding');
+ assert.match(at('Apply the redaction rule first.'),/calls the plan's paste rule "redaction rule": its one name is the Paste rule/,'a rule\'s field name is not its name');
+ assert.match(at('Follow the folder access rule.'),/"the folder access rule" without defining it/,'a rule decided as none is never cited');
+ assert.match(decidedFindings({'Build specifications':[{workflow_id:'W1',steps:'Owner: fill the Week Plan Log.'}]},{decisions:dec}).map(f=>f.issue).join('\n'),/Week Plan Log/,'decidedFindings runs the names check');
+ assert.ok(DECIDED_RULE.includes('NAMES RULE')&&DECISIONS_SHAPE.includes('each deadline more than one section states'),'the writer is told the names rule and that deadlines and counts are decided once');}
+
 console.log('DECIDED_FACTS_PASS ranking, ventures and data rules from the answers; decisions checked against the data rules; every section checked by name; mechanical shapes built by code');
+
+// v8 D-N5 (panel 16 Dec 2026, R5): which kinds of information each AI tool receives is decided against the buyer's data rules.
+{const rules={never:['Card or bank numbers'],approved_tools_only:['Customer records and contact details','Company financials'],fine:['Children’s details','Health details','Marketing copy'],not_answered:['Employee files'],customer_text:'approved'};
+ const w=(td,x={})=>({client_text_tool:'ChatGPT Business',other_ai_tools:['Claude Pro'],tool_data:td,...x});
+ const good=[{tool:'ChatGPT Business',classes:['Customer records and contact details','Company financials']},{tool:'Claude Pro',classes:['Marketing copy']}];
+ assert.equal(toolDataIssue(w(good),rules),null,'a tool data record inside the buyer\'s rules is admitted');
+ assert.match(toolDataIssue(w(undefined),rules),/tool_data must list/,'a missing tool_data is refused');
+ assert.match(toolDataIssue(w([good[0]]),rules),/one record for Claude Pro/,'every AI tool the workflow uses has a record');
+ assert.match(toolDataIssue(w([...good,{tool:'Gemini',classes:[]}]),rules),/names Gemini/,'a record for a tool the workflow does not use is refused');
+ assert.match(toolDataIssue(w([{...good[0]},{tool:'Claude Pro',classes:['Bank statements']}]),rules),/not a kind of information/,'a kind the data rules do not name is refused');
+ assert.match(toolDataIssue(w([{tool:'ChatGPT Business',classes:['Customer records and contact details','Card or bank numbers']},good[1]]),rules),/never allow/,'a never kind is refused for every tool');
+ assert.match(toolDataIssue(w([good[0],{tool:'Claude Pro',classes:['Company financials']}]),rules),/consumer plan and lists Company financials/,'an approved-only kind never goes to a consumer plan (financial statements to an unapproved tool)');
+ assert.match(toolDataIssue(w([good[0],{tool:'Claude Pro',classes:['Employee files']}]),rules),/consumer plan/,'an unanswered kind is treated as approved-only');
+ for(const k of CONSUMER_NEVER)assert.match(toolDataIssue(w([good[0],{tool:'Claude Pro',classes:[k]}]),rules),/never receives children's or health/,`${k} never go to a consumer plan, even when the buyer said fine`);
+ assert.equal(toolDataIssue(w([{...good[0],classes:['Customer records and contact details','Children\'s details']},good[1]]),rules),null,'a business tool may get a kind the buyer said is fine; a straight apostrophe matches');
+ assert.match(toolDataIssue(w([{tool:'ChatGPT Business',classes:['Company financials']},good[1]]),rules),/classes list Customer records/,'the customer-text tool lists the customer records kind');
+ assert.equal(toolDataIssue({client_text_tool:'none',other_ai_tools:[],tool_data:[]},rules),null,'no AI tool, no records');
+ const d=structuredClone(ok);d.workflows[0].tool_data=[];assert.match(decisionsIssue(d,['W1','W2'],{roles,data:approved}),/W1 tool_data needs one record for ChatGPT Business/,'decisionsIssue refuses a gap by workflow');
+ assert.match(DECISIONS_SHAPE,/"tool_data":/,'the shared call is asked for tool_data');
+ assert.match(DECIDED_RULE,/TOOL DATA RULE/,'every writer reads the tool data rule');
+ assert.match(DECIDED_CHECK,/tool data \(/,'the review judges tool data');}
+// v8 T3 (16 Dec 2026): a new seat priced on request carries one decided what-if rule naming it; the writer and review are told.
+{const DF=await import('../server/decided-facts.mjs');
+ const quote={tool:'Zendesk Suite',count:1,already_paid:false,workflows:['W1']};
+ const t3=bad;
+ assert.match(t3(d=>{d.seats.push(quote);})||'',/what-if rule whose topic names Zendesk Suite/,'a quote seat with no what-if rule is refused');
+ assert.equal(t3(d=>{d.seats.push(quote);d.plan_rules.push({topic:'If the Zendesk Suite quote is above what is left',rule:'Keep the shared inbox until the next review.'});}),null,'a named what-if rule admits it');
+ assert.doesNotMatch(t3(d=>{d.seats.push({...quote,already_paid:true});})||'',/what-if/,'a tool already paid for needs no what-if');
+ assert.doesNotMatch(t3(d=>{d.seats.push({...quote,count:0});})||'',/what-if/,'a seat not bought needs no what-if');
+ assert.match(DF.DECISIONS_SHAPE,/each what-if the plan depends on before it is known/);
+ assert.match(DF.DECIDED_RULE,/WHAT-IF RULE: every branch the plan follows when something is not yet known/);
+ const R=await import('../server/assessment-review.mjs');assert.match(R.DECIDED_CHECK,/what-if \(a branch the plan follows/);}
+console.log('T3 what-if checks passed.');

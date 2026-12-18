@@ -5,6 +5,7 @@
 // job: supabase/unapplied/blueprint-digest-v7-smoke.sql.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {heldFindings} from '../assets/held-findings.js';
 import {buildDigest,traceFigures,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue} from '../assets/blueprint-founder.js';
@@ -14,6 +15,19 @@ const records={flags:[],asks_heard:[{ask:'TEST cut quoting time',landed:'Priorit
 const candidate=(over={})=>({client_id:client,revision:2,assessment_revision:0,state:'ready_for_founder_review',intake:{budget_usd:'2000',notes:'we spend $450 a month on software'},
  export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST budget of $2,000 and $450 of software'}]},evidence:[],render_records:records},...over});
 const ids=d=>d.blocking.map(b=>b.kind);
+
+// H. Every finding that held a draft shows to the founder by section and issue (class H, 16 Dec 2026). A draft held by a
+// code finding alone (the checker passed it) showed no flag: qa_findings carries only the checker's stored verdict.
+{const code={section:'Build specifications',issue:'W2 never gives the office manager the editor role in HubSpot.'},check={section:'Executive summary',issue:'The pass bar reads 4 of 5 here.'};
+ const held=over=>candidate({state:'needs_qa',qa_findings:[check],ai_review:JSON.stringify({version:1,verdict:'fail',findings:[code,check,{section:'Global',sections:['Architecture','Learning curriculum'],issue:'Two pass bars.'}],report_sha256:sha}),...over});
+ assert.deepEqual(heldFindings(held()).map(f=>f.section),['Build specifications','Executive summary','Global'],'the code finding shows beside the checker finding, once each');
+ assert.deepEqual(heldFindings(held()).at(-1).sections,['Architecture','Learning curriculum'],'a Global finding keeps every section it names');
+ assert.deepEqual(heldFindings(held({ai_review:JSON.stringify({version:1,verdict:'fail',findings:[code],report_sha256:'b'.repeat(64)})})),[check],'a review written for another draft adds nothing');
+ assert.deepEqual(heldFindings(held({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],report_sha256:sha}),qa_findings:[]})),[],'a passing review holds nothing');
+ assert.deepEqual(heldFindings(held({qa_findings:[],ai_review:{version:1,verdict:'fail',findings:[code],report_sha256:sha}})),[code],'a draft held by a code finding alone shows that finding');
+ const d=buildDigest(held());assert.equal(d.one_click,false);
+ assert.deepEqual(d.blocking.filter(b=>b.kind==='held_finding').map(b=>[b.where,b.text]),[[code.section,code.issue],[check.section,check.issue],['Global','Two pass bars.']],'the digest lists each finding as a flag with its section and issue');
+ const ui=readFileSync(new URL('../assets/blueprint-founder.js',import.meta.url),'utf8');assert.match(ui,/const findings=heldFindings\(c\);/,'the Reviewer Flags panel reads the same list');}
 
 // C. Figures: every figure the model wrote has a source, or it is flagged.
 {
@@ -34,6 +48,12 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.equal(traceFigures({S:[{x:'grows 40%'}]},{})[0].status,'unsourced');
  const mm=traceFigures({S:[{x:'$2,000'}]},{budget_usd:'2000',other_usd:'5'},[],'',[{where:'S › row 1 › x',figure:'$2,000',field:'other_usd'}]);
  assert.equal(mm[0].status,'mismatched');
+ // T2: "USD n" is traced, and a total equal to seat count x a sourced unit price in the same text is sourced; any other total is not.
+ const seat=traceFigures({S:[{x:'Slack Pro for 5 named seats at USD 25 each is USD 125 a month',y:'5 seats at USD 25 is USD 120'}]},{},[{id:'ev1',price_lines:['Slack Pro: USD 25 per seat']}]);
+ const at=(k,f)=>seat.find(r=>r.where.endsWith('› '+k)&&r.figure===f);
+ assert.equal(at('x','USD 125').status,'sourced','seat count x sourced unit price is a source');
+ assert.equal(at('y','USD 120').status,'unsourced','a total that is not seats x unit price stays flagged');
+ assert.equal(traceFigures({S:[{x:'costs USD 40'}]},{})[0].status,'unsourced','USD figures are traced, not skipped');
  // Multi-venture: each venture's figure is traced separately; only the unsourced one is flagged.
  const mv=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Ventures:[{venture:'TEST Bakery',text:'$2,000'},{venture:'TEST Studio',text:'$3,100'}]}}}));
  assert.deepEqual(mv.blocking.filter(b=>b.kind==='figure_unsourced').map(b=>b.where),['Ventures › TEST Studio › text']);

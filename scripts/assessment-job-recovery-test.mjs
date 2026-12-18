@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {AssessmentJobError,executeAssessmentJob,enqueueAssessment,classifyModelFailure,admissionCode} from '../server/assessment-jobs.mjs';
+import {AssessmentJobError,jsonbText,fitFindings,executeAssessmentJob,enqueueAssessment,classifyModelFailure,admissionCode} from '../server/assessment-jobs.mjs';
 import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
 import {advancedDraft,tick} from '../server/automation.mjs';
 import {HttpError} from '../server/funnel.mjs';
@@ -62,6 +62,26 @@ try{
  assert.equal(publishedCalled,false,'REVIEW_UNRESOLVED must never call spry_finish_and_publish_assessment');
  assert.equal(receipts.at(-1).p_outcome,'failed');assert.equal(receipts.at(-1).p_code,'REVIEW_UNRESOLVED');
  assert.equal(receipts.at(-1).p_report,flaggedReport);assert.equal(receipts.at(-1).p_review,flaggedReview);assert.deepEqual(receipts.at(-1).p_findings,flaggedFindings);
+ // Class H: a held draft with more findings, or longer ones, than the database keeps is still saved with its flags. Before,
+ // 15 findings (or 16 KB of them) made the finish refused, and a review over 16,000 characters saved no draft at all.
+ {const many=Array.from({length:15},(_,i)=>({section:'Section '+(i+1),issue:('Finding '+(i+1)+': ')+'the section states a pass bar the plan rules do not hold. '.repeat(40)}));
+  const big=JSON.stringify({version:1,verdict:'fail',findings:many,repairs:3,report_sha256:'a'.repeat(64),writer_flags:Array.from({length:40},(_,i)=>'writer flag '+i+' '.repeat(50))});
+  assert.ok(big.length>16000&&new TextEncoder().encode(JSON.stringify(many)).length>16000,'the fixture is over both database limits');
+  begin=true;resultState='failed';
+  await executeAssessmentJob(env,flaggedCall,job,async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','Founder resolution required.',{findings:many,report:flaggedReport,review:big,structured:{sections:{}},publication:{snapshot_id:'55555555-5555-4555-8555-555555555555',export:{version:1}},receipt:'44444444-4444-4444-8444-444444444444'});});
+  const r=receipts.at(-1),f=r.p_findings,v=JSON.parse(r.p_review);
+  assert.ok(f.length<=12&&new TextEncoder().encode(jsonbText(f)).length<=16000,'the findings fit the database limit (12, 16,000 bytes as PostgreSQL prints jsonb)');
+  assert.deepEqual(f.map(x=>x.section),many.slice(0,12).map(x=>x.section),'every kept finding keeps its section');
+  assert.ok(f.every((x,i)=>x.issue.startsWith('Finding '+(i+1)+': ')),'every kept finding keeps the start of its issue');
+  assert.ok(r.p_review.length<=16000&&r.p_review.length>=2,'the review fits, so the database saves the flagged draft');
+  assert.equal(v.verdict,'fail');assert.equal(v.report_sha256,'a'.repeat(64),'the review stays tied to its draft');assert.ok(v.findings.length>=1&&v.findings.every(x=>x.section&&x.issue),'the saved review still holds the findings by section and issue');}
+ // Codex review on PR 178: the database counts jsonb as it prints it, with a space after each comma and colon. Twelve
+ // findings just under 16,000 compact bytes are over the limit there, so they are shortened until the printed form fits.
+ {assert.equal(jsonbText([{section:'A',issue:'b'},{n:1,m:[true,null]}]),'[{"section": "A", "issue": "b"}, {"n": 1, "m": [true, null]}]','printed as PostgreSQL prints jsonb');
+  const pad=n=>'x'.repeat(n),near=Array.from({length:12},(_,i)=>({section:'Section '+(i+1),issue:pad(1290)}));
+  const compact=new TextEncoder().encode(JSON.stringify(near)).length;near[11].issue+=pad(15990-compact);
+  assert.ok(new TextEncoder().encode(JSON.stringify(near)).length<=16000&&new TextEncoder().encode(jsonbText(near)).length>16000,'compact fits, the printed form does not');
+  assert.ok(new TextEncoder().encode(jsonbText(fitFindings(near))).length<=16000,'the printed form fits after fitting');}
  begin=true;resultState='lease_lost';await assert.rejects(executeAssessmentJob(env,call,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/lease lost/);assert.equal(receipts.at(-1).p_outcome,'done');
  let finishes=0;const ambiguous=async(path,method,b)=>{if(path.endsWith('/spry_finish_and_publish_assessment')){finishes++;throw Error('ambiguous completion');}return call(path,method,b);};await assert.rejects(executeAssessmentJob(env,ambiguous,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/ambiguous completion/);assert.equal(finishes,1);
  // The Blueprint is written only inside a durable job with the database reservation; no job or no database is refused before any call.

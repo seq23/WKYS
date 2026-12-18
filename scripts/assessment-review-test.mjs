@@ -16,12 +16,29 @@ const bad=structuredClone(replacement);bad.sections.Architecture[0].data_flow='D
 const original=globalThis.fetch;const env=await jobEnv();let h;
 const again=n=>({version:1,sections:{Architecture:changed3.map(r=>({...r,data_flow:r.data_flow+' Read '+n+' by the owner first.'}))}});
 // The repair loop on the production path: Claude writes and repairs, Gemini checks (scripts/blueprint-job-harness.mjs).
-const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const w=writerReply(doc3,messages);if(w!==undefined)return w;assert(next<values.length);const v=values[next++];return v.sections?asEdits(doc3,v):JSON.stringify(v);});};
+const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const w=writerReply(doc3,messages);if(w!==undefined)return w;assert(next<values.length);const v=values[next++];if(typeof v==='function')return v(messages);return v.sections?asEdits(doc3,v):JSON.stringify(v);});};
 const draft=(call=h.call)=>advancedDraft(env,{answers:answersFixture},[],call,h.job);
 try{
  await queue([fail,replacement3,pass]);const result=await draft();assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','gemini'],'four writer calls, three desk readers, check, the editor, check');assert.equal(h.reservations.length,10);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
  // The same section flagged again gets every round the cap allows (paid TEST p10 on b4cdbc9); still failing, it is held.
  await queue([fail,replacement3,fail,again(1),fail,again(2),fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,14);assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,3);
+ // Class A (multi-venture free run of 15 Dec 2026): a contradiction is one Global finding naming every section involved.
+ // v8 P5 (16 Dec 2026): a named section code still finds fault in after the edit is never checked; the draft goes back
+ // to the editor with only those sections and code's words, and the check reads it once code re-checks them clean.
+ {const contra={version:1,verdict:'fail',findings:[{section:'Global',issue:'The pass bar reads all 5 of 5 in Architecture but at least 4 of 5 in Learning curriculum.'}]};
+  const lc=structuredClone(doc3.sections['Learning curriculum']);lc[0].success='All 5 of 5 test rows match, the same pass bar as Architecture.';
+  const lcBad=structuredClone(lc);lcBad[0].success='See Finished work item for W1.';const half={version:1,sections:{Architecture:changed3,'Learning curriculum':lcBad}};
+  let second=null;
+  await queue([contra,half,m=>{second=JSON.parse(m.find(x=>x.role==='user').content).checker_findings;return asEdits(doc3,{sections:{'Learning curriculum':lc}});},pass]);
+  const result=await draft();
+  assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','anthropic','gemini'],'the half repair is never checked: editor, editor again, then one check');
+  assert.deepEqual(second.map(f=>f.sections),[['Learning curriculum']],'the second round is told only the section still open');
+  assert.equal(result.structured.sections['Learning curriculum'][0].success,lc[0].success);assert.deepEqual(result.structured.sections.Architecture,changed3,'the first round\'s edit is kept');
+  assert.match(second[0].issue,/Code still finds in Learning curriculum: .*Finished work item/,'told in code\'s own words');
+  // A section the editor leaves alone that code re-checks clean is answered: the check reads the draft at once.
+  {await queue([contra,replacement3,pass]);await draft();assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','gemini'],'code clean: editor, then one check');}
+  // Rounds that run out with a section still open hold the last CHECKED draft under its own verdict, and say why.
+  await queue([contra,half,half,half]);await assert.rejects(draft(),e=>/EDITOR_LEFT_SECTIONS_UNREPAIRED/.test(e.review)&&!e.report.includes('Route approved inputs through a restricted workspace')&&/^[0-9a-f]{64}$/.test(JSON.parse(e.review).report_sha256)&&JSON.parse(e.review).report_sha256===e.publication.export.report_sha256);assert.equal(h.vendors.filter(v=>v==='gemini').length,1,'never checked while half repaired');}
  // An editor that changes nothing stops the rounds: the same draft is never checked twice.
  await queue([fail,{version:1,sections:{}}]);await assert.rejects(draft(),e=>/EDITOR_CHANGED_NOTHING/.test(e.review));assert.equal(h.vendors.length,9);
  await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);
@@ -146,3 +163,15 @@ assert.equal(repairTargets([{section:'Global',issue:'Material claims require ind
 assert.equal(repairTargets([{section:'Architecture',issue:'Names no owner'},{section:'Costs and capacity',issue:'Cost assumptions disagree with these figures'}]),null);
 assert.equal(repairTargets([{section:'Financial scenarios',issue:'A stored report names the old heading'}]),null,'the old heading still escalates, never repaired');
 assert.equal(repairTargets([]),null);
+// T5, the hold rule (her "go", 16 Dec 2026: the lock blocks only on action facts): a cleanup finding never holds.
+{const tidy={section:'Architecture',issue:'Tighten the wording of the data flow line',class:'cleanup'},wrong={section:'Architecture',issue:'The approver changes from Dana to Lee between sections',class:'hold'};
+ const onlyTidy=parseReview(JSON.stringify({version:1,verdict:'pass',findings:[tidy]}));
+ assert.equal(onlyTidy.verdict,'pass','cleanup alone passes');assert.deepEqual(onlyTidy.findings,[],'cleanup is not a finding that holds');assert.deepEqual(onlyTidy.cleanup,[{section:tidy.section,issue:tidy.issue}],'cleanup goes to the editor');
+ const mixed=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[tidy,wrong]}));
+ assert.equal(mixed.verdict,'fail');assert.deepEqual(mixed.findings,[{section:wrong.section,issue:wrong.issue}],'only the action fact holds, without its class key');assert.equal(mixed.cleanup.length,1);
+ const plain=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Architecture',issue:'A finding with no class'}]}));assert.equal(plain.verdict,'fail','no class holds (fail closed)');
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'pass',findings:[wrong]})),/Inconsistent/,'a hold finding never rides with a pass');
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{...wrong,class:'minor'}]})),/finding/,'an unknown class is refused');
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Implementation proposal',issue:'Tidy the proposal words',class:'cleanup'}]}),{proposal:true,proposalOnly:true}),/finding/,'the proposal check has no class');
+ let prompt='';await reviewReport(async m=>{prompt=m[0].content;return JSON.stringify(pass);},answersFixture,'Exact report');assert.match(prompt,/"class":"hold" or "cleanup"/);assert.match(prompt,/Pass only with no hold findings/);
+ console.log('T5 hold rule: cleanup never holds; action facts and unclassed findings do');}
