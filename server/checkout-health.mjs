@@ -50,15 +50,25 @@ export async function readPromo(env,promoId,{fetcher=fetch}={}){
  try{return {state:'read',promo:await res.json()};}catch{return {state:'unknown',reason:'STRIPE_NOT_JSON'};}
 }
 
-export async function checkoutHealth(env,{fetcher=fetch,now=new Date()}={}){
+// The Blueprint is on sale only when the real checkout would take the order: the switches AND the writer gate (both AI
+// roles, their keys and the AI budget; server/ai-providers.mjs blueprintWriterGate), which is also what shows or hides the
+// maintenance notice. A closed writer gate is the owner's pause, so the Blueprint is reported not on sale (with the gate's
+// code), never broken and never counted as checked; a gate that cannot be read is UNKNOWN.
+export async function checkoutHealth(env,{fetcher=fetch,now=new Date(),writerGate=null}={}){
  const checked_at=now.toISOString();
  // A rollback (`--disable-checkout`) writes SPRY_CHECKOUT_ENABLED=false on purpose: nothing is on sale, nothing to prove.
  // A switch that is simply missing is what a wiped deploy looks like, and falls through to BROKEN below.
- if(env.SPRY_CHECKOUT_ENABLED==='false')return {status:200,body:{status:'OK',checked:0,broken:[],unknown:[],reasons:{},closed:true,checked_at}};
- const broken=[],unknown=[],reasons={};
+ if(env.SPRY_CHECKOUT_ENABLED==='false')return {status:200,body:{status:'OK',checked:0,broken:[],unknown:[],not_on_sale:[],reasons:{},closed:true,checked_at}};
+ const broken=[],unknown=[],not_on_sale=[],reasons={};
  const mark=(list,id,reason)=>{list.push(id);reasons[id]=reason;};
  const keyOk=stripeKeyReady(env);
- for(const p of PRODUCTS)if(!p.open(env))mark(broken,p.id,keyOk?'CHECKOUT_NOT_READY':'STRIPE_KEY_NOT_LIVE');
+ for(const p of PRODUCTS){
+  if(!p.open(env)){mark(broken,p.id,keyOk?'CHECKOUT_NOT_READY':'STRIPE_KEY_NOT_LIVE');continue;}
+  if(p.id!=='blueprint')continue;
+  let g;try{g=writerGate?await writerGate():null;}catch{g=null;}
+  if(!g||typeof g.ready!=='boolean')mark(unknown,p.id,'WRITER_GATE_UNREAD');
+  else if(!g.ready)mark(not_on_sale,p.id,/^[A-Z_]{3,40}$/.test(g.gate||'')?g.gate:'WRITER_GATE_CLOSED');
+ }
  const live=checkoutLiveMode(env);
  const promos=PROMOS.filter(p=>!p.until||now.getTime()<Date.parse(p.until));
  await Promise.all(promos.map(async p=>{
@@ -69,7 +79,7 @@ export async function checkoutHealth(env,{fetcher=fetch,now=new Date()}={}){
   else mark(unknown,p.id,r.reason);
  }));
  broken.sort();unknown.sort();
- const checked=PRODUCTS.length+promos.length;
+ const checked=PRODUCTS.length-not_on_sale.length+promos.length;
  const status=broken.length?'BROKEN':unknown.length?'UNKNOWN':'OK';
- return {status:status==='OK'?200:503,body:{status,checked,broken,unknown,reasons,closed:false,checked_at}};
+ return {status:status==='OK'?200:503,body:{status,checked,broken,unknown,not_on_sale,reasons,closed:false,checked_at}};
 }

@@ -17,7 +17,8 @@ function stripe(answers){const seen=[];const fetcher=async(url,init)=>{seen.push
   const id=decodeURIComponent(new URL(url).pathname.split('/').pop());const a=answers[id];if(a instanceof Error)throw a;
   return new Response(typeof a?.body==='string'?a.body:JSON.stringify(a?.body??{}),{status:a?.status??200});};return {fetcher,seen};}
 const good=()=>stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:{body:promo()},[GIFT150_STRIPE_PROMO_LIVE]:{body:gift()}});
-const run=(env,s,now=NOW)=>checkoutHealth(env,{fetcher:s.fetcher,now});
+const OPEN=async()=>({ready:true,gate:null});
+const run=(env,s,now=NOW,writerGate=OPEN)=>checkoutHealth(env,{fetcher:s.fetcher,now,writerGate});
 
 // 1. Everything configured and every promotion resolves: 200 OK, 4 checked (2 products + 2 promotions), read-only, no secret out.
 {const s=good();const r=await run(ENV,s);
@@ -68,7 +69,7 @@ assert.equal(judgePromo(null,{live:true,off:10000,now:NOW}).state,'broken');
 
 // 6. The real route: GET only, answers JSON no-store, 503 for BROKEN, stores an answer by deploy state (a changed deploy is not served the old OK), never stores UNKNOWN.
 {const store=new Map();const cache={match:async r=>store.get(r.url)?.clone(),put:async(r,res)=>{store.set(r.url,res);}};
- let calls=0;const checkout=async(env)=>{calls++;return checkoutHealth(env,{fetcher:good().fetcher,now:NOW});};
+ let calls=0;const checkout=async(env)=>{calls++;return checkoutHealth(env,{fetcher:good().fetcher,now:NOW,writerGate:OPEN});};
  const ask=(env,method='GET')=>healthRoute(new Request('https://wekeepyouspry.com/api/health/checkout',{method}),env,'checkout',{cache,checkout});
  assert.equal((await ask(ENV,'POST')).status,405);
  let res=await ask(ENV);assert.equal(res.status,200);assert.match(res.headers.get('cache-control'),/no-store/);assert.equal((await res.json()).status,'OK');
@@ -101,4 +102,10 @@ assert.equal(judgePromo(null,{live:true,off:10000,now:NOW}).state,'broken');
  let n=0;assert.equal(await go(async()=>++n<3?new Response('x',{status:404}):Response.json({status:'OK',checked:4,broken:[]})),0);assert.equal(n,3,'a fresh deploy that answers 404 twice is read again');
  let b=0;assert.equal(await go(async()=>{b++;return Response.json({status:'BROKEN',broken:['blueprint'],reasons:{}},{status:503});}),2);assert.equal(b,1,'BROKEN is judged at once, not retried');}
 
+// The owner's pause (writer gate closed: a role off, or the AI budget at $0) is not on sale, never broken or checked;
+// an unreadable gate is UNKNOWN (18 Dec 2026: the Blueprint is held closed until the paid tests pass).
+{const r=await run(ENV,good(),NOW,async()=>({ready:false,gate:'BUDGET_ZERO'}));assert.equal(r.status,200);assert.equal(r.body.status,'OK');
+ assert.deepEqual(r.body.not_on_sale,['blueprint']);assert.equal(r.body.reasons.blueprint,'BUDGET_ZERO');assert.equal(r.body.checked,3,'implementation and two promotions checked');
+ const u=await run(ENV,good(),NOW,async()=>{throw new Error('db down');});assert.equal(u.body.status,'UNKNOWN');assert.deepEqual(u.body.unknown,['blueprint']);
+ const n=await run(ENV,good(),NOW,null);assert.equal(n.body.status,'UNKNOWN','no gate reader is never OK');}
 console.log('Checkout health PASS: key/switch/promotion loss is BROKEN, Stripe unreadable is UNKNOWN, rollback is OK-closed, no secret out, post-deploy check names CHECKOUT_NOT_CONFIGURED and CHECKOUT_UNKNOWN.');

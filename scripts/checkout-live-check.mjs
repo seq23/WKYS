@@ -20,7 +20,8 @@ export async function main(argv=process.argv.slice(2),{fetcher=fetch,log=console
   try{res=await fetcher(url,{headers:{accept:'application/json'},signal:AbortSignal.timeout(30000)});}catch{last='CHECKOUT_CHECK_UNREACHABLE';continue;}
   try{body=await res.json();}catch{last=res.status===200?'CHECKOUT_CHECK_NOT_JSON':'CHECKOUT_CHECK_HTTP_'+res.status;continue;}
   if(res.status===200&&body?.status==='OK'&&Array.isArray(body.broken)&&body.broken.length===0&&Number.isInteger(body.checked)){
-   log(body.closed===true?'CHECKOUT_LIVE OK (checkout switched off on purpose: nothing on sale)':`CHECKOUT_LIVE OK ${body.checked} checked, 0 broken`);return 0;
+   const off=Array.isArray(body.not_on_sale)?body.not_on_sale.filter(x=>typeof x==='string'&&CODE.test(x)):[];
+   log(body.closed===true?'CHECKOUT_LIVE OK (checkout switched off on purpose: nothing on sale)':`CHECKOUT_LIVE OK ${body.checked} checked, 0 broken`+(off.length?`; not on sale (owner's pause): ${off.join(', ')}`:''));return 0;
   }
   if(body?.status==='BROKEN'){
    const ids=Array.isArray(body.broken)?body.broken.filter(x=>typeof x==='string'&&CODE.test(x)):[];
