@@ -118,6 +118,7 @@ export function websiteSkillFile(answers={}){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers,have=v.site_has==='yes';
  const say=(id,ask)=>plainAns(v,id)||`(not answered yet: ${ask})`;
  const local=Array.isArray(v.channels)&&v.channels.includes('maps');
+ const weak=have&&['little_work','outdated','avoid'].includes(v.site_works);
  return [['---','name: website-growth',`description: ${have?'Improve':'Start'} my business website so customers and AI assistants (ChatGPT, Gemini, Perplexity, Google AI answers) find it, understand what I sell and contact me. Use for any page, headline, FAQ, schema, search or AI-search work on my site.`,'---'].join('\n'),
   `# ${have?'Improve your website':'Start your website'}`,
   'Load this file as a skill in your AI (Claude, ChatGPT, Gemini or Copilot), or paste it into the project instructions if your tool has no skills. Then ask it, one step at a time: "Work through the website skill with me, step 1."',
@@ -125,9 +126,10 @@ export function websiteSkillFile(answers={}){
   [`- Who your best customers are and why they pick you: ${say('biz_customers','ask me who my best customers are and why they choose me')}`,
    `- What you sell: ${say('site_services','ask me for my main services or products and a rough price for each')}`,
    `- What earns the most, and what you want to sell more of: ${say('top_offer','ask me which offer earns the most')}`,
-   `- Where you work: ${say('site_areas','ask me which cities or regions I serve, or whether it is online anywhere')}`].join('\n'),
+   `- Where you work: ${say('site_areas','ask me which cities or regions I serve, or whether it is online anywhere')}`,
+   ...(have?[`- How the site works for you today: ${say('site_works','ask me whether the site brings in work today')}`]:[])].join('\n'),
   'AI: if a line says "not answered yet", interview me for it before writing anything. Write every headline for the customer above, in plain words, about their problem first and my offer second.',
-  have?'## 2. Check the site you have\nScore each main page against step 3, one line per page (pass or fail per item), fix the worst page first, and never change a page\'s headings, questions or links in a redesign without checking it still passes.'
+  have?'## 2. Check the site you have\n'+(weak?'Fix first: you said the site is not bringing in work, so before adding anything new, rewrite the home page and the page for what earns you the most (step 1) so a stranger knows in five seconds who it is for, what you sell and the one next step. Then score each other main page':'Score each main page')+' against step 3, one line per page (pass or fail per item), fix the worst page first, and never change a page\'s headings, questions or links in a redesign without checking it still passes.'
       :`## 2. Start small and real\nPages to build first: a home page, one page for each thing you sell, ${local?'one page for the area you serve, ':''}an About page with a real person's name, an FAQ page and a contact page with one clear next step. Use a site builder you can edit yourself, your own domain name, and a business email on that domain.${local?' Claim your free Google Business Profile with the same name, address and phone as the site.':''}`,
   '## 3. The shape of every page (what search engines and AI answers quote)',
   ['1. A title that starts with what the customer searches for (30 to 65 characters), and a description of 120 to 160 characters.',

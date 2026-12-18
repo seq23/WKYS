@@ -133,6 +133,8 @@
   ],
   "ack": true,
   "spend": "no_budget",
-  "c13_exact": "52"
+  "c13_exact": "52",
+  "biz_customers": "not_sure",
+  "money_mix": "few_big"
  }
 }

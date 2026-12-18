@@ -56,7 +56,7 @@
   "pack_notes": "Just me; each client's owner answers my questions. Clients send receipts by email or Drive upload. Clients approve anything that touches their books or their money. Out of scope: payroll, tax filing and advisory work.",
   "agents_pref": "not_sure",
   "ads_run": "not_sure",
-  "site_has": "not_sure",
+  "site_has": "want",
   "security_level": "not_sure",
   "daily_view": "not_sure",
   "c1b": "accounting",
@@ -134,6 +134,23 @@
   "ack": true,
   "c13_exact": "85",
   "c14_exact": "80",
-  "c15_exact": "1200"
+  "c15_exact": "1200",
+  "biz_customers": "Owner-run trades and retail shops in Middle Tennessee with 1 to 10 staff who want clean monthly books without hiring a bookkeeper; they pick me for fast replies and one fixed monthly fee.",
+  "suggested": [
+   "biz_customers"
+  ],
+  "site_services": [
+   {
+    "item": "Monthly bookkeeping and close",
+    "price": "USD 350 to 600 a month"
+   },
+   {
+    "item": "QuickBooks clean-up",
+    "price": "USD 1,200 one-off"
+   }
+  ],
+  "top_offer": "Monthly bookkeeping earns the most; I want more clean-up projects that turn into monthly clients.",
+  "money_mix": "repeat",
+  "site_action": "form"
  }
 }

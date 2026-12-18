@@ -70,7 +70,7 @@
   "pack_notes": "38 people: 24 technicians, 6 office staff, 8 install crew. Team: office manager (scheduling, billing), 2 customer service reps, dispatcher, service manager (technicians), install manager, me as owner (I run sales and finance). Calls and web forms come to customer service, the dispatcher assigns technicians, the office manager invoices. The office manager owns the documentation; I own all accounts. Out of scope: payroll and HR files.",
   "agents_pref": "not_sure",
   "ads_run": "not_sure",
-  "site_has": "not_sure",
+  "site_has": "yes",
   "security_level": "not_sure",
   "daily_view": "not_sure",
   "c1b": "home_services",
@@ -209,6 +209,24 @@
   "ack": true,
   "c13_exact": "42",
   "c14_exact": "600",
-  "c15_exact": "6000"
+  "c15_exact": "6000",
+  "site_url": "cypressaircomfort.example",
+  "site_works": "little_work",
+  "site_action": "call",
+  "biz_customers": "not_sure",
+  "site_services": [
+   {
+    "item": "AC repair"
+   },
+   {
+    "item": "Furnace tune-up",
+    "price": "USD 89"
+   },
+   {
+    "item": "New system install"
+   }
+  ],
+  "money_mix": "not_sure",
+  "site_read_consent": true
  }
 }

@@ -83,3 +83,29 @@ console.log('understand-business: website skill in every business kit: PASS');
 // 9. A code a buyer could not have picked (a retired or wrong id) prints nothing, never the raw id.
 assert.deepEqual(understandBusiness({c1:'owner',c1b:'pro_services'}).rows,[],'no raw industry code in the playback');
 console.log('understand-business: no raw codes: PASS');
+
+// 10. A site that brings little work gets a fix-first website skill (her ruling 18 Dec 2026: "or not a good one").
+{
+ const {ALL_FIELDS}=await import('../assets/intake-v2.js');
+ const {websiteSkillFile}=await import('../server/kit-upgrades.mjs');
+ const f=ALL_FIELDS.get('site_works');
+ assert.ok(f&&f.kind==='pick','site_works is a question');
+ assert.equal(f.showIf({site_has:'yes'}),true);
+ assert.equal(f.showIf({site_has:'want'}),false,'asked only of buyers with a site');
+ const base={c1:'owner',c1b:'home_services',site_has:'yes'};
+ for(const weak of ['little_work','outdated','avoid'])assert.match(websiteSkillFile({...base,site_works:weak}),/Fix first/,weak+' gets fix-first');
+ assert.doesNotMatch(websiteSkillFile({...base,site_works:'brings_work'}),/Fix first/);
+ assert.doesNotMatch(websiteSkillFile({c1:'owner',site_has:'want'}),/How the site works/);
+ assert.match(websiteSkillFile({...base,site_works:'outdated'}),/How the site works for you today: It is out of date/);
+}
+
+// 11. The 11 TEST buyers answer the new questions, covering a novice who does not know, a suggestion, no site and a weak site.
+{
+ const {readFileSync}=await import('node:fs');
+ const fx=b=>JSON.parse(readFileSync(new URL(`./fixtures/intake-v2/buyer-${b}-v2.json`,import.meta.url),'utf8')).v2;
+ assert.equal(fx('owner').biz_customers,'not_sure','a novice who does not know');
+ assert.ok(fx('solo').suggested.includes('biz_customers'),'an Alex suggestion');
+ assert.equal(fx('solo').site_has,'want','no site yet');
+ assert.ok(['little_work','outdated'].includes(fx('combined').site_works),'a weak site');
+ for(const b of ['solo','owner','combined','functional','multi-venture','pe','champion','division'])assert.ok(fx(b).money_mix,b+' answers where the money comes from');
+}
