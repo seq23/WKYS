@@ -1167,6 +1167,10 @@
     {
       "path": "/assets/directory.js",
       "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/start-here/",
+      "why": "Directory start-here guide for owners who are not technical (her words 18 Dec 2026: \"make sure this page speaks to people who run businesses who are non technical\")"
     }
   ],
   "allowRedirected": [

@@ -155,7 +155,7 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
   assert.match(sql,/if position\(new_text in def\)>0 then return;end if;/,'already applied is a no-op');assert.match(sql,/if hits<>1 then raise exception/,'old text exactly once or roll back');
   assert.doesNotMatch(sql,/create or replace function public\.spry_reserve_assessment_provider/,'never re-created from a copy (which would roll back the later changes)');
   const inv=await import('./activation/acceptance-inventory.mjs');
-  assert.equal(inv.additiveMigrations.at(-1)[1],'review-high-thinking.sql','applied after every earlier change to the function');
+  {const files=inv.additiveMigrations.map(([,f])=>f),at=files.indexOf('review-high-thinking.sql');assert.ok(at>=0&&files.slice(at+1).every(f=>!readFileSync(new URL('../supabase/'+f,import.meta.url),'utf8').includes('spry_reserve_assessment_provider')),'applied after every earlier change to the function, and nothing later touches it');}
   assert.ok(inv.smokeFixtures.includes('review-high-thinking-smoke.sql')&&inv.schemaProbeSQL.includes(cap(REVIEW_MAX_OUTPUT)),'smoked, and probed on the raised cap');}
  assert.equal(body('blueprint_generation').thinkingConfig,undefined,'only the review calls are bounded here');
  assert.equal(body('independent_review',{thinking:false}).thinkingConfig,undefined);

@@ -1,13 +1,14 @@
-// AI workflow directory: hub filters and the "email me this one-pager" box. The pages work without it.
+// AI workflow directory: hub filters (type, industry, search words) and the "email me this one-pager" box. The pages work without it.
 (() => {
   const cards = [...document.querySelectorAll('.dir-browse .dir-card')];
   if (cards.length) {
-    const state = { ind: 'all', kind: 'all' };
+    const state = { ind: 'all', kind: 'all', text: '' };
     const empty = document.querySelector('[data-dir-empty]');
     const apply = () => {
       let shown = 0;
       for (const c of cards) {
-        const ok = (state.ind === 'all' || c.dataset.ind.split(' ').includes(state.ind)) && (state.kind === 'all' || c.dataset.kind === state.kind);
+        const ok = (state.ind === 'all' || c.dataset.ind.split(' ').includes(state.ind)) && (state.kind === 'all' || c.dataset.kind === state.kind) &&
+          (!state.text || state.text.split(/\s+/).every(w => c.dataset.text.includes(w)));
         c.hidden = !ok; if (ok) shown++;
       }
       empty.hidden = shown > 0;
@@ -20,6 +21,8 @@
     });
     const select = document.querySelector('[data-filter-ind]');
     select.addEventListener('change', () => { state.ind = select.value; apply(); });
+    const text = document.querySelector('[data-filter-text]');
+    text.addEventListener('input', () => { state.text = text.value.trim().toLowerCase(); apply(); });
   }
   // Share: the phone's own share sheet where it exists, else copy the link.
   for (const b of document.querySelectorAll('[data-dir-share]')) b.addEventListener('click', async () => {

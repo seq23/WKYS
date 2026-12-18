@@ -74,7 +74,7 @@ const good = { id, email: ' Owner@Example.com ', slug: 'missed-call-text-back', 
 let r = await run(good);
 assert.equal(r.status, 200); assert.equal(r.body.message, SENT);
 assert.deepEqual(r.calls.map(c => Array.isArray(c) ? c[0] : c), ['rate', 'capture', 'mail'], 'rate limit, save, send; no opt-in');
-const [, saved, kind] = r.calls[1]; assert.equal(kind, 'inquiry'); assert.equal(saved.email, 'owner@example.com'); assert.equal(saved.marketing, false); assert.equal(saved.attribution.utm_source, 'directory'); assert.equal(saved.attribution.utm_campaign, 'missed-call-text-back');
+const [, saved, kind] = r.calls[1]; assert.equal(kind, 'directory_reader', 'saved as a directory reader, never a Blueprint inquiry'); assert.equal(saved.one_pager, 'missed-call-text-back'); assert.equal(saved.budget, undefined); assert.equal(saved.goals, undefined); assert.equal(saved.email, 'owner@example.com'); assert.equal(saved.marketing, false); assert.equal(saved.attribution.utm_source, 'directory'); assert.equal(saved.attribution.utm_campaign, 'missed-call-text-back');
 const [, to, subject, text, key] = r.calls[2]; assert.equal(to, 'owner@example.com'); assert.match(subject, /Text back every missed call/); assert.match(text, /Watch out for:/); assert.equal(key, id, 'idempotency key is the request id');
 
 r = await run({ ...good, marketing: true });
@@ -104,3 +104,52 @@ console.log(`directory-test: ${ENTRIES.length} entries, pages and email path pas
   assert.equal(await onRequest({ request: new Request('https://wekeepyouspry.com/'), next: () => 'next' }), 'next');
   assert.equal(await onRequest({ request: new Request('https://wekeepyouspry.com/api/inquiry'), next: () => 'next' }), 'next'); }
 console.log('directory-test: subdomain redirect passed');
+
+// 5. Readers are their own kind in the database (her questions 18 Dec 2026: "where do the emails go?", "do i get a
+// notification on all of it?"): the real capture() sends kind directory_reader with only the one-pager, the newsletter
+// choice and attribution; the migration keeps them out of inquiry emails and the pipeline, and the founder lane claims them.
+{ const { capture, stages } = await import('../server/funnel.mjs');
+  const sent = []; const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => { sent.push([String(u), JSON.parse(o.body)]); return new Response(JSON.stringify('c0ffee00-0000-4000-8000-000000000000'), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
+  try { await capture({ SPRY_FUNNEL_ENABLED: 'true', SPRY_SUPABASE_URL: 'https://lbjpyzdeialdzookrcyy.supabase.co', SPRY_FUNNEL_SERVICE_KEY: 'k' }, { id: 'c0ffee00-0000-4000-8000-000000000001', email: 'a@b.co', name: 'Directory reader', company: '', one_pager: 'missed-call-text-back', consent: true, marketing: true, attribution: { utm_source: 'directory' } }, 'directory_reader'); }
+  finally { globalThis.fetch = realFetch; }
+  const [[url, body]] = sent.filter(([u]) => u.endsWith('/rpc/spry_capture'));
+  assert.ok(url && body.p_kind === 'directory_reader', 'capture sends the reader kind');
+  assert.deepEqual(Object.keys(body.p_payload).sort(), ['attribution', 'marketing', 'one_pager'], 'reader payload holds only the one-pager, the newsletter choice and attribution');
+  assert.ok(stages.includes('directory_reader'), 'the founder pipeline knows the reader stage');
+  const sql = await readFile('supabase/directory-reader.sql', 'utf8');
+  assert.match(sql, /p_kind not in \('inquiry','profile','directory_reader'\)/);
+  assert.match(sql, /when p_kind='directory_reader' then 'directory_reader'/, 'new readers get their own stage');
+  assert.match(sql, /set stage='new_inquiry' where id=cid and p_kind='inquiry' and stage='directory_reader'/, 'a reader who inquires moves up');
+  assert.equal((sql.match(/'p3_operational_escalation','directory_reader'/g) || []).length, 2, 'the founder lane fails and claims reader notices');
+  const inv = await import('./activation/acceptance-inventory.mjs');
+  assert.ok(inv.additiveMigrations.some(([f, file]) => f === 'directory_reader' && file === 'directory-reader.sql') && inv.smokeFixtures.includes('directory-reader-smoke.sql') && / as directory_reader\b/.test(inv.schemaProbeSQL), 'migration listed, smoked and probed');
+}
+console.log('DIRECTORY_READER_PASS');
+
+// 6. Plain words for owners who are not technical (her words 18 Dec 2026: "make sure this page speaks to people who
+// run businesses who are non technical"), a start-here guide and question links for searchers, and the directory's
+// own dark look ("style the directory differently than the main site ... dark mode").
+{ const { wordsFor, entryText: text } = await import('../site/directory.mjs');
+  const { GLOSSARY, QUESTIONS, START_HERE } = await import('../site/directory-data.mjs');
+  const known = new Set(GLOSSARY.flatMap(([t]) => t));
+  for (const e of ENTRIES) for (const [n] of e.tools) assert.ok(known.has(n), `${e.slug}: tool "${n}" has no plain-words line`);
+  assert.ok(wordsFor(findEntry('missed-call-text-back')).some(([t]) => /Zapier/.test(t)), 'a page naming Zapier explains it');
+  assert.match(text(findEntry('missed-call-text-back'), 'https://x.test'), /Words on this page:\n- .*Zapier/, 'the email carries the same plain words');
+  assert.ok(START_HERE.every(s => findEntry(s)?.level === 'Beginner'), 'start-here picks are the easy ones');
+  if (existsSync('public/directory.html')) {
+    const hub = await readFile('public/directory.html', 'utf8'), start = await readFile('public/directory/start-here/index.html', 'utf8');
+    const one = await readFile('public/directory/missed-call-text-back/index.html', 'utf8'), sitemap = await readFile('public/sitemap.xml', 'utf8'), llms = await readFile('public/llms.txt', 'utf8');
+    for (const [n, h] of [['hub', hub], ['start', start], ['one-pager', one]]) {
+      assert.match(h, /<body class="dir-dark">/, `${n}: the directory's own dark look`);
+      assert.doesNotMatch(h.replace(/<script[\s\S]*?<\/script>/g, ''), />\s*(Beginner|Intermediate)\s*</, `${n}: skill shown in plain words, not Beginner/Intermediate`);
+    }
+    assert.match(hub, /New to AI\? Start here/); assert.match(hub, /href="\/directory\/start-here\/"/); assert.match(hub, /data-filter-text/, 'search box');
+    assert.match(one, /Words on this page/); assert.match(one, /Skill needed<\/dt><dd>No tech skills needed/);
+    assert.match(start, /"@type":"FAQPage"/); assert.doesNotMatch(start, /noindex/);
+    assert.match(sitemap, /\/directory\/start-here\//); assert.match(llms, /directory\/start-here\//);
+    for (const [, href] of QUESTIONS) { assert.ok(hub.includes(`href="${href}"`), `hub links ${href}`); assert.ok(existsSync(`public${href}.html`) || existsSync(`public${href}/index.html`), `question page ${href} is built`); }
+    for (const slug of Object.keys(INDUSTRY_PAGES)) assert.ok(hub.includes(`href="/${slug}"`), `hub links the ${slug} guide`);
+  }
+}
+console.log('DIRECTORY_PLAIN_WORDS_PASS');

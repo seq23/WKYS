@@ -1,6 +1,7 @@
 // POST /api/directory-email: emails one directory one-pager to the address typed on its page.
-// Reuses the site's own pieces, no new store: the contact is saved with spry_capture (kind inquiry, source marked
-// in attribution as utm_source=directory), the per-IP limit is publicRate('capture'), the email goes through the
+// Reuses the site's own pieces, no new store: the contact is saved with spry_capture as kind 'directory_reader'
+// (supabase/directory-reader.sql: its own stage, out of the Blueprint pipeline and inquiry emails; she gets a
+// "SPRY founder: directory reader" notice for each one; attribution utm_source=directory), the per-IP limit is publicRate('capture'), the email goes through the
 // site's Resend sender (commercial.mjs mail), and a ticked marketing box starts the existing double opt-in
 // (optin -> confirm email -> /marketing-preferences unsubscribe). Nothing else is ever sent from this form.
 import {optin,mail} from './commercial.mjs';
@@ -30,7 +31,7 @@ export async function directoryEmail(request,env,deps={capture,optin,mail,public
   const marketing=d.marketing===true;
   try{
     await deps.publicRate(env,request,'capture');
-    const contact=await deps.capture(env,{id:d.id,email,name:'Directory reader',company:'',goals:'Asked for the directory one-pager: '+entry.title,budget:'Exploring options',consent:true,marketing,attribution:{utm_source:'directory',utm_medium:'one-pager',utm_campaign:entry.slug,landing:'/directory/'+entry.slug+'/'}},'inquiry');
+    const contact=await deps.capture(env,{id:d.id,email,name:'Directory reader',company:'',one_pager:entry.slug,consent:true,marketing,attribution:{utm_source:'directory',utm_medium:'one-pager',utm_campaign:entry.slug,landing:'/directory/'+entry.slug+'/'}},'directory_reader');
     const origin=new URL(request.url).origin;
     const body=entryText(entry,origin)+'\n\nYou asked for this on '+origin+'/directory/'+entry.slug+'/. We will not email you again unless you ticked the newsletter box and confirm it.\nQuestions: reply to this email.';
     await deps.mail(env,email,'Your AI one-pager: '+entry.title,body,d.id);
