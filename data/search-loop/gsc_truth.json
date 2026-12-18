@@ -1,8 +1,8 @@
 {
   "property": "sc-domain:wekeepyouspry.com",
-  "collected_at": "2026-12-17T16:31:58.961Z",
-  "startDate": "2026-11-17",
-  "endDate": "2026-12-14",
+  "collected_at": "2026-12-18T16:14:28.198Z",
+  "startDate": "2026-11-18",
+  "endDate": "2026-12-15",
   "queries": [
     {
       "keys": [
@@ -524,9 +524,9 @@
         "https://wekeepyouspry.com/scenarios/brightwell-home-goods/"
       ],
       "clicks": 0,
-      "impressions": 1,
+      "impressions": 2,
       "ctr": 0,
-      "position": 8
+      "position": 8.5
     },
     {
       "keys": [
@@ -772,25 +772,34 @@
       "impressions": 1,
       "ctr": 0,
       "position": 1
+    },
+    {
+      "keys": [
+        "2026-12-15"
+      ],
+      "clicks": 0,
+      "impressions": 1,
+      "ctr": 0,
+      "position": 9
     }
   ],
   "sitemap_status": {
     "url": "https://wekeepyouspry.com/sitemap.xml",
     "status": "submitted",
-    "lastDownloaded": "2026-12-16T13:34:15.617Z",
+    "lastDownloaded": "2026-12-18T15:22:59.676Z",
     "errors": "0",
     "warnings": "0"
   },
   "query_history": [
     {
       "query": "ai implementation consultant",
-      "last_observed_window_end": "2026-12-14",
+      "last_observed_window_end": "2026-12-15",
       "clicks": 0,
       "impressions": 292
     },
     {
       "query": "ai readiness assessment",
-      "last_observed_window_end": "2026-12-14",
+      "last_observed_window_end": "2026-12-15",
       "clicks": 0,
       "impressions": 80
     }
