@@ -2,7 +2,7 @@
 // (her words 18 Dec 2026). Drives the real notificationTick with each stored form value and checks the subject.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {notificationTick} from '../server/fulfillment.mjs';
+import {notificationTick,drainNotices} from '../server/fulfillment.mjs';
 import {OFFERS} from '../site/data.mjs';
 const env={SPRY_FULFILLMENT_ENABLED:'true',SPRY_SUPABASE_URL:'https://mock.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'pub',SPRY_FUNNEL_SERVICE_KEY:'service',SPRY_RESEND_KEY:'mock',SPRY_EMAIL_FROM:'SPRY <test@example.invalid>'};
 const id='22222222-2222-4222-8222-222222222222',ev='33333333-3333-4333-8333-333333333333';
@@ -28,4 +28,12 @@ assert.match(await subject('assessment_paid',null),/Paid: Blueprint \(\$1,500\)/
 assert.match(await subject('implementation_paid',null),/Paid: Transformation \(\$10K\)/);
 assert.equal(await subject('support_request',null),'SPRY founder: support request','other alerts unchanged');
 const sql=readFileSync('supabase/directory-reader.sql','utf8');assert.match(sql,/array_append\(categories,'directory_reader'\)/,'alert settings must send directory readers');
+// One scheduler run sends every waiting alert (up to 10), stops on an empty queue or an unclean send.
+{const seq=n=>{let i=0;return async()=>i++<n?{processed:true,state:'done'}:{processed:false};};
+ let r=await drainNotices(seq(8));assert.equal(r.drained,8,'8 waiting alerts go in one run');assert.equal(r.processed,true);
+ r=await drainNotices(seq(50));assert.equal(r.drained,10,'capped at 10 a run');
+ r=await drainNotices(seq(0));assert.equal(r.drained,0);assert.equal(r.processed,false,'empty queue reports nothing processed');
+ let calls=0;r=await drainNotices(async()=>{calls++;return {processed:true,state:'failed'};});assert.equal(calls,1,'a failed send stops the run');assert.equal(r.state,'failed','failure still reaches the scheduler');
+ let t=0;r=await drainNotices(async()=>({processed:true,state:'done'}),{now:()=>(t+=30000)});assert(r.drained<=2,'time budget respected');}
+const route=readFileSync('functions/api/funnel/[[path]].js','utf8');assert(route.includes('drainNotices(notices)'),'the notifications lane drains the queue');
 console.log('LEAD_ALERT_PASS: founder alerts say Directory reader, Blueprint, $10K Transformation or $25K Partnership; a failed read still alerts.');
