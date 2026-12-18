@@ -1,6 +1,6 @@
 // Dated vendor price list (writer quality v2, item 3, 6 Dec 2026): a real price with its page and date, or "Quote needed".
 import assert from 'node:assert/strict';
-import {VENDOR_PRICES,PRICE_LIST_MAX_AGE_DAYS,priceListEvidence} from '../server/vendor-prices.mjs';
+import {VENDOR_PRICES,PRICE_LIST_MAX_AGE_DAYS,priceListEvidence,quoteOnlyFindings} from '../server/vendor-prices.mjs';
 import {durableAssessmentResearch,withPriceList,priceListRow,explicitPriceLines,priceBasis,evidenceIdentity,validateEvidenceIndex,publicProvenance,explicitCapabilityLines,researchAppendix,publicationResearch,discoveryPlan} from '../server/assessment-research.mjs';
 
 // now: the day after the newest row was read (the imported library rows are newer than the hand rows).
@@ -59,3 +59,11 @@ assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting re
  assert.ok(ghPlan.explicit.includes('GitHub Copilot')&&!ghPlan.explicit.includes('Microsoft 365 Copilot'),'GitHub Copilot does not falsely match Microsoft 365 Copilot');}
 assert.equal((await priceListRow(VENDOR_PRICES[1])).provenance.version,4);
 console.log(`Vendor price list: ${VENDOR_PRICES.length} dated entries admitted as evidence while under ${PRICE_LIST_MAX_AGE_DAYS} days old; stale, altered or unlisted rows refused.`);
+
+// A WORKDAY() formula and a $O$1 cell are not the Workday product and not money (free run of 18 Dec 2026: two Blueprints
+// held on "Workday publishes no price" over =WORKDAY(B2,5) beside $O$1); the product beside a real figure still is.
+{const row=t=>({'Build specifications':[{workflow_id:'W5',steps:t}]});
+ assert.deepEqual(quoteOnlyFindings(row('Due date: =WORKDAY(B2,5) using the holiday list in $O$1:$O$12.'),['Workday']),[],'a formula and a cell are not the product or money');
+ assert.equal(quoteOnlyFindings(row('Workday costs about $40 a seat.'),['Workday']).length,1,'the product beside a figure is still found');
+ assert.deepEqual(quoteOnlyFindings(row('Use the workday count, about $40 of time.'),['Workday']),[],'names match as written: an ordinary lower-case word is not the product');
+ console.log('quote-only names: formulas and cells are not products or money');}

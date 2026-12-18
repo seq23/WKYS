@@ -6,7 +6,7 @@ import {newBlueprintId,BLUEPRINT_ID_RE,planFacts} from '../server/plan-facts.mjs
 import {moneyKeep} from '../server/money-keep.mjs';
 import {setupTime} from '../server/setup-time.mjs';
 import {line} from '../server/line-sets.mjs';
-import {pageOneFor,pageOneTiles,pageOneLines,setupFor} from '../server/blueprint-plan.mjs';
+import {pageOneFor,pageOneTiles,pageOneLines,setupFor,freedHours} from '../server/blueprint-plan.mjs';
 import {fixturePublication,fixtureAnswers} from './render-fixture-data.mjs';
 import {volumeText} from './volume-text.mjs';
 
@@ -164,3 +164,12 @@ assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
  assert.deepEqual(pageOneLines({options_line:'No new tools; everything uses what you already pay for.'}).map(l=>l.label),['Options'],'a line with no fact is left out');
  assert.deepEqual(pageOneLines(null),[]);}
 console.log('page-one-test: ok');
+
+// Page 1 hours = what the plan frees, never 0 for "not sure" minutes and never the whole entered time (free run of
+// 18 Dec 2026: three page 1s said 0 h, the fourth printed the entered 8.3 h while the plan freed 5.3 h); a solo is "your".
+{const a={...fixtureAnswers.v2};
+ const f=pageOneFacts({answers:a,freed:47});assert.equal(f.tiles.hours_week,47,'the plan\'s freed hours print on page 1');
+ const po={'Prioritized opportunities':[{workflow_id:'W1',hours_week:'3.0'},{workflow_id:'W2',hours_week:'2.3'}]};
+ assert.equal(Math.round(freedHours(po,false)*10)/10,5.3,'freed hours are the Prioritized opportunities sum');assert.equal(freedHours({},false),null,'no plan: no figure, the card fallback applies');
+ assert.equal(pageOneFacts({answers:{...a,c1:'solo'},freed:5.3}).who,'your','a solo is never told about a team');
+ console.log('page 1 hours: the plan\'s freed hours; solo says your');}
