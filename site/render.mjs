@@ -9,8 +9,9 @@ const plain = s => fillPrices(s).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
 export const abs = path => SITE.url + (path === '/' ? '/' : path);
 
-export function head({ title, description, path, noindex, clarity, jsonld, type = 'website', css = '' }) {
+export function head({ title, description, path, noindex, clarity, jsonld, type = 'website', css = '', image, imageAlt }) {
   const url = path ? abs(path) : null;
+  const og = image ? abs(image) : SITE.ogImage, ogAlt = imageAlt || 'We Keep You Spry: AI Blueprint for business, teams and ventures';
   return [
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
     `<title>${esc(title)}</title><meta name="description" content="${esc(fillPrices(description))}">`,
@@ -19,8 +20,8 @@ export function head({ title, description, path, noindex, clarity, jsonld, type 
     '<meta name="theme-color" content="#14251e">',
     `<meta property="og:type" content="${type}"><meta property="og:site_name" content="${SITE.name}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">`,
     url ? `<meta property="og:url" content="${url}">` : '',
-    `<meta property="og:image" content="${SITE.ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="We Keep You Spry: AI Blueprint for business, teams and ventures">`,
-    `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${SITE.ogImage}">`,
+    `<meta property="og:image" content="${og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(ogAlt)}">`,
+    `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${og}">`,
     '<link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/growth.css"><script src="/assets/site.js" defer></script>',
     css ? `<link rel="stylesheet" href="${css}">` : '',
     clarity ? '<script src="/assets/clarity.js" defer></script>' : '',

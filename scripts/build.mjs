@@ -13,6 +13,9 @@ import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs'
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
 import { SCENARIOS, scenarioHubBody, scenarioDetailBody } from '../site/scenarios.mjs';
 import { trustBlock, trustFaq } from '../site/trust-blocks.mjs';
+import { ENTRIES as DIRECTORY } from '../site/directory-data.mjs';
+import { hubBody, entryBody, entryPath, entryImage, entryTitle, entryDescription, entryJsonld, hubJsonld } from '../site/directory.mjs';
+import { flagOn } from '../site/flags.mjs';
 import { fillLineMarkers } from '../server/line-sets.mjs';
 
 await rm('public', { recursive: true, force: true });
@@ -101,6 +104,19 @@ for (const scenario of SCENARIOS) {
   sitemap.push({ loc: abs(path), lastmod: scenario.updated });
 }
 
+// The AI workflow directory (/directory, /directory/<slug>/). While directoryPublic is off it is a preview:
+// built, noindex, and kept out of sitemap.xml and llms.txt.
+{ const pub = flagOn('directoryPublic'), css = '/assets/directory.css';
+  const page = (meta, body) => `<!doctype html><html lang="en"><head>${head({ ...meta, clarity: false, css, noindex: !pub })}</head><body>${header({ hasForm: false })}${body}${foot}<script src="/assets/directory.js" defer></script></body></html>`;
+  await writeFile('public/directory.html', page({ title: 'Free AI Workflow Directory for Owners and Operators | We Keep You Spry', description: `${DIRECTORY.length} free, plain-English AI workflow one-pagers by industry: the steps, the tools and what to watch out for.`, path: '/directory', image: '/assets/directory/directory.png', imageAlt: 'Free AI workflow directory by We Keep You Spry', jsonld: hubJsonld(abs) }, hubBody()));
+  if (pub) sitemap.push({ loc: abs('/directory'), lastmod: '2026-12-18' });
+  for (const e of DIRECTORY) {
+    if (!existsSync(entryImage(e).slice(1))) throw Error(`directory: missing share image ${entryImage(e)} (run node scripts/directory-images.mjs)`);
+    await mkdir(`public/directory/${e.slug}`, { recursive: true });
+    await writeFile(`public/directory/${e.slug}/index.html`, page({ title: entryTitle(e), description: entryDescription(e), path: entryPath(e), type: 'article', image: entryImage(e), imageAlt: e.title, jsonld: entryJsonld(e, abs) }, entryBody(e)));
+    if (pub) sitemap.push({ loc: abs(entryPath(e)), lastmod: '2026-12-18' });
+  } }
+
 // Copied as they are. client.html and founder.html are the signed-in apps: never re-rendered.
 // assessment-start.html is copied with only its trust markers filled (the checkout acceptance block, what you'll need).
 { const src = await readFile('assessment-start.html', 'utf8'), out = src.replace(/<!--@trust:([a-z]+)-->/g, (_, id) => trustBlock(id));
@@ -108,15 +124,13 @@ for (const scenario of SCENARIOS) {
   await writeFile('public/assessment-start.html', out); }
 const indexNowKey = (await readdir('.')).filter(f => /^[a-f0-9]{32}\.txt$/.test(f));
 if (indexNowKey.length !== 1) throw Error(`expected one IndexNow key file at the root, found ${indexNowKey.length}`);
-for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-return.html', 'marketing-preferences.html', 'directory.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
+for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
 // Pinned lines in browser assets: the build writes each marked line's words (server/line-sets.mjs) into the served copy.
 { const walk = async d => (await Promise.all((await readdir(d, { withFileTypes: true })).map(e => e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]))).flat();
   for (const f of (await walk('public/assets')).filter(f => f.endsWith('.js'))) {
     const src = await readFile(f, 'utf8'); if (!src.includes('<!--@line:')) continue;
     const out = fillLineMarkers(src, 'js'); if (out.includes('<!--@line:')) throw Error(`${f}: a line marker is not a whole string literal`);
     await writeFile(f, out); } }
-await mkdir('public/apps/directory/data', { recursive: true });
-await cp('apps/directory/data/entries.json', 'public/apps/directory/data/entries.json');
 for (const icon of ['favicon.ico', 'apple-touch-icon.png']) await cp(`assets/${icon}`, `public/${icon}`);
 await writeFile('public/site.webmanifest', JSON.stringify({
   name: SITE.name,
