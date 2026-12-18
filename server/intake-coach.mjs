@@ -1,9 +1,13 @@
 // Private, authenticated Intake Coach (Alex) for paid Blueprint customers.
-// PRIVACY RULE (private-data-routes): Customer intake answers and coaching messages
-// MUST route ONLY to private paid commercial AI APIs (ANTHROPIC_API_KEY, or GEMINI_API_KEY holding WKYS's
-// billed Gemini key: server/client-text-lanes.mjs refuses any other Gemini key).
-// Never route to Cloudflare Workers AI or any free/training endpoint. Fail closed (503)
-// when no private paid key is configured. Never log customer answers or coaching messages.
+// PRIVACY RULE (private-data-routes): customer intake answers and coaching messages go ONLY to a route that does
+// not train on them (server/client-text-lanes.mjs judges every route before a request is built).
+// ALEX'S LANES (her yes, 18 Dec 2026: "yes to flash backup"), tried in order, the next one on any failure:
+//   1. Cloudflare Workers AI (the Pages AI binding): free daily allowance; Cloudflare does not train on it.
+//   2. WKYS's billed Gemini Flash key (SPRY_COACH_GEMINI_KEY): refused unless its SHA-256 matches the billed key's.
+//   3. Anthropic, only if a WKYS key is set (none is today).
+// A lane whose answer is empty or not Alex's JSON is a failure too, so a buyer never sees a broken draft.
+// Every lane runs at a low temperature with the same prompt, so answers stay consistent. All lanes down: 503 with the
+// "type your own answer" message, never a crash. Never log customer answers or coaching messages.
 import {HttpError,need,reply,enabled,db,rest,boundedText,uuid,publicRate} from './funnel.mjs';
 import {acceptanceEmail,acceptanceOwnerEmail} from './checkout-mode.mjs';
 import {assertNoSecrets} from './assessment-qa.mjs';
@@ -13,9 +17,11 @@ import {ALL_FIELDS,SUGGEST_FIELDS,fieldLabel} from '../assets/intake-v2.js';
 
 export const DEFAULT_ANTHROPIC_MODEL='claude-sonnet-4-6';
 export const DEFAULT_GEMINI_MODEL='gemini-2.5-flash';
+export const DEFAULT_CLOUDFLARE_MODEL='@cf/openai/gpt-oss-120b';
+export const COACH_TEMPERATURE=0.2;
 const COACH_UNAVAILABLE='Alex Intake Coach is temporarily unavailable because private AI coaching is not configured. You can still complete and save your intake answers directly.';
 const COACH_MAX_TOKENS=1024;
-const COACH_TIMEOUT_MS=45000;
+const COACH_TIMEOUT_MS=20000; // per lane: three lanes still answer inside a minute
 
 const CORE_QUESTIONS=new Map([
  ...questions,
@@ -36,20 +42,36 @@ const one=async(call,table,query)=>{
  return Array.isArray(rows)?rows[0]||null:null;
 };
 
+const modelName=(v,d)=>typeof v==='string'&&/^[a-zA-Z0-9@/._:-]{2,100}$/.test(v.trim())?v.trim():d;
+const keyOf=v=>typeof v==='string'&&v.trim().length>=16?v.trim():'';
+
+/** Alex's lanes in order (see the header). Empty when none is configured. */
+export function resolveCoachRoutes(env={}){
+ const routes=[];
+ if(env.AI&&typeof env.AI.run==='function')routes.push({provider:'cloudflare',ai:env.AI,model:modelName(env.SPRY_COACH_CF_MODEL,DEFAULT_CLOUDFLARE_MODEL)});
+ const gemini=keyOf(env.SPRY_COACH_GEMINI_KEY)||keyOf(env.GEMINI_API_KEY);
+ if(gemini)routes.push({provider:'gemini',key:gemini,model:modelName(env.SPRY_COACH_GEMINI_MODEL,DEFAULT_GEMINI_MODEL)});
+ const anthropic=keyOf(env.ANTHROPIC_API_KEY);
+ if(anthropic)routes.push({provider:'anthropic',key:anthropic,model:modelName(env.SPRY_COACH_ANTHROPIC_MODEL,DEFAULT_ANTHROPIC_MODEL)});
+ return routes;
+}
+
+/** The first lane (kept for callers that want one); 503 when none is configured. */
 export function resolveCoachProvider(env={}){
- const anthropicKey=typeof env.ANTHROPIC_API_KEY==='string'?env.ANTHROPIC_API_KEY.trim():'';
- if(anthropicKey.length>=16){
-  const model=(typeof env.SPRY_COACH_ANTHROPIC_MODEL==='string'&&/^[a-zA-Z0-9._:-]{2,100}$/.test(env.SPRY_COACH_ANTHROPIC_MODEL.trim()))
-   ?env.SPRY_COACH_ANTHROPIC_MODEL.trim():DEFAULT_ANTHROPIC_MODEL;
-  return {provider:'anthropic',key:anthropicKey,model};
- }
- const geminiKey=typeof env.GEMINI_API_KEY==='string'?env.GEMINI_API_KEY.trim():'';
- if(geminiKey.length>=16){
-  const model=(typeof env.SPRY_COACH_GEMINI_MODEL==='string'&&/^[a-zA-Z0-9._:-]{2,100}$/.test(env.SPRY_COACH_GEMINI_MODEL.trim()))
-   ?env.SPRY_COACH_GEMINI_MODEL.trim():DEFAULT_GEMINI_MODEL;
-  return {provider:'gemini',key:geminiKey,model};
- }
- throw new HttpError(503,COACH_UNAVAILABLE);
+ const [first]=resolveCoachRoutes(env);
+ if(!first)throw new HttpError(503,COACH_UNAVAILABLE);
+ return first;
+}
+
+/** The text of a Workers AI answer, whichever shape the model returns it in. */
+export function workersAiText(result){
+ if(typeof result==='string')return result;
+ if(typeof result?.response==='string')return result.response;
+ if(result?.response&&typeof result.response==='object')return JSON.stringify(result.response);
+ const choice=result?.choices?.[0]?.message?.content;
+ if(typeof choice==='string')return choice;
+ const out=Array.isArray(result?.output)?result.output.flatMap(o=>Array.isArray(o?.content)?o.content:[]).filter(c=>c?.type==='output_text'&&typeof c.text==='string').map(c=>c.text).join(''):'';
+ return out;
 }
 
 export function questionCatalogForContext(scopeContext={}){
@@ -115,7 +137,8 @@ export function parseCoachResponse(rawText,fallbackQuestionKey=null){
    reply:cleaned.slice(0,2000),
    suggested_draft:'',
    target_question_key:fallbackQuestionKey||null,
-   follow_up_questions:[]
+   follow_up_questions:[],
+   parsed_json:false
   };
  }
  const replyText=typeof parsed.reply==='string'&&parsed.reply.trim()?parsed.reply.trim().slice(0,2000):'';
@@ -130,7 +153,8 @@ export function parseCoachResponse(rawText,fallbackQuestionKey=null){
   reply:replyText||'Here is a draft you can review and edit before inserting.',
   suggested_draft:draft,
   target_question_key:targetKey,
-  follow_up_questions:followUps
+  follow_up_questions:followUps,
+  parsed_json:true
  };
 }
 
@@ -138,6 +162,16 @@ export async function callCoachProvider(route,{system,messages,maxTokens=COACH_M
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),COACH_TIMEOUT_MS);
  try{
+  if(route.provider==='cloudflare'){
+   const run=route.ai.run(route.model,{
+    messages:[{role:'system',content:system},...messages.map(m=>({role:m.role,content:m.content}))],
+    max_tokens:maxTokens,temperature:COACH_TEMPERATURE,response_format:{type:'json_object'}
+   });
+   const timeout=new Promise((_,rej)=>controller.signal.addEventListener('abort',()=>rej(Error('timeout'))));
+   const value=workersAiText(await Promise.race([run,timeout]));
+   need(value.trim().length>0,502,'Alex returned an empty response. Please try again.');
+   return value;
+  }
   if(route.provider==='anthropic'){
    const r=await fetcher('https://api.anthropic.com/v1/messages',{
     method:'POST',
@@ -150,6 +184,7 @@ export async function callCoachProvider(route,{system,messages,maxTokens=COACH_M
     body:JSON.stringify({
      model:route.model,
      max_tokens:maxTokens,
+     temperature:COACH_TEMPERATURE,
      system,
      messages:messages.map(m=>({role:m.role,content:m.content}))
     }),
@@ -172,7 +207,7 @@ export async function callCoachProvider(route,{system,messages,maxTokens=COACH_M
     body:JSON.stringify({
      systemInstruction:{parts:[{text:system}]},
      contents:messages.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),
-     generationConfig:{maxOutputTokens:maxTokens,responseMimeType:'application/json'}
+     generationConfig:{maxOutputTokens:maxTokens,temperature:COACH_TEMPERATURE,responseMimeType:'application/json'}
     }),
     signal:controller.signal
    });
@@ -222,9 +257,10 @@ export async function runIntakeCoach({env,request,user,userCall,call,body,fetche
  need(assessment,404,'No assessment assigned.');
  need(assessment.status==='intake',409,'Intake is already submitted.');
 
- const route=resolveCoachProvider(env);
- // A refused route (say a Gemini key that is not WKYS's billed key) reads to the client like an unconfigured coach.
- try{await assertClientTextRoute(route,env);}catch{throw new HttpError(503,COACH_UNAVAILABLE);}
+ // Only lanes the client-text door accepts (a Gemini key that is not WKYS's billed key is dropped here).
+ const routes=[];
+ for(const route of resolveCoachRoutes(env)){try{await assertClientTextRoute(route,env);routes.push(route);}catch{}}
+ if(!routes.length)throw new HttpError(503,COACH_UNAVAILABLE);
 
  const mode=body.mode==='question'?'question':'interview';
  const scopeContext=sanitizeScopeContext(body.scope_context);
@@ -256,8 +292,18 @@ export async function runIntakeCoach({env,request,user,userCall,call,body,fetche
  if(answerContext)assertNoSecrets(answerContext,'coach / answer_context',400);
 
  const system=buildCoachPrompt({mode,questionKey,questionLabel,currentAnswer,scopeContext,unansweredKeys,answerContext});
- const raw=await callCoachProvider(route,{system,messages},fetcher);
- const parsed=parseCoachResponse(raw,questionKey);
+ let parsed=null,route=null,lastError=null;
+ for(const lane of routes){
+  try{
+   const raw=await callCoachProvider(lane,{system,messages},fetcher);
+   const p=parseCoachResponse(raw,questionKey);
+   // Checked before the buyer sees it: an answer that is not Alex's JSON goes to the next lane (the last lane's plain
+   // reply is still shown, as before, rather than nothing).
+   if(!p.parsed_json&&lane!==routes[routes.length-1])throw new HttpError(502,'Alex returned an answer he could not stand behind.');
+   parsed=p;route=lane;break;
+  }catch(e){lastError=e;console.warn('coach lane failed',lane.provider,e?.status||'error');}
+ }
+ if(!parsed)throw new HttpError(503,'Alex can\'t answer right now. Please type your own answer; you can edit it any time before you submit.');
  if(parsed.target_question_key&&!catalog.has(parsed.target_question_key)){
   parsed.target_question_key=questionKey||null;
  }
