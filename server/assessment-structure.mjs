@@ -299,7 +299,7 @@ export const DELIVERABLE_KINDS=Object.freeze(['email','email sequence','template
 // The record counts each family's For your situation is checked against (elevationIssue below), in words for the writer
 // and the repair. Paid TEST p1 on b4cdbc9 (11 Dec 2026): the prompt named the solo kind but never its 1 to 2 count, and
 // both the writer and its admission repair returned 3 tonight records.
-export function situationCounts(family){return Object.entries(SITUATION_KINDS[family]).map(([kind,c])=>c==='top'?`one ${kind} record for each of the first three ranked workflows`:`${c[0]===c[1]?'exactly '+c[0]:c[0]+' to '+c[1]} ${kind} record${c[1]===1?'':'s'}`).join(', ');}
+export function situationCounts(family){return Object.entries(SITUATION_KINDS[family]).filter(([k])=>k!==READY_TEXT).map(([kind,c])=>c==='top'?`one ${kind} record for each of the first three ranked workflows`:`${c[0]===c[1]?'exactly '+c[0]:c[0]+' to '+c[1]} ${kind} record${c[1]===1?'':'s'}`).join(', ');}
 // ready_text, every family (free run of 18 Dec 2026: week 1 told the AI leader to send the CFO a seat request that no
 // section printed, and the editor had no record to write it in): a message a cross-workflow section tells the buyer to
 // send, belonging to no one workflow, is printed here in full (decisions.plan_messages, decided-facts messageFindings).
