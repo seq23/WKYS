@@ -11,7 +11,8 @@ for(const p of LANDING){
  assert(library.includes(`data-kind="${p.kind}"`));
  assert(library.includes(`href="/${p.slug}"`),'missing published page: '+p.slug);
  const body=await read(`public/${p.slug}.html`);
- for(const pos of ['top','bottom'])assert(body.includes(`data-blueprint-cta="${pos}"`),`${p.slug}: ${pos} Blueprint CTA`);
+ const cta=p.kind==="offer"&&["install","engagement"].includes(p.offer)?"data-inquire-cta":"data-blueprint-cta"; // $10K and $25K pages lead to their own inquiry (18 Dec 2026)
+ for(const pos of ["top","bottom"])assert(body.includes(`${cta}="${pos}"`),`${p.slug}: ${pos} main CTA`);
  if(p.kind==='question')assert(body.includes('href="/free-ai-tools"')&&body.includes('class="lp-free-tool"'),`${p.slug}: free resource link`);
 }
 assert.equal(new Set(LANDING.map(x=>x.slug)).size,LANDING.length,'unique landings');

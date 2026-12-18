@@ -26,8 +26,28 @@ assert(discover.includes('FREE IMPLEMENTATION PACKAGE FINDER'));
 assert(discover.includes('href="/blueprint"'));
 const hub=await read('public/free-ai-tools.html');
 for(const [slug] of tools){assert(hub.includes(`href="/${slug}"`),'missing free tool '+slug);await stat(`public/${slug}.html`);}
+// The $10K Transformation and $25K Partnership pages lead to their own inquiry with that offer picked, never to the
+// Blueprint (her words 18 Dec 2026: "it needs to lead to the form to inquire about $10K and $25K"); same for their pricing cards.
+const {OFFERS}=await import('../site/data.mjs');
+const pricing=await read('public/pricing.html');
+for (const o of OFFERS.filter(o=>o.id!=='assessment')){
+ const card=pricing.match(new RegExp(`<article class="pricing-tier pricing-tier-${o.id}"[\\s\\S]*?</article>`))?.[0]||'';
+ assert(card.includes(`href="#inquire" data-offer="${o.formValue}"`),'pricing '+o.id+' card must open the inquiry with its offer');
+ assert(!card.includes('href="/blueprint"'),'pricing '+o.id+' card must not send to the Blueprint');
+}
+assert(pricing.includes('id="inquire"'),'pricing page carries the inquiry form');
 for (const page of LANDING){
  const html=await read(`public/${page.slug}.html`);
+ const direct=page.kind==='offer'&&['install','engagement'].includes(page.offer)?OFFERS.find(o=>o.id===page.offer):null;
+ if(direct){
+  for(const pos of ['top','bottom']){
+   const part=html.match(new RegExp(`<div class="lp-blueprint-action" data-inquire-cta="${pos}">([\\s\\S]*?)</div>`))?.[1]||'';
+   assert(part.includes(`<a class="button lime cta-primary" href="#inquire" data-offer="${direct.formValue}"`),page.slug+' '+pos+' main button opens its inquiry');
+  }
+  assert(!/data-blueprint-cta=/.test(html),page.slug+' has no Start your Blueprint button');
+  assert(html.includes(`<option value="${direct.formValue}" selected>`),page.slug+' form opens with its offer picked');
+  continue;
+ }
  assert.equal((html.match(/data-blueprint-cta="top"/g)||[]).length,1,page.slug+' top');
  assert.equal((html.match(/data-blueprint-cta="bottom"/g)||[]).length,1,page.slug+' bottom');
  const parts=[html.match(/<div class="lp-blueprint-action" data-blueprint-cta="top">([\s\S]*?)<\/div>/)?.[1],html.match(/<div class="lp-blueprint-action" data-blueprint-cta="bottom">([\s\S]*?)<\/div>/)?.[1]];

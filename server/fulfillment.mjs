@@ -1,4 +1,5 @@
 import {REPLY_TO} from './contact.mjs';
+import {leadLabel,LEAD_LOOKUP} from './lead-label.mjs';
 import {escalationEnabled} from './conversion-closeout.mjs';
 import {contractLibrary} from './contract-library.mjs';
 import {db,rest,rpc,need,reply,HttpError,boundedText,uuid,emailOK,remote} from './funnel.mjs';
@@ -75,9 +76,12 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
   else{
    need(cfg.recipients.every(emailOK),503,'Invalid notification recipients.');
    const label=job.category.replace(/[^a-zA-Z0-9_ -]/g,'').replaceAll('_',' ').slice(0,100);
+   // A lead alert says which kind of lead; a failed read keeps the plain label and never stops the alert.
+   let lead=null;if(LEAD_LOOKUP.includes(job.category)&&uuid.test(job.target||'')){try{lead=(await rest(call,'spry_contact_events',{id:eq(job.target),select:'budget:payload->>budget,source:payload->attribution->>utm_source',limit:'1'}))?.[0]||null;}catch{lead=null;}}
+   const subject=leadLabel(job.category,lead)||label;
    const summary=['daily_pipeline','weekly_performance'].includes(job.category)?await rpc(call,'spry_wl_summary',{}):null;
    const digest=summary?'\nContacts: '+Number(summary.contacts||0)+'\nPending orders: '+Number(summary.pending_orders||0)+'\nActive projects: '+Number(summary.active_projects||0)+'\nUpcoming projects: '+Number(summary.upcoming_projects||0)+'\nOverdue projects: '+Number(summary.overdue_projects||0)+'\nOverdue tasks: '+Number(summary.overdue_tasks||0):'';
-   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,to:cfg.recipients,subject:'SPRY founder: '+label,text:'A business event was recorded: '+label+'\nRecord: '+(job.target||'summary')+digest+'\nOpen the private founder workspace: https://wekeepyouspry.com/founder\nNo confidential intake or customer contact details are included.'});
+   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,to:cfg.recipients,subject:'SPRY founder: '+subject,text:'A business event was recorded: '+subject+'\nRecord: '+(job.target||'summary')+digest+'\nOpen the private founder workspace: https://wekeepyouspry.com/founder\nNo confidential intake or customer contact details are included.'});
    // Persist the exact payload before sending. Changed settings and unbound
    // legacy retries are ambiguous; fail closed instead of resending.
    if(job.category==='assessment_exception'&&await rpc(call,'spry_bind_assessment_notice_payload',{p_id:job.id,p_lease:job.lease,p_payload:payload})!==true)state='failed';

@@ -1,0 +1,31 @@
+// Her founder alerts name the kind of lead: directory reader, Blueprint, $10K Transformation or $25K Partnership
+// (her words 18 Dec 2026). Drives the real notificationTick with each stored form value and checks the subject.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {notificationTick} from '../server/fulfillment.mjs';
+import {OFFERS} from '../site/data.mjs';
+const env={SPRY_FULFILLMENT_ENABLED:'true',SPRY_SUPABASE_URL:'https://mock.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'pub',SPRY_FUNNEL_SERVICE_KEY:'service',SPRY_RESEND_KEY:'mock',SPRY_EMAIL_FROM:'SPRY <test@example.invalid>'};
+const id='22222222-2222-4222-8222-222222222222',ev='33333333-3333-4333-8333-333333333333';
+async function subject(category,lead,{readFails=false}={}){
+ let sent=null;const original=globalThis.fetch;
+ globalThis.fetch=async(url,o)=>{assert.equal(new URL(url).hostname,'api.resend.com');sent=JSON.parse(o.body);return Response.json({id:'receipt'});};
+ const call=async path=>{
+  if(path.includes('spry_wl_digest'))return null;
+  if(path.includes('spry_wl_claim'))return [{id,lease:id,category,target:ev,attempts:1}];
+  if(path.includes('spry_wl_notify_settings'))return [{enabled:true,categories:['*'],recipients:['test@example.invalid']}];
+  if(path.includes('spry_contact_events')){assert(!/email|name|goals/.test(decodeURIComponent(path).split('select=')[1].split('&')[0]),'alert reads contact details');if(readFails)throw Error('down');return lead?[lead]:[];}
+  if(path.includes('spry_wl_notifications'))return [{id}];
+  throw Error(path);};
+ try{assert.equal((await notificationTick(env,call)).state,'done');}finally{globalThis.fetch=original;}
+ assert(sent,'no alert sent');assert(sent.text.includes(sent.subject.replace('SPRY founder: ','')));return sent.subject;
+}
+const want={assessment:/Blueprint \(\$1,500\) inquiry/,install:/\$10K Transformation inquiry/,engagement:/\$25K Partnership inquiry/};
+for(const o of OFFERS)assert.match(await subject('inquiry',{budget:o.formValue,source:null}),want[o.id],o.formValue);
+assert.match(await subject('inquiry',{budget:'Exploring options',source:'directory'}),/Directory reader/,'old-style directory capture');
+assert.match(await subject('directory_reader',{budget:null,source:'directory'}),/New lead: Directory reader/);
+assert.match(await subject('inquiry',null,{readFails:true}),/^SPRY founder: New lead: inquiry \(offer not picked\)$/,'a failed read still alerts');
+assert.match(await subject('assessment_paid',null),/Paid: Blueprint \(\$1,500\)/);
+assert.match(await subject('implementation_paid',null),/Paid: Transformation \(\$10K\)/);
+assert.equal(await subject('support_request',null),'SPRY founder: support request','other alerts unchanged');
+const sql=readFileSync('supabase/directory-reader.sql','utf8');assert.match(sql,/array_append\(categories,'directory_reader'\)/,'alert settings must send directory readers');
+console.log('LEAD_ALERT_PASS: founder alerts say Directory reader, Blueprint, $10K Transformation or $25K Partnership; a failed read still alerts.');
