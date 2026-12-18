@@ -31,7 +31,8 @@ for (const page of LANDING){
    assert(props.includes('cta-primary'),`${page.slug}: Blueprint CTA lacks high visual weight`);
   }
  }
- for(const pos of ['top','bottom'])assert(html.includes(`data-blueprint-cta="${pos}"`), `${page.slug}: missing ${pos} CTA`);
+ const cta = page.kind==='offer'&&['install','engagement'].includes(page.offer)?'data-inquire-cta':'data-blueprint-cta'; // $10K and $25K pages lead to their own inquiry (18 Dec 2026)
+ for(const pos of ['top','bottom'])assert(html.includes(`${cta}="${pos}"`), `${page.slug}: missing ${pos} CTA`);
 }
 const results = await read('assets/growth-ui.js');
 assert(results.includes("el('a','Start your Blueprint'"),'Results CTA must be price-free');

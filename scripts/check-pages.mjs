@@ -70,9 +70,10 @@ for (const file of all.filter(f => !apps.includes(f))) {
     const name = o.id === 'assessment' ? 'Assessment' : o.name;
     for (const m of words.matchAll(new RegExp(`${name}[^$.;:(,]{0,6}(?:is |costs |at |· )?(?:from )?\\$(\\d{1,3}(?:,\\d{3})*)`, 'g'))) check('$' + m[1] === o.display.replace('from ', ''), `${file}: "${m[0]}" does not match ${o.display}`);
   }
-  // Every inquiry form on the site is byte-identical to the home page's.
+  // Every inquiry form on the site is byte-identical to the home page's, apart from one offer picked in advance
+  // (the Transformation and Partnership pages pick their own offer).
   const forms = html.match(/<form id="spry-inquiry"[\s\S]*?<\/form>/g) || [];
-  for (const f of forms) check(f === homeForm, `${file}: inquiry form differs from the home page's`);
+  for (const f of forms) check((f.match(/ selected>/g) || []).length <= 1 && f.replace(' selected>', '>') === homeForm, `${file}: inquiry form differs from the home page's`);
   // Internal links lead to a built page.
   for (const m of html.matchAll(/href="(\/[^"#?]*)/g)) {
     const p = m[1];
