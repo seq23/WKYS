@@ -84,6 +84,14 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  const none=approvalPoint({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo',approver:'Bookkeeper'});
  assert.ok(none.line.startsWith('You approve before')&&none.line.includes('Changes to bank or payment details'),'a solo plan: the buyer signs off, and pay changes are locked on: '+none.line);
  assert.equal(approvalPoint(v2(),{family:'owner'}).who,'The owner');
+ // Who approves each kind (free run of 18 Dec 2026: the Team lead printed for customer messages and spend the buyer gave
+ // the COO): groups that cover every label print one sentence each; groups that leave a label out never print.
+ const labels=['Messages to customers','Spending over an amount','Changes to bank or payment details'];
+ const split=approvalPoint(v2(),{family:'owner',approver:'Team lead',approvals:[{who:'COO',touches:labels.slice(0,2)},{who:'Office manager',touches:[labels[2]]}]});
+ assert.equal(split.line,'COO approves before any step goes ahead that touches: Messages to customers; spending over $750. Office manager approves before any step goes ahead that touches: Changes to bank or payment details.',split.line);
+ assert.ok(!split.line.includes('Team lead'),'the per-workflow approver never replaces the buyer\'s split');
+ const partial=approvalPoint(v2(),{family:'owner',approver:'Office manager',approvals:[{who:'COO',touches:labels.slice(0,1)}]});
+ assert.ok(partial.line.startsWith('Office manager approves')&&partial.line.includes('spending over $750'),'a split that leaves a label out falls back to one approver: '+partial.line);
  assert.equal(approvalPoint(v2(),{family:'pe'}).who,'The designated approver','no decision: no role is guessed');
  assert.equal(approvalPoint(v2(),{family:'multi_venture'}).who,'The founder');
  assert.equal(approvalPoint(v2(),{family:'pe',approver:'COO or CFO'}).line.split(' approves')[0],'COO or CFO','the decided approver prints as decided');}

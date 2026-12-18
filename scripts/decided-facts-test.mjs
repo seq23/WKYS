@@ -37,6 +37,18 @@ assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound 
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
 assert.match(bad(d=>{d.workflows[0].client_text_tool='ChatGPT Plus';}),/never a consumer plan/,'customer text to a consumer plan is refused when the buyer allows approved tools only');
 assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'any AI tool for customer text is refused when the buyer allows none');
+// Who approves each kind of item (free run of 18 Dec 2026): a team plan groups every label of its approvals answer by who
+// approves it; a missing, repeated or made-up label, or a who outside team_roles, is refused.
+{const team={intake_version:2,v2:{c1:'owner',c5:['customer_messages','spending','pay_change'],c5_spend_over:750}},L=decidedInput(team).approvals;
+ assert.deepEqual(L,['Messages to customers','Spending over an amount','Changes to bank or payment details'],'the shared call is given the labels');
+ const issue=g=>decisionsIssue({...ok,...(g?{c5_approvals:g}:{})},['W1','W2'],{roles,data:approved,answers:team});
+ assert.match(issue(null),/c5_approvals must group/,'a team plan must decide who approves each kind');
+ assert.doesNotMatch(String(issue([{who:'Owner',touches:L.slice(0,2)},{who:'Office manager',touches:[L[2]]}])),/c5_approvals/,'a split covering each label once is admitted (later checks read other intake answers)');
+ assert.match(issue([{who:'Owner',touches:L.slice(0,2)}]),/exactly once/,'a label left out is refused');
+ assert.match(issue([{who:'Owner',touches:L},{who:'Office manager',touches:[L[0]]}]),/exactly once/,'a label twice is refused');
+ assert.match(issue([{who:'Owner',touches:[...L,'Refunds']}]),/exactly once/,'a made-up label is refused');
+ assert.match(issue([{who:'COO',touches:L}]),/c5_approvals must group/,'a who outside team_roles is refused');
+ assert.equal(decidedInput({intake_version:2,v2:{c1:'solo',c5:['spending']}}).approvals,undefined,'a solo plan has no split: the buyer approves');}
 assert.match(bad(d=>{d.workflows[0].setup_hours='4 to 6';}),/one number/,'a range of setup hours is refused');
 assert.match(bad(d=>{d.workflows[1].go_live_week=7;}),/go_live_week/,'a go-live outside the five weeks is refused');
 // One baseline, decided once (trial of 14 Dec 2026: week 1 and the roadmap gave two baseline days).
