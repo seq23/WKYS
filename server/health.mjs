@@ -3,6 +3,8 @@
 // booleans. Any read that fails is UNKNOWN or a named stop, never a PASS.
 import {db,rest} from './funnel.mjs';
 import {blueprintWriterGate,resolveModelRoute} from './ai-providers.mjs';
+import {checkoutHealth} from './checkout-health.mjs';
+import {checkoutReady,implementationCheckoutOpen,stripeKeyReady} from './checkout-mode.mjs';
 
 // Real-sale proof (contract in seq-bin real-sale-proof.json: GET -> {"ok": true|false, "checked_at": "<ISO>"}).
 // PASS needs both: a live-mode Blueprint order (a Stripe live Checkout session, not comped) that is either paid or the
@@ -67,9 +69,22 @@ export async function writerRouteCheck(env,call,{fetcher=fetch,gate=blueprintWri
 const json=(r)=>new Response(JSON.stringify(r.body),{status:r.status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex'}});
 // One answer per check per 5 minutes per data centre, so a busy caller cannot turn either check into load on the
 // database or the provider. Only PASS and NOT_PROVEN answers (status 200) are kept; a stop or UNKNOWN is read again.
-export async function healthRoute(request,env,name,{call,cache=globalThis.caches?.default,writer=writerRouteCheck,sale=realSaleProof}={}){
+// Checkout health: Stripe is read at most once a minute per data centre, and the stored answer is keyed by what the
+// deploy's switches say (never a secret), so a deploy that changes them is judged fresh, not from the old answer.
+// An UNKNOWN answer is never stored.
+async function checkoutRoute(request,env,{cache,checkout}){
+ const fp=[checkoutReady(env),implementationCheckoutOpen(env),stripeKeyReady(env),env.SPRY_CHECKOUT_ENABLED==='false'].map(Number).join('');
+ const key=new Request(new URL('/api/health/checkout?v='+fp,request.url).toString());
+ if(cache){const hit=await cache.match(key).catch(()=>null);if(hit)return hit;}
+ let r;try{r=await checkout(env);}catch{r={status:503,body:{status:'UNKNOWN',checked:0,broken:[],unknown:['checkout'],reasons:{checkout:'CHECKOUT_HEALTH_FAILED'},closed:false,checked_at:new Date().toISOString()}};}
+ const res=json(r);
+ if(cache&&r.body.status!=='UNKNOWN'){const kept=json(r);kept.headers.set('cache-control','max-age=60');await cache.put(key,kept).catch(()=>{});}
+ return res;
+}
+export async function healthRoute(request,env,name,{call,cache=globalThis.caches?.default,writer=writerRouteCheck,sale=realSaleProof,checkout=checkoutHealth}={}){
  if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Method not allowed',{status:405,headers:{allow:'GET, HEAD'}});
- if(!['real-sale','writer'].includes(name))return new Response('Not found',{status:404});
+ if(!['real-sale','writer','checkout'].includes(name))return new Response('Not found',{status:404});
+ if(name==='checkout')return checkoutRoute(request,env,{cache,checkout});
  const key=new Request(new URL('/api/health/'+name,request.url).toString());
  if(cache){const hit=await cache.match(key).catch(()=>null);if(hit)return hit;}
  let c=call;if(!c){try{c=db(env);}catch{c=null;}}

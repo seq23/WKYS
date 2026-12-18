@@ -128,3 +128,7 @@ jobs:
           npx --yes wrangler@4.131.1 deploy --config render/wrangler.toml | tee "$RUNNER_TEMP/render.log"
           grep -qE "Deployed|Current Version ID" "$RUNNER_TEMP/render.log"
           echo "OUTPUT deployed wkys-blueprint-render $(git rev-parse --short HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Production checkout can open (every product on sale)
+        # NAMED STOP [CHECKOUT_NOT_CONFIGURED] when /api/health/checkout says a product or promotion code cannot check out
+        # (a deploy that lost the Stripe key or a switch), [CHECKOUT_UNKNOWN] when it could not be proven.
+        run: node scripts/checkout-live-check.mjs https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}

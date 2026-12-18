@@ -116,6 +116,12 @@ Live Stripe requires a dedicated live key and approved account ID in the vault, 
 
 `GET /api/health/real-sale` reports `PASS` only when a qualifying live Stripe order has a Blueprint that was written and independently checked. The response names the qualifying order type in `proof`: `paid` for a paid live order or `test100` for the owner's live TEST100 order. Boss OS can read the result. The owner completes the TEST100 checkout.
 
+`GET /api/health/checkout` (18 Dec 2026) says whether every product on sale can open a live Stripe checkout: the Blueprint and
+the implementation (switches and a live Stripe key set) and the Stripe promotion codes buyers can type (GIFT150, CHARLESTON100: live, active, right amount).
+`200 OK`, or `503 BROKEN` with the failing ids and reason codes, or `503 UNKNOWN` when Stripe could not be read. `--disable-checkout`
+writes `SPRY_CHECKOUT_ENABLED=false`, which answers OK with `closed:true`; a switch that is missing answers BROKEN. The production deploy ends with
+`scripts/checkout-live-check.mjs`: `NAMED STOP [CHECKOUT_NOT_CONFIGURED]` (BROKEN) or `[CHECKOUT_UNKNOWN]` (not proven). It is read-only: two GETs at Stripe.
+
 ## Rollback and failure recovery
 
 Pause automation in founder console; disable checkout before any payment incident. Re-promote the prior approved Pages deployment using the existing operator path. Retain additive schema unless an independently reviewed migration is required. Never delete customer records or alter prior paid entitlements to make a test pass. For a failed database step, inspect the exact project and error, reconcile the migration, then rerun only the relevant action. `--apply` without a concrete action now fails rather than returning a misleading successful zero-change receipt.
