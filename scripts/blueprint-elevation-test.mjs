@@ -28,9 +28,12 @@ assert.equal(buyerFamily({buyer_family:'individual'}),'personal');assert.equal(b
 assert.equal(buyerFamily({buyer_family:'nonsense'}),'owner');assert.equal(buyerFamily({team:'Just me, I work alone'}),'solo');
 for(const f of Object.keys(SITUATION_KINDS)){
  const answers=family(f),doc=structureFixtureV3(answers,{n:4});admit(doc,answers);
- const kinds=new Set(doc.sections[SITUATION].map(r=>r.kind));assert.deepEqual([...kinds].sort(),Object.keys(SITUATION_KINDS[f]).sort(),f);
+ // ready_text (0 to 3, 18 Dec 2026) is optional: the required kinds are those with a floor above 0.
+ const need=Object.entries(SITUATION_KINDS[f]).filter(([,c])=>c==='top'||c[0]>0).map(([k])=>k);
+ const kinds=new Set(doc.sections[SITUATION].map(r=>r.kind));assert.deepEqual([...kinds].sort(),need.sort(),f);
+ {const d=structureFixtureV3(answers,{n:4});d.sections[SITUATION].push({kind:'ready_text',title:'Seat decision request',body:'Ready-to-send text "Seat decision request": To the CFO. Subject: seats for the pilot. Please approve the seats by Friday.',fact_key:d.sections[SITUATION][0].fact_key,fact_quote:d.sections[SITUATION][0].fact_quote,unknowns_or_assumptions:d.sections[SITUATION][0].unknowns_or_assumptions});assert.doesNotThrow(()=>admit(d,answers),f+' admits a ready-to-send text');}
  // Every kind the family needs is required: drop one kind's records and admission names it.
- for(const kind of Object.keys(SITUATION_KINDS[f])){const d=structureFixtureV3(answers,{n:4});d.sections[SITUATION]=d.sections[SITUATION].filter(r=>r.kind!==kind);
+ for(const kind of need){const d=structureFixtureV3(answers,{n:4});d.sections[SITUATION]=d.sections[SITUATION].filter(r=>r.kind!==kind);
   if(!d.sections[SITUATION].length)d.sections[SITUATION]=[{...structureFixtureV3(family('owner'),{n:4}).sections[SITUATION][0]}]; // keep the section non-empty
   refused(d,answers,new RegExp(SITUATION+'.*'+kind),f+' without '+kind);}
  // Another family's kind is refused for this buyer.
