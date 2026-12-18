@@ -60,3 +60,6 @@ create or replace function public.spry_claim_assessment_notice() returns setof p
       )
       returning n.*;
     end $function$;
+
+-- 4. her founder alert settings send the new kind (applied live 18 Dec 2026 with her yes); a '*' list already does.
+update public.spry_wl_notify_settings set categories=array_append(categories,'directory_reader') where id and not ('directory_reader'=any(categories)) and not ('*'=any(categories));
