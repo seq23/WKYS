@@ -108,13 +108,15 @@ for (const scenario of SCENARIOS) {
   await writeFile('public/assessment-start.html', out); }
 const indexNowKey = (await readdir('.')).filter(f => /^[a-f0-9]{32}\.txt$/.test(f));
 if (indexNowKey.length !== 1) throw Error(`expected one IndexNow key file at the root, found ${indexNowKey.length}`);
-for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-return.html', 'marketing-preferences.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
+for (const file of ['client.html', 'founder.html', 'fulfillment.html', 'assessment-return.html', 'marketing-preferences.html', 'directory.html', 'robots.txt', 'BingSiteAuth.xml', '_headers', '_redirects', '_routes.json', 'assets', ...indexNowKey]) await cp(file, `public/${file}`, { recursive: true });
 // Pinned lines in browser assets: the build writes each marked line's words (server/line-sets.mjs) into the served copy.
 { const walk = async d => (await Promise.all((await readdir(d, { withFileTypes: true })).map(e => e.isDirectory() ? walk(`${d}/${e.name}`) : [`${d}/${e.name}`]))).flat();
   for (const f of (await walk('public/assets')).filter(f => f.endsWith('.js'))) {
     const src = await readFile(f, 'utf8'); if (!src.includes('<!--@line:')) continue;
     const out = fillLineMarkers(src, 'js'); if (out.includes('<!--@line:')) throw Error(`${f}: a line marker is not a whole string literal`);
     await writeFile(f, out); } }
+await mkdir('public/apps/directory/data', { recursive: true });
+await cp('apps/directory/data/entries.json', 'public/apps/directory/data/entries.json');
 for (const icon of ['favicon.ico', 'apple-touch-icon.png']) await cp(`assets/${icon}`, `public/${icon}`);
 await writeFile('public/site.webmanifest', JSON.stringify({
   name: SITE.name,
