@@ -18,7 +18,7 @@ export function computeUpgradeBalanceCents(paidBlueprintOrder){
 }
 const origin='https://wekeepyouspry.com';
 
-async function mail(env,to,subject,text,id,headers){need(env.SPRY_RESEND_KEY&&env.SPRY_EMAIL_FROM,503,'Mail not configured.');const r=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[to],subject,text,...(headers?{headers}:{})})});need(r?.id,502,'Mail receipt missing.');return r.id;}
+export async function mail(env,to,subject,text,id,headers){need(env.SPRY_RESEND_KEY&&env.SPRY_EMAIL_FROM,503,'Mail not configured.');const r=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[to],subject,text,...(headers?{headers}:{})})});need(r?.id,502,'Mail receipt missing.');return r.id;}
 // Capture intent only. The scheduler owns confirmation delivery and retries.
 export async function optin(env,c,contact){const token=crypto.randomUUID()+crypto.randomUUID();await rpc(c,'spry_marketing_optin',{p_contact:contact.id,p_hash:await hash(token)});}
 export async function confirmationTick(env,c){

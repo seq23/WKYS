@@ -13,6 +13,9 @@ import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs'
 import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,samplePdfBody} from '../site/sample-preview.mjs';
 import { SCENARIOS, scenarioHubBody, scenarioDetailBody } from '../site/scenarios.mjs';
 import { trustBlock, trustFaq } from '../site/trust-blocks.mjs';
+import { ENTRIES as DIRECTORY } from '../site/directory-data.mjs';
+import { industryBlock, hubBody, entryBody, entryPath, entryImage, entryTitle, entryDescription, entryJsonld, hubJsonld } from '../site/directory.mjs';
+import { flagOn } from '../site/flags.mjs';
 import { fillLineMarkers } from '../server/line-sets.mjs';
 
 await rm('public', { recursive: true, force: true });
@@ -65,7 +68,7 @@ for (const page of LANDING) {
   const { faq } = rendered;
   const path = '/' + page.slug;
   const ld = jsonld({ path, title: page.title, description: page.description, faq, offers: page.kind === 'offer', article: page.kind !== 'offer', published: page.published, updated: page.updated, crumb: page.h1, speakable: true });
-  const html = `<!doctype html><html lang="en"><head>${head({ title: page.title, description: page.description, path, clarity: true, jsonld: ld, type: page.kind === 'offer' ? 'website' : 'article' })}</head><body>${header({ hasForm: true })}${body}${foot}</body></html>`;
+  const html = `<!doctype html><html lang="en"><head>${head({ title: page.title, description: page.description, path, clarity: true, jsonld: ld, type: page.kind === 'offer' ? 'website' : 'article' })}</head><body>${header({ hasForm: true })}${flagOn('directoryPublic') ? body.replace(/<\/article>(?![\s\S]*<\/article>)/, industryBlock(page.slug) + '</article>') : body}${foot}</body></html>`;
   await writeFile(`public/${page.slug}.html`, html);
   sitemap.push({ loc: abs(path), lastmod: page.updated });
 }
@@ -100,6 +103,19 @@ for (const scenario of SCENARIOS) {
   await writeFile(`public/scenarios/${scenario.slug}/index.html`, html);
   sitemap.push({ loc: abs(path), lastmod: scenario.updated });
 }
+
+// The AI workflow directory (/directory, /directory/<slug>/). While directoryPublic is off it is a preview:
+// built, noindex, and kept out of sitemap.xml and llms.txt.
+{ const pub = flagOn('directoryPublic'), css = '/assets/directory.css';
+  const page = (meta, body) => `<!doctype html><html lang="en"><head>${head({ ...meta, clarity: false, css, noindex: !pub })}</head><body>${header({ hasForm: false })}${body}${foot}<script src="/assets/directory.js" defer></script></body></html>`;
+  await writeFile('public/directory.html', page({ title: 'Free AI Workflow Directory for Owners and Operators | We Keep You Spry', description: `Free, plain-English AI workflow one-pagers by industry: the steps, the tools and what to watch out for.`, path: '/directory', image: '/assets/directory/directory.png', imageAlt: 'Free AI workflow directory by We Keep You Spry', jsonld: hubJsonld(abs) }, hubBody()));
+  if (pub) sitemap.push({ loc: abs('/directory'), lastmod: '2026-12-18' });
+  for (const e of DIRECTORY) {
+    if (!existsSync(entryImage(e).slice(1))) throw Error(`directory: missing share image ${entryImage(e)} (run node scripts/directory-images.mjs)`);
+    await mkdir(`public/directory/${e.slug}`, { recursive: true });
+    await writeFile(`public/directory/${e.slug}/index.html`, page({ title: entryTitle(e), description: entryDescription(e), path: entryPath(e), type: 'article', image: entryImage(e), imageAlt: e.title, jsonld: entryJsonld(e, abs) }, entryBody(e)));
+    if (pub) sitemap.push({ loc: abs(entryPath(e)), lastmod: '2026-12-18' });
+  } }
 
 // Copied as they are. client.html and founder.html are the signed-in apps: never re-rendered.
 // assessment-start.html is copied with only its trust markers filled (the checkout acceptance block, what you'll need).
@@ -148,7 +164,7 @@ ${group('niche')}
 
 ## Locations
 ${group('location')}
-
+${flagOn('directoryPublic') ? `\n## Free AI workflow directory\n- [Free AI workflow directory](${abs('/directory')}): free plain-English one-pagers by industry: steps, tools, sources and what to watch out for.\n${DIRECTORY.map(e => `- [${e.title}](${abs(entryPath(e))}): ${e.summary}`).join('\n')}\n` : ''}
 ## Questions
 ${group('question')}
 

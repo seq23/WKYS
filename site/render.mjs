@@ -9,8 +9,9 @@ const plain = s => fillPrices(s).replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
 
 export const abs = path => SITE.url + (path === '/' ? '/' : path);
 
-export function head({ title, description, path, noindex, clarity, jsonld, type = 'website', css = '' }) {
+export function head({ title, description, path, noindex, clarity, jsonld, type = 'website', css = '', image, imageAlt }) {
   const url = path ? abs(path) : null;
+  const og = image ? abs(image) : SITE.ogImage, ogAlt = imageAlt || 'We Keep You Spry: AI Blueprint for business, teams and ventures';
   return [
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
     `<title>${esc(title)}</title><meta name="description" content="${esc(fillPrices(description))}">`,
@@ -19,8 +20,8 @@ export function head({ title, description, path, noindex, clarity, jsonld, type 
     '<meta name="theme-color" content="#14251e">',
     `<meta property="og:type" content="${type}"><meta property="og:site_name" content="${SITE.name}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">`,
     url ? `<meta property="og:url" content="${url}">` : '',
-    `<meta property="og:image" content="${SITE.ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="We Keep You Spry: AI Blueprint for business, teams and ventures">`,
-    `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${SITE.ogImage}">`,
+    `<meta property="og:image" content="${og}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(ogAlt)}">`,
+    `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(description)}"><meta name="twitter:image" content="${og}">`,
     '<link rel="icon" href="/assets/mark.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/growth.css"><script src="/assets/site.js" defer></script>',
     css ? `<link rel="stylesheet" href="${css}">` : '',
     clarity ? '<script src="/assets/clarity.js" defer></script>' : '',
@@ -31,7 +32,7 @@ export function head({ title, description, path, noindex, clarity, jsonld, type 
 export const logo = (label = true) => `<a class="logo" href="/"${label ? ' aria-label="We Keep You Spry home"' : ''}><span class="wky">we keep you</span>spry<span>.</span></a>`;
 
 // hasForm: the page carries the inquiry form, so "Inquire" stays on the page.
-export const header = ({ hasForm }) => `<a class="skip" href="#main">Skip to content</a><header class="nav">${logo()}<button class="menu" aria-expanded="false" aria-controls="navlinks">Menu</button><nav id="navlinks" aria-label="Primary navigation"><a href="/approach">Our approach</a><a href="/experiences">Who we help</a><a href="/scenarios">Sample Case Studies</a><a href="/pricing">Pricing</a><a href="/free-ai-tools">Free tools</a><a href="/resources">Resources</a><a href="/faq">FAQ</a><a href="/blueprint" class="navcta cta-primary">Start your Blueprint</a></nav></header>`;
+export const header = ({ hasForm }) => `<a class="skip" href="#main">Skip to content</a><header class="nav">${logo()}<button class="menu" aria-expanded="false" aria-controls="navlinks">Menu</button><nav id="navlinks" aria-label="Primary navigation"><a href="/approach">Our approach</a><a href="/experiences">Who we help</a><a href="/scenarios">Sample Case Studies</a><a href="/pricing">Pricing</a><a href="/free-ai-tools">Free tools</a><a href="/directory">AI workflows</a><a href="/resources">Resources</a><a href="/faq">FAQ</a><a href="/blueprint" class="navcta cta-primary">Start your Blueprint</a></nav></header>`;
 
 function alexWidget(){
  return `<aside class="alex-widget" data-alex-widget data-clarity-mask="True" aria-label="Alex AI advisor"><button type="button" class="alex-toggle" data-alex-toggle aria-expanded="false" aria-controls="alex-panel"><img src="/assets/alex-morgan.webp" alt="" aria-hidden="true" width="40" height="40" class="alex-portrait">Ask Alex · AI advisor</button><section id="alex-panel" data-alex-panel hidden aria-label="Chat with Alex"><header><img src="/assets/alex-morgan.webp" alt="AI-generated portrait of Alex Morgan" width="48" height="48" class="alex-portrait"><strong>Alex Morgan</strong><span>AI Transformation Advisor · AI-powered</span><button type="button" data-alex-close aria-label="Close chat">×</button></header><div data-alex-log role="log" aria-live="polite" aria-relevant="additions text"></div><form><label for="alex-message">Your question</label><textarea id="alex-message" maxlength="500" rows="2" required placeholder="Tell me about your organization"></textarea><p id="alex-ai-notice" class="alex-note">By sending, you agree to AI processing by Cloudflare Workers AI, including recent chat context. Do not share sensitive information. <a href="/privacy">Privacy notice</a>.</p><button type="submit" data-alex-ai-send aria-describedby="alex-ai-notice">Ask Alex</button></form><nav aria-label="Paid services"><a href="/blueprint">Start your Blueprint</a><a href="/30-day-ai-implementation">Explore Transformation</a><a href="/90-day-ai-engagement">Discuss Partnership</a></nav><div class="alex-actions"><button type="button" data-alex-reset>Clear conversation</button><a href="/#inquire">Prefer a human?</a></div></section></aside><link rel="stylesheet" href="/assets/alex-widget.css"><script type="module" src="/assets/alex-widget.js"></script>`;

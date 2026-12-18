@@ -1,0 +1,40 @@
+/* AI workflow directory (/directory, /directory/<slug>/). Uses the site tokens in style.css. */
+.dir-hero{padding:clamp(40px,6vw,90px) clamp(20px,7vw,110px) 24px;max-width:1100px}
+.dir-hero h1{font-size:clamp(40px,5.6vw,82px)}
+.dir-browse,.dir-related{padding:12px clamp(20px,7vw,110px) clamp(40px,6vw,80px)}
+.dir-types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:10px 0 18px}
+.dir-type{display:grid;gap:6px;text-align:left;padding:24px 22px;border:2px solid var(--forest);background:#fffef8;color:var(--forest);min-height:130px;align-content:start}
+.dir-type strong{font-size:clamp(22px,2.2vw,30px);line-height:1.1;letter-spacing:-.03em;font-weight:600}
+.dir-type span{font-size:14px;color:var(--muted)}
+.dir-type:hover{background:#eef3e4}
+.dir-type[aria-pressed="true"]{background:var(--forest);color:var(--oat)}
+.dir-type[aria-pressed="true"] span{color:#c1d2b9}
+.dir-ind{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:400;color:var(--muted)}
+.dir-ind select{width:auto;padding:6px 10px;font-size:14px}
+.dir-count{margin:22px 0 12px;font-weight:700}
+.dir-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.dir-card a{display:block;height:100%;padding:24px;background:#fffef8;border:1px solid var(--line);text-decoration:none}
+.dir-card a:hover,.dir-card a:focus-visible{border-color:var(--forest)}
+.dir-card h3{font-size:22px;margin:10px 0}
+.dir-card p{margin:0 0 10px;font-size:15px}
+.dir-meta{color:var(--muted);font-size:13px!important}
+.dir-tags{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.dir-tags span{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;background:#e5e9dc;padding:3px 8px}
+.dir-tags .dir-kind{background:var(--lime)}
+.dir-empty{padding:24px;border:1px dashed var(--line)}
+.dir-cta{padding:clamp(45px,7vw,90px) clamp(20px,7vw,110px)}
+.dir-entry{max-width:900px;margin:auto;padding:36px 24px 0}
+.dir-entry .dir-cta,.dir-entry .dir-related{margin:0 -24px;padding-left:24px;padding-right:24px}
+.dir-crumb{font-size:14px;margin-bottom:22px}
+.dir-entry h1{font-size:clamp(34px,5vw,60px)}
+.dir-entry h2{font-size:clamp(26px,3.2vw,38px);margin:40px 0 16px}
+.dir-facts{display:flex;flex-wrap:wrap;gap:12px;margin:0}
+.dir-facts div{background:#e5e9dc;padding:10px 16px}
+.dir-facts dt{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+.dir-facts dd{margin:0}
+.dir-steps ol{padding-left:24px}.dir-steps li{padding:8px 0;font-size:18px}
+.dir-watch p{background:#fff0d3;border-left:4px solid #9b6a20;padding:14px;color:#503913}
+.dir-tools ul,.dir-sources ul{padding-left:20px}.dir-tools li,.dir-sources li{padding:4px 0}
+.dir-email h2{margin-top:0}
+.dir-share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 0}.dir-share a,.dir-share button{border:1px solid var(--forest);background:transparent;color:var(--forest);padding:8px 14px;font-size:14px;text-decoration:none;min-height:40px}.dir-share .primary{background:var(--lime);border-color:var(--lime);font-weight:700}
+@media(max-width:760px){.dir-types{grid-template-columns:1fr 1fr}.dir-type{min-height:120px;padding:18px 16px}.dir-grid{grid-template-columns:1fr}.dir-steps li{font-size:17px}}
