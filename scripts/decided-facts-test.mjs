@@ -1,3 +1,4 @@
+import {SITUATION_KINDS} from '../server/assessment-structure.mjs';
 // Decided once (server/decided-facts.mjs), from the $0 free run of 13 Dec 2026 (0 of 11 passed): the ranking and each
 // card's intake row are code's, the shared call's decisions obey the buyer's own data rules, every section is checked
 // against them by name, and the mechanical shapes (hours, week labels, internal tags, formatting marks) are built by code.
@@ -49,6 +50,14 @@ assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'a
  assert.match(issue([{who:'Owner',touches:[...L,'Refunds']}]),/exactly once/,'a made-up label is refused');
  assert.match(issue([{who:'COO',touches:L}]),/c5_approvals must group/,'a who outside team_roles is refused');
  assert.equal(decidedInput({intake_version:2,v2:{c1:'solo',c5:['spending']}}).approvals,undefined,'a solo plan has no split: the buyer approves');}
+// A plan-level message (free run of 18 Dec 2026: "send the CFO the seat request", printed nowhere): it must be printed in
+// a For your situation ready_text record, and its home exists for every buyer family.
+{const dec={plan_messages:[{name:'Seat decision request',to:'CFO'}],workflows:[]};
+ const miss=messageFindings({'For your situation':[{kind:'eval',title:'W1: test',body:'Run five rows.'}]},dec);
+ assert.equal(miss.length,1);assert.match(miss[0].issue,/Seat decision request[^]*ready_text/,'an unprinted plan message is a finding with its home named');
+ assert.deepEqual(messageFindings({'For your situation':[{kind:'ready_text',title:'Seat decision request',body:textMarker('Seat decision request')+': To the CFO. Subject: 40 seats.'}]},dec),[],'printed in full, it passes');
+ for(const [f,k] of Object.entries(SITUATION_KINDS))assert.deepEqual(k.ready_text,[0,3],f+' can hold a ready-to-send text');
+ assert.match(decisionsIssue({...ok,plan_messages:[{name:'x'}]},['W1','W2'],{roles,data:approved}),/plan_messages/,'a plan message with no receiver is refused');}
 assert.match(bad(d=>{d.workflows[0].setup_hours='4 to 6';}),/one number/,'a range of setup hours is refused');
 assert.match(bad(d=>{d.workflows[1].go_live_week=7;}),/go_live_week/,'a go-live outside the five weeks is refused');
 // One baseline, decided once (trial of 14 Dec 2026: week 1 and the roadmap gave two baseline days).
