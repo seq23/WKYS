@@ -104,6 +104,8 @@ export const WF_ENDS=o(['message','An email or message'],['document','A document
 function F(id,label,kind,x={}){return Object.freeze({id,label,kind,req:false,why:'',...x});}
 const notIndividual=t=>t!=='individual';
 const BIZ=TYPE_IDS.filter(t=>t!=='individual'); // ads and website are business questions
+// Buyers who run or own the business (the same set asked how customers find them): not households, not inside-company IT or AI leads.
+const CUSTOMER_TYPES=TYPE_IDS.filter(t=>!['individual','technology','ai_leader'].includes(t));
 const siteOn=v=>v.site_has==='yes'||v.site_has==='want'||(Array.isArray(v.site_by_venture)&&v.site_by_venture.some(r=>r.has==='yes'||r.has==='want'));
 const adsOn=v=>v.ads_run==='yes_me'||v.ads_run==='yes_team';
 const hasAddress=v=>!!(v.site_url&&String(v.site_url).trim())||(Array.isArray(v.site_competitors)&&v.site_competitors.some(r=>r.url))||(Array.isArray(v.site_by_venture)&&v.site_by_venture.some(r=>r.url));
@@ -345,6 +347,13 @@ export const CORE=Object.freeze([
  // Business basics (hostile groups 1, 3, 4 and 6).
  F('channels','How customers find you','multi',{types:TYPE_IDS.filter(t=>!['individual','technology','ai_leader'].includes(t)),opts:()=>o(['referrals','Referrals and word of mouth'],['repeat','Repeat customers'],['search','Google search'],['maps','Google Maps or Business Profile'],['paid_ads','Paid ads'],['social','Social media'],['lead_sites','Lead sites and marketplaces'],['outbound','Outbound sales'],['partners','Partners or brokers'],['events','Events and trade shows'],['bids','RFPs and bids'],['other','Other']),why:'The plan puts effort where your work really comes from.'}),
  F('billing','How you charge','multi',{types:TYPE_IDS.filter(notIndividual),showIf:v=>['solo','owner','combined','multi_venture','unknown'].includes(typeOf(v))||industriesOf(v).some(i=>PRO_INDUSTRIES.includes(i)),opts:()=>o(['hourly','Hourly'],['fixed','Fixed fee'],['retainer','Retainer'],['contingency','Contingency'],['subscription','Subscription'],['per_job','Per job or unit'],['other','Other']),why:'Hourly work turns time saved into capacity; fixed fees turn it into margin.'}),
+ // Her ruling 18 Dec 2026: the intake proves we understand the business (customers, offers, how the money comes in)
+ // before the plan shows what we can build; asked of every business buyer, website or not. The Blueprint opens by
+ // playing these back (server/understand-business.mjs). suggest: Alex offers a best-guess answer to a buyer who is not sure.
+ F('biz_customers','Your best customers: who they are and why they pick you','line',{types:CUSTOMER_TYPES,max:300,suggest:true,why:'Your plan opens by playing this back, and growth ideas start from the customers you want more of.'}),
+ F('site_services','Your main services or products, with a rough price if you like (up to 10)','rows',{types:BIZ,showIf:v=>siteOn(v)||CUSTOMER_TYPES.includes(typeOf(v)),reqIf:siteOn,maxRows:10,cols:[['item','Service or product','line',120,true],['price','Rough price','line',40,false]],why:'The plan opens with what you sell; a site plan builds a page for each one.'}),
+ F('top_offer','Which one earns you the most, and which do you want to sell more of?','line',{types:CUSTOMER_TYPES,max:200,suggest:true,why:'Growth ideas start from the offer that earns the most.'}),
+ F('money_mix','Where most of your money comes from','pick',{types:CUSTOMER_TYPES,opts:()=>o(['new','New customers each time'],['repeat','Repeat customers'],['contracts','Ongoing contracts, retainers or subscriptions'],['few_big','A few big accounts']),why:'It decides whether growth means more new customers, more repeat work or bigger accounts.'}),
  F('o3','Busy and slow seasons','line',{types:TYPE_IDS.filter(notIndividual),max:200,why:'The plan never starts a change in your busiest weeks.'}),
  F('after_hours','Who answers after hours and on weekends?','pick',{types:TYPE_IDS.filter(notIndividual),showIf:v=>typeOf(v)==='owner'||safetyCritical(v),reqIf:v=>safetyCritical(v),opts:()=>o(['on_call','An on-call tech'],['answering_service','An answering service'],['owner_cell','The owner’s cell'],['nobody','Nobody']),why:'In a safety-critical trade, every after-hours message needs a number someone answers.'}),
  F('export_counts','Can your main software export counts or reports (for example, jobs or tickets a month)?','pick',{types:TYPE_IDS.filter(notIndividual),opts:()=>YESNO,why:'Week 1 baselines come from those reports, not a stopwatch.'}),
@@ -374,7 +383,6 @@ export const CORE=Object.freeze([
  F('site_by_venture','Website per venture','rows',{req:true,types:['multi_venture'],cols:[['venture','Venture','line',60,true],['has','Website','pick',['yes','want','no_need'],false],['url','Address','line',200,false]]}),
  F('site_url','Its address','line',{types:BIZ,showIf:v=>v.site_has==='yes',max:200}),
  F('site_action','What should a visitor do?','pick',{req:true,types:BIZ,showIf:siteOn,opts:()=>o(['call','Call'],['book','Book'],['buy','Buy'],['form','Fill a form'],['visit','Visit'],['other','Other'])}),
- F('site_services','Your main services or products (up to 10)','rows',{req:true,types:BIZ,showIf:siteOn,maxRows:10,cols:[['item','Service or product','line',120,true]]}),
  F('site_areas','Areas you serve (cities, regions, or “online, anywhere”)','line',{types:BIZ,showIf:siteOn,max:200}),
  // IF130 comes before the site details for multi-venture, so the site questions are asked once, about that venture.
  F('mv_dash_domain','Which domain should the dashboard live on?','line',{types:['multi_venture'],showIf:v=>hasSite(v),max:80,listFor:v=>[...ventureDomains(v),'A new domain'],why:'Pick one of your ventures with a website, or type “A new domain”.'}),
@@ -677,6 +685,25 @@ export function requiredFor(f,v){const t=typeOf(v);return isReq(f,t)||(!!f.reqIf
 export function visibleFields(t){return [...CORE.filter(f=>visibleFor(f,t)),...(PACKS[t]||[]),...INDUSTRY_FIELDS.filter(f=>visibleFor(f,t)),PACK_NOTES,...MONEY.filter(f=>visibleFor(f,t)),FINAL_NOTES];}
 export function packFieldIds(t){return (PACKS[t]||[]).map(f=>f.id);}
 export const ALL_FIELDS=Object.freeze(new Map([...CORE,...MONEY,FINAL_NOTES,PACK_NOTES,...Object.values(PACKS).flat(),...INDUSTRY_FIELDS].map(f=>[f.id,f])));
+/** Text questions Alex can draft an answer for; one he drafted and the buyer kept unedited is listed in `suggested`. */
+export const SUGGEST_FIELDS=Object.freeze([...ALL_FIELDS.values()].filter(f=>f.kind==='line'||f.kind==='text').map(f=>f.id));
+/** One answer as plain words (option labels, rows as "item at price"), or '' when not given, not sure, or not asked of this buyer. */
+export function answerText(v={},id){
+ const t=typeOf(v),f=ALL_FIELDS.get(id),x=v[id];if(!f||x===undefined||x===''||x===NOT_SURE||!visibleFor(f,t))return '';
+ if(f.kind==='multi')return Array.isArray(x)&&x.length?many(f,t,x):'';
+ if(f.kind==='pick')return lbl(f,t,x);
+ if(f.kind==='rows')return Array.isArray(x)?x.filter(isObj).map(r=>[r[f.cols[0][0]],...f.cols.slice(1).map(([c])=>r[c])].filter(y=>typeof y==='string'&&y.trim()).map(y=>y.trim()).join(' at ')).filter(Boolean).join('; '):'';
+ return typeof x==='string'?x.trim():'';
+}
+/** What Alex may read to suggest an answer: the buyer's industry and business answers so far, labelled, bounded. Never
+ * workflows, money figures, data rules or names beyond the plan name's absence (the plan name is left out). */
+export function answerContext(v={}){
+ const t=typeOf(v),parts=[];
+ const say=id=>{const txt=answerText(v,id);if(txt)parts.push(`${fieldLabel(ALL_FIELDS.get(id),t)}: ${txt}`);};
+ if(TYPE_IDS.includes(v.c1))parts.push(`Buyer: ${BUYER_TYPES.find(b=>b.id===t).label}`);
+ for(const id of ['c1b','c1b_sub','c1b_line','c3_country','channels','billing','biz_customers','site_services','top_offer','money_mix','o3','site_has','c4_goals','c4_line'])say(id);
+ return parts.join('. ').slice(0,1500);
+}
 export function wfFieldsFor(t,w,v){return WF_FIELDS.filter(f=>visibleFor(f,t)&&!f.hiddenField&&(!f.pattern||w?.pattern===f.pattern)&&(!f.showIfW||f.showIfW(w||{},v)));}
 export function answered(f,v){
  if(v===NOT_SURE)return true;
@@ -731,7 +758,7 @@ function cleanValue(f,v,ref,t){
 }
 // Options for validation are the union across every buyer type, so a type change keeps earlier answers (decision 21).
 function allOptionIds(f){const s=new Set();for(const t of TYPE_IDS)for(const x of optionsFor(f,t))s.add(x.id);return s;}
-const TOP_KEYS=new Set(['wf','star','order','ack','health_consent','trade']);
+const TOP_KEYS=new Set(['wf','star','order','ack','health_consent','trade','suggested']);
 const WF_BY_ID=new Map(WF_FIELDS.map(f=>[f.id,f]));
 /** Strict whitelist of a submitted v2 object. Throws IntakeError (status 400) on any unknown key, kind or choice. */
 /** checkTrade(trade, out): the server's check of the `trade` top key (server/intake-v2-save.mjs passes
@@ -766,6 +793,8 @@ export function normalizeIntakeV2(raw,{checkTrade=null}={}){
  const wfIds=new Set((out.wf||[]).map(w=>w.id));
  if(raw.star!==undefined&&raw.star!==null&&raw.star!==''){if(typeof raw.star!=='string'||!wfIds.has(raw.star))throw new IntakeError('star','The starred workflow must be one of yours.');out.star=raw.star;}
  if(raw.order!==undefined){if(!Array.isArray(raw.order)||new Set(raw.order).size!==raw.order.length||!raw.order.every(x=>wfIds.has(x)))throw new IntakeError('order','Order lists your own workflows once each.');if(raw.order.length)out.order=[...raw.order];}
+ // The answers Alex suggested and the buyer kept as written (her ruling 18 Dec 2026): the plan marks them as our assumption.
+ if(raw.suggested!==undefined){if(!Array.isArray(raw.suggested)||raw.suggested.length>SUGGEST_FIELDS.length||!raw.suggested.every(k=>SUGGEST_FIELDS.includes(k)))throw new IntakeError('suggested','suggested: only questions Alex can suggest for.');const kept=[...new Set(raw.suggested)].filter(k=>out[k]!==undefined&&out[k]!==NOT_SURE);if(kept.length)out.suggested=kept;}
  for(const k of ['ack','health_consent'])if(raw[k]!==undefined){if(typeof raw[k]!=='boolean')throw new IntakeError(k,`${k}: yes or no.`);out[k]=raw[k];}
  if(raw.trade!==undefined&&raw.trade!==null){
   if(typeof checkTrade!=='function')throw new IntakeError('trade','trade: checked on the server only.');
@@ -952,10 +981,10 @@ export function moneyInputs(v={}){
 }
 /** The v1 answer keys the current engine reads, written from the v2 intake. */
 export function legacyProjection(raw={}){
- const v=raw,t=typeOf(v),F_=id=>ALL_FIELDS.get(id),g=id=>v[id]===undefined||v[id]===''?'not given':typeof v[id]==='string'&&!F_(id).opts?v[id]:F_(id).kind==='multi'?many(F_(id),t,v[id]):F_(id).kind==='rows'?(v[id]===NOT_SURE?'not sure':v[id].map(r=>Object.values(r).join(' / ')).join('; ')):F_(id).kind==='tri'?(v[id]===NOT_SURE?'not sure':Object.entries(dataRule(v)).filter(([,l])=>l.length).map(([k,l])=>`${k}: ${l.join(', ')}`).join('; ')):F_(id).kind==='tags'||F_(id).kind==='order'?(v[id]===NOT_SURE?'not sure':v[id].join(', ')):lbl(F_(id),t,v[id]);
+ const v=raw,t=typeOf(v),F_=id=>ALL_FIELDS.get(id),g=id=>g0(id)+(Array.isArray(v.suggested)&&v.suggested.includes(id)?' (suggested by our AI, not confirmed by them)':''),g0=id=>v[id]===undefined||v[id]===''?'not given':typeof v[id]==='string'&&!F_(id).opts?v[id]:F_(id).kind==='multi'?many(F_(id),t,v[id]):F_(id).kind==='rows'?(v[id]===NOT_SURE?'not sure':v[id].map(r=>Object.values(r).join(' / ')).join('; ')):F_(id).kind==='tri'?(v[id]===NOT_SURE?'not sure':Object.entries(dataRule(v)).filter(([,l])=>l.length).map(([k,l])=>`${k}: ${l.join(', ')}`).join('; ')):F_(id).kind==='tags'||F_(id).kind==='order'?(v[id]===NOT_SURE?'not sure':v[id].join(', ')):lbl(F_(id),t,v[id]);
  const pack=[...(PACKS[t]||[]),...INDUSTRY_FIELDS.filter(f=>shown(f,v)&&v[f.id]!==undefined)].map(f=>`${f.label}: ${g(f.id)}`).join('. ');
  const shownCore=ids=>ids.map(id=>F_(id)).filter(f=>visibleFor(f,t)&&shown(f,v)&&v[f.id]!==undefined).map(f=>`${fieldLabel(f,t)}: ${g(f.id)}`).join('. ');
- const basics=shownCore(['c1b','c1b_sub','c1b_line','channels','billing','o3','after_hours','export_counts','lead_time','archive','c27','device','it_modes','i2_phone','i2_computer','i4','i5','i6_ai','i_access','mv_dash_domain','site_platform','site_features','site_plan_cost','site_renewal','dash_home','site_pages','dash_dns','domain_login','domain_email','dash_people','home_page']);
+ const basics=shownCore(['c1b','c1b_sub','c1b_line','channels','billing','biz_customers','site_services','top_offer','money_mix','o3','after_hours','export_counts','lead_time','archive','c27','device','it_modes','i2_phone','i2_computer','i4','i5','i6_ai','i_access','mv_dash_domain','site_platform','site_features','site_plan_cost','site_renewal','dash_home','site_pages','dash_dns','domain_login','domain_email','dash_people','home_page']);
  const hp=homePick(v),homeLine=(hp&&hp.decided?` Dashboard home (we picked): ${lbl(F_(hp.field),t,hp.home)}. ${hp.reason}`:'')+(hp?.home==='move_site'&&sitePages(v).source==='default'?` Site pages: ${SITE_PAGES_DEFAULT} assumed (not given).`:'');
  const tot=totals(v),ranked=rankWorkflows(v);
  const wfText=ranked.map(r=>{const w=v.wf.find(x=>x.id===r.id);return `${r.rank}. ${w.name||'Workflow'} [${r.plan==='full'?'full plan':'ranked'}]: ${w.freq_per==='seasonal'?'a few times a year':w.freq_per===NOT_SURE||w.freq_n===NOT_SURE||!w.freq_n?'frequency not sure':`${w.freq_n} ${lbl(WF_BY_ID.get('freq_per'),t,w.freq_per)}`} in total, ${w.minutes===NOT_SURE||!w.minutes?'minutes not sure':lbl(WF_BY_ID.get('minutes'),t,w.minutes)+' minutes each'}, in ${w.tool||'?'}${w.who?`, done by ${w.who}`:''}${w.people?` (${w.people} people)`:''}; starts with ${lbl(WF_BY_ID.get('starts'),t,w.starts)}, ends as ${lbl(WF_BY_ID.get('ends'),t,w.ends)}${w.per_month?`; ${w.per_month} projects or bids a month`:''}${w.venture?`; venture ${w.venture}`:''}${w.lane?`; ${w.lane==='shared'?`both sides (business share ${w.biz_share&&w.biz_share!==NOT_SURE?w.biz_share+'%':'not given: no dollars'})`:w.lane+' side'}`:''}${w.win?`; would win: ${lbl(WF_BY_ID.get('win'),t,w.win)}`:''}${w.otherwise?`; otherwise needs: ${lbl(WF_BY_ID.get('otherwise'),t,w.otherwise)}`:''}${w.other_team?`; needs another team: ${w.other_team}`:''}${w.peak_weeks||w.peak_runs?`; peaks ${w.peak_runs?w.peak_runs+' a week':''} ${w.peak_weeks||''}`.trimEnd():''}${w.good?`; good result: ${w.good}`:''}${w.example?`; example: ${w.example}`:''}${w.notes?`; notes: ${w.notes}`:''}. ${r.measure?'Hours: '+MEASURE:'About '+r.hours+' h/week'}.`;}).join('\n');

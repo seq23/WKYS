@@ -13,6 +13,7 @@ export function createIntakeCoach({
  getQuestionList,
  getAnswer,
  getUnansweredKeys,
+ getAnswerContext=()=>'',
  onInsertDraft,
  onToggleCollapse,
  isCurrent
@@ -264,7 +265,7 @@ export function createIntakeCoach({
      });
      undoBtn.addEventListener('click',()=>{
       if(!lastUndo)return;
-      onInsertDraft(lastUndo.key,lastUndo.prev);
+      onInsertDraft(lastUndo.key,lastUndo.prev,{undo:true});
       lastUndo=null;
       undoBtn.hidden=true;
       statusLine.textContent='Previous answer restored.';
@@ -308,6 +309,7 @@ export function createIntakeCoach({
     current_answer:activeKey?(getAnswer(activeKey)||''):'',
     scope_context:getScopeContext(),
     unanswered_keys:getUnansweredKeys(),
+    answer_context:String(getAnswerContext()||'').slice(0,1500),
     messages:payloadMessages
    });
    if(!isCurrent())return;
@@ -369,7 +371,7 @@ export function createIntakeCoach({
   open:()=>setCollapsed(false),
   toggle:()=>setCollapsed(!collapsed),
   isCollapsed:()=>collapsed,
-  focusQuestion(key,label,{autoAsk=true}={}){
+  focusQuestion(key,label,{autoAsk=true,suggest=false}={}){
    setCollapsed(false);
    focusedQuestion={key,label:label||questionLabelByKey(key)};
    threads.question=[];
@@ -379,7 +381,9 @@ export function createIntakeCoach({
    root.scrollIntoView({behavior:'smooth',block:'nearest'});
    if(autoAsk){
     const existing=(getAnswer(key)||'').trim();
-    const prompt=existing
+    const prompt=suggest
+     ?'I’m not sure about this one. From my industry and what I’ve told you so far, suggest the answer you think fits my business, and tell me why in one line.'
+     :existing
      ?'Here is my rough draft so far — can you ask 1–2 quick clarifying questions or suggest a clearer, more specific version?'
      :'Can you give me a brief example for this question and ask 1–2 quick clarifying questions so we can draft my answer?';
     sendMessage(prompt);
