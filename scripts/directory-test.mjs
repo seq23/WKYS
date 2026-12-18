@@ -152,4 +152,10 @@ console.log('DIRECTORY_READER_PASS');
     for (const slug of Object.keys(INDUSTRY_PAGES)) assert.ok(hub.includes(`href="/${slug}"`), `hub links the ${slug} guide`);
   }
 }
+// The footer links the directory under Resources as its own card (her ask, 18 Dec 2026), on every page.
+{const { footer } = await import('../site/render.mjs');const f=footer(false);
+ const res=f.slice(f.indexOf('<h2>Resources</h2>'));assert.ok(f.includes('<h2>Resources</h2>'));
+ assert.match(res.slice(0,res.indexOf('</div>')),/<a class="foot-dir" href="\/directory" data-footer-directory>/,'the directory card sits in the Resources column');
+ assert.match(f,/foot-dir-tag">Free</,'it is marked free');
+ const css=await readFile(new URL('../assets/style.css',import.meta.url),'utf8');assert.match(css,/a\.foot-dir\{[^}]*border:1px solid var\(--lime\)/,'it is styled apart from the article links');}
 console.log('DIRECTORY_PLAIN_WORDS_PASS');
