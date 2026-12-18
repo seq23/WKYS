@@ -58,6 +58,12 @@ assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'a
  assert.deepEqual(messageFindings({'For your situation':[{kind:'ready_text',title:'Seat decision request',body:textMarker('Seat decision request')+': To the CFO. Subject: 40 seats.'}]},dec),[],'printed in full, it passes');
  for(const [f,k] of Object.entries(SITUATION_KINDS))assert.deepEqual(k.ready_text,[0,3],f+' can hold a ready-to-send text');
  assert.match(decisionsIssue({...ok,plan_messages:[{name:'x'}]},['W1','W2'],{roles,data:approved}),/plan_messages/,'a plan message with no receiver is refused');}
+// The approval label goes on messages that leave the business, never on a staff note or an automatic reminder (PE free
+// run of 18 Dec 2026: "sent only after the approver's yes" on the note that asks for that yes, and on a timed reminder).
+{const d=k=>({workflows:[{workflow_id:'W1',messages:[{name:'Pack ready',to:'Portco CFO',kind:k}]}]});
+ assert.match(messageFindings({},d('staff'))[0].issue,/then who sends it and when:$/,'a staff note says who sends it');
+ assert.match(messageFindings({},d('client'))[0].issue,/sent only after the approver's yes:$/,'a client message waits for the yes');
+ assert.match(DECIDED_RULE,/for a staff note or a reminder that goes out on its own, who sends it and when/);}
 assert.match(bad(d=>{d.workflows[0].setup_hours='4 to 6';}),/one number/,'a range of setup hours is refused');
 assert.match(bad(d=>{d.workflows[1].go_live_week=7;}),/go_live_week/,'a go-live outside the five weeks is refused');
 // One baseline, decided once (trial of 14 Dec 2026: week 1 and the roadmap gave two baseline days).
@@ -154,7 +160,7 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
  assert.equal(messageFindings({'Build specifications':[{...step,steps:step.steps+' '+text}]},dec).length,1,'printed inside the steps is a finding: texts have their own field');
  assert.deepEqual(messageFindings({'Finished work':[{workflow_id:'W4',deliverable:'Ready-to-send text \u201cInvoice Chase email\u201d, sent only after the approver\'s yes: Hi [name].'}],'Build specifications':[step]},dec),[],'curly quotes around the name are the same line');
  assert.ok(structureFindings(answersFixture,{'Build specifications':[{workflow_id:'W2',messages:text},step]},null,{decided:{decisions:dec}}).findings.some(f=>/W4 uses "Invoice Chase email"/.test(f.issue)),'the merged draft is checked before the checker reads it');
- assert.match(DECIDED_RULE,/WRITTEN TEXT RULE: .*Ready-to-send text "<its name>", sent only after the approver's yes:/,'every writer call is told the line');}
+ assert.match(DECIDED_RULE,/WRITTEN TEXT RULE: .*Ready-to-send text "<its name>", then, for a client, marketing or vendor message, sent only after the approver's yes/,'every writer call is told the line');}
 // Class C: one outcome rule, the same words in every writer call, every desk reader, the editor and the checker.
 {const t='2026-12-16',all={shared:sharedPrompt(t),part:partPrompt(['W1','W2'],2,t),finish:finishPrompt(['W1'],'owner',t),growth:growthPrompt(t),sponsor:sponsorPrompt(t),editor:editorPrompt(answersFixture,t,{decided:{decisions:ok}}),repair:editorPrompt(answersFixture,t,{decided:{decisions:ok},findings:[{section:'Global',issue:'x'}]}),checker:reviewRules(answersFixture,t),...Object.fromEntries(DESK_READERS.map(r=>['reader '+r.id,readerPrompt(r,answersFixture,t)]))};
  for(const [name,p] of Object.entries(all))assert.ok(p.includes(OUTCOME_RULE),'the outcome rule rides in the '+name+' prompt');
