@@ -304,10 +304,12 @@ export function quoteOnlyLine(e,{seats=null,plan=null,short=false}={}){
 // request beside a currency amount, a band or a range is a finding for that call's rewrite. Code reads structure only:
 // a tool name and a figure in one sentence; whether the figure belongs to the tool is not judged, so the rewrite is
 // asked to move or drop it. Cost assumptions cost fields have their own shape check (assessment-financial costFieldIssue).
-const MONEY_NEAR=/(?:\$|\bUSD\s?)\d|\bplanning band\b/i;
+// A spreadsheet cell reference ($O$1) is not money, and a tool's name written as a formula (WORKDAY(...), the Google Sheets
+// date function) is not the tool (free run 18 Dec 2026: two Blueprints held over a WORKDAY formula). Names match as written.
+const MONEY_NEAR=/(?:(?<![A-Za-z])\$|\bUSD\s?)\d|\bplanning band\b/i;
 const escRe=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 export function quoteOnlyFindings(sections,names=quoteOnlyNames()){
- const res=names.map(n=>[n,new RegExp('\\b'+escRe(n)+'\\b','i')]),out=[];
+ const res=names.map(n=>[n,new RegExp('\\b'+escRe(n)+'\\b(?!\\s*\\()')]),out=[];
  for(const [section,rows] of Object.entries(sections||{}))for(const r of Array.isArray(rows)?rows:[])if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){
   if(typeof v!=='string'||(section==='Cost assumptions'&&(k==='setup_cost'||k==='recurring_cost')))continue;
   for(const s of v.split(/(?<=[.;!?])\s+|\n+/))for(const [n,re] of res)if(re.test(s)&&MONEY_NEAR.test(s)){out.push({section,issue:`${r.workflow_id?r.workflow_id+' ':''}${k} prints a figure beside ${n}, which publishes no price: write that ${n} is priced on request (ask ${n} for a written quote) and give no price, band or range for it.`});break;}
