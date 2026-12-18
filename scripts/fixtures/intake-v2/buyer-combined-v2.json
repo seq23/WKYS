@@ -68,7 +68,7 @@
   "pack_notes": "The studio uses its own Google Workspace, business bank card and Claude business login; personal life uses a separate Gmail, personal card and separate personal chat. No client files ever enter personal folders and personal hours are never billed or counted as business capacity. Team: 2 junior designers update Notion project notes (restricted studio Notion access only); a bookkeeper reconciles studio HoneyBook; I own all studio and personal accounts. Personal side also covers travel itineraries and weekend errands. Out of scope: the real estate side-project, investment properties and tax prep.",
   "agents_pref": "not_sure",
   "ads_run": "not_sure",
-  "site_has": "not_sure",
+  "site_has": "yes",
   "security_level": "not_sure",
   "daily_view": "not_sure",
   "i5": [
@@ -152,6 +152,23 @@
   ],
   "c13_exact": "110",
   "c14_exact": "250",
-  "c15_exact": "2000"
+  "c15_exact": "2000",
+  "site_url": "harborridgedesign.example",
+  "site_works": "outdated",
+  "site_action": "book",
+  "biz_customers": "Busy two-income families renovating a first or second home who want it finished without managing the trades themselves.",
+  "site_services": [
+   {
+    "item": "Full-room design",
+    "price": "from USD 4,500"
+   },
+   {
+    "item": "Design consult",
+    "price": "USD 250"
+   }
+  ],
+  "top_offer": "Full-room design earns the most; I want fewer one-off consults and more full rooms.",
+  "money_mix": "few_big",
+  "site_read_consent": true
  }
 }

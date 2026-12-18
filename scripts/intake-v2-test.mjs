@@ -230,7 +230,8 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  assert.equal(I.ALL_FIELDS.get('agents_pref').prefill(),'you_decide','agents default: you decide');
  assert.ok(I.goalOptions&&I.optionsFor(I.ALL_FIELDS.get('daily_view'),'individual').every(o=>!/customer|lead|ad/i.test(o.label)),'individual daily view has no business words');
  assert.match(I.fieldLabel(I.ALL_FIELDS.get('c12'),'owner'),/first 30 days/);
- const base=structuredClone(fixtures['buyer-owner'].v2);const miss=v=>I.missingIntakeV2(I.normalizeIntakeV2(v)).map(([k])=>k);
+ // The owner's site answers are cleared so each site rule below starts from no site.
+ const base=(({site_action,site_services,site_url,site_works,site_read_consent,...rest})=>({...rest,site_has:'not_sure'}))(structuredClone(fixtures['buyer-owner'].v2));const miss=v=>I.missingIntakeV2(I.normalizeIntakeV2(v)).map(([k])=>k);
  for(const id of ['agents_pref','daily_view','ads_run','site_has','security_level']){const v=structuredClone(base);delete v[id];assert.ok(miss(v).includes(id),id+' required');}
  assert.deepEqual(miss({...base,ads_run:'no'}),[],'no ads, no follow-ups');
  assert.deepEqual(miss({...base,ads_run:'yes_team'}).sort(),['ads_platforms','ads_result','ads_spend_band'],'AD2-AD4 required when running ads');

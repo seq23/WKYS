@@ -185,6 +185,9 @@
   "ack": true,
   "c13_exact": "150",
   "c14_exact": "400",
-  "c15_exact": "3300"
+  "c15_exact": "3300",
+  "biz_customers": "Loop Labs: indie app makers who want a weekly growth teardown. Fieldnote: field researchers who want offline-first notes.",
+  "top_offer": "Loop Labs subscriptions earn the most; I want Fieldnote to pay for itself.",
+  "money_mix": "new"
  }
 }

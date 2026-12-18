@@ -142,6 +142,17 @@
   "ack": true,
   "c13_exact": "95",
   "c14_exact": "1200",
-  "c15_exact": "12000"
+  "c15_exact": "12000",
+  "biz_customers": "Mid-size shippers in the Southeast moving 20 to 200 loads a month who want one reliable carrier partner and on-time pickups.",
+  "site_services": [
+   {
+    "item": "Truckload brokerage"
+   },
+   {
+    "item": "Dedicated fleet contracts"
+   }
+  ],
+  "top_offer": "Dedicated fleet contracts earn the most and are what the fund wants to grow.",
+  "money_mix": "contracts"
  }
 }
