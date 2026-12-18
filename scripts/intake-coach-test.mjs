@@ -2,24 +2,35 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {scopes,buyers,buyerGuides,modules,intakeQuestions,optionalIntakeQuestions} from '../assets/assessment-questions.js';
 import {FIRST_SCREEN_WARNING,NOTE_REMINDER} from '../assets/intake-v2.js';
-import {resolveCoachProvider,parseCoachResponse,handleCoachHttpRequest,buildCoachPrompt,sanitizeScopeContext} from '../server/intake-coach.mjs';
+import {resolveCoachProvider,resolveCoachRoutes,workersAiText,parseCoachResponse,handleCoachHttpRequest,buildCoachPrompt,sanitizeScopeContext} from '../server/intake-coach.mjs';
 import {onRequest as coachRouteOnRequest} from '../functions/api/funnel/assessment/coach.js';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
 
 // 2. Private paid AI routing & fail-closed checks (private-data-routes)
 {
  assert.throws(()=>resolveCoachProvider({}),e=>e.status===503);
- assert.throws(()=>resolveCoachProvider({AI:{run:()=>{throw Error('Workers AI must never be called');}}}),e=>e.status===503);
+ // Her yes 18 Dec 2026 ("yes to flash backup"): Cloudflare Workers AI first, WKYS's billed Gemini Flash next, Anthropic last.
+ const ai={run:async()=>({response:'{}'})};
+ assert.equal(resolveCoachProvider({AI:ai}).provider,'cloudflare');
+ assert.equal(resolveCoachProvider({AI:ai}).model,'@cf/openai/gpt-oss-120b');
 
  const anth=resolveCoachProvider({ANTHROPIC_API_KEY:'sk-ant-test-key-1234567890'});
  assert.equal(anth.provider,'anthropic');
 
- const gem=resolveCoachProvider({GEMINI_API_KEY:'AIzaSyTestKey1234567890'});
+ const gem=resolveCoachProvider({SPRY_COACH_GEMINI_KEY:'AIzaSyTestKey1234567890'});
  assert.equal(gem.provider,'gemini');
+ assert.equal(gem.model,'gemini-2.5-flash');
 
- // Anthropic takes precedence when both are set
- const both=resolveCoachProvider({ANTHROPIC_API_KEY:'sk-ant-test-key-1234567890',GEMINI_API_KEY:'AIzaSyTestKey1234567890'});
- assert.equal(both.provider,'anthropic');
+ const all=resolveCoachRoutes({AI:ai,ANTHROPIC_API_KEY:'sk-ant-test-key-1234567890',SPRY_COACH_GEMINI_KEY:'AIzaSyTestKey1234567890'});
+ assert.deepEqual(all.map(r=>r.provider),['cloudflare','gemini','anthropic'],'Alex always has his backups, in order');
+ assert.deepEqual(resolveCoachRoutes({}),[]);
+
+ // Every Workers AI answer shape yields its text
+ assert.equal(workersAiText({response:'a'}),'a');
+ assert.equal(workersAiText({choices:[{message:{content:'b'}}]}),'b');
+ assert.equal(workersAiText({output:[{content:[{type:'output_text',text:'c'}]}]}),'c');
+ assert.equal(workersAiText({response:{reply:'d'}}),'{"reply":"d"}');
+ assert.equal(workersAiText(null),'');
 }
 
 // 2b. Scope context tracks sanitization (prevents prompt injection via arbitrary strings)
@@ -87,7 +98,6 @@ let member=true,assessmentStatus='intake',rateAllowed=true,aiCalls=[],workersAiC
 globalThis.fetch=async(url,opt)=>{
  const u=new URL(url);
  const host=u.hostname;
- if(host==='api.cloudflare.com'){workersAiCalled=true;throw Error('Cloudflare Workers AI must NEVER be called');}
  if(host==='test.supabase.co'){
   const p=u.pathname.split('/').at(-1);
   if(p==='user')return opt?.headers?.Authorization==='Bearer bad.token'?new Response('{}',{status:401}):Response.json({id:userId,email:'buyer@example.com'});
@@ -153,14 +163,43 @@ try{
  assert.equal((await coachRouteOnRequest({request:makeRequest(validPayload),env:{...baseEnv,ANTHROPIC_API_KEY:'sk-ant-test-key-1234567890'}})).status,409);
  assessmentStatus='intake';
 
- // Fail closed (503) when no private paid key is configured, even if Workers AI binding exists
- const noKeyRes=await coachRouteOnRequest({
-  request:makeRequest(validPayload),
-  env:{...baseEnv,AI:{run:()=>{workersAiCalled=true;return {response:'nope'};}}}
- });
- assert.equal(noKeyRes.status,503);
- assert.equal(workersAiCalled,false);
+ // Fail closed (503) when no lane is configured
+ assert.equal((await coachRouteOnRequest({request:makeRequest(validPayload),env:{...baseEnv}})).status,503);
  assert.equal(aiCalls.length,0);
+
+ // Lane 1: Workers AI answers with Alex's JSON at a low temperature; no paid lane is called
+ {
+  let seen=null;
+  const good=JSON.stringify({reply:'Here is a starting point.',suggested_draft:'Homeowners in the north suburbs who need same-day AC repair.',target_question_key:'workflows',follow_up_questions:[]});
+  const res=await coachRouteOnRequest({request:makeRequest(validPayload),env:{...baseEnv,AI:{run:async(model,input)=>{seen={model,input};return {response:good};}},SPRY_COACH_GEMINI_KEY:'AIzaSyTestKey1234567890'}});
+  assert.equal(res.status,200);
+  const j=await res.json();
+  assert.equal(j.provider,'cloudflare');
+  assert.match(j.suggested_draft,/same-day AC/);
+  assert.equal(seen.input.temperature,0.2);
+  assert.deepEqual(seen.input.response_format,{type:'json_object'});
+  assert.equal(seen.input.messages[0].role,'system');
+  assert.equal(aiCalls.length,0,'the paid backup is not called when the free lane answers');
+ }
+
+ // Failover: Workers AI throws, then answers non-JSON; the billed Gemini Flash lane answers both times
+ for(const broken of [async()=>{throw Error('neurons exhausted');},async()=>({response:'sorry I cannot help'})]){
+  aiCalls=[];
+  const gemKey='AIzaSyBilledWkysKey1234567890';
+  const res=await coachRouteOnRequest({request:makeRequest(validPayload),env:{...baseEnv,AI:{run:broken},SPRY_COACH_GEMINI_KEY:gemKey,SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint(gemKey)}});
+  assert.equal(res.status,200);
+  assert.equal((await res.json()).provider,'gemini');
+  assert.equal(aiCalls.filter(c=>c.provider==='gemini').length,1);
+ }
+
+ // A Gemini key that is not WKYS's billed key is dropped (never a free-tier route); with Workers AI down that is a calm 503
+ {
+  aiCalls=[];
+  const res=await coachRouteOnRequest({request:makeRequest(validPayload),env:{...baseEnv,AI:{run:async()=>{throw Error('down');}},SPRY_COACH_GEMINI_KEY:'AIzaSyFreeTierPoolKey123456',SPRY_GEMINI_PAID_KEY_SHA256:'0'.repeat(64)}});
+  assert.equal(res.status,503);
+  assert.match((await res.json()).error||'',/type your own answer/i);
+  assert.equal(aiCalls.length,0);
+ }
 
  // Secret in user OR assistant message rejected (400) before calling AI
  const secretRes=await coachRouteOnRequest({
@@ -240,7 +279,7 @@ try{
 }finally{
  globalThis.fetch=originalFetch;
 }
-console.log('Authenticated coach endpoint: auth, fail-closed, secret guard, Anthropic/Gemini paid routes, zero Workers AI OK');
+console.log('Authenticated coach endpoint: auth, fail-closed, secret guard, Anthropic/Gemini paid routes, Workers AI first with billed Gemini Flash failover OK');
 
 // 5. Verify UI reminders & Alex controls exist in frontend modules
 {

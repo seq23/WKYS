@@ -175,6 +175,13 @@
   "spend": "own_budget",
   "c13_exact": "32",
   "c14_exact": "2000",
-  "c15_exact": "15000"
+  "c15_exact": "15000",
+  "site_works": "brings_work",
+  "biz_customers": "Online shoppers furnishing a first apartment or home who want good-looking basics delivered fast, and who come back for gifts.",
+  "top_offer": "Bedding sets earn the most; we want to sell more bundles.",
+  "suggested": [
+   "top_offer"
+  ],
+  "money_mix": "repeat"
  }
 }

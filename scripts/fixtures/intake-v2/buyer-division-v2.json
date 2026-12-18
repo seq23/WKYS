@@ -152,6 +152,12 @@
   "spend": "with_approval",
   "c13_exact": "68",
   "c14_exact": "2500",
-  "c15_exact": "20000"
+  "c15_exact": "20000",
+  "biz_customers": "Food and beverage brands that need short-run printed packaging on tight launch dates.",
+  "top_offer": "Short-run printed cartons earn the most; we want more repeat reorders.",
+  "suggested": [
+   "top_offer"
+  ],
+  "money_mix": "contracts"
  }
 }

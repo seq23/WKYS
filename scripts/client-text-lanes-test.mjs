@@ -51,7 +51,7 @@ assert.deepEqual(builders,['server/assessment-metering.mjs']);
 const metering=src('server/assessment-metering.mjs');
 assert.ok(metering.indexOf('await assertClientTextRoute(selected,env)')>-1&&metering.indexOf('await assertClientTextRoute(selected,env)')<metering.indexOf('modelRequest(selected,messages)'),'the door runs before the Blueprint request is built');
 const coach=src('server/intake-coach.mjs');
-assert.ok(coach.indexOf('await assertClientTextRoute(route,env)')>-1&&coach.indexOf('await assertClientTextRoute(route,env)')<coach.indexOf('await callCoachProvider(route,'),'the door runs before the coach call');
+assert.ok(coach.indexOf('await assertClientTextRoute(route,env)')>-1&&coach.indexOf('await assertClientTextRoute(route,env)')<coach.indexOf('await callCoachProvider(lane,'),'the door runs before the coach call');
 for(const p of Object.keys(NOT_CLIENT_TEXT))assert.ok(senders.includes(p)||builders.includes(p)||p==='server/ai-providers.mjs',p+' is still a provider caller');
 
 // 5. No client-text code reads the model plan's free lanes (search-loop's free reader runs only free, training-permitting lanes).
