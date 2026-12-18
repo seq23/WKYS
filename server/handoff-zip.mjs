@@ -12,6 +12,7 @@ import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness} from './blueprint-lanes.mjs';
 import {dashboardPage} from './module-frames.mjs';
 import {listItems} from './card-parts.mjs';
+import {kitUpgrades} from './kit-upgrades.mjs';
 
 // Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
 // name; a step no official page confirmed is written generically and listed in the PR's ## Not built).
@@ -391,6 +392,8 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec);
  Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
+ // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
+ const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard});Object.assign(files,upgrades.files);
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI once your AI system is set up (step A of SETUP-GUIDE-PROMPT.md). It asks you a few questions, then starts ${p.start} — ${startName}.`,
   '```\nInterview me before we start. Ask one question at a time: what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Then tell me the first step of my first workflow and wait for my yes.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
@@ -410,7 +413,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   [`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
-   '- governance/ — the rules your AI works under, and what not to do yet.',...(moves.length?['- grow/ — your growth moves.']:[]),
+   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
    '- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — the steps only you can do.',
    '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 0.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),

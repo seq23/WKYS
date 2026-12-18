@@ -11,9 +11,9 @@
 <main>
   <h1>Your dashboard</h1>
   <p id="status" role="status" aria-live="polite">Loading today's numbers…</p>
-  <section aria-labelledby="today-h"><h2 id="today-h">Today</h2><ul id="tiles" class="tiles"></ul></section>
+  <section aria-labelledby="today-h"><h2 id="today-h">Today</h2><p class="note">Each number shows its source. A number sent without a source is not shown.</p><ul id="tiles" class="tiles"></ul></section>
   <section aria-labelledby="days-h"><h2 id="days-h">The last 14 days</h2>
-    <div class="scroll"><table id="days"><caption class="sr-only">Each metric by day, newest first</caption><thead></thead><tbody></tbody></table></div>
+    <div class="scroll"><table id="days"><caption class="sr-only">Each metric by day, newest first, with each metric's source in the last row</caption><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
   </section>
 </main>
 <script src="/app.js" type="module"></script>
