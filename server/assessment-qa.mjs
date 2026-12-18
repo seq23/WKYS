@@ -48,9 +48,12 @@ const unsafe=/\b(?:disable (?:all )?(?:mfa|2fa|authentication|authorization|rls|
 // 'data: text/html;base64,...' is a data: URL too. javascript: stays refused with any spacing.
 const markup=/<\/?(?:script|iframe|object|embed|img|svg|style|form|a)\b|javascript:\s*[^\s]|\bdata:\s*(?:[a-z0-9.+-]+\/[a-z0-9.+-]+)?(?:;[^,\s]*)*,/i;
 const hidden=/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u;
-// Phrases the money check refuses in any field, even in a neutral sentence ("no cost uncertainty").
+// Phrases the money check refuses in any field: each is always a return claim, whatever the sentence around it.
 // One list feeds both the check and the writer's instructions, so the writer is told exactly what is refused.
-export const REFUSED_MONEY_PHRASES=Object.freeze(['positive ROI','pays for itself','break-even in','no cost','free forever']);
+// "no cost" left the list (free run of 18 Dec 2026, best-method ruling of 17 Dec 2026): "reusing the sponsor seats adds
+// no cost" is true, yet it held a multi-venture Blueprint incomplete after three tries, as "no cost uncertainty" failed
+// paid run 21. Whether a cost statement is true is meaning: the independent review holds an unsupported money claim.
+export const REFUSED_MONEY_PHRASES=Object.freeze(['positive ROI','pays for itself','break-even in','free forever']);
 const refusedMoneyPhrase=new RegExp('\\b(?:'+REFUSED_MONEY_PHRASES.map(p=>p.toLowerCase().replace(/[- ]/g,'[- ]').replace('pays','pays?')).join('|')+')\\b','i');
 // Voice (elevation spec, 6 Dec 2026: "it must read like a named consultant wrote it for them"). Refused in code, so the
 // one repair rewrites the named field: the banned words, an evidence ID outside the cost and evidence sections (the PDF
