@@ -175,6 +175,10 @@ console.log('DECIDED_FILLS_PASS every decided fact written by code in every sect
  q.steps='Open the finished text for Job 1: it is printed with that workflow in this Blueprint. Open Apple Notes and paste it.';
  applyFills(s,d);assert.equal((q.steps.match(/Open the finished text/g)||[]).length,1,q.steps);assert.match(q.steps,/workflows folder of your kit\. Open Apple Notes and paste it\.$/);
  q.steps='Open the shared sheet first. Then paste.';const t=JSON.parse(JSON.stringify(s));applyFills(t,d);assert.match(t['Three quick wins'].find(r=>r.workflow_id==='W1').steps,/kit\. Open the shared sheet first\. Then paste\.$/,'a different first sentence is kept');}
+// The same opening clause with the writer's own ending (individual free run, 18 Dec 2026): printed once.
+{const d=make(1),s=blank(1),q=s['Three quick wins'].find(r=>r.workflow_id==='W1');
+ q.steps='Open the finished text for Job 1: it is printed with that workflow in this Blueprint, as its Sunday checklist. Open Apple Notes.';
+ applyFills(s,d);assert.equal((q.steps.match(/Open the finished text/g)||[]).length,1,q.steps);assert.match(q.steps,/kit\. Open Apple Notes\.$/);}
 console.log('quick-win repeat ok');
 // D-N4 (v8, panel legal 16 Dec 2026): a marketing email's send rule is code's sentence in its workflow's messages field,
 // created when the writer left the field out; client, staff and vendor texts get none.
@@ -217,3 +221,11 @@ console.log('named rules ok');
  assert.match(text,/Claude Pro receives none of the kinds of information your data rules list\./,'a tool with no kinds says so');
  assert.equal(text.split('ChatGPT Business receives only').length-1,3,'once in each of the three tool-line fields');}
 {const one=applyFills(blank(2),make(2,{w:()=>({owner:'the Fieldnote editor'})}))[C][0].setup_cost;assert.doesNotMatch(one,/editor/,'the workflow owner is never named as who sets it up');}
+// The access step is written by code (champion free run, 18 Dec 2026: the writer left five access rows out round after
+// round): one dated sentence per decided row, so the access check finds nothing, and a second pass adds nothing.
+{const acc=[{person:'Estimators',tool:'Microsoft 365 Business Standard',role:'Edit access to Bid Log.xlsx; in SharePoint',given_by:'Senior Bid Coordinator'}];
+ const d=make(1,{w:()=>({access:acc})}),s=blank(1),b=s['Build specifications'].find(r=>r.workflow_id==='W1');b.steps='Open the log.';
+ applyFills(s,d);assert.match(b.steps,/^Access: by the end of week 1 \(the week of [^)]+\), Senior Bid Coordinator gives Estimators Edit access to Bid Log\.xlsx, in SharePoint in Microsoft 365 Business Standard, and Estimators confirms they can open it\./,b.steps);
+ assert.ok(!decidedFindings(s,{decisions:d.decisions}).some(f=>/never give/.test(f.issue)),'no access finding once code writes it');
+ const once=b.steps;applyFills(s,d);assert.equal(b.steps,once,'a second pass adds nothing');}
+console.log('access step ok');

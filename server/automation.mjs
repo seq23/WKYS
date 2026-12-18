@@ -26,6 +26,9 @@ import {moduleFrames} from './module-frames.mjs';
 import {researchLane,researchPass,orderResearch,normsFromSets,withNormaliser,writerBlock,RESEARCH_RETRY} from './trade-research.mjs';
 import {CURRENT_VERSION,buyerFamily,schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
 const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
+// A refused editor edit as a finding for the next round: its section, the field and the check that refused it.
+export const leftOutFindings=refused=>(refused||[]).filter(r=>r&&r.why&&r.at&&!String(r.at).startsWith('decisions#')).map(r=>({section:String(r.at).split('#')[0],issue:`Your edit to ${r.at}${r.field?' '+r.field:''} was left out because it failed a check: ${String(r.why).slice(0,300)}. Write that field again so it keeps the fix and passes the check.`})).slice(0,4);
+
 export {sections};
 // The Blueprint is a paid client deliverable: it must read as written by a senior operator for this one business.
 export const VOICE=' Voice: write as a senior operator advising this owner directly. Plain, specific sentences tied to their intake facts, tools, people and numbers. No hype, filler, stock consulting phrases, rhetorical questions, or padding; never describe yourself or the document. If a sentence would fit any business, rewrite it for this one or cut it. Reread every sentence before returning: each is complete, grammatical and clear on the first reading. Output: minified JSON (no indentation or blank space between fields). Never drop a required field or workflow.';
@@ -142,8 +145,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
  const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);}});
+ // An edit the admission checks left out goes back to the editor with the reason, in the next round (individual free run,
+ // 18 Dec 2026: the same step-7 fix was refused in four rounds, unseen, and the blank step shipped to the checker each time).
+ let leftOut=[];
  if(!edited&&round===0){
-  try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);}
+  try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);leftOut=leftOutFindings(out.refused);}
   catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));}
   if(edited)await keep(0,structured);
  }
@@ -160,7 +166,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',pending?.findings||[...review.findings,...flagged,...cleanup].slice(0,12),pending?.doc||structured);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',pending?.findings||[...leftOut,...review.findings,...flagged,...cleanup].slice(0,12),pending?.doc||structured);repairs++;round++;leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}

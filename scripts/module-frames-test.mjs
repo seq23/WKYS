@@ -1,3 +1,4 @@
+import {REQUIRED_FILES} from '../server/handoff-zip.mjs';
 // The module frames (frozen design v7 Part G, F, E, I; P4 step 7 part 4): code decides every switch, path, label and
 // fixed line from the buyer's answers; the export stores the frame; the renderer prints the security plan from it; a
 // frame that is not exactly what code builds, or whose pinned words changed, is refused.
@@ -106,7 +107,7 @@ const row=(f,id)=>f.rows_b.find(r=>r.id===id);
 // ---- Part E: individuals and the personal lane ------------------------------------------------------------------
 {const f=individualFrame(A({c1:'individual',c8:['chatgpt_plus','claude_pro']}));
  assert.deepEqual(Object.values(PLAIN_OPTIONS),['Use an app','Set up what you have','Build (rare)','Mix']);assert.equal(PLAIN_FIELDS.seat,'plan');
- assert.equal(f.c12_default,'1_2');assert.deepEqual(f.kit.files,['README.md','my-ai-rules.txt','chatgpt_plus.md','claude_pro.md']);
+ assert.equal(f.c12_default,'1_2');for(const k of f.kit.files)assert.ok(REQUIRED_FILES.includes(k)||k==='workflows/'||REQUIRED_FILES.some(r=>r.startsWith(k)),`the frame names ${k}, which the real kit does not ship`);
  assert.deepEqual(f.lines.map(l=>l.text),[line('employer_ai_family_line'),line('other_adults_consent')]);
  assert.equal(f.combined,null);assert.equal(individualFrame(A({c1:'owner'})),null,'no Part E frame for an owner');
  const cb=individualFrame(A({c1:'combined',cb4:'Office manager'}));

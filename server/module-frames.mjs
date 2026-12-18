@@ -167,7 +167,9 @@ export function individualFrame(answers={}){
  return {options:PLAIN_OPTIONS,fields:PLAIN_FIELDS,build_only_when_needed:true,agent_explainer:m1On(v),
   children_row:'recommended',lines:['employer_ai_family_line','other_adults_consent'].map(L),
   c12_default:t==='individual'?'1_2':null,money_cards:'buy_first',
-  kit:{files:['README.md','my-ai-rules.txt',...tools.map(x=>`${x}.md`)],no_env_example:true,no_git_pipeline:true},
+  // The kit's real top level (handoff-zip.mjs REQUIRED_FILES and its workflows/ folder; a test ties them), never a
+  // separate list: an old list here (README.md, my-ai-rules.txt) told the checker the workflows folder did not exist.
+  kit:{files:['START-HERE.md','your-ai-system/','workflows/','governance/rules.md'],no_env_example:true,no_git_pipeline:true},
   combined:t==='combined'?{lanes:['business','personal','shared'],shared_split_step:true,personal_events_box:L('personal_events_box'),
    admin_row:str(v.cb4)||(v.c11b==='other'?str(v.c11b_role)||'someone else':'you'),staff_errands_note:true,rules_files:['rules.md','rules-personal.md']}:null};
 }
