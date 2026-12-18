@@ -16,3 +16,10 @@ export function heldFindings(c){
  for(const f of [...own,...qa]){const k=f.section+'\u0000'+f.issue;if(!seen.has(k)){seen.add(k);out.push(f);}}
  return out;
 }
+// The checker's flag findings on this exact draft (three levels, her words 18 Dec 2026): not harmful enough to hold the
+// Blueprint, shown to the founder as flags she clears before approving. Any verdict: a held draft shows them too.
+export function reviewFlags(c){
+ const ai=parse(c?.ai_review),sha=c?.export_json?.report_sha256;
+ if(!ai||typeof sha!=='string'||!sha||ai.report_sha256!==sha)return [];
+ const seen=new Set();return (Array.isArray(ai.flagged)?ai.flagged:[]).map(row).filter(f=>{if(!f)return false;const k=f.section+'\u0000'+f.issue;if(seen.has(k))return false;seen.add(k);return true;});
+}

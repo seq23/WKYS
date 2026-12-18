@@ -57,7 +57,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // floor) is a finding for the editor's rounds and a founder flag, so an unsettled one holds the draft for her, never fails it.
  pub.export.render_records.flags=[...(pub.export.render_records.flags||[]),...slips.map(f=>({section:f.section,kind:'held after three tries',text:f.issue}))];
  const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
- return {verdict:withStructure(result.verdict,structure),cleanup:result.cleanup||[],publication:pub,receipt:result.receipt};};
+ return {verdict:withStructure(result.verdict,structure),cleanup:result.cleanup||[],flagged:result.flagged||[],publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
@@ -149,7 +149,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  }
  const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence,[]),502,'Assessment report failed deterministic publication checks.');return report;};
  let report;try{report=render();}catch(e){throw heldOn(structured,e);}
- let checked=await runReview(report,'draft_review'),review=checked.verdict,cleanup=checked.cleanup,repairError=null,pausedBy=null;({publication,receipt}=checked);
+ let checked=await runReview(report,'draft_review'),review=checked.verdict,cleanup=checked.cleanup,flagged=checked.flagged,repairError=null,pausedBy=null;({publication,receipt}=checked);
  // Bounded repair: the editor answers the checker's findings with field edits (blueprint-editor.mjs), at most
  // REVIEW_REPAIRS_MAX rounds and never past the database's 'repair' cap; the checker then reads the whole again. A finding
  // in a section no earlier check named, or named before for another reason, is answered like any other (paid TESTs p3, p4
@@ -160,24 +160,26 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',pending?.findings||[...review.findings,...cleanup].slice(0,12),pending?.doc||structured);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',pending?.findings||[...review.findings,...flagged,...cleanup].slice(0,12),pending?.doc||structured);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}
-  structured=next;report=nextReport;review=checked.verdict;cleanup=checked.cleanup;({publication,receipt}=checked);
+  structured=next;report=nextReport;review=checked.verdict;cleanup=checked.cleanup;flagged=checked.flagged;({publication,receipt}=checked);
  }
- // T5: a passing draft's cleanup findings get one editor round while the caps allow. The edit is kept only when its own
- // check passes too; anything else keeps the passing draft as it was, and its cleanup rides to the founder as notes.
- if(job&&review.verdict==='pass'&&cleanup.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(cleanup)){
-  try{const out=await editWith('repair',cleanup,structured);repairs++;round++;
+ // T5: a passing draft's flag and cleanup findings get one editor round while the caps allow. The edit is kept only when
+ // its own check passes too; anything else keeps the passing draft as it was: its cleanup rides as notes and its flags
+ // go to the founder digest (server/blueprint-founder-digest.mjs), cleared by her before approval.
+ const light=[...flagged,...cleanup].slice(0,12);
+ if(job&&review.verdict==='pass'&&light.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(light)){
+  try{const out=await editWith('repair',light,structured);repairs++;round++;
    if(out.applied.length&&!out.unrepaired?.length){const nextReport=render(out.doc),c=await runReview(nextReport,'repair_review');
-    if(c.verdict.verdict==='pass'){structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;({publication,receipt}=c);if(out.decided)written.decided=out.decided;}
+    if(c.verdict.verdict==='pass'){structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;flagged=c.flagged;({publication,receipt}=c);if(out.decided)written.decided=out.decided;}
     else warnings.add('CLEANUP_EDIT_NOT_KEPT');}}
   catch(e){warnings.add('CLEANUP_EDIT_NOT_KEPT');console.warn('CLEANUP_EDIT_NOT_KEPT',e instanceof AssessmentJobError?e.code:admissionCode(e));}
  }
- const reviewJson=JSON.stringify({...review,...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
+ const reviewJson=JSON.stringify({...review,...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};

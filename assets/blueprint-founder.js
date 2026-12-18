@@ -3,7 +3,7 @@ import {funnelRequest} from './funnel-client.js';
 import {renderPrivacyControls} from './privacy-controls-founder.js';
 import {mountOrderFinancials} from './order-financials-founder.js';
 import {intakeSummaryCard} from './intake-summary-founder.js';
-import {heldFindings} from './held-findings.js';
+import {heldFindings,reviewFlags} from './held-findings.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -831,7 +831,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
   let sectionDrawerRef=null,sectionNodes={},regenDrawerRef=null,regenSectionSelect=null,regenInstructions=null;
 
   // 3. Top Flags Panel (shown when flagged / needs_qa)
-  const findings=heldFindings(c);
+  // Holds first, then the checker's flags (ship once she clears them), each marked so she can tell them apart.
+  const findings=[...heldFindings(c),...reviewFlags(c).map(f=>({...f,section:'Flag \u00b7 '+f.section,flagOnly:true,base:f.section}))];
   if(c.state==='needs_qa'||findings.length>0){
    const flagPanel=el('section',null,'cockpit-card cockpit-flags');
    flagPanel.dataset.helpTarget='flags';
@@ -840,10 +841,10 @@ export async function renderBlueprintReview(root,token,isCurrent){
     flagPanel.append(el('p','This edited revision needs independent QA before it can be pushed or scheduled.','muted'));
    }else{
     for(const f of findings){
-     const secName=f.section||'General';
+     const secName=f.base||f.section||'General';
      const issueText=f.issue||JSON.stringify(f);
      const fCard=el('div',null,'cockpit-flag-card');
-     fCard.append(el('div',secName,'cockpit-flag-section'),el('p',issueText,'cockpit-flag-issue'));
+     fCard.append(el('div',f.section||secName,'cockpit-flag-section'),el('p',issueText,'cockpit-flag-issue'));
      const fBtns=el('div',null,'cockpit-flag-actions');
      fBtns.append(
       button('Inspect section',()=>{
