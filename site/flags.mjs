@@ -7,10 +7,11 @@
 // privacyBlock: the PD149 privacy block and the day-14 file-deletion sentences (site/trust-blocks.mjs). On since
 // the 14-day file deletion shipped with it (WKYS PR #115); off, the pages state only the 7-day intake terms.
 // directoryPublic: the AI workflow directory (/directory). Off = a preview: the pages are built but carry noindex
-// and stay out of sitemap.xml, llms.txt and the nav. On only after her yes (18 Dec 2026 plan: "public on her yes").
+// and stay out of sitemap.xml and llms.txt. On since her yes, 18 Dec 2026: "yes i want to make it public and do all
+// the things to give it hte best chance of getting inbounda nd going viral".
 export const FLAGS = Object.freeze({
   sprintPages: false,
-  directoryPublic: false,
+  directoryPublic: true,
   privacyBlock: true,
 });
 

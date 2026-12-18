@@ -776,7 +776,10 @@
       "path": "/assets/buying-for.js",
       "why": "\"Buying for\" choices shared by checkout, the intake switch and the server (design v7 PD97, IF56; WKYS #114, 12 Dec 2026)."
     },
-      {"path":"/assets/intake-v2-trade.js","why":"The intake trade block (V20, PD50): draws the server's trade questions after Your situation, with no model call before the tap (WKYS engine P3b, 12 Dec 2026)."},
+    {
+      "path": "/assets/intake-v2-trade.js",
+      "why": "The intake trade block (V20, PD50): draws the server's trade questions after Your situation, with no model call before the tap (WKYS engine P3b, 12 Dec 2026)."
+    },
     {
       "path": "/for-your-it-and-security-team",
       "why": "New public page \"For your IT and security team\" (frozen v7 design PD150, public-pages table row \"before reopen\"; WKYS PR #113, 12 Dec 2026): what the intake asks, what never to enter, processors, deletion schedule, what touches company systems, the three setup modes, what we do not claim and a sample request for a made-up company; linked from the Inside a company? block and the FAQ. 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print. Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; WKYS policy-v7 PR, 12 Dec 2026, counsel panel with personal counsel last): AI providers are no longer named here (named on the privacy notice, where the disclosure belongs); PD145 provider sentence instead."
@@ -804,6 +807,366 @@
     {
       "path": "/blueprint",
       "why": "Owner's ask (15 Dec 2026): renamed the Blueprint landing/checkout page from /ai-opportunity-assessment to /blueprint; old URL permanently redirects 301 -> /blueprint."
+    },
+    {
+      "path": "/directory/accounting-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/ai-use-policy-one-page/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/bid-invite-sorter/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/board-pack-first-draft/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/bookkeeping-categorize-review/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/candidate-submittal-summary/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/client-review-prep/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/connect-claude-to-your-files/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/construction-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/contract-renewal-tracker/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/daily-log-from-voice-note/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/distribution-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/estimate-follow-up/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/freight-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/google-reviews-reply-drafts/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/home-services-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/inbox-triage-drafts/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/insurance-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/maintenance-request-triage/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/manufacturing-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/meeting-notes-to-follow-up/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/missed-call-text-back/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/missing-documents-chaser/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/msp-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/online-store-product-copy/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/pe-ops-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/pi-intake-after-hours/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/pi-law-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/po-email-to-order-draft/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/private-ai-on-your-laptop/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/property-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/quote-follow-up-sequence/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/renewal-reminder-drafts/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/research-assistant-sources/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/rfq-response-drafts/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/runbooks-from-closed-tickets/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/shipper-status-updates/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/sop-from-screen-recording/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/staffing-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/wealth-ai-stack/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/web-form-lead-to-crm/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/website-starter-with-ai/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory/work-instructions-from-video/",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/accounting-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/ai-use-policy-one-page.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/bid-invite-sorter.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/board-pack-first-draft.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/bookkeeping-categorize-review.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/candidate-submittal-summary.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/client-review-prep.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/connect-claude-to-your-files.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/construction-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/contract-renewal-tracker.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/daily-log-from-voice-note.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/directory.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/distribution-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/estimate-follow-up.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/freight-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/google-reviews-reply-drafts.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/home-services-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/inbox-triage-drafts.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/insurance-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/maintenance-request-triage.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/manufacturing-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/meeting-notes-to-follow-up.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/missed-call-text-back.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/missing-documents-chaser.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/msp-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/online-store-product-copy.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/pe-ops-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/pi-intake-after-hours.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/pi-law-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/po-email-to-order-draft.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/private-ai-on-your-laptop.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/property-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/quote-follow-up-sequence.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/renewal-reminder-drafts.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/research-assistant-sources.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/rfq-response-drafts.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/runbooks-from-closed-tickets.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/shipper-status-updates.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/sop-from-screen-recording.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/staffing-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/wealth-ai-stack.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/web-form-lead-to-crm.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/website-starter-with-ai.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory/work-instructions-from-video.png",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/directory",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory.css",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
+    },
+    {
+      "path": "/assets/directory.js",
+      "why": "AI workflow directory preview (her yes to plan B, 18 Dec 2026: \"other wise i like all your recommendations\"; WKYS #194): noindex, kept out of sitemap until her yes to go public."
     }
   ],
   "allowRedirected": [

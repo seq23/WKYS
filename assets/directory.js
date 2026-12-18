@@ -3,25 +3,30 @@
   const cards = [...document.querySelectorAll('.dir-browse .dir-card')];
   if (cards.length) {
     const state = { ind: 'all', kind: 'all' };
-    const count = document.querySelector('[data-dir-count]'), empty = document.querySelector('[data-dir-empty]');
+    const empty = document.querySelector('[data-dir-empty]');
     const apply = () => {
       let shown = 0;
       for (const c of cards) {
         const ok = (state.ind === 'all' || c.dataset.ind.split(' ').includes(state.ind)) && (state.kind === 'all' || c.dataset.kind === state.kind);
         c.hidden = !ok; if (ok) shown++;
       }
-      count.textContent = shown + (shown === 1 ? ' one-pager' : ' one-pagers');
       empty.hidden = shown > 0;
     };
-    for (const [attr, key] of [['data-filter-ind', 'ind'], ['data-filter-kind', 'kind']]) {
-      const buttons = [...document.querySelectorAll(`[${attr}]`)];
-      for (const b of buttons) b.addEventListener('click', () => {
-        state[key] = b.getAttribute(attr);
-        for (const o of buttons) o.setAttribute('aria-pressed', String(o === b));
-        apply();
-      });
-    }
+    const types = [...document.querySelectorAll('[data-filter-kind]')];
+    for (const b of types) b.addEventListener('click', () => {
+      state.kind = b.dataset.filterKind;
+      for (const o of types) o.setAttribute('aria-pressed', String(o === b));
+      apply();
+    });
+    const select = document.querySelector('[data-filter-ind]');
+    select.addEventListener('change', () => { state.ind = select.value; apply(); });
   }
+  // Share: the phone's own share sheet where it exists, else copy the link.
+  for (const b of document.querySelectorAll('[data-dir-share]')) b.addEventListener('click', async () => {
+    const data = { title: document.title, url: location.href.split('#')[0] };
+    if (navigator.share) { try { await navigator.share(data); } catch {} return; }
+    try { await navigator.clipboard.writeText(data.url); b.textContent = 'Link copied'; } catch { b.textContent = 'Copy failed: use the address bar'; }
+  });
   const form = document.querySelector('[data-dir-email]');
   if (!form) return;
   const status = form.querySelector('[data-dir-status]'), button = form.querySelector('button');

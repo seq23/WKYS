@@ -16,7 +16,7 @@ await mkdir('assets/directory', { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 const shot = async (html, file) => { await page.setContent(html); await page.screenshot({ path: `assets/directory/${file}.png` }); };
-await shot(card('FREE AI WORKFLOW DIRECTORY', 'Practical AI you can set up this week, by industry.', `${ENTRIES.length} plain-English one-pagers · wekeepyouspry.com/directory`), 'directory');
+await shot(card('FREE AI WORKFLOW DIRECTORY', 'Practical AI you can set up this week, by industry.', 'Free plain-English one-pagers · wekeepyouspry.com/directory'), 'directory');
 for (const e of ENTRIES) await shot(card(kind[e.kind], e.title, e.ind.filter(i => i !== 'any').map(i => ind[i]).slice(0, 2).join(' · ') || 'Any small business'), e.slug);
 await browser.close();
 console.log(`directory images: ${ENTRIES.length + 1} written`);

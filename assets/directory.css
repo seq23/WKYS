@@ -2,10 +2,15 @@
 .dir-hero{padding:clamp(40px,6vw,90px) clamp(20px,7vw,110px) 24px;max-width:1100px}
 .dir-hero h1{font-size:clamp(40px,5.6vw,82px)}
 .dir-browse,.dir-related{padding:12px clamp(20px,7vw,110px) clamp(40px,6vw,80px)}
-.dir-filters .micro{color:var(--muted);margin:18px 0 8px}
-.dir-chips{display:flex;flex-wrap:wrap;gap:8px}
-.dir-chip{border:1px solid var(--line);background:#fcfcf7;color:var(--forest);padding:8px 14px;font-size:14px;min-height:40px}
-.dir-chip[aria-pressed="true"]{background:var(--forest);color:var(--oat);border-color:var(--forest)}
+.dir-types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:10px 0 18px}
+.dir-type{display:grid;gap:6px;text-align:left;padding:24px 22px;border:2px solid var(--forest);background:#fffef8;color:var(--forest);min-height:130px;align-content:start}
+.dir-type strong{font-size:clamp(22px,2.2vw,30px);line-height:1.1;letter-spacing:-.03em;font-weight:600}
+.dir-type span{font-size:14px;color:var(--muted)}
+.dir-type:hover{background:#eef3e4}
+.dir-type[aria-pressed="true"]{background:var(--forest);color:var(--oat)}
+.dir-type[aria-pressed="true"] span{color:#c1d2b9}
+.dir-ind{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:400;color:var(--muted)}
+.dir-ind select{width:auto;padding:6px 10px;font-size:14px}
 .dir-count{margin:22px 0 12px;font-weight:700}
 .dir-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
 .dir-card a{display:block;height:100%;padding:24px;background:#fffef8;border:1px solid var(--line);text-decoration:none}
@@ -31,4 +36,5 @@
 .dir-watch p{background:#fff0d3;border-left:4px solid #9b6a20;padding:14px;color:#503913}
 .dir-tools ul,.dir-sources ul{padding-left:20px}.dir-tools li,.dir-sources li{padding:4px 0}
 .dir-email h2{margin-top:0}
-@media(max-width:760px){.dir-grid{grid-template-columns:1fr}.dir-steps li{font-size:17px}}
+.dir-share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 0}.dir-share a,.dir-share button{border:1px solid var(--forest);background:transparent;color:var(--forest);padding:8px 14px;font-size:14px;text-decoration:none;min-height:40px}.dir-share .primary{background:var(--lime);border-color:var(--lime);font-weight:700}
+@media(max-width:760px){.dir-types{grid-template-columns:1fr 1fr}.dir-type{min-height:120px;padding:18px 16px}.dir-grid{grid-template-columns:1fr}.dir-steps li{font-size:17px}}

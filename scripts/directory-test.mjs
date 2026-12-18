@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { ENTRIES, INDUSTRIES, KINDS } from '../site/directory-data.mjs';
-import { entryText, related, findEntry } from '../site/directory.mjs';
+import { entryText, related, findEntry, INDUSTRY_PAGES } from '../site/directory.mjs';
 import { directoryEmail, SENT, SENT_CONFIRM, UNAVAILABLE } from '../server/directory-email.mjs';
 import { HttpError } from '../server/funnel.mjs';
 import { FLAGS } from '../site/flags.mjs';
@@ -33,17 +33,32 @@ for (const e of ENTRIES) assert.ok(related(e).length >= 1, `${e.slug}: has a rel
 const sample = entryText(findEntry('missed-call-text-back'), 'https://x.test');
 assert.match(sample, /How to set it up:\n1\. /); assert.match(sample, /https:\/\/x\.test\/directory\/missed-call-text-back\//);
 
-// 2. Built pages: one per entry plus the hub, each with its share image; a preview while the flag is off.
-assert.equal(FLAGS.directoryPublic, false, 'directory stays a preview until her yes');
+// 2. Built pages: one per entry plus the hub, each with its share image. Public since her yes (18 Dec 2026):
+// indexable, in sitemap.xml and llms.txt, and linked from every target-industry page.
+assert.equal(FLAGS.directoryPublic, true, 'directory is public (her yes 18 Dec 2026)');
 if (existsSync('public/directory.html')) {
   const hub = await readFile('public/directory.html', 'utf8'), sitemap = await readFile('public/sitemap.xml', 'utf8');
-  assert.match(hub, /<meta name="robots" content="noindex">/); assert.doesNotMatch(sitemap, /\/directory/);
+  const llms = await readFile('public/llms.txt', 'utf8');
+  assert.doesNotMatch(hub, /noindex/); assert.match(hub, /<link rel="canonical" href="https:\/\/wekeepyouspry\.com\/directory">/);
+  assert.match(hub, /data-filter-kind="workflow"/, 'big type buttons'); assert.match(hub, /<select data-filter-ind>/, 'industry is a dropdown');
+  // Her words 18 Dec 2026: "having this hardcoded # on the page is stupid". No count of one-pagers in any copy.
+  const copy = h => h.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+  const n = String(ENTRIES.length), nk = KINDS.map(([k]) => String(ENTRIES.filter(e => e.kind === k).length));
+  for (const [name, text] of [['hub', copy(hub)], ['llms.txt', llms], ['industry block', copy(await readFile('public/ai-for-construction.html', 'utf8'))]])
+    assert.doesNotMatch(text, new RegExp(`\\b(${[n, ...nk].join('|')})\\s+(free\\s+)?(plain-English\\s+)?(one-pagers|AI workflows|workflows|entries)\\b|See all \\d+`, 'i'), `${name}: no entry count in the copy`);
+  assert.doesNotMatch(hub, /<b>\d+<\/b><\/button>/, 'no counts on the type buttons');
+  assert.doesNotMatch(hub, /data-filter-ind="/, 'no industry buttons (her words: "i dont want those industry buttons")');
+  for (const e of ENTRIES) { assert.ok(sitemap.includes(`https://wekeepyouspry.com/directory/${e.slug}/`), `${e.slug}: in sitemap`); assert.ok(llms.includes(`/directory/${e.slug}/`), `${e.slug}: in llms.txt`); }
+  for (const [slug] of Object.entries(INDUSTRY_PAGES)) assert.match(await readFile(`public/${slug}.html`, 'utf8'), /class="growth-panel dir-industry"/, `${slug}: links its one-pagers`);
+  assert.equal(Object.keys(INDUSTRY_PAGES).length, INDUSTRIES.length - 1, 'every target industry page is mapped');
   assert.equal((hub.match(/class="dir-card"/g) || []).length, ENTRIES.length, 'hub lists every entry');
   for (const e of ENTRIES) {
     const html = await readFile(`public/directory/${e.slug}/index.html`, 'utf8');
     assert.ok(html.includes(`/assets/directory/${e.slug}.png`), `${e.slug}: share image in head`);
     assert.ok(html.includes('data-dir-email') && html.includes('name="bot-field"'), `${e.slug}: email box with honeypot`);
     assert.ok(html.includes('"@type":"HowTo"'), `${e.slug}: HowTo JSON-LD`);
+    assert.ok(html.includes('data-dir-share') && html.includes('linkedin.com/sharing'), `${e.slug}: share buttons`);
+    assert.ok(!html.includes('noindex') && html.includes(`<link rel="canonical" href="https://wekeepyouspry.com/directory/${e.slug}/">`), `${e.slug}: indexable`);
     assert.ok(existsSync(`assets/directory/${e.slug}.png`), `${e.slug}: image file`);
   }
 } else console.log('directory-test: public/ not built; page checks skipped (run npm run build first)');
@@ -79,3 +94,13 @@ assert.equal(r.status, 502); assert.equal(r.body.ok, false); assert.equal(f.call
 f = fake({ capture: async () => { throw new Error('db down'); } }); r = await run(good, undefined, f);
 assert.equal(r.status, 502); assert.equal(f.calls.some(c => c[0] === 'mail'), false, 'nothing sent when the save failed');
 console.log(`directory-test: ${ENTRIES.length} entries, pages and email path passed`);
+
+// 4. The subdomain: directory.wekeepyouspry.com/ redirects to the hub; every other host passes through.
+{ const { onRequest, DIRECTORY_HOST } = await import('../functions/_middleware.js');
+  const routes = JSON.parse(await readFile('_routes.json', 'utf8'));
+  assert.ok(routes.include.includes('/') && routes.include.includes('/api/*'), '_routes sends / and /api/* to functions');
+  const r = await onRequest({ request: new Request(`https://${DIRECTORY_HOST}/?utm_source=x`), next: () => 'next' });
+  assert.equal(r.status, 301); assert.equal(r.headers.get('Location'), 'https://wekeepyouspry.com/directory?utm_source=x');
+  assert.equal(await onRequest({ request: new Request('https://wekeepyouspry.com/'), next: () => 'next' }), 'next');
+  assert.equal(await onRequest({ request: new Request('https://wekeepyouspry.com/api/inquiry'), next: () => 'next' }), 'next'); }
+console.log('directory-test: subdomain redirect passed');
