@@ -185,7 +185,11 @@ const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[
 const firstSentence=t=>{const m=/[.!?](?:\s|$)/.exec(t);return m?t.slice(0,m.index+1):t;};
 // Or the same opening clause, up to code's colon, then the writer's own ending (individual free run, 18 Dec 2026: "Open the
 // finished text for X: it is printed with that workflow …, as its Sunday checklist" printed twice in a row).
-const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.split(': ')[0];return k.length>=20&&(sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,''))||head.length>=20&&head!==sentence&&k.startsWith(head+': '));};
+// Or a restatement of any one of code's sentences: the same first five words (solo free run, 18 Dec 2026: "Each workflow is
+// measured against …" printed twice in the Executive summary, once by code and once by the writer).
+const words5=t=>str(t).toLowerCase().split(/\s+/).slice(0,5).join(' ');
+const sameStart=(k,sentence)=>{const w=words5(k);return w.split(" ").length===5&&str(sentence).split(/(?<=[.!?])\s+/).some(x=>words5(x)===w);};
+const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.split(': ')[0];return k.length>=20&&(sameStart(k,sentence)||sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,''))||head.length>=20&&head!==sentence&&k.startsWith(head+': '));};
 // A labelled code sentence ("Aim: …", "Hours: …") owns its label: a writer's own sentence under that label is dropped too (v8 P1).
 // "Checked on <date>" is code's too: a writer's own check date after it is dropped (solo free run, 16 Dec 2026: two dates per gate).
 const labelOf=s=>/^Checked on /.test(s)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];

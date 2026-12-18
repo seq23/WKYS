@@ -62,7 +62,7 @@ export function numberFindings(sections,ctx={}){
  for(const {section,row,field,text:t} of fields(sections)){if(SAMPLE_FIELDS.has(field))continue;
   const seen=new Set();
   const check=(m,value)=>{if(inEquation(t,m))return;const approx=/(?:about|roughly|around|~|up to|nearly|almost)\s*$/i.test(t.slice(Math.max(0,m.index-12),m.index));
-   if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${where(row,field)} states "${m[0].trim()}", which neither the buyer's answers nor the facts sheet state: use their own figure, show it as an equation from their figures, or remove it.`});}};
+   if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${where(row,field)} states "${m[0].trim()}", which neither the buyer's answers nor the facts sheet state: use their own figure, show it as an equation from their figures${section==='Executive summary'?' in Prioritized opportunities or For your situation (the summary then states only the rounded result, with no equation)':''}, or remove it.`});}};
   for(const m of t.matchAll(MONEY)){const k=/[kK]/.test(m[2]||'')?1000:/[mM]/.test(m[2]||'')?1e6:1;check(m,k===1?m[1]:String(Number(m[1].replaceAll(',',''))*k));}
   for(const m of t.matchAll(UNIT))check(m,m[1]);
  }

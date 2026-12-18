@@ -229,3 +229,7 @@ console.log('named rules ok');
  assert.ok(!decidedFindings(s,{decisions:d.decisions}).some(f=>/never give/.test(f.issue)),'no access finding once code writes it');
  const once=b.steps;applyFills(s,d);assert.equal(b.steps,once,'a second pass adds nothing');}
 console.log('access step ok');
+// The writer restates one of code's sentences in its own words (solo free run, 18 Dec 2026): printed once.
+{const d=make(2),s=blank(2),e=s['Executive summary'][0];e.outcome='Each workflow is measured against its before-count logged in the Admin time log. Your goal is close.';
+ applyFills(s,d);assert.equal((e.outcome.match(/Each workflow is measured against/g)||[]).length,1,e.outcome);assert.match(e.outcome,/Your goal is close\.$/);}
+console.log('restated sentence ok');
