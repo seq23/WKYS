@@ -12,6 +12,7 @@
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
 import {laneData,laneAnswers} from './blueprint-lanes.mjs';
+import {understandBusiness,SUGGESTED_MARK} from './understand-business.mjs';
 import {moneyKeep} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
@@ -313,6 +314,12 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),p1Lines=pageOneLines(p1);
  const tilesHtml=(tiles.length?`<div class="tiles">${tiles.map(t=>`<div class="tile"><p class="callout-label">${esc(t.label)}</p><p>${esc(t.text)}</p></div>`).join('')}</div>`:'')
   +(p1Lines.length?`<dl class="page-one-lines">${p1Lines.map(l=>`<div><dt>${esc(l.label)}</dt><dd>${esc(l.text)}</dd></div>`).join('')}</dl>`:'');
+ // Her ruling 18 Dec 2026: the Blueprint shows it understands the business before it shows any plan (server/understand-business.mjs).
+ const known=household||lane==='personal'?null:understandBusiness(allAnswers?.v2&&typeof allAnswers.v2==='object'?allAnswers.v2:{});
+ if(known&&known.rows.length){bOut.push({kind:'section',title:known.title,id:'blueprint-understand'});
+  const rowsHtml=known.rows.map(r=>`<div><dt>${esc(r.label)}</dt><dd>${esc(r.text)}${r.suggested?` <em class="suggested">(${esc(SUGGESTED_MARK)})</em>`:''}</dd></div>`).join('');
+  const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
+  bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
  addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
  for(const h of ['First five weeks','Finished work'])addB(h,recordTable(h,arr(data.sections[h]),nm));
  if(cards.length){bOut.push({kind:'section',title:'Plan at a glance',id:'blueprint-plan-at-a-glance'});

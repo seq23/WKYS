@@ -9,6 +9,7 @@
 //  6. Sources on the dashboard (card N) lives in templates/dashboard/ (no number without its source).
 // Business-only files (2, 4, 5) never go in a personal kit or a household buyer's kit.
 import {websiteFrame} from './module-frames.mjs';
+import {answerText} from '../assets/intake-v2.js';
 
 // The vendor pages read for website/ai-search.md and website/legal-checklist.md, and the date they were read.
 export const KIT_UPGRADE_SOURCES=Object.freeze({checked:'2026-12-16',sources:Object.freeze({
@@ -107,17 +108,65 @@ export function legalChecklistFile(){
   src(['dmca_agent','dmca_fee'])].join('\n\n')+'\n';
 }
 
+// 7. The website skill (her ruling 18 Dec 2026: "if they dont have a website or not a good one we should put a plan to start
+// one and imporve it with aeo seo geo and messaging using an Ai workflow or skill"). A skill file the buyer loads into
+// their own AI: start the site (no site) or improve it (a site), with their own message from the intake. Copied from her
+// methods as plain text: seq-bin methods/ship-ready/search.md (page shape, schema, AI files, GEO/AEO items) and the
+// competitor-vs-pages method (sourced comparison pages). No model call: built in code from the answers.
+const plainAns=(v,id)=>answerText(v,id);
+export function websiteSkillFile(answers={}){
+ const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers,have=v.site_has==='yes';
+ const say=(id,ask)=>plainAns(v,id)||`(not answered yet: ${ask})`;
+ const local=Array.isArray(v.channels)&&v.channels.includes('maps');
+ return [['---','name: website-growth',`description: ${have?'Improve':'Start'} my business website so customers and AI assistants (ChatGPT, Gemini, Perplexity, Google AI answers) find it, understand what I sell and contact me. Use for any page, headline, FAQ, schema, search or AI-search work on my site.`,'---'].join('\n'),
+  `# ${have?'Improve your website':'Start your website'}`,
+  'Load this file as a skill in your AI (Claude, ChatGPT, Gemini or Copilot), or paste it into the project instructions if your tool has no skills. Then ask it, one step at a time: "Work through the website skill with me, step 1."',
+  '## 1. Your message, in your own words (from your intake)',
+  [`- Who your best customers are and why they pick you: ${say('biz_customers','ask me who my best customers are and why they choose me')}`,
+   `- What you sell: ${say('site_services','ask me for my main services or products and a rough price for each')}`,
+   `- What earns the most, and what you want to sell more of: ${say('top_offer','ask me which offer earns the most')}`,
+   `- Where you work: ${say('site_areas','ask me which cities or regions I serve, or whether it is online anywhere')}`].join('\n'),
+  'AI: if a line says "not answered yet", interview me for it before writing anything. Write every headline for the customer above, in plain words, about their problem first and my offer second.',
+  have?'## 2. Check the site you have\nScore each main page against step 3, one line per page (pass or fail per item), fix the worst page first, and never change a page\'s headings, questions or links in a redesign without checking it still passes.'
+      :`## 2. Start small and real\nPages to build first: a home page, one page for each thing you sell, ${local?'one page for the area you serve, ':''}an About page with a real person's name, an FAQ page and a contact page with one clear next step. Use a site builder you can edit yourself, your own domain name, and a business email on that domain.${local?' Claim your free Google Business Profile with the same name, address and phone as the site.':''}`,
+  '## 3. The shape of every page (what search engines and AI answers quote)',
+  ['1. A title that starts with what the customer searches for (30 to 65 characters), and a description of 120 to 160 characters.',
+   '2. One main heading, then a 40 to 60 word definition or answer that makes sense on its own.',
+   '3. The direct answer in the first 100 words, not after a story.',
+   '4. Section headings written as the questions customers ask, each answered in its first sentence.',
+   '5. Steps as numbered lists, comparisons as tables, options as bullets.',
+   '6. Specific facts with units, dates and a linked source. Never a made-up number.',
+   '7. 3 to 6 real questions in a visible FAQ, 40 to 60 words each.',
+   '8. Links to related pages, every page within 3 clicks of the home page, real alt text on images.',
+   '9. One clear next step (call, book, buy or a form).',
+   '10. A real author, the published and updated dates, and an About page.'].join('\n'),
+  '## 4. Help AI assistants understand you',
+  ['- Structured data (schema) that matches what the page shows: Organization (name, logo, your profiles in sameAs), WebSite, BreadcrumbList, '+(local?'LocalBusiness, ':'')+'Service for each offer, FAQPage for each visible FAQ.',
+   '- An llms.txt file at the root listing your most important pages first, and robots.txt letting the AI search bots in (website/ai-search.md has the list and a test).',
+   '- A comparison table against the kinds of alternatives your customers weigh (for example doing it themselves, a bigger firm, a cheaper freelancer). Name a specific competitor only with a sourced, dated fact; never put them down.'].join('\n'),
+  '## 5. Get found',
+  ['- Add the site to Google Search Console and Bing Webmaster Tools (both free), submit the sitemap, and turn on IndexNow so new pages are found in days.',
+   '- Claim the free directory listings your customers check, with the same name, address and phone everywhere, and add each live profile to sameAs.',
+   '- Ask happy customers for reviews where your customers read them. Never buy, write or reward reviews.'].join('\n'),
+  '## 6. Every month: one loop',
+  'AI: list 10 questions my customers really ask (from my emails, calls and reviews), pick the 2 with the least competition, write a page for each in the step 3 shape, then check them at 2, 4 and 8 weeks in Search Console: strengthen what is rising, merge or remove what is not.',
+  '## Never',
+  ['- Never invent a number, a review, an award, a client name or an office you do not have.',
+   '- Never make near-copy pages for many cities with only the city name changed.',
+   '- Never publish anything about health, money or the law without the person responsible checking it first.'].join('\n')].join('\n\n')+'\n';
+}
+
 // Who gets which file. `personal`: the household buyer or the personal lane of a combined buyer.
 export function kitUpgrades({approved,answers={},p,files,personal=false,dashboard=false}){
  const out={},business=!personal,site=business&&!!websiteFrame(answers);
  out['your-ai-system/corrections.md']=correctionsFile();
  if(business){out['governance/run-it-like-a-startup.md']=runItFile({p,dashboard});out['governance/legal-checklist.md']=legalChecklistFile();}
- if(site){out['website/ai-search.md']=aiSearchFile();out['website/legal-checklist.md']=legalChecklistFile();}
+ if(site){out['website/ai-search.md']=aiSearchFile();out['website/legal-checklist.md']=legalChecklistFile();out['website/website-skill/SKILL.md']=websiteSkillFile(answers);}
  // Each workflow file ends with its one-page build spec.
  for(const id of p.order){const f=p.wfFile(id);if(files[f])out[f]=files[f].trimEnd()+'\n\n'+buildSpec(approved,id,p)+'\n';}
  const index=[
   '- your-ai-system/corrections.md — your corrections log and the weekly check that turns repeated corrections into rules.',
   ...(business?['- governance/run-it-like-a-startup.md and governance/legal-checklist.md — four operating habits, and six legal checks.']:[]),
-  ...(site?['- website/ — getting found by AI search, and the same legal checklist for your site.']:[])];
+  ...(site?['- website/ — getting found by AI search, the same legal checklist for your site, and website-skill/: a skill your AI uses to start or improve your site with your own message.']:[])];
  return {files:out,index};
 }
