@@ -128,7 +128,7 @@ export async function ensureFallbackIndependence(call,role,route){
 // decrypt, unreadable database) is "not ready", never a pass. It clears once both routes pass these checks.
 export const WRITER_GATES=Object.freeze([
  'ROUTE_UNSET','ROLE_DISABLED','ROUTE_INVALID','KEY_UNREADABLE','LANE_REFUSED',
- 'PROVIDER_PROHIBITED','REVIEWER_NOT_INDEPENDENT','CONFIG_UNREADABLE'
+ 'PROVIDER_PROHIBITED','REVIEWER_NOT_INDEPENDENT','CONFIG_UNREADABLE','BUDGET_ZERO','AI_PAUSED'
 ]);
 export async function blueprintWriterGate(env,call){
  let step='blueprint_generation';
@@ -136,6 +136,11 @@ export async function blueprintWriterGate(env,call){
   const writer=await resolveModelRoute(env,call,'generation');need(writer.provider!=='cloudflare',503,'Cloudflare writer prohibited.','PROVIDER_PROHIBITED');await assertClientTextRoute(writer,env);
   step='independent_review';const reviewer=await resolveModelRoute(env,call,'publication_review');need(reviewer.provider!=='cloudflare',503,'Cloudflare reviewer prohibited.','PROVIDER_PROHIBITED');await assertClientTextRoute(reviewer,env);
   await ensureIndependentReviewer(env,call,reviewer);
+  // The money side (18 Dec 2026: both roles set opened checkout while the AI budget was $0, so a paid order could not be
+  // written): a zero daily or per-Blueprint ceiling, or the emergency pause, closes checkout and shows the notice again.
+  step='budget';const [budget,ops]=await Promise.all([one(call,'spry_ai_budget',{id:'eq.true',select:'daily_microusd,assessment_microusd'}),one(call,'spry_ai_operations',{id:'eq.true',select:'paused'})]);
+  need(Number(budget?.daily_microusd)>0&&Number(budget?.assessment_microusd)>0,503,'AI budget is zero.','BUDGET_ZERO');
+  need(ops?.paused===false,503,'AI operations are paused.','AI_PAUSED');
   return {ready:true,gate:null,role:null};
  }catch(e){
   const code=e instanceof HttpError?e.code:undefined;

@@ -22,6 +22,7 @@ export async function blueprintJob(env,respond){
  const vendors=[],reservations=[];
  const call=async(path,method,body)=>{
   const table=/^\/rest\/v1\/([a-z_]+)\?/.exec(path)?.[1],q=new URLSearchParams(path.split('?')[1]||'');
+  if(table==='spry_ai_budget')return [{daily_microusd:150000000,assessment_microusd:40000000}];if(table==='spry_ai_operations')return [{paused:false}];
   if(table==='spry_ai_model_roles'){const r=ROUTES[q.get('role')?.slice(3)];return r?[r]:[];}
   if(table==='spry_ai_operations')return [{paused:false}];
   if(table==='spry_ai_fallback_roles')return [];
