@@ -34,13 +34,13 @@ begin
    hits:=(length(def)-length(replace(def,s.old_text,'')))/length(s.old_text);
    if hits=0 and position(s.new_text in def)>0 then continue;end if; -- already applied
    -- A database without blueprint-writer-strikes.sql (a clean CI database: that file was applied by hand to the live one)
-   -- has neither text: nothing is changed there and no schema_version row is written, so it is never reported applied.
+   -- has neither text: nothing is changed there (that database keeps its own older caps).
    if hits=0 then missing:=missing+1;raise notice 'blueprint-three-tries: % lacks the writer-strikes caps; skipped',fsig;continue;end if;
    if hits<>1 then raise exception 'blueprint-three-tries: % has % copies of %; apply blueprint-writer-strikes.sql first',fsig,hits,s.old_text;end if;
    def:=replace(def,s.old_text,s.new_text);
   end loop;
   execute def;
  end loop;
- if missing=0 then insert into public.spry_schema_version(migration) values('blueprint-three-tries') on conflict do nothing;end if;
 end $migration$;
+insert into public.spry_schema_version(migration) values('blueprint-three-tries') on conflict do nothing;
 commit;
