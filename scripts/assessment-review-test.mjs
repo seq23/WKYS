@@ -7,7 +7,10 @@ const pass={version:1,verdict:'pass',findings:[]},fail={version:1,verdict:'fail'
 const doc=structureFixture();const changed=structuredClone(doc.sections.Architecture);changed[0].data_flow='Route approved inputs through a restricted workspace';const replacement={version:1,sections:{Architecture:changed}};
 // The split writer's calls are answered from the v3 Blueprint; its repair keeps the depth floor.
 const doc3=structureFixtureV3(answersFixture),changed3=structuredClone(doc3.sections.Architecture);changed3[0].data_flow+=' Route approved inputs through a restricted workspace.';const replacement3={version:1,sections:{Architecture:changed3}};
-for(const invalid of ['bad',JSON.stringify({...pass,findings:fail.findings}),JSON.stringify({...fail,findings:[]}),JSON.stringify({...fail,findings:[{section:'Invented',issue:'Invalid heading here'}]})])assert.throws(()=>parseReview(invalid));
+// A pass with an unclassed finding reads it as a flag (her ruling 19 Dec 2026: only the red list holds); a fail stays a hold.
+{const r=parseReview(JSON.stringify({...pass,findings:fail.findings}));assert.equal(r.verdict,'pass');assert.deepEqual(r.findings,[]);assert.deepEqual(r.flagged,fail.findings,'an unclassed finding under a pass is a flag, never a refusal');
+ assert.throws(()=>parseReview(JSON.stringify({...pass,findings:[{...fail.findings[0],class:'hold'}]})),/Inconsistent/,'a pass with a hold finding is still inconsistent');}
+for(const invalid of ['bad',JSON.stringify({...fail,findings:[]}),JSON.stringify({...fail,findings:[{section:'Invented',issue:'Invalid heading here'}]})])assert.throws(()=>parseReview(invalid));
 assert.deepEqual(parseReview(JSON.stringify(pass)),pass);
 const repaired=await repairSections(async()=>JSON.stringify(replacement),doc,fail,answersFixture);assert.deepEqual(repaired.sections.Architecture,changed);assert.deepEqual(repaired.sections['Workflow inventory'],doc.sections['Workflow inventory']);
 // A repair that returns the whole document (every section, not only Architecture) keeps only the asked section: every other
@@ -46,7 +49,7 @@ try{
  // An editor that changes nothing stops the rounds: the same draft is never checked twice.
  await queue([fail,{version:1,sections:{}}]);await assert.rejects(draft(),e=>/EDITOR_CHANGED_NOTHING/.test(e.review));assert.equal(h.vendors.length,9);
  await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);
- await queue([{...pass,findings:fail.findings}]);await assert.rejects(draft(),/Inconsistent/);assert.equal(h.vendors.length,8);
+ await queue([{...pass,findings:[{...fail.findings[0],class:'hold'}]}]);await assert.rejects(draft(),/Inconsistent/);assert.equal(h.vendors.length,8);
 }finally{globalThis.fetch=original;}
 console.log('A5 review tests passed: strict verdict, targeted repair, unauthorized change rejection, deterministic recheck, unresolved escalation, four-call cap and budget reservation. Mocked model only.');
 // Durable review receipt boundary: no verdict is accepted without a recorded
@@ -185,4 +188,4 @@ assert.equal(repairTargets([]),null);
  assert.deepEqual(shipped.flagged,[{section:minor.section,issue:minor.issue}],'the flag reaches the founder without its class key');assert.equal(shipped.cleanup.length,1,'cleanup stays apart from flags');
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[minor]})),/Inconsistent/,'a flag alone never fails the draft');
  const both=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[minor,wrong]}));assert.deepEqual(both.findings,[{section:wrong.section,issue:wrong.issue}]);assert.equal(both.flagged.length,1,'a held draft still carries its flags');
- console.log('T5 hold rule: cleanup and flag never hold; harm and unclassed findings do');}
+ console.log('T5 hold rule: cleanup and flag never hold; harm and unclassed findings under a fail do; unclassed under a pass are flags');}

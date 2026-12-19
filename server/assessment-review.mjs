@@ -68,6 +68,11 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
  // class holds (fail closed). Pass means no finding that holds.
  const LIGHT=['flag','cleanup'];
  const holding=f=>proposalOnly||!(f&&LIGHT.includes(f.class));
+ // A pass whose findings carry no class: the checker has said nothing holds, so each unclassed finding is read as a flag
+ // (to the editor once, then her founder digest), never a refusal of the whole Blueprint (free rerun 19 Dec 2026: a
+ // multi-venture review passed with 8 unclassed findings and the run died on this check; her ruling: only the red list
+ // holds). A fail with unclassed findings still holds (fail closed).
+ if(!proposalOnly&&v.verdict==='pass')for(const f of v.findings)if(f&&typeof f==='object'&&!Array.isArray(f)&&!('class' in f))f.class='flag';
  need((v.verdict==='pass')===(v.findings.filter(holding).length===0),502,'Inconsistent assessment review verdict.');
  for(const f of v.findings){
   // A line break inside an issue (a numbered list of contradictions) is layout, not a control payload: read as a space
