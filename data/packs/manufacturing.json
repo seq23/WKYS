@@ -99,7 +99,7 @@
    "rank": 1,
    "lead": true,
    "opportunity": "RFQ turnaround → more quotes out",
-   "worth": "quotes out a week (`mf_rfqs`); win rate",
+   "worth": "quotes out a week; win rate",
    "ai_piece": "RFQ intake and quote-prep drafts (never on export-controlled data)",
    "diy_kit": "RFQ checklist, quote template"
   },
@@ -130,7 +130,7 @@
   {
    "rank": 5,
    "lead": false,
-   "opportunity": "Target markets your certifications open (`mf_certs`)",
+   "opportunity": "Target markets your certifications open",
    "worth": "RFQs from the target sector",
    "ai_piece": "sector outreach drafts",
    "diy_kit": "target-list method, export-control line where flagged"

@@ -122,7 +122,7 @@
    "rank": 5,
    "lead": false,
    "opportunity": "Onboarding capacity → more clients per tech",
-   "worth": "client organisations (`msp_clients` → target)",
+   "worth": "client organisations → target",
    "ai_piece": "onboarding checklist runs and documentation drafts",
    "diy_kit": "onboarding runbook"
   },

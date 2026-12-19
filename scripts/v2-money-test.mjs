@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {legacyProjection,moneyInputs,ROLE_MEDIANS,legacyProjection as lp,totals,hoursLine} from '../assets/intake-v2.js';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
-import {financialInputSnapshot,renderFinancialModel} from '../server/assessment-financial.mjs';
+import {financialInputSnapshot,renderFinancialModel,financialVerdict} from '../server/assessment-financial.mjs';
 const fx=n=>{const j=JSON.parse(fs.readFileSync(`scripts/fixtures/intake-v2/${n}-v2.json`,'utf8'));return j.v2||j.answers?.v2||j;};
 const plan={plan_hours_week:'6.00',plan_setup_usd:'1200.00',plan_recurring_usd:'90.00'};
 const businessKinds=fs.readdirSync('scripts/fixtures/intake-v2').map(f=>f.replace('-v2.json',''));
@@ -16,6 +16,9 @@ for(const n of businessKinds){const a={...legacyProjection(fx(n)),...plan},m=cal
  const snap=financialInputSnapshot(a);assert.equal(renderFinancialModel({...snap,plan_hours_week:a.plan_hours_week,plan_setup_usd:a.plan_setup_usd,plan_recurring_usd:a.plan_recurring_usd}),out,`${n}: snapshot reprints`);}
 // 2. Minutes "Not sure": no hours are invented; the plan's own hours are used and said as such.
 {const v=fx('buyer-owner'),mi=moneyInputs(v);assert.equal(mi.finance_hours_from_plan,'yes');assert.equal(mi.finance_eligible_hours_week,undefined);
+ // The writer's summary is told before the plan exists: the return is freed time from the plan's hours, never "figures
+ // incomplete" while Costs and capacity then shows those hours and their worth (paid TEST run 19 Dec 2026).
+ {const said=financialVerdict(legacyProjection(v));assert.match(said,/freed staff time/);assert.doesNotMatch(said,/^not_modeled/);assert.match(financialVerdict({...legacyProjection(v),finance_hourly_value_usd:''}),/^not_modeled/,'a figure the plan cannot supply is still incomplete');}
  const out=renderFinancialModel({...legacyProjection(v),...plan});assert.match(out,/plan's own estimates, because you were not sure of the minutes; week 1 measures them/);
  // Without the plan's hours nothing can be computed: still incomplete, never a 0-hour figure.
  assert.equal(calculateFinancialModel(legacyProjection(v)).status,'incomplete');}

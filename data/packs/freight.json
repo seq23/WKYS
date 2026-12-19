@@ -90,7 +90,7 @@
    "rank": 1,
    "lead": true,
    "opportunity": "More loads per rep from capacity",
-   "worth": "loads per rep a week; $ from `unit_value` (your gross profit per load) × added loads",
+   "worth": "loads per rep a week; dollars from your gross profit per load × the loads added",
    "ai_piece": "check calls, tracking updates and rate-con prep",
    "diy_kit": "capacity plan per rep"
   },

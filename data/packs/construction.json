@@ -154,7 +154,7 @@
    "rank": 1,
    "lead": true,
    "opportunity": "Bid the right jobs faster (go/no-go, then turnaround)",
-   "worth": "`hit_rate` × gross profit per project (`unit_value`), on bids out (`con_bids`, `con_bid_days`)",
+   "worth": "your bid hit rate × gross profit per project, on the bids you send out",
    "ai_piece": "go/no-go summary against your own criteria, then scope-gap and exclusions check and bid-leveling drafts (pricing approved-only)",
    "diy_kit": "go/no-go scorecard (your criteria, your decision), bid checklist, leveling sheet"
   },

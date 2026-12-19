@@ -98,7 +98,7 @@
    "rank": 1,
    "lead": true,
    "opportunity": "Speed to lead after the conflict check",
-   "worth": "signed cases: each sign-rate point ≈ `pi_leads`/100 a month (their own answers)",
+   "worth": "signed cases: each sign-rate point is about one more case a month per 100 monthly leads (your own answers)",
    "ai_piece": "intake reply and scheduling drafts with the legal intake set",
    "diy_kit": "after-hours intake flow, response-time report"
   },
@@ -122,7 +122,7 @@
    "rank": 4,
    "lead": false,
    "opportunity": "Case-manager capacity from records and chronologies",
-   "worth": "files per case manager (`pi_caseload` → target)",
+   "worth": "files per case manager → target",
    "ai_piece": "records requests and chronology drafts (attorney reviews)",
    "diy_kit": "records chase sequence, chronology template"
   },
