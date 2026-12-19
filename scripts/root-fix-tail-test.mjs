@@ -27,9 +27,12 @@ assert.equal(labelEstimates('The plan aims to free 4 hours a week.'),'The plan a
 
 // 4 One copy: the Finished work text replaces a drifted Build specifications copy; other texts are left as written.
 {const s={'Finished work':[{workflow_id:'W1',deliverable:'Ready-to-send text "Lead reply" Hi, thanks for asking. Book here.'}],
-  'Build specifications':[{workflow_id:'W1',messages:'Ready-to-send text "Lead reply" Hi there. Book.\nReady-to-send text "Nudge" Still keen?'},{workflow_id:'W2',messages:'Ready-to-send text "Lead reply" W2 own text.'}]};
+  'Build specifications':[{workflow_id:'W1',messages:'Ready-to-send text "Lead reply" Hi there. Book. ¦ Ready-to-send text "Nudge" Still keen?'},{workflow_id:'W2',messages:'Ready-to-send text "Lead reply" W2 own text.'}]};
  oneCopyMessages(s);
- assert.equal(s['Build specifications'][0].messages,'Ready-to-send text "Lead reply" Hi, thanks for asking. Book here.\nReady-to-send text "Nudge" Still keen?');
+ assert.equal(s['Build specifications'][0].messages,'Ready-to-send text "Lead reply" Hi, thanks for asking. Book here. ¦ Ready-to-send text "Nudge" Still keen?','the separator between texts is kept');
+ assert.ok(!/[\u0000-\u001f]/.test(s['Build specifications'][0].messages),'never a control character: the field refuses one');
+ {const t={'Finished work':[{workflow_id:'W1',deliverable:'Ready-to-send text "Lead reply" Line one\nLine two'}],'Build specifications':[{workflow_id:'W1',messages:'Ready-to-send text "Lead reply" Own.'}]};
+  oneCopyMessages(t);assert.equal(t['Build specifications'][0].messages,'Ready-to-send text "Lead reply" Own.','a source the field would refuse is never copied');}
  assert.equal(s['Build specifications'][1].messages,'Ready-to-send text "Lead reply" W2 own text.','another workflow\'s text is its own');}
 
 // 3b The writing points to the cost table after a figure that is a cost field, once per field.
