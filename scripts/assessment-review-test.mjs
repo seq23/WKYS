@@ -173,7 +173,7 @@ assert.equal(repairTargets([]),null);
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'pass',findings:[wrong]})),/Inconsistent/,'a hold finding never rides with a pass');
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{...wrong,class:'minor'}]})),/finding/,'an unknown class is refused');
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Implementation proposal',issue:'Tidy the proposal words',class:'cleanup'}]}),{proposal:true,proposalOnly:true}),/finding/,'the proposal check has no class');
- let prompt='';await reviewReport(async m=>{prompt=m[0].content;return JSON.stringify(pass);},answersFixture,'Exact report');assert.match(prompt,/"class":"hold", "flag" or "cleanup"/);assert.match(prompt,/class hold, only for real harm/);assert.match(prompt,/Pass only with no hold findings/);
+ let prompt='';await reviewReport(async m=>{prompt=m[0].content;return JSON.stringify(pass);},answersFixture,'Exact report');assert.match(prompt,/"class":"hold", "flag" or "cleanup"/);assert.match(prompt,/class hold, only for this red list/);assert.match(prompt,/Pass only with no hold findings/);
  // Three levels (her words 18 Dec 2026): a flag finding never holds; it rides with a pass, apart from cleanup, for the founder.
  const minor={section:'Architecture',issue:'Week 3 is labelled the second sampled week',class:'flag'};
  const shipped=parseReview(JSON.stringify({version:1,verdict:'pass',findings:[minor,tidy]}));

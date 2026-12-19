@@ -70,7 +70,7 @@ every(checker,/\(9\) one day carrying two numbers/,'P1 checker: day numbers');
 every(checker,/\(10\) a prompt the buyer runs printed in different words in two places/,'P1 checker: prompt drift');
 every(checker,/\(11\) value undersold: hours_week that counts one cautious step[^;]*stated goal[^;]*left unsized/,'P1 checker: value undersold');
 every(checker,/\(12\) a combined buyer's personal-lane hours counted in business hours/,'P9 checker: personal hours pooled');
-every(checker,/hard-fail ONLY on genuine buyer-harming defects/,'the calibration line the seven are named against is the one the checker reads');
+every(checker,/hard-fail ONLY on the red list given under class hold below/,'the calibration line the seven are named against is the one the checker reads');
 // The repair answers the same bar, so a rewrite never reintroduces what the checker fails.
 every(repair,/These are buyer-harming at \$1,500 and always a finding/,'W8: the repair reads the same bar');
 console.log(`Buyer worth (10 Dec 2026 buyer read): W1-W7 reach ${writer.length} writer calls and the repair; W8 reaches the review and recheck. Mocked models only.`);
