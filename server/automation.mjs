@@ -159,7 +159,10 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    const repairable=(Array.isArray(err.findings)?err.findings:[]).filter(f=>sections.includes(f.section)&&!isFinancialHeading(f.section));
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
    try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:repairable.length?repairable.map(f=>({...f,issue:(f.issue+'.'+keep).slice(0,500)})):targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today,written.decided||null);break;}
-   catch(next){if(!admissible(next)||!next.draft){const w=next.draft&&admitWaived(next.draft,next);if(w){structured=w;doc=next.draft;break;}throw heldOn(next.draft||doc,next);}doc=next.draft;err=next;}
+   // A repair reply that is unusable (no JSON, none of the asked sections) is one failed try, never the end of the job: the
+   // draft goes on under the refusal it was meant to fix (replay of 19 Dec 2026, owner).
+   catch(next){if(transient(next)||next instanceof AssessmentJobError)throw next;
+    if(!admissible(next)||!next.draft){const w=next.draft?admitWaived(next.draft,next):admitWaived(doc,err);if(w){structured=w;if(next.draft)doc=next.draft;break;}throw heldOn(next.draft||doc,next.draft?next:err);}doc=next.draft;err=next;}
   }
   if(ids(structured)!==ids(original)){const e=new HttpError(502,'Assessment repair changed workflow identities.');throw job?heldOn(original,e,'REPAIR_CHANGED_WORKFLOWS'):e;}
  }

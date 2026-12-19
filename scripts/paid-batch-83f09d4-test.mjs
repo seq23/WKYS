@@ -116,6 +116,9 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
  const isHeld=(x,why)=>{assert.equal(x.e.code,'REVIEW_UNRESOLVED',why+': held for the founder, not failed');assert.ok(x.e.report.length>=100,why+': the draft is saved');
   const rv=JSON.parse(x.e.review);assert.match(rv.held,/^QA_/,why+': the refusal is named');assert.equal(rv.founder_flags[0].kind,'held after three tries');
   assert.match(x.e.findings[0].issue,/^Held after three tries \(QA_/,why+': the finding names it');};
+ // An unusable repair reply (none of the asked sections) is one failed try, never the end of the job (replay 19 Dec 2026).
+ const empty=await run(bad,()=>JSON.stringify({version:1,sections:{}}));
+ assert.ok(empty.r,'an unusable repair reply does not end the job: '+empty.e?.message);assert.equal(empty.repairs.length,1);
  // Three slips in three sections (free run 18 Dec 2026: owner and multi-venture held with the third never sent): one repair, admitted.
  const three=structuredClone(bad);three.sections['Implementation options'][0].approach='Leverage '+three.sections['Implementation options'][0].approach;
  const all=await run(three,fix);assert.ok(all.r,'three-slip draft admitted: '+all.e?.message);assert.equal(all.repairs.length,1);
