@@ -164,7 +164,7 @@ export const editableFindings=findings=>arr(findings).length>0&&findings.every(f
 // refused for a refusal already filed as a founder flag (root fix 19 Dec 2026).
 // Desk notes per editor call (see editDraft): 66 notes in one reply came within the cap, 70 to 76 did not.
 export const EDITOR_NOTES_PER_CALL=30;
-export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=undefined,findings=null,input=null,notes=null,keepNotes=null,prose=null,underWaiver=fn=>fn()}){
+export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=undefined,findings=null,input=null,notes=null,keepNotes=null,keepBatch=null,prose=null,underWaiver=fn=>fn()}){
  const draft=structuredClone(doc);stripFills(draft.sections,decided);
  const shown=structuredClone(draft);applyFills(shown.sections,decided);
  const base={blueprint:tagged(shown.sections),buyer_answers:intakeFacts(answers),customer_figures:customerFigures(answers),...(input?.trade_research?{trade_research:input.trade_research}:{}),official_pricing_evidence:evidence,plan_facts:planFacts(doc.sections,answers,evidence,today),...(decided?{decisions:decided.decisions,data_rules:decided.data,excluded_ventures:decided.ventures}:{})};
@@ -194,6 +194,9 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
   need(JSON.stringify(arr(out.doc.sections['Workflow inventory']).map(r=>r.workflow_id))===JSON.stringify(arr(doc.sections['Workflow inventory']).map(r=>r.workflow_id)),502,'Assessment edit changed workflow identities.');
   // Changing the record alone changes nothing the buyer reads, so it never counts as an edit.
   cur=out.doc;if(out.applied.length)now=record.decided;applied.push(...out.applied);refused.push(...record.refused,...out.refused);
+  // A production run fits one writer-sized call (writer-steps.mjs), so the next batch usually starts in the next run:
+  // the draft so far and the notes still to answer are saved first, and a resumed run carries on from there.
+  if(keepBatch&&i<batches.length-1)await keepBatch(cur,batches.slice(i+1).flat(),now);
  }
  return {doc:cur,applied,refused,decided:now,notes:desk_notes||[],unrepaired:findings?unrepairedSections(findings,decidedFindings(cur.sections,{...(record?.decided||{}),evidence,today})):[]};
 }

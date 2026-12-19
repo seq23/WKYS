@@ -10,7 +10,7 @@ import {durableAssessmentResearch} from '../server/assessment-research.mjs';
 import {modelTimeout} from '../server/ai-providers.mjs';
 import {SCHEDULER_ABORT_MS,RUN_WINDOW_MS,WRITER_START_MS} from '../server/writer-steps.mjs';
 import {BUSINESS_LANE_TIMEOUT_MS,execute} from '../scheduler/worker.mjs';
-import {structureFixtureV3,writerReply,answersFixture,asEdits,isDeskRead} from './assessment-structure-fixture.mjs';
+import {structureFixtureV3,writerReply,answersFixture,asEdits,isDeskRead,isEditorCall} from './assessment-structure-fixture.mjs';
 import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
 
 const S=1000,T0=Date.UTC(2026,11,11,21,0,0);
@@ -47,17 +47,18 @@ function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
  return {db,call};
 }
 // The provider: counts each writer step by its prompt and moves the clock by how long that step takes.
-function provider({took={},review=()=>pass,cut=null}={}){
+function provider({took={},review=()=>pass,cut=null,desk=null,editorNotes=null}={}){
  const calls={shared:0,part:0,growth:0,finish:0,desk:0,review:0,repair:0};
  globalThis.fetch=async(u,o)=>{
   const messages=JSON.parse(o.body).messages,system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
   // Which call this is comes from the purpose the database reserved it for (a finishing call is a 'generation_part').
   const purpose=purposes.shift(),kind={generation:'shared',repair:'repair',draft_review:'review',repair_review:'review'}[purpose]??(isDeskRead(system)?'desk':/FINISHING PART/.test(system)?'finish':/GROWTH PART/.test(system)?'growth':'part');
   calls[kind]++;
+  if(editorNotes&&isEditorCall(system)&&!/filed checker_findings/.test(system))editorNotes.push(JSON.parse(messages.find(m=>m.role==='user').content).desk_notes.length);
   if(cut===kind){const e=new Error('The operation was aborted.');e.name='AbortError';throw e;}
   clock+=(typeof took[kind]==='function'?took[kind](calls[kind]):took[kind]??10)*S;
   // A review repair is the editor's: it changes one sentence of the flagged section, a different one each round.
-  const content=kind==='review'?JSON.stringify(review(calls.review)):kind==='repair'?asEdits(doc,{sections:{'Executive summary':doc.sections['Executive summary'].map(r=>({...r,strategy:r.strategy+' Round '+calls.repair+' is done.'}))}}):writerReply(doc,messages)??JSON.stringify(pass);
+  const content=desk&&kind==='desk'?desk():kind==='review'?JSON.stringify(review(calls.review)):kind==='repair'?asEdits(doc,{sections:{'Executive summary':doc.sections['Executive summary'].map(r=>({...r,strategy:r.strategy+' Round '+calls.repair+' is done.'}))}}):writerReply(doc,messages)??JSON.stringify(pass);
   return Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content}}]});
  };
  return calls;
@@ -89,6 +90,12 @@ try{
   assert.ok(db.finishes.every(f=>f.p_outcome==='done'),'no attempt failed or retried');
   assert.ok(['plan_date','research','shared','growth','finish','draft:0'].every(k=>k in db.steps)&&Object.keys(db.steps).some(k=>k.startsWith('part:')));}
 
+ // 1b. 70 desk notes (paid TEST 19 Dec 2026) go to the editor in batches; each editor call is writer-sized, so one fits a run:
+ //     the draft and the notes still open are saved after each batch and the next run carries on, never batch 1 again.
+ {const {db,call}=harness(),editorNotes=[],calls=provider({took:{part:n=>n>1?500:10},editorNotes,desk:()=>JSON.stringify({version:1,faults:Array.from({length:24},(_,i)=>({where:['Executive summary#1'],fault:'fault '+i,fix:'fix it'}))})});
+  const states=[];for(let i=0;i<6&&states.at(-1)!=='done';i++)states.push((await run(call)).state);
+  assert.equal(states.at(-1),'done',states.join(','));assert.equal(calls.desk,3,'the three reads are paid once');
+  assert.deepEqual(editorNotes,[30,30,12],'each batch answered once, across runs: '+editorNotes);}
  // 2. A saved step is bound to its exact input: a different input hash is never reused (the shared call is paid again).
  {const {db,call}=harness(),calls=provider({took:{shared:500,part:500,finish:100}});
   await run(call);db.steps.shared.sha='0'.repeat(64);await run(call);

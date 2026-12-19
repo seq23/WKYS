@@ -123,6 +123,12 @@ console.log('editor prose gate passed.');
  flows.length=0;const kept=await editDraft(async m=>{if(flows.length===1)throw cut();return step(m);},doc,{...ctx,notes});
  assert.equal(kept.applied.length,1,'a later batch cut off keeps the first batch');assert.match(kept.doc.sections[A][0].data_flow,/Pass 1\.$/);
  await assert.rejects(editDraft(async()=>{throw cut();},doc,{...ctx,notes}),/truncated/,'a first batch cut off ends the pass, as one call did');
+ // Saved between batches, so a run that ends after batch 1 (production fits one writer-sized call a run) resumes with the
+ // draft so far and only the notes still open, never batch 1 again.
+ const saves=[];flows.length=0;const pause=Object.assign(new Error('Writer step does not fit in this run; resuming next run.'),{code:'WRITER_RESUME'});
+ await assert.rejects(editDraft(async m=>{if(flows.length===1)throw pause;return step(m);},doc,{...ctx,notes,keepBatch:async(d,rest)=>saves.push({flow:d.sections[A][0].data_flow,rest:rest.length})}),/resuming next run/,'a pause is never swallowed');
+ assert.equal(saves.length,1);assert.match(saves[0].flow,/Pass 1\.$/);assert.equal(saves[0].rest,N-flows[0].n);
+ flows.length=0;const resumed=await editDraft(async m=>step(m),doc,{...ctx,notes:notes.slice(N-saves[0].rest)});assert.equal(flows.reduce((a,f)=>a+f.n,0),saves[0].rest,'the resumed run answers only the notes still open');assert.ok(resumed.applied.length>=1);
  // The checker's findings stay one call, however many.
  let calls=0;await editDraft(async()=>{calls++;return good;},doc,{...ctx,findings:Array.from({length:40},(_,i)=>({section:A,issue:'issue '+i}))});assert.equal(calls,1);}
 console.log('editor batches passed.');
