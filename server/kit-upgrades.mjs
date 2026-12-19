@@ -10,6 +10,7 @@
 // Business-only files (2, 4, 5) never go in a personal kit or a household buyer's kit.
 import {websiteFrame} from './module-frames.mjs';
 import {answerText} from '../assets/intake-v2.js';
+import {KIT_METHODS} from '../data/kit-methods/index.mjs';
 
 // The vendor pages read for website/ai-search.md and website/legal-checklist.md, and the date they were read.
 export const KIT_UPGRADE_SOURCES=Object.freeze({checked:'2026-12-16',sources:Object.freeze({
@@ -128,7 +129,7 @@ export function websiteSkillFile(answers={}){
    `- What earns the most, and what you want to sell more of: ${say('top_offer','ask me which offer earns the most')}`,
    `- Where you work: ${say('site_areas','ask me which cities or regions I serve, or whether it is online anywhere')}`,
    ...(have?[`- How the site works for you today: ${say('site_works','ask me whether the site brings in work today')}`]:[])].join('\n'),
-  'AI: if a line says "not answered yet", interview me for it before writing anything. Write every headline for the customer above, in plain words, about their problem first and my offer second.',
+  'AI: if a line says "not answered yet", interview me for it before writing anything. Write every headline for the customer above, in plain words, about their problem first and my offer second, led by my switch reason (your-ai-system/skills/legal-floor-growth-copy).',
   have?'## 2. Check the site you have\n'+(weak?'Fix first: you said the site is not bringing in work, so before adding anything new, rewrite the home page and the page for what earns you the most (step 1) so a stranger knows in five seconds who it is for, what you sell and the one next step. Then score each other main page':'Score each main page')+' against step 3, one line per page (pass or fail per item), fix the worst page first, and never change a page\'s headings, questions or links in a redesign without checking it still passes.'
       :`## 2. Start small and real\nPages to build first: a home page, one page for each thing you sell, ${local?'one page for the area you serve, ':''}an About page with a real person's name, an FAQ page and a contact page with one clear next step. Use a site builder you can edit yourself, your own domain name, and a business email on that domain.${local?' Claim your free Google Business Profile with the same name, address and phone as the site.':''}`,
   '## 3. The shape of every page (what search engines and AI answers quote)',
@@ -145,7 +146,8 @@ export function websiteSkillFile(answers={}){
   '## 4. Help AI assistants understand you',
   ['- Structured data (schema) that matches what the page shows: Organization (name, logo, your profiles in sameAs), WebSite, BreadcrumbList, '+(local?'LocalBusiness, ':'')+'Service for each offer, FAQPage for each visible FAQ.',
    '- An llms.txt file at the root listing your most important pages first, and robots.txt letting the AI search bots in (website/ai-search.md has the list and a test).',
-   '- A comparison table against the kinds of alternatives your customers weigh (for example doing it themselves, a bigger firm, a cheaper freelancer). Name a specific competitor only with a sourced, dated fact; never put them down.'].join('\n'),
+   '- A comparison table against the kinds of alternatives your customers weigh (for example doing it themselves, a bigger firm, a cheaper freelancer). Name a specific competitor only with a sourced, dated fact; never put them down.',
+   ...(rivalsAllowed(answers)?['- Pages for people searching for a rival ("alternative to", "vs", "promo code"): build them only by the steps in your-ai-system/skills/legal-floor-growth-copy (no fake codes, a not-affiliated line, every rival fact sourced and dated).']:[])].join('\n'),
   '## 5. Get found',
   ['- Add the site to Google Search Console and Bing Webmaster Tools (both free), submit the sitemap, and turn on IndexNow so new pages are found in days.',
    '- Claim the free directory listings your customers check, with the same name, address and phone everywhere, and add each live profile to sameAs.',
@@ -158,17 +160,36 @@ export function websiteSkillFile(answers={}){
    '- Never publish anything about health, money or the law without the person responsible checking it first.'].join('\n')].join('\n\n')+'\n';
 }
 
+// 8. Kit methods (her ruling 19 Dec 2026: how they run their AI after the Blueprint, added lean to the handoff): each method
+// in data/kit-methods/ the buyer qualifies for ships as a skill, and its one rule line joins their platform files.
+const RIVALS=/\n?<!--rivals-->[\s\S]*?<!--\/rivals-->/g;
+export function rivalsAllowed(answers={}){const w=websiteFrame(answers);return !!w&&w.sites.length>0&&w.sites.every(s=>s.comparisons);}
+export function methodSkill(m,answers={}){
+ const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers;
+ const text=m.skill.replace(/\{\{([a-z0-9_]+):([^}]+)\}\}/g,(_,id,ask)=>answerText(v,id)||`(not answered yet: AI, ${ask})`);
+ return (rivalsAllowed(answers)?text.replace(/<!--\/?rivals-->\n?/g,''):text.replace(RIVALS,'')).replace(/\n{3,}/g,'\n\n');
+}
+export function kitMethods(answers={},personal=false){
+ const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers;
+ return KIT_METHODS.filter(m=>(m.for==='all'||m.for===(personal?'personal':'business'))&&(!m.when||m.when(v)));
+}
+const methodsBlock=ms=>['## Your methods','Each method\'s full steps are in your-ai-system/skills/<name>/SKILL.md. Claude Code and Codex load them as skills; in a chat app (Claude, ChatGPT, Gemini), add those files to your project\'s files.','',...ms.map(m=>m.rule)].join('\n');
+
 // Who gets which file. `personal`: the household buyer or the personal lane of a combined buyer.
 export function kitUpgrades({approved,answers={},p,files,personal=false,dashboard=false}){
  const out={},business=!personal,site=business&&!!websiteFrame(answers);
  out['your-ai-system/corrections.md']=correctionsFile();
  if(business){out['governance/run-it-like-a-startup.md']=runItFile({p,dashboard});out['governance/legal-checklist.md']=legalChecklistFile();}
  if(site){out['website/ai-search.md']=aiSearchFile();out['website/legal-checklist.md']=legalChecklistFile();out['website/website-skill/SKILL.md']=websiteSkillFile(answers);}
+ const methods=kitMethods(answers,personal);
+ for(const m of methods)out[`your-ai-system/skills/${m.id}/SKILL.md`]=methodSkill(m,answers);
+ if(methods.length)for(const f of ['CLAUDE.md','AGENTS.md','GEMINI.md'])if(files[`your-ai-system/${f}`])out[`your-ai-system/${f}`]=files[`your-ai-system/${f}`].trimEnd()+'\n\n'+methodsBlock(methods)+'\n';
  // Each workflow file ends with its one-page build spec.
  for(const id of p.order){const f=p.wfFile(id);if(files[f])out[f]=files[f].trimEnd()+'\n\n'+buildSpec(approved,id,p)+'\n';}
  const index=[
   '- your-ai-system/corrections.md — your corrections log and the weekly check that turns repeated corrections into rules.',
   ...(business?['- governance/run-it-like-a-startup.md and governance/legal-checklist.md — four operating habits, and six legal checks.']:[]),
+  ...(methods.length?[`- your-ai-system/skills/ — ${methods.map(m=>m.title.toLowerCase()).join('; ')}. Each is a skill your AI loads, and its rule is already in your CLAUDE.md, AGENTS.md and GEMINI.md.`]:[]),
   ...(site?['- website/ — getting found by AI search, the same legal checklist for your site, and website-skill/: a skill your AI uses to start or improve your site with your own message.']:[])];
  return {files:out,index};
 }

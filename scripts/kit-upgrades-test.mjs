@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {handoffZipFiles,kitFindings} from '../server/handoff-zip.mjs';
 import {buyerFamily} from '../server/assessment-structure.mjs';
 import {KIT_UPGRADE_SOURCES,legalChecklistFile,aiSearchFile} from '../server/kit-upgrades.mjs';
+import {KIT_METHODS} from '../data/kit-methods/index.mjs';
+import {readdirSync} from 'node:fs';
 import {fixturePublication} from './render-fixture-data.mjs';
 
 const {data,answers}=await fixturePublication();
@@ -62,8 +64,34 @@ for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',
  for(const n of ['governance/run-it-like-a-startup.md','governance/legal-checklist.md','website/ai-search.md','website/legal-checklist.md'])assert.ok(!k[n],label+': no '+n);
  assert.ok(Object.entries(k).filter(([n])=>n.startsWith('workflows/')).every(([,t])=>t.includes('## Build spec (one page)')),label+': build specs');}
 
+// 8. Kit methods (her ruling 19 Dec 2026): every file in data/kit-methods/ is listed and well formed; a business buyer gets
+// each method as a skill with its rule in all three platform files; ads only when they run ads; rival pages only where
+// comparisons are allowed; a household or personal kit gets none.
+{const files=readdirSync(new URL('../data/kit-methods/',import.meta.url)).filter(n=>n.endsWith('.mjs')&&n!=='index.mjs').map(n=>n.slice(0,-4)).sort();
+ assert.deepEqual(KIT_METHODS.map(m=>m.id).sort(),files,'every method file is listed in data/kit-methods/index.mjs, under its own file name');
+ for(const m of KIT_METHODS){assert.ok(['business','personal','all'].includes(m.for),m.id+': for');assert.match(m.rule,/^- \*\*/,m.id+': one rule bullet');assert.ok(m.title&&m.skill.startsWith('# '),m.id+': title and skill');}
+ const skill=(k,id)=>k[`your-ai-system/skills/${id}/SKILL.md`];
+ for(const id of ['builder-reviewer','expert-panel','legal-floor-growth-copy'])assert.ok(skill(f,id),'business kit ships '+id);
+ assert.ok(!skill(f,'ads'),'no ads skill for a buyer who runs no ads');
+ for(const n of ['CLAUDE.md','AGENTS.md','GEMINI.md']){const t=f['your-ai-system/'+n];assert.match(t,/## Your methods/,n);for(const m of KIT_METHODS.filter(m=>m.id!=='ads'))assert.ok(t.includes(m.rule),n+' carries the '+m.id+' rule');}
+ const lf=skill(f,'legal-floor-growth-copy');
+ assert.ok(lf.includes(answers.v2.biz_customers),'the switch reason starts from their own answer');
+ assert.match(lf,/not answered yet: AI, ask me which 1 to 3 competitors/,'a blank answer becomes an interview line');
+ assert.match(lf,/promo code/);assert.match(lf,/not affiliated with/);assert.doesNotMatch(lf,/<!--|\{\{/,'no markers or placeholders left');
+ assert.match(f['website/website-skill/SKILL.md'],/skills\/legal-floor-growth-copy/,'the website skill points at the method');
+ assert.match(f['START-HERE.md'],/your-ai-system\/skills\//,'START-HERE names the methods');
+ const ads=handoffZipFiles(data,{...answers,v2:{...answers.v2,ads_run:'yes_me',ads_platforms:['google','meta']}},{}).files;
+ assert.match(skill(ads,'ads'),/Google, Meta/,'ads skill fills their platforms');assert.ok(ads['your-ai-system/CLAUDE.md'].includes(KIT_METHODS.find(m=>m.id==='ads').rule));
+ const reg=handoffZipFiles(data,{...answers,v2:{...answers.v2,c7b:['sec_adviser']}},{}).files;
+ assert.doesNotMatch(skill(reg,'legal-floor-growth-copy'),/promo code|not affiliated/,'a regulated buyer gets no rival pages');
+ assert.match(skill(reg,'legal-floor-growth-copy'),/## 2\. The legal floor/,'the legal floor still ships');
+ assert.doesNotMatch(reg['website/website-skill/SKILL.md']||'',/promo code/,'nor a rival-page step in the website skill');
+ for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',automation_scope:'personal'},{}],['personal lane',answers,{lane:'personal'}]]){
+  const k=handoffZipFiles(data,a,opts).files;assert.ok(!Object.keys(k).some(n=>n.includes('/skills/')&&KIT_METHODS.some(m=>n.includes(m.id))),label+': no methods');
+  assert.doesNotMatch(k['your-ai-system/CLAUDE.md'],/## Your methods/,label);}}
+
 // No affiliate links, nothing from the owner's own accounts, in any new file.
 for(const t of [aiSearchFile(),legalChecklistFile(),f['your-ai-system/corrections.md'],f['governance/run-it-like-a-startup.md']])
  assert.doesNotMatch(t,/[?&](ref|aff[a-z_]*|via)=|utm_source=|@wekeepyouspry|seq23/i);
 
-console.log('KIT_UPGRADES_TEST_PASS: corrections log, four habits with named owners, a build spec at the end of every workflow, AI search kit, legal checklist in website/ and governance/; household and personal kits get only the first and third');
+console.log('KIT_UPGRADES_TEST_PASS: kit methods routed (business, ads, regulated, household); corrections log, four habits with named owners, a build spec at the end of every workflow, AI search kit, legal checklist in website/ and governance/; household and personal kits get only the first and third');
