@@ -109,3 +109,20 @@ console.log('BLUEPRINT_EDITOR_CONTRADICTION_PASS a contradiction is repaired in 
  assert.ok(r.refused.some(x=>x.at===at&&/facts sheet: .*Microsoft 365 Copilot/.test(x.why)),JSON.stringify(r.refused));
  const plain=applyEdits(doc,[bad],{answers});assert.match(plain.doc.sections[T][i].option,/Copilot/,'no prose context, no prose gate');}
 console.log('editor prose gate passed.');
+
+// Batches (paid TEST 19 Dec 2026 on f293b80: 70 to 76 desk notes in one editor reply hit the 96,000-token cap for three of
+// four buyers and every desk edit was lost). The notes go to the editor in batches; each batch edits the draft the last
+// left; a later batch cut off at the cap keeps the edits already made; a first batch cut off ends the pass as before.
+{const N=70,notes=Array.from({length:N},(_,i)=>({reader:DESK_READERS[i%3].id,where:[A+'#1'],fault:'fault '+i,fix:'decide'}));
+ const flows=[];const step=m=>{const u=user(m);flows.push({n:u.desk_notes.length,seen:u.blueprint[A][0].data_flow});return JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',u.blueprint[A][0].data_flow+' Pass '+flows.length+'.')]});};
+ const out=await editDraft(async m=>step(m),doc,{...ctx,notes});
+ assert.ok(flows.length>=2&&flows.every(f=>f.n<=40)&&flows.reduce((a,f)=>a+f.n,0)===N,'70 notes (a real desk read) reach the editor in batches of at most 40: '+flows.map(f=>f.n));
+ assert.match(flows[1].seen,/Pass 1\.$/,'the second batch edits the draft the first left');
+ assert.equal(out.applied.length,flows.length);assert.match(out.doc.sections[A][0].data_flow,/Pass 1\. Pass 2\.( Pass \d\.)*$/);assert.equal(out.notes.length,N);
+ const cut=()=>Object.assign(new Error('Claude reply incomplete or truncated.'),{code:'MODEL_CUT_OFF'});
+ flows.length=0;const kept=await editDraft(async m=>{if(flows.length===1)throw cut();return step(m);},doc,{...ctx,notes});
+ assert.equal(kept.applied.length,1,'a later batch cut off keeps the first batch');assert.match(kept.doc.sections[A][0].data_flow,/Pass 1\.$/);
+ await assert.rejects(editDraft(async()=>{throw cut();},doc,{...ctx,notes}),/truncated/,'a first batch cut off ends the pass, as one call did');
+ // The checker's findings stay one call, however many.
+ let calls=0;await editDraft(async()=>{calls++;return good;},doc,{...ctx,findings:Array.from({length:40},(_,i)=>({section:A,issue:'issue '+i}))});assert.equal(calls,1);}
+console.log('editor batches passed.');

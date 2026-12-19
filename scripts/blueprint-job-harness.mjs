@@ -14,9 +14,11 @@ export async function jobEnv(extra={}){
 }
 const textOf=c=>typeof c==='string'?c:(c||[]).map(b=>b.text||'').join('');
 // Claude is called with stream:true, so its answer is a server-sent event stream, as the real API sends it.
-const claudeStream=text=>new Response([{type:'message_start',message:{usage:{input_tokens:900,output_tokens:1}}},{type:'content_block_start',index:0,content_block:{type:'text',text:''}},
- {type:'content_block_delta',index:0,delta:{type:'text_delta',text}},{type:'content_block_stop',index:0},{type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:1400}},{type:'message_stop'}]
- .map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}});
+// A reply may be {text,stop_reason} to stand in for a cut-off Claude reply (stop_reason max_tokens), as production reads it
+// after the stream (paid TEST 19 Dec 2026: a cut-off thrown by the lane read as a provider refusal and refused the order).
+const claudeStream=reply=>{const {text,stop_reason}=typeof reply==='object'&&reply?reply:{text:reply,stop_reason:'end_turn'};return new Response([{type:'message_start',message:{usage:{input_tokens:900,output_tokens:1}}},{type:'content_block_start',index:0,content_block:{type:'text',text:''}},
+ {type:'content_block_delta',index:0,delta:{type:'text_delta',text}},{type:'content_block_stop',index:0},{type:'message_delta',delta:{stop_reason},usage:{output_tokens:1400}},{type:'message_stop'}]
+ .map(e=>'event: '+e.type+'\ndata: '+JSON.stringify(e)+'\n\n').join(''),{headers:{'content-type':'text/event-stream'}});};
 export async function blueprintJob(env,respond){
  const sealed={anthropic:await encryptProviderKey(env,CLAUDE_KEY),gemini:await encryptProviderKey(env,GEMINI_KEY)};
  const vendors=[],reservations=[];
