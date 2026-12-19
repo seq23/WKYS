@@ -30,7 +30,7 @@ export const EXTRA_PART_CALLS=Object.freeze(['growth','sponsor','finish','desk:f
 // strikes, each for a rule not already rewritten), and REVIEW_REPAIRS_MAX
 // rounds of the editor answering the checker. A call that strikes out on a rule the founder can fix (a list count, a depth
 // floor) is held for the founder with a flag, never failed.
-export const WRITER_CALL_REWRITES=2,WRITER_REWRITES_MAX=6,ADMISSION_REPAIRS_MAX=2,REVIEW_REPAIRS_MAX=3;
+export const WRITER_CALL_REWRITES=2,WRITER_REWRITES_MAX=6,ADMISSION_REPAIRS_MAX=3,REVIEW_REPAIRS_MAX=3;
 // Per-attempt caps by reservation purpose; generation_part adds the one inline retry of a dropped part call
 // (writeBlueprint transientRetries=1).
 export const PART_TRANSIENT_RETRIES=1;

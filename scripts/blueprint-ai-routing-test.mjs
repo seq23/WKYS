@@ -115,7 +115,9 @@ try{
   // rule gets the second repair round (paid TEST batch on 83f09d4); kept unfixed, it is refused.
   const two=structureFixture(answersFixture);delete two.sections['Executive summary'][0].constraints;two.sections['Acceptance and rollback'][0].fact_quote='words the customer never wrote';
   const h3=harness([...writes(two),['anthropic',claude(JSON.stringify({version:1,sections:{'Executive summary':structureFixture(answersFixture).sections['Executive summary']}}))],['anthropic',claude(JSON.stringify({version:1,sections:{'Acceptance and rollback':two.sections['Acceptance and rollback']}}))]]);
-  await assert.rejects(h3.run(),e=>e.code==='REVIEW_UNRESOLVED');assert.equal(h3.sent.length,6,'two repair rounds, no third call');assert.match(JSON.stringify(h3.sent[4].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[4].body),/REPAIR MODE/);}
+  // Root fix 19 Dec 2026: an unmatched intake quote is a note, so once its rewrite failed it is waived into a founder flag
+  // and the draft goes on to the editor (this harness has no reply for that call); never held, never a third rewrite of it.
+  await assert.rejects(h3.run(),e=>e.code!=='REVIEW_UNRESOLVED');assert.ok(h3.sent.length>=7,'the draft went on past admission');assert.doesNotMatch(JSON.stringify(h3.sent.slice(6)),/Admission refused it for/,'no third admission rewrite');assert.match(JSON.stringify(h3.sent[4].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[4].body),/REPAIR MODE/);}
  // R1c paid TEST attempt 2 (5 Dec 2026): the writer cited a capability and added advice after the exact line. That refusal
  // now gets the one repair (told the rule by name), and a repair that cites the line exactly, with nothing after it, is admitted.
  {const line='Shared drives include access controls',evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:[line]}];

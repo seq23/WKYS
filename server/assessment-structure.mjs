@@ -75,6 +75,8 @@ export const TRADEOFF_MAX=2000;
 // Paid TEST p2 on cb5a8e3 (5 Dec 2026): the plain-words Executive summary strategy (outcome first, short sentences) ran
 // 739 characters and was refused at 600, losing the Blueprint. It gets the long-field limit: ask 1000, refuse past 1200.
 export const longField=(heading,key)=>key==='approach'||(heading==='Executive summary'&&key==='strategy')||(heading==='Implementation options'&&key==='tradeoff')||(heading==='Build specifications'&&key==='steps')||(heading==='Personalized prompt library'&&key==='prompt');
+// A field over our own length is "Too long", a note a founder flag can carry (root fix 19 Dec 2026: our own lengths never
+// hold a Blueprint); empty, padded, control characters or the money block's markers stay "Invalid text".
 const plain=(v,max=600)=>typeof v==='string'&&v.trim()===v&&v.length>=1&&v.length<=max&&!/[\u0000-\u001f\u007f\u2028\u2029]/u.test(v)&&!v.includes(FINANCIAL_PLACEHOLDER)&&!v.includes('--- BEGIN SPRY FINANCIAL MODEL ---')&&!v.includes('--- END SPRY FINANCIAL MODEL ---');
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 // Fields a record may carry and is never required to: printed after the record's own fields when present, and read
@@ -362,7 +364,7 @@ export function parseStructure(raw,answers,{version:required,soft=null}={}){
   const countSlip=Array.isArray(rows)&&(rows.length<min||rows.length>max)&&[FINISHED,SKIP,FIRST_WEEKS,SITUATION].includes(s.heading)&&rows.length>0&&rows.every(object);
   if(soft&&countSlip)soft.push({section:s.heading,issue:`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${rows.length}`});
   else if(!Array.isArray(rows)||rows.length<min||rows.length>max)fail(v>=3?`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${Array.isArray(rows)?rows.length:0}`:'Invalid row count: '+s.heading);
-  for(const r of rows){if(!exact(r,[...common,...fields,...optionalPresent(s,r)]))fail('Invalid fields: '+s.heading);for(const k of [...common,...fields])if(!plain(r[k],fieldMax(s.heading,k)))fail('Invalid text: '+s.heading+' / '+k);for(const k of optionalPresent(s,r))if(!plain(r[k],k==='messages'?MESSAGES_MAX:40))fail('Invalid text: '+s.heading+' / '+k);
+  for(const r of rows){if(!exact(r,[...common,...fields,...optionalPresent(s,r)]))fail('Invalid fields: '+s.heading);for(const k of [...common,...fields])if(!plain(r[k],fieldMax(s.heading,k)))fail(plain(r[k],Infinity)?'Too long: '+s.heading+' / '+k+' holds at most '+fieldMax(s.heading,k)+' characters':'Invalid text: '+s.heading+' / '+k);for(const k of optionalPresent(s,r))if(!plain(r[k],k==='messages'?MESSAGES_MAX:40))fail('Invalid text: '+s.heading+' / '+k);
    if(!Object.hasOwn(facts,r.fact_key)||r.fact_quote.length<3||!facts[r.fact_key].includes(r.fact_quote))fail('Unmatched intake evidence: '+s.heading);
   }
  }

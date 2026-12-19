@@ -7,7 +7,7 @@ import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
 import {priceListEntry,priceListEvidence,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
-import {parseCostField} from './assessment-financial.mjs';
+import {parseCostField,pricedItems} from './assessment-financial.mjs';
 export const limits=Object.freeze({vendors:3,rows:10,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
 const aliases={'ChatGPT Plus':/\bchatgpt\s+plus\b/i,'ChatGPT Business':/\bchatgpt(?:\s+(?:business|team|enterprise))?\b(?!\s+plus\b)/i,'Claude Pro':/\bclaude\s+pro\b/i,'Claude Team':/\bclaude(?:\s+(?:team|enterprise))?\b(?!\s+pro\b)/i,'AWS Bedrock':/\b(?:aws|amazon)\s+bedrock\b/i,'GitHub Copilot':/\bgithub\s*copilot\b/i,'GitHub Enterprise':/\bgithub\s+enterprise\b/i,'Microsoft 365 Copilot':/\b(?:microsoft\s*365\s*copilot|m365\s*copilot|(?<!(?:github|zendesk|freddy\s+ai)\s+)copilot)\b/i,'Microsoft 365':/\b(microsoft\s*365|office\s*365|m365|o365|outlook|sharepoint|teams)\b/i,'Perplexity Pro':/\bperplexity\b/i,'Cursor':/\bcursor\b/i,'Fathom':/\bfathom\b/i,'Fireflies.ai':/\bfireflies\b/i,'OpenAI':/\bopenai\b/i,'Anthropic':/\banthropic\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Slack':/\bslack\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Monday.com':/\bmonday\.com\b/i,'Linear':/\blinear\b/i,'Jira Service Management':/\bjira\s+service\s+management\b/i,'Jira':/\bjira\b(?!\s+service\s+management\b)/i,'Confluence':/\bconfluence\b/i,'Adobe Acrobat':/\badobe\s+acrobat\b/i,'Okta':/\bokta\b/i,'PagerDuty':/\bpagerduty\b/i,'HoneyBook':/\bhoneybook\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'Power BI Pro':/\bpower\s*bi\b/i,'Coupler.io':/\bcoupler\.io\b|\blooker\s*studio\b/i,'Supermetrics':/\bsupermetrics\b/i,'HubSpot':/\bhubspot\b/i,'Pipedrive':/\bpipedrive\b/i,'Apollo.io':/\bapollo\.io\b/i,'Klaviyo':/\bklaviyo\b/i,'Beehiiv':/\bbeehiiv\b/i,'Circle':/\bcircle\.so\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Xero':/\bxero\b/i,'Dext':/\bdext\b/i,'Bill.com':/\bbill\.com\b/i,'Jobber':/\bjobber\b/i,'Housecall Pro':/\bhousecall\s*pro\b/i,'RingCentral':/\bringcentral\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i,'Intercom':/\bintercom\b/i,'Freshdesk':/\bfreshdesk\b/i,'Gorgias':/\bgorgias\b/i};
 // AI seat/add-on vendors are prioritized ahead of baseline tools (QuickBooks, RingCentral, Slack, Google Workspace)
@@ -249,7 +249,8 @@ export function holderOf(doc,row,key,evidence,{strictBasis=true}={}){
  return evidence.find(e=>e.id!==c.source&&/^E\d{1,2}$/.test(e.id)&&priceLineOf(doc,row,key,c,e,strictBasis))?.id||null;
 }
 export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;
- const c=parseCostField(v);if(c){if(c.kind==='usd'&&!costCitation(doc,r,key,evidence,{strictBasis})){const holder=holderOf(doc,r,key,evidence,{strictBasis});need(false,502,'Unsupported assessment cost evidence or vendor mismatch: Cost assumptions '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+c.source+' times the seat count, for a vendor the plan uses.'+(holder?' '+holder+' holds that price.':''));}continue;}const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
+ // The head and every Plus tail are each cited on their own (several priced tools on one record, her ruling 19 Dec 2026).
+ const c=parseCostField(v);if(c){for(const item of pricedItems(v)){const one={...r,[key]:item};if(!costCitation(doc,one,key,evidence,{strictBasis})){const holder=holderOf(doc,one,key,evidence,{strictBasis});need(false,502,'Unsupported assessment cost evidence or vendor mismatch: Cost assumptions '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+parseCostField(item).source+' times the seat count, for a vendor the plan uses.'+(holder?' '+holder+' holds that price.':''));}}continue;}const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
 export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E[1-3]): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&vendorNamed(e,[row.option,row.alternative].join(' ')));}
 // A derived claim index maps each exact cited field to its source. No model can
 // invent additional metadata, and the source fragment must be the admitted one.
@@ -258,13 +259,15 @@ export function evidenceClaimMap(doc,evidence,{strictBasis=true}={}){
  validateResearchCosts(doc,evidence,{strictBasis});
  const claims=[];
  for(const heading of ['Cost assumptions','Technology alternatives'])for(const row of doc.sections[heading])for(const field of heading==='Cost assumptions'?['setup_cost','recurring_cost']:['verification']){
-  const cited=heading==='Cost assumptions'?costCitation(doc,row,field,evidence,{strictBasis}):null;
-  const match=cited?[null,cited.e.id,cited.fragment]:/^(E[1-3]): (.+)$/.exec(row[field]);if(!match)continue;
+  const items=heading==='Cost assumptions'&&parseCostField(row[field])?pricedItems(row[field]):[row[field]];
+  for(const item of items){
+  const cited=heading==='Cost assumptions'?costCitation(doc,{...row,[field]:item},field,evidence,{strictBasis}):null;
+  const match=cited?[null,cited.e.id,cited.fragment]:/^(E[1-3]): (.+)$/.exec(item);if(!match)continue;
   const e=evidence.find(x=>x.id===match[1]);
   need(e&&typeof e.source_url==='string'&&evidenceIdentity(e)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid claim source identity.');
   if(heading==='Technology alternatives')need(validatedCapability(doc,heading,row,field,evidence),502,'Unsupported capability evidence.');
   claims.push({section:heading,workflow_id:row.workflow_id,field,evidence_id:e.id,product:e.product,fragment:match[2],source_url:e.source_url,evidence_hash:e.evidence_hash,checked_at:e.checked_at,basis:heading==='Cost assumptions'?priceBasis(match[2]):'capability',basis_matches_field:heading!=='Cost assumptions'||priceBasis(match[2])===(field==='setup_cost'?'setup':'recurring')});
- }
+ }}
  return claims;
 }
 // Paid TEST batch on 19415e7 (5 Dec 2026): the appendix printed raw pricing-table rows ("| ### Custom email ... _check_ |")

@@ -10,7 +10,7 @@
 import {need} from './funnel.mjs';
 import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay} from './plan-facts.mjs';
 import {tokenPriceFor} from './decided-facts.mjs';
-import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,planHours} from './assessment-structure.mjs';
+import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
 import {BILLED_BY_USE} from './assessment-financial.mjs';
 
@@ -101,7 +101,9 @@ const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true
 // a seat rides on the first one as a Quote needed tail (more: workflow_id -> those seats): 6b sim of 19 Dec 2026, the
 // multi-venture plan bought a Coupler.io seat used only by W1 and a Workspace user used only by W3, both records already
 // carried the venture's ChatGPT seats, so both purchases were dropped from every cost field, the checker held the draft
-// four rounds running and no edit could fix a field code writes. uncarried: tools no record can carry (a decisions finding).
+// four rounds running and no edit could fix a field code writes. A priced purchase in the same spot rides as a "Plus USD"
+// tail, cited and counted (her ruling 19 Dec 2026: "we can have multiple priced tools"); it is never refused. uncarried
+// stays only for a seat no workflow uses, which adds nothing to any cost.
 export function seatCarriers(c){
  const seatOf=tool=>typeof tool==='object'?tool:c.seats.find(x=>str(x.tool).toLowerCase()===str(tool).toLowerCase());
  const uses=(w,tool)=>{const name=str(typeof tool==='object'?tool.tool:tool).toLowerCase();
@@ -115,7 +117,7 @@ export function seatCarriers(c){
  for(const [s,ws] of order){const w=ws.find(w=>!at.has(w.workflow_id));
   if(w){at.set(w.workflow_id,s);continue;}
   if(s.already_paid===true)continue; // adds nothing to any cost
-  if(ws.length&&!priced(s)){const id=ws[0].workflow_id;more.set(id,[...(more.get(id)||[]),s]);continue;}
+  if(ws.length){const id=ws[0].workflow_id;more.set(id,[...(more.get(id)||[]),s]);continue;}
   uncarried.push(str(s.tool));}
  return {at,more,uncarried,uses};
 }
@@ -134,7 +136,7 @@ function costPerRun(c){
 }
 function recurring(c,w){
  const {at,more}=seatCarriers(c),line=main(c,w,at.get(w.workflow_id));
- const tails=(more.get(w.workflow_id)||[]).map(s=>`Quote needed: ${plainSeat(s)} (priced on request)`);
+ const extra=more.get(w.workflow_id)||[],tails=[...extra.filter(priced).map(s=>`Plus USD ${usd(round2(num(s.count)*num(s.unit_usd_month)))} a month: ${plainSeat(s)}, at USD ${usd(num(s.unit_usd_month))} per user per month, source ${str(s.evidence_id)}`),...extra.filter(s=>!priced(s)).map(s=>`Quote needed: ${plainSeat(s)} (priced on request)`)];
  return line&&tails.length?[line,...tails].join('; '):line;
 }
 function main(c,w,s){
@@ -211,7 +213,25 @@ const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.spl
 // "Checked on <date>" is code's too: a writer's own check date after it is dropped (solo free run, 16 Dec 2026: two dates per gate).
 const labelOf=s=>/^Checked on /.test(s)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
 const without=(text,sentence)=>{let t=str(text);const label=labelOf(str(sentence));while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence)&&!(label&&labelOf(s)===label))break;t=t.slice(s.length).trim();}return t;};
+// Code-computable text (root fix 19 Dec 2026, her ruling "i dont want my entire blueprint held up by things like this"):
+// the rank labels and the roadmap order follow from the workflow list alone, so code writes them; the model was asked to
+// type them exactly and a draft was refused when it did not. Only a set that already matches is reordered: a missing or
+// extra record is still the structure check's to name.
+export function applyOrder(x){
+ const inv=arr(x?.['Workflow inventory']);if(!inv.length)return x;
+ const ids=inv.map(r=>str(r?.workflow_id)),n=ids.length,rest=arr(x[UNPLANNED]),total=n+rest.length;
+ const pri=arr(x['Prioritized opportunities']);
+ if(pri.length===n&&new Set(pri.map(r=>str(r?.workflow_id))).size===n&&pri.every(r=>ids.includes(str(r?.workflow_id)))){
+  pri.sort((a,b)=>ids.indexOf(str(a.workflow_id))-ids.indexOf(str(b.workflow_id)));
+  pri.forEach((r,i)=>{if(typeof r.priority!=='string')return;const want=`Rank ${i+1} of ${total}`;r.priority=/^Rank \d+ of \d+\b/.test(r.priority)?r.priority.replace(/^Rank \d+ of \d+/,want):want+(r.priority.trim()?'. '+r.priority.trim():'');});}
+ rest.forEach((r,i)=>{if(r&&typeof r==='object')r.rank=`Rank ${n+i+1} of ${total}`;});
+ arr(x[SUGGESTED]).forEach((r,i)=>{if(r&&typeof r==='object')r.rank=`Suggested from your answers, rank ${n+i+1}`;});
+ const road=arr(x[ROADMAP]),key=r=>str(r?.window)+' '+str(r?.workflow_id),want=['30','60','90'].flatMap(w=>ids.map(id=>w+' '+id));
+ if(road.length===want.length&&new Set(road.map(key)).size===want.length&&road.every(r=>want.includes(key(r))))road.sort((a,b)=>want.indexOf(key(a))-want.indexOf(key(b)));
+ return x;
+}
 export function applyFills(sections,decided){
+ applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
  return sections;

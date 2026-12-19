@@ -16,7 +16,6 @@ import {listItems,joinList,LIST_SEP,LIST_FIELDS,ventureSignoffs,cardPackId,appro
 import {dataRule,typeOf,NOT_SURE} from '../assets/intake-v2.js';
 import {HOLIDAYS,planHolidays,decidedHolidays,planBlackouts} from './plan-facts.mjs';
 import {PACKS} from './packs.mjs';
-import {seatCarriers} from './decided-fills.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -244,10 +243,9 @@ export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=nu
  const wids=new Set(d.workflows.map(w=>str(w.workflow_id)));
  for(const s of d.seats)if(s.already_paid!==true&&num(s.count)>0&&!arr(s.workflows).some(id=>wids.has(str(id)))&&!d.workflows.some(w=>[w.client_text_tool,...arr(w.other_ai_tools)].some(t=>str(t).toLowerCase()===str(s.tool).toLowerCase())))
   return `decisions seats ${str(s.tool)} is a new purchase no workflow uses: list in its workflows the workflow_id of each workflow that needs it`;
- // Each priced new purchase needs a Cost assumptions record of its own (one priced figure per field); two priced tools used
- // only by the same workflow leave one off every total, so the decision names where the second one is used.
- {const {uncarried}=seatCarriers({ws:new Map(d.workflows.map(w=>[w.workflow_id,w])),seats:d.seats});
-  if(uncarried.length)return `decisions seats ${uncarried[0]} is a priced new purchase whose every workflow already carries another priced tool: list in its workflows each other workflow that uses it, so one Cost assumptions record can carry its price`;}
+ // Several priced tools on one workflow are normal (her ruling 19 Dec 2026: "priced tools should not stop a blue print and
+ // it should not be an issue"): the second rides as a cited "Plus USD" tail on the record (decided-fills seatCarriers),
+ // never a refusal here.
  for(const s of d.seats)if(s.already_paid!==true&&str(s.evidence_id)&&evidence){const e=evidence.find(x=>x?.id===str(s.evidence_id));
   if(!e||!arr(e.price_lines).some(l=>[...String(l).matchAll(/\d+(?:\.\d+)?/g)].some(m=>Number(m[0])===num(s.unit_usd_month))))return `decisions seats evidence_id must be a supplied evidence row whose price lines hold unit_usd_month`;}
  // Class F: a new tool that a supplied evidence row prices is priced from that row, never left "priced on request".

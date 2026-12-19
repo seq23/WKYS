@@ -21,7 +21,12 @@ assert.match(costFieldIssue('USD 20: seat for one user, source E1','recurring_co
 assert.equal(costFieldIssue('USD 20 a month: seat for one user, source E1','recurring_cost'),null);
 // A purchase priced on request riding on another tool's record (decided-fills, 19 Dec 2026): a Quote needed tail.
 assert.deepEqual(parseCostField('USD 40 a month: 2 seats at USD 20 each, source E1; Quote needed: 1 Coupler.io seat for You (priced on request)'),{kind:'usd',cents:4000,monthly:true,what:'2 seats at USD 20 each',source:'E1',also:['1 Coupler.io seat for You (priced on request)']});
-assert.equal(parseCostField('None: uses tools you already pay for; Quote needed: 1 Coupler.io seat'),null,'a None field takes no tail');
+// A None record may carry an extra purchase (the record's own part buys nothing new; the extra tool does, 19 Dec 2026).
+assert.deepEqual(parseCostField('None: uses tools you already pay for; Quote needed: 1 Coupler.io seat'),{kind:'none',cents:0,why:'uses tools you already pay for',also:['1 Coupler.io seat']});
+// A second priced tool (her ruling 19 Dec 2026): a Plus tail, counted in the total; a malformed Plus tail is no shape at all.
+assert.equal(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_cost:'None: nothing one-time is bought here.',recurring_cost:'USD 40 a month: 2 seats, source E1; Plus USD 20 a month: 1 Notion seat, source E2'}]}).recurring_cents,6000);
+assert.equal(parseCostField('USD 40 a month: 2 seats, source E1; Plus USD twenty: Notion'),null);
+assert.match(costFieldIssue('USD 40 a month: 2 seats, source E1; Plus USD 20: 1 Notion seat, source E2','recurring_cost')||'',/Plus USD <amount> a month/,'a one-time Plus amount in recurring_cost is refused');
 assert.match(costFieldIssue('USD 40 a month: 2 seats, source E1; Quote needed: Coupler.io at USD 49 a month','recurring_cost')||'',/priced on request/,'a figure in a tail is refused');
 assert.deepEqual(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_cost:'None: nothing one-time is bought here.',recurring_cost:'USD 40 a month: 2 seats, source E1; Quote needed: 1 Coupler.io seat (priced on request)'}]}).quotes,['W1 monthly: 1 Coupler.io seat (priced on request)']);
 

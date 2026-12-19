@@ -91,8 +91,11 @@ assert.ok(!writerFindings(row({failure_action:'Saves 37 hours a week.'}),{today}
  const a=multiAnswersFixture,d=structureFixtureV3(a,{n:3});d.sections['Acceptance and rollback'][0].failure_action='Stop the run; this frees 73,919 hours a week.';
  const jenv=await jobEnv(),original=globalThis.fetch;
  try{const h=await blueprintJob(jenv,(m,vendor)=>vendor==='gemini'?'{"version":1,"verdict":"pass","findings":[]}':writerReply(d,m));
-  const e=await advancedDraft(jenv,{answers:a},[],h.call,h.job).then(()=>null,x=>x);
-  assert.ok(e&&(e.findings||[]).some(f=>f.section==='Acceptance and rollback'&&/prose check[\s\S]*73,919 hours/.test(f.issue)),'held with the prose finding: '+(e?.code||e?.message||'passed'));}
+  // Root fix 19 Dec 2026: a code prose finding still open after the rounds is a founder flag, never a hold, when the checker
+  // itself passed (the checker judges money that is actually wrong; the word checks only add a flag).
+  const r=await advancedDraft(jenv,{answers:a},[],h.call,h.job);const rv=JSON.parse(r.review);
+  assert.equal(rv.verdict,'pass');assert.ok((rv.flagged||[]).some(f=>f.section==='Acceptance and rollback'&&/prose check[\s\S]*73,919 hours/.test(f.issue)),'the prose finding rides as a flag');
+  assert.ok(rv.warnings.includes('CODE_FINDINGS_FLAGGED'));}
  finally{globalThis.fetch=original;}}
 // Free run 18 Dec 2026 (solo): the summary showed "50 working hours a week / 22 clients = about 2.3". Symbols are a finding;
 // the same sum in words, dates and a 50/50 split are not. It reaches the writer's and the editor's findings.
