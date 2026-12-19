@@ -55,8 +55,8 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const underWaiver=fn=>waivedMsgs.length?withWaived(waivedMsgs,fn).value:fn();
  const messagesOf=e=>[e.message,...(Array.isArray(e.findings)?e.findings.map(f=>String(f?.issue||'').replace(/^Admission refused it for: /,'')).filter(m=>/^Assessment QA [A-Z_]+: /.test(m)).map(m=>m.replace(/\.$/,'')+'. Correct the indicated field and retry.'):[])];
  const waive=e=>{const msgs=messagesOf(e),codes=msgs.map(m=>admissionCode(new HttpError(502,m)));if(!job||codes.some(c=>!waivable(c)))return false;
-  for(const [i,m] of msgs.entries()){if(waivedMsgs.includes(m))continue;waivedMsgs.push(m);const {level}=refusalClass(codes[i]),text=m.replace(/ Correct the indicated field and retry\.$/,'').slice(0,300);
-   if(level==='cleanup')warnings.add('CLEANUP_LEFT: '+codes[i]);else waivedFlags.push({section:'Global',kind:level==='red'?'RED: still open after three tries':'still open after three tries',text});}
+  for(const [i,m] of msgs.entries()){if(waivedMsgs.includes(m))continue;waivedMsgs.push(m);const {level,unlabelled}=refusalClass(codes[i]);if(unlabelled){warnings.add('UNLABELLED_REFUSAL: '+codes[i]);console.error('UNLABELLED_REFUSAL',codes[i]);}const text=m.replace(/ Correct the indicated field and retry\.$/,'').slice(0,300);
+   if(level==='cleanup')warnings.add('CLEANUP_LEFT: '+codes[i]);else waivedFlags.push({section:'Global',kind:level==='red'?'RED: still open after three tries':unlabelled?'unlabelled problem, still open after three tries':'still open after three tries',text});}
   return true;};
  // Admit a draft with its refusals waived one by one (each still named in the flags); null when one cannot be waived.
  const admitWaived=(doc,e)=>{let err=e;for(let i=0;i<60;i++){if(!waive(err))return null;
@@ -102,7 +102,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
  // 'held after three tries' flag. Only a secret-shaped value, a fault of our own code, a pause or a remote failure still stop.
  const holds=e=>{if(!job||!(e instanceof HttpError)||e instanceof AssessmentJobError||transient(e))return false;const c=admissionCode(e);
-  return c==='PUBLICATION_CHECKS_FAILED'||(Object.hasOwn(ADMISSION_REFUSALS,refusalKey(c))&&c!=='QA_CREDENTIAL_PATTERN'&&c!=='QUALITY_OR_PROCESSING_FAILURE');};
+  return c==='PUBLICATION_CHECKS_FAILED'||(Object.hasOwn(ADMISSION_REFUSALS,refusalKey(c))&&c!=='QA_CREDENTIAL_PATTERN'&&c!=='QUALITY_OR_PROCESSING_FAILURE')||refusalClass(c).unlabelled===true;};
  const heldOn=(doc,e,code=null,next=' Fix it or approve it by hand.')=>{if(!code&&!holds(e))return e;code=code||admissionCode(e);
   const rule=String(e.message||'').replace(/ Correct the indicated field and retry\.$/,''),issue=('Held after three tries ('+code+')'+(/^[\w .:\/,()-]{1,200}$/.test(rule)?': '+rule.replace(/\.?$/,'.'):'.')+next).slice(0,500);
   const finding={section:'Global',issue};let report='';

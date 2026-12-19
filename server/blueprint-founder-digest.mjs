@@ -117,7 +117,9 @@ export function buildDigest(candidate,{now=new Date()}={}){
  const numbers=traceFigures(sections,answers,evidence,fb,rec?.figure_sources);
  for(const f of numbers)if(f.status!=='sourced')block(f.status==='unsourced'?'figure_unsourced':'figure_mismatch',f.where,f.status==='unsourced'?`${f.figure} has no intake field, library row or code block behind it.`:`${f.figure} is said to come from ${f.claimed_field}, which does not hold it.`);
  // Hard-check warnings, soft warnings and repairs the engine made (PD20 Flags), plus the code consistency checks run now.
- for(const f of list(rec?.flags))block('flag',str(f?.section)||'Blueprint',`${str(f?.kind)||'warning'}: ${str(f?.text)}`);
+ // A red flag (the red list, still open after three tries; root fix 19 Dec 2026) is its own kind, listed first, and its
+ // clearance needs a reason as long as the override button's (blueprint-founder.mjs digest/clear).
+ for(const f of list(rec?.flags))block(/^RED\b/.test(str(f?.kind))?'red_flag':'flag',str(f?.section)||'Blueprint',`${str(f?.kind)||'warning'}: ${str(f?.text)}`);
  try{for(const i of consistencyIssues(sections,{...allowedFigures(answers,evidence,fb),eligibleHours:Number(answers?.finance_eligible_hours_week)}))block('check',i.section,i.issue);}
  catch(e){block('check','Code checks','The cross-section checks could not run on this revision: '+String(e?.message||e).slice(0,160));}
  for(const c of list(rec?.contradictions))block('contradiction',str(c?.where)||'Blueprint','Two sections disagree.',{a:str(c?.a),b:str(c?.b)});
@@ -138,7 +140,7 @@ export function buildDigest(candidate,{now=new Date()}={}){
  const callsUsed=Number.isFinite(Number(rec?.calls_used))?Number(rec.calls_used):null;
  const unsure=[...list(rec?.low_confidence).map(x=>({where:str(x?.where)||'Blueprint',text:str(x?.text)})),...vendor.filter(v=>v.to_confirm).map(v=>({where:v.row,text:'"to confirm" vendor row: the plan prints the "check your plan" path.'}))];
  const legalCalls=[...list(rec?.legal_calls).map(c=>({where:str(c?.where)||'Blueprint',text:str(c?.text)})),...(trade?.legal_calls||[]).map(text=>({where:'Trade',text}))];
- const dedup=[...new Map(blocking.map(b=>[b.id,b])).values()];
+ const dedup=[...new Map(blocking.map(b=>[b.id,b])).values()].sort((x,y)=>(y.kind==='red_flag')-(x.kind==='red_flag'));
  return {
   version:DIGEST_VERSION,client_id:candidate?.client_id,revision:candidate?.revision,report_sha256:ex.report_sha256||null,
   one_click:dedup.length===0,blocking:dedup,
