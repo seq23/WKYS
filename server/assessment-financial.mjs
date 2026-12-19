@@ -86,12 +86,19 @@ export const COST_FIELD_RULE='each Cost assumptions setup_cost and recurring_cos
 // A recurring purchase priced on request that rides on another tool's record (decided-fills seatCarriers) is a
 // "; Quote needed: <what>" tail after the field's one shape: named beside the figures with the other quotes, kept out of
 // every total. A None field takes no tail: nothing new is bought there.
-const TAIL='; Quote needed: ';
+// A second priced purchase on the same record (her ruling 19 Dec 2026: "priced tools should not stop a blue print and it
+// should not be an issue ---we can have multiple priced tools") is a "; Plus USD <amount>[ a month]: <what>, source E<n>"
+// tail: cited like any priced field, counted in every total, its own claim. A tail may follow None (the record's own part
+// buys nothing new, the extra tool does).
+const TAILS=/; (?=Quote needed: |Plus USD )/;
+const PLUS=/^Plus USD (\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{2}))?( a month)?: (.+), source (E[1-9]\d?)$/;
 export function parseCostField(value){
- const parts=(typeof value==='string'?value:'').split(TAIL),head=parts[0],also=parts.slice(1).map(q=>q.trim());
+ const parts=(typeof value==='string'?value:'').split(TAILS),head=parts[0],tails=parts.slice(1).map(q=>q.trim());
+ const also=tails.filter(t=>t.startsWith('Quote needed: ')).map(t=>t.slice(14).trim()),plus=[];
+ for(const t of tails.filter(t=>t.startsWith('Plus USD '))){const p=PLUS.exec(t);if(!p)return null;const cents=Number(p[1].replaceAll(',',''))*100+Number(p[2]||0);if(!(cents>0)||!Number.isSafeInteger(cents)||!p[4].trim())return null;plus.push({cents,monthly:!!p[3],what:p[4].trim(),source:p[5]});}
  const m=COST_SHAPE.exec(head);if(!m||also.some(q=>q.length<8))return null;
- const more=also.length?{also}:{};
- if(m[1]!==undefined)return m[1].trim().length>=8&&!also.length?{kind:'none',cents:0,why:m[1].trim()}:null;
+ const more={...(also.length?{also}:{}),...(plus.length?{plus}:{})};
+ if(m[1]!==undefined)return m[1].trim().length>=8?{kind:'none',cents:0,why:m[1].trim(),...more}:null;
  if(m[7]!==undefined)return m[7].trim().length>=8?{kind:'quote',what:m[7].trim(),...more}:null;
  const cents=Number(m[2].replaceAll(',',''))*100+Number(m[3]||0);
  return cents>0&&Number.isSafeInteger(cents)&&m[5].trim()?{kind:'usd',cents,monthly:!!m[4],what:m[5].trim(),source:m[6],...more}:null;
@@ -100,6 +107,7 @@ export function parseCostField(value){
 export function costFieldIssue(value,key){
  const c=parseCostField(value);if(!c)return `Cost assumptions ${key} must be ${COST_SHAPES}`;
  if([...(c.kind==='quote'?[c.what]:[]),...(c.also||[])].some(q=>QUOTE_FIGURE.test(q)))return `Cost assumptions ${key} is Quote needed, and a tool that publishes no price is priced on request: write "Quote needed: <what, with the seats or units> (priced on request)" with no price, band or range`;
+ if((c.plus||[]).some(p=>p.monthly!==(key==='recurring_cost')))return key==='recurring_cost'?'Cost assumptions recurring_cost is a monthly cost: write each extra priced tool as "; Plus USD <amount> a month: <what>, source E<n>"':'Cost assumptions setup_cost is one-time: write each extra priced item as "; Plus USD <amount>: <what>, source E<n>" with no "a month"';
  if(c.kind==='usd'&&c.monthly!==(key==='recurring_cost'))return key==='recurring_cost'?'Cost assumptions recurring_cost is a monthly cost: write "USD <amount> a month: <what>, source E<n>"':'Cost assumptions setup_cost is one-time: write "USD <amount>: <what>, source E<n>" with no "a month"';
  return null;
 }
@@ -114,9 +122,14 @@ export function planCostFromRows(rows){
   if(c.kind==='quote')quotes.push(tag+c.what);
   else if(key==='setup_cost')setup+=c.cents;else recurring+=c.cents;
   for(const q of c.also||[])quotes.push(tag+q);
+  for(const p of c.plus||[])if(key==='setup_cost')setup+=p.cents;else recurring+=p.cents;
  }
  return Number.isSafeInteger(setup)&&Number.isSafeInteger(recurring)?{setup_cents:setup,recurring_cents:recurring,quotes}:null;
 }
+// Each priced item of a cost field as its own one-shape field ("USD <amount>[ a month]: <what>, source E<n>"), so the
+// citation and claim checks read the head and every Plus tail the same way.
+export function pricedItems(value){const c=parseCostField(value);if(!c)return [];const one=x=>`USD ${(x.cents/100).toFixed(2).replace(/\.00$/,'')}${x.monthly?' a month':''}: ${x.what}, source ${x.source}`;
+ return [...(c.kind==='usd'?[one(c)]:[]),...(c.plus||[]).map(one)];}
 export const planCostFromSections=sections=>planCostFromRows(sections?.['Cost assumptions']);
 export function planCostFromReport(report){
  const lines=String(report).replace(/\r\n?/g,'\n').split('\n'),start=lines.indexOf('Cost assumptions');if(start<0)return null;
@@ -438,10 +451,11 @@ export function newToolsFromSections(sections,laneOf=()=>'business'){
  const out=[],seen=new Set();
  for(const r of Array.isArray(sections?.['Cost assumptions'])?sections['Cost assumptions']:[]){
   if(costFieldIssue(r?.recurring_cost,'recurring_cost'))continue;
-  const c=parseCostField(r.recurring_cost);if(c?.kind!=='usd'||!c.monthly)continue;
-  const lane=laneOf(String(r.workflow_id))==='personal'?'personal':'business',key=lane+'|'+c.what.toLowerCase().replace(/\s+/g,' ')+'|'+c.cents;
-  if(seen.has(key))continue;seen.add(key);
-  out.push({product:c.what,usd_month:c.cents/100,lane,source:c.source,workflow_id:String(r.workflow_id)});
+  const c=parseCostField(r.recurring_cost);if(!c)continue;
+  const lane=laneOf(String(r.workflow_id))==='personal'?'personal':'business';
+  for(const x of [...(c.kind==='usd'&&c.monthly?[c]:[]),...(c.plus||[]).filter(p=>p.monthly)]){const key=lane+'|'+x.what.toLowerCase().replace(/\s+/g,' ')+'|'+x.cents;
+   if(seen.has(key))continue;seen.add(key);
+   out.push({product:x.what,usd_month:x.cents/100,lane,source:x.source,workflow_id:String(r.workflow_id)});}
  }
  return out;
 }

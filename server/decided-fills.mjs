@@ -101,7 +101,9 @@ const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true
 // a seat rides on the first one as a Quote needed tail (more: workflow_id -> those seats): 6b sim of 19 Dec 2026, the
 // multi-venture plan bought a Coupler.io seat used only by W1 and a Workspace user used only by W3, both records already
 // carried the venture's ChatGPT seats, so both purchases were dropped from every cost field, the checker held the draft
-// four rounds running and no edit could fix a field code writes. uncarried: tools no record can carry (a decisions finding).
+// four rounds running and no edit could fix a field code writes. A priced purchase in the same spot rides as a "Plus USD"
+// tail, cited and counted (her ruling 19 Dec 2026: "we can have multiple priced tools"); it is never refused. uncarried
+// stays only for a seat no workflow uses, which adds nothing to any cost.
 export function seatCarriers(c){
  const seatOf=tool=>typeof tool==='object'?tool:c.seats.find(x=>str(x.tool).toLowerCase()===str(tool).toLowerCase());
  const uses=(w,tool)=>{const name=str(typeof tool==='object'?tool.tool:tool).toLowerCase();
@@ -115,7 +117,7 @@ export function seatCarriers(c){
  for(const [s,ws] of order){const w=ws.find(w=>!at.has(w.workflow_id));
   if(w){at.set(w.workflow_id,s);continue;}
   if(s.already_paid===true)continue; // adds nothing to any cost
-  if(ws.length&&!priced(s)){const id=ws[0].workflow_id;more.set(id,[...(more.get(id)||[]),s]);continue;}
+  if(ws.length){const id=ws[0].workflow_id;more.set(id,[...(more.get(id)||[]),s]);continue;}
   uncarried.push(str(s.tool));}
  return {at,more,uncarried,uses};
 }
@@ -134,7 +136,7 @@ function costPerRun(c){
 }
 function recurring(c,w){
  const {at,more}=seatCarriers(c),line=main(c,w,at.get(w.workflow_id));
- const tails=(more.get(w.workflow_id)||[]).map(s=>`Quote needed: ${plainSeat(s)} (priced on request)`);
+ const extra=more.get(w.workflow_id)||[],tails=[...extra.filter(priced).map(s=>`Plus USD ${usd(round2(num(s.count)*num(s.unit_usd_month)))} a month: ${plainSeat(s)}, at USD ${usd(num(s.unit_usd_month))} per user per month, source ${str(s.evidence_id)}`),...extra.filter(s=>!priced(s)).map(s=>`Quote needed: ${plainSeat(s)} (priced on request)`)];
  return line&&tails.length?[line,...tails].join('; '):line;
 }
 function main(c,w,s){

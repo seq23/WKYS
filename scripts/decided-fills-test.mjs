@@ -245,8 +245,16 @@ console.log('restated sentence ok');
  assert.match(all,/USD 100 a month: 5 ChatGPT Business seats/,'the priced seats keep their figure');
  const plan=planCostFromSections(s);assert.equal(plan.recurring_cents,10000,'quotes stay out of the total');
  assert.equal(plan.quotes.filter(x=>/Coupler\.io|Google Workspace user/.test(x)).length,2,'both purchases are named beside the figures');}
-// Two priced new purchases only one workflow uses: one would fall off every total, so the decision is refused by name.
-{const p={tool:'Notion Business',count:1,for:'You',already_paid:false,workflows:['W1'],evidence_id:'E1',unit_usd_month:20};
- const d=make(1).decisions;d.seats.push(p);
- assert.match(decisionsIssue(d,['W1'],{roles:['Owner'],evidence:[{id:'E1',price_lines:['USD 20 per user per month']}]})||'',/Notion Business is a priced new purchase whose every workflow already carries another priced tool/);}
-console.log('Cost carriers: every decided purchase reaches a cost field; quote tails in plan quotes; uncarried priced tools refused.');
+// Several priced tools on one workflow (her ruling 19 Dec 2026: "priced tools should not stop a blue print and it should not
+// be an issue ---we can have multiple priced tools"): the decision is admitted, and the second priced tool rides as a cited
+// Plus tail on the record, counted in the total, each priced item cited on its own.
+{const {planCostFromSections,pricedItems}=await import('../server/assessment-financial.mjs');
+ const p={tool:'Notion Business',count:1,for:'You',already_paid:false,workflows:['W1'],evidence_id:'E1',unit_usd_month:20};
+ const d=make(1);d.decisions.seats.push(p);
+ assert.equal(decisionsIssue(d.decisions,['W1'],{roles:['Owner'],evidence:[{id:'E1',price_lines:['USD 20 per user per month']}]}),null,'two priced tools are no issue');
+ const s=applyFills(blank(1),d),v=s[C][0].recurring_cost;
+ assert.equal(costFieldIssue(v,'recurring_cost'),null,'one shape with a Plus tail: '+v);
+ assert.match(v,/; Plus USD 20 a month: 1 Notion Business seat for You, at USD 20 per user per month, source E1$/);
+ assert.equal(planCostFromSections(s).recurring_cents,12000,'both priced tools are in the total');
+ assert.equal(pricedItems(v).length,2,'each priced item is cited on its own');}
+console.log('Cost carriers: every decided purchase reaches a cost field; quote tails in plan quotes; a second priced tool rides as a cited Plus tail in the total.');
