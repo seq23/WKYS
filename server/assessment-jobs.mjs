@@ -108,7 +108,7 @@ export function refusalClass(code){
  const c=String(code||'');
  if(c==='QA_CREDENTIAL_PATTERN')return {level:'secret',owner:'code'};
  if(c.startsWith('STRUCTURE'))return SHAPE.test(c)?{level:'unfinished',owner:'writer'}:{level:'note',owner:'writer'};
- 
+ if(RED.has(c))return {level:'red',owner:'writer'};
  if(CLEANUP.has(c))return {level:'cleanup',owner:'writer'};
  if(NOTE.has(c))return {level:'note',owner:CODE_OWNED.has(c)?'code':'writer'};
  return {level:'unfinished',owner:'code'}; // our render, evidence snapshot, processing faults, anything unnamed
