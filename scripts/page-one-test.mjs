@@ -173,3 +173,17 @@ console.log('page-one-test: ok');
  assert.equal(Math.round(freedHours(po,false)*10)/10,5.3,'freed hours are the Prioritized opportunities sum');assert.equal(freedHours({},false),null,'no plan: no figure, the card fallback applies');
  assert.equal(pageOneFacts({answers:{...a,c1:'solo'},freed:5.3}).who,'your','a solo is never told about a team');
  console.log('page 1 hours: the plan\'s freed hours; solo says your');}
+// Page 1 names what is priced on request (paid TEST 19 Dec 2026, multi-venture: page 1 said "No new tools; everything uses
+// what you already pay for" and "New monthly spend in this plan: $0" while Costs and capacity listed a Coupler.io seat
+// priced on request). The real record's cost rows; a tool billed per token is "billed by use", never "a quote".
+{const {quotedToolsFromSections}=await import('../server/assessment-financial.mjs');
+ const sec={'Cost assumptions':[{workflow_id:'W1',setup_cost:'None: nothing one-time is bought; setup is 3 hours inside the week 1 setup.',recurring_cost:'Quote needed: 1 Coupler.io seat for You (priced on request)'},
+  {workflow_id:'W2',setup_cost:'None: nothing one-time is bought; setup is 1.5 hours inside the week 1 setup.',recurring_cost:'None: uses 1 Google Workspace (Loop Labs) seat for You, which you already pay for'},
+  {workflow_id:'W3',setup_cost:'None: nothing one-time is bought here.',recurring_cost:'Quote needed: AWS Bedrock use for the access ticket reader, with the cost of one run worked out in For your situation (billed by use)'}]};
+ const q=quotedToolsFromSections(sec);assert.deepEqual(q.map(x=>[x.what.slice(0,25),x.byUse]),[['1 Coupler.io seat for You',false],['AWS Bedrock use for the a',true]]);
+ const p=pageOneFacts({answers:fixtureAnswers?.v2||{},quoted:q,money:{page1:{new_spend_line:'New monthly spend in this plan: $0'}}});
+ assert.match(p.options_line,/^No new tools with a monthly price; priced on request: 1 Coupler\.io seat for You; billed by use: AWS Bedrock/);assert.doesNotMatch(p.options_line,/^No new tools;/);
+ assert.match(p.new_spend_line,/\$0, not counting the 2 items above with no monthly price$/);
+ const none=pageOneFacts({answers:fixtureAnswers?.v2||{},money:{page1:{new_spend_line:'New monthly spend in this plan: $0'}}});
+ assert.equal(none.options_line,'No new tools; everything uses what you already pay for.');assert.equal(none.new_spend_line,'New monthly spend in this plan: $0');
+ console.log('page 1 names tools priced on request or billed by use');}

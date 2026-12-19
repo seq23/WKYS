@@ -275,7 +275,7 @@ table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12
 .callout-label{font:600 7.5pt/1.3 "Inter";letter-spacing:.12em;text-transform:uppercase;color:${PALETTE.forest};margin-bottom:4pt}
 .callout.approval{border-left-color:${PALETTE.forest}}.callout.lens{border-left-color:${PALETTE.lime};background:#f3fbe6}.callout.r4b{border-left-color:${PALETTE.ink};background:#fff;border:1px solid ${PALETTE.ink};font-size:9pt}
 .k{font:600 8pt/1.3 "Inter";letter-spacing:.1em;text-transform:uppercase;color:${PALETTE.sage};margin:10pt 0 3pt}
-.summary{break-inside:avoid;height:2.95in;overflow:hidden;border-top:2pt solid ${PALETTE.forest};padding-top:8pt;margin-bottom:.12in;font-size:9.5pt;line-height:13pt}
+.summary{break-inside:avoid;min-height:2.95in;border-top:2pt solid ${PALETTE.forest};padding-top:8pt;margin-bottom:.12in;font-size:9.5pt;line-height:13pt}
 .summary .callout{padding:5pt 8pt;margin-bottom:5pt}.summary .xref{color:${PALETTE.sage};font-size:8.5pt}.summary h2{font-size:15pt;line-height:18pt}
 .card{break-before:page}.strip{display:flex;gap:10pt;align-items:center;background:${PALETTE.forest};color:${PALETTE.oat};padding:6pt 10pt;margin-bottom:10pt;font-size:8.5pt}
 .strip .num{font:400 20pt/1 "Instrument Serif";color:${PALETTE.lime}}ol.steps li{margin-bottom:4pt}

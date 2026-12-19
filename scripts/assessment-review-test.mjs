@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {parseReview,repairSections,repairTargets,reviewReport} from '../server/assessment-review.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
 import {advancedDraft} from '../server/automation.mjs';
-import {structureFixture,structureFixtureV3,writerReply,answersFixture,asEdits} from './assessment-structure-fixture.mjs';
+import {structureFixture,structureFixtureV3,writerReply,answersFixture,asEdits,isDeskRead,isEditorCall} from './assessment-structure-fixture.mjs';
 const pass={version:1,verdict:'pass',findings:[]},fail={version:1,verdict:'fail',findings:[{section:'Architecture',issue:'Clarify the data flow access boundary'}]};
 const doc=structureFixture();const changed=structuredClone(doc.sections.Architecture);changed[0].data_flow='Route approved inputs through a restricted workspace';const replacement={version:1,sections:{Architecture:changed}};
 // The split writer's calls are answered from the v3 Blueprint; its repair keeps the depth floor.
@@ -26,6 +26,12 @@ const again=n=>({version:1,sections:{Architecture:changed3.map(r=>({...r,data_fl
 const queue=async values=>{let next=0;h=await blueprintJob(env,messages=>{const w=writerReply(doc3,messages);if(w!==undefined)return w;assert(next<values.length);const v=values[next++];if(typeof v==='function')return v(messages);return v.sections?asEdits(doc3,v):JSON.stringify(v);});};
 const draft=(call=h.call)=>advancedDraft(env,{answers:answersFixture},[],call,h.job);
 try{
+ // An editor reply cut off at its output cap (paid TEST 19 Dec 2026 on f293b80, three of four buyers) leaves the admitted
+ // draft to the checker, named, exactly as production reads a cut-off after the stream; it never refuses the order.
+ {let editor=0;h=await blueprintJob(env,messages=>{const s=messages[0].content;if(isDeskRead(s))return JSON.stringify({version:1,faults:[{where:['Architecture#1'],fault:'two dates',fix:'pick one'}]});
+   if(isEditorCall(s)){editor++;return {text:'{"version":1,"edits":[{"at":"Architecture#1"',stop_reason:'max_tokens'};}const w=writerReply(doc3,messages);if(w!==undefined)return w;return JSON.stringify(pass);});
+  const warn=console.warn,seen=[];console.warn=(...a)=>seen.push(a.join(' '));let result;try{result=await draft();}finally{console.warn=warn;}
+  assert.equal(editor,1);assert.ok(seen.some(x=>/EDITOR_NOT_APPLIED .*TRUNCATED/.test(x)),'named as a cut-off: '+seen.join(' | '));assert.equal(JSON.parse(result.review).verdict,'pass');}
  await queue([fail,replacement3,pass]);const result=await draft();assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','gemini'],'four writer calls, three desk readers, check, the editor, check');assert.equal(h.reservations.length,10);assert.equal(JSON.parse(result.review).repairs,1);assert.deepEqual(result.structured.sections.Architecture,changed3);
  // The same section flagged again gets every round the cap allows (paid TEST p10 on b4cdbc9); still failing, it is held.
  await queue([fail,replacement3,fail,again(1),fail,again(2),fail]);await assert.rejects(draft(),/unresolved after bounded repair/);assert.equal(h.vendors.length,14);assert.equal(h.reservations.filter(x=>x.purpose==='repair').length,3);
