@@ -378,7 +378,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   ...(p.skips.length?['## What not to do yet',p.skips.join('\n')]:[])].join('\n\n')+'\n';
  // grow/: the growth moves, when the Blueprint has them (business buyers).
  const moves=approved.sections?.['Growth moves']||[];
- if(moves.length)files['grow/growth-moves.md']=['# Growth moves',...moves.map(m=>[`## ${m.move_id}`,paras(m.why),paras(m.pitch),paras(m.strategy),
+ if(moves.length)files['grow/growth-moves.md']=['# Growth moves',...moves.map(m=>[`## ${m.move_id}${typeof m.title==='string'&&m.title.trim()?' — '+m.title.trim():''}`,paras(m.why),paras(m.pitch),paras(m.strategy),
   // Trial 15 Dec 2026: week-1 steps point at a move's prompt, which lives in its steps; the file printed only why, pitch and strategy.
   ...[['Steps',m.steps],['Mistakes to avoid',m.mistakes],['Exceptions',m.exceptions],['Rhythm',m.rhythm],['The one number',m.one_number]].filter(([,v])=>String(v||'').trim()).map(([h,v])=>`### ${h}\n\n${listItems(v).length>1?listItems(v).map(x=>'- '+x).join('\n'):paras(v)}`)].join('\n\n'))].join('\n\n')+'\n';
  for(const id of p.order){

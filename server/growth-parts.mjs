@@ -69,7 +69,7 @@ export function growthContext(answers={}){
   personal:typeOf(raw(answers))==='individual'};
 }
 export const GROWTH_FIELDS='move_id expert_kind why pitch strategy mistakes steps exceptions rhythm one_number recommendations';
-export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. A growth_context.full id with a for value is written for that venture or unit only, never blended with another's; a \"${FROM_ANSWERS}\" move takes the next growth_context.owners name not yet covered. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each a {"who","action"} object), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, each list a JSON array of strings. Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`+' '+NO_SLOTS;
+export const GROWTH_RULE=`${GROWTH}: one record per full growth move. move_id is one of growth_context.full ids (each exactly once), or "${FROM_ANSWERS}" for a move drawn from the buyer's own words (time_back, goals or notes) that is in no library row (at most growth_context.extra of them; when growth_context.full holds fewer ids than growth_context.wanted, add "${FROM_ANSWERS}" moves to make up the difference). expert_kind is exactly one of growth_context.kinds. A growth_context.full id with a for value is written for that venture or unit only, never blended with another's; a \"${FROM_ANSWERS}\" move takes the next growth_context.owners name not yet covered. title: the move's name in this buyer's own work, 3 to 10 words, plain words, no figure (for example \"Catch incomplete access tickets on the first read\"); always write it, and never carry a library row's generic name (speed to lead, quotes, repeat customers) onto work their answers do not show. why: 60 words or fewer, tied to their answers by name. pitch: the move framed for this buyer's role and who must say yes. strategy, mistakes (${CARD_LISTS.mistakes.join(' to ')}), steps (${CARD_LISTS.steps.join(' to ')}, each a {"who","action"} object), exceptions, rhythm, one_number, recommendations (${CARD_LISTS.recommendations.join(' to ')}): the same rules as the Workflow card, each list a JSON array of strings. Never write a figure, a worth, a fixed line, a regulated step, the expert lens or a disclaimer: code adds them. For an individual buyer (growth_context.personal) this is "Use your time back": personal moves only, no business words.`+' '+NO_SLOTS;
 
 // The first refusal for one growth reply's records, or null.
 // soft: as cardIssue (three strikes, 15 Dec 2026); list counts and the from-answers count are held with a flag, while
@@ -85,6 +85,7 @@ export function growthIssue(rows,ctx,soft=null){
   else if(seen.has(id))return `${label} appears twice`;
   seen.add(id);
   if(!ctx.kinds.includes(str(r?.expert_kind)))return `${label} expert_kind must be one of growth_context.kinds`;
+  if(Object.hasOwn(r||{},'title')){const t=r.title;if(typeof t!=='string'||t.trim().length<3||t.length>90||/[\r\n]/.test(t)){const i=held(`${label} title must be one line of 3 to 90 characters: the move's name in this buyer's own work`);if(i)return i;delete r.title;}}
   const slot=slotIssue(label,r);if(slot)return slot;
   const lists=listIssue(label,r);if(lists&&held(lists))return lists;
  }
@@ -103,7 +104,8 @@ export function growthFrame(move,answers={},{family='owner',approver='',approval
  if(!cardKinds(packId).includes(kind))throw new Error(`${GROWTH} ${id} names expert_kind "${kind.slice(0,60)}", not one of this pack's kinds`);
  const role=expertRole(packId,kind,{});if(!role)throw new Error('No expert for kind '+kind);
  const row=growthLibrary(packId).find(m=>m.id===id)||null,areas=cardAreas(cardPackId(answers),kind),owner=growthContext(answers).full.find(m=>m.id===id)?.for;
- return {move_id:id,pack:packId,...(owner?{for:owner}:{}),expert_kind:kind,opportunity:row?.opportunity||null,from_answers:id===FROM_ANSWERS,
+ const title=typeof move?.title==='string'&&move.title.trim()?move.title.trim():null;
+ return {move_id:id,pack:packId,...(owner?{for:owner}:{}),expert_kind:kind,opportunity:row?.opportunity||null,...(title?{title}:{}),from_answers:id===FROM_ANSWERS,
   lens:expertLens(role.role,role.process_only),worth:row?.worth||'your week-1 count → your target',
   approval:approvalPoint(answers,{family,approver,approvals,venture:owner?(owner==='all ventures'?growthContext(answers).owners.filter(o=>o!=='all ventures'):owner):null}),areas,per_card_line:perCardLine(areas)};
 }
@@ -148,5 +150,5 @@ export function sponsorFrame(answers={},customer='your company'){
   one_yes:`The one yes you need, and from whom: ${ctx.role}`};
 }
 // The text the growth and sponsor frames render to, for the notices and banned-claim checks.
-export const growthFramesText=g=>[...arr(g?.full).map(f=>[f.lens,f.worth,f.approval?.line,...arr(f.approval?.acts),f.per_card_line].filter(Boolean).join('\n')),...arr(g?.rest).map(r=>r.opportunity)].join('\n');
+export const growthFramesText=g=>[...arr(g?.full).map(f=>[f.title,f.lens,f.worth,f.approval?.line,...arr(f.approval?.acts),f.per_card_line].filter(Boolean).join('\n')),...arr(g?.rest).map(r=>r.opportunity)].join('\n');
 export const sponsorFrameText=s=>s?[...s.cover,s.one_yes].join('\n'):'';

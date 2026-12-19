@@ -67,7 +67,18 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  const own=growthFrame({...move,move_id:FROM_ANSWERS},a);assert.equal(own.opportunity,null);assert.equal(own.worth,'your week-1 count → your target','a move from their answers carries the tracked number, no figure');
  assert.throws(()=>growthFrame({...move,expert_kind:'wizard'},a),/not one of this pack's kinds/);
  const g=growthFrames({[GROWTH]:growthFixture(a)},a);assert.equal(g.full.length,ctx.full.length);assert.ok(growthFrames({[GROWTH]:growthFixture(a)},a,'pe',{c5_approver:'COO or CFO'}).full.every(f=>f.approval.who==='COO or CFO'),'growth moves print the decided approver');assert.equal(g.rest.length,ctx.rest.length);
- const text=growthFramesText(g);assert.ok(text.includes(f.lens)&&text.includes(lib.at(-1).opportunity),'the frames text carries the lens and the ranked rest for the checks');}
+ const text=growthFramesText(g);assert.ok(text.includes(f.lens)&&text.includes(lib.at(-1).opportunity),'the frames text carries the lens and the ranked rest for the checks');
+ // The move's own title (19 Dec 2026 rerun): printed instead of the library name when the writer gives one; a bad title is
+ // refused (or, softly, dropped with a flag so the library name prints).
+ const titled=growthFrame({...move,title:'Catch incomplete access tickets on the first read'},a);assert.equal(titled.title,'Catch incomplete access tickets on the first read');assert.equal(titled.opportunity,lib[0].opportunity,'the library name stays as the fallback');
+ assert.equal(f.title,undefined,'no title: the library name prints');
+ assert.ok(growthFramesText({full:[titled],rest:[]}).includes('Catch incomplete access tickets'),'the title is scanned with the frames text');
+ const rows=growthFixture(a).map((r,i)=>i?r:{...r,title:'Catch incomplete access tickets on the first read'});
+ assert.ok(checkGrowth(JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}}),ctx),'a titled move is admitted');
+ const bad=growthFixture(a).map((r,i)=>i?r:{...r,title:'two\nlines'});
+ assert.throws(()=>checkGrowth(JSON.stringify({version:VERSION,sections:{[GROWTH]:bad}}),ctx),/title must be one line/);
+ {const d=structureFixtureV3(answersFixture);d.sections[GROWTH][0].title='Catch incomplete access tickets on the first read';assert.ok(parseStructure(JSON.stringify(d),answersFixture),'the whole Blueprint parses with a titled move');}
+ {const soft=[],r2=structuredClone(bad);assert.equal(growthIssue(r2,ctx,soft),null);assert.equal(r2[0].title,undefined,'soft: the bad title is dropped');assert.match(soft[0].issue,/title/);}}
 
 // Class B (multi-venture free run of 15 Dec 2026): growth moves G2 and G3 printed the plan-wide "Founder and COO approves"
 // while the buyer had reserved the COO to Loop Labs investor items and kept Fieldnote's sponsor replies and prices to

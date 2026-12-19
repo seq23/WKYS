@@ -84,7 +84,9 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 // Build specifications messages (v8 P4, 16 Dec 2026): each workflow's ready-to-send texts in their own field with their own
 // ceiling, off the steps; present only when the workflow sends or saves a message (decisions messages, decided-facts.mjs).
 export const MESSAGES_MAX=8000;
-export const OPTIONAL_FIELDS=Object.freeze({'What we would skip':Object.freeze(['workflow_id']),'Build specifications':Object.freeze(['messages'])});
+// A growth move's title (19 Dec 2026 rerun: a technology buyer's IT moves printed under the pack library's sales names,
+// "Speed to lead"): the move's name in the buyer's own work; when absent, the library row's name prints as before.
+export const OPTIONAL_FIELDS=Object.freeze({'What we would skip':Object.freeze(['workflow_id']),'Build specifications':Object.freeze(['messages']),[GROWTH]:Object.freeze(['title'])});
 export const optionalPresent=(s,r)=>(OPTIONAL_FIELDS[s.heading]||[]).filter(k=>object(r)&&Object.hasOwn(r,k));
 const exact=(obj,keys)=>object(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>Object.hasOwn(obj,k));
 // Version 3 (her rulings 5 Dec 2026: "they should all be thick packets"; "if the client gives mroe than 3 workflows we
@@ -364,7 +366,7 @@ export function parseStructure(raw,answers,{version:required,soft=null}={}){
   const countSlip=Array.isArray(rows)&&(rows.length<min||rows.length>max)&&[FINISHED,SKIP,FIRST_WEEKS,SITUATION].includes(s.heading)&&rows.length>0&&rows.every(object);
   if(soft&&countSlip)soft.push({section:s.heading,issue:`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${rows.length}`});
   else if(!Array.isArray(rows)||rows.length<min||rows.length>max)fail(v>=3?`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${Array.isArray(rows)?rows.length:0}`:'Invalid row count: '+s.heading);
-  for(const r of rows){if(!exact(r,[...common,...fields,...optionalPresent(s,r)]))fail('Invalid fields: '+s.heading);for(const k of [...common,...fields])if(!plain(r[k],fieldMax(s.heading,k)))fail(plain(r[k],Infinity)?'Too long: '+s.heading+' / '+k+' holds at most '+fieldMax(s.heading,k)+' characters':'Invalid text: '+s.heading+' / '+k);for(const k of optionalPresent(s,r))if(!plain(r[k],k==='messages'?MESSAGES_MAX:40))fail('Invalid text: '+s.heading+' / '+k);
+  for(const r of rows){if(!exact(r,[...common,...fields,...optionalPresent(s,r)]))fail('Invalid fields: '+s.heading);for(const k of [...common,...fields])if(!plain(r[k],fieldMax(s.heading,k)))fail(plain(r[k],Infinity)?'Too long: '+s.heading+' / '+k+' holds at most '+fieldMax(s.heading,k)+' characters':'Invalid text: '+s.heading+' / '+k);for(const k of optionalPresent(s,r))if(!plain(r[k],k==='messages'?MESSAGES_MAX:k==='title'?90:40))fail('Invalid text: '+s.heading+' / '+k);
    if(!Object.hasOwn(facts,r.fact_key)||r.fact_quote.length<3||!facts[r.fact_key].includes(r.fact_quote))fail('Unmatched intake evidence: '+s.heading);
   }
  }
