@@ -17,7 +17,10 @@ From your intake:
 
 AI: write my switch reason as one line: "[my best customer] switches to us from [what they use now] because [one specific difference they can check]". Ask me how much better (time, money, speed) and use a number only if I can prove it. If a line above says "not answered yet", interview me first. Show me 3 versions; I pick one, and you save it here.
 
-Every pitch, headline, ad and email opens with the switch reason. If I give you an ad, page or offer I admire, treat it as the spec: match its shape and energy, never its words or brand.
+Every pitch, headline, ad and email opens with the switch reason.
+
+The example you admire: {{ref_example:ask me for a link to an ad, page or offer I admire}}
+AI: treat that example as the spec: match its shape, length and energy, never its words, images or brand.
 
 ## 2. The legal floor (check before anything goes out)
 This is a reminder list for the United States, not legal advice. Have your lawyer confirm what applies to you, and add your own industry's rules.
@@ -44,6 +47,9 @@ These pages catch people already searching for a rival. Build them only from fac
 - On every one of these pages, add this line: "[Your business] is not affiliated with [rival]. [rival] is a trademark of its owner." Use the rival's name in plain text only, never their logo, colours or look.
 - Re-check each rival fact every 90 days. Update the date, or remove the fact.
 <!--/rivals-->
+
+## 4. Switch-reason check (set it up once, then every time)
+AI: once my switch reason is saved, open grow/growth-moves.md (my Blueprint's growth moves, when my kit has them) and, for each move, show me its pitch rewritten so the first line carries the switch reason. Ask me which to keep, then save the kept versions back into that file. From then on, before any page, ad, email or offer goes out, check that its first line carries the switch reason; if it does not, show me a version that does.
 
 ## Before it goes out
 AI: for each draft, check it against the floor above, line by line, and show me any line that breaks it with the fix. Then ask the copywriter seat: "Does the first line make my best customer want to switch?" Fix both, then show me for my yes.

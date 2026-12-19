@@ -166,14 +166,16 @@ const RIVALS=/\n?<!--rivals-->[\s\S]*?<!--\/rivals-->/g;
 export function rivalsAllowed(answers={}){const w=websiteFrame(answers);return !!w&&w.sites.length>0&&w.sites.every(s=>s.comparisons);}
 export function methodSkill(m,answers={}){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers;
- const text=m.skill.replace(/\{\{([a-z0-9_]+):([^}]+)\}\}/g,(_,id,ask)=>answerText(v,id)||`(not answered yet: AI, ${ask})`);
+ // A link the buyer typed prints without its query or fragment: a tracking or referral tail would trip the kit's own
+ // affiliate check (handoff-zip.mjs kitFindings) and refuse the whole kit.
+ const text=m.skill.replace(/\{\{([a-z0-9_]+):([^}]+)\}\}/g,(_,id,ask)=>answerText(v,id).replace(/(https?:\/\/[^\s?#;]+)[?#][^\s;]*/g,'$1')||`(not answered yet: AI, ${ask})`);
  return (rivalsAllowed(answers)?text.replace(/<!--\/?rivals-->\n?/g,''):text.replace(RIVALS,'')).replace(/\n{3,}/g,'\n\n');
 }
 export function kitMethods(answers={},personal=false){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers;
  return KIT_METHODS.filter(m=>(m.for==='all'||m.for===(personal?'personal':'business'))&&(!m.when||m.when(v)));
 }
-const methodsBlock=ms=>['## Your methods','Each method\'s full steps are in your-ai-system/skills/<name>/SKILL.md. Claude Code and Codex load them as skills; in a chat app (Claude, ChatGPT, Gemini), add those files to your project\'s files.','',...ms.map(m=>m.rule)].join('\n');
+const methodsBlock=ms=>['## Your methods','Each method\'s full steps are in your-ai-system/skills/<name>/SKILL.md. Claude Code and Codex load them as skills; in a chat app (Claude, ChatGPT, Gemini), add those files to your project\'s files. When a method needs something you do not know yet, interview me first: one short message with numbered questions, then set it up and show me the result for my yes.','',...ms.map(m=>m.rule)].join('\n');
 
 // Who gets which file. `personal`: the household buyer or the personal lane of a combined buyer.
 export function kitUpgrades({approved,answers={},p,files,personal=false,dashboard=false}){

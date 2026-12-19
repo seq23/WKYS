@@ -9,4 +9,5 @@ import builderReviewer from './builder-reviewer.mjs';
 import expertPanel from './expert-panel.mjs';
 import legalFloor from './legal-floor-growth-copy.mjs';
 import ads from './ads.mjs';
-export const KIT_METHODS=Object.freeze([builderReviewer,expertPanel,legalFloor,ads]);
+import rivalFacts from './rival-facts.mjs';
+export const KIT_METHODS=Object.freeze([builderReviewer,expertPanel,legalFloor,rivalFacts,ads]);
