@@ -111,8 +111,14 @@ export function refusalClass(code){
  if(RED.has(c))return {level:'red',owner:'writer'};
  if(CLEANUP.has(c))return {level:'cleanup',owner:'writer'};
  if(NOTE.has(c))return {level:'note',owner:CODE_OWNED.has(c)?'code':'writer'};
- return {level:'unfinished',owner:'code'}; // our render, evidence snapshot, processing faults, anything unnamed
+ // An unlabelled refusal (root fix 19 Dec 2026, #209 Not built): a fixed sentence of ours that no table names yet. It is
+ // rewritten in the three tries like any writer slip, then rides as a note with an alert (UNLABELLED_REFUSAL), never a
+ // hold. Our render, the evidence snapshot, processing faults, remote and review failures and model text stay unfinished.
+ if(unlabelled(c))return {level:'note',owner:'writer',unlabelled:true};
+ return {level:'unfinished',owner:'code'};
 }
+const NOT_A_DRAFT_RULE=/^(?:PROCESSING_|BACKEND_|REVIEW_|PUBLICATION_|BUDGET_|WRITER_|EDITOR_|ASSESSMENT_|RESEARCH_)|^QUALITY_OR_PROCESSING_FAILURE$/;
+export const unlabelled=c=>/^[A-Z][A-Z0-9_]{2,63}$/.test(c)&&!Object.hasOwn(ADMISSION_REFUSALS,refusalKey(c))&&!NOT_A_DRAFT_RULE.test(c);
 export const waivable=code=>['red','note','cleanup'].includes(refusalClass(code).level);
 // Repairable by default: only a code the table gives a reason for is never rewritten. A JavaScript fault or a remote
 // failure is no refusal of ours (not an HttpError of the admission checks) and is never repaired.

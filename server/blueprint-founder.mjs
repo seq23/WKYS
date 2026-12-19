@@ -171,7 +171,8 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   need(body.digest_sha256===stored.digest_sha256,409,'The digest changed since you opened it; reload and check the new flags.');
   need(digest.blocking.length>0,409,'This order has no flags to clear.');
   need(sameIds(body.flag_ids,digest.blocking.map(b=>b.id)),400,'Tick every flag before clearing.');
-  need(typeof body.note==='string'&&body.note.trim().length>=8&&body.note.length<=500&&!/[<>\u0000-\u001f]/.test(body.note),400,'Add a safe note of 8–500 characters saying what you checked.');
+  const red=digest.blocking.some(b=>b.kind==='red_flag'),min=red?12:8;
+  need(typeof body.note==='string'&&body.note.trim().length>=min&&body.note.length<=500&&!/[<>\u0000-\u001f]/.test(body.note),400,red?'A red flag is open: add a safe reason of 12–500 characters saying what you checked and why it can go out.':'Add a safe note of 8–500 characters saying what you checked.');
   assertNoSecrets(body.note,'digest clearance note');
   return {clearance:await ownerRpc('spry_blueprint_digest_clear',{p_client:client,p_revision:rev,p_digest_sha256:stored.digest_sha256,p_flag_ids:digest.blocking.map(b=>b.id),p_note:body.note.trim()})};
  }

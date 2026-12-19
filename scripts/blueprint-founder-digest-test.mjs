@@ -165,6 +165,19 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  await assert.rejects(harness({cand:{...flaggedCand,state:'published'}}).go('/digest/clear','POST',body),e=>e.status===409);
 }
 
+// A red flag (red list, still open after three tries; root fix 19 Dec 2026) is listed first and clears only with a reason
+// as long as the override button's (12 characters); a plain flag keeps the 8-character note.
+{
+ const redCand=candidate({export_json:{...candidate().export_json,render_records:{...records,flags:[{section:'Global',kind:'still open after three tries',text:'TEST a note'},{section:'Global',kind:'RED: still open after three tries',text:'TEST a tool that does not exist'}]}}});
+ const d=buildDigest(redCand),all=d.blocking.map(b=>b.id);
+ assert.equal(d.blocking[0].kind,'red_flag','the red flag is listed first');assert.ok(d.blocking.some(b=>b.kind==='flag'),'a plain flag stays a flag');
+ const body={client_id:client,revision:2,digest_sha256:dsha,flag_ids:all};
+ await assert.rejects(harness({cand:redCand}).go('/digest/clear','POST',{...body,note:'TEST ok now'}),e=>e.status===400&&/red flag/.test(e.message),'an 11-character note does not clear a red flag');
+ const ok=harness({cand:redCand});await ok.go('/digest/clear','POST',{...body,note:'TEST checked the tool exists'});assert.ok(ok.calls.some(c=>c[0]==='spry_blueprint_digest_clear'));
+ const plain=candidate({export_json:{...candidate().export_json,render_records:{...records,flags:[{section:'Global',kind:'still open after three tries',text:'TEST a note'}]}}});
+ const pd=buildDigest(plain);const hp=harness({cand:plain});await hp.go('/digest/clear','POST',{client_id:client,revision:2,digest_sha256:dsha,flag_ids:pd.blocking.map(b=>b.id),note:'TEST ok now'});
+}
+
 // B. After delivery the cockpit shows counts only, never content, even if a stale row still held some.
 {
  const leaked={revision:2,content:{blocking:[{text:'TEST buyer detail'}]},counts:{flags:2},content_deleted_at:null};

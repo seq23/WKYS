@@ -440,6 +440,25 @@ const sameText=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function dropRepeats(t){const seen=new Set(),keep=k=>{if(k.length<25)return true;if(seen.has(k))return false;seen.add(k);return true;};
  return t.split(LIST_SEP).filter(item=>keep("i:"+sameText(item))||sameText(item).length<25).map(item=>{const parts=item.split(/(?<=[.!?])(\s+)/),out=[];
   for(let i=0;i<parts.length;i+=2)if(keep(sameText(parts[i])))out.push(parts[i],parts[i+1]??'');return out.join('').trim();}).join(LIST_SEP);}
+// Legal words (root fix 19 Dec 2026, #209 Not built): a promise the QA guarantee check refuses is swapped by code into
+// the plan's own aim wording, so a slip never costs a repair round or a red flag. A negated promise ("no guaranteed
+// results") keeps its meaning as "no promised results". Anything outside this table still reaches the red check.
+const NEG=String.raw`(?<=\b(?:no|not|never|nor|without|cannot|can't|won't|doesn't|isn't|aren't)\s+(?:be\s+|a\s+|any\s+)?)`;
+export const LEGAL_SWAPS=Object.freeze([
+ [new RegExp(NEG+String.raw`guaranteed\b`,'gi'),'promised'],[new RegExp(NEG+String.raw`guarantee\b`,'gi'),'promise'],[new RegExp(NEG+String.raw`risk[- ]free\b`,'gi'),'free of risk'],
+ [new RegExp(NEG+String.raw`(?:fully|automatically) compliant\b`,'gi'),'confirmed compliant'],
+ [/\bguaranteed (savings|returns?|profits?|results?)\b/gi,'estimated $1'],
+ [/\bguaranteed (compliance|security)\b/gi,'support for $1'],
+ [/\b(will guarantee|guarantees|guarantee)\s+(savings|returns?|profits?|results?)\b/gi,(m,v,o)=>({'will guarantee':'will aim for',guarantees:'aims for',guarantee:'aim for'}[v.toLowerCase()])+' '+o],
+ [/\b(will guarantee|guarantees|guarantee)\s+(compliance|security)\b/gi,(m,v,o)=>({'will guarantee':'will support',guarantees:'supports',guarantee:'support'}[v.toLowerCase()])+' '+o],
+ [/\brisk[- ]free\b/gi,'low-risk'],[/\bzero[- ]risk\b/gi,'low risk'],
+ [/\b(?:fully|automatically) compliant\b/gi,'built to support compliance'],[/\bunhackable\b/gi,'hardened'],
+]);
+export function swapLegalWords(t){let s=t;for(const [re,to] of LEGAL_SWAPS)s=s.replace(re,to);return s;}
+// Time saved is an estimate (root fix 19 Dec 2026): an hours-saved figure in the writing is labelled "(estimated)"
+// unless its own words already say so (an estimate, or an aim the plan measures). Sample text is left as written.
+const SAVED_HOURS=/\b(?:sav(?:e|es|ing|ed)|free(?:s|d|ing)?(?: up)?|reclaim(?:s|ed|ing)?|cut(?:s|ting)?|back)\s+(?:up to |about |around |roughly |~)?\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?:hours?|hrs?)\b(?:\s*(?:a|per|each|\/)\s*(?:week|month|wk|day))?/gi;
+export function labelEstimates(t){return t.replace(SAVED_HOURS,(m,at,all)=>/^\s*\(?(?:estimat|an estimate)/i.test(all.slice(at+m.length,at+m.length+16))||/(?:estimat\w*|aims? to|aiming to|target(?:s|ing)? to)\s*$/i.test(all.slice(Math.max(0,at-16),at))?m:m+' (estimated)');}
 export function cleanText(t,{section='',field='',evidence=[]}={}){
  if(typeof t!=='string')return t;
  let s=t;
@@ -453,10 +472,40 @@ export function cleanText(t,{section='',field='',evidence=[]}={}){
  // is removed and a lower-case opening role ("you: ") is capitalised; a step with no "who:" is left for the check.
  if(field==='steps'&&STEP_SECTIONS.has(section))s=listItems(s).map(x=>x.replace(/^(?:step\s*)?\d{1,2}\s*[.):—–-]\s*/i,'').replace(/^[a-z](?=[\w'’&/ -]{0,40}:\s+\S)/,c=>c.toUpperCase())).join(LIST_SEP);
  if(!SAMPLE.has(field))s=dropRepeats(s);
+ if(!SAMPLE.has(field))s=swapLegalWords(s);
+ if(!SAMPLE.has(field)&&!COST_SECTIONS.has(section))s=labelEstimates(s);
  return s.replace(/[ \t]{2,}/g,' ').trim();
+}
+const COST_SECTIONS=new Set(['Cost assumptions','Costs and capacity']);
+// One copy of every ready-to-send text (root fix 19 Dec 2026; free run lead reply drifted between two copies): a text
+// that opens with its marker in a workflow's Finished work is the source; the same marker's text in that workflow's
+// Build specifications messages is replaced by it word for word. A text printed once is left as written.
+const MARK=/Ready-to-send text "([^"\n]{1,120})"/g;
+function textBlocks(t){const s=str(t),hits=[...s.matchAll(MARK)];return hits.map((m,i)=>({name:m[1],start:m.index,end:i+1<hits.length?hits[i+1].index:s.length,text:s.slice(m.index,i+1<hits.length?hits[i+1].index:s.length).trimEnd()}));}
+export function oneCopyMessages(sections){
+ const fin=arr(sections?.['Finished work']),specs=arr(sections?.['Build specifications']);
+ for(const spec of specs){if(!spec||typeof spec.messages!=='string')continue;const id=str(spec.workflow_id);
+  const source=new Map();for(const r of fin)if(r&&str(r.workflow_id)===id)for(const v of Object.values(r))if(typeof v==='string')for(const b of textBlocks(v))if(!source.has(b.name))source.set(b.name,b.text);
+  if(!source.size)continue;
+  spec.messages=textBlocks(spec.messages).reverse().reduce((s,b)=>source.has(b.name)&&source.get(b.name)!==b.text?s.slice(0,b.start)+source.get(b.name)+(b.end<s.length?'\n':'')+s.slice(b.end).replace(/^\s+/,''):s,spec.messages);}
+ return sections;
+}
+// The writing points to the cost table (root fix 19 Dec 2026): a dollar figure outside the cost sections that is one of
+// the Cost assumptions cost fields is followed once per field by "(see Cost assumptions)", so the buyer checks one table.
+const DOLLARS=/\$\s?\d[\d,]*(?:\.\d{1,2})?/g,cents=m=>Math.round(Number(m.replace(/[$,\s]/g,''))*100);
+export function pointToCostTable(sections){
+ const known=new Set(arr(sections?.['Cost assumptions']).flatMap(r=>[r?.setup_cost,r?.recurring_cost]).flatMap(v=>[...str(v).matchAll(DOLLARS)].map(m=>cents(m[0]))).filter(n=>n>0));
+ if(!known.size)return sections;
+ for(const [section,rows] of Object.entries(sections||{})){if(COST_SECTIONS.has(section))continue;for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){
+  if(typeof v!=='string'||SKIP.has(k)||SAMPLE.has(k)||/see Cost assumptions/.test(v))continue;
+  const m=[...v.matchAll(DOLLARS)].find(x=>known.has(cents(x[0])));if(!m)continue;
+  const after=v.slice(m.index+m[0].length),tail=/^(?:\s*(?:\/|per|a|an|each)\s*(?:month|mo|year|yr|seat|user|week)\b)*/i.exec(after)[0],at=m.index+m[0].length+tail.length;
+  r[k]=v.slice(0,at)+' (see Cost assumptions)'+v.slice(at);}}
+ return sections;
 }
 // Every string field of every record, in place; returns the sections.
 export function cleanSections(sections,{evidence=[]}={}){
  for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){if(Array.isArray(v)&&LIST_FIELDS.includes(k)&&STEP_SECTIONS.has(section))r[k]=cleanText(joinList(v),{section,field:k,evidence});else if(typeof v==='string'&&!SKIP.has(k))r[k]=cleanText(v,{section,field:k,evidence});}
+ oneCopyMessages(sections);pointToCostTable(sections);
  return sections;
 }
