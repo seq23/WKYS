@@ -44,6 +44,19 @@ const four=structuredClone(good);four.sections[FIRST_WEEKS]=four.sections[FIRST_
 {const bad=structuredClone(good);bad.sections[CARD][1].expert_kind='astrologer';let parts=0;
  await assert.rejects(writeBlueprint(async m=>{if(/failed structure admission: [^.]*expert_kind/.test(sys(m)))parts++;return writerReply(bad,m);},' RULES',input,{left:WRITER_REWRITES_MAX}),/expert_kind must be one of/);
  assert.equal(parts,WRITER_CALL_REWRITES,'a first write and exactly two rewrites, then it stops');}
+// 5. A reply cut off at its output cap (paid TEST 19 Dec 2026: a part used 81,744 of 96,000 tokens; the cap cannot grow
+// inside the 850 s run) costs one strike and is asked again, told it was cut off; past its strikes it still stops.
+{const {HttpError}=await import('../server/funnel.mjs');const cut=()=>new HttpError(502,'Claude reply incomplete or truncated.','MODEL_CUT_OFF');
+ let n=0;const told=[];
+ const out=await writeBlueprint(async(m,p)=>{if(/WORKFLOW PART/.test(sys(m))){if(n++===0)throw cut();if(/cut off before it finished/.test(sys(m)))told.push(p);}return writerReply(good,m);},' RULES',input,{left:WRITER_REWRITES_MAX});
+ assert.equal(told.length,1,'the cut-off part is asked once more, told why');assert.equal(told[0],'repair','as a metered rewrite');assert.equal(out.repairs,1,'one strike spent');
+ const tries={};await assert.rejects(writeBlueprint(async m=>{const id=/for only ([^ ]+(?:, W\d+)*) of/.exec(sys(m))?.[1];if(id){tries[id]=(tries[id]||0)+1;throw cut();}return writerReply(good,m);},' RULES',input,{left:WRITER_REWRITES_MAX}),e=>e.code==='MODEL_CUT_OFF');
+ assert.ok(Object.keys(tries).length>=1&&Object.values(tries).every(t=>t===1+WRITER_CALL_REWRITES),'each part: a first write and two rewrites, then it stops: '+JSON.stringify(tries));
+ const none={};await assert.rejects(writeBlueprint(async m=>{const id=/for only ([^ ]+(?:, W\d+)*) of/.exec(sys(m))?.[1];if(id){none[id]=(none[id]||0)+1;throw cut();}return writerReply(good,m);},' RULES',input,{left:0}),e=>e.code==='MODEL_CUT_OFF');
+ assert.ok(Object.values(none).every(t=>t===1),'no rewrite left in the pool: each part stops at its first cut: '+JSON.stringify(none));
+ const {readModelResponse}=await import('../server/ai-providers.mjs');
+ assert.throws(()=>readModelResponse('anthropic',{content:[{type:'text',text:'{"a'}],stop_reason:'max_tokens'}),e=>e.code==='MODEL_CUT_OFF');
+ assert.throws(()=>readModelResponse('anthropic',{content:[{type:'text',text:'no'}],stop_reason:'refusal'}),e=>e.code!=='MODEL_CUT_OFF','a refusal is never retried as a cut-off');}
 console.log('THREE_STRIKES_PASS two rewrites a call, each told why; soft slips held with a flag; hard rules stop; publishing strict');
 
 // K11 (trial run 2, 15 Dec 2026): a growth move whose steps said "[paste the returns policy text]" passed admission and the
