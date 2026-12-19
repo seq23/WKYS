@@ -460,6 +460,9 @@ if(format==='json')assert.equal(JSON.parse(bytes).report_sha256,proof.report_has
   assert.equal(exceptions().length,1,'replayed refund recorded twice');const after=facts(email('buyer'));assert.equal(after.status,before.status,'refund changed the order automatically');assert.equal(after.receipts,before.receipts);
   step('actual Stripe TEST refund: signed charge.refunded recorded once against the order; replay idempotent; no automatic order change',{refund:re.id,eventId:refunded.id,eventBodySha256:refunded.rawHash,replays});}
  phase='test100';
+ // Her TEST100 order comes after the live switch: the AI on, as docs/GO-LIVE.md step 8 leaves it; the writer gate keeps
+ // checkout closed while the AI is paused, so the run's earlier pause is lifted here.
+ sql('begin; update public.spry_ai_operations set paused=false where id; commit;');
  // TEST100 ($0 Blueprint) against real Stripe TEST: the app's own discounted Checkout Session, completed through Stripe,
  // the genuine signed webhook applied once (order comped, one workspace), replay idempotent, the 1-use code then refused.
  {const key=env.SPRY_STRIPE_SECRET;const comp=makeBody('comp');const on=await activateTest100(test100,{key,fetcher:oldFetch});test100.promo=on.promo;receipt.test100.promotion=on.promo;receipt.test100.activation={waited:on.waited,expiresAt:on.expiresAt};
