@@ -107,12 +107,15 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
  assert.equal(r1.findings.length,2,'each section carries its own refusal');for(const f of r1.findings)assert.match(f.issue,/Admission refused it for: Assessment QA BANNED_WORD: /);
  // A rule refused again after its rewrite stops: the same section comes back unchanged, no second rewrite of it.
  const same=await run(bad,(targets)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,bad.sections[t]]))}));
- assert.ok(same.e,'a repeated rule is not admitted');assert.equal(same.repairs.length,1,'a rewrite that already failed is not repeated');
+ // Root fix 19 Dec 2026 (her words: "If it can't be repaired, it becomes a flag in your founder review and the Blueprint still
+ // ships"): a rule still open after its tries no longer holds the draft. A banned word is cleanup: the draft goes on, the
+ // leftover is recorded as a warning, never a hold and never a founder flag.
+ assert.ok(same.r,'a repeated cleanup rule no longer holds: '+same.e?.message);assert.equal(same.repairs.length,1,'a rewrite that already failed is not repeated');
+ assert.ok(JSON.parse(same.r.review).warnings.some(w=>/^CLEANUP_LEFT: QA_BANNED_WORD/.test(w)),'the leftover is recorded');
  // Held, never failed (her words 16 Dec 2026): the draft out of rewrites is filed for the founder with a flag, never a 502.
  const isHeld=(x,why)=>{assert.equal(x.e.code,'REVIEW_UNRESOLVED',why+': held for the founder, not failed');assert.ok(x.e.report.length>=100,why+': the draft is saved');
   const rv=JSON.parse(x.e.review);assert.match(rv.held,/^QA_/,why+': the refusal is named');assert.equal(rv.founder_flags[0].kind,'held after three tries');
   assert.match(x.e.findings[0].issue,/^Held after three tries \(QA_/,why+': the finding names it');};
- isHeld(same,'repeated rule');
  // Three slips in three sections (free run 18 Dec 2026: owner and multi-venture held with the third never sent): one repair, admitted.
  const three=structuredClone(bad);three.sections['Implementation options'][0].approach='Leverage '+three.sections['Implementation options'][0].approach;
  const all=await run(three,fix);assert.ok(all.r,'three-slip draft admitted: '+all.e?.message);assert.equal(all.repairs.length,1);
@@ -120,7 +123,10 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
  // The cap still holds: each repair brings back a NEW slip, so after two 'repair' calls it is held and named, never a third.
  const slip=(t,n)=>{const r=structuredClone(good.sections[t]);if(n===1&&t==='Architecture')r[0].components='We leverage '+r[0].components;return r;};
  const keepsSlipping=await run(three,(targets,n)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,n===1&&t==='Build specifications'?bad.sections[t].map(x=>({...x,steps:x.steps.replace('We leverage','We utilize')})):slip(t,n)]))}));
- assert.ok(keepsSlipping.e,'still slipping after the cap');assert.ok(keepsSlipping.repairs.length<=2,'never a third repair call');assert.ok(keepsSlipping.reservations.filter(x=>x.purpose==='repair').length<=2);isHeld(keepsSlipping,'cap');}
+ // Three tries now (her ruling 19 Dec 2026), then the draft goes on with the leftovers recorded, never held.
+ assert.ok(keepsSlipping.r,'still slipping after the cap goes on: '+keepsSlipping.e?.message);assert.ok(keepsSlipping.repairs.length<=3,'never a fourth repair call');assert.ok(keepsSlipping.reservations.filter(x=>x.purpose==='repair').length<=3);
+ assert.ok(JSON.parse(keepsSlipping.r.review).warnings.some(w=>/^CLEANUP_LEFT: /.test(w)));
+ void isHeld;}
 
 // A decided-record refusal opens in lower case ("decisions plan_rules …") after our own prefix: it is ours, so it is named
 // and held; bare lower-case text with no prefix (model words) stays the catch-all.

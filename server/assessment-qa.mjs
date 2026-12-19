@@ -1,6 +1,6 @@
 // Deterministic admission checks. These are deliberately conservative pattern and
 // structure checks, not a substitute for semantic review or source verification.
-import {HttpError} from './funnel.mjs';
+import {HttpError,need,waived} from './funnel.mjs';
 import {schema,parseStructure,renderStructure,intakeFacts,inferVersion,buyerFamily,ROADMAP,V3_ONLY,V4_ONLY,OPTIONAL_FIELDS,UNPLANNED,UNPLANNED_LEAD,FINISHED,SITUATION,BANNED_WORDS} from './assessment-structure.mjs';
 import {soloBuyer,maskLicenseSkus,maskCellRefs} from './buyer-voice.mjs';
 import {BARE_SLOT} from './card-parts.mjs';
@@ -10,7 +10,7 @@ import {attachFinancialModel,renderFinancialModel,FINANCIAL_HEADING,withPlanFrom
 import {consistencyIssues,allowedFigures,pageOneIssues} from './blueprint-consistency.mjs';
 import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
 export const QA_VERSION='assessment-qa-v9';
-const reject=(code,location,status=400)=>{throw new HttpError(status,`Assessment QA ${code}: ${location}. Correct the indicated field and retry.`);};
+const reject=(code,location,status=400)=>need(false,status,`Assessment QA ${code}: ${location}. Correct the indicated field and retry.`);
 const normalized=s=>s.normalize('NFKC');
 const secretPatterns=[/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i,/\b(?:sk_(?:live|test)_|rk_(?:live|test)_|whsec_|sb_secret_|sb_publishable_|sk-(?:proj-|svcacct-)?|ghp_|gho_|github_pat_|re_|AKIA|AIza)[A-Za-z0-9_-]{16,}/, /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,/\bBearer\s+[A-Za-z0-9._~+\/-]{16,}/i,/\b(?:password|passwd|api[_ -]?key|access[_ -]?token|client[_ -]?secret)\s*[:=]\s*["']?[A-Za-z0-9._~+\/-]{8,}/i,/\b(?:https?|postgres(?:ql)?):\/\/[^\s/@:]+:[^\s/@]+@/i];
 export function assertNoSecrets(value,location='intake',status=400){if(typeof value==='string'&&secretPatterns.some(p=>p.test(normalized(value))))reject('CREDENTIAL_PATTERN',location,status);}
@@ -225,6 +225,8 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
    if(refs.some(id=>!workflowIds.has(id)))refuse('UNKNOWN_WORKFLOW_REFERENCE',s.heading+' / '+field,s.heading);
   }
  }
+ // A waived refusal (funnel.mjs withWaived) is recorded and dropped; the rest still refuse together.
+ for(let i=refused.length-1;i>=0;i--)if(waived(`Assessment QA ${refused[i].code}: ${refused[i].where}. Correct the indicated field and retry.`))refused.splice(i,1);
  if(refused.length){const [first]=refused,e=new HttpError(status,`Assessment QA ${first.code}: ${first.where}. Correct the indicated field and retry.`);
   e.findings=refused.slice(0,40).map(r=>({section:r.section,issue:`Admission refused it for: Assessment QA ${r.code}: ${r.where}`.slice(0,300)}));throw e;}
  const canon=v=>normalized(v).toLowerCase().replace(/\s+/g,' ').trim();

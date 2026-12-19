@@ -15,5 +15,5 @@ const inv=n=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));
 {const road=[{window:'60',workflow_id:'W1'},{window:'30',workflow_id:'W1'}];const x={'Workflow inventory':inv(2),'30/60/90 roadmap':road};
  applyOrder(x);assert.deepEqual(road.map(r=>r.window),['60','30']);}
 // Applying twice changes nothing.
-{const x={'Workflow inventory':inv(1),'Prioritized opportunities':[{workflow_id:'W1',priority:'Rank 9 of 9 top'}]};applyOrder(x);const once=JSON.stringify(x);applyOrder(x);assert.equal(JSON.stringify(x),once);assert.equal(x['Prioritized opportunities'][0].priority,'Rank 1 of 1. top');}
+{const x={'Workflow inventory':inv(1),'Prioritized opportunities':[{workflow_id:'W1',priority:'Rank 9 of 9 top'}]};applyOrder(x);const once=JSON.stringify(x);applyOrder(x);assert.equal(JSON.stringify(x),once);assert.equal(x['Prioritized opportunities'][0].priority,'Rank 1 of 1 top');}
 console.log('Code order: ranks and roadmap order written by code; mismatched sets left for the structure check.');

@@ -140,7 +140,9 @@ export function applyEdits(doc,edits,{answers,evidence=[],decided=null,prose=nul
 export const editableFindings=findings=>arr(findings).length>0&&findings.every(f=>!isFinancialHeading(f.section)&&f.section!==PROPOSAL_SECTION);
 
 // One pass over the whole draft: the desk readers and the editor, or the editor alone on the checker's findings. run(messages) -> the model's text. findings: the checker's, when this is a repair.
-export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=undefined,findings=null,input=null,notes=null,keepNotes=null,prose=null}){
+// underWaiver (automation.mjs): the draft's waived refusals stay waived while its edits are checked, so an edit is never
+// refused for a refusal already filed as a founder flag (root fix 19 Dec 2026).
+export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=undefined,findings=null,input=null,notes=null,keepNotes=null,prose=null,underWaiver=fn=>fn()}){
  const draft=structuredClone(doc);stripFills(draft.sections,decided);
  const shown=structuredClone(draft);applyFills(shown.sections,decided);
  const base={blueprint:tagged(shown.sections),buyer_answers:intakeFacts(answers),customer_figures:customerFigures(answers),...(input?.trade_research?{trade_research:input.trade_research}:{}),official_pricing_evidence:evidence,plan_facts:planFacts(doc.sections,answers,evidence,today),...(decided?{decisions:decided.decisions,data_rules:decided.data,excluded_ventures:decided.ventures}:{})};
@@ -156,7 +158,7 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
  if(!findings&&!desk_notes.length)return {doc,applied:[],refused:[],decided,notes:[],unrepaired:[]};
  const raw=await run([{role:'system',content:editorPrompt(answers,today,{decided,findings})},{role:'user',content:JSON.stringify({...(findings?{checker_findings:findings}:{desk_notes}),...base})}]);
  const edits=parseEdits(raw);assertNoSecrets(JSON.stringify(edits),'editor',502);
- const record=editRecord(decided,edits),out=applyEdits(doc,record.rest,{answers,evidence,decided:record.decided,prose});
+ const record=editRecord(decided,edits),out=underWaiver(()=>applyEdits(doc,record.rest,{answers,evidence,decided:record.decided,prose}));
  need(JSON.stringify(arr(out.doc.sections['Workflow inventory']).map(r=>r.workflow_id))===JSON.stringify(arr(doc.sections['Workflow inventory']).map(r=>r.workflow_id)),502,'Assessment edit changed workflow identities.');
  // Changing the record alone changes nothing the buyer reads, so it never counts as an edit.
  return {...out,refused:[...record.refused,...out.refused],decided:out.applied.length?record.decided:decided,notes:desk_notes||[],unrepaired:findings?unrepairedSections(findings,decidedFindings(out.doc.sections,{...(record.decided||{}),evidence,today})):[]};

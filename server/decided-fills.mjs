@@ -215,14 +215,13 @@ const without=(text,sentence)=>{let t=str(text);const label=labelOf(str(sentence
 // the rank labels and the roadmap order follow from the workflow list alone, so code writes them; the model was asked to
 // type them exactly and a draft was refused when it did not. Only a set that already matches is reordered: a missing or
 // extra record is still the structure check's to name.
-const RANK=/^Rank \d+ of \d+\b[.:;,]?\s*/;
 export function applyOrder(x){
  const inv=arr(x?.['Workflow inventory']);if(!inv.length)return x;
  const ids=inv.map(r=>str(r?.workflow_id)),n=ids.length,rest=arr(x[UNPLANNED]),total=n+rest.length;
  const pri=arr(x['Prioritized opportunities']);
  if(pri.length===n&&new Set(pri.map(r=>str(r?.workflow_id))).size===n&&pri.every(r=>ids.includes(str(r?.workflow_id)))){
   pri.sort((a,b)=>ids.indexOf(str(a.workflow_id))-ids.indexOf(str(b.workflow_id)));
-  pri.forEach((r,i)=>{if(typeof r.priority==='string'){const tail=r.priority.replace(RANK,'').trim();r.priority=`Rank ${i+1} of ${total}`+(tail?'. '+tail:'');}});}
+  pri.forEach((r,i)=>{if(typeof r.priority!=='string')return;const want=`Rank ${i+1} of ${total}`;r.priority=/^Rank \d+ of \d+\b/.test(r.priority)?r.priority.replace(/^Rank \d+ of \d+/,want):want+(r.priority.trim()?'. '+r.priority.trim():'');});}
  rest.forEach((r,i)=>{if(r&&typeof r==='object')r.rank=`Rank ${n+i+1} of ${total}`;});
  arr(x[SUGGESTED]).forEach((r,i)=>{if(r&&typeof r==='object')r.rank=`Suggested from your answers, rank ${n+i+1}`;});
  const road=arr(x[ROADMAP]),key=r=>str(r?.window)+' '+str(r?.workflow_id),want=['30','60','90'].flatMap(w=>ids.map(id=>w+' '+id));

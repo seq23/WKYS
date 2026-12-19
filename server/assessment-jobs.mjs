@@ -82,6 +82,38 @@ export const ADMISSION_REFUSALS=Object.freeze({
  RESEARCH_SNAPSHOT_INTEGRITY_FAILURE:EVIDENCE,RESEARCH_SOURCE_IS_STALE_OR_ALTERED:EVIDENCE,
 });
 export const refusalKey=code=>code.startsWith('STRUCTURE')?'STRUCTURE':code;
+// Every refusal's level and owner (root fix 19 Dec 2026; her rulings: "i dont want my entire blueprint held up by things
+// like this"; "Everything else gets repaired. If it can't be repaired, it becomes a flag in your founder review and the
+// Blueprint still ships ... it needs 3 tries"; money: several paid tools are no issue and a price a little off is no big
+// deal). Levels: secret (stops at once, never sent to a model); unfinished (the draft cannot be rendered or read, so it is
+// run again, never flagged); red (a flag she must clear with a reason before release); note (a flag); cleanup (fixed
+// quietly, never reaches her). Owner: code (code writes or recomputes it; a model try cannot change it) or writer.
+// scripts/refusal-class-test.mjs fails the build when a refusal code has no level.
+export const REFUSAL_LEVELS=Object.freeze(['secret','unfinished','red','note','cleanup']);
+const RED=new Set(['QA_UNSAFE_CLAIM_OR_ACTION','QA_UNVERIFIED_REFERENCE','UNSUPPORTED_CAPABILITY_EVIDENCE']);
+// Hidden characters, markup or injection text (QA_UNSAFE_TEXT) is never waived: it would reach her dashboard, the PDF and the
+// buyer's email as live markup. Like a secret, it stays a hard stop.
+const CLEANUP=new Set(['QA_BANNED_WORD','QA_PERSONAL_JARGON','QA_SOLO_TEAM','QA_APPROVED_STAMP','QA_EVIDENCE_CODE']);
+const NOTE=new Set(['QA_CROSS_SECTION_CONFLICT','QA_DUPLICATE_RECORD','QA_DUPLICATE_WORKFLOW','QA_INCOMPLETE_FIELD','QA_TEMPLATE_PLACEHOLDER',
+ 'QA_UNKNOWN_WORKFLOW_REFERENCE','QA_UNSUPPORTED_FINANCIAL_CLAIM','PAGE_DIFFERS_FROM_COSTS_AND_CAPACITY','COST_EVIDENCE_MISMATCH_SETUP_COST',
+ 'COST_EVIDENCE_MISMATCH_RECURRING_COST','UNSUPPORTED_ASSESSMENT_COST_EVIDENCE_OR_VENDOR_MISMATCH']);
+const CODE_OWNED=new Set(['PAGE_DIFFERS_FROM_COSTS_AND_CAPACITY','COST_EVIDENCE_MISMATCH_SETUP_COST','COST_EVIDENCE_MISMATCH_RECURRING_COST',
+ 'UNSUPPORTED_ASSESSMENT_COST_EVIDENCE_OR_VENDOR_MISMATCH','QA_CROSS_SECTION_CONFLICT']);
+// Structure rules the renderer and every later step read (fixed schema words only): a draft breaking one cannot be shown,
+// so it is unfinished: record counts code reads by position (a roadmap short a record crashed the ranked checks under a
+// waiver, 19 Dec 2026), the roadmap and priority order. The report-length rule is the database's own limit. Every other
+// structure rule is a note.
+const SHAPE=/^STRUCTURE_(INVALID_JSON|UNEXPECTED_VERSION|INVALID_FIELDS|INVALID_TEXT|INVALID_ROW_COUNT|INVALID_WORKFLOW_IDS|UNKNOWN_WORKFLOW_REFERENCE|REPORT_TOO_LONG|WORKFLOW_INVENTORY|DEPTH_FLOOR_WORKFLOW_INVENTORY|FINISHED_WORK_NEEDS_ONE_RECORD|FINISHED_WORK_W\d+_DELIVERABLE_KIND|FINISHED_WORK_DELIVERABLE_KIND|DEPTH_FLOOR_[A-Z0-9_]*_NEEDS_|[0-9_]*ROADMAP_MUST_RUN|PRIORITIZED_OPPORTUNITIES_RECORD)/;
+export function refusalClass(code){
+ const c=String(code||'');
+ if(c==='QA_CREDENTIAL_PATTERN')return {level:'secret',owner:'code'};
+ if(c.startsWith('STRUCTURE'))return SHAPE.test(c)?{level:'unfinished',owner:'writer'}:{level:'note',owner:'writer'};
+ if(RED.has(c))return {level:'red',owner:'writer'};
+ if(CLEANUP.has(c))return {level:'cleanup',owner:'writer'};
+ if(NOTE.has(c))return {level:'note',owner:CODE_OWNED.has(c)?'code':'writer'};
+ return {level:'unfinished',owner:'code'}; // our render, evidence snapshot, processing faults, anything unnamed
+}
+export const waivable=code=>['red','note','cleanup'].includes(refusalClass(code).level);
 // Repairable by default: only a code the table gives a reason for is never rewritten. A JavaScript fault or a remote
 // failure is no refusal of ours (not an HttpError of the admission checks) and is never repaired.
 export function repairableRefusal(error){return error instanceof HttpError&&!ADMISSION_REFUSALS[refusalKey(admissionCode(error))];}

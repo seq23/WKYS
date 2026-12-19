@@ -5,7 +5,15 @@ export const stages=['new_inquiry','profile_completed','assessment_offered','ass
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const emailOK=s=>typeof s==='string'&&s.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 export class HttpError extends Error{constructor(status,message,code){super(message);this.status=status;if(code!==undefined)this.code=code;}}
-export const need=(condition,status,message,code)=>{if(!condition)throw new HttpError(status,message,code);};
+// Waived refusals (root fix 19 Dec 2026, her ruling: "Everything else gets repaired. If it can't be repaired, it becomes a
+// flag in your founder review and the Blueprint still ships ... it needs 3 tries to be repaird"). After its three tries a
+// draft's refusal that is not hard (refusalClass in assessment-jobs.mjs) is re-checked with its exact message waived: the
+// check records it and goes on, and the draft reaches founder review with it as a flag. Only the synchronous admission
+// checks run inside withWaived, and only exact messages those checks raised are ever in the set.
+let WAIVED=null;
+export const need=(condition,status,message,code)=>{if(!condition){if(WAIVED?.has(message)){WAIVED.hits.add(message);return;}throw new HttpError(status,message,code);}};
+export const waived=message=>{if(!WAIVED?.has(message))return false;WAIVED.hits.add(message);return true;};
+export function withWaived(messages,fn){const prev=WAIVED,set=new Set(messages);set.hits=new Set();WAIVED=set;try{return {value:fn(),hits:[...set.hits]};}finally{WAIVED=prev;}}
 export const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export function enabled(env){return env.SPRY_FUNNEL_ENABLED==='true';}
 // timeoutMs: 25 s for database and API calls; model calls pass MODEL_TIMEOUT_MS (a long Blueprint takes minutes).
