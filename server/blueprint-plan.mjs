@@ -435,7 +435,10 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const tools=arr(new_tools).filter(x=>(x?.lane==='personal'?'personal':'business')===lane);
  const monthly=tools.reduce((a,x)=>a+nn(x.usd_month),0);
  const onRequest=arr(quoted).filter(q=>!q.byUse).map(q=>q.what),byUse=arr(quoted).filter(q=>q.byUse).map(q=>q.what);
- const extra=[onRequest.length?`priced on request: ${onRequest.join('; ')}`:'',byUse.length?`billed by use: ${byUse.join('; ')}`:''].filter(Boolean).join('; ');
+ // A tool billed per token is named once with how many workflows use it (the technology replay of 19 Dec 2026 printed
+ // "AWS Bedrock use for ..., with the cost of one run worked out in For your situation" three times on page 1).
+ const products=[...new Set(byUse.map(w=>(/^(.+?) use for /.exec(w)?.[1]||w).trim()))].map(p=>{const n=byUse.filter(w=>w.startsWith(p+' use for ')).length;return n>1?`${p} (${n} workflows)`:p;});
+ const extra=[onRequest.length?`priced on request: ${onRequest.join('; ')}`:'',products.length?`billed by use: ${products.join('; ')}, the cost of one run is in For your situation`:''].filter(Boolean).join('; ');
  const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month${extra?'; also '+extra:''}; everything else uses what you already pay for.`
   :extra?`No new tools with a monthly price; ${extra}; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
  const unpriced=onRequest.length+byUse.length;
