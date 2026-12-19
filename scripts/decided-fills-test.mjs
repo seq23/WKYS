@@ -142,6 +142,12 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  assert.equal(s[SITUATION][1].body,'Case 1.','only the cost per run record');
  assert.equal(s[C][0].recurring_cost,'Quote needed: AWS Bedrock use for Job 1, with the cost of one run worked out in For your situation (billed by use)');
  assert.equal(costFieldIssue(s[C][0].recurring_cost,'recurring_cost'),null);assert.equal(s[C][1].recurring_cost,'Wrong 99.');
+ // Free run 19 Dec 2026: the writer gave Bedrock a seat row, already paid, and W1 read "None: uses 1 AWS Bedrock seat …,
+ // which you already pay for" (a paid item shown as free). A tool billed per token has no seats: the row is dropped.
+ {const bs={tool:'AWS Bedrock',count:1,for:'Platform Engineering',already_paid:true,workflows:['W1','W3'],evidence_id:'E1',unit_usd_month:null};
+  const d2={...make(4,{w:i=>i===2?{}:bed,seats:[bs]}),token_prices:prices},s2={...blank(4),[SITUATION]:[{kind:'cost_per_run',body:'x'}]};applyFills(s2,d2);
+  assert.equal(s2[C][0].recurring_cost,'Quote needed: AWS Bedrock use for Job 1, with the cost of one run worked out in For your situation (billed by use)');
+  assert.ok(!/already pay for|seat/.test(s2[C].map(r=>r.recurring_cost).join(' ')),'no Bedrock seat line anywhere');}
  const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once);assert.ok(stripFills(s,d)[SITUATION][0].body==='The invocation log shows the real counts.');
  const cost=b=>consistencyIssues({[SITUATION]:[{kind:'cost_per_run',body:b}]},allowedFigures({},ev)).map(x=>x.issue).join();
  assert.equal(cost(body),'');assert.equal(cost('The page says $2.20 in and USD 11 out.'),'','a supplied price line counts in either spelling');assert.match(cost('About USD 9.99 a run.'),/\$9\.99, which is no supplied price/);
