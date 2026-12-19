@@ -25,7 +25,7 @@ insert into three_tries_swaps values
   $s$j.attempt_ai_calls>=35 or j.ai_calls>=30$s$,$s$j.attempt_ai_calls>=36 or j.ai_calls>=30$s$);
 do $migration$
 declare
- fsig text;def text;s record;hits integer;
+ fsig text;def text;s record;hits integer;missing integer:=0;
 begin
  for fsig in select distinct v.sig from three_tries_swaps v loop
   def:=pg_get_functiondef(to_regprocedure(fsig));
@@ -33,11 +33,14 @@ begin
   for s in select v.old_text,v.new_text from three_tries_swaps v where v.sig=fsig loop
    hits:=(length(def)-length(replace(def,s.old_text,'')))/length(s.old_text);
    if hits=0 and position(s.new_text in def)>0 then continue;end if; -- already applied
+   -- A database without blueprint-writer-strikes.sql (a clean CI database: that file was applied by hand to the live one)
+   -- has neither text: nothing is changed there and no schema_version row is written, so it is never reported applied.
+   if hits=0 then missing:=missing+1;raise notice 'blueprint-three-tries: % lacks the writer-strikes caps; skipped',fsig;continue;end if;
    if hits<>1 then raise exception 'blueprint-three-tries: % has % copies of %; apply blueprint-writer-strikes.sql first',fsig,hits,s.old_text;end if;
    def:=replace(def,s.old_text,s.new_text);
   end loop;
   execute def;
  end loop;
+ if missing=0 then insert into public.spry_schema_version(migration) values('blueprint-three-tries') on conflict do nothing;end if;
 end $migration$;
-insert into public.spry_schema_version(migration) values('blueprint-three-tries') on conflict do nothing;
 commit;
