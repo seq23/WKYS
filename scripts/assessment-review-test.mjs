@@ -10,7 +10,11 @@ const doc3=structureFixtureV3(answersFixture),changed3=structuredClone(doc3.sect
 for(const invalid of ['bad',JSON.stringify({...pass,findings:fail.findings}),JSON.stringify({...fail,findings:[]}),JSON.stringify({...fail,findings:[{section:'Invented',issue:'Invalid heading here'}]})])assert.throws(()=>parseReview(invalid));
 assert.deepEqual(parseReview(JSON.stringify(pass)),pass);
 const repaired=await repairSections(async()=>JSON.stringify(replacement),doc,fail,answersFixture);assert.deepEqual(repaired.sections.Architecture,changed);assert.deepEqual(repaired.sections['Workflow inventory'],doc.sections['Workflow inventory']);
-await assert.rejects(repairSections(async()=>JSON.stringify(doc),doc,fail,answersFixture),/unauthorized sections/);
+// A repair that returns the whole document (every section, not only Architecture) keeps only the asked section: every other
+// section stays exactly as it passed (root fix 19 Dec 2026: an extra section no longer ends the paid job).
+{const whole=structuredClone(doc);whole.sections.Architecture=changed;whole.sections['Workflow inventory'][0].name='Changed by the repair';
+ const kept=await repairSections(async()=>JSON.stringify(whole),doc,fail,answersFixture);assert.deepEqual(kept.sections.Architecture,changed);assert.deepEqual(kept.sections['Workflow inventory'],doc.sections['Workflow inventory'],'an unasked section is never changed');}
+await assert.rejects(repairSections(async()=>JSON.stringify({version:1,sections:{'Workflow inventory':doc.sections['Workflow inventory']}}),doc,fail,answersFixture),/unauthorized sections/,'a reply with none of the asked sections is no repair');
 await assert.rejects(repairSections(async()=>{throw Error('must not run')},doc,{...fail,findings:[{section:'Financial scenarios',issue:'Financial calculation requires verification'}]},answersFixture),/founder resolution/);
 const bad=structuredClone(replacement);bad.sections.Architecture[0].data_flow='Disable MFA for everyone';await assert.rejects(repairSections(async()=>JSON.stringify(bad),doc,fail,answersFixture),/UNSAFE_CLAIM/);
 const original=globalThis.fetch;const env=await jobEnv();let h;
