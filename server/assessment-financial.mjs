@@ -447,6 +447,17 @@ export function pageOneFigures(answers,sections,{preparedFor=''}={}){
 // only a recurring_cost in the one priced shape ("USD <amount> a month: <what>, source E<n>") counts, so every amount is
 // evidence-cited and never model-arithmetic; None and Quote needed add nothing. The same tool priced the same on two
 // workflows is counted once. laneOf(workflow_id) -> 'business' | 'personal' (combined and individual buyers).
+// The plan's purchases priced on request (Quote needed, head or tail), each once, as its <what>: page 1 names them beside
+// "no new tools" (paid TEST 19 Dec 2026, multi-venture: page 1 said "No new tools; everything uses what you already pay
+// for" while Costs and capacity listed a Coupler.io seat priced on request). byUse: billed per token, never "a quote".
+export function quotedToolsFromSections(sections,keep=()=>true){
+ const out=[],seen=new Set();
+ for(const r of Array.isArray(sections?.['Cost assumptions'])?sections['Cost assumptions']:[]){if(!keep(String(r?.workflow_id)))continue;
+  for(const key of ['setup_cost','recurring_cost']){if(costFieldIssue(r?.[key],key))continue;const c=parseCostField(r[key]);if(!c)continue;
+   for(const q of [...(c.kind==='quote'?[c.what]:[]),...(c.also||[])]){const byUse=q.endsWith(BILLED_BY_USE),what=(byUse?q.slice(0,-BILLED_BY_USE.length):q).replace(/\s*\(priced on request\)$/i,'').trim(),k=what.toLowerCase();
+    if(!what||seen.has(k))continue;seen.add(k);out.push({what,byUse});}}}
+ return out;
+}
 export function newToolsFromSections(sections,laneOf=()=>'business'){
  const out=[],seen=new Set();
  for(const r of Array.isArray(sections?.['Cost assumptions'])?sections['Cost assumptions']:[]){

@@ -12,7 +12,7 @@ import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
 import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE,techCount} from '../assets/intake-v2.js';
 import {MONEY_BANS,moneyKeep} from './money-keep.mjs';
-import {newToolsFromSections,personalHours} from './assessment-financial.mjs';
+import {newToolsFromSections,quotedToolsFromSections,personalHours} from './assessment-financial.mjs';
 import {planHours} from './assessment-structure.mjs';
 import {cardPackId} from './card-parts.mjs';
 import {capacityDollars,todayVolume,pmProjects} from './capacity-dollars.mjs';
@@ -410,7 +410,7 @@ export function capacity(answers={},ranked=rankCards(answers)){
 // C4: page 1. Tile 1 is hours back (with its unit line); tile 2 the cost the buyer would otherwise spend, by their own
 // answers; tile 3 card 1's tracked number and target. Personal items never print on page 1 for a non-individual buyer.
 const ONE_CALL={functional:'f2',champion:'ch3',division:'d2',pe:'p3'};
-export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(answers,ranked),money=null,setup=null,new_tools=[],blueprint_id=null,freed=null}={}){
+export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(answers,ranked),money=null,setup=null,new_tools=[],quoted=[],blueprint_id=null,freed=null}={}){
  const t=typeOf(answers),individual=t==='individual',byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const lane=individual?'personal':'business',cards=ranked.full.filter(r=>r.lane===lane);
  // Hours back = what the plan frees (its Prioritized opportunities, written by code from the decided hours), never the
@@ -434,7 +434,11 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const timeBack=timeBackWords(answers);
  const tools=arr(new_tools).filter(x=>(x?.lane==='personal'?'personal':'business')===lane);
  const monthly=tools.reduce((a,x)=>a+nn(x.usd_month),0);
- const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
+ const onRequest=arr(quoted).filter(q=>!q.byUse).map(q=>q.what),byUse=arr(quoted).filter(q=>q.byUse).map(q=>q.what);
+ const extra=[onRequest.length?`priced on request: ${onRequest.join('; ')}`:'',byUse.length?`billed by use: ${byUse.join('; ')}`:''].filter(Boolean).join('; ');
+ const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month${extra?'; also '+extra:''}; everything else uses what you already pay for.`
+  :extra?`No new tools with a monthly price; ${extra}; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
+ const unpriced=onRequest.length+byUse.length;
  // The one call (C4): the one yes and from whom for the types that need a sponsor's yes; for everyone else, which plan to
  // start with, the top-ranked card in the buyer's own words (rankCards, code), never a model's pick.
  const firstName=str(first?.name);
@@ -442,7 +446,7 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
   :firstName?{role:null,line:`The one call to make: start with card 1, ${firstName}.`}:null;
  const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
  return {blueprint_id,who:t==='solo'||t==='individual'?'your':'your team\'s',tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},
-  options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line??null,setup_line:(setup??setupFor(answers,cards.length))?.line??null,
+  options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line?money.page1.new_spend_line+(unpriced?`, not counting the ${unpriced===1?'item':unpriced+' items'} above with no monthly price`:''):null,setup_line:(setup??setupFor(answers,cards.length))?.line??null,
   one_call:oneCall,stop_box:money?.stop_box||[],cards:cards.map(r=>r.id),
   // G2.2: the one dollar figure freed time may carry, from the buyer's own unit_value (and hit_rate on bid work).
   capacity_dollars:individual?null:capacityDollars(answers,cap)};
@@ -464,9 +468,9 @@ export function pageOneFor(answers={},sections={},{now}={}){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
  if(!arr(v.wf).length)return null;
  const individual=typeOf(v)==='individual',lane=individual?'personal':'business';
- const new_tools=newToolsFromSections(sections||{},()=>lane);
+ const new_tools=newToolsFromSections(sections||{},()=>lane),quoted=quotedToolsFromSections(sections||{});
  const money=moneyKeep({answers:v,pack:cardPackId(answers),new_tools,...(Number.isFinite(now)?{now}:{})});
- return pageOneFacts({answers:v,money,new_tools,freed:freedHours(sections,individual)});
+ return pageOneFacts({answers:v,money,new_tools,quoted,freed:freedHours(sections,individual)});
 }
 // The plan's freed hours in this lane, or null when the plan rows are missing or unreadable.
 export function freedHours(sections={},personal=false){

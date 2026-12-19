@@ -57,6 +57,8 @@ jobs:
         run: npm run build
       - name: Sales pages never scroll sideways in Chromium (320 and 390 px)
         run: node scripts/phone-width-browser-test.mjs
+      - name: Blueprint summary boxes print whole in Chromium (no clipped legal notice)
+        run: node scripts/summary-fit-browser-test.mjs
 
   database:
     # Disposable local Supabase (Postgres + auth + storage) on the runner; never a hosted project.
