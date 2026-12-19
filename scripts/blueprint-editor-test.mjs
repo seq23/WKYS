@@ -49,7 +49,11 @@ for(const s of ['Costs and capacity','Implementation proposal'])assert.ok(!edita
  assert.deepEqual(rec([field]).decided.decisions.workflows[0].canonical_fields,['Item','Status']);assert.deepEqual(decided.decisions.workflows[0].canonical_fields,['Item'],'the record given in is never changed');
  assert.equal(rec([edit('decisions#plan','redaction_rule','Remove card numbers.')]).decided.decisions.redaction_rule,'Remove card numbers.');
  for(const bad of [edit('decisions#W1','setup_hours',9),edit('decisions#W1','owner','Someone'),edit('decisions#plan','c5_approver','Someone'),edit('decisions#plan','seats',[]),edit('decisions#W9','cutoff','Friday'),edit('decisions#W1','canonical_fields',[]),edit('decisions#W1','canonical_fields',['']),edit('decisions#W1','cutoff','<when>')]){const x=rec([bad]);assert.deepEqual(x.decided,decided,JSON.stringify(bad));assert.equal(x.refused.length,1);}
- assert.equal(rec([field,edit(A+'#1','data_flow','x')]).rest.length,1,'the document\'s own edits go on');}
+ assert.equal(rec([field,edit(A+'#1','data_flow','x')]).rest.length,1,'the document\'s own edits go on');
+ // 6b free run 18 Dec 2026 (owner): "unlocked" columns in an edited folder rule reached only the publication check.
+ {const x=rec([edit('decisions#plan','folder_access_rule','Technicians edit the unlocked Count columns only.')]);assert.deepEqual(x.decided,decided,'a banned word in a record value is never taken');
+  assert.match(x.refused[0].why,/BANNED_WORD/,'the refusal names the rule, so the next round rewrites it');}
+ {const x=rec([edit('decisions#plan','redaction_rule','This rule pays for itself.')]);assert.deepEqual(x.decided,decided,'a refused claim in a record value is never taken');}}
 // 8. One bar: the readers and the editor are given the checker's own rules, the same text.
 const rules=reviewRules(answers,'2026-12-14');for(const p of [...DESK_READERS.map(r=>readerPrompt(r,answers,'2026-12-14')),editorPrompt(answers,'2026-12-14')])assert.ok(p.includes(rules));
 assert.deepEqual(Object.keys(tagged({Nowhere:[{a:1}]})),[]);

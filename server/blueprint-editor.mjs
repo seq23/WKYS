@@ -11,7 +11,7 @@
 import {scopePolicy} from './assessment-scope.mjs';
 import {HttpError,need} from './funnel.mjs';
 import {schema,structurePrompt,unfence,intakeFacts,alignIntakeEvidence,customerFigures} from './assessment-structure.mjs';
-import {assertNoSecrets,qaPrompt,validateAssessmentQuality} from './assessment-qa.mjs';
+import {assertNoSecrets,qaPrompt,validateAssessmentQuality,voiceFinding,claimFindings} from './assessment-qa.mjs';
 import {COST_FIELD_RULE,isFinancialHeading} from './assessment-financial.mjs';
 import {applyFills,stripFills,FILL_RULE} from './decided-fills.mjs';
 import {cleanSections,decidedFindings,DECIDED_RULE} from './decided-facts.mjs';
@@ -108,7 +108,11 @@ export function editRecord(decided,edits){
  const next=structuredClone(decided),applied=[],words=v=>typeof v==='string'&&v.trim().length>0&&!/<[^>]*>/.test(v);
  for(const e of mine){const id=e.at.slice(10),plan=id==='plan',row=plan?next?.decisions:arr(next?.decisions?.workflows).find(w=>w?.workflow_id===id);
   const ok=row&&RECORD_FIELDS[plan?'plan':'workflow'].includes(e.field)&&Object.hasOwn(row,e.field)&&sameShape(row[e.field],e.value)&&[].concat(e.value).every(words);
-  if(ok){row[e.field]=structuredClone(e.value);applied.push(e);}else refused.push({at:String(e.at),field:String(e.field),why:'not a descriptive fact of the record'});}
+  // 6b free run 18 Dec 2026 (owner): an edited folder access rule said "unlocked" columns; the rule is printed by code into the
+  // Executive summary, so the banned word reached only the final publication check and held the whole Blueprint. A record
+  // value meets the same voice and claim rules as any field before it is taken; refused, the earlier value stays.
+  const voice=ok?[].concat(e.value).map(v=>voiceFinding(v,{})||(claimFindings(v)[0]??null)).find(Boolean):null;
+  if(ok&&!voice){row[e.field]=structuredClone(e.value);applied.push(e);}else refused.push({at:String(e.at),field:String(e.field),why:voice?'refused in code ('+voice+'); say it without it':'not a descriptive fact of the record'});}
  return {decided:next,rest,applied,refused};
 }
 

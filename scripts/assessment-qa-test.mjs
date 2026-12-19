@@ -111,6 +111,14 @@ for(const heading of Object.keys(valid.sections)){
 {const d=structureFixture();d.sections['Three quick wins'][0].action='It pays for itself for the owner';d.sections['Architecture'][0].failure_path='Saves $1,200 each month';
  let e;try{verify(d);}catch(x){e=x;}assert.ok(e,'refused');assert.match(e.message,/^Assessment QA UNSUPPORTED_FINANCIAL_CLAIM: /);
  assert.deepEqual([...new Set(e.findings.map(f=>f.section))].sort(),['Architecture','Three quick wins'],'both sections named');}
+// 6b free run 18 Dec 2026 (functional; owner earlier): a price line of the evidence the record cites, or a whole multiple of
+// it, is that source's figure in the evidence sections; an amount no cited price line gives is still refused.
+{const ev=[{id:'E1',product:'Google Workspace',source_url:(await import('../server/commercial.mjs')).catalog['Google Workspace'],checked_at:'2026-12-06T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['Business Standard USD 14 per user per month billed monthly'],capability_lines:[]}];
+ const at=v=>{const d=structureFixture();d.sections['Cost assumptions'][0].verification=v;return d;};
+ const code=d=>{try{validateAssessmentQuality(d,answersFixture,ev);return null;}catch(e){return /UNSUPPORTED_FINANCIAL_CLAIM: Cost assumptions/.test(e.message)?'money':'other:'+e.message.slice(0,80);}};
+ assert.equal(code(at('Seat cost per E1: 4 seats x USD 14 = USD 56 a month on the monthly plan.')),null,'a cited price and its seat multiple are admitted');
+ assert.equal(code(at('Seat cost per E1: it saves USD 37 a month.')),'money','an amount no cited price line gives is refused');
+ assert.equal(code(at('Seats cost USD 100 a month.')),'money','an uncited price is refused');}
 // Batch-8 regression (7 Dec 2026): operational KPI percentages beside words like "returns" (product returns) or "budget"
 // must pass, while direct financial-percentage claims stay refused; adversarial prompt-injection test examples in test/example fields pass.
 {const ok1=structureFixture();ok1.sections['Prioritized opportunities'][0].acceptance='95% of returns tickets triaged cleanly within the existing budget, lifting renewal completion from 61% to 80%.';assert.doesNotThrow(()=>verify(ok1),'operational KPI percentage beside returns/budget admitted');

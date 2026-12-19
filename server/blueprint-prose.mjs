@@ -26,6 +26,9 @@ const SAMPLE_FIELDS=new Set(['prompt','example_input','expected_output','deliver
 // Fields that say what is still unknown or how to verify it may name a product to check: no recommendation.
 const OPEN_FIELDS=new Set(['unknowns_or_assumptions','unknowns','verification']);
 // Ids, the buyer's own words and closed picks: never prose.
+// A cost field has its own check, the cited price line times the seats (assessment-research.mjs costCitation); free run
+// 18 Dec 2026 (multi-venture): "USD 40" (2 seats at USD 20, E2) was also refused here as a figure no facts sheet states.
+const COST_FIELDS=new Set(['setup_cost','recurring_cost']);
 const SKIP_FIELDS=new Set(['workflow_id','fact_key','fact_quote','kind','window','week','move_id','expert_kind','intake_workflow']);
 // An evidence ID belongs in these sections (assessment-qa.mjs voiceFinding); a bracketed tag elsewhere is internal.
 const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
@@ -59,7 +62,7 @@ function matches(shown,known,approx){
 const inEquation=(t,m)=>/(?:=|[x×*+]|times|equals)\s*(?:about |roughly |around |~\s?)?(?:USD\s?|\$)?$/i.test(t.slice(Math.max(0,m.index-14),m.index));
 export function numberFindings(sections,ctx={}){
  const known=knownNumbers(ctx,sections),out=[];
- for(const {section,row,field,text:t} of fields(sections)){if(SAMPLE_FIELDS.has(field))continue;
+ for(const {section,row,field,text:t} of fields(sections)){if(SAMPLE_FIELDS.has(field)||COST_FIELDS.has(field))continue;
   const seen=new Set();
   const check=(m,value)=>{if(inEquation(t,m))return;const approx=/(?:about|roughly|around|~|up to|nearly|almost)\s*$/i.test(t.slice(Math.max(0,m.index-12),m.index));
    if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${where(row,field)} states "${m[0].trim()}", which neither the buyer's answers nor the facts sheet state: use their own figure, show it as an equation from their figures${section==='Executive summary'?' in Prioritized opportunities or For your situation (the summary then states only the rounded result, with no equation)':''}, or remove it.`});}};

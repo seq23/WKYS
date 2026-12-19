@@ -112,6 +112,14 @@ function hasUnsupportedPercent(value){
 // with the same figure, is meaning: the independent review answers it for each use, and anything but a clear yes is a
 // finding (assessment-review.mjs). A list of verbs used to decide that here (nightly check on PR 87).
 const AMOUNT_ANY=new RegExp(AMOUNT,'gi');
+// A vendor price is sourced when the record cites the evidence row that lists it (6b free run 18 Dec 2026: functional held on
+// "Seat cost per E1: 4 seats x USD 25 = USD 100 a month", the owner earlier on "USD 25 per user per month ... (E1)"). In the
+// evidence sections an amount that is a price line of an evidence ID the record cites, or a whole multiple of one (seats,
+// months), is that source's figure, as a buyer's limit is theirs. Whether the multiple is the right count is the review's call.
+const citedUnits=(row,evidence)=>{const ids=new Set(Object.values(row).filter(v=>typeof v==='string').flatMap(v=>v.match(/\bE[1-9]\d?\b/g)||[]));
+ return evidence.filter(e=>ids.has(e?.id)).flatMap(e=>(e.price_lines||[]).flatMap(l=>String(l).match(AMOUNT_ANY)||[]).map(a=>Number(amountKey(a)))).filter(u=>u>0);};
+const multipleOf=(v,u)=>{const n=v/u;return n>=1&&n<=1000&&Math.abs(n-Math.round(n))<1e-6;};
+export const withoutCitedPrices=(value,row,evidence)=>{const units=citedUnits(row,evidence);return units.length?value.replace(AMOUNT_ANY,all=>units.some(u=>multipleOf(Number(amountKey(all)),u))?'the cited price':all):value;};
 const withoutLimits=(value,limits)=>limits.size?value.replace(AMOUNT_ANY,all=>limits.has(amountKey(all))?'the limit you set':all):value;
 // A Finished work example_input is a realistic MADE-UP input by the schema (an invented ticket, order or invoice), so a
 // price inside it is sample data, never a claim about this business; its expected_output may carry the same amounts on.
@@ -205,7 +213,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
     // on request, design v7; excepted are Cost assumptions cost fields, cost_per_run, spreadsheet cell
     // references, and verbatim intake thresholds), spelled amounts, unsupported financial percentages, and refused phrases.
     const prose=moneyProse(s.heading,row,key,value),sample=s.heading===FINISHED&&key==='example_input'; // sample data: only a percent claim or a refused phrase is read there
-    if(prose!==null||sample){const text=prose===null?value:withoutLimits(prose,limits);if((!sample&&(money.test(text.replace(sheetRef,'A1'))||spelledAmount.test(text)))||hasUnsupportedPercent(text)||refusedMoneyPhrase.test(text))reject('UNSUPPORTED_FINANCIAL_CLAIM');}
+    if(prose!==null||sample){const text=prose===null?value:(EVIDENCE_SECTIONS.has(s.heading)?withoutCitedPrices(withoutLimits(prose,limits),row,evidence):withoutLimits(prose,limits));if((!sample&&(money.test(text.replace(sheetRef,'A1'))||spelledAmount.test(text)))||hasUnsupportedPercent(text)||refusedMoneyPhrase.test(text))reject('UNSUPPORTED_FINANCIAL_CLAIM');}
    }
   }
  }
