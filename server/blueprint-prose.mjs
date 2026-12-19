@@ -144,8 +144,15 @@ export function calendarNote(answers={},today=undefined){
 
 // Every prose check, one finding per section (the checker's verdict holds at most 12), its first issues in full and a
 // count of the rest. ctx: {facts:[the writer's input JSON, plan facts ...], shared:{the shared sections}}.
+// The Executive summary is read first, often by a beginner: its arithmetic is said in words, never symbols (free run
+// 18 Dec 2026, solo: "50 working hours a week / 22 clients = about 2.3"). A symbol between figures is structure, not meaning.
+const SUMMARY_SYMBOLS=/\d[\d.,]*%?\s*(?:hours?|hrs?|clients?|minutes?|a week|a month)?\s*[=x×*\/]\s*(?:about\s+)?(?:USD\s?|\$)?\d|=\s*(?:about\s+)?(?:USD\s?|\$)?\d/i;
+export function summarySymbolFindings(sections){
+ const out=[];for(const {section,row,field,text} of fields(sections))if(section==='Executive summary'&&SUMMARY_SYMBOLS.test(text.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,'')))out.push({section,issue:`${where(row,field)} shows arithmetic with symbols (x, =, / or *): say it in plain words (6 more clients at about 2.3 hours each is about 14 hours a week); the full working belongs in Prioritized opportunities or For your situation`});
+ return out;
+}
 export function proseFindings(sections={},ctx={}){
- const all=[...numberFindings(sections,ctx),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)],by=new Map();
+ const all=[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)],by=new Map();
  for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
  return [...by].map(([section,issues])=>({section,issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
 }
