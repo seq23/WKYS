@@ -107,6 +107,10 @@ for(const heading of Object.keys(valid.sections)){
  for(const ok of ['adds no cost or new account','no cost uncertainty']){const d=structureFixture();d.sections['Three quick wins'][0].action='Reusing the sponsor seats '+ok+' for the owner';assert.doesNotThrow(()=>verify(d),ok);}
  for(const phrase of [...REFUSED_MONEY_PHRASES,'pay for itself','break even in']){const d=structureFixture();d.sections['Three quick wins'][0].action='Keep the studio sheet at its current cost; it '+phrase+' for the owner';assert.throws(()=>verify(d),/UNSUPPORTED_FINANCIAL_CLAIM/,phrase);}
  for(const phrase of REFUSED_MONEY_PHRASES)assert.ok(qaPrompt().includes('"'+phrase+'"'),'writer not told: '+phrase);}
+// Every field refusal rides on one refusal (free run 18 Dec 2026: the third slip was never sent for repair).
+{const d=structureFixture();d.sections['Three quick wins'][0].action='It pays for itself for the owner';d.sections['Architecture'][0].failure_path='Saves $1,200 each month';
+ let e;try{verify(d);}catch(x){e=x;}assert.ok(e,'refused');assert.match(e.message,/^Assessment QA UNSUPPORTED_FINANCIAL_CLAIM: /);
+ assert.deepEqual([...new Set(e.findings.map(f=>f.section))].sort(),['Architecture','Three quick wins'],'both sections named');}
 // Batch-8 regression (7 Dec 2026): operational KPI percentages beside words like "returns" (product returns) or "budget"
 // must pass, while direct financial-percentage claims stay refused; adversarial prompt-injection test examples in test/example fields pass.
 {const ok1=structureFixture();ok1.sections['Prioritized opportunities'][0].acceptance='95% of returns tickets triaged cleanly within the existing budget, lifting renewal completion from 61% to 80%.';assert.doesNotThrow(()=>verify(ok1),'operational KPI percentage beside returns/budget admitted');

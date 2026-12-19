@@ -132,8 +132,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    // admission repair of For your situation brought back the 3 tonight records the writer's rewrite had just cut to 2.
    const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
    seen.push(rule);
+   // Every refusal the check collected goes to the one repair, each under its own section (QA findings, 18 Dec 2026); a
+   // finding for a section the repair may not rewrite (the money block) is left to the hold.
+   const repairable=(Array.isArray(err.findings)?err.findings:[]).filter(f=>sections.includes(f.section)&&!isFinancialHeading(f.section));
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
-   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today,written.decided||null);break;}
+   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:repairable.length?repairable.map(f=>({...f,issue:(f.issue+'.'+keep).slice(0,500)})):targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today,written.decided||null);break;}
    catch(next){if(!admissible(next)||!next.draft)throw heldOn(next.draft||doc,next);doc=next.draft;err=next;}
   }
   if(ids(structured)!==ids(original)){const e=new HttpError(502,'Assessment repair changed workflow identities.');throw job?heldOn(original,e,'REPAIR_CHANGED_WORKFLOWS'):e;}

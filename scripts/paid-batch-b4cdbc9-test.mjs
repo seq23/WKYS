@@ -216,7 +216,7 @@ const sectionsOf=(doc,targets)=>JSON.stringify({version:1,sections:Object.fromEn
  const files=['assessment-qa','assessment-structure','assessment-research','assessment-financial','blueprint-consistency','buyer-voice'];
  const lit=`('(?:[^'\\\\\\n]|\\\\.)*'|\`(?:[^\`\\\\]|\\\\.)*\`)`,emitted=new Set();
  for(const f of files){const src=readFileSync(new URL('../server/'+f+'.mjs',import.meta.url),'utf8');
-  for(const m of src.matchAll(/reject\('([A-Z_]+)'/g))emitted.add('QA_'+m[1]);
+  for(const m of src.matchAll(/(?:reject|refuse)\('([A-Z_]+)'/g))emitted.add('QA_'+m[1]);
   if(f==='assessment-qa')for(const m of src.matchAll(/return '([A-Z][A-Z_]{3,})'/g))emitted.add('QA_'+m[1]);
   for(const m of src.matchAll(/Assessment QA ([A-Z_]{4,}):/g))emitted.add('QA_'+m[1]);
   const prefixed=/const fail=message=>need\(false,\d{3},'Structured assessment: '\+message\)/.test(src),texts=[];
