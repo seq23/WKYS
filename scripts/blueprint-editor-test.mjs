@@ -96,3 +96,16 @@ console.log('BLUEPRINT_EDITOR_WRITER_PASS an unusable editor answer leaves the d
  const fixed=await editDraft(async()=>good,pasted,{...ctx,findings:f});
  assert.deepEqual(fixed.unrepaired,[],'a section code re-checks clean is answered');}
 console.log('BLUEPRINT_EDITOR_CONTRADICTION_PASS a contradiction is repaired in every section it names, or stays open');
+
+// 6b re-run 19 Dec 2026 (owner): the editor's repair named Microsoft 365 Copilot in Technology alternatives, a tool in no
+// facts sheet, and the checker held the Blueprint on it. With the checker's prose split, that edit is refused and the
+// earlier text stays; a clean edit beside it is kept. Without prose (no facts given) nothing changes.
+{const T='Technology alternatives',i=doc.sections[T].findIndex(r=>typeof r.option==='string'),was=doc.sections[T][i].option,at=T+'#'+(i+1);
+ const prose={facts:[JSON.stringify({answers:'a roofing company'})],checked:[T,A]};
+ const bad=edit(at,'option',was+' Microsoft 365 Copilot may come with your Microsoft account.'),good=edit(A+'#1','data_flow',flow+' The owner reads it first.');
+ const r=applyEdits(doc,[bad,good],{answers,prose});
+ assert.equal(r.doc.sections[T][i].option,was,'the slip is refused');
+ assert.equal(r.doc.sections[A][0].data_flow,flow+' The owner reads it first.','the clean edit is kept');
+ assert.ok(r.refused.some(x=>x.at===at&&/facts sheet: .*Microsoft 365 Copilot/.test(x.why)),JSON.stringify(r.refused));
+ const plain=applyEdits(doc,[bad],{answers});assert.match(plain.doc.sections[T][i].option,/Copilot/,'no prose context, no prose gate');}
+console.log('editor prose gate passed.');

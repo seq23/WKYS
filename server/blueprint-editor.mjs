@@ -12,6 +12,7 @@ import {scopePolicy} from './assessment-scope.mjs';
 import {HttpError,need} from './funnel.mjs';
 import {schema,structurePrompt,unfence,intakeFacts,alignIntakeEvidence,customerFigures} from './assessment-structure.mjs';
 import {assertNoSecrets,qaPrompt,validateAssessmentQuality,voiceFinding,claimFindings} from './assessment-qa.mjs';
+import {splitProse} from './blueprint-prose.mjs';
 import {COST_FIELD_RULE,isFinancialHeading} from './assessment-financial.mjs';
 import {applyFills,stripFills,FILL_RULE} from './decided-fills.mjs';
 import {cleanSections,decidedFindings,DECIDED_RULE} from './decided-facts.mjs';
@@ -118,14 +119,20 @@ export function editRecord(decided,edits){
 
 // edits -> the edited draft. All of them at once when admission accepts the result; otherwise one by one, leaving out each
 // edit admission refuses, so one bad field never costs the good ones and an edit can never break a draft that was sound.
-export function applyEdits(doc,edits,{answers,evidence=[],decided=null}){
+// 6b re-run 19 Dec 2026 (owner): the editor's repair wrote "Microsoft 365 Copilot Chat" into Technology alternatives, a tool
+// in no facts sheet; admission never ran the prose checks, so the checker held the whole Blueprint on the editor's own slip.
+// With prose ({facts, checked}, the checker's split), an edit that adds a prose slip the draft did not have is refused
+// like any other refused edit: the earlier text stays and the reason goes back to the editor.
+export function applyEdits(doc,edits,{answers,evidence=[],decided=null,prose=null}){
  const finish=d=>{if(decided)cleanSections(d.sections,{evidence});alignIntakeEvidence(d.sections,answers);applyFills(d.sections,decided);return d;};
  const put=(d,list)=>{for(const e of list){const t=target(d.sections,e);t.record[t.field]=structuredClone(e.value);}return finish(d);};
  const base=structuredClone(doc),valid=edits.filter(e=>target(base.sections,e)),refused=edits.filter(e=>!valid.includes(e)).map(e=>({at:String(e?.at||''),field:String(e?.field||''),why:'names no editable field, or changes its shape'}));
+ const slips=d=>prose?splitProse(d.sections,prose).map(f=>f.section+'\u0000'+f.issue):[],had=new Set(slips(finish(structuredClone(doc)))),added=d=>slips(d).filter(k=>!had.has(k)).map(k=>k.split('\u0000')[1]);
+ const check=(d,before)=>{const why=refusal(d,answers,evidence);if(why&&why!==before)return why;const a=added(d);return a.length?'refused in code (facts sheet: '+a[0]+'); say it without it':'';};
  const before=refusal(finish(structuredClone(doc)),answers,evidence);
- const whole=put(structuredClone(doc),valid),after=refusal(whole,answers,evidence);
- if(!after||after===before)return {doc:whole,applied:valid,refused};
- let kept=[];for(const e of valid){const why=refusal(put(structuredClone(doc),[...kept,e]),answers,evidence);if(!why||why===before)kept.push(e);else refused.push({at:e.at,field:e.field,why});}
+ const whole=put(structuredClone(doc),valid);
+ if(!check(whole,before))return {doc:whole,applied:valid,refused};
+ let kept=[];for(const e of valid){const why=check(put(structuredClone(doc),[...kept,e]),before);if(!why)kept.push(e);else refused.push({at:e.at,field:e.field,why});}
  return {doc:put(structuredClone(doc),kept),applied:kept,refused};
 }
 
@@ -133,7 +140,7 @@ export function applyEdits(doc,edits,{answers,evidence=[],decided=null}){
 export const editableFindings=findings=>arr(findings).length>0&&findings.every(f=>!isFinancialHeading(f.section)&&f.section!==PROPOSAL_SECTION);
 
 // One pass over the whole draft: the desk readers and the editor, or the editor alone on the checker's findings. run(messages) -> the model's text. findings: the checker's, when this is a repair.
-export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=undefined,findings=null,input=null,notes=null,keepNotes=null}){
+export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=undefined,findings=null,input=null,notes=null,keepNotes=null,prose=null}){
  const draft=structuredClone(doc);stripFills(draft.sections,decided);
  const shown=structuredClone(draft);applyFills(shown.sections,decided);
  const base={blueprint:tagged(shown.sections),buyer_answers:intakeFacts(answers),customer_figures:customerFigures(answers),...(input?.trade_research?{trade_research:input.trade_research}:{}),official_pricing_evidence:evidence,plan_facts:planFacts(doc.sections,answers,evidence,today),...(decided?{decisions:decided.decisions,data_rules:decided.data,excluded_ventures:decided.ventures}:{})};
@@ -149,7 +156,7 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
  if(!findings&&!desk_notes.length)return {doc,applied:[],refused:[],decided,notes:[],unrepaired:[]};
  const raw=await run([{role:'system',content:editorPrompt(answers,today,{decided,findings})},{role:'user',content:JSON.stringify({...(findings?{checker_findings:findings}:{desk_notes}),...base})}]);
  const edits=parseEdits(raw);assertNoSecrets(JSON.stringify(edits),'editor',502);
- const record=editRecord(decided,edits),out=applyEdits(doc,record.rest,{answers,evidence,decided:record.decided});
+ const record=editRecord(decided,edits),out=applyEdits(doc,record.rest,{answers,evidence,decided:record.decided,prose});
  need(JSON.stringify(arr(out.doc.sections['Workflow inventory']).map(r=>r.workflow_id))===JSON.stringify(arr(doc.sections['Workflow inventory']).map(r=>r.workflow_id)),502,'Assessment edit changed workflow identities.');
  // Changing the record alone changes nothing the buyer reads, so it never counts as an edit.
  return {...out,refused:[...record.refused,...out.refused],decided:out.applied.length?record.decided:decided,notes:desk_notes||[],unrepaired:findings?unrepairedSections(findings,decidedFindings(out.doc.sections,{...(record.decided||{}),evidence,today})):[]};

@@ -154,8 +154,13 @@ export function summarySymbolFindings(sections){
  const out=[];for(const {section,row,field,text} of fields(sections))if(section==='Executive summary'&&SUMMARY_SYMBOLS.test(text.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,'')))out.push({section,issue:`${where(row,field)} shows arithmetic with symbols (x, =, / or *): say it in plain words (6 more clients at about 2.3 hours each is about 14 hours a week); the full working belongs in Prioritized opportunities or For your situation`});
  return out;
 }
+// Each prose slip on its own ({section,issue}); proseFindings groups them by section for the checker, and the editor
+// compares them before and after an edit (blueprint-editor.mjs applyEdits).
+export const proseIssues=(sections={},ctx={})=>[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)];
+// The split the checker uses: the headings a later call wrote are checked against the writer's facts and the other sections.
+export const splitProse=(sections={},{facts=[],checked=[]}={})=>{const c=new Set(checked);return proseIssues(Object.fromEntries(Object.entries(sections).filter(([h])=>c.has(h))),{facts,shared:Object.fromEntries(Object.entries(sections).filter(([h])=>!c.has(h)))});};
 export function proseFindings(sections={},ctx={}){
- const all=[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)],by=new Map();
+ const all=proseIssues(sections,ctx),by=new Map();
  for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
  return [...by].map(([section,issues])=>({section,issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
 }
