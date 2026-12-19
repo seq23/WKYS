@@ -204,7 +204,7 @@ function growthFor(data,answers,family){
 }
 // M14 for business buyers; an individual gets the personal version with no business labels (design v7 G2.4, line 2937).
 const GROWTH_TITLE=household=>household?{blueprint:'Use your time back',workbook:'Your time-back moves in full'}:{blueprint:'Grow the business',workbook:'Growth moves in full'};
-const moveTitle=(f,i)=>`Move ${i+1}. ${f.opportunity||'A move from your answers'}`;
+const moveTitle=(f,i)=>`Move ${i+1}. ${f.title||f.opportunity||'A move from your answers'}`;
 function growthSummary(g){
  const boxes=g.rows.map((m,i)=>{const f=g.full[i];return `<article class="summary"><h2>${esc(moveTitle(f,i))}</h2><p class="what">${para(m.why)}</p>${lensBox(f)}<p><span class="k">What it is worth</span> ${esc(f.worth)}</p><p><span class="k">Approval point</span> ${esc(f.approval.line)}</p>${r4bBox(f)}<p class="xref">Full plan: Workbook, growth move ${i+1}</p></article>`;}).join('');
  const rest=g.rest.length?`<p class="k">The other moves we ranked</p>${list(g.rest.map(r=>r.opportunity))}`:'';
