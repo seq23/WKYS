@@ -83,17 +83,23 @@ export const BILLED_BY_USE=' (billed by use)';
 // The items of a plan_quote_needed list ("W1 monthly: <what>; W2 setup: <what>"), each as its <what>.
 export const quoteItems=items=>String(items??'').split(/; (?=\S+ (?:setup|monthly): )/).filter(Boolean).map(q=>q.replace(/^\S+ (?:setup|monthly): /,'').replace(/\s*\(priced on request\)$/i,'').trim());
 export const COST_FIELD_RULE='each Cost assumptions setup_cost and recurring_cost is '+COST_SHAPES;
+// A recurring purchase priced on request that rides on another tool's record (decided-fills seatCarriers) is a
+// "; Quote needed: <what>" tail after the field's one shape: named beside the figures with the other quotes, kept out of
+// every total. A None field takes no tail: nothing new is bought there.
+const TAIL='; Quote needed: ';
 export function parseCostField(value){
- const m=COST_SHAPE.exec(typeof value==='string'?value:'');if(!m)return null;
- if(m[1]!==undefined)return m[1].trim().length>=8?{kind:'none',cents:0,why:m[1].trim()}:null;
- if(m[7]!==undefined)return m[7].trim().length>=8?{kind:'quote',what:m[7].trim()}:null;
+ const parts=(typeof value==='string'?value:'').split(TAIL),head=parts[0],also=parts.slice(1).map(q=>q.trim());
+ const m=COST_SHAPE.exec(head);if(!m||also.some(q=>q.length<8))return null;
+ const more=also.length?{also}:{};
+ if(m[1]!==undefined)return m[1].trim().length>=8&&!also.length?{kind:'none',cents:0,why:m[1].trim()}:null;
+ if(m[7]!==undefined)return m[7].trim().length>=8?{kind:'quote',what:m[7].trim(),...more}:null;
  const cents=Number(m[2].replaceAll(',',''))*100+Number(m[3]||0);
- return cents>0&&Number.isSafeInteger(cents)&&m[5].trim()?{kind:'usd',cents,monthly:!!m[4],what:m[5].trim(),source:m[6]}:null;
+ return cents>0&&Number.isSafeInteger(cents)&&m[5].trim()?{kind:'usd',cents,monthly:!!m[4],what:m[5].trim(),source:m[6],...more}:null;
 }
 // The problem with one cost field, in words the writer can fix, or null when it has the one shape.
 export function costFieldIssue(value,key){
  const c=parseCostField(value);if(!c)return `Cost assumptions ${key} must be ${COST_SHAPES}`;
- if(c.kind==='quote'&&QUOTE_FIGURE.test(c.what))return `Cost assumptions ${key} is Quote needed, and a tool that publishes no price is priced on request: write "Quote needed: <what, with the seats or units> (priced on request)" with no price, band or range`;
+ if([...(c.kind==='quote'?[c.what]:[]),...(c.also||[])].some(q=>QUOTE_FIGURE.test(q)))return `Cost assumptions ${key} is Quote needed, and a tool that publishes no price is priced on request: write "Quote needed: <what, with the seats or units> (priced on request)" with no price, band or range`;
  if(c.kind==='usd'&&c.monthly!==(key==='recurring_cost'))return key==='recurring_cost'?'Cost assumptions recurring_cost is a monthly cost: write "USD <amount> a month: <what>, source E<n>"':'Cost assumptions setup_cost is one-time: write "USD <amount>: <what>, source E<n>" with no "a month"';
  return null;
 }
@@ -104,8 +110,10 @@ export function planCostFromRows(rows){
  let setup=0,recurring=0;const quotes=[];
  for(const r of rows)for(const key of ['setup_cost','recurring_cost']){
   if(costFieldIssue(r?.[key],key))return null;const c=parseCostField(r[key]);
-  if(c.kind==='quote')quotes.push(`${r.workflow_id} ${key==='setup_cost'?'setup':'monthly'}: ${c.what}`);
+  const tag=`${r.workflow_id} ${key==='setup_cost'?'setup':'monthly'}: `;
+  if(c.kind==='quote')quotes.push(tag+c.what);
   else if(key==='setup_cost')setup+=c.cents;else recurring+=c.cents;
+  for(const q of c.also||[])quotes.push(tag+q);
  }
  return Number.isSafeInteger(setup)&&Number.isSafeInteger(recurring)?{setup_cents:setup,recurring_cents:recurring,quotes}:null;
 }

@@ -19,6 +19,11 @@ for(const bad of ['Unknown','Unknown pending scope','E3: ChatGPT Business standa
 assert.match(costFieldIssue('USD 20 a month: seat for one user, source E1','setup_cost'),/one-time/,'a monthly amount in setup_cost is refused');
 assert.match(costFieldIssue('USD 20: seat for one user, source E1','recurring_cost'),/a month/,'a one-time amount in recurring_cost is refused');
 assert.equal(costFieldIssue('USD 20 a month: seat for one user, source E1','recurring_cost'),null);
+// A purchase priced on request riding on another tool's record (decided-fills, 19 Dec 2026): a Quote needed tail.
+assert.deepEqual(parseCostField('USD 40 a month: 2 seats at USD 20 each, source E1; Quote needed: 1 Coupler.io seat for You (priced on request)'),{kind:'usd',cents:4000,monthly:true,what:'2 seats at USD 20 each',source:'E1',also:['1 Coupler.io seat for You (priced on request)']});
+assert.equal(parseCostField('None: uses tools you already pay for; Quote needed: 1 Coupler.io seat'),null,'a None field takes no tail');
+assert.match(costFieldIssue('USD 40 a month: 2 seats, source E1; Quote needed: Coupler.io at USD 49 a month','recurring_cost')||'',/priced on request/,'a figure in a tail is refused');
+assert.deepEqual(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_cost:'None: nothing one-time is bought here.',recurring_cost:'USD 40 a month: 2 seats, source E1; Quote needed: 1 Coupler.io seat (priced on request)'}]}).quotes,['W1 monthly: 1 Coupler.io seat (priced on request)']);
 
 // 2. The structure validator refuses any other shape (so the writer's repair loop fixes it); v1/v2 publications keep theirs.
 const money=id=>({...answersFixture,...Object.fromEntries(Object.entries(profileAnswers(profileById(id))).filter(([k])=>k.startsWith('finance_')))});
