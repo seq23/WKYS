@@ -227,9 +227,17 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // rewrites: each structure rule a single-call rewrite already fixed here (our own schema words, allowlisted), carried
  // into any later admission repair so that repair never undoes it (paid TEST p1 on b4cdbc9, 11 Dec 2026).
  let repairs=0,transientLeft=transientRetries;const rewrites=[],flags=[];
- const callWithTransientRetry=async(messages,purpose)=>{
+ // A reply cut off at its output cap (MODEL_CUT_OFF) costs that call one of its strikes and is asked again, complete and
+ // tighter; past its strikes it stops as before. The cap cannot simply grow: a job run ends at 850 s and the writer
+ // streams about 125 tokens a second, so 96,000 tokens is already the most one call can write in a run (paid TEST
+ // 19 Dec 2026: a two-workflow part used 81,744 of 96,000, 15% headroom, and a cut-off part failed the paid order).
+ const callWithTransientRetry=async(messages,purpose,mine=null)=>{
   try{return await run(messages,purpose);}
   catch(e){
+   if(e?.code==='MODEL_CUT_OFF'&&mine&&mine.repairs<WRITER_CALL_REWRITES&&budget.left>0){
+    budget.left--;repairs++;mine.repairs++;
+    return await callWithTransientRetry([...messages,{role:'system',content:`The previous reply reached the output limit and was cut off before it finished. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}. Return the same part again, complete and in the required shape, with every required section and item: write each one tighter, and settle your reasoning quickly, since reasoning shares the same limit. Return only the JSON.`}],'repair',mine);
+   }
    // Retry a single dropped generation_part call (e.g., Anthropic 529 mid-stream) inline so already-finished
    // shared/workflow parts are never discarded and regenerated from scratch.
    if(purpose==='generation_part'&&(e?.code==='MODEL_TRANSIENT'||e?.upstream_transient===true)&&transientLeft>0){
@@ -243,7 +251,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const ruleOf=e=>{const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,'');return /^[\w .:\/,()-]{1,200}$/.test(rule)?rule:'';};
  const admission=e=>e instanceof HttpError&&/^Structured assessment:/.test(e.message);
  const once=async(messages,purpose,check,mine={repairs:0,rewrites:[],flags:[]})=>{
-  let raw=await callWithTransientRetry(messages,purpose);const seen=[];
+  let raw=await callWithTransientRetry(messages,purpose,mine);const seen=[];
   for(;;){
    try{return check(raw,null);}catch(e){
     if(!admission(e))throw e;
@@ -254,7 +262,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
      mine.flags.push(...soft.map(f=>({section:String(f.section),issue:String(f.issue).slice(0,900)})));return doc;
     }
     budget.left--;repairs++;mine.repairs++;if(rule){rewrites.push(rule);mine.rewrites.push(rule);}
-    raw=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: ${rule||'shape'}. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}.${seen.length>1?' Every rule this part has missed so far: '+seen.join(' | ')+'.':''} Return the same part again, complete and in the required shape, meeting every one of those rules. Return only the JSON.`}],'repair');
+    raw=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: ${rule||'shape'}. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}.${seen.length>1?' Every rule this part has missed so far: '+seen.join(' | ')+'.':''} Return the same part again, complete and in the required shape, meeting every one of those rules. Return only the JSON.`}],'repair',mine);
    }
   }
  };
@@ -266,7 +274,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
   while(issues.length&&mine.repairs<WRITER_CALL_REWRITES&&budget.left>0){
    budget.left--;repairs++;mine.repairs++;
    const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
-   const again=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: facts sheet. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}. It departs from the plan facts in code checks: `+list+' Return the same part again, complete and in the required shape, with every date, evidence ID and figure as the facts sheet states. Return only the JSON.'}],'repair');
+   const again=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: facts sheet. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}. It departs from the plan facts in code checks: `+list+' Return the same part again, complete and in the required shape, with every date, evidence ID and figure as the facts sheet states. Return only the JSON.'}],'repair',mine);
    // A facts rewrite is kept only when it passes admission whole (no held slips); else the earlier draft stands.
    let next;try{next=check(again,null);}catch(e){if(e instanceof HttpError)break;throw e;}
    mine.flags.length=0;doc=next;issues=facts(doc);

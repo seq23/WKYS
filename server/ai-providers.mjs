@@ -177,8 +177,8 @@ export function providerUsage(provider,data){const n=v=>Number.isSafeInteger(v)&
 }
 export function readModelResponse(provider,data){let value,finish;data=unstream(provider,data);
  if(provider==='openai'){value=data?.choices?.[0]?.message?.content;finish=data?.choices?.[0]?.finish_reason;need(finish==='stop',502,'AI reply incomplete or truncated.');}
- else if(provider==='anthropic'){value=data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('');finish=data?.stop_reason;need(finish==='end_turn',502,finish==='refusal'?'Claude declined the request.':'Claude reply incomplete or truncated.');}
- else if(provider==='gemini'){const c=data?.candidates?.[0];value=c?.content?.parts?.filter(x=>typeof x.text==='string'&&x.thought!==true).map(x=>x.text).join('');finish=c?.finishReason;need(finish==='STOP',502,'Gemini reply incomplete or blocked.');}
+ else if(provider==='anthropic'){value=data?.content?.filter(x=>x.type==='text').map(x=>x.text).join('');finish=data?.stop_reason;need(finish==='end_turn',502,finish==='refusal'?'Claude declined the request.':'Claude reply incomplete or truncated.',finish==='max_tokens'?'MODEL_CUT_OFF':undefined);}
+ else if(provider==='gemini'){const c=data?.candidates?.[0];value=c?.content?.parts?.filter(x=>typeof x.text==='string'&&x.thought!==true).map(x=>x.text).join('');finish=c?.finishReason;need(finish==='STOP',502,'Gemini reply incomplete or blocked.',finish==='MAX_TOKENS'?'MODEL_CUT_OFF':undefined);}
  else if(provider==='cloudflare'){need(data?.success===true&&Array.isArray(data?.errors)&&data.errors.length===0,502,'Cloudflare Workers AI response rejected.');value=data?.result?.response;}
  else need(false,503,'Unsupported AI provider.');
  need(typeof value==='string'&&value.trim().length>0&&value.length<=REPORT_MAX,502,'Invalid AI response.');
