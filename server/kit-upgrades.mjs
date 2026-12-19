@@ -166,7 +166,9 @@ const RIVALS=/\n?<!--rivals-->[\s\S]*?<!--\/rivals-->/g;
 export function rivalsAllowed(answers={}){const w=websiteFrame(answers);return !!w&&w.sites.length>0&&w.sites.every(s=>s.comparisons);}
 export function methodSkill(m,answers={}){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers;
- const text=m.skill.replace(/\{\{([a-z0-9_]+):([^}]+)\}\}/g,(_,id,ask)=>answerText(v,id)||`(not answered yet: AI, ${ask})`);
+ // A link the buyer typed prints without its query or fragment: a tracking or referral tail would trip the kit's own
+ // affiliate check (handoff-zip.mjs kitFindings) and refuse the whole kit.
+ const text=m.skill.replace(/\{\{([a-z0-9_]+):([^}]+)\}\}/g,(_,id,ask)=>answerText(v,id).replace(/(https?:\/\/[^\s?#;]+)[?#][^\s;]*/g,'$1')||`(not answered yet: AI, ${ask})`);
  return (rivalsAllowed(answers)?text.replace(/<!--\/?rivals-->\n?/g,''):text.replace(RIVALS,'')).replace(/\n{3,}/g,'\n\n');
 }
 export function kitMethods(answers={},personal=false){

@@ -17,7 +17,10 @@ From your intake:
 
 AI: write my switch reason as one line: "[my best customer] switches to us from [what they use now] because [one specific difference they can check]". Ask me how much better (time, money, speed) and use a number only if I can prove it. If a line above says "not answered yet", interview me first. Show me 3 versions; I pick one, and you save it here.
 
-Every pitch, headline, ad and email opens with the switch reason. If I give you an ad, page or offer I admire, treat it as the spec: match its shape and energy, never its words or brand.
+Every pitch, headline, ad and email opens with the switch reason.
+
+The example you admire: {{ref_example:ask me for a link to an ad, page or offer I admire}}
+AI: treat that example as the spec: match its shape, length and energy, never its words, images or brand.
 
 ## 2. The legal floor (check before anything goes out)
 This is a reminder list for the United States, not legal advice. Have your lawyer confirm what applies to you, and add your own industry's rules.

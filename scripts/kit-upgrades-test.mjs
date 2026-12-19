@@ -82,6 +82,11 @@ for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',
  assert.match(f['START-HERE.md'],/your-ai-system\/skills\//,'START-HERE names the methods');
  const ads=handoffZipFiles(data,{...answers,v2:{...answers.v2,ads_run:'yes_me',ads_platforms:['google','meta']}},{}).files;
  assert.match(skill(ads,'ads'),/Google, Meta/,'ads skill fills their platforms');assert.ok(ads['your-ai-system/CLAUDE.md'].includes(KIT_METHODS.find(m=>m.id==='ads').rule));
+ {const k=handoffZipFiles(data,{...answers,v2:{...answers.v2,ref_example:'https://example.com/launch-ad?utm_source=x&ref=abc',site_competitors:[{url:'https://rival.example/pricing?aff_id=9#plans'}]}},{});
+  assert.deepEqual(kitFindings(k.files,k.workflowIds,{rec:k.rec,technical:k.technical}),[],'a tracking or referral link they typed never refuses the kit');
+  const t=skill(k.files,'legal-floor-growth-copy');assert.ok(t.includes('https://example.com/launch-ad\n')&&t.includes('https://rival.example/pricing'),'their links print, without the tail');
+  assert.doesNotMatch(t,/utm_source|aff_id|ref=abc/);}
+ assert.match(lf,/not answered yet: AI, ask me for a link to an ad, page or offer I admire/,'no example given: their AI asks');
  const reg=handoffZipFiles(data,{...answers,v2:{...answers.v2,c7b:['sec_adviser']}},{}).files;
  assert.doesNotMatch(skill(reg,'legal-floor-growth-copy'),/promo code|not affiliated/,'a regulated buyer gets no rival pages');
  assert.match(skill(reg,'legal-floor-growth-copy'),/## 2\. The legal floor/,'the legal floor still ships');

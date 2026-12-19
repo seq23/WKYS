@@ -443,7 +443,8 @@ export function kitFindings(files,workflowIds,{rec={mode:'web'},technical=false}
  // PD157 TEST: every file the coach names exists in the tree.
  for(const m of String(files['SETUP-GUIDE-PROMPT.md']||'').matchAll(COACH_FILE)){const f=m[1];if(!(f.endsWith('/')?Object.keys(files).some(k=>k.startsWith(f)):has(f)))out.push(`coach names a missing file: ${f}`);}
  // Notice 2 ("no commission"): no link in the kit carries an affiliate or referral parameter.
- for(const [f,t] of Object.entries(files))if(typeof t==='string'&&(t.match(/https?:\/\/\S+/g)||[]).some(u=>AFFILIATE.test(u)))out.push(`affiliate parameter in a link: ${f}`);
+ // your-answers.json is the buyer's own answers as they typed them (a competitor link may carry its own ?ref=), not a link we give.
+ for(const [f,t] of Object.entries(files))if(f!=='your-answers.json'&&typeof t==='string'&&(t.match(/https?:\/\/\S+/g)||[]).some(u=>AFFILIATE.test(u)))out.push(`affiliate parameter in a link: ${f}`);
  return out;
 }
 export function checkHandoffTree(files,workflowIds,opts){
