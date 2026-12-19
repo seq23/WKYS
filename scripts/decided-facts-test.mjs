@@ -1,3 +1,4 @@
+import {SITUATION_KINDS} from '../server/assessment-structure.mjs';
 // Decided once (server/decided-facts.mjs), from the $0 free run of 13 Dec 2026 (0 of 11 passed): the ranking and each
 // card's intake row are code's, the shared call's decisions obey the buyer's own data rules, every section is checked
 // against them by name, and the mechanical shapes (hours, week labels, internal tags, formatting marks) are built by code.
@@ -37,6 +38,32 @@ assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound 
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
 assert.match(bad(d=>{d.workflows[0].client_text_tool='ChatGPT Plus';}),/never a consumer plan/,'customer text to a consumer plan is refused when the buyer allows approved tools only');
 assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'any AI tool for customer text is refused when the buyer allows none');
+// Who approves each kind of item (free run of 18 Dec 2026): a team plan groups every label of its approvals answer by who
+// approves it; a missing, repeated or made-up label, or a who outside team_roles, is refused.
+{const team={intake_version:2,v2:{c1:'owner',c5:['customer_messages','spending','pay_change'],c5_spend_over:750}},L=decidedInput(team).approvals;
+ assert.deepEqual(L,['Messages to customers','Spending over an amount','Changes to bank or payment details'],'the shared call is given the labels');
+ const issue=g=>decisionsIssue({...ok,...(g?{c5_approvals:g}:{})},['W1','W2'],{roles,data:approved,answers:team});
+ assert.match(issue(null),/c5_approvals must group/,'a team plan must decide who approves each kind');
+ assert.doesNotMatch(String(issue([{who:'Owner',touches:L.slice(0,2)},{who:'Office manager',touches:[L[2]]}])),/c5_approvals/,'a split covering each label once is admitted (later checks read other intake answers)');
+ assert.match(issue([{who:'Owner',touches:L.slice(0,2)}]),/exactly once/,'a label left out is refused');
+ assert.match(issue([{who:'Owner',touches:L},{who:'Office manager',touches:[L[0]]}]),/exactly once/,'a label twice is refused');
+ assert.match(issue([{who:'Owner',touches:[...L,'Refunds']}]),/exactly once/,'a made-up label is refused');
+ assert.match(issue([{who:'COO',touches:L}]),/c5_approvals must group/,'a who outside team_roles is refused');
+ assert.equal(decidedInput({intake_version:2,v2:{c1:'solo',c5:['spending']}}).approvals,undefined,'a solo plan has no split: the buyer approves');}
+// A plan-level message (free run of 18 Dec 2026: "send the CFO the seat request", printed nowhere): it must be printed in
+// a For your situation ready_text record, and its home exists for every buyer family.
+{const dec={plan_messages:[{name:'Seat decision request',to:'CFO'}],workflows:[]};
+ const miss=messageFindings({'For your situation':[{kind:'eval',title:'W1: test',body:'Run five rows.'}]},dec);
+ assert.equal(miss.length,1);assert.match(miss[0].issue,/Seat decision request[^]*ready_text/,'an unprinted plan message is a finding with its home named');
+ assert.deepEqual(messageFindings({'For your situation':[{kind:'ready_text',title:'Seat decision request',body:textMarker('Seat decision request')+': To the CFO. Subject: 40 seats.'}]},dec),[],'printed in full, it passes');
+ for(const [f,k] of Object.entries(SITUATION_KINDS))assert.deepEqual(k.ready_text,[0,3],f+' can hold a ready-to-send text');
+ assert.match(decisionsIssue({...ok,plan_messages:[{name:'x'}]},['W1','W2'],{roles,data:approved}),/plan_messages/,'a plan message with no receiver is refused');}
+// The approval label goes on messages that leave the business, never on a staff note or an automatic reminder (PE free
+// run of 18 Dec 2026: "sent only after the approver's yes" on the note that asks for that yes, and on a timed reminder).
+{const d=k=>({workflows:[{workflow_id:'W1',messages:[{name:'Pack ready',to:'Portco CFO',kind:k}]}]});
+ assert.match(messageFindings({},d('staff'))[0].issue,/then who sends it and when:$/,'a staff note says who sends it');
+ assert.match(messageFindings({},d('client'))[0].issue,/sent only after the approver's yes:$/,'a client message waits for the yes');
+ assert.match(DECIDED_RULE,/for a staff note or a reminder that goes out on its own, who sends it and when/);}
 assert.match(bad(d=>{d.workflows[0].setup_hours='4 to 6';}),/one number/,'a range of setup hours is refused');
 assert.match(bad(d=>{d.workflows[1].go_live_week=7;}),/go_live_week/,'a go-live outside the five weeks is refused');
 // One baseline, decided once (trial of 14 Dec 2026: week 1 and the roadmap gave two baseline days).
@@ -133,7 +160,7 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
  assert.equal(messageFindings({'Build specifications':[{...step,steps:step.steps+' '+text}]},dec).length,1,'printed inside the steps is a finding: texts have their own field');
  assert.deepEqual(messageFindings({'Finished work':[{workflow_id:'W4',deliverable:'Ready-to-send text \u201cInvoice Chase email\u201d, sent only after the approver\'s yes: Hi [name].'}],'Build specifications':[step]},dec),[],'curly quotes around the name are the same line');
  assert.ok(structureFindings(answersFixture,{'Build specifications':[{workflow_id:'W2',messages:text},step]},null,{decided:{decisions:dec}}).findings.some(f=>/W4 uses "Invoice Chase email"/.test(f.issue)),'the merged draft is checked before the checker reads it');
- assert.match(DECIDED_RULE,/WRITTEN TEXT RULE: .*Ready-to-send text "<its name>", sent only after the approver's yes:/,'every writer call is told the line');}
+ assert.match(DECIDED_RULE,/WRITTEN TEXT RULE: .*Ready-to-send text "<its name>", then, for a client, marketing or vendor message, sent only after the approver's yes/,'every writer call is told the line');}
 // Class C: one outcome rule, the same words in every writer call, every desk reader, the editor and the checker.
 {const t='2026-12-16',all={shared:sharedPrompt(t),part:partPrompt(['W1','W2'],2,t),finish:finishPrompt(['W1'],'owner',t),growth:growthPrompt(t),sponsor:sponsorPrompt(t),editor:editorPrompt(answersFixture,t,{decided:{decisions:ok}}),repair:editorPrompt(answersFixture,t,{decided:{decisions:ok},findings:[{section:'Global',issue:'x'}]}),checker:reviewRules(answersFixture,t),...Object.fromEntries(DESK_READERS.map(r=>['reader '+r.id,readerPrompt(r,answersFixture,t)]))};
  for(const [name,p] of Object.entries(all))assert.ok(p.includes(OUTCOME_RULE),'the outcome rule rides in the '+name+' prompt');
@@ -181,6 +208,10 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
    assert.match(x,/\(week 1\): nothing goes live/,'the fixture sentence names a week beside go-live');
    assert.ok(!decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 3.'}]},{decisions:d,today:T}).some(f=>/puts go-live/.test(f.issue)),'code\'s holiday sentence is never read as the writer moving go-live');
    assert.ok(decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 4.'}]},{decisions:d,today:T}).some(f=>/puts go-live in week 4/.test(f.issue)),'the writer\'s own go-live week is still checked');}}
+{const d={workflows:[{workflow_id:'W1',go_live_week:3}]},f=t=>decidedFindings({'Prioritized opportunities':[{workflow_id:'W1',outcome:t}]},{decisions:d}).filter(x=>/puts go-live/.test(x.issue));
+ assert.equal(f('Aim: missed appointments since go-live at Time log, read in week 8. Go-live is week 3.').length,0,'a measure week after go-live is not a go-live week');
+ assert.equal(f('Month-end (week 6): no go-live moves.').length,0,'a holiday row is not a go-live week');
+ for(const t of ['Go-live is week 5.','Before go-live in week 5, test it.','W1 goes live in week 5.','The week 5 go-live.'])assert.equal(f(t).length,1,t);}
  assert.ok(sharedPrompt('2026-12-16').includes('Martin Luther King Jr. Day (id mlk) on Monday 18 January 2027 (week 5)'),'the shared call is told the holiday');
  assert.match(DECIDED_RULE,/PLAN RULES: .*uses that rule's own words/,'every writer call carries the plan rules');
  assert.match(DECIDED_CHECK,/ONE finding under Global, naming the rule's topic and the exact heading of every section/,'the checker files one finding naming every section');}
@@ -207,6 +238,11 @@ assert.match(find({'First five weeks':[{week:'1',hours:'1',actions:'Open the pla
 for(const [v,want] of [['3','3'],[3,'3'],['about 3 hours a week','3'],['4.5 hours','4.5'],['two','2'],['2 personal','2 personal'],['3-4','3-4'],['several hours','several hours'],['0','0']])assert.equal(plainHours(v),want,'hours '+v);
 for(const [v,want] of [[1,'1'],['Week 2','2'],['3 (week of Mon 28 Dec)','3'],['5','5'],['later','later']])assert.equal(weekNumber(v),want,'week '+v);
 assert.equal(cleanText('Escalate to the owner. CHECK: confirm the threshold. Then close.',{section:'Workflow card',field:'exceptions'}),'Escalate to the owner. Then close.','an internal CHECK line is removed');
+// A CHECK: line inside a prompt is the buyer's own marker (free run of 18 Dec 2026: removing it broke the prompt and
+// undid every editor fix for four rounds); Facts used is still removed there.
+{const p='Source: the words, quoted. CHECK: Not in the procedure, if the text does not answer the question; otherwise CHECK: none. Never guess.';
+ assert.equal(cleanText(p,{section:'Personalized prompt library',field:'prompt'}),p,'a prompt keeps its CHECK line');
+ assert.equal(cleanText('Answer. Facts used: c5. Then stop.',{section:'Finished work',field:'prompt'}),'Answer. Then stop.','Facts used never stays, even in a prompt');}
 assert.equal(cleanText('Use the rate card (E2). Facts used: c13.',{section:'Automation inventory',field:'automation'}),'Use the rate card.','an evidence tag and a Facts used line are removed outside the evidence sections');
 // Multi-venture free run, 16 Dec 2026: a sentence or step printed twice in one field keeps its first copy; decimals and
 // sample texts are untouched.

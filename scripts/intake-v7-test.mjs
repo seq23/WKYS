@@ -156,6 +156,7 @@ let startPageMeta;
    if(m==='POST'&&p==='/v1/checkout/sessions'){const f=new URLSearchParams(o.body);forms.push(f);const id='cs_live_fixture'+forms.length;sessions.set(id,session(id,f));return Response.json(sessions.get(id));}
    if(m==='GET'&&p.startsWith('/v1/checkout/sessions/')&&sessions.has(p.split('/').pop()))return Response.json(sessions.get(p.split('/').pop()));
    throw Error('Unexpected Stripe call '+m+' '+p);}
+  if(p==='spry_ai_budget')return Response.json([{daily_microusd:150000000,assessment_microusd:40000000}]);if(p==='spry_ai_operations')return Response.json([{paused:false}]);
   if(p==='spry_ai_model_roles'||p==='spry_ai_provider_keys'){const want=(u.searchParams.get('role')||u.searchParams.get('provider')||'').replace(/^eq\./,'');const row=p==='spry_ai_model_roles'?roles[want]:keys[want];return Response.json(row?[row]:[]);}
   if(p==='spry_commercial_settings')return Response.json([{id:true,checkout_terms_required:true}]);
   if(p==='spry_agreement_templates')return Response.json([AGREEMENT]);

@@ -98,13 +98,13 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
 {const {good,bad}=twoRules(answersFixture);
  for(const h of ['Architecture','Build specifications'])assert.throws(()=>admit({...bad,sections:{...good.sections,[h]:bad.sections[h]}},answersFixture),/Assessment QA/,'each planted rule is refused alone: '+h);
  const fix=targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,good.sections[t]]))});
- // Two rules in two sections: two repairs, the second carries the first rule, then the checker passes it.
+ // Two rules in two sections: ONE repair names both (free run 18 Dec 2026: every refusal rides on the first), then it passes.
  const ok=await run(bad,fix);assert.ok(ok.r,'two-rule draft admitted: '+ok.e?.message);
- assert.equal(ok.repairs.length,2);assert.equal(JSON.parse(ok.r.review).repairs,2);
- assert.equal(ok.reservations.filter(x=>x.purpose==='repair').length,2,'two metered repair calls, the cap');
- const [r1,r2]=ok.repairs.map(m=>JSON.parse(m[1].content));
- assert.notDeepEqual(r1.targets,r2.targets,'the second round rewrites the newly named section');
- assert.match(r2.findings[0].issue,/Keep these earlier admission fixes: Assessment QA/,'the second round carries the first rule');
+ assert.equal(ok.repairs.length,1,'one repair fixes both sections');assert.equal(JSON.parse(ok.r.review).repairs,1);
+ assert.equal(ok.reservations.filter(x=>x.purpose==='repair').length,1,'one metered repair call');
+ const [r1]=ok.repairs.map(m=>JSON.parse(m[1].content));
+ assert.deepEqual([...r1.targets].sort(),['Architecture','Build specifications'],'both refused sections are rewritten in the one call');
+ assert.equal(r1.findings.length,2,'each section carries its own refusal');for(const f of r1.findings)assert.match(f.issue,/Admission refused it for: Assessment QA BANNED_WORD: /);
  // A rule refused again after its rewrite stops: the same section comes back unchanged, no second rewrite of it.
  const same=await run(bad,(targets)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,bad.sections[t]]))}));
  assert.ok(same.e,'a repeated rule is not admitted');assert.equal(same.repairs.length,1,'a rewrite that already failed is not repeated');
@@ -113,10 +113,14 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
   const rv=JSON.parse(x.e.review);assert.match(rv.held,/^QA_/,why+': the refusal is named');assert.equal(rv.founder_flags[0].kind,'held after three tries');
   assert.match(x.e.findings[0].issue,/^Held after three tries \(QA_/,why+': the finding names it');};
  isHeld(same,'repeated rule');
- // A third rule after two repairs: the cap holds (no third 'repair' call) and the refusal is named.
+ // Three slips in three sections (free run 18 Dec 2026: owner and multi-venture held with the third never sent): one repair, admitted.
  const three=structuredClone(bad);three.sections['Implementation options'][0].approach='Leverage '+three.sections['Implementation options'][0].approach;
- const capped=await run(three,targets=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,(t==='Implementation options'?three:good).sections[t]]))}));
- assert.ok(capped.e,'third rule refused');assert.equal(capped.repairs.length,2,'never a third repair call');assert.equal(capped.reservations.filter(x=>x.purpose==='repair').length,2);isHeld(capped,'third rule');assert.match(JSON.parse(capped.e.review).held,/^QA_/);}
+ const all=await run(three,fix);assert.ok(all.r,'three-slip draft admitted: '+all.e?.message);assert.equal(all.repairs.length,1);
+ assert.deepEqual([...JSON.parse(all.repairs[0][1].content).targets].sort(),['Architecture','Build specifications','Implementation options']);
+ // The cap still holds: each repair brings back a NEW slip, so after two 'repair' calls it is held and named, never a third.
+ const slip=(t,n)=>{const r=structuredClone(good.sections[t]);if(n===1&&t==='Architecture')r[0].components='We leverage '+r[0].components;return r;};
+ const keepsSlipping=await run(three,(targets,n)=>JSON.stringify({version:1,sections:Object.fromEntries(targets.map(t=>[t,n===1&&t==='Build specifications'?bad.sections[t].map(x=>({...x,steps:x.steps.replace('We leverage','We utilize')})):slip(t,n)]))}));
+ assert.ok(keepsSlipping.e,'still slipping after the cap');assert.ok(keepsSlipping.repairs.length<=2,'never a third repair call');assert.ok(keepsSlipping.reservations.filter(x=>x.purpose==='repair').length<=2);isHeld(keepsSlipping,'cap');}
 
 // A decided-record refusal opens in lower case ("decisions plan_rules …") after our own prefix: it is ours, so it is named
 // and held; bare lower-case text with no prefix (model words) stays the catch-all.

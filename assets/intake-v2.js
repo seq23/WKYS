@@ -857,11 +857,20 @@ export function rankWorkflows(v={}){
  const moved=Array.isArray(v.order)&&v.order.length>0;
  return list.map((x,i)=>({id:x.w.id,name:x.w.name||'',rank:i+1,hours:x.hours,plan:i<FULL_PLANS?'full':'ranked',starred:v.star===x.w.id,assumptions:x.assumptions,measure:x.measure,reason:v.star===x.w.id?'starred: most want gone':moved?'your order':x.measure?MEASURE:`${x.hours} h/week`}));
 }
+// The hours a week the buyer's answers give (free run of 18 Dec 2026: "About 0 hours a week" when every minutes answer
+// was "Not sure", so the writer wrote that the answers gave "not enough figures to price that time" beside an exact $48
+// an hour). A workflow whose minutes are not known is said to be estimated by the plan and measured in week 1, never 0.
+export function hoursLine(tot,v={}){
+ const n=tot.workflows??(v.wf||[]).length,unknown=tot.to_measure;
+ if(!unknown)return `About ${tot.hours_week} hours a week across the listed workflows`;
+ if(unknown>=n)return `Hours a week not known yet: they were not sure how long the tasks take, so the plan estimates the hours for each workflow and week 1 measures them`;
+ return `About ${tot.hours_week} hours a week across the workflows whose minutes they gave, plus ${unknown} workflow${unknown===1?'':'s'} whose minutes they were not sure of, which the plan estimates and week 1 measures`;
+}
 export function totals(v={}){
  const t=typeOf(v),rate=hourlyRate(v),ranked=rankWorkflows(v);let hours=0,bizHours=0;
  for(const r of ranked){const w=v.wf.find(x=>x.id===r.id);hours+=r.hours;bizHours+=r.hours*businessShare(t,w);}
  const weekly=rate?Math.round(bizHours*rate.usd):null;
- return {hours_week:Math.round(hours*10)/10,business_hours_week:Math.round(bizHours*10)/10,to_measure:ranked.filter(r=>r.measure).length,value_week_usd:weekly,value_year_usd:weekly===null?null:weekly*52,annualised:ANNUALISED.includes(t),rate};
+ return {hours_week:Math.round(hours*10)/10,business_hours_week:Math.round(bizHours*10)/10,to_measure:ranked.filter(r=>r.measure).length,workflows:ranked.length,value_week_usd:weekly,value_year_usd:weekly===null?null:weekly*52,annualised:ANNUALISED.includes(t),rate};
 }
 /** Every "Not sure" answer, by field ref. */
 export function notSureList(v={}){
@@ -1002,7 +1011,7 @@ export function legacyProjection(raw={}){
   security:`Security level: ${securityLevel(v).level}${securityLevel(v).source==='given'?'':' ('+securityLevel(v).source+')'}${v.security_notes?' ('+v.security_notes+')':''}. Needs a yes on: ${many(F_('c5'),t,approvalsOf(v))}${v.c5_spend_over?' (spending over $'+v.c5_spend_over+')':''}. AI may: ${g('c6')}.`,
   success:`${many(F_('c4_goals'),t,v.c4_goals)}. ${t==='ai_leader'?'Proof: '+g('a3')+'.':''}`.trim(),
   team:isTeamType(t)?`Roles: ${pack}`:'Works alone.',
-  economics:`${unitRows(v).length?`Money figures they gave, each standing alone (never add them together): ${unitRows(v).map(r=>`$${r.usd} ${r.kind==='sales'?'in sales, before their costs,':'kept after direct costs (gross profit)'} from one more ${r.unit}${r.label?` (${r.label})`:''}`).join('; ')}. `:''}About ${tot.hours_week} hours a week across the listed workflows${tot.rate?`; hourly value $${tot.rate.usd} (${tot.rate.source==='given'?'given':'labelled median: '+tot.rate.label})`:'; personal time, no dollar value'}.`,
+  economics:`${unitRows(v).length?`Money figures they gave, each standing alone (never add them together): ${unitRows(v).map(r=>`$${r.usd} ${r.kind==='sales'?'in sales, before their costs,':'kept after direct costs (gross profit)'} from one more ${r.unit}${r.label?` (${r.label})`:''}`).join('; ')}. `:''}${hoursLine(tot,v)}${tot.rate?`; hourly value $${tot.rate.usd} (${tot.rate.source==='given'?'given':'labelled median: '+tot.rate.label})`:'; personal time, no dollar value'}.`,
   constraints:`Start: ${g('c16_start')}; off limits: ${g('c16_off')}; deadline ${g('c17_date')} set by ${g('c17_who')}. Voice: ${g('c20')}.`,
   ownership:`Kept running by ${g('c11b')}.`,
   scope_boundary:`The ${ranked.length} workflows listed; the top ${Math.min(FULL_PLANS,ranked.length)} get full plans.`,

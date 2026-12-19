@@ -41,11 +41,14 @@ function alexWidget(){
 export function footer(landing) {
   // Curated paths keep the footer usable; the full indexed library lives at /resources.
   // No unbounded question-list is inserted into the global shell.
-  const col = (name, rows) => `<div><h2>${name}</h2><ul>${rows.map(([href,label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join('')}</ul></div>`;
+  const col = (name, rows, extra = '') => `<div><h2>${name}</h2><ul>${rows.map(([href,label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join('')}</ul>${extra}</div>`;
+  // The free AI workflow directory (her ask, 18 Dec 2026: "link the directory to the resources in the footer ... it should
+  // be distinct visually"): its own card under Resources, apart from the article links.
+  const directory = '<a class="foot-dir" href="/directory" data-footer-directory><span class="foot-dir-tag">Free</span><span class="foot-dir-name">AI workflow directory</span><span class="foot-dir-sub">Plain-English one-pagers for busy owners</span></a>';
   const cols = [
     col('Start here', [['/blueprint','Start your Blueprint'],['/pricing','Compare all three packages'],['/ai-assessment','Blueprint · DIY plan'],['/30-day-ai-implementation','Transformation · build and handover'],['/90-day-ai-engagement','Partnership · custom']]),
     col('Explore', [['/approach','How our method works'],['/experiences','Who we help'],['/scenarios','Sample Case Studies'],['/locations','Cities we serve'],['/solutions','Choose your scope'],['/discover','Find an implementation package'],['/free-ai-tools','Seven free tools']]),
-    col('Resources', [['/resources','All articles and landing pages'],['/faq','Frequently asked questions'],['/ai-implementation-roadmap','AI implementation roadmap'],['/ai-build-vs-buy-vs-configure','Build vs buy vs configure'],['/how-much-does-ai-implementation-cost','What AI implementation costs']]),
+    col('Resources', [['/resources','All articles and landing pages'],['/faq','Frequently asked questions'],['/ai-implementation-roadmap','AI implementation roadmap'],['/ai-build-vs-buy-vs-configure','Build vs buy vs configure'],['/how-much-does-ai-implementation-cost','What AI implementation costs']], directory),
   ].join('');
   return `<footer><div class="foot-top">${logo(false)}<p>Stay curious. Stay capable. Stay Spry.</p></div><nav class="foot-links" aria-label="Explore the site">${cols}</nav><div class="foot-base"><a href="/blueprint#presales-concierge">Ask Alex · AI advisor</a><a href="/about">About</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/refund-policy">Refunds &amp; cancellation</a><a href="mailto:${SITE.email}">Contact</a><span class="footer-copyright">© <span id="year">2026</span> Spry Labs. All rights reserved. <small>Redwood Reserve Holdings LLC d/b/a Spry Labs</small></span></div></footer>${alexWidget()}`;
 }

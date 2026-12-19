@@ -26,9 +26,12 @@ import {moduleFrames} from './module-frames.mjs';
 import {researchLane,researchPass,orderResearch,normsFromSets,withNormaliser,writerBlock,RESEARCH_RETRY} from './trade-research.mjs';
 import {CURRENT_VERSION,buyerFamily,schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
 const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
+// A refused editor edit as a finding for the next round: its section, the field and the check that refused it.
+export const leftOutFindings=refused=>(refused||[]).filter(r=>r&&r.why&&r.at&&!String(r.at).startsWith('decisions#')).map(r=>({section:String(r.at).split('#')[0],issue:`Your edit to ${r.at}${r.field?' '+r.field:''} was left out because it failed a check: ${String(r.why).slice(0,300)}. Write that field again so it keeps the fix and passes the check.`})).slice(0,4);
+
 export {sections};
 // The Blueprint is a paid client deliverable: it must read as written by a senior operator for this one business.
-export const VOICE=' Voice: write as a senior operator advising this owner directly. Plain, specific sentences tied to their intake facts, tools, people and numbers. No hype, filler, stock consulting phrases, rhetorical questions, or padding; never describe yourself or the document. If a sentence would fit any business, rewrite it for this one or cut it. Reread every sentence before returning: each is complete, grammatical and clear on the first reading. Output: minified JSON (no indentation or blank space between fields). Never drop a required field or workflow.';
+export const VOICE=' Voice: write as a senior operator advising this owner directly. Plain, specific sentences tied to their intake facts, tools, people and numbers. No hype, filler, stock consulting phrases, rhetorical questions, or padding; never describe yourself or the document. If a sentence would fit any business, rewrite it for this one or cut it. Reread every sentence before returning: each is complete, grammatical and clear on the first reading. Output: minified JSON (no indentation or blank space between fields). Never drop a required field or workflow. The Executive summary is read first, often by someone new to AI: no equations, formulas or "=" signs there; give each figure once, rounded, in words ("about 3 hours a week are left, right at your goal"); the working behind a figure goes in Prioritized opportunities or For your situation, never in the summary.';
 // soft: an array for a draft on its way to the founder (three strikes, 15 Dec 2026): hand-settled slips are collected there
 // instead of refusing. Without it, the publication rules in full.
 export function validateReport(report,answers,evidence=[],soft=null){try{publicationDetails(report,answers,evidence,{soft});return true;}catch{return false;}}
@@ -57,7 +60,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // floor) is a finding for the editor's rounds and a founder flag, so an unsettled one holds the draft for her, never fails it.
  pub.export.render_records.flags=[...(pub.export.render_records.flags||[]),...slips.map(f=>({section:f.section,kind:'held after three tries',text:f.issue}))];
  const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
- return {verdict:withStructure(result.verdict,structure),cleanup:result.cleanup||[],publication:pub,receipt:result.receipt};};
+ return {verdict:withStructure(result.verdict,structure),cleanup:result.cleanup||[],flagged:result.flagged||[],publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
@@ -129,8 +132,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    // admission repair of For your situation brought back the 3 tonight records the writer's rewrite had just cut to 2.
    const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
    seen.push(rule);
+   // Every refusal the check collected goes to the one repair, each under its own section (QA findings, 18 Dec 2026); a
+   // finding for a section the repair may not rewrite (the money block) is left to the hold.
+   const repairable=(Array.isArray(err.findings)?err.findings:[]).filter(f=>sections.includes(f.section)&&!isFinancialHeading(f.section));
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
-   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:Array.isArray(err.findings)&&err.findings.length?err.findings:targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today,written.decided||null);break;}
+   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:repairable.length?repairable.map(f=>({...f,issue:(f.issue+'.'+keep).slice(0,500)})):targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today,written.decided||null);break;}
    catch(next){if(!admissible(next)||!next.draft)throw heldOn(next.draft||doc,next);doc=next.draft;err=next;}
   }
   if(ids(structured)!==ids(original)){const e=new HttpError(502,'Assessment repair changed workflow identities.');throw job?heldOn(original,e,'REPAIR_CHANGED_WORKFLOWS'):e;}
@@ -142,14 +148,17 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
  const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);}});
+ // An edit the admission checks left out goes back to the editor with the reason, in the next round (individual free run,
+ // 18 Dec 2026: the same step-7 fix was refused in four rounds, unseen, and the blank step shipped to the checker each time).
+ let leftOut=[];
  if(!edited&&round===0){
-  try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);}
+  try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);leftOut=leftOutFindings(out.refused);}
   catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));}
   if(edited)await keep(0,structured);
  }
  const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence,[]),502,'Assessment report failed deterministic publication checks.');return report;};
  let report;try{report=render();}catch(e){throw heldOn(structured,e);}
- let checked=await runReview(report,'draft_review'),review=checked.verdict,cleanup=checked.cleanup,repairError=null,pausedBy=null;({publication,receipt}=checked);
+ let checked=await runReview(report,'draft_review'),review=checked.verdict,cleanup=checked.cleanup,flagged=checked.flagged,repairError=null,pausedBy=null;({publication,receipt}=checked);
  // Bounded repair: the editor answers the checker's findings with field edits (blueprint-editor.mjs), at most
  // REVIEW_REPAIRS_MAX rounds and never past the database's 'repair' cap; the checker then reads the whole again. A finding
  // in a section no earlier check named, or named before for another reason, is answered like any other (paid TESTs p3, p4
@@ -160,24 +169,26 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',pending?.findings||[...review.findings,...cleanup].slice(0,12),pending?.doc||structured);repairs++;round++;if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',pending?.findings||[...leftOut,...review.findings,...flagged,...cleanup].slice(0,12),pending?.doc||structured);repairs++;round++;leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
   try{checked=await runReview(nextReport,'repair_review');}
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}
-  structured=next;report=nextReport;review=checked.verdict;cleanup=checked.cleanup;({publication,receipt}=checked);
+  structured=next;report=nextReport;review=checked.verdict;cleanup=checked.cleanup;flagged=checked.flagged;({publication,receipt}=checked);
  }
- // T5: a passing draft's cleanup findings get one editor round while the caps allow. The edit is kept only when its own
- // check passes too; anything else keeps the passing draft as it was, and its cleanup rides to the founder as notes.
- if(job&&review.verdict==='pass'&&cleanup.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(cleanup)){
-  try{const out=await editWith('repair',cleanup,structured);repairs++;round++;
+ // T5: a passing draft's flag and cleanup findings get one editor round while the caps allow. The edit is kept only when
+ // its own check passes too; anything else keeps the passing draft as it was: its cleanup rides as notes and its flags
+ // go to the founder digest (server/blueprint-founder-digest.mjs), cleared by her before approval.
+ const light=[...flagged,...cleanup].slice(0,12);
+ if(job&&review.verdict==='pass'&&light.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(light)){
+  try{const out=await editWith('repair',light,structured);repairs++;round++;
    if(out.applied.length&&!out.unrepaired?.length){const nextReport=render(out.doc),c=await runReview(nextReport,'repair_review');
-    if(c.verdict.verdict==='pass'){structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;({publication,receipt}=c);if(out.decided)written.decided=out.decided;}
+    if(c.verdict.verdict==='pass'){structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;flagged=c.flagged;({publication,receipt}=c);if(out.decided)written.decided=out.decided;}
     else warnings.add('CLEANUP_EDIT_NOT_KEPT');}}
   catch(e){warnings.add('CLEANUP_EDIT_NOT_KEPT');console.warn('CLEANUP_EDIT_NOT_KEPT',e instanceof AssessmentJobError?e.code:admissionCode(e));}
  }
- const reviewJson=JSON.stringify({...review,...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
+ const reviewJson=JSON.stringify({...review,...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};

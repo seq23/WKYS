@@ -6,7 +6,7 @@
 // still traces every figure and runs the code checks, and "records missing" is itself a flag, so one-click is refused.
 import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
-import {heldFindings} from '../assets/held-findings.js';
+import {heldFindings,reviewFlags} from '../assets/held-findings.js';
 
 export const DIGEST_VERSION=1;
 export const WRITER_CALLS=30,REVISION_CALLS=15;            // R10 and PD67 caps shown beside "Rewrite this section with my note"
@@ -124,6 +124,8 @@ export function buildDigest(candidate,{now=new Date()}={}){
  for(const h of list(rec?.held))block('held',str(h?.section)||'Blueprint',str(h?.text)||'A section was held.');
  // Class H: every finding that held this draft (checker and code, assets/held-findings.js), by section and issue.
  for(const f of heldFindings(candidate))block('held_finding',f.section,f.issue,f.sections?{sections:f.sections}:{});
+ // Three levels: a checker flag (not harmful enough to hold) ships with the Blueprint once she clears it here.
+ for(const f of reviewFlags(candidate))block('review_flag',f.section,f.issue);
  const fired=rec?.legal_lines?.fired&&typeof rec.legal_lines.fired==='object'?rec.legal_lines.fired:{};
  for(const set of list(rec?.legal_lines?.expected))if(!(Number(fired[set])>0))block('legal_set_missing','Legal lines',`The ${set} line set was expected and did not fire.`);
  const money=rec?.money_rows&&typeof rec.money_rows==='object'?{printed:Number(rec.money_rows.printed)||0,from_buyer:Number(rec.money_rows.from_buyer)||0}:null;

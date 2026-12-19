@@ -62,7 +62,7 @@ export function numberFindings(sections,ctx={}){
  for(const {section,row,field,text:t} of fields(sections)){if(SAMPLE_FIELDS.has(field))continue;
   const seen=new Set();
   const check=(m,value)=>{if(inEquation(t,m))return;const approx=/(?:about|roughly|around|~|up to|nearly|almost)\s*$/i.test(t.slice(Math.max(0,m.index-12),m.index));
-   if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${where(row,field)} states "${m[0].trim()}", which neither the buyer's answers nor the facts sheet state: use their own figure, show it as an equation from their figures, or remove it.`});}};
+   if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${where(row,field)} states "${m[0].trim()}", which neither the buyer's answers nor the facts sheet state: use their own figure, show it as an equation from their figures${section==='Executive summary'?' in Prioritized opportunities or For your situation (the summary then states only the rounded result, with no equation)':''}, or remove it.`});}};
   for(const m of t.matchAll(MONEY)){const k=/[kK]/.test(m[2]||'')?1000:/[mM]/.test(m[2]||'')?1e6:1;check(m,k===1?m[1]:String(Number(m[1].replaceAll(',',''))*k));}
   for(const m of t.matchAll(UNIT))check(m,m[1]);
  }
@@ -108,10 +108,12 @@ export function ownerFindings(sections,ctx={}){
 
 // ---- lines a buyer must never see ----
 const INTERNAL=[/(?:^|[.;]\s*)CHECK:/,/\bFacts used\b/i];
+const BUYER_TEXT=new Set(['prompt','example_input','expected_output','deliverable','input_boundary','output_format']);
 const EVIDENCE_TAG=/(?<![\w=(,:;+*\/&<>^-])[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/; // a formula's argument is no tag (decided-facts.mjs)
 export function internalFindings(sections){
  const out=[];
- for(const {section,row,field,text:t} of fields(sections))if(INTERNAL.some(r=>r.test(t))||!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.test(t))
+ // A CHECK: line in sample text is the buyer's own marker, never internal (decided-facts.mjs cleanText, 18 Dec 2026).
+ for(const {section,row,field,text:t} of fields(sections))if((BUYER_TEXT.has(field)?INTERNAL.slice(1):INTERNAL).some(r=>r.test(t))||!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.test(t))
   out.push({section,issue:`${where(row,field)} carries an internal line (CHECK:, Facts used or a bracketed evidence tag) a buyer must never see.`});
  return out;
 }
@@ -142,8 +144,15 @@ export function calendarNote(answers={},today=undefined){
 
 // Every prose check, one finding per section (the checker's verdict holds at most 12), its first issues in full and a
 // count of the rest. ctx: {facts:[the writer's input JSON, plan facts ...], shared:{the shared sections}}.
+// The Executive summary is read first, often by a beginner: its arithmetic is said in words, never symbols (free run
+// 18 Dec 2026, solo: "50 working hours a week / 22 clients = about 2.3"). A symbol between figures is structure, not meaning.
+const SUMMARY_SYMBOLS=/\d[\d.,]*%?\s*(?:hours?|hrs?|clients?|minutes?|a week|a month)?\s*[=x×*\/]\s*(?:about\s+)?(?:USD\s?|\$)?\d|=\s*(?:about\s+)?(?:USD\s?|\$)?\d/i;
+export function summarySymbolFindings(sections){
+ const out=[];for(const {section,row,field,text} of fields(sections))if(section==='Executive summary'&&SUMMARY_SYMBOLS.test(text.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,'')))out.push({section,issue:`${where(row,field)} shows arithmetic with symbols (x, =, / or *): say it in plain words (6 more clients at about 2.3 hours each is about 14 hours a week); the full working belongs in Prioritized opportunities or For your situation`});
+ return out;
+}
 export function proseFindings(sections={},ctx={}){
- const all=[...numberFindings(sections,ctx),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)],by=new Map();
+ const all=[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)],by=new Map();
  for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
  return [...by].map(([section,issues])=>({section,issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
 }

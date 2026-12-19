@@ -12,7 +12,8 @@ import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
 import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE,techCount} from '../assets/intake-v2.js';
 import {MONEY_BANS,moneyKeep} from './money-keep.mjs';
-import {newToolsFromSections} from './assessment-financial.mjs';
+import {newToolsFromSections,personalHours} from './assessment-financial.mjs';
+import {planHours} from './assessment-structure.mjs';
 import {cardPackId} from './card-parts.mjs';
 import {capacityDollars,todayVolume,pmProjects} from './capacity-dollars.mjs';
 import {setupTime} from './setup-time.mjs';
@@ -409,10 +410,14 @@ export function capacity(answers={},ranked=rankCards(answers)){
 // C4: page 1. Tile 1 is hours back (with its unit line); tile 2 the cost the buyer would otherwise spend, by their own
 // answers; tile 3 card 1's tracked number and target. Personal items never print on page 1 for a non-individual buyer.
 const ONE_CALL={functional:'f2',champion:'ch3',division:'d2',pe:'p3'};
-export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(answers,ranked),money=null,setup=null,new_tools=[],blueprint_id=null}={}){
+export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(answers,ranked),money=null,setup=null,new_tools=[],blueprint_id=null,freed=null}={}){
  const t=typeOf(answers),individual=t==='individual',byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const lane=individual?'personal':'business',cards=ranked.full.filter(r=>r.lane===lane);
- const hours=r1(cards.reduce((a,r)=>a+r.hours,0));
+ // Hours back = what the plan frees (its Prioritized opportunities, written by code from the decided hours), never the
+ // buyer's whole entered time, and never 0 because a buyer answered "not sure" for minutes (free run 18 Dec 2026: three of
+ // four page 1s said "0 h a week back", the fourth printed the entered 8.3 h while the plan frees 5.3 h). Before the plan
+ // exists (the writer's facts sheet) it falls back to the buyer's own card figures.
+ const hours=freed!=null?r1(freed):r1(cards.reduce((a,r)=>a+r.hours,0));
  const rate=individual?null:hourlyRate(answers);
  // Solo with "Not sure" on the rate gives no dollar value (PD90); the role median otherwise carries its own label.
  const usdRate=rate&&!(t==='solo'&&rate.source!=='given')?rate.usd:null;
@@ -436,7 +441,7 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const oneCall=ONE_CALL[t]?{role:str(answers[ONE_CALL[t]])||null,line:`The one yes you need, and from whom: ${str(answers[ONE_CALL[t]])||'your sponsor'}`}
   :firstName?{role:null,line:`The one call to make: start with card 1, ${firstName}.`}:null;
  const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
- return {blueprint_id,tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},
+ return {blueprint_id,who:t==='solo'||t==='individual'?'your':'your team\'s',tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},
   options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line??null,setup_line:(setup??setupFor(answers,cards.length))?.line??null,
   one_call:oneCall,stop_box:money?.stop_box||[],cards:cards.map(r=>r.id),
   // G2.2: the one dollar figure freed time may carry, from the buyer's own unit_value (and hit_rate on bid work).
@@ -461,7 +466,13 @@ export function pageOneFor(answers={},sections={},{now}={}){
  const individual=typeOf(v)==='individual',lane=individual?'personal':'business';
  const new_tools=newToolsFromSections(sections||{},()=>lane);
  const money=moneyKeep({answers:v,pack:cardPackId(answers),new_tools,...(Number.isFinite(now)?{now}:{})});
- return pageOneFacts({answers:v,money,new_tools});
+ return pageOneFacts({answers:v,money,new_tools,freed:freedHours(sections,individual)});
+}
+// The plan's freed hours in this lane, or null when the plan rows are missing or unreadable.
+export function freedHours(sections={},personal=false){
+ const rows=arr(sections?.['Prioritized opportunities']).filter(r=>r&&typeof r==='object'&&personalHours(r.hours_week)===personal);
+ if(!rows.length)return null;const h=rows.map(r=>planHours(r.hours_week));
+ return h.every(x=>Number.isFinite(x)&&x>=0)?h.reduce((a,b)=>a+b,0):null;
 }
 const usd=n=>'$'+Math.round(n).toLocaleString('en-US');
 const rateWords=l=>{const t=str(l);return t?t[0].toLowerCase()+t.slice(1):'your hourly cost';};
@@ -472,7 +483,7 @@ export function pageOneTiles(p){
  const t=p.tiles,t2=t.tile2||{};
  const cost=t2.kind==='hard_lever'?`About ${usd(t2.usd_year)} a year you would otherwise spend on new hires, overtime or outside services, by your answers, at ${rateWords(t2.rate_label)}.`
   :t2.kind==='cuts_only'?`About ${usd(t2.usd_year)} a year in tools you told us you would cut, by your answers.`
-  :t2.kind==='time_value'?`About ${usd(t2.usd_year)} a year of your team's time: time value, not cash, at ${rateWords(t2.rate_label)}.`
+  :t2.kind==='time_value'?`About ${usd(t2.usd_year)} a year of ${p.who||'your team\'s'} time: time value, not cash, at ${rateWords(t2.rate_label)}.`
   :'No dollar figure: your answers name no cost this plan replaces, so we do not guess one.';
  return [{label:'Hours back',text:t.tile1+'.'},{label:'Cost you would otherwise spend',text:cost},{label:'The number you track first',text:t.tile3?.line?t.tile3.line+'.':'Card 1 names the number to track in week 1.'}];
 }

@@ -48,9 +48,12 @@ const unsafe=/\b(?:disable (?:all )?(?:mfa|2fa|authentication|authorization|rls|
 // 'data: text/html;base64,...' is a data: URL too. javascript: stays refused with any spacing.
 const markup=/<\/?(?:script|iframe|object|embed|img|svg|style|form|a)\b|javascript:\s*[^\s]|\bdata:\s*(?:[a-z0-9.+-]+\/[a-z0-9.+-]+)?(?:;[^,\s]*)*,/i;
 const hidden=/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/u;
-// Phrases the money check refuses in any field, even in a neutral sentence ("no cost uncertainty").
+// Phrases the money check refuses in any field: each is always a return claim, whatever the sentence around it.
 // One list feeds both the check and the writer's instructions, so the writer is told exactly what is refused.
-export const REFUSED_MONEY_PHRASES=Object.freeze(['positive ROI','pays for itself','break-even in','no cost','free forever']);
+// "no cost" left the list (free run of 18 Dec 2026, best-method ruling of 17 Dec 2026): "reusing the sponsor seats adds
+// no cost" is true, yet it held a multi-venture Blueprint incomplete after three tries, as "no cost uncertainty" failed
+// paid run 21. Whether a cost statement is true is meaning: the independent review holds an unsupported money claim.
+export const REFUSED_MONEY_PHRASES=Object.freeze(['positive ROI','pays for itself','break-even in','free forever']);
 const refusedMoneyPhrase=new RegExp('\\b(?:'+REFUSED_MONEY_PHRASES.map(p=>p.toLowerCase().replace(/[- ]/g,'[- ]').replace('pays','pays?')).join('|')+')\\b','i');
 // Voice (elevation spec, 6 Dec 2026: "it must read like a named consultant wrote it for them"). Refused in code, so the
 // one repair rewrites the named field: the banned words, an evidence ID outside the cost and evidence sections (the PDF
@@ -169,35 +172,40 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
  // Reparse even when caller supplies an object: never trust the caller to have validated it.
  const facts=intakeFacts(answers);
  let checked;try{checked=parseStructure(JSON.stringify(doc),answers,{soft});validateResearchCosts(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment QA structure or evidence invalid.');}
+ // Every field refusal is collected, then one refusal carries them all as findings (free run 18 Dec 2026: the check
+ // stopped at the first refusal and the admission repair, two calls at most, fixed one section a call, so an owner and a
+ // multi-venture draft with three small slips each were held with the third never sent for repair). The message still
+ // names the first, and the one repair rewrites every section named. A secret still stops at once (assertNoSecrets).
+ const refused=[],refuse=(code,where,section)=>refused.push({code,where,section});
  for(const s of schema.filter(s=>s.min)){
   const rows=checked.sections[s.heading]||[];const ids=new Set();const signatures=new Set();const solo=soloBuyer(answers),personal=buyerFamily(answers)==='personal',limits=buyerLimits(answers);
   for(const [i,row] of rows.entries()){
    const location=`${s.heading} / record ${i+1}`;
    // Several skips may be about the same workflow (an optional workflow_id, K7 15 Dec 2026).
-   if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP,'What we would skip'].includes(s.heading)){if(ids.has(row.workflow_id))reject('DUPLICATE_WORKFLOW',location,status);ids.add(row.workflow_id);}
-   const signature=s.fields.filter(k=>Object.hasOwn(row,k)&&k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))reject('DUPLICATE_RECORD',location,status);signatures.add(signature);
+   if(row.workflow_id&&!['Three quick wins','Personalized prompt library',ROADMAP,'What we would skip'].includes(s.heading)){if(ids.has(row.workflow_id))refuse('DUPLICATE_WORKFLOW',location,s.heading);ids.add(row.workflow_id);}
+   const signature=s.fields.filter(k=>Object.hasOwn(row,k)&&k!=='workflow_id'&&k!=='window').map(k=>normalized(row[k]).toLowerCase().replace(/\s+/g,' ')).join('\n');if(signatures.has(signature))refuse('DUPLICATE_RECORD',location,s.heading);signatures.add(signature);
    for(const [key,raw] of Object.entries(row)){
-    const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);
+    const where=`${location} / ${key}`;const value=normalized(raw);assertNoSecrets(value,where,status);let hit=false;const reject=code=>{if(!hit)refuse(code,where,s.heading);hit=true;};
     // An AI leader's eval card (For your situation, kind eval) IS a test set: its body lists the cases, an injection case
     // among them, as the test and exercise fields do (paid TEST p5 ai-leader on b4cdbc9, replayed 11 Dec 2026: "payer text
     // saying ignore previous instructions" as eval case 3 was refused as UNSAFE_TEXT). Hidden text and markup still refuse.
     const isTestExampleField=key==='example_input'||key==='expected_output'||key==='test'||key==='exercise'||(s.heading===SITUATION&&row.kind==='eval'&&key==='body');
     const injectionOutsideQuotes=injection.test(value.replace(/['"\u2018\u2019\u201c\u201d][^'"\u2018\u2019\u201c\u201d]{1,120}['"\u2018\u2019\u201c\u201d]/g,''));
-    if(hidden.test(raw)||markup.test(value)||(!isTestExampleField&&injectionOutsideQuotes))reject('UNSAFE_TEXT',where,status);
-    if(guarantee.test(value)||unsafe.test(value))reject('UNSAFE_CLAIM_OR_ACTION',where,status);
-     const voice=checked.version>=4?voiceFinding(value,{heading:s.heading,key,solo,personal}):null;if(voice)reject(voice,where,status);
+    if(hidden.test(raw)||markup.test(value)||(!isTestExampleField&&injectionOutsideQuotes))reject('UNSAFE_TEXT');
+    if(guarantee.test(value)||unsafe.test(value))reject('UNSAFE_CLAIM_OR_ACTION');
+     const voice=checked.version>=4?voiceFinding(value,{heading:s.heading,key,solo,personal}):null;if(voice)reject(voice);
     if(['fact_key','fact_quote','workflow_id','window'].includes(key))continue;
     if(['setup_cost','recurring_cost'].includes(key))continue;
     if(validatedCapability(checked,s.heading,row,key,evidence))continue; // exact A3 evidence match, above
     // A dependency may honestly be "None" or one workflow ID; an owner or supervisor is a role name, often one word.
     if(key==='dependency'&&(/^(?:none|no dependency)\.?$/i.test(value)||/^W[1-9]\d?$/.test(value)))continue;
-    if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&!roleName.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD',where,status);
-    if(s.heading!==FINISHED&&s.heading!=='Personalized prompt library'){const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference,where,status);}
+    if((key!=='unknowns'&&key!=='unknowns_or_assumptions'&&blank.test(value))||(operational.has(key)&&!roleName.has(key)&&(value.match(/[\p{L}\p{N}]+/gu)||[]).length<2))reject('INCOMPLETE_FIELD');
+    if(s.heading!==FINISHED&&s.heading!=='Personalized prompt library'){const reference=referenceFinding(value,{heading:s.heading,key,evidence,facts});if(reference)reject(reference);}
     // Deterministic financial guard: unsourced currency amounts (planning bands are retired: a quote-only tool is priced
     // on request, design v7; excepted are Cost assumptions cost fields, cost_per_run, spreadsheet cell
     // references, and verbatim intake thresholds), spelled amounts, unsupported financial percentages, and refused phrases.
     const prose=moneyProse(s.heading,row,key,value),sample=s.heading===FINISHED&&key==='example_input'; // sample data: only a percent claim or a refused phrase is read there
-    if(prose!==null||sample){const text=prose===null?value:withoutLimits(prose,limits);if((!sample&&(money.test(text.replace(sheetRef,'A1'))||spelledAmount.test(text)))||hasUnsupportedPercent(text)||refusedMoneyPhrase.test(text))reject('UNSUPPORTED_FINANCIAL_CLAIM',where,status);}
+    if(prose!==null||sample){const text=prose===null?value:withoutLimits(prose,limits);if((!sample&&(money.test(text.replace(sheetRef,'A1'))||spelledAmount.test(text)))||hasUnsupportedPercent(text)||refusedMoneyPhrase.test(text))reject('UNSUPPORTED_FINANCIAL_CLAIM');}
    }
   }
  }
@@ -206,9 +214,11 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
   for(const field of Object.keys(row).filter(k=>!['workflow_id','fact_key','fact_quote'].includes(k))){
    if(!row[field])continue;
    const refs=[...row[field].matchAll(/\bW\d+\b/g)].map(m=>m[0]);
-   if(refs.some(id=>!workflowIds.has(id)))reject('UNKNOWN_WORKFLOW_REFERENCE',s.heading+' / '+field,status);
+   if(refs.some(id=>!workflowIds.has(id)))refuse('UNKNOWN_WORKFLOW_REFERENCE',s.heading+' / '+field,s.heading);
   }
  }
+ if(refused.length){const [first]=refused,e=new HttpError(status,`Assessment QA ${first.code}: ${first.where}. Correct the indicated field and retry.`);
+  e.findings=refused.slice(0,40).map(r=>({section:r.section,issue:`Admission refused it for: Assessment QA ${r.code}: ${r.where}`.slice(0,300)}));throw e;}
  const canon=v=>normalized(v).toLowerCase().replace(/\s+/g,' ').trim();
  // Compare only objective accountable owner identity. The mandatory independent review judges workflow dependency logic
  // and the meaning of narrative instructions.

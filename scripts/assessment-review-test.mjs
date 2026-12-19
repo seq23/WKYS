@@ -173,5 +173,12 @@ assert.equal(repairTargets([]),null);
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'pass',findings:[wrong]})),/Inconsistent/,'a hold finding never rides with a pass');
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{...wrong,class:'minor'}]})),/finding/,'an unknown class is refused');
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Implementation proposal',issue:'Tidy the proposal words',class:'cleanup'}]}),{proposal:true,proposalOnly:true}),/finding/,'the proposal check has no class');
- let prompt='';await reviewReport(async m=>{prompt=m[0].content;return JSON.stringify(pass);},answersFixture,'Exact report');assert.match(prompt,/"class":"hold" or "cleanup"/);assert.match(prompt,/Pass only with no hold findings/);
- console.log('T5 hold rule: cleanup never holds; action facts and unclassed findings do');}
+ let prompt='';await reviewReport(async m=>{prompt=m[0].content;return JSON.stringify(pass);},answersFixture,'Exact report');assert.match(prompt,/"class":"hold", "flag" or "cleanup"/);assert.match(prompt,/class hold, only for real harm/);assert.match(prompt,/Pass only with no hold findings/);
+ // Three levels (her words 18 Dec 2026): a flag finding never holds; it rides with a pass, apart from cleanup, for the founder.
+ const minor={section:'Architecture',issue:'Week 3 is labelled the second sampled week',class:'flag'};
+ const shipped=parseReview(JSON.stringify({version:1,verdict:'pass',findings:[minor,tidy]}));
+ assert.equal(shipped.verdict,'pass','a flag finding rides with a pass');assert.deepEqual(shipped.findings,[]);
+ assert.deepEqual(shipped.flagged,[{section:minor.section,issue:minor.issue}],'the flag reaches the founder without its class key');assert.equal(shipped.cleanup.length,1,'cleanup stays apart from flags');
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[minor]})),/Inconsistent/,'a flag alone never fails the draft');
+ const both=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[minor,wrong]}));assert.deepEqual(both.findings,[{section:wrong.section,issue:wrong.issue}]);assert.equal(both.flagged.length,1,'a held draft still carries its flags');
+ console.log('T5 hold rule: cleanup and flag never hold; harm and unclassed findings do');}

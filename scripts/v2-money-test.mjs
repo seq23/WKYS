@@ -2,7 +2,7 @@
 // (intake-v2.js moneyInputs), so a priced v2 Blueprint prints real hours, value and budget, never "unavailable".
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {legacyProjection,moneyInputs,ROLE_MEDIANS} from '../assets/intake-v2.js';
+import {legacyProjection,moneyInputs,ROLE_MEDIANS,legacyProjection as lp,totals,hoursLine} from '../assets/intake-v2.js';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {financialInputSnapshot,renderFinancialModel} from '../server/assessment-financial.mjs';
 const fx=n=>{const j=JSON.parse(fs.readFileSync(`scripts/fixtures/intake-v2/${n}-v2.json`,'utf8'));return j.v2||j.answers?.v2||j;};
@@ -56,4 +56,9 @@ for(const n of businessKinds){const a={...legacyProjection(fx(n)),...plan},m=cal
  const o1=renderFinancialModel({...legacyProjection(one),...plan});if(m1.finance_setup_usd!==undefined)assert.match(o1,/exact figure you gave, and the top of the band/);else assert.match(o1,/the budget figures you gave/);
  // Junk or not sure never counts as a figure.
  for(const bad of ['0','-5','not_sure','abc'])assert.equal(moneyInputs({...fx('buyer-solo'),c15_exact:undefined,c14_exact:bad}).finance_budget_exact,undefined,bad);}
+// The writer's economics line (free run of 18 Dec 2026): minutes "Not sure" never reads as 0 hours a week.
+{const v=fx('buyer-ai-leader'),t=totals(v);assert.ok(t.to_measure>0);
+ const line=lp(v).economics;assert.doesNotMatch(line,/About 0 hours/,'not-sure minutes never read as 0 hours: '+line);assert.match(line,/week 1 measures/);assert.match(line,/hourly value \$48 \(given\)/);
+ const known={...v,wf:v.wf.map(w=>({...w,minutes:'30'}))};assert.match(hoursLine(totals(known),known),/^About \d/,'known minutes keep the figure');
+ const mixed={...v,wf:v.wf.map((w,i)=>i?w:{...w,minutes:'30'})};assert.match(hoursLine(totals(mixed),mixed),/whose minutes they gave, plus \d+ workflows? whose minutes they were not sure of/);}
 console.log('v2-money-test: ok');

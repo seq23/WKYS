@@ -75,19 +75,33 @@ export function ventureSignoffs(answers,ventures=[]){
  const want=[].concat(ventures).map(x=>str(x).toLowerCase()).filter(Boolean);
  return arr(v.mv3).filter(r=>str(r?.signoff)&&want.includes(str(r?.nick).toLowerCase())).map(r=>({venture:str(r.nick),signoff:str(r.signoff)}));
 }
-export function approvalPoint(answers,{family,approver,venture=null}={}){
+// Who approves each kind of item (free run of 18 Dec 2026: one approver per workflow printed the Team lead for customer
+// messages, spending over $5,000 and refunds, while the buyer had said the COO owns wording and spend and Team leads
+// only refunds over USD 100). approvals: decisions.c5_approvals, each group {who, touches:[labels]}; it is used only when
+// its groups cover every label of the buyer's approvals answer exactly once, else the single approver line prints.
+export function approvalGroups(answers,approvals){
+ const labels=approvalLabels(answers),groups=arr(approvals).filter(g=>str(g?.who)&&arr(g?.touches).length);
+ const used=groups.flatMap(g=>arr(g.touches).map(str));
+ return groups.length&&used.length===labels.length&&labels.every(l=>used.includes(l))?groups.map(g=>({who:str(g.who),touches:arr(g.touches).map(str)})):null;
+}
+export function approvalPoint(answers,{family,approver,venture=null,approvals=null}={}){
  const labels=approvalLabels(answers),spend=Number(raw(answers).c5_spend_over);
- const touches=labels.map(l=>l==='Spending over an amount'&&Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:l);
+ const shown=l=>l==='Spending over an amount'&&Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:l;
+ const touches=labels.map(shown);
  // Multi-venture: the C5 answer is the buyer's own OK; each venture's own answer says who else signs off, and for what.
  // Code prints that answer word for word and never the plan-wide approver in its place.
  const own=family==='multi_venture'&&venture?ventureSignoffs(answers,venture):[];
  const who=own.length?'You':approverFor(family,approver);
- return {who,line:`${who} ${who==='You'?'approve':'approves'} before any step goes ahead that touches: ${touches.join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
+ const groups=!own.length&&family!=='solo'&&family!=='personal'?approvalGroups(answers,approvals):null;
+ const verb=w=>/^you$/i.test(w)?'approve':'approves';
+ if(groups&&groups.length>1)return {who:groups.map(g=>g.who).join('; '),line:groups.map(g=>`${g.who} ${verb(g.who)} before any step goes ahead that touches: ${g.touches.map(shown).join('; ')}.`).join(' '),acts:actLines(answers),locked:LOCKED_APPROVAL};
+ const one=groups?.[0]?.who||who;
+ return {who:one,line:`${one} ${verb(one)} before any step goes ahead that touches: ${touches.join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 
 // One card's code parts. card: the model's Workflow card record; name: the workflow's name in Workflow inventory;
 // approver: who the plan decided signs off for this workflow; family: buyerFamily(answers).
-export function cardFrame(card,answers={},{name='',approver='',family='owner'}={}){
+export function cardFrame(card,answers={},{name='',approver='',family='owner',approvals=null}={}){
  const packId=cardPackId(answers),kind=str(card?.expert_kind);
  if(!cardKinds(packId).includes(kind))throw new Error(`Workflow card ${str(card?.workflow_id)} names expert_kind "${kind.slice(0,60)}", not one of this pack's kinds`);
  const role=expertRole(packId,kind,{});
@@ -98,14 +112,14 @@ export function cardFrame(card,answers={},{name='',approver='',family='owner'}={
  return {workflow_id:str(card?.workflow_id),pack:packId,expert_kind:kind,
   lens:expertLens(role.role,role.process_only),
   stop:stop||ROW_TEXT.stop_ask(str(name)),
-  approval:approvalPoint(answers,{family,approver,venture:str(row?.venture)||null}),
+  approval:approvalPoint(answers,{family,approver,approvals,venture:str(row?.venture)||null}),
   areas,per_card_line:perCardLine(areas)};
 }
 // Every card of a written document, in rank order. sections: the merged document's sections; decisions: the plan's one
 // record of shared facts, whose approver for each workflow is the one its card prints.
 export function cardFrames(sections={},answers={},family='owner',decisions=null){
  const inv=arr(sections['Workflow inventory']),decided=arr(decisions?.workflows);
- return arr(sections[CARD]).map(c=>cardFrame(c,answers,{family,name:inv.find(r=>r?.workflow_id===c?.workflow_id)?.name,approver:decided.find(w=>w?.workflow_id===c?.workflow_id)?.approver||decisions?.c5_approver}));
+ return arr(sections[CARD]).map(c=>cardFrame(c,answers,{family,name:inv.find(r=>r?.workflow_id===c?.workflow_id)?.name,approver:decided.find(w=>w?.workflow_id===c?.workflow_id)?.approver||decisions?.c5_approver,approvals:decisions?.c5_approvals}));
 }
 // The text the card frames render to, for the checks (notices and banned claims read the whole deliverable).
 export const cardFramesText=frames=>frames.map(f=>[f.lens,f.stop,f.approval.line,...f.approval.acts,f.per_card_line].filter(Boolean).join('\n')).join('\n');

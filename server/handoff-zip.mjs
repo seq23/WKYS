@@ -113,7 +113,7 @@ export const SETUP_PATHS=[
  ['terminal-mode/codex-cli','terminal','Codex CLI in a terminal','about 20 minutes'],['terminal-mode/cursor','terminal','Cursor (desktop editor)','about 20 minutes']];
 const AI='your-ai-system';
 // Ready-to-send records ("For your situation") get their own file so the person who sends them can find them.
-const READY={team_note:'A note to your team',approval_request:'The approval request',exec_sponsor_memo:'Executive sponsor memo',dept_head_brief:'Department head alignment brief',sponsor_pitch:'Pitch to your sponsor',it_precheck:'IT and security pre-check'};
+const READY={ready_text:'Ready to send',team_note:'A note to your team',approval_request:'The approval request',exec_sponsor_memo:'Executive sponsor memo',dept_head_brief:'Department head alignment brief',sponsor_pitch:'Pitch to your sponsor',it_precheck:'IT and security pre-check'};
 const slug=(v,n=40)=>String(v||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n).replace(/-+$/,'');
 export const handoffZipName=(company,lane='')=>{const s=String(company||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'');return lane?`kit-${lane}.zip`:`SPRY-AI-Kit-${s||'Blueprint'}.zip`;};
 const paras=t=>String(t||'').split('\n').map(l=>l.trimEnd()).join('\n\n').replace(/\n{3,}/g,'\n\n');

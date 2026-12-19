@@ -351,3 +351,10 @@ img,video,iframe{max-width:100%;height:auto}
 .trust-block{max-width:1100px;margin:32px auto;padding:28px clamp(18px,4vw,36px);background:#fff;border:1px solid var(--line);border-radius:14px;overflow-wrap:anywhere}.trust-block h2{margin:.2em 0 .5em;font-size:clamp(1.3rem,3.2vw,1.8rem);line-height:1.2}.trust-block p,.trust-list{max-width:72ch}.trust-qualifier{color:var(--muted);font-size:.95em}.trust-list{padding-left:1.2em}.trust-list li{margin:.35em 0}.corporate-band-copy{min-width:0;max-width:100%;overflow-wrap:anywhere}@media(max-width:600px){main .corporate-band{grid-template-columns:minmax(0,1fr)}main .corporate-band-action .button{white-space:normal}}@media(max-width:600px){main .preview-strip-link{white-space:normal}}
 /* For your IT and security team: printable (save as PDF from the browser) */
 @media print{body:has(.it-page) header,body:has(.it-page) footer,body:has(.it-page) .skip-link{display:none}.it-page .editorial-hero{background:none;color:#000}.it-page .editorial-band{background:none;border:1px solid #999}.it-print-note{display:none}}
+
+/* The free directory's footer card: lime edge and tag on the forest footer, so it reads apart from the article links. */
+.foot-links a.foot-dir{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:center;margin-top:14px;padding:12px 14px;border:1px solid var(--lime);border-radius:12px;background:rgba(217,252,160,.06);color:var(--oat);text-decoration:none;max-width:320px}
+.foot-links a.foot-dir:hover,.foot-links a.foot-dir:focus-visible{background:rgba(217,252,160,.14)}
+.foot-dir-tag{grid-row:span 2;align-self:start;background:var(--lime);color:var(--forest);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
+.foot-dir-name{font-weight:700;color:var(--lime)}
+.foot-dir-sub{grid-column:2;font-size:12px;opacity:.8}

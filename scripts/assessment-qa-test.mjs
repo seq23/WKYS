@@ -100,12 +100,17 @@ for(const heading of Object.keys(valid.sections)){
 {const at=v=>{const d=structureFixture();d.sections['Architecture'][0].failure_path=v;return d;};
  assert.doesNotThrow(()=>verify(at('If the import errors or returns zero rows, the coordinator stops and uses the manual copy fallback')));
  assert.doesNotThrow(()=>verify(at('If the import fails, cost is a recurring subscription with no vendor price verified; maintenance doubles across two systems; the coordinator uses the manual copy fallback')),'round 4 tradeoff wording admitted');
- for(const v of ['No cost to run after setup','Positive ROI in month one','Saves $1,200 each month'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial claim admitted: '+v);}
+ for(const v of ['Positive ROI in month one','Saves $1,200 each month'])assert.throws(()=>verify(at(v)),/UNSUPPORTED_FINANCIAL_CLAIM/,'financial claim admitted: '+v);}
 // The writer is told every phrase the money check refuses, from the same list, and the check still refuses each one
-// (run 21: "with no cost uncertainty" in a trade-off failed a paid Blueprint; the check is kept, the writer is told).
-{const {REFUSED_MONEY_PHRASES,qaPrompt}=await import('../server/assessment-qa.mjs');assert.ok(REFUSED_MONEY_PHRASES.length>=5);
- for(const phrase of [...REFUSED_MONEY_PHRASES,'no cost uncertainty','pay for itself','break even in']){const d=structureFixture();d.sections['Three quick wins'][0].action='Keep the studio sheet at its current cost; it '+phrase+' for the owner';assert.throws(()=>verify(d),/UNSUPPORTED_FINANCIAL_CLAIM/,phrase);}
+// "no cost" is meaning, judged by the review (free run of 18 Dec 2026: a true "adds no cost" held a Blueprint incomplete).
+{const {REFUSED_MONEY_PHRASES,qaPrompt}=await import('../server/assessment-qa.mjs');assert.ok(REFUSED_MONEY_PHRASES.length>=4);
+ for(const ok of ['adds no cost or new account','no cost uncertainty']){const d=structureFixture();d.sections['Three quick wins'][0].action='Reusing the sponsor seats '+ok+' for the owner';assert.doesNotThrow(()=>verify(d),ok);}
+ for(const phrase of [...REFUSED_MONEY_PHRASES,'pay for itself','break even in']){const d=structureFixture();d.sections['Three quick wins'][0].action='Keep the studio sheet at its current cost; it '+phrase+' for the owner';assert.throws(()=>verify(d),/UNSUPPORTED_FINANCIAL_CLAIM/,phrase);}
  for(const phrase of REFUSED_MONEY_PHRASES)assert.ok(qaPrompt().includes('"'+phrase+'"'),'writer not told: '+phrase);}
+// Every field refusal rides on one refusal (free run 18 Dec 2026: the third slip was never sent for repair).
+{const d=structureFixture();d.sections['Three quick wins'][0].action='It pays for itself for the owner';d.sections['Architecture'][0].failure_path='Saves $1,200 each month';
+ let e;try{verify(d);}catch(x){e=x;}assert.ok(e,'refused');assert.match(e.message,/^Assessment QA UNSUPPORTED_FINANCIAL_CLAIM: /);
+ assert.deepEqual([...new Set(e.findings.map(f=>f.section))].sort(),['Architecture','Three quick wins'],'both sections named');}
 // Batch-8 regression (7 Dec 2026): operational KPI percentages beside words like "returns" (product returns) or "budget"
 // must pass, while direct financial-percentage claims stay refused; adversarial prompt-injection test examples in test/example fields pass.
 {const ok1=structureFixture();ok1.sections['Prioritized opportunities'][0].acceptance='95% of returns tickets triaged cleanly within the existing budget, lifting renewal completion from 61% to 80%.';assert.doesNotThrow(()=>verify(ok1),'operational KPI percentage beside returns/budget admitted');

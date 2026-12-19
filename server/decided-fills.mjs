@@ -90,6 +90,8 @@ function totalLine(c){
 }
 const aimLine=(c,w)=>{const a=w.aim,k=num(a?.read_week);if(!str(a?.metric)||!str(a?.where)||!Number.isInteger(k)||k<1)return null;
  const t=s=>str(s).replace(/[.\s]+$/,'');return `Aim: ${t(a.metric)} at ${t(a.where)}, read in week ${k} (${weekLabel(c.dates.start,k).replace(/^Week/,'the week')}). This is a target to measure, not a guarantee.`;};
+const one=t=>bare(t).replace(/[;!?]|\.(?=\s)/g,',');
+const accessLine=(c,a)=>`Access: by the end of week 1 (${weekLabel(c.dates.start,1).replace(/^Week/,'the week')}), ${one(a.given_by)} gives ${one(a.person)} ${one(a.role)} in ${one(a.tool)}, and ${one(a.person)} confirms they can open it.`;
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;
@@ -171,7 +173,9 @@ export const FILLS=Object.freeze([
  // CAN-SPAM (v8 D-N4, panel legal 16 Dec 2026): code writes the send line for the workflow's marketing texts.
  {section:'Build specifications',field:'messages',mode:'lead',compose:(_c,w)=>{const m=arr(w?.messages).filter(x=>str(x?.kind)==='marketing').map(x=>`"${str(x.name)}"`);
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
- {section:'Build specifications',field:'steps',mode:'lead',compose:(_c,w)=>w?.sheet?sheetLine(w.sheet):null},
+ // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
+ // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet?sheetLine(w.sheet):''].filter(Boolean).join(' ');return t||null;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
@@ -179,7 +183,13 @@ const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[
  const w=Object.hasOwn(r,'workflow_id')?c.ws.get(r.workflow_id)||null:null;fn(f,r,f.compose(c,w,r));}};
 // The writer sometimes repeats code's lead sentence, whole or cut short (quick wins, 15 Dec 2026): a leading sentence that is code's sentence, or its start, is dropped.
 const firstSentence=t=>{const m=/[.!?](?:\s|$)/.exec(t);return m?t.slice(0,m.index+1):t;};
-const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,'');return k.length>=20&&(sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,'')));};
+// Or the same opening clause, up to code's colon, then the writer's own ending (individual free run, 18 Dec 2026: "Open the
+// finished text for X: it is printed with that workflow …, as its Sunday checklist" printed twice in a row).
+// Or a restatement of any one of code's sentences: the same first five words (solo free run, 18 Dec 2026: "Each workflow is
+// measured against …" printed twice in the Executive summary, once by code and once by the writer).
+const words5=t=>str(t).toLowerCase().split(/\s+/).slice(0,5).join(' ');
+const sameStart=(k,sentence)=>{const w=words5(k);return w.split(" ").length===5&&str(sentence).split(/(?<=[.!?])\s+/).some(x=>words5(x)===w);};
+const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.split(': ')[0];return k.length>=20&&(sameStart(k,sentence)||sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,''))||head.length>=20&&head!==sentence&&k.startsWith(head+': '));};
 // A labelled code sentence ("Aim: …", "Hours: …") owns its label: a writer's own sentence under that label is dropped too (v8 P1).
 // "Checked on <date>" is code's too: a writer's own check date after it is dropped (solo free run, 16 Dec 2026: two dates per gate).
 const labelOf=s=>/^Checked on /.test(s)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];

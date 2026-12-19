@@ -32,6 +32,8 @@ globalThis.fetch=async(url,o={})=>{
   const want=(u.searchParams.get('role')||u.searchParams.get('provider')||'').replace(/^eq\./,'');
   const row=p==='spry_ai_model_roles'?state.roles[want]:state.keys[want];return Response.json(row?[row]:[]);
  }
+ if(p==='spry_ai_budget')return Response.json(state.budget===null?[]:[{daily_microusd:state.budget??150000000,assessment_microusd:state.budget??40000000}]);
+ if(p==='spry_ai_operations')return Response.json([{paused:!!state.paused}]);
  if(p==='spry_commercial_settings')return Response.json([{id:true,checkout_terms_required:true}]);
  if(p==='spry_agreement_templates')return Response.json([agreement]);
  if(p==='rpc/spry_public_rate')return Response.json(true);
@@ -61,7 +63,10 @@ try{
   ['Cloudflare writer (key present)','PROVIDER_PROHIBITED','BLUEPRINT_GENERATION',{roles:{blueprint_generation:{...writer,provider:'cloudflare',model:'@cf/meta/llama-3.1-8b-instruct'},independent_review:reviewer},keys:{...goodKeys,cloudflare:goodKeys.anthropic}}],
   ['database outage on the route read','CONFIG_UNREADABLE','BLUEPRINT_GENERATION',{outage:true}],
   ['Gemini reviewer key not the paid key (fingerprint mismatch)','LANE_REFUSED','INDEPENDENT_REVIEW',{fingerprint:'0'.repeat(64)}],
-  ['Gemini reviewer, no paid-key fingerprint recorded','LANE_REFUSED','INDEPENDENT_REVIEW',{fingerprint:null}]
+  ['Gemini reviewer, no paid-key fingerprint recorded','LANE_REFUSED','INDEPENDENT_REVIEW',{fingerprint:null}],
+  ['AI budget still $0 (18 Dec 2026: both roles set opened checkout at $0)','BUDGET_ZERO','BUDGET',{budget:0}],
+  ['no budget row','BUDGET_ZERO','BUDGET',{budget:null}],
+  ['emergency pause on','AI_PAUSED','BUDGET',{paused:true}]
  ];
  assert.deepEqual(new Set(closed.map(([,gate])=>gate)),new Set(WRITER_GATES),'every gate has a real resolver fixture');
  for(const [name,gate,role,s] of closed){

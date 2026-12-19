@@ -5,7 +5,7 @@
 // job: supabase/unapplied/blueprint-digest-v7-smoke.sql.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {heldFindings} from '../assets/held-findings.js';
+import {heldFindings,reviewFlags} from '../assets/held-findings.js';
 import {buildDigest,traceFigures,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue} from '../assets/blueprint-founder.js';
@@ -27,7 +27,15 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.deepEqual(heldFindings(held({qa_findings:[],ai_review:{version:1,verdict:'fail',findings:[code],report_sha256:sha}})),[code],'a draft held by a code finding alone shows that finding');
  const d=buildDigest(held());assert.equal(d.one_click,false);
  assert.deepEqual(d.blocking.filter(b=>b.kind==='held_finding').map(b=>[b.where,b.text]),[[code.section,code.issue],[check.section,check.issue],['Global','Two pass bars.']],'the digest lists each finding as a flag with its section and issue');
- const ui=readFileSync(new URL('../assets/blueprint-founder.js',import.meta.url),'utf8');assert.match(ui,/const findings=heldFindings\(c\);/,'the Reviewer Flags panel reads the same list');}
+ const ui=readFileSync(new URL('../assets/blueprint-founder.js',import.meta.url),'utf8');assert.match(ui,/const findings=\[\.\.\.heldFindings\(c\),\.\.\.reviewFlags\(c\)/,'the Reviewer Flags panel reads the same lists');
+ // Three levels (her words 18 Dec 2026): a checker flag on a passing draft does not hold it, and it still reaches her
+ // as a digest flag to clear before approval; a flag from another draft adds nothing.
+ const minor={section:'Architecture',issue:'Week 3 is labelled the second sampled week.'};
+ const passed=candidate({state:'ready_for_founder_review',qa_findings:[],ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],flagged:[minor],report_sha256:sha})});
+ assert.deepEqual(heldFindings(passed),[],'a flag never holds');assert.deepEqual(reviewFlags(passed),[minor]);
+ const pd=buildDigest(passed);assert.equal(pd.one_click,false,'a flagged Blueprint is never one-click approved');
+ assert.deepEqual(pd.blocking.filter(b=>b.kind==='review_flag').map(b=>[b.where,b.text]),[[minor.section,minor.issue]],'the digest lists the flag');
+ assert.deepEqual(reviewFlags(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],flagged:[minor],report_sha256:'b'.repeat(64)})})),[],'a flag from another draft adds nothing');}
 
 // C. Figures: every figure the model wrote has a source, or it is flagged.
 {
