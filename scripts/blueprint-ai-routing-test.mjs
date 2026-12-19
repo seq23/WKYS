@@ -235,7 +235,7 @@ try{
    await assert.rejects(assessmentModel(env,makeCfCall('anthropic',true),[{role:'user',content:'hi'}],{purpose:'generation',job}),/Cloudflare Workers AI is prohibited/,'fallback cloudflare route hard-refused');}
 
  // R4 the checker cannot silently pass: invalid JSON, a truncated reply, or an outage all fail closed.
- for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with findings',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here"}]}')]]]){
+ for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with a hold finding',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here","class":"hold"}]}')]]]){
   // An outage is retried once (paid TEST p7, 10 Dec 2026) and still fails closed, retryable, when the retry fails too.
   // Paid TEST p3 on b4cdbc9 (11 Dec 2026): a reply that is not a verdict, or one cut off, is asked for once more; the same
   // reply again still fails closed (one more metered call, never a pass).
