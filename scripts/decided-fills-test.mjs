@@ -233,3 +233,20 @@ console.log('access step ok');
 {const d=make(2),s=blank(2),e=s['Executive summary'][0];e.outcome='Each workflow is measured against its before-count logged in the Admin time log. Your goal is close.';
  applyFills(s,d);assert.equal((e.outcome.match(/Each workflow is measured against/g)||[]).length,1,e.outcome);assert.match(e.outcome,/Your goal is close\.$/);}
 console.log('restated sentence ok');
+// 6b sim of 19 Dec 2026 (multi-venture): ChatGPT seats used by W1 and W2, plus a Coupler.io seat used only by W1 and a
+// Workspace user used only by W1, both priced on request. Every new purchase reaches a cost field and the plan's quote
+// list, so Costs and capacity names it; before, the two quote items were dropped and the checker held the draft 4 rounds.
+{const {planCostFromSections}=await import('../server/assessment-financial.mjs');
+ const q=(tool)=>({tool,count:1,for:'You',already_paid:false,workflows:['W1'],evidence_id:'',unit_usd_month:null});
+ const d=make(2,{seats:[seat,q('Coupler.io'),q('Google Workspace user')]}),s=applyFills(blank(2),d),cost=s[C];
+ for(const r of cost)assert.equal(costFieldIssue(r.recurring_cost,'recurring_cost'),null,'every field keeps the one shape: '+r.recurring_cost);
+ const all=cost.map(r=>r.recurring_cost).join(' | ');
+ assert.match(all,/Coupler\.io/,'the Coupler.io seat is on a cost field');assert.match(all,/Google Workspace user/,'the Workspace user is on a cost field');
+ assert.match(all,/USD 100 a month: 5 ChatGPT Business seats/,'the priced seats keep their figure');
+ const plan=planCostFromSections(s);assert.equal(plan.recurring_cents,10000,'quotes stay out of the total');
+ assert.equal(plan.quotes.filter(x=>/Coupler\.io|Google Workspace user/.test(x)).length,2,'both purchases are named beside the figures');}
+// Two priced new purchases only one workflow uses: one would fall off every total, so the decision is refused by name.
+{const p={tool:'Notion Business',count:1,for:'You',already_paid:false,workflows:['W1'],evidence_id:'E1',unit_usd_month:20};
+ const d=make(1).decisions;d.seats.push(p);
+ assert.match(decisionsIssue(d,['W1'],{roles:['Owner'],evidence:[{id:'E1',price_lines:['USD 20 per user per month']}]})||'',/Notion Business is a priced new purchase whose every workflow already carries another priced tool/);}
+console.log('Cost carriers: every decided purchase reaches a cost field; quote tails in plan quotes; uncarried priced tools refused.');

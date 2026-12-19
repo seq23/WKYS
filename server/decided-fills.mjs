@@ -97,17 +97,29 @@ const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;
 
 // Which Cost assumptions record carries each tool's seats: the first workflow in rank order that uses the tool and carries
-// no other tool yet, so a seat is priced exactly once. uncarried: tools no record can carry (named as a finding).
+// no other tool yet, so a seat is priced exactly once. A new purchase priced on request whose every workflow already carries
+// a seat rides on the first one as a Quote needed tail (more: workflow_id -> those seats): 6b sim of 19 Dec 2026, the
+// multi-venture plan bought a Coupler.io seat used only by W1 and a Workspace user used only by W3, both records already
+// carried the venture's ChatGPT seats, so both purchases were dropped from every cost field, the checker held the draft
+// four rounds running and no edit could fix a field code writes. uncarried: tools no record can carry (a decisions finding).
 export function seatCarriers(c){
  const seatOf=tool=>typeof tool==='object'?tool:c.seats.find(x=>str(x.tool).toLowerCase()===str(tool).toLowerCase());
  const uses=(w,tool)=>{const name=str(typeof tool==='object'?tool.tool:tool).toLowerCase();
   return [w.client_text_tool,...arr(w.other_ai_tools)].map(t=>str(t).toLowerCase()).includes(name)||arr(seatOf(tool)?.workflows).map(str).includes(str(w.workflow_id));};
- const at=new Map(),uncarried=[];
- // New purchases first: a seat the buyer already pays for adds nothing, so it never takes the record a purchase needs.
- const order=c.seats.filter(s=>num(s.count)>0).sort((a,b)=>(a.already_paid===true)-(b.already_paid===true));
- for(const s of order){const w=[...c.ws.values()].find(w=>uses(w,s)&&!at.has(w.workflow_id));if(w)at.set(w.workflow_id,s);else uncarried.push(str(s.tool));}
- return {at,uncarried,uses};
+ const at=new Map(),more=new Map(),uncarried=[];
+ // New purchases first: a seat the buyer already pays for adds nothing, so it never takes the record a purchase needs. Then
+ // the tool with the fewest workflows picks first, so a tool one workflow uses keeps that record and a widely used tool
+ // takes another (a priced purchase is never pushed off every record by a tool that had somewhere else to go).
+ const usersOf=s=>[...c.ws.values()].filter(w=>uses(w,s));
+ const order=c.seats.filter(s=>num(s.count)>0).map(s=>[s,usersOf(s)]).sort(([a,x],[b,y])=>(a.already_paid===true)-(b.already_paid===true)||x.length-y.length);
+ for(const [s,ws] of order){const w=ws.find(w=>!at.has(w.workflow_id));
+  if(w){at.set(w.workflow_id,s);continue;}
+  if(s.already_paid===true)continue; // adds nothing to any cost
+  if(ws.length&&!priced(s)){const id=ws[0].workflow_id;more.set(id,[...(more.get(id)||[]),s]);continue;}
+  uncarried.push(str(s.tool));}
+ return {at,more,uncarried,uses};
 }
+const priced=s=>!!str(s.evidence_id)&&num(s.unit_usd_month)>0;
 const plainSeat=s=>`${num(s.count)} ${str(s.tool)} seat${num(s.count)===1?'':'s'}${str(s.for)?' for '+str(s.for):''}`;
 const usd=n=>Number.isInteger(n)?n.toLocaleString('en-US'):n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 // The cost of one run, worked out by code: the dated per-token price times the plan's own run size, for the first three
@@ -121,13 +133,18 @@ function costPerRun(c){
  return `Price read on the ${p.product} pricing page on ${longDate(Date.parse(p.checked_at))}: ${p.model}, ${p.terms}, USD ${usd(p.input_usd)} per million input tokens and USD ${usd(p.output_usd)} per million output tokens. Cost of one run at planning sizes, until your own test calls give the real counts: ${runs.join('; ')}. Another model or region has its own price on that page.`;
 }
 function recurring(c,w){
- const {at,uses}=seatCarriers(c),s=at.get(w.workflow_id),byUse=tokenPriceFor(w,c.token_prices);
+ const {at,more}=seatCarriers(c),line=main(c,w,at.get(w.workflow_id));
+ const tails=(more.get(w.workflow_id)||[]).map(s=>`Quote needed: ${plainSeat(s)} (priced on request)`);
+ return line&&tails.length?[line,...tails].join('; '):line;
+}
+function main(c,w,s){
+ const {at,uses}=seatCarriers(c),byUse=tokenPriceFor(w,c.token_prices);
  // A tool billed per token has no monthly price to add up and no quote to ask for: it is named beside the total.
  if(!s&&byUse)return `Quote needed: ${byUse.product} use for ${w.name}, with the cost of one run worked out in For your situation${BILLED_BY_USE}`;
  if(!s){const shared=c.seats.find(x=>num(x.count)>0&&uses(w,x));if(!shared)return null;
   const home=[...at].find(([,x])=>x===shared);return home?`None: uses the plan's ${num(shared.count)} ${str(shared.tool)} seat${num(shared.count)===1?'':'s'}, counted once under ${c.ws.get(home[0]).name}`:null;}
  if(s.already_paid===true)return `None: uses ${plainSeat(s)}, which you already pay for`;
- if(str(s.evidence_id)&&num(s.unit_usd_month)>0)return `USD ${usd(round2(num(s.count)*num(s.unit_usd_month)))} a month: ${plainSeat(s)}, the whole plan's seats, at USD ${usd(num(s.unit_usd_month))} per user per month, source ${str(s.evidence_id)}`;
+ if(priced(s))return `USD ${usd(round2(num(s.count)*num(s.unit_usd_month)))} a month: ${plainSeat(s)}, the whole plan's seats, at USD ${usd(num(s.unit_usd_month))} per user per month, source ${str(s.evidence_id)}`;
  return `Quote needed: ${plainSeat(s)} (priced on request)`;
 }
 
