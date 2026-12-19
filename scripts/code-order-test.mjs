@@ -1,7 +1,7 @@
 // Code-computable text (root fix 19 Dec 2026): rank labels and the roadmap order are written by code from the workflow
 // list, so a draft is never refused for a mistyped rank or a shuffled roadmap. A set that does not match is left alone.
 import assert from 'node:assert/strict';
-import {applyOrder} from '../server/decided-fills.mjs';
+import {applyOrder,applyFills} from '../server/decided-fills.mjs';
 const inv=n=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));
 {const x={'Workflow inventory':inv(2),'Prioritized opportunities':[{workflow_id:'W2',priority:'Rank 1 of 3. Second'},{workflow_id:'W1',priority:'First, biggest impact'}],
  'Workflows we ranked but did not plan in detail':[{rank:'rank three'}],'Suggested next workflows':[{rank:'x'}],
@@ -16,4 +16,6 @@ const inv=n=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));
  applyOrder(x);assert.deepEqual(road.map(r=>r.window),['60','30']);}
 // Applying twice changes nothing.
 {const x={'Workflow inventory':inv(1),'Prioritized opportunities':[{workflow_id:'W1',priority:'Rank 9 of 9 top'}]};applyOrder(x);const once=JSON.stringify(x);applyOrder(x);assert.equal(JSON.stringify(x),once);assert.equal(x['Prioritized opportunities'][0].priority,'Rank 1 of 1 top');}
+// applyFills (run on every merged and repaired draft) writes them too, with or without decisions.
+{const x={'Workflow inventory':inv(1),'Prioritized opportunities':[{workflow_id:'W1',priority:'Rank 2 of 1 top'}]};applyFills(x,null);assert.equal(x['Prioritized opportunities'][0].priority,'Rank 1 of 1 top');}
 console.log('Code order: ranks and roadmap order written by code; mismatched sets left for the structure check.');
