@@ -26,6 +26,9 @@ const SAMPLE_FIELDS=new Set(['prompt','example_input','expected_output','deliver
 // Fields that say what is still unknown or how to verify it may name a product to check: no recommendation.
 const OPEN_FIELDS=new Set(['unknowns_or_assumptions','unknowns','verification']);
 // Ids, the buyer's own words and closed picks: never prose.
+// A cost field has its own check, the cited price line times the seats (assessment-research.mjs costCitation); free run
+// 18 Dec 2026 (multi-venture): "USD 40" (2 seats at USD 20, E2) was also refused here as a figure no facts sheet states.
+const COST_FIELDS=new Set(['setup_cost','recurring_cost']);
 const SKIP_FIELDS=new Set(['workflow_id','fact_key','fact_quote','kind','window','week','move_id','expert_kind','intake_workflow']);
 // An evidence ID belongs in these sections (assessment-qa.mjs voiceFinding); a bracketed tag elsewhere is internal.
 const EVIDENCE_SECTIONS=new Set(['Cost assumptions','Technology alternatives']);
@@ -59,7 +62,7 @@ function matches(shown,known,approx){
 const inEquation=(t,m)=>/(?:=|[x×*+]|times|equals)\s*(?:about |roughly |around |~\s?)?(?:USD\s?|\$)?$/i.test(t.slice(Math.max(0,m.index-14),m.index));
 export function numberFindings(sections,ctx={}){
  const known=knownNumbers(ctx,sections),out=[];
- for(const {section,row,field,text:t} of fields(sections)){if(SAMPLE_FIELDS.has(field))continue;
+ for(const {section,row,field,text:t} of fields(sections)){if(SAMPLE_FIELDS.has(field)||COST_FIELDS.has(field))continue;
   const seen=new Set();
   const check=(m,value)=>{if(inEquation(t,m))return;const approx=/(?:about|roughly|around|~|up to|nearly|almost)\s*$/i.test(t.slice(Math.max(0,m.index-12),m.index));
    if(!matches(value,known,approx)&&!seen.has(m[0])){seen.add(m[0]);out.push({section,issue:`${where(row,field)} states "${m[0].trim()}", which neither the buyer's answers nor the facts sheet state: use their own figure, show it as an equation from their figures${section==='Executive summary'?' in Prioritized opportunities or For your situation (the summary then states only the rounded result, with no equation)':''}, or remove it.`});}};
@@ -151,8 +154,13 @@ export function summarySymbolFindings(sections){
  const out=[];for(const {section,row,field,text} of fields(sections))if(section==='Executive summary'&&SUMMARY_SYMBOLS.test(text.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,'')))out.push({section,issue:`${where(row,field)} shows arithmetic with symbols (x, =, / or *): say it in plain words (6 more clients at about 2.3 hours each is about 14 hours a week); the full working belongs in Prioritized opportunities or For your situation`});
  return out;
 }
+// Each prose slip on its own ({section,issue}); proseFindings groups them by section for the checker, and the editor
+// compares them before and after an edit (blueprint-editor.mjs applyEdits).
+export const proseIssues=(sections={},ctx={})=>[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)];
+// The split the checker uses: the headings a later call wrote are checked against the writer's facts and the other sections.
+export const splitProse=(sections={},{facts=[],checked=[]}={})=>{const c=new Set(checked);return proseIssues(Object.fromEntries(Object.entries(sections).filter(([h])=>c.has(h))),{facts,shared:Object.fromEntries(Object.entries(sections).filter(([h])=>!c.has(h)))});};
 export function proseFindings(sections={},ctx={}){
- const all=[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)],by=new Map();
+ const all=proseIssues(sections,ctx),by=new Map();
  for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
  return [...by].map(([section,issues])=>({section,issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
 }

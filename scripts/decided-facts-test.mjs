@@ -374,3 +374,13 @@ console.log('DECIDED_FACTS_PASS ranking, ventures and data rules from the answer
  assert.match(DF.DECIDED_RULE,/WHAT-IF RULE: every branch the plan follows when something is not yet known/);
  const R=await import('../server/assessment-review.mjs');assert.match(R.DECIDED_CHECK,/what-if \(a branch the plan follows/);}
 console.log('T3 what-if checks passed.');
+// 6b free run, 18 Dec 2026: the HVAC owner's lead reply was printed in Finished work and again in Build specifications,
+// and the second copy dropped the gas and carbon monoxide safety line; three repairs never made the copies match. The
+// division's steps pasted whole plant rows over the tracker's Variance and Status formulas. One home for each text, and
+// no step pastes over a worked-out column. The writer, editor and checker all carry DECIDED_RULE; the free run is the proof.
+{const DF=await import('../server/decided-facts.mjs');
+ assert.match(DF.DECIDED_RULE,/ONE COPY: each text is printed in full in one place only\. When that workflow's Finished work deliverable is the text itself \(or holds it\), Finished work is its home/);
+ assert.match(DF.DECIDED_RULE,/never print a second copy, a shorter version or a variant of a text that Finished work prints/);
+ assert.match(DF.DECIDED_RULE,/FORMULA COLUMNS RULE: a column a sheet works out itself .* is never typed or pasted over; a step that copies rows .* names the columns it copies/);
+}
+console.log('6b one-copy and sheet rules passed.');

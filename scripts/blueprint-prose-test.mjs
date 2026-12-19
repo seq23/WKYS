@@ -100,4 +100,7 @@ assert.ok(!writerFindings(row({failure_action:'Saves 37 hours a week.'}),{today}
  assert.equal(proseFindings(ex('By your answers: 50 working hours a week / 22 clients = about 2.3 hours each; 6 clients x 2.3 hours = about 14')).filter(f=>/symbols/.test(f.issue)).length,1,'summary arithmetic symbols found');
  for(const ok of ['6 more clients at about 2.3 hours each is about 14 more hours a week','Live 4/1, a 50/50 split, staffed 24/7'])assert.equal(proseFindings(ex(ok)).filter(f=>/symbols/.test(f.issue)).length,0,ok);
  assert.equal(proseFindings({'Prioritized opportunities':[{workflow_id:'W1',why:'50 hours / 22 clients = about 2.3 hours each'}]}).filter(f=>/symbols/.test(f.issue)).length,0,'the working is welcome in its own section');}
+// 6b free run 18 Dec 2026 (multi-venture): a cost field has its own cited-price check; the prose check never reads it.
+assert.equal(numberFindings({'Cost assumptions':[{workflow_id:'W1',recurring_cost:'USD 40 a month: 2 Notion Business seats at USD 20, source E2'}]},{}).length,0,'cost fields are not prose');
+assert.ok(numberFindings({'Cost assumptions':[{workflow_id:'W1',verification:'This adds USD 4,321 a month.'}]},{}).length>=1,'prose in the same section is still read');
 console.log('BLUEPRINT_PROSE_PASS: numbers, products, owners, internal lines and the emergency reply checked against the facts sheet in each writer call and the review rounds; calendar note in every call');

@@ -147,7 +147,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // The managing editor (blueprint-editor.mjs): the desk readers and the editor go over the whole admitted draft before anyone judges it. An answer
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
- const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);}});
+ const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:{facts:[input],checked:[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS]},notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);}});
  // An edit the admission checks left out goes back to the editor with the reason, in the next round (individual free run,
  // 18 Dec 2026: the same step-7 fix was refused in four rounds, unseen, and the blank step shipped to the checker each time).
  let leftOut=[];
@@ -156,7 +156,8 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));}
   if(edited)await keep(0,structured);
  }
- const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');need(validateReport(report,a.answers,evidence,[]),502,'Assessment report failed deterministic publication checks.');return report;};
+ const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');// The hold names the check that failed (6b free run 18 Dec 2026: "failed deterministic publication checks" hid a banned word).
+  try{publicationDetails(report,a.answers,evidence,{soft:[]});}catch(e){throw new HttpError(502,'Assessment report failed deterministic publication checks.'+(e instanceof HttpError&&/^Assessment QA [A-Z_]+: [\w .\/,()-]{1,160}\. Correct/.test(e.message)?' '+e.message.replace(/ Correct the indicated field and retry\.$/,''):''));}return report;};
  let report;try{report=render();}catch(e){throw heldOn(structured,e);}
  let checked=await runReview(report,'draft_review'),review=checked.verdict,cleanup=checked.cleanup,flagged=checked.flagged,repairError=null,pausedBy=null;({publication,receipt}=checked);
  // Bounded repair: the editor answers the checker's findings with field edits (blueprint-editor.mjs), at most
