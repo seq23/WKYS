@@ -51,7 +51,9 @@ export function fillContext(decided){
  const holidays=decidedHolidays(decided.today,d);
  // Busy seasons (decisions.blackouts, plan-facts planBlackouts): code's one sentence in their week rows and 30/60/90 rows.
  const blackouts=planBlackouts(decided.today,d,new Map(arr(decided.planned).map(p=>[p.workflow_id,str(p.name)||p.workflow_id])));
- return {ws,dates,holidays,blackouts,rules:rulesLine(d),pool:d.hours_pool||null,seats:arr(d.seats),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
+ // A tool billed per token (AWS Bedrock) has no seats: a seat record for it is dropped, so its cost is the billed-by-use
+ // line and never "None: … which you already pay for" (free run 19 Dec 2026: Bedrock use shown as free).
+ return {ws,dates,holidays,blackouts,rules:rulesLine(d),pool:d.hours_pool||null,seats:arr(d.seats).filter(x=>!tokenPriceFor({client_text_tool:x?.tool},decided.token_prices)),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
 }
 
 // A household plan has no customers: the same rule in its own words (trial of 14 Dec 2026).
