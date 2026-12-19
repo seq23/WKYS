@@ -19,7 +19,7 @@ for(const c of ['COST_EVIDENCE_MISMATCH_SETUP_COST','COST_EVIDENCE_MISMATCH_RECU
 for(const c of ['QA_BANNED_WORD','QA_PERSONAL_JARGON','QA_SOLO_TEAM'])assert.equal(refusalClass(c).level,'cleanup');
 // Structure: shape the renderer reads is unfinished; content floors are notes.
 for(const c of ['STRUCTURE_INVALID_JSON','STRUCTURE_INVALID_FIELDS_EXECUTIVE_SUMMARY','STRUCTURE_UNKNOWN_WORKFLOW_REFERENCE_ARCHITECTURE','STRUCTURE_DEPTH_FLOOR_30_60_90_ROADMAP_NEEDS_3_RECORDS_FOR_1_WORKFLOW','STRUCTURE_REPORT_TOO_LONG_9_CHARACTERS'])assert.equal(refusalClass(c).level,'unfinished',c);
-for(const c of ['STRUCTURE_DEPTH_FLOOR_FINISHED_WORK_STEPS','STRUCTURE_UNMATCHED_INTAKE_EVIDENCE_ACCEPTANCE_AND_ROLLBACK','STRUCTURE_DUPLICATE_THREE_QUICK_WINS'])assert.equal(refusalClass(c).level,'note',c);
+for(const c of ['STRUCTURE_TOO_LONG_BUILD_SPECIFICATIONS_STEPS_HOLDS_AT_MOST_8000_CHARACTERS','STRUCTURE_DEPTH_FLOOR_FINISHED_WORK_STEPS','STRUCTURE_UNMATCHED_INTAKE_EVIDENCE_ACCEPTANCE_AND_ROLLBACK','STRUCTURE_DUPLICATE_THREE_QUICK_WINS'])assert.equal(refusalClass(c).level,'note',c);
 // Three tries everywhere.
 assert.equal(ADMISSION_REPAIRS_MAX,3);assert.equal(REVIEW_REPAIRS_MAX,3);assert.equal(WRITER_CALL_REWRITES+1,3);
 // The waiver: only the exact waived messages pass, every hit is recorded, and it ends with the call.
