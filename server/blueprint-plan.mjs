@@ -445,7 +445,9 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const extra=[onRequest.length?`priced on request: ${onRequest.join('; ')}`:'',products.length?`billed by use: ${products.join('; ')}, the cost of one run is in For your situation`:''].filter(Boolean).join('; ');
  const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month${extra?'; also '+extra:''}; everything else uses what you already pay for.`
   :extra?`No new tools with a monthly price; ${extra}; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
- const unpriced=onRequest.length+byUse.length;
+ // Counted as the items page 1 names (a tool billed by use once, however many workflows use it): paid TEST 19 Dec 2026
+ // printed "not counting the 3 items above" under one named tool, AWS Bedrock (3 workflows).
+ const unpriced=onRequest.length+products.length;
  // The one call (C4): the one yes and from whom for the types that need a sponsor's yes; for everyone else, which plan to
  // start with, the top-ranked card in the buyer's own words (rankCards, code), never a model's pick.
  const firstName=str(first?.name);

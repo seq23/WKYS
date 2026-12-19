@@ -191,6 +191,8 @@ console.log('page-one-test: ok');
  const two=pageOneFacts({answers:fixtureAnswers?.v2||{},quoted:[...q,{what:'AWS Bedrock use for the postmortem drafts, with the cost of one run worked out in For your situation',byUse:true}]});
  assert.match(two.options_line,/billed by use: AWS Bedrock \(2 workflows\), the cost of one run is in For your situation;/,'one tool billed by use is named once');assert.doesNotMatch(p.options_line,/^No new tools;/);
  assert.match(p.new_spend_line,/\$0, not counting the 2 items above with no monthly price$/);
+ {const one=pageOneFacts({answers:fixtureAnswers?.v2||{},quoted:[q[1],{what:'AWS Bedrock use for the postmortem drafts, with the cost of one run worked out in For your situation',byUse:true},{what:'AWS Bedrock use for the renewal brief, with the cost of one run worked out in For your situation',byUse:true}],money:{page1:{new_spend_line:'New monthly spend in this plan: $0'}}});
+  assert.match(one.new_spend_line,/\$0, not counting the item above with no monthly price$/,'one tool in 3 workflows is one item, as page 1 names it');}
  const none=pageOneFacts({answers:fixtureAnswers?.v2||{},money:{page1:{new_spend_line:'New monthly spend in this plan: $0'}}});
  assert.equal(none.options_line,'No new tools; everything uses what you already pay for.');assert.equal(none.new_spend_line,'New monthly spend in this plan: $0');
  console.log('page 1 names tools priced on request or billed by use');}
