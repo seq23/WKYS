@@ -48,6 +48,9 @@ These pages catch people already searching for a rival. Build them only from fac
 - Re-check each rival fact every 90 days. Update the date, or remove the fact.
 <!--/rivals-->
 
+## 4. Switch-reason check (set it up once, then every time)
+AI: once my switch reason is saved, open grow/growth-moves.md (my Blueprint's growth moves, when my kit has them) and, for each move, show me its pitch rewritten so the first line carries the switch reason. Ask me which to keep, then save the kept versions back into that file. From then on, before any page, ad, email or offer goes out, check that its first line carries the switch reason; if it does not, show me a version that does.
+
 ## Before it goes out
 AI: for each draft, check it against the floor above, line by line, and show me any line that breaks it with the fix. Then ask the copywriter seat: "Does the first line make my best customer want to switch?" Fix both, then show me for my yes.
 `};

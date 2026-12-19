@@ -71,7 +71,7 @@ for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',
  assert.deepEqual(KIT_METHODS.map(m=>m.id).sort(),files,'every method file is listed in data/kit-methods/index.mjs, under its own file name');
  for(const m of KIT_METHODS){assert.ok(['business','personal','all'].includes(m.for),m.id+': for');assert.match(m.rule,/^- \*\*/,m.id+': one rule bullet');assert.ok(m.title&&m.skill.startsWith('# '),m.id+': title and skill');}
  const skill=(k,id)=>k[`your-ai-system/skills/${id}/SKILL.md`];
- for(const id of ['builder-reviewer','expert-panel','legal-floor-growth-copy'])assert.ok(skill(f,id),'business kit ships '+id);
+ for(const id of ['builder-reviewer','expert-panel','legal-floor-growth-copy','rival-facts'])assert.ok(skill(f,id),'business kit ships '+id);
  assert.ok(!skill(f,'ads'),'no ads skill for a buyer who runs no ads');
  for(const n of ['CLAUDE.md','AGENTS.md','GEMINI.md']){const t=f['your-ai-system/'+n];assert.match(t,/## Your methods/,n);for(const m of KIT_METHODS.filter(m=>m.id!=='ads'))assert.ok(t.includes(m.rule),n+' carries the '+m.id+' rule');}
  const lf=skill(f,'legal-floor-growth-copy');
@@ -88,7 +88,11 @@ for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',
   assert.doesNotMatch(t,/utm_source|aff_id|ref=abc/);}
  assert.match(lf,/not answered yet: AI, ask me for a link to an ad, page or offer I admire/,'no example given: their AI asks');
  const reg=handoffZipFiles(data,{...answers,v2:{...answers.v2,c7b:['sec_adviser']}},{}).files;
+ assert.match(skill(reg,'rival-facts'),/## 2\. Set up rival-facts\.md/,'a regulated buyer still keeps rival facts for their own decisions');assert.doesNotMatch(skill(reg,'rival-facts'),/Using the facts in public/,'but never publishes them');
  assert.doesNotMatch(skill(reg,'legal-floor-growth-copy'),/promo code|not affiliated/,'a regulated buyer gets no rival pages');
+ assert.match(skill(f,'rival-facts'),/Using the facts in public/);assert.match(skill(f,'rival-facts'),/Interview first/);
+ assert.match(lf,/## 4\. Switch-reason check/);assert.match(lf,/grow\/growth-moves\.md/);
+ assert.match(f['your-ai-system/CLAUDE.md'],/interview me first/,'their AI interviews before setting a method up');
  assert.match(skill(reg,'legal-floor-growth-copy'),/## 2\. The legal floor/,'the legal floor still ships');
  assert.doesNotMatch(reg['website/website-skill/SKILL.md']||'',/promo code/,'nor a rival-page step in the website skill');
  for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',automation_scope:'personal'},{}],['personal lane',answers,{lane:'personal'}]]){

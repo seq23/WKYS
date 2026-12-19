@@ -175,7 +175,7 @@ export function kitMethods(answers={},personal=false){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers;
  return KIT_METHODS.filter(m=>(m.for==='all'||m.for===(personal?'personal':'business'))&&(!m.when||m.when(v)));
 }
-const methodsBlock=ms=>['## Your methods','Each method\'s full steps are in your-ai-system/skills/<name>/SKILL.md. Claude Code and Codex load them as skills; in a chat app (Claude, ChatGPT, Gemini), add those files to your project\'s files.','',...ms.map(m=>m.rule)].join('\n');
+const methodsBlock=ms=>['## Your methods','Each method\'s full steps are in your-ai-system/skills/<name>/SKILL.md. Claude Code and Codex load them as skills; in a chat app (Claude, ChatGPT, Gemini), add those files to your project\'s files. When a method needs something you do not know yet, interview me first: one short message with numbered questions, then set it up and show me the result for my yes.','',...ms.map(m=>m.rule)].join('\n');
 
 // Who gets which file. `personal`: the household buyer or the personal lane of a combined buyer.
 export function kitUpgrades({approved,answers={},p,files,personal=false,dashboard=false}){
