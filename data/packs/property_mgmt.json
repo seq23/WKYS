@@ -110,7 +110,7 @@
    "rank": 1,
    "lead": true,
    "opportunity": "Win more owners: faster owner-lead replies and proposals",
-   "worth": "doors added (`pm_doors` → target)",
+   "worth": "doors added → target",
    "ai_piece": "owner proposal draft from your templates; the rent number comes from the manager",
    "diy_kit": "owner-lead reply set, proposal template, management-agreement checklist"
   },
@@ -120,7 +120,7 @@
    "opportunity": "Keep owners: monthly reports with plain commentary",
    "worth": "owner churn → target (doors kept)",
    "ai_piece": "commentary draft from the PMS owner report; manager approves",
-   "diy_kit": "report commentary prompt, cadence (`pm_owner_reports`)"
+   "diy_kit": "report commentary prompt and cadence"
   },
   {
    "rank": 3,

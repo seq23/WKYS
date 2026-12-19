@@ -105,7 +105,7 @@
    "rank": 1,
    "lead": true,
    "opportunity": "More returns or clients per season from capacity",
-   "worth": "returns per season (`acc_volume` → target)",
+   "worth": "returns per season → target",
    "ai_piece": "organizer chase, document intake, reject handling",
    "diy_kit": "season capacity plan, chase sequence"
   },

@@ -73,6 +73,10 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
  // multi-venture review passed with 8 unclassed findings and the run died on this check; her ruling: only the red list
  // holds). A fail with unclassed findings still holds (fail closed).
  if(!proposalOnly&&v.verdict==='pass')for(const f of v.findings)if(f&&typeof f==='object'&&!Array.isArray(f)&&!('class' in f))f.class='flag';
+ // A fail whose findings are all labelled flag or cleanup: each label is the checker's own call that nothing holds, so the
+ // draft is read as a pass and the flags ride to the founder (paid TEST run 19 Dec 2026: two buyers refused whole on a fail
+ // carrying only flags; her ruling: only the red list holds). A fail with no findings, or any unclassed or hold finding, stays.
+ if(!proposalOnly&&v.verdict==='fail'&&v.findings.length&&v.findings.every(f=>f&&typeof f==='object'&&LIGHT.includes(f.class)))v.verdict='pass';
  need((v.verdict==='pass')===(v.findings.filter(holding).length===0),502,'Inconsistent assessment review verdict.');
  for(const f of v.findings){
   // A line break inside an issue (a numbered list of contradictions) is layout, not a control payload: read as a space

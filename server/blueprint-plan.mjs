@@ -409,6 +409,8 @@ export function capacity(answers={},ranked=rankCards(answers)){
 
 // C4: page 1. Tile 1 is hours back (with its unit line); tile 2 the cost the buyer would otherwise spend, by their own
 // answers; tile 3 card 1's tracked number and target. Personal items never print on page 1 for a non-individual buyer.
+// The money section's base case counts this share of the freed hours (assets/assessment-financial.js scenarios, base 50%).
+const COUNTED_SHARE=0.5;
 const ONE_CALL={functional:'f2',champion:'ch3',division:'d2',pe:'p3'};
 export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(answers,ranked),money=null,setup=null,new_tools=[],quoted=[],blueprint_id=null,freed=null}={}){
  const t=typeOf(answers),individual=t==='individual',byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
@@ -423,11 +425,13 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const usdRate=rate&&!(t==='solo'&&rate.source!=='given')?rate.usd:null;
  const hard=cards.filter(r=>{const o=byId.get(r.id)?.otherwise;return o==='overtime'||o==='outside'||(o==='hire'&&cap.hire_counts);});
  const cuts=money?.page1?.total_usd_year||0;
- const leverUsd=usdRate==null?null:Math.round(hard.reduce((a,r)=>a+r.hours*usdRate*52,0));
+ // Dollars from hours count the share Costs and capacity counts in its base case, never all of them (paid TEST run 19 Dec
+ // 2026: page 1 said $110,292 a year of time while Costs and capacity counted half the hours, $4,596 a month).
+ const leverUsd=usdRate==null?null:Math.round(hard.reduce((a,r)=>a+r.hours*usdRate*52,0)*COUNTED_SHARE);
  let tile2;
  if(hard.length&&leverUsd!=null)tile2={kind:'hard_lever',usd_year:leverUsd+Math.round(cuts),cards:hard.map(r=>r.id),rate_label:rate.label};
  else if(cuts>0)tile2={kind:'cuts_only',usd_year:Math.round(cuts)};
- else if(usdRate!=null&&hours>0)tile2={kind:'time_value',usd_year:Math.round(hours*usdRate*52),label:'time value, not cash',rate_label:rate.label};
+ else if(usdRate!=null&&hours>0)tile2={kind:'time_value',usd_year:Math.round(hours*usdRate*52*COUNTED_SHARE),label:'time value, not cash',rate_label:rate.label};
  else tile2={kind:'none',usd_year:null};
  const first=cards[0]&&byId.get(cards[0].id);
  const tile3=first&&str(first.metric)?{metric:str(first.metric),line:`${str(first.metric)}: your week-1 count → ${str(first.good)||'your target'}`}:{metric:null,line:null};
@@ -488,9 +492,9 @@ const rateWords=l=>{const t=str(l);return t?t[0].toLowerCase()+t.slice(1):'your 
 export function pageOneTiles(p){
  if(!p?.tiles)return [];
  const t=p.tiles,t2=t.tile2||{};
- const cost=t2.kind==='hard_lever'?`About ${usd(t2.usd_year)} a year you would otherwise spend on new hires, overtime or outside services, by your answers, at ${rateWords(t2.rate_label)}.`
+ const cost=t2.kind==='hard_lever'?`About ${usd(t2.usd_year)} a year you would otherwise spend on new hires, overtime or outside services, by your answers, counting half those hours to stay conservative, at ${rateWords(t2.rate_label)}.`
   :t2.kind==='cuts_only'?`About ${usd(t2.usd_year)} a year in tools you told us you would cut, by your answers.`
-  :t2.kind==='time_value'?`About ${usd(t2.usd_year)} a year of ${p.who||'your team\'s'} time: time value, not cash, at ${rateWords(t2.rate_label)}.`
+  :t2.kind==='time_value'?`About ${usd(t2.usd_year)} a year of ${p.who||'your team\'s'} time, counting half the hours back to stay conservative: time value, not cash, at ${rateWords(t2.rate_label)}.`
   :'No dollar figure: your answers name no cost this plan replaces, so we do not guess one.';
  return [{label:'Hours back',text:t.tile1+'.'},{label:'Cost you would otherwise spend',text:cost},{label:'The number you track first',text:t.tile3?.line?t.tile3.line+'.':'Card 1 names the number to track in week 1.'}];
 }

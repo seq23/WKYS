@@ -192,6 +192,7 @@ assert.equal(repairTargets([]),null);
  const shipped=parseReview(JSON.stringify({version:1,verdict:'pass',findings:[minor,tidy]}));
  assert.equal(shipped.verdict,'pass','a flag finding rides with a pass');assert.deepEqual(shipped.findings,[]);
  assert.deepEqual(shipped.flagged,[{section:minor.section,issue:minor.issue}],'the flag reaches the founder without its class key');assert.equal(shipped.cleanup.length,1,'cleanup stays apart from flags');
- assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[minor]})),/Inconsistent/,'a flag alone never fails the draft');
+ {const onlyFlags=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[minor,tidy]}));assert.equal(onlyFlags.verdict,'pass','a fail carrying only flag and cleanup findings is read as a pass, never a refusal');assert.deepEqual(onlyFlags.findings,[]);assert.deepEqual(onlyFlags.flagged,[{section:minor.section,issue:minor.issue}],'its flag still reaches the founder');assert.equal(onlyFlags.cleanup.length,1);}
+ assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[]})),/Inconsistent/,'a fail with no findings is still refused');
  const both=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[minor,wrong]}));assert.deepEqual(both.findings,[{section:wrong.section,issue:wrong.issue}]);assert.equal(both.flagged.length,1,'a held draft still carries its flags');
  console.log('T5 hold rule: cleanup and flag never hold; harm and unclassed findings under a fail do; unclassed under a pass are flags');}

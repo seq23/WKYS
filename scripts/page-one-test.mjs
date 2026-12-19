@@ -1,6 +1,7 @@
 // Page 1's facts in code (design v7 C1 to C4, PD14, PD15, PD90, PD142): ranking, capacity, the tiles and the Blueprint
 // ID, all from the buyer's own answers.
 import assert from 'node:assert/strict';
+import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {cardScore,rankCards,capacity,pageOneFacts,pageOneFindings,EMERGENCY_LINE,HIRE_HOURS} from '../server/blueprint-plan.mjs';
 import {newBlueprintId,BLUEPRINT_ID_RE,planFacts} from '../server/plan-facts.mjs';
 import {moneyKeep} from '../server/money-keep.mjs';
@@ -85,7 +86,11 @@ assert.ok(capacity(low).role_hours_week<HIRE_HOURS);assert.equal(lp.tiles.tile2.
 assert.equal(lp.tiles.tile2.label,'time value, not cash');
 const high={...low,wf:[card('h',{freq_n:100,minutes:'15',who_role:'csr',otherwise:'hire'})]};
 assert.equal(pageOneFacts({answers:high}).tiles.tile2.kind,'hard_lever');
-assert.equal(pageOneFacts({answers:high}).tiles.tile2.usd_year,Math.round(25*50*52),'hours x the buyer\'s own rate band x 52');
+// Page 1's dollars count the share of hours Costs and capacity counts in its base case (50%), never all of them (paid TEST
+// run 19 Dec 2026: page 1 said $110,292 a year while Costs and capacity counted half the hours, $4,596 a month).
+{const base=calculateFinancialModel({finance_total_hours_week:'25',finance_eligible_hours_week:'25',finance_hourly_value_usd:'50',finance_setup_usd:'0',finance_recurring_usd:'0',finance_avoidable_cash_month_usd:'0'}).scenarios.find(s=>s.name==='base');
+ assert.equal(pageOneFacts({answers:high}).tiles.tile2.usd_year,Math.round(base.annual_capacity_value_cents/100),'page 1 time value = the money section\'s base case for the same hours and rate');
+ assert.match(pageOneTiles(pageOneFacts({answers:high}))[1].text,/counting half (the|those) hours/,'page 1 says it counts half');}
 // Individuals: no dollars on page 1. A solo with no rate given: no dollar value.
 const ind=pageOneFacts({answers:{c1:'individual',wf:[card('i',{freq_n:7,minutes:'15'})]}});
 assert.equal(ind.tiles.tile2.usd_year,null);
@@ -123,7 +128,7 @@ assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
  assert.ok(start>=0&&page1.length>0,'page 1 found');
  assert.ok(page1.includes(`${p.tiles.hours_week} h a week back`)&&page1.includes('put toward growing the business'),'tile 1: hours back toward time_back');
  assert.equal(p.tiles.tile2.kind,'hard_lever');assert.ok(page1.includes('$'+p.tiles.tile2.usd_year.toLocaleString('en-US')+' a year you would otherwise spend'),'tile 2: the hard lever in dollars a year');
- assert.equal(p.tiles.tile2.usd_year,Math.round((6+4)*80*52),'tile 2 = (overtime 6 h + outside 4 h) x the band midpoint x 52');
+ assert.equal(p.tiles.tile2.usd_year,Math.round((6+4)*80*52*0.5),'tile 2 = (overtime 6 h + outside 4 h) x the band midpoint x 52, half counted as in the money section base case');
  assert.ok(page1.includes('Invoices out by Friday: your week-1 count'),'tile 3: card 1\'s tracked number and target');
  assert.deepEqual(pageOneFindings(page1),[],'no banned page-1 phrase');}
 // Each tile 2 case reads as what it is: no rate gives no dollars; time value says "not cash".

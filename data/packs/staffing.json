@@ -96,7 +96,7 @@
    "rank": 1,
    "lead": true,
    "opportunity": "Faster submittals → higher fill rate",
-   "worth": "submittals per recruiter (`st_reqs`); fill rate",
+   "worth": "submittals per recruiter; fill rate",
    "ai_piece": "summaries against stated must-haves (no score)",
    "diy_kit": "submittal template"
   },
@@ -137,7 +137,7 @@
    "lead": false,
    "opportunity": "Job pages with pay ranges",
    "worth": "applies per post",
-   "ai_piece": "job ad drafts with the `[pay range]` slot",
+   "ai_piece": "job ad drafts with the [pay range] slot",
    "diy_kit": "job ad template"
   }
  ],

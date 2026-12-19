@@ -130,9 +130,9 @@
    "rank": 8,
    "lead": false,
    "opportunity": "Cost out without touching headcount: outside services, overtime and temps, tool consolidation, vendor spend",
-   "worth": "outside services, overtime and tool spend, from their own reports (signal: `otherwise` ≠ nothing plus C21 cut tools)",
+   "worth": "outside services, overtime and tool spend, from their own reports",
    "ai_piece": "spend and overtime review from their own reports",
-   "diy_kit": "vendor-spend review steps; hard check: `p7` = cost_out prints this move"
+   "diy_kit": "vendor-spend review steps"
   }
  ],
  "design_notes": {

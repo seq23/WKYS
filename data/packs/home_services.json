@@ -108,7 +108,7 @@
    "rank": 2,
    "lead": false,
    "opportunity": "Grow maintenance agreements at the call and at renewal",
-   "worth": "active agreements (`hs_agreements`) → target",
+   "worth": "active agreements → target",
    "ai_piece": "tech talking-point card from job notes; renewal sequence drafts",
    "diy_kit": "renewal email/text sequence, sign-up checklist, auto-renewal line"
   },

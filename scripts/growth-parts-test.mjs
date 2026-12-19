@@ -185,3 +185,10 @@ console.log('growth-parts-test: ok');
   const s=JSON.stringify(sponsorInput({answers:p}).answers);
   assert.ok(!s.includes('Zorblat')&&!/Family and life/.test(s),'no personal time-back answer reaches the sponsor call ('+(extra.time_back?'picks and words':'words only')+')');
   assert.ok(sponsorInput({answers:p}).answers.goals.length>0,'the business goals stay');}}
+// Printed pack text carries no internal code (paid TEST run 19 Dec 2026: page 1 of an HVAC Blueprint printed "active
+// agreements (`hs_agreements`) → target"): a growth row and the customer lines name things in the buyer's words.
+{const {readdirSync}=await import('node:fs');
+ for(const f of readdirSync('data/packs').filter(f=>f.endsWith('.json'))){const j=JSON.parse(readFileSync('data/packs/'+f,'utf8'));
+  for(const r of j.growth_library||[])for(const [k,v] of Object.entries(r))if(typeof v==='string')assert.doesNotMatch(v,/`/,`${f} growth row ${k} prints an internal code: ${v}`);}
+ for(const id of ['company_policy_relax_cell','inside_company_day1_no_ai'])assert.doesNotMatch(line(id),/`/,`${id} prints code marks`);
+ console.log('growth rows and customer lines print no internal codes');}

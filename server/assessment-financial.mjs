@@ -360,6 +360,11 @@ export function financialVerdict(answers={}){
   const cash=p.cash?.status==='ready'&&(p.cash.scenarios.find(s=>s.name==='base')?.annual_avoidable_cash_cents||0)>0?'some avoidable personal cash spending is removed':'no avoidable personal cash spending is modeled';
   return `personal base case: the main return is recovered personal hours (never monetized as an hourly wage or business revenue); ${cash}; personal setup and monthly spend are tracked separately in Costs and capacity`;
  }
+ // Hours the buyer could not size come from the plan (finance_hours_from_plan), which the writer has not written yet: the
+ // model is read with a stand-in hour so the summary is told the return is freed time, never "figures incomplete" while
+ // Costs and capacity goes on to show the plan's hours and their worth (paid TEST run 19 Dec 2026, technology buyer).
+ if(m.status!=='ready'&&answers.finance_hours_from_plan==='yes'&&answers.plan_hours_week==null&&calculateFinancialModel({...answers,plan_hours_week:'1.00'}).status==='ready')
+  return 'base case: the main return is freed staff time (capacity value, not cash), sized from the plan\'s own hour estimates in Prioritized opportunities and shown in Costs and capacity; the cost is what Cost assumptions prices; never say the figures are incomplete or that no return is shown, and never say whether or when the cost is recovered or paid back';
  if(m.status!=='ready')return 'not_modeled: the customer figures are incomplete, so Costs and capacity shows no return';
  const base=m.scenarios.find(s=>s.name==='base');
  // Money fix (6 Dec 2026): the writer sees this before it prices the plan, so it says nothing about cost recovery; the
