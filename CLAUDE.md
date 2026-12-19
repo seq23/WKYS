@@ -6,3 +6,6 @@ Commercial plan, backlog and security notes live in the Boss OS `wkys` brain (pr
 ## Cost and identity rules
 - Model use: **nothing paid** for search, growth, CI or background automation (`config/llm_routing.json` pins `max_cost_usd: 0` and `paid_fallback: false`). Paying-customer Blueprint runtime routes are explicitly listed in `model-plan.allow.json` and never run in CI. See `docs/cost/zero-paid-llm.md`; enforced by `npm run model-plan:check` and `scripts/zero-paid-llm-test.mjs` (in `npm test`).
 - Site identity, `sameAs`, and Spry Labs `parentOrganization` live in one file: `site/entity.json` (read by `site/data.mjs`, emitted into JSON-LD by `site/render.mjs`, watched weekly by `.github/workflows/entity-backlink-watch.yml`).
+
+## Kit methods
+- How a customer runs their AI after the Blueprint (builder-reviewer, expert panel, legal floor and growth copy, ads, and more later) lives in `data/kit-methods/`: one file per method plus one line in its index, shipped into the handoff kit by `server/kit-upgrades.mjs`. A new method never adds an intake question or changes a Blueprint prompt. Selling copy in any method follows legal floor first, growth copy inside it.
