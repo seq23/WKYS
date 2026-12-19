@@ -145,7 +145,12 @@ const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),ori
  assert.equal(wr.e.code,'REVIEW_UNRESOLVED','writer stage: held for the founder, not a 502: '+wr.e.message);
  const rv=JSON.parse(wr.e.review);assert.equal(rv.verdict,'fail','a held draft never carries a passing receipt, so it cannot publish');
  assert.equal(rv.founder_flags[0].kind,'held after three tries');assert.match(wr.e.findings[0].issue,/incomplete: run it again; never approve it as is/);
- assert.ok(wr.e.report.length>=100,'what was written is saved');}
+ assert.ok(wr.e.report.length>=100,'what was written is saved');
+ // Unfinished on its first attempt (root fix 19 Dec 2026): the job runs once more on its own before anything is filed.
+ const first=await(async()=>{const jenv=await jobEnv(),original=globalThis.fetch;
+  try{const h=await blueprintJob(jenv,(m,vendor)=>vendor==="gemini"?pass:broken),job={...h.job,attempts:1};
+   try{await advancedDraft(jenv,{answers:answersFixture},[],h.call,job);return null;}catch(e){return e;}}finally{globalThis.fetch=original;}})();
+ assert.equal(first?.code,'WRITER_STOPPED_RETRY');assert.equal(first.retryable,true,'the job retries itself');}
 
 // p2 end to end: the named holder reaches the repair of Cost assumptions (it is on the admission allowlist), never a dead end.
 {const bad=structureFixtureV3(answersFixture),good=structureFixtureV3(answersFixture);bad.sections['Cost assumptions'][0].recurring_cost='USD 40 a month: 2 Google Workspace seats at USD 20, source E2';

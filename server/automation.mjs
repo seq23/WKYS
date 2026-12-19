@@ -115,7 +115,10 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // A writer call still refused after its three tries is held with what it wrote, marked incomplete: the founder runs it
  // again (a held draft's review fails, and publishing needs a passing receipt, so it can never go out as is).
  try{written=await writeBlueprint(run,rules,input,{left:WRITER_REWRITES_MAX},resume?{steps:saved,today:resume.today}:{});}
- catch(e){if(!holds(e))throw e;let part=null;try{part=JSON.parse(String(e.raw).replace(/^\s*```(?:json)?|```\s*$/g,''));}catch{}
+ // Unfinished, first attempt (root fix 19 Dec 2026): the job runs once more on its own (its finished writer steps are kept,
+ // writer-steps.mjs), before anything is filed for the founder.
+ catch(e){if(!holds(e))throw e;if(job?.attempts===1)throw new AssessmentJobError('WRITER_STOPPED_RETRY','The writer stopped before the draft was finished; the job runs once more on its own.',{retryable:true});
+  let part=null;try{part=JSON.parse(String(e.raw).replace(/^\s*```(?:json)?|```\s*$/g,''));}catch{}
   throw heldOn(part&&typeof part==='object'?part:{sections:{}},e,null,' The writer stopped here, so this draft is incomplete: run it again; never approve it as is.');}
  // A draft holding a writer call's flagged slips is admitted (soft); every other rule refuses as before.
  try{structured=validateAssessmentQuality(parseStructure(written.raw,a.answers,{version:CURRENT_VERSION,soft:[]}),a.answers,evidence,502,{soft:[]});}catch(e){
