@@ -306,13 +306,19 @@ export function quoteOnlyLine(e,{seats=null,plan=null,short=false}={}){
 // asked to move or drop it. Cost assumptions cost fields have their own shape check (assessment-financial costFieldIssue).
 // A spreadsheet cell reference ($O$1) is not money, and a tool's name written as a formula (WORKDAY(...), the Google Sheets
 // date function) is not the tool (free run 18 Dec 2026: two Blueprints held over a WORKDAY formula). Names match as written.
-const MONEY_NEAR=/(?:(?<![A-Za-z])\$|\bUSD\s?)\d|\bplanning band\b/i;
+// A limit is not a price (6b re-run 19 Dec 2026, functional: code's own access sentence "role without refunds over USD 100,
+// ... in Loop Returns" held the Blueprint through three repairs no edit could reach). An amount right after over, under,
+// above, below, up to, more than, less than, at least or exceeding is a threshold, unless a billing period or seat follows it.
+const AMOUNT=/(?:(?<![A-Za-z])\$|\bUSD\s?)\d[\d,]*(?:\.\d+)?/gi;
+const LIMIT_BEFORE=/\b(?:over|under|above|below|up to|more than|less than|at least|exceeding|beyond)\s*$/i;
+const BILLED_AFTER=/^\s*(?:\/|a |an |per |each )?\s*(?:mo|month|year|yr|annum|seat|user|licen[cs]e|member)\b|^\s*(?:monthly|yearly|annually)\b/i;
+const priceNear=s=>{if(/\bplanning band\b/i.test(s))return true;for(const m of s.matchAll(AMOUNT)){const before=s.slice(0,m.index),after=s.slice(m.index+m[0].length);if(!LIMIT_BEFORE.test(before)||BILLED_AFTER.test(after))return true;}return false;};
 const escRe=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 export function quoteOnlyFindings(sections,names=quoteOnlyNames()){
  const res=names.map(n=>[n,new RegExp('\\b'+escRe(n)+'\\b(?!\\s*\\()')]),out=[];
  for(const [section,rows] of Object.entries(sections||{}))for(const r of Array.isArray(rows)?rows:[])if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){
   if(typeof v!=='string'||(section==='Cost assumptions'&&(k==='setup_cost'||k==='recurring_cost')))continue;
-  for(const s of v.split(/(?<=[.;!?])\s+|\n+/))for(const [n,re] of res)if(re.test(s)&&MONEY_NEAR.test(s)){out.push({section,issue:`${r.workflow_id?r.workflow_id+' ':''}${k} prints a figure beside ${n}, which publishes no price: write that ${n} is priced on request (ask ${n} for a written quote) and give no price, band or range for it.`});break;}
+  for(const s of v.split(/(?<=[.;!?])\s+|\n+/))for(const [n,re] of res)if(re.test(s)&&priceNear(s)){out.push({section,issue:`${r.workflow_id?r.workflow_id+' ':''}${k} prints a figure beside ${n}, which publishes no price: write that ${n} is priced on request (ask ${n} for a written quote) and give no price, band or range for it.`});break;}
  }
  return out;
 }

@@ -61,6 +61,11 @@ export const APPROACH_MAX=1200;
 // Paid TEST p2 on b7eb069 (5 Dec 2026): the one repair rewrote a Build specifications steps field to 1,232 characters
 // against an ask of 1,000 and was refused, losing the Blueprint. Setup steps get the widest margin: ask 1000, refuse past 1600.
 export const STEPS_MAX=1600;
+// 6b re-run 19 Dec 2026 (multi-venture): the checker asked three times for the W1 sheet's full formulas, tab layout and
+// column map; each editor answer ran 3,800 to 4,000 characters and was refused at 3,000, so the Blueprint was held for a
+// build the editor had written. A count of our own text never fails a build (no-petty-tests): the hard ceiling only
+// catches broken output, at twice the widest real answer seen.
+export const STEPS_CEILING=8000;
 // Paid TEST batch on 19415e7 (5 Dec 2026): p3's owner QA refused a tradeoff whose BUILD and HYBRID parts never weighed
 // fit or security. Six criteria for each of four options do not fit in 1,000 characters, so the tradeoff gets its own
 // limit and a code check (below) that every option touches every criterion, in plain words, before any paid review.
@@ -284,7 +289,7 @@ export const FINISHED_MAX=Object.freeze({[CARD]:{strategy:4000,mistakes:1500,ste
 // fixtures) and the research appendix.
 export const DRAFT_MAX=REPORT_MAX-10000;
 export const finishedCeilings=()=>Object.entries(FINISHED_MAX).map(([h,o])=>h+' '+Object.entries(o).map(([k,n])=>k+' '+n).join(', ')).join('; ');
-export function fieldMax(heading,key){return key==='fact_quote'?240:FINISHED_MAX[heading]?.[key]??(heading==='Implementation options'&&key==='tradeoff'?Math.max(TRADEOFF_MAX,4000):heading==='Build specifications'&&key==='steps'?Math.max(STEPS_MAX,3000):longField(heading,key)?Math.max(APPROACH_MAX,3000):2500);}
+export function fieldMax(heading,key){return key==='fact_quote'?240:FINISHED_MAX[heading]?.[key]??(heading==='Implementation options'&&key==='tradeoff'?Math.max(TRADEOFF_MAX,4000):heading==='Build specifications'&&key==='steps'?STEPS_CEILING:longField(heading,key)?Math.max(APPROACH_MAX,3000):2500);}
 // The buyer's family (intake answer buyer_family / automation_scope) decides the records of For your situation.
 // Every buyer perspective has its own dedicated family; one-person business buyers get solo; any other or missing role gets owner.
 const FAMILY_OF=Object.freeze({multi_venture:'multi_venture',combined:'combined',functional:'functional',division:'division',ai_leader:'ai_leader',technology:'technology',pe:'pe',champion:'champion',individual:'personal',personal:'personal'});

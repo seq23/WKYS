@@ -67,3 +67,13 @@ console.log(`Vendor price list: ${VENDOR_PRICES.length} dated entries admitted a
  assert.equal(quoteOnlyFindings(row('Workday costs about $40 a seat.'),['Workday']).length,1,'the product beside a figure is still found');
  assert.deepEqual(quoteOnlyFindings(row('Use the workday count, about $40 of time.'),['Workday']),[],'names match as written: an ordinary lower-case word is not the product');
  console.log('quote-only names: formulas and cells are not products or money');}
+
+// A limit is not a price (6b re-run 19 Dec 2026, functional: "role without refunds over USD 100, ... in Loop Returns",
+// a code-written access sentence, held the Blueprint). A figure billed per period or seat after a limit word still is.
+{const row=t=>({'Build specifications':[{workflow_id:'W2',steps:t}]}),L=['Loop Returns'];
+ assert.deepEqual(quoteOnlyFindings(row('IT gives Support agents role without refunds over USD 100, name confirmed by IT in Loop Returns.'),L),[],'a refund limit is not a price');
+ assert.deepEqual(quoteOnlyFindings(row('Orders above $500 wait for the COO in Loop Returns.'),L),[],'an approval threshold is not a price');
+ assert.equal(quoteOnlyFindings(row('Loop Returns costs over $500 a month.'),L).length,1,'a billed figure after a limit word is a price');
+ assert.equal(quoteOnlyFindings(row('Loop Returns is USD 155 per month.'),L).length,1,'a plain price is found');
+ assert.equal(quoteOnlyFindings(row('Refunds over USD 100 go to a lead; Loop Returns runs about $2,000.'),L).length,1,'one real figure in the sentence is enough');
+ console.log('quote-only: limits are not prices');}

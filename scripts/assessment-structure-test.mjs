@@ -26,7 +26,9 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
   b.steps='s'.repeat(1600);assert.equal(parse(d).version,2,'1600 accepted');
   // Paid TEST p2 on cb5a8e3: a 739-character plain-words Executive summary strategy was refused at 600.
   {const e=withApproach(ok[0]);e.sections['Executive summary'][0].strategy='Each week the reviewer stops matching by hand. '.repeat(16).trim();assert.equal(parse(e).version,2,'a 739-character Executive summary strategy is accepted');}
-  b.steps='s'.repeat(3001);assert.throws(()=>parse(d),/Invalid text: Build specifications \/ steps/,'steps over generous ceiling refused');
+  // 6b re-run 19 Dec 2026: the editor's full sheet build (formulas, tabs, column map) ran 3,990 characters and was refused.
+  b.steps='s'.repeat(3990);assert.equal(parse(d).version,2,'a 3,990-character full build is accepted');
+  b.steps='s'.repeat(8001);assert.throws(()=>parse(d),/Invalid text: Build specifications \/ steps/,'steps past the broken-output ceiling refused');
   const e=withApproach(ok[0]);e.sections['Implementation options'][0].approach=ok[0]+' '+'x'.repeat(3000);assert.throws(()=>parse(e),/Invalid text: Implementation options \/ approach/,'approach over generous ceiling refused');}
  // Paid TEST p1/p2 on b7eb069: the writer is told freed time is measured in the pilot (never 'no savings are calculated')
  // and that names it proposes for the build are labelled proposed.
