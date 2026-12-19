@@ -96,11 +96,13 @@ const pass='{"version":1,"verdict":"pass","findings":[]}';
    try{return {r:await advancedDraft(jenv,{answers:a},[],h.call,h.job),repairs,reservations:h.reservations};}catch(e){return {e,repairs,reservations:h.reservations};}}
   finally{globalThis.fetch=original;}};
  const lost=await run(three);
- assert.equal(lost.e?.code,'REVIEW_UNRESOLVED','3 tonight records after every rewrite are held for the founder, never failed: '+lost.e?.message);
+ // Root fix 19 Dec 2026 (her words: "If it can't be repaired, it becomes a flag in your founder review and the Blueprint still
+ // ships"): a count slip still open after its tries finishes as a founder flag, never held, never failed.
+ assert.ok(lost.r,'3 tonight records after every rewrite finish with a flag: '+lost.e?.message);
  assert.equal(lost.repairs.length,2,'one admission repair, then one review repair of the held slip');
  assert.equal(lost.reservations.filter(x=>x.purpose==='repair').length,3,'writer rewrite, admission repair, review repair: metered inside the cap');
  assert.match(JSON.stringify(lost.repairs[1]),/needs 1 to 2 tonight records/,'the review repair is told the held rule');
- assert.ok(lost.e.findings.some(f=>/1 to 2 tonight records/.test(f.issue)),'the founder is shown the held rule');
+ assert.ok(JSON.parse(lost.r.review).flagged.some(f=>/1 to 2 tonight records/.test(f.issue)),'the founder is shown the rule as a flag');
  const sent=JSON.parse(lost.repairs[0][1].content);assert.deepEqual(sent.targets,[SITUATION]);
  assert.match(sent.findings[0].issue,/TEMPLATE_PLACEHOLDER/,'the repair is told the rule it is for');
  assert.match(sent.findings[0].issue,/Keep these earlier admission fixes: Structured assessment: For your situation needs 1 to 2 tonight records/,'the writer\'s own rewrite rides into the repair');

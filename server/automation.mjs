@@ -76,7 +76,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // floor) is a finding for the editor's rounds and a founder flag, so an unsettled one holds the draft for her, never fails it.
  pub.export.render_records.flags=[...(pub.export.render_records.flags||[]),...slips.map(f=>({section:f.section,kind:'held after three tries',text:f.issue})),...waivedFlags];
  const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
- return {verdict:withStructure(result.verdict,structure),cleanup:result.cleanup||[],flagged:result.flagged||[],publication:pub,receipt:result.receipt};};
+ return {verdict:withStructure(result.verdict,structure),modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings.filter(f=>/carries the emergency line/.test(f.issue))].map(f=>f.section+'\u0000'+f.issue)),cleanup:result.cleanup||[],flagged:result.flagged||[],publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
@@ -135,7 +135,10 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   for(;;){
    // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
    const rule=err.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);
-   if(seen.includes(rule)||repairs-before>=ADMISSION_REPAIRS_MAX){const w=admitWaived(doc,err);if(w){structured=w;break;}throw heldOn(doc,err);}
+   // A refusal of a field code writes (owner code) cannot be changed by a model try: it goes straight to the waiver and a
+   // founder flag, spending no repair call (root fix 19 Dec 2026).
+   const codeOwned=!!written?.decided&&messagesOf(err).every(m=>refusalClass(admissionCode(new HttpError(502,m))).owner==='code'); // code writes these fields only when decisions exist
+   if(codeOwned||seen.includes(rule)||repairs-before>=ADMISSION_REPAIRS_MAX){const w=admitWaived(doc,err);if(w){structured=w;break;}throw heldOn(doc,err);}
    // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
    // batches on 401c50e and 76d8e89). A refusal naming no section is not regenerated whole: a many-workflow Blueprint
    // cannot be rewritten inside the lease, and each call's own shape was already admitted (and rewritten once if needed).
@@ -186,7 +189,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',pending?.findings||[...leftOut,...review.findings,...flagged,...cleanup].slice(0,12),pending?.doc||structured);repairs++;round++;leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',pending?.findings||[...leftOut,...review.findings,...flagged,...cleanup].slice(0,40),pending?.doc||structured);repairs++;round++;leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
@@ -197,7 +200,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // T5: a passing draft's flag and cleanup findings get one editor round while the caps allow. The edit is kept only when
  // its own check passes too; anything else keeps the passing draft as it was: its cleanup rides as notes and its flags
  // go to the founder digest (server/blueprint-founder-digest.mjs), cleared by her before approval.
- const light=[...flagged,...cleanup].slice(0,12);
+ const light=[...flagged,...cleanup].slice(0,40);
  if(job&&review.verdict==='pass'&&light.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(light)){
   try{const out=await editWith('repair',light,structured);repairs++;round++;
    if(out.applied.length&&!out.unrepaired?.length){const nextReport=render(out.doc),c=await runReview(nextReport,'repair_review');
@@ -205,6 +208,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
     else warnings.add('CLEANUP_EDIT_NOT_KEPT');}}
   catch(e){warnings.add('CLEANUP_EDIT_NOT_KEPT');console.warn('CLEANUP_EDIT_NOT_KEPT',e instanceof AssessmentJobError?e.code:admissionCode(e));}
  }
+ // Code-layer findings still open after the rounds (structure, frames, buyer-read layout) are never the red list: when the
+ // checker itself passed, they ride to founder review as flags and the draft finishes (root fix 19 Dec 2026). The receipt
+ // is the checker's own, so nothing is published past a failing check.
+ // A banned claim in a code-printed frame (a guarantee, a payback promise) is the red list: it still holds for her override.
+ if(review.verdict!=='pass'&&job&&checked?.modelPass&&review.findings.length&&!review.findings.some(f=>checked.red?.has(f.section+'\u0000'+f.issue))){flagged=[...flagged,...review.findings];review={...review,verdict:'pass',findings:[]};warnings.add('CODE_FINDINGS_FLAGGED');}
  const reviewJson=JSON.stringify({...review,...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
