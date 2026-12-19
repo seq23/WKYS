@@ -481,13 +481,15 @@ const COST_SECTIONS=new Set(['Cost assumptions','Costs and capacity']);
 // that opens with its marker in a workflow's Finished work is the source; the same marker's text in that workflow's
 // Build specifications messages is replaced by it word for word. A text printed once is left as written.
 const MARK=/Ready-to-send text "([^"\n]{1,120})"/g;
-function textBlocks(t){const s=str(t),hits=[...s.matchAll(MARK)];return hits.map((m,i)=>({name:m[1],start:m.index,end:i+1<hits.length?hits[i+1].index:s.length,text:s.slice(m.index,i+1<hits.length?hits[i+1].index:s.length).trimEnd()}));}
+function textBlocks(t){const s=str(t),hits=[...s.matchAll(MARK)];return hits.map((m,i)=>({name:m[1],start:m.index,end:i+1<hits.length?hits[i+1].index:s.length,text:s.slice(m.index,i+1<hits.length?hits[i+1].index:s.length).replace(/[\s\u00a6]+$/u,"")}));}
 export function oneCopyMessages(sections){
  const fin=arr(sections?.['Finished work']),specs=arr(sections?.['Build specifications']);
  for(const spec of specs){if(!spec||typeof spec.messages!=='string')continue;const id=str(spec.workflow_id);
   const source=new Map();for(const r of fin)if(r&&str(r.workflow_id)===id)for(const v of Object.values(r))if(typeof v==='string')for(const b of textBlocks(v))if(!source.has(b.name))source.set(b.name,b.text);
   if(!source.size)continue;
-  spec.messages=textBlocks(spec.messages).reverse().reduce((s,b)=>source.has(b.name)&&source.get(b.name)!==b.text?s.slice(0,b.start)+source.get(b.name)+(b.end<s.length?'\n':'')+s.slice(b.end).replace(/^\s+/,''):s,spec.messages);}
+  // Only the text itself is replaced: whatever separated it from the next text stays, and a source that is not plain
+  // one-line text (the field's own rule) is never copied (replay 19 Dec 2026: a joining newline held the owner draft).
+  spec.messages=textBlocks(spec.messages).reverse().reduce((s,b)=>{const to=source.get(b.name);return to&&to!==b.text&&!/[\u0000-\u001f\u007f\u2028\u2029]/u.test(to)?s.slice(0,b.start)+to+s.slice(b.start+b.text.length):s;},spec.messages);}
  return sections;
 }
 // The writing points to the cost table (root fix 19 Dec 2026): a dollar figure outside the cost sections that is one of
