@@ -20,10 +20,12 @@ const leaks=body=>JSON.stringify(body).match(/[0-9a-f]{8}-[0-9a-f]{4}|@|\$|cs_li
  assert.equal(r.status,200);assert.equal(r.body.ok,false);assert.equal(r.body.state,'NOT_PROVEN');assert.equal(r.body.checks.live_paid_order,false);assert.ok(r.body.missing.length===1&&r.body.missing[0].length>20);
  // The order query is the live-mode filter: live Checkout session, paid, not comped (TEST100 rows are split out below).
  const q=s.seen[0].q;assert.equal(s.seen[0].table,'spry_orders');assert.equal(q.status,'eq.paid');assert.equal(q.kind,'eq.assessment');assert.equal(q.stripe_session,'like.cs_live_*');assert.equal(q.comped_at,'is.null');assert.equal(q.select,'contact_id,blueprint_test_promotion_id');assert.equal(r.body.proof,null);}
+ // Her TEST100 order is recorded comped (100% off), so it is read by its own query: live session, TEST100 promotion, paid or comped.
+ {const s=store();await realSaleProof(s.call);const t=s.seen[1].q;assert.equal(s.seen[1].table,'spry_orders');assert.equal(t.status,'in.(paid,comped)');assert.equal(t.stripe_session,'like.cs_live_*');assert.equal(t.blueprint_test_promotion_id,'not.is.null');assert.equal(t.comped_at,undefined,'a comped TEST100 order counts');}
 // 2. A live paid order whose Blueprint is not written and checked yet: still NOT PROVEN.
 {const s=store({orders:[{contact_id:CONTACT}],assessments:[]});const r=await realSaleProof(s.call);
  assert.equal(r.body.ok,false);assert.equal(r.body.state,'NOT_PROVEN');assert.equal(r.body.checks.live_paid_order,true);assert.equal(r.body.checks.blueprint_written_and_checked,false);
- assert.match(s.seen[2].q.or,/status\.eq\.published/);assert.match(s.seen[2].q.or,/draft_status\.eq\.ready/);}
+ assert.match(s.seen[3].q.or,/status\.eq\.published/);assert.match(s.seen[3].q.or,/draft_status\.eq\.ready/);}
 // 3. Both on record: PASS, and the answer carries no id, email, amount or session.
 {const s=store({orders:[{contact_id:CONTACT,email:'a@b.c',amount:150000}],assessments:[{status:'published'}]});const now=new Date('2026-12-10T15:00:00Z');const r=await realSaleProof(s.call,now);
  assert.equal(r.status,200);assert.equal(r.body.ok,true);assert.equal(r.body.state,'PASS');assert.deepEqual(r.body.missing,[]);assert.equal(r.body.checked_at,now.toISOString());
