@@ -72,7 +72,9 @@ assert.equal(PDF_OPTIONS.outline,true);assert.equal(PDF_OPTIONS.tagged,true);ass
 // R6 the Worker's request path: a good print is returned; a bad one, a dead browser or no binding never is.
 const fonts=()=>Object.fromEntries(Object.keys(FONT_FILES).map(k=>[k,'AA==']));
 const req=body=>new Request('https://blueprint-render.internal/pdf',{method:'POST',body:JSON.stringify(body)});
-const browserFor=(pdf,log=[])=>async()=>({newPage:async()=>({setJavaScriptEnabled:async v=>{(log.guards??=[]).push({js:v});},setRequestInterception:async v=>{(log.guards??=[]).push({intercept:v});},on:(ev,fn)=>{if(ev==='request')(log.guards??=[]).push({decide:u=>{let out;fn({url:()=>u,continue:()=>{out='continue';},abort:()=>{out='abort';}});return out;}});},setContent:async h=>log.push(h),evaluate:async()=>{},pdf:async o=>{log.push(o);return pdf;}}),close:async()=>log.push('closed')});
+// The fake page writes into the pdf() options as real puppeteer does, so frozen options fail here, not only in production
+// (20 Dec 2026: "Cannot assign to read only property 'tagged'" broke every live print since 12 Dec).
+const browserFor=(pdf,log=[])=>async()=>({newPage:async()=>({setJavaScriptEnabled:async v=>{(log.guards??=[]).push({js:v});},setRequestInterception:async v=>{(log.guards??=[]).push({intercept:v});},on:(ev,fn)=>{if(ev==='request')(log.guards??=[]).push({decide:u=>{let out;fn({url:()=>u,continue:()=>{out='continue';},abort:()=>{out='abort';}});return out;}});},setContent:async h=>log.push(h),evaluate:async()=>{},pdf:async o=>{o.tagged=o.tagged;log.push(o);return pdf;}}),close:async()=>log.push('closed')});
 {const log=[];const r=await renderRequest(req({html:vols.blueprint.html,bookmarks:vols.blueprint.outline.length}),{BROWSER:{}},{launch:browserFor(fixture('blueprint'),log),fonts});
  assert.equal(r.status,200);assert.equal(r.headers.get('Content-Type'),'application/pdf');
  assert.ok(!log[0].includes(FONTS_SLOT)&&log[0].includes('@font-face'),'fonts injected');assert.deepEqual(log[1],PDF_OPTIONS);assert.equal(log.at(-1),'closed');}

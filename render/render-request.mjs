@@ -22,7 +22,7 @@ export async function renderRequest(request,env,{launch,fonts}){
   page.on('request',r=>{const u=r.url();return /^(data:|about:blank)/.test(u)?r.continue():r.abort();});
   await page.setContent(withFonts(html,fonts()),{waitUntil:'load',timeout:60000});
   await page.evaluate(()=>document.fonts.ready);
-  const pdf=new Uint8Array(await page.pdf(PDF_OPTIONS));
+  const pdf=new Uint8Array(await page.pdf({...PDF_OPTIONS}));
   const findings=await pdfFindings(pdf,{bookmarks});
   if(findings.length)return json(422,{error:'RENDER_REFUSED',findings});
   return new Response(pdf,{headers:{'Content-Type':'application/pdf','Cache-Control':'no-store'}});
