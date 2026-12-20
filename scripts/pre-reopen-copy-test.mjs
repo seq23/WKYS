@@ -73,6 +73,14 @@ assert.deepEqual(wide, [], `removed claims on built pages:\n${wide.join('\n')}`)
   assert.ok(served.length >= 20, `scanned only ${served.length} served scripts`);
   assert.deepEqual(found, [], `advisory product wording in served scripts or search facts:\n${found.join('\n')}`);
   assert.doesNotMatch(readFileSync('assets/funnel-client.js', 'utf8'), /financial model workbook|Own AI Setup File/i, "portal: What you'll receive names no removed deliverable");
+  // Her ask (20 Dec 2026): after the interview the buyer is told the 3 things they get, and the checkout the first
+  // Blueprint button jumps to says what the $1,500 includes. Both name the Blueprint, the Workbook and the AI setup kit.
+  const portal = readFileSync('assets/funnel-client.js', 'utf8'), buy = readFileSync('blueprint.html', 'utf8');
+  const box = buy.slice(buy.indexOf('id="buy"'), buy.indexOf('class="buy-split"'));
+  for (const [where, t] of [['portal after the interview', portal.slice(portal.indexOf('waiting-receive'), portal.indexOf('recvBox.append(ul)'))], ['checkout at #buy', box]])
+    for (const thing of [/Blueprint/, /Workbook/, /AI setup kit/]) assert.match(t, thing, `${where}: names ${thing}`);
+  assert.match(box, /Included in your \$1,500/, 'checkout: the $1,500 box sits in the buy section, above the form');
+  assert.match(box, /No installation is included/, 'checkout: the $1,500 box keeps the no-installation line');
 }
 
 // 1c. Previews show what the frozen design delivers (meaning, never counts).

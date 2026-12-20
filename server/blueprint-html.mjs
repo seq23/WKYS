@@ -47,12 +47,15 @@ const HIDDEN=new Set(['workflow_id','fact_key','fact_quote','intake_workflow','e
 const FIELD_LABEL=Object.freeze({team_roles:'Who does what',unknowns_or_assumptions:'Assumptions to confirm',one_number:'The one number to watch',first_monday:'First Monday'});
 
 // Where each section prints. The Blueprint is the read (V1); the Workbook is the plan: cards, then modules, then reference.
-export const BLUEPRINT_SECTIONS=Object.freeze(['Executive summary','First five weeks','Finished work',FINANCIAL_HEADING,'Security and permissions','What we would skip']);
+export const BLUEPRINT_SECTIONS=Object.freeze(['Executive summary','First five weeks',FINANCIAL_HEADING,'What we would skip']);
+// Length call (20 Dec 2026): the Blueprint is the read, about 25 pages; the full ready-to-use work and the per-workflow security
+// detail print once, in the Workbook. The Blueprint lists each piece of finished work in one line and points to it.
+export const WORKBOOK_DETAIL_SECTIONS=Object.freeze(['Finished work','Security and permissions']);
 export const MODULE_SECTIONS=Object.freeze(['For your situation','Three quick wins','30/60/90 roadmap','Personalized prompt library','Prioritized opportunities','Current technology','Cost assumptions','Learning curriculum','Ownership transfer',SUGGESTED,UNPLANNED]);
 export const REFERENCE_SECTIONS=REFERENCE;
 // Buyer names for internal section names (the retired PDF's display headings, kept).
 const TITLE=Object.freeze({'Executive summary':'Your plan on one page','Security and permissions':'Security summary',[UNPLANNED]:'The ranked rest','Technology alternatives':'Other tools we weighed','Implementation options':'Options we weighed'});
-const placed=new Set([...BLUEPRINT_SECTIONS,...MODULE_SECTIONS,...REFERENCE_SECTIONS,CARD,GROWTH,SPONSOR]);
+const placed=new Set([...BLUEPRINT_SECTIONS,...WORKBOOK_DETAIL_SECTIONS,...MODULE_SECTIONS,...REFERENCE_SECTIONS,CARD,GROWTH,SPONSOR]);
 // Sections the publication carries that no volume prints. An empty list is the only pass; the renderer refuses otherwise.
 export function unplacedSections(sections={}){
  return Object.keys(sections||{}).filter(h=>!placed.has(h)&&(arr(sections[h]).length||h===FINANCIAL_HEADING));
@@ -144,6 +147,14 @@ function moneyBlock(report){
 // The lane total prints only when a row carries the buyer's own figure (the no-figure page-1 line points at §8b itself).
 export const MONEY_TITLE='Money you can keep';
 export const CLOSING_TITLE='Your next step';
+// Her question 20 Dec 2026 ("what about the handoff for the customer's claude or chat or whatever llm they choose? is that in
+// the workbook?"): both volumes name the AI handoff kit and how to start it, so the buyer never has to find it alone.
+export const AI_HANDOFF_TITLE='Set it up in your own AI';
+export const AI_HANDOFF_LINES=Object.freeze([
+ 'Your workspace has an AI handoff kit to download with this Blueprint. Open START-HERE.md in the zip first.',
+ 'It sets up the AI you choose, whether ChatGPT, Claude, Gemini, Codex or Cursor, on the web, the desktop app or the terminal, so it already knows your business, your rules, your prompts and the checks in this plan.',
+ 'Prefer one file? The AI implementation handoff text file holds the same setup in one piece, ready to add to a ChatGPT Project, a Claude Project or a Gemini Gem.']);
+const aiHandoffHtml=()=>`<div class="callout"><p class="callout-label">${AI_HANDOFF_TITLE}</p>${AI_HANDOFF_LINES.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`;
 export function closingLine({household=false,paid=false}={}){
  const call=`request one free 45-minute call with our team about this Blueprint within 30 days of delivery, subject to availability. Write to ${REPLY_TO} to ask.`;
  if(household)return `Start with card 1 this week. If you want help, you can ${call}`;
@@ -340,7 +351,11 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
  addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
- for(const h of ['First five weeks','Finished work'])addB(h,recordTable(h,arr(data.sections[h]),nm));
+ addB('First five weeks',recordTable('First five weeks',arr(data.sections['First five weeks']),nm));
+ const finished=arr(data.sections['Finished work']);
+ if(finished.length){bOut.push({kind:'section',title:'Finished work',id:'blueprint-finished-work'});
+  const li=finished.map(r=>{const wf=str(r.workflow_id),kind=str(r.deliverable_kind);return `<li><strong>${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}</strong>${kind?' — '+esc(label(kind).toLowerCase()):''}</li>`;}).join('');
+  bBody.push(`<section class="section" id="blueprint-finished-work"><h1>Finished work</h1><p class="intro">Each workflow comes with work that is ready to use: copy it as written and fill only the [square brackets]. The full text, the prompt and a worked example for each are in the Workbook, under Finished work.</p><ul>${li}</ul></section>`);}
  if(cards.length){bOut.push({kind:'section',title:'Plan at a glance',id:'blueprint-plan-at-a-glance'});
   const boxes=cards.map((c,i)=>{bOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('blueprint','card',c.workflow_id)});return summaryBox(c,frames[i],i,nm);}).join('');
   bBody.push(`<section class="section" id="blueprint-plan-at-a-glance"><h1>Plan at a glance</h1><p>Your ${cards.length} plans, each summed up in one box. The full plan for each is in the Workbook.</p>${boxes}</section>`);}
@@ -349,9 +364,10 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
  const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections);
  if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
- for(const h of ['Security and permissions','What we would skip'])addB(h,recordTable(h,arr(data.sections[h]),nm));
+ addB('What we would skip',recordTable('What we would skip',arr(data.sections['What we would skip']),nm));
  const sec=data.module_frames?.security||securityFrame(answers);
  if(sec){bOut.push({kind:'section',title:SECURITY_PLAN_TITLE,id:'blueprint-security-plan'});bBody.push(securityPlanHtml(sec));}
+ if(hasRows(data,'Security and permissions'))bBody.push(`<p class="notice">Each workflow's data, access and retention rules are in the Workbook, under Security summary.</p>`);
  const sponsorHtml=sponsorSection(data,answers,str(preparedFor));
  if(sponsorHtml){bOut.push({kind:'section',title:'For your sponsor',id:'blueprint-sponsor-memo'});bBody.push(`<section class="section" id="blueprint-sponsor-memo"><h1>For your sponsor</h1>${sponsorHtml}</section>`);}
  // The founder's own note from her review (owner_notes), printed as she wrote it, before the notices.
@@ -361,7 +377,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // an order read as paid (complimentary === false; TEST100 and an unread order carry no credit claim); an individual
  // gets the call only, never a business offer.
  const closing=closingLine({household,paid:complimentary===false});
- bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1><p class="intro">${esc(closing)}</p></section>`);
+ bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1><p class="intro">${esc(closing)}</p>${aiHandoffHtml()}</section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
@@ -369,13 +385,15 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The Workbook (the plan).
  const wOut=[],wBody=[];
  wOut.push({kind:'section',title:'How the two volumes work',id:'workbook-how'});
- wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages you build from. Then open your download folder and start with START-HERE.</p></section>`);
+ wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages you build from. Then open your download folder and start with START-HERE.</p>${aiHandoffHtml()}</section>`);
  if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
   wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}
  if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household?'How to put it to your household':soloBuyer(answers)?'How to explain it':'How to put it to your team')).join('')}</section>`);}
  const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
+ addW('Finished work','plan');
  for(const h of MODULE_SECTIONS)addW(h,'modules');
+ addW('Security and permissions','modules');
  if(money){wOut.push({kind:'section',title:MONEY_TITLE+', in full',id:'workbook-money-you-can-keep'});wBody.push(`<section class="section modules" id="workbook-money-you-can-keep"><h1>${MONEY_TITLE}, in full</h1>${moneyHtml(money,{full:true})}</section>`);}
  for(const h of REFERENCE_SECTIONS)addW(h,'reference');
  // The vendor pages behind the plan's prices and features, numbered as the field text cites them (carried from the
