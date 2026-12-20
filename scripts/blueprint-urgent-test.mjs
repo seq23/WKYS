@@ -95,11 +95,11 @@ try{
   try{for(const lane of ['business','legacy','notifications'])await execute(sched,async()=>Response.json({processed:false}),lane);}finally{AbortSignal.timeout=real;}
   assert.deepEqual(ms,[870000,870000,120000]);assert.equal(BUSINESS_LANE_TIMEOUT_MS,870000);assert.ok(BUSINESS_LANE_TIMEOUT_MS>14*60000&&BUSINESS_LANE_TIMEOUT_MS<15*60000);}
 
- // U8 generous database ceilings: raised to $100 a day and $60 a Blueprint, never lowered; a short readback is refused.
- assert.deepEqual(GENEROUS_BUDGET,{daily:100000000,blueprint:80000000});
- assert.equal(generousBudgetSQL(),'update public.spry_ai_budget set daily_microusd=greatest(daily_microusd,100000000),assessment_microusd=greatest(assessment_microusd,80000000) where id');
- assert.equal(generousBudgetReadback({daily_microusd:'100000000',assessment_microusd:'80000000'}),true);assert.equal(generousBudgetReadback({daily_microusd:'100000000',assessment_microusd:'79999999'}),false);
- assert.equal(generousBudgetReadback({daily_microusd:'99999999',assessment_microusd:'80000000'}),false);assert.equal(generousBudgetReadback(null),false);
+ // U8 generous database ceilings: raised to $100 a day, $100 a Blueprint and $22 a day of research, never lowered; a short readback is refused.
+ assert.deepEqual(GENEROUS_BUDGET,{daily:100000000,blueprint:100000000,research:22000000});
+ assert.equal(generousBudgetSQL(),'update public.spry_ai_budget set daily_microusd=greatest(daily_microusd,100000000),assessment_microusd=greatest(assessment_microusd,100000000),research_daily_microusd=greatest(research_daily_microusd,22000000) where id');
+ assert.equal(generousBudgetReadback({daily_microusd:'100000000',assessment_microusd:'100000000',research_daily_microusd:'22000000'}),true);assert.equal(generousBudgetReadback({daily_microusd:'100000000',assessment_microusd:'99999999',research_daily_microusd:'22000000'}),false);
+ assert.equal(generousBudgetReadback({daily_microusd:'99999999',assessment_microusd:'100000000',research_daily_microusd:'22000000'}),false);assert.equal(generousBudgetReadback(null),false);
 
  // U7 the database side (supabase/blueprint-generous-urgent.sql), checked in the shipped SQL.
  {const sql=readFileSync(new URL('../supabase/blueprint-generous-urgent.sql',import.meta.url),'utf8');

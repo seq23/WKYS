@@ -44,11 +44,11 @@ try{
 
  // G2 dollar cap: a call whose worst case would pass the cap is refused before it is sent.
  {sent=0;const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'usd.jsonl'),runId:'usd',fetcher:vendor({stop_reason:'end_turn',usage:{input_tokens:1000000,output_tokens:6000}})});
-  // each call: ~1 MB body; actual $4.12, worst case ~$5.12 (bytes x $4/M x 1.25 + 6000 x $20/M); after 19 calls ($78.28) call 20 would pass $80.
+  // each call: ~1 MB body; actual $4.12, worst case ~$5.12 (bytes x $4/M x 1.25 + 6000 x $20/M); after 24 calls ($98.88) call 25 would pass $100.
   const big=claudeBody({pad:'p'.repeat(1000000)});
   let ok=0;for(let i=0;i<MAX_CALLS;i++){try{await g.fetch(CLAUDE,{method:'POST',body:big});ok++;}catch(e){assert.equal(e.code,'PAID_AI_USD_CAP');break;}}
   assert.equal(MAX_USD,GENEROUS_BUDGET.blueprint/1e6,'a TEST run is refused where production would be');assert.equal(ALLOW_VALUE,`PAID_AI_TEST_CALLS_MAX_${MAX_CALLS}_USD_${MAX_USD}`,'the switch names the real cap');assert.ok(ok<MAX_CALLS,'the dollar cap, not the call cap, stopped the run');
-  assert.equal(ok,19);assert.equal(sent,19);assert.ok(g.summary().usd<=MAX_USD);}
+  assert.equal(ok,24);assert.equal(sent,24);assert.ok(g.summary().usd<=MAX_USD);}
 
  // G3 unknown usage is charged at its worst case, never as free; a network failure too.
  {const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'unknown.jsonl'),runId:'u',fetcher:vendor({stop_reason:'end_turn'})});
@@ -119,4 +119,4 @@ try{
  const r=spawnSync(process.execPath,['scripts/p0-local-payment-acceptance.mjs','--run','--fulfillment'],{encoding:'utf8',env});
  assert.notEqual(r.status,0);assert.match(r.stdout+r.stderr,/PAID_AI_SWITCH_OFF/,'runner names the stop');
 }finally{rmSync(dir,{recursive:true,force:true});}
-console.log('Paid AI gate: switch off = named stop, nothing sent; 30 calls and $80 per run across Claude, Gemini and OpenAI (refused unsent); worst-case charge for unknown usage; streamed Claude usage read (replay streams too); Gemini thinking billed; free-tier Gemini stops the run; no keys or prompts logged.');
+console.log('Paid AI gate: switch off = named stop, nothing sent; 30 calls and $100 per run across Claude, Gemini and OpenAI (refused unsent); worst-case charge for unknown usage; streamed Claude usage read (replay streams too); Gemini thinking billed; free-tier Gemini stops the run; no keys or prompts logged.');
