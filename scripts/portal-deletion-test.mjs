@@ -14,19 +14,21 @@ const L=Object.fromEntries(['early_delete_tick','early_delete_warning','legal_ho
  assert.equal(c.title,'Save your files by December 23, 2026');
  assert.ok(c.lines.some(l=>/available to download until December 23, 2026/.test(l)&&/only copy/.test(l)));
  // Founder walk item 48: the revision date moved out of the dates card into its own "Need a change? Ask by" block next to the downloads.
- assert.deepEqual(c.revision,{open:true,date:'December 16, 2026'});assert.ok(!c.lines.some(l=>/free revision/.test(l)),'the dates card no longer carries the revision line');
+ assert.deepEqual(c.revision,{open:true,used:false,date:'December 16, 2026'});assert.ok(!c.lines.some(l=>/free revision/.test(l)),'the dates card no longer carries the revision line');
  assert.ok(c.lines.includes('We delete your intake answers on December 16, 2026.'));
  // The tick and its warning are the pinned PD66 lines (one source), never a copy.
  assert.deepEqual(c.tick,{label:L.early_delete_tick,warning:L.early_delete_warning,button:EARLY_DELETE_BUTTON});
  assert.equal(downloadWindowCopy(w,{},NOW),null,'without the pinned lines there is no card');
  assert.equal(downloadWindowCopy(w,{...L,early_delete_warning:''},NOW),null,'never a tick without its warning');
  const later=downloadWindowCopy({...w,intake_delete_on:null,intake_deleted_at:'2026-12-16T15:00:00+00:00',downloaded_at:'2026-12-10T15:00:00+00:00'},L,Date.parse('2026-12-17T18:00:00Z'));
- assert.deepEqual(later.revision,{open:false,date:'December 16, 2026'});assert.ok(!later.lines.some(l=>/free-revision/.test(l)));
+ assert.deepEqual(later.revision,{open:false,used:false,date:'December 16, 2026'});assert.ok(!later.lines.some(l=>/free-revision/.test(l)));
  assert.ok(later.lines.includes('We deleted your intake answers on December 16, 2026.'));
  assert.ok(later.lines.includes('You downloaded your files on December 10, 2026.'));
  // A hold or dispute: no date is promised and the early delete is not offered (the database refuses it too).
  for(const waiting of ['legal hold','open dispute']){const h=downloadWindowCopy({...w,waiting},L,NOW);
   assert.equal(h.tick,null);assert.ok(!h.lines.join(' ').includes('December 23'),'no deletion date while kept');assert.deepEqual(h.lines,[L.legal_hold_notice]);}
+ // One free revision: once a client revision was started, the window reads used and never offers another, even before its date.
+ {const u=downloadWindowCopy({...w,revision_used:true},L,NOW);assert.deepEqual(u.revision,{open:false,used:true,date:'December 16, 2026'});}
  const r=downloadWindowCopy({...w,waiting:'revision in progress'},L,NOW);assert.equal(r.tick,null);assert.match(r.lines[0],/its own 14 days/);
  // Earlier terms, no routine yet, or an unreadable answer: no card at all.
  for(const x of [null,undefined,{...w,applies:false},{...w,files_delete_on:null},{}])assert.equal(downloadWindowCopy(x,L,NOW),null);

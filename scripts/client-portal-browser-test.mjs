@@ -20,9 +20,9 @@ const report=attachFinancialModel(renderStructure(doc),ready,{draft:true})+resea
 const day=86400000,iso=n=>new Date(Date.now()+n*day).toISOString();
 const files=[['blueprint-pdf','The Blueprint (PDF)'],['workbook-pdf','The Workbook (PDF)'],['handoff-zip','Your AI setup kit (.zip)'],['plan-tracker','Plan tracker (.xlsx)'],['leadership-slides','Leadership slides (.pptx)']].map(([format,label])=>({format,label}));
 const L={early_delete_tick:'I saved my files.',early_delete_warning:'This cannot be undone.',legal_hold_notice:'On hold.'};
-let revisionDays=5,businessName='Acme Bakery',requests=[];
+let revisionUsed=false,revisionDays=5,businessName='Acme Bakery',requests=[];
 const assessment=()=>({answers:{},status:'published',revision:1,report,business_name:businessName,delivery_files:files,deletion_lines:L,service_email_opt_out:false,
- windows:{applies:true,delivered_at:iso(-2),revision_until:iso(revisionDays),files_delete_on:iso(12),intake_delete_on:iso(5),intake_deleted_at:null,waiting:null,downloaded_at:null}});
+ windows:{applies:true,delivered_at:iso(-2),revision_until:iso(revisionDays),revision_used:revisionUsed,files_delete_on:iso(12),intake_delete_on:iso(5),intake_deleted_at:null,waiting:null,downloaded_at:null}});
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://x');const json=(o,code=200)=>{res.statusCode=code;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(o));};
  if(u.pathname==='/api/portal/clients')return json({clients:[{id:client,name:'TEST Workspace'}]});
@@ -104,5 +104,10 @@ try{
  {const {ctx,page}=await open(390,'light');
   assert.match(await page.textContent('#ask-for-change'),/Your free-revision window closed on /);assert.equal(await page.$('#ask-for-change button'),null,'no button after the window');
   assert.equal(await page.textContent('#welcome'),'Welcome, TEST Workspace.','no entered name keeps the workspace name');await ctx.close();}
+ // One free revision: after it was used, inside the 7 days, no second offer and no button.
+ revisionDays=5;revisionUsed=true;
+ {const {ctx,page}=await open(390,'light');
+  assert.match(await page.textContent('#ask-for-change'),/You have used your free revision/);assert.equal(await page.$('#ask-for-change button'),null,'no second free revision');
+  assert.ok(!/free revision is included/.test(await page.textContent('#ask-for-change')));await ctx.close();}
  console.log('CLIENT_PORTAL_BROWSER_PASS greeting, folded Blueprint, change ask, copy prompt, source labels, reminder last, 320 and 390 px light and dark');
 }finally{await browser.close();server.close();}
