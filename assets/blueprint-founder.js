@@ -995,6 +995,17 @@ export async function renderBlueprintReview(root,token,isCurrent){
   pdfTabBtn.addEventListener('click',()=>loadPreview('pdf').catch(e=>{showErr(previewErr,e.message);status.textContent=e.message;}));
   handoffTabBtn.addEventListener('click',()=>loadPreview('handoff').catch(e=>{showErr(previewErr,e.message);status.textContent=e.message;}));
   mainPane.append(previewCard);
+  // Item 33: for a published Blueprint the delivery sentence sits outside the fold, and the resend button sits right beside it,
+  // shown only when the sentence says the email provably never went. The status message sits under that button.
+  if(c.state==='published'){
+   const ds=deliverySentence(d.delivery),strip=el('section',null,'cockpit-delivery-strip tone-'+ds.tone);strip.dataset.helpTarget='delivery-status';
+   const line=el('p',ds.text,'cockpit-delivery-status tone-'+ds.tone);line.setAttribute('role','status');strip.append(line);
+   if(ds.canRetry){
+    const stripErr=makeErr(),why=textArea('',2);why.placeholder='Why this email is safe to send again (8+ characters)';
+    strip.append(field('Why send it again',why),confirmBtn('Send the delivery email again',()=>`Confirm: Queue the delivery email for ${customerName}? It was never sent.`,()=>act('/delivery-retry',{client_id:c.client_id,revision:c.revision,reason:why.value},stripErr),'btn-primary','Yes, Confirm',stripErr).el,stripErr);
+   }
+   mainPane.append(strip);
+  }
   mainPane.append(more);
   loadPreview(activeTab).catch(()=>{});
 
@@ -1314,14 +1325,11 @@ export async function renderBlueprintReview(root,token,isCurrent){
    delivery.append(line,el('p','Delivery follows the lifecycle outbox and provider receipts.','muted'),raw);}
   if(c.state==='published'){
    const deliveryErr=makeErr();
-   const correctionReason=textArea('',2),retryReason=textArea('',2);
+   const correctionReason=textArea('',2);
    correctionReason.placeholder='Explain the exact post-publication correction (8+ characters)';
-   retryReason.placeholder='Why safe unsent delivery should be rescheduled (8+ characters)';
    delivery.append(
     field('Correction reason',correctionReason),
     confirmBtn('Start controlled correction draft',()=>`Confirm: Start private correction draft for ${customerName}? Live copy stays untouched.`,()=>act('/correction-start',{client_id:c.client_id,revision:c.revision,reason:correctionReason.value},deliveryErr),'btn-quiet','Yes, Confirm',deliveryErr).el,
-    field('Delivery retry reason',retryReason),
-    confirmBtn('Send the delivery email again (only if it was never sent)',()=>`Confirm: Requeue provably unsent delivery for ${customerName}?`,()=>act('/delivery-retry',{client_id:c.client_id,revision:c.revision,reason:retryReason.value},deliveryErr),'btn-quiet','Yes, Confirm',deliveryErr).el,
     deliveryErr
    );
   }
