@@ -2,6 +2,7 @@
 // item 18 the lens header, 20 "what it is worth" as a sentence, 23 no "Item n" label, 24 one money style.
 import assert from 'node:assert/strict';
 import {blueprintVolumes,printedMoney,framesFor} from '../server/blueprint-html.mjs';
+import {rankCards} from '../server/blueprint-plan.mjs';
 import {CARD} from '../server/card-parts.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
 
@@ -37,4 +38,18 @@ assert.equal(dollars.sections['Cost assumptions'][0].setup_cost,'USD 25 one-time
  const worths=[...wb.matchAll(/What it is worth\s+([^\n]+?)(?=\s{2,}|\n|$)/g)].map(m=>m[1].trim());
  assert.ok(worths.length>=1,'the Workbook prints "What it is worth"');
  for(const w of worths){assert.match(w,/^Measure it /,'worth starts as a sentence: '+w);assert.match(w,/[.]$/,'worth ends as a sentence: '+w);assert.ok(!/→|;|their own/.test(w),'worth has no fragment marks: '+w);}}
+
+// Item 10: a safety-critical trade with nobody on call after hours always gets its after-hours workflow into the full plan,
+// even when 16 busier workflows outrank it; with cover (or a trade that is not safety-critical) nothing is forced.
+{const wf=(id,o={})=>({id,name:'Card '+id,freq_n:50,freq_per:'week',minutes:'30',...o});
+ const many=[...Array.from({length:16},(_,i)=>wf('b'+i,{freq_n:100-i})),wf('night',{freq_n:1,o_after_hours:'yes'})];
+ const run=(over)=>rankCards({c1:'owner',wf:many,...over});
+ const has=r=>r.full.some(x=>x.id==='night');
+ const nobody=run({c1b:'home_services',after_hours:'nobody'});
+ assert.ok(has(nobody),'nobody on call: the after-hours workflow is in the full plan');
+ assert.ok(nobody.full.find(x=>x.id==='night').forced.includes('after-hours coverage'),'and says why');
+ assert.ok(has(run({c1b:'property_mgmt',after_hours:'not_sure'})),'not sure who covers is treated as nobody');
+ assert.ok(!has(run({c1b:'home_services',after_hours:'on_call'})),'an on-call tech: nothing forced');
+ assert.ok(!has(run({c1b:'pro_services',after_hours:'nobody'})),'not a safety-critical trade: nothing forced');
+ assert.ok(!has(run({c1b:'home_services',after_hours:'nobody',wf:many.map(w=>({...w,o_after_hours:undefined}))})),'no workflow marked after hours: nothing to force, nothing invented');}
 console.log('batch B render tests passed');
