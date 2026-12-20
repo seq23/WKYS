@@ -11,7 +11,7 @@ const SECRET='rk_live_SECRETSECRETSECRET';
 const ENV=Object.freeze({SPRY_FUNNEL_ENABLED:'true',SPRY_CHECKOUT_ENABLED:'true',SPRY_AUTOMATION_ENABLED:'true',SPRY_COMMERCIAL_ENABLED:'true',SPRY_STRIPE_SECRET:SECRET,SPRY_STRIPE_WEBHOOK_SECRET:'whsec_x'});
 const NOW=new Date('2026-12-18T20:00:00Z');
 const promo=(over={})=>({object:'promotion_code',active:true,livemode:true,expires_at:null,max_redemptions:null,times_redeemed:0,customer:null,restrictions:{first_time_transaction:false},promotion:{type:'coupon',coupon:{valid:true,livemode:true,amount_off:10000,currency:'usd',percent_off:null}},...over});
-const gift=(over={})=>promo({expires_at:1798783200,promotion:{type:'coupon',coupon:{valid:true,livemode:true,amount_off:null,currency:null,percent_off:10}},...over});
+const gift=(over={})=>promo({expires_at:null,promotion:{type:'coupon',coupon:{valid:true,livemode:true,amount_off:null,currency:null,percent_off:10}},...over});
 // A fake Stripe: answers by promotion id, records what was asked.
 function stripe(answers){const seen=[];const fetcher=async(url,init)=>{seen.push({url,auth:init?.headers?.Authorization,method:init?.method||'GET'});
   const id=decodeURIComponent(new URL(url).pathname.split('/').pop());const a=answers[id];if(a instanceof Error)throw a;
@@ -54,9 +54,9 @@ for(const [name,[ans,reason]] of Object.entries(cases)){
 // 4b. GIFT150's amount is a percent at Stripe (10% of $1,500 = $150): right amount passes, 20% is wrong.
 {const r=await run(ENV,stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:{body:promo()},[GIFT150_STRIPE_PROMO_LIVE]:{body:gift({promotion:{type:'coupon',coupon:{valid:true,livemode:true,percent_off:20}}})}}));
  assert.deepEqual(r.body.broken,['promo-gift150']);assert.equal(r.body.reasons['promo-gift150'],'PROMO_WRONG_AMOUNT');}
-// 4c. GIFT150 past its own end date is no longer offered, so its expired Stripe code is not a failure and is not read.
-{const s=stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:{body:promo()}});const r=await run(ENV,s,new Date('2027-01-02T00:00:00Z'));
- assert.equal(r.body.status,'OK');assert.equal(r.body.checked,3);assert.equal(s.seen.length,1);}
+// 4c. GIFT150 runs permanently (her ask 20 Dec 2026), so in 2027 and later it is still offered and still read.
+{const s=good();const r=await run(ENV,s,new Date('2027-01-02T00:00:00Z'));
+ assert.equal(r.body.status,'OK');assert.equal(r.body.checked,4);assert.equal(s.seen.length,2);}
 // 5. Stripe cannot be read (offline, 500, 429, a key not allowed to read, not JSON): UNKNOWN 503, never OK.
 for(const [name,a,reason] of [['offline',new TypeError('offline'),'STRIPE_UNREACHABLE'],['500',{status:500},'STRIPE_HTTP_5XX'],['429',{status:429},'STRIPE_HTTP_429'],['403',{status:403},'STRIPE_READ_NOT_PERMITTED'],['html',{body:'<html>'},'STRIPE_NOT_JSON']]){
  const r=await run(ENV,stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:a,[GIFT150_STRIPE_PROMO_LIVE]:{body:gift()}}));
