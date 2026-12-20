@@ -111,6 +111,7 @@ begin
  update public.spry_automation_jobs set available_at='-infinity' where id=k;
  select * into j from public.spry_claim_job();if j.id is distinct from k then raise exception 'eighth claim';end if;
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'eighth start';end if;
+ insert into public.spry_ai_reservations(model,reserved_microusd,assessment_job_id,assessment_attempt) values('synthetic-paid-try',1,k,j.attempts); -- a try that spent money counts (blueprint-paid-tries.sql)
  if public.spry_finish_assessment_job(k,j.lease_id,'failed','MODEL_PROVIDER_REJECTED','','','[]')<>'failed' then raise exception 'job not failed';end if;
  if exists(select 1 from public.spry_blueprint_writer_steps where job_id=k) then raise exception 'saved steps kept after the job ended';end if;
  if has_table_privilege('anon','public.spry_blueprint_writer_steps','select') or has_function_privilege('authenticated','public.spry_pause_assessment_job(uuid,uuid,text)','execute') then raise exception 'writer steps reachable by a client role';end if;

@@ -391,3 +391,6 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 #readiness-result fieldset.bill-country{border:0;padding:0 0 8px;margin:0 0 8px;border-bottom:1px solid var(--line)}
 #readiness-result fieldset.bill-country legend{font-weight:700;padding:0}
 #readiness-result .bill-country-stop{margin:6px 0 0;font-weight:700}
+
+.next-step{max-width:720px;border:2px solid var(--ink);margin:8px 0 40px}.next-step h2{margin-top:0}.cta{display:inline-block;background:var(--ink);color:var(--lime);font-weight:650;text-decoration:none;padding:14px 22px;border-radius:8px;font-size:18px}.steps{padding-left:22px}.steps li{margin:6px 0}
+.intake-cta{border:2px solid var(--ink);background:var(--lime);border-radius:14px;padding:20px 24px;margin:16px 0 24px}.intake-cta h3{margin:0 0 6px;font-size:22px}.intake-cta p{margin:0 0 14px}.intake-cta .cta{border:0;background:var(--ink);color:var(--lime)}
