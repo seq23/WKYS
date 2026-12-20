@@ -2,7 +2,7 @@
 -- much higher in code or leave it unlimited in code i dont want cost to block a blueprint"). The founder is alerted instead
 -- (blueprint-watch-alerts.sql: calls-over, cost-over, margin-low). The $1,000 database budget stays the only stop.
 -- This removes #239's AI_CALLS_CAP hold sweep from spry_claim_job and lifts every per-job ai_calls limit (30 and 42) to a
--- number no job reaches. The per-attempt limit (attempt_ai_calls) is NOT touched: one attempt stays bounded.
+-- number no job reaches, and the table's own check (ai_calls between 0 and 30) becomes ai_calls>=0. The per-attempt limit (attempt_ai_calls) is NOT touched: one attempt stays bounded.
 -- Additive and re-runnable: each function is read from the live database (pg_get_functiondef) and rewritten by pattern;
 -- already applied is a no-op. If any per-job limit remains, or the hold sweep remains, the whole file rolls back.
 -- No row changes: jobs already held as AI_CALLS_CAP stay held until the founder retries them from the console.
@@ -31,5 +31,8 @@ begin
  if left_over>0 then raise exception 'blueprint-no-call-cap: % functions still carry a per-job ai_calls limit',left_over;end if;
  if exists(select 1 from pg_proc where pronamespace='public'::regnamespace and proname='spry_claim_job' and pg_get_functiondef(oid) like '%''AI_CALLS_CAP''%') then raise exception 'blueprint-no-call-cap: spry_claim_job still holds at the cap';end if;
 end $$;
+-- The table itself also refused a 31st call (check ai_calls between 0 and 30, p1-4a): lift it to a plain non-negative count.
+alter table public.spry_automation_jobs drop constraint if exists spry_automation_jobs_ai_calls_check;
+alter table public.spry_automation_jobs add constraint spry_automation_jobs_ai_calls_check check(ai_calls>=0);
 insert into public.spry_schema_version(migration) values('blueprint-no-call-cap') on conflict do nothing;
 commit;

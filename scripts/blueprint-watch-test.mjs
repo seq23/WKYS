@@ -58,6 +58,7 @@ try{
 const nocap=read('supabase/blueprint-no-call-cap.sql'),watch=read('supabase/blueprint-watch-alerts.sql');
 assert.match(nocap,/ai_calls\\s\*\(>=\|<\)\\s\*\(30\|42\)/,'rewrites the old 30 and 42 limits');assert.match(nocap,/1000000/);assert.match(nocap,/AI_CALLS_CAP/);assert.match(nocap,/raise exception/i,'refuses to finish if a cap is left');
 assert.match(nocap,/values\('blueprint-no-call-cap'\)/);assert.ok(!/\bdelete\b|\bdrop table\b|\btruncate\b/i.test(nocap),'no data removed');
+assert.match(nocap,/add constraint spry_automation_jobs_ai_calls_check check\(ai_calls>=0\)/,'the table check no longer refuses call 31');
 assert.match(watch,/cost_over constant bigint:=250000000;/,'$250 in micro-dollars');assert.match(watch,/s\.total>cost_over/,'the spend is compared to it');assert.match(watch,/j\.ai_calls>=calls_at/,'the call count is compared to the variable');assert.match(watch,/calls_at constant integer:=30/,'a variable, so the cap rewrite cannot touch it');
 assert.match(watch,/interval '10 minutes'/);for(const key of ['not-queued','cost-over','margin-low','calls-over'])assert.ok(watch.includes("'blueprint-urgent:"+key+":'"),key);
 assert.match(watch,/total\/10000\.0\*2>p\.cents|s\.total\/10000\.0\*2>p\.cents/,'margin floor is 50%');
