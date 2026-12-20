@@ -29,7 +29,7 @@ export function desiredAuthConfig(){
 export function renderAuthEmail(kind,{email,url}){
  const c=desiredAuthConfig();const html=kind==='invite'?c.mailer_templates_invite_content:kind==='magic_link'?c.mailer_templates_magic_link_content:null;
  if(!html)throw Error('UNKNOWN_AUTH_EMAIL');
- return {subject:kind==='invite'?c.mailer_subjects_invite:c.mailer_subjects_magic_link,html:html.replaceAll('{{ .ConfirmationURL }}',url).replaceAll('{{ .Email }}',email)};
+ return {subject:kind==='invite'?c.mailer_subjects_invite:c.mailer_subjects_magic_link,html:html.replaceAll('{{ .ConfirmationURL }}',url).replaceAll('{{ .Email }}',email).replaceAll('{{ .Token }}','123456').replaceAll('{{ .TokenHash }}','TEST-SAMPLE-HASH')};
 }
 
 export function compare(live){

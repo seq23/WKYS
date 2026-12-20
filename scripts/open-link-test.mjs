@@ -58,6 +58,13 @@ assert.equal(mints[0].p_hash,await tokenHash(tok),'the stored hash is not the ha
 assert(mail.html.includes('href="https://wekeepyouspry.com/client#open='+tok+'"'),'the button does not carry the one-press link');assert.match(mail.html,/Open your Blueprint/);assert.match(mail.text,/Open your Blueprint \(one press, good for 24 hours\): https:/);
 assert(!/[?&][^\s"]*open=/.test(mail.text+mail.html),'the token must never ride in a query string');
 assert(!logged.join('\n').includes(tok),'the token reached a log');
+// a re-sent Blueprint shares its subject; the line above the button carries the day it was finished so Gmail does not fold the button under '...'
+{job={...job,kind:'blueprint_ready',due_at:'2026-12-20T18:00:00Z'};minting='ok';await lifecycleTick(lenv,lcall);const m=JSON.parse(bound);
+ assert.match(m.text,/Finished December 20, 2026\.\n\nOpen your Blueprint \(one press/,'text: the finished day sits right above the link');
+ assert(m.html.indexOf('Finished December 20, 2026.')>0&&m.html.indexOf('Finished December 20, 2026.')<m.html.indexOf('href="https://wekeepyouspry.com/client#open='),'html: the finished day sits above the button');
+ job={...job,due_at:'2026-12-21T18:00:00Z'};await lifecycleTick(lenv,lcall);assert.notEqual(JSON.parse(bound).text,m.text,'two revisions must not send the same text');
+ job={...job,due_at:undefined};await lifecycleTick(lenv,lcall);assert.doesNotMatch(JSON.parse(bound).text,/Finished/,'no due date: no invented date');
+ job={id,contact_id:id,lease_id:id,kind:'blueprint_ready',dedupe_key:'k',attempts:1};}
 // a store failure falls back to the plain workspace link, the email still goes
 for(const m of ['no','throw']){minting=m;mints=[];assert.equal((await lifecycleTick(lenv,lcall)).state,'done');mail=JSON.parse(bound);assert(!/#open=/.test(mail.text+mail.html),m+': a half-made link was emailed');assert.match(mail.text,/Your private workspace: https:\/\/wekeepyouspry\.com\/client\n/);}
 // no other email kind mints a sign-in link

@@ -97,6 +97,9 @@ export async function lifecycleTick(env,c){
    const refRow=o?await ensureReferralCode(env,c,o,contact.email):null;
    if(refRow?.code)referral=formatReferralBlock(refRow.code);
   }
+  // Gmail folds a message whose text repeats an earlier one in the thread under "...", and the button goes with it. A re-sent
+  // Blueprint (a new revision) shares its subject, so the line above the button carries the day this one was finished.
+  if(job.kind==='blueprint_ready'&&Number.isFinite(Date.parse(job.due_at)))personalized+='\n\nFinished '+new Date(job.due_at).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'America/Chicago'})+'.';
   const hasRefPlaceholder=body.includes('{{REFERRAL_BLOCK}}');
   const bodyForHtml=hasRefPlaceholder?body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim():body;
   const bodyForText=hasRefPlaceholder?(referral.text?body.replace('{{REFERRAL_BLOCK}}',referral.text):body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim()):(referral.text?body+'\n\n'+referral.text:body);
