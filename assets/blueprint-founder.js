@@ -4,7 +4,7 @@ import {renderPrivacyControls} from './privacy-controls-founder.js';
 import {mountOrderFinancials} from './order-financials-founder.js';
 import {intakeSummaryCard} from './intake-summary-founder.js';
 import {heldFindings,reviewFlags} from './held-findings.js';
-import {plainFlag,legalLineRows,callsLine,revisionLine,clientRequestRows,pushReadiness,deliverySentence,economicsSentence,proposalRouteWords,REWRITE_LIMIT_NOTE,recordFieldLabel,recordPreview,previewFailure} from './founder-plain-words.js';
+import {plainFlag,legalLineRows,callsLine,revisionLine,clientRequestRows,CLIENT_NOTES_MAX,pushReadiness,deliverySentence,economicsSentence,proposalRouteWords,REWRITE_LIMIT_NOTE,recordFieldLabel,recordPreview,previewFailure} from './founder-plain-words.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -1099,11 +1099,12 @@ export async function renderBlueprintReview(root,token,isCurrent){
     reqBox.append(item);
    }
    if(reqView.note)reqBox.append(el('p',reqView.note,'muted'));
-   const clientNotes=textArea(reqView.rows[0]?.message||'',4);
-   clientNotes.maxLength=3000;
-   clientNotes.placeholder='Paste the client’s revision request / notes (up to 3,000 characters)…';
-   const notesCount=el('span',`${clientNotes.value.length.toLocaleString()} / 3,000 characters`,'muted');
-   clientNotes.addEventListener('input',()=>{notesCount.textContent=`${clientNotes.value.length.toLocaleString()} / 3,000 characters`;});
+   // Every request since the latest delivery, numbered, so one round fixes them all (founder-plain-words.js requestsPrefill).
+   const clientNotes=textArea(reqView.prefill||'',Math.min(16,Math.max(4,(reqView.prefill||'').split('\n').length)));
+   clientNotes.maxLength=CLIENT_NOTES_MAX;
+   clientNotes.placeholder='Paste the client’s revision request / notes (up to 30,000 characters)…';
+   const notesCount=el('span',`${clientNotes.value.length.toLocaleString()} / 30,000 characters`,'muted');
+   clientNotes.addEventListener('input',()=>{notesCount.textContent=`${clientNotes.value.length.toLocaleString()} / 30,000 characters`;});
    // Your instructions to the model: required. The client's words are only data; this is what binds the rewrite.
    const founderInstr=textArea('',4);
    founderInstr.maxLength=3000;

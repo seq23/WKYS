@@ -436,7 +436,7 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 /* Founder walk items 47-49: short portal page. Downloads, the change ask, then the Blueprint folded under "Read it here". */
 .bp-download-banner{display:grid;gap:4px;margin:12px 0 4px;padding:14px 18px;border-radius:12px;border:1px solid #b7ccb0;border-left:6px solid #3f7a3a;background:#f1f7ee;color:#1d2b1b;font-size:1.05rem;line-height:1.35;overflow-wrap:anywhere}
 .bp-download-banner strong{font-size:1.15rem}.bp-download-banner.is-last{border-color:#d9a441;border-left-color:#b26a00;background:#fff3dc;color:#3a2600}
-.bp-wrong-form{display:grid;gap:12px}.bp-wrong-field{display:grid;gap:4px}.bp-wrong-field label{font-weight:600}
+.bp-wrong-form{display:grid;gap:12px}.bp-wrong-rows{display:grid;gap:16px}.bp-wrong-row{display:grid;gap:12px;margin:0;padding:0;border:0;min-width:0}.bp-wrong-rows .bp-wrong-row+.bp-wrong-row{padding-top:16px;border-top:1px solid var(--line)}.bp-wrong-row-title{font-weight:700;padding:0;margin-bottom:4px}.bp-wrong-remove{justify-self:start;background:none;border:0;padding:10px 0;min-height:44px;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}.bp-wrong-add{justify-self:start;min-height:44px}.bp-wrong-form [hidden]{display:none!important}.bp-wrong-field{display:grid;gap:4px}.bp-wrong-field label{font-weight:600}
 .bp-wrong-field select,.bp-wrong-field textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit}
 .bp-wrong-count{justify-self:end;font-size:.85rem}.bp-wrong-note:empty{display:none}
 .bp-change-block{margin:12px 0 18px}.bp-change-block p{margin:0}.bp-change-block button{justify-self:start;min-height:44px}

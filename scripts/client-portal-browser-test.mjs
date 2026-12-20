@@ -89,8 +89,19 @@ try{
   assert.match(await page.textContent('.bp-wrong-note'),/at least 10 characters/,tag);assert.equal(posts.length,0,'a too-short report is never sent'+tag);
   await page.selectOption('#bp-wrong-part','Executive summary');await page.fill('#bp-wrong-what','The second line names a tool we do not use at all.');await page.fill('#bp-wrong-instead','Name the spreadsheet we already have.');
   await page.click('#ask-for-change button[type=submit]');await page.waitForFunction(()=>/We have your request/.test(document.querySelector('#ask-for-change h3').textContent),null,{timeout:4000});
-  assert.deepEqual(posts,[{client_id:client,part:'Executive summary',wrong:'The second line names a tool we do not use at all.',instead:'Name the spreadsheet we already have.'}],'the box posts exactly the three fields and the workspace id'+tag);
+  assert.deepEqual(posts,[{client_id:client,items:[{part:'Executive summary',wrong:'The second line names a tool we do not use at all.',instead:'Name the spreadsheet we already have.'}]}],'the box posts the three fields and the workspace id'+tag);
   assert.match(await page.textContent('#ask-for-change'),/Sent\. We have your request/,tag);
+  // Her ask: several problems, two about the same part, in one send; and the box stays open to send again (no limit).
+  assert.equal(await page.inputValue('#bp-wrong-what'),'','the box empties after a send'+tag);
+  posts.length=0;await page.fill('#bp-wrong-what','The first quick win names the wrong tool.');
+  await page.click('.bp-wrong-add');await page.fill('#bp-wrong-what-2','short');
+  await page.click('#ask-for-change button[type=submit]');assert.match(await page.textContent('.bp-wrong-note'),/problem 2/,tag);assert.equal(posts.length,0,tag);
+  await page.fill('#bp-wrong-what-2','The price on that same quick win is wrong.');
+  await page.click('.bp-wrong-add');assert.equal(await page.$$eval('.bp-wrong-row',r=>r.length),3,tag);await page.click('.bp-wrong-row:nth-child(3) .bp-wrong-remove');
+  assert.equal(await page.textContent('#ask-for-change button[type=submit]'),'Send all 2 to us',tag);
+  await page.click('#ask-for-change button[type=submit]');await page.waitForFunction(()=>/2 problems/.test(document.querySelector('.bp-wrong-note').textContent),null,{timeout:4000});
+  assert.deepEqual(posts[0].items.map(i=>[i.part,i.wrong]),[['Executive summary','The first quick win names the wrong tool.'],['Executive summary','The price on that same quick win is wrong.']],'both problems, same part, one send'+tag);
+  assert.equal(await page.$$eval('.bp-wrong-row',r=>r.length),1,'back to one empty row'+tag);
   // A refused send (server says closed): the reason shows and the button comes back; nothing is claimed as sent.
   {revisionDays=5;postCode=409;const r=await open(width,scheme);await r.page.fill('#bp-wrong-what','The second line names a tool we do not use at all.');await r.page.click('#ask-for-change button[type=submit]');
    await r.page.waitForFunction(()=>/has closed/.test(document.querySelector('.bp-wrong-note').textContent),null,{timeout:4000});
@@ -111,8 +122,8 @@ try{
  // Box and banner states, each at 320/390/1280 and in both colour schemes where it matters. The page never scrolls sideways.
  const noSide=async(page,t)=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no sideways scroll: '+t);
  const states=[
-  ['closed',()=>{revisionDays=-1;businessName='';},async(p,t)=>{const x=await p.textContent('#ask-for-change');assert.match(x,/Your free-revision window closed on /,t);assert.ok(!(await p.$('#bp-wrong-what')),'no form after the window: '+t);assert.equal(await p.$$eval('#ask-for-change button',b=>b.map(e=>e.textContent)).then(v=>v.join()),'Ask us','help stays reachable: '+t);assert.equal(await p.textContent('#welcome'),'Welcome, TEST Workspace.','no entered name keeps the workspace name');}],
-  ['used',()=>{revisionDays=5;revisionUsed=true;},async(p,t)=>{const x=await p.textContent('#ask-for-change');assert.match(x,/You have used your free revision/,t);assert.ok(!(await p.$('#bp-wrong-what')),'no second free fix: '+t);assert.ok(!/free fix is included/.test(x),t);assert.equal(await p.$$eval('#ask-for-change button',b=>b.length),1,'help stays reachable: '+t);}],
+  ['closed',()=>{revisionDays=-1;businessName='';},async(p,t)=>{const x=await p.textContent('#ask-for-change');assert.match(x,/Your free-revision window closed on /,t);assert.ok(await p.$('#bp-wrong-what'),'her ask: they can still tell her after the window: '+t);assert.ok(!/free fix is included/.test(x),'no free fix promised after the window: '+t);assert.equal(await p.textContent('#welcome'),'Welcome, TEST Workspace.','no entered name keeps the workspace name');}],
+  ['used',()=>{revisionDays=5;revisionUsed=true;},async(p,t)=>{const x=await p.textContent('#ask-for-change');assert.match(x,/You have used your free revision/,t);assert.ok(await p.$('#bp-wrong-what'),'her ask: they can still tell her after the free revision: '+t);assert.ok(!/free fix is included/.test(x),'no second free fix promised: '+t);}],
   ['unreadable',()=>{revisionUsed=false;deletionLive=false;},async(p,t)=>{const x=await p.textContent('#ask-for-change');assert.match(x,/could not check your free-revision window/,t);assert.ok(!(await p.$('#bp-wrong-what')),'never guessed open: '+t);assert.ok(!/is included until/.test(x),t);assert.equal(await p.$$eval('#ask-for-change button',b=>b.length),1,t);}],
   ['none (no window)',()=>{deletionLive=true;windowsOn=false;},async(p,t)=>{assert.match(await p.textContent('#ask-for-change'),/Need a change or have a question\?/,t);assert.ok(!(await p.$('[data-banner]')),'no banner without dates: '+t);assert.ok(!(await p.$('#bp-wrong-what')),t);}],
   ['last day banner',()=>{windowsOn=true;filesDays=0.5;revisionDays=0.5;},async(p,t)=>{const b=await p.$eval('[data-banner]',e=>({tone:e.dataset.banner,text:e.textContent,cls:e.className}));assert.equal(b.tone,'last',t);assert.match(b.text,/^Last day to download your files/,t);assert.match(b.cls,/is-last/,t);}],

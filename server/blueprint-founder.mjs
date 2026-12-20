@@ -23,6 +23,7 @@ const fixed=async(fn,args)=>fn('spry_blueprint_'+args[0],args[1]);
 const current=async(rpc,client)=>{assertId(client);const d=await rpc('spry_blueprint_get',{p_client:client});need(d,404,'Private candidate not found.');return d;};
 const checked=async(rpc,client,revision)=>{const d=await current(rpc,client);need(Number.isSafeInteger(revision)&&d.revision===revision,409,'Blueprint revision changed; reload.');return d;};
 import {intakeSummary} from '../assets/intake-v2.js';
+import {CLIENT_NOTES_MAX} from '../assets/founder-plain-words.js';
 export function buildEditedBlueprint(sections,answers,evidence,previous){
  const parsed=parseStructure(JSON.stringify({version:inferVersion(previous?.sections?.[ROADMAP]?previous.sections:sections),sections}),answers);
  validateModelInput(answers,evidence);
@@ -311,7 +312,8 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  }
  if(path==='admin/blueprints/client-revision'&&method==='POST'){
   const cleanNotes=typeof body.client_notes==='string'?body.client_notes.trim():'';
-  need(cleanNotes.length>=10&&cleanNotes.length<=3000&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(body.client_notes||''),400,'Paste the client revision notes (10–3,000 safe characters).');
+  // Several problems per send and no limit on sends (her asks 20 Dec 2026): room for every request since the last delivery.
+  need(cleanNotes.length>=10&&cleanNotes.length<=CLIENT_NOTES_MAX&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(body.client_notes||''),400,`Paste the client revision notes (10–${CLIENT_NOTES_MAX.toLocaleString('en-US')} safe characters).`);
   assertNoSecrets(cleanNotes,'client revision notes');
   // The founder's own orders to the writer (her words 20 Dec 2026: "i need to instruct the ai not to do the wrong thing specifically").
   // Required, checked before anything is changed, and the only text the writer treats as binding; the client's words stay untrusted.
