@@ -677,6 +677,19 @@ export async function renderBlueprintReview(root,token,isCurrent){
    el('h3',`${customerName} — Revision ${c.revision}`),
    el('p',`${BUYER_LABELS[c.buyer_family]||c.buyer_family||c.intake?.automation_scope||'Blueprint'} · SHA ${c.export_json.report_sha256.slice(0,14)}${c.founder_override_at?' · Override recorded':''}`,'muted')
   );
+  // Her ask 20 Dec 2026: "how will i tell which customer it is". Who it is, big, right under the title, from the founder-only
+  // read (spry_revision_customer); the email is a mail link. A failed read says so instead of showing nothing.
+  {const cu=requestsInfo&&!requestsInfo.error&&requestsInfo.customer&&typeof requestsInfo.customer==='object'?requestsInfo.customer:null;
+   const who=el('p',null,'cockpit-customer');who.dataset.customer='';
+   if(!cu)who.append(el('span','Customer details could not be read just now. Reload to see the name and email.','muted'));
+   else{
+    const name=typeof cu.name==='string'&&cu.name.trim()?cu.name.trim():'Name not given';
+    who.append(el('strong',name));
+    if(typeof cu.email==='string'&&cu.email.includes('@')){const a=el('a',cu.email);a.href='mailto:'+cu.email;who.append(document.createTextNode(' · '),a);}
+    else who.append(document.createTextNode(' · no email on file'));
+    if(typeof cu.prepared_for==='string'&&cu.prepared_for.trim()&&cu.prepared_for.trim()!==customerName)who.append(el('span',' · Prepared for: '+cu.prepared_for.trim(),'muted'));
+   }
+   hTitle.append(who);}
   hTop.append(hTitle,el('span',pill.label,'cockpit-pill '+pill.cls));
   header.append(hTop);
 

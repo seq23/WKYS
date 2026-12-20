@@ -42,7 +42,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,r));const url='http://127.0.0.1:'+server.address().port+'/';
 let browser;try{browser=await chromium.launch();}catch(e){console.error('NAMED STOP CHROMIUM_MISSING: '+String(e.message).split('\n')[0]);server.close();process.exit(2);}
-const inside={revision_until:'2026-12-27T15:00:00+00:00',revision_used:false,delivered_at:'2026-12-20T15:00:00+00:00',requests:[{id:'r1',created_at:'2026-12-22T15:00:00+00:00',message:'Part of the Blueprint: Roadmap\nWhat is wrong: TEST the second step names a tool we do not use. LONGTOKENXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\nWhat it should say or do instead: (not given)',status:'open',inside_window:true}]};
+const inside={revision_until:'2026-12-27T15:00:00+00:00',revision_used:false,delivered_at:'2026-12-20T15:00:00+00:00',customer:{name:'Dana Cole',email:'dana@example.com',business:'TEST Workspace',prepared_for:'Dana Cole Consulting'},requests:[{id:'r1',created_at:'2026-12-22T15:00:00+00:00',message:'Part of the Blueprint: Roadmap\nWhat is wrong: TEST the second step names a tool we do not use. LONGTOKENXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\nWhat it should say or do instead: (not given)',status:'open',inside_window:true}]};
 const late={...inside,requests:[{...inside.requests[0],created_at:'2026-12-29T15:00:00+00:00',inside_window:false}]};
 const open=async(page)=>{await page.goto(url);await page.waitForFunction(()=>window.ready===true);assert.equal(await page.evaluate(()=>window.err),null);await page.waitForSelector('.cockpit-client-revision',{state:'attached',timeout:8000});await page.evaluate(()=>{for(let d=document.querySelector('.cockpit-client-revision').closest('details');d;d=d.parentElement?.closest('details'))d.open=true;});};
 const card=p=>p.evaluate(()=>{const c=document.querySelector('.cockpit-client-revision');const g=[...c.querySelectorAll('button')].find(b=>/Generate Client Revision/.test(b.textContent));const ta=[...c.querySelectorAll('textarea')];return {text:c.innerText,genDisabled:g.disabled,notes:ta[0].value,instr:ta[1]?.value,warnShown:[...c.querySelectorAll('.alert-warn')].some(n=>!n.hidden&&/free-revision window/.test(n.textContent))};});
@@ -51,6 +51,9 @@ try{
   const page=await browser.newPage({viewport:{width,height:900},colorScheme:scheme});const errs=[];page.on('pageerror',e=>errs.push(e.message));
   // 1. A request inside the window: dated, "inside ... until", notes pre-filled, Generate OFF until instructions have text.
   requests=inside;sentGen.length=0;await open(page);let c=await card(page);
+  // Her ask: who the customer is shows in the header, the email as a mail link.
+  {const who=await page.$eval('[data-customer]',e=>({t:e.textContent,href:e.querySelector('a')?.getAttribute('href')}));
+   assert.match(who.t,/^Dana Cole · dana@example\.com · Prepared for: Dana Cole Consulting$/,who.t);assert.equal(who.href,'mailto:dana@example.com');}
   assert.match(c.text,/The client's own requests/);assert.match(c.text,/December 22, 2026 · inside the free-revision window until December 27, 2026/);
   assert.match(c.notes,/the second step names a tool we do not use/,'notes pre-filled from the latest request');assert.equal(c.instr,'');
   assert.equal(c.genDisabled,true,'Generate is off with no instructions at '+width);assert.equal(c.warnShown,false,'no outside-window warning inside the window');
@@ -68,6 +71,7 @@ try{
   await page.locator('.cockpit-client-revision textarea').nth(1).fill('Fix step 2 only, keep everything else.');assert.equal((await card(page)).genDisabled,false,'outside the window is a warning, never a block');
   // 3. A failed read says so; it never claims "no requests"; the founder can still paste and instruct.
   requests=new Error('db down');await open(page);c=await card(page);
+  assert.match(await page.textContent('[data-customer]'),/could not be read/,'a failed read says so');
   assert.match(c.text,/Could not read this client’s requests just now/);assert.ok(!/No request from the client’s own box yet/.test(c.text),'a failed read is not "none"');
   // 5. Her ask: several requests since the latest delivery are pre-filled together, oldest first and numbered; one sent
   //    before that delivery (already fixed) is listed but not pre-filled.
