@@ -99,7 +99,9 @@ export async function lifecycleTick(env,c){
   }
   // Gmail folds a message whose text repeats an earlier one in the thread under "...", and the button goes with it. A re-sent
   // Blueprint (a new revision) shares its subject, so the line above the button carries the day this one was finished.
-  if(job.kind==='blueprint_ready'&&Number.isFinite(Date.parse(job.due_at)))personalized+='\n\nFinished '+new Date(job.due_at).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'America/Chicago'})+'.';
+  // In the HTML the button sits right under the opening sentence and that line, on the first screen of a phone (founder walk 34).
+  const finished=job.kind==='blueprint_ready'&&Number.isFinite(Date.parse(job.due_at))?'Finished '+new Date(job.due_at).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'America/Chicago'})+'.':'';
+  const htmlPersonalized=personalized;if(finished)personalized+='\n\n'+finished;
   const hasRefPlaceholder=body.includes('{{REFERRAL_BLOCK}}');
   const bodyForHtml=hasRefPlaceholder?body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim():body;
   const bodyForText=hasRefPlaceholder?(referral.text?body.replace('{{REFERRAL_BLOCK}}',referral.text):body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim()):(referral.text?body+'\n\n'+referral.text:body);
@@ -107,7 +109,7 @@ export async function lifecycleTick(env,c){
   const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind);
   const text=bodyForText+personalized+'\n\n'+(openToken?'Open your Blueprint (one press, good for 24 hours): ':link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:(postPurchase?'\n'+address:''));
   const ctaLabel=openToken?'Open your Blueprint →':link===origin+'/client'?'Open My Private Workspace →':'Visit We Keep You Spry →';
-  const html=renderBrandedEmailHtml({subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,bodyText:bodyForHtml+personalized,ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
+  const html=renderBrandedEmailHtml({subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,bodyText:job.kind==='blueprint_ready'?readyHtmlBody(bodyForHtml,finished)+htmlPersonalized:bodyForHtml+personalized,...(job.kind==='blueprint_ready'?{ctaAfterBlocks:finished?2:1}:{}),ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
   const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+p.unsubscribe_token+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,text,html,...(headers?{headers}:{})});
   // Fail closed if migration is missing, lease expired, eligibility changed, or a payload was previously bound.
@@ -128,3 +130,5 @@ export async function launchAdmin(env,c,path,method,b,user){
  if(path==='admin/commercial/launch/backup-retry'&&method==='POST'){need(uuid.test(b.event_id||''),400,'Invalid event ID.');const r=await patch(c,'spry_sheet_backup',{event_id:eq(b.event_id),state:'eq.failed'},{state:'queued',attempts:0,next_at:new Date().toISOString(),error_code:''});need(r?.length===1,409,'Backup not failed.');await rest(c,'spry_funnel_audit',{},'POST',{actor:user.id,action:'sheet_backup_retry',target:b.event_id});return reply({ok:true});}
  return null;
 }
+// The ready email's opening paragraph, then the finished-day line, then the rest: the button goes after the first two.
+export function readyHtmlBody(body,finished){const parts=String(body||'').trim().split(/\n{2,}/);return [parts[0],...(finished?[finished]:[]),...parts.slice(1)].filter(Boolean).join('\n\n');}
