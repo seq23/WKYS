@@ -53,6 +53,15 @@ try{
   assert.ok(!outside.some(t=>/Selective AI regeneration|Private owner economics|Raw delivery/.test(t)),'rewrite, economics and raw records are folded under More tools');
   const ready=await page.textContent('.cockpit-push-ready');assert.match(ready,/Approve is locked: \d+ flags? to clear/,'the reason Approve is locked sits next to the buttons');
   await page.waitForFunction(()=>/Renderer said/.test(document.getElementById('root').innerText),null,{timeout:8000});
+  // Founder walk 2/58: each flag has a "Fix this" button; on a named section it opens the AI rewrite for that section with the flag as the ask.
+  const fixes=await page.$$('.cockpit-flag-fixbtn');assert.equal(fixes.length,await page.$$eval('.cockpit-digest-flag',n=>n.length),'one fix button per flag at '+width);
+  const ticked=await page.$eval('.cockpit-digest-flag input',i=>i.checked);await fixes[0].click();
+  assert.equal(await page.$eval('.cockpit-digest-flag input',i=>i.checked),ticked,'the fix button never ticks the flag');
+  const st=await page.evaluate(()=>{const m=document.querySelector('details.cockpit-more-tools'),sel=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='ALL')),ta=[...document.querySelectorAll('textarea')].find(t=>/^Resolve flag:/.test(t.value));return {more:m?.open,sel:sel?.value,ta:!!ta};});
+  assert.ok(st.more,'More tools opens at '+width);
+  // This fixture's publication has no Executive summary rows to rewrite, so the button opens the hand editor instead.
+  assert.ok(!st.ta,'no rewrite ask for a section the AI cannot rewrite here');assert.equal(await page.$eval('details.cockpit-section-editor',d=>d.open),true,'the hand editor opens at '+width);
+  await page.evaluate(()=>{document.querySelector('details.cockpit-more-tools').open=false;});
   // Clearing: while it runs the button says so, and afterwards the push bar says Approve is open (the panel reloads).
   for(const cb of await page.$$('.cockpit-card input[type=checkbox]'))await cb.check();
   await page.fill('.cockpit-card textarea','Checked both flags against the Blueprint text.');

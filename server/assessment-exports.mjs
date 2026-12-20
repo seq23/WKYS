@@ -26,6 +26,9 @@ const formatVersion=1;
 // The structured parser consumes a published canonical text snapshot. It never
 // trusts current research cache contents. Old heading-only publications remain
 // downloadable as exact text, explicitly not a structured assessment.
+// Founder walk 56 (20 Dec 2026): the name the buyer typed, stored with the publication, so the cover and portal keep it after the
+// intake answers are deleted (her words: "whatever they enter is the name used for that").
+export const storedName=x=>typeof x?.prepared_for==='string'?x.prepared_for.trim().slice(0,120):'';
 export async function publicationExport(pub,answers={}){
  need(pub&&typeof pub.report==='string'&&pub.report.length>0&&pub.report.length<=REPORT_MAX,404,'Published assessment unavailable.');
  const report=pub.report,report_sha256=await hash(report),published_at=pub.published_at;
@@ -78,7 +81,7 @@ export async function publicationExport(pub,answers={}){
    // mismatches are explicitly flagged, never silently rewritten.
    claims=evidenceClaimMap({version:1,sections:x.sections},publicEvidence,{strictBasis:false});
   }catch{fail();}
-  return {...base,format:'structured',sections:x.sections,financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{}),...(x.module_frames&&!moduleFrameIssues(x.module_frames,answers).length?{module_frames:x.module_frames}:{})};
+  return {...base,format:'structured',...(storedName(x)?{prepared_for:storedName(x)}:{}),sections:x.sections,financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{}),...(x.module_frames&&!moduleFrameIssues(x.module_frames,answers).length?{module_frames:x.module_frames}:{})};
  }
  // Legacy structured records can be recovered losslessly; numerical exports
  // are admitted only if persisted intake reproduces the exact printed block.

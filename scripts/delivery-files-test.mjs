@@ -51,6 +51,6 @@ for(const file of ['assets/funnel-client.js','assets/blueprint-founder.js']){con
 // Item 40: the cover name is the intake's business name, then the company typed at checkout ("TEST" never beats it); '' when neither.
 {assert.equal(coverName({business_name:' Cypress Air Comfort '},'TEST'),'Cypress Air Comfort');assert.equal(coverName({},'Acme LLC'),'Acme LLC');
  assert.equal(coverName({business_scope:'Brightline Studio: a design studio'},''),'','a name guessed out of free text is never put on a cover');assert.equal(coverName(null,''),'');assert.equal(coverName(undefined,undefined),'');
- const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');assert.match(route,/const preparedFor=coverName\(a\.answers,contact\?\.company\)/,'the export route uses the cover-name order');
+ const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');assert.match(route,/const preparedFor=enteredName\(a\.answers\)\|\|storedName\(pub\?\.export_json\)\|\|coverName\(a\.answers,contact\?\.company\)/,'the export route uses the cover-name order (typed name, then the name stored at publication, then the company)');
  for(const f of ['plan-tracker','plan-tracker-personal','leadership-slides'])assert.ok(route.includes("'"+f+"'"),'the route reads the company for '+f);}
 console.log('DELIVERY_FILES_TEST_PASS: one list per buyer type (slides for every business buyer, none for individuals; personal-lane files only for combined); the route serves exactly the list; the portal and cockpit draw from it');

@@ -67,7 +67,7 @@ const L=Object.fromEntries(['early_delete_tick','early_delete_warning','legal_ho
 const client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222',contact='33333333-3333-4333-8333-333333333333';
 const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
 const {onRequest}=await import('../functions/api/funnel/[[path]].js');
-let answersFixture={},owner='fixture@example.com',hold=false,status='published',windows={applies:true,files_delete_on:'2026-12-23T15:00:00+00:00'},windowsStatus=200,deletes=[];
+let exportFixture=null,answersFixture={},owner='fixture@example.com',hold=false,status='published',windows={applies:true,files_delete_on:'2026-12-23T15:00:00+00:00'},windowsStatus=200,deletes=[];
 const original=globalThis.fetch;
 globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname;
  if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});
@@ -75,7 +75,7 @@ globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname;
  if(p.endsWith('/spry_memberships'))return Response.json(u.searchParams.get('client_id')==='eq.'+client?[{client_id:client,user_id:user}]:[]);
  if(p.endsWith('/spry_clients'))return Response.json(u.searchParams.get('id')==='eq.'+client||!u.searchParams.get('id')?[{id:client,service_tier:'assessment',retention_hold:hold}]:[]);
  if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status,answers:answersFixture}]);
- if(p.endsWith('/spry_assessment_publications'))return Response.json(status==='published'?[{client_id:client,report:'TEST report',published_at:'2026-12-09T15:00:00+00:00'}]:[]);
+ if(p.endsWith('/spry_assessment_publications'))return Response.json(status==='published'?[{client_id:client,report:'TEST report',published_at:'2026-12-09T15:00:00+00:00',...(exportFixture?{export_json:exportFixture}:{})}]:[]);
  if(p.endsWith('/spry_contacts'))return Response.json([{id:contact,client_id:client,email:owner,name:'TEST'}]);
  if(p.endsWith('/spry_orders'))return Response.json([]);
  if(p.endsWith('/rpc/spry_restore_gate'))return Response.json({state:'clean'});
@@ -91,6 +91,9 @@ try{
  answersFixture={business_name:'Acme Bakery'};assert.equal((await view()).business_name,'Acme Bakery');
  answersFixture={v2:{c2:{x:1}}};assert.equal((await view()).business_name,'');
  answersFixture={};assert.equal((await view()).business_name,'');
+ // Founder walk 56: intake answers deleted, the publication keeps the typed name; the greeting still uses it.
+ exportFixture={prepared_for:'Cypress Air Comfort'};answersFixture={};assert.equal((await view()).business_name,'Cypress Air Comfort');
+ answersFixture={v2:{c2:'Newer Name'}};assert.equal((await view()).business_name,'Newer Name','the live answer wins while it exists');exportFixture=null;answersFixture={};
  for(const b of [{},{saved_files:true},{no_revision:true},{saved_files:'true',no_revision:true}]){assert.equal((await early(b)).status,409,'both confirmations required: '+JSON.stringify(b));}
  assert.equal(deletes.length,0);
  owner='someone-else@example.com';assert.equal((await early({saved_files:true,no_revision:true})).status,403,'only the account owner');owner='fixture@example.com';
