@@ -13,4 +13,6 @@ seen=[];r=await run({email:'buyer@example.invalid',code:'12'});assert.equal(r.st
 const html=await readFile(new URL('../client.html',import.meta.url),'utf8'),js=await readFile(new URL('../assets/client.js',import.meta.url),'utf8');
 assert.match(html,/id="code-login"[^>]*>[\s\S]*?name="code"[\s\S]*?id="code-verify"/,'the client page has a box for the email code');
 assert.match(js,/funnelRequest\(null,'email-code',\{email,code\}\)[\s\S]{0,80}openWithToken\(r\.access_token,r\.expires_in\)/,'a good code opens the workspace the same way the link does');
+assert.doesNotMatch(html,/type="password"|password-login/,'clients sign in by email only: no password box');
+assert.doesNotMatch(js,/api\('login'/,'the client page never posts a password');
 console.log('client-email-code-test: PASS');

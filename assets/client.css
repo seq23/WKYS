@@ -228,9 +228,6 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .login-notice:not(:empty){padding:12px 14px;border-left:4px solid #65884d;background:#edf0e7;border-radius:8px;font-size:14px;line-height:1.45}
 .code-login{margin:14px 0 4px}.code-login input{letter-spacing:.2em}
 .login-help{margin:12px 0 14px;line-height:1.5}
-.password-login{margin:16px 0 8px;padding:12px 16px;border-radius:10px;background:#f9f8f1}
-.password-login summary{font-size:14px;color:var(--muted)}
-.password-login[open] summary{margin-bottom:8px;color:var(--ink)}
 .notice-action-btn{padding:6px 12px;font-size:13px;margin-left:8px}
 
 .autosave-badge{display:inline-flex;align-items:center;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
