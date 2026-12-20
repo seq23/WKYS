@@ -1,8 +1,8 @@
 {
   "property": "sc-domain:wekeepyouspry.com",
-  "collected_at": "2026-12-19T15:28:00.969Z",
-  "startDate": "2026-11-19",
-  "endDate": "2026-12-16",
+  "collected_at": "2026-12-20T15:41:18.539Z",
+  "startDate": "2026-11-20",
+  "endDate": "2026-12-17",
   "queries": [
     {
       "keys": [
@@ -790,25 +790,34 @@
       "impressions": 0,
       "ctr": 0,
       "position": 0
+    },
+    {
+      "keys": [
+        "2026-12-17"
+      ],
+      "clicks": 0,
+      "impressions": 0,
+      "ctr": 0,
+      "position": 0
     }
   ],
   "sitemap_status": {
     "url": "https://wekeepyouspry.com/sitemap.xml",
     "status": "submitted",
-    "lastDownloaded": "2026-12-18T15:22:59.676Z",
+    "lastDownloaded": "2026-12-20T12:52:07.037Z",
     "errors": "0",
     "warnings": "0"
   },
   "query_history": [
     {
       "query": "ai implementation consultant",
-      "last_observed_window_end": "2026-12-16",
+      "last_observed_window_end": "2026-12-17",
       "clicks": 0,
       "impressions": 292
     },
     {
       "query": "ai readiness assessment",
-      "last_observed_window_end": "2026-12-16",
+      "last_observed_window_end": "2026-12-17",
       "clicks": 0,
       "impressions": 80
     }
