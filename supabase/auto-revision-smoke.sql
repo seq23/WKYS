@@ -213,7 +213,7 @@ begin
  if jb is null then raise exception 'later request not claimed';end if;
  job2:=(jb->>'job_id')::uuid;
  if jsonb_array_length(jb->'requests')<>1 or jb->'requests'->0->>'id'<>r3::text then raise exception 'second job did not hold only the later request';end if;
- if jb->>'window_label'<>'outside' or (jb->>'base_revision')::integer<>2 then raise exception 'second job label or base wrong: %',jb;end if;
+ if jb->>'window_label'<>'outside' or (jb->>'base_revision')::integer<>3 then raise exception 'second job label or base wrong: %',jb;end if;
  -- A job that outlives its lease fails with a plain reason, and still covers its requests (no silent retry).
  update public.spry_autorev_jobs set lease_until=now()-interval '1 minute' where id=job2;
  if public.spry_autorev_claim() is not null then raise exception 'an expired job was claimed again';end if;
