@@ -147,6 +147,14 @@ function moneyBlock(report){
 // The lane total prints only when a row carries the buyer's own figure (the no-figure page-1 line points at §8b itself).
 export const MONEY_TITLE='Money you can keep';
 export const CLOSING_TITLE='Your next step';
+// Her question 20 Dec 2026 ("what about the handoff for the customer's claude or chat or whatever llm they choose? is that in
+// the workbook?"): both volumes name the AI handoff kit and how to start it, so the buyer never has to find it alone.
+export const AI_HANDOFF_TITLE='Set it up in your own AI';
+export const AI_HANDOFF_LINES=Object.freeze([
+ 'Your workspace has an AI handoff kit to download with this Blueprint. Open START-HERE.md in the zip first.',
+ 'It sets up the AI you choose, whether ChatGPT, Claude, Gemini, Codex or Cursor, on the web, the desktop app or the terminal, so it already knows your business, your rules, your prompts and the checks in this plan.',
+ 'Prefer one file? The AI implementation handoff text file holds the same setup in one piece, ready to add to a ChatGPT Project, a Claude Project or a Gemini Gem.']);
+const aiHandoffHtml=()=>`<div class="callout"><p class="callout-label">${AI_HANDOFF_TITLE}</p>${AI_HANDOFF_LINES.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`;
 export function closingLine({household=false,paid=false}={}){
  const call=`request one free 45-minute call with our team about this Blueprint within 30 days of delivery, subject to availability. Write to ${REPLY_TO} to ask.`;
  if(household)return `Start with card 1 this week. If you want help, you can ${call}`;
@@ -369,7 +377,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // an order read as paid (complimentary === false; TEST100 and an unread order carry no credit claim); an individual
  // gets the call only, never a business offer.
  const closing=closingLine({household,paid:complimentary===false});
- bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1><p class="intro">${esc(closing)}</p></section>`);
+ bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1><p class="intro">${esc(closing)}</p>${aiHandoffHtml()}</section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
@@ -377,7 +385,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The Workbook (the plan).
  const wOut=[],wBody=[];
  wOut.push({kind:'section',title:'How the two volumes work',id:'workbook-how'});
- wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages you build from. Then open your download folder and start with START-HERE.</p></section>`);
+ wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages you build from. Then open your download folder and start with START-HERE.</p>${aiHandoffHtml()}</section>`);
  if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
   wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}

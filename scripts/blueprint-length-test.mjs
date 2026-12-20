@@ -20,3 +20,7 @@ assert.ok(ids(v.workbook).includes('workbook-finished-work'),'the Workbook print
 assert.ok(ids(v.workbook).includes('workbook-security-and-permissions'),'the Workbook prints the security summary');
 assert.equal(ids(v.workbook).filter(x=>x==='workbook-finished-work').length,1,'finished work prints once');
 console.log('blueprint length: finished work and security detail live in the Workbook; the Blueprint lists and points (8 checks)');
+// Her question 20 Dec 2026: the AI handoff kit is named in both volumes, with where to start.
+import {AI_HANDOFF_TITLE} from '../server/blueprint-html.mjs';
+for(const [n,vol] of [['Blueprint',v.blueprint],['Workbook',v.workbook]]){assert.ok(vol.html.includes(AI_HANDOFF_TITLE)&&vol.html.includes('START-HERE.md'),`the ${n} names the AI handoff kit and START-HERE.md`);}
+console.log('ai handoff kit named in both volumes (2 checks)');
