@@ -223,7 +223,7 @@ export function resolveMailingAddress(configured){
   return trimmed.length>=10?trimmed:DEFAULT_PHYSICAL_ADDRESS;
 }
 
-export function renderBrandedEmailHtml({subject,bodyText,ctaUrl=`${ORIGIN}/client`,ctaLabel='Open My Private Workspace →',referralHtml='',unsubUrl=null,mailingAddress=''}){
+export function renderBrandedEmailHtml({subject,bodyText,ctaUrl=`${ORIGIN}/client`,ctaLabel='Open My Private Workspace →',referralHtml='',unsubUrl=null,mailingAddress='',ctaAfterBlocks=null}){
   const address=resolveMailingAddress(mailingAddress);
   const blocks=String(bodyText||'').trim().split(/\n{2,}/).filter(Boolean).map(chunk=>{
     const lines=chunk.split('\n').map(l=>l.trim()).filter(Boolean);
@@ -232,11 +232,15 @@ export function renderBrandedEmailHtml({subject,bodyText,ctaUrl=`${ORIGIN}/clien
       return `<ul style="margin:0 0 16px;padding-left:20px;color:#1e293b;font-size:15px;line-height:1.6;">${items}</ul>`;
     }
     return `<p style="margin:0 0 16px;color:#1e293b;font-size:15px;line-height:1.6;">${lines.map(escapeHtml).join('<br>')}</p>`;
-  }).join('');
+  });
 
   const ctaBlock=ctaUrl
     ?`<div style="margin:24px 0 8px;"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:#0f172a;color:#b5f23d;font-weight:700;font-size:15px;line-height:1.2;text-decoration:none;padding:13px 22px;border-radius:8px;">${escapeHtml(ctaLabel)}</a></div><p style="margin:8px 0 0;font-size:12px;color:#64748b;">Or copy this link into your browser: <a href="${escapeHtml(ctaUrl)}" style="color:#334155;text-decoration:underline;">${escapeHtml(ctaUrl)}</a></p>`
     :'';
+
+  // ctaAfterBlocks puts the button after that many paragraphs, so a long email still shows it on the first screen.
+  const cut=Number.isInteger(ctaAfterBlocks)&&ctaAfterBlocks>=0?ctaAfterBlocks:blocks.length;
+  const top=blocks.slice(0,cut).join(''),rest=blocks.slice(cut).join('');
 
   const unsubBlock=unsubUrl
     ?`<p style="margin:8px 0 0;font-size:11px;color:#94a3b8;"><a href="${escapeHtml(unsubUrl)}" style="color:#64748b;text-decoration:underline;">Unsubscribe from optional updates</a></p>`
@@ -258,8 +262,9 @@ export function renderBrandedEmailHtml({subject,bodyText,ctaUrl=`${ORIGIN}/clien
           </tr>
           <tr>
             <td style="padding:28px 28px 24px;">
-              ${blocks}
+              ${top}
               ${ctaBlock}
+              ${rest}
               ${referralHtml||''}
             </td>
           </tr>
