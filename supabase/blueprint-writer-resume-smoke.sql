@@ -71,7 +71,7 @@ begin
  if public.spry_reserve_assessment_provider('anthropic','generation','synthetic-writer',50000,64000,k,j.lease_id,null,null,null) is null then raise exception 'reservation after free pauses refused';end if;
  if public.spry_finish_assessment_job(k,j.lease_id,'retry','MODEL_TRANSIENT','','','[]')<>'queued' then raise exception 'first real failure not retried';end if;
 
- -- Attempt 5: at 30 cap waits a cap wait is refused; with 5 s left under the 60-minute writer ceiling the job resumes.
+ -- Attempt 5: at 30 cap waits a cap wait is refused; a run that saved a step resumes.
  update public.spry_automation_jobs set available_at='-infinity',cap_waits=30 where id=k;
  select * into j from public.spry_claim_job();if j.id is distinct from k or j.attempts<>5 then raise exception 'fifth claim';end if;
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'fifth start';end if;
@@ -86,31 +86,39 @@ begin
  if public.spry_pause_assessment_job(k,j.lease_id,'WRITER_RESUME')<>'queued' then raise exception 'job under the 60-minute ceiling not resumed';end if;
  if (select writer_ms from public.spry_automation_jobs where id=k) not between 3600000-10000 and 3600000-1 then raise exception 'writer time not accumulated';end if;
 
- -- Attempt 6: at 60 minutes the job is HELD: not failed, never claimed again, its steps kept, the owner alerted.
+ -- Attempt 6 (blueprint-writer-progress.sql): the job has already written for longer than 60 minutes, but this run saved a new
+ -- step, so it RESUMES: progress, not minutes, decides.
  update public.spry_automation_jobs set available_at='-infinity' where id=k;
  select * into j from public.spry_claim_job();if j.id is distinct from k or j.attempts<>6 then raise exception 'sixth claim';end if;
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'sixth start';end if;
  if not public.spry_save_writer_step(k,j.lease_id,'draft:1',sha,'{"value":5}') then raise exception 'draft 1 step';end if;
- -- 2 s under the ceiling before, 5 s in this attempt: past 60 minutes.
+ -- 2 s under 60 minutes before, 5 s in this attempt: past 60 minutes.
  update public.spry_automation_jobs set writer_ms=3600000-2000,attempt_began_at=clock_timestamp()-interval '5 seconds' where id=k;
- if public.spry_pause_assessment_job(k,j.lease_id,'WRITER_RESUME')<>'held' then raise exception 'job at the 60-minute ceiling not held';end if;
+ if public.spry_pause_assessment_job(k,j.lease_id,'WRITER_RESUME')<>'queued' then raise exception 'job with progress past 60 minutes not resumed';end if;
+ if (select error_code from public.spry_automation_jobs where id=k)='WRITER_CEILING' then raise exception 'job with progress held on minutes';end if;
+
+ -- Attempt 7: a run that saved NO new step (and paid nothing) is HELD: not failed, never claimed again, its steps kept, the owner alerted.
+ update public.spry_automation_jobs set available_at='-infinity' where id=k;
+ select * into j from public.spry_claim_job();if j.id is distinct from k or j.attempts<>7 then raise exception 'seventh claim';end if;
+ if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'seventh start';end if;
+ if public.spry_pause_assessment_job(k,j.lease_id,'WRITER_RESUME')<>'held' then raise exception 'run with no new step not held';end if;
  select * into j from public.spry_automation_jobs where id=k;
  if j.state<>'queued' or j.error_code<>'WRITER_CEILING' or j.available_at<>'infinity' or j.lease_id is not null or j.attempt_history->-1->>'state'<>'held' then raise exception 'held job not recorded as held';end if;
- if not exists(select 1 from public.spry_wl_notifications where event_key='blueprint-urgent:held:'||k::text||':6' and category='blueprint_urgent') then raise exception 'owner not alerted for a held job';end if;
+ if not exists(select 1 from public.spry_wl_notifications where event_key='blueprint-urgent:held:'||k::text||':7' and category='blueprint_urgent') then raise exception 'owner not alerted for a held job';end if;
  if not exists(select 1 from public.spry_blueprint_writer_steps where job_id=k) then raise exception 'held job lost its saved steps';end if;
  if exists(select 1 from public.spry_claim_job() c where c.id=k) then raise exception 'held job claimed';end if;
 
- -- The 20-pause loop guard holds the job too, even with writer time left.
+ -- The 20-pause loop guard holds the job too, even though this run saved a step.
  update public.spry_automation_jobs set available_at='-infinity',writer_ms=0,writer_pauses=20 where id=k;
- select * into j from public.spry_claim_job();if j.id is distinct from k or j.attempts<>7 then raise exception 'seventh claim';end if;
- if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'seventh start';end if;
+ select * into j from public.spry_claim_job();if j.id is distinct from k or j.attempts<>8 then raise exception 'eighth claim';end if;
+ if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'eighth start';end if;
  if not public.spry_save_writer_step(k,j.lease_id,'draft:2',sha,'{"value":6}') then raise exception 'draft 2 step';end if;
  if public.spry_pause_assessment_job(k,j.lease_id,'WRITER_RESUME')<>'held' then raise exception 'pause past the loop guard not held';end if;
 
  -- The job ends: its saved steps (client text) are deleted with it.
  update public.spry_automation_jobs set available_at='-infinity' where id=k;
- select * into j from public.spry_claim_job();if j.id is distinct from k then raise exception 'eighth claim';end if;
- if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'eighth start';end if;
+ select * into j from public.spry_claim_job();if j.id is distinct from k then raise exception 'ninth claim';end if;
+ if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'ninth start';end if;
  insert into public.spry_ai_reservations(model,reserved_microusd,assessment_job_id,assessment_attempt) values('synthetic-paid-try',1,k,j.attempts); -- a try that spent money counts (blueprint-paid-tries.sql)
  if public.spry_finish_assessment_job(k,j.lease_id,'failed','MODEL_PROVIDER_REJECTED','','','[]')<>'failed' then raise exception 'job not failed';end if;
  if exists(select 1 from public.spry_blueprint_writer_steps where job_id=k) then raise exception 'saved steps kept after the job ended';end if;

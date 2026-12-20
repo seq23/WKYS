@@ -19,7 +19,7 @@ const REASONS=[
 ];
 export function plainReason(details){
  if(details?.event==='held'&&details?.error_code==='AI_CALLS_CAP')return 'The Blueprint used its 30 AI calls and is held (AI_CALLS_CAP), not failed: the client has not been told anything, and its finished steps are saved. It will not run again until the call cap is raised.';
- if(details?.event==='held')return 'The Blueprint used its 60 minutes of writing time across its runs and is held (WRITER_CEILING), not failed: the client has not been told anything, and its finished steps are saved.';
+ if(details?.event==='held')return 'The Blueprint is held (WRITER_CEILING), not failed: a writing run saved no new step, or it paused 20 times. The client has not been told anything, and its finished steps are saved.';
  if(details?.event==='stalled')return 'The Blueprint has been waiting to start for over 20 minutes. Automation is paused or the scheduler is not running.';
  if(details?.event==='review-waiting')return 'The Blueprint draft is finished and waiting on your review. The client paid over 48 hours ago and has not received it yet.';
  if(details?.event==='not-started')return 'The client submitted their answers over 30 minutes ago and no Blueprint has started (check AI consent on the intake and that automation is on).';

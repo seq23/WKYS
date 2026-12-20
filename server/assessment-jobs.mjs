@@ -179,12 +179,12 @@ export async function executeAssessmentJob(env,call,job,generate){
   // The trade research pre-step already queued its own 15-minute retry (server/automation.mjs tradePreStep).
   if(e instanceof AssessmentJobError&&e.code==='RESEARCH_PAUSED'&&e.pause==='queued')return {processed:true,id:job.id,state:'queued',paused:'RESEARCH_RETRY'};
   // A pause is no failed attempt (supabase/blueprint-writer-resume.sql): a writer step that does not fit in this run
-  // resumes next run (WRITER_RESUME) until the database's 60-minute writer ceiling holds it, and a call the rolling daily AI budget refused waits an hour (AI_DAILY_CAP_WAIT).
+  // resumes next run (WRITER_RESUME) for as long as each run saves a new step (blueprint-writer-progress.sql: no new step, or 20 pauses, holds it), and a call the rolling daily AI budget refused waits an hour (AI_DAILY_CAP_WAIT).
   // The database decides from its own records (a step saved this attempt, its own record of the daily-cap refusal) and
   // its bounds; 'refused' falls through to the normal finish, so a forged or unbounded pause is an ordinary attempt.
   const pick=k=>typeof k==='string'&&Object.hasOwn(PAUSES,k)?PAUSES[k]:null,reason=e instanceof AssessmentJobError?pick(e.code)||pick(e.pause):null;
   if(reason){let paused=null;try{paused=await rpc(call,'spry_pause_assessment_job',{p_job:job.id,p_lease:job.lease_id,p_reason:reason});}catch{}if(paused==='queued')return {processed:true,id:job.id,state:'queued',paused:reason};
-   // At the writer ceiling (60 minutes of run time) the database holds the job and alerts the owner: never failed, so no
+   // When a run saved no new step (or at the 20-pause guard) the database holds the job and alerts the owner: never failed, so no
    // failure reaches the client.
    if(paused==='held')return {processed:true,id:job.id,state:'held',held:'WRITER_CEILING'};}
   const known=e instanceof AssessmentJobError,saved=known&&e.code==='REVIEW_UNRESOLVED'&&typeof e.report==='string'&&e.report.length>=100&&typeof e.review==='string'&&e.review.length>0;
