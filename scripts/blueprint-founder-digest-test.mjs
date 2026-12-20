@@ -295,6 +295,47 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  // The math is worked: a wrong total after "=" stays unsourced even when every input is sourced.
  const bad=tf({'Cost assumptions':[{workflow_id:'W3',verification:'5 seats x USD 20 x 12 = USD 9999 a year.'}]},{},ev);
  assert.equal(bad.at(-1).status,'unsourced',JSON.stringify(bad));
+ // Sim replay 20 Dec 2026, texts from the recorded buyers. A chain: each link worked, the last a quotient.
+ const chain=tf({'Cost assumptions':[{workflow_id:'W2',verification:'80 seats x USD 30 = USD 2,400 a month; USD 2,400 x 12 = USD 28,800 a year; USD 28,800 / 20,400 = 1.41 times.'}]},{},[{id:'E',price_lines:['USD 30 per seat','USD 20,400 a year']}]);
+ assert.deepEqual(chain.map(f=>f.status).slice(0,3),['sourced','sourced','sourced'],JSON.stringify(chain));
+ const rep=tf({'Cost assumptions':[{workflow_id:'W2',verification:'4 workshops x USD 500 = USD 2,000 in total. Plan on USD 2,000 for the pilot.'}]},{},[{id:'E',price_lines:['USD 500 per workshop']}]);
+ assert.deepEqual(rep.map(f=>f.status).slice(-2),['sourced','sourced'],'a worked result named again is the same figure: '+JSON.stringify(rep));
+ const repOther=tf({'Cost assumptions':[{workflow_id:'W2',verification:'4 workshops x USD 500 = USD 2,000 in total. Plan on USD 2,500 for the pilot.'}]},{},[{id:'E',price_lines:['USD 500 per workshop']}]);
+ assert.equal(repOther.at(-1).status,'unsourced','a different figure is not carried');
+ const wrongLink=tf({'Cost assumptions':[{workflow_id:'W2',verification:'80 seats x USD 30 = USD 2,400 a month; USD 2,400 x 12 = USD 29,900 a year.'}]},{},[{id:'E',price_lines:['USD 30 per seat']}]);
+ assert.equal(wrongLink.at(-1).status,'unsourced','a wrong link in the chain still flags');
+ // Owner run: "4 seats times USD 20 times 12 = USD 960" is the multiplication written in words.
+ const times=tf({'Cost assumptions':[{workflow_id:'W1',verification:'the annual line is 4 seats times USD 20 times 12 = USD 960, billed up front.'}]},{},[{id:'E',price_lines:['USD 20 per user per month']}]);
+ assert.equal(times.at(-1).status,'sourced',JSON.stringify(times));
+ const timesBad=tf({'Cost assumptions':[{workflow_id:'W1',verification:'the annual line is 4 seats times USD 20 times 12 = USD 990, billed up front.'}]},{},[{id:'E',price_lines:['USD 20 per user per month']}]);
+ assert.equal(timesBad.at(-1).status,'unsourced','a wrong total after "times" flags');
+ // A seat count with a digit-led product name between the number and "seats".
+ const seats=tf({S:[{x:'USD 100 a month: 5 Microsoft 365 Copilot seats at USD 20 per user per month'}]},{},[{id:'E',price_lines:['Copilot: USD 20 per user per month']}]);
+ assert.equal(seats[0].status,'sourced',JSON.stringify(seats));
+ const seatsBad=tf({S:[{x:'USD 130 a month: 5 Microsoft 365 Copilot seats at USD 20 per user per month'}]},{},[{id:'E',price_lines:['Copilot: USD 20 per user per month']}]);
+ assert.equal(seatsBad[0].status,'unsourced','a wrong seat total still flags');
+ // A variance percent worked from the numbers shown beside it (a spreadsheet check in the Learning curriculum).
+ const v=tf({'Three quick wins':[{workflow_id:'W1',verification:'Plan 3.5; Actual 4.4; Variance 0.9; Variance % 25.7%.'}]},{});
+ assert.equal(v.at(-1).status,'sourced',JSON.stringify(v));
+ const v2=tf({S:[{x:'1,140.0 against budget 1,250.0 (-8.8%)'}]},{});assert.equal(v2.at(-1).status,'sourced',JSON.stringify(v2));
+ const vBad=tf({S:[{x:'1,140.0 against budget 1,250.0 (-9.9%)'}]},{});assert.equal(vBad.at(-1).status,'unsourced','a wrong variance flags');
+ const whole=tf({S:[{x:'Plan 3.5 and Actual 4.4, a 5% threshold'}]},{});assert.equal(whole.at(-1).status,'unsourced','a whole percent is not derived by chance');
+ const far=tf({'Three quick wins':[{workflow_id:'W1',verification:'typing Actual 4.4 turns them into 0.9 and 25.7%.'}],'Finished work':[{workflow_id:'W1',example_input:'Scrap %; Plan 3.5; Actual 4.4; Variance 0.9; Variance % 25.7%'}]},{});
+ assert.deepEqual(far.map(f=>f.status).slice(-2),['sourced','sourced'],'the same worked percent written in another section: '+JSON.stringify(far));
+ const farBad=tf({'Three quick wins':[{workflow_id:'W1',verification:'typing Actual 4.4 turns them into 0.9 and 26.9%.'}],'Finished work':[{workflow_id:'W1',example_input:'Scrap %; Plan 3.5; Actual 4.4; Variance 0.9; Variance % 25.7%'}]},{});
+ assert.equal(farBad.find(f=>f.figure==='26.9%').status,'unsourced','another percent is not carried');
+ // A decimal read as a percent: "0.3 ... reads 30%".
+ const dec=tf({'Finished work':[{workflow_id:'W6',expected_output:'F6 shows 0.3 (3 / 10 = 0.3), which reads 30% in percent format.'}]},{});
+ assert.equal(dec.at(-1).status,'sourced',JSON.stringify(dec));
+ const decBad=tf({'Finished work':[{workflow_id:'W6',expected_output:'F6 shows 0.3 (3 / 10 = 0.3), which reads 35% in percent format.'}]},{});
+ assert.equal(decBad.at(-1).status,'unsourced','a decimal that is not that percent flags');
+ // The "%" in a quoted number format is a layout code, not a figure.
+ assert.deepEqual(fi('=TEXT(F6,"+0.0%;-0.0%")').map(f=>f.raw),[],'a TEXT() format is not a percent');
+ assert.deepEqual(fi('grows 40% a year').map(f=>f.raw),['40%'],'a real percent still counts');
+ // Technology run: a model-call cost is token counts times the price per million tokens written in the same text.
+ const price='Price read on the AWS Bedrock pricing page: USD 2.20 per million input tokens and USD 11 per million output tokens. Cost of one run: W1: 40,000 input and 4,000 output tokens a run = USD 0.132; W2: 6,000 input and 800 output tokens a run = USD 0.022';
+ const tok=tf({'For your situation':[{body:price}]},{});assert.deepEqual(tok.filter(f=>/0\.\d+$/.test(f.figure)).map(f=>f.status),['sourced','sourced'],JSON.stringify(tok));
+ const tokBad=tf({'For your situation':[{body:price.replace('USD 0.132','USD 0.133')}]},{});assert.equal(tokBad.find(f=>f.figure==='USD 0.133').status,'unsourced','a wrong token cost flags');
  // One flag per figure: the same unsourced $777 in three sections is one flag naming the other places.
  const many=bd({client_id:'c',revision:1,intake:{},export_json:{sections:{A:[{workflow_id:'W1',x:'Pay $777 now.'}],B:[{workflow_id:'W2',y:'Pay $777 now.'}],C:[{workflow_id:'W3',z:'Pay $777.'}]}}});
  const f777=many.blocking.filter(b=>/\$777/.test(b.text));assert.equal(f777.length,1,JSON.stringify(f777));assert.match(f777[0].where,/and 2 more places/);
