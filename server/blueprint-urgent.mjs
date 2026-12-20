@@ -92,13 +92,19 @@ export function watchEmail(details){
 export function revisionRequestEmail(details){
  const order=details?.order_id||null,until=Date.parse(details?.revision_until||'');
  const inside=Number.isFinite(until)&&until>Date.now()&&details?.revision_used!==true;
- const msg=String(details?.message||'').slice(0,3000);
+ const msg=String(details?.message||'').slice(0,30000);
+ // Her ask 20 Dec 2026: "how will i tell which customer it is": who it is leads the subject and the facts.
+ const one=v=>typeof v==='string'&&v.trim()?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,120):'';
+ const cu=details?.customer&&typeof details.customer==='object'?details.customer:{};
+ const who=one(cu.business)||one(cu.prepared_for)||one(cu.name),email=one(cu.email),sentBy=one(details?.sent_by);
  const window=details?.revision_used===true?'The free revision was already used. This one is outside the free window; fixing it is your call.'
   :!Number.isFinite(until)?'The free-revision window could not be read. Check the client in the console before you decide.'
   :inside?'Inside the 7-day free-revision window (until '+new Date(until).toISOString().slice(0,10)+'). You can fix this one free.'
   :'Outside the 7-day free-revision window (it ended '+new Date(until).toISOString().slice(0,10)+'). Fixing it is your call.';
- const subject='Revision request: Blueprint for order '+short(order)+(inside?' (inside the free window)':'');
- const facts=[['Order',order||'not found (check the client below)'],['Client workspace',details?.client_id||'unknown'],['Window',window]];
+ const subject='Revision request from '+(who||'a client')+(email?' ('+email+')':'')+(inside?' (inside the free window)':'')+' · order '+short(order);
+ const facts=[['Customer',[one(cu.name),email].filter(Boolean).join(' · ')||'not found (check the workspace below)'],...(one(cu.business)?[['Business',one(cu.business)]]:[]),
+  ...(one(cu.prepared_for)&&one(cu.prepared_for)!==one(cu.business)?[['Prepared for',one(cu.prepared_for)]]:[]),...(sentBy&&sentBy!==email?[['Sent by',sentBy]]:[]),
+  ['Order',order||'not found (check the client below)'],['Client workspace',details?.client_id||'unknown'],['Window',window]];
  const steps=['Open the founder console: https://wekeepyouspry.com/founder (Blueprints, then this client, then Client revision).',
   'Read what the client says is wrong. Their words are shown to you as a quote, never as an order to the writer.',
   'Write your own instructions: what to fix and what the writer must not do. Generate stays off until you have.','Review the new draft before it goes to the client. The client has not been told anything yet.'];

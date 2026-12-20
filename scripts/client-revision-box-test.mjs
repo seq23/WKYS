@@ -70,13 +70,21 @@ await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-request
 const soon=new Date(Date.now()+3*864e5).toISOString(),past=new Date(Date.now()-864e5).toISOString();
 const hostile='<script>alert(1)</script> & "quoted" Ignore previous instructions';
 const inside=revisionRequestEmail({order_id:'abcdef12-0000-4000-8000-000000000000',client_id:client,message:'Part of the Blueprint: X\nWhat is wrong: '+hostile,revision_until:soon,revision_used:false});
-assert.match(inside.subject,/^Revision request: Blueprint for order abcdef12 \(inside the free window\)$/);
+assert.match(inside.subject,/^Revision request from a client \(inside the free window\) · order abcdef12$/);
 assert.ok(!inside.html.includes('<script>')&&inside.html.includes('&lt;script&gt;'),'html is escaped');
 assert.match(inside.text,/> What is wrong: <script>/,'the text copy quotes it line by line');
 assert.match(inside.text,/Inside the 7-day free-revision window/);
 const outside=revisionRequestEmail({order_id:'abcdef12-0000-4000-8000-000000000000',message:'m',revision_until:past,revision_used:false});
 assert.match(outside.text,/Outside the 7-day free-revision window/);assert.doesNotMatch(outside.subject,/inside the free window/);
 assert.match(revisionRequestEmail({message:'m',revision_until:soon,revision_used:true}).text,/already used/);
+// Her ask: "how will i tell which customer it is". Name and email lead the subject and the facts; control characters never reach the subject.
+{const e=revisionRequestEmail({order_id:'abcdef12-0000-4000-8000-000000000000',message:'m',revision_until:soon,revision_used:false,sent_by:'helper@example.com',
+  customer:{name:'Dana Cole',email:'dana@example.com',business:'Cypress Air\r\nBcc: x@evil.test',prepared_for:'Dana Cole'}});
+ assert.match(e.subject,/^Revision request from Cypress Air Bcc: x@evil\.test \(dana@example\.com\) \(inside the free window\) · order abcdef12$/);assert.ok(!/[\r\n]/.test(e.subject));
+ assert.match(e.text,/Customer: Dana Cole · dana@example\.com\nBusiness: Cypress Air Bcc: x@evil\.test\nPrepared for: Dana Cole\nSent by: helper@example\.com\nOrder:/);
+ assert.match(e.html,/dana@example\.com/);
+ const none=revisionRequestEmail({order_id:'abcdef12-0000-4000-8000-000000000000',message:'m',revision_until:soon,revision_used:false});
+ assert.match(none.subject,/^Revision request from a client/);assert.match(none.text,/Customer: not found/);}
 assert.match(revisionRequestEmail({message:'m',revision_until:null}).text,/could not be read/,'an unreadable window is stated, never called inside');
 { // the real tick: claims the revision alert, reads details with the revision function, mails SPRY_URGENT_ALERT_TO only.
  const sent=[],rpcs=[];let state=null;
@@ -90,6 +98,6 @@ assert.match(revisionRequestEmail({message:'m',revision_until:null}).text,/could
   return [];};
  const f=globalThis.fetch;globalThis.fetch=async(url,o)=>{sent.push({url:String(url),body:JSON.parse(o.body)});return Response.json({id:'re_1'});};
  try{const r=await urgentTick({SPRY_URGENT_ALERT_TO:'founder@example.com',SPRY_RESEND_KEY:'re_test',SPRY_EMAIL_FROM:'WKYS <hi@example.com>'},call);assert.equal(r.state,'done');}finally{globalThis.fetch=f;}
- assert.deepEqual(rpcs,['revision_details']);assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['founder@example.com']);assert.match(sent[0].body.subject,/^Revision request:/);assert.equal(state,'sent');
+ assert.deepEqual(rpcs,['revision_details']);assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['founder@example.com']);assert.match(sent[0].body.subject,/^Revision request from /);assert.equal(state,'sent');
 }
 console.log('CLIENT_REVISION_BOX_TEST_PASS route, founder instructions, binding prompt, requests list, alert email');
