@@ -67,7 +67,7 @@ if (existsSync('public/directory.html')) {
 const env = { SPRY_FUNNEL_ENABLED: 'true', SPRY_COMMERCIAL_ENABLED: 'true', SPRY_RESEND_KEY: 'k', SPRY_EMAIL_FROM: 'f@x.test' };
 const id = '11111111-2222-4333-8444-555555555555';
 const req = (body, { origin = 'https://wekeepyouspry.com', method = 'POST', type = 'application/json' } = {}) => new Request('https://wekeepyouspry.com/api/directory-email', { method, headers: { Origin: origin, 'content-type': type }, body: method === 'POST' ? JSON.stringify(body) : undefined });
-const fake = (over = {}) => { const calls = []; return { calls, deps: { db: () => 'db', publicRate: async () => calls.push('rate'), capture: async (_e, b, kind) => { calls.push(['capture', b, kind]); return 'cid'; }, mail: async (_e, to, subject, text, key) => { calls.push(['mail', to, subject, text, key]); return 'mid'; }, optin: async (_e, _c, c) => calls.push(['optin', c.id]), ...over } }; };
+const fake = (over = {}) => { const calls = []; return { calls, deps: { db: () => 'db', publicRate: async () => calls.push('rate'), capture: async (_e, b, kind) => { calls.push(['capture', b, kind]); return 'cid'; }, mail: async (_e, to, subject, text, key, _h, html) => { calls.push(['mail', to, subject, text, key, html]); return 'mid'; }, optin: async (_e, _c, c) => calls.push(['optin', c.id]), ...over } }; };
 const run = async (body, opts, f = fake(), e = env) => { const r = await directoryEmail(req(body, opts), e, f.deps); return { status: r.status, body: await r.json(), calls: f.calls }; };
 const good = { id, email: ' Owner@Example.com ', slug: 'missed-call-text-back', marketing: false };
 
@@ -75,7 +75,7 @@ let r = await run(good);
 assert.equal(r.status, 200); assert.equal(r.body.message, SENT);
 assert.deepEqual(r.calls.map(c => Array.isArray(c) ? c[0] : c), ['rate', 'capture', 'mail'], 'rate limit, save, send; no opt-in');
 const [, saved, kind] = r.calls[1]; assert.equal(kind, 'directory_reader', 'saved as a directory reader, never a Blueprint inquiry'); assert.equal(saved.one_pager, 'missed-call-text-back'); assert.equal(saved.budget, undefined); assert.equal(saved.goals, undefined); assert.equal(saved.email, 'owner@example.com'); assert.equal(saved.marketing, false); assert.equal(saved.attribution.utm_source, 'directory'); assert.equal(saved.attribution.utm_campaign, 'missed-call-text-back');
-const [, to, subject, text, key] = r.calls[2]; assert.equal(to, 'owner@example.com'); assert.match(subject, /Text back every missed call/); assert.match(text, /Watch out for:/); assert.equal(key, id, 'idempotency key is the request id');
+const [, to, subject, text, key, html] = r.calls[2]; assert.match(html || '', /<!doctype html>/i, 'branded html email'); assert.match(html, /href="https:\/\/wekeepyouspry\.com\/directory\/missed-call-text-back\/"/, 'a real button to the page'); assert.match(html, /Watch out for:/); assert.equal(to, 'owner@example.com'); assert.match(subject, /Text back every missed call/); assert.match(text, /Watch out for:/); assert.equal(key, id, 'idempotency key is the request id');
 
 r = await run({ ...good, marketing: true });
 assert.equal(r.body.message, SENT_CONFIRM); assert.deepEqual(r.calls.at(-1), ['optin', 'cid'], 'ticked box starts the double opt-in');
