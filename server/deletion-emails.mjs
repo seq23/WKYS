@@ -26,11 +26,11 @@ export const DELETION_EMAIL_SUBJECTS=Object.freeze({
 });
 
 const DRIP_OPENING={
- delivery_drip_day3:d=>`A quick check-in on your Blueprint, delivered a few days ago. Your files stay available to download until ${d}.`,
- delivery_drip_day8:d=>`About a week of your 14 days is left. Your files stay available to download until ${d}.`,
- delivery_drip_days_left_3:d=>`3 days left. Your files are deleted on ${d}.`,
- delivery_drip_days_left_2:d=>`2 days left. Your files are deleted on ${d}.`,
- delivery_drip_last_day:d=>`Today is your last full day to download your files. They are deleted on ${d}.`
+ delivery_drip_day3:d=>`A quick check-in on your Blueprint, delivered a few days ago.`,
+ delivery_drip_day8:d=>`About a week left of your 14 days to download your files.`,
+ delivery_drip_days_left_3:d=>`3 days left to download your files.`,
+ delivery_drip_days_left_2:d=>`2 days left to download your files.`,
+ delivery_drip_last_day:d=>`Today is your last full day to download your files.`
 };
 // The days left each email is true for (Central calendar days); a job that runs on another day, or for an older delivery that a
 // revised one has replaced, is stale and never sent (the sender skips it).
@@ -46,7 +46,7 @@ export function deletionEmail(kind,{latestDeliveredAt,lastEditAt,deletedAt,link,
   if(want&&!(left>=want[0]&&left<=want[1]))throw Error('WINDOW_STALE');
   const d=day(goes);
   return {subject:DELETION_EMAIL_SUBJECTS[kind],text:['Hello,','',DRIP_OPENING[kind](d),
-   downloaded?'You have already downloaded your files, so there is nothing more to do.':line('files_reminder_daily').replace('{date}',d).replace('{link}',link),
+   downloaded?`You have already downloaded your files, so there is nothing more to do. They are deleted on ${d}.`:line('files_reminder_daily').replace('{date}',d).replace('{link}',link),
    'After that date, the copy you saved is the only copy we can give you, and we can’t resend it.'].join('\n')};
  }
  if(kind==='files_reminder_daily'){
