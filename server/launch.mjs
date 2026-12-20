@@ -6,6 +6,7 @@ import {bindLifecyclePayload} from './conversion-experiments.mjs';
 import {mintOpenLink,openLinkURL} from './open-link.mjs';
 import {remote,rest,rpc,need,reply,uuid} from './funnel.mjs';
 import {acquisitionLinks,acquisitionAdvice,openAcquisitionCheckout} from './growth-marketing.mjs';
+export const NO_REFERRAL_KINDS=new Set(['files_deleted','intake_autosave_deleted','consultation']);
 const one=async(c,t,q)=>(await rest(c,t,{...q,limit:'1'}))?.[0];
 const patch=(c,t,q,b)=>rest(c,t,q,'PATCH',b);
 const eq=v=>'eq.'+v;
@@ -100,7 +101,9 @@ export async function lifecycleTick(env,c){
    if(note)body=body.includes('{{REFERRAL_BLOCK}}')?body.replace('{{REFERRAL_BLOCK}}',note+'\n\n{{REFERRAL_BLOCK}}'):body+'\n\n'+note;
   }
   let referral={text:'',html:''};
-  if(['blueprint_ready','blueprint_momentum_check'].includes(job.kind)){
+  // Her ask 20 Dec 2026: the gift code "needs to be in the P.S. of every email we send and one dedicated email about it".
+  // Every email to a paying buyer carries it, except the deletion confirmations (a notice, kept free of offers).
+  if(!NO_REFERRAL_KINDS.has(job.kind)){
    const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
    const refRow=o?await ensureReferralCode(env,c,o,contact.email):null;
    if(refRow?.code)referral=formatReferralBlock(refRow.code);
@@ -114,7 +117,7 @@ export async function lifecycleTick(env,c){
   const bodyForHtml=hasRefPlaceholder?body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim():body;
   const bodyForText=hasRefPlaceholder?(referral.text?body.replace('{{REFERRAL_BLOCK}}',referral.text):body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim()):(referral.text?body+'\n\n'+referral.text:body);
   const address=resolveMailingAddress(commercial?.mailing_address);
-  const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind);
+  const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind)||!!referral.text;
   const text=bodyForText+personalized+'\n\n'+(openToken?'Open your Blueprint (one press, good for 24 hours): ':link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:(postPurchase?'\n'+address:''));
   const ctaLabel=openToken?'Open your Blueprint →':link===origin+'/client'?'Open My Private Workspace →':'Visit We Keep You Spry →';
   const html=renderBrandedEmailHtml({subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,bodyText:job.kind==='blueprint_ready'?readyHtmlBody(bodyForHtml,finished)+htmlPersonalized:bodyForHtml+personalized,...(job.kind==='blueprint_ready'?{ctaAfterBlocks:finished?2:1}:{}),ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});

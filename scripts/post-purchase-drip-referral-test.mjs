@@ -17,7 +17,7 @@ import {
   formatReferralBlock,
   renderBrandedEmailHtml,
 } from '../server/referral-codes.mjs';
-import {lifecycleTick} from '../server/launch.mjs';
+import {lifecycleTick,NO_REFERRAL_KINDS} from '../server/launch.mjs';
 import {computeUpgradeBalanceCents} from '../server/commercial.mjs';
 import {implementationPrice} from '../server/implementation-signing.mjs';
 import {UPGRADE_BALANCE_CENTS} from '../server/prices.mjs';
@@ -260,6 +260,14 @@ try{
   assert.ok(!sentPayload.text.includes('SPRY-'),'no referral code for TEST100');
   assert.ok(!sentPayload.html.includes('SPRY-'),'no referral code in html for TEST100');
   assert.ok(sentPayload.html.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'html still carries physical address');
+
+  // Her ask 20 Dec 2026: the gift code is in the P.S. of every email to a paying buyer, not only two of them.
+  activeOrder=paidOrder;tickJob.kind='blueprint_in_review';
+  assert.equal((await lifecycleTick(tickEnv,tickCall)).state,'done');
+  assert.ok(sentPayload.text.includes(created.code)&&sentPayload.html.includes(created.code),'an in-review email carries the gift code too');
+  assert.ok(sentPayload.text.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'an email with the gift code carries the mailing address');
+  for(const k of ['files_deleted','intake_autosave_deleted'])assert.ok(NO_REFERRAL_KINDS.has(k),k+' stays a plain notice');
+  tickJob.kind='blueprint_ready';
 }finally{
   globalThis.fetch=origFetch;
 }
