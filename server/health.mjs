@@ -12,6 +12,11 @@ import {checkoutReady,implementationCheckoutOpen,stripeKeyReady} from './checkou
 // ourselves"), and, for one of those orders, a Blueprint that was written and passed its independent check. `proof`
 // says which: "paid" wins over "test100" when both exist.
 const LIVE_ORDER={kind:'eq.assessment',status:'eq.paid',stripe_session:'like.cs_live_*',comped_at:'is.null',paid_at:'not.is.null',select:'contact_id,blueprint_test_promotion_id',order:'paid_at.desc',limit:'25'};
+// Her TEST100 order goes through a live Checkout session, but a 100%-off session is recorded comped (status comped,
+// comped_at set, no paid_at), so the paid filter above never saw it (found on her own order, 20 Dec 2026). A TEST100
+// row is read on its own: live session, the TEST100 promotion on the order, paid or comped. A founder comp has no
+// live session and no promotion, so it still never counts.
+const TEST100_ORDER={kind:'eq.assessment',status:'in.(paid,comped)',stripe_session:'like.cs_live_*',blueprint_test_promotion_id:'not.is.null',select:'contact_id,blueprint_test_promotion_id',order:'created_at.desc',limit:'25'};
 const uuidOk=x=>/^[0-9a-f-]{36}$/i.test(x||'');
 async function writtenFor(call,orders){
  const ids=[...new Set(orders.map(o=>o.contact_id).filter(uuidOk))];
@@ -25,14 +30,14 @@ async function writtenFor(call,orders){
 export async function realSaleProof(call,now=new Date()){
  const checked_at=now.toISOString();
  try{
-  const orders=await rest(call,'spry_orders',LIVE_ORDER);
-  if(!Array.isArray(orders))throw Error('orders unreadable');
-  const paid=orders.filter(o=>!o.blueprint_test_promotion_id),owner=orders.filter(o=>o.blueprint_test_promotion_id);
+  const orders=await rest(call,'spry_orders',LIVE_ORDER),tests=await rest(call,'spry_orders',TEST100_ORDER);
+  if(!Array.isArray(orders)||!Array.isArray(tests))throw Error('orders unreadable');
+  const paid=orders.filter(o=>!o.blueprint_test_promotion_id),owner=tests.filter(o=>o.blueprint_test_promotion_id);
   const paidWritten=paid.length?await writtenFor(call,paid):false;
   const ownerWritten=!paidWritten&&owner.length?await writtenFor(call,owner):false;
   const written=paidWritten||ownerWritten;
   const missing=[];
-  if(!paid.length&&!owner.length)missing.push('No live-mode Blueprint order is on record: neither a paid order nor the owner\'s TEST100 test (comped orders do not count).');
+  if(!paid.length&&!owner.length)missing.push('No live-mode Blueprint order is on record: neither a paid order nor the owner\'s TEST100 test (founder comps do not count).');
   else if(!written)missing.push('No Blueprint for a live order has been written and passed its independent check yet.');
   return {status:200,body:{ok:missing.length===0,state:missing.length?'NOT_PROVEN':'PASS',proof:paidWritten?'paid':ownerWritten?'test100':null,checks:{live_paid_order:paid.length>0,test100_order:owner.length>0,blueprint_written_and_checked:written},missing,checked_at}};
  }catch{
