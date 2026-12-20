@@ -4,6 +4,7 @@ import {renderPrivacyControls} from './privacy-controls-founder.js';
 import {mountOrderFinancials} from './order-financials-founder.js';
 import {intakeSummaryCard} from './intake-summary-founder.js';
 import {heldFindings,reviewFlags} from './held-findings.js';
+import {plainFlag,legalLineRows,callsLine,revisionLine,pushReadiness,deliverySentence,economicsSentence,proposalRouteWords,REWRITE_LIMIT_NOTE,recordFieldLabel,recordPreview,previewFailure} from './founder-plain-words.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -414,7 +415,7 @@ export function renderDigestCard(info,{onClear}={}){
  if(!info||info.error||!info.digest){if(info?.counts)card.append(el('p','Counts kept: '+Object.entries(info.counts).map(([k,v])=>`${k.replaceAll('_',' ')} ${v??'unknown'}`).join(' · '),'muted'));return card;}
  const d=info.digest;
  if(info.held?.banner)card.append(el('p',`Waiting ${info.held.hours} h for review${info.held.target_email_due?': past 60 h, send the target delivery window email.':' (over 48 h).'}`,'cockpit-digest-banner'));
- if(d.revision_block)card.append(el('p','Revision: the free revision is in use'+(d.revision_block.note?' — buyer note: '+d.revision_block.note:''),'cockpit-digest-banner'));
+ if(d.revision_block)card.append(el('p',revisionLine(d.revision_block),'cockpit-digest-banner'));
  const sec=(title,items,render)=>{if(!items?.length)return;const box=el('div',null,'cockpit-digest-sec');box.append(el('h4',title));const ul=el('ul');for(const it of items){const li=el('li');render(li,it);ul.append(li);}box.append(ul);card.append(box);};
  sec('Every ask heard and where it landed',d.asks_heard,(li,a)=>li.textContent=`${a.ask} → ${a.landed||'not placed'}`);
  if(d.trade){const t=d.trade,box=el('div',null,'cockpit-digest-sec');box.append(el('h4','Trade'));
@@ -427,20 +428,23 @@ export function renderDigestCard(info,{onClear}={}){
  const ticks=[];
  if(d.blocking.length){const box=el('fieldset',null,'cockpit-digest-flags');box.append(el('legend',`Flags (${d.blocking.length})`));
   for(const b of d.blocking){const lab=el('label',null,'cockpit-digest-flag'),cb=input('','checkbox');cb.value=b.id;cb.disabled=info.cleared;cb.checked=info.cleared;ticks.push(cb);
-   lab.append(cb,el('span',`${b.where} — ${b.text}`));if(b.a||b.b)lab.append(el('span',`“${b.a}” vs “${b.b}”`,'muted'));box.append(lab);}
+   const pf=plainFlag(b,{labels:d.legal_lines?.labels||{}}),body=el('span',null,'cockpit-flag-body');
+   body.append(el('strong',pf.what,'cockpit-flag-what'),el('span',`Where: ${pf.where}`,'cockpit-flag-where muted'),el('span',`What to do: ${pf.fix}`,'cockpit-flag-fix'));
+   if(pf.places)body.append(el('span',`Shown ${pf.places} time${pf.places===1?'':'s'} in the Blueprint.`,'muted'));
+   lab.append(cb,body);if(b.a||b.b)lab.append(el('span',`“${b.a}” vs “${b.b}”`,'muted'));box.append(lab);}
   card.append(box);}
  const fl=d.numbers.flagged;sec(`Numbers with no matching source (${fl.length} of ${d.numbers.total})`,fl,(li,f)=>li.textContent=`${f.figure} · ${f.where}`);
  if(d.numbers.all.length){const det=el('details');det.append(el('summary','Full number trace'));const ul=el('ul');for(const f of d.numbers.all)ul.append(el('li',`${f.figure} · ${f.where} · ${f.sources.map(x=>x.kind+': '+x.ref).join(', ')||'no source'}`));det.append(ul);card.append(det);}
- const fired=Object.entries(d.legal_lines.fired);card.append(el('p','Legal lines fired: '+(fired.map(([k,v])=>`${k} ${v}`).join(' · ')||'none'),'muted'));
+ const fired=legalLineRows(d.legal_lines,d.legal_lines?.labels||{});card.append(el('p','Legal lines printed: '+(fired.map(r=>`${r.label}${r.count>1?` (${r.count}x)`:''}`).join(' · ')||'none'),'muted'));
  sec('⭐ Legal calls',d.legal_calls,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
  sec('Low confidence',d.low_confidence,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
- card.append(el('p',`Money you can keep rows: ${d.money_rows?`${d.money_rows.printed} (${d.money_rows.from_buyer} from the buyer's answers)`:'not recorded'} · Calls left: ${d.calls.left===null?'unknown':d.calls.left} of ${d.calls.limit}`,'muted'));
+ card.append(el('p',`Money you can keep rows: ${d.money_rows?`${d.money_rows.printed} printed${d.money_rows.from_buyer?`, ${d.money_rows.from_buyer} priced from the buyer's own figures`:', none priced from the buyer\'s own figures'}`:'not recorded'}. ${callsLine(d.calls)}`,'muted'));
  if(d.blocking.length&&!info.cleared&&info.stored&&!info.gate_off&&onClear){
   const note=el('textarea');note.rows=2;note.maxLength=500;const err=makeErr();
-  const btn=el('button','Clear the ticked flags','btn-quiet');btn.type='button';
+  const btn=el('button','Clear the ticked flags','btn-quiet');btn.type='button';const fb=el('p','','cockpit-clear-status muted');fb.setAttribute('role','status');
   const sync=()=>{btn.disabled=!(ticks.every(t=>t.checked)&&note.value.trim().length>=8);};ticks.forEach(t=>t.addEventListener('change',sync));note.addEventListener('input',sync);sync();
-  btn.addEventListener('click',async()=>{btn.disabled=true;showErr(err,'');try{await onClear(ticks.map(t=>t.value),note.value.trim(),info.digest_sha256);}catch(e){showErr(err,e.message);sync();}});
-  card.append(field('What you checked (8–500 characters)',note),btn,err);
+  btn.addEventListener('click',async()=>{btn.disabled=true;showErr(err,'');fb.textContent='Clearing the flags…';try{await onClear(ticks.map(t=>t.value),note.value.trim(),info.digest_sha256);fb.textContent='Flags cleared. Approve is open below.';}catch(e){fb.textContent='';showErr(err,e.message);sync();}});
+  card.append(field('What you checked (8–500 characters)',note),btn,fb,err);
  }
  return card;
 }
@@ -487,6 +491,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const node=root.querySelector(`[data-help-target="${target}"]`);
   if(!node){status.textContent='Open a Blueprint in the right state to use that panel.';return;}
   if(node.tagName==='DETAILS')node.open=true;
+  for(let up=node.parentElement;up;up=up.parentElement)if(up.tagName==='DETAILS')up.open=true;
   node.scrollIntoView({behavior:'smooth',block:'center'});
  }
  function paintHelp(){
@@ -694,6 +699,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
 
   const digestOk=digestInfo?.approvable===true;
   const canPushNow=['ready_for_founder_review','approved','scheduled'].includes(c.state)&&!c.held_reason&&!pol.global_pause&&(c.state!=='ready_for_founder_review'||digestOk);
+  {const pr=pushReadiness(digestInfo,c.state),why=c.held_reason?`Approve is locked: this Blueprint is on hold (${String(c.held_reason).replaceAll('_',' ')}).`:pol.global_pause?'Approve is locked: all delivery is paused in the policy.':pr.text;
+   const ready=el('p',why,'cockpit-push-ready tone-'+(c.held_reason||pol.global_pause?'red':pr.tone));ready.hidden=!why;ready.setAttribute('role','status');pushBar.append(ready);}
   const canSchedule=['ready_for_founder_review','approved','scheduled'].includes(c.state)&&!c.held_reason&&!pol.global_pause;
 
   if(c.state==='scheduled'&&c.scheduled_release_at){
@@ -821,10 +828,12 @@ export async function renderBlueprintReview(root,token,isCurrent){
   pushBar.append(customRow,schedPreview,slaWarn,memoGuard,pushErr);
   checkSla();
   mainPane.append(pushBar);
+  // Item 11: approving needs the header, digest, intake summary, push bar, flags and the preview. Everything else folds here.
+  const more=el('details',null,'cockpit-more-tools');more.dataset.helpTarget='more-tools';more.append(el('summary','More tools: financials, rewrite, edit, history, delivery, privacy, economics'));
 
   // 2B. Order Financials, Written Notices & Controlled Refunds (3-strip tier-adaptive console)
   const orderFinMount=el('div');
-  mainPane.append(orderFinMount);
+  more.append(orderFinMount);
   void mountOrderFinancials(orderFinMount,token,c.client_id,()=>isCurrent()&&selected===c.client_id);
 
   // References populated by editor & regen drawers so flag buttons can jump straight to them
@@ -848,12 +857,14 @@ export async function renderBlueprintReview(root,token,isCurrent){
      const fBtns=el('div',null,'cockpit-flag-actions');
      fBtns.append(
       button('Inspect section',()=>{
+       more.open=true;
        if(sectionDrawerRef)sectionDrawerRef.open=true;
        const node=sectionNodes[secName];
        if(node){node.open=true;node.scrollIntoView({behavior:'smooth',block:'center'});}
        else if(sectionDrawerRef)sectionDrawerRef.scrollIntoView({behavior:'smooth',block:'start'});
       },'btn-quiet-sm'),
       button('Regenerate this section only',()=>{
+       more.open=true;
        if(regenDrawerRef)regenDrawerRef.open=true;
        if(regenSectionSelect&&headers.includes(secName))regenSectionSelect.value=secName;
        if(regenInstructions)regenInstructions.value=`Resolve reviewer flag: ${issueText}`.slice(0,440);
@@ -960,7 +971,10 @@ export async function renderBlueprintReview(root,token,isCurrent){
    const url='/api/funnel/admin/blueprints/preview?'+new URLSearchParams({client:c.client_id,revision:String(c.revision),format:fmt});
    const response=await fetch(url,{headers:{Authorization:'Bearer '+token},cache:'no-store'});
    if(!isCurrent()||selected!==c.client_id)return;
-   if(!response.ok){previewBody.replaceChildren(el('p','Preview unavailable for this revision.','cockpit-alert alert-warn'));return;}
+   if(!response.ok){let body=null;try{body=await response.json();}catch{}
+    if(!isCurrent()||selected!==c.client_id)return;
+    const why=previewFailure(response.status,body);showErr(previewErr,why);previewBody.replaceChildren(el('p',why,'cockpit-alert alert-warn'));return;}
+   showErr(previewErr,'');
    if(tab==='pdf'){
     revokePdf();
     const blob=await response.blob();
@@ -981,6 +995,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   pdfTabBtn.addEventListener('click',()=>loadPreview('pdf').catch(e=>{showErr(previewErr,e.message);status.textContent=e.message;}));
   handoffTabBtn.addEventListener('click',()=>loadPreview('handoff').catch(e=>{showErr(previewErr,e.message);status.textContent=e.message;}));
   mainPane.append(previewCard);
+  mainPane.append(more);
   loadPreview(activeTab).catch(()=>{});
 
   // 5. Founder Memo Box ("A note from our team", up to 20,000 chars)
@@ -1030,7 +1045,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   noteClearCtrl.setDisabled(memoLocked);
   memoBtns.append(noteSave,noteClearCtrl.el,charCount,dirtyBadge);
   memoCard.append(ownerNote,memoBtns,memoErr);
-  mainPane.append(memoCard);
+  more.append(memoCard);
 
   // 5B. Client Revision Assistant (shown on published Blueprints & active correction drafts)
   const isCorrectionDraft=c.state!=='published'&&(c.revision>1||(c.history||[]).some(h=>h.state==='published'));
@@ -1129,7 +1144,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    const revActions=el('div',null,'cockpit-inline');
    revActions.append(genBtn,notesCount);
    revCard.append(field('Paste the client’s revision request / notes',clientNotes),secPicker,revActions,revErr,revOutput);
-   mainPane.append(revCard);
+   more.append(revCard);
   }
 
   // 6. Selective AI Regeneration Drawer (with diff + consistency_warnings + 1-click Apply & Re-run QA)
@@ -1141,6 +1156,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const proposals=el('div');
   regen.append(
    el('summary','Selective AI regeneration (Before/After diff + consistency check)'),
+   el('p',REWRITE_LIMIT_NOTE,'muted'),
    field('Target section',regenSection),
    field('Required changes',instructions),
    button('Propose regeneration',async()=>{
@@ -1192,7 +1208,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    regenErr,
    proposals
   );
-  mainPane.append(regen);
+  more.append(regen);
 
   // 7. Blueprint Section Editor Drawer (collapsed by default so cockpit stays calm)
   const editor=el('details');sectionDrawerRef=editor;
@@ -1201,16 +1217,18 @@ export async function renderBlueprintReview(root,token,isCurrent){
   sectionNodes={};
   for(const name of headers){
    const rows=workingSections[name];if(!Array.isArray(rows))continue;
-   const zone=el('details');zone.append(el('summary',`${name} · ${rows.length} record(s)`));
+   const zone=el('details');zone.append(el('summary',`${name} · ${rows.length} card${rows.length===1?'':'s'}`));
    for(let i=0;i<rows.length;i++){
-    const record=rows[i],item=el('fieldset');item.append(el('legend',`${name} — record ${i+1}`));
+    const record=rows[i],item=el('fieldset');item.append(el('legend',`${name} — card ${i+1}`));
+    item.append(el('p',recordPreview(record),'cockpit-record-preview'));
+    const fieldsBox=el('details',null,'cockpit-record-edit');fieldsBox.append(el('summary','Edit this card'));
     for(const [key,value] of Object.entries(record)){
      const immutable=['fact_key','fact_quote','workflow_id'].includes(key);
      const n=textArea(value,2);n.disabled=immutable;n.maxLength=1200;
      n.addEventListener('input',()=>{record[key]=n.value;});
-     item.append(field(key.replaceAll('_',' ')+(immutable?' (locked)':''),n));
+     fieldsBox.append(field(recordFieldLabel(key)+(immutable?' (locked)':''),n));
     }
-    zone.append(item);
+    item.append(fieldsBox);zone.append(item);
    }
    editor.append(zone);sectionNodes[name]=zone;
   }
@@ -1237,7 +1255,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    }
   });
   editor.append(field('Change note',changeNote),proposalTier.el,field('Separate advisory implementation proposal (no signed contract)',proposalText),saveEditCtrl.el,editErr);
-  mainPane.append(editor);
+  more.append(editor);
 
   // 8. Editorial Hold / Reject / Approve-Only Controls Drawer
   const editorial=el('details');
@@ -1266,7 +1284,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    editorial.append(ctrl.el);
   }
   editorial.append(editorialErr);
-  mainPane.append(editorial);
+  more.append(editorial);
 
   // 9. Revision History Drawer
   const history=el('details');history.append(el('summary','Immutable revision history & exact comparison'));
@@ -1287,11 +1305,13 @@ export async function renderBlueprintReview(root,token,isCurrent){
     );
    },'btn-quiet-sm'));
   }
-  history.append(compare);mainPane.append(history);
+  history.append(compare);more.append(history);
 
   // 10. Delivery & Controlled Correction Drawer
   const delivery=el('details');delivery.append(el('summary','Delivery status & post-publication correction'));
-  delivery.append(el('p','Delivery follows the lifecycle outbox and provider receipts.','muted'),el('pre',JSON.stringify(d.delivery||{},null,2)));
+  {const ds=deliverySentence(d.delivery),line=el('p',ds.text,'cockpit-delivery-status tone-'+ds.tone);line.setAttribute('role','status');
+   const raw=el('details',null,'cockpit-raw');raw.append(el('summary','Raw delivery record'),el('pre',JSON.stringify(d.delivery||{},null,2)));
+   delivery.append(line,el('p','Delivery follows the lifecycle outbox and provider receipts.','muted'),raw);}
   if(c.state==='published'){
    const deliveryErr=makeErr();
    const correctionReason=textArea('',2),retryReason=textArea('',2);
@@ -1301,18 +1321,18 @@ export async function renderBlueprintReview(root,token,isCurrent){
     field('Correction reason',correctionReason),
     confirmBtn('Start controlled correction draft',()=>`Confirm: Start private correction draft for ${customerName}? Live copy stays untouched.`,()=>act('/correction-start',{client_id:c.client_id,revision:c.revision,reason:correctionReason.value},deliveryErr),'btn-quiet','Yes, Confirm',deliveryErr).el,
     field('Delivery retry reason',retryReason),
-    confirmBtn('Retry delivery ONLY if provider was never contacted',()=>`Confirm: Requeue provably unsent delivery for ${customerName}?`,()=>act('/delivery-retry',{client_id:c.client_id,revision:c.revision,reason:retryReason.value},deliveryErr),'btn-quiet','Yes, Confirm',deliveryErr).el,
+    confirmBtn('Send the delivery email again (only if it was never sent)',()=>`Confirm: Requeue provably unsent delivery for ${customerName}?`,()=>act('/delivery-retry',{client_id:c.client_id,revision:c.revision,reason:retryReason.value},deliveryErr),'btn-quiet','Yes, Confirm',deliveryErr).el,
     deliveryErr
    );
   }
-  mainPane.append(delivery);
+  more.append(delivery);
 
   // 10B. Privacy & Auto-Delete Strip (collapsible)
-  renderPrivacyControls(mainPane,token,c.client_id,customerName,()=>isCurrent()&&selected===c.client_id);
+  renderPrivacyControls(more,token,c.client_id,customerName,()=>isCurrent()&&selected===c.client_id);
 
   // 11. Collapsed Evidence, Commercial Scope & Private Cost Evidence Drawers
   const evidence=el('details');evidence.append(el('summary','Immutable research evidence & intake'),el('pre',JSON.stringify({intake:c.intake,evidence:c.export_json.evidence},null,2)));
-  mainPane.append(evidence);
+  more.append(evidence);
 
   const commercialScope=el('details');commercialScope.append(el('summary','Commercial scope & authorization attestation'));
   commercialScope.append(el('p','Eligibility is provisional only. Verified paid order controls Blueprint credit.','muted'));
@@ -1322,15 +1342,16 @@ export async function renderBlueprintReview(root,token,isCurrent){
   for(const k of scopeFields){const check=input('','checkbox');check.checked=att[k]===true;flags[k]=check;commercialScope.append(field(k.replaceAll('_',' '),check));}
   const basis=textArea(att.scope_basis||'',3),attReason=textArea('',2),scopeErr=makeErr();
   commercialScope.append(field('Documented scope / authorization evidence',basis),field('Change reason',attReason),confirmBtn('Save owner scope attestation',()=>`Confirm: Record private commercial scope for ${customerName}?`,()=>act('/attest-scope',{client_id:c.client_id,revision:c.revision,basis:basis.value,reason:attReason.value,flags:Object.fromEntries(scopeFields.map(k=>[k,flags[k].checked]))},scopeErr),'btn-quiet','Yes, Confirm',scopeErr).el,scopeErr);
-  mainPane.append(commercialScope);
+  more.append(commercialScope);
 
   const economic=el('details');economic.dataset.helpTarget='costs';economic.append(el('summary','Private owner economics & cost evidence · never customer-facing'));
   const scr=d.screening;
-  economic.append(el('p',`Policy: ${pol.margin_bps/100}% margin · Ceiling at $10,000: ${money(Math.floor(1000000*(10000-pol.margin_bps)/10000))} · Readiness: ${scr.route||scr.status}`));
+  economic.append(el('p',economicsSentence(scr),'cockpit-econ-status'),el('p',`Recommended advisory proposal: ${proposalRouteWords(d.recommended_proposal_route)}.`,'muted'));
+  economic.append(el('p',`Policy: ${pol.margin_bps/100}% margin · Ceiling at $10,000: ${money(Math.floor(1000000*(10000-pol.margin_bps)/10000))}`,'muted'));
   if(scr.allAttributableCostCents!==undefined){
    economic.append(el('p',`Conservative costs ${money(scr.allAttributableCostCents)} · Contribution ${money(scr.contributionCents)} · Margin ${(scr.contributionMarginBasisPoints/100).toFixed(2)}%`));
   }
-  economic.append(el('p','Customer-safe recommendation: '+JSON.stringify(d.customer_route)));
+  {const rawRoute=el('details',null,'cockpit-raw');rawRoute.append(el('summary','Raw customer-safe route record'),el('pre',JSON.stringify(d.customer_route,null,2)));economic.append(rawRoute);}
   const rates=d.rate_assumptions||[];
   const ratePanel=el('details');ratePanel.append(el('summary','Reusable documented unit-rate assumptions'));
   const rateName=input('labor-hour'),rateCategory=select(categories.map(x=>[x,x.replaceAll('_',' ')]),categories[0]);
@@ -1354,7 +1375,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    const q=Number(quantity.value),u=Number(unit.value),v=Number(upper.value),total=q*u;
    return act('/cost-save',{client_id:c.client_id,revision:c.revision,reason:why.value,item:{client_id:c.client_id,proposal_revision:c.revision,attribution_id:attribution.value,category:category.value,applicable:applicable.checked,quantity:q,unit_rate_cents:u,total_cents:total,upper_bound_cents:v,currency:'USD',source:source.value,evidence_date:date.value,evidence_status:state.value,confidence:confidence.value,responsible_party:party.value}},costErr);
   },'btn-quiet','Yes, Confirm',costErr).el,costErr,el('h4','Saved private items'),el('pre',JSON.stringify(existing,null,2)));
-  mainPane.append(economic);
+  more.append(economic);
  }
 
  function renderRootFixDrawer(){

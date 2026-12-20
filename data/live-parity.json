@@ -1171,6 +1171,14 @@
     {
       "path": "/directory/start-here/",
       "why": "Directory start-here guide for owners who are not technical (her words 18 Dec 2026: \"make sure this page speaks to people who run businesses who are non technical\")"
+    },
+    {
+      "path": "/assets/founder-plain-words.js",
+      "why": "Founder approval screen helpers: plain sentences for flags, delivery, economics and the confirmation tick (walk batch A, 20 Dec 2026); founder-only, not linked from any public page"
+    },
+    {
+      "path": "/assets/founder-plain-words.css",
+      "why": "Founder approval screen styles for the plain-words panels and the More tools fold (walk batch A, 20 Dec 2026); founder-only, not linked from any public page"
     }
   ],
   "allowRedirected": [

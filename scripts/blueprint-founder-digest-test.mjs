@@ -86,8 +86,11 @@ const ids=d=>d.blocking.map(b=>b.kind);
  // Listed for her eye, never a block: low-confidence items and star legal calls.
  const eye=r({low_confidence:[{where:'card 3',text:'TEST unsure'}],legal_calls:[{where:'card 2',text:'TEST legal call'}]});
  assert.equal(eye.one_click,true);assert.equal(eye.low_confidence.length,1);assert.equal(eye.legal_calls.length,1);
- // Calls left beside the rewrite button: 30 for a Blueprint, 15 for a revision.
- assert.equal(r({calls_used:12}).calls.left,18);assert.equal(buildDigest(candidate({assessment_revision:1,export_json:{...candidate().export_json,render_records:{...records,calls_used:16}}})).calls.left,0);
+ // The AI-call count is the real used count; the DB caps it, so the digest shows no invented 30 / 15 limit (20 Dec 2026).
+ // A draft-attempt counter (assessment_revision 23) is never a customer revision; only a 'Client revision requested' change note is.
+ const c12=r({calls_used:12}).calls;assert.equal(c12.used,12);assert.equal(c12.limit,null);assert.equal(c12.left,null);
+ assert.equal(buildDigest(candidate({assessment_revision:23})).revision_block,null);
+ const rev=buildDigest(candidate({assessment_revision:0,change_note:'Client revision requested: please shorten the plan'})).revision_block;assert.equal(rev.revision_used,true);assert.match(rev.note,/shorten the plan/);
  // Vendor rows: only a price or plan row older than 180 days blocks; a "to confirm" row is one line, never a block.
  const now=new Date('2026-12-12T15:00:00Z'),ago=n=>new Date(Date.parse('2026-12-12T00:00:00Z')-n*86400000).toISOString();
  const v=(e)=>buildDigest(candidate({export_json:{...candidate().export_json,evidence:[e]}}),{now});
