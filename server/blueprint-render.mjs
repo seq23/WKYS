@@ -17,7 +17,7 @@ export function volumeSpec(volume,answers){
 // R4 read-back: the HTML a volume is printed from must carry all 11 notices (and the never-relax line for everyone),
 // word for word, in order, once, or it is refused before printing (500, named by notice), never sent to the buyer.
 // opts.build replaces blueprintVolumes (scripts/notices-publication-test.mjs passes one that drops a notice).
-export async function renderVolume(render,data,volume,{build=blueprintVolumes,...opts}={}){
+export async function renderVolume(render,data,volume,{build=blueprintVolumes,detail=false,...opts}={}){
  const spec=volumeSpec(volume,opts.answers);
  need(render&&typeof render.fetch==='function',503,'The PDF renderer is not connected yet. Please try again later.');
  const vols=build(data,{...opts,lane:spec.lane}),vol=vols[spec.key];
@@ -27,7 +27,13 @@ export async function renderVolume(render,data,volume,{build=blueprintVolumes,..
  try{res=await render.fetch('https://blueprint-render.internal/pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({html:vol.html,bookmarks:vol.outline.length})});}
  catch{need(false,503,'The PDF renderer did not answer. Please try again shortly.');}
  if(res.status===422){const r=await res.json().catch(()=>({}));need(false,500,'The PDF failed its print checks: '+(r.findings||[]).map(f=>f.id).join(', '));}
- need(res.ok,503,'The PDF renderer is unavailable. Please try again shortly.');
+ if(!res.ok){
+  // The renderer's own reason (a browser launch or print error, never buyer text) is logged and, on the founder's
+  // private preview only (detail), shown, so a failing printer names its cause instead of a bare "unavailable".
+  const why=String((await res.json().catch(()=>({})))?.error||('HTTP '+res.status)).replace(/[^\x20-\x7e]/g,'').slice(0,160);
+  console.error('BLUEPRINT_RENDER_FAILED',res.status,why);
+  need(false,503,'The PDF renderer is unavailable. Please try again shortly.'+(detail?' (Renderer said: '+why+')':''));
+ }
  const bytes=new Uint8Array(await res.arrayBuffer());
  need(bytes.length>1000&&String.fromCharCode(...bytes.subarray(0,5))==='%PDF-',502,'The PDF renderer returned something that is not a PDF.');
  return bytes;

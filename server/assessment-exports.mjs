@@ -151,6 +151,6 @@ export async function exportResponse(pub,answers,format,{preparedFor='',complime
  else if(format==='leadership-slides'){need(!!data.sections,409,'Verified structured publication required for the slides.');body=leadershipSlidesFile(data,answers);filename='leadership-slides.pptx';}
  else if(format==='handoff-zip'||format==='kit-personal'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');({body,name:filename}=await handoffZip(data,answers,{preparedFor,...(format==='kit-personal'?{lane:'personal'}:{})}));}
  else if(format==='json')body=JSON.stringify(data,null,2);
- else{need(!!data.sections,409,'Verified structured publication required for the Blueprint volumes.');const volume=format.split('-')[0];body=await renderVolume(render,data,volume,{answers,preparedFor,complimentary,...(build?{build}:{})});filename=VOLUME_FILES[volume];}
+ else{need(!!data.sections,409,'Verified structured publication required for the Blueprint volumes.');const volume=format.split('-')[0];body=await renderVolume(render,data,volume,{answers,preparedFor,complimentary,detail:data.preview===true,...(build?{build}:{})});filename=VOLUME_FILES[volume];}
  return new Response(body,{headers:{'Content-Type':EXPORT_MIME[format],'Content-Disposition':`attachment; filename="${filename}"`,'Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 }
