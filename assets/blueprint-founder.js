@@ -407,7 +407,7 @@ export function digestHeadline(info){
 }
 export function batchEligible(queue,policy){return (queue||[]).filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause&&(r.digest?.one_click===true||r.digest?.gate_off===true));}
 export function stuckLine(item){return `${item.step} · ${item.customer} · reply by ${item.reply_due_at?fmtCT(item.reply_due_at):'unknown'}${item.overdue?' · OVERDUE':item.near?' · due soon':''}`;}
-export function renderDigestCard(info,{onClear}={}){
+export function renderDigestCard(info,{onClear,onFix}={}){
  const card=el('section',null,'cockpit-card cockpit-digest');card.dataset.helpTarget='digest';card.setAttribute('aria-labelledby','digest-h');
  const h=el('h3','Review digest');h.id='digest-h';card.append(h);
  const head=digestHeadline(info),line=el('p',head.text,'cockpit-digest-status tone-'+head.tone);line.setAttribute('role','status');card.append(line);
@@ -431,7 +431,9 @@ export function renderDigestCard(info,{onClear}={}){
    const pf=plainFlag(b,{labels:d.legal_lines?.labels||{}}),body=el('span',null,'cockpit-flag-body');
    body.append(el('strong',pf.what,'cockpit-flag-what'),el('span',`Where: ${pf.where}`,'cockpit-flag-where muted'),el('span',`What to do: ${pf.fix}`,'cockpit-flag-fix'));
    if(pf.places)body.append(el('span',`Shown ${pf.places} time${pf.places===1?'':'s'} in the Blueprint.`,'muted'));
-   lab.append(cb,body);if(b.a||b.b)lab.append(el('span',`“${b.a}” vs “${b.b}”`,'muted'));box.append(lab);}
+   lab.append(cb,body);if(b.a||b.b)lab.append(el('span',`“${b.a}” vs “${b.b}”`,'muted'));box.append(lab);
+   // Founder walk 2/58 (20 Dec 2026): every flag has a fix button next to it (outside the label, so it never ticks the box).
+   if(onFix&&!info.cleared){const fix=el('button','Fix this','btn-quiet-sm cockpit-flag-fixbtn');fix.type='button';fix.addEventListener('click',()=>onFix(String(b.where||""),pf.what));box.append(fix);}}
   card.append(box);}
  const fl=d.numbers.flagged;sec(`Numbers with no matching source (${fl.length} of ${d.numbers.total})`,fl,(li,f)=>li.textContent=`${f.figure} · ${f.where}`);
  if(d.numbers.all.length){const det=el('details');det.append(el('summary','Full number trace'));const ul=el('ul');for(const f of d.numbers.all)ul.append(el('li',`${f.figure} · ${f.where} · ${f.sources.map(x=>x.kind+': '+x.ref).join(', ')||'no source'}`));det.append(ul);card.append(det);}
@@ -683,7 +685,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   if(c.held_reason)header.append(el('p','HOLD: '+c.held_reason,'cockpit-alert alert-warn'));
   if(c.founder_override_reason)header.append(el('p','Override reason: '+c.founder_override_reason,'cockpit-alert alert-info'));
   mainPane.append(header);
-  mainPane.append(renderDigestCard(digestInfo,{onClear:async(flag_ids,note,digest_sha256)=>{await api('/digest/clear',{client_id:c.client_id,revision:c.revision,digest_sha256,flag_ids,note});await open(c.client_id);}}));
+  mainPane.append(renderDigestCard(digestInfo,{onFix:(where,what)=>goFix(where,what),onClear:async(flag_ids,note,digest_sha256)=>{await api('/digest/clear',{client_id:c.client_id,revision:c.revision,digest_sha256,flag_ids,note});await open(c.client_id);}}));
   // Intake summary card (intake v2): read-only, built by the server from the stored intake.
   mainPane.append(intakeSummaryCard(d.intake_summary));
 
@@ -838,6 +840,13 @@ export async function renderBlueprintReview(root,token,isCurrent){
 
   // References populated by editor & regen drawers so flag buttons can jump straight to them
   let sectionDrawerRef=null,sectionNodes={},regenDrawerRef=null,regenSectionSelect=null,regenInstructions=null;
+  // A flag's fix button: a named section opens the AI rewrite for that section with the flag as the instruction (the founder
+  // still presses Propose); any other place opens the section editor to fix it by hand.
+  function goFix(where,what){
+   more.open=true;
+   if(regenDrawerRef&&regenSectionSelect&&[...regenSectionSelect.options].some(o=>o.value===where)){regenDrawerRef.open=true;regenSectionSelect.value=where;if(regenInstructions)regenInstructions.value=`Resolve flag: ${what}`.slice(0,440);regenDrawerRef.scrollIntoView({behavior:'smooth',block:'center'});return;}
+   if(sectionDrawerRef){sectionDrawerRef.open=true;const node=sectionNodes[where];if(node){node.open=true;node.scrollIntoView({behavior:'smooth',block:'center'});}else sectionDrawerRef.scrollIntoView({behavior:'smooth',block:'start'});}
+  }
 
   // 3. Top Flags Panel (shown when flagged / needs_qa)
   // Holds first, then the checker's flags (ship once she clears them), each marked so she can tell them apart.
@@ -1222,7 +1231,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   more.append(regen);
 
   // 7. Blueprint Section Editor Drawer (collapsed by default so cockpit stays calm)
-  const editor=el('details');sectionDrawerRef=editor;
+  const editor=el('details');editor.className='cockpit-section-editor';sectionDrawerRef=editor;
   editor.append(el('summary','Blueprint section editor · private draft'));
   const workingSections=structuredClone(c.export_json.sections);
   sectionNodes={};

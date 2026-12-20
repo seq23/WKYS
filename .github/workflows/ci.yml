@@ -57,6 +57,8 @@ jobs:
         run: node scripts/blueprint-founder-plain-words-browser-test.mjs
       - name: Buyer portal after delivery in Chromium (folded Blueprint, change ask, copy prompt, 320 and 390 px)
         run: node scripts/client-portal-browser-test.mjs
+      - name: Founder Resume control for a held draft in Chromium (320 and 390 px)
+        run: node scripts/founder-resume-browser-test.mjs
       - name: Founder delivery sentence and resend button beside it in Chromium (320 and 390 px, light and dark)
         run: node scripts/founder-delivery-strip-browser-test.mjs
       - name: SignWell stand-in signing page signed by the e2e signer in Chromium; outside requests refused
