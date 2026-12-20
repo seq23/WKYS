@@ -35,7 +35,7 @@ try{
  const invoke=(lane,token=autoEnv.SPRY_AUTOMATION_TOKEN)=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/automation/'+lane,{method:'POST',headers:{Authorization:'Bearer '+token}}),env:autoEnv,params:{path:['automation',lane.split('?')[0]]}});
  assert.equal((await invoke('notifications','wrong')).status,403);assert.equal(claims,0);
  assert.equal((await invoke('notifications')).status,502);assert.equal(claims,1);assert.equal(scans,0);
- const r=await invoke('tick?lane=business');assert.equal(r.status,200);assert.equal(claims,1);assert.equal(scans,1);
+ const r=await invoke('tick?lane=business');assert.equal(r.status,200);await r.text();/* the tick streams; its work is done when the receipt ends */assert.equal(claims,1);assert.equal(scans,1);
  const legacy=await invoke('tick');assert.equal(legacy.status,200);assert.equal((await legacy.json()).notification_state,'failed');assert.equal(claims,2);assert.equal(scans,2);
 }finally{globalThis.fetch=original;}
 console.log('Notification lane API isolation passed.');
