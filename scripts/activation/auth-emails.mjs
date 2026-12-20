@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 
 export const PROJECT='lbjpyzdeialdzookrcyy';
 export const INVITE_SUBJECT='Your private We Keep You Spry workspace';
-export const SIGN_IN_SUBJECT='Your We Keep You Spry sign-in link';
+export const SIGN_IN_SUBJECT='Open your We Keep You Spry workspace';
 export const LINK_SECONDS=3600; // the sign-in email says "expires in 1 hour"
 const template=name=>readFileSync(new URL('../../supabase/auth-email/'+name,import.meta.url),'utf8');
 

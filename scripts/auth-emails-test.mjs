@@ -38,3 +38,14 @@ assert.ok(returned.includes('&ldquo;'+INVITE_SUBJECT+'&rdquo;'),'after-payment p
 for(const x of [NOTICE_SUBJECT,noticeText('/client')])assert.doesNotMatch(x.replace(/We Keep You Spry/g,''),/\bSPRY\b/,x);
 assert.match(noticeText('/partner'),/Sign in to see it: https:\/\/wekeepyouspry\.com\/partner\n/);
 console.log('auth email tests: templates, fields written, expiry claim, welcome-to-invite link ok');
+// Founder walk 34 (20 Dec 2026): "it doesnt tell my blueprint is ready and it doesnt clearly above the fold say there is a link
+// to go right to the page it only shows the code and is confusing". The button leads, says where it goes, and the code is small below.
+{const h=c.mailer_templates_magic_link_content;const btn=h.indexOf('href="{{ .ConfirmationURL }}"'),code=h.indexOf('{{ .Token }}'),head=h.indexOf('<h1');
+ assert.ok(head>0&&head<btn&&btn<code,'heading, then the button, then the code');
+ assert.match(h.slice(0,btn),/go straight to your private workspace/i,'the lines above the button say where it goes');
+ assert.match(h.slice(0,btn),/Blueprint/,'the lines above the button mention the Blueprint');
+ const fs=Number(h.slice(h.lastIndexOf('<p',code),code).match(/font-size:(\d+)px/)?.[1]);assert.ok(fs&&fs<=20,'the code is small (<=20px), never the headline');
+ assert.ok(Number(h.slice(h.lastIndexOf('<a ',btn),btn+200).match(/font-size:(\d+)px/)?.[1])>=16,'the button text is big enough to press');
+ assert.doesNotMatch(h.slice(0,btn),/OPTION|six-digit|code/i,'no code talk above the button');
+ assert.doesNotMatch(h,/color:#(?!d9fca0)[0-9a-f]{3,6}/i,'only the button sets a text colour (dark-mode safe)');
+ assert.match(c.mailer_subjects_magic_link,/^Open your We Keep You Spry workspace$/);}
