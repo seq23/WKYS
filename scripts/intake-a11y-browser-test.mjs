@@ -67,12 +67,15 @@ const base=`http://127.0.0.1:${server.address().port}/`;
 let browser;
 try{browser=await chromium.launch();}catch(e){console.error('NAMED STOP BROWSER_MISSING: '+String(e.message).split('\n')[0]+' (run npx playwright install chromium)');server.close();process.exit(2);}
 
-async function open(width,v2,tradeV2){
+async function open(width,v2,tradeV2,all={}){
  const page=await browser.newPage({viewport:{width,height:800}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.goto(base+(tradeV2?'?trade=1&v2='+encodeURIComponent(JSON.stringify(tradeV2)):v2?'?v2='+encodeURIComponent(JSON.stringify(v2)):''));
  await page.waitForFunction(()=>window.ready===true);
  assert.deepEqual(errors,[],'the intake loads with no script error');
+ // These checks read the whole form at once: the buyer's own "Show every part on one page" view (the guided flow is
+ // checked on its own below).
+ if(!all.off&&await page.$('[data-fk="allparts"]:visible'))await page.click('[data-fk="allparts"]');
  page.errors=errors;return page;
 }
 // Where focus is: the question it sits in and the control's focus key.
@@ -327,5 +330,32 @@ try{
   const ind=await open(width,null,{c1:'individual'});await ind.waitForTimeout(700);
   assert.equal(await ind.$('[data-trade]'),null,'no trade block for an individual');assert.deepEqual(await ind.evaluate(()=>window.tradeCalls),[],'no view call for an individual');await ind.close();ok();
  }
- console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: trade block (placement, no call before the tap, collapsed questions, polite line, text-only model words, chips, switch, ids-only save), children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus`);
+ // The guided flow (her ask 19 Dec 2026: "this scroll is so long … an elevated experience wortth $1500"): one part,
+ // and in part 1 one chapter, per screen; Continue and Back walk it; Submit takes the buyer to the first missing answer.
+ for(const width of [320,390,1280]){
+  const page=await open(width,{c1:'owner'},null,{off:true});
+  const shown=()=>page.evaluate(()=>({secs:[...document.querySelectorAll('[data-sec]')].filter(n=>n.offsetParent).map(n=>n.dataset.sec),
+   chs:[...document.querySelectorAll('[data-ch]')].filter(n=>n.offsetParent).map(n=>n.dataset.ch),cur:document.querySelector('[aria-current="step"]')?.getAttribute('aria-label')}));
+  let s=await shown();
+  assert.deepEqual([s.secs,s.chs],[['about'],['you']],`${width}px: the first screen is part 1, first chapter only`);
+  assert.match(s.cur,/^Part 1 of 6: About you/,'the rail marks part 1 as current');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width}px: no sideways scroll`);
+  assert.ok(await page.$('.iv2-welcome :text("Before you start:")'),'the data warning is on the first screen');
+  const chs=await page.$$eval('[data-ch]',ns=>ns.map(n=>n.dataset.ch));assert.ok(chs.length>=5,`part 1 is split into chapters (${chs})`);
+  // a change, then Continue: saved without waiting for the timer
+  await page.fill('[data-field="c2"] input','Test Co');const before=await page.evaluate(()=>window.saved.length);
+  for(let i=1;i<chs.length;i++){await page.click('[data-fk="next"]');s=await shown();assert.deepEqual([s.secs,s.chs],[['about'],[chs[i]]],`Continue opens chapter ${chs[i]}`);
+   assert.equal(await page.evaluate(()=>document.activeElement.className),'iv2-chapter-title','focus moves to the new chapter heading');}
+  assert.ok(await page.evaluate(n=>window.saved.length>n,before),'Continue saves the change');
+  await page.click('[data-fk="next"]');s=await shown();assert.deepEqual(s.secs,['pack'],'after the last chapter comes part 2');assert.match(s.cur,/^Part 2 of 6/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollHeight<9000),`${width}px: a part is a screen or two, not one long scroll`);
+  await page.click('[data-fk="back"]');s=await shown();assert.deepEqual([s.secs,s.chs],[['about'],[chs.at(-1)]],'Back returns to the last chapter of part 1');
+  await page.click('[data-fk="step:review"]');s=await shown();assert.deepEqual(s.secs,['review'],'the rail jumps to any part');
+  await page.click('text=Submit for my Blueprint');await page.waitForTimeout(200);
+  const f=await page.evaluate(()=>{const a=document.activeElement,b=a.closest('[data-field]');return {sec:a.closest('[data-sec]')?.dataset.sec,visible:!!a.offsetParent,field:b?.dataset.field};});
+  assert.ok(f.visible&&f.sec&&f.sec!=='review',`a refused submit opens the part holding the first missing answer and focuses it (${JSON.stringify(f)})`);
+  await page.click('[data-fk="allparts"]');s=await shown();assert.equal(s.secs.length,6,'"Show every part on one page" shows all six parts');
+  assert.deepEqual(page.errors,[],'no script error while walking the flow');await page.close();ok();
+ }
+ console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: trade block (placement, no call before the tap, collapsed questions, polite line, text-only model words, chips, switch, ids-only save), children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus, guided flow (one part per screen, chapters, Continue saves, Back, rail, submit opens the missing part, one-page view)`);
 }finally{await browser.close();server.close();}

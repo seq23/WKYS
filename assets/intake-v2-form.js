@@ -1,6 +1,6 @@
 // The v2 intake page (assets/intake-v2.js holds the spec and the rules; this file only draws it and saves it).
-// One long page in five parts: about you, your situation (the buyer type's own pack), your workflows (the same card
-// for every workflow, no cap), anything else, and review. Saves as you go (autosave after 2.5 s, on tab hide and on
+// A guided flow in six parts, one per screen: about you, your situation (the buyer type's own pack), your workflows (the
+// same card for every workflow, no cap), money and tools, anything else, and review. Saves as you go (autosave after 2.5 s, on tab hide and on
 // leave), resumes from the last save, and loads a saved v1 intake into the new form.
 import {buyerGuides,buyers} from './assessment-questions.js';
 import {NOTE_HINT,answerContext,BRIEFING_STARTER,CALENDAR_STARTER,CORE,MONEY,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
@@ -216,7 +216,23 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   const t=typeOf(v);sAbout.replaceChildren(h3('1. About you'));const sw=drawSwitch(t);if(sw)sAbout.append(sw);
   for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;if(f.id==='home_page')for(const n of householdNotes(v))sAbout.append(el('p',n,'intake-reminder intake-reminder-tip'));sAbout.append(top(f));if(f.id==='c1b'&&industryUpdated){const n=el('p',INDUSTRY_UPDATED_NOTE,'intake-reminder intake-reminder-tip');n.setAttribute('role','status');sAbout.append(n);}if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
   if(!v.c1)sAbout.append(el('p','Pick the tile that fits best; the rest of the questions follow from it. You can change it later without losing answers.','muted'));
+  chapterize();
  }
+ // Part 1 holds every core question (about 66 for a business owner), so it is shown as short chapters, one screen
+ // each. A chapter starts at the first of its starter questions this buyer sees; a question with no starter of its
+ // own stays in the chapter before it, so a new question never goes missing.
+ const CHAPTERS=[['you','Your goals',[]],['rules','Your rules and safety',['c5','c6','security_level','c7a','c7b']],['tools','Your tools',['c8','c9','c10','c27']],
+  ['biz','Your business',['channels','billing','biz_customers','site_services','money_mix']],['dash','Your daily view',['daily_view','daily_where','dash_home']],['setup','Setup, budget and timing',['c11','c12','c13','c14']]];
+ let chap='you';
+ function chapterize(){
+  const kids=[...sAbout.children].slice(1);let at=0,cur=null;const boxes=[];
+  const open=i=>{const [k,title]=CHAPTERS[i];cur=el('div',null,'iv2-chapter');cur.dataset.ch=k;if(v.c1){const h=el('h4',title,'iv2-chapter-title');h.tabIndex=-1;cur.append(h);}boxes.push(cur);};
+  open(0);
+  for(const n of kids){const id=n.dataset?.field;if(id&&v.c1){const j=CHAPTERS.findIndex(([,,st],i)=>i>at&&st.includes(id));if(j>at){at=j;open(j);}}cur.append(n);}
+  sAbout.append(...boxes);
+  if(!boxes.some(b=>b.dataset.ch===chap))chap='you';
+ }
+ const chapters=()=>[...sAbout.querySelectorAll('.iv2-chapter')].map(b=>b.dataset.ch);
  function drawPack(){
   const t=typeOf(v);sPack.replaceChildren(h3('2. Your situation'));sPack.hidden=!v.c1;if(!v.c1)return;
   if(t==='champion')sPack.append(el('p',CHAMPION_VENDOR_LINE,'intake-reminder intake-reminder-privacy'));
@@ -314,8 +330,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   for(const w of v.wf||[]){const c=wrap.querySelector(`[data-wf="${CSS.escape(w.id)}"]`);if(!c)continue;c.querySelector('.iv2-card-hours').textContent=hoursText(w);const d=detailScore(v,w);c.querySelector('.iv2-detail').textContent=`${d.filled} of ${d.of} details added. ${WF_DETAIL_HINT}`;}
   drawReviewSoon();
  }
- let reviewTimer=null;function drawReviewSoon(){clearTimeout(reviewTimer);reviewTimer=setTimeout(()=>{if(isCurrent()&&!sReview.contains(document.activeElement))drawReview();},400);}
- function draw(){if(showErrors)invalid=new Set(missingIntakeV2(v).map(([r])=>r));drawAbout();drawPack();drawWf();drawMoney();drawEnd();drawReview();refreshLiveText();if(trade){const b=trade.badge();tradeBadge.textContent=b;tradeBadge.hidden=!b;}coach?.refreshQuestions();}
+ let reviewTimer=null;function drawReviewSoon(){clearTimeout(reviewTimer);reviewTimer=setTimeout(()=>{if(isCurrent()&&!sReview.contains(document.activeElement)){drawReview();if(step==='review'&&!allParts&&v.c1)sReview.append(stepNav);}},400);}
+ function draw(){if(showErrors)invalid=new Set(missingIntakeV2(v).map(([r])=>r));drawAbout();drawPack();drawWf();drawMoney();drawEnd();drawReview();refreshLiveText();if(trade){const b=trade.badge();tradeBadge.textContent=b;tradeBadge.hidden=!b;}coach?.refreshQuestions();drawSteps();}
  // A pick, add or remove redraws the form; focus comes back to the same control at the same place on screen.
  function redraw(){
   const a=document.activeElement,k=a&&wrap.contains(a)?a.dataset.fk:undefined,scope=k!==undefined?a.closest('[data-field],[data-wf],[data-sec]'):null;
@@ -335,6 +351,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  function cardHeading(id){return wrap.querySelector(`[data-wf="${CSS.escape(id)}"] h4`);}
  function focusField(ref){
   const box=wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`);if(!box)return false;
+  const sec=box.closest('[data-sec]')?.dataset.sec,ch=box.closest('[data-ch]')?.dataset.ch;
+  if(!allParts&&sec&&(sec!==step||(ch&&ch!==chap))){step=sec;if(ch)chap=ch;seen.add(sec);drawSteps();}
   const n=box.matches(FOCUSABLE)?box:box.querySelector(FOCUSABLE)||box.querySelector('input,button');
   if(!n)return false;n.focus({preventScroll:true});box.scrollIntoView({behavior:'smooth',block:box.getBoundingClientRect().height>innerHeight*0.6?'start':'center'});return true;
  }
@@ -373,13 +391,54 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   onInsertDraft:(k,draft,{undo=false}={})=>{const f=[...CORE,...MONEY,...Object.values(PACKS).flat(),PACK_NOTES,FINAL_NOTES].find(x=>x.id===k);if(!f||!TEXT_KINDS.has(f.kind))return;v[k]=String(draft).slice(0,f.max||2000);if(undo)unsuggest(k);else v.suggested=[...new Set([...(Array.isArray(v.suggested)?v.suggested:[]),k])];changed(true);wrap.querySelector(`[data-field="${CSS.escape(k)}"] textarea, [data-field="${CSS.escape(k)}"] input`)?.focus();}
  }):null;
 
- const intro=el('div',null,'intake-reminders');
- const tip=el('div',null,'intake-reminder intake-reminder-tip');tip.append(el('strong','How this works: '),document.createTextNode(FIRST_SCREEN_TIME));
- const warn=el('div',null,'intake-reminder intake-reminder-privacy');warn.append(el('strong','Before you start: '),document.createTextNode(FIRST_SCREEN_WARNING));
- const advice=el('div',null,'intake-reminder intake-reminder-privacy');advice.append(el('strong','Please note: '),document.createTextNode(AI_PLANNING_LINE));
- intro.append(tip,warn,advice);
- const head=el('div',null,'intake-progress iv2-head');head.append(badge);if(trade)head.append(tradeBadge,tradeLive);
- if(coach){const t=el('button','Open Alex (Intake Coach)','quiet intake-coach-open-btn');t.type='button';t.addEventListener('click',()=>coach.toggle());head.append(t);}
+ // Her ask (19 Dec 2026): "this scroll is so long … its supposed to be an elevated experience wortth $1500". The
+ // intake is a guided flow: one part per screen, a progress rail at the top, Back and Continue at the foot. Every part
+ // is still drawn (so a missing-answer link, the coach and Submit's checks reach any field); the others are only hidden.
+ // "Show every part on one page" brings back the single page for buyers who prefer to scroll.
+ const STEPS=[['about','About you'],['pack','Your situation'],['wf','Your workflows'],['money','Money and tools'],['end','Anything else'],['review','Review and submit']];
+ const SECS={about:sAbout,pack:sPack,wf:sWf,money:sMoney,end:sEnd,review:sReview};
+ let step='about',allParts=false;const seen=new Set(['about']);
+ const rail=el('ol',null,'iv2-rail');rail.setAttribute('aria-label','Intake parts');
+ const allBtn=fk(el('button','Show every part on one page','quiet iv2-all'),'allparts');allBtn.type='button';
+ allBtn.addEventListener('click',()=>{allParts=!allParts;drawSteps();(allParts?wrap:SECS[step].querySelector('h3'))?.focus?.({preventScroll:true});});
+ const stepNav=el('div',null,'iv2-stepnav');
+ function missingBySec(){const n={};for(const [ref] of missingIntakeV2(v)){const s=wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`)?.closest('[data-sec]')?.dataset.sec||(ref.startsWith('wf')?'wf':null);if(s)n[s]=(n[s]||0)+1;}return n;}
+ function goChap(c){chap=c;go('about',{chapter:true});}
+ function go(k,{focus=true,last=false,chapter=false}={}){if(k==='about'&&!chapter)chap=last?chapters().at(-1)||'you':'you';step=k;seen.add(k);drawSteps();if(isDirty()&&!inFlight){clearTimeout(timer);void write(false,{autosave:true});}
+  if(focus){wrap.scrollIntoView({block:'start'});const h=k==='about'&&chap!=='you'?sAbout.querySelector(`[data-ch="${chap}"] h4`):SECS[k].querySelector('h3');h?.focus({preventScroll:true});}}
+ function drawSteps(){
+  const on=!!v.c1;if(!on){step='about';allParts=false;}
+  const multi=on&&!allParts,miss=on?missingBySec():{},i=STEPS.findIndex(([k])=>k===step);
+  rail.hidden=allBtn.hidden=!on;allBtn.textContent=allParts?'Show one part at a time':'Show every part on one page';
+  rail.replaceChildren(...STEPS.map(([k,label],j)=>{const li=el('li',null,'iv2-step');const b=fk(el('button',null,'iv2-step-btn'),'step:'+k);b.type='button';
+   const done=seen.has(k)&&k!==step&&!miss[k]&&k!=='review';li.classList.toggle('is-current',multi&&k===step);li.classList.toggle('is-done',done);
+   b.append(el('span',done?'✓':String(j+1),'iv2-step-n'),el('span',label,'iv2-step-label'));
+   if(multi&&k===step)b.setAttribute('aria-current','step');
+   b.setAttribute('aria-label',`Part ${j+1} of ${STEPS.length}: ${label}${done?', done':miss[k]&&seen.has(k)?`, ${miss[k]} answer${miss[k]===1?'':'s'} needed`:''}`);
+   b.addEventListener('click',()=>{if(allParts){focusSec(k);return;}go(k);});li.append(b);return li;}));
+  for(const [k,s] of Object.entries(SECS))s.classList.toggle('is-off',multi&&k!==step);
+  const chs=chapters(),ci=Math.max(0,chs.indexOf(chap));for(const b of sAbout.querySelectorAll('.iv2-chapter'))b.classList.toggle('is-off',multi&&b.dataset.ch!==chs[ci]);
+  intro.hidden=multi&&(step!=='about'||chs[ci]!=='you');
+  stepNav.replaceChildren();if(!multi){stepNav.remove();return;}
+  const inAbout=step==='about'&&chs.length>1,title=k=>CHAPTERS.find(c=>c[0]===k)?.[1];
+  const prev=inAbout&&ci>0?{label:title(chs[ci-1]),run:()=>goChap(chs[ci-1])}:STEPS[i-1]?{run:()=>go(STEPS[i-1][0],{last:true})}:null;
+  const next=inAbout&&ci<chs.length-1?{label:title(chs[ci+1]),run:()=>goChap(chs[ci+1])}:STEPS[i+1]?{label:STEPS[i+1][1],run:()=>go(STEPS[i+1][0])}:null;
+  if(prev){const b=fk(el('button','← Back','quiet'),'back');b.type='button';b.addEventListener('click',prev.run);stepNav.append(b);}
+  stepNav.append(el('span',inAbout?`Part 1 of ${STEPS.length} · screen ${ci+1} of ${chs.length}`:`Part ${i+1} of ${STEPS.length}`,'iv2-stepnav-count'));
+  if(next){const b=fk(el('button',`Continue: ${next.label}`,'cta'),'next');b.type='button';b.addEventListener('click',next.run);stepNav.append(b);}
+  SECS[step].append(stepNav);
+ }
+ function focusSec(k){const h=SECS[k].querySelector('h3');h?.focus({preventScroll:true});SECS[k].scrollIntoView({behavior:'smooth',block:'start'});}
+ // The first screen: a calm welcome. The data warning and the AI-planning line stay in full, on screen, before the
+ // first answer (legal floor); they are set as quiet notes, never hidden behind a click.
+ const intro=el('div',null,'iv2-welcome');
+ const tip=el('p',null,'iv2-welcome-lede');tip.append(document.createTextNode(FIRST_SCREEN_TIME));
+ const notes=el('div',null,'iv2-fine');
+ const warn=el('p');warn.append(el('strong','Before you start: '),document.createTextNode(FIRST_SCREEN_WARNING));
+ const advice=el('p');advice.append(el('strong','Please note: '),document.createTextNode(AI_PLANNING_LINE));
+ notes.append(warn,advice);intro.append(el('p','Your Blueprint intake','eyebrow'),el('h3','Tell us how your work really runs.','iv2-welcome-title'),tip,notes);
+ const head=el('div',null,'iv2-head');const headRow=el('div',null,'iv2-head-row');headRow.append(badge,allBtn);head.append(rail,headRow);if(trade)headRow.append(tradeBadge,tradeLive);
+ if(coach){const t=el('button','Open Alex (Intake Coach)','quiet intake-coach-open-btn');t.type='button';t.addEventListener('click',()=>coach.toggle());headRow.append(t);}
  if(fromV1)wrap.append(el('p','We moved your earlier answers into this new form. Your workflows are listed as cards and your other answers are in “Anything else”; please check each part.','intake-reminder intake-reminder-tip'));
  const form=el('form',null,'intake-form');form.addEventListener('submit',e=>e.preventDefault());form.append(sAbout,sPack,sWf,sMoney,sEnd,sReview);
  if(!coach)layout.classList.add('is-coach-collapsed');layout.append(form);if(coach)layout.append(coach.element);
