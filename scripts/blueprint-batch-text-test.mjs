@@ -57,3 +57,13 @@ assert.equal(worthSentence(worthSentence('lead response; DSO → target')),worth
  const r=rankCards(real.v2);
  assert.ok(r.full.some(x=>arr(x.forced).includes('after-hours coverage')),'a real home-services intake (nobody on call) forces the after-hours workflow into the plan');}
 console.log('batch text tests passed');
+// Founder walk 57: the workbook's source rows print a labelled, clickable link with the short address under it, never a bare URL.
+{
+ const {sourceRow}=await import('../server/blueprint-html.mjs');
+ const r=sourceRow({label:'Link',text:'https://claude.com/pricing'});
+ assert.match(r,/<a href="https:\/\/claude\.com\/pricing">claude\.com: Pricing<\/a>/);
+ assert.ok(!/<td>https?:\/\//.test(r),'no bare https:// as the cell text');
+ assert.match(sourceRow({label:'Link',text:'Not recorded'}),/<td>Not recorded<\/td>/);
+ assert.ok(!/href/.test(sourceRow({label:'Link',text:'javascript:alert(1)'})),'only http(s) addresses become links');
+ assert.ok(!/<script/.test(sourceRow({label:'Link',text:'https://a.example/x?q="><script>'})),'escaped');
+}

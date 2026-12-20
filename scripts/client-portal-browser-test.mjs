@@ -29,6 +29,7 @@ const server=createServer(async(req,res)=>{
  if(u.pathname==='/api/portal/dashboard')return json({client:{id:client,name:'TEST Workspace',service_tier:'assessment'},systems:[],guides:[],milestones:[],requests});
  if(u.pathname==='/api/funnel/claim')return json({});
  if(u.pathname==='/api/funnel/assessment')return json(assessment());
+ if(u.pathname==='/api/funnel/assessment/agreement')return json({receipt_id:'TEST',order_id:'TEST',version:'1',accepted_at:iso(-3),signer_name:'TEST',signer_email:'test@example.com',sha256:'0',body:'TEST'});
  if(u.pathname.startsWith('/api/fulfillment/'))return json({error:'Fulfillment workspace is not active.'},503);
  if(u.pathname.startsWith('/api/'))return json({error:'not stubbed'},404);
  const p=normalize(join(root,u.pathname==='/'?'client.html':u.pathname));if(!p.startsWith(root)){res.statusCode=403;return res.end();}
@@ -87,7 +88,10 @@ try{
   // 49: the reminder switch is last on the page, below the help form.
   const pref=await y(page,'#portal-prefs button'),form=await y(page,'#request-form'),policy=await y(page,'#assessment-panel');
   assert.ok(pref>form&&pref>policy,`reminder switch(${pref}) is below the help form(${form})`+tag);
-  assert.equal(await page.$eval('#portal-prefs button',b=>b.textContent),'Stop optional service reminders',tag);
+  assert.ok(await page.$$eval('#portal-prefs button',bs=>bs.some(b=>b.textContent==='Stop optional service reminders')),tag);
+  // 55: the agreement receipt sits in the bottom block too, never above the downloads.
+  assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#assessment-panel button')].some(b=>/agreement/i.test(b.textContent))),false,'agreement button not up in the Blueprint panel'+tag);
+  assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#portal-prefs button')].some(b=>/agreement/i.test(b.textContent))),true,'agreement button in the bottom block'+tag);
   assert.equal(await page.evaluate(()=>!!document.querySelector('#assessment-panel .text-button')),false,'not up in the Blueprint panel'+tag);
   // No sideways scroll at this width, and the main buttons are finger-sized.
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no sideways scroll'+tag);

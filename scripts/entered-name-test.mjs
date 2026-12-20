@@ -12,4 +12,16 @@ assert.equal(coverName({},'Checkout Co'),'Checkout Co','no intake name: the chec
 assert.equal(coverName({},''),'','no name at all: a household cover says "you"');
 const ex=await readFile(new URL('../server/assessment-exports.mjs',import.meta.url),'utf8');
 assert.match(ex,/VOLUME_FILES\[volume\]\.replace\(\/\\\.pdf\$\/,'-'\+companySlug\(preparedFor\)/,'the two PDFs carry the same name as the kit, tracker and slides');
+// Founder walk 56: the typed name is stored with the publication, so after the intake answers are deleted (answers '{}')
+// the covers, file names and portal greeting still use it, never the checkout company.
+const {storedName}=await import('../server/assessment-exports.mjs');
+assert.equal(storedName({prepared_for:'  Cypress Air Comfort '}),'Cypress Air Comfort');
+for(const bad of [null,undefined,{},{prepared_for:42}])assert.equal(storedName(bad),'');
+const auto=await readFile(new URL('../server/automation.mjs',import.meta.url),'utf8');
+assert.match(auto,/prepared_for:enteredName\(a\.answers\)/,'publication stores the typed name');
+assert.match(ex,/prepared_for:storedName\(x\)/,'the export returns the stored name');
+const route=await readFile(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');
+assert.match(route,/const preparedFor=enteredName\(a\.answers\)\|\|storedName\(pub\?\.export_json\)\|\|coverName/,'exports: typed name, then the stored name, then the company');
+assert.match(route,/business_name:enteredName\(a\.answers\)\|\|storedName\(pub\?\.export_json\)/,'greeting keeps the stored name after deletion');
+assert.equal(coverName({},'Cypress Air Comfort'),'Cypress Air Comfort','with answers deleted, the stored name passed as preparedFor prints');
 console.log('entered-name-test: PASS');

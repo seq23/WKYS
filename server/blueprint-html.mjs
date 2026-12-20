@@ -27,7 +27,7 @@ import {line,pinnedSetsFor} from './line-sets.mjs';
 import {PACKS} from './packs.mjs';
 import {REPLY_TO} from './contact.mjs';
 import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
-import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint} from '../assets/blueprint-view.js';
+import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint,sourceLinkLabel} from '../assets/blueprint-view.js';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
 export const FONTS_SLOT='/*@font-faces*/';
@@ -72,6 +72,16 @@ const cleanStop=(frame,card,answers)=>{
  if(!/^Check first:/.test(stop))return stop;
  try{return rowStop(card,answers)||stop}catch{return stop}
 };
+// Founder walk 57 (20 Dec 2026): a source's link reads as its site and page ("claude.com: Pricing"), clickable, with the short
+// address in small print under it for a reader holding paper; never a bare https:// line as the link text.
+export function sourceRow(x){
+ const t=str(x?.text);
+ if(x?.label==='Link'&&/^https?:\/\//.test(t)){
+  let ok=false;try{ok=['http:','https:'].includes(new URL(t).protocol);}catch{}
+  if(ok)return `<tr><th scope="row">Page</th><td><a href="${t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}">${esc(sourceLinkLabel(t))}</a><br><span class="src-addr">${esc(t.replace(/^https?:\/\//,'').replace(/\/$/,''))}</span></td></tr>`;
+ }
+ return `<tr><th scope="row">${esc(x?.label)}</th><td>${esc(t)}</td></tr>`;
+}
 export function framesFor(data,answers={}){
  const cards=arr(data.sections?.[CARD]);
  const stored=arr(data.card_frames);
@@ -293,7 +303,7 @@ nav.contents li{list-style:none;border-bottom:1px solid #e3e0d4;padding:3pt 0}na
 .section{break-before:page}.plan{page:plan}.modules{page:modules}.reference{page:reference}
 .record{break-inside:avoid;margin:0 0 12pt}.record-head{font-weight:600;color:${PALETTE.forest};margin-bottom:4pt}
 table.fields{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:13.5pt}table.fields th{width:30%;text-align:left;vertical-align:top;font-weight:600;color:${PALETTE.forest};padding:4pt 8pt 4pt 0;border-top:1px solid #e3e0d4}
-table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}
+table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}.src-addr{font-size:8pt;color:#6b6a63;word-break:break-all}
 table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12pt;margin-top:3pt}table.options th,table.options td{text-align:left;vertical-align:top;padding:3pt 4pt;border-top:1px solid #e3e0d4}table.options thead th{font-weight:600;color:${PALETTE.forest};border-top:none}table.options tr.chosen{background:#f3f1e8}.pick{font-size:7.5pt;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.options-head{font-weight:600;color:${PALETTE.forest};font-size:9.5pt;margin:6pt 0 0}
 .callout{border-left:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 10pt;margin:0 0 9pt;break-inside:avoid}.callout p:last-child{margin-bottom:0}
 .callout-label{font:600 7.5pt/1.3 "Inter";letter-spacing:.12em;text-transform:uppercase;color:${PALETTE.forest};margin-bottom:4pt}
@@ -408,7 +418,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The vendor pages behind the plan's prices and features, numbered as the field text cites them (carried from the
  // retired PDF's appendix; design v7 PD298: a vendor fact prints with its source and date).
  const sources=parseBlueprint(str(data.report))?.sections.find(x=>x.appendix)?.appendix||[];
- if(sources.length){wOut.push({kind:'section',title:'Sources we checked',id:'workbook-sources'});wBody.push(`<section class="section reference" id="workbook-sources"><h1>Sources we checked</h1><p>The public vendor pages read for this Blueprint, numbered as the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.</p>${sources.map(e=>`<div class="record"><p class="record-head">${esc(e.title)}</p>${e.pairs.length?`<table class="fields"><tbody>${e.pairs.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${esc(x.text)}</td></tr>`).join('')}</tbody></table>`:''}${(e.lines||[]).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`).join('')}</section>`);}
+ if(sources.length){wOut.push({kind:'section',title:'Sources we checked',id:'workbook-sources'});wBody.push(`<section class="section reference" id="workbook-sources"><h1>Sources we checked</h1><p>The public vendor pages read for this Blueprint, numbered as the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.</p>${sources.map(e=>`<div class="record"><p class="record-head">${esc(e.title)}</p>${e.pairs.length?`<table class="fields"><tbody>${e.pairs.map(sourceRow).join('')}</tbody></table>`:''}${(e.lines||[]).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`).join('')}</section>`);}
  // The pinned lines this order's pack and trade switch on (line-sets.mjs pinnedSetsFor), word for word, each set under
  // where it is used. A line already printed above or in the notices is not repeated. Wired 20 Dec 2026: until then no
  // Blueprint printed them (linesFor had no caller) and the founder digest flagged every set as missing.
