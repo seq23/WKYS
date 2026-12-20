@@ -163,6 +163,12 @@ export async function enqueueAssessment(call,contact,actor){
  need(['queued','already_queued'].includes(result),409,result==='limit_reached'?'Assessment generation limit reached; resolve through the exception workflow.':'Assessment is not eligible for generation.');
  return {ok:true,state:result};
 }
+// A draft held (never failed) at the AI call count or the writer ceiling is released by a founder only; the database decides, anything else is refused (supabase/blueprint-founder-resume.sql).
+export async function resumeHeldDraft(call,contact,actor){
+ const result=await rpc(call,'spry_founder_resume_draft',{p_contact:contact,p_actor:actor});
+ need(result==='resumed',409,result==='not_held'?'This draft is not on hold, so there is nothing to resume.':'This draft cannot be resumed (not paid, not consented, closed or suspended).');
+ return {ok:true,state:'resumed'};
+}
 const PAUSES=Object.freeze({WRITER_RESUME:'WRITER_RESUME',BUDGET_OR_LEASE_BLOCKED:'AI_DAILY_CAP_WAIT'});
 export async function executeAssessmentJob(env,call,job,generate){
  // A lost response is not treated as failure: the database lease will recover it.

@@ -393,6 +393,10 @@
     {
       "path": "/assets/concierge-sales.js",
       "why": "Pre-reopen copy (frozen v7 design, 12 Dec 2026, WKYS PR #113): Alex no longer describes ROI or payback, cost scenarios or a 30/60/90 roadmap as Blueprint contents; it names the two volumes, the AI system kit and the one-to-two-day setup."
+    },
+    {
+      "path": "/assets/funnel-founder.js",
+      "why": "Founder-only: a draft held for a call or writer limit shows \"on hold, not failed\" with a Resume button and a status message beside it, instead of a retry that never released it (founder walk 20 Dec 2026, item 27). No buyer-visible page changes."
     }
   ],
   "allowNew": [

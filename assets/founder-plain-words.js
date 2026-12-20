@@ -109,7 +109,7 @@ export function callsLine(calls){
  if(!calls||calls.used===null||calls.used===undefined)return 'AI calls used on this draft: not recorded.';
  return `The writer used ${calls.used} AI call${calls.used===1?'':'s'} on this draft.`;
 }
-export const REWRITE_LIMIT_NOTE='Limits the server enforces: 2 AI rewrites per draft version and 12 for this Blueprint (a failed try counts), plus the dollar ceiling. When a limit is reached the button says so and nothing changes; edit the card by hand instead.';
+export const REWRITE_LIMIT_NOTE='There is no limit on how many AI rewrites you ask for. Each one is metered, and the dollar budget still stops a runaway; if it ever does, nothing changes and you can edit the card by hand.';
 
 /** The revision banner: only a real customer revision (a "Client revision requested" note in the history) shows it. */
 export function revisionLine(block){
