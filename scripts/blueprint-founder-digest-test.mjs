@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {heldFindings,reviewFlags} from '../assets/held-findings.js';
 import {buildDigest,traceFigures,figureRole,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
-import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue} from '../assets/blueprint-founder.js';
+import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue,digestCountsLine} from '../assets/blueprint-founder.js';
 
 const client='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),dsha='d'.repeat(64);
 const records={flags:[],asks_heard:[{ask:'TEST cut quoting time',landed:'Prioritized opportunities'}],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money']}};
@@ -255,7 +255,7 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
   btn.fire('click');await new Promise(r=>setTimeout(r,0));assert.deepEqual(sent,{ids:d.blocking.map(b=>b.id),note:'TEST checked both figures',sha:dsha});
   assert.match(text(card),/\$9,999/);
   const after=renderDigestCard({delivered:true,digest:null,counts:{flags:2,unsourced:2}});
-  assert.ok(!/\$9,999|TEST/.test(text(after)),'after delivery the screen shows counts only');assert.match(text(after),/flags 2/);
+  assert.ok(!/\$9,999|TEST/.test(text(after)),'after delivery the screen shows counts only');assert.match(text(after),/flags: 2/);
   const clean=renderDigestCard({digest:buildDigest(candidate()),stored:true,cleared:false,approvable:true},{onClear:()=>{}});
   assert.ok(!walk(clean).some(n=>n.tagName==='button'),'a clean order has no clear step');
   const st=renderStuckQueue(stuckQueue([{id:'1',customer:'TEST Co',subject:'Step 3: login',message:'TEST it says denied',status:'open',created_at:'2026-12-14T15:00:00Z'}],new Date('2026-12-15T13:00:00Z')));
@@ -353,4 +353,7 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  assert.equal(mk([{where:'S › row 1 › x',figure:'7%',role:'target'}]),'sourced');
  assert.equal(mk([{where:'S › row 1 › x',figure:'7%',role:'fact'}]),'unsourced');assert.equal(mk([{where:'S › row 2 › x',figure:'7%',role:'target'}]),'unsourced');assert.equal(mk('garbage'),'unsourced');
 }
+// Item 61: kept counts in plain words; a stale "revision used" is never shown.
+{const line=digestCountsLine({flags:2,unsourced:0,calls_used:null,revision_used:true});
+ assert.equal(line,'flags: 2 · figures with no source: 0 · AI calls: not recorded');assert.ok(!/revision/.test(line));}
 console.log('BLUEPRINT_FOUNDER_DIGEST_TEST_PASS one-click refused when flagged (action, batch, schedule, outage), two-step approve, figure trace, fit checks, trade block, vendor 180 days, no content after delivery, stuck queue clocks.');

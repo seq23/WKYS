@@ -19,6 +19,11 @@ do $$ declare c jsonb;r jsonb;rid uuid;nid uuid;lz uuid:=gen_random_uuid(); begi
  c:=public.spry_revision_customer('a9200000-0000-4000-8000-000000000002');
  if c->>'business'<>'TEST No Contact' or c->'email' is distinct from 'null'::jsonb then raise exception 'no-contact customer wrong: %',c;end if;
  if (public.spry_founder_revision_requests('a9200000-0000-4000-8000-000000000001')->'customer'->>'email')<>'test-revcust-buyer@example.invalid' then raise exception 'founder list has no customer';end if;
+ -- The founder queue reads every workspace's customer at once (founder-queue-customer.sql), when that migration is in.
+ if to_regprocedure('public.spry_founder_queue_customers(uuid[])') is not null then
+  c:=public.spry_founder_queue_customers(array['a9200000-0000-4000-8000-000000000001','a9200000-0000-4000-8000-000000000002',null]::uuid[]);
+  if c->'a9200000-0000-4000-8000-000000000001'->>'email'<>'test-revcust-buyer@example.invalid' or not (c ? 'a9200000-0000-4000-8000-000000000002') then raise exception 'queue customers wrong: %',c;end if;
+ end if;
  -- The alert details carry the customer and who pressed send.
  r:=public.spry_submit_revision_items('a9200000-0000-4000-8000-000000000001','a9200000-0000-4000-8000-0000000000aa','[{"part":"Overview","wrong":"Ten or more characters of trouble."}]');
  rid:=(r->>'id')::uuid;

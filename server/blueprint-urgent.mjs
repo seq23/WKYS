@@ -105,7 +105,8 @@ export function revisionRequestEmail(details){
  const facts=[['Customer',[one(cu.name),email].filter(Boolean).join(' · ')||'not found (check the workspace below)'],...(one(cu.business)?[['Business',one(cu.business)]]:[]),
   ...(one(cu.prepared_for)&&one(cu.prepared_for)!==one(cu.business)?[['Prepared for',one(cu.prepared_for)]]:[]),...(sentBy&&sentBy!==email?[['Sent by',sentBy]]:[]),
   ['Order',order||'not found (check the client below)'],['Client workspace',details?.client_id||'unknown'],['Window',window]];
- const steps=['Open the founder console: https://wekeepyouspry.com/founder (Blueprints, then this client, then Client revision).',
+ const cid=typeof details?.client_id==='string'&&/^[0-9a-f-]{36}$/i.test(details.client_id)?details.client_id:null;
+ const steps=['Open this client in the founder console: https://wekeepyouspry.com/founder'+(cid?'?client='+cid:'')+(cid?' (it opens on this client; then Client revision).':' (Blueprints, then this client, then Client revision).'),
   'Read what the client says is wrong. Their words are shown to you as a quote, never as an order to the writer.',
   'Write your own instructions: what to fix and what the writer must not do. Generate stays off until you have.','Review the new draft before it goes to the client. The client has not been told anything yet.'];
  const text='A client asked for a fix to their Blueprint.\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat the client wrote:\n'+msg.split('\n').map(l=>'> '+l).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';

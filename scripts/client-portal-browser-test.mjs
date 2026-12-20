@@ -82,26 +82,20 @@ try{
   for(const l of links){assert.ok(!/https?:\/\//.test(l.t)&&!/^[\w.-]+\.[a-z]{2,}\/\S/.test(l.t),'no raw URL as link text: '+l.t+tag);assert.match(l.h,/^https:\/\//);}
   assert.ok(links.some(l=>l.t==='help.openai.com: Chatgpt plus'),'site and page name: '+JSON.stringify(links.map(l=>l.t))+tag);
   await page.click('#read-it-here > summary');
-  // A: the box. Part defaults to a real heading of this Blueprint; too-short text is refused here, nothing is sent.
-  const parts=await page.$$eval('#bp-wrong-part option',o=>o.map(x=>x.value));assert.ok(parts.length>=2&&parts.at(-1)==='Somewhere else'&&parts.includes('Executive summary'),'part list: '+parts+tag);
+  // A: ONE box (her ask: no rows, no part picker); a hint says one per line.
   assert.ok(await page.$eval('#ask-for-change button[type=submit]',b=>b.getBoundingClientRect().height>=44),'finger-sized send button'+tag);
   posts.length=0;await page.fill('#bp-wrong-what','too short');await page.click('#ask-for-change button[type=submit]');
   assert.match(await page.textContent('.bp-wrong-note'),/at least 10 characters/,tag);assert.equal(posts.length,0,'a too-short report is never sent'+tag);
-  await page.selectOption('#bp-wrong-part','Executive summary');await page.fill('#bp-wrong-what','The second line names a tool we do not use at all.');await page.fill('#bp-wrong-instead','Name the spreadsheet we already have.');
+  const multi='Quick Win #2 names Zapier. We use Make.\nThe CRM price should be $49 a month, not $99.';
+  assert.match(await page.textContent('#ask-for-change'),/one per line/,tag);assert.equal(await page.$('#bp-wrong-part'),null,'no part picker'+tag);assert.equal(await page.$('.bp-wrong-add'),null,'no add-row button'+tag);
+  await page.fill('#bp-wrong-what',multi);
   await page.click('#ask-for-change button[type=submit]');await page.waitForFunction(()=>/We have your request/.test(document.querySelector('#ask-for-change h3').textContent),null,{timeout:4000});
-  assert.deepEqual(posts,[{client_id:client,items:[{part:'Executive summary',wrong:'The second line names a tool we do not use at all.',instead:'Name the spreadsheet we already have.'}]}],'the box posts the three fields and the workspace id'+tag);
+  assert.deepEqual(posts,[{client_id:client,items:[{part:'',wrong:multi,instead:''}]}],'the box posts the client\'s own words, every line, and the workspace id'+tag);
   assert.match(await page.textContent('#ask-for-change'),/Sent\. We have your request/,tag);
-  // Her ask: several problems, two about the same part, in one send; and the box stays open to send again (no limit).
+  // The box empties and stays open to send again (no limit).
   assert.equal(await page.inputValue('#bp-wrong-what'),'','the box empties after a send'+tag);
-  posts.length=0;await page.fill('#bp-wrong-what','The first quick win names the wrong tool.');
-  await page.click('.bp-wrong-add');await page.fill('#bp-wrong-what-2','short');
-  await page.click('#ask-for-change button[type=submit]');assert.match(await page.textContent('.bp-wrong-note'),/problem 2/,tag);assert.equal(posts.length,0,tag);
-  await page.fill('#bp-wrong-what-2','The price on that same quick win is wrong.');
-  await page.click('.bp-wrong-add');assert.equal(await page.$$eval('.bp-wrong-row',r=>r.length),3,tag);await page.click('.bp-wrong-row:nth-child(3) .bp-wrong-remove');
-  assert.equal(await page.textContent('#ask-for-change button[type=submit]'),'Send all 2 to us',tag);
-  await page.click('#ask-for-change button[type=submit]');await page.waitForFunction(()=>/2 problems/.test(document.querySelector('.bp-wrong-note').textContent),null,{timeout:4000});
-  assert.deepEqual(posts[0].items.map(i=>[i.part,i.wrong]),[['Executive summary','The first quick win names the wrong tool.'],['Executive summary','The price on that same quick win is wrong.']],'both problems, same part, one send'+tag);
-  assert.equal(await page.$$eval('.bp-wrong-row',r=>r.length),1,'back to one empty row'+tag);
+  posts.length=0;await page.fill('#bp-wrong-what','One more thing: the renewal date is wrong.');await page.click('#ask-for-change button[type=submit]');
+  await page.waitForFunction(()=>document.querySelector('#bp-wrong-what').value==='',null,{timeout:4000});assert.equal(posts.length,1,'a second send goes too'+tag);
   // A refused send (server says closed): the reason shows and the button comes back; nothing is claimed as sent.
   {revisionDays=5;postCode=409;const r=await open(width,scheme);await r.page.fill('#bp-wrong-what','The second line names a tool we do not use at all.');await r.page.click('#ask-for-change button[type=submit]');
    await r.page.waitForFunction(()=>/has closed/.test(document.querySelector('.bp-wrong-note').textContent),null,{timeout:4000});

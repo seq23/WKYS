@@ -21,7 +21,8 @@ let clearedNow=false;
 let previewOk=false;let delivery={state:'not_queued'};const retried=[];
 const ownerRpc=async(fn,args)=>{if(fn==='spry_blueprint_digest_clear'){clearedNow=true;return {cleared:true};}if(fn==='spry_blueprint_owner_allowed')return true;if(fn==='spry_blueprint_get')return cand;if(fn==='spry_blueprint_queue')return [{client_id:client,revision:2,state:cand.state}];
  if(fn==='spry_blueprint_stuck_queue')return [];if(fn==='spry_blueprint_digest_get')return null;if(fn==='spry_blueprint_policy')return {margin_bps:2500};if(fn==='spry_blueprint_cost_list'||fn==='spry_blueprint_rate_list')return [];if(fn==='spry_blueprint_delivery_status')return delivery;if(fn==='spry_blueprint_retry_delivery'){retried.push(args);return {state:'queued'};}if(fn==='spry_blueprint_note_get')return null;return {ok:true};};
-let requests;const serviceRpc=async(path)=>{if(path==='/rest/v1/rpc/spry_founder_revision_requests'){if(requests instanceof Error)throw requests;return requests;}return null;};
+let requests;const serviceRpc=async(path)=>{if(path==='/rest/v1/rpc/spry_founder_revision_requests'){if(requests instanceof Error)throw requests;return requests;}
+ if(path==='/rest/v1/rpc/spry_founder_queue_customers')return {[client]:{name:'Dana Cole',email:'dana@example.com'}};return null;};
 const sentGen=[];
 const PAGE=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/client.css"><link rel="stylesheet" href="/assets/founder-plain-words.css"></head><body><main><div id="root"></div></main><script type="module">
 import {renderBlueprintReview} from '/assets/blueprint-founder.js';
@@ -51,6 +52,9 @@ try{
   const page=await browser.newPage({viewport:{width,height:900},colorScheme:scheme});const errs=[];page.on('pageerror',e=>errs.push(e.message));
   // 1. A request inside the window: dated, "inside ... until", notes pre-filled, Generate OFF until instructions have text.
   requests=inside;sentGen.length=0;await open(page);let c=await card(page);
+  assert.equal(await page.$('[data-open-request]'),null,'no top card when nothing was sent since the latest delivery');
+  // Her ask: the client list on the left names the customer too.
+  assert.match(await page.textContent('.cockpit-qcard-who'),/^Dana Cole · dana@example\.com$/);
   // Her ask: who the customer is shows in the header, the email as a mail link.
   {const who=await page.$eval('[data-customer]',e=>({t:e.textContent,href:e.querySelector('a')?.getAttribute('href')}));
    assert.match(who.t,/^Dana Cole · dana@example\.com · Prepared for: Dana Cole Consulting$/,who.t);assert.equal(who.href,'mailto:dana@example.com');}
@@ -81,7 +85,11 @@ try{
    {id:'r0',created_at:'2026-12-19T15:00:00+00:00',message:'Part of the Blueprint: Overview\nWhat is wrong: TEST already fixed',status:'open',inside_window:true,since_delivery:false}]};
   await open(page);c=await card(page);
   assert.match(c.notes,/^Request 1 of 2 \(December 22, 2026\)\nPart of the Blueprint: Overview\nWhat is wrong: TEST second ask\n\nRequest 2 of 2 \(December 23, 2026\)\nProblem 1 of 2/,'every open request, oldest first, numbered: '+c.notes);
-  assert.ok(!/already fixed/.test(c.notes),'a request from before the latest delivery is not pre-filled');assert.match(c.text,/TEST already fixed/,'but it is still listed');
+  assert.ok(!/already fixed/.test(c.notes),'a request from before the latest delivery is not pre-filled');
+  // Item 60: open requests show at the top, above the digest, with a button into the assistant.
+  assert.equal(await page.getAttribute('[data-open-request]','data-open-request'),'2');assert.match(await page.textContent('[data-open-request] h4'),/sent 2 change requests/);
+  assert.ok(await page.evaluate(()=>{const a=document.querySelector('[data-open-request]'),d=document.querySelector('.cockpit-digest,[data-digest]');return !d||(a.compareDocumentPosition(d)&Node.DOCUMENT_POSITION_FOLLOWING)>0;}),'above the digest');
+  await page.click('[data-open-request] button');assert.equal(await page.evaluate(()=>document.querySelector('.cockpit-more-tools').open),true,'the button opens the assistant');assert.match(c.text,/TEST already fixed/,'but it is still listed');assert.match(c.text,/December 19, 2026 · [^\n]*handled: a newer Blueprint was delivered after it/,'marked handled');assert.match(c.text,/December 23, 2026 · [^\n]* · open/,'open ones say open');
   // 4. None yet.
   requests={...inside,requests:[]};await open(page);c=await card(page);assert.match(c.text,/No request from the client’s own box yet/);assert.equal(c.notes,'');
   const over=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);assert.ok(over<=1,'no sideways scroll at '+width+' ('+over+' px over)');

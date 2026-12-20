@@ -164,6 +164,8 @@ export function clientRequestRows(info){
  const until=typeof info.revision_until==='string'&&Number.isFinite(Date.parse(info.revision_until))?CENTRAL_DAY(info.revision_until):null;
  const rows=info.requests.filter(r=>r&&typeof r.message==='string'&&Number.isFinite(Date.parse(r.created_at))).map(r=>({
   when:CENTRAL_DAY(r.created_at),message:r.message,inside:r.inside_window===true?true:r.inside_window===false?false:null,since:r.since_delivery===true,
+  // Plan item 11: a request sent before the latest delivery was answered by that delivery.
+  handled:r.since_delivery===false,
   windowText:r.inside_window===true?`inside the free-revision window until ${until}`:r.inside_window===false?`outside the free-revision window${until?` (it ended ${until})`:''}`:'free-revision window unknown'}));
  const note=info.revision_used===true?'The free revision has already been used for this order.':'';
  return {unavailable:false,rows,outside:rows[0]?.inside===false,note,prefill:requestsPrefill(rows)};

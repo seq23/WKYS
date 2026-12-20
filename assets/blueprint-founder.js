@@ -409,12 +409,18 @@ export function digestHeadline(info){
 }
 export function batchEligible(queue,policy){return (queue||[]).filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause&&(r.digest?.one_click===true||r.digest?.gate_off===true));}
 export function stuckLine(item){return `${item.step} · ${item.customer} · reply by ${item.reply_due_at?fmtCT(item.reply_due_at):'unknown'}${item.overdue?' · OVERDUE':item.near?' · due soon':''}`;}
+// Change list item 61 (revision walk 20 Dec 2026): the kept counts in plain words. "revision used" is left out: a count stored
+// before the 20 Dec fix could say true with no client revision; the header's free-revision clock reads the live answer.
+const COUNT_WORDS={flags:'flags',figures:'figures',unsourced:'figures with no source',legal_calls:'legal calls',legal_lines_fired:'legal lines used',held:'held items',money_rows:'money rows',money_rows_from_buyer:'money rows from the buyer',calls_used:'AI calls'};
+export function digestCountsLine(counts){
+ return Object.entries(counts||{}).filter(([k])=>k!=='revision_used').map(([k,v])=>`${COUNT_WORDS[k]||k.replaceAll('_',' ')}: ${v===null||v===undefined?'not recorded':v}`).join(' · ');
+}
 export function renderDigestCard(info,{onClear,onFix}={}){
  const card=el('section',null,'cockpit-card cockpit-digest');card.dataset.helpTarget='digest';card.setAttribute('aria-labelledby','digest-h');
  const h=el('h3','Review digest');h.id='digest-h';card.append(h);
  const head=digestHeadline(info),line=el('p',head.text,'cockpit-digest-status tone-'+head.tone);line.setAttribute('role','status');card.append(line);
  if(info?.stuck_count>0)card.append(el('p',`Stuck queue: ${info.stuck_count} open request${info.stuck_count===1?'':'s'}.`,'muted'));
- if(!info||info.error||!info.digest){if(info?.counts)card.append(el('p','Counts kept: '+Object.entries(info.counts).map(([k,v])=>`${k.replaceAll('_',' ')} ${v??'unknown'}`).join(' · '),'muted'));return card;}
+ if(!info||info.error||!info.digest){if(info?.counts)card.append(el('p','Counts kept: '+digestCountsLine(info.counts),'muted'));return card;}
  const d=info.digest;
  if(info.held?.banner)card.append(el('p',`Waiting ${info.held.hours} h for review${info.held.target_email_due?': past 60 h, send the target delivery window email.':' (over 48 h).'}`,'cockpit-digest-banner'));
  if(d.revision_block)card.append(el('p',revisionLine(d.revision_block),'cockpit-digest-banner'));
@@ -581,7 +587,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
  function renderQueue(){
   railPane.replaceChildren();
   railPane.append(el('h3','Review Queue'));
-  const search=input(queueSearch);search.placeholder='Search customer or buyer…';
+  const search=input(queueSearch);search.placeholder='Search customer, email or buyer…';
   const filter=select([
    ['all','All (urgent first)'],
    ['actionable','Actionable only'],
@@ -616,7 +622,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
       :filter.value==='safe_now'
        ?(!['published','rejected','archived'].includes(r.state)&&clocks.refund?.safe===true)
        :r.state===filter.value;
-    const hay=[r.name,r.buyer_family,r.buyer,r.scope,r.state].join(' ').toLowerCase();
+    const hay=[r.name,r.customer_name,r.customer_email,r.buyer_family,r.buyer,r.scope,r.state].join(' ').toLowerCase();
     return filterOk&&hay.includes(search.value.toLowerCase());
    });
 
@@ -635,7 +641,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
     if(clocks.sla)clockWrap.append(el('span',clocks.sla.text,'cockpit-clock clock-'+clocks.sla.tone));
     if(clocks.revision)clockWrap.append(el('span',clocks.revision.text,'cockpit-clock clock-'+clocks.revision.tone));
 
-    card.append(head,sub,clockWrap);
+    // Who the customer is, under the workspace name (her ask 20 Dec 2026).
+    const who=[r.customer_name,r.customer_email].filter(v=>typeof v==='string'&&v.trim()).join(' · ');
+    card.append(head,...(who?[el('div',who,'cockpit-qcard-who')]:[]),sub,clockWrap);
     listing.append(card);
    }
    if(!matches.length)listing.append(el('p','No Blueprints match this filter.','muted'));
@@ -701,6 +709,17 @@ export async function renderBlueprintReview(root,token,isCurrent){
   if(c.held_reason)header.append(el('p','HOLD: '+c.held_reason,'cockpit-alert alert-warn'));
   if(c.founder_override_reason)header.append(el('p','Override reason: '+c.founder_override_reason,'cockpit-alert alert-info'));
   mainPane.append(header);
+  // Change list item 60 (revision walk 20 Dec 2026): a client's open request sits at the very top of their Blueprint, above
+  // the digest, with a button straight to the Client Revision Assistant (inside More tools, filled in further down).
+  const openAsk=clientRequestRows(requestsInfo);const openRows=openAsk.rows.filter(r=>r.since);
+  let openAssistant=null;
+  if(openRows.length){
+   const ask=el('section',null,'cockpit-card cockpit-open-request');ask.dataset.openRequest=String(openRows.length);
+   ask.append(el('h4',openRows.length===1?'The customer asked for a change':`The customer sent ${openRows.length} change requests`),
+    el('p',`${openRows[0].when} · ${openRows[0].windowText}`,'muted'),el('pre',openRows[0].message.length>600?openRows[0].message.slice(0,600)+'…':openRows[0].message,'cockpit-client-request-text'));
+   const go=el('button','Open the Client Revision Assistant','btn-primary');go.type='button';go.addEventListener('click',()=>openAssistant?.());
+   ask.append(go);mainPane.append(ask);
+  }
   mainPane.append(renderDigestCard(digestInfo,{onFix:(where,what)=>goFix(where,what),onClear:async(flag_ids,note,digest_sha256)=>{await api('/digest/clear',{client_id:c.client_id,revision:c.revision,digest_sha256,flag_ids,note});await open(c.client_id);}}));
   // Intake summary card (intake v2): read-only, built by the server from the stored intake.
   mainPane.append(intakeSummaryCard(d.intake_summary));
@@ -1108,7 +1127,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
    else if(!reqView.rows.length)reqBox.append(el('p','No request from the client’s own box yet. If they wrote to you another way, paste it below.','muted'));
    for(const r of reqView.rows){
     const item=el('div',null,'cockpit-client-request'+(r.inside===false?' is-outside':''));
-    item.append(el('p',`${r.when} · ${r.windowText}`,'muted'),el('pre',r.message,'cockpit-client-request-text'));
+    item.append(el('p',`${r.when} · ${r.windowText}${r.handled?' · handled: a newer Blueprint was delivered after it':' · open'}`,'muted'),el('pre',r.message,'cockpit-client-request-text'));
+    if(r.handled)item.classList.add('is-handled');
     reqBox.append(item);
    }
    if(reqView.note)reqBox.append(el('p',reqView.note,'muted'));
@@ -1205,6 +1225,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    revActions.append(genBtn,notesCount);
    revCard.append(reqBox,outsideWarn,field('Paste the client’s revision request / notes',clientNotes),field('Your instructions to the AI: what to fix, and what it must not do (required)',founderInstr),instrCount,secPicker,revActions,revErr,revOutput);
    more.append(revCard);
+   openAssistant=()=>{more.open=true;revCard.scrollIntoView({behavior:'smooth',block:'start'});revCard.querySelector('textarea')?.focus({preventScroll:true});};
   }
 
   // 6. Selective AI Regeneration Drawer (with diff + consistency_warnings + 1-click Apply & Re-run QA)
@@ -1548,7 +1569,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
   policyPane.replaceChildren(box);
  }
 
- try{await refresh();}catch(e){status.textContent='Review Cockpit unavailable: '+e.message;}
+ // A link from an alert email opens that client (/founder?client=<workspace id>); anything else opens the queue as before.
+ const linked=(()=>{try{const v=new URLSearchParams(location.search).get('client');return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v||'')?v.toLowerCase():undefined;}catch{return undefined;}})();
+ try{await refresh(linked);}catch(e){status.textContent='Review Cockpit unavailable: '+e.message;}
 }
 
 export async function renderTeamAccess(root,token,isCurrent){
