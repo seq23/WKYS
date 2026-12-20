@@ -96,7 +96,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let round=0,structured,repairs=0,written;
  const resumed=saved&&[2,1,0].map(n=>[n,saved.get('draft:'+n)]).find(([,d])=>d&&typeof d==='object'&&d.structured&&d.written);
  let edited=false,desk_notes=null;
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{})}}):null;
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{})}}):null;
  // Held, never failed (her words 16 Dec 2026: "fix all of this and then just re-run all 11"; three strikes, 15 Dec): a draft
  // refusal still standing after its rewrites never ends a job. The latest draft is filed for the founder exactly as an
  // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
@@ -110,7 +110,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch{report=heldText(doc);}
   const review=JSON.stringify({version:REVIEW_VERSION,verdict:'fail',findings:[finding],held:code,founder_flags:[{section:'Global',kind:'held after three tries',text:issue}],repairs:repairs+(written?.repairs||0),writer_calls:written?.calls??null,...(written?.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
   return new AssessmentJobError('REVIEW_UNRESOLVED','Assessment held for the founder after three tries; founder resolution required.',{findings:[finding],report,review,structured:doc});};
- if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];}
+ if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];if(resumed[1].editor_not_applied===true)warnings.add('EDITOR_NOT_APPLIED');}
  else{
  // A writer call still refused after its three tries is held with what it wrote, marked incomplete: the founder runs it
  // again (a held draft's review fails, and publishing needs a passing receipt, so it can never go out as is).
@@ -178,7 +178,10 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let leftOut=[];
  if(!edited&&round===0){
   try{const out=await editWith('generation_part');structured=out.doc;edited=true;if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);leftOut=leftOutFindings(out.refused);}
-  catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));}
+  // An editor answer that cannot be used still ends the desk stage, saved, so a resumed run goes on to the check instead of
+  // paying for the editor again, and a run that pauses after it has saved progress (paid TEST 20 Dec 2026: the unsaved
+  // stage left the pause refused, so the run spent one of the order's tries).
+  catch(e){if(!(e instanceof HttpError)||e instanceof AssessmentJobError)throw e;warnings.add('EDITOR_NOT_APPLIED');console.warn('EDITOR_NOT_APPLIED',admissionCode(e));edited=true;}
   if(edited)await keep(0,structured);
  }
  const render=(doc=structured)=>{const report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');// The hold names the check that failed (6b free run 18 Dec 2026: "failed deterministic publication checks" hid a banned word).

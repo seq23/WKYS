@@ -163,7 +163,9 @@ export const editableFindings=findings=>arr(findings).length>0&&findings.every(f
 // underWaiver (automation.mjs): the draft's waived refusals stay waived while its edits are checked, so an edit is never
 // refused for a refusal already filed as a founder flag (root fix 19 Dec 2026).
 // Desk notes per editor call (see editDraft): 66 notes in one reply came within the cap, 70 to 76 did not.
-export const EDITOR_NOTES_PER_CALL=30;
+// 15, not 30 (paid TEST 20 Dec 2026 on 97a40e1: the owner's eight-workflow draft drew 71 notes and the first batch of 30
+// hit the 96,000-token cap, thinking included, so no desk edit landed).
+export const EDITOR_NOTES_PER_CALL=15;
 export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=undefined,findings=null,input=null,notes=null,keepNotes=null,keepBatch=null,prose=null,underWaiver=fn=>fn()}){
  const draft=structuredClone(doc);stripFills(draft.sections,decided);
  const shown=structuredClone(draft);applyFills(shown.sections,decided);
@@ -183,12 +185,14 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
  // The notes go to the editor in batches of EDITOR_NOTES_PER_CALL, each batch editing the draft the last one left; a
  // later batch cut off at the cap keeps the edits already made. The checker's findings (at most 40) stay one call.
  const batches=findings?[null]:Array.from({length:Math.ceil(desk_notes.length/EDITOR_NOTES_PER_CALL)},(_,i)=>desk_notes.slice(i*EDITOR_NOTES_PER_CALL,(i+1)*EDITOR_NOTES_PER_CALL));
- let cur=doc,now=decided,record=null,shownNow=shown;const applied=[],refused=[];
+ let cur=doc,now=decided,record=null,shownNow=shown,cuts=0,lastCut=null;const applied=[],refused=[];
  for(const [i,notes] of batches.entries()){
   if(i>0){const d=structuredClone(cur);stripFills(d.sections,now);shownNow=structuredClone(d);applyFills(shownNow.sections,now);}
   const facts=i===0?base:{...base,blueprint:tagged(shownNow.sections),plan_facts:planFacts(cur.sections,answers,evidence,today),...(now?{decisions:now.decisions,data_rules:now.data,excluded_ventures:now.ventures}:{})};
   let raw;try{raw=await run([{role:'system',content:editorPrompt(answers,today,{decided:now,findings})},{role:'user',content:JSON.stringify({...(findings?{checker_findings:withPlaces(findings,shownNow.sections,evidence)}:{desk_notes:notes}),...facts})}]);}
-  catch(e){if(i>0&&e?.code==='MODEL_CUT_OFF'){console.warn('EDITOR_BATCH_CUT_OFF',i+1,'of',batches.length);break;}throw e;}
+  // A batch cut off at the cap, the first included, is skipped: the edits already made and the notes still to answer are
+  // saved, and the next batch goes on (one cut batch never throws away the whole desk edit).
+  catch(e){if(e?.code==='MODEL_CUT_OFF'){lastCut=e;cuts++;console.warn('EDITOR_BATCH_CUT_OFF',i+1,'of',batches.length);if(keepBatch&&i<batches.length-1)await keepBatch(cur,batches.slice(i+1).flat(),now);continue;}throw e;}
   const edits=parseEdits(raw);assertNoSecrets(JSON.stringify(edits),'editor',502);
   record=editRecord(now,edits);const out=underWaiver(()=>applyEdits(cur,record.rest,{answers,evidence,decided:record.decided,prose}));
   need(JSON.stringify(arr(out.doc.sections['Workflow inventory']).map(r=>r.workflow_id))===JSON.stringify(arr(doc.sections['Workflow inventory']).map(r=>r.workflow_id)),502,'Assessment edit changed workflow identities.');
@@ -198,5 +202,7 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
   // the draft so far and the notes still to answer are saved first, and a resumed run carries on from there.
   if(keepBatch&&i<batches.length-1)await keepBatch(cur,batches.slice(i+1).flat(),now);
  }
+ // Every batch cut off: nothing was edited, and the caller names the editor pass as not applied.
+ if(cuts&&cuts===batches.length)throw lastCut;
  return {doc:cur,applied,refused,decided:now,notes:desk_notes||[],unrepaired:findings?unrepairedSections(findings,decidedFindings(cur.sections,{...(record?.decided||{}),evidence,today})):[]};
 }

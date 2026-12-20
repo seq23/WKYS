@@ -47,7 +47,7 @@ function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
  return {db,call};
 }
 // The provider: counts each writer step by its prompt and moves the clock by how long that step takes.
-function provider({took={},review=()=>pass,cut=null,desk=null,editorNotes=null}={}){
+function provider({took={},review=()=>pass,cut=null,desk=null,editorNotes=null,editorCut=null}={}){
  const calls={shared:0,part:0,growth:0,finish:0,desk:0,review:0,repair:0};
  globalThis.fetch=async(u,o)=>{
   const messages=JSON.parse(o.body).messages,system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
@@ -56,6 +56,8 @@ function provider({took={},review=()=>pass,cut=null,desk=null,editorNotes=null}=
   calls[kind]++;
   if(editorNotes&&isEditorCall(system)&&!/filed checker_findings/.test(system))editorNotes.push(JSON.parse(messages.find(m=>m.role==='user').content).desk_notes.length);
   if(cut===kind){const e=new Error('The operation was aborted.');e.name='AbortError';throw e;}
+  // editorCut: the desk editor's reply reaches its output cap after that many seconds (finish_reason 'length').
+  if(editorCut!=null&&isEditorCall(system)&&!/filed checker_findings/.test(system)){calls.editor=(calls.editor||0)+1;clock+=editorCut*S;return Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'length',message:{content:'{"version":1,"edits":['}}]});}
   clock+=(typeof took[kind]==='function'?took[kind](calls[kind]):took[kind]??10)*S;
   // A review repair is the editor's: it changes one sentence of the flagged section, a different one each round.
   const content=desk&&kind==='desk'?desk():kind==='review'?JSON.stringify(review(calls.review)):kind==='repair'?asEdits(doc,{sections:{'Executive summary':doc.sections['Executive summary'].map(r=>({...r,strategy:r.strategy+' Round '+calls.repair+' is done.'}))}}):writerReply(doc,messages)??JSON.stringify(pass);
@@ -93,9 +95,9 @@ try{
  // 1b. 70 desk notes (paid TEST 19 Dec 2026) go to the editor in batches; each editor call is writer-sized, so one fits a run:
  //     the draft and the notes still open are saved after each batch and the next run carries on, never batch 1 again.
  {const {db,call}=harness(),editorNotes=[],calls=provider({took:{part:n=>n>1?500:10},editorNotes,desk:()=>JSON.stringify({version:1,faults:Array.from({length:24},(_,i)=>({where:['Executive summary#1'],fault:'fault '+i,fix:'fix it'}))})});
-  const states=[];for(let i=0;i<6&&states.at(-1)!=='done';i++)states.push((await run(call)).state);
+  const states=[];for(let i=0;i<9&&states.at(-1)!=='done';i++)states.push((await run(call)).state);
   assert.equal(states.at(-1),'done',states.join(','));assert.equal(calls.desk,3,'the three reads are paid once');
-  assert.deepEqual(editorNotes,[30,30,12],'each batch answered once, across runs: '+editorNotes);}
+  assert.deepEqual(editorNotes,[15,15,15,15,12],'each batch answered once, across runs: '+editorNotes);}
  // 2. A saved step is bound to its exact input: a different input hash is never reused (the shared call is paid again).
  {const {db,call}=harness(),calls=provider({took:{shared:500,part:500,finish:100}});
   await run(call);db.steps.shared.sha='0'.repeat(64);await run(call);
@@ -131,6 +133,15 @@ try{
  {const {db,call}=harness();provider({took:{shared:500}});db.savedAttempt=-1;const save=call;
   const r=await tick(env,async(p,m,b)=>p.endsWith('/spry_save_writer_step')?false:save(p,m,b),undefined,clock);
   assert.equal(db.finishes.at(-1)?.p_outcome,'retry','no step saved: the pause is refused');}
+
+ // 5c. An editor answer cut off at its cap ends the desk stage, saved (paid TEST 20 Dec 2026: the unsaved stage left the
+ //     pause refused and the run spent one of the order's tries); the next run goes on to the check, never the editor again.
+ {const {db,call}=harness(),calls=provider({took:{desk:300},editorCut:600,desk:()=>JSON.stringify({version:1,faults:[{where:['Executive summary#1'],fault:'vague',fix:'name the owner'}]})});
+  const a1=await run(call);assert.equal(a1.state,'queued',JSON.stringify({a1,calls}));assert.equal(a1.paused,'WRITER_RESUME','the desk notes are saved, the editor waits');
+  const a2=await run(call);assert.equal(a2.state,'queued',JSON.stringify({a2,calls,p:db.pauses,att:db.attempts}));assert.equal(a2.paused,'WRITER_RESUME','after the cut editor the check does not fit: the pause is accepted');
+  assert.equal(calls.editor,1);assert.equal(db.steps['draft:0'].doc.edited,true,'the desk stage is saved as done');
+  const a3=await run(call);assert.equal(a3.state,'done',JSON.stringify({a3,calls,pauses:db.pauses,fin:db.finishes.map(f=>f.p_code)}));assert.equal(calls.editor,1,'the editor is never paid for again');
+  assert.ok(JSON.parse(db.finishes.at(-1).p_review).warnings?.includes('EDITOR_NOT_APPLIED'),'the review record names it');}
 
  // 6. Outage: an unreadable checkpoint ends the attempt before any paid call (retryable), never a silent full re-write.
  for(const checkpoint of ['throw','null']){const {db,call}=harness({checkpoint}),calls=provider();

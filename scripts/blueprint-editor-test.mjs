@@ -112,7 +112,8 @@ console.log('editor prose gate passed.');
 
 // Batches (paid TEST 19 Dec 2026 on f293b80: 70 to 76 desk notes in one editor reply hit the 96,000-token cap for three of
 // four buyers and every desk edit was lost). The notes go to the editor in batches; each batch edits the draft the last
-// left; a later batch cut off at the cap keeps the edits already made; a first batch cut off ends the pass as before.
+// left; a batch cut off at the cap, the first included, is skipped with its progress saved and the next batch goes on
+// (paid TEST 20 Dec 2026: a first batch of 30 notes was cut off and the whole desk edit was lost).
 {const N=70,notes=Array.from({length:N},(_,i)=>({reader:DESK_READERS[i%3].id,where:[A+'#1'],fault:'fault '+i,fix:'decide'}));
  const flows=[];const step=m=>{const u=user(m);flows.push({n:u.desk_notes.length,seen:u.blueprint[A][0].data_flow});return JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',u.blueprint[A][0].data_flow+' Pass '+flows.length+'.')]});};
  const out=await editDraft(async m=>step(m),doc,{...ctx,notes});
@@ -120,9 +121,11 @@ console.log('editor prose gate passed.');
  assert.match(flows[1].seen,/Pass 1\.$/,'the second batch edits the draft the first left');
  assert.equal(out.applied.length,flows.length);assert.match(out.doc.sections[A][0].data_flow,/Pass 1\. Pass 2\.( Pass \d\.)*$/);assert.equal(out.notes.length,N);
  const cut=()=>Object.assign(new Error('Claude reply incomplete or truncated.'),{code:'MODEL_CUT_OFF'});
- flows.length=0;const kept=await editDraft(async m=>{if(flows.length===1)throw cut();return step(m);},doc,{...ctx,notes});
- assert.equal(kept.applied.length,1,'a later batch cut off keeps the first batch');assert.match(kept.doc.sections[A][0].data_flow,/Pass 1\.$/);
- await assert.rejects(editDraft(async()=>{throw cut();},doc,{...ctx,notes}),/truncated/,'a first batch cut off ends the pass, as one call did');
+ flows.length=0;let call=0;const kept=await editDraft(async m=>{if(++call===2)throw cut();return step(m);},doc,{...ctx,notes});
+ assert.ok(flows.length>=2&&kept.applied.length===flows.length,'a later batch cut off keeps the first batch and the batches after it go on');assert.equal(flows.reduce((a,f)=>a+f.n,0),N-Math.min(15,N-flows[0].n),'only the cut batch is left out');
+ {const saves=[];flows.length=0;let firstCall=0;const first=await editDraft(async m=>{if(++firstCall===1){flows.push({n:user(m).desk_notes.length});throw cut();}return step(m);},doc,{...ctx,notes,keepBatch:async(d,rest)=>saves.push(rest.length)});
+  assert.ok(first.applied.length>=1,'a first batch cut off is skipped: the later batches still edit');assert.equal(saves[0],N-flows[0].n,'its progress is saved, the cut notes left out, so a resumed run never pays for it again');}
+ await assert.rejects(editDraft(async()=>{throw cut();},doc,{...ctx,notes}),/truncated/,'every batch cut off: the pass is named as not applied, as one call was');
  // Saved between batches, so a run that ends after batch 1 (production fits one writer-sized call a run) resumes with the
  // draft so far and only the notes still open, never batch 1 again.
  const saves=[];flows.length=0;const pause=Object.assign(new Error('Writer step does not fit in this run; resuming next run.'),{code:'WRITER_RESUME'});
