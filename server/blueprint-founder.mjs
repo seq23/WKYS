@@ -90,6 +90,9 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
     row.digest=gateOff(stored)?{flag_count:digest.blocking.length,gate_off:true,cleared:false,stored:false,one_click:false}:{flag_count:digest.blocking.length,cleared:stored?.cleared===true,stored:Boolean(stored),one_click:Boolean(stored)&&digest.one_click};}
    catch{row.digest={flag_count:null,cleared:false,stored:false,one_click:false,unknown:true};}
   }
+  // Her ask 20 Dec 2026: each row names the customer (name and email). A failed read leaves the rows as they were, never empty.
+  if(Array.isArray(queue)&&queue.length){try{const who=await rpc(serviceRpc,'spry_founder_queue_customers',{p_clients:queue.map(r=>r.client_id).filter(Boolean)});
+   if(who&&typeof who==='object')for(const row of queue){const c=who[row.client_id];if(c&&typeof c==='object'){row.customer_name=typeof c.name==='string'?c.name:null;row.customer_email=typeof c.email==='string'?c.email:null;}}}catch{}}
   let stuck;try{stuck=stuckQueue(await ownerRpc('spry_blueprint_stuck_queue',{}));}catch{stuck=null;}
   return {stuck,stuck_count:stuck?stuck.length:null,policy:await ownerRpc('spry_blueprint_policy',{}),queue,observed_time_enabled:env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_P3_CONVERSION_ENABLED==='true'&&env.SPRY_P3_MEASUREMENT_ENABLED==='true'&&env.SPRY_P3_OBSERVED_TIME_ENABLED==='true'};
  }

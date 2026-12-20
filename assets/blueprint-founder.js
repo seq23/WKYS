@@ -581,7 +581,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
  function renderQueue(){
   railPane.replaceChildren();
   railPane.append(el('h3','Review Queue'));
-  const search=input(queueSearch);search.placeholder='Search customer or buyer…';
+  const search=input(queueSearch);search.placeholder='Search customer, email or buyer…';
   const filter=select([
    ['all','All (urgent first)'],
    ['actionable','Actionable only'],
@@ -616,7 +616,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
       :filter.value==='safe_now'
        ?(!['published','rejected','archived'].includes(r.state)&&clocks.refund?.safe===true)
        :r.state===filter.value;
-    const hay=[r.name,r.buyer_family,r.buyer,r.scope,r.state].join(' ').toLowerCase();
+    const hay=[r.name,r.customer_name,r.customer_email,r.buyer_family,r.buyer,r.scope,r.state].join(' ').toLowerCase();
     return filterOk&&hay.includes(search.value.toLowerCase());
    });
 
@@ -635,7 +635,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
     if(clocks.sla)clockWrap.append(el('span',clocks.sla.text,'cockpit-clock clock-'+clocks.sla.tone));
     if(clocks.revision)clockWrap.append(el('span',clocks.revision.text,'cockpit-clock clock-'+clocks.revision.tone));
 
-    card.append(head,sub,clockWrap);
+    // Who the customer is, under the workspace name (her ask 20 Dec 2026).
+    const who=[r.customer_name,r.customer_email].filter(v=>typeof v==='string'&&v.trim()).join(' · ');
+    card.append(head,...(who?[el('div',who,'cockpit-qcard-who')]:[]),sub,clockWrap);
     listing.append(card);
    }
    if(!matches.length)listing.append(el('p','No Blueprints match this filter.','muted'));
