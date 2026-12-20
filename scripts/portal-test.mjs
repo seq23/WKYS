@@ -11,4 +11,16 @@ const html=await readFile('client.html','utf8');assert.match(html,/noindex,nofol
 // sign-out and expiry (clear() without keep) remove it; the page-hide clear keeps it so a refresh survives.
 for(const m of js.matchAll(/sessionStorage\.\w+\(([^,)]*)/g))assert.equal(m[1],'SESSION_KEY','browser storage holds only the one session key');
 assert.match(js,/sessionStorage\.setItem\(SESSION_KEY,JSON\.stringify\(\{t:token,exp:Date\.now\(\)\+ttlMs\}\)\)/,'only the access token and expiry are stored');
-assert.match(js,/function clear\(keep\)\{if\(keep!==true\)forgetSession\(\);/,'sign-out and expiry forget the stored session');console.log('Portal gateway mock tests passed (auth, origin, configuration, scoped access, request validation, no refresh token, logout). Real RLS tests still required.');
+assert.match(js,/function clear\(keep\)\{if\(keep!==true\)forgetSession\(\);/,'sign-out and expiry forget the stored session');
+// Founder page, same rule (her ask 20 Dec 2026: "why should it sign me out after i refresh?"): only the token from a finished
+// sign-in (openFounder runs after the authenticator step), under its own key; a refresh restores it, sign-out forgets it.
+{const f=await readFile('assets/founder.js','utf8');assert.doesNotMatch(f,/localStorage|refresh_token/);
+for(const m of f.matchAll(/sessionStorage\.\w+\(([^,)]*)/g))assert.equal(m[1],'SESSION_KEY','founder storage holds only the one session key');
+assert.match(f,/const SESSION_KEY='wkys\.founder\.session'/);
+assert.match(f,/sessionStorage\.setItem\(SESSION_KEY,JSON\.stringify\(\{t:token,exp:Date\.now\(\)\+ttlMs\}\)\)/);
+assert.match(f,/async function openFounder\(a\)\{[^}]*rememberSession\(ttlMs\)/,'stored only once the full founder sign-in has finished');
+assert.doesNotMatch(f.match(/async function mfa\(a\)\{.*/)[0],/rememberSession/,'never stored before the authenticator step');
+assert.match(f,/function clear\(keep\)\{if\(keep!==true\)forgetSession\(\);/);
+assert.match(f,/addEventListener\('pagehide',\(\)=>clear\(true\)\)/,'a refresh keeps the founder signed in');
+assert.match(f,/storedSession\(\);if\(v\)openFounder\(/,'a refresh restores the founder session');}
+console.log('Portal gateway mock tests passed (auth, origin, configuration, scoped access, request validation, no refresh token, logout). Real RLS tests still required.');
