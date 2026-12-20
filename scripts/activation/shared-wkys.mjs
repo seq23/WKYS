@@ -5,9 +5,10 @@ import {dirname,resolve} from 'node:path';
 import {homedir} from 'node:os';
 import {readFileSync,existsSync} from 'node:fs';
 import {randomBytes,randomUUID,createHash} from 'node:crypto';
-import {requireActivationEvidence} from '../p0-consolidated-acceptance.mjs';
+import * as fsSync from 'node:fs';
+import {releaseProfiles} from './p0-quality-profiles.mjs';
 import {additiveMigrations,schemaProbeSQL,generousBudgetSQL,generousBudgetReadback} from './acceptance-inventory.mjs';
-import {ACTION_FLAGS,classify,verifyLaunchAuthorization,localCheckout,acceptAndDeploy,redeployAccepted,GateError} from './release-gates.mjs';
+import {ACTION_FLAGS,classify,verifyLaunchAuthorization,verifyBlueprintProof,readBlueprintProof,BLUEPRINT_AUTHORIZATION,localCheckout,acceptAndDeploy,redeployAccepted,GateError} from './release-gates.mjs';
 import {encryptProviderKey} from '../../server/ai-providers.mjs';
 import {commercialContractLibrary,POLICY_VERSION} from '../../server/contract-library.mjs';
 import {storedCeilingFinding,ceilingUsd} from '../../server/blueprint-spend.mjs';
@@ -20,11 +21,14 @@ const WRITER={provider:'anthropic',model:'claude-opus-5-5',input_rate:4,output_r
 if(apply&&!args.some(x=>ACTION_FLAGS.includes(x)||x.startsWith('--sandbox-receipt='))){console.error('APPLY_REQUIRES_ACTION_FLAGS');process.exit(2);}
 if(apply===check){console.error('Use --check or --apply. Apply flags: --migrate --configure --sandbox-checkout --sandbox-receipt=cs_test_... --scheduler --enforce-mfa.');process.exit(2);}
 const gates=classify(args);
-// Blueprint reports and booking: exact isolated P0 evidence (eleven paid AI runs, one per buyer type, Cal.com, operator review) before any vault/provider mutation.
-if(apply&&gates.blueprint.length){try{requireActivationEvidence(args);}catch{console.error('P0_EXACT_CANDIDATE_EVIDENCE_AND_OWNER_AUTHORIZATION_REQUIRED');process.exit(2);}}
+// Blueprint reports and booking (her words 19 Dec 2026: "change the gate"): the all-11 simulation on this exact commit and
+// 5+ real Blueprints, read from files before the vault or any network call; her Blueprint line is checked after the vault.
+let blueprintProof=null;
+if(gates.blueprint.length&&(apply||args.some(a=>a.startsWith('--sim-evidence=')))){try{blueprintProof=verifyBlueprintProof({head:localCheckout(root).localHead,...readBlueprintProof(args,fsSync),profiles:releaseProfiles.map(p=>p.id)});}catch(e){if(apply){console.error('BLUEPRINT_PROOF_REQUIRED '+(e instanceof GateError?e.code:'UNEXPECTED_ERROR'));process.exit(2);}console.log('Blueprint proof: BLOCKED '+(e instanceof GateError?e.code:'UNEXPECTED_ERROR'));}}
 if(process.env.SPRY_ACTIVATE_VAULTED!=='1'){if(!existsSync(vault)){console.error('VAULT_NOT_FOUND');process.exit(1);}const r=spawnSync(process.execPath,[vault,'run','--',process.execPath,fileURLToPath(import.meta.url),...args],{cwd:boss,env:{...process.env,SPRY_ACTIVATE_VAULTED:'1'},stdio:'inherit'});process.exit(r.status??1);}
 // Payments, signing, sign-in and email: her vaulted line naming the exact main commit (checked out here, green CI). Rollback flags need nothing.
 let authorizedSha=null,blockedAuth=false;
+if(gates.blueprint.length&&blueprintProof){try{const a=await verifyLaunchAuthorization({line:process.env.SPRY_P0_BLUEPRINT_AUTHORIZATION,...localCheckout(root),pattern:BLUEPRINT_AUTHORIZATION});console.log('Blueprint authorization: PASS '+a.sha+'; simulated '+blueprintProof.simulated+' buyer types; real Blueprints: '+blueprintProof.real.join(', '));}catch(e){const code=e instanceof GateError?e.code:'UNEXPECTED_ERROR';if(apply){console.error('BLUEPRINT_AUTHORIZATION_REQUIRED '+code);process.exit(2);}console.log('Blueprint authorization: BLOCKED '+code);}}
 if(apply&&gates.launch.length){try{authorizedSha=(await verifyLaunchAuthorization({line:process.env.SPRY_P0_RELEASE_AUTHORIZATION,...localCheckout(root)})).sha;}catch(e){console.error('OWNER_AUTHORIZATION_REQUIRED '+(e instanceof GateError?e.code:'UNEXPECTED_ERROR'));process.exit(2);}console.log('Owner authorization: PASS '+authorizedSha);}
 if(check&&gates.launch.length){try{const a=await verifyLaunchAuthorization({line:process.env.SPRY_P0_RELEASE_AUTHORIZATION,...localCheckout(root)});console.log('Owner authorization: PASS '+a.sha);}catch(e){console.log('Owner authorization: BLOCKED '+(e instanceof GateError?e.code:'UNEXPECTED_ERROR'));blockedAuth=true;}}
 const key=n=>{const k=process.env[n];if(!k)throw Error('MISSING_'+n);return k;};

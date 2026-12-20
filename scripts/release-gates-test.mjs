@@ -2,7 +2,7 @@
 // a fake fetch stands in for GitHub, Supabase, Cloudflare and SignWell; a fake `gh` records what would run.
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync,cpSync,chmodSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync,cpSync,chmodSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {classify,parseAuthorization,verifyLaunchAuthorization,ciGreen,authorizationLine,GateError} from './activation/release-gates.mjs';
@@ -72,8 +72,27 @@ globalThis.fetch=async(url,o={})=>{const u=new URL(url),p=u.pathname,m=o.method|
  // Launch flags with no line, the old P0 line, a line for another commit, or red CI: refused before any provider call.
  for(const [env,code] of [[{},'OWNER_AUTHORIZATION_LINE_MISSING_OR_MALFORMED'],[{SPRY_P0_RELEASE_AUTHORIZATION:'AUTHORIZE seq23/WKYS:'+'c'.repeat(64)},'OWNER_AUTHORIZATION_LINE_MISSING_OR_MALFORMED'],[{SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(OTHER)},'AUTHORIZED_COMMIT_NOT_CHECKED_OUT'],[{SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(HEAD),TEST_CI:'failure'},'CI_NOT_GREEN_ON_AUTHORIZED_COMMIT'],[{SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(HEAD),TEST_MAIN_SHA:OTHER},'AUTHORIZATION_NOT_FOR_CURRENT_MAIN']]){
   for(const flag of ['--enable-checkout','--enable-signing','--configure-live-payments','--deploy']){const r=go(['--apply',flag],env);assert.equal(r.status,2,flag+' '+code+'\n'+r.out);assert.match(r.stderr,new RegExp('OWNER_AUTHORIZATION_REQUIRED '+code));assert.deepEqual(r.calls.filter(c=>c.host!=='api.github.com'),[],'no provider call before the gate');assert.deepEqual(r.gh,[]);}}
- // Her launch line never opens the Blueprint-report or booking features: those still need the full P0 bundle.
- for(const flag of ['--enable-fulfillment','--configure-blueprint-models']){const r=go(['--apply',flag],{SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(HEAD)});assert.equal(r.status,2,r.out);assert.match(r.stderr,/P0_EXACT_CANDIDATE_EVIDENCE_AND_OWNER_AUTHORIZATION_REQUIRED/);assert.deepEqual(r.calls,[]);}
+ // Her launch line never opens the Blueprint-report or booking features: they need the Blueprint proof and her Blueprint line.
+ for(const flag of ['--enable-fulfillment','--configure-blueprint-models']){const r=go(['--apply',flag],{SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(HEAD)});assert.equal(r.status,2,r.out);assert.match(r.stderr,/BLUEPRINT_PROOF_REQUIRED BLUEPRINT_PROOF_ARGS_MISSING/);assert.deepEqual(r.calls,[]);}
+ // The Blueprint gate (her words 19 Dec 2026: "change the gate"): the all-11 simulation on this exact commit, 5+ buyer types
+ // with a real Blueprint that passed and printed, then her Blueprint line for this commit with green CI. Each missing piece
+ // is refused before any provider call.
+ {const ALL=['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader','buyer-pe','buyer-champion','buyer-individual','buyer-combined','buyer-division','buyer-technology'];
+  const sim=(sha,passed=ALL)=>{const f=join(dir,'sim-'+Math.random().toString(36).slice(2)+'.json');writeFileSync(f,JSON.stringify({wkys_sha:sha,passed}));return f;};
+  const realDir=(buyers,{pdf=true,status='pass',replay=false}={})=>{const d=mkdtempSync(join(dir,'real-'));for(const b of buyers){mkdirSync(join(d,b),{recursive:true});writeFileSync(join(d,b,'result.json'),JSON.stringify({buyer:b,status}));if(pdf)writeFileSync(join(d,b,'SPRY-AI-Blueprint.pdf'),'%PDF');}if(replay)writeFileSync(join(d,'replay-report.json'),'{}');return d;};
+  const five=realDir(ALL.slice(0,5)),good=['--sim-evidence='+sim(HEAD),'--real-evidence='+five];
+  const line={SPRY_P0_BLUEPRINT_AUTHORIZATION:'AUTHORIZE seq23/WKYS@'+HEAD+' BLUEPRINT reports',TEST_MAIN_SHA:HEAD};
+  for(const [extra,code] of [[['--sim-evidence='+sim(OTHER),'--real-evidence='+five],'SIM11_NOT_FOR_CHECKED_OUT_COMMIT'],[['--sim-evidence='+sim(HEAD,ALL.slice(1)),'--real-evidence='+five],'SIM11_NOT_ALL_BUYER_TYPES'],
+   [['--sim-evidence='+sim(HEAD),'--real-evidence='+realDir(ALL.slice(0,4))],'REAL_BLUEPRINTS_TOO_FEW'],[['--sim-evidence='+sim(HEAD),'--real-evidence='+realDir(ALL.slice(0,5),{pdf:false})],'REAL_BLUEPRINTS_TOO_FEW'],
+   [['--sim-evidence='+sim(HEAD),'--real-evidence='+realDir(ALL.slice(0,5),{status:'refused'})],'REAL_BLUEPRINTS_TOO_FEW'],[['--sim-evidence='+sim(HEAD),'--real-evidence='+realDir(ALL.slice(0,5),{replay:true})],'REPLAY_IS_NOT_REAL_EVIDENCE'],
+   [['--sim-evidence='+join(dir,'none.json'),'--real-evidence='+five],'SIM11_RECORD_MISSING']]){
+   const r=go(['--apply','--enable-fulfillment',...extra],line);assert.equal(r.status,2,code+'\n'+r.out);assert.match(r.stderr,new RegExp('BLUEPRINT_PROOF_REQUIRED '+code));assert.deepEqual(r.calls,[],code+': no call before the proof');}
+  // Proof complete: her line decides, checked against GitHub only (no provider call before it passes).
+  for(const [env,code] of [[{TEST_MAIN_SHA:HEAD},'OWNER_AUTHORIZATION_LINE_MISSING_OR_MALFORMED'],[{...line,SPRY_P0_BLUEPRINT_AUTHORIZATION:authorizationLine(HEAD)},'OWNER_AUTHORIZATION_LINE_MISSING_OR_MALFORMED'],
+   [{...line,SPRY_P0_BLUEPRINT_AUTHORIZATION:'AUTHORIZE seq23/WKYS@'+OTHER+' BLUEPRINT reports'},'AUTHORIZED_COMMIT_NOT_CHECKED_OUT'],[{...line,TEST_CI:'failure'},'CI_NOT_GREEN_ON_AUTHORIZED_COMMIT']]){
+   const r=go(['--apply','--enable-fulfillment',...good],env);assert.equal(r.status,2,code+'\n'+r.out);assert.match(r.stderr,new RegExp('BLUEPRINT_AUTHORIZATION_REQUIRED '+code));assert.deepEqual(r.calls.filter(c=>c.host!=='api.github.com'),[],code);}
+  const r=go(['--check','--enable-fulfillment',...good],line);assert.match(r.stdout,new RegExp('Blueprint authorization: PASS '+HEAD+'; simulated 11 buyer types; real Blueprints: '+ALL.slice(0,5).sort().join(', ')),r.out);
+  console.log('Blueprint gate: simulation on this commit, 5 real Blueprints, her Blueprint line');}
 
  // SignWell live step: --check writes nothing and says signing stays closed until the implementation agreement is published.
  const live={SPRY_P0_RELEASE_AUTHORIZATION:authorizationLine(HEAD),TEST_PAGES_ENV:JSON.stringify({SPRY_COMMERCIAL_ENABLED:{type:'plain_text',value:'true'}})};
@@ -176,4 +195,4 @@ assert.match(src,/WRITER=\{provider:'anthropic',model:'claude-opus-5-5'/);assert
  for(const h of [`t=${ts},v1=${sig('whsec_attacker')}`,`t=${ts},v1=${'0'.repeat(64)}`,`t=${ts}`,`t=${ts},v0=${sig(secret)}`,`t=${String(Number(ts)+1)},v1=${sig(secret)}`,''])
   await assert.rejects(verifyStripe(raw,h,secret),{status:400},h);
  await assert.rejects(verifyStripe(raw,`t=${ts},v1=${sig(secret)}`,''),{status:400});}
-console.log('Release gates passed: launch line tied to exact main + green CI; Blueprint/booking keep the P0 bundle; SignWell live with TEST_MODE=false; rollback needs no line; Stage A scoped; forged Stripe signatures refused.');
+console.log('Release gates passed: launch line tied to exact main + green CI; Blueprint/booking need the 11-buyer simulation on this commit, 5 real Blueprints and her Blueprint line; SignWell live with TEST_MODE=false; rollback needs no line; Stage A scoped; forged Stripe signatures refused.');
