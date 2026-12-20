@@ -22,5 +22,13 @@ assert.match(f,/async function openFounder\(a\)\{[^}]*rememberSession\(ttlMs\)/,
 assert.doesNotMatch(f.match(/async function mfa\(a\)\{.*/)[0],/rememberSession/,'never stored before the authenticator step');
 assert.match(f,/function clear\(keep\)\{if\(keep!==true\)forgetSession\(\);/);
 assert.match(f,/addEventListener\('pagehide',\(\)=>clear\(true\)\)/,'a refresh keeps the founder signed in');
-assert.match(f,/storedSession\(\);if\(v\)openFounder\(/,'a refresh restores the founder session');}
+assert.match(f,/storedSession\(\);if\(v\)openFounder\(/,'a refresh restores the founder session');
+// The sign-in email's button must sign the founder in (walk 20 Dec 2026), through the authenticator step, with the fragment wiped.
+{const fn=f.match(/function emailLinkSession\(\)\{[\s\S]*?\n/)[0];
+const calls=[];const ctx={location:{hash:'#access_token=abc.def-1&expires_in=900&type=magiclink',pathname:'/founder',search:''},history:{replaceState:(a,b,u)=>calls.push(u)},notice:m=>calls.push('N:'+m),URLSearchParams};
+const run=new Function(...Object.keys(ctx),fn+'return emailLinkSession();');
+assert.deepEqual(run(...Object.values(ctx)),{access_token:'abc.def-1',expires_in:900});assert.deepEqual(calls,['/founder'],'fragment wiped from the address bar');
+calls.length=0;ctx.location.hash='#error=access_denied&error_code=otp_expired';assert.equal(run(...Object.values(ctx)),null);assert.match(calls[1],/expired or was already used/);
+calls.length=0;ctx.location.hash='';assert.equal(run(...Object.values(ctx)),null);assert.deepEqual(calls,[]);
+assert.match(f,/const link=emailLinkSession\(\);if\(link\)mfa\(link\)/,'a link goes through the authenticator step, like a code');}}
 console.log('Portal gateway mock tests passed (auth, origin, configuration, scoped access, request validation, no refresh token, logout). Real RLS tests still required.');
