@@ -15,7 +15,7 @@ import {
   formatReferralBlock,
   renderBrandedEmailHtml,
 } from '../server/referral-codes.mjs';
-import {lifecycleTick} from '../server/launch.mjs';
+import {lifecycleTick,NO_REFERRAL_KINDS} from '../server/launch.mjs';
 import {computeUpgradeBalanceCents} from '../server/commercial.mjs';
 import {implementationPrice} from '../server/implementation-signing.mjs';
 import {UPGRADE_BALANCE_CENTS} from '../server/prices.mjs';
@@ -246,6 +246,34 @@ try{
   assert.ok(!sentPayload.text.includes('SPRY-'),'no referral code for TEST100');
   assert.ok(!sentPayload.html.includes('SPRY-'),'no referral code in html for TEST100');
   assert.ok(sentPayload.html.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'html still carries physical address');
+
+  // Her ask 20 Dec 2026: the gift code is in the P.S. of every email to a paying buyer, not only two of them.
+  activeOrder=paidOrder;tickJob.kind='blueprint_in_review';
+  assert.equal((await lifecycleTick(tickEnv,tickCall)).state,'done');
+  assert.ok(sentPayload.text.includes(created.code)&&sentPayload.html.includes(created.code),'an in-review email carries the gift code too');
+  assert.ok(sentPayload.text.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'an email with the gift code carries the mailing address');
+  for(const k of ['files_deleted','intake_autosave_deleted'])assert.ok(NO_REFERRAL_KINDS.has(k),k+' stays a plain notice');
+  tickJob.kind='blueprint_ready';
+
+  // Her yes 20 Dec 2026: the dedicated gift email goes to every paying buyer (no marketing confirmation needed), with an
+  // unsubscribe link and header and the mailing address; a buyer who unsubscribed never gets it.
+  {const giftTpl=[{enabled:true,marketing:true,subject:'A $100 gift you can pass on',body:'Thank you.\n\n{{REFERRAL_BLOCK}}'}];
+   let pref={},wrote=null;const addr='TEST Co, 1 Main St, Memphis, TN 38103';
+   const giftCall=async(pth,m,b)=>{
+    if(pth.includes('spry_campaign_templates?'))return giftTpl;
+    if(pth.includes('spry_marketing_preferences?')){if(m==='PATCH'||m==='POST'){wrote={m,b};return [{...pref,...b}];}return [pref];}
+    if(pth.includes('spry_commercial_settings?'))return [{marketing_enabled:false,mailing_address:addr}];
+    return tickCall(pth,m,b);};
+   tickJob.kind='referral_gift';sentPayload=null;
+   assert.equal((await lifecycleTick(tickEnv,giftCall)).state,'done');
+   assert.ok(sentPayload.text.includes(created.code),'gift email carries the code');
+   assert.equal(wrote?.m,'PATCH','a buyer with no unsubscribe token gets one first');
+   assert.ok(sentPayload.text.includes('Unsubscribe: https://wekeepyouspry.com/marketing-preferences?unsubscribe='+wrote.b.unsubscribe_token),'gift email has an unsubscribe link');
+   assert.ok(sentPayload.headers?.['List-Unsubscribe']?.includes(wrote.b.unsubscribe_token),'gift email has the one-click unsubscribe header');
+   assert.ok(sentPayload.text.includes(addr),'gift email has the mailing address');
+   pref={unsubscribed_at:'2026-12-01T00:00:00Z'};sentPayload=null;
+   assert.equal((await lifecycleTick(tickEnv,giftCall)).state,'skipped');assert.equal(sentPayload,null,'an unsubscribed buyer never gets the gift email');
+   tickJob.kind='blueprint_ready';}
 }finally{
   globalThis.fetch=origFetch;
 }
