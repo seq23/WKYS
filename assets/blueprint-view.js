@@ -111,7 +111,8 @@ export function downloadBanner(w,now=Date.now()){
 // The "Something wrong in your Blueprint?" box. open: the free revision is still unused and its date has not passed (a hold or a
 // revision already on its way does not close it; only the server's own window does). unreadable: the portal could not read the
 // dates, so it says so and never guesses "open" or "closed". none: no window to speak of (files gone, earlier terms): the plain help ask.
-export const REVISION_WRONG_MIN=10,REVISION_WRONG_MAX=2000,REVISION_INSTEAD_MAX=700,REVISION_PART_OTHER='Somewhere else';
+// The client's one revision box (supabase/revision-box-one-text.sql holds the same limits).
+export const REVISION_WRONG_MIN=10,REVISION_TEXT_MAX=5000;
 export function revisionBoxState(a,now=Date.now()){
  if(!a||a.deletion_live===false)return {state:'unreadable'};
  const w=a.windows;if(!w||w.applies!==true||typeof w.revision_until!=='string'||!Number.isFinite(Date.parse(w.revision_until)))return {state:'none'};
