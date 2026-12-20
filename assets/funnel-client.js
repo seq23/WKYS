@@ -173,6 +173,7 @@ if(hasReceipt&&(tier==='assessment'||tier==='implementation')){const receipt=el(
   // (its contents list is the first thing inside), so the page is short. The copy-prompt buttons live in the fold and work when it opens.
   function buildChangeBlock(){
    const rev=w?.revision,box=el('section',undefined,'waiting-card bp-change-block');box.id='ask-for-change';
+   if(rev&&rev.used){box.append(el('h3','You have used your free revision'),el('p','This is your revised Blueprint. Questions or a setup step stuck? The help form below still reaches us.','muted'));return box;}
    if(rev&&rev.open===false){box.append(el('h3','Your free-revision window closed on '+rev.date),el('p','Questions or a setup step stuck? The help form below still reaches us.','muted'));return box;}
    box.append(el('h3',rev?'Need a change? Ask by '+rev.date:'Need a change or have a question?'),el('p',rev?'Your free revision is included. Tell us what to change.':'Tell us here and we will reply by email.'));
    const ask=el('button',rev?'Ask for a change':'Ask us','btn-secondary');ask.type='button';

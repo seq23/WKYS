@@ -114,7 +114,8 @@ export function downloadWindowCopy(w,lines,now=Date.now()){
  else if(typeof w.intake_delete_on==='string')out.push(`We delete your intake answers on ${plainDate(w.intake_delete_on)}.`);
  if(typeof w.downloaded_at==='string')out.push(`You downloaded your files on ${plainDate(w.downloaded_at)}.`);
  // Founder walk item 48 (20 Dec 2026): the revision deadline is its own block by the downloads, not a line in this card.
- const revision=typeof w.revision_until==='string'?{open:Date.parse(w.revision_until)>now,date:plainDate(w.revision_until)}:null;
+ // One free revision (supabase/free-revision-once.sql): used once a client revision was started; the date is the first delivery's.
+ const revision=typeof w.revision_until==='string'?{open:w.revision_used!==true&&Date.parse(w.revision_until)>now,used:w.revision_used===true,date:plainDate(w.revision_until)}:null;
  return {title:`Save your files by ${files}`,lines:out,revision,tick:{label:lines.early_delete_tick,warning:lines.early_delete_warning,button:EARLY_DELETE_BUTTON}};
 }
 // Founder walk item 52 (20 Dec 2026): the portal greets the buyer by the name they typed in the intake (enteredName on the
