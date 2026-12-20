@@ -73,7 +73,7 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   recvBox.append(el('h4',"The 3 things you'll receive"));
   const ul=el('ul');
   for(const item of [
-   'The Blueprint: your plan, with your first 30 days, what it saves and costs, and what to skip',
+   'The Blueprint: your plan, with your first 30 days, what it could save and what it costs, and what to skip',
    'The Workbook: every workflow step by step, with the prompts, tools, security rules and your daily dashboard',
    'Your AI setup kit: files that load your plan into the AI you choose (ChatGPT, Claude, Gemini, Codex or Cursor), starting with START-HERE.md'
   ])ul.append(el('li',item));
