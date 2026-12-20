@@ -117,9 +117,10 @@ export async function lifecycleTick(env,c){
   // Her ask 20 Dec 2026: the gift code "needs to be in the P.S. of every email we send and one dedicated email about it".
   // Every email to a paying buyer carries it, except the deletion confirmations (a notice, kept free of offers).
   if(!NO_REFERRAL_KINDS.has(job.kind)){
-   const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
-   const refRow=o?await ensureReferralCode(env,c,o,contact.email):null;
-   if(refRow?.code)referral=formatReferralBlock(refRow.code);
+   // The gift line never holds an email: a failed read sends it without the P.S.
+   try{const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
+    const refRow=o?await ensureReferralCode(env,c,o,contact.email):null;
+    if(refRow?.code)referral=formatReferralBlock(refRow.code);}catch{console.warn('WKYS_REFERRAL_UNREADABLE');}
   }
   // Gmail folds a message whose text repeats an earlier one in the thread under "...", and the button goes with it. A re-sent
   // Blueprint (a new revision) shares its subject, so the line above the button carries the day this one was finished.
