@@ -187,7 +187,12 @@ export async function executeAssessmentJob(env,call,job,generate){
    // At the writer ceiling (60 minutes of run time) the database holds the job and alerts the owner: never failed, so no
    // failure reaches the client.
    if(paused==='held')return {processed:true,id:job.id,state:'held',held:'WRITER_CEILING'};}
-  const known=e instanceof AssessmentJobError,saved=known&&e.code==='REVIEW_UNRESOLVED'&&typeof e.report==='string'&&e.report.length>=100&&typeof e.review==='string'&&e.review.length>0;return finish(known&&e.retryable?'retry':'failed',known?e.code:admissionCode(e),saved?e.report:'',saved?fitReview(e.review):'',known?fitFindings(e.findings):[]);}
+  const known=e instanceof AssessmentJobError,saved=known&&e.code==='REVIEW_UNRESOLVED'&&typeof e.report==='string'&&e.report.length>=100&&typeof e.review==='string'&&e.review.length>0;
+  // The database takes an automatic retry only as MODEL_TRANSIENT (supabase/assessment-job-recovery.sql); any other
+  // retryable code (a refused WRITER_RESUME pause, a lost checkpoint) is sent as that retry, its own code logged, so the
+  // finish is never refused and the job never sits until its lease expires (paid TEST 20 Dec 2026: WKYS_TICK_FAILED 400).
+  const retry=known&&e.retryable;if(retry&&e.code!=='MODEL_TRANSIENT')console.warn('WKYS_RETRY_AS_TRANSIENT',String(e.code).slice(0,60));
+  return finish(retry?'retry':'failed',retry?'MODEL_TRANSIENT':known?e.code:admissionCode(e),saved?e.report:'',saved?fitReview(e.review):'',known?fitFindings(e.findings):[]);}
  // Keep completion outside the generation catch. If its response is lost,
  // do not overwrite an already committed result or replay a provider call.
  if(!result.publication||!result.receipt)return finish('failed','PUBLICATION_BINDING_MISSING');

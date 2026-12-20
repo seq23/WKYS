@@ -45,7 +45,7 @@ export function heldText(doc){const out=['# Held draft (not finished: run it aga
  const t=out.join('\n');return t.length>=100?t:t+'\n\nNo part of this draft passed its checks before it stopped, so there is nothing to approve. Run it again.\n\n'+JSON.stringify(doc??null).slice(0,20000);}
 
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null,liveToolNotes=[],resume=null){
- need(job&&typeof call==='function',503,'Durable generation requires database reservation.');validateModelInput(a.answers,evidence);const run=(messages,purpose='generation')=>assessmentModel(env,call,messages,{purpose,job}).then(r=>r.value);
+ need(job&&typeof call==='function',503,'Durable generation requires database reservation.');validateModelInput(a.answers,evidence);const run=(messages,purpose='generation',{whole=false}={})=>assessmentModel(env,call,messages,{purpose,job,whole}).then(r=>r.value);
  let publication=null,receipt=null;const warnings=new Set();
  // Waived refusals (root fix 19 Dec 2026; funnel.mjs withWaived): after its three tries a refusal that is not hard
  // (refusalClass) stops holding the draft. Its exact message is waived for this draft from then on (every later check and

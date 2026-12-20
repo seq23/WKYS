@@ -79,3 +79,20 @@ console.log('THREE_STRIKES_PASS two rewrites a call, each told why; soft slips h
  for(const r of[GROWTH_RULE,CARD_RULE])assert.match(r,/Never write a bracketed fill-in slot/,'both prompts say so up front');
 }
 console.log('three-strikes-test: slot refusal ok');
+
+// A paid reply is kept the moment it arrives (paid TEST 20 Dec 2026: four parts received for $5.73, then every rewrite cut
+// at the run's end): a run that ends during the rewrite resumes from the reply already paid for, never writes it again,
+// and the rewrite it already spent still counts.
+{const store=new Map(),steps={get:k=>store.get(k),put:async(k,v)=>{store.set(k,v);}};
+ const cut=Object.assign(new Error('The operation was aborted.'),{name:'AbortError'});
+ await assert.rejects(writeBlueprint(async(m,p)=>{if(p==='repair')throw cut;return writerReply(four,m);},' RULES',input,{left:WRITER_REWRITES_MAX},{steps}),/aborted/);
+ const kept=store.get('finish');assert.ok(kept&&!('value' in kept)&&typeof kept.raw==='string','the finishing reply is kept, unfinished, before its rewrite');
+ const paid=[];const out=await writeBlueprint(async(m,p)=>{paid.push(/FINISHING PART/.test(sys(m))?p:'other');return writerReply(good,m);},' RULES',input,{left:WRITER_REWRITES_MAX},{steps});
+ assert.deepEqual(paid,['repair'],'only the cut rewrite is paid again: no step, and not the finishing write, is written twice');
+ assert.equal(out.repairs,1);assert.ok('value' in store.get('finish'),'the finished step replaces the kept reply');}
+{const {startNeeds,WRITER_START_MS}=await import('../server/writer-steps.mjs'),{MODEL_TIMEOUT_MS}=await import('../server/ai-providers.mjs');
+ assert.equal(startNeeds('repair',true),WRITER_START_MS,'a writer rewrite returns a whole part, so it starts only with a writer-sized window left');
+ assert.equal(startNeeds('repair'),MODEL_TIMEOUT_MS,'a review repair is a short edit and keeps the model timeout');
+ const seen=[];await writeBlueprint(async(m,p,o)=>{if(p==='repair')seen.push(o?.whole);return /FINISHING PART/.test(sys(m))&&p!=='repair'?writerReply(four,m):writerReply(good,m);},' RULES',input,{left:WRITER_REWRITES_MAX});
+ assert.ok(seen.length&&seen.every(w=>w===true),'every writer rewrite asks for the writer window');}
+console.log('three-strikes-test: kept replies ok');

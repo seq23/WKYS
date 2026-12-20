@@ -41,7 +41,7 @@ function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
   if(path.endsWith('/spry_record_assessment_usage')){db.usage.push(b.p_state);return true;}
   if(path.endsWith('/spry_record_bound_publication_review'))return b.p_id;
   if(path.endsWith('/spry_finish_and_publish_assessment')){if(!leased)return 'lease_lost';db.finishes.push({p_outcome:'done',p_review:b.p_review});db.lease=null;return 'done';}
-  if(path.endsWith('/spry_finish_assessment_job')){if(!leased)return 'lease_lost';db.finishes.push(b);db.lease=null;return b.p_outcome==='retry'?'queued':b.p_outcome;}
+  if(path.endsWith('/spry_finish_assessment_job')){if(!leased)return 'lease_lost';if(b.p_outcome==='retry'&&b.p_code!=='MODEL_TRANSIENT')throw Object.assign(new Error('invalid automatic retry'),{status:400});db.finishes.push(b);db.lease=null;return b.p_outcome==='retry'?'queued':b.p_outcome;}
   throw Error(path);
  };
  return {db,call};
@@ -134,7 +134,7 @@ try{
 
  // 6. Outage: an unreadable checkpoint ends the attempt before any paid call (retryable), never a silent full re-write.
  for(const checkpoint of ['throw','null']){const {db,call}=harness({checkpoint}),calls=provider();
-  const r=await run(call);assert.equal(r.state,'queued');assert.equal(db.finishes.at(-1).p_code,'WRITER_CHECKPOINT_UNAVAILABLE');assert.equal(db.reservations,0);assert.equal(calls.shared,0);}
+  const r=await run(call);assert.equal(r.state,'queued');assert.equal(db.finishes.at(-1).p_code,'MODEL_TRANSIENT','the database takes an automatic retry only as MODEL_TRANSIENT');assert.equal(db.reservations,0);assert.equal(calls.shared,0);}
  // A refused or lost save never throws away paid work in hand: the write goes on and completes in the same run.
  for(const save of ['refuse','throw']){const {db,call}=harness({save}),calls=provider();
   const r=await run(call);assert.equal(r.state,'done');assert.equal(calls.shared,1);assert.deepEqual(db.steps,{});}
