@@ -190,6 +190,54 @@ export function filterCockpitHelp(query){
 const select=(opts,value)=>{const x=el('select');for(const [v,label] of opts){const o=el('option',label);o.value=v;x.append(o);}x.value=value;return x;};
 const textArea=(value,rows=4)=>{const x=el('textarea');x.rows=rows;x.value=value??'';return x;};
 const input=(value,type='text')=>{const x=el('input');x.type=type;x.value=value??'';return x;};
+// AI-drafted revisions (her ask 20 Dec 2026). The top card says where the latest job stands; the switch is Option B.
+const PRE_DELIVERY_STATES=['needs_qa','ready_for_founder_review','held'];
+const afterWindow='outside the free window — your call';
+export function autorevCardModel(info){
+ const job=info&&info.available!==false?info.job:null;
+ if(!job||typeof job!=='object')return null;
+ if(job.state==='ready'&&!PRE_DELIVERY_STATES.includes(job.draft_state))return null;
+ const window=job.window_label==='inside'?'Inside the free window':afterWindow;
+ const changed=(Array.isArray(job.changes)?job.changes:[]).map(c=>String(c?.section||'')).filter(Boolean);
+ const find=(Array.isArray(job.qa?.findings)?job.qa.findings:[]).map(f=>typeof f==='string'?f:String(f?.issue||f?.message||'')).filter(Boolean);
+ const m={drafting:{tone:'info',title:'The AI is drafting this revision',body:'Nothing has gone to the customer. Reload in a few minutes: this page does not refresh itself.'},
+  ready:{tone:'ok',title:'AI draft ready to approve',body:'It passed the quality check. Nothing goes to the customer until you approve it below.'},
+  held:{tone:'warn',title:'AI draft held for you',body:'The quality check found something only you can decide. Nothing has gone to the customer.'},
+  failed:{tone:'bad',title:'The AI could not finish this draft',body:'Nothing has changed for the customer. The Client Revision Assistant below still works for this client.'},
+  sent:{tone:'ok',title:'Sent automatically',body:'Your automatic-send switch was on and every check passed, so the customer already has the new version.'}}[job.state];
+ if(!m)return null;
+ return {...m,state:job.state,window,changed,findings:job.state==='held'?find:[],failure:job.state==='failed'?String(job.failure||'No reason was recorded.'):null,requests:Number(job.request_count)||0};
+}
+function autorevCard(info,{onAssistant}){
+ const m=autorevCardModel(info);if(!m)return null;
+ const card=el('section',null,'cockpit-card cockpit-autorev tone-'+m.tone);card.dataset.autorev=m.state;
+ card.setAttribute('role','status');
+ card.append(el('h4',m.title),el('p',m.body),el('p',`${m.window}${m.requests?` · ${m.requests} request${m.requests===1?'':'s'} covered`:''}`,'muted'));
+ if(m.failure)card.append(el('p','Why: '+m.failure,'cockpit-autorev-why'));
+ if(m.findings.length){const ul=el('ul',null,'cockpit-autorev-list');for(const f of m.findings.slice(0,8))ul.append(el('li',f));card.append(ul);}
+ if(m.changed.length)card.append(el('p','Sections changed: '+m.changed.join(', '),'muted'));
+ if(m.state==='failed'&&onAssistant){const go=el('button','Open the Client Revision Assistant','btn-primary');go.type='button';go.addEventListener('click',onAssistant);card.append(go);}
+ return card;
+}
+// Option B's switch. Off unless the database says on. A change needs a written reason (logged with who and when).
+function autorevSwitch(info,{save}){
+ const box=el('details',null,'cockpit-autorev-switch');box.dataset.autorevSwitch=info?.auto_send===true?'on':'off';
+ if(info?.available===false){box.append(el('summary','Automatic send: not set up yet'),el('p','This needs a database update that has not been applied, so every AI draft waits for you.','muted'));return box;}
+ const on=info?.auto_send===true;
+ box.append(el('summary',on?'Automatic send is ON':'Automatic send is OFF'));
+ const label=el('label',null,'cockpit-check-inline'),cb=input('','checkbox');cb.checked=on;cb.dataset.autorevToggle='';
+ label.append(cb,el('span','Send AI-drafted revisions automatically when QA passes'));
+ const reason=input('','text');reason.maxLength=500;reason.placeholder='Why are you changing this? (8 to 500 characters)';reason.setAttribute('aria-label','Reason for changing the automatic-send switch');
+ const err=makeErr();
+ const apply=button('Save switch',async()=>{await save(cb.checked,reason.value.trim());},'btn-primary',{errNode:err,disabledWhen:()=>cb.checked===on||reason.value.trim().length<8});
+ const sync=()=>apply.refreshDisabled();cb.addEventListener('change',sync);reason.addEventListener('input',sync);
+ box.append(el('p',on?'On: a draft that passes every check with nothing flagged is sent to the customer without waiting for you.':'Off: every AI draft waits for your approval, which is the safe setting.','muted'),
+  el('p','Anything on the red list (privacy or security, a made-up tool, a risky legal or safety claim, a wrong venture, wrong money) always waits for you, switch or not. Turning it on or off is logged with your reason.','muted'),
+  label,reason,apply,err);
+ const log=(Array.isArray(info?.log)?info.log:[]).slice(0,3);
+ if(log.length){const ul=el('ul',null,'cockpit-autorev-list');for(const l of log)ul.append(el('li',`v${l.version} ${l.auto_send?'ON':'OFF'}: ${String(l.reason||'').slice(0,160)}`));box.append(ul);}
+ return box;
+}
 const money=v=>Number.isSafeInteger(v)?'$'+(v/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'unavailable';
 const categories=['implementation_labor','partners','ai_usage','infrastructure','qa','support_reserve','contingency','blueprint_fulfillment','other_attributable'];
 const headers=['Executive summary','Current technology','Prioritized opportunities','Architecture','Cost assumptions','Automation inventory','Security and permissions','30/60/90 roadmap','Three quick wins','Implementation options','Workflow inventory','AI workforce blueprint','Technology alternatives','Build specifications','Personalized prompt library','Learning curriculum','Ownership transfer','Acceptance and rollback','First five weeks','Finished work','For your situation','What we would skip'];
@@ -525,7 +573,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
  helpDrawer.append(helpHead,helpInput,helpResults);
  root.append(topBar,helpDrawer);
 
- let requestsInfo=null,digestInfo=null,stuckItems=[],queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null;
+ let autorevInfo=null,requestsInfo=null,digestInfo=null,stuckItems=[],queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null;
  let reviewed=new Map(),observedClock=null,activePdfUrl=null,activeTab='pdf',queueFilter='all',queueSearch='';
 
  const revokePdf=()=>{if(activePdfUrl){URL.revokeObjectURL(activePdfUrl);activePdfUrl=null;}};
@@ -661,6 +709,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   if(!isCurrent()||selected!==client)return;
   try{digestInfo=await api('/digest?'+new URLSearchParams({client}));}catch(e){digestInfo={error:e.message};}
   try{requestsInfo=await api('/client-requests?'+new URLSearchParams({client}));}catch(e){requestsInfo={error:e.message};}
+  try{autorevInfo=await api('/auto-revision?'+new URLSearchParams({client}));}catch(e){autorevInfo={available:false,error:e.message};}
   if(!isCurrent()||selected!==client)return;
   details=d;proposed=null;
   drawDetail();
@@ -713,6 +762,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   // the digest, with a button straight to the Client Revision Assistant (inside More tools, filled in further down).
   const openAsk=clientRequestRows(requestsInfo);const openRows=openAsk.rows.filter(r=>r.since);
   let openAssistant=null;
+  {const top=autorevCard(autorevInfo,{onAssistant:()=>openAssistant?.()});if(top)mainPane.append(top);}
   if(openRows.length){
    const ask=el('section',null,'cockpit-card cockpit-open-request');ask.dataset.openRequest=String(openRows.length);
    ask.append(el('h4',openRows.length===1?'The customer asked for a change':`The customer sent ${openRows.length} change requests`),
@@ -1119,6 +1169,11 @@ export async function renderBlueprintReview(root,token,isCurrent){
      ?'Paste the client’s revision request below. Generating a revision automatically starts a private correction draft so the published customer version stays untouched until you apply, run QA, and push.'
      :'Paste the client’s revision request below to update this private correction draft while keeping untouched sections consistent.','muted')
    );
+   revCard.append(autorevSwitch(autorevInfo,{save:async(auto_send,reason)=>{
+    const r=await api('/auto-revision/switch',{auto_send,expected_version:Number(autorevInfo?.version),reason});
+    status.textContent=auto_send?'Automatic send is ON. Drafts that pass every check with nothing flagged now go out without waiting for you.':'Automatic send is OFF. Every AI draft waits for you.';
+    autorevInfo={...autorevInfo,auto_send:r.policy.auto_send,version:r.policy.version};drawDetail();
+   }}));
    // What this client sent from their own box (newest first), and whether it came inside the free-revision window.
    const reqView=clientRequestRows(requestsInfo);
    const reqBox=el('div',null,'cockpit-client-requests');reqBox.dataset.clientRequests='';

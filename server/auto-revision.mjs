@@ -111,7 +111,7 @@ export async function runJob(env,call,job,deps){
 export async function sendFounderMail(env,job,mail=autorevEmail(job)){
  const to=env.SPRY_URGENT_ALERT_TO;
  // A missing recipient or sender is never a quiet skip.
- need(emailOK(to)&&env.SPRY_RESEND_KEY&&env.SPRY_EMAIL_FROM,503,'AUTOREV_MAIL_UNCONFIGURED');
+ need(emailOK(to)&&env.SPRY_RESEND_KEY&&env.SPRY_EMAIL_FROM,503,'The founder email is not set up: a sender, a mail key and a recipient are needed.');
  const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-autorev-'+job.job_id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html})});
  need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');
  return result.id;

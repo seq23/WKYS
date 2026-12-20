@@ -10,7 +10,7 @@ import {renderStructure} from '../server/assessment-structure.mjs';
 import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
-import {buildEditedBlueprint} from '../server/blueprint-founder.mjs';
+import {buildEditedBlueprint,blueprintFounder} from '../server/blueprint-founder.mjs';
 import {autorevTick,instructionMessages,requestsText,sendFounderMail} from '../server/auto-revision.mjs';
 import {autorevEmail} from '../server/auto-revision-email.mjs';
 
@@ -166,8 +166,8 @@ assert.match(requestsText([{created_at:'2026-12-20T01:00:00Z',message:'a\u0000b 
  assert.equal(out.state,'failed');assert.deepEqual(w.announced,[],'no receipt, no announcement');
  const w2=world();const d2=deps(w2);const out2=await autorevTick(env,w2.call,d2);assert.equal(out2.state,'done');
 }
-await assert.rejects(sendFounderMail({},{job_id:jobId,state:'ready'}),/AUTOREV_MAIL_UNCONFIGURED/);
-await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.co'},{job_id:jobId,state:'ready'}),/AUTOREV_MAIL_UNCONFIGURED/);
+await assert.rejects(sendFounderMail({},{job_id:jobId,state:'ready'}),/founder email is not set up/);
+await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.co'},{job_id:jobId,state:'ready'}),/founder email is not set up/);
 {const real=globalThis.fetch;let seen;
  globalThis.fetch=async(url,o)=>{seen={url,o};return new Response(JSON.stringify({id:'re_123'}),{status:200,headers:{'Content-Type':'application/json'}});};
  try{const id=await sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'WKYS <a@b.co>',SPRY_URGENT_ALERT_TO:'founder@example.com'},{job_id:jobId,state:'ready',client_id:client,customer,requests:[]});
@@ -182,5 +182,32 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
 {const w=world({claim:'none'});w.job.state='drafting';const out=await autorevTick(env,w.call,deps(w));assert.equal(out.state,'idle');assert.equal(w.mails.length,0);}
 // 8b. Any other claim error is loud (the lane goes red), never swallowed.
 {const w=world();w.call=async()=>{throw Error('Supabase request failed (500)');};await assert.rejects(autorevTick(env,w.call,deps(w)),/500/);}
+
+// 9. The founder's two routes for the switch (Option B). Off unless the database says on; a change needs her sign-in, a typed boolean,
+// the version she saw and a written reason; the route never decides the switch itself, the database function does.
+{
+ const CID='11111111-1111-4111-8111-111111111111';const calls=[];let allowed=true,overview=async()=>({auto_send:false,version:1,log:[],job:null});
+ const ownerRpc=async(fn,args)=>{calls.push([fn,args]);if(fn==='spry_blueprint_owner_allowed')return allowed;if(fn==='spry_autorev_overview')return overview(args);if(fn==='spry_autorev_set_policy')return {auto_send:args.p_auto_send,version:args.p_expected+1};throw Error('unexpected '+fn);};
+ const hit=(path,method,body={},query=new URLSearchParams())=>blueprintFounder({path,method,body,query,ownerRpc,serviceRpc:async()=>null,env:{},user:{id:'u'}});
+ const post=b=>hit('admin/blueprints/auto-revision/switch','POST',b);
+ const good={auto_send:true,expected_version:4,reason:'TEST I am ready to turn this on'};
+ const refused=async(b,why)=>{calls.length=0;await assert.rejects(post(b),e=>e.status===400||e.status===403,why);assert.equal(calls.filter(c=>c[0]==='spry_autorev_set_policy').length,0,why+': the switch is never touched');};
+ // 9a. Valid change reaches the database function with exactly what she typed.
+ calls.length=0;const ok=await post(good);assert.deepEqual(ok.policy,{auto_send:true,version:5});
+ assert.deepEqual(calls.find(c=>c[0]==='spry_autorev_set_policy')[1],{p_auto_send:true,p_expected:4,p_reason:good.reason},'the database function gets her boolean, the version she saw and her reason');
+ calls.length=0;await post({...good,auto_send:false});assert.equal(calls.find(c=>c[0]==='spry_autorev_set_policy')[1].p_auto_send,false,'turning it OFF reaches the database as false');
+ // 9b. Forged or sloppy callers are refused before the database function.
+ await refused({...good,auto_send:'true'},'a string is not a boolean');await refused({...good,auto_send:1},'1 is not a boolean');await refused({...good,auto_send:undefined},'missing flag');
+ await refused({...good,reason:undefined},'no reason');await refused({...good,reason:'short'},'a 5-character reason');await refused({...good,reason:'x'.repeat(501)},'a 501-character reason');
+ await refused({...good,expected_version:0},'version 0');await refused({...good,expected_version:'4'},'a string version');await refused({...good,expected_version:undefined},'no version');
+ // 9c. Without the owner's own sign-in nothing is read or changed.
+ allowed=false;calls.length=0;await assert.rejects(post(good),e=>e.status===403);assert.equal(calls.filter(c=>c[0]==='spry_autorev_set_policy').length,0,'no owner session, no switch change');
+ await assert.rejects(hit('admin/blueprints/auto-revision','GET',{},new URLSearchParams({client:CID})),e=>e.status===403);assert.equal(calls.filter(c=>c[0]==='spry_autorev_overview').length,0,'no owner session, no overview');allowed=true;
+ // 9d. Reading: the client's job is asked for by id only; a bad id is refused; a database not yet updated reads as "not available, off", never on.
+ calls.length=0;const o=await hit('admin/blueprints/auto-revision','GET',{},new URLSearchParams({client:CID}));assert.equal(o.available,true);assert.deepEqual(calls.find(c=>c[0]==='spry_autorev_overview')[1],{p_client:CID});
+ await assert.rejects(hit('admin/blueprints/auto-revision','GET',{},new URLSearchParams({client:'not-an-id'})),e=>e.status===400);
+ overview=async()=>{throw new Error('Supabase rpc failed (404)');};assert.deepEqual(await hit('admin/blueprints/auto-revision','GET'),{available:false,auto_send:false},'migration not applied: unavailable and OFF');
+ overview=async()=>{throw new Error('Supabase rpc failed (500)');};await assert.rejects(hit('admin/blueprints/auto-revision','GET'),/500/,'any other failure is loud, never "off"');
+}
 
 console.log('AUTO_REVISION_TEST_PASS switch off/on, red list held either way, hold, failures plain, untrusted text, window label, mail receipts, rollout');

@@ -200,6 +200,19 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   reason(body.reason);need(Number.isInteger(body.expected_version)&&Number.isInteger(body.margin_bps)&&body.margin_bps>=0&&body.margin_bps<=9999&&body.expected_version>0&&typeof body.global_pause==='boolean'&&body.editorial_mode==='MANUAL_ALL',400,'Human publication review must remain mandatory in the Blueprint policy.');
   return {policy:await ownerRpc('spry_blueprint_set_policy',{p_expected:body.expected_version,p_margin:body.margin_bps,p_mode:body.editorial_mode,p_pause:body.global_pause,p_reason:body.reason,p_confirm_lowering:body.confirm_lowering===true})};
  }
+ // Option B, the automatic-send switch (her ask 20 Dec 2026). Off by default. Read: the switch, its last changes and, with ?client=,
+ // that client's latest AI-drafted revision job. Change: owner sign-in (checked above), a typed boolean, the version she was looking
+ // at and a written reason; the database logs who and why. The job never reads a switch from a request: it asks the database.
+ if(path==='admin/blueprints/auto-revision'&&method==='GET'){
+  const c=query.get('client');if(c)assertId(c);
+  try{return {available:true,...await ownerRpc('spry_autorev_overview',{p_client:c||null})};}
+  catch(e){if(/\(404\)/.test(String(e?.message)))return {available:false,auto_send:false};throw e;}
+ }
+ if(path==='admin/blueprints/auto-revision/switch'&&method==='POST'){
+  need(typeof body?.auto_send==='boolean'&&Number.isInteger(body.expected_version)&&body.expected_version>0,400,'Choose on or off, with the version you are looking at.');
+  reason(body.reason);
+  return {policy:await ownerRpc('spry_autorev_set_policy',{p_auto_send:body.auto_send,p_expected:body.expected_version,p_reason:body.reason})};
+ }
  const client=method==='GET'?query.get('client'):body.client_id,rev=method==='GET'?Number(query.get('revision')):body.revision;
  assertId(client);
  // The client's own requests for a fix, newest first, with the free-revision window (her ask 20 Dec 2026). Founder only; read only.
