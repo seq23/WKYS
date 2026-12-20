@@ -430,3 +430,13 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .iv2-q:not(:focus-within)>.iv2-why:has(+.iv2-reminder),.iv2-q:not(:focus-within)>.iv2-why+.iv2-reminder{display:none}
 @media(max-width:760px){#assessment-panel .is-current .iv2-step-label{display:none}.iv2-step.is-current{flex:0 0 auto}.iv2-rail{justify-content:space-between}}
 @media(max-width:760px){.iv2-step,.iv2-step.is-current{flex:1 1 0;min-width:0}#assessment-panel .iv2-step-btn{justify-content:center;padding:6px 0}.iv2-rail{gap:4px}}.iv2-head{margin:0 0 18px;padding:10px 0 8px}
+/* Founder walk items 47-49: short portal page. Downloads, the change ask, then the Blueprint folded under "Read it here". */
+.bp-change-block{margin:12px 0 18px}.bp-change-block p{margin:0}.bp-change-block button{justify-self:start;min-height:44px}
+details.bp-read-here{border:1px solid var(--line);border-radius:14px;background:#fffefa;margin:18px 0;padding:0}
+details.bp-read-here>summary{cursor:pointer;min-height:44px;padding:16px 20px;font-weight:700;font-size:18px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;list-style-position:inside}
+details.bp-read-here>summary:focus-visible{outline:3px solid var(--forest);outline-offset:2px}
+.bp-read-hint{font-weight:400;font-size:15px;color:var(--muted)}
+details.bp-read-here[open]>summary{border-bottom:1px solid var(--line)}
+details.bp-read-here>.bp,details.bp-read-here>.bp-delivery-bar{margin-left:16px;margin-right:16px}
+.portal-prefs{margin:32px 0 8px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}.portal-prefs:empty{display:none}
+@media(max-width:680px){details.bp-read-here>.bp,details.bp-read-here>.bp-delivery-bar{margin-left:8px;margin-right:8px}}
