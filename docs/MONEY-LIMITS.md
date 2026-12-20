@@ -14,7 +14,8 @@ The owner's rule: cost never blocks a Blueprint. Limits that stop spending exist
 | 7 | Database maximum | $1,000 for each of rows 4-6 | The ceiling for those settings | Hard ceiling | Check constraints in `supabase/hostile-hardening.sql`, `assessment-job-recovery.sql`, `assessment-fulfillment.sql` |
 | 8 | Repair tries | 3 paid tries a draft | Fixing a Blueprint that fails a check | It ships with a founder flag; only red-list problems wait for her | Rule `blueprint-never-held`; `server/automation.mjs` |
 | 9 | Spend alert | Spend over **$250** on one Blueprint, or AI spend over **half** of what the customer paid | Each Blueprint | One email to her; never blocks | `supabase/blueprint-watch-alerts.sql` (`spry_enqueue_blueprint_watch`), sent by `server/blueprint-urgent.mjs` |
-| 10 | Goodwill refund | Up to **$150** an order | Courtesy refunds where the customer keeps the Blueprint | Larger refunds take the normal refund path | `server/order-financials.mjs` (`GOODWILL_BLUEPRINT_MAX_CENTS`) |
+| 10 | Goodwill refund ceiling | Up to **$150** an order | A refund button only she can press on the founder page; never automatic, never offered to customers | The console refuses a bigger courtesy refund that lets the customer keep the Blueprint; bigger refunds take the normal refund path | `server/order-financials.mjs` (`GOODWILL_BLUEPRINT_MAX_CENTS`), built 7 Dec 2026 (#53) |
+| 10b | Discount codes | **GIFT150**: $150 off (10% of $1,500), ends 1 Jan 2027. **CHARLESTON100**: $100 off. Referral codes **SPRY-xxxxxx**: $100 off, 3 uses, 60 days | Customers at checkout | Stripe applies the discount | `server/referral-codes.mjs` |
 | 11 | Claude API cap (Boss OS) | $200 | Boss OS jobs only, not WKYS | That lane stops; never auto-reloads | boss-os `src/shared/models/chains.json` (`claude_api_cap_dollars`) |
 | 12 | Cloudflare overage | $10 a month | Hosting | She is told that day | Working rule `cloudflare-overage` |
 
