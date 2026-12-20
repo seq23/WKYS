@@ -9,11 +9,13 @@ import {reserveProvider,budgetBlockCode} from '../server/assessment-metering.mjs
 import {plainReason} from '../server/blueprint-urgent.mjs';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
-// 1. The budget rows: research is set, the engine ceiling is $100, and the research figure follows the engine's own worst case.
-assert.equal(GENEROUS_BUDGET.blueprint,100000000,'the engine ceiling is $100 a Blueprint');
-assert.equal(GENEROUS_BUDGET.research,Math.ceil(2*worstCase().research_microusd/1e6)*1e6,'research holds two worst-case Blueprints, in whole dollars');
-assert.match(generousBudgetSQL(),/research_daily_microusd=greatest\(research_daily_microusd,22000000\)/,'raised with greatest(), never lowered');
-const full={daily_microusd:'100000000',assessment_microusd:'100000000',research_daily_microusd:'22000000'};
+// 1. The budget rows (her ruling 20 Dec 2026: cost never blocks a Blueprint): every budget is the database maximum, and
+// each one holds well over one worst-case Blueprint, so no budget can stop a run.
+for(const k of ['daily','blueprint','research'])assert.equal(GENEROUS_BUDGET[k],1000000000,k+' is the database maximum ($1,000)');
+assert.ok(GENEROUS_BUDGET.blueprint>2*worstCase().total_microusd,'the per-Blueprint budget holds over 2x the worst-case Blueprint');
+assert.ok(GENEROUS_BUDGET.research>10*worstCase().research_microusd,'research holds many worst-case Blueprints a day');
+assert.match(generousBudgetSQL(),/research_daily_microusd=greatest\(research_daily_microusd,1000000000\)/,'raised with greatest(), never lowered');
+const full={daily_microusd:'1000000000',assessment_microusd:'1000000000',research_daily_microusd:'1000000000'};
 assert.equal(generousBudgetReadback(full),true);
 for(const k of Object.keys(full))assert.equal(generousBudgetReadback({...full,[k]:'0'}),false,k+' at $0 fails the readback');
 assert.equal(generousBudgetReadback({...full,research_daily_microusd:undefined}),false,'an unread research budget is never fine');

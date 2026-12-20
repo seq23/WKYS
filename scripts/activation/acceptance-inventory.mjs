@@ -388,6 +388,10 @@ export const schemaProbeSQL="select to_regclass('public.spry_ai_provider_keys') 
 // $22 a rolling day, the engine's own worst-case research for one Blueprint ($10.86M) doubled and rounded up to a whole
 // dollar, and a test keeps it from drifting. It was $0 on 19 Dec 2026, which refused every research call and (waiting
 // an hour at a time) killed every Blueprint. Applied with greatest(): a higher owner setting is never lowered.
-export const GENEROUS_BUDGET=Object.freeze({daily:100000000,blueprint:100000000,research:22000000});
+// Cost never blocks a Blueprint (her ruling 20 Dec 2026: "i dont want cost to block a blueprint ... i would like to not cap it"):
+// every budget is the database's own maximum ($1,000; the columns check 0..1e9 microusd). One Blueprint's worst-case
+// reservation is about $393 (server/blueprint-spend.mjs worstCase), so none of these binds on a Blueprint; cost is watched
+// by alerts (spend past $250, margin under 50%), never by a stop.
+export const GENEROUS_BUDGET=Object.freeze({daily:1000000000,blueprint:1000000000,research:1000000000});
 export const generousBudgetSQL=()=>`update public.spry_ai_budget set daily_microusd=greatest(daily_microusd,${GENEROUS_BUDGET.daily}),assessment_microusd=greatest(assessment_microusd,${GENEROUS_BUDGET.blueprint}),research_daily_microusd=greatest(research_daily_microusd,${GENEROUS_BUDGET.research}) where id`;
 export const generousBudgetReadback=row=>Number(row?.daily_microusd)>=GENEROUS_BUDGET.daily&&Number(row?.assessment_microusd)>=GENEROUS_BUDGET.blueprint&&Number(row?.research_daily_microusd)>=GENEROUS_BUDGET.research;

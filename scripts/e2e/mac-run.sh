@@ -50,7 +50,7 @@ elif [ "$a" = "--fulfillment" ]; then
   # All three pass one gate: 30 calls and $100 per run, as production (scripts/e2e/paid-ai-gate.mjs).
   # Read gate (her ruling 5 Dec 2026): every output of the previous paid batch read and fixed first (scripts/e2e/read-gate.mjs).
   node "$repo/scripts/e2e/read-gate.mjs" "$evidence" "$repo" || exit 2
-  [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_30_USD_100" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_30_USD_100 on the command to run paid AI calls" >&2; exit 3; }
+  [ "${WKYS_ACCEPTANCE_PAID_AI_ALLOW:-}" = "PAID_AI_TEST_CALLS_MAX_30_USD_1000" ] || { echo "NAMED STOP PAID_AI_SWITCH_OFF: set WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_30_USD_1000 on the command to run paid AI calls" >&2; exit 3; }
   # Claude key: WKYS's own (ANTHROPIC_WKYS_API_KEY), the one the live site writes with, so a test runs exactly as live and
   # spends only inside the We Keep You Spry workspace's own monthly limit. The shared ANTHROPIC_API_KEY is never used here.
   case "${ANTHROPIC_WKYS_API_KEY:-}" in sk-ant-*) ;; *) echo "NAMED STOP ANTHROPIC_KEY_MISSING: run under vault:run (ANTHROPIC_WKYS_API_KEY)" >&2; exit 2;; esac
@@ -73,7 +73,7 @@ elif [ "$a" = "--fulfillment" ]; then
   # so a TEST run is refused where production would be and nowhere else. It was $10: paid TEST run on 12b7acb
   # (6 Dec 2026) failed its retry with BUDGET_OR_LEASE_BLOCKED, a refusal production would not have made. Real spend stays
   # capped at $100 a run by paid-ai-gate.mjs (MAX_USD), which refuses by name (PAID_AI_USD_CAP) before any call passes it.
-  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-100000000}"
+  export WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD="${WKYS_ACCEPTANCE_AI_BUDGET_MICROUSD:-1000000000}"
   export WKYS_ACCEPTANCE_EVIDENCE_DIR="$evidence"
 fi; done
 acct=$(curl -sf --max-time 20 -u "$WKYS_STRIPE_TEST_SECRET:" https://api.stripe.com/v1/account | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const a=JSON.parse(d);if(!/^acct_/.test(a.id||''))process.exit(1);console.log(a.id)})")

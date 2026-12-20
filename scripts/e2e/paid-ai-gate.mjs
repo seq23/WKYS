@@ -18,7 +18,7 @@ import {GENEROUS_BUDGET} from '../activation/acceptance-inventory.mjs';
 // calls and $22, set for the one-piece writer: the v7 writer makes 6 to 8 calls an attempt (free runs, 13 Dec 2026) before
 // the trade step, the owner's checks and one retry, so a run could be cut off after its money was spent. Her yes: "NO
 // SPEND LIMIT FOR THE PAID TEST FOR JUST 3 AND FOR THE 8". The switch value names the cap, so a new cap needs a new yes.
-export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_30_USD_100';
+export const ALLOW_VALUE='PAID_AI_TEST_CALLS_MAX_30_USD_1000';
 export const MAX_CALLS=30;
 export const MAX_USD=GENEROUS_BUDGET.blueprint/1e6;
 // USD per million tokens. Conservative: Gemini at its >200K-prompt tier; checked 4 Dec 2026 (Anthropic model table,

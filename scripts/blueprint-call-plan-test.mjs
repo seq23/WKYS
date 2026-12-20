@@ -47,7 +47,10 @@ assert.equal(JOB_CALLS_MAX,30);
  assert.equal(ceilingUsd({blueprint_spend_ceiling_usd:null}),planCeilingUsd(),'null = the plan reading');
  assert.equal(ceilingUsd({}),planCeilingUsd());assert.equal(ceilingUsd({blueprint_spend_ceiling_usd:160}),160,'her amount replaces it');
  for(const bad of [0,-1,'160',NaN,Infinity,1e9])assert.throws(()=>ceilingUsd({blueprint_spend_ceiling_usd:bad}),/ENGINE_SETTING_INVALID/);
- assert.equal(JSON.parse(read('data/engine-settings.json')).blueprint_spend_ceiling_usd,null,'the shipped setting is the plan reading until her step-4 call: $100 in code stopped a mocked normal run at $101.80 of reservations (20 Dec 2026)');
+ {const shipped=JSON.parse(read('data/engine-settings.json')).blueprint_spend_ceiling_usd;
+  // Her ruling 20 Dec 2026, "i dont want cost to block a blueprint": the shipped ceiling is the database maximum and never
+  // below 2x the worst case, so it cannot stop a run (a $100 ceiling stopped a mocked normal run at $101.80 of reservations).
+  assert.equal(shipped,1000,'the shipped ceiling is the database maximum');assert.ok(shipped>=planCeilingUsd(),'never below 2x the worst case');}
  // A stored database ceiling below the setting (2x the worst case by default) is named, never fine.
  const want=ceilingMicrousd();
  assert.deepEqual(storedCeilingFinding(want),{ok:true,code:null});

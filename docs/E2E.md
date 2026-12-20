@@ -44,7 +44,7 @@ production retries it: the job re-queues with the database backoff (2 min, then 
 attempt a new reservation counted by the database budget and the gate.
 
 ```
-cd ~/GitHub/boss-os && WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_30_USD_100 npm run -s vault:run -- \
+cd ~/GitHub/boss-os && WKYS_ACCEPTANCE_PAID_AI_ALLOW=PAID_AI_TEST_CALLS_MAX_30_USD_1000 npm run -s vault:run -- \
   bash ~/GitHub/.wt-wkys-remediation/scripts/e2e/mac-run.sh ~/Work/tasks/wkys-remediation/blueprint-run --api-pay --fulfillment
 ```
 

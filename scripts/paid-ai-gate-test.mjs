@@ -42,13 +42,14 @@ try{
   const cl=rows.find(r=>r.vendor==='anthropic');assert.equal(cl.usd,+(1000*4/1e6+2000*20/1e6).toFixed(4));assert.equal(cl.stop_reason,'end_turn');
   assert.ok(!readFileSync(log,'utf8').includes(KEY)&&!readFileSync(log,'utf8').includes('"x"'),'no keys or prompt text in the log');}
 
- // G2 dollar cap: a call whose worst case would pass the cap is refused before it is sent.
- {sent=0;const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'usd.jsonl'),runId:'usd',fetcher:vendor({stop_reason:'end_turn',usage:{input_tokens:1000000,output_tokens:6000}})});
+ // G2 dollar cap: a call whose worst case would pass the cap is refused before it is sent (a run may set a cap below the
+ // $1,000 maximum; here $100, so the cap, not the call count, stops it).
+ {sent=0;const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'usd.jsonl'),runId:'usd',maxUsd:100,fetcher:vendor({stop_reason:'end_turn',usage:{input_tokens:1000000,output_tokens:6000}})});
   // each call: ~1 MB body; actual $4.12, worst case ~$5.12 (bytes x $4/M x 1.25 + 6000 x $20/M); after 24 calls ($98.88) call 25 would pass $100.
   const big=claudeBody({pad:'p'.repeat(1000000)});
   let ok=0;for(let i=0;i<MAX_CALLS;i++){try{await g.fetch(CLAUDE,{method:'POST',body:big});ok++;}catch(e){assert.equal(e.code,'PAID_AI_USD_CAP');break;}}
   assert.equal(MAX_USD,GENEROUS_BUDGET.blueprint/1e6,'a TEST run is refused where production would be');assert.equal(ALLOW_VALUE,`PAID_AI_TEST_CALLS_MAX_${MAX_CALLS}_USD_${MAX_USD}`,'the switch names the real cap');assert.ok(ok<MAX_CALLS,'the dollar cap, not the call cap, stopped the run');
-  assert.equal(ok,24);assert.equal(sent,24);assert.ok(g.summary().usd<=MAX_USD);}
+  assert.equal(ok,24);assert.equal(sent,24);assert.ok(g.summary().usd<=100);}
 
  // G3 unknown usage is charged at its worst case, never as free; a network failure too.
  {const g=paidAIGate({allow:ALLOW_VALUE,logPath:join(dir,'unknown.jsonl'),runId:'u',fetcher:vendor({stop_reason:'end_turn'})});

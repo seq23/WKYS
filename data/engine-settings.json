@@ -1,4 +1,4 @@
 {
-  "_about": "Engine settings an owner decides. blueprint_spend_ceiling_usd: the per-Blueprint AI spend ceiling in US dollars (her money call, plan step 4). null = the plan's reading, 2x the worst case server/blueprint-spend.mjs computes from the engine's caps (R16).",
-  "blueprint_spend_ceiling_usd": null
+  "_about": "Engine settings an owner decides. 20 Dec 2026 her ruling: cost never blocks a Blueprint, so the ceiling is 1000, the database maximum (worst case about $393); spend is watched by alerts. blueprint_spend_ceiling_usd: the per-Blueprint AI spend ceiling in US dollars (her money call, plan step 4). null = the plan's reading, 2x the worst case server/blueprint-spend.mjs computes from the engine's caps (R16).",
+  "blueprint_spend_ceiling_usd": 1000
 }
