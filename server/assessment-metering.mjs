@@ -1,6 +1,6 @@
 // Unified durable provider reservation + usage receipts. All rates and budgets
 // come from the database; no customer or AI can choose a monetary amount.
-import {need,rpc,remote,uuid,HttpError} from './funnel.mjs';
+import {need,rpc,rest,remote,uuid,HttpError} from './funnel.mjs';
 import {AssessmentJobError,classifyModelFailure} from './assessment-jobs.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {assertCanStart,windowLeft,writerResume} from './writer-steps.mjs';
@@ -12,11 +12,20 @@ export const LEASE_RENEW_MS=15*60*1000;
 // the row here). A row without it is unread spend and stops the run (BLUEPRINT_SPEND_CEILING), never a pass. The
 // database reserve function keeps its own check of the stored ceiling beside this one.
 function underCeiling(job,purpose,input,output){const cost=callMicrousd(purpose,input,output);assertUnderCeiling(job?.reserved_microusd??NaN,cost);return cost;}
+// The reserve function answers only "no" for a budget, a lease or an eligibility reason alike. A research call (the
+// research analysis, search and page fetches) refused while the stored daily research budget reads $0 or less can only be
+// that budget: it never fills by itself, so it is named (it killed every Blueprint on 19 Dec 2026 under the generic code,
+// whose alarm text blamed every budget at once). An unreadable row stays the generic code: unsure, never a guess.
+export const RESEARCH_PURPOSES=Object.freeze(['research_analysis','assessment_research']);
+export async function budgetBlockCode(call,purpose){
+ if(!RESEARCH_PURPOSES.includes(purpose))return 'BUDGET_OR_LEASE_BLOCKED';
+ try{const row=(await rest(call,'spry_ai_budget',{select:'research_daily_microusd',id:'eq.true'}))?.[0];const v=row?.research_daily_microusd,n=typeof v==='number'||(typeof v==='string'&&/^\d+$/.test(v))?Number(v):NaN;return Number.isFinite(n)&&n<=0?'RESEARCH_CAP_BLOCKED':'BUDGET_OR_LEASE_BLOCKED';}catch{return 'BUDGET_OR_LEASE_BLOCKED';}
+}
 export async function reserveProvider(call,{provider,purpose,model=provider,input=0,output=0,job=null,client=null,revision=null,actor=null}){
  need(typeof call==='function',503,'Provider database reservation required.');
  const cost=job?underCeiling(job,purpose,input,output):0;
  const id=await rpc(call,'spry_reserve_assessment_provider',{p_provider:provider,p_purpose:purpose,p_model:model,p_input:input,p_output:output,p_job:job?.id??null,p_lease:job?.lease_id??null,p_client:client,p_revision:revision,p_actor:actor});
- if(!uuid.test(id||'')){if(job)throw new AssessmentJobError('BUDGET_OR_LEASE_BLOCKED','Assessment provider budget unavailable, eligibility changed or lease lost.');throw new HttpError(503,'Approved provider budget unavailable or exhausted.');}
+ if(!uuid.test(id||'')){if(job){const code=await budgetBlockCode(call,purpose);throw new AssessmentJobError(code,code==='RESEARCH_CAP_BLOCKED'?'The daily research budget is $0.':'Assessment provider budget unavailable, eligibility changed or lease lost.');}throw new HttpError(503,'Approved provider budget unavailable or exhausted.');}
  if(job&&typeof job==='object'&&!Object.isFrozen(job)){job.reserved_microusd=Number(job.reserved_microusd)+cost;if(Number.isSafeInteger(job.ai_calls))job.ai_calls++;const renewed=Math.max(Date.parse(job.lease_until||'')||0,Date.now()+LEASE_RENEW_MS);job.lease_until=new Date(renewed).toISOString();}
  return id;
 }
