@@ -21,7 +21,7 @@ let clearedNow=false;
 let previewOk=false;let delivery={state:'not_queued'};const retried=[];
 const ownerRpc=async(fn,args)=>{if(fn==='spry_blueprint_digest_clear'){clearedNow=true;return {cleared:true};}if(fn==='spry_blueprint_owner_allowed')return true;if(fn==='spry_blueprint_get')return cand;if(fn==='spry_blueprint_queue')return [{client_id:client,revision:2,state:cand.state}];
  if(fn==='spry_blueprint_stuck_queue')return [];if(fn==='spry_blueprint_digest_get')return null;if(fn==='spry_blueprint_policy')return {margin_bps:2500};if(fn==='spry_blueprint_cost_list'||fn==='spry_blueprint_rate_list')return [];if(fn==='spry_blueprint_delivery_status')return delivery;if(fn==='spry_blueprint_retry_delivery'){retried.push(args);return {state:'queued'};}if(fn==='spry_blueprint_note_get')return null;return {ok:true};};
-let requests;const serviceRpc=async(fn)=>{if(fn==='spry_founder_revision_requests'){if(requests instanceof Error)throw requests;return requests;}return null;};
+let requests;const serviceRpc=async(path)=>{if(path==='/rest/v1/rpc/spry_founder_revision_requests'){if(requests instanceof Error)throw requests;return requests;}return null;};
 const sentGen=[];
 const PAGE=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/client.css"><link rel="stylesheet" href="/assets/founder-plain-words.css"></head><body><main><div id="root"></div></main><script type="module">
 import {renderBlueprintReview} from '/assets/blueprint-founder.js';
