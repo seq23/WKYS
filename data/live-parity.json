@@ -348,7 +348,7 @@
     },
     {
       "path": "/_headers",
-      "why": "Set Cache-Control: public, max-age=0, must-revalidate on /assets/* so Cloudflare Pages applies the revalidation header to all static assets after deploys (7 Dec 2026). Changed to no-cache (20 Dec 2026): the zone Browser Cache TTL raised max-age=0 to 4 hours, so a founder ran a fixed bug from cache; Cloudflare leaves no-cache alone."
+      "why": "Set Cache-Control: public, max-age=0, must-revalidate on /assets/* so Cloudflare Pages applies the revalidation header to all static assets after deploys (7 Dec 2026). Changed to no-cache (20 Dec 2026): the zone Browser Cache TTL raised max-age=0 to 4 hours, so a founder ran a fixed bug from cache; Cloudflare leaves no-cache alone. Then no-store (20 Dec 2026): the zone rewrote no-cache to max-age=14400 as well; no-store, which /founder already uses, is the one it keeps."
     },
     {
       "path": "/assets/blueprint-founder.js",
