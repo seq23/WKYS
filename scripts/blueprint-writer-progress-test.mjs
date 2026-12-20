@@ -18,6 +18,9 @@ assert.match(sql,/lacks %/,'a missing text rolls the whole file back');
 assert.match(sql,/insert into public\.spry_schema_version\(migration\) values\('blueprint-writer-progress'\)/);
 assert.ok(additiveMigrations.some(([k,f])=>k==='blueprint_writer_progress'&&f==='blueprint-writer-progress.sql'),'registered as an additive migration');
 assert.match(schemaProbeSQL,/as blueprint_writer_progress/);
+// The writer-resume probe must stay true after this migration rewrites the function it once read (the first CI run failed here: PROBE_GATE_FAIL).
+assert.doesNotMatch(schemaProbeSQL,/WRITER_CEILING_MS constant bigint/,'no probe reads the removed 60-minute constant');
+assert.match(schemaProbeSQL,/position\('WRITER_PAUSE_GUARD constant integer:=20' in coalesce\(pg_get_functiondef\(to_regprocedure\('public\.spry_pause_assessment_job/,'writer-resume probe reads the guard both versions keep');
 // Order: it patches the function blueprint-writer-resume.sql creates and trade-research-retry-v7 changes.
 const order=additiveMigrations.map(([,f])=>f);
 assert.ok(order.indexOf('blueprint-writer-progress.sql')>order.indexOf('blueprint-writer-resume.sql'),'applied after the function exists');
