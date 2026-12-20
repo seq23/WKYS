@@ -7,6 +7,7 @@
 import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
 import {heldFindings,reviewFlags} from '../assets/held-findings.js';
+import {printedLegalLines} from './render-records.mjs';
 
 export const DIGEST_VERSION=1;
 export const WRITER_CALLS=30,REVISION_CALLS=15;            // R10 and PD67 caps shown beside "Rewrite this section with my note"
@@ -38,7 +39,10 @@ const MONEY=new RegExp(MONEY_SOURCE,'g'),PERCENT=/(\d+(?:\.\d+)?)\s?%/g;
 // Each figure occurrence in a text: {raw, key, start}. key is 'usd:<cents>' or 'pct:<number>'.
 export function figuresIn(text){
  const t=String(text),out=[];
- for(const m of t.matchAll(MONEY)){const c=dollarAmounts(m[0])[0];if(Number.isFinite(c))out.push({raw:m[0].trim(),key:'usd:'+c,start:m.index});}
+ for(const m of t.matchAll(MONEY)){
+  // A spreadsheet cell reference ($A$2, Holidays!$C$2) is not money: the "$" right after a column letter or "$" is skipped.
+  const at=m.index+(m[0].length-m[0].trimStart().length);if(/[A-Za-z$]/.test(t[at-1]||'')&&t[at]==='$')continue;
+  const c=dollarAmounts(m[0])[0];if(Number.isFinite(c))out.push({raw:m[0].trim(),key:'usd:'+c,start:m.index});}
  for(const m of t.matchAll(PERCENT))out.push({raw:m[0],key:'pct:'+Number(m[1]),start:m.index});
  return out.sort((a,b)=>a.start-b.start);
 }
@@ -57,6 +61,9 @@ function sourceIndex(answers,evidence,financialBlock){
 // library row or code block it came from. No source, or a source the writer named that does not hold it, is flagged.
 export function traceFigures(sections,answers={},evidence=[],financialBlock='',claimed=[]){
  const idx=sourceIndex(answers,evidence,financialBlock),out=[];
+ // A field the writer named that holds a bare number (the buyer typed 500, the plan says $500) holds that figure.
+ const leaf=new Map([...leaves(answers)].map(([path,text])=>[path,String(text).trim()]));
+ const bareHolds=(path,key)=>{const v=leaf.get(path);return key.startsWith('usd:')&&/^\d[\d,]*(?:\.\d+)?$/.test(v||'')&&Math.round(Number(v.replaceAll(',',''))*100)===Number(key.slice(4));};
  const claims=new Map(list(claimed).filter(c=>c&&typeof c==='object').map(c=>[`${str(c.where)}|${str(c.figure).trim()}`,str(c.field)]));
  for(const [heading,rows] of Object.entries(sections&&typeof sections==='object'?sections:{}))list(rows).forEach((row,i)=>{
   const fields=row&&typeof row==='object'?Object.entries(row):[['text',row]];
@@ -73,6 +80,9 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
     if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/\b(\d{1,4})\s+(?:[A-Za-z][\w.+-]*\s+){0,4}seats?\b/g)].map(m=>Number(m[1]));
      if(found.some((g,k)=>k!==j&&sourced[k]&&g.key.startsWith('usd:')&&counts.some(n=>n*Number(g.key.slice(4))===cents)))sources=[{kind:'arithmetic',ref:'seat count × unit price in the same line'}];}
     const named=claims.get(`${where}|${f.raw}`);
+    if(named&&bareHolds(named,f.key)&&!sources.some(s=>s.kind==='intake'&&s.ref===named))sources=[...sources,{kind:'intake',ref:named}];
+    // An earlier figure sourced by arithmetic counts as sourced for a later total in the same text (5 x USD 25 = USD 125, then = USD 1200).
+    sourced[j]=sources.length>0;
     const status=!sources.length?'unsourced':named&&!sources.some(s=>s.kind==='intake'&&s.ref===named)?'mismatched':'sourced';
     out.push({where,figure:f.raw,status,sources,...(named?{claimed_field:named}:{})});
    });
@@ -115,7 +125,11 @@ export function buildDigest(candidate,{now=new Date()}={}){
  if(!Object.keys(sections).length)block('fit_check_missing','Numbers','No structured sections to trace figures from.');
  if(rec&&!Array.isArray(rec.asks_heard))block('fit_check_missing','Every ask heard','The writer did not record where each ask landed.');
  const numbers=traceFigures(sections,answers,evidence,fb,rec?.figure_sources);
- for(const f of numbers)if(f.status!=='sourced')block(f.status==='unsourced'?'figure_unsourced':'figure_mismatch',f.where,f.status==='unsourced'?`${f.figure} has no intake field, library row or code block behind it.`:`${f.figure} is said to come from ${f.claimed_field}, which does not hold it.`);
+ // One flag per figure, not per place: the same figure with the same problem in 19 sections is one thing to check.
+ const byFigure=new Map();
+ for(const f of numbers)if(f.status!=='sourced'){const fig=f.figure.replace(/[.,;:]+$/,''),k=`${f.status}|${fig}|${f.claimed_field||''}`;const g=byFigure.get(k)||{...f,figure:fig,places:[]};g.places.push(f.where);byFigure.set(k,g);}
+ for(const g of byFigure.values()){const more=g.places.length-1,where=g.places[0]+(more?` and ${more} more place${more===1?'':'s'}`:'');
+  block(g.status==='unsourced'?'figure_unsourced':'figure_mismatch',where,g.status==='unsourced'?`${g.figure} has no intake field, library row or code block behind it.`:`${g.figure} is said to come from ${g.claimed_field}, which does not hold it.`,more?{places:g.places}:{});}
  // Hard-check warnings, soft warnings and repairs the engine made (PD20 Flags), plus the code consistency checks run now.
  // A red flag (the red list, still open after three tries; root fix 19 Dec 2026) is its own kind, listed first, and its
  // clearance needs a reason as long as the override button's (blueprint-founder.mjs digest/clear).
@@ -128,8 +142,10 @@ export function buildDigest(candidate,{now=new Date()}={}){
  for(const f of heldFindings(candidate))block('held_finding',f.section,f.issue,f.sections?{sections:f.sections}:{});
  // Three levels: a checker flag (not harmful enough to hold) ships with the Blueprint once she clears it here.
  for(const f of reviewFlags(candidate))block('review_flag',f.section,f.issue);
- const fired=rec?.legal_lines?.fired&&typeof rec.legal_lines.fired==='object'?rec.legal_lines.fired:{};
- for(const set of list(rec?.legal_lines?.expected))if(!(Number(fired[set])>0))block('legal_set_missing','Legal lines',`The ${set} line set was expected and did not fire.`);
+ // Legal lines are read from the volumes as they print now; the sealed record is the fallback when they cannot render.
+ const live=rec?printedLegalLines(candidate):null,legal=live||rec?.legal_lines||{};
+ const fired=legal.fired&&typeof legal.fired==='object'?legal.fired:{};
+ for(const set of list(legal.expected))if(!(Number(fired[set])>0))block('legal_set_missing','Legal lines',`The ${set} line set was expected and did not fire.`);
  const money=rec?.money_rows&&typeof rec.money_rows==='object'?{printed:Number(rec.money_rows.printed)||0,from_buyer:Number(rec.money_rows.from_buyer)||0}:null;
  if(rec&&(!money||money.printed===0))block('money_rows_zero','Money you can keep',money?'No "Money you can keep" rows printed.':'The writer did not record the Money rows.');
  const vendor=evidence.map((e,i)=>({row:str(e?.id)||`evidence row ${i+1}`,product:str(e?.product),checked_at:str(e?.checked_at),to_confirm:e?.status==='to_confirm',price_or_plan:list(e?.price_lines).length>0}));
@@ -147,7 +163,7 @@ export function buildDigest(candidate,{now=new Date()}={}){
   asks_heard:list(rec?.asks_heard).map(a=>({ask:str(a?.ask),landed:str(a?.landed)})),page_one:str(rec?.page_one)||null,
   revision_block:revision?{revision_used:true,note:str(rec?.revision_note)||null}:null,
   trade,
-  legal_lines:{fired,expected:list(rec?.legal_lines?.expected).map(String)},legal_calls:legalCalls,low_confidence:unsure,
+  legal_lines:{fired,expected:list(legal.expected).map(String)},legal_calls:legalCalls,low_confidence:unsure,
   numbers:{total:numbers.length,flagged:numbers.filter(f=>f.status!=='sourced'),all:numbers},
   money_rows:money,calls:{used:callsUsed,limit:revision?REVISION_CALLS:WRITER_CALLS,left:callsUsed===null?null:Math.max(0,(revision?REVISION_CALLS:WRITER_CALLS)-callsUsed)},
   counts:{flags:dedup.length,figures:numbers.length,unsourced:numbers.filter(f=>f.status!=='sourced').length,legal_calls:legalCalls.length,

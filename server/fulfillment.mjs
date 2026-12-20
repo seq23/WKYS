@@ -43,6 +43,13 @@ export async function drainNotices(tick,{max=10,budgetMs=60000,now=Date.now}={})
  while(sent<max&&now()-start<budgetMs){last=await tick();if(last?.processed!==true)break;sent++;if(last.state!=='done')break;}
  return {...last,processed:sent>0||last?.processed===true,drained:sent};
 }
+// Founder alert subjects in plain words (20 Dec 2026: three "assessment failed" alerts read as if the order was lost; each
+// was a draft that stopped and needed a look, and the order finished that morning).
+export const PLAIN_ALERT=Object.freeze({
+ assessment_failed:'a Blueprint draft stopped and needs a look (the order is not lost)',
+ assessment_ready:'a Blueprint is ready for your review',
+ intake_submitted:'a customer finished their intake'
+});
 export async function notificationTick(env,call,{assessmentOnly=false}={}){
  if((assessmentOnly?env.SPRY_COMMERCIAL_ENABLED!=='true':env.SPRY_FULFILLMENT_ENABLED!=='true')||!env.SPRY_RESEND_KEY||!env.SPRY_EMAIL_FROM)return {processed:false};
  if(!assessmentOnly)await rpc(call,'spry_wl_digest',{});
@@ -86,7 +93,7 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
    const label=job.category.replace(/[^a-zA-Z0-9_ -]/g,'').replaceAll('_',' ').slice(0,100);
    // A lead alert says which kind of lead; a failed read keeps the plain label and never stops the alert.
    let lead=null;if(LEAD_LOOKUP.includes(job.category)&&uuid.test(job.target||'')){try{lead=(await rest(call,'spry_contact_events',{id:eq(job.target),select:'budget:payload->>budget,source:payload->attribution->>utm_source',limit:'1'}))?.[0]||null;}catch{lead=null;}}
-   const subject=leadLabel(job.category,lead)||label;
+   const subject=leadLabel(job.category,lead)||PLAIN_ALERT[job.category]||label;
    const summary=['daily_pipeline','weekly_performance'].includes(job.category)?await rpc(call,'spry_wl_summary',{}):null;
    const digest=summary?'\nContacts: '+Number(summary.contacts||0)+'\nPending orders: '+Number(summary.pending_orders||0)+'\nActive projects: '+Number(summary.active_projects||0)+'\nUpcoming projects: '+Number(summary.upcoming_projects||0)+'\nOverdue projects: '+Number(summary.overdue_projects||0)+'\nOverdue tasks: '+Number(summary.overdue_tasks||0):'';
    const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,to:cfg.recipients,subject:'SPRY founder: '+subject,text:'A business event was recorded: '+subject+'\nRecord: '+(job.target||'summary')+digest+'\nOpen the private founder workspace: https://wekeepyouspry.com/founder\nNo confidential intake or customer contact details are included.'});

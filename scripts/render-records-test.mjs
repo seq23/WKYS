@@ -60,7 +60,11 @@ async function publish(answers){
  const broken=renderRecords({answers,ex:{...ex,card_frames:[{workflow_id:'nope'}]},report:'x'});
  assert.deepEqual(broken.legal_lines.fired,{},'nothing counted as printed when the render did not run');
  assert.ok(broken.flags.some(f=>f.kind==='render'));
- assert.ok(buildDigest({export_json:{...ex,render_records:broken},intake:answers,revision:0}).blocking.some(b=>b.kind==='legal_set_missing'));
+ // The digest reads the volumes as they print now; when they cannot render either, the sealed record's gaps block.
+ assert.ok(buildDigest({export_json:{...ex,card_frames:[{workflow_id:'nope'}],render_records:broken},intake:answers,revision:0}).blocking.some(b=>b.kind==='legal_set_missing'));
+ // A record sealed before the pinned sets printed (20 Dec 2026) is read again from today's print: no stale "did not fire".
+ const stale={...ok,legal_lines:{fired:{notices:11},expected:['notices','business_texting']}};
+ assert.ok(!buildDigest({export_json:{...ex,render_records:stale},intake:answers,revision:0}).blocking.some(b=>b.kind==='legal_set_missing'),'today\'s print, not the stale record');
  // A volume that drops notice 3 counts 10 fired, read from the printed text itself.
  const vol=blueprintVolumes({...ex,report:'x'},{answers}),text=shownText(vol.blueprint.html);
  assert.equal(legalLines(text,answers,null).fired.notices,11);

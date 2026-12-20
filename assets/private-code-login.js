@@ -27,7 +27,7 @@ export async function configurePrivateLogin(form,role,{open,clear,notice,legacy}
  // Backup password sign-in on /founder when email code sign-in is active
  let backupDetails=null;
  if(role==='founder'&&typeof legacy==='function'){
-  backupDetails=document.createElement('details');backupDetails.className='founder-backup-login';backupDetails.hidden=true;backupDetails.open=true;
+  backupDetails=document.createElement('details');backupDetails.className='founder-backup-login';backupDetails.hidden=true;backupDetails.open=false;
   const sum=document.createElement('summary');sum.textContent='Backup password sign-in';
   const bForm=document.createElement('form');bForm.className='founder-backup-form';
   const bEmailLbl=document.createElement('label');bEmailLbl.textContent='Email';

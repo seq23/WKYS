@@ -155,4 +155,18 @@ assert.throws(()=>expertLens(''),TypeError);
  for(const f of files){if(SELF.has(f))continue;const t=fs.readFileSync(path.join(ROOT,f),'utf8');for(const l of LINES)if(l.text.length>=24&&t.includes(l.text))(found[f]??=[]).push(l.id);}
  for(const [f,ids] of Object.entries(found))if(!FROZEN_SHA256[f])assert.deepEqual(ids,[],`pinned words copied outside server/line-sets.mjs in ${f}: read line(id), or a build marker`);
 }
+// Owner run 20 Dec 2026: linesFor had no caller, so no Blueprint printed its pack's sets (the gas/CO line among them).
+// The Workbook now prints them (blueprint-html.mjs pinnedWords) and the digest expects exactly what it prints.
+{
+ const {pinnedWords,WORDS_TITLE}=await import('../server/blueprint-html.mjs');
+ const {legalLines}=await import('../server/render-records.mjs');
+ const hs={v2:{c1:'business',c1b:'home_services'}};
+ const html=pinnedWords(hs,'');
+ for(const id of ['r5_gas_co_line','texting_line','review_universal_line','financing_line','money_owed_reminders'])assert.ok(html.includes(line(id).replace(/'/g,'&#39;').replace(/"/g,'&quot;')),`home services Workbook misses ${id}`);
+ assert.ok(html.includes(WORDS_TITLE));
+ const plain=html.replace(/<[^>]+>/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+ const ll=legalLines(plain,hs,null);for(const s of ll.expected.slice(1))assert.ok(ll.fired[s]>0,`${s} expected and not printed`);
+ assert.equal(pinnedWords(hs,plain),'','a line already printed is not printed twice');
+ for(const id of PACK_IDS)if(id!=='household')assert.ok(pinnedWords({v2:{c1:'business',c1b:id}},'').length>0,`${id} prints no pinned lines`);
+}
 console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside it except the SHA-256-frozen archive.`);

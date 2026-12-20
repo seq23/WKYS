@@ -9,7 +9,7 @@
 import {MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {blueprintVolumes} from './blueprint-html.mjs';
 import {printedNoticeFindings,NOTICE_IDS} from './blueprint-notices.mjs';
-import {A3_SETS,line} from './line-sets.mjs';
+import {pinnedSetsFor} from './line-sets.mjs';
 import {PACKS} from './packs.mjs';
 import {cardPackId,CARD} from './card-parts.mjs';
 import {numberFindings} from './blueprint-prose.mjs';
@@ -76,15 +76,25 @@ function asksHeard(sections,answers){
 // The line sets this buyer's plan should print: the notices for everyone, the pack's A3 sets, and the sets the trade
 // normaliser switched on that A3 allows. fired: how many of each set's lines the rendered volumes print.
 export function legalLines(text,answers,trade){
- const pack=PACKS[cardPackId(answers)]||PACKS.other,expected=['notices'];
- for(const s of [...arr(pack?.line_sets),...arr(trade?.normaliser?.line_sets)])if(Object.hasOwn(A3_SETS,s)&&!expected.includes(s))expected.push(s);
+ // Expected = the sets the Workbook prints for this order (line-sets.mjs pinnedSetsFor, the same call the renderer makes).
+ const pack=PACKS[cardPackId(answers)]||PACKS.other,n=trade?.normaliser&&typeof trade.normaliser==='object'?trade.normaliser:{};
+ const groups=pinnedSetsFor(pack,{normaliserSets:arr(n.line_sets),safetyFlag:n.safety_flag===true});
+ const expected=['notices',...groups.map(g=>g.set)];
  const fired={};
  if(text===null)return {fired,expected};
  const missing=new Set(printedNoticeFindings(text,{household:buyerFamily(answers)==='personal'}).filter(f=>f.issue.endsWith('missing or altered')).map(f=>f.id));
  fired.notices=NOTICE_IDS.filter(id=>!missing.has(id)).length;
- const squash=s=>s.replace(/\s+/g,' ').trim();
- for(const s of expected.slice(1))fired[s]=A3_SETS[s].filter(id=>text.includes(squash(line(id)))).length;
+ const squash=s=>s.replace(/\s+/g,' ').trim(),flat=squash(text);
+ for(const g of groups)fired[g.set]=g.lines.filter(t=>flat.includes(squash(t))).length;
  return {fired,expected};
+}
+
+// The legal lines as the Blueprint prints TODAY (the founder digest, 20 Dec 2026): a record sealed before the pinned sets
+// were wired says they never fired, though the volumes she approves now print them. null when the volumes cannot render.
+export function printedLegalLines(candidate){
+ const ex=candidate?.export_json&&typeof candidate.export_json==='object'?candidate.export_json:{},answers=candidate?.intake&&typeof candidate.intake==='object'?candidate.intake:{};
+ try{const vol=blueprintVolumes({...ex,report:candidate?.report},{answers});return legalLines(shownText(vol.blueprint.html)+' '+shownText(vol.workbook.html),answers,ex.render_records?.trade||null);}
+ catch{return null;}
 }
 
 // The trade step's record, only when the trade step ran for this order (the digest flags a missing one).
