@@ -214,15 +214,18 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  tradeBadge.addEventListener('click',()=>{const b=wrap.querySelector('[data-trade]');if(!b)return;trade.open(b.dataset.trade);nextFocus=()=>wrap.querySelector(`[data-trade="${CSS.escape(b.dataset.trade)}"] .iv2-trade-show`);redraw();});
  function drawAbout(){
   const t=typeOf(v);sAbout.replaceChildren(h3('1. About you'));const sw=drawSwitch(t);if(sw)sAbout.append(sw);
-  for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;if(f.id==='home_page')for(const n of householdNotes(v))sAbout.append(el('p',n,'intake-reminder intake-reminder-tip'));sAbout.append(top(f));if(f.id==='c1b'&&industryUpdated){const n=el('p',INDUSTRY_UPDATED_NOTE,'intake-reminder intake-reminder-tip');n.setAttribute('role','status');sAbout.append(n);}if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','What your $1,500 Blueprint tailors for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored+' '+buyerGuides[t].compares_to));sAbout.append(roleGuide);}}
+  for(const f of CORE){if(!visibleFor(f,t)||!shown(f,v))continue;if(!v.c1&&f.id!=='c1')continue;if(f.id==='home_page')for(const n of householdNotes(v))sAbout.append(el('p',n,'intake-reminder intake-reminder-tip'));sAbout.append(top(f));if(f.id==='c1b'&&industryUpdated){const n=el('p',INDUSTRY_UPDATED_NOTE,'intake-reminder intake-reminder-tip');n.setAttribute('role','status');sAbout.append(n);}if(f.id==='i6_ai')sAbout.append(el('p',EMPLOYER_AI_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='i5'&&Array.isArray(v.i5)&&v.i5.length>1)sAbout.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));if(f.id==='c1'&&v.c1&&buyerGuides[t]){const roleGuide=el('div',null,'intake-reminder intake-reminder-tip');roleGuide.id='role-guide-preview';roleGuide.append(el('strong','Your Blueprint is tailored for '+(buyers[t]||'your role')+': '),document.createTextNode(buyerGuides[t].tailored));sAbout.append(roleGuide);}}
   if(!v.c1)sAbout.append(el('p','Pick the tile that fits best; the rest of the questions follow from it. You can change it later without losing answers.','muted'));
   chapterize();
  }
  // Part 1 holds every core question (about 66 for a business owner), so it is shown as short chapters, one screen
  // each. A chapter starts at the first of its starter questions this buyer sees; a question with no starter of its
  // own stays in the chapter before it, so a new question never goes missing.
- const CHAPTERS=[['you','Your goals',[]],['rules','Your rules and safety',['c5','c6','security_level','c7a','c7b']],['tools','Your tools',['c8','c9','c10','c27']],
-  ['biz','Your business',['channels','billing','biz_customers','site_services','money_mix']],['dash','Your daily view',['daily_view','daily_where','dash_home']],['setup','Setup, budget and timing',['c11','c12','c13','c14']]];
+ const CHAPTERS=[['you','Who you are',[]],['goals','Your goals',['c4_goals','c4_line','time_back','time_back_line','unit_value']],
+  ['rules','What needs your OK',['c5','c5_spend_over','c6','security_level']],['data','What may go into AI tools',['c7a','c7a_other','c7b']],['tools','Your tools',['c8','c9','c10','c27']],
+  ['biz','Your customers and offers',['channels','billing','biz_customers','site_services']],['work','How the work comes in',['money_mix','o3','after_hours','export_counts']],
+  ['dash','Your daily view',['daily_view','daily_where','dash_home']],['reach','How you will use it',['reach_ai','site_has','ads_run']],
+  ['setup','Who sets it up',['c11','c11b','c12']],['budget','Budget',['c13','c14','c15','c13_exact','c14_exact','c15_exact']],['timing','Timing and history',['c16_start','c16_off','c17_date','c17_who','c18','c19','c20']]];
  let chap='you';
  function chapterize(){
   const kids=[...sAbout.children].slice(1);let at=0,cur=null;const boxes=[];
@@ -412,7 +415,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   rail.hidden=allBtn.hidden=!on;allBtn.textContent=allParts?'Show one part at a time':'Show every part on one page';
   rail.replaceChildren(...STEPS.map(([k,label],j)=>{const li=el('li',null,'iv2-step');const b=fk(el('button',null,'iv2-step-btn'),'step:'+k);b.type='button';
    const done=seen.has(k)&&k!==step&&!miss[k]&&k!=='review';li.classList.toggle('is-current',multi&&k===step);li.classList.toggle('is-done',done);
-   b.append(el('span',done?'✓':String(j+1),'iv2-step-n'),el('span',label,'iv2-step-label'));
+   const chN=k==='about'&&multi&&step==='about'?chapters():[],chLabel=chN.length>1?`${label} · ${Math.max(0,chN.indexOf(chap))+1} of ${chN.length}`:label;b.append(el('span',done?'✓':String(j+1),'iv2-step-n'),el('span',chLabel,'iv2-step-label'));
    if(multi&&k===step)b.setAttribute('aria-current','step');
    b.setAttribute('aria-label',`Part ${j+1} of ${STEPS.length}: ${label}${done?', done':miss[k]&&seen.has(k)?`, ${miss[k]} answer${miss[k]===1?'':'s'} needed`:''}`);
    b.addEventListener('click',()=>{if(allParts){focusSec(k);return;}go(k);});li.append(b);return li;}));
@@ -424,7 +427,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   const prev=inAbout&&ci>0?{label:title(chs[ci-1]),run:()=>goChap(chs[ci-1])}:STEPS[i-1]?{run:()=>go(STEPS[i-1][0],{last:true})}:null;
   const next=inAbout&&ci<chs.length-1?{label:title(chs[ci+1]),run:()=>goChap(chs[ci+1])}:STEPS[i+1]?{label:STEPS[i+1][1],run:()=>go(STEPS[i+1][0])}:null;
   if(prev){const b=fk(el('button','← Back','quiet'),'back');b.type='button';b.addEventListener('click',prev.run);stepNav.append(b);}
-  stepNav.append(el('span',inAbout?`Part 1 of ${STEPS.length} · screen ${ci+1} of ${chs.length}`:`Part ${i+1} of ${STEPS.length}`,'iv2-stepnav-count'));
+  const nAt=step==='about'?ci+1:Math.max(chs.length,1)+i,nAll=Math.max(chs.length,1)+STEPS.length-1;stepNav.append(el('span',`Step ${nAt} of ${nAll}`,'iv2-stepnav-count'));
   if(next){const b=fk(el('button',`Continue: ${next.label}`,'cta'),'next');b.type='button';b.addEventListener('click',next.run);stepNav.append(b);}
   SECS[step].append(stepNav);
  }
