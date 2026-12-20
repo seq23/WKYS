@@ -234,13 +234,13 @@ export function renderBrandedEmailHtml({subject,bodyText,ctaUrl=`${ORIGIN}/clien
     return `<p style="margin:0 0 16px;color:#1e293b;font-size:15px;line-height:1.6;">${lines.map(escapeHtml).join('<br>')}</p>`;
   });
 
-  const ctaBlock=ctaUrl
-    ?`<div style="margin:24px 0 8px;"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:#0f172a;color:#b5f23d;font-weight:700;font-size:15px;line-height:1.2;text-decoration:none;padding:13px 22px;border-radius:8px;">${escapeHtml(ctaLabel)}</a></div><p style="margin:8px 0 0;font-size:12px;color:#64748b;">Or copy this link into your browser: <a href="${escapeHtml(ctaUrl)}" style="color:#334155;text-decoration:underline;">${escapeHtml(ctaUrl)}</a></p>`
-    :'';
-
   // ctaAfterBlocks puts the button after that many paragraphs, so a long email still shows it on the first screen.
   const cut=Number.isInteger(ctaAfterBlocks)&&ctaAfterBlocks>=0?ctaAfterBlocks:blocks.length;
   const top=blocks.slice(0,cut).join(''),rest=blocks.slice(cut).join('');
+
+  const ctaBlock=ctaUrl
+    ?`<div style="margin:24px 0 8px;"><a href="${escapeHtml(ctaUrl)}" style="display:inline-block;background:#0f172a;color:#b5f23d;font-weight:700;font-size:15px;line-height:1.2;text-decoration:none;padding:13px 22px;border-radius:8px;">${escapeHtml(ctaLabel)}</a></div><p style="margin:8px 0 ${rest?'20px':'0'};font-size:12px;color:#64748b;">Or copy this link into your browser: <a href="${escapeHtml(ctaUrl)}" style="color:#334155;text-decoration:underline;">${escapeHtml(ctaUrl)}</a></p>`
+    :'';
 
   const unsubBlock=unsubUrl
     ?`<p style="margin:8px 0 0;font-size:11px;color:#94a3b8;"><a href="${escapeHtml(unsubUrl)}" style="color:#64748b;text-decoration:underline;">Unsubscribe from optional updates</a></p>`
