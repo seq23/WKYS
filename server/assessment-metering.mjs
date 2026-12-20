@@ -38,7 +38,7 @@ export async function assessmentModel(env,call,messages,context){
   need(selected.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
   await assertClientTextRoute(selected,env);
   // Nothing is reserved (nothing paid) for a call that cannot finish inside the job's run.
-  assertCanStart(context.job,context.purpose);
+  assertCanStart(context.job,context.purpose,Date.now(),context.whole===true);
   const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:maxOutputFor(selected)};
   const send=request=>primaryId
    ?meteredFallbackRemote(call,primaryId,reservationContext,request.url,request.options)

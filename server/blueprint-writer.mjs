@@ -232,7 +232,9 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // streams about 125 tokens a second, so 96,000 tokens is already the most one call can write in a run (paid TEST
  // 19 Dec 2026: a two-workflow part used 81,744 of 96,000, 15% headroom, and a cut-off part failed the paid order).
  const callWithTransientRetry=async(messages,purpose,mine=null)=>{
-  try{return await run(messages,purpose);}
+  // Every 'repair' here rewrites a whole part, so it starts only with a writer-sized window left (server/writer-steps.mjs).
+  const opts=purpose==='repair'?{whole:true}:undefined;
+  try{return await run(messages,purpose,opts);}
   catch(e){
    if(e?.code==='MODEL_CUT_OFF'&&mine&&mine.repairs<WRITER_CALL_REWRITES&&budget.left>0){
     budget.left--;repairs++;mine.repairs++;
@@ -243,15 +245,27 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
    if(purpose==='generation_part'&&(e?.code==='MODEL_TRANSIENT'||e?.upstream_transient===true)&&transientLeft>0){
     transientLeft--;
     if(retryDelayMs>0)await new Promise(r=>setTimeout(r,retryDelayMs));
-    return await run(messages,purpose);
+    return await run(messages,purpose,opts);
    }
    throw e;
   }
  };
  const ruleOf=e=>{const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,'');return /^[\w .:\/,()-]{1,200}$/.test(rule)?rule:'';};
  const admission=e=>e instanceof HttpError&&/^Structured assessment:/.test(e.message);
- const once=async(messages,purpose,check,mine={repairs:0,rewrites:[],flags:[]})=>{
-  let raw=await callWithTransientRetry(messages,purpose,mine);const seen=[];
+ // A paid reply is kept under its step's key the moment it arrives, as an unfinished draft (no 'value'), and again after
+ // each rewrite, so a run that ends during a rewrite resumes from the reply already paid for instead of writing the part
+ // again (paid TEST 20 Dec 2026: four parts were received for $5.73, then all four rewrites were cut at the run's end and
+ // the next attempt would have paid for the parts again). Its rewrites still count against budget.left.
+ const once=async(messages,purpose,check,mine={repairs:0,rewrites:[],flags:[]},key=null)=>{
+  const kept=key?steps?.get(key):undefined,seen=[];let raw;
+  if(kept&&typeof kept==='object'&&!('value' in kept)&&typeof kept.raw==='string'){
+   const n=Number.isSafeInteger(kept.repairs)&&kept.repairs>0?kept.repairs:0;repairs+=n;budget.left-=n;mine.repairs+=n;
+   for(const r of Array.isArray(kept.rewrites)?kept.rewrites:[])if(typeof r==='string'){rewrites.push(r);mine.rewrites.push(r);}
+   for(const r of Array.isArray(kept.seen)?kept.seen:[])if(typeof r==='string')seen.push(r);
+   raw=kept.raw;
+  }else raw=await callWithTransientRetry(messages,purpose,mine);
+  const keep=async()=>{if(key&&steps&&typeof raw==='string')await steps.put(key,{raw,repairs:mine.repairs,rewrites:[...mine.rewrites],seen:[...seen]});};
+  if(raw!==kept?.raw)await keep();
   for(;;){
    try{return check(raw,null);}catch(e){
     if(!admission(e))throw e;
@@ -262,15 +276,15 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
      mine.flags.push(...soft.map(f=>({section:String(f.section),issue:String(f.issue).slice(0,900)})));return doc;
     }
     budget.left--;repairs++;mine.repairs++;if(rule){rewrites.push(rule);mine.rewrites.push(rule);}
-    raw=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: ${rule||'shape'}. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}.${seen.length>1?' Every rule this part has missed so far: '+seen.join(' | ')+'.':''} Return the same part again, complete and in the required shape, meeting every one of those rules. Return only the JSON.`}],'repair',mine);
+    raw=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: ${rule||'shape'}. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}.${seen.length>1?' Every rule this part has missed so far: '+seen.join(' | ')+'.':''} Return the same part again, complete and in the required shape, meeting every one of those rules. Return only the JSON.`}],'repair',mine);await keep();
    }
   }
  };
  // A part or the finishing call that departs from the facts sheet (a date that is not the plan's, an evidence ID beside
  // another product, an equation that does not hold) is rewritten, that call only, while the rewrite budget lasts; past it,
  // the same code check rides into the review rounds as a finding (server/blueprint-buyer-read.mjs structureFindings).
- const checked=async(messages,purpose,check,mine,facts)=>{
-  let doc=await once(messages,purpose,check,mine),issues=facts(doc);
+ const checked=async(messages,purpose,check,mine,facts,key=null)=>{
+  let doc=await once(messages,purpose,check,mine,key),issues=facts(doc);
   while(issues.length&&mine.repairs<WRITER_CALL_REWRITES&&budget.left>0){
    budget.left--;repairs++;mine.repairs++;
    const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
@@ -285,7 +299,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  const step=async(key,messages,purpose,check,facts=null)=>{
   const saved=steps?.get(key);
   if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;budget.left-=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);for(const f of Array.isArray(saved.flags)?saved.flags:[])if(f&&typeof f==='object')flags.push({section:String(f.section),issue:String(f.issue),call:key});return saved.value;}
-  const mine={repairs:0,rewrites:[],flags:[]},value=facts?await checked(messages,purpose,check,mine,facts):await once(messages,purpose,check,mine);
+  const mine={repairs:0,rewrites:[],flags:[]},value=facts?await checked(messages,purpose,check,mine,facts,key):await once(messages,purpose,check,mine,key);
   if(steps)await steps.put(key,{value,...mine});
   flags.push(...mine.flags.map(f=>({...f,call:key})));
   return value;

@@ -14,10 +14,13 @@ import {AssessmentJobError} from './assessment-jobs.mjs';
 // scripts/writer-resume-test.mjs fails when the two differ.
 import {MODEL_TIMEOUT_MS} from './ai-providers.mjs';
 export const SCHEDULER_ABORT_MS=870000,RUN_MARGIN_MS=20000,RUN_WINDOW_MS=SCHEDULER_ABORT_MS-RUN_MARGIN_MS,WRITER_START_MS=780000;
-export const startNeeds=purpose=>purpose==='generation'||purpose==='generation_part'?WRITER_START_MS:MODEL_TIMEOUT_MS;
+// whole: a writer rewrite ('repair' from server/blueprint-writer.mjs) returns a whole part, as long as the write it
+// replaces, so it needs the writer's window too (paid TEST 20 Dec 2026: four part rewrites started with about six minutes
+// left and the run's end cut all four). A review repair is an editor's few-sentence edit and keeps the model timeout.
+export const startNeeds=(purpose,whole=false)=>whole||purpose==='generation'||purpose==='generation_part'?WRITER_START_MS:MODEL_TIMEOUT_MS;
 export const windowLeft=(job,now=Date.now())=>{const until=Date.parse(job?.window_until||'');return Number.isFinite(until)?until-now:Infinity;};
 export const writerResume=()=>Object.assign(new AssessmentJobError('WRITER_RESUME','Writer step does not fit in this run; resuming next run.',{retryable:true}),{upstream_transient:false});
-export function assertCanStart(job,purpose,now=Date.now()){if(windowLeft(job,now)<startNeeds(purpose))throw writerResume();}
+export function assertCanStart(job,purpose,now=Date.now(),whole=false){if(windowLeft(job,now)<startNeeds(purpose,whole))throw writerResume();}
 export const stepSha=(...parts)=>hash(JSON.stringify(parts));
 // The job's saved steps; a lost lease or an unreadable checkpoint ends the attempt (retryable), never a silent fresh start
 // that would pay for every step again while a newer attempt holds the job.
