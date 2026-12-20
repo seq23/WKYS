@@ -248,6 +248,22 @@
         "maintenance requests",
         "human escalation"
       ]
+    },
+    {
+      "query": "what should an ai readiness assessment report include for a small business",
+      "wants": [
+        "roadmap",
+        "roi estimate",
+        "use case priorities"
+      ]
+    },
+    {
+      "query": "ai intake calls and paperwork for bail bond agency privacy compliance",
+      "wants": [
+        "client data privacy",
+        "compliance",
+        "vendor questions"
+      ]
     }
   ],
   "product": {
