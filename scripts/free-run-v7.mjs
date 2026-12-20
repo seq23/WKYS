@@ -29,7 +29,11 @@ import {responder,renderDelivery,BUYERS} from './replay/saved-drafts.mjs';
 import {planLane} from './replay/plan-lane.mjs';
 import {localRender} from './replay/local-render.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
+import {buildDigest} from '../server/blueprint-founder-digest.mjs';
 
+// Digest kinds that come from the founder digest's own code checks (figures, legal lines, cross-section checks, fit
+// checks), as opposed to the writer's and checker's content flags. Any of these on a simulated draft is a sim failure.
+export const CHECKER_KINDS=Object.freeze(['figure_unsourced','figure_mismatch','legal_set_missing','check','money_rows_zero','fit_check_missing']);
 export const RESEARCH_NOT_RUN='free run: trade research not run (billed search lane; no recorded fixture)';
 const CLIENT='eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
 
@@ -93,6 +97,11 @@ export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoR
   if(held)result.findings=(held.findings||[]).map(f=>`${f.section}: ${String(f.issue)}`);
   save('draft.md',out.report);
   if(!out.publication)return result;
+  // The founder's review digest on this draft, exactly as /founder builds it (owner run 20 Dec 2026: 36 of 37 flags were the
+  // checker's own misses). A checker flag here fails the simulation, so a new kind of false alarm is caught before her.
+  const digest=buildDigest({client_id:CLIENT,revision:1,report:out.report,export_json:out.publication.export,intake:a.answers},{now:new Date(now)});
+  result.digest={blocking:digest.blocking.length,checker:digest.blocking.filter(b=>CHECKER_KINDS.includes(b.kind)).map(b=>`${b.kind} | ${b.where} | ${b.text}`.slice(0,300)),other:digest.blocking.filter(b=>!CHECKER_KINDS.includes(b.kind)).map(b=>`${b.kind} | ${b.text}`.slice(0,200))};
+  if(result.digest.checker.length&&result.status==='pass')result.status='digest_flags';
   for(const f of await renderDelivery(out.report,a.answers,out.publication,{render,preparedFor:a.answers?.v2?.c2||'',publishedAt:new Date(now).toISOString()})){
    save(f.name,f.body);result.files.push({format:f.format,name:f.name,bytes:f.body.length});
   }
