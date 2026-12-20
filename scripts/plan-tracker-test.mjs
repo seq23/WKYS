@@ -15,7 +15,7 @@ const cells=xml=>[...xml.matchAll(/<t xml:space="preserve">([^<]*)<\/t>|<v>([^<]
 // T1 the tracker: the route serves an xlsx named plan-tracker.xlsx; the Plan sheet has the PD87 columns and one row per
 // workflow (full, in rank order, then ranked); each full row carries an approval point; no money model anywhere.
 const res=await exportResponse(pub,answers,'plan-tracker',{});
-assert.equal(res.status,200);assert.match(res.headers.get('Content-Disposition'),/filename="plan-tracker\.xlsx"/);assert.match(res.headers.get('Cache-Control'),/private, no-store/);
+assert.equal(res.status,200);assert.match(res.headers.get('Content-Disposition'),/filename="SPRY-Plan-Tracker-Blueprint\.xlsx"/);assert.match(res.headers.get('Cache-Control'),/private, no-store/);
 const x=text(await res.arrayBuffer());
 assert.match(x['xl/workbook.xml'],/name="Plan"[\s\S]*name="Waiting on others"/);
 const plan=cells(x['xl/worksheets/sheet1.xml']);

@@ -20,7 +20,7 @@ const OPTION=/(?:^|(?<=[.;])\s*)(BUY|CONFIGURE|BUILD|HYBRID): /g;
 const PICK=/(?:^|(?<=[.;])\s+)RECOMMENDED: (BUY|CONFIGURE|BUILD|HYBRID)\.?$/;
 
 // Field names a reader should never see raw get a plain label; any other is shown with a capital first letter.
-const LABELS={'failure path':'If it fails','failure action':'If the test fails','human gate':'Human approval gate','exit gate':'Exit gate','input boundary':'What it may see','output format':'Output','prohibited actions':'Never allowed','data classification':'Data class','setup cost':'Setup cost','recurring cost':'Recurring cost','access boundary':'Access boundary','data flow':'Data flow','unknowns':'Still unknown'};
+const LABELS={'ai work':'Work the AI does','one number':'The one number to watch','deliverable kind':'Type of deliverable','tool data rules':'What each tool may see','failure path':'If it fails','failure action':'If the test fails','human gate':'Human approval gate','exit gate':'Exit gate','input boundary':'What it may see','output format':'Output','prohibited actions':'Never allowed','data classification':'Data class','setup cost':'Setup cost','recurring cost':'Recurring cost','access boundary':'Access boundary','data flow':'Data flow','unknowns':'Still unknown'};
 // The field that names a record, when it has one; it becomes the card title instead of a row.
 const TITLE_FIELDS=['name','role','skill','asset','tool','option','system','purpose','alternative','action'];
 const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybrid'};
@@ -28,6 +28,10 @@ const OPTION_LABELS={BUY:'Buy',CONFIGURE:'Configure',BUILD:'Build',HYBRID:'Hybri
 // A cost the writer had to leave as Unknown (no vendor price verified). Read of the on-ddf341c batch: "Not yet quoted"
 // beside a Costs and capacity (formerly Financial scenarios) cost read as a contradiction to 4 of 4 buyers. One wording for the web view and the PDF.
 export const NOT_QUOTED='Quote needed: no public price was found, so it is not in the totals; the costs and capacity figures use the budget you entered';
+// Founder walk (20 Dec 2026): the buyer sees plain headings, never an internal id or how the Blueprint was made
+// ("Move id G2", "Expert kind"). The workflow id still becomes the card's tag; these never print as a row.
+export const HIDDEN_FIELDS=Object.freeze(['workflow id','move id','expert kind','intake workflow','fact key','fact quote']);
+const shownFields=fields=>fields.filter(f=>!HIDDEN_FIELDS.includes(f.key));
 export const fieldLabel=key=>LABELS[key]||key.charAt(0).toUpperCase()+key.slice(1);
 const slug=s=>'bp-'+s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
@@ -186,6 +190,7 @@ function card(record,section,names){
  const fields=[...record.fields];
  const take=key=>{const i=fields.findIndex(f=>f.key===key);return i<0?null:fields.splice(i,1)[0].value;};
  const workflow=take('workflow id'),priority=take('priority');
+ fields.splice(0,fields.length,...shownFields(fields));
  let title=null;for(const k of TITLE_FIELDS){const v=fields.find(f=>f.key===k)?.value;if(v&&v.length<=90){title=take(k);break;}}
  if(!title&&workflow&&names[workflow])title=names[workflow];
  if(!title)title=section.heading+' '+record.n;
@@ -232,7 +237,7 @@ function card(record,section,names){
 
 function summary(record){
  const box=el('div','bp-summary');
- for(const f of record.fields){const p=el('div','bp-summary-row');p.append(el('h5',null,fieldLabel(f.key)),el('p',null,f.value));box.append(p);}
+ for(const f of shownFields(record.fields)){const p=el('div','bp-summary-row');p.append(el('h5',null,fieldLabel(f.key)),el('p',null,f.value));box.append(p);}
  const notes=record.unknowns.filter(u=>!/^none\.?$/i.test(u.trim()));
  if(record.evidence.length){const p=el('p','bp-note');p.append(el('strong',null,'From your intake: '),document.createTextNode(record.evidence.join(' · ')));box.append(p);}
  if(notes.length){const p=el('p','bp-note bp-note-confirm');p.append(el('strong',null,'To confirm: '),document.createTextNode(notes.join(' ')));box.append(p);}

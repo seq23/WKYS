@@ -115,7 +115,8 @@ const AI='your-ai-system';
 // Ready-to-send records ("For your situation") get their own file so the person who sends them can find them.
 const READY={ready_text:'Ready to send',team_note:'A note to your team',approval_request:'The approval request',exec_sponsor_memo:'Executive sponsor memo',dept_head_brief:'Department head alignment brief',sponsor_pitch:'Pitch to your sponsor',it_precheck:'IT and security pre-check'};
 const slug=(v,n=40)=>String(v||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,n).replace(/-+$/,'');
-export const handoffZipName=(company,lane='')=>{const s=String(company||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'');return lane?`kit-${lane}.zip`:`SPRY-AI-Kit-${s||'Blueprint'}.zip`;};
+export const companySlug=company=>String(company||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'');
+export const handoffZipName=(company,lane='')=>lane?`kit-${lane}.zip`:`SPRY-AI-Kit-${companySlug(company)||'Blueprint'}.zip`;
 const paras=t=>String(t||'').split('\n').map(l=>l.trimEnd()).join('\n\n').replace(/\n{3,}/g,'\n\n');
 const steps=list=>list.map((s,i)=>`${i+1}. ${s}`).join('\n');
 const sources=keys=>`Steps checked against the vendors' own help pages on ${CHECKED}:\n${keys.map(k=>`- ${VENDOR_DOCS.sources[k]}`).join('\n')}\nMenus change. If a button is not where a step says, look for the same word nearby, or use another guide in ${AI}/.`;

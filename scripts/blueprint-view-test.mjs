@@ -113,4 +113,13 @@ console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical vari
  // The status line above the card never says Ready once the files are gone (funnel-client.js renderAssessment).
  assert.match(n.status,/deleted/i);assert.doesNotMatch(n.status,/ready/i);
  assert.match((await import('node:fs')).readFileSync('assets/funnel-client.js','utf8'),/'Status: '\+\(a\.files_deleted_at\?filesDeletedNotice\(a\.files_deleted_at\)\.status:/,'portal status line reads the deletion first');
- console.log('Files-deleted notice: date, only-copy line and content-free record.');}
+ // Founder walk item 38: no internal id or how-it's-made label on the buyer's screen, in any row, title or summary.
+{const labels=n=>n.tag==='dt'||n.tag==='h5';
+ for(const [name,text] of Object.entries(variants)){const shown=renderBlueprint(text).all(labels).map(n=>n.textContent.toLowerCase());
+  for(const bad of ['move id','expert kind','intake workflow','fact key','fact quote','workflow id'])assert.ok(!shown.includes(bad),name+': internal label "'+bad+'" shown');}
+ const withIds=text=>text.replace(/(\n\d+\. Prioritized opportunities record\n)/,'$1move id: G2\nexpert kind: hvac\nintake workflow: W1\n');
+ const injected=renderBlueprint(withIds(variants.ready));assert.ok(injected,'still lays out');
+ const rows=injected.all(labels).map(n=>n.textContent.toLowerCase());for(const bad of ['move id','expert kind','intake workflow'])assert.ok(!rows.includes(bad),'injected '+bad+' is hidden');
+ assert.ok(!injected.textContent.includes('hvac'),'hidden fields hide their value too');
+ assert.equal(fieldLabel('ai work'),'Work the AI does');}
+console.log('Files-deleted notice: date, only-copy line and content-free record.');}

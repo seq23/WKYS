@@ -407,6 +407,10 @@ export function pageOneBusiness(answers={},preparedFor=''){
  }
  return {business:null,business_source:null};
 }
+// The name on a cover, a file and the setup kit: the intake's business_name answer first, then the company typed at checkout
+// ("TEST" on a founder's test order must not beat the name the buyer gave in the intake). Never the guessed names
+// pageOneBusiness reads out of free text, and '' when neither was given (a household buyer's cover says "you").
+export function coverName(answers,company=''){const b=pageOneBusiness(answers||{},company);return b.business&&(b.business_source==='business_name answer'||b.business_source==='checkout company')?b.business:'';}
 export function pageOneFigures(answers,sections,{preparedFor=''}={}){
  const a=withPlanFromSections(answers,sections),m=calculateFinancialModel(a);
  if(m.scope_economics?.scope==='personal'){

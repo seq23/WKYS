@@ -9,9 +9,9 @@ import {researchAppendix,evidenceClaimMap,evidenceIdentity,publicProvenance} fro
 import {renderFinancialModel,FINANCIAL_PLACEHOLDER,FINANCIAL_HEADING,FINANCIAL_WORDINGS,financialInputSnapshot,financialBlockOf} from './assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash,catalog} from './commercial.mjs';
-import {handoffZip} from './handoff-zip.mjs';
+import {handoffZip,companySlug} from './handoff-zip.mjs';
 import {isCombined} from './blueprint-lanes.mjs';
-import {planTracker,leadershipSlidesFile,TRACKER_FILES} from './plan-tracker.mjs';
+import {planTracker,leadershipSlidesFile} from './plan-tracker.mjs';
 import {renderVolume,VOLUME_FILES} from './blueprint-render.mjs';
 const enc=new TextEncoder();
 const bytes=s=>enc.encode(s);
@@ -147,8 +147,8 @@ export async function exportResponse(pub,answers,format,{preparedFor='',complime
  need(deliveryFiles(answers).some(x=>x.format===format),404,'This file is not part of your Blueprint. Reload the page to see your files.');
  const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});let body,filename='SPRY-assessment.'+format;
  if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=renderLLMHandoff(data,answers,{preparedFor,setupFiles:true});filename=HANDOFF_FILE;}
- else if(format==='plan-tracker'||format==='plan-tracker-personal'){need(!!data.sections,409,'Verified structured publication required for the plan tracker.');const lane=format==='plan-tracker-personal'?'personal':isCombined(answers)?'business':'';body=planTracker(data,answers,{lane});filename=TRACKER_FILES[lane];}
- else if(format==='leadership-slides'){need(!!data.sections,409,'Verified structured publication required for the slides.');body=leadershipSlidesFile(data,answers);filename='leadership-slides.pptx';}
+ else if(format==='plan-tracker'||format==='plan-tracker-personal'){need(!!data.sections,409,'Verified structured publication required for the plan tracker.');const lane=format==='plan-tracker-personal'?'personal':isCombined(answers)?'business':'';body=planTracker(data,answers,{lane});filename=`SPRY-Plan-Tracker${lane==='business'?'-Business':lane==='personal'?'-Personal':''}-${companySlug(preparedFor)||'Blueprint'}.xlsx`;}
+ else if(format==='leadership-slides'){need(!!data.sections,409,'Verified structured publication required for the slides.');body=leadershipSlidesFile(data,answers);filename=`SPRY-Leadership-Slides-${companySlug(preparedFor)||'Blueprint'}.pptx`;}
  else if(format==='handoff-zip'||format==='kit-personal'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');({body,name:filename}=await handoffZip(data,answers,{preparedFor,...(format==='kit-personal'?{lane:'personal'}:{})}));}
  else if(format==='json')body=JSON.stringify(data,null,2);
  else{need(!!data.sections,409,'Verified structured publication required for the Blueprint volumes.');const volume=format.split('-')[0];body=await renderVolume(render,data,volume,{answers,preparedFor,complimentary,detail:data.preview===true,...(build?{build}:{})});filename=VOLUME_FILES[volume];}
