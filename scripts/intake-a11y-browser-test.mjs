@@ -202,6 +202,9 @@ try{
  // 9. The health-admin tick: a refused submit marks it; ticking it clears the mark without a redraw.
  {const page=await open(390,{c1:'individual',i1:['health']});
   await page.click('text=Submit for my Blueprint');
+  // the refused submit smooth-scrolls to the first missing answer; tick only once that scroll has stopped (a slow CI
+  // machine otherwise clicks mid-scroll and hits the sticky header)
+  await page.waitForFunction(()=>new Promise(r=>{const y=scrollY;setTimeout(()=>r(scrollY===y),250);}),null,{timeout:10000});
   const box='[data-field="health_consent"] input';
   assert.equal(await page.$eval(box,c=>c.getAttribute('aria-invalid')),'true','marked when missing');
   assert.ok(await page.$('#iv2err-health_consent'),'its message is shown');
@@ -341,7 +344,9 @@ try{
   assert.match(s.cur,/^Part 1 of 6: About you/,'the rail marks part 1 as current');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width}px: no sideways scroll`);
   assert.ok(await page.$('.iv2-welcome :text("Before you start:")'),'the data warning is on the first screen');
-  const chs=await page.$$eval('[data-ch]',ns=>ns.map(n=>n.dataset.ch));assert.ok(chs.length>=5,`part 1 is split into chapters (${chs})`);
+  const chs=await page.$$eval('[data-sec="about"] [data-ch]',ns=>ns.map(n=>n.dataset.ch));assert.ok(chs.length>=5,`part 1 is split into chapters (${chs})`);
+  // Her ask (20 Dec 2026): part 4 (Money and tools) is split into short screens too.
+  assert.deepEqual(await page.$$eval('[data-sec="money"] > [data-ch]',ns=>ns.map(n=>n.dataset.ch)),['paid','running'],'part 4 is split: getting paid, then running costs');
   // a change, then Continue: saved without waiting for the timer
   await page.fill('[data-field="c2"] input','Test Co');const before=await page.evaluate(()=>window.saved.length);
   for(let i=1;i<chs.length;i++){await page.click('[data-fk="next"]');s=await shown();assert.deepEqual([s.secs,s.chs],[['about'],[chs[i]]],`Continue opens chapter ${chs[i]}`);
