@@ -88,7 +88,7 @@ async function draft(env,call,job,deps){
   return 'held';
  }
  // 4. The digest. One-click only when it has no flag; a digest that cannot be stored is never read as clean.
- const digest=buildDigest({...d1,client_id:client}),stored=await storeDigest(call,client,d1,digest);
+ const digest=(deps.buildDigest||buildDigest)({...d1,client_id:client}),stored=await storeDigest(call,client,d1,digest);
  const oneClick=!!stored&&stored.not_migrated!==true&&digest.one_click===true&&q.flagged.length===0;
  const qa={verdict:'pass',findings:[],flagged:q.flagged,cleanup:q.cleanup,one_click:oneClick,blocking:digest.blocking.length};
  need(await rpc(call,'spry_autorev_bind',{p_job:id,p_review:q.review_id,p_proposal_review:q.proposal_review_id,p_qa:qa,p_flags_clear:oneClick})===true,502,'The reviews could not be bound to the draft.');
