@@ -233,13 +233,28 @@ export function resolveMailingAddress(configured){
 
 export function renderBrandedEmailHtml({subject,bodyText,ctaUrl=`${ORIGIN}/client`,ctaLabel='Open My Private Workspace →',referralHtml='',unsubUrl=null,mailingAddress='',ctaAfterBlocks=null}){
   const address=resolveMailingAddress(mailingAddress);
+  // A chunk is a paragraph, or an optional "Heading:" line followed by "- " bullets or "1. " steps. A web address in a
+  // line becomes a link (a "Name: https://..." bullet links the name), so no email shows a bare run-on address.
+  const P='margin:0 0 16px;color:#1e293b;font-size:15px;line-height:1.6;';
+  const linked=line=>{
+    const named=line.match(/^(.{1,120}):\s+(https?:\/\/\S+)$/);
+    if(named)return `<a href="${escapeHtml(named[2])}" style="color:#0f172a;font-weight:600;text-decoration:underline;">${escapeHtml(named[1])}</a>`;
+    return escapeHtml(line).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" style="color:#0f172a;text-decoration:underline;">${u}</a>`);
+  };
   const blocks=String(bodyText||'').trim().split(/\n{2,}/).filter(Boolean).map(chunk=>{
     const lines=chunk.split('\n').map(l=>l.trim()).filter(Boolean);
-    if(lines.every(l=>l.startsWith('- '))){
-      const items=lines.map(l=>`<li style="margin:0 0 6px;">${escapeHtml(l.slice(2))}</li>`).join('');
-      return `<ul style="margin:0 0 16px;padding-left:20px;color:#1e293b;font-size:15px;line-height:1.6;">${items}</ul>`;
+    const head=lines.length>1&&lines[0].endsWith(':')&&!/^(- |\d+\. )/.test(lines[0])?lines[0]:null;
+    const rest=head?lines.slice(1):lines;
+    const title=head?`<p style="margin:0 0 6px;color:#0f172a;font-size:15px;font-weight:700;">${escapeHtml(head)}</p>`:'';
+    if(rest.every(l=>l.startsWith('- '))){
+      const items=rest.map(l=>`<li style="margin:0 0 6px;">${linked(l.slice(2))}</li>`).join('');
+      return title+`<ul style="margin:0 0 16px;padding-left:20px;color:#1e293b;font-size:15px;line-height:1.6;">${items}</ul>`;
     }
-    return `<p style="margin:0 0 16px;color:#1e293b;font-size:15px;line-height:1.6;">${lines.map(escapeHtml).join('<br>')}</p>`;
+    if(rest.every(l=>/^\d+\. /.test(l))){
+      const items=rest.map(l=>`<li style="margin:0 0 6px;">${linked(l.replace(/^\d+\. /,''))}</li>`).join('');
+      return title+`<ol style="margin:0 0 16px;padding-left:22px;color:#1e293b;font-size:15px;line-height:1.6;">${items}</ol>`;
+    }
+    return `<p style="${P}">${lines.map(linked).join('<br>')}</p>`;
   });
 
   // ctaAfterBlocks puts the button after that many paragraphs, so a long email still shows it on the first screen.
