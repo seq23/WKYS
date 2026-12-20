@@ -275,4 +275,23 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  const q=await harness({cand:flaggedCand,put:missing}).go('','GET');assert.equal(q.queue[0].digest.gate_off,true);
  assert.deepEqual(batchEligible(q.queue,{}).length,1,'unmigrated: the batch drawer lists orders as before');
 }
+// Owner run 20 Dec 2026: 28 of 37 flags were the tracer's own misses. Each case below is from that Blueprint.
+{
+ const {traceFigures:tf,figuresIn:fi,buildDigest:bd}=await import('../server/blueprint-founder-digest.mjs');
+ // A spreadsheet cell reference is not money.
+ assert.deepEqual(fi('=MAX(0,Holidays!$A$2:$A$5)=INT(B2)').map(f=>f.raw),[],'$A$2 is a cell, not $2');
+ assert.deepEqual(fi('Budget $5 a month').map(f=>f.raw),['$5'],'real money still counts');
+ // The buyer typed a bare 500 in the field the writer named: $500 is sourced, not "does not hold it".
+ const s1=tf({'Finished work':[{workflow_id:'W8',prompt:'Ask before any spend over $500.'}]},{v2:{c5_spend_over:'500'}},[],'',[{where:'Finished work › W8 › prompt',figure:'$500',field:'v2.c5_spend_over'}]);
+ assert.equal(s1[0].status,'sourced',JSON.stringify(s1));
+ const s1b=tf({'Finished work':[{workflow_id:'W8',prompt:'Ask before any spend over $600.'}]},{v2:{c5_spend_over:'500'}},[],'',[{where:'Finished work › W8 › prompt',figure:'$600',field:'v2.c5_spend_over'}]);
+ assert.notEqual(s1b[0].status,'sourced','a different number in that field still flags');
+ // A total built on an earlier arithmetic result shown in the same text is sourced.
+ const ev=[{id:'E1',price_lines:['USD 25 per user per month','USD 20 per user per month billed annually']}];
+ const s2=tf({'Cost assumptions':[{workflow_id:'W3',verification:'The five seats cost 5 seats x USD 25 = USD 125 a month. The annual plan would be 5 seats x USD 20 x 12 = USD 1200 paid up front.'}]},{},ev);
+ assert.deepEqual(s2.map(f=>f.status),['sourced','sourced','sourced','sourced'],JSON.stringify(s2));
+ // One flag per figure: the same unsourced $777 in three sections is one flag naming the other places.
+ const many=bd({client_id:'c',revision:1,intake:{},export_json:{sections:{A:[{workflow_id:'W1',x:'Pay $777 now.'}],B:[{workflow_id:'W2',y:'Pay $777 now.'}],C:[{workflow_id:'W3',z:'Pay $777.'}]}}});
+ const f777=many.blocking.filter(b=>/\$777/.test(b.text));assert.equal(f777.length,1,JSON.stringify(f777));assert.match(f777[0].where,/and 2 more places/);
+}
 console.log('BLUEPRINT_FOUNDER_DIGEST_TEST_PASS one-click refused when flagged (action, batch, schedule, outage), two-step approve, figure trace, fit checks, trade block, vendor 180 days, no content after delivery, stuck queue clocks.');

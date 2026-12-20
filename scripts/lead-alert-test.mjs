@@ -27,6 +27,7 @@ assert.match(await subject('inquiry',null,{readFails:true}),/^SPRY founder: New 
 assert.match(await subject('assessment_paid',null),/Paid: Blueprint \(\$1,500\)/);
 assert.match(await subject('implementation_paid',null),/Paid: Transformation \(\$10K\)/);
 assert.equal(await subject('support_request',null),'SPRY founder: support request','other alerts unchanged');
+assert.match(await subject('assessment_failed',null),/draft stopped and needs a look \(the order is not lost\)/,'a stopped draft reads as a stop, not a lost order');
 const sql=readFileSync('supabase/directory-reader.sql','utf8');assert.match(sql,/array_append\(categories,'directory_reader'\)/,'alert settings must send directory readers');
 // One scheduler run sends every waiting alert (up to 10), stops on an empty queue or an unclean send.
 {const seq=n=>{let i=0;return async()=>i++<n?{processed:true,state:'done'}:{processed:false};};

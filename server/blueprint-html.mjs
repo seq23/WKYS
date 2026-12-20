@@ -23,7 +23,8 @@ import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
 import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
-import {line} from './line-sets.mjs';
+import {line,pinnedSetsFor} from './line-sets.mjs';
+import {PACKS} from './packs.mjs';
 import {REPLY_TO} from './contact.mjs';
 import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
 import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint} from '../assets/blueprint-view.js';
@@ -292,6 +293,21 @@ function doc(title,body,lang='en-US'){
 
 // Both volumes for one publication. data: publicationExport() output (structured). Returns, per volume, the HTML and the
 // outline it must print: [{kind:'section'|'card', title, id}], in order.
+export const WORDS_TITLE='Words to keep in your messages';
+const unhtml=h=>String(h).replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/\s+/g,' ');
+// The Workbook section of pinned lines, or '' when the order switches none on (or every one already printed).
+export function pinnedWords(answers={},printedHtml=''){
+ const pack=PACKS[packOf(answers)];if(!pack)return '';
+ const n=answers?.v2?.trade?.normaliser&&typeof answers.v2.trade.normaliser==='object'?answers.v2.trade.normaliser:{};
+ const seen=unhtml(printedHtml),groups=[];
+ for(const g of pinnedSetsFor(pack,{normaliserSets:Array.isArray(n.line_sets)?n.line_sets:[],safetyFlag:n.safety_flag===true})){
+  const fresh=g.lines.filter(t=>!seen.includes(t.replace(/\s+/g,' ')));if(fresh.length)groups.push({...g,lines:fresh});
+ }
+ if(!groups.length)return '';
+ const body=groups.map(g=>`<div class="callout"><p class="callout-label">${esc(g.use)}</p>${g.lines.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`).join('');
+ return `<section class="section reference" id="workbook-words-to-keep"><h1>${WORDS_TITLE}</h1><p class="intro">Use these words exactly as written wherever the label says. Fill anything in [brackets] before you use it.</p>${body}</section>`;
+}
+
 export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=null,lane=''}={}){
  // Combined buyers (PD87): the Workbook is printed per lane; the personal lane is the separate Personal Workbook.
  const allAnswers=answers;
@@ -363,6 +379,11 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // retired PDF's appendix; design v7 PD298: a vendor fact prints with its source and date).
  const sources=parseBlueprint(str(data.report))?.sections.find(x=>x.appendix)?.appendix||[];
  if(sources.length){wOut.push({kind:'section',title:'Sources we checked',id:'workbook-sources'});wBody.push(`<section class="section reference" id="workbook-sources"><h1>Sources we checked</h1><p>The public vendor pages read for this Blueprint, numbered as the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.</p>${sources.map(e=>`<div class="record"><p class="record-head">${esc(e.title)}</p>${e.pairs.length?`<table class="fields"><tbody>${e.pairs.map(x=>`<tr><th scope="row">${esc(x.label)}</th><td>${esc(x.text)}</td></tr>`).join('')}</tbody></table>`:''}${(e.lines||[]).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`).join('')}</section>`);}
+ // The pinned lines this order's pack and trade switch on (line-sets.mjs pinnedSetsFor), word for word, each set under
+ // where it is used. A line already printed above or in the notices is not repeated. Wired 20 Dec 2026: until then no
+ // Blueprint printed them (linesFor had no caller) and the founder digest flagged every set as missing.
+ const words=pinnedWords(answers,[...bBody,...wBody].join(' ')+' '+list.map(n=>n.lead+' '+n.body).join(' '));
+ if(words){wOut.push({kind:'section',title:WORDS_TITLE,id:'workbook-words-to-keep'});wBody.push(words);}
  wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
  const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};

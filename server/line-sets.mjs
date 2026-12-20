@@ -515,3 +515,54 @@ export function expertLens(role,processOnly=false){
  const lens=line('expert_lens_template').replace('{role}',r).replace(/s's lens$/,"s' lens");
  return line('expert_lens_label').replace('{role}',lens)+(processOnly?' '+line('expert_lens_licensed_suffix'):'');
 }
+
+// Where each pinned set is used, in the buyer's words: the Workbook's "Words to keep in your messages" section prints
+// every set a Blueprint's pack and trade switch on (pinnedSetsFor), each under this label, the lines word for word.
+// Until 20 Dec 2026 linesFor had no caller, so no Blueprint printed these sets and the founder digest flagged each one.
+export const SET_USE=Object.freeze({
+ automated_reply:'First line of every automatic reply',
+ r5_safety:'Every automatic reply to a customer, and the safety template beside it',
+ danger_911:'Every automatic phone, text, chat and email reply',
+ health_privacy:'Every automatic reply, web form, portal message, text and after-hours voicemail',
+ cash_investment:'Any message about cash or investments',
+ consumer_money_reminders:'Reminders to customers who owe you money',
+ deposits:'Quotes, contracts and invoices that take a deposit or charge late fees',
+ medicare_marketing:'Medicare marketing and plan comparisons',
+ consequential_decisions:'Any step where AI helps decide on a person (hiring, tenants, coverage, credit)',
+ recording_consent:'Calls or meetings that are recorded or transcribed',
+ lien_waivers:'Lien waivers and lien notices',
+ legal_intake:'Intake forms and replies to people asking for legal help',
+ insurance_coverage:'Any message about insurance coverage',
+ adviser_communication:'Client messages and briefings from a registered adviser',
+ tax_circular_230:'Tax work and client tax communications',
+ construction_safety_deadlines:'Safety documents and construction deadlines',
+ manufacturing_machine_safety:'Machine and shop-floor safety steps',
+ export_control:'Shipments and data that may be export controlled',
+ employment_decisions:'Hiring, scheduling and other employment decisions',
+ fair_housing:'Rental listings, screening and tenant messages',
+ entry_notice:'Notices before entering a rented home',
+ distribution_price_unit:'Price lists and quotes by unit',
+ pricing:'Prices you show or send',
+ business_texting:'Every text message you send',
+ review_requests:'Every request for a customer review',
+ auto_renewal:'Service agreements and plans that renew automatically',
+ financing:'Any ad or message that mentions financing or monthly payments',
+ licence_number:'Every ad and web page template',
+ environmental:'Tank, inspection, release and permit records',
+ financial_schedule:'Financial schedules and reports',
+ public_adjuster:'Any step about an insurance claim, supplement or adjuster',
+ access_codes:'Door codes, lockbox codes and keys',
+ bail_no_skip_trace:'Bail work and locating people'
+});
+export const INDUSTRY_USE='Rules for your industry';
+for(const s of Object.keys(A3_SETS))if(!Object.hasOwn(SET_USE,s))throw new Error(`SET_USE_MISSING ${s}`);
+// The sets one order prints, with their lines (linesFor decides; a set prints when any of its lines is chosen).
+export function pinnedSetsFor(pack,opts={}){
+ if(!pack||typeof pack!=='object'||typeof pack.id!=='string')return [];
+ const {ids}=linesFor(pack,opts),out=[];
+ const inSet=new Set(Object.values(A3_SETS).flat());
+ for(const [set,members] of Object.entries(A3_SETS)){const chosen=ids.filter(id=>members.includes(id));if(chosen.length)out.push({set,use:SET_USE[set],lines:chosen.map(line)});}
+ // The pack's own lines (pack.lines), which belong to no A3 set, print as one group.
+ const own=ids.filter(id=>!inSet.has(id));if(own.length)out.push({set:'industry',use:INDUSTRY_USE,lines:own.map(line)});
+ return out;
+}
