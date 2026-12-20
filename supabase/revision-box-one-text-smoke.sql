@@ -18,6 +18,8 @@ do $$ declare r jsonb;c constant uuid:='a9300000-0000-4000-8000-000000000001';me
  if (select message from public.spry_portal_requests where id=(r->>'id')::uuid) is distinct from t then raise exception 'one box not stored as written';end if;
  if public.spry_submit_revision_items(c,me,jsonb_build_array(jsonb_build_object('wrong',repeat('x',5000))))->>'ok'<>'true' then raise exception '5,000 refused';end if;
  if public.spry_submit_revision_items(c,me,jsonb_build_array(jsonb_build_object('wrong',repeat('x',5001))))->>'reason'<>'invalid' then raise exception '5,001 accepted';end if;
+ -- Ten full items (about 50,000 characters) fit the widened message check (portal-request-message-wider.sql).
+ if public.spry_submit_revision_items(c,me,(select jsonb_agg(jsonb_build_object('part','Part '||g,'wrong',repeat('y',5000),'instead',repeat('z',700))) from generate_series(1,10) g))->>'ok'<>'true' then raise exception 'ten full items refused';end if;
  -- A labelled item still reads as before.
  r:=public.spry_submit_revision_items(c,me,'[{"part":"Overview","wrong":"Ten or more characters of trouble."}]');
  if (select message from public.spry_portal_requests where id=(r->>'id')::uuid) not like 'Part of the Blueprint: Overview%' then raise exception 'labelled item changed';end if;
