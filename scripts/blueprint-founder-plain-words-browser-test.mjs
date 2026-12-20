@@ -63,7 +63,7 @@ try{
   assert.ok(!st.ta,'no rewrite ask for a section the AI cannot rewrite here');assert.equal(await page.$eval('details.cockpit-section-editor',d=>d.open),true,'the hand editor opens at '+width);
   await page.evaluate(()=>{document.querySelector('details.cockpit-more-tools').open=false;});
   // Clearing: while it runs the button says so, and afterwards the push bar says Approve is open (the panel reloads).
-  for(const cb of await page.$$('.cockpit-card input[type=checkbox]'))await cb.check();
+  for(const cb of await page.$$('.cockpit-card input[type=checkbox]:not([data-autorev-toggle])'))await cb.check();
   await page.fill('.cockpit-card textarea','Checked both flags against the Blueprint text.');
   await page.click('text=Clear the ticked flags');
   await page.waitForFunction(()=>/flags? cleared\. You can approve and send now\./.test(document.querySelector('.cockpit-push-ready')?.textContent||''),null,{timeout:8000});

@@ -24,3 +24,4 @@ await assert.rejects(execute(env,async()=>Response.json({processed:false,notific
 console.log('Independent scheduler lane tests passed.');
 
 await assert.rejects(execute(env,async()=>Response.json({processed:false,digest_state:'failed'})),/JOB_FAILED/);
+await assert.rejects(execute(env,async()=>Response.json({processed:false,autorev_state:'failed'})),/JOB_FAILED/);

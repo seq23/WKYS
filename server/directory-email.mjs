@@ -7,6 +7,7 @@
 import {optin,mail} from './commercial.mjs';
 import {capture,db,enabled,boundedText,uuid,emailOK,HttpError,publicRate} from './funnel.mjs';
 import {findEntry,entryText} from '../site/directory.mjs';
+import {renderBrandedEmailHtml} from './referral-codes.mjs';
 
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const reply=(status,message)=>new Response(JSON.stringify({ok:status===200,message}),{status,headers});
@@ -34,7 +35,11 @@ export async function directoryEmail(request,env,deps={capture,optin,mail,public
     const contact=await deps.capture(env,{id:d.id,email,name:'Directory reader',company:'',one_pager:entry.slug,consent:true,marketing,attribution:{utm_source:'directory',utm_medium:'one-pager',utm_campaign:entry.slug,landing:'/directory/'+entry.slug+'/'}},'directory_reader');
     const origin=new URL(request.url).origin;
     const body=entryText(entry,origin)+'\n\nYou asked for this on '+origin+'/directory/'+entry.slug+'/. We will not email you again unless you ticked the newsletter box and confirm it.\nQuestions: reply to this email.';
-    await deps.mail(env,email,'Your AI one-pager: '+entry.title,body,d.id);
+    const subject='Your AI one-pager: '+entry.title;
+    // Her note 20 Dec 2026 ("neither are formatted emails"): the same branded layout as every other email, with a real
+    // button to the page on the first screen. The plain text stays as the fallback.
+    const html=renderBrandedEmailHtml({subject,bodyText:body,ctaUrl:origin+'/directory/'+entry.slug+'/',ctaLabel:'Open the one-pager →',ctaAfterBlocks:2});
+    await deps.mail(env,email,subject,body,d.id,undefined,html);
     if(marketing)await deps.optin(env,deps.db(env),{id:contact});
     return reply(200,marketing?SENT_CONFIRM:SENT);
   }catch(e){
