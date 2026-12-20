@@ -75,7 +75,13 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.equal(stop('wf_c'),ROW_TEXT.stop_keep);
  assert.equal(stop('wf_d'),ROW_TEXT.stop_used,'item 19: "used" is the buyer\'s yes, so the check question never prints');
  assert.ok(!/would anyone ask/.test(stop('wf_d')),'no "would anyone ask" where the buyer already said yes');
- assert.equal(stop(NO_INTAKE_WORKFLOW),ROW_TEXT.stop_ask('Dispatch board'));}
+ assert.equal(stop(NO_INTAKE_WORKFLOW),ROW_TEXT.stop_ask('Dispatch board'));
+ // Item 19: no answer to "would anyone notice", but the row says a customer's call or form starts it, or a payment ends it.
+ const rows=[{id:'e1',starts:'form'},{id:'e2',starts:'call'},{id:'e3',ends:'payment'},{id:'e4',o_after_hours:'yes'},{id:'e5',starts:'spreadsheet',ends:'document'},{id:'e6',starts:'form',needed:'duplicates',needed_other:'the CRM'}];
+ const st=id=>cardFrame({workflow_id:'W1',expert_kind:'dispatch',intake_workflow:id},v2({wf:rows}),{name:'Lead replies'}).stop;
+ for(const id of ['e1','e2','e3','e4']){assert.equal(st(id),ROW_TEXT.stop_customer,id+' starts with, or ends in, something a customer waits on');assert.ok(!/would anyone ask/.test(st(id)));}
+ assert.equal(st('e5'),ROW_TEXT.stop_ask('Lead replies'),'an internal sheet-to-document job still gets the check question');
+ assert.equal(st('e6'),ROW_TEXT.stop_merge('the CRM'),'the buyer\'s own answer wins over the row\'s picks');}
 // The APPROVAL POINT: the buyer's C5 picks (bank and payment changes always on), their limit, the trade's person-only
 // acts and who signs off.
 {const p=approvalPoint(v2({trade:{regulated_acts:['write_bond','not_a_real_act']}}),{family:'owner',approver:'Office manager'});
