@@ -77,6 +77,7 @@ assert.match(inside.text,/Inside the 7-day free-revision window/);
 const outside=revisionRequestEmail({order_id:'abcdef12-0000-4000-8000-000000000000',message:'m',revision_until:past,revision_used:false});
 assert.match(outside.text,/Outside the 7-day free-revision window/);assert.doesNotMatch(outside.subject,/inside the free window/);
 assert.match(revisionRequestEmail({message:'m',revision_until:soon,revision_used:true}).text,/already used/);
+assert.ok(inside.text.includes('https://wekeepyouspry.com/founder?client='+client),'the alert opens straight on this client');
 // Her ask: "how will i tell which customer it is". Name and email lead the subject and the facts; control characters never reach the subject.
 {const e=revisionRequestEmail({order_id:'abcdef12-0000-4000-8000-000000000000',message:'m',revision_until:soon,revision_used:false,sent_by:'helper@example.com',
   customer:{name:'Dana Cole',email:'dana@example.com',business:'Cypress Air\r\nBcc: x@evil.test',prepared_for:'Dana Cole'}});

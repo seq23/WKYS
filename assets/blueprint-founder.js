@@ -1550,7 +1550,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
   policyPane.replaceChildren(box);
  }
 
- try{await refresh();}catch(e){status.textContent='Review Cockpit unavailable: '+e.message;}
+ // A link from an alert email opens that client (/founder?client=<workspace id>); anything else opens the queue as before.
+ const linked=(()=>{try{const v=new URLSearchParams(location.search).get('client');return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v||'')?v.toLowerCase():undefined;}catch{return undefined;}})();
+ try{await refresh(linked);}catch(e){status.textContent='Review Cockpit unavailable: '+e.message;}
 }
 
 export async function renderTeamAccess(root,token,isCurrent){
