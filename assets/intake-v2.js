@@ -922,15 +922,32 @@ export function dataRule(v={}){
  return out;
 }
 export function intakeVersion(answers={}){return answers&&answers.intake_version===INTAKE_VERSION&&isObj(answers.v2)?2:1;}
+/** Each "Not sure" ref as a plain question name: "Hours a week saved", or "Invoicing: How often it runs", never a field id. */
+export function notSureLabels(v={}){
+ const t=typeOf(v);
+ return notSureList(v).map(ref=>{
+  const m=/^wf\.([^.]+)\.(.+)$/.exec(ref);
+  if(m){const w=(v.wf||[]).find(x=>String(x.id)===m[1]),f=WF_BY_ID.get(m[2]);return `${w?.name||'A workflow'}: ${f?fieldLabel(f,t,v):m[2].replaceAll('_',' ')}`;}
+  const f=ALL_FIELDS.get(ref);return f?fieldLabel(f,t,v):ref.replaceAll('_',' ');
+ });
+}
+/** The figures the writer and the money section use are the top-level finance_* keys of the stored answers. When the buyer's
+ *  typed totals are there they win over the per-workflow minutes (20 Dec 2026: the card said 0 h while the Blueprint said 95 h). */
+export function typedFigures(answers={}){
+ const total=Number(answers?.finance_total_hours_week),elig=Number(answers?.finance_eligible_hours_week),rate=Number(answers?.finance_hourly_value_usd);
+ if(!(Number.isFinite(total)&&total>0))return null;
+ return {total,elig:Number.isFinite(elig)&&elig>=0?elig:total,rate:Number.isFinite(rate)&&rate>0?rate:null,note:String(answers.finance_hourly_note||'')};
+}
 /** The read-only summary card on every draft. */
 export function intakeSummary(answers={}){
  if(intakeVersion(answers)===1)return {version:1,buyer:answers?.buyer_family||null,note:'v1 intake (free-text answers, before 11 Dec 2026). The raw answers are in the evidence drawer.'};
- const raw=answers.v2,v=raw,t=typeOf(v),tot=totals(v),ranked=rankWorkflows(v),label=id=>goalOptions(t).find(g=>g.id===id)?.label||id;
+ const raw=answers.v2,v=raw,t=typeOf(v),tot0=totals(v),typed=typedFigures(answers),ranked=rankWorkflows(v),label=id=>goalOptions(t).find(g=>g.id===id)?.label||id;
+ const tot=typed?{...tot0,hours_week:typed.total,business_hours_week:typed.elig,to_measure:0,rate:typed.rate?{usd:typed.rate,source:'typed',label:typed.note}:tot0.rate,value_week_usd:typed.rate?Math.round(typed.elig*typed.rate):tot0.value_week_usd,value_year_usd:typed.rate?Math.round(typed.elig*typed.rate)*52:tot0.value_year_usd}:tot0;
  const pick=(f,id)=>id===NOT_SURE?'Not sure':optionsFor(ALL_FIELDS.get(f),t).find(x=>x.id===id)?.label||null;
  return {version:2,type:t,type_label:BUYER_TYPES.find(b=>b.id===t).label,alias:v.c2||'',country:[v.c3_country,v.c3_region].filter(Boolean).join(', '),
   goals:(Array.isArray(v.c4_goals)?v.c4_goals:[]).slice(0,3).map(label),goal_line:v.c4_line||'',
   time_back:v.time_back===NOT_SURE?['Not sure']:(Array.isArray(v.time_back)?v.time_back:[]).map(id=>pick('time_back',id)||id),time_back_line:v.time_back_line||'',
-  hours_week:tot.hours_week,value_week_usd:tot.value_week_usd,value_year_usd:tot.annualised?tot.value_year_usd:null,hourly:tot.rate?{usd:tot.rate.usd,source:tot.rate.source,label:tot.rate.label}:null,
+  figures_from:typed?'typed':'workflows',hours_week:tot.hours_week,value_week_usd:tot.value_week_usd,value_year_usd:tot.annualised?tot.value_year_usd:null,hourly:tot.rate?{usd:tot.rate.usd,source:tot.rate.source,label:tot.rate.label}:null,
   budget:{monthly:num(v.c14_exact)?`$${num(v.c14_exact)} a month (exact)`:pick('c14',v.c14),once:num(v.c15_exact)?`$${num(v.c15_exact)} (exact)`:pick('c15',v.c15)},setup:{who:pick('c11',v.c11),hours:pick('c12',v.c12)},
   workflow_count:ranked.length,top:ranked.slice(0,FULL_PLANS).map(r=>({rank:r.rank,name:r.name,hours:r.hours,reason:r.reason,starred:r.starred,ref:workflowRef(r.id,'name')})),
   industry:t==='multi_venture'?industriesOf(v).map(i=>INDUSTRY_BY_ID.get(i).label).join(', ')||null:v.c1b?[pick('c1b',v.c1b),v.c1b_sub?pick('c1b_sub',v.c1b_sub):null,v.c1b_line||null].filter(Boolean).join(' · '):null,
@@ -938,7 +955,7 @@ export function intakeSummary(answers={}){
   data:dataRule(v),approvals:approvalsOf(v).map(id=>pick('c5',id)||id),to_measure:tot.to_measure,
   unit_values:unitRows(v),
   dashboard:{home:homePick(v),how:v.daily_how===undefined?'not given':many(ALL_FIELDS.get('daily_how'),t,v.daily_how),look:v.dash_look===undefined?null:pick('dash_look',v.dash_look),like:v.dash_like||null,reach:v.reach_ai===undefined?'not given':many(ALL_FIELDS.get('reach_ai'),t,v.reach_ai)},
-  starred:ranked.find(r=>r.starred)?.name||null,security:securityLevel(v),modules:{agents:pick('agents_pref',v.agents_pref),ads:v.ads_run===undefined?null:pick('ads_run',v.ads_run),website:t==='multi_venture'?(Array.isArray(v.site_by_venture)?v.site_by_venture.map(r=>`${r.venture}: ${r.has||'?'}`).join(', '):null):v.site_has===undefined?null:pick('site_has',v.site_has)},not_sure:notSureList(raw),contradictions:contradictions(raw),ack:answers.ack_record||null,
+  starred:ranked.find(r=>r.starred)?.name||null,security:securityLevel(v),modules:{agents:pick('agents_pref',v.agents_pref),ads:v.ads_run===undefined?null:pick('ads_run',v.ads_run),website:t==='multi_venture'?(Array.isArray(v.site_by_venture)?v.site_by_venture.map(r=>`${r.venture}: ${r.has||'?'}`).join(', '):null):v.site_has===undefined?null:pick('site_has',v.site_has)},not_sure:notSureList(raw),not_sure_labels:notSureLabels(raw),contradictions:contradictions(raw),ack:answers.ack_record||null,
   notes:Object.fromEntries([['core_notes',v.core_notes],['pack_notes',v.pack_notes],['final_notes',v.final_notes]].filter(([,x])=>x)),
   extra_asks:Array.isArray(v.extra_asks)?v.extra_asks.map(r=>r.item).filter(Boolean):[],
   workflow_notes:(v.wf||[]).filter(w=>w.notes).map(w=>({ref:workflowRef(w.id,'notes'),name:w.name||'',notes:w.notes}))};

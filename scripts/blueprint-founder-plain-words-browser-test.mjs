@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// The founder approval screen in real Chromium (20 Dec 2026, batch A of the founder-walk list): the real cockpit module draws
+// the real server's detail and digest (recorded candidate, no AI), at 320 and 390 px. It must say each flag in plain words
+// (no MAIN_READ_LONG), fold the tools approval does not need under "More tools", say why Approve is locked beside the button,
+// and show the renderer's own reason when the preview fails. Needs Chromium (npx playwright install chromium).
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {readFileSync} from 'node:fs';
+import {join,normalize} from 'node:path';
+import {blueprintFounder} from '../server/blueprint-founder.mjs';
+const root=new URL('..',import.meta.url).pathname;
+let chromium;try{({chromium}=await import('playwright'));}catch{console.error('NAMED STOP DEPS_MISSING: playwright (run npm ci)');process.exit(2);}
+const client='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),dsha='d'.repeat(64);
+const cand={client_id:client,revision:2,assessment_revision:23,state:'ready_for_founder_review',intake:{intake_version:2,v2:JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-solo-v2.json',import.meta.url),'utf8')).v2,finance_total_hours_week:'95',finance_eligible_hours_week:'39.5',finance_hourly_value_usd:'21',ack_record:{accepted_at:'2026-12-20T04:38:00.000Z',text_version:'submit-ack-2026-12-11-ai-planning'}},
+ export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST saves $9,999'}]},evidence:[],
+  render_records:{flags:[{kind:'warning',section:'Executive summary',text:'MAIN_READ_LONG'}],asks_heard:[],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money']},calls_used:23}}};
+let clearedNow=false;
+const ownerRpc=async(fn)=>{if(fn==='spry_blueprint_digest_clear'){clearedNow=true;return {cleared:true};}if(fn==='spry_blueprint_owner_allowed')return true;if(fn==='spry_blueprint_get')return cand;if(fn==='spry_blueprint_queue')return [{client_id:client,revision:2,state:cand.state}];
+ if(fn==='spry_blueprint_stuck_queue')return [];if(fn==='spry_blueprint_digest_get')return null;if(fn==='spry_blueprint_policy')return {margin_bps:2500};if(fn==='spry_blueprint_cost_list'||fn==='spry_blueprint_rate_list')return [];if(fn==='spry_blueprint_delivery_status')return {state:'not_published_or_correction_pending'};if(fn==='spry_blueprint_note_get')return null;return {ok:true};};
+const serviceRpc=async(path,method,body)=>({digest_sha256:dsha,flag_count:body.p_content.blocking.length,cleared:clearedNow});
+const PAGE=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/client.css"><link rel="stylesheet" href="/assets/founder-plain-words.css"></head><body><main><div id="root"></div></main><script type="module">
+import {renderBlueprintReview} from '/assets/blueprint-founder.js';
+window.err=null;try{await renderBlueprintReview(document.getElementById('root'),'t',()=>true);}catch(e){window.err=String(e.message);}window.ready=true;</script></body></html>`;
+const server=createServer(async(req,res)=>{
+ const u=new URL(req.url,'http://x');
+ if(u.pathname==='/')return res.end(PAGE);
+ if(u.pathname.startsWith('/api/funnel/admin/blueprints')){
+  let b='';for await(const c of req)b+=c;res.setHeader('Content-Type','application/json');
+  if(u.pathname.endsWith('/preview')){res.statusCode=502;return res.end(JSON.stringify({error:'The PDF could not be drawn (Renderer said: a table in Roadmap is wider than the page).'}));}
+  try{const out=await blueprintFounder({path:u.pathname.replace('/api/funnel/',''),method:req.method,body:b?JSON.parse(b):{},query:u.searchParams,ownerRpc,serviceRpc,env:{},user:{id:'u'}});return res.end(JSON.stringify(out));}
+  catch(e){res.statusCode=e.status||500;return res.end(JSON.stringify({error:e.message}));}
+ }
+ const p=normalize(join(root,u.pathname));if(!p.startsWith(root)){res.statusCode=403;return res.end();}
+ try{const body=await readFile(p);res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript':p.endsWith('.css')?'text/css':'text/plain');res.end(body);}catch{res.statusCode=404;res.end();}
+});
+await new Promise(r=>server.listen(0,r));const url='http://127.0.0.1:'+server.address().port+'/';
+let browser;try{browser=await chromium.launch();}catch(e){console.error('NAMED STOP CHROMIUM_MISSING: '+String(e.message).split('\n')[0]);server.close();process.exit(2);}
+try{
+ for(const [width,scheme] of [[320,'light'],[390,'dark']]){
+  const page=await browser.newPage({viewport:{width,height:900},colorScheme:scheme});const errs=[];page.on('pageerror',e=>errs.push(e.message));
+  clearedNow=false;await page.goto(url);await page.waitForFunction(()=>window.ready===true);
+  assert.equal(await page.evaluate(()=>window.err),null,'cockpit threw at '+width);
+  await page.waitForSelector('.cockpit-digest-flag',{timeout:8000});
+  const shown=await page.evaluate(()=>document.getElementById('root').innerText);
+  assert.ok(!/MAIN_READ_LONG|c\d+, c\d+|\{"state"/.test(shown),'no raw code or JSON on the card at '+width+': '+shown.slice(0,300));
+  assert.match(shown,/95 h\/week/);assert.ok(!/at 0 until measured|\b0 h\/week across/.test(shown),'hours are the buyer\u2019s typed total, never 0');assert.match(shown,/\$830\/week/);assert.match(shown,/Ticked 19 Dec, 10:38 PM CT \(terms of 11 Dec\)/,'the confirmation reads as a date and the terms date, not an ISO stamp');
+  assert.match(shown,/Where: Executive summary/);assert.match(shown,/What to do:/);
+  const more=await page.evaluate(()=>{const d=document.querySelector('details.cockpit-more-tools');return d?{open:d.open,inner:d.innerText.length}:null;});
+  assert.ok(more&&more.open===false,'More tools exists and starts folded at '+width);
+  const outside=await page.evaluate(()=>[...document.querySelectorAll('.cockpit-card h3,.cockpit-card h4,.cockpit-card summary')].filter(n=>!n.closest('details.cockpit-more-tools')).map(n=>n.textContent));
+  assert.ok(outside.some(t=>/Review digest/.test(t))&&outside.some(t=>/Delivery & Push Controls/.test(t)),'digest and push bar stay in view');
+  assert.ok(!outside.some(t=>/Selective AI regeneration|Private owner economics|Raw delivery/.test(t)),'rewrite, economics and raw records are folded under More tools');
+  const ready=await page.textContent('.cockpit-push-ready');assert.match(ready,/Approve is locked: \d+ flags? to clear/,'the reason Approve is locked sits next to the buttons');
+  await page.waitForFunction(()=>/Renderer said/.test(document.getElementById('root').innerText),null,{timeout:8000});
+  // Clearing: while it runs the button says so, and afterwards the push bar says Approve is open (the panel reloads).
+  for(const cb of await page.$$('.cockpit-card input[type=checkbox]'))await cb.check();
+  await page.fill('.cockpit-card textarea','Checked both flags against the Blueprint text.');
+  await page.click('text=Clear the ticked flags');
+  await page.waitForFunction(()=>/flags? cleared\. You can approve and send now\./.test(document.querySelector('.cockpit-push-ready')?.textContent||''),null,{timeout:8000});
+  const over=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);assert.ok(over<=1,'no sideways scroll at '+width+' ('+over+' px over)');
+  assert.deepEqual(errs,[]);
+  if(process.env.SHOT_DIR){await page.screenshot({path:`${process.env.SHOT_DIR}/founder-${width}-${scheme}.png`,fullPage:false});if(width===390)console.log(shown.slice(0,1800));}
+  await page.close();
+ }
+ console.log('BLUEPRINT_FOUNDER_PLAIN_WORDS_BROWSER_PASS plain flags, More tools folded, Approve reason beside the button, renderer reason shown, no sideways scroll at 320 and 390 px (light and dark)');
+}finally{await browser.close();server.close();}

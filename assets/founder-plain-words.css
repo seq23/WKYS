@@ -1,0 +1,13 @@
+/* Founder approval screen in plain words (20 Dec 2026). Kept apart from client.css so the buyer portal's styles stay untouched. */
+.cockpit-flag-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cockpit-digest-flag .cockpit-flag-body>span{flex:0 0 auto;padding-left:0}
+.cockpit-flag-what{font-weight:600}
+.cockpit-flag-fix{color:var(--ink,inherit)}
+.cockpit-clear-status{min-height:1.4em;margin:6px 0 0;font-size:14px}
+.cockpit-push-ready{margin:6px 0 10px;padding:8px 10px;border-radius:8px;font-size:14px;line-height:1.45;border:1px solid var(--line,#ccd)}
+.cockpit-push-ready.tone-red{border-color:#b3261e}.cockpit-push-ready.tone-green{border-color:#1b7a43}.cockpit-push-ready.tone-amber{border-color:#9a6700}
+.cockpit-more-tools{margin:14px 0;border:1px solid var(--line,#ccd);border-radius:10px;padding:8px 12px}
+.cockpit-more-tools>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.cockpit-record-preview{margin:4px 0;line-height:1.5;overflow-wrap:anywhere}
+.cockpit-raw pre{max-width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.cockpit-delivery-status,.cockpit-econ-status{line-height:1.5}

@@ -8,9 +8,10 @@ import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blu
 import {renderFinancialModel} from './assessment-financial.mjs';
 import {heldFindings,reviewFlags} from '../assets/held-findings.js';
 import {printedLegalLines} from './render-records.mjs';
+import {SET_USE} from './line-sets.mjs';
+import {customerRevisionNote} from '../assets/founder-plain-words.js';
 
 export const DIGEST_VERSION=1;
-export const WRITER_CALLS=30,REVISION_CALLS=15;            // R10 and PD67 caps shown beside "Rewrite this section with my note"
 export const VENDOR_STALE_DAYS=180;                         // PD85: only price or plan rows older than this block one-click
 export const HELD_BANNER_HOURS=48,HELD_EMAIL_HOURS=60;       // PD85 time budget
 export const STUCK_NEAR_HOURS=4;                             // PD147: "near 1 business day" banner
@@ -218,7 +219,8 @@ export function buildDigest(candidate,{now=new Date()}={}){
  for(const v of vendor)if(v.price_or_plan&&!v.to_confirm&&daysOld(v.checked_at,day)>VENDOR_STALE_DAYS)block('vendor_stale',v.row,`${v.product||v.row}: a price or plan row last checked ${v.checked_at||'never'}, over ${VENDOR_STALE_DAYS} days ago.`);
  const trade=tradeBlock(rec?.trade||null,blocking);
  if(!rec?.trade&&(answers?.v2?.trade||answers?.trade))block('fit_check_missing','Trade','The trade step ran for this order but its record is missing.');
- const revision=Number(candidate?.assessment_revision)>0;
+ // The real customer-revision marker (20 Dec 2026): a "Client revision requested" change note. assessment_revision is the draft-attempt counter (23 on a first order), never a customer revision.
+ const revisionNote=customerRevisionNote(candidate),revision=revisionNote!==null;
  const callsUsed=Number.isFinite(Number(rec?.calls_used))?Number(rec.calls_used):null;
  const unsure=[...list(rec?.low_confidence).map(x=>({where:str(x?.where)||'Blueprint',text:str(x?.text)})),...vendor.filter(v=>v.to_confirm).map(v=>({where:v.row,text:'"to confirm" vendor row: the plan prints the "check your plan" path.'}))];
  const legalCalls=[...list(rec?.legal_calls).map(c=>({where:str(c?.where)||'Blueprint',text:str(c?.text)})),...(trade?.legal_calls||[]).map(text=>({where:'Trade',text}))];
@@ -227,11 +229,11 @@ export function buildDigest(candidate,{now=new Date()}={}){
   version:DIGEST_VERSION,client_id:candidate?.client_id,revision:candidate?.revision,report_sha256:ex.report_sha256||null,
   one_click:dedup.length===0,blocking:dedup,
   asks_heard:list(rec?.asks_heard).map(a=>({ask:str(a?.ask),landed:str(a?.landed)})),page_one:str(rec?.page_one)||null,
-  revision_block:revision?{revision_used:true,note:str(rec?.revision_note)||null}:null,
+  revision_block:revision?{revision_used:true,note:revisionNote||str(rec?.revision_note)||null}:null,
   trade,
-  legal_lines:{fired,expected:list(legal.expected).map(String)},legal_calls:legalCalls,low_confidence:unsure,
+  legal_lines:{fired,expected:list(legal.expected).map(String),labels:Object.fromEntries(Object.keys(fired).concat(list(legal.expected).map(String)).filter(k=>SET_USE[k]).map(k=>[k,SET_USE[k]]))},legal_calls:legalCalls,low_confidence:unsure,
   numbers:{total:numbers.length,flagged:numbers.filter(f=>f.status!=='sourced'),all:numbers},
-  money_rows:money,calls:{used:callsUsed,limit:revision?REVISION_CALLS:WRITER_CALLS,left:callsUsed===null?null:Math.max(0,(revision?REVISION_CALLS:WRITER_CALLS)-callsUsed)},
+  money_rows:money,calls:{used:callsUsed,limit:null,left:null},
   counts:{flags:dedup.length,figures:numbers.length,unsourced:numbers.filter(f=>f.status!=='sourced').length,legal_calls:legalCalls.length,
    legal_lines_fired:Object.values(fired).reduce((a,b)=>a+(Number(b)||0),0),held:list(rec?.held).length,money_rows:money?.printed??null,money_rows_from_buyer:money?.from_buyer??null,calls_used:callsUsed,revision_used:revision}
  };
