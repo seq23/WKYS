@@ -317,7 +317,9 @@ export function rankCards(answers={},{goalLabels={}}={}){
  if(answers.cb3==='personal')personal.slice(0,2).forEach(x=>force(x.w.id,'personal lane'));
  if(answers.cb3==='both'){force(personal[0]?.w.id,'personal lane');force(business[0]?.w.id,'business lane');}
  const pack=getPack(answers.c1b);
- if(pack.safety_critical===true&&answers.o5==='nobody')force(top(byScore,x=>x.w.after_hours===true),'after-hours coverage');
+ // Batch B item 10: this read answers.o5 and w.after_hours, keys the v2 intake never writes, so the after-hours workflow of a
+ // safety-critical trade with nobody on call was never forced in. The v2 keys: after_hours (nobody, or not sure) and o_after_hours.
+ if(pack.safety_critical===true&&(answers.after_hours==='nobody'||answers.after_hours===NOT_SURE))force(top(byScore,x=>x.w.o_after_hours==='yes'),'after-hours coverage');
  // The buyer's own order wins when the forced set is larger than the 15.
  const own=id=>pos.has(id)?pos.get(id):id===answers.star?-1:1e6+byScore.findIndex(x=>x.w.id===id);
  let forcedIds=[...forced.keys()].filter(id=>scored.some(x=>x.w.id===id)).sort((a,b)=>own(a)-own(b));

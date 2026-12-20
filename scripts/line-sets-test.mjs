@@ -117,11 +117,11 @@ assert.equal(line('automated_reply_opener'),'This is an automated reply.');
 // 7d. The quote-only line (p1b copy, counsel 12 Dec 2026): no figure in either form.
 for(const id of ['vendor_quote_only','vendor_quote_only_short','vendor_quote_only_total'])assert.doesNotMatch(line(id),/\$|USD|\d/,id);
 // 8. The expert lens (PD2, PD108): one form, process only for licensed roles, never an authorship or years claim.
-assert.equal(expertLens('HVAC dispatcher'),"EXPERT LENS: a veteran HVAC dispatcher's lens");
-assert.equal(expertLens('PI pre-litigation attorney',true),"EXPERT LENS: a veteran PI pre-litigation attorney's lens (process only)");
+assert.equal(expertLens('HVAC dispatcher'),"EXPERT LENS: a veteran HVAC dispatcher");
+assert.equal(expertLens('PI pre-litigation attorney',true),"EXPERT LENS: a veteran PI pre-litigation attorney (process only)");
 for(const id of PACK_IDS)for(const kind of Object.keys(PACKS[id].expert_table)){const r=expertRole(id,kind);const l=expertLens(r.role,r.process_only);
  assert.doesNotMatch(l,/designed by|our expert|reviewed by a|\bcertified\b|\blicensed\b|from the expert's experience|\d+\s*years?/i,l);
- assert.match(l,/^EXPERT LENS: a veteran .+ lens( \(process only\))?$/,l);}
+ assert.match(l,/^EXPERT LENS: a veteran .+?( \(process only\))?$/,l);assert.doesNotMatch(l,/\blens\b.*\blens\b|'s lens|s' lens/i,'item 18: the word lens is printed once, in the label: '+l);}
 assert.throws(()=>expertLens(''),TypeError);
 // 9a. Word for word (V25, counsel): the lines whose copies used to live in pages, the agreement and tests are pinned
 //     here by SHA-256, so every surface reads one text and no legal line changes by a single word unnoticed.
@@ -169,4 +169,10 @@ assert.throws(()=>expertLens(''),TypeError);
  assert.equal(pinnedWords(hs,plain),'','a line already printed is not printed twice');
  for(const id of PACK_IDS)if(id!=='household')assert.ok(pinnedWords({v2:{c1:'business',c1b:id}},'').length>0,`${id} prints no pinned lines`);
 }
+// Item 21 (batch B): every line of the auto-renewal, financing and licence-number sets that the Workbook's "Words to keep in your messages" prints is a full sentence counsel signs,
+// never a lowercase fragment or a bare [placeholder] standing alone.
+for(const set of ['auto_renewal','financing','licence_number'])for(const id of A3_SETS[set]){const t=line(id);
+ assert.match(t,/^[A-Z\u00C0-\u024F]/,`${set}/${id} starts with a capital: ${t}`);assert.match(t,/[.!?]$/,`${set}/${id} ends as a sentence: ${t}`);
+ assert.doesNotMatch(t,/^\[[^\]]*\]\.?$/,`${set}/${id} is a bare placeholder: ${t}`);}
+for(const id of ['auto_renewal_line','licence_number_placeholder','financing_placeholder','brokerage_licence_placeholder'])assert.ok(line(id).split(/\s+/).length>=6,`${id} is a full line: ${line(id)}`);
 console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside it except the SHA-256-frozen archive.`);

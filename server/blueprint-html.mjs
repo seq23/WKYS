@@ -33,7 +33,10 @@ export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif
 export const FONTS_SLOT='/*@font-faces*/';
 const PALETTE=Object.freeze({forest:'#14251E',lime:'#D9FCA0',oat:'#F6F4EB',sage:'#82967D',ink:'#202421'});
 
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// One money style on the page (batch B item 24): the plan's code lines and the writer's prose carry "USD 25"; every printed
+// amount reads "$25". Stored text is untouched (the checks and the cost parsers read "USD"); only what a person reads changes.
+export const printedMoney=s=>String(s??'').replace(/\bUSD\s?(?=\d)/g,'$');
+const esc=s=>printedMoney(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
 const items=listItems;
@@ -111,7 +114,7 @@ export const SITUATION_LABEL=Object.freeze({ready_text:'Ready to send',tonight:'
 function recordTable(h,rows,nm){
  return rows.map((r,i)=>{
   const wf=str(r.workflow_id),sitLabel=h==='For your situation'?SITUATION_LABEL[str(r.kind)]:'';
-  const head=sitLabel?esc(sitLabel):wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:(rows.length>1?`Item ${i+1}`:'');
+  const head=sitLabel?esc(sitLabel):wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:'';
   const options=h==='Implementation options'?tradeoffRows(r.tradeoff,r.approach):null;
   const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v,nm.report))}</td></tr>`).join('');
   return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
@@ -167,7 +170,7 @@ function approvalBox(f){
  return `<div class="callout approval"><p class="callout-label">Approval point</p><p>${esc(f.approval.line)}</p>${f.approval.acts.length?list(f.approval.acts):''}</div>`;
 }
 const r4bBox=f=>f.per_card_line?`<div class="callout r4b"><p>${esc(f.per_card_line)}</p></div>`:'';
-// The lens is the pinned line ("EXPERT LENS: a veteran …'s lens"), which carries its own label.
+// The lens is the pinned line ("EXPERT LENS: a veteran …"), which carries its own label.
 const lensBox=f=>`<div class="callout lens"><p>${esc(f.lens)}</p></div>`;
 
 // Plan at a glance: one summary box per card, three to a page (V1 card summary box).

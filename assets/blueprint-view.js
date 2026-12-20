@@ -166,14 +166,17 @@ function citeSources(sections,firstStepEarly=false){
   if(!src){f.value=cost?m[2]:'Seen on a vendor’s public page: “'+m[2]+'”';continue;}
   if(!order.includes(src))order.push(src);const n=order.indexOf(src)+1;src.uses.push({cost:cost?f.key.split(' ')[0]:null,text:m[2],where:s.heading});
   f.value=cost?m[2]+' ('+src.vendor+' public pricing page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}
- for(const src of found.values())if(!order.includes(src))order.push(src);
+ // Batch B item 22: a source nothing cites is not listed (the old "checked for this Blueprint; not cited in the text" rows).
+ // One whose number the text still names (inside a sentence, an unknown, a list) stays, so that number has an entry to point to.
+ for(const s of sections){if(s.appendix)continue;const texts=[...s.records.flatMap(r=>[...r.fields.map(f=>f.value),...r.evidence,...r.unknowns]),...(s.financial||[]).map(l=>typeof l==='string'?l:JSON.stringify(l))];
+  for(const t of texts)for(const id of eids(String(t))){const src=found.get(id);if(!src)continue;if(!order.includes(src))order.push(src);(src.named??=new Set()).add(s.heading);}}
  // Any ID still in the text (inside a sentence, an unknown, a list) reads as its source number, never "E3".
  const ids=new Map();for(const [id,src] of found)ids.set(id,order.indexOf(src)+1);
  if(!app)return ids;
  app.heading='Sources we checked';app.note=order.length?SOURCES_NOTE:NO_SOURCE;
  app.appendix=order.map((src,i)=>{const feats=src.uses.filter(u=>!u.cost).map(u=>u.text),costs=src.uses.filter(u=>u.cost),where=[...new Set(src.uses.map(u=>u.where))];
   const used=[feats.length?'confirming that '+src.vendor+' offers '+quoted(feats):'',...costs.map(u=>(u.cost==='setup'?'the setup cost ':'the running cost ')+'“'+u.text+'”')].filter(Boolean);
-  return {n:i+1,title:(i+1)+'. '+src.vendor,pairs:[{label:'Link',text:src.url||'Not recorded'},{label:'Checked',text:plainDate(src.checked)},...(src.also?[{label:'Also checked',text:src.also}]:[]),...(src.prices.length?[{label:'Price on the page',text:src.prices.join('; ')}]:[]),{label:'Used for',text:used.length?sentenceCase(used.join('; '))+' ('+where.join(', ')+').':'Checked for this Blueprint; not cited in the text.'}],lines:[]};});
+  return {n:i+1,title:(i+1)+'. '+src.vendor,pairs:[{label:'Link',text:src.url||'Not recorded'},{label:'Checked',text:plainDate(src.checked)},...(src.also?[{label:'Also checked',text:src.also}]:[]),...(src.prices.length?[{label:'Price on the page',text:src.prices.join('; ')}]:[]),{label:'Used for',text:used.length?sentenceCase(used.join('; '))+' ('+where.join(', ')+').':'Named in the text ('+[...(src.named||[])].join(', ')+').'}],lines:[]};});
  return ids;
 }
 
