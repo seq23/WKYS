@@ -43,6 +43,7 @@ create table if not exists public.spry_autorev_jobs(
  covered_until timestamptz not null,
  base_revision integer not null,
  draft_revision integer,
+ saved boolean not null default false,
  window_label text not null check(window_label in ('inside','outside')),
  instructions text,
  changes jsonb,
@@ -147,6 +148,23 @@ end $$;
 revoke all on function public.spry_autorev_get(uuid) from public,anon,authenticated;
 grant execute on function public.spry_autorev_get(uuid) to service_role;
 
+-- The saved private draft, in the shape the review and the digest read (the owner function spry_blueprint_get needs a signed-in session).
+create or replace function public.spry_autorev_draft(p_job uuid) returns jsonb language plpgsql security definer set search_path='' as $$
+declare j public.spry_autorev_jobs%rowtype;r public.spry_blueprint_revisions%rowtype;a public.spry_assessments%rowtype;
+begin
+ select * into j from public.spry_autorev_jobs where id=p_job and state='drafting' and draft_revision is not null;
+ if not found then raise exception 'job has no draft in progress';end if;
+ select * into r from public.spry_blueprint_revisions where client_id=j.client_id and revision=j.draft_revision;
+ select * into a from public.spry_assessments where client_id=j.client_id;
+ if r.revision is null or r.state<>'needs_qa' then raise exception 'draft is not waiting for review';end if;
+ return jsonb_build_object('client_id',r.client_id,'revision',r.revision,'assessment_revision',r.assessment_revision,'state',r.state,
+  'report',r.report,'export_json',r.export_json,'proposal',r.proposal,'research_snapshot_id',r.research_snapshot_id,'change_note',r.change_note,
+  'intake',coalesce(a.answers,'{}'::jsonb),
+  'submitted_at',coalesce(a.ai_consent_at,a.updated_at));
+end $$;
+revoke all on function public.spry_autorev_draft(uuid) from public,anon,authenticated;
+grant execute on function public.spry_autorev_draft(uuid) to service_role;
+
 -- What the writer was told and what it changed (shown to the founder before and after).
 create or replace function public.spry_autorev_record(p_job uuid,p_instructions text,p_changes jsonb) returns boolean language plpgsql security definer set search_path='' as $$
 begin
@@ -156,16 +174,18 @@ end $$;
 revoke all on function public.spry_autorev_record(uuid,text,jsonb) from public,anon,authenticated;
 grant execute on function public.spry_autorev_record(uuid,text,jsonb) to service_role;
 
--- Save the private correction draft: the same steps as spry_blueprint_start_correction + spry_blueprint_save_revision, in one
--- transaction, with the founder as the acting user. The published customer version is never touched.
-create or replace function public.spry_autorev_save(p_job uuid,p_report text,p_export jsonb,p_proposal text,p_note text) returns integer
+-- Step 1 of the private correction draft: the same as spry_blueprint_start_correction, with the founder as the acting user.
+-- The metered writer calls (editorial_regeneration) are only allowed while the current revision is a private draft, so this
+-- copy of the published version is made BEFORE the writer runs, exactly as the manual route does. The published customer
+-- version is never touched.
+create or replace function public.spry_autorev_start(p_job uuid) returns integer
 language plpgsql security definer set search_path='' as $$
 declare j public.spry_autorev_jobs%rowtype;prior public.spry_blueprint_revisions%rowtype;pub public.spry_assessment_publications%rowtype;
- a public.spry_assessments%rowtype;f uuid;n integer;h text;note text:=btrim(coalesce(p_note,''));
+ a public.spry_assessments%rowtype;f uuid;n integer;
 begin
  perform pg_advisory_xact_lock(124914,11);
  select * into j from public.spry_autorev_jobs where id=p_job for update;
- if not found or j.state<>'drafting' then raise exception 'job is not drafting';end if;
+ if not found or j.state<>'drafting' or j.draft_revision is not null then raise exception 'job cannot start a draft';end if;
  f:=spry_private.autorev_actor();
  if f is null then raise exception 'no enrolled founder';end if;
  select r.* into prior from public.spry_blueprint_current cur join public.spry_blueprint_revisions r on (r.client_id,r.revision)=(cur.client_id,cur.revision)
@@ -175,24 +195,48 @@ begin
  if not found or pub.client_id is null or prior.revision is distinct from j.base_revision or prior.state<>'published' or a.status<>'published'
   or pub.report_sha256 is distinct from prior.report_sha256 or pub.report is distinct from prior.report
   or exists(select 1 from public.spry_blueprint_holds where client_id=j.client_id) then raise exception 'correction baseline stale or unverified';end if;
- if p_report is null or length(p_report) not between 100 and 610000 or p_export is null or octet_length(p_export::text)>1000000
-  or p_proposal is null or length(p_proposal)>20000 or length(note) not between 8 and 500 then raise exception 'invalid editorial revision';end if;
- h:=encode(sha256(convert_to(p_report,'UTF8')),'hex');
- if p_export->>'report_sha256' is distinct from h or jsonb_typeof(p_export->'sections')<>'object'
-  or p_export->'evidence' is distinct from prior.export_json->'evidence'
-  or p_export->'financial_inputs' is distinct from prior.export_json->'financial_inputs'
-  or p_export->'financial_model' is distinct from prior.export_json->'financial_model' then raise exception 'revision violates verified evidence and server finances';end if;
  insert into public.spry_blueprint_publication_history(client_id,revision,report,report_sha256,export_json,proposal,review_id,research_snapshot_id,published_at,actor)
  values(j.client_id,prior.revision,pub.report,pub.report_sha256,pub.export_json,pub.proposal,pub.review_id,pub.research_snapshot_id,pub.published_at,f) on conflict do nothing;
  if not exists(select 1 from public.spry_blueprint_publication_history where client_id=j.client_id and revision=prior.revision and report_sha256=pub.report_sha256)
  then raise exception 'publication archive conflict';end if;
  n:=prior.revision+1;
  insert into public.spry_blueprint_revisions(client_id,revision,assessment_revision,source_job,report,report_sha256,export_json,export_sha256,research_snapshot_id,review_id,proposal,proposal_sha256,state,change_note,actor)
- values(j.client_id,n,a.revision-1,null,p_report,h,p_export,encode(sha256(convert_to(p_export::text,'UTF8')),'hex'),prior.research_snapshot_id,null,p_proposal,encode(sha256(convert_to(p_proposal,'UTF8')),'hex'),'needs_qa',note,null);
+ values(j.client_id,n,a.revision-1,null,prior.report,prior.report_sha256,prior.export_json,prior.export_sha256,prior.research_snapshot_id,null,prior.proposal,prior.proposal_sha256,'needs_qa','AI-drafted client revision, not yet approved',null);
  update public.spry_blueprint_current set revision=n,updated_at=now() where client_id=j.client_id;
  insert into public.spry_blueprint_editorial_events(client_id,revision,action,actor,reason,report_sha256)
- values(j.client_id,n,'correction_start',f,left('AI-drafted correction, not yet approved: '||note,500),prior.report_sha256);
+ values(j.client_id,n,'correction_start',f,'AI-drafted correction, not yet approved: client revision requested',prior.report_sha256);
  update public.spry_autorev_jobs set draft_revision=n,updated_at=now() where id=p_job;
+ return n;
+end $$;
+revoke all on function public.spry_autorev_start(uuid) from public,anon,authenticated;
+grant execute on function public.spry_autorev_start(uuid) to service_role;
+
+-- Step 2: save the writer's revision as the next private revision (spry_blueprint_save_revision, founder acting). Once per job.
+create or replace function public.spry_autorev_save(p_job uuid,p_report text,p_export jsonb,p_proposal text,p_note text) returns integer
+language plpgsql security definer set search_path='' as $$
+declare j public.spry_autorev_jobs%rowtype;old public.spry_blueprint_revisions%rowtype;f uuid;n integer;h text;note text:=btrim(coalesce(p_note,''));
+begin
+ perform pg_advisory_xact_lock(124914,11);
+ select * into j from public.spry_autorev_jobs where id=p_job for update;
+ if not found or j.state<>'drafting' or j.draft_revision is null or j.saved then raise exception 'job cannot save a draft';end if;
+ f:=spry_private.autorev_actor();
+ if f is null then raise exception 'no enrolled founder';end if;
+ select r.* into old from public.spry_blueprint_current cur join public.spry_blueprint_revisions r on (r.client_id,r.revision)=(cur.client_id,cur.revision)
+  where cur.client_id=j.client_id for update of cur;
+ if old.revision is distinct from j.draft_revision or old.state<>'needs_qa' or exists(select 1 from public.spry_blueprint_holds where client_id=j.client_id)
+  then raise exception 'draft changed under the job';end if;
+ if p_report is null or length(p_report) not between 100 and 610000 or p_export is null or octet_length(p_export::text)>1000000
+  or p_proposal is null or length(p_proposal)>20000 or length(note) not between 8 and 500 then raise exception 'invalid editorial revision';end if;
+ h:=encode(sha256(convert_to(p_report,'UTF8')),'hex');
+ if p_export->>'report_sha256' is distinct from h or jsonb_typeof(p_export->'sections')<>'object'
+  or p_export->'evidence' is distinct from old.export_json->'evidence'
+  or p_export->'financial_inputs' is distinct from old.export_json->'financial_inputs'
+  or p_export->'financial_model' is distinct from old.export_json->'financial_model' then raise exception 'revision violates verified evidence and server finances';end if;
+ n:=old.revision+1;
+ insert into public.spry_blueprint_revisions(client_id,revision,assessment_revision,source_job,report,report_sha256,export_json,export_sha256,research_snapshot_id,review_id,proposal,proposal_sha256,state,change_note,actor)
+ values(j.client_id,n,old.assessment_revision,old.source_job,p_report,h,p_export,encode(sha256(convert_to(p_export::text,'UTF8')),'hex'),old.research_snapshot_id,null,p_proposal,encode(sha256(convert_to(p_proposal,'UTF8')),'hex'),'needs_qa',note,null);
+ update public.spry_blueprint_current set revision=n,updated_at=now() where client_id=j.client_id;
+ update public.spry_autorev_jobs set draft_revision=n,saved=true,updated_at=now() where id=p_job;
  return n;
 end $$;
 revoke all on function public.spry_autorev_save(uuid,text,jsonb,text,text) from public,anon,authenticated;
@@ -206,7 +250,7 @@ declare j public.spry_autorev_jobs%rowtype;r public.spry_blueprint_revisions%row
 begin
  perform pg_advisory_xact_lock(124914,11);
  select * into j from public.spry_autorev_jobs where id=p_job for update;
- if not found or j.state<>'drafting' or j.draft_revision is null then raise exception 'job is not drafting';end if;
+ if not found or j.state<>'drafting' or j.draft_revision is null or not j.saved then raise exception 'job is not drafting';end if;
  f:=spry_private.autorev_actor();
  if f is null then raise exception 'no enrolled founder';end if;
  select r0.* into r from public.spry_blueprint_current b join public.spry_blueprint_revisions r0 on (r0.client_id,r0.revision)=(b.client_id,b.revision) where b.client_id=j.client_id for update of b;

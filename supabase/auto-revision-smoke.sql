@@ -104,6 +104,12 @@ begin
  ex1:=g->'export_json';
  ex2:=jsonb_set(jsonb_set(ex1,'{report_sha256}',to_jsonb(encode(sha256(convert_to(rep2,'UTF8')),'hex'))),'{sections}','{"Architecture":"Make replaces Zapier"}'::jsonb);
  if public.spry_autorev_record(job1,'Name Make instead of Zapier in Quick Win 2.','[{"section":"Architecture"}]'::jsonb) is not true then raise exception 'record refused';end if;
+ n:=public.spry_autorev_start(job1);
+ if n<>2 then raise exception 'correction start should be revision 2, got %',n;end if;
+ begin
+  perform public.spry_autorev_bind(job1,(select id from public.spry_assessment_reviews where client_id=w limit 1),(select id from public.spry_assessment_reviews where client_id=w limit 1),'{}'::jsonb,true);
+  raise exception 'bound before the draft was saved';
+ exception when raise_exception then if sqlerrm like '%saved' then raise;end if;end;
  begin
   perform public.spry_autorev_save(job1,rep2,jsonb_set(ex2,'{evidence}','[{"claim":"forged"}]'::jsonb),'','Client revision requested: forged evidence');
   raise exception 'forged evidence accepted';
@@ -113,10 +119,12 @@ begin
   raise exception 'short note accepted';
  exception when raise_exception then if sqlerrm like '%accepted' then raise;end if;end;
  n:=public.spry_autorev_save(job1,rep2,ex2,'','Client revision requested: name Make in Quick Win 2');
- if n<>2 then raise exception 'draft revision should be 2, got %',n;end if;
+ if n<>3 then raise exception 'draft revision should be 3, got %',n;end if;
  if (select report from public.spry_assessment_publications where client_id=w)<>rep then raise exception 'the published version changed when the draft was saved';end if;
- if (select state from public.spry_blueprint_revisions where client_id=w and revision=2)<>'needs_qa' then raise exception 'draft is not needs_qa';end if;
+ if (select state from public.spry_blueprint_revisions where client_id=w and revision=3)<>'needs_qa' then raise exception 'draft is not needs_qa';end if;
  if not exists(select 1 from public.spry_blueprint_publication_history where client_id=w and revision=1 and report_sha256=rep_h) then raise exception 'revision 1 was not archived';end if;
+ g:=public.spry_autorev_draft(job1);
+ if (g->>'revision')::integer<>3 or g->>'report'<>rep2 or g->'intake'->>'tools'<>'Make' or (g->>'assessment_revision')::integer is null then raise exception 'draft getter wrong';end if;
  if not exists(select 1 from public.spry_blueprint_editorial_events where client_id=w and revision=2 and action='correction_start' and reason like 'AI-drafted%') then raise exception 'AI-drafted event missing';end if;
  begin
   perform public.spry_autorev_save(job1,rep2,ex2,'','Client revision requested: second save');
@@ -135,18 +143,18 @@ begin
   raise exception 'one review twice accepted';
  exception when raise_exception then if sqlerrm like '%accepted' then raise;end if;end;
  if not public.spry_autorev_bind(job1,rr[1],rr[2],'{"verdict":"pass"}'::jsonb,true) then raise exception 'clean reviews refused';end if;
- if (select state from public.spry_autorev_jobs where id=job1)<>'ready' or (select state from public.spry_blueprint_revisions where client_id=w and revision=2)<>'ready_for_founder_review' then raise exception 'bind did not make the draft ready';end if;
+ if (select state from public.spry_autorev_jobs where id=job1)<>'ready' or (select state from public.spry_blueprint_revisions where client_id=w and revision=3)<>'ready_for_founder_review' then raise exception 'bind did not make the draft ready';end if;
 
  -- 4. Switch OFF (default): never released.
  if (select auto_send from public.spry_autorev_policy where id) then raise exception 'switch is not off by default';end if;
  if public.spry_autorev_release(job1) then raise exception 'released with the switch off';end if;
- if (select report from public.spry_assessment_publications where client_id=w)<>rep or exists(select 1 from public.spry_blueprint_approvals where client_id=w and revision=2) then raise exception 'switch off still approved or published';end if;
+ if (select report from public.spry_assessment_publications where client_id=w)<>rep or exists(select 1 from public.spry_blueprint_approvals where client_id=w and revision=3) then raise exception 'switch off still approved or published';end if;
 
  -- 6. The guards stay shut for everyone else.
  begin
   insert into public.spry_blueprint_approvals(client_id,revision,actor,mechanism,report_sha256,export_sha256,proposal_sha256,research_snapshot_id,review_id,proposal_review_id,policy_version)
   select r.client_id,r.revision,null,'AUTO',r.report_sha256,r.export_sha256,r.proposal_sha256,r.research_snapshot_id,r.review_id,r.proposal_review_id,(select max(version) from public.spry_blueprint_policy_versions)
-  from public.spry_blueprint_revisions r where r.client_id=w and r.revision=2;
+  from public.spry_blueprint_revisions r where r.client_id=w and r.revision=3;
   raise exception 'direct AUTO approval accepted';
  exception when raise_exception then if sqlerrm like '%accepted' then raise;end if;end;
  begin
@@ -193,9 +201,9 @@ begin
  -- 5c. Switch ON + clean + nothing held: published with an AUTO approval, never a person's signature.
  if not public.spry_autorev_release(job1) then raise exception 'clean draft not released with the switch on';end if;
  if (select report from public.spry_assessment_publications where client_id=w)<>rep2 then raise exception 'the customer version is not the new draft';end if;
- if (select state from public.spry_autorev_jobs where id=job1)<>'sent' or (select state from public.spry_blueprint_revisions where client_id=w and revision=2)<>'published' then raise exception 'job or revision not sent';end if;
- if not exists(select 1 from public.spry_blueprint_approvals where client_id=w and revision=2 and mechanism='AUTO' and actor is null) then raise exception 'AUTO approval row missing';end if;
- if not exists(select 1 from public.spry_blueprint_editorial_events where client_id=w and revision=2 and action='release' and reason like 'Published automatically%') then raise exception 'automatic release not logged';end if;
+ if (select state from public.spry_autorev_jobs where id=job1)<>'sent' or (select state from public.spry_blueprint_revisions where client_id=w and revision=3)<>'published' then raise exception 'job or revision not sent';end if;
+ if not exists(select 1 from public.spry_blueprint_approvals where client_id=w and revision=3 and mechanism='AUTO' and actor is null) then raise exception 'AUTO approval row missing';end if;
+ if not exists(select 1 from public.spry_blueprint_editorial_events where client_id=w and revision=3 and action='release' and reason like 'Published automatically%') then raise exception 'automatic release not logged';end if;
  if public.spry_autorev_release(job1) then raise exception 'a sent job released twice';end if;
  if public.spry_autorev_release_open(w) then raise exception 'release_open stayed true after the release';end if;
 
@@ -220,8 +228,10 @@ begin
  ex1:=g->'export_json';
  rep2:=rep2||' Third draft.';
  ex2:=jsonb_set(jsonb_set(ex1,'{report_sha256}',to_jsonb(encode(sha256(convert_to(rep2,'UTF8')),'hex'))),'{sections}','{"Architecture":"Third"}'::jsonb);
+ n:=public.spry_autorev_start(job3);
+ if n<>4 then raise exception 'third correction start should be revision 4';end if;
  n:=public.spry_autorev_save(job3,rep2,ex2,'','Client revision requested: third change');
- if n<>3 then raise exception 'third draft should be revision 3';end if;
+ if n<>5 then raise exception 'third draft should be revision 5';end if;
  rr:=pg_temp.autorev_reviews(w,founder_u,'fail');
  begin
   perform public.spry_autorev_bind(job3,rr[1],rr[2],'{}'::jsonb,true);
@@ -229,8 +239,8 @@ begin
  exception when raise_exception then if sqlerrm like '%bound' then raise;end if;end;
  if not public.spry_autorev_finish(job3,'held','{"verdict":"fail"}'::jsonb,'QA found a claim that needs the founder') then raise exception 'finish held refused';end if;
  if public.spry_autorev_release(job3) then raise exception 'a held draft was released';end if;
- if (select state from public.spry_blueprint_revisions where client_id=w and revision=3)<>'needs_qa' then raise exception 'held draft left needs_qa';end if;
- if (select report from public.spry_assessment_publications where client_id=w)<>(select report from public.spry_blueprint_revisions where client_id=w and revision=2) then raise exception 'a held draft changed the customer version';end if;
+ if (select state from public.spry_blueprint_revisions where client_id=w and revision=5)<>'needs_qa' then raise exception 'held draft left needs_qa';end if;
+ if (select report from public.spry_assessment_publications where client_id=w)<>(select report from public.spry_blueprint_revisions where client_id=w and revision=3) then raise exception 'a held draft changed the customer version';end if;
  if public.spry_autorev_finish(job3,'failed',null,'again') then raise exception 'a finished job was finished again';end if;
  -- While a draft waits for the founder, a newer request is not drafted over it.
  insert into public.spry_portal_requests(client_id,user_id,subject,message,created_at) values(w,founder_u,'Free revision request','Yet another change',now()+interval '6 minutes');
