@@ -3,6 +3,7 @@ import {deletionEmail,DELETION_EMAIL_KINDS,DELETION_EMAIL_SUBJECTS} from './dele
 import {REPLY_TO} from './contact.mjs';
 import {ensureReferralCode,formatReferralBlock,renderBrandedEmailHtml,resolveMailingAddress,POST_PURCHASE_DRIP_KINDS} from './referral-codes.mjs';
 import {bindLifecyclePayload} from './conversion-experiments.mjs';
+import {mintOpenLink,openLinkURL} from './open-link.mjs';
 import {remote,rest,rpc,need,reply,uuid} from './funnel.mjs';
 import {acquisitionLinks,acquisitionAdvice,openAcquisitionCheckout} from './growth-marketing.mjs';
 const one=async(c,t,q)=>(await rest(c,t,{...q,limit:'1'}))?.[0];
@@ -61,7 +62,9 @@ export async function lifecycleTick(env,c){
    }
    if(!openAcquisitionCheckout(session,order,contact)||await rpc(c,'spry_p2_checkout_current',{p_contact:job.contact_id,p_order:order.id,p_session:order.stripe_session})!==true)return finish('skipped',null,'CHECKOUT_NOT_OPEN');
   }
-  const link=acquisition?origin+acquisitionLinks[job.kind]:job.kind==='inquiry_ack'?origin:job.kind==='profile_results'?origin+'/discover':['checkout_recovery','long_term'].includes(job.kind)?origin+'/blueprint':origin+'/client';
+  // Blueprint-ready: the button opens the buyer's Blueprint in one press (a one-time 24-hour link whose secret rides in the URL fragment). No token stored = the plain workspace link.
+  const openToken=job.kind==='blueprint_ready'?await mintOpenLink(c,job.contact_id):null;
+  const link=openToken?openLinkURL(origin,openToken):acquisition?origin+acquisitionLinks[job.kind]:job.kind==='inquiry_ack'?origin:job.kind==='profile_results'?origin+'/discover':['checkout_recovery','long_term'].includes(job.kind)?origin+'/blueprint':origin+'/client';
   const unsub=t.marketing?origin+'/marketing-preferences?unsubscribe='+p.unsubscribe_token:null;
   let personalized='';if(job.kind==='profile_results'){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',order:'created_at.desc,id.desc'});const x=profile?.payload;const goals=(Array.isArray(x?.goals)?x.goals:[]).filter(v=>typeof v==='string'&&Object.hasOwn(readinessActions,v));if(goals.length){personalized='\n\nBased on your selected priorities:\n'+goals.map(v=>'- '+readinessActions[v]).join('\n');const level=Object.hasOwn(readinessLevels,x.level)?readinessLevels[x.level]:null;if(level)personalized+='\n'+level;}}
   if(['p2_diagnostic','p2_sample'].includes(job.kind)){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',...(job.kind==='p2_sample'?{'payload->sample_engagement->>kind':'eq.requested_preview_followup'}:{'payload->diagnostic->>tool':'not.is.null'}),order:'created_at.desc,id.desc'});const advice=acquisitionAdvice(profile?.payload);if(advice)personalized='\n\n'+advice;}
@@ -99,8 +102,8 @@ export async function lifecycleTick(env,c){
   const bodyForText=hasRefPlaceholder?(referral.text?body.replace('{{REFERRAL_BLOCK}}',referral.text):body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim()):(referral.text?body+'\n\n'+referral.text:body);
   const address=resolveMailingAddress(commercial?.mailing_address);
   const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind);
-  const text=bodyForText+personalized+'\n\n'+(link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:(postPurchase?'\n'+address:''));
-  const ctaLabel=link===origin+'/client'?'Open My Private Workspace →':'Visit We Keep You Spry →';
+  const text=bodyForText+personalized+'\n\n'+(openToken?'Open your Blueprint (one press, good for 24 hours): ':link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:(postPurchase?'\n'+address:''));
+  const ctaLabel=openToken?'Open your Blueprint →':link===origin+'/client'?'Open My Private Workspace →':'Visit We Keep You Spry →';
   const html=renderBrandedEmailHtml({subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,bodyText:bodyForHtml+personalized,ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
   const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+p.unsubscribe_token+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,text,html,...(headers?{headers}:{})});
