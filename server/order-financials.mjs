@@ -4,6 +4,11 @@
 import {REPLY_TO} from './contact.mjs';
 import {remote,rest,rpc,need,reply,uuid,HttpError} from './funnel.mjs';
 import {UPGRADE_BALANCE_CENTS} from './prices.mjs';
+import {buyerGiftPs} from './referral-codes.mjs';
+
+// Schedule notes carry the gift P.S. (her ask 20 Dec 2026, "every email we send"); refund, reconciliation and
+// contract-term notices stay plain, like the deletion confirmations.
+export const GIFT_PS_NOTICE_KINDS=new Set(['blueprint_delay_update','blueprint_revision_window','spry_schedule_update']);
 
 const one=async(c,t,q)=>(await rest(c,t,{...q,limit:'1'}))?.[0]||null;
 const eq=v=>'eq.'+v;
@@ -402,10 +407,11 @@ export async function orderFinancialsAdmin({env,call,userCall,path,method,query,
   const idemKey=typeof body.idempotency_key==='string'&&/^[A-Za-z0-9_.:-]{8,128}$/.test(body.idempotency_key)
    ?body.idempotency_key
    :'notice-'+body.order_id+'-'+crypto.randomUUID();
+  const gift=GIFT_PS_NOTICE_KINDS.has(body.notice_kind)&&ctx.contact?.id?await buyerGiftPs(env,call,ctx.contact.id,ctx.contact.email,request):{text:''};
   const resendId=await sendResendEmail(env,request,{
    to:ctx.contact.email,
    subject,
-   text,
+   text:gift.text?text+'\n\n'+gift.text:text,
    idempotencyKey:idemKey
   });
 

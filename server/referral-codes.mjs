@@ -202,6 +202,17 @@ export async function resolveBlueprintPromoDiscount(call,rawCode,buyerEmail,now=
   };
 }
 
+// Her ask 20 Dec 2026: the gift code "needs to be in the P.S. of every email we send". One lookup for every sender:
+// the buyer's latest paid Blueprint order gives the code. A failed read returns no P.S. and never holds an email.
+export async function buyerGiftPs(env,call,contactId,email=null,request=remote){
+  try{
+    if(!uuid.test(contactId||''))return {text:'',html:''};
+    const o=(await rest(call,'spry_orders',{contact_id:'eq.'+contactId,kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc',limit:'1'}))?.[0];
+    const row=o?await ensureReferralCode(env,call,o,email,request):null;
+    return row?.code?formatReferralBlock(row.code):{text:'',html:''};
+  }catch{console.warn('WKYS_REFERRAL_UNREADABLE');return {text:'',html:''};}
+}
+
 export function formatReferralBlock(code){
   const normalized=normalizeReferralCode(code);
   if(!normalized)return {text:'',html:''};
