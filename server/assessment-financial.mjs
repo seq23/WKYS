@@ -391,8 +391,11 @@ function extractOrg(raw,allowColon=true){
  if(allowColon){const at=s.indexOf(':'),clause=at>0?s.slice(0,at).trim():'';if(clause&&clause.length<=80)return clause;}
  return '';
 }
+// Her ruling 20 Dec 2026: "the Prepared for shouldnt be complicated nor somethign that has room to fail. whatever they enter is
+// the name used for that". The intake asks "The name to print on your plan" (v2 field c2): that answer wins everywhere.
+export function enteredName(answers={}){for(const v of [answers?.v2?.c2,answers?.business_name]){const s=typeof v==='string'?v.trim():'';if(s)return s.slice(0,120);}return '';}
 export function pageOneBusiness(answers={},preparedFor=''){
- const named=typeof answers.business_name==='string'?answers.business_name.trim():'';if(named)return {business:named.slice(0,120),business_source:'business_name answer'};
+ const named=enteredName(answers);if(named)return {business:named.slice(0,120),business_source:'business_name answer'};
  const company=typeof preparedFor==='string'?preparedFor.trim():'';if(company)return {business:company.slice(0,120),business_source:'checkout company'};
  if(answers.automation_scope==='multi_venture'||answers.buyer_family==='multi_venture'){
   const v1=extractOrg(answers.venture_1),v2=extractOrg(answers.venture_2);

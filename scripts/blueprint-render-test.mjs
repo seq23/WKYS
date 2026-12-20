@@ -90,7 +90,7 @@ assert.equal((await renderRequest(new Request('https://x.internal/',{method:'GET
 const binding=(status,body,ct='application/pdf')=>{const b={fetch:async(u,init)=>{binding.last=b.last=JSON.parse(init.body);return new Response(body,{status,headers:{'Content-Type':ct}});}};return b;};
 for(const v of ['blueprint','workbook']){
  const res=await exportResponse(pub,answers,v+'-pdf',{preparedFor:'Brightline Studio (TEST)',render:binding(200,fixture(v))});
- assert.equal(res.status,200);assert.equal(res.headers.get('Content-Type'),'application/pdf');assert.match(res.headers.get('Content-Disposition'),new RegExp(VOLUME_FILES[v].replace('.','\\.')));
+ assert.equal(res.status,200);assert.equal(res.headers.get('Content-Type'),'application/pdf');assert.match(res.headers.get('Content-Disposition'),new RegExp(VOLUME_FILES[v].replace('.pdf','-Brightline-Studio-TEST\\.pdf')),'each PDF carries the name the buyer entered, like the kit');
  assert.match(res.headers.get('Cache-Control'),/private, no-store/);assert.equal(binding.last.bookmarks,vols[v].outline.length,'the Worker is told the outline length');}
 await assert.rejects(exportResponse(pub,answers,'blueprint-pdf',{}),e=>e.status===503,'no binding = 503');
 await assert.rejects(renderVolume(binding(422,JSON.stringify({findings:[{id:'type1_font'}]}),'application/json'),data,'blueprint',{answers}),e=>e.status===500&&/type1_font/.test(e.message));
