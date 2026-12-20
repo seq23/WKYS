@@ -94,6 +94,10 @@ await assert.rejects(exportResponse(pub,answers,'blueprint-pdf',{}),e=>e.status=
 await assert.rejects(renderVolume(binding(422,JSON.stringify({findings:[{id:'type1_font'}]}),'application/json'),data,'blueprint',{answers}),e=>e.status===500&&/type1_font/.test(e.message));
 await assert.rejects(renderVolume(binding(200,'<html>oops</html>'.repeat(100),'text/html'),data,'blueprint',{answers}),e=>e.status===502,'not a PDF refused');
 await assert.rejects(renderVolume({fetch:async()=>{throw new Error('down');}},data,'blueprint',{answers}),e=>e.status===503);
+// A failing printer names its cause on the founder's private preview (detail) and stays plain for the buyer (20 Dec 2026).
+{const down=()=>binding(503,JSON.stringify({error:'RENDER_UNAVAILABLE Browser time limit exceeded for today'}),'application/json');
+await assert.rejects(renderVolume(down(),data,'blueprint',{answers,detail:true}),e=>e.status===503&&/Renderer said: RENDER_UNAVAILABLE Browser time limit/.test(e.message));
+await assert.rejects(renderVolume(down(),data,'blueprint',{answers}),e=>e.status===503&&!/Renderer said/.test(e.message),'the buyer never sees the printer reason');}
 
 // R7b combined buyers (PD87): the Workbook prints the business lane only; the Personal Workbook prints the personal lane
 // only, under its own title; a buyer who is not combined has no Personal Workbook (409).

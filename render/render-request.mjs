@@ -26,6 +26,6 @@ export async function renderRequest(request,env,{launch,fonts}){
   const findings=await pdfFindings(pdf,{bookmarks});
   if(findings.length)return json(422,{error:'RENDER_REFUSED',findings});
   return new Response(pdf,{headers:{'Content-Type':'application/pdf','Cache-Control':'no-store'}});
- }catch(e){return json(503,{error:'RENDER_UNAVAILABLE '+String(e?.message||e).slice(0,160)});}
+ }catch(e){const why='RENDER_UNAVAILABLE '+String(e?.message||e).slice(0,160);console.error(why);return json(503,{error:why});}
  finally{if(browser)await browser.close().catch(()=>{});}
 }
