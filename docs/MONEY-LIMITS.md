@@ -15,9 +15,19 @@ The owner's rule: cost never blocks a Blueprint. Limits that stop spending exist
 | 8 | Repair tries | 3 paid tries a draft | Fixing a Blueprint that fails a check | It ships with a founder flag; only red-list problems wait for her | Rule `blueprint-never-held`; `server/automation.mjs` |
 | 9 | Spend alert | Spend over **$250** on one Blueprint, or AI spend over **half** of what the customer paid | Each Blueprint | One email to her; never blocks | `supabase/blueprint-watch-alerts.sql` (`spry_enqueue_blueprint_watch`), sent by `server/blueprint-urgent.mjs` |
 | 10 | Goodwill refund ceiling | Up to **$150** an order | A refund button only she can press on the founder page; never automatic, never offered to customers | The console refuses a bigger courtesy refund that lets the customer keep the Blueprint; bigger refunds take the normal refund path | `server/order-financials.mjs` (`GOODWILL_BLUEPRINT_MAX_CENTS`), built 7 Dec 2026 (#53) |
-| 10b | Discount codes | **GIFT150**: $150 off (10% of $1,500), ends 1 Jan 2027. **CHARLESTON100**: $100 off. Referral codes **SPRY-xxxxxx**: $100 off, 3 uses, 60 days | Customers at checkout | Stripe applies the discount | `server/referral-codes.mjs` |
 | 11 | Claude API cap (Boss OS) | $200 | Boss OS jobs only, not WKYS | That lane stops; never auto-reloads | boss-os `src/shared/models/chains.json` (`claude_api_cap_dollars`) |
 | 12 | Cloudflare overage | $10 a month | Hosting | She is told that day | Working rule `cloudflare-overage` |
 
 To check rows 4-6 live: `select daily_microusd/1e6, assessment_microusd/1e6, research_daily_microusd/1e6 from public.spry_ai_budget;`
 Changing rows 4-6 goes through `spry_ai_operations_budget_set` (founder sign-in) or the owner's yes, and every change is written to `spry_ai_routing_audit`.
+
+## Discount and referral codes
+
+| Code | What it gives | Who gets it | Limits | Where it lives |
+|---|---|---|---|---|
+| **GIFT150** | 10% off: $150 off the $1,500 Blueprint ($1,350) | Anyone she gives it to | **No end date, no use limit** (her ask 20 Dec 2026: "make GIFT150 a code that runs permanently"). Never printed on a page | `server/referral-codes.mjs`; Stripe coupon with no end date in test and live |
+| **CHARLESTON100** | $100 off ($1,400) | Anyone she gives it to | No end date, no use limit | `server/referral-codes.mjs` |
+| **Referral codes** (`SPRY-` plus 6 letters/numbers) | $100 off ($1,400) for the friend | Made automatically for each paying buyer (paid $1,000 or more; not free or test orders); shown as a P.S. in the "Blueprint ready" and the later check-in email, with a share link `wekeepyouspry.com/blueprint?ref=<code>` that fills the code in | Up to 3 friends, 60 days, never the buyer's own email. The buyer who shares it gets nothing back today | `server/referral-codes.mjs` (`ensureReferralCode`, `formatReferralBlock`), sent by `server/launch.mjs` |
+| **TEST100** | 100% off | Only for her own tests, or people she hands it to | No end date unless she sets one in Stripe; never printed on a page; a free order is not a paid order (no referral code, no upgrade credit) | `server/blueprint-test-discount.mjs` |
+
+One code per order: a referral code, GIFT150, CHARLESTON100 and TEST100 never stack.
