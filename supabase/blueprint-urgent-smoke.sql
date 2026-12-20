@@ -22,6 +22,7 @@ declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;n publ
  select * into j from public.spry_claim_job();if j.id is distinct from k then raise exception 'claim failed';end if;
  if j.lease_until<clock_timestamp()+interval '29 minutes' or j.lease_until>clock_timestamp()+interval '31 minutes' then raise exception 'draft lease is not 30 minutes';end if;
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'start failed';end if;
+ insert into public.spry_ai_reservations(model,reserved_microusd,assessment_job_id,assessment_attempt) values('synthetic-paid-try',1,k,j.attempts); -- a try that spent money counts (blueprint-paid-tries.sql)
  if public.spry_finish_assessment_job(k,j.lease_id,'failed','QA_SECTION_MISSING','','','[]'::jsonb)<>'failed' then raise exception 'finish failed';end if;
  if (select count(*) from public.spry_wl_notifications where category='blueprint_urgent' and target=k)<>1 then raise exception 'a failed draft must queue exactly one urgent alarm';end if;
  select * into n from public.spry_claim_blueprint_urgent();
