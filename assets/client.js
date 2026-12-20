@@ -39,7 +39,7 @@ function scheduleSessionTimers(expiresIn){
  expiryTimer=setTimeout(()=>{
   if(hasUnsavedIntake())void saveIntakeNow({keepalive:true});
   clear();
-  notice('Session expired. Enter your email above to get a fresh sign-in link.');
+  notice('Session expired. Enter your email below to get a fresh sign-in link.');
  },ttlMs);
 }
 async function api(path,body){const res=await fetch('/api/portal/'+path,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store'});let out;try{out=await res.json()}catch{throw Error('Portal service unavailable.');}if(!res.ok){if(res.status===401&&token)clear();throw Error(out.error||'Request failed.');}return out;}
@@ -57,7 +57,7 @@ $('request-form').addEventListener('submit',async e=>{e.preventDefault();const b
 // No refresh token, client data or credentials in browser storage; only the tab-scoped access token above.
 window.addEventListener('pagehide',e=>{if(hasUnsavedIntake()){void saveIntakeNow({keepalive:true});if(e.persisted)return;}clear(true);});
 
-$('email-login').addEventListener('click',async e=>{const email=getValidEmail();if(!email)return;const btn=e.currentTarget;btn.disabled=true;notice('Sending sign-in link…');try{await funnelRequest(null,'email-login',{email});notice('If you have an existing account or eligible pending or paid purchase, check your email for a sign-in link (check Spam/Promotions; links expire after 1 hour).');}catch(err){notice(err.message);}finally{btn.disabled=false;}});
+$('email-login').addEventListener('click',async e=>{const email=getValidEmail();if(!email)return;const btn=e.currentTarget;btn.disabled=true;notice('Sending sign-in link…');try{await funnelRequest(null,'email-login',{email});notice('If you have an existing account or eligible pending or paid purchase, check your email for a sign-in link (check Spam/Promotions; links expire after 1 hour). Press its button, or type its 6-digit code below.');$('code-login').hidden=false;}catch(err){notice(err.message);}finally{btn.disabled=false;}});
 // Supabase invitation/magic-link fragment is ephemeral: remove it before further navigation.
 function offerCheckoutRecovery(){
  $('login').hidden=true;$('logout').hidden=false;
@@ -90,15 +90,20 @@ async function acceptEmailLink(){
   if(errCode||errDesc){
    history.replaceState(null,'',location.pathname+location.search);
    const isExpired=/expired|otp_expired|invalid/i.test(errCode+' '+errDesc);
-   notice(isExpired?'This sign-in link expired — enter your email above to get a fresh one.':'This sign-in link could not be verified — enter your email above to get a fresh one.');
+   notice(isExpired?'This sign-in link expired — enter your email below to get a fresh one.':'This sign-in link could not be verified — enter your email below to get a fresh one.');
    $('login-form').elements.email?.focus();
   }
   return;
  }
  history.replaceState(null,'',location.pathname+location.search);
  if(!/^[A-Za-z0-9._-]+$/.test(access))return;
- try{token=access;scheduleSessionTimers(fragment.get('expires_in'));await funnelRequest(token,'claim',{});const {clients}=await api('clients');if(!clients.length){offerCheckoutRecovery();return;}$('client-select').replaceChildren(...clients.map(c=>{const o=el('option',c.name);o.value=c.id;return o;}));$('switcher').hidden=clients.length<2;$('login').hidden=true;$('logout').hidden=false;await load(clients[0].id);tab(data?.client?.service_tier==='assessment'?'concierge':'overview');notice('');}catch(err){clear();notice(err.message);}
+ await openWithToken(access,fragment.get('expires_in'));
 }
+async function openWithToken(access,expiresIn){
+ try{token=access;scheduleSessionTimers(expiresIn);await funnelRequest(token,'claim',{});const {clients}=await api('clients');if(!clients.length){offerCheckoutRecovery();return;}$('client-select').replaceChildren(...clients.map(c=>{const o=el('option',c.name);o.value=c.id;return o;}));$('switcher').hidden=clients.length<2;$('login').hidden=true;$('logout').hidden=false;await load(clients[0].id);tab(data?.client?.service_tier==='assessment'?'concierge':'overview');notice('');}catch(err){clear();notice(err.message);}
+}
+$('code-verify').addEventListener('click',async e=>{const email=getValidEmail();if(!email)return;const input=$('login-form').elements.code,code=(input.value||'').replace(/\s+/g,'');if(!/^\d{6}$/.test(code)){notice('Enter the 6-digit code from the email.');input.focus();return;}const btn=e.currentTarget;btn.disabled=true;notice('Checking the code…');try{const r=await funnelRequest(null,'email-code',{email,code});input.value='';await openWithToken(r.access_token,r.expires_in);}catch(err){notice(err.message);}finally{btn.disabled=false;}});
+$('login-form').elements.code.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('code-verify').click();}});
 acceptEmailLink().then(async()=>{if(token)return;const v=storedSession();if(!v)return;try{token=v.t;scheduleSessionTimers((v.exp-Date.now())/1000);const {clients}=await api('clients');if(!clients.length){offerCheckoutRecovery();return;}$('client-select').replaceChildren(...clients.map(c=>{const o=el('option',c.name);o.value=c.id;return o;}));$('switcher').hidden=clients.length<2;$('login').hidden=true;$('logout').hidden=false;await load(clients[0].id);tab(data?.client?.service_tier==='assessment'?'concierge':'overview');notice('');}catch(err){clear();notice('Please sign in again.');}});
 
 const directLogin=$('direct-transformation-login');
