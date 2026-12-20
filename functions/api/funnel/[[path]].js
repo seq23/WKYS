@@ -222,9 +222,12 @@ export async function paidRecoveryEligible(call,email){
 export async function invite(env,call,c,force=false,request=remote){
  if(!c?.client_id)return 'ineligible';
  if(force&&c.invite_status==='sending'&&Date.now()-Date.parse(c.invite_updated_at)>300000){await patch(call,'spry_contacts',{...q(c.id),invite_status:'eq.sending',invite_updated_at:'eq.'+c.invite_updated_at},{invite_status:'needs_review',invite_updated_at:new Date().toISOString()});return 'needs_review';}
- const eligible='eq.not_sent';
+ // The founder's Invite button (force) retries a needs_review invitation (20 Dec 2026: her TEST100 customer sat in
+ // needs_review from before the returning-customer fallback, so the Blueprint-ready email never went). The retry sends an
+ // invite or, for an existing account, a sign-in link: never a password or data. Automatic ticks still never retry it.
+ const retry=force&&c.invite_status==='needs_review',eligible=retry?'eq.needs_review':'eq.not_sent';
  if(env.SPRY_COMMERCIAL_ENABLED==='true'&&await one(call,'spry_invitation_access_evidence',{contact_id:'eq.'+c.id}))return 'already_activated';
- if(c.invite_status==='needs_review')return 'needs_review';
+ if(c.invite_status==='needs_review'&&!retry)return 'needs_review';
  if(!await one(call,'spry_orders',{contact_id:'eq.'+c.id,kind:'eq.assessment',status:'in.(paid,comped)'}))return 'ineligible';
  const workspace=await one(call,'spry_clients',q(c.client_id));if(!workspace||workspace.service_tier==='suspended'||c.stage==='closed')return 'ineligible';
  const redirect=env.SPRY_CLIENT_RETURN_URL; if(!returnURLAllowed(env,redirect)||!env.SPRY_FUNNEL_SERVICE_KEY||!acceptanceEmail(env,c.email))return 'not_configured';
@@ -396,7 +399,7 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
  const id=b.id||u.searchParams.get('id');need(uuid.test(id||''),400,'Invalid contact.');const c=await one(call,'spry_contacts',q(id));need(c,404,'Contact unavailable.');if(path==='admin/contact'&&method==='GET')return reply({contact:c,events:await rest(call,'spry_contact_events',{contact_id:'eq.'+id,order:'created_at.desc',limit:'100'}),orders:await rest(call,'spry_orders',{contact_id:'eq.'+id}),assessment:c.client_id?await one(call,'spry_assessments',{client_id:'eq.'+c.client_id}):null});
  if(path==='admin/email-preference'&&method==='POST'){need(env.SPRY_AUTOMATION_ENABLED==='true'&&typeof b.opt_out==='boolean',400,'Invalid preference.');await patch(call,'spry_contacts',q(id),{service_email_opt_out:b.opt_out});await audit(call,'service_email_preference',id,user.id);return reply({ok:true});}
  if(path==='admin/contact'&&method==='POST'){need(stages.includes(b.stage)&&text(b.notes,10000),400,'Invalid changes.');await patch(call,'spry_contacts',q(id),{stage:b.stage,notes:b.notes,updated_at:new Date().toISOString()});await audit(call,'contact_edit',id,user.id);return reply({ok:true});}
- need(c.client_id,409,'No paid workspace yet.');const a=await assessment(call,c.client_id);if(path==='admin/invite'&&method==='POST'){const status=await invite(env,call,c,true);need(status==='sent',409,status==='needs_review'?'Invitation outcome is uncertain. Verify Auth delivery and use approved account recovery; automatic resend is blocked.':'No eligible invitation was claimed.');return reply({ok:true,status});}
+ need(c.client_id,409,'No paid workspace yet.');const a=await assessment(call,c.client_id);if(path==='admin/invite'&&method==='POST'){const status=await invite(env,call,c,true);need(status==='sent',409,status==='needs_review'?'The invitation and the sign-in link both failed for this address. Check the email address on the contact, then press Invite again.':'No eligible invitation was claimed.');return reply({ok:true,status});}
  if(path==='admin/draft'&&method==='POST'){need(a.status==='submitted'||a.status==='review',409,'Intake not submitted.');need(env.SPRY_AUTOMATION_ENABLED==='true',503,'Durable assessment automation is disabled.');return reply(await enqueueAssessment(call,c.id,user.id));}
  if(path==='admin/publish'&&method==='POST')throw new HttpError(409,'Founder editorial release required. Use Blueprint Review Center; direct publication disabled.');
  throw new HttpError(404,'Unknown founder action.');}
