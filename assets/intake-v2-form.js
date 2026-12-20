@@ -222,20 +222,28 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  // each. A chapter starts at the first of its starter questions this buyer sees; a question with no starter of its
  // own stays in the chapter before it, so a new question never goes missing.
  const CHAPTERS=[['you','Who you are',[]],['goals','Your goals',['c4_goals','c4_line','time_back','time_back_line','unit_value']],
-  ['rules','What needs your OK',['c5','c5_spend_over','c6','security_level']],['data','What may go into AI tools',['c7a','c7a_other','c7b']],['tools','Your tools',['c8','c9','c10','c27']],
+  ['rules','What needs your OK',['c5','c5_spend_over','c6','security_level']],['data','What may go into AI tools',['c7a','c7a_other','c7b']],['tools','Your tools',['c8','c9','c10','c27']],['home','Your devices and household',['i2_phone','i2_computer','i4','i5','i6_ai','i_access']],
   ['biz','Your customers and offers',['channels','billing','biz_customers','site_services']],['work','How the work comes in',['money_mix','o3','after_hours','export_counts']],
-  ['dash','Your daily view',['daily_view','daily_where','dash_home']],['reach','How you will use it',['reach_ai','site_has','ads_run']],
+  ['dash','Your daily view',['daily_view','daily_where','dash_home']],['reach','How you will use it',['reach_ai','site_has']],['site','Your website',['site_url','site_works','site_action','site_areas']],
+  ['siteset','How your website is set up',['site_platform','site_features','site_plan_cost','site_renewal','site_competitors']],['publish','Publishing and ads',['content_publish','content_cadence','site_publisher','site_read_consent','dash_people','ads_run']],
   ['setup','Who sets it up',['c11','c11b','c12']],['budget','Budget',['c13','c14','c15','c13_exact','c14_exact','c15_exact']],['timing','Timing and history',['c16_start','c16_off','c17_date','c17_who','c18','c19','c20']]];
- let chap='you';
- function chapterize(){
-  const kids=[...sAbout.children].slice(1);let at=0,cur=null;const boxes=[];
-  const open=i=>{const [k,title]=CHAPTERS[i];cur=el('div',null,'iv2-chapter');cur.dataset.ch=k;if(v.c1){const h=el('h4',title,'iv2-chapter-title');h.tabIndex=-1;cur.append(h);}boxes.push(cur);};
+ // Part 4 (Money and tools) is split the same way: getting paid, then the running costs.
+ const MONEY_CHAPTERS=[['paid','Getting paid',[]],['running','Phone, email and renewals',['phone_setup','phone_cost','domain_cost','paid_mailboxes','org_status','renewals','insurance_renewal','i_bills','i_bills_script']]];
+ // Part 2 (Your situation): the basics for this kind of buyer, then the industry questions on their own screen.
+ const PACK_CHAPTERS=[['basics','The basics',[]],['industry','Your industry',INDUSTRY_FIELDS.map(f=>f.id)]];
+ const SEC_CHAPTERS={about:CHAPTERS,pack:PACK_CHAPTERS,money:MONEY_CHAPTERS},chapOf={about:'you',pack:'basics',money:'paid'};
+ const secEl=k=>({about:sAbout,pack:sPack,money:sMoney})[k];
+ const firstCh=k=>SEC_CHAPTERS[k]?.[0][0];
+ function chapterize(k='about'){
+  const sec=secEl(k),LIST=SEC_CHAPTERS[k];
+  const kids=[...sec.children].slice(1);let at=0,cur=null;const boxes=[];
+  const open=i=>{const [c,title]=LIST[i];cur=el('div',null,'iv2-chapter');cur.dataset.ch=c;if(v.c1){const h=el('h4',title,'iv2-chapter-title');h.tabIndex=-1;cur.append(h);}boxes.push(cur);};
   open(0);
-  for(const n of kids){const id=n.dataset?.field;if(id&&v.c1){const j=CHAPTERS.findIndex(([,,st],i)=>i>at&&st.includes(id));if(j>at){at=j;open(j);}}cur.append(n);}
-  sAbout.append(...boxes);
-  if(!boxes.some(b=>b.dataset.ch===chap))chap='you';
+  for(const n of kids){const id=n.dataset?.field;if(id&&v.c1){const j=LIST.findIndex(([,,st],i)=>i>at&&st.includes(id));if(j>at){at=j;open(j);}}cur.append(n);}
+  sec.append(...boxes);
+  if(!boxes.some(b=>b.dataset.ch===chapOf[k]))chapOf[k]=firstCh(k);
  }
- const chapters=()=>[...sAbout.querySelectorAll('.iv2-chapter')].map(b=>b.dataset.ch);
+ const chapters=(k='about')=>SEC_CHAPTERS[k]?[...secEl(k).querySelectorAll(':scope > .iv2-chapter')].map(b=>b.dataset.ch):[];
  function drawPack(){
   const t=typeOf(v);sPack.replaceChildren(h3('2. Your situation'));sPack.hidden=!v.c1;if(!v.c1)return;
   if(t==='champion')sPack.append(el('p',CHAMPION_VENDOR_LINE,'intake-reminder intake-reminder-privacy'));
@@ -244,10 +252,11 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   for(const f of PACKS[t]||[])sPack.append(top(f));
   if(t==='individual'&&typeof v.i3==='string'&&v.i3.trim())sPack.append(el('p',OTHER_ADULTS_LINE,'intake-reminder intake-reminder-privacy'));
   const ind=INDUSTRY_FIELDS.filter(f=>visibleFor(f,t)&&shown(f,v));
-  if(ind.length){sPack.append(el('h4','Your industry'));for(const f of ind)sPack.append(top(f));}
+  for(const f of ind)sPack.append(top(f));
   if(needsHealthConsent(v)){const l=el('label',' '+HEALTH_CONSENT,'intake-consent'),c=fk(el('input'),'hc');l.dataset.field='health_consent';c.setAttribute('aria-required','true');if(invalid.has('health_consent')){const err=el('p','Answer needed','iv2-error');err.id='iv2err-health_consent';sPack.append(err);c.setAttribute('aria-invalid','true');c.setAttribute('aria-describedby',err.id);}c.type='checkbox';c.checked=v.health_consent===true;c.addEventListener('change',()=>{if(c.checked)v.health_consent=true;else delete v.health_consent;changed(false);});l.prepend(c);sPack.append(l);}
   if(trade&&typeOf(v)!=='individual')for(const n of trade.blocks())sPack.append(n);
   sPack.append(top(PACK_NOTES));
+  chapterize('pack');
  }
  function toolList(){const s=new Set();for(const id of [].concat(v.c8||[]))if(id!==NOT_SURE)s.add(optionsFor(CORE.find(f=>f.id==='c8'),'').find(o=>o.id===id)?.label);const suite={google:'Google Workspace',microsoft:'Microsoft 365',apple:'Apple'}[v.c9];if(suite)s.add(suite);for(const r of Array.isArray(v.c10)?v.c10:[])if(r.tool)s.add(r.tool);for(const x of industryTools(v))s.add(x);s.delete(undefined);return [...s];}
  function roleList(){const t=typeOf(v),ids=t==='owner'?v.o2:t==='functional'?v.f1_roles:null,f=t==='owner'?PACKS.owner.find(x=>x.id==='o2'):t==='functional'?PACKS.functional.find(x=>x.id==='f1_roles'):null;return Array.isArray(ids)&&f?ids.map(i=>optionsFor(f,t).find(o=>o.id===i)?.label).filter(Boolean):[];}
@@ -288,7 +297,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  // PD140: the optional Money and tools screen (step 4). Every field is optional; numbers only, no uploads.
  function drawMoney(){const t=typeOf(v);sMoney.replaceChildren(h3('4. Money and tools'));sMoney.hidden=!v.c1;if(!v.c1)return;
   sMoney.append(el('p','All optional, and “Not sure” is fine. Numbers only: never a statement, screenshot or account number.','muted'));
-  for(const f of MONEY){if(!visibleFor(f,t)||!shown(f,v))continue;sMoney.append(top(f));}}
+  for(const f of MONEY){if(!visibleFor(f,t)||!shown(f,v))continue;sMoney.append(top(f));}chapterize('money');}
  function drawEnd(){sEnd.replaceChildren(h3('5. Anything else'));sEnd.hidden=!v.c1;if(!v.c1)return;const tn=trade&&typeOf(v)!=='individual'?trade.note():null;if(tn)sEnd.append(tn);sEnd.append(top(FINAL_NOTES));}
  const ack=el('input');ack.type='checkbox';const consent=el('input');consent.type='checkbox';
  ack.addEventListener('change',()=>{if(ack.checked)v.ack=true;else delete v.ack;changed(false);});
@@ -355,7 +364,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  function focusField(ref){
   const box=wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`);if(!box)return false;
   const sec=box.closest('[data-sec]')?.dataset.sec,ch=box.closest('[data-ch]')?.dataset.ch;
-  if(!allParts&&sec&&(sec!==step||(ch&&ch!==chap))){step=sec;if(ch)chap=ch;seen.add(sec);drawSteps();}
+  if(!allParts&&sec&&(sec!==step||(ch&&ch!==chapOf[sec]))){step=sec;if(ch)chapOf[sec]=ch;seen.add(sec);drawSteps();}
   const n=box.matches(FOCUSABLE)?box:box.querySelector(FOCUSABLE)||box.querySelector('input,button');
   if(!n)return false;n.focus({preventScroll:true});box.scrollIntoView({behavior:'smooth',block:box.getBoundingClientRect().height>innerHeight*0.6?'start':'center'});return true;
  }
@@ -406,28 +415,29 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  allBtn.addEventListener('click',()=>{allParts=!allParts;drawSteps();(allParts?wrap:SECS[step].querySelector('h3'))?.focus?.({preventScroll:true});});
  const stepNav=el('div',null,'iv2-stepnav');
  function missingBySec(){const n={};for(const [ref] of missingIntakeV2(v)){const s=wrap.querySelector(`[data-field="${CSS.escape(ref)}"]`)?.closest('[data-sec]')?.dataset.sec||(ref.startsWith('wf')?'wf':null);if(s)n[s]=(n[s]||0)+1;}return n;}
- function goChap(c){chap=c;go('about',{chapter:true});}
- function go(k,{focus=true,last=false,chapter=false}={}){if(k==='about'&&!chapter)chap=last?chapters().at(-1)||'you':'you';step=k;seen.add(k);drawSteps();if(isDirty()&&!inFlight){clearTimeout(timer);void write(false,{autosave:true});}
-  if(focus){wrap.scrollIntoView({block:'start'});const h=k==='about'&&chap!=='you'?sAbout.querySelector(`[data-ch="${chap}"] h4`):SECS[k].querySelector('h3');h?.focus({preventScroll:true});}}
+ function goChap(k,c){chapOf[k]=c;go(k,{chapter:true});}
+ function go(k,{focus=true,last=false,chapter=false}={}){if(SEC_CHAPTERS[k]&&!chapter)chapOf[k]=last?chapters(k).at(-1)||firstCh(k):firstCh(k);step=k;seen.add(k);drawSteps();if(isDirty()&&!inFlight){clearTimeout(timer);void write(false,{autosave:true});}
+  if(focus){wrap.scrollIntoView({block:'start'});const h=SEC_CHAPTERS[k]&&chapOf[k]!==firstCh(k)?SECS[k].querySelector(`[data-ch="${chapOf[k]}"] h4`):SECS[k].querySelector('h3');h?.focus({preventScroll:true});}}
  function drawSteps(){
   const on=!!v.c1;if(!on){step='about';allParts=false;}
   const multi=on&&!allParts,miss=on?missingBySec():{},i=STEPS.findIndex(([k])=>k===step);
   rail.hidden=allBtn.hidden=!on;allBtn.textContent=allParts?'Show one part at a time':'Show every part on one page';
   rail.replaceChildren(...STEPS.map(([k,label],j)=>{const li=el('li',null,'iv2-step');const b=fk(el('button',null,'iv2-step-btn'),'step:'+k);b.type='button';
    const done=seen.has(k)&&k!==step&&!miss[k]&&k!=='review';li.classList.toggle('is-current',multi&&k===step);li.classList.toggle('is-done',done);
-   const chN=k==='about'&&multi&&step==='about'?chapters():[],chLabel=chN.length>1?`${label} · ${Math.max(0,chN.indexOf(chap))+1} of ${chN.length}`:label;b.append(el('span',done?'✓':String(j+1),'iv2-step-n'),el('span',chLabel,'iv2-step-label'));
+   const chN=multi&&step===k?chapters(k):[],chLabel=chN.length>1?`${label} · ${Math.max(0,chN.indexOf(chapOf[k]))+1} of ${chN.length}`:label;b.append(el('span',done?'✓':String(j+1),'iv2-step-n'),el('span',chLabel,'iv2-step-label'));
    if(multi&&k===step)b.setAttribute('aria-current','step');
    b.setAttribute('aria-label',`Part ${j+1} of ${STEPS.length}: ${label}${done?', done':miss[k]&&seen.has(k)?`, ${miss[k]} answer${miss[k]===1?'':'s'} needed`:''}`);
    b.addEventListener('click',()=>{if(allParts){focusSec(k);return;}go(k);});li.append(b);return li;}));
   for(const [k,s] of Object.entries(SECS))s.classList.toggle('is-off',multi&&k!==step);
-  const chs=chapters(),ci=Math.max(0,chs.indexOf(chap));for(const b of sAbout.querySelectorAll('.iv2-chapter'))b.classList.toggle('is-off',multi&&b.dataset.ch!==chs[ci]);
+  for(const k of Object.keys(SEC_CHAPTERS)){const cs=chapters(k),c=cs[Math.max(0,cs.indexOf(chapOf[k]))];for(const b of SECS[k].querySelectorAll(':scope > .iv2-chapter'))b.classList.toggle('is-off',multi&&b.dataset.ch!==c);}
+  const chs=chapters(step),ci=Math.max(0,chs.indexOf(chapOf[step]));
   intro.hidden=multi&&(step!=='about'||chs[ci]!=='you');
   stepNav.replaceChildren();if(!multi){stepNav.remove();return;}
-  const inAbout=step==='about'&&chs.length>1,title=k=>CHAPTERS.find(c=>c[0]===k)?.[1];
-  const prev=inAbout&&ci>0?{label:title(chs[ci-1]),run:()=>goChap(chs[ci-1])}:STEPS[i-1]?{run:()=>go(STEPS[i-1][0],{last:true})}:null;
-  const next=inAbout&&ci<chs.length-1?{label:title(chs[ci+1]),run:()=>goChap(chs[ci+1])}:STEPS[i+1]?{label:STEPS[i+1][1],run:()=>go(STEPS[i+1][0])}:null;
+  const inSec=chs.length>1,title=c=>SEC_CHAPTERS[step]?.find(x=>x[0]===c)?.[1];
+  const prev=inSec&&ci>0?{label:title(chs[ci-1]),run:()=>goChap(step,chs[ci-1])}:STEPS[i-1]?{run:()=>go(STEPS[i-1][0],{last:true})}:null;
+  const next=inSec&&ci<chs.length-1?{label:title(chs[ci+1]),run:()=>goChap(step,chs[ci+1])}:STEPS[i+1]?{label:STEPS[i+1][1],run:()=>go(STEPS[i+1][0])}:null;
   if(prev){const b=fk(el('button','← Back','quiet'),'back');b.type='button';b.addEventListener('click',prev.run);stepNav.append(b);}
-  const nAt=step==='about'?ci+1:Math.max(chs.length,1)+i,nAll=Math.max(chs.length,1)+STEPS.length-1;stepNav.append(el('span',`Step ${nAt} of ${nAll}`,'iv2-stepnav-count'));
+  const per=STEPS.map(([k])=>Math.max(chapters(k).length,1)),nAt=per.slice(0,i).reduce((a,b)=>a+b,0)+ci+1,nAll=per.reduce((a,b)=>a+b,0);stepNav.append(el('span',`Step ${nAt} of ${nAll}`,'iv2-stepnav-count'));
   if(next){const b=fk(el('button',`Continue: ${next.label}`,'cta'),'next');b.type='button';b.addEventListener('click',next.run);stepNav.append(b);}
   SECS[step].append(stepNav);
  }
