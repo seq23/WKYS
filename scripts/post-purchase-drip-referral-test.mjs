@@ -6,8 +6,6 @@ import {
   GIFT150_CODE,
   GIFT150_DISCOUNT_CENTS,
   GIFT150_BLUEPRINT_AMOUNT_CENTS,
-  GIFT150_EXPIRES_AT,
-  GIFT150_EXPIRED_MESSAGE,
   DEFAULT_PHYSICAL_ADDRESS,
   REFERRAL_CODE_RE,
   ensureReferralCode,
@@ -166,25 +164,13 @@ assert.deepEqual(await validateReferralCode(mockCall,created.code,'friend2@examp
 dbRows.get(orderId).active=true;
 assert.deepEqual(await validateReferralCode(mockCall,created.code,'friend2@example.com',Date.parse(created.expires_at)+1000),{ok:false,reason:'EXPIRED'});
 
-// 5. Public promo GIFT150: works before 2027-01-01T06:00:00Z ($150 off -> $1,350), hard-rejected on/after.
+// 5. Public promo GIFT150 (her ask 20 Dec 2026: runs permanently): $150 off -> $1,350, today and in any later year.
 const beforeExpiry=Date.parse('2026-12-31T23:59:59Z');
-const atExpiry=Date.parse(GIFT150_EXPIRES_AT);
-const afterExpiry=Date.parse('2027-01-01T06:00:01Z');
-
-const giftValid=validatePublicPromoCode(' gift150 ',beforeExpiry);
-assert.equal(giftValid.ok,true);
-assert.equal(giftValid.code,GIFT150_CODE);
-assert.equal(giftValid.discount_cents,GIFT150_DISCOUNT_CENTS);
-assert.equal(giftValid.amount_cents,GIFT150_BLUEPRINT_AMOUNT_CENTS);
-
-const giftAtExpiry=validatePublicPromoCode('GIFT150',atExpiry);
-assert.equal(giftAtExpiry.ok,false);
-assert.equal(giftAtExpiry.reason,'EXPIRED');
-assert.equal(giftAtExpiry.message,GIFT150_EXPIRED_MESSAGE);
-
-const giftAfterExpiry=validatePublicPromoCode('GIFT150',afterExpiry);
-assert.equal(giftAfterExpiry.ok,false);
-assert.equal(giftAfterExpiry.message,GIFT150_EXPIRED_MESSAGE);
+for(const t of [beforeExpiry,Date.parse('2027-01-01T06:00:01Z'),Date.parse('2035-06-01T00:00:00Z')]){
+ const g=validatePublicPromoCode(' gift150 ',t);
+ assert.equal(g.ok,true);assert.equal(g.code,GIFT150_CODE);assert.equal(g.discount_cents,GIFT150_DISCOUNT_CENTS);
+ assert.equal(g.amount_cents,GIFT150_BLUEPRINT_AMOUNT_CENTS);assert.equal(g.expires_at,null);
+}
 
 // Unified resolver routes GIFT150 without self-referral restriction, and SPRY-XXXXXX with self-referral check.
 const resolvedGift=await resolveBlueprintPromoDiscount(mockCall,'gift150','owner@example.com',beforeExpiry);
@@ -275,4 +261,4 @@ for(const f of ['industries.html','scenarios.html']){
   assert.ok(!readFileSync(f,'utf8').includes('plus a one-week free revision'),`${f} removes loud revision phrase`);
 }
 
-console.log('POST_PURCHASE_DRIP_REFERRAL_PASS: 6 templates (zero revision, zero AI disclosure), SPRY-XXXXXX referral engine, GIFT150 expiry, dynamic upgrade credit ($8,500/$8,600/$8,650), branded HTML + physical address footer, small-print revision verified.');
+console.log('POST_PURCHASE_DRIP_REFERRAL_PASS: 6 templates (zero revision, zero AI disclosure), SPRY-XXXXXX referral engine, GIFT150 permanent, dynamic upgrade credit ($8,500/$8,600/$8,650), branded HTML + physical address footer, small-print revision verified.');
