@@ -47,4 +47,4 @@
   X-Robots-Tag: noindex
 
 /assets/*
-  Cache-Control: no-cache
+  Cache-Control: no-store

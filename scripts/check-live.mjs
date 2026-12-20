@@ -135,7 +135,7 @@ for (const path of ['/robots.txt', '/llms.txt', '/BingSiteAuth.xml', '/assets/og
 
 // A deploy must reach a browser that already has the page: the app scripts are revalidated on every
 // load. The zone's Browser Cache TTL raised max-age=0 to 4 hours, so a founder kept running a fixed
-// crash from cache (20 Dec 2026); Cloudflare leaves no-cache alone.
+// crash from cache (20 Dec 2026). It rewrote no-cache to max-age=14400 too; no-store is the header it keeps.
 for (const path of ['/assets/founder.js', '/assets/client.css']) {
   const cc = (await get(base + path)).headers.get('cache-control') || '';
   check(/no-cache|no-store|max-age=0\b/.test(cc) && !/max-age=[1-9]/.test(cc), `${path} Cache-Control "${cc}" lets a browser skip a new deploy`);
