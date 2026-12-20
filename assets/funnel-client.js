@@ -70,11 +70,12 @@ export async function renderAssessment(token,id,tier,isCurrent){const root=docum
   waitCard.append(stepsList);
   waitCard.append(el('p','Thank you — your intake answers are in. We aim to have your Blueprint ready within 72 hours of receiving your intake answers; that is a target, not a guarantee. We will email you as soon as it is ready, and it will appear right here.'));
   const recvBox=el('div',undefined,'waiting-receive');
-  recvBox.append(el('h4',"What you'll receive"));
+  recvBox.append(el('h4',"The 3 things you'll receive"));
   const ul=el('ul');
   for(const item of [
-   'Your tailored SPRY AI Blueprint (interactive web view + print-ready PDF)',
-   'Your handoff kit, with the steps to set it up yourself'
+   'The Blueprint: your plan, with your first 30 days, what it saves and costs, and what to skip',
+   'The Workbook: every workflow step by step, with the prompts, tools, security rules and your daily dashboard',
+   'Your AI setup kit: files that load your plan into the AI you choose (ChatGPT, Claude, Gemini, Codex or Cursor), starting with START-HERE.md'
   ])ul.append(el('li',item));
   recvBox.append(ul);
   waitCard.append(recvBox);
