@@ -202,6 +202,9 @@ try{
  // 9. The health-admin tick: a refused submit marks it; ticking it clears the mark without a redraw.
  {const page=await open(390,{c1:'individual',i1:['health']});
   await page.click('text=Submit for my Blueprint');
+  // the refused submit smooth-scrolls to the first missing answer; tick only once that scroll has stopped (a slow CI
+  // machine otherwise clicks mid-scroll and hits the sticky header)
+  await page.waitForFunction(()=>new Promise(r=>{const y=scrollY;setTimeout(()=>r(scrollY===y),250);}),null,{timeout:10000});
   const box='[data-field="health_consent"] input';
   assert.equal(await page.$eval(box,c=>c.getAttribute('aria-invalid')),'true','marked when missing');
   assert.ok(await page.$('#iv2err-health_consent'),'its message is shown');
