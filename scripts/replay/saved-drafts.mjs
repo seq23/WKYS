@@ -189,7 +189,7 @@ async function replayOnce(draft,answers,evidence,liveToolNotes,lane,base,opts={}
 const costMismatch=r=>r.status!=='PASS'&&/cost evidence or vendor mismatch/i.test(JSON.stringify([r.message,r.detail]));
 
 export function byEvidenceFit(draft,orders){
- const sections={};for(const doc of [draft.shared?.doc,...Object.values(draft.byWorkflow||{}).map(x=>x.doc),draft.finish?.doc].filter(Boolean))for(const [h,rows] of Object.entries(doc.sections||{}))sections[h]=[...(sections[h]||[]),...(Array.isArray(rows)?rows:[])];
+ const sections={};for(const doc of [draft.shared?.doc,...Object.values(draft.byWorkflow||{}).map(x=>x?.doc),draft.finish?.doc].filter(Boolean))for(const [h,rows] of Object.entries(doc.sections||{}))sections[h]=[...(sections[h]||[]),...(Array.isArray(rows)?rows:[])];
  return orders.map((o,i)=>[o,evidenceIdFindings(sections,o).length,i]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).map(([o])=>o);
 }
 // One buyer: {status:'PASS'|'REFUSED'|'NEEDS_REWRITE'|'NO_DRAFT', ...}. The evidence order is chosen in check mode ($0,
