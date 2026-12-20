@@ -130,6 +130,10 @@ try{
   const r=await run(call);assert.equal(r.state,'queued');assert.equal(r.paused,'WRITER_RESUME');assert.equal(db.held,false);}
  {const mail=urgentEmail({event:'held',error_code:'WRITER_CEILING',order_id:'abcdef12-0000'});
   assert.match(mail.subject,/held/);assert.doesNotMatch(mail.subject,/failed/);assert.match(plainReason({event:'held'}),/not failed/);}
+ {const mail=urgentEmail({event:'held',error_code:'AI_CALLS_CAP',order_id:'abcdef12-0000'});
+  assert.match(mail.subject,/held/);assert.doesNotMatch(mail.subject,/failed/);
+  assert.match(plainReason({event:'held',error_code:'AI_CALLS_CAP'}),/30 AI calls/);assert.doesNotMatch(plainReason({event:'held',error_code:'AI_CALLS_CAP'}),/60 minutes/);
+  assert.match(plainReason({event:'held',error_code:'WRITER_CEILING'}),/60 minutes/);}
  {const {db,call}=harness();provider({took:{shared:500}});db.savedAttempt=-1;const save=call;
   const r=await tick(env,async(p,m,b)=>p.endsWith('/spry_save_writer_step')?false:save(p,m,b),undefined,clock);
   assert.equal(db.finishes.at(-1)?.p_outcome,'retry','no step saved: the pause is refused');}
