@@ -394,3 +394,41 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 
 .next-step{max-width:720px;border:2px solid var(--ink);margin:8px 0 40px}.next-step h2{margin-top:0}.cta{display:inline-block;background:var(--ink);color:var(--lime);font-weight:650;text-decoration:none;padding:14px 22px;border-radius:8px;font-size:18px}.steps{padding-left:22px}.steps li{margin:6px 0}
 .intake-cta{border:2px solid var(--ink);background:var(--lime);border-radius:14px;padding:20px 24px;margin:16px 0 24px}.intake-cta h3{margin:0 0 6px;font-size:22px}.intake-cta p{margin:0 0 14px}.intake-cta .cta{border:0;background:var(--ink);color:var(--lime)}
+/* Intake as a guided flow (her ask 19 Dec 2026: an elevated $1,500 experience, not one long scroll). */
+.iv2-welcome{background:var(--ink);color:var(--paper);border-radius:16px;padding:28px 28px 22px;margin:18px 0}
+.iv2-welcome .eyebrow{color:var(--lime);margin:0 0 6px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.iv2-welcome-title{font-size:clamp(24px,3.4vw,32px);line-height:1.15;margin:0 0 10px;color:var(--paper)}
+.iv2-welcome-lede{font-size:17px;margin:0 0 18px;max-width:40rem}
+.iv2-fine{border-top:1px solid rgba(246,244,235,.22);padding-top:12px;display:grid;gap:8px}
+.iv2-fine p{margin:0;font-size:13px;line-height:1.5;color:rgba(246,244,235,.86)}
+.iv2-fine strong{color:var(--paper)}
+.iv2-head{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);margin:0 -4px 18px;padding:10px 4px 8px}
+.iv2-head-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:6px}
+.iv2-head-row .iv2-all{margin-left:auto}
+.iv2-rail{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.iv2-step{position:relative}
+#assessment-panel .iv2-step-btn{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:0;padding:6px 8px;background:transparent;color:var(--muted);border:0;border-top:3px solid var(--line);border-radius:0;font-size:13px;font-weight:600;text-align:left;cursor:pointer}
+.iv2-step-n{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12px}
+.iv2-step-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#assessment-panel .is-done .iv2-step-btn{color:var(--ink);border-top-color:#65884d}
+.is-done .iv2-step-n{background:#65884d;border-color:#65884d;color:#fff}
+#assessment-panel .is-current .iv2-step-btn{color:var(--ink);border-top-color:var(--ink)}
+.is-current .iv2-step-n{background:var(--ink);border-color:var(--ink);color:var(--lime)}
+.iv2-section.is-off{display:none}
+.iv2-stepnav{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;border-top:1px solid var(--line);margin-top:22px;padding-top:16px}
+.iv2-stepnav .cta{margin-left:auto}
+.iv2-stepnav-count{font-size:13px;color:var(--muted)}
+.iv2-stepnav .quiet+.cta,.iv2-stepnav .quiet+.iv2-stepnav-count{margin-left:auto}
+@media(max-width:760px){.iv2-step-label{display:none}#assessment-panel .is-current .iv2-step-label{display:inline}.iv2-rail{grid-template-columns:repeat(6,auto);justify-content:start}#assessment-panel .is-current .iv2-step-btn{padding-right:12px}.iv2-welcome{padding:22px 18px 18px}}
+.iv2-chapter.is-off{display:none}
+.iv2-chapter-title{font-size:20px;margin:4px 0 14px}
+.iv2-chapter-title:focus{outline:none}
+.iv2-rail{display:flex;grid-template-columns:none}
+.iv2-step{flex:0 0 auto;min-width:44px}
+.iv2-step.is-current{flex:1 1 auto;min-width:0}
+.iv2-step-label{display:none}
+#assessment-panel .is-current .iv2-step-label{display:inline}
+#assessment-panel .iv2-all{min-height:32px;padding:2px 4px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:500;text-decoration:underline}
+.iv2-q:not(:focus-within)>.iv2-why:has(+.iv2-reminder),.iv2-q:not(:focus-within)>.iv2-why+.iv2-reminder{display:none}
+@media(max-width:760px){#assessment-panel .is-current .iv2-step-label{display:none}.iv2-step.is-current{flex:0 0 auto}.iv2-rail{justify-content:space-between}}
+@media(max-width:760px){.iv2-step,.iv2-step.is-current{flex:1 1 0;min-width:0}#assessment-panel .iv2-step-btn{justify-content:center;padding:6px 0}.iv2-rail{gap:4px}}.iv2-head{margin:0 0 18px;padding:10px 0 8px}
