@@ -52,6 +52,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:900},colorScheme:scheme});const errs=[];page.on('pageerror',e=>errs.push(e.message));
   // 1. A request inside the window: dated, "inside ... until", notes pre-filled, Generate OFF until instructions have text.
   requests=inside;sentGen.length=0;await open(page);let c=await card(page);
+  assert.equal(await page.$('[data-open-request]'),null,'no top card when nothing was sent since the latest delivery');
   // Her ask: the client list on the left names the customer too.
   assert.match(await page.textContent('.cockpit-qcard-who'),/^Dana Cole · dana@example\.com$/);
   // Her ask: who the customer is shows in the header, the email as a mail link.
@@ -84,7 +85,11 @@ try{
    {id:'r0',created_at:'2026-12-19T15:00:00+00:00',message:'Part of the Blueprint: Overview\nWhat is wrong: TEST already fixed',status:'open',inside_window:true,since_delivery:false}]};
   await open(page);c=await card(page);
   assert.match(c.notes,/^Request 1 of 2 \(December 22, 2026\)\nPart of the Blueprint: Overview\nWhat is wrong: TEST second ask\n\nRequest 2 of 2 \(December 23, 2026\)\nProblem 1 of 2/,'every open request, oldest first, numbered: '+c.notes);
-  assert.ok(!/already fixed/.test(c.notes),'a request from before the latest delivery is not pre-filled');assert.match(c.text,/TEST already fixed/,'but it is still listed');
+  assert.ok(!/already fixed/.test(c.notes),'a request from before the latest delivery is not pre-filled');
+  // Item 60: open requests show at the top, above the digest, with a button into the assistant.
+  assert.equal(await page.getAttribute('[data-open-request]','data-open-request'),'2');assert.match(await page.textContent('[data-open-request] h4'),/sent 2 change requests/);
+  assert.ok(await page.evaluate(()=>{const a=document.querySelector('[data-open-request]'),d=document.querySelector('.cockpit-digest,[data-digest]');return !d||(a.compareDocumentPosition(d)&Node.DOCUMENT_POSITION_FOLLOWING)>0;}),'above the digest');
+  await page.click('[data-open-request] button');assert.equal(await page.evaluate(()=>document.querySelector('.cockpit-more-tools').open),true,'the button opens the assistant');assert.match(c.text,/TEST already fixed/,'but it is still listed');
   // 4. None yet.
   requests={...inside,requests:[]};await open(page);c=await card(page);assert.match(c.text,/No request from the client’s own box yet/);assert.equal(c.notes,'');
   const over=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);assert.ok(over<=1,'no sideways scroll at '+width+' ('+over+' px over)');

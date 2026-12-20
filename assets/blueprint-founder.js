@@ -703,6 +703,17 @@ export async function renderBlueprintReview(root,token,isCurrent){
   if(c.held_reason)header.append(el('p','HOLD: '+c.held_reason,'cockpit-alert alert-warn'));
   if(c.founder_override_reason)header.append(el('p','Override reason: '+c.founder_override_reason,'cockpit-alert alert-info'));
   mainPane.append(header);
+  // Change list item 60 (revision walk 20 Dec 2026): a client's open request sits at the very top of their Blueprint, above
+  // the digest, with a button straight to the Client Revision Assistant (inside More tools, filled in further down).
+  const openAsk=clientRequestRows(requestsInfo);const openRows=openAsk.rows.filter(r=>r.since);
+  let openAssistant=null;
+  if(openRows.length){
+   const ask=el('section',null,'cockpit-card cockpit-open-request');ask.dataset.openRequest=String(openRows.length);
+   ask.append(el('h4',openRows.length===1?'The customer asked for a change':`The customer sent ${openRows.length} change requests`),
+    el('p',`${openRows[0].when} · ${openRows[0].windowText}`,'muted'),el('pre',openRows[0].message.length>600?openRows[0].message.slice(0,600)+'…':openRows[0].message,'cockpit-client-request-text'));
+   const go=el('button','Open the Client Revision Assistant','btn-primary');go.type='button';go.addEventListener('click',()=>openAssistant?.());
+   ask.append(go);mainPane.append(ask);
+  }
   mainPane.append(renderDigestCard(digestInfo,{onFix:(where,what)=>goFix(where,what),onClear:async(flag_ids,note,digest_sha256)=>{await api('/digest/clear',{client_id:c.client_id,revision:c.revision,digest_sha256,flag_ids,note});await open(c.client_id);}}));
   // Intake summary card (intake v2): read-only, built by the server from the stored intake.
   mainPane.append(intakeSummaryCard(d.intake_summary));
@@ -1207,6 +1218,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    revActions.append(genBtn,notesCount);
    revCard.append(reqBox,outsideWarn,field('Paste the client’s revision request / notes',clientNotes),field('Your instructions to the AI: what to fix, and what it must not do (required)',founderInstr),instrCount,secPicker,revActions,revErr,revOutput);
    more.append(revCard);
+   openAssistant=()=>{more.open=true;revCard.scrollIntoView({behavior:'smooth',block:'start'});revCard.querySelector('textarea')?.focus({preventScroll:true});};
   }
 
   // 6. Selective AI Regeneration Drawer (with diff + consistency_warnings + 1-click Apply & Re-run QA)
