@@ -1,11 +1,14 @@
 import {filesDeletedEmail,FILES_DELETED_SUBJECT} from './files-deleted-email.mjs';
 import {deletionEmail,revisionNote,DELETION_EMAIL_KINDS,DELETION_EMAIL_SUBJECTS,DELIVERY_DRIP_KINDS} from './deletion-emails.mjs';
 import {REPLY_TO} from './contact.mjs';
+import {hash} from './commercial.mjs';
 import {ensureReferralCode,formatReferralBlock,renderBrandedEmailHtml,resolveMailingAddress,POST_PURCHASE_DRIP_KINDS} from './referral-codes.mjs';
 import {bindLifecyclePayload} from './conversion-experiments.mjs';
 import {mintOpenLink,openLinkURL} from './open-link.mjs';
 import {remote,rest,rpc,need,reply,uuid} from './funnel.mjs';
 import {acquisitionLinks,acquisitionAdvice,openAcquisitionCheckout} from './growth-marketing.mjs';
+export const GIFT_TO_ALL_BUYERS=new Set(['referral_gift']);
+export const NO_REFERRAL_KINDS=new Set(['files_deleted','intake_autosave_deleted','consultation']);
 const one=async(c,t,q)=>(await rest(c,t,{...q,limit:'1'}))?.[0];
 const patch=(c,t,q,b)=>rest(c,t,q,'PATCH',b);
 const eq=v=>'eq.'+v;
@@ -45,7 +48,18 @@ export async function lifecycleTick(env,c){
  try{
   const [eligible,t,p,contact,settings,commercial,ops]=await Promise.all([one(c,'spry_lifecycle_eligible',{dedupe_key:eq(job.dedupe_key)}),one(c,'spry_campaign_templates',{kind:eq(job.kind)}),one(c,'spry_marketing_preferences',{contact_id:eq(job.contact_id)}),one(c,'spry_contacts',{id:eq(job.contact_id)}),one(c,'spry_launch_settings',{id:'eq.true'}),one(c,'spry_commercial_settings',{id:'eq.true'}),one(c,'spry_automation_settings',{id:'eq.true'})]);
   if(!eligible||!t?.enabled||!contact||contact.service_email_opt_out||p?.suppressed_at||!settings?.campaigns_enabled||ops?.paused||!ops?.email_enabled)return finish('skipped');
-  if(t.marketing&&(!p?.confirmed_at||p.unsubscribed_at||!uuid.test(p.unsubscribe_token||'')||!commercial?.marketing_enabled||commercial.mailing_address?.trim().length<10))return finish('skipped');
+  // Her yes 20 Dec 2026 (legal call: CAN-SPAM allows it to existing customers, CASL for 2 years after a purchase): the
+  // dedicated gift email goes to every paying buyer, not only those who confirmed marketing. It still carries the
+  // one-click unsubscribe and the mailing address, and anyone who unsubscribed or was suppressed never gets it.
+  let unsubToken=p?.unsubscribe_token;
+  if(t.marketing&&GIFT_TO_ALL_BUYERS.has(job.kind)){
+   if(p?.unsubscribed_at||!(commercial?.mailing_address?.trim().length>=10))return finish('skipped');
+   if(!uuid.test(unsubToken||'')){
+    unsubToken=crypto.randomUUID();const fields={unsubscribe_token:unsubToken,unsubscribe_hash:await hash(unsubToken)};
+    const saved=p?await patch(c,'spry_marketing_preferences',{contact_id:eq(job.contact_id),unsubscribe_token:'is.null'},fields):await rest(c,'spry_marketing_preferences',{},'POST',{contact_id:job.contact_id,...fields});
+    if(!saved?.length)return finish('queued');
+   }
+  }else if(t.marketing&&(!p?.confirmed_at||p.unsubscribed_at||!uuid.test(p.unsubscribe_token||'')||!commercial?.marketing_enabled||commercial.mailing_address?.trim().length<10))return finish('skipped');
   const acquisition=Object.hasOwn(acquisitionLinks,job.kind);
   // New campaign rows are disabled by default and still governed by existing founder controls.
   if(acquisition&&!t.marketing)return finish('skipped',null,'ACQUISITION_CONSENT_REQUIRED');
@@ -65,7 +79,7 @@ export async function lifecycleTick(env,c){
   // Blueprint-ready: the button opens the buyer's Blueprint in one press (a one-time 24-hour link whose secret rides in the URL fragment). No token stored = the plain workspace link.
   const openToken=job.kind==='blueprint_ready'?await mintOpenLink(c,job.contact_id):null;
   const link=openToken?openLinkURL(origin,openToken):acquisition?origin+acquisitionLinks[job.kind]:job.kind==='inquiry_ack'?origin:job.kind==='profile_results'?origin+'/discover':['checkout_recovery','long_term'].includes(job.kind)?origin+'/blueprint':origin+'/client';
-  const unsub=t.marketing?origin+'/marketing-preferences?unsubscribe='+p.unsubscribe_token:null;
+  const unsub=t.marketing?origin+'/marketing-preferences?unsubscribe='+unsubToken:null;
   let personalized='';if(job.kind==='profile_results'){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',order:'created_at.desc,id.desc'});const x=profile?.payload;const goals=(Array.isArray(x?.goals)?x.goals:[]).filter(v=>typeof v==='string'&&Object.hasOwn(readinessActions,v));if(goals.length){personalized='\n\nBased on your selected priorities:\n'+goals.map(v=>'- '+readinessActions[v]).join('\n');const level=Object.hasOwn(readinessLevels,x.level)?readinessLevels[x.level]:null;if(level)personalized+='\n'+level;}}
   if(['p2_diagnostic','p2_sample'].includes(job.kind)){const profile=await one(c,'spry_contact_events',{contact_id:eq(job.contact_id),kind:'eq.profile',...(job.kind==='p2_sample'?{'payload->sample_engagement->>kind':'eq.requested_preview_followup'}:{'payload->diagnostic->>tool':'not.is.null'}),order:'created_at.desc,id.desc'});const advice=acquisitionAdvice(profile?.payload);if(advice)personalized='\n\n'+advice;}
   // Welcome emails carry the receipt facts from the paid order itself; no paid order means no welcome (fail closed).
@@ -100,10 +114,13 @@ export async function lifecycleTick(env,c){
    if(note)body=body.includes('{{REFERRAL_BLOCK}}')?body.replace('{{REFERRAL_BLOCK}}',note+'\n\n{{REFERRAL_BLOCK}}'):body+'\n\n'+note;
   }
   let referral={text:'',html:''};
-  if(['blueprint_ready','blueprint_momentum_check'].includes(job.kind)){
-   const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
-   const refRow=o?await ensureReferralCode(env,c,o,contact.email):null;
-   if(refRow?.code)referral=formatReferralBlock(refRow.code);
+  // Her ask 20 Dec 2026: the gift code "needs to be in the P.S. of every email we send and one dedicated email about it".
+  // Every email to a paying buyer carries it, except the deletion confirmations (a notice, kept free of offers).
+  if(!NO_REFERRAL_KINDS.has(job.kind)){
+   // The gift line never holds an email: a failed read sends it without the P.S.
+   try{const o=await one(c,'spry_orders',{contact_id:eq(job.contact_id),kind:'eq.assessment',status:'eq.paid',order:'paid_at.desc,id.desc'});
+    const refRow=o?await ensureReferralCode(env,c,o,contact.email):null;
+    if(refRow?.code)referral=formatReferralBlock(refRow.code);}catch{console.warn('WKYS_REFERRAL_UNREADABLE');}
   }
   // Gmail folds a message whose text repeats an earlier one in the thread under "...", and the button goes with it. A re-sent
   // Blueprint (a new revision) shares its subject, so the line above the button carries the day this one was finished.
@@ -114,11 +131,11 @@ export async function lifecycleTick(env,c){
   const bodyForHtml=hasRefPlaceholder?body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim():body;
   const bodyForText=hasRefPlaceholder?(referral.text?body.replace('{{REFERRAL_BLOCK}}',referral.text):body.replace(/\n*\{\{REFERRAL_BLOCK\}\}\n*/g,'\n\n').trim()):(referral.text?body+'\n\n'+referral.text:body);
   const address=resolveMailingAddress(commercial?.mailing_address);
-  const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind);
+  const postPurchase=POST_PURCHASE_DRIP_KINDS.has(job.kind)||!!referral.text;
   const text=bodyForText+personalized+'\n\n'+(openToken?'Open your Blueprint (one press, good for 24 hours): ':link===origin+'/client'?'Your private workspace: ':'')+link+'\nQuestions: hello@wekeepyouspry.com\n\nWe Keep You Spry'+(unsub?'\nUnsubscribe: '+unsub+'\n'+commercial.mailing_address:(postPurchase?'\n'+address:''));
   const ctaLabel=openToken?'Open your Blueprint →':link===origin+'/client'?'Open My Private Workspace →':'Visit We Keep You Spry →';
   const html=renderBrandedEmailHtml({subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,bodyText:job.kind==='blueprint_ready'?readyHtmlBody(bodyForHtml,finished)+htmlPersonalized:bodyForHtml+personalized,...(job.kind==='blueprint_ready'?{ctaAfterBlocks:finished?2:1}:{}),ctaUrl:link,ctaLabel,referralHtml:referral.html,unsubUrl:unsub,mailingAddress:commercial?.mailing_address});
-  const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+p.unsubscribe_token+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
+  const headers=unsub?{'List-Unsubscribe':'<'+origin+'/api/funnel/marketing/unsubscribe?token='+unsubToken+'>','List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}:undefined;
   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[contact.email],subject:job.kind==='files_deleted'?FILES_DELETED_SUBJECT:DELETION_EMAIL_SUBJECTS[job.kind]||t.subject,text,html,...(headers?{headers}:{})});
   // Fail closed if migration is missing, lease expired, eligibility changed, or a payload was previously bound.
   const bound=await bindLifecyclePayload(env,c,job,payload);

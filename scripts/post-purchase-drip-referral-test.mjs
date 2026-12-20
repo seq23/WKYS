@@ -6,8 +6,6 @@ import {
   GIFT150_CODE,
   GIFT150_DISCOUNT_CENTS,
   GIFT150_BLUEPRINT_AMOUNT_CENTS,
-  GIFT150_EXPIRES_AT,
-  GIFT150_EXPIRED_MESSAGE,
   DEFAULT_PHYSICAL_ADDRESS,
   REFERRAL_CODE_RE,
   ensureReferralCode,
@@ -17,7 +15,7 @@ import {
   formatReferralBlock,
   renderBrandedEmailHtml,
 } from '../server/referral-codes.mjs';
-import {lifecycleTick} from '../server/launch.mjs';
+import {lifecycleTick,NO_REFERRAL_KINDS} from '../server/launch.mjs';
 import {computeUpgradeBalanceCents} from '../server/commercial.mjs';
 import {implementationPrice} from '../server/implementation-signing.mjs';
 import {UPGRADE_BALANCE_CENTS} from '../server/prices.mjs';
@@ -166,25 +164,13 @@ assert.deepEqual(await validateReferralCode(mockCall,created.code,'friend2@examp
 dbRows.get(orderId).active=true;
 assert.deepEqual(await validateReferralCode(mockCall,created.code,'friend2@example.com',Date.parse(created.expires_at)+1000),{ok:false,reason:'EXPIRED'});
 
-// 5. Public promo GIFT150: works before 2027-01-01T06:00:00Z ($150 off -> $1,350), hard-rejected on/after.
+// 5. Public promo GIFT150 (her ask 20 Dec 2026: runs permanently): $150 off -> $1,350, today and in any later year.
 const beforeExpiry=Date.parse('2026-12-31T23:59:59Z');
-const atExpiry=Date.parse(GIFT150_EXPIRES_AT);
-const afterExpiry=Date.parse('2027-01-01T06:00:01Z');
-
-const giftValid=validatePublicPromoCode(' gift150 ',beforeExpiry);
-assert.equal(giftValid.ok,true);
-assert.equal(giftValid.code,GIFT150_CODE);
-assert.equal(giftValid.discount_cents,GIFT150_DISCOUNT_CENTS);
-assert.equal(giftValid.amount_cents,GIFT150_BLUEPRINT_AMOUNT_CENTS);
-
-const giftAtExpiry=validatePublicPromoCode('GIFT150',atExpiry);
-assert.equal(giftAtExpiry.ok,false);
-assert.equal(giftAtExpiry.reason,'EXPIRED');
-assert.equal(giftAtExpiry.message,GIFT150_EXPIRED_MESSAGE);
-
-const giftAfterExpiry=validatePublicPromoCode('GIFT150',afterExpiry);
-assert.equal(giftAfterExpiry.ok,false);
-assert.equal(giftAfterExpiry.message,GIFT150_EXPIRED_MESSAGE);
+for(const t of [beforeExpiry,Date.parse('2027-01-01T06:00:01Z'),Date.parse('2035-06-01T00:00:00Z')]){
+ const g=validatePublicPromoCode(' gift150 ',t);
+ assert.equal(g.ok,true);assert.equal(g.code,GIFT150_CODE);assert.equal(g.discount_cents,GIFT150_DISCOUNT_CENTS);
+ assert.equal(g.amount_cents,GIFT150_BLUEPRINT_AMOUNT_CENTS);assert.equal(g.expires_at,null);
+}
 
 // Unified resolver routes GIFT150 without self-referral restriction, and SPRY-XXXXXX with self-referral check.
 const resolvedGift=await resolveBlueprintPromoDiscount(mockCall,'gift150','owner@example.com',beforeExpiry);
@@ -260,6 +246,34 @@ try{
   assert.ok(!sentPayload.text.includes('SPRY-'),'no referral code for TEST100');
   assert.ok(!sentPayload.html.includes('SPRY-'),'no referral code in html for TEST100');
   assert.ok(sentPayload.html.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'html still carries physical address');
+
+  // Her ask 20 Dec 2026: the gift code is in the P.S. of every email to a paying buyer, not only two of them.
+  activeOrder=paidOrder;tickJob.kind='blueprint_in_review';
+  assert.equal((await lifecycleTick(tickEnv,tickCall)).state,'done');
+  assert.ok(sentPayload.text.includes(created.code)&&sentPayload.html.includes(created.code),'an in-review email carries the gift code too');
+  assert.ok(sentPayload.text.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'an email with the gift code carries the mailing address');
+  for(const k of ['files_deleted','intake_autosave_deleted'])assert.ok(NO_REFERRAL_KINDS.has(k),k+' stays a plain notice');
+  tickJob.kind='blueprint_ready';
+
+  // Her yes 20 Dec 2026: the dedicated gift email goes to every paying buyer (no marketing confirmation needed), with an
+  // unsubscribe link and header and the mailing address; a buyer who unsubscribed never gets it.
+  {const giftTpl=[{enabled:true,marketing:true,subject:'A $100 gift you can pass on',body:'Thank you.\n\n{{REFERRAL_BLOCK}}'}];
+   let pref={},wrote=null;const addr='TEST Co, 1 Main St, Memphis, TN 38103';
+   const giftCall=async(pth,m,b)=>{
+    if(pth.includes('spry_campaign_templates?'))return giftTpl;
+    if(pth.includes('spry_marketing_preferences?')){if(m==='PATCH'||m==='POST'){wrote={m,b};return [{...pref,...b}];}return [pref];}
+    if(pth.includes('spry_commercial_settings?'))return [{marketing_enabled:false,mailing_address:addr}];
+    return tickCall(pth,m,b);};
+   tickJob.kind='referral_gift';sentPayload=null;
+   assert.equal((await lifecycleTick(tickEnv,giftCall)).state,'done');
+   assert.ok(sentPayload.text.includes(created.code),'gift email carries the code');
+   assert.equal(wrote?.m,'PATCH','a buyer with no unsubscribe token gets one first');
+   assert.ok(sentPayload.text.includes('Unsubscribe: https://wekeepyouspry.com/marketing-preferences?unsubscribe='+wrote.b.unsubscribe_token),'gift email has an unsubscribe link');
+   assert.ok(sentPayload.headers?.['List-Unsubscribe']?.includes(wrote.b.unsubscribe_token),'gift email has the one-click unsubscribe header');
+   assert.ok(sentPayload.text.includes(addr),'gift email has the mailing address');
+   pref={unsubscribed_at:'2026-12-01T00:00:00Z'};sentPayload=null;
+   assert.equal((await lifecycleTick(tickEnv,giftCall)).state,'skipped');assert.equal(sentPayload,null,'an unsubscribed buyer never gets the gift email');
+   tickJob.kind='blueprint_ready';}
 }finally{
   globalThis.fetch=origFetch;
 }
@@ -275,4 +289,4 @@ for(const f of ['industries.html','scenarios.html']){
   assert.ok(!readFileSync(f,'utf8').includes('plus a one-week free revision'),`${f} removes loud revision phrase`);
 }
 
-console.log('POST_PURCHASE_DRIP_REFERRAL_PASS: 6 templates (zero revision, zero AI disclosure), SPRY-XXXXXX referral engine, GIFT150 expiry, dynamic upgrade credit ($8,500/$8,600/$8,650), branded HTML + physical address footer, small-print revision verified.');
+console.log('POST_PURCHASE_DRIP_REFERRAL_PASS: 6 templates (zero revision, zero AI disclosure), SPRY-XXXXXX referral engine, GIFT150 permanent, dynamic upgrade credit ($8,500/$8,600/$8,650), branded HTML + physical address footer, small-print revision verified.');

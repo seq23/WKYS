@@ -13,8 +13,8 @@ assert.equal((await lifecycleTick(env,call)).state,'done');assert.equal(finished
 job.kind='implementation_welcome';
 assert.equal((await lifecycleTick(env,call)).state,'failed','welcome sent without a paid order');assert.equal(send,2);
 let order={id:'abcdef12-3456-4789-8abc-def012345678',amount:1000000,paid_at:'2026-12-04T18:00:00Z'},orderQuery='';
-const paidCall=async(p,m,b)=>{if(p.includes('spry_orders?')){orderQuery=p;return order?[order]:[];}return call(p,m,b);};
-const sent=async()=>{assert.equal((await lifecycleTick(env,paidCall)).state,'done');return JSON.parse(bound).text;};
+const paidCall=async(p,m,b)=>{if(p.includes('spry_orders?')){if(!orderQuery)orderQuery=p;return order?[order]:[];}return call(p,m,b);};
+const sent=async()=>{orderQuery='';assert.equal((await lifecycleTick(env,paidCall)).state,'done');return JSON.parse(bound).text;};
 let text=await sent();assert.equal(send,3);
 assert.match(orderQuery,/kind=eq\.implementation/);assert.match(orderQuery,/status=eq\.paid/);assert.match(orderQuery,/contact_id=eq\./);
 assert.match(text,/\nReceipt\nAmount paid: \$10,000\nDate: December 4, 2026\nReference: WKYS-ABCDEF12\n/);

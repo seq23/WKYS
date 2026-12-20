@@ -11,10 +11,11 @@ export const REFERRAL_CODE_RE=/^SPRY-[A-Z0-9]{6}$/;
 export const GIFT150_CODE='GIFT150';
 export const GIFT150_DISCOUNT_CENTS=15000;
 export const GIFT150_BLUEPRINT_AMOUNT_CENTS=135000;
-export const GIFT150_EXPIRES_AT='2027-01-01T06:00:00Z';
-export const GIFT150_EXPIRED_MESSAGE='This promotional code expired on January 1, 2027.';
-export const GIFT150_STRIPE_PROMO_TEST='promo_1Uk927KA44z1DaYEK0QYJn61';
-export const GIFT150_STRIPE_PROMO_LIVE='promo_1Uk927K78yHPHllJH8CpCpZ0';
+// Her ask 20 Dec 2026: "make GIFT150 a code that runs permanently so i can just offer 10% off to who i want when iw ant
+// indefinitely". No end date here, in the database or in Stripe (a new 10% coupon with no redeem_by; the old code is off).
+export const GIFT150_EXPIRES_AT=null;
+export const GIFT150_STRIPE_PROMO_TEST='promo_1UosOZKA44z1DaYEYDxHzmkW';
+export const GIFT150_STRIPE_PROMO_LIVE='promo_1UosPUK78yHPHllJn25ZYM5y';
 export const gift150StripePromoId=live=>live?GIFT150_STRIPE_PROMO_LIVE:GIFT150_STRIPE_PROMO_TEST;
 export const CHARLESTON100_CODE='CHARLESTON100';
 export const CHARLESTON100_DISCOUNT_CENTS=10000;
@@ -175,10 +176,6 @@ export function validatePublicPromoCode(code,now=Date.now()){
     };
   }
   if(normalized!==GIFT150_CODE)return {ok:false,reason:'NOT_FOUND'};
-  const expiresMs=Date.parse(GIFT150_EXPIRES_AT);
-  if(!Number.isFinite(now)||now>=expiresMs){
-    return {ok:false,reason:'EXPIRED',message:GIFT150_EXPIRED_MESSAGE};
-  }
   return {
     ok:true,
     kind:'public_promo',
