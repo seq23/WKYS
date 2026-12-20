@@ -218,7 +218,7 @@ export async function paidRecoveryEligible(call,email){
  const client=await one(call,'spry_clients',{...q(contact.client_id),select:'id,service_tier'});
  return !!client&&client.service_tier!=='suspended';
 }
-async function invite(env,call,c,force=false){
+export async function invite(env,call,c,force=false,request=remote){
  if(!c?.client_id)return 'ineligible';
  if(force&&c.invite_status==='sending'&&Date.now()-Date.parse(c.invite_updated_at)>300000){await patch(call,'spry_contacts',{...q(c.id),invite_status:'eq.sending',invite_updated_at:'eq.'+c.invite_updated_at},{invite_status:'needs_review',invite_updated_at:new Date().toISOString()});return 'needs_review';}
  const eligible='eq.not_sent';
@@ -230,7 +230,10 @@ async function invite(env,call,c,force=false){
  const claimed=await patch(call,'spry_contacts',{id:'eq.'+c.id,invite_status:eligible},{invite_status:'sending',invite_updated_at:new Date().toISOString()});
  if(!claimed?.length)return 'not_claimed';
  const base=env.SPRY_SUPABASE_URL.replace(/\/$/,'');const key=env.SPRY_FUNNEL_SERVICE_KEY;
- let status='sent';try{await remote(base+'/auth/v1/invite?'+new URLSearchParams({redirect_to:redirect}),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({email:c.email})});}catch{status='needs_review';}
+ let status='sent';try{await request(base+'/auth/v1/invite?'+new URLSearchParams({redirect_to:redirect}),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({email:c.email})});}catch{
+  // A returning customer already has a sign-in, so Supabase refuses the invite (19 Dec 2026: her TEST100 order sat in
+  // needs_review with no email). Send the same sign-in link the workspace sends instead; only an address with no account fails.
+  try{const pub=env.SPRY_SUPABASE_PUBLISHABLE_KEY||key;await request(base+'/auth/v1/otp?'+new URLSearchParams({redirect_to:redirect}),{method:'POST',headers:{apikey:pub,'Content-Type':'application/json'},body:JSON.stringify({email:c.email,create_user:false})});}catch{status='needs_review';}}
  await patch(call,'spry_contacts',{...q(c.id),invite_status:'eq.sending',invite_updated_at:'eq.'+claimed[0].invite_updated_at},{invite_status:status,invite_updated_at:new Date().toISOString()});return status;
 }
 async function account(env,request,call){const h=request.headers.get('Authorization')||'';need(/^Bearer [A-Za-z0-9._-]+$/.test(h),401,'Sign in required.');const token=h.slice(7);const userCall=db(env,token);let user;try{user=await userCall('/auth/v1/user')}catch{throw new HttpError(401,'Sign in again.');}need(user?.id,401,'Sign in again.');need(acceptanceEmail(env,user.email)||acceptanceOwnerEmail(env,user.email),403,'Isolated account scope mismatch.');const founder=!!await one(userCall,'spry_founders',{user_id:'eq.'+user.id});return {user,founder,userCall};}

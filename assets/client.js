@@ -9,9 +9,17 @@ const noticeEl=()=>!$('login').hidden&&$('login-notice')?$('login-notice'):$('no
 const notice=s=>{const target=noticeEl(),other=target===$('notice')?$('login-notice'):$('notice');if(other)other.textContent='';target.textContent=s;};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 function getValidEmail(){const input=$('login-form').elements.email;const email=(input?.value||'').trim();if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){notice('Enter your email address above first.');input?.focus();return null;}return email;}
+// Staying signed in after a refresh (her ask 19 Dec 2026): only the short-lived access token, only in this tab's
+// sessionStorage (gone when the tab closes), with its expiry; never a refresh token, client data or a password.
+// Sign-out, expiry and any failed sign-in remove it.
+const SESSION_KEY='wkys.portal.session';
+function rememberSession(ttlMs){try{if(token)sessionStorage.setItem(SESSION_KEY,JSON.stringify({t:token,exp:Date.now()+ttlMs}));}catch{}}
+function forgetSession(){try{sessionStorage.removeItem(SESSION_KEY);}catch{}}
+function storedSession(){try{const v=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');if(v&&typeof v.t==='string'&&/^[A-Za-z0-9._-]+$/.test(v.t)&&Number(v.exp)>Date.now()+60000)return v;}catch{}forgetSession();return null;}
 function scheduleSessionTimers(expiresIn){
  clearTimeout(expiryTimer);clearTimeout(expiryWarnTimer);
  const ttlMs=Math.max(1,Math.min(Number(expiresIn)||3600,3600))*1000;
+ rememberSession(ttlMs);
  const warnLeadMs=5*60*1000;
  if(ttlMs>warnLeadMs){
   expiryWarnTimer=setTimeout(()=>{
@@ -35,7 +43,7 @@ function scheduleSessionTimers(expiresIn){
  },ttlMs);
 }
 async function api(path,body){const res=await fetch('/api/portal/'+path,{method:body===undefined?'GET':'POST',headers:{...(token?{Authorization:'Bearer '+token}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)}),cache:'no-store'});let out;try{out=await res.json()}catch{throw Error('Portal service unavailable.');}if(!res.ok){if(res.status===401&&token)clear();throw Error(out.error||'Request failed.');}return out;}
-function clear(){$('direct-transformation-panel').replaceChildren();clearFulfillment();resetAssessment();clearTimeout(expiryTimer);clearTimeout(expiryWarnTimer);generation++;token=null;active=null;data=null;$('workspace').hidden=true;$('logout').hidden=true;$('login').hidden=false;$('login-form').reset();$('request-form').reset();$('search').value='';for(const id of ['metrics','projects','system-list','training','guides','roadmap-list','request-list','client-select'])$(id).replaceChildren();$('welcome').textContent='';$('dates').textContent='';for(const id of ['phase','objectives','scope','next-step','progress-label'])$(id).textContent='';$('progress').value=0;}
+function clear(keep){if(keep!==true)forgetSession();$('direct-transformation-panel').replaceChildren();clearFulfillment();resetAssessment();clearTimeout(expiryTimer);clearTimeout(expiryWarnTimer);generation++;token=null;active=null;data=null;$('workspace').hidden=true;$('logout').hidden=true;$('login').hidden=false;$('login-form').reset();$('request-form').reset();$('search').value='';for(const id of ['metrics','projects','system-list','training','guides','roadmap-list','request-list','client-select'])$(id).replaceChildren();$('welcome').textContent='';$('dates').textContent='';for(const id of ['phase','objectives','scope','next-step','progress-label'])$(id).textContent='';$('progress').value=0;}
 function cards(id,items,make){const n=$(id);n.replaceChildren(...items.map(make));if(!items.length)n.append(el('p','Nothing here yet.','muted'));}
 function card(item){const n=el('article',undefined,'card');n.append(el('h3',item.title||item.subject),el('span',(item.status||'').replaceAll('_',' '),'status'));if(item.description||item.message)n.append(el('p',item.description||item.message));if(item.due_date||item.created_at)n.append(el('p',item.due_date?'Target: '+item.due_date:'Submitted: '+item.created_at.slice(0,10),'muted'));if(item.start_date)n.append(el('p','Starts: '+item.start_date,'muted'));if(item.founder_response)n.append(el('h4','SPRY response'),el('p',item.founder_response));if(item.kind&&item.percent_complete!==null&&item.percent_complete!==undefined)n.append(el('p','Completion: '+(item.status==='complete'?100:item.status==='planned'?0:item.percent_complete)+'%'));if(item.resource_url){try{const u=new URL(item.resource_url);if(u.protocol==='https:'&&!u.username&&!u.password){const a=el('a','Open your system ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';n.append(a);}}catch{}}return n;}
 function guides(){if(!data)return;const q=$('search').value.toLowerCase().trim();cards('guides',data.guides.filter(g=>(g.title+' '+g.body).toLowerCase().includes(q)),g=>{const d=el('details');d.append(el('summary',g.title+' · v'+g.version),el('p',g.body,'guide-body'));return d;});}
@@ -46,8 +54,8 @@ $('logout').addEventListener('click',async()=>{const old=token;clear();notice('S
 $('client-select').addEventListener('change',async e=>{try{$('request-form').reset();$('search').value='';await load(e.target.value);tab(data?.client?.service_tier==='assessment'?'concierge':'overview');notice('');}catch(err){clear();notice(err.message);}});
 $('tabs').addEventListener('click',e=>{if(e.target.dataset.tab)tab(e.target.dataset.tab);});$('search').addEventListener('input',guides);
 $('request-form').addEventListener('submit',async e=>{e.preventDefault();const b=e.submitter,f=e.currentTarget;b.disabled=true;const id=active;try{await api('requests',{...Object.fromEntries(new FormData(f)),client_id:id});f.reset();if(token&&active===id){await load(id);tab('concierge');notice('Your request was saved.');}}catch(err){notice(err.message);}finally{b.disabled=false;}});
-// No persistent access/refresh token, client data or credentials in browser storage.
-window.addEventListener('pagehide',e=>{if(hasUnsavedIntake()){void saveIntakeNow({keepalive:true});if(e.persisted)return;}clear();});
+// No refresh token, client data or credentials in browser storage; only the tab-scoped access token above.
+window.addEventListener('pagehide',e=>{if(hasUnsavedIntake()){void saveIntakeNow({keepalive:true});if(e.persisted)return;}clear(true);});
 
 $('email-login').addEventListener('click',async e=>{const email=getValidEmail();if(!email)return;const btn=e.currentTarget;btn.disabled=true;notice('Sending sign-in link…');try{await funnelRequest(null,'email-login',{email});notice('If you have an existing account or eligible pending or paid purchase, check your email for a sign-in link (check Spam/Promotions; links expire after 1 hour).');}catch(err){notice(err.message);}finally{btn.disabled=false;}});
 // Supabase invitation/magic-link fragment is ephemeral: remove it before further navigation.
@@ -75,7 +83,7 @@ async function acceptEmailLink(){
  if(!/^[A-Za-z0-9._-]+$/.test(access))return;
  try{token=access;scheduleSessionTimers(fragment.get('expires_in'));await funnelRequest(token,'claim',{});const {clients}=await api('clients');if(!clients.length){offerCheckoutRecovery();return;}$('client-select').replaceChildren(...clients.map(c=>{const o=el('option',c.name);o.value=c.id;return o;}));$('switcher').hidden=clients.length<2;$('login').hidden=true;$('logout').hidden=false;await load(clients[0].id);tab(data?.client?.service_tier==='assessment'?'concierge':'overview');notice('');}catch(err){clear();notice(err.message);}
 }
-acceptEmailLink();
+acceptEmailLink().then(async()=>{if(token)return;const v=storedSession();if(!v)return;try{token=v.t;scheduleSessionTimers((v.exp-Date.now())/1000);const {clients}=await api('clients');if(!clients.length){offerCheckoutRecovery();return;}$('client-select').replaceChildren(...clients.map(c=>{const o=el('option',c.name);o.value=c.id;return o;}));$('switcher').hidden=clients.length<2;$('login').hidden=true;$('logout').hidden=false;await load(clients[0].id);tab(data?.client?.service_tier==='assessment'?'concierge':'overview');notice('');}catch(err){clear();notice('Please sign in again.');}});
 
 const directLogin=$('direct-transformation-login');
 directAvailable().then(enabled=>{directLogin.hidden=!enabled;});
