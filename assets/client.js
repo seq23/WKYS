@@ -66,7 +66,23 @@ function offerCheckoutRecovery(){
  button.addEventListener('click',async()=>{if(!token||token!==activeToken)return;button.disabled=true;try{await funnelRequest(token,'checkout-recovery',{checkout_recovery_token:checkoutRecoveryToken()});if(token!==activeToken)return;clear();location.assign('/blueprint#buy');}catch(err){notice(err.message+' Sign out to try another account, or contact SPRY.');}});
 }
 async function acceptEmailLink(){
- const fragment=new URLSearchParams(location.hash.slice(1));
+ let fragment=new URLSearchParams(location.hash.slice(1));
+ // "Open your Blueprint" email button (/client#open=<one-time token>): the secret is in the fragment, so no server or scanner saw it.
+ // Strip it at once, trade it on our server for a short session, and on any failure land on the sign-in page with the address filled in.
+ const open=fragment.get('open');
+ if(open){
+  history.replaceState(null,'',location.pathname+location.search);
+  let out=null;
+  try{out=await funnelRequest(null,'open-link',{token:open});}catch{out=null;}
+  if(out?.state==='ok'&&typeof out.access_token==='string')fragment=new URLSearchParams({access_token:out.access_token,expires_in:String(out.expires_in||3600)});
+  else{
+   const email=out&&typeof out.email==='string'?out.email:'';
+   const input=$('login-form').elements.email;if(input&&email)input.value=email;
+   notice(out?.state==='used'?'This Blueprint link was already used. Press "Email me a sign-in link" and your Blueprint opens from the new email.':out?.state==='expired'?'This Blueprint link has expired. Press "Email me a sign-in link" and your Blueprint opens from the new email.':'We could not open your Blueprint from that link. Enter your email to get a fresh sign-in link.');
+   (email?$('email-login'):input)?.focus();
+   return;
+  }
+ }
  const errCode=fragment.get('error_code')||fragment.get('error')||'';
  const errDesc=fragment.get('error_description')||'';
  const access=fragment.get('access_token');

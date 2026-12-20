@@ -6,12 +6,13 @@ import {experimentAdmin,maintainExperiment} from '../../../server/conversion-exp
 import {ownerDigest,recordOwnerDigest,conversionEnabled} from '../../../server/conversion-operations.mjs';
 import {sampleEngagementEnabled,cleanSampleRequest,cleanAcquisitionContext} from '../../../server/acquisition-engagement.mjs';
 import {acquisitionObservations} from '../../../server/acquisition-observations.mjs';
+import {redeemOpenLink} from '../../../server/open-link.mjs';
 import {isLocalAcceptance,checkoutLiveMode,stripeKeyReady,checkoutReady,implementationCheckoutOpen,ACCEPTANCE_TEST_AMOUNTS,sessionIdMatches,returnURLAllowed,acceptanceEmail,acceptanceOwnerEmail,acceptanceRoute,acceptanceSignwellTestMode} from '../../../server/checkout-mode.mjs';
 import {directEnabled,directCustomer,directFounder,directOrderEnabled,directOrder} from '../../../server/direct-transformation.mjs';
 import {calLink} from '../../../server/cal-booking.mjs';
 import {conciergeAnalytics} from '../../../server/concierge-analytics.mjs';
 import {diagnosticReuseEnabled,prepareDiagnosticReuse,importDiagnosticReuse,revokeDiagnosticCode} from '../../../server/diagnostic-reuse.mjs';
-import {financialInputSnapshot} from '../../../server/assessment-financial.mjs';
+import {financialInputSnapshot,coverName} from '../../../server/assessment-financial.mjs';
 import {assessmentExceptions} from '../../../server/assessment-exceptions.mjs';
 import {hash} from '../../../server/commercial.mjs';
 import {normalizeBlueprintCode,TEST_BLUEPRINT_CODE,fetchBlueprintPromotion,verifiedComplimentaryBlueprintSession,blueprintPromotionEnabled,complimentaryPaymentStatus} from '../../../server/blueprint-test-discount.mjs';
@@ -313,6 +314,8 @@ export async function onRequest({request,env,params,waitUntil}){try{need(enabled
  const pending=await rpc(call,'spry_next_paid_invitation',{});
  if(pending?.id){const result=await invite(env,call,pending);if(['sent','needs_review'].includes(result))return respond({processed:true,state:result==='sent'?'done':'needs_review'});}
  }const r=await tick(env,call);return respond(!r.processed&&env.SPRY_COMMERCIAL_ENABLED==='true'?await commercialTick(env,call):r);};return heartbeat(run);}if(env.SPRY_COMMERCIAL_ENABLED==='true'){const result=await publicCommercial(env,call,request,path);if(result)return result;}if(method==='POST'&&path!=='webhook')need(request.headers.get('Origin')===u.origin,403,'Invalid origin.');let b={};if(method==='POST'){const raw=await boundedText(request,path.startsWith('admin/blueprints/')?720000:120000).catch(e=>{throw e instanceof HttpError&&e.status===413&&path==='assessment'?new HttpError(413,TOO_LONG_TO_SAVE):e;});if(path==='webhook')return await paymentWebhook(env,call,raw,request.headers.get('Stripe-Signature'));try{b=JSON.parse(raw)}catch{throw new HttpError(400,'Invalid JSON.');}need(b&&typeof b==='object'&&!Array.isArray(b),400,'Invalid body.');}
+ // One-press Blueprint link: the token arrives in a POST body (it lives in the URL fragment, never a query). 256-bit random, hashed, single use, 24 h; no publicRate scope exists for it and guessing is infeasible.
+ if(path==='open-link'&&method==='POST'){const out=await redeemOpenLink(env,call,b.token,{acceptable:e=>acceptanceEmail(env,e)});return reply(out.state==='ok'?{state:'ok',access_token:out.access_token,expires_in:out.expires_in}:{state:out.state,...(out.email?{email:out.email}:{})});}
  if(path==='email-login'&&method==='POST'){need(emailOK(b.email),400,'Enter a valid email.');await publicRate(env,request,'email_login',call);const base=env.SPRY_SUPABASE_URL.replace(/\/$/,'');const key=env.SPRY_SUPABASE_PUBLISHABLE_KEY;const redirect=env.SPRY_CLIENT_RETURN_URL;need(key&&returnURLAllowed(env,redirect),503,'Email login is not configured.');need(acceptanceEmail(env,b.email),403,'Isolated email scope mismatch.');const email=b.email.trim().toLowerCase();let createUser=false;try{createUser=directEnabled(env)&&b.direct_transformation===true; if(!createUser&&procurementEnabled(env)&&b.corporate_request===true)createUser=true; if(!createUser)createUser=await paidRecoveryEligible(call,email);if(!createUser&&env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_CHECKOUT_ENABLED==='true')createUser=!!await pendingGuestCheckout(call,email);}catch{/* fail closed on eligibility lookup; existing accounts may still sign in */}try{await remote(base+'/auth/v1/otp?'+new URLSearchParams({redirect_to:redirect}),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email,create_user:createUser})});}catch{/* uniform response avoids disclosing account or payment status */}return reply({ok:true});}
  if(path==='corporate-request/availability'&&method==='GET')return reply({enabled:procurementEnabled(env),orders_issued_automatically:false,...(partnershipIntakeEnabled(env)?{partnership_intake:true}:{}),...(partnershipQuoteEnabled(env)?{partnership_quote:true}:{}),...(partnershipSigningEnabled(env)?{partnership_signing:true}:{})});
  if(path==='diagnostic-reuse-availability'&&method==='GET')return reply({enabled:diagnosticReuseEnabled(env),revocation_enabled:diagnosticReuseEnabled(env)&&env.SPRY_DIAGNOSTIC_REVOCATION_ENABLED==='true'});
@@ -471,8 +474,8 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
   // PD66: 14 days after the latest delivery the files are deleted (supabase/file-deletion-v7.sql); nothing is re-rendered.
   need(!pub?.files_deleted_at,410,'Your files were deleted from the live system; backup copies expire within 7 days. The copy you saved is the only copy we can give you.');
   // Each volume cover and the kit name the buyer's company when they gave one; a failed read only drops the name.
-  const contact=['blueprint-pdf','workbook-pdf','personal-workbook-pdf','llm-handoff','handoff-zip','kit-personal'].includes(format)?await one(call,'spry_contacts',{client_id:'eq.'+id,select:'id,company'}).catch(()=>null):null;
-  const preparedFor=typeof contact?.company==='string'?contact.company:'';
+  const contact=['blueprint-pdf','workbook-pdf','personal-workbook-pdf','llm-handoff','handoff-zip','kit-personal','plan-tracker','plan-tracker-personal','leadership-slides'].includes(format)?await one(call,'spry_contacts',{client_id:'eq.'+id,select:'id,company'}).catch(()=>null):null;
+  const preparedFor=coverName(a.answers,contact?.company);
   // The notices in every volume name TEST100 only on a TEST100 order; a paid order omits it, and a failed read (null) keeps it.
   const complimentary=['blueprint-pdf','workbook-pdf','personal-workbook-pdf'].includes(format)&&contact?.id?await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid',select:'blueprint_test_promotion_id'}).then(o=>o?!!o.blueprint_test_promotion_id:null,()=>null):null;
   const res=await exportResponse(pub,a.answers,format,{preparedFor,complimentary,render:env.BLUEPRINT_RENDER});

@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 
 export const PROJECT='lbjpyzdeialdzookrcyy';
 export const INVITE_SUBJECT='Your private We Keep You Spry workspace';
-export const SIGN_IN_SUBJECT='Your We Keep You Spry sign-in link';
+export const SIGN_IN_SUBJECT='Open your We Keep You Spry workspace';
 export const LINK_SECONDS=3600; // the sign-in email says "expires in 1 hour"
 const template=name=>readFileSync(new URL('../../supabase/auth-email/'+name,import.meta.url),'utf8');
 
@@ -29,7 +29,7 @@ export function desiredAuthConfig(){
 export function renderAuthEmail(kind,{email,url}){
  const c=desiredAuthConfig();const html=kind==='invite'?c.mailer_templates_invite_content:kind==='magic_link'?c.mailer_templates_magic_link_content:null;
  if(!html)throw Error('UNKNOWN_AUTH_EMAIL');
- return {subject:kind==='invite'?c.mailer_subjects_invite:c.mailer_subjects_magic_link,html:html.replaceAll('{{ .ConfirmationURL }}',url).replaceAll('{{ .Email }}',email)};
+ return {subject:kind==='invite'?c.mailer_subjects_invite:c.mailer_subjects_magic_link,html:html.replaceAll('{{ .ConfirmationURL }}',url).replaceAll('{{ .Email }}',email).replaceAll('{{ .Token }}','123456').replaceAll('{{ .TokenHash }}','TEST-SAMPLE-HASH')};
 }
 
 export function compare(live){

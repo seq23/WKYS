@@ -14,7 +14,7 @@ for(const k of ['mailer_templates_invite_content','mailer_templates_magic_link_c
  assert.match(h,/href="\{\{ \.ConfirmationURL \}\}"/,k+': the button carries the sign-in URL');
  assert.doesNotMatch(h,/You've been invited|localhost|\{\{ \.SiteURL \}\}/i,k);
  if(k==='mailer_templates_magic_link_content')assert.match(h,/\{\{ \.Token \}\}/,k+': magic link email must include the 6-digit code');
- else assert.doesNotMatch(h,/\{\{ \.Token/i,k);
+ else assert.doesNotMatch(h,/\{\{ \.Token \}\}/i,k+": the invite never shows a code (only the hidden per-send value)");
  assert.doesNotMatch(h.replace(/We Keep You Spry|we keep you spry\./g,''),/\bSPRY\b/i,k+': the business is "We Keep You Spry", never SPRY alone');
  assert.doesNotMatch(h,/<script|<style|background:#fff|color:#000/i,k+': inline, dark-mode safe');
 }
@@ -38,3 +38,30 @@ assert.ok(returned.includes('&ldquo;'+INVITE_SUBJECT+'&rdquo;'),'after-payment p
 for(const x of [NOTICE_SUBJECT,noticeText('/client')])assert.doesNotMatch(x.replace(/We Keep You Spry/g,''),/\bSPRY\b/,x);
 assert.match(noticeText('/partner'),/Sign in to see it: https:\/\/wekeepyouspry\.com\/partner\n/);
 console.log('auth email tests: templates, fields written, expiry claim, welcome-to-invite link ok');
+// Founder walk 34 (20 Dec 2026): "it doesnt tell my blueprint is ready and it doesnt clearly above the fold say there is a link
+// to go right to the page it only shows the code and is confusing". The button leads, says where it goes, and the code is small below.
+{const h=c.mailer_templates_magic_link_content;const btn=h.indexOf('href="{{ .ConfirmationURL }}"'),code=h.indexOf('{{ .Token }}'),head=h.indexOf('<h1');
+ assert.ok(head>0&&head<btn&&btn<code,'heading, then the button, then the code');
+ assert.match(h.slice(0,btn),/go straight to your private workspace/i,'the lines above the button say where it goes');
+ assert.match(h.slice(0,btn),/Blueprint/,'the lines above the button mention the Blueprint');
+ const fs=Number(h.slice(h.lastIndexOf('<p',code),code).match(/font-size:(\d+)px/)?.[1]);assert.ok(fs&&fs<=20,'the code is small (<=20px), never the headline');
+ assert.ok(Number(h.slice(h.lastIndexOf('<a ',btn),btn+200).match(/font-size:(\d+)px/)?.[1])>=16,'the button text is big enough to press');
+ assert.doesNotMatch(h.slice(0,btn),/OPTION|six-digit|code/i,'no code talk above the button');
+ assert.doesNotMatch(h,/color:#(?!d9fca0)[0-9a-f]{3,6}/i,'only the button sets a text colour (dark-mode safe)');
+ assert.match(c.mailer_subjects_magic_link,/^Open your We Keep You Spry workspace$/);}
+// Her words 20 Dec 2026: "the links show up below the 3 dots in the email fold and its confusing what to do with the code".
+// Gmail threads same-subject mail and folds repeated text under "...", the button with it. Each send carries a value only that
+// send has ({{ .TokenHash }}, in a hidden first line), the button is the first thing after the heading, and the code line is plain.
+// Supabase's docs list .Token/.TokenHash as the only per-send variables and do not document subject templating, so the subject
+// stays fixed and never carries the code.
+for(const [name,h] of [['magic link',c.mailer_templates_magic_link_content],['invite',c.mailer_templates_invite_content]]){
+ const pre=h.indexOf('{{ .TokenHash }}'),head=h.indexOf('<h1'),btn=h.indexOf('href="{{ .ConfirmationURL }}"');
+ assert.ok(pre>=0&&pre<head,name+': a per-send value sits in a hidden first line, before the heading');
+ assert.match(h.slice(0,pre+20),/display:none/,name+': the per-send line is hidden from view');
+ const between=h.slice(h.indexOf('</h1>'),btn).replace(/<[^>]+>/g,' ').trim();
+ assert.ok(between.length<200,name+': only a short sentence sits between the heading and the button, never a wall that folds it');
+ assert.doesNotMatch(c.mailer_subjects_magic_link+c.mailer_subjects_invite,/\{\{/,'no template variable (never the code) in a subject');}
+{const h=c.mailer_templates_magic_link_content;
+ assert.match(h,/Button not working\? Go to the <a href="https:\/\/wekeepyouspry\.com\/client">sign-in page<\/a> and enter this code/,'the code line is plain words with a link to the sign-in page');
+ assert.doesNotMatch(h,/different device/i,'no "different device" wording');}
+{const r=renderAuthEmail('magic_link',{email:'a@b.test',url:'https://x.test/l'}).html;assert.doesNotMatch(r,/\{\{/,'a TEST copy has every variable filled in');}

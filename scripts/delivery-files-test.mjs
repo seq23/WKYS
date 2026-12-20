@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {deliveryFiles,exportResponse,EXPORT_MIME,RETIRED_FORMATS} from '../server/assessment-exports.mjs';
 import {fixturePublication,fixtureAnswers} from './render-fixture-data.mjs';
 import {captureRender} from './volume-text.mjs';
+import {coverName} from '../server/assessment-financial.mjs';
 
 const formats=a=>deliveryFiles(a).map(f=>f.format);
 const BUYERS={solo:{...fixtureAnswers,buyer_family:'owner',team_size:'1'},owner:fixtureAnswers,multi_venture:{...fixtureAnswers,buyer_family:'multi_venture'},
@@ -39,4 +40,17 @@ for(const file of ['assets/funnel-client.js','assets/blueprint-founder.js']){con
 // in assessment-export-test), and the founder detail the candidate's.
 {const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');assert.match(route,/delivery_files:[^,]*deliveryFiles\(a\.answers\)/,'GET assessment returns delivery_files');
  const founder=readFileSync(new URL('../server/blueprint-founder.mjs',import.meta.url),'utf8');assert.match(founder,/delivery_files:deliveryFiles\(d\.intake/,'founder detail returns delivery_files');}
+// Item 41 (founder walk): the tracker and slides are named for the buyer's company like the setup kit, not generic.
+{const cd=async(format,a,preparedFor)=>{const {pub}=await fixturePublication({answers:a});return (await exportResponse(pub,a,format,{preparedFor})).headers.get('Content-Disposition');};
+ assert.equal(await cd('plan-tracker',BUYERS.owner,'Cypress Air Comfort'),'attachment; filename="SPRY-Plan-Tracker-Cypress-Air-Comfort.xlsx"');
+ assert.equal(await cd('leadership-slides',BUYERS.owner,'Cypress Air Comfort'),'attachment; filename="SPRY-Leadership-Slides-Cypress-Air-Comfort.pptx"');
+ assert.equal(await cd('plan-tracker',BUYERS.combined,'Cypress Air Comfort'),'attachment; filename="SPRY-Plan-Tracker-Business-Cypress-Air-Comfort.xlsx"');
+ assert.equal(await cd('plan-tracker-personal',BUYERS.combined,'Cypress Air Comfort'),'attachment; filename="SPRY-Plan-Tracker-Personal-Cypress-Air-Comfort.xlsx"');
+ assert.equal(await cd('plan-tracker',BUYERS.owner,''),'attachment; filename="SPRY-Plan-Tracker-Blueprint.xlsx"','no company: still a SPRY name');
+ assert.equal(await cd('leadership-slides',BUYERS.owner,'../"evil\r\nX: y"'),'attachment; filename="SPRY-Leadership-Slides-evil-X-y.pptx"','a hostile company name cannot break the header');}
+// Item 40: the cover name is the intake's business name, then the company typed at checkout ("TEST" never beats it); '' when neither.
+{assert.equal(coverName({business_name:' Cypress Air Comfort '},'TEST'),'Cypress Air Comfort');assert.equal(coverName({},'Acme LLC'),'Acme LLC');
+ assert.equal(coverName({business_scope:'Brightline Studio: a design studio'},''),'','a name guessed out of free text is never put on a cover');assert.equal(coverName(null,''),'');assert.equal(coverName(undefined,undefined),'');
+ const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');assert.match(route,/const preparedFor=coverName\(a\.answers,contact\?\.company\)/,'the export route uses the cover-name order');
+ for(const f of ['plan-tracker','plan-tracker-personal','leadership-slides'])assert.ok(route.includes("'"+f+"'"),'the route reads the company for '+f);}
 console.log('DELIVERY_FILES_TEST_PASS: one list per buyer type (slides for every business buyer, none for individuals; personal-lane files only for combined); the route serves exactly the list; the portal and cockpit draw from it');

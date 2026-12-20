@@ -15,7 +15,7 @@ const cells=xml=>[...xml.matchAll(/<t xml:space="preserve">([^<]*)<\/t>|<v>([^<]
 // T1 the tracker: the route serves an xlsx named plan-tracker.xlsx; the Plan sheet has the PD87 columns and one row per
 // workflow (full, in rank order, then ranked); each full row carries an approval point; no money model anywhere.
 const res=await exportResponse(pub,answers,'plan-tracker',{});
-assert.equal(res.status,200);assert.match(res.headers.get('Content-Disposition'),/filename="plan-tracker\.xlsx"/);assert.match(res.headers.get('Cache-Control'),/private, no-store/);
+assert.equal(res.status,200);assert.match(res.headers.get('Content-Disposition'),/filename="SPRY-Plan-Tracker-Blueprint\.xlsx"/);assert.match(res.headers.get('Cache-Control'),/private, no-store/);
 const x=text(await res.arrayBuffer());
 assert.match(x['xl/workbook.xml'],/name="Plan"[\s\S]*name="Waiting on others"/);
 const plan=cells(x['xl/worksheets/sheet1.xml']);
@@ -32,7 +32,7 @@ assert.doesNotMatch(Object.values(x).join(''),/<f>/,'no formula cells');
 
 // T2 the slides: 8 to 10, unique titles, from the plan; none for an individual (409).
 const sres=await exportResponse(pub,answers,'leadership-slides',{});
-assert.equal(sres.status,200);assert.match(sres.headers.get('Content-Disposition'),/leadership-slides\.pptx/);
+assert.equal(sres.status,200);assert.match(sres.headers.get('Content-Disposition'),/SPRY-Leadership-Slides-Blueprint\.pptx/);
 const p=text(await sres.arrayBuffer()),slides=Object.keys(p).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));
 assert.ok(slides.length>=8&&slides.length<=10,'8 to 10 slides, got '+slides.length);
 const titles=slides.map(n=>[...p[n].matchAll(/name="Title"[\s\S]*?<\/p:sp>/g)][0][0].match(/<a:t>([^<]*)<\/a:t>/g).join(' '));
@@ -49,10 +49,10 @@ await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'
  // The top-ranked workflow is the personal one, so it would lead every slide list if the lane split failed.
  const c=await fixturePublication({answers:cA,mutate:d=>{d.sections['Prioritized opportunities'][0].hours_week='2 personal';return d;}});
  const pid=c.doc.sections['Prioritized opportunities'][0].workflow_id,ctx={data:{sections:c.doc.sections},answers:cA};
- const b=await exportResponse(c.pub,cA,'plan-tracker',{});assert.match(b.headers.get('Content-Disposition'),/plan-tracker-business\.xlsx/);
+ const b=await exportResponse(c.pub,cA,'plan-tracker',{});assert.match(b.headers.get('Content-Disposition'),/SPRY-Plan-Tracker-Business-Blueprint\.xlsx/);
  assert.deepEqual(businessLeaks(text(await b.arrayBuffer()),ctx),[],'business tracker clean');
  assert.deepEqual(businessLeaks(text(await (await exportResponse(c.pub,cA,'leadership-slides',{})).arrayBuffer()),ctx),[],'slides clean');
- const pr=await exportResponse(c.pub,cA,'plan-tracker-personal',{});assert.match(pr.headers.get('Content-Disposition'),/plan-tracker-personal\.xlsx/);
+ const pr=await exportResponse(c.pub,cA,'plan-tracker-personal',{});assert.match(pr.headers.get('Content-Disposition'),/SPRY-Plan-Tracker-Personal-Blueprint\.xlsx/);
  const pc=cells(text(await pr.arrayBuffer())['xl/worksheets/sheet1.xml']).filter(v=>/^W\d+ — /.test(v));
  assert.deepEqual(pc.map(v=>v.split(' ')[0]),[pid],'personal tracker holds only the personal workflow');
  assert.ok(cells(text(await (await exportResponse(c.pub,cA,'plan-tracker-personal',{})).arrayBuffer())['xl/worksheets/sheet1.xml']).includes('Check before it acts'),'personal tracker speaks to a household');

@@ -18,6 +18,7 @@ function world({job={id:'n1n1n1n1-0000-4000-8000-000000000001',lease:'l1l1l1l1-0
  const calls=[],finished=[],sent=[];
  const call=async(path,method,body)=>{calls.push(path);
   if(path==='/rest/v1/rpc/spry_enqueue_blueprint_stalls')return 0;
+  if(path==='/rest/v1/rpc/spry_enqueue_blueprint_watch')return 0;
   if(path==='/rest/v1/rpc/spry_claim_blueprint_urgent')return job?[job]:[];
   if(path==='/rest/v1/rpc/spry_blueprint_urgent_details'){assert.deepEqual(body,{p_id:job.id,p_lease:job.lease},'details are lease-bound');return details;}
   if(path.startsWith('/rest/v1/spry_wl_notifications?')&&method==='PATCH'){const q=new URLSearchParams(path.split('?')[1]);assert.equal(q.get('lease'),'eq.'+job.lease);assert.equal(q.get('state'),'eq.running');finished.push(body.state);return [{id:job.id}];}
@@ -40,7 +41,7 @@ try{
   assert.match(m.text,/Time left on the 72-hour promise: 62 hours/);assert.match(m.text,/What to do:\n1\. Open the founder console: https:\/\/wekeepyouspry\.com\/founder/);
   assert.match(m.html,/background:#b00020/,'red');assert.equal(m.headers.Importance,'high');assert.equal(m.headers['X-Priority'],'1');
   assert.equal(w.sent[0].headers.get('Idempotency-Key'),'wkys-urgent-n1n1n1n1-0000-4000-8000-000000000001','a resend after a lost receipt is the same email');
-  assert.deepEqual(w.calls.slice(0,2),['/rest/v1/rpc/spry_enqueue_blueprint_stalls','/rest/v1/rpc/spry_claim_blueprint_urgent'],'stalls are queued on every tick');}
+  assert.deepEqual(w.calls.slice(0,3),['/rest/v1/rpc/spry_enqueue_blueprint_stalls','/rest/v1/rpc/spry_enqueue_blueprint_watch','/rest/v1/rpc/spry_claim_blueprint_urgent'],'stalls and watch alerts are queued on every tick');}
 
  // U2 Resend down: never marked sent; stays queued, and after the last try it is failed (lane red), never quietly dropped.
  {const w=world({resend:()=>Response.json({message:'down'},{status:500})});assert.deepEqual(await urgentTick(env,w.call),{processed:true,state:'queued'});assert.deepEqual(w.finished,['queued']);}

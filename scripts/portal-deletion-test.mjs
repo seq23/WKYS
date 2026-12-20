@@ -34,6 +34,13 @@ const L=Object.fromEntries(['early_delete_tick','early_delete_warning','legal_ho
  assert.match(ui,/if\(a\.deletion_live===true\)waitCard\.append\(el\('p',SUBMITTED_DELETION_LINE/,'the submit line waits for the routine');
  assert.match(ui,/go\.disabled=true;tick\.addEventListener\('change',\(\)=>\{go\.disabled=!tick\.checked;\}\)/,'the delete button stays off until the tick');
  assert.match(ui,/a\.deletion_lines\?\.support_form_deleted_state/,'PD147 line on the deleted card, from the pinned line');
+ // Founder walk items 37 and 39: the downloads come first and the dates/delete card last; no receipt, no agreement button.
+ {const at=t=>{const i=ui.indexOf(t);assert.ok(i>=0,'missing in funnel-client.js: '+t);return i;};
+  assert.ok(at("buildDeliveryBar(false),report,buildDeliveryBar(true)")<at('root.append(policyFoot);'),'downloads before the foot');
+  assert.ok(at('root.append(policyFoot);')<at('if(windowBox)root.append(windowBox);'),'the delete card is appended after the downloads and the policy foot');
+  assert.ok(!/root\.append\(box\);/.test(ui.slice(at("let windowBox=null;"),at("function makeExportBtn"))),'the card is never appended above the downloads');
+  assert.match(ui,/if\(e\.status===404\)hasReceipt=false/,'a 404 receipt probe hides the agreement button');
+  assert.match(ui,/if\(hasReceipt&&\(tier==='assessment'\|\|tier==='implementation'\)\)\{const receipt=el\('button','Download your Blueprint agreement'\)/,'the button only exists with a receipt');}
 }
 
 // 2. The real handler: early delete for the account owner only, with both confirmations; the dates only when live.

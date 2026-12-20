@@ -19,7 +19,7 @@ const REASONS=[
  [/^INTAKE_OR_ELIGIBILITY_CHANGED$/,'The order or intake changed while it was being written.']
 ];
 export function plainReason(details){
- if(details?.event==='held'&&details?.error_code==='AI_CALLS_CAP')return 'The Blueprint used its 30 AI calls and is held (AI_CALLS_CAP), not failed: the client has not been told anything, and its finished steps are saved. It will not run again until the call cap is raised.';
+ if(details?.event==='held'&&details?.error_code==='AI_CALLS_CAP')return 'The Blueprint was held at 30 AI calls (AI_CALLS_CAP), not failed, by an earlier rule that no longer exists. The client has not been told anything and its finished steps are saved. Generate it again from the console: it now runs on, and you are told if its cost grows.';
  if(details?.event==='held')return 'The Blueprint is held (WRITER_CEILING), not failed: a writing run saved no new step, or it paused 20 times. The client has not been told anything, and its finished steps are saved.';
  if(details?.event==='stalled')return 'The Blueprint has been waiting to start for over 20 minutes. Automation is paused or the scheduler is not running.';
  if(details?.event==='review-waiting')return 'The Blueprint draft is finished and waiting on your review. The client paid over 48 hours ago and has not received it yet.';
@@ -58,9 +58,39 @@ export function urgentEmail(details){
   +'<p style="font-weight:bold;color:#b00020;margin:16px 0 4px">What to do</p><ol style="margin:0;padding-left:20px;font-size:15px">'+steps.map(s=>'<li style="margin:4px 0">'+esc(s)+'</li>').join('')+'</ol></div>';
  return {subject,text,html};
 }
+// Founder-walk alerts. Alert only: nothing here stops or holds a Blueprint (her words 20 Dec 2026: "i dont want cost to
+// block a blueprint"). The event name is our own key (blueprint-urgent:<kind>:...), never read from a person's words.
+export const COST_ALERT_USD=250,MARGIN_FLOOR=0.5;
+const WATCH_EVENT=/^blueprint-urgent:(not-queued|cost-over|margin-low|calls-over):/;
+const CAUSES={invite_needs_review:'the client\'s invite is waiting on your review (needs_review), so no email goes out',email_opt_out:'the client opted out of service email',contact_closed:'the client\'s record is closed',no_email_job:'no email job exists for this Blueprint (is the lifecycle sender running and campaigns on?)',job_waiting:'the email job is queued but more than 10 minutes late'};
+export function watchCause(code){const c=String(code||'');if(CAUSES[c])return CAUSES[c];if(c.startsWith('invite_'))return 'the client\'s invite status is "'+c.slice(7)+'", not sent, so no email goes out';if(c.startsWith('job_failed')||c.startsWith('job_skipped'))return 'the email job '+c.slice(4).replace(':',' with code ')+'';return 'unknown (no cause recorded)';}
+const usd=micro=>Number.isFinite(Number(micro))?'$'+(Number(micro)/1e6).toFixed(2):'unknown';
+const usdc=cents=>Number.isFinite(Number(cents))?'$'+(Number(cents)/100).toFixed(2):'unknown';
+export function watchEmail(details){
+ const ev=details?.event,order=details?.order_id||null;
+ const spend=Number(details?.spend_microusd),paid=Number(details?.paid_cents);
+ const marginPct=Number.isFinite(spend)&&Number.isFinite(paid)&&paid>0?Math.round((1-spend/1e6/(paid/100))*100):null;
+ let title,what,steps;
+ if(ev==='not-queued'){title='is published but its email is not on its way';what='The Blueprint was published more than 10 minutes ago and the "your Blueprint is ready" email has not been sent. Cause: '+watchCause(details?.cause)+'.';
+  steps=['Open the founder console: https://wekeepyouspry.com/founder (Blueprints, then this client).','Fix the cause above, then use Retry delivery on the Blueprint. The client can still sign in and find it meanwhile.'];}
+ else if(ev==='cost-over'){title='has cost over $'+COST_ALERT_USD+' in AI';what='AI spend on this Blueprint is '+usd(spend)+' (alert at $'+COST_ALERT_USD+'). Nothing was stopped; it keeps running.';
+  steps=['Open the founder console and check what the Blueprint has been doing (many retries, or an unusually large order).','Nothing needs doing if the Blueprint is on track.'];}
+ else if(ev==='margin-low'){title='is under a 50% margin';what='AI spend is '+usd(spend)+' on a '+usdc(paid)+' order'+(marginPct===null?'':' (margin about '+marginPct+'%)')+'. Your floor is 50%. Nothing was stopped.';
+  steps=['Open the founder console and look at why this Blueprint cost so much.','Nothing needs doing if you accept this one.'];}
+ else if(ev==='calls-over'){title='passed 30 AI calls';what='The Blueprint draft has used '+(Number.isSafeInteger(details?.ai_calls)?details.ai_calls:'more than 30')+' AI calls. It keeps going; there is no cap on calls. Only the $1,000 database budget can stop it.';
+  steps=['Open the founder console and look at whether it is looping.','Nothing needs doing if it finishes.'];}
+ else{title='needs a look';what='Unknown watch event.';steps=['Open the founder console: https://wekeepyouspry.com/founder.'];}
+ const subject='Heads up: Blueprint for order '+short(order)+' '+title;
+ const facts=[['Order',order||'not found (check the client below)'],['Client workspace',details?.client_id||'unknown'],['What happened',what]];
+ const text='HEADS UP (nothing is blocked, the client has not been affected):\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';
+ const html='<div style="font-family:Arial,sans-serif;max-width:600px"><div style="background:#7a4b00;color:#fff;padding:16px 20px;font-size:20px;font-weight:bold">Heads up: a Blueprint '+esc(title)+'</div><table style="border-collapse:collapse;margin:16px 0;font-size:15px">'+facts.map(([k,v])=>'<tr><td style="padding:4px 12px 4px 0;color:#555;vertical-align:top">'+esc(k)+'</td><td style="padding:4px 0;color:#111">'+esc(v)+'</td></tr>').join('')+'</table><p style="font-weight:bold;margin:16px 0 4px">What to do</p><ol style="margin:0;padding-left:20px;font-size:15px">'+steps.map(x=>'<li style="margin:4px 0">'+esc(x)+'</li>').join('')+'</ol></div>';
+ return {subject,text,html};
+}
 // One alarm per call. Returns {processed:false} when there is none, {processed:true,state} otherwise.
 export async function urgentTick(env,call){
  await rpc(call,'spry_enqueue_blueprint_stalls',{});
+ // Founder-walk alerts (published but not emailed, cost, margin, call count): tell, never block. A failure here must not hide the stall alarms.
+ await rpc(call,'spry_enqueue_blueprint_watch',{}).catch(()=>null);
  const job=(await rpc(call,'spry_claim_blueprint_urgent',{}))?.[0];
  if(!job){
   // An alarm that could not be sent after URGENT_MAX_SENDS tries keeps the lane red until it is resolved.
@@ -73,9 +103,10 @@ export async function urgentTick(env,call){
  if(!emailOK(to)||!env.SPRY_RESEND_KEY||!env.SPRY_EMAIL_FROM){await finish('queued');throw new Error('URGENT_ALERT_UNCONFIGURED');}
  let state='queued';
  try{
-  const details=await rpc(call,'spry_blueprint_urgent_details',{p_id:job.id,p_lease:job.lease});
+  const watch=WATCH_EVENT.test(String(job.event_key||''));
+  const details=await rpc(call,watch?'spry_blueprint_watch_details':'spry_blueprint_urgent_details',{p_id:job.id,p_lease:job.lease});
   need(details&&typeof details==='object',502,'Urgent alarm details unavailable.');
-  const mail=urgentEmail(details);
+  const mail=watch?watchEmail(details):urgentEmail(details);
   const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{'X-Priority':'1','Importance':'high'}})});
   need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');
   state='sent';

@@ -29,12 +29,12 @@ declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used b
  if public.spry_reserve_assessment_provider('anthropic','repair','synthetic-writer',1000,64000,k,j.lease_id,null,null,null) is not null then raise exception 'third repair call reserved';end if;
  if public.spry_reserve_assessment_provider('gemini','draft_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null) is null then raise exception 'check refused after the writer calls';end if;
  if (select attempt_ai_calls from public.spry_automation_jobs where id=k)<>11 then raise exception 'attempt call count is not 11';end if;
- -- Thirteen calls in one attempt fit (cap 14); the job's total cap is 42.
+ -- Thirteen calls in one attempt fit (cap 14); the job has no total call cap (blueprint-no-call-cap.sql).
  update public.spry_automation_jobs set attempt_ai_calls=13 where id=k;
  if public.spry_reserve_assessment_provider('gemini','repair_review','synthetic-checker',1000,16000,k,j.lease_id,null,null,null) is null then raise exception 'fourteenth call refused';end if;
- -- blueprint-writer-resume.sql widens the attempt ceiling by free pauses (3+writer_pauses+cap_waits); the 30-call gate stays.
- -- blueprint-paid-tries.sql adds free (unpaid) tries to the allowance too; the 30-call gate stays.
- if pg_get_functiondef('public.spry_finish_assessment_job(uuid,uuid,text,text,text,text,jsonb)'::regprocedure) !~ 'j\.attempts<3[^\n]* and j\.ai_calls<30' then raise exception 'retry gate not 30';end if;
+ -- blueprint-writer-resume.sql widens the attempt ceiling by free pauses (3+writer_pauses+cap_waits); the call-count gate is gone (blueprint-no-call-cap.sql).
+ -- blueprint-paid-tries.sql adds free (unpaid) tries to the allowance too; the call-count gate is gone (blueprint-no-call-cap.sql).
+ if pg_get_functiondef('public.spry_finish_assessment_job(uuid,uuid,text,text,text,text,jsonb)'::regprocedure) !~ 'j\.attempts<3[^\n]* and j\.ai_calls< 1000000' then raise exception 'retry gate still counts calls (blueprint-no-call-cap.sql removes the 30-call gate)';end if;
  if not exists(select 1 from pg_constraint where conrelid='public.spry_blueprint_revisions'::regclass and pg_get_constraintdef(oid) like '%length(report) <= 340000%') then raise exception 'revision report limit not 340000';end if;
  if not exists(select 1 from pg_constraint where conrelid='public.spry_assessment_publications'::regclass and pg_get_constraintdef(oid) like '%1000000%') then raise exception 'publication export limit not 1000000';end if;
 end $$;
