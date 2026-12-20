@@ -99,6 +99,24 @@ export function tokenCost(text,at,shown){
  const want=Number((/(\d[\d,]*(?:\.\d+)?)/.exec(String(shown))||[,'NaN'])[1].replaceAll(',',''));
  return used>0&&Math.abs(usd-want)<1e-9;
 }
+// A percent the text itself sets as a target, a pass bar or a worked-example value is a decision or a sample, not a claim about
+// the world, so it needs no source. Best method: a model read of the draft marks these (rec.figure_roles, {where, figure, role}),
+// and that mark wins; this word read is only the fallback when no model mark exists. It never passes a dollar figure.
+export const FIGURE_ROLES=Object.freeze(['target','threshold','example']);
+export function figureRole(text,at,raw){
+ const t=String(text),pre=t.slice(Math.max(0,at-90),at),post=t.slice(at+String(raw).length,at+String(raw).length+50);
+ if(!String(raw).includes('%'))return '';
+ const sentence=pre.slice(Math.max(pre.lastIndexOf('. '),pre.lastIndexOf('¶'),pre.lastIndexOf('\n'))+1);
+ if(/\b(?:at least|at most|no more than|no less than|no fewer than|a minimum of|a maximum of|minimum|maximum|target(?:ed)?(?: of)?|goal(?: of)?|aim(?:s|ed)? (?:for|at)|(?:pass bar|threshold|limit|cap|bar|target|goal)(?: (?:is|of|at|set (?:to|at)))?)\s*(?:of\s*|at\s*|[:=]\s*)?$/i.test(sentence))return 'threshold';
+ if(/^\s*(?:\w+\s+)?(?:threshold|target|pass bar|bar|goal|cap|limit)\b/i.test(post)||/^\s*(?:or|and)\s+(?:more|less|higher|lower|fewer|better|worse|above|below|over|under)\b/i.test(post))return 'threshold';
+ if(/^\s*\(\s*planted error/i.test(post))return 'example';
+ const lead=t.slice(Math.max(0,at-300),at),cut=Math.max(lead.lastIndexOf('. '),lead.lastIndexOf('¶'),lead.lastIndexOf('\n'));
+ if(/\bexpected\b/i.test(lead.slice(cut+1)))return 'example';
+ // A figure inside a quoted sample input of an eval case ("Case 1: timeline "... 5xx over 5% ..."") is test data.
+ const q=t.lastIndexOf('"',at),open=(t.slice(0,at).match(/"/g)||[]).length%2===1;
+ if(open&&q>=0&&/\bcase\s*\d+\s*:/i.test(t.slice(0,q)))return 'example';
+ return '';
+}
 function sourceIndex(answers,evidence,financialBlock){
  const idx=new Map(),add=(key,src)=>{const a=idx.get(key)||[];if(!a.some(x=>x.kind===src.kind&&x.ref===src.ref))a.push(src);idx.set(key,a);};
  for(const [path,text] of leaves(answers)){
@@ -112,11 +130,13 @@ function sourceIndex(answers,evidence,financialBlock){
 }
 // "Numbers and their source fields" (PD20, IF27): every figure the model wrote in the sections, with the intake field,
 // library row or code block it came from. No source, or a source the writer named that does not hold it, is flagged.
-export function traceFigures(sections,answers={},evidence=[],financialBlock='',claimed=[]){
+export function traceFigures(sections,answers={},evidence=[],financialBlock='',claimed=[],roles=[]){
  const idx=sourceIndex(answers,evidence,financialBlock),out=[];
  // A field the writer named that holds a bare number (the buyer typed 500, the plan says $500) holds that figure.
  const leaf=new Map([...leaves(answers)].map(([path,text])=>[path,String(text).trim()]));
  const bareHolds=(path,key)=>{const v=leaf.get(path);return key.startsWith('usd:')&&/^\d[\d,]*(?:\.\d+)?$/.test(v||'')&&Math.round(Number(v.replaceAll(',',''))*100)===Number(key.slice(4));};
+ // The model's own marks first: a figure it read as a target, threshold or sample ({where, figure, role}).
+ const marked=new Map(list(roles).filter(r=>r&&typeof r==='object'&&FIGURE_ROLES.includes(str(r.role))).map(r=>[`${str(r.where)}|${str(r.figure).trim()}`,str(r.role)]));
  const claims=new Map(list(claimed).filter(c=>c&&typeof c==='object').map(c=>[`${str(c.where)}|${str(c.figure).trim()}`,str(c.field)]));
  for(const [heading,rows] of Object.entries(sections&&typeof sections==='object'?sections:{}))list(rows).forEach((row,i)=>{
   const fields=row&&typeof row==='object'?Object.entries(row):[['text',row]];
@@ -141,6 +161,9 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
     // month") is sourced only when it is the seat count in the same text times a sourced unit price there; any other sum stays unsourced.
     if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/\b(\d{1,4})\s+(?:[A-Za-z0-9][\w.+-]*\s+){0,6}seats?\b/g)].map(m=>Number(m[1]));
      if(found.some((g,k)=>k!==j&&sourced[k]&&g.key.startsWith('usd:')&&counts.some(n=>n*Number(g.key.slice(4))===cents)))sources=[{kind:'arithmetic',ref:'seat count × unit price in the same line'}];}
+    // A target, threshold or sample value the text sets itself (never a dollar figure).
+    if(!sources.length&&f.key.startsWith('pct:')){const role=marked.get(`${where}|${f.raw}`)||figureRole(value,f.start,f.raw);
+     if(role)sources=[{kind:'stated',ref:`a ${role==='example'?'sample value':role} the plan sets itself, not a claim about the world`}];}
     const named=claims.get(`${where}|${f.raw}`);
     if(named&&bareHolds(named,f.key)&&!sources.some(s=>s.kind==='intake'&&s.ref===named))sources=[...sources,{kind:'intake',ref:named}];
     // An earlier figure sourced by arithmetic counts as sourced for a later total in the same text (5 x USD 25 = USD 125, then = USD 1200).
@@ -190,7 +213,7 @@ export function buildDigest(candidate,{now=new Date()}={}){
  if(!rec)block('fit_check_missing','Writer records','The writer saved no render records for this revision, so flags, every ask heard, legal lines and Money rows cannot be shown. Open the full Blueprint and check them yourself.');
  if(!Object.keys(sections).length)block('fit_check_missing','Numbers','No structured sections to trace figures from.');
  if(rec&&!Array.isArray(rec.asks_heard))block('fit_check_missing','Every ask heard','The writer did not record where each ask landed.');
- const numbers=traceFigures(sections,answers,evidence,fb,rec?.figure_sources);
+ const numbers=traceFigures(sections,answers,evidence,fb,rec?.figure_sources,rec?.figure_roles);
  // One flag per figure, not per place: the same figure with the same problem in 19 sections is one thing to check.
  const byFigure=new Map();
  for(const f of numbers)if(f.status!=='sourced'){const fig=f.figure.replace(/[.,;:]+$/,''),k=`${f.status}|${fig}|${f.claimed_field||''}`;const g=byFigure.get(k)||{...f,figure:fig,places:[]};g.places.push(f.where);byFigure.set(k,g);}

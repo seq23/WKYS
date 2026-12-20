@@ -45,7 +45,7 @@ export const LINES=Object.freeze([
  L("regulated_dashboard_rule","dashboard","Regulated buyers (the PD1 health signal, or `c7b` names HIPAA, `tax_practice`, `legal_privilege`, `sec_adviser`, `state_adviser`, `broker_dealer` or `insurance`): the dashboard writer reads only the software's own aggregate report or summary endpoint, or uses case d (the software's own dashboard and scheduled report). It never reads patient, client, policy or matter records to count them.","PD123","regulated buyers' dashboards (health signal, HIPAA, tax_practice, legal_privilege, sec/state adviser, broker_dealer, insurance)"),
  L("health_dash_home_option","dashboard","Inside my practice software's own dashboard and scheduled report (no new accounts)","PD123","first dash_home option, pre-selected for health signal / HIPAA"),
  L("expert_lens_label","expert_lens","EXPERT LENS: {role}","PD2","label on full cards, G2 moves and ranked-rest rows"),
- L("expert_lens_template","expert_lens","a veteran {role}'s lens","PD108; R4c","lens role rendering everywhere"),
+ L("expert_lens_template","expert_lens","a veteran {role}","PD108; R4c; batch B item 18 (the word lens was printed twice)","lens role rendering everywhere"),
  L("expert_lens_explanation","expert_lens","Each card is written by our AI from the point of view of the expert role named on it. No person in that role designed or reviewed your plan.","PD2","once in 'How to read this Blueprint' and under the first card's lens"),
  L("expert_lens_licensed_suffix","expert_lens","(process only)","PD2; R4c","appended by code to roles naming a licensed profession"),
  L("benchmark_published_figure","expert_lens","Published figure: {value} ({source}, {date})","G2.6; PD3","benchmark figure rendering (only from a sourced, dated row)"),
@@ -112,9 +112,9 @@ export const LINES=Object.freeze([
  L("pm_delinquency_line","fair_housing","Reminders state the amount and how to pay. They never threaten, never sound like a legal notice, never go to anyone but the tenant, and follow your state's contact and late-fee rules. Pay-or-quit and eviction notices are prepared and sent by a person.","V7; B2","PM delinquency reminder cards"),
  L("deposits_line","money","Some states cap deposits on home-improvement work (California: 10% of the price or $1,000, whichever is less). Check your state's contractor rules before you set a deposit.","V7","home services, construction deposit cards"),
  L("financing_line","money","If an ad or message mentions a monthly payment, rate, down payment or term, truth-in-lending rules require the full terms; use the exact wording your financing partner approves.","V7","any ad or message mentioning financing terms"),
- L("financing_placeholder","money","[financing terms from your lender]","A3","financing line set placeholder"),
- L("licence_number_placeholder","money","[licence number]","A3; B1; B10","every ad and page template in licensed trades"),
- L("brokerage_licence_placeholder","fair_housing","[brokerage name and licence number]","V13","PM ads and owner solicitations"),
+ L("financing_placeholder","money","Financing terms, exactly as your lender approves them: [financing terms from your lender].","A3","financing line set placeholder"),
+ L("licence_number_placeholder","money","Our licence number is [licence number].","A3; B1; B10","every ad and page template in licensed trades"),
+ L("brokerage_licence_placeholder","fair_housing","Our brokerage and licence number are [brokerage name and licence number].","V13","PM ads and owner solicitations"),
  L("pm_rent_tools_line","fair_housing","Rent-pricing software that pools competitors' data faces federal and state lawsuits, and some states and cities now restrict it; have your lawyer review any such tool before you keep using it.","V7","PM when rent-pricing tool answer is yes"),
  L("invoice_terms_lawyer_review","money","Have your lawyer review these terms before use.","H1 row 10; PD138","invoice terms block template"),
  L("setup_headline","setup","Everything arrives complete. You set it up yourself in about one to two working days.","PD116","public headline (offer page, FAQ, checkout)"),
@@ -267,7 +267,7 @@ export const LINES=Object.freeze([
  L("eiv_line","fair_housing","Income-verification data from HUD systems (EIV) and tenant income certifications never go into an AI tool; follow HUD's EIV security rules and your compliance team.","PD102","PM affordable/subsidised sub"),
  L("pm_licence_check_line","fair_housing","If you manage property for anyone else, check your state's real-estate licence rules first.","PD102","PM self_managed sub (brokerage placeholder)"),
  L("roofing_public_adjuster","home_services","AI may document the roof's condition and your estimate for the homeowner to send to their insurer. Never negotiate, argue or settle a claim for the homeowner unless you hold a public adjuster licence; many states bar contractors from doing so.","PD94; PD102; B1; B10","any construction or home-services card whose name or steps mention insurance, claim, supplement or adjuster (judged by meaning)"),
- L("auto_renewal_line","home_services","check your state's renewal and cancel notice rules","B1; A3","agreement / renewal cards (auto-renewal set)"),
+ L("auto_renewal_line","home_services","Check your state's automatic-renewal and cancellation notice rules before an agreement renews on its own, and send any notice they require.","B1; A3","agreement / renewal cards (auto-renewal set)"),
  L("wip_starter","construction","WIP check: the AI compares this month's job-cost export with last month's WIP and lists jobs whose fade or over/under moved more than your threshold, for the PM and controller; the PM gives every estimate to complete; the controller prepares and signs the WIP schedule","PD94","B10 surety-ready WIP starter and G2 row"),
  L("wip_line","construction","AI never estimates cost to complete or prepares the WIP schedule or any figure for your surety, lender or auditor; it lists changes for your PM and controller to review.","PD94; A2 financial_schedule; B10","every pack with a WIP or financial schedule (construction, manufacturing, accounting, distribution, PE); role names follow the pack"),
  L("specialty_sub_exclusions","construction","Your proposal's exclusions and qualifications are your contract terms; AI drafts from your approved list and never adds or drops one.","PD94; B10","specialty sub proposal cards, beside the price-hold line"),
@@ -508,11 +508,11 @@ export function linesFor(pack,{sub=null,c7bSets=[],normaliserSets=[],safetyFlag=
  if(spanish&&!esOn&&ids.some(id=>EMERGENCY_EN.includes(id)))add('emergency_line_translator_go_live');
  return {ids,lines:ids.map(id=>BY_ID.get(id)),refused};
 }
-// The expert lens label (PD2, PD108): "EXPERT LENS: a veteran {role}'s lens", plus "(process only)" for roles naming
+// The expert lens label (PD2, PD108): "EXPERT LENS: a veteran {role}", plus "(process only)" for roles naming
 // a licensed profession. The role comes from the pack's expert table (server/packs.mjs expertRole), never the buyer.
 export function expertLens(role,processOnly=false){
  const r=String(role||'').trim();if(!r)throw new TypeError('expertLens needs a role');
- const lens=line('expert_lens_template').replace('{role}',r).replace(/s's lens$/,"s' lens");
+ const lens=line('expert_lens_template').replace('{role}',r);
  return line('expert_lens_label').replace('{role}',lens)+(processOnly?' '+line('expert_lens_licensed_suffix'):'');
 }
 

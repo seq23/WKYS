@@ -64,7 +64,7 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
 
 // 4. The code parts. EXPERT LENS from the pack table; "(process only)" for a licensed role.
 {const f=cardFrame({workflow_id:'W1',expert_kind:'dispatch',intake_workflow:'wf_a'},v2(),{name:'Dispatch board',approver:'Office manager'});
- assert.equal(f.lens,"EXPERT LENS: a veteran HVAC dispatcher's lens");
+ assert.equal(f.lens,"EXPERT LENS: a veteran HVAC dispatcher");
  const law=cardFrame({workflow_id:'W1',expert_kind:'demands',intake_workflow:NO_INTAKE_WORKFLOW},{intake_version:2,v2:{c1:'owner',c1b:'law_pi',wf:[]}});
  assert.ok(law.lens.endsWith(line('expert_lens_licensed_suffix'))&&law.lens.includes('PI pre-litigation attorney'),law.lens);
  assert.throws(()=>cardFrame({workflow_id:'W1',expert_kind:'wizard',intake_workflow:'added'},v2()),/not one of this pack's kinds/);}

@@ -62,6 +62,16 @@ for(const [name,text] of Object.entries(variants)){
  assert.ok(shown.includes('Cheaper than the form seat priced in source 1 and the add-on (sources 1 and 2)'),'an ID inside a sentence reads as its source number in the web view (10 Dec 2026)');
  assert.ok(shown.includes('December 1, 2026')&&!/Not listed/i.test(shown)&&shown.split('Price on the page').length===2,'date checked in words; only the page that showed a price has a price row (never "Not listed")');
  assert.equal(text,before,'display changed the stored text');
+ // Item 22 (batch B): a source the appendix holds but nothing in the text cites is not listed ("not cited in the text" never prints);
+ // one the text only names inside a sentence stays, labelled by where it is named.
+ {const ev3=[...ev,{id:'E3',product:'Example Ledger app',source_url:'https://ledger.example.com/pricing',checked_at:'2026-12-02T00:00:00Z',evidence_hash:'c'.repeat(64),price_lines:['$12 a month'],capability_lines:[]}];
+  const withHidden=researchAppendix(ev3,{...d.sections,internal:[{note:'E3'}]});
+  const t3=attachFinancialModel(renderStructure(d),ready,{draft:true})+withHidden,s3=renderBlueprint(t3).textContent;
+  assert.ok(s3.includes('Example Forms tool')&&!s3.includes('Example Ledger app'),'an uncited source is not listed');
+  assert.ok(!/not cited in the text/i.test(s3)&&!/Checked for this Blueprint/i.test(s3),'the old "not cited" row never prints');
+  const d2=structureFixture(ready);d2.sections['Cost assumptions'][0].setup_cost='E2: $40 one-time setup';d2.sections['Technology alternatives'][0].tradeoff='Seat priced in E3 by the vendor';
+  const ev3b=ev3.map(e=>e);const t4=attachFinancialModel(renderStructure(d2),ready,{draft:true})+researchAppendix(ev3b,d2.sections),s4=renderBlueprint(t4).textContent;
+  assert.ok(s4.includes('Example Ledger app')&&/Named in the text \(Technology alternatives\)/.test(s4)&&!/\bE3\b/.test(s4),'a source the text names in a sentence stays, and says where');}
  const none=renderBlueprint(attachFinancialModel(renderStructure(doc),ready,{draft:true})+researchAppendix(evidence)).textContent;
  assert.ok(none.includes('We found no public vendor page to cite')&&!/No matching fresh, integrity-checked/.test(none),'no sources: one plain sentence');}
 // Implementation options show the four approaches as labelled options.
