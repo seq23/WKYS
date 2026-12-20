@@ -25,7 +25,7 @@ begin
  -- A closed contact is refused and left held.
  update public.spry_contacts set stage='closed' where id=c;
  if public.spry_founder_resume_draft(c,fu)<>'ineligible' then raise exception 'a closed contact resumed';end if;
- update public.spry_contacts set stage='new' where id=c;
+ update public.spry_contacts set stage='new_inquiry' where id=c;
  -- A founder releases an AI_CALLS_CAP hold: due now, code cleared, counters untouched, one audit row, one history entry.
  if public.spry_founder_resume_draft(c,fu)<>'resumed' then raise exception 'founder resume refused';end if;
  select * into j from public.spry_automation_jobs where id=k;
