@@ -50,18 +50,54 @@ export function figuresIn(text){
   // A spreadsheet cell reference ($A$2, B$2:B$9, Holidays!$C$2) is not money; US$5 and C$20 are.
   const at=m.index+(m[0].length-m[0].trimStart().length);if(t[at]==='$'&&isCellRef(t,at))continue;
   const c=dollarAmounts(m[0])[0];if(Number.isFinite(c))out.push({raw:m[0].trim(),key:'usd:'+c,start:m.index});}
- for(const m of t.matchAll(PERCENT))out.push({raw:m[0],key:'pct:'+Number(m[1]),start:m.index});
+ for(const m of t.matchAll(PERCENT))if(!inFormatString(t,m.index))out.push({raw:m[0],key:'pct:'+Number(m[1]),start:m.index});
  return out.sort((a,b)=>a.start-b.start);
 }
-// The value of the expression written just before "=" at `end` ("5 seats x USD 20 x 12 = "): numbers joined by x, ×, *, +, -,
-// words between them ignored, products before sums, back to the sentence start or the previous "=". NaN when no operator.
+// A "%" inside a quoted spreadsheet number format ("+0.0%;-0.0%" in TEXT(...)) is a layout code, not a figure: the quoted
+// string around it holds only format characters.
+function inFormatString(t,at){
+ const a=t.lastIndexOf('"',at),b=t.indexOf('"',at);if(a<0||b<0||b-a>40)return false;
+ return /^[#0.,%+\-;_?() ]*$/.test(t.slice(a+1,b));
+}
+// Where the expression written before the "=" at `end` starts: the sentence start or the previous "=" (an earlier result).
+export function exprStart(text,end){
+ const seg=String(text).slice(0,end).replace(/=\s*$/,''),cut=Math.max(seg.lastIndexOf('='),seg.search(/[.;:!?]\s[^.;:!?]*$/));
+ return cut>=0?cut+1:0;
+}
+// The value of the expression written just before "=" at `end` ("5 seats x USD 20 x 12 = "): numbers joined by x, ×, *, /, ÷, +, -,
+// words between them ignored, products and quotients before sums. NaN when no operator.
 export function shownSum(text,end){
- let seg=String(text).slice(0,end).replace(/=\s*$/,'');const cut=Math.max(seg.lastIndexOf('='),seg.search(/[.;:!?]\s[^.;:!?]*$/));if(cut>=0)seg=seg.slice(cut+1);
- const toks=[...seg.matchAll(/(\d[\d,]*(?:\.\d+)?)|(\s[x×*]\s|[×*])|(\s[+\-]\s)/g)];let terms=[],term=null,op=false,pend='*';
- for(const m of toks){if(m[1]){const n=Number(m[1].replaceAll(',',''));if(term===null||pend==='+'||pend==='-'){if(term!==null)terms.push(term);term=pend==='-'?-n:n;}else term*=n;pend=null;}
-  else if(m[2]){pend='*';op=true;}else if(m[3]){pend=m[3].trim();op=true;}}
+ const seg=String(text).slice(exprStart(text,end),end).replace(/=\s*$/,'');
+ const toks=[...seg.matchAll(/(\d[\d,]*(?:\.\d+)?)|(\s(?:[x×*]|times)\s|[×*])|(\s[/÷]\s|÷)|(\s[+\-]\s)/g)];let terms=[],term=null,op=false,pend='*';
+ for(const m of toks){if(m[1]){const n=Number(m[1].replaceAll(',',''));if(term===null||pend==='+'||pend==='-'){if(term!==null)terms.push(term);term=pend==='-'?-n:n;}else if(pend==='/')term/=n;else term*=n;pend=null;}
+  else if(m[2]){pend='*';op=true;}else if(m[3]){pend='/';op=true;}else if(m[4]){pend=m[4].trim();op=true;}}
  if(term!==null)terms.push(term);
  return op&&terms.length?Math.round(terms.reduce((a,b)=>a+b,0)*100)/100:NaN;
+}
+// A percent shown beside the numbers it comes from ("1,140.0 against budget 1,250.0 (-8.8%)", "Plan 3.5; Actual 4.4; Variance 0.9;
+// Variance % 25.7%") is worked, not trusted: it is the change or the share of two of the last five plain numbers before it in the
+// same line, at the decimals shown. One decimal or more only (a whole percent is hit by chance too often).
+export function derivedPercent(text,at,shown){
+ const dp=(/\.(\d+)/.exec(shown)||[,''])[1].length;
+ const line=String(text).slice(0,at),from=Math.max(line.lastIndexOf('¶'),line.lastIndexOf('\n'),at-200)+1;
+ const raw=[...line.slice(from).matchAll(/(?<![\d.,])-?\d[\d,]*(?:\.\d+)?(?![\d.,]*%)/g)].map(m=>m[0]).slice(-5),nums=raw.map(m=>Number(m.replaceAll(',','')));
+ const want=Math.abs(Number(String(shown).replace('%','')));
+ // A decimal shown as a percent ("F6 shows 0.3 ... which reads 30% in percent format"): the same value times 100.
+ if(raw.some(m=>/^-?0?\.\d+$/.test(m)&&Math.abs(Math.abs(Number(m))*100-want)<1e-9))return true;
+ if(dp<1)return false;const r=x=>Math.round(Math.abs(x)*10**dp)/10**dp;
+ for(const a of nums)for(const b of nums)if(a!==b&&b!==0&&(r((a-b)/b*100)===want||r(a/b*100)===want))return true;
+ return false;
+}
+// A model-call cost worked from a price per million tokens written earlier in the text and the token counts in the clause
+// ("USD 2.20 per million input tokens and USD 11 per million output tokens ... 40,000 input and 4,000 output tokens a run = USD 0.132").
+export function tokenCost(text,at,shown){
+ const t=String(text),before=t.slice(0,at),rate={};
+ for(const m of before.matchAll(/USD\s*(\d[\d,]*(?:\.\d+)?)\s+per\s+million\s+(input|output)\s+tokens/gi))rate[m[2].toLowerCase()]=Number(m[1].replaceAll(',',''));
+ const clause=before.slice(Math.max(before.lastIndexOf(';'),before.lastIndexOf(':'),before.lastIndexOf('. '))+1);
+ let usd=0,used=0;
+ for(const k of ['input','output']){const m=new RegExp('(\\d[\\d,]*)\\s+'+k+'\\b','i').exec(clause);if(m&&rate[k]!==undefined){usd+=Number(m[1].replaceAll(',',''))*rate[k]/1e6;used++;}}
+ const want=Number((/(\d[\d,]*(?:\.\d+)?)/.exec(String(shown))||[,'NaN'])[1].replaceAll(',',''));
+ return used>0&&Math.abs(usd-want)<1e-9;
 }
 function sourceIndex(answers,evidence,financialBlock){
  const idx=new Map(),add=(key,src)=>{const a=idx.get(key)||[];if(!a.some(x=>x.kind===src.kind&&x.ref===src.ref))a.push(src);idx.set(key,a);};
@@ -87,25 +123,37 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
   for(const [field,value] of fields){
    if(typeof value!=='string')continue;
    const found=figuresIn(value),where=`${heading} › ${str(row?.workflow_id)||str(row?.venture)||'row '+(i+1)} › ${field}`;
-   const sourced=found.map(f=>(idx.get(f.key)||[]).length>0);
+   const sourced=found.map(f=>(idx.get(f.key)||[]).length>0),carried=new Set();
    found.forEach((f,j)=>{
     let sources=idx.get(f.key)||[];
-    // The result of arithmetic shown in the same text ("= $4,200") is sourced only when every other figure there is.
-    // The math is worked, not trusted (20 Dec 2026): the shown expression must come to this total.
-    if(!sources.length&&/=\s*$/.test(value.slice(Math.max(0,f.start-3),f.start))&&found.every((g,k)=>k===j||sourced[k])&&f.key.startsWith('usd:')&&shownSum(value,f.start)===Number(f.key.slice(4))/100)sources=[{kind:'arithmetic',ref:'shown in the same line'}];
+    // The result of arithmetic shown in the same text ("= $4,200") is sourced when the expression before it is worked and comes
+    // to it, and every dollar figure that expression uses is itself sourced (an input), or is a result shown earlier in the text.
+    // Figures after the "=" never hold it back, so a chain (80 x USD 30 = USD 2,400, then 2,400 x 12 = USD 28,800) is traced link by link.
+    if(!sources.length&&f.key.startsWith('usd:')&&carried.has(f.key))sources=[{kind:'arithmetic',ref:'a result shown earlier in the same text'}];
+    if(!sources.length&&/=\s*$/.test(value.slice(Math.max(0,f.start-3),f.start))&&f.key.startsWith('usd:')&&shownSum(value,f.start)===Number(f.key.slice(4))/100){
+     const from=exprStart(value,f.start);
+     if(found.every((g,k)=>k===j||g.start<from||g.start>f.start||sourced[k]))sources=[{kind:'arithmetic',ref:'shown in the same line'}];}
+    // A percent worked from the numbers shown beside it (a variance of two figures in the same line).
+    if(!sources.length&&f.key.startsWith('pct:')&&derivedPercent(value,f.start,f.raw))sources=[{kind:'arithmetic',ref:'worked from the numbers shown beside it'}];
+    // A model-call cost: token counts times the price per million tokens written earlier in the same text.
+    if(!sources.length&&f.key.startsWith('usd:')&&tokenCost(value,f.start,f.raw))sources=[{kind:'arithmetic',ref:'token counts × the price per million tokens in the same text'}];
     // A seat total (v8 P6, owner run 15 Dec 2026: "USD 125 a month: 5 ChatGPT Business seats ... at USD 25 per user per
     // month") is sourced only when it is the seat count in the same text times a sourced unit price there; any other sum stays unsourced.
-    if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/\b(\d{1,4})\s+(?:[A-Za-z][\w.+-]*\s+){0,4}seats?\b/g)].map(m=>Number(m[1]));
+    if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/\b(\d{1,4})\s+(?:[A-Za-z0-9][\w.+-]*\s+){0,6}seats?\b/g)].map(m=>Number(m[1]));
      if(found.some((g,k)=>k!==j&&sourced[k]&&g.key.startsWith('usd:')&&counts.some(n=>n*Number(g.key.slice(4))===cents)))sources=[{kind:'arithmetic',ref:'seat count × unit price in the same line'}];}
     const named=claims.get(`${where}|${f.raw}`);
     if(named&&bareHolds(named,f.key)&&!sources.some(s=>s.kind==='intake'&&s.ref===named))sources=[...sources,{kind:'intake',ref:named}];
     // An earlier figure sourced by arithmetic counts as sourced for a later total in the same text (5 x USD 25 = USD 125, then = USD 1200).
-    sourced[j]=sources.length>0;
+    sourced[j]=sources.length>0;if(sources.some(s=>s.kind==='arithmetic'))carried.add(f.key);
     const status=!sources.length?'unsourced':named&&!sources.some(s=>s.kind==='intake'&&s.ref===named)?'mismatched':'sourced';
     out.push({where,figure:f.raw,status,sources,...(named?{claimed_field:named}:{})});
    });
   }
  });
+ // A percent with decimals worked from its numbers in one place, written again elsewhere (a verification step that names the
+ // result of the worked example): the same figure, sourced by that working. Whole percents are never carried this way.
+ const worked=new Set(out.filter(o=>o.status==='sourced'&&/\.\d/.test(o.figure)&&o.sources.some(x=>x.ref==='worked from the numbers shown beside it')).map(o=>o.figure));
+ for(const o of out)if(o.status==='unsourced'&&worked.has(o.figure)){o.status='sourced';o.sources=[{kind:'arithmetic',ref:'the same percent, worked from its numbers elsewhere in the Blueprint'}];}
  return out;
 }
 const daysOld=(iso,now)=>{const t=Date.parse(iso);return Number.isFinite(t)?(now-t)/86400000:Infinity;};

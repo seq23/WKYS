@@ -97,6 +97,7 @@ export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoR
   if(held)result.findings=(held.findings||[]).map(f=>`${f.section}: ${String(f.issue)}`);
   save('draft.md',out.report);
   if(!out.publication)return result;
+  save('export.json',JSON.stringify(out.publication.export));
   // The founder's review digest on this draft, exactly as /founder builds it (owner run 20 Dec 2026: 36 of 37 flags were the
   // checker's own misses). A checker flag here fails the simulation, so a new kind of false alarm is caught before her.
   const digest=buildDigest({client_id:CLIENT,revision:1,report:out.report,export_json:out.publication.export,intake:a.answers},{now:new Date(now)});
