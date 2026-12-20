@@ -41,11 +41,25 @@ declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;oldlea
  update public.spry_automation_settings set paused=false where id;
  select * into j from public.spry_claim_job();if j.id is distinct from k or j.attempts<>3 then raise exception 'last claim';end if;
  if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'last start';end if;
+ -- The last try spends money (blueprint-paid-tries.sql: only a try with a paid reservation counts against the 3).
+ if not public.spry_reserve_assessment_ai(k,j.lease_id,'synthetic-a6',1,1) then raise exception 'last reservation';end if;
  if public.spry_finish_assessment_job(k,j.lease_id,'retry','MODEL_TRANSIENT','','','[]')<>'failed' then raise exception 'retry cap not enforced';end if;
- if not exists(select 1 from public.spry_automation_jobs where id=k and state='failed' and attempts=3 and ai_calls=5 and reserved_microusd=10 and jsonb_array_length(attempt_history)=3) then raise exception 'durable receipt mismatch';end if;
+ if not exists(select 1 from public.spry_automation_jobs where id=k and state='failed' and attempts=3 and ai_calls=6 and reserved_microusd=12 and free_tries=0 and jsonb_array_length(attempt_history)=3) then raise exception 'durable receipt mismatch';end if;
  if not exists(select 1 from public.spry_assessments where client_id=w and draft_status='failed' and status='submitted') then raise exception 'terminal failure not escalated';end if;
- if (select count(*) from public.spry_ai_reservations where assessment_job_id=k)<>5 then raise exception 'reservation history mismatch';end if;
+ if (select count(*) from public.spry_ai_reservations where assessment_job_id=k)<>6 then raise exception 'reservation history mismatch';end if;
  perform public.spry_scan_jobs();if (select count(*) from public.spry_automation_jobs where dedupe_key='draft-v2:'||w::text)<>1 then raise exception 'scanner reset lifetime';end if;
+ -- A try that spent nothing (a setup fault at $0) is queued again and does not count (her yes 19 Dec 2026).
+ c:=public.spry_capture(gen_random_uuid(),'free-'||em,'Synthetic free-try fixture','','profile','{}'::jsonb);
+ insert into public.spry_orders(contact_id,kind,amount) values(c,'assessment',150000) returning id into o;
+ w:=public.spry_apply_payment_v2(o,'smoke_'||o,150000,'free-'||em,'pi_'||replace(o::text,'-',''));
+ update public.spry_assessments set status='submitted',ai_consent_at=now() where client_id=w;
+ perform public.spry_scan_jobs();select id into k from public.spry_automation_jobs where dedupe_key='draft-v2:'||w::text;
+ update public.spry_automation_jobs set available_at='-infinity' where id=k;
+ select * into j from public.spry_claim_job();if j.id is distinct from k then raise exception 'free-try claim';end if;
+ if public.spry_begin_assessment_job(k,j.lease_id) is null then raise exception 'free-try start';end if;
+ if public.spry_finish_assessment_job(k,j.lease_id,'failed','BUDGET_OR_LEASE_BLOCKED','','','[]')<>'queued' then raise exception 'a $0 try was not queued again';end if;
+ if not exists(select 1 from public.spry_automation_jobs where id=k and state='queued' and attempts=1 and free_tries=1 and (attempt_history->0->>'free')::boolean) then raise exception 'free try not recorded';end if;
+ if exists(select 1 from public.spry_assessments where client_id=w and draft_status='failed') then raise exception 'a free try failed the draft';end if;
 end $$;
 set local role authenticated;
 do $$ begin
