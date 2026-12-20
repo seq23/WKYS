@@ -2,7 +2,7 @@
 // early-delete route through the real funnel handler, and the dates only once the deletion routine is in the database.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {downloadWindowCopy,EARLY_DELETE_BUTTON,SUBMITTED_DELETION_LINE} from '../assets/blueprint-view.js';
+import {downloadWindowCopy,EARLY_DELETE_BUTTON,SUBMITTED_DELETION_LINE,portalGreeting,sourceLinkLabel} from '../assets/blueprint-view.js';
 import {line} from '../server/line-sets.mjs';
 const L=Object.fromEntries(['early_delete_tick','early_delete_warning','legal_hold_notice','support_form_deleted_state'].map(k=>[k,line(k)]));
 
@@ -13,14 +13,15 @@ const L=Object.fromEntries(['early_delete_tick','early_delete_warning','legal_ho
  const c=downloadWindowCopy(w,L,NOW);
  assert.equal(c.title,'Save your files by December 23, 2026');
  assert.ok(c.lines.some(l=>/available to download until December 23, 2026/.test(l)&&/only copy/.test(l)));
- assert.ok(c.lines.includes('Ask for your free revision by December 16, 2026.'));
+ // Founder walk item 48: the revision date moved out of the dates card into its own "Need a change? Ask by" block next to the downloads.
+ assert.deepEqual(c.revision,{open:true,date:'December 16, 2026'});assert.ok(!c.lines.some(l=>/free revision/.test(l)),'the dates card no longer carries the revision line');
  assert.ok(c.lines.includes('We delete your intake answers on December 16, 2026.'));
  // The tick and its warning are the pinned PD66 lines (one source), never a copy.
  assert.deepEqual(c.tick,{label:L.early_delete_tick,warning:L.early_delete_warning,button:EARLY_DELETE_BUTTON});
  assert.equal(downloadWindowCopy(w,{},NOW),null,'without the pinned lines there is no card');
  assert.equal(downloadWindowCopy(w,{...L,early_delete_warning:''},NOW),null,'never a tick without its warning');
  const later=downloadWindowCopy({...w,intake_delete_on:null,intake_deleted_at:'2026-12-16T15:00:00+00:00',downloaded_at:'2026-12-10T15:00:00+00:00'},L,Date.parse('2026-12-17T18:00:00Z'));
- assert.ok(later.lines.includes('Your free-revision window closed on December 16, 2026.'));
+ assert.deepEqual(later.revision,{open:false,date:'December 16, 2026'});assert.ok(!later.lines.some(l=>/free-revision/.test(l)));
  assert.ok(later.lines.includes('We deleted your intake answers on December 16, 2026.'));
  assert.ok(later.lines.includes('You downloaded your files on December 10, 2026.'));
  // A hold or dispute: no date is promised and the early delete is not offered (the database refuses it too).
@@ -36,25 +37,44 @@ const L=Object.fromEntries(['early_delete_tick','early_delete_warning','legal_ho
  assert.match(ui,/a\.deletion_lines\?\.support_form_deleted_state/,'PD147 line on the deleted card, from the pinned line');
  // Founder walk items 37 and 39: the downloads come first and the dates/delete card last; no receipt, no agreement button.
  {const at=t=>{const i=ui.indexOf(t);assert.ok(i>=0,'missing in funnel-client.js: '+t);return i;};
-  assert.ok(at("buildDeliveryBar(false),report,buildDeliveryBar(true)")<at('root.append(policyFoot);'),'downloads before the foot');
+  assert.ok(at("buildDeliveryBar(false),buildChangeBlock(),fold")<at('root.append(policyFoot);'),'downloads and the change ask before the foot');
+  assert.ok(at("fold.append(foldSummary,report,buildDeliveryBar(true))")<at("buildDeliveryBar(false),buildChangeBlock(),fold"),'the whole Blueprint sits inside the fold');
   assert.ok(at('root.append(policyFoot);')<at('if(windowBox)root.append(windowBox);'),'the delete card is appended after the downloads and the policy foot');
   assert.ok(!/root\.append\(box\);/.test(ui.slice(at("let windowBox=null;"),at("function makeExportBtn"))),'the card is never appended above the downloads');
   assert.match(ui,/if\(e\.status===404\)hasReceipt=false/,'a 404 receipt probe hides the agreement button');
   assert.match(ui,/if\(hasReceipt&&\(tier==='assessment'\|\|tier==='implementation'\)\)\{const receipt=el\('button','Download your Blueprint agreement'\)/,'the button only exists with a receipt');}
 }
 
+// 1b. Founder walk items 51 and 52: the greeting and the source labels (pure helpers; the page is proven in client-portal-browser-test.mjs).
+{
+ assert.deepEqual(portalGreeting({businessName:'  Acme Bakery ',status:'published'}),{welcome:'Welcome, Acme Bakery.',subtitle:'Your Blueprint is ready'});
+ assert.equal(portalGreeting({businessName:'',status:'published'}).welcome,'','no entered name: no greeting of ours, the workspace name stays');
+ for(const bad of [null,undefined,{x:1},42])assert.equal(portalGreeting({businessName:bad,status:'published'}).welcome,'');
+ assert.equal(portalGreeting({businessName:'A',status:'published',filesDeleted:true}).subtitle,'Your Blueprint was delivered');
+ assert.equal(portalGreeting({businessName:'A',status:'review'}).subtitle,'Your Blueprint is in final review');
+ assert.equal(portalGreeting({businessName:'A',status:'intake'}).subtitle,'','a Blueprint not made yet is never called ready');
+ assert.equal(portalGreeting().welcome,'');
+ const L2=(h)=>sourceLinkLabel(h);
+ assert.equal(L2('https://help.openai.com/en/articles/6950777-chatgpt-plus'),'help.openai.com: Chatgpt plus');
+ assert.equal(L2('https://www.airtable.com/pricing'),'airtable.com: Pricing');
+ assert.equal(L2('https://zapier.com/'),'zapier.com: home page');
+ assert.equal(L2('https://example.com/pricing.html?x=1#y'),'example.com: Pricing');
+ for(const bad of ['not a url','',undefined,null])assert.equal(L2(bad),'Vendor page','an unreadable address is never printed');
+ for(const href of ['https://help.openai.com/en/articles/6950777-chatgpt-plus','https://zapier.com/','https://a.example/b/c/d?q=https://evil.test'])assert.ok(!/https?:|\//.test(L2(href)),'no raw URL in the label: '+L2(href));
+}
+
 // 2. The real handler: early delete for the account owner only, with both confirmations; the dates only when live.
 const client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222',contact='33333333-3333-4333-8333-333333333333';
 const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
 const {onRequest}=await import('../functions/api/funnel/[[path]].js');
-let owner='fixture@example.com',hold=false,status='published',windows={applies:true,files_delete_on:'2026-12-23T15:00:00+00:00'},windowsStatus=200,deletes=[];
+let answersFixture={},owner='fixture@example.com',hold=false,status='published',windows={applies:true,files_delete_on:'2026-12-23T15:00:00+00:00'},windowsStatus=200,deletes=[];
 const original=globalThis.fetch;
 globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname;
  if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});
  if(p.endsWith('/spry_founders'))return Response.json([]);
  if(p.endsWith('/spry_memberships'))return Response.json(u.searchParams.get('client_id')==='eq.'+client?[{client_id:client,user_id:user}]:[]);
  if(p.endsWith('/spry_clients'))return Response.json(u.searchParams.get('id')==='eq.'+client||!u.searchParams.get('id')?[{id:client,service_tier:'assessment',retention_hold:hold}]:[]);
- if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status,answers:{}}]);
+ if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status,answers:answersFixture}]);
  if(p.endsWith('/spry_assessment_publications'))return Response.json(status==='published'?[{client_id:client,report:'TEST report',published_at:'2026-12-09T15:00:00+00:00'}]:[]);
  if(p.endsWith('/spry_contacts'))return Response.json([{id:contact,client_id:client,email:owner,name:'TEST'}]);
  if(p.endsWith('/spry_orders'))return Response.json([]);
@@ -66,6 +86,11 @@ globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname;
 const early=(body)=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/early-delete',{method:'POST',headers:{Authorization:'Bearer mock.jwt.value','Content-Type':'application/json',Origin:'https://wekeepyouspry.com'},body:JSON.stringify({client_id:client,...body})}),env,params:{path:['assessment','early-delete']}});
 const view=async()=>(await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment']}})).json();
 try{
+ // Founder walk item 52: the portal greets the name the buyer typed (enteredName, the same source as the cover); no answer, no name; the value is trimmed text only.
+ answersFixture={v2:{c2:'  Acme Bakery  '}};assert.equal((await view()).business_name,'Acme Bakery');
+ answersFixture={business_name:'Acme Bakery'};assert.equal((await view()).business_name,'Acme Bakery');
+ answersFixture={v2:{c2:{x:1}}};assert.equal((await view()).business_name,'');
+ answersFixture={};assert.equal((await view()).business_name,'');
  for(const b of [{},{saved_files:true},{no_revision:true},{saved_files:'true',no_revision:true}]){assert.equal((await early(b)).status,409,'both confirmations required: '+JSON.stringify(b));}
  assert.equal(deletes.length,0);
  owner='someone-else@example.com';assert.equal((await early({saved_files:true,no_revision:true})).status,403,'only the account owner');owner='fixture@example.com';

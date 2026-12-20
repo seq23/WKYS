@@ -107,14 +107,30 @@ export const EARLY_DELETE_BUTTON='Delete my files now';
 export function downloadWindowCopy(w,lines,now=Date.now()){
  if(!w||w.applies!==true||typeof w.files_delete_on!=='string')return null;
  if(!lines||!['early_delete_tick','early_delete_warning','legal_hold_notice'].every(k=>typeof lines[k]==='string'&&lines[k]))return null;
- if(w.waiting==='revision in progress'||w.waiting==='assessment job pending')return {title:'Your revised Blueprint is on its way',lines:['When it arrives, it gets its own 14 days to download, starting that day.'],tick:null};
- if(w.waiting)return {title:'Your files are kept for now',lines:[lines.legal_hold_notice],tick:null};
+ if(w.waiting==='revision in progress'||w.waiting==='assessment job pending')return {title:'Your revised Blueprint is on its way',lines:['When it arrives, it gets its own 14 days to download, starting that day.'],revision:null,tick:null};
+ if(w.waiting)return {title:'Your files are kept for now',lines:[lines.legal_hold_notice],revision:null,tick:null};
  const files=plainDate(w.files_delete_on),out=[`Your files stay available to download until ${files}. Then we delete them from the live system (backup copies expire within 7 days), and the copy you saved is the only copy we can give you.`];
- if(typeof w.revision_until==='string')out.push(Date.parse(w.revision_until)>now?`Ask for your free revision by ${plainDate(w.revision_until)}.`:`Your free-revision window closed on ${plainDate(w.revision_until)}.`);
- if(typeof w.intake_deleted_at==='string')out.push(`We deleted your intake answers on ${plainDate(w.intake_deleted_at)}.`);
+  if(typeof w.intake_deleted_at==='string')out.push(`We deleted your intake answers on ${plainDate(w.intake_deleted_at)}.`);
  else if(typeof w.intake_delete_on==='string')out.push(`We delete your intake answers on ${plainDate(w.intake_delete_on)}.`);
  if(typeof w.downloaded_at==='string')out.push(`You downloaded your files on ${plainDate(w.downloaded_at)}.`);
- return {title:`Save your files by ${files}`,lines:out,tick:{label:lines.early_delete_tick,warning:lines.early_delete_warning,button:EARLY_DELETE_BUTTON}};
+ // Founder walk item 48 (20 Dec 2026): the revision deadline is its own block by the downloads, not a line in this card.
+ const revision=typeof w.revision_until==='string'?{open:Date.parse(w.revision_until)>now,date:plainDate(w.revision_until)}:null;
+ return {title:`Save your files by ${files}`,lines:out,revision,tick:{label:lines.early_delete_tick,warning:lines.early_delete_warning,button:EARLY_DELETE_BUTTON}};
+}
+// Founder walk item 52 (20 Dec 2026): the portal greets the buyer by the name they typed in the intake (enteredName on the
+// server, sent as business_name), never the workspace record ("TEST post-land-check"); without it the workspace name stays.
+export function portalGreeting({businessName,status,filesDeleted}={}){
+ const name=typeof businessName==='string'?businessName.trim():'';
+ const subtitle=filesDeleted?'Your Blueprint was delivered':status==='published'?'Your Blueprint is ready':status==='review'?'Your Blueprint is in final review':status==='submitted'?'Your intake is in and your Blueprint is in preparation':'';
+ return {welcome:name?'Welcome, '+name+'.':'',subtitle};
+}
+// Founder walk item 51: a source link reads as its site and page ("help.openai.com: Pricing"), never the raw address.
+export function sourceLinkLabel(href){
+ let u;try{u=new URL(href);}catch{return 'Vendor page';}
+ const host=u.hostname.replace(/^www\./,'');
+ let seg='';for(const raw of u.pathname.split('/').filter(Boolean).reverse()){let d=raw;try{d=decodeURIComponent(raw);}catch{}d=d.replace(/\.(html?|php|aspx?)$/i,'').replace(/^\d+[-_]?/,'');if(/[A-Za-z]/.test(d)){seg=d;break;}}
+ const page=seg.replace(/[-_+]+/g,' ').replace(/\s+/g,' ').trim();
+ return page?host+': '+page.charAt(0).toUpperCase()+page.slice(1):host+': home page';
 }
 const CITE=/^(E[1-9][0-9]*): (.+)$/,SOURCE_TITLE=/^(E[1-9][0-9]*) — (.+)$/;
 const NO_SOURCE='We found no public vendor page to cite for this Blueprint, so no price or feature in it rests on one. Confirm costs and features with each vendor before you buy.';
@@ -287,7 +303,7 @@ export function renderBlueprint(text,{ownerNotes=''}={}){
   if(s.heading==='Executive summary'&&s.records.length===1)sec.append(summary(s.records[0]));
   else{const grid=el('div','bp-cards');for(const r of s.records)grid.append(card(r,s,parsed.workflowNames));if(s.records.length)sec.append(grid);}
   if(s.financial)sec.append(financialBlock(s.financial));
-  if(s.appendix){sec.append(el('p','bp-fin-text',s.note));const grid=el('div','bp-cards');for(const e of s.appendix){const box=el('article','bp-card');box.append(el('h5','bp-card-title',e.title));const dl=el('dl','bp-fields');for(const p of e.pairs){const row=el('div','bp-row');let dd=null;if(typeof p.text==='string'&&p.text.startsWith('https://')){try{const u=new URL(p.text);if(u.protocol==='https:'&&!u.username&&!u.password){dd=el('dd');const a=el('a','bp-source-link',p.text);a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';dd.append(a);}}catch{}}row.append(el('dt',null,p.label),dd||el('dd',null,p.text));dl.append(row);}box.append(dl);for(const t of e.lines)box.append(el('p','bp-fin-text',t));grid.append(box);}sec.append(grid);}
+  if(s.appendix){sec.append(el('p','bp-fin-text',s.note));const grid=el('div','bp-cards');for(const e of s.appendix){const box=el('article','bp-card');box.append(el('h5','bp-card-title',e.title));const dl=el('dl','bp-fields');for(const p of e.pairs){const row=el('div','bp-row');let dd=null;if(typeof p.text==='string'&&p.text.startsWith('https://')){try{const u=new URL(p.text);if(u.protocol==='https:'&&!u.username&&!u.password){dd=el('dd');const a=el('a','bp-source-link',sourceLinkLabel(u.href));a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';dd.append(a);}}catch{}}row.append(el('dt',null,p.label),dd||el('dd',null,p.text));dl.append(row);}box.append(dl);for(const t of e.lines)box.append(el('p','bp-fin-text',t));grid.append(box);}sec.append(grid);}
   if(!s.records.length&&!s.financial&&!s.appendix)sec.append(el('p','bp-empty','Nothing recorded for this section.'));
   root.append(sec);
   if(note&&s.heading==='First five weeks'){root.append(ownerNoteBox(note));notePlaced=true;}
