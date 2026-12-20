@@ -473,6 +473,16 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
   const owner=await one(call,'spry_contacts',{client_id:'eq.'+id});need(owner&&owner.email===user.email?.toLowerCase(),403,'Account owner required.');
   const r=await deleteFilesNow({call,env,clientId:id,reason:'PD66 early delete: the buyer confirmed the files are saved and no revision is needed',actor:user.id});
   return reply({deleted:r.deleted===true,email_sent:!!r.email_id});}
+ // Her ask 20 Dec 2026: the client says what is wrong inside the Blueprint and it reaches the founder at once. The member
+ // check, the 7-day window, the one-free-revision rule, the size limits and the cap of 5 all live in the database function
+ // (supabase/revision-request-and-drip.sql); nothing the browser sends is trusted for a date, an id or a flag.
+ if(path==='assessment/revision-request'&&method==='POST'){need(a.status==='published',409,'Your Blueprint has not been delivered yet.');
+  need(typeof b.part==='string'&&typeof b.wrong==='string'&&(b.instead===undefined||b.instead===null||typeof b.instead==='string'),400,'Tell us which part and what is wrong.');
+  await publicRate(env,request,'capture',call);
+  const r=await rpc(call,'spry_submit_revision_request',{p_client:id,p_user:user.id,p_part:b.part,p_wrong:b.wrong,p_instead:b.instead||''});
+  need(r&&typeof r==='object',502,'We could not send this just now. Please try again.');
+  if(r.ok!==true){const why={forbidden:[403,'Account owner required.'],invalid:[400,'Check the part and describe what is wrong in at least 10 characters.'],used:[409,'Your free revision was already used.'],closed:[409,'The 7 days for a free revision are over.'],too_many:[409,'You have sent several requests already. We will be in touch.']}[r.reason]||[502,'We could not send this just now. Please try again.'];need(false,why[0],why[1]);}
+  return reply({ok:true,revision_until:r.revision_until});}
  if(path==='assessment/export'&&method==='GET'){need(a.status==='published',404,'Published assessment unavailable.');
   // PD144: after a database restore nothing is served until the deletion log has been re-applied (server/restore-gate.mjs).
   {const serving=await servingState(call);need(serving!=='refuse',503,'Downloads are paused for a moment. Please try again shortly.');need(serving!=='reload',409,'Please reload the page and try again.');}
