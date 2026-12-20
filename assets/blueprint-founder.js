@@ -409,12 +409,18 @@ export function digestHeadline(info){
 }
 export function batchEligible(queue,policy){return (queue||[]).filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause&&(r.digest?.one_click===true||r.digest?.gate_off===true));}
 export function stuckLine(item){return `${item.step} · ${item.customer} · reply by ${item.reply_due_at?fmtCT(item.reply_due_at):'unknown'}${item.overdue?' · OVERDUE':item.near?' · due soon':''}`;}
+// Change list item 61 (revision walk 20 Dec 2026): the kept counts in plain words. "revision used" is left out: a count stored
+// before the 20 Dec fix could say true with no client revision; the header's free-revision clock reads the live answer.
+const COUNT_WORDS={flags:'flags',figures:'figures',unsourced:'figures with no source',legal_calls:'legal calls',legal_lines_fired:'legal lines used',held:'held items',money_rows:'money rows',money_rows_from_buyer:'money rows from the buyer',calls_used:'AI calls'};
+export function digestCountsLine(counts){
+ return Object.entries(counts||{}).filter(([k])=>k!=='revision_used').map(([k,v])=>`${COUNT_WORDS[k]||k.replaceAll('_',' ')}: ${v===null||v===undefined?'not recorded':v}`).join(' · ');
+}
 export function renderDigestCard(info,{onClear,onFix}={}){
  const card=el('section',null,'cockpit-card cockpit-digest');card.dataset.helpTarget='digest';card.setAttribute('aria-labelledby','digest-h');
  const h=el('h3','Review digest');h.id='digest-h';card.append(h);
  const head=digestHeadline(info),line=el('p',head.text,'cockpit-digest-status tone-'+head.tone);line.setAttribute('role','status');card.append(line);
  if(info?.stuck_count>0)card.append(el('p',`Stuck queue: ${info.stuck_count} open request${info.stuck_count===1?'':'s'}.`,'muted'));
- if(!info||info.error||!info.digest){if(info?.counts)card.append(el('p','Counts kept: '+Object.entries(info.counts).map(([k,v])=>`${k.replaceAll('_',' ')} ${v??'unknown'}`).join(' · '),'muted'));return card;}
+ if(!info||info.error||!info.digest){if(info?.counts)card.append(el('p','Counts kept: '+digestCountsLine(info.counts),'muted'));return card;}
  const d=info.digest;
  if(info.held?.banner)card.append(el('p',`Waiting ${info.held.hours} h for review${info.held.target_email_due?': past 60 h, send the target delivery window email.':' (over 48 h).'}`,'cockpit-digest-banner'));
  if(d.revision_block)card.append(el('p',revisionLine(d.revision_block),'cockpit-digest-banner'));
