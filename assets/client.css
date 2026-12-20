@@ -196,7 +196,7 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .cockpit-help-item p{margin:4px 0 8px;font-size:13px;line-height:1.45}
 .cockpit-client-revision{border-color:#b7ccb0;background:#fbfcf8}
 .cockpit-client-requests{margin:8px 0 12px}.cockpit-client-requests h5{margin:0 0 6px}
-.cockpit-client-request{border-left:3px solid #6f8f67;padding:4px 10px;margin:6px 0}.cockpit-client-request.is-outside{border-left-color:#b26a00}
+.cockpit-client-request{border-left:3px solid #6f8f67;padding:4px 10px;margin:6px 0}.cockpit-client-request.is-outside{border-left-color:#b26a00}.cockpit-client-request.is-handled{border-left-color:#bbb;opacity:.75}
 .cockpit-client-request-text{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;margin:2px 0;font:inherit;max-height:14em;overflow:auto}
 .cockpit-sec-picker{margin:10px 0}
 .cockpit-sec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 12px;margin-top:8px}
