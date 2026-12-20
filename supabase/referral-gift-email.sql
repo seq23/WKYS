@@ -1,7 +1,8 @@
 -- WKYS (her ask 20 Dec 2026): the $100 gift code "needs to be in the P.S. of every email we send and one dedicated email
 -- about it". This adds the one dedicated email: once per paying buyer, 4 days after the Blueprint is first delivered
--- (a day no other WKYS email is due). It is a marketing email, so the sender only sends it with confirmed marketing
--- consent, an unsubscribe link and the mailing address (server/launch.mjs). Additive: one template row, one view, the
+-- (a day no other WKYS email is due). It is a marketing email: by her yes 20 Dec 2026 it goes to every paying buyer
+-- without a marketing confirmation, always with a one-click unsubscribe and the mailing address, never to anyone who
+-- unsubscribed (server/launch.mjs GIFT_TO_ALL_BUYERS). Additive: one template row, one view, the
 -- lifecycle view widened by a union. Re-runnable.
 begin;
 create table if not exists public.spry_schema_version(migration text primary key,applied_at timestamptz not null default now());
