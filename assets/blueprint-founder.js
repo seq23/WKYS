@@ -1127,7 +1127,8 @@ export async function renderBlueprintReview(root,token,isCurrent){
    else if(!reqView.rows.length)reqBox.append(el('p','No request from the client’s own box yet. If they wrote to you another way, paste it below.','muted'));
    for(const r of reqView.rows){
     const item=el('div',null,'cockpit-client-request'+(r.inside===false?' is-outside':''));
-    item.append(el('p',`${r.when} · ${r.windowText}`,'muted'),el('pre',r.message,'cockpit-client-request-text'));
+    item.append(el('p',`${r.when} · ${r.windowText}${r.handled?' · handled: a newer Blueprint was delivered after it':' · open'}`,'muted'),el('pre',r.message,'cockpit-client-request-text'));
+    if(r.handled)item.classList.add('is-handled');
     reqBox.append(item);
    }
    if(reqView.note)reqBox.append(el('p',reqView.note,'muted'));

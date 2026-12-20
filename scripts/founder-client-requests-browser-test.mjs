@@ -89,7 +89,7 @@ try{
   // Item 60: open requests show at the top, above the digest, with a button into the assistant.
   assert.equal(await page.getAttribute('[data-open-request]','data-open-request'),'2');assert.match(await page.textContent('[data-open-request] h4'),/sent 2 change requests/);
   assert.ok(await page.evaluate(()=>{const a=document.querySelector('[data-open-request]'),d=document.querySelector('.cockpit-digest,[data-digest]');return !d||(a.compareDocumentPosition(d)&Node.DOCUMENT_POSITION_FOLLOWING)>0;}),'above the digest');
-  await page.click('[data-open-request] button');assert.equal(await page.evaluate(()=>document.querySelector('.cockpit-more-tools').open),true,'the button opens the assistant');assert.match(c.text,/TEST already fixed/,'but it is still listed');
+  await page.click('[data-open-request] button');assert.equal(await page.evaluate(()=>document.querySelector('.cockpit-more-tools').open),true,'the button opens the assistant');assert.match(c.text,/TEST already fixed/,'but it is still listed');assert.match(c.text,/December 19, 2026 · [^\n]*handled: a newer Blueprint was delivered after it/,'marked handled');assert.match(c.text,/December 23, 2026 · [^\n]* · open/,'open ones say open');
   // 4. None yet.
   requests={...inside,requests:[]};await open(page);c=await card(page);assert.match(c.text,/No request from the client’s own box yet/);assert.equal(c.notes,'');
   const over=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);assert.ok(over<=1,'no sideways scroll at '+width+' ('+over+' px over)');
