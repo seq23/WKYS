@@ -174,37 +174,60 @@ if(hasReceipt&&(tier==='assessment'||tier==='implementation')){const receipt=el(
   function buildChangeBlock(){
    const st=revisionBoxState(a),box=el('section',undefined,'waiting-card bp-change-block');box.id='ask-for-change';box.dataset.revisionBox=st.state;
    const helpButton=(label)=>{const ask=el('button',label,'btn-secondary');ask.type='button';ask.addEventListener('click',()=>openRequestForm('Question about my Blueprint',''));return ask;};
-   if(st.state==='used'){box.append(el('h3','You have used your free revision'),el('p','This is your revised Blueprint. Questions or a setup step stuck? The help form below still reaches us.','muted'),helpButton('Ask us'));return box;}
-   if(st.state==='closed'){box.append(el('h3','Your free-revision window closed on '+st.date),el('p','Questions or a setup step stuck? The help form below still reaches us.','muted'),helpButton('Ask us'));return box;}
    if(st.state==='unreadable'){box.append(el('h3','Something wrong in your Blueprint?'),el('p','We could not check your free-revision window just now. Reload the page in a moment. You can also use the help form below and tell us what is wrong.','muted'),helpButton('Ask us'));return box;}
    if(st.state==='none'){box.append(el('h3','Need a change or have a question?'),el('p','Tell us here and we will reply by email.'),helpButton('Ask us'));return box;}
-   // open: the three fields. The server checks everything again (window, one free revision, length, membership).
-   box.append(el('h3','Something wrong in your Blueprint?'),el('p','Tell us what is wrong. Your free fix is included until '+st.date+'.'));
+   // Her asks 20 Dec 2026: several problems in one send, and no limit on telling her ("should be infinite"). The box stays
+   // open after the 7 days and after the free revision; only the heading changes, and only an open window promises a free fix.
+   // The server checks everything again (membership, length, flood guard, whether a free fix still applies).
+   const heads={open:['Something wrong in your Blueprint?','Tell us everything that is wrong, as many things as you like. Your free fix is included until '+st.date+'.'],
+    used:['You have used your free revision','This is your revised Blueprint. Still see something wrong? Tell us here. We read every message and reply by email.'],
+    closed:['Your free-revision window closed on '+st.date,'Still see something wrong? Tell us here. We read every message and reply by email.']}[st.state];
+   const h=el('h3',heads[0]);box.append(h,el('p',heads[1]));
    const form=el('form',undefined,'bp-wrong-form');form.noValidate=true;
    const names=[...(laidOut?.querySelectorAll?.('.bp-section-title')||[])].map(n=>n.textContent).filter(Boolean);
-   const part=el('select');part.id='bp-wrong-part';part.name='part';
-   for(const n of [...names,REVISION_PART_OTHER]){const o=el('option',n);o.value=n;part.append(o);}
-   part.value=names.length?names[0]:REVISION_PART_OTHER;
-   const wrong=el('textarea');wrong.id='bp-wrong-what';wrong.name='wrong';wrong.rows=5;wrong.maxLength=REVISION_WRONG_MAX;wrong.required=true;
-   const instead=el('textarea');instead.id='bp-wrong-instead';instead.name='instead';instead.rows=3;instead.maxLength=REVISION_INSTEAD_MAX;
-   const count=el('span','0 / '+REVISION_WRONG_MAX.toLocaleString('en-US'),'muted bp-wrong-count');
-   wrong.addEventListener('input',()=>{count.textContent=wrong.value.length.toLocaleString('en-US')+' / '+REVISION_WRONG_MAX.toLocaleString('en-US');});
    const lab=(text,node,id)=>{const l=el('label',text);l.htmlFor=id;const wrap=el('div',undefined,'bp-wrong-field');wrap.append(l,node);return wrap;};
+   const MAX_ROWS=10,rows=[],list=el('div',undefined,'bp-wrong-rows');
+   const add=el('button','+ Add another problem','btn-secondary bp-wrong-add');add.type='button';
    const send=el('button','Send to us','btn-primary');send.type='submit';
    const note=el('p',undefined,'muted bp-wrong-note');note.setAttribute('role','status');
-   form.append(lab('Where in your Blueprint?',part,part.id),lab('What is wrong?',wrong,wrong.id),count,lab('What should it say or do instead? (optional)',instead,instead.id),send,note);
+   const relabel=()=>{rows.forEach((r,i)=>{r.title.textContent=rows.length>1?'Problem '+(i+1):'';r.title.hidden=rows.length<2;r.remove.hidden=rows.length<2;});
+    add.hidden=rows.length>=MAX_ROWS;send.textContent=rows.length>1?'Send all '+rows.length+' to us':'Send to us';};
+   let seq=0;
+   const addRow=()=>{const k=seq++,sfx=k?'-'+(k+1):'',row=el('fieldset',undefined,'bp-wrong-row');
+    const title=el('legend','','bp-wrong-row-title');
+    const part=el('select');part.id='bp-wrong-part'+sfx;part.name='part';
+    for(const n of [...names,REVISION_PART_OTHER]){const o=el('option',n);o.value=n;part.append(o);}
+    part.value=names.length?names[0]:REVISION_PART_OTHER;
+    const wrong=el('textarea');wrong.id='bp-wrong-what'+sfx;wrong.name='wrong';wrong.rows=4;wrong.maxLength=REVISION_WRONG_MAX;wrong.required=true;
+    const instead=el('textarea');instead.id='bp-wrong-instead'+sfx;instead.name='instead';instead.rows=2;instead.maxLength=REVISION_INSTEAD_MAX;
+    const count=el('span','0 / '+REVISION_WRONG_MAX.toLocaleString('en-US'),'muted bp-wrong-count');
+    wrong.addEventListener('input',()=>{count.textContent=wrong.value.length.toLocaleString('en-US')+' / '+REVISION_WRONG_MAX.toLocaleString('en-US');});
+    const remove=el('button','Remove this problem','btn-link bp-wrong-remove');remove.type='button';
+    const r={row,title,part,wrong,instead,remove};
+    remove.addEventListener('click',()=>{const i=rows.indexOf(r);if(i>=0){rows.splice(i,1);row.remove();relabel();(rows[Math.max(0,i-1)]?.wrong)?.focus();}});
+    row.append(title,lab('Where in your Blueprint?',part,part.id),lab('What is wrong?',wrong,wrong.id),count,lab('What should it say or do instead? (optional)',instead,instead.id),remove);
+    rows.push(r);list.append(row);relabel();return r;};
+   add.addEventListener('click',()=>{if(rows.length<MAX_ROWS)addRow().wrong.focus();});
+   addRow();
+   form.append(list,add,send,note);
    form.addEventListener('submit',async ev=>{
     ev.preventDefault();
-    const text=wrong.value.trim();
-    if(text.length<REVISION_WRONG_MIN){note.textContent='Tell us what is wrong in at least '+REVISION_WRONG_MIN+' characters.';wrong.focus();return;}
-    if(text.length>REVISION_WRONG_MAX||instead.value.trim().length>REVISION_INSTEAD_MAX){note.textContent='That is too long. Keep "what is wrong" under '+REVISION_WRONG_MAX.toLocaleString('en-US')+' characters and "instead" under '+REVISION_INSTEAD_MAX+'.';return;}
-    send.disabled=true;note.textContent='Sending…';
+    for(const [i,r] of rows.entries()){
+     const text=r.wrong.value.trim(),tag=rows.length>1?' (problem '+(i+1)+')':'';
+     if(text.length<REVISION_WRONG_MIN){note.textContent='Tell us what is wrong in at least '+REVISION_WRONG_MIN+' characters'+tag+'.';r.wrong.focus();return;}
+     if(text.length>REVISION_WRONG_MAX||r.instead.value.trim().length>REVISION_INSTEAD_MAX){note.textContent='That is too long'+tag+'. Keep "what is wrong" under '+REVISION_WRONG_MAX.toLocaleString('en-US')+' characters and "instead" under '+REVISION_INSTEAD_MAX+'.';r.wrong.focus();return;}
+    }
+    send.disabled=true;add.disabled=true;note.textContent='Sending…';
     try{
-     await funnelRequest(token,'assessment/revision-request',{client_id:id,part:part.value,wrong:text,instead:instead.value.trim()});
+     const items=rows.map(r=>({part:r.part.value,wrong:r.wrong.value.trim(),instead:r.instead.value.trim()}));
+     await funnelRequest(token,'assessment/revision-request',{client_id:id,items});
      if(!isCurrent())return;
-     form.replaceWith(el('p','Sent. We have your request and will review it. If you need to add something, use the help form below.'));
-     box.querySelector('h3').textContent='We have your request';
-    }catch(e){if(isCurrent()){note.textContent=e.message||'Could not send. Try again, or use the help form below.';send.disabled=false;}}
+     // Sent: the form empties to one row so they can tell us more at once; nothing limits how often.
+     for(const r of rows.splice(0))r.row.remove();seq=0;addRow();
+     h.textContent='We have your request';
+     note.textContent='Sent. We have your '+(items.length>1?items.length+' problems':'request')+' and will review '+(items.length>1?'them':'it')+'. See something else? Add it below and send again.';
+    }catch(e){if(isCurrent())note.textContent=e.message||'Could not send. Try again, or use the help form below.';}
+    finally{send.disabled=false;add.disabled=false;}
    });
    box.append(form);return box;
   }

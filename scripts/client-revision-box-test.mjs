@@ -9,7 +9,7 @@ const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.c
 
 // 1. The funnel route: what reaches the database function, and how each refusal answers.
 const {onRequest}=await import('../functions/api/funnel/[[path]].js');
-let status='published',reply={ok:true,id:'r1',revision_until:'2026-12-27T15:00:00+00:00'},calls=[],member=true;
+let status='published',reply={ok:true,id:'r1',items:1,free:true,revision_until:'2026-12-27T15:00:00+00:00'},calls=[],member=true;
 const original=globalThis.fetch;
 globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname;
  if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});
@@ -17,20 +17,26 @@ globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname;
  if(p.endsWith('/spry_memberships'))return Response.json(member&&u.searchParams.get('client_id')==='eq.'+client?[{client_id:client,user_id:user}]:[]);
  if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);
  if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status,answers:{}}]);
- if(p.endsWith('/rpc/spry_submit_revision_request')){calls.push(JSON.parse(opts.body));return Response.json(reply);}
+ if(p.endsWith('/rpc/spry_submit_revision_items')){calls.push(JSON.parse(opts.body));return Response.json(reply);}
  throw Error('Unexpected '+p);};
 const post=body=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/revision-request',{method:'POST',headers:{Authorization:'Bearer mock.jwt.value','Content-Type':'application/json',Origin:'https://wekeepyouspry.com'},body:JSON.stringify({client_id:client,...body})}),env,params:{path:['assessment','revision-request']}});
 const good={part:'Executive summary',wrong:'The summary names a tool we do not use.',instead:'Use Xero, not QuickBooks.'};
 try{
- let r=await post(good);assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,revision_until:reply.revision_until});
- assert.deepEqual(calls[0],{p_client:client,p_user:user,p_part:good.part,p_wrong:good.wrong,p_instead:good.instead},'the user id comes from the sign-in, never from the body');
- // A forged user id, window or flag in the body is ignored.
- calls=[];await post({...good,p_user:'99999999-9999-4999-8999-999999999999',user_id:'99999999-9999-4999-8999-999999999999',revision_until:'2099-01-01',inside_window:true});
- assert.equal(calls[0].p_user,user);assert.deepEqual(Object.keys(calls[0]).sort(),['p_client','p_instead','p_part','p_user','p_wrong']);
- for(const [why,code] of [['used',409],['closed',409],['too_many',409],['invalid',400],['forbidden',403],['surprise',502]]){reply={ok:false,reason:why};r=await post(good);assert.equal(r.status,code,'reason '+why);}
+ // A page loaded before the change sends one part: it reaches the database as a one-item list.
+ let r=await post(good);assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,items:1,free:true,revision_until:reply.revision_until});
+ assert.deepEqual(calls[0],{p_client:client,p_user:user,p_items:[good]},'the user id comes from the sign-in, never from the body');
+ // Several problems, two about the same part, in one send: one call, every item, instead defaulted to "".
+ calls=[];const two=[good,{part:good.part,wrong:'The price on this line is wrong.'}];
+ assert.equal((await post({items:two})).status,200);assert.deepEqual(calls[0].p_items,[good,{...two[1],instead:''}]);
+ // A forged user id, window or flag in the body is ignored; only part, wrong and instead reach the database.
+ calls=[];await post({items:[{...good,free:true}],p_user:'99999999-9999-4999-8999-999999999999',user_id:'99999999-9999-4999-8999-999999999999',revision_until:'2099-01-01',inside_window:true});
+ assert.equal(calls[0].p_user,user);assert.deepEqual(Object.keys(calls[0]).sort(),['p_client','p_items','p_user']);assert.deepEqual(Object.keys(calls[0].p_items[0]).sort(),['instead','part','wrong']);
+ // No lifetime cap and no "window over" refusal any more: only the flood guard, bad input, earlier terms and forged callers.
+ for(const [why,code] of [['closed',409],['too_many',429],['invalid',400],['forbidden',403],['used',502],['surprise',502]]){reply={ok:false,reason:why};r=await post(good);assert.equal(r.status,code,'reason '+why);}
+ reply={ok:false,reason:'invalid',item:2};r=await post({items:two});assert.match((await r.json()).error||'',/problem 2/,'the refusal says which problem');
  reply=null;assert.equal((await post(good)).status,502,'an empty answer from the database is a refusal, never a success');
  reply={ok:true,id:'r1',revision_until:'x'};
- calls=[];assert.equal((await post({part:5,wrong:'x'.repeat(20)})).status,400);assert.equal((await post({part:'A',wrong:{a:1}})).status,400);assert.equal((await post({wrong:'x'.repeat(20)})).status,400);assert.equal(calls.length,0,'a wrong shape never reaches the database');
+ calls=[];assert.equal((await post({part:5,wrong:'x'.repeat(20)})).status,400);assert.equal((await post({part:'A',wrong:{a:1}})).status,400);assert.equal((await post({wrong:'x'.repeat(20)})).status,400);assert.equal((await post({items:[]})).status,400);assert.equal((await post({items:Array(11).fill(good)})).status,400);assert.equal((await post({items:[good,{part:'A'}]})).status,400);assert.equal(calls.length,0,'a wrong shape never reaches the database');
  status='intake';assert.equal((await post(good)).status,409,'nothing delivered yet');assert.equal(calls.length,0);status='published';
  member=false;assert.notEqual((await post(good)).status,200,'a non-member is refused');assert.equal(calls.length,0);member=true;
 }finally{globalThis.fetch=original;}

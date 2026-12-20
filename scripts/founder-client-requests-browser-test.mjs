@@ -69,6 +69,15 @@ try{
   // 3. A failed read says so; it never claims "no requests"; the founder can still paste and instruct.
   requests=new Error('db down');await open(page);c=await card(page);
   assert.match(c.text,/Could not read this client’s requests just now/);assert.ok(!/No request from the client’s own box yet/.test(c.text),'a failed read is not "none"');
+  // 5. Her ask: several requests since the latest delivery are pre-filled together, oldest first and numbered; one sent
+  //    before that delivery (already fixed) is listed but not pre-filled.
+  requests={...inside,requests:[
+   {id:'r3',created_at:'2026-12-23T15:00:00+00:00',message:'Problem 1 of 2\nPart of the Blueprint: Roadmap\nWhat is wrong: TEST third ask',status:'open',inside_window:true,since_delivery:true},
+   {id:'r2',created_at:'2026-12-22T15:00:00+00:00',message:'Part of the Blueprint: Overview\nWhat is wrong: TEST second ask',status:'open',inside_window:true,since_delivery:true},
+   {id:'r0',created_at:'2026-12-19T15:00:00+00:00',message:'Part of the Blueprint: Overview\nWhat is wrong: TEST already fixed',status:'open',inside_window:true,since_delivery:false}]};
+  await open(page);c=await card(page);
+  assert.match(c.notes,/^Request 1 of 2 \(December 22, 2026\)\nPart of the Blueprint: Overview\nWhat is wrong: TEST second ask\n\nRequest 2 of 2 \(December 23, 2026\)\nProblem 1 of 2/,'every open request, oldest first, numbered: '+c.notes);
+  assert.ok(!/already fixed/.test(c.notes),'a request from before the latest delivery is not pre-filled');assert.match(c.text,/TEST already fixed/,'but it is still listed');
   // 4. None yet.
   requests={...inside,requests:[]};await open(page);c=await card(page);assert.match(c.text,/No request from the client’s own box yet/);assert.equal(c.notes,'');
   const over=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);assert.ok(over<=1,'no sideways scroll at '+width+' ('+over+' px over)');

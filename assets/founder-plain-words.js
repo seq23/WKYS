@@ -163,8 +163,19 @@ export function clientRequestRows(info){
  if(!info||info.error||!Array.isArray(info.requests))return {unavailable:true,rows:[],outside:false,note:''};
  const until=typeof info.revision_until==='string'&&Number.isFinite(Date.parse(info.revision_until))?CENTRAL_DAY(info.revision_until):null;
  const rows=info.requests.filter(r=>r&&typeof r.message==='string'&&Number.isFinite(Date.parse(r.created_at))).map(r=>({
-  when:CENTRAL_DAY(r.created_at),message:r.message,inside:r.inside_window===true?true:r.inside_window===false?false:null,
+  when:CENTRAL_DAY(r.created_at),message:r.message,inside:r.inside_window===true?true:r.inside_window===false?false:null,since:r.since_delivery===true,
   windowText:r.inside_window===true?`inside the free-revision window until ${until}`:r.inside_window===false?`outside the free-revision window${until?` (it ended ${until})`:''}`:'free-revision window unknown'}));
  const note=info.revision_used===true?'The free revision has already been used for this order.':'';
- return {unavailable:false,rows,outside:rows[0]?.inside===false,note};
+ return {unavailable:false,rows,outside:rows[0]?.inside===false,note,prefill:requestsPrefill(rows)};
+}
+/** What the cockpit pre-fills into "the client's request": every request sent since the latest delivery, oldest first and
+ * numbered, so one revision round covers them all (her ask 20 Dec 2026: "what if their revision ask is multiple things?").
+ * Nothing since the delivery (or an older server without since_delivery): the newest request, as before. */
+/** The most client-request text one revision takes (the server refuses more). */
+export const CLIENT_NOTES_MAX=30000;
+export function requestsPrefill(rows){
+ const open=rows.filter(r=>r.since).reverse();
+ if(!open.length)return rows[0]?.message||'';
+ if(open.length===1)return open[0].message;
+ return open.map((r,i)=>`Request ${i+1} of ${open.length} (${r.when}${r.inside===false?', after the free-revision window':''})\n${r.message}`).join('\n\n');
 }
