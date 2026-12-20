@@ -37,14 +37,31 @@ function leaves(value,path='',out=[],depth=0){
 }
 const MONEY=new RegExp(MONEY_SOURCE,'g'),PERCENT=/(\d+(?:\.\d+)?)\s?%/g;
 // Each figure occurrence in a text: {raw, key, start}. key is 'usd:<cents>' or 'pct:<number>'.
+// "$" at `at` is a cell reference when a 1-3 letter column sits right before it and that column is itself marked as part of
+// a formula: an absolute column ($A$2), a sheet or formula mark before it (! ( : , = + -), or a range colon right after.
+export function isCellRef(t,at){
+ const col=/([A-Z]{1,3})$/.exec(t.slice(Math.max(0,at-3),at));if(!col)return false;
+ const before=t[at-col[1].length-1]||'',after=/^\$\d+(.)?/.exec(t.slice(at))?.[1]||'';
+ return /[$!(:,=+\-]/.test(before)||after===':';
+}
 export function figuresIn(text){
  const t=String(text),out=[];
  for(const m of t.matchAll(MONEY)){
-  // A spreadsheet cell reference ($A$2, Holidays!$C$2) is not money: the "$" right after a column letter or "$" is skipped.
-  const at=m.index+(m[0].length-m[0].trimStart().length);if(/[A-Za-z$]/.test(t[at-1]||'')&&t[at]==='$')continue;
+  // A spreadsheet cell reference ($A$2, B$2:B$9, Holidays!$C$2) is not money; US$5 and C$20 are.
+  const at=m.index+(m[0].length-m[0].trimStart().length);if(t[at]==='$'&&isCellRef(t,at))continue;
   const c=dollarAmounts(m[0])[0];if(Number.isFinite(c))out.push({raw:m[0].trim(),key:'usd:'+c,start:m.index});}
  for(const m of t.matchAll(PERCENT))out.push({raw:m[0],key:'pct:'+Number(m[1]),start:m.index});
  return out.sort((a,b)=>a.start-b.start);
+}
+// The value of the expression written just before "=" at `end` ("5 seats x USD 20 x 12 = "): numbers joined by x, ×, *, +, -,
+// words between them ignored, products before sums, back to the sentence start or the previous "=". NaN when no operator.
+export function shownSum(text,end){
+ let seg=String(text).slice(0,end).replace(/=\s*$/,'');const cut=Math.max(seg.lastIndexOf('='),seg.search(/[.;:!?]\s[^.;:!?]*$/));if(cut>=0)seg=seg.slice(cut+1);
+ const toks=[...seg.matchAll(/(\d[\d,]*(?:\.\d+)?)|(\s[x×*]\s|[×*])|(\s[+\-]\s)/g)];let terms=[],term=null,op=false,pend='*';
+ for(const m of toks){if(m[1]){const n=Number(m[1].replaceAll(',',''));if(term===null||pend==='+'||pend==='-'){if(term!==null)terms.push(term);term=pend==='-'?-n:n;}else term*=n;pend=null;}
+  else if(m[2]){pend='*';op=true;}else if(m[3]){pend=m[3].trim();op=true;}}
+ if(term!==null)terms.push(term);
+ return op&&terms.length?Math.round(terms.reduce((a,b)=>a+b,0)*100)/100:NaN;
 }
 function sourceIndex(answers,evidence,financialBlock){
  const idx=new Map(),add=(key,src)=>{const a=idx.get(key)||[];if(!a.some(x=>x.kind===src.kind&&x.ref===src.ref))a.push(src);idx.set(key,a);};
@@ -74,7 +91,8 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
    found.forEach((f,j)=>{
     let sources=idx.get(f.key)||[];
     // The result of arithmetic shown in the same text ("= $4,200") is sourced only when every other figure there is.
-    if(!sources.length&&/=\s*$/.test(value.slice(Math.max(0,f.start-3),f.start))&&found.every((g,k)=>k===j||sourced[k]))sources=[{kind:'arithmetic',ref:'shown in the same line'}];
+    // The math is worked, not trusted (20 Dec 2026): the shown expression must come to this total.
+    if(!sources.length&&/=\s*$/.test(value.slice(Math.max(0,f.start-3),f.start))&&found.every((g,k)=>k===j||sourced[k])&&f.key.startsWith('usd:')&&shownSum(value,f.start)===Number(f.key.slice(4))/100)sources=[{kind:'arithmetic',ref:'shown in the same line'}];
     // A seat total (v8 P6, owner run 15 Dec 2026: "USD 125 a month: 5 ChatGPT Business seats ... at USD 25 per user per
     // month") is sourced only when it is the seat count in the same text times a sourced unit price there; any other sum stays unsourced.
     if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/\b(\d{1,4})\s+(?:[A-Za-z][\w.+-]*\s+){0,4}seats?\b/g)].map(m=>Number(m[1]));
