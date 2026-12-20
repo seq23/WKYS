@@ -292,3 +292,10 @@
 #direct-purchase fieldset.bill-country{border:0;padding:0 0 10px;margin:0 0 10px;border-bottom:1px solid #dce3d8;min-width:0}
 #direct-purchase fieldset.bill-country legend{font-size:14px;font-weight:700;color:#14251e;padding:0}
 #direct-purchase .bill-country-stop{margin:8px 0 0;font-weight:700;color:#14251e}
+
+.buy-included{background:#f3f7f4;border:1px solid #d6e3da;border-radius:10px;padding:14px 18px;margin:0 0 16px}
+.buy-included h3{margin:0 0 8px;font-size:17px;color:#14251e}
+.buy-included-three{margin:0 0 10px;padding-left:22px}
+.buy-included-three li{margin:0 0 6px}
+.buy-included-terms{margin:0;padding-left:20px;font-size:14px;color:#3b4a43}
+.buy-included-terms li{margin:0 0 3px}
