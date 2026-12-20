@@ -4,15 +4,17 @@ import {renderPrivacyControls} from './privacy-controls-founder.js';
 import {mountOrderFinancials} from './order-financials-founder.js';
 import {intakeSummaryCard} from './intake-summary-founder.js';
 import {heldFindings,reviewFlags} from './held-findings.js';
-import {plainFlag,legalLineRows,callsLine,revisionLine,pushReadiness,deliverySentence,economicsSentence,proposalRouteWords,REWRITE_LIMIT_NOTE,recordFieldLabel,recordPreview,previewFailure} from './founder-plain-words.js';
+import {plainFlag,legalLineRows,callsLine,revisionLine,clientRequestRows,pushReadiness,deliverySentence,economicsSentence,proposalRouteWords,REWRITE_LIMIT_NOTE,recordFieldLabel,recordPreview,previewFailure} from './founder-plain-words.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
 const makeErr=()=>{const p=el('p','','cockpit-err');p.setAttribute?.('role','alert');p.hidden=true;return p;};
 const showErr=(node,msg)=>{if(!node)return;const text=msg?String(msg):'';node.textContent=text;node.hidden=!text;};
 const button=(label,run,cls,opts={})=>{
- const {busyLabel='Working…',errNode=null}=opts;
+ const {busyLabel='Working…',errNode=null,disabledWhen=null}=opts;
  const x=el('button',label,cls);x.type='button';
+ // disabledWhen: a button that stays off until its required field has text; refreshDisabled() re-reads it.
+ x.refreshDisabled=()=>{x.disabled=!!disabledWhen&&!!disabledWhen();};x.refreshDisabled();
  const report=e=>{
   const msg=e?.message||String(e);
   showErr(errNode,msg);
@@ -27,7 +29,7 @@ const button=(label,run,cls,opts={})=>{
   if(res&&typeof res.then==='function'){
    const prev=x.textContent;
    x.disabled=true;x.setAttribute?.('aria-busy','true');x.textContent=busyLabel;
-   res.catch(report).finally(()=>{x.textContent=prev;x.removeAttribute?.('aria-busy');x.disabled=false;});
+   res.catch(report).finally(()=>{x.textContent=prev;x.removeAttribute?.('aria-busy');x.refreshDisabled();});
   }
  });
  return x;
@@ -517,7 +519,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
  helpDrawer.append(helpHead,helpInput,helpResults);
  root.append(topBar,helpDrawer);
 
- let digestInfo=null,stuckItems=[],queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null;
+ let requestsInfo=null,digestInfo=null,stuckItems=[],queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null;
  let reviewed=new Map(),observedClock=null,activePdfUrl=null,activeTab='pdf',queueFilter='all',queueSearch='';
 
  const revokePdf=()=>{if(activePdfUrl){URL.revokeObjectURL(activePdfUrl);activePdfUrl=null;}};
@@ -650,6 +652,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const d=await api('/detail?'+new URLSearchParams({client,revision:'0'}));
   if(!isCurrent()||selected!==client)return;
   try{digestInfo=await api('/digest?'+new URLSearchParams({client}));}catch(e){digestInfo={error:e.message};}
+  try{requestsInfo=await api('/client-requests?'+new URLSearchParams({client}));}catch(e){requestsInfo={error:e.message};}
   if(!isCurrent()||selected!==client)return;
   details=d;proposed=null;
   drawDetail();
@@ -1084,11 +1087,31 @@ export async function renderBlueprintReview(root,token,isCurrent){
      ?'Paste the client’s revision request below. Generating a revision automatically starts a private correction draft so the published customer version stays untouched until you apply, run QA, and push.'
      :'Paste the client’s revision request below to update this private correction draft while keeping untouched sections consistent.','muted')
    );
-   const clientNotes=textArea('',4);
+   // What this client sent from their own box (newest first), and whether it came inside the free-revision window.
+   const reqView=clientRequestRows(requestsInfo);
+   const reqBox=el('div',null,'cockpit-client-requests');reqBox.dataset.clientRequests='';
+   reqBox.append(el('h5',"The client's own requests"));
+   if(reqView.unavailable)reqBox.append(el('p','Could not read this client’s requests just now. Paste what they sent into the box below.','cockpit-alert alert-warn'));
+   else if(!reqView.rows.length)reqBox.append(el('p','No request from the client’s own box yet. If they wrote to you another way, paste it below.','muted'));
+   for(const r of reqView.rows){
+    const item=el('div',null,'cockpit-client-request'+(r.inside===false?' is-outside':''));
+    item.append(el('p',`${r.when} · ${r.windowText}`,'muted'),el('pre',r.message,'cockpit-client-request-text'));
+    reqBox.append(item);
+   }
+   if(reqView.note)reqBox.append(el('p',reqView.note,'muted'));
+   const clientNotes=textArea(reqView.rows[0]?.message||'',4);
    clientNotes.maxLength=3000;
    clientNotes.placeholder='Paste the client’s revision request / notes (up to 3,000 characters)…';
-   const notesCount=el('span','0 / 3,000 characters','muted');
+   const notesCount=el('span',`${clientNotes.value.length.toLocaleString()} / 3,000 characters`,'muted');
    clientNotes.addEventListener('input',()=>{notesCount.textContent=`${clientNotes.value.length.toLocaleString()} / 3,000 characters`;});
+   // Your instructions to the model: required. The client's words are only data; this is what binds the rewrite.
+   const founderInstr=textArea('',4);
+   founderInstr.maxLength=3000;
+   founderInstr.placeholder='Say exactly what to fix, and what the AI must not do (for example: do not change the price lines; keep the tone).';
+   const instrCount=el('span','0 / 3,000 characters (at least 10)','muted');
+   const instrOk=()=>founderInstr.value.trim().length>=10;
+   const outsideWarn=el('p','The client’s request came after the free-revision window. You can still generate it; this is your call, so nothing is blocked.','cockpit-alert alert-warn');
+   outsideWarn.hidden=!reqView.outside;
 
    const secPicker=el('details',null,'cockpit-sec-picker');
    secPicker.append(el('summary','Pick specific sections (optional — leave empty to auto-target)'));
@@ -1107,6 +1130,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    const genBtn=button('Generate Client Revision',async()=>{
     const notes=clientNotes.value.trim();
     if(notes.length<10)throw Error('Paste at least 10 characters of client revision notes.');
+    if(!instrOk())throw Error('Write your instructions to the AI first: what to fix, and what it must not do (at least 10 characters).');
     const chosen=secChecks.filter(([,cb])=>cb.checked).map(([h])=>h);
     status.textContent=c.state==='published'
      ?'Starting private correction draft and generating client revision…'
@@ -1115,6 +1139,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
      client_id:c.client_id,
      revision:c.revision,
      client_notes:clientNotes.value,
+     founder_instructions:founderInstr.value.trim(),
      ...(chosen.length?{sections:chosen}:{})
     });
     if(!isCurrent()||selected!==c.client_id)return;
@@ -1159,11 +1184,12 @@ export async function renderBlueprintReview(root,token,isCurrent){
     );
     revOutput.append(applyRevCtrl.el);
     status.textContent='Client revision ready to review. Click Apply Revision & Re-run QA when satisfied.';
-   },'btn-primary',{busyLabel:'Working…',errNode:revErr});
+   },'btn-primary',{busyLabel:'Working…',errNode:revErr,disabledWhen:()=>!instrOk()});
+   founderInstr.addEventListener('input',()=>{instrCount.textContent=`${founderInstr.value.length.toLocaleString()} / 3,000 characters (at least 10)`;genBtn.refreshDisabled();});
 
    const revActions=el('div',null,'cockpit-inline');
    revActions.append(genBtn,notesCount);
-   revCard.append(field('Paste the client’s revision request / notes',clientNotes),secPicker,revActions,revErr,revOutput);
+   revCard.append(reqBox,outsideWarn,field('Paste the client’s revision request / notes',clientNotes),field('Your instructions to the AI: what to fix, and what it must not do (required)',founderInstr),instrCount,secPicker,revActions,revErr,revOutput);
    more.append(revCard);
   }
 

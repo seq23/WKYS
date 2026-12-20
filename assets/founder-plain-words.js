@@ -155,3 +155,16 @@ export function previewFailure(status,body){
  if(why)return `Preview unavailable: ${why}`;
  return `Preview unavailable for this revision (the server answered ${Number(status)||'with an error'} and gave no reason).`;
 }
+
+const CENTRAL_DAY=iso=>new Date(iso).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'America/Chicago'});
+/** The client's own revision requests for the cockpit, from GET /client-requests. A failed read is "unavailable", never "no requests".
+ * `inside` is the server's own answer (the request time against the free-revision window); an unknown window is never called inside. */
+export function clientRequestRows(info){
+ if(!info||info.error||!Array.isArray(info.requests))return {unavailable:true,rows:[],outside:false,note:''};
+ const until=typeof info.revision_until==='string'&&Number.isFinite(Date.parse(info.revision_until))?CENTRAL_DAY(info.revision_until):null;
+ const rows=info.requests.filter(r=>r&&typeof r.message==='string'&&Number.isFinite(Date.parse(r.created_at))).map(r=>({
+  when:CENTRAL_DAY(r.created_at),message:r.message,inside:r.inside_window===true?true:r.inside_window===false?false:null,
+  windowText:r.inside_window===true?`inside the free-revision window until ${until}`:r.inside_window===false?`outside the free-revision window${until?` (it ended ${until})`:''}`:'free-revision window unknown'}));
+ const note=info.revision_used===true?'The free revision has already been used for this order.':'';
+ return {unavailable:false,rows,outside:rows[0]?.inside===false,note};
+}

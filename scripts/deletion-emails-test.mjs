@@ -14,7 +14,7 @@ const NOW=Date.parse('2026-12-12T18:00:00Z');
  const r=deletionEmail('files_reminder_daily',{latestDeliveredAt:'2026-12-09T15:00:00+00:00',link:LINK,now:NOW});
  // The pinned PD66 line, word for word with its date and link (server/line-sets.mjs files_reminder_daily).
  assert.ok(r.text.includes(line('files_reminder_daily').replace('{date}','December 23, 2026').replace('{link}',LINK)),r.text);
- assert.throws(()=>deletionEmail('files_reminder_daily',{latestDeliveredAt:'2026-12-09T15:00:00+00:00',now:NOW}),/LINK_MISSING/);assert.match(r.text,/only copy we can give you/,'backups expire within 7 days, so never "the only copy" outright');assert.match(r.text,/once a day until you download/);
+ assert.throws(()=>deletionEmail('files_reminder_daily',{latestDeliveredAt:'2026-12-09T15:00:00+00:00',now:NOW}),/LINK_MISSING/);assert.match(r.text,/only copy we can give you/,'backups expire within 7 days, so never "the only copy" outright');assert.match(r.text,/keep reminding you until you download/);
  const i=deletionEmail('intake_autosave_reminder',{lastEditAt:'2026-12-01T15:00:00Z',now:NOW});
  assert.match(i.text,/deleted on December 31, 2026/);assert.match(i.text,/not submitted/);assert.match(i.text,/starts the 30 days again/);
  const d=deletionEmail('intake_autosave_deleted',{deletedAt:'2026-12-12T15:00:00Z'});

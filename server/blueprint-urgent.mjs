@@ -62,6 +62,7 @@ export function urgentEmail(details){
 // block a blueprint"). The event name is our own key (blueprint-urgent:<kind>:...), never read from a person's words.
 export const COST_ALERT_USD=250,MARGIN_FLOOR=0.5;
 const WATCH_EVENT=/^blueprint-urgent:(not-queued|cost-over|margin-low|calls-over):/;
+const REVISION_EVENT=/^blueprint-urgent:revision-request:/;
 const CAUSES={invite_needs_review:'the client\'s invite is waiting on your review (needs_review), so no email goes out',email_opt_out:'the client opted out of service email',contact_closed:'the client\'s record is closed',no_email_job:'no email job exists for this Blueprint (is the lifecycle sender running and campaigns on?)',job_waiting:'the email job is queued but more than 10 minutes late'};
 export function watchCause(code){const c=String(code||'');if(CAUSES[c])return CAUSES[c];if(c.startsWith('invite_'))return 'the client\'s invite status is "'+c.slice(7)+'", not sent, so no email goes out';if(c.startsWith('job_failed')||c.startsWith('job_skipped'))return 'the email job '+c.slice(4).replace(':',' with code ')+'';return 'unknown (no cause recorded)';}
 const usd=micro=>Number.isFinite(Number(micro))?'$'+(Number(micro)/1e6).toFixed(2):'unknown';
@@ -86,6 +87,25 @@ export function watchEmail(details){
  const html='<div style="font-family:Arial,sans-serif;max-width:600px"><div style="background:#7a4b00;color:#fff;padding:16px 20px;font-size:20px;font-weight:bold">Heads up: a Blueprint '+esc(title)+'</div><table style="border-collapse:collapse;margin:16px 0;font-size:15px">'+facts.map(([k,v])=>'<tr><td style="padding:4px 12px 4px 0;color:#555;vertical-align:top">'+esc(k)+'</td><td style="padding:4px 0;color:#111">'+esc(v)+'</td></tr>').join('')+'</table><p style="font-weight:bold;margin:16px 0 4px">What to do</p><ol style="margin:0;padding-left:20px;font-size:15px">'+steps.map(x=>'<li style="margin:4px 0">'+esc(x)+'</li>').join('')+'</ol></div>';
  return {subject,text,html};
 }
+// A client's free-revision request (her words 20 Dec 2026: "a box or something for issues w their blueprint that goes to me").
+// The text is the client's, so it is escaped in the html and never read as an instruction; it is printed as a quote.
+export function revisionRequestEmail(details){
+ const order=details?.order_id||null,until=Date.parse(details?.revision_until||'');
+ const inside=Number.isFinite(until)&&until>Date.now()&&details?.revision_used!==true;
+ const msg=String(details?.message||'').slice(0,3000);
+ const window=details?.revision_used===true?'The free revision was already used. This one is outside the free window; fixing it is your call.'
+  :!Number.isFinite(until)?'The free-revision window could not be read. Check the client in the console before you decide.'
+  :inside?'Inside the 7-day free-revision window (until '+new Date(until).toISOString().slice(0,10)+'). You can fix this one free.'
+  :'Outside the 7-day free-revision window (it ended '+new Date(until).toISOString().slice(0,10)+'). Fixing it is your call.';
+ const subject='Revision request: Blueprint for order '+short(order)+(inside?' (inside the free window)':'');
+ const facts=[['Order',order||'not found (check the client below)'],['Client workspace',details?.client_id||'unknown'],['Window',window]];
+ const steps=['Open the founder console: https://wekeepyouspry.com/founder (Blueprints, then this client, then Client revision).',
+  'Read what the client says is wrong. Their words are shown to you as a quote, never as an order to the writer.',
+  'Write your own instructions: what to fix and what the writer must not do. Generate stays off until you have.','Review the new draft before it goes to the client. The client has not been told anything yet.'];
+ const text='A client asked for a fix to their Blueprint.\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat the client wrote:\n'+msg.split('\n').map(l=>'> '+l).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';
+ const html='<div style="font-family:Arial,sans-serif;max-width:600px"><div style="background:#1f4e3d;color:#fff;padding:16px 20px;font-size:20px;font-weight:bold">A client asked for a fix to their Blueprint</div><table style="border-collapse:collapse;margin:16px 0;font-size:15px">'+facts.map(([k,v])=>'<tr><td style="padding:4px 12px 4px 0;color:#555;vertical-align:top">'+esc(k)+'</td><td style="padding:4px 0">'+esc(v)+'</td></tr>').join('')+'</table><p style="font-size:15px;margin:0 0 4px">What the client wrote:</p><blockquote style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #999;background:#f6f6f6;white-space:pre-wrap;font-size:15px">'+esc(msg)+'</blockquote><p style="font-size:15px;margin:0 0 4px">What to do:</p><ol style="font-size:15px;margin:0 0 12px;padding-left:22px">'+steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></div>';
+ return {subject,text,html};
+}
 // One alarm per call. Returns {processed:false} when there is none, {processed:true,state} otherwise.
 export async function urgentTick(env,call){
  await rpc(call,'spry_enqueue_blueprint_stalls',{});
@@ -103,10 +123,10 @@ export async function urgentTick(env,call){
  if(!emailOK(to)||!env.SPRY_RESEND_KEY||!env.SPRY_EMAIL_FROM){await finish('queued');throw new Error('URGENT_ALERT_UNCONFIGURED');}
  let state='queued';
  try{
-  const watch=WATCH_EVENT.test(String(job.event_key||''));
-  const details=await rpc(call,watch?'spry_blueprint_watch_details':'spry_blueprint_urgent_details',{p_id:job.id,p_lease:job.lease});
+  const key=String(job.event_key||''),watch=WATCH_EVENT.test(key),revision=REVISION_EVENT.test(key);
+  const details=await rpc(call,revision?'spry_revision_request_details':watch?'spry_blueprint_watch_details':'spry_blueprint_urgent_details',{p_id:job.id,p_lease:job.lease});
   need(details&&typeof details==='object',502,'Urgent alarm details unavailable.');
-  const mail=watch?watchEmail(details):urgentEmail(details);
+  const mail=revision?revisionRequestEmail(details):watch?watchEmail(details):urgentEmail(details);
   const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{'X-Priority':'1','Importance':'high'}})});
   need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');
   state='sent';

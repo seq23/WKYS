@@ -94,6 +94,31 @@ export function parseBlueprint(text,{firstStepEarly=false}={}){
 // and the appendix gives what a reader needs: vendor, link, date checked, the price the page showed and what this
 // Blueprint used it for. Display only: the stored, hashed text and every other export keep the IDs.
 export const plainDate=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})$/.test(v)||!Number.isFinite(Date.parse(v)))return v||'Date not recorded';return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',day:'numeric',month:'long',year:'numeric'}).format(new Date(v));};
+// The Central calendar day of a timestamp as a day number, so "days left" counts calendar days the way the dates print
+// (a file deleted at 9 am on the 23rd has 3 days left on the 20th at 11 pm). null when the text is not a date.
+export const centralDayNumber=v=>{const ms=typeof v==='number'?v:Date.parse(v);if(!Number.isFinite(ms))return null;const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return Math.round(Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day))/86400000);};
+export const daysUntil=(v,now=Date.now())=>{const a=centralDayNumber(v),b=centralDayNumber(now);return a===null||b===null?null:a-b;};
+// Her ask 20 Dec 2026: "The 14 days to download needs to be prominent on the client side in their portal". The banner at the top
+// of the delivered page. From spry_order_windows only; null (no banner) when the files are gone, the order is on earlier terms,
+// the date is unreadable, or something makes the order wait (no deletion date is promised then).
+export function downloadBanner(w,now=Date.now()){
+ if(!w||w.applies!==true||typeof w.files_delete_on!=='string'||w.waiting)return null;
+ const d=daysUntil(w.files_delete_on,now);if(d===null||d<0)return null;
+ const date=plainDate(w.files_delete_on);
+ return d>=2?{tone:'normal',days:d,headline:`Download by ${date} — ${d} days left.`,detail:'After that your files are deleted for good.'}
+  :{tone:'last',days:d,headline:`Last day to download your files — they are deleted on ${date}.`,detail:'After that they are deleted for good.'};
+}
+// The "Something wrong in your Blueprint?" box. open: the free revision is still unused and its date has not passed (a hold or a
+// revision already on its way does not close it; only the server's own window does). unreadable: the portal could not read the
+// dates, so it says so and never guesses "open" or "closed". none: no window to speak of (files gone, earlier terms): the plain help ask.
+export const REVISION_WRONG_MIN=10,REVISION_WRONG_MAX=2000,REVISION_INSTEAD_MAX=700,REVISION_PART_OTHER='Somewhere else';
+export function revisionBoxState(a,now=Date.now()){
+ if(!a||a.deletion_live===false)return {state:'unreadable'};
+ const w=a.windows;if(!w||w.applies!==true||typeof w.revision_until!=='string'||!Number.isFinite(Date.parse(w.revision_until)))return {state:'none'};
+ const date=plainDate(w.revision_until);
+ if(w.revision_used===true)return {state:'used',date};
+ return Date.parse(w.revision_until)>now?{state:'open',date}:{state:'closed',date};
+}
 // PD65 step 3 / PD66: what the portal says once the 14-day download window has closed and the files are deleted. Literally
 // true about backups (counsel, 12 Dec 2026): the nightly database backups expire within 7 days (docs/DB-BACKUP.md), so
 // the line never says the files are gone from everywhere, only from the live system, and never offers a restore.

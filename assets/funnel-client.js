@@ -1,4 +1,4 @@
-import {renderBlueprint,plainDate,filesDeletedNotice,downloadWindowCopy,portalGreeting,SUBMITTED_DELETION_LINE} from './blueprint-view.js';
+import {renderBlueprint,plainDate,filesDeletedNotice,downloadWindowCopy,downloadBanner,revisionBoxState,REVISION_WRONG_MIN,REVISION_WRONG_MAX,REVISION_INSTEAD_MAX,REVISION_PART_OTHER,portalGreeting,SUBMITTED_DELETION_LINE} from './blueprint-view.js';
 import {createIntakeCoach} from './intake-coach.js';
 import {renderIntakeV2} from './intake-v2-form.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n;};
@@ -172,17 +172,48 @@ if(hasReceipt&&(tier==='assessment'||tier==='implementation')){const receipt=el(
   // Founder walk items 47 and 48: downloads first, then the revision ask, then the whole Blueprint folded under "Read it here"
   // (its contents list is the first thing inside), so the page is short. The copy-prompt buttons live in the fold and work when it opens.
   function buildChangeBlock(){
-   const rev=w?.revision,box=el('section',undefined,'waiting-card bp-change-block');box.id='ask-for-change';
-   if(rev&&rev.used){box.append(el('h3','You have used your free revision'),el('p','This is your revised Blueprint. Questions or a setup step stuck? The help form below still reaches us.','muted'));return box;}
-   if(rev&&rev.open===false){box.append(el('h3','Your free-revision window closed on '+rev.date),el('p','Questions or a setup step stuck? The help form below still reaches us.','muted'));return box;}
-   box.append(el('h3',rev?'Need a change? Ask by '+rev.date:'Need a change or have a question?'),el('p',rev?'Your free revision is included. Tell us what to change.':'Tell us here and we will reply by email.'));
-   const ask=el('button',rev?'Ask for a change':'Ask us','btn-secondary');ask.type='button';
-   ask.addEventListener('click',()=>openRequestForm(rev?'Free revision request':'Question about my Blueprint',rev?'What I would like changed:\n':''));
-   box.append(ask);return box;
+   const st=revisionBoxState(a),box=el('section',undefined,'waiting-card bp-change-block');box.id='ask-for-change';box.dataset.revisionBox=st.state;
+   const helpButton=(label)=>{const ask=el('button',label,'btn-secondary');ask.type='button';ask.addEventListener('click',()=>openRequestForm('Question about my Blueprint',''));return ask;};
+   if(st.state==='used'){box.append(el('h3','You have used your free revision'),el('p','This is your revised Blueprint. Questions or a setup step stuck? The help form below still reaches us.','muted'),helpButton('Ask us'));return box;}
+   if(st.state==='closed'){box.append(el('h3','Your free-revision window closed on '+st.date),el('p','Questions or a setup step stuck? The help form below still reaches us.','muted'),helpButton('Ask us'));return box;}
+   if(st.state==='unreadable'){box.append(el('h3','Something wrong in your Blueprint?'),el('p','We could not check your free-revision window just now. Reload the page in a moment. You can also use the help form below and tell us what is wrong.','muted'),helpButton('Ask us'));return box;}
+   if(st.state==='none'){box.append(el('h3','Need a change or have a question?'),el('p','Tell us here and we will reply by email.'),helpButton('Ask us'));return box;}
+   // open: the three fields. The server checks everything again (window, one free revision, length, membership).
+   box.append(el('h3','Something wrong in your Blueprint?'),el('p','Tell us what is wrong. Your free fix is included until '+st.date+'.'));
+   const form=el('form',undefined,'bp-wrong-form');form.noValidate=true;
+   const names=[...(laidOut?.querySelectorAll?.('.bp-section-title')||[])].map(n=>n.textContent).filter(Boolean);
+   const part=el('select');part.id='bp-wrong-part';part.name='part';
+   for(const n of [...names,REVISION_PART_OTHER]){const o=el('option',n);o.value=n;part.append(o);}
+   part.value=names.length?names[0]:REVISION_PART_OTHER;
+   const wrong=el('textarea');wrong.id='bp-wrong-what';wrong.name='wrong';wrong.rows=5;wrong.maxLength=REVISION_WRONG_MAX;wrong.required=true;
+   const instead=el('textarea');instead.id='bp-wrong-instead';instead.name='instead';instead.rows=3;instead.maxLength=REVISION_INSTEAD_MAX;
+   const count=el('span','0 / '+REVISION_WRONG_MAX.toLocaleString('en-US'),'muted bp-wrong-count');
+   wrong.addEventListener('input',()=>{count.textContent=wrong.value.length.toLocaleString('en-US')+' / '+REVISION_WRONG_MAX.toLocaleString('en-US');});
+   const lab=(text,node,id)=>{const l=el('label',text);l.htmlFor=id;const wrap=el('div',undefined,'bp-wrong-field');wrap.append(l,node);return wrap;};
+   const send=el('button','Send to us','btn-primary');send.type='submit';
+   const note=el('p',undefined,'muted bp-wrong-note');note.setAttribute('role','status');
+   form.append(lab('Where in your Blueprint?',part,part.id),lab('What is wrong?',wrong,wrong.id),count,lab('What should it say or do instead? (optional)',instead,instead.id),send,note);
+   form.addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const text=wrong.value.trim();
+    if(text.length<REVISION_WRONG_MIN){note.textContent='Tell us what is wrong in at least '+REVISION_WRONG_MIN+' characters.';wrong.focus();return;}
+    if(text.length>REVISION_WRONG_MAX||instead.value.trim().length>REVISION_INSTEAD_MAX){note.textContent='That is too long. Keep "what is wrong" under '+REVISION_WRONG_MAX.toLocaleString('en-US')+' characters and "instead" under '+REVISION_INSTEAD_MAX+'.';return;}
+    send.disabled=true;note.textContent='Sending…';
+    try{
+     await funnelRequest(token,'assessment/revision-request',{client_id:id,part:part.value,wrong:text,instead:instead.value.trim()});
+     if(!isCurrent())return;
+     form.replaceWith(el('p','Sent. We have your request and will review it. If you need to add something, use the help form below.'));
+     box.querySelector('h3').textContent='We have your request';
+    }catch(e){if(isCurrent()){note.textContent=e.message||'Could not send. Try again, or use the help form below.';send.disabled=false;}}
+   });
+   box.append(form);return box;
   }
   const fold=el('details',undefined,'bp-read-here');fold.id='read-it-here';
   const foldSummary=el('summary','Read it here');foldSummary.append(el('span','The full Blueprint on this page, with its contents list','bp-read-hint'));
   fold.append(foldSummary,report,buildDeliveryBar(true));
+  // Founder ask (20 Dec 2026): the 14 days sit at the very top of the delivered page, above the downloads. Gone once the files are, on a hold, or on earlier terms.
+  const ban=downloadBanner(a.windows);
+  if(ban){const bn=el('section',undefined,'bp-download-banner'+(ban.tone==='last'?' is-last':''));bn.setAttribute('role','note');bn.dataset.banner=ban.tone;bn.append(el('strong',ban.headline),el('span',ban.detail));root.append(bn);}
   root.append(el('h3','Your downloads'),buildDeliveryBar(false),buildChangeBlock(),fold);
   const bookingNote=el('p',a.booking_url?'Optional: request a 45-minute consultation at no additional charge, subject to availability. Cal.com manages confirmations and changes.':'Optional: a 45-minute call with our team at no extra charge, subject to availability. Ask for it at hello@wekeepyouspry.com.');bookingNote.className='optional-consult-note';root.append(bookingNote);
   const policyFoot=el('p',undefined,'muted');policyFoot.style.fontSize='12px';

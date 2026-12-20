@@ -1,6 +1,6 @@
 begin;
 -- Rollback fixture for deletion-emails-v7.sql (PD65 step 4, PD66). Read as service_role, the sender's role.
--- R1 delivered 3 days ago, never downloaded: today's reminder. R2 downloaded after delivery: none. R3 delivered today:
+-- R1 delivered 4 days ago (day 3, 8 and the last 3 days belong to revision-request-and-drip.sql), never downloaded: today's reminder. R2 downloaded after delivery: none. R3 delivered today:
 -- none (the delivery email is today's). R4 delivered 15 days ago: none. R5 legal hold: none (its files will not go on
 -- that date). I1 intake last edited 8 days ago: the day-7 reminder only. I2 24 days ago: the day-23 reminder only.
 -- I3 answers deleted by the 30-day rule: the deleted email. I4 submitted: nothing.
@@ -8,7 +8,7 @@ update public.spry_retention_policy set files_cutover_at=now()-interval '30 days
 update public.spry_launch_settings set started_at=now()-interval '60 days' where id;
 set local session_replication_role=replica;
 create temp table fx(k text primary key,id uuid,days int) on commit drop;
-insert into fx values('R1','a8000000-0000-4000-8000-0000000000a1',3),('R2','a8000000-0000-4000-8000-0000000000a2',3),('R3','a8000000-0000-4000-8000-0000000000a3',0),
+insert into fx values('R1','a8000000-0000-4000-8000-0000000000a1',4),('R2','a8000000-0000-4000-8000-0000000000a2',3),('R3','a8000000-0000-4000-8000-0000000000a3',0),
  ('R4','a8000000-0000-4000-8000-0000000000a4',15),('R5','a8000000-0000-4000-8000-0000000000a5',3),
  ('I1','a8000000-0000-4000-8000-0000000000b1',8),('I2','a8000000-0000-4000-8000-0000000000b2',24),('I3','a8000000-0000-4000-8000-0000000000b3',31),('I4','a8000000-0000-4000-8000-0000000000b4',8);
 insert into public.spry_clients(id,name,retention_hold) select id,'TEST deletion emails '||k,k='R5' from fx;

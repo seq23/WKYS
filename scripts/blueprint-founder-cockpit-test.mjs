@@ -134,7 +134,7 @@ assert.equal(revoked.revoked,true);
 // 10. Phase 2 — Client Revision Assistant validation & auto-correction start on published Blueprint
 await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'too short'},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/10–3,000/);
 await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'A'.repeat(3001)},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/10–3,000/);
-await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'Please update the roadmap.',sections:['Nonexistent Section']},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/Unknown Blueprint section/);
+await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'Please update the roadmap.',founder_instructions:'Fix the roadmap wording only.',sections:['Nonexistent Section']},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/Unknown Blueprint section/);
 
 let correctionStarted=false;
 const pubRevRpc=async(fn,args)=>{
@@ -151,7 +151,7 @@ const pubRevRpc=async(fn,args)=>{
 await assert.rejects(()=>blueprintFounder({
  path:'admin/blueprints/client-revision',
  method:'POST',
- body:{client_id:client,revision:1,client_notes:'Please emphasize our QuickBooks workflow in the Executive summary.',sections:['Executive summary']},
+ body:{client_id:client,revision:1,client_notes:'Please emphasize our QuickBooks workflow in the Executive summary.',founder_instructions:'Mention QuickBooks once. Do not add new tools.',sections:['Executive summary']},
  query:new URLSearchParams(),
  ownerRpc:pubRevRpc,
  serviceRpc:async()=>{throw Error('MOCK_MODEL_REACHED');},
