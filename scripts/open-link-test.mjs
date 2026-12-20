@@ -63,6 +63,7 @@ assert(!logged.join('\n').includes(tok),'the token reached a log');
  assert.match(m.text,/Finished December 20, 2026\.\n\nOpen your Blueprint \(one press/,'text: the finished day sits right above the link');
  assert(m.html.indexOf('Finished December 20, 2026.')>0&&m.html.indexOf('Finished December 20, 2026.')<m.html.indexOf('href="https://wekeepyouspry.com/client#open='),'html: the finished day sits above the button');
  {const before=m.html.slice(0,m.html.indexOf('href="https://wekeepyouspry.com/client#open=')),blocks=(before.match(/<(p|ul) style="margin:0 0 16px/g)||[]).length;assert(blocks<=2,'html: the button sits under the opening sentence and the finished day, on a phone\'s first screen (founder walk 34); '+blocks+' paragraphs come before it');}
+ assert.match(m.html,/Or copy this link[\s\S]*?<\/p>/);assert(/<p style="margin:8px 0 20px;[^"]*">Or copy this link/.test(m.html),'html: a gap separates the copy-link line from the paragraph under the button');
  job={...job,due_at:'2026-12-21T18:00:00Z'};await lifecycleTick(lenv,lcall);assert.notEqual(JSON.parse(bound).text,m.text,'two revisions must not send the same text');
  job={...job,due_at:undefined};await lifecycleTick(lenv,lcall);assert.doesNotMatch(JSON.parse(bound).text,/Finished/,'no due date: no invented date');
  job={id,contact_id:id,lease_id:id,kind:'blueprint_ready',dedupe_key:'k',attempts:1};}
