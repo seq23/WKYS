@@ -4,8 +4,9 @@
 // - rollback  (--disable-checkout, --disable-signing): no authorization. A rollback must always work.
 // - launch    (payments, signing, sign-in, transactional email): her one line, naming the exact main
 //             commit, which must be the commit checked out here and have a green CI run on GitHub.
-// - blueprint (Blueprint reports and booking): the full P0 evidence bundle (eleven paid AI report runs, one per buyer type,
-//             Cal.com test calendar, operator review) via requireActivationEvidence, unchanged.
+// - blueprint (Blueprint reports and booking): her Blueprint line naming the exact main commit (checked out here, green CI),
+//             the all-11 buyer simulation passed on that commit, and at least 5 buyer types with a real-model Blueprint
+//             that passed (her words 19 Dec 2026: "change the gate"; replaces the legacy P0 bundle, which stays in the repo).
 //
 // Every failure is a named stop. A failed read (network, rate limit, odd JSON) is UNVERIFIED, never a pass.
 import {spawnSync} from 'node:child_process';
@@ -19,6 +20,10 @@ export const ACTION_FLAGS=Object.freeze([...ROLLBACK_FLAGS,...BLUEPRINT_FLAGS,..
 export const AUTHORIZATION=/^AUTHORIZE seq23\/WKYS@([0-9a-f]{40}) LIVE payments signing email$/;
 export const authorizationLine=sha=>`AUTHORIZE ${REPO}@${sha} LIVE payments signing email`;
 
+export const BLUEPRINT_AUTHORIZATION=/^AUTHORIZE seq23\/WKYS@([0-9a-f]{40}) BLUEPRINT reports$/;
+export const blueprintAuthorizationLine=sha=>`AUTHORIZE ${REPO}@${sha} BLUEPRINT reports`;
+export const REAL_BLUEPRINTS_MIN=5;
+
 export class GateError extends Error{constructor(code){super(code);this.code=code;}}
 const stop=code=>{throw new GateError(code);};
 
@@ -27,8 +32,8 @@ export function classify(args){
  return {launch,blueprint:args.filter(a=>BLUEPRINT_FLAGS.includes(a)),rollback:args.filter(a=>ROLLBACK_FLAGS.includes(a))};
 }
 
-export function parseAuthorization(line){
- const m=typeof line==='string'?AUTHORIZATION.exec(line):null;
+export function parseAuthorization(line,pattern=AUTHORIZATION){
+ const m=typeof line==='string'?pattern.exec(line):null;
  if(!m)stop('OWNER_AUTHORIZATION_LINE_MISSING_OR_MALFORMED');
  return m[1];
 }
@@ -50,8 +55,8 @@ export function ciGreen(runs,sha){
 }
 
 // line: SPRY_P0_RELEASE_AUTHORIZATION from the vault; localHead/dirty: the checkout running this script.
-export async function verifyLaunchAuthorization({line,localHead,dirty,fetchImpl=globalThis.fetch}){
- const sha=parseAuthorization(line);
+export async function verifyLaunchAuthorization({line,localHead,dirty,fetchImpl=globalThis.fetch,pattern=AUTHORIZATION}){
+ const sha=parseAuthorization(line,pattern);
  if(localHead!==sha)stop('AUTHORIZED_COMMIT_NOT_CHECKED_OUT');
  if(dirty!==false)stop('CHECKOUT_HAS_UNCOMMITTED_CHANGES');
  const main=await github(fetchImpl,'/commits/main');
@@ -93,4 +98,35 @@ export async function redeployAccepted(env=process.env,fetchImpl=globalThis.fetc
  if(approved!=='true'||!/^[0-9a-f]{40}$/.test(accepted)||main?.sha!==accepted)stop('REDEPLOY_NEEDS_ACCEPTED_MAIN');
  if(dispatch)gh(['workflow','run','deploy.yml','-R',REPO,'--ref','main'],env);
  return accepted;
+}
+
+// The Blueprint proof, read from files on her Mac before any secret or network call. sim: the all-11 simulation record
+// (sim11-pass.json: wkys_sha, passed); real: one {buyer,status,pdf} per real-model run read (a recorded-reply replay never
+// counts). Passes only for the commit checked out here, every release buyer type in the simulation and at least
+// REAL_BLUEPRINTS_MIN buyer types with a real Blueprint that passed and printed.
+export function verifyBlueprintProof({head,sim,real,profiles}){
+ if(!sim||typeof sim!=='object')stop('SIM11_RECORD_MISSING');
+ if(sim.wkys_sha!==head)stop('SIM11_NOT_FOR_CHECKED_OUT_COMMIT');
+ const passed=Array.isArray(sim.passed)?sim.passed:[];
+ if(!profiles.length||profiles.some(p=>!passed.includes(p)))stop('SIM11_NOT_ALL_BUYER_TYPES');
+ const ok=[...new Set((Array.isArray(real)?real:[]).filter(r=>r&&r.status==='pass'&&r.pdf===true&&profiles.includes(r.buyer)).map(r=>r.buyer))].sort();
+ if(ok.length<REAL_BLUEPRINTS_MIN)stop('REAL_BLUEPRINTS_TOO_FEW');
+ return {head,simulated:profiles.length,real:ok};
+}
+// --sim-evidence=<sim11-pass.json> and one --real-evidence=<run folder> per run (each holds buyer-*/result.json).
+// A folder holding a replay report (recorded replies) is refused, never counted.
+export function readBlueprintProof(args,fs){
+ const one=p=>args.filter(a=>a.startsWith(p)).map(a=>a.slice(p.length));
+ const simPath=one('--sim-evidence='),dirs=one('--real-evidence=');
+ if(simPath.length!==1||!dirs.length)stop('BLUEPRINT_PROOF_ARGS_MISSING');
+ let sim;try{sim=JSON.parse(fs.readFileSync(simPath[0],'utf8'));}catch{stop('SIM11_RECORD_MISSING');}
+ const real=[];
+ for(const d of dirs){
+  if(fs.existsSync(d+'/replay-report.json'))stop('REPLAY_IS_NOT_REAL_EVIDENCE');
+  for(const b of fs.readdirSync(d).filter(n=>n.startsWith('buyer-'))){
+   let r;try{r=JSON.parse(fs.readFileSync(`${d}/${b}/result.json`,'utf8'));}catch{continue;}
+   real.push({buyer:r.buyer,status:r.status,pdf:fs.existsSync(`${d}/${b}/SPRY-AI-Blueprint.pdf`)});
+  }
+ }
+ return {sim,real};
 }
