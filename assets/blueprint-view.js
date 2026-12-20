@@ -108,6 +108,17 @@ export function downloadBanner(w,now=Date.now()){
  return d>=2?{tone:'normal',days:d,headline:`Download by ${date} — ${d} days left.`,detail:'After that your files are deleted for good.'}
   :{tone:'last',days:d,headline:`Last day to download your files — they are deleted on ${date}.`,detail:'After that they are deleted for good.'};
 }
+// The "Something wrong in your Blueprint?" box. open: the free revision is still unused and its date has not passed (a hold or a
+// revision already on its way does not close it; only the server's own window does). unreadable: the portal could not read the
+// dates, so it says so and never guesses "open" or "closed". none: no window to speak of (files gone, earlier terms): the plain help ask.
+export const REVISION_WRONG_MIN=10,REVISION_WRONG_MAX=2000,REVISION_INSTEAD_MAX=700,REVISION_PART_OTHER='Somewhere else';
+export function revisionBoxState(a,now=Date.now()){
+ if(!a||a.deletion_live===false)return {state:'unreadable'};
+ const w=a.windows;if(!w||w.applies!==true||typeof w.revision_until!=='string'||!Number.isFinite(Date.parse(w.revision_until)))return {state:'none'};
+ const date=plainDate(w.revision_until);
+ if(w.revision_used===true)return {state:'used',date};
+ return Date.parse(w.revision_until)>now?{state:'open',date}:{state:'closed',date};
+}
 // PD65 step 3 / PD66: what the portal says once the 14-day download window has closed and the files are deleted. Literally
 // true about backups (counsel, 12 Dec 2026): the nightly database backups expire within 7 days (docs/DB-BACKUP.md), so
 // the line never says the files are gone from everywhere, only from the live system, and never offers a restore.

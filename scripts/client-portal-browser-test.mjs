@@ -20,14 +20,15 @@ const report=attachFinancialModel(renderStructure(doc),ready,{draft:true})+resea
 const day=86400000,iso=n=>new Date(Date.now()+n*day).toISOString();
 const files=[['blueprint-pdf','The Blueprint (PDF)'],['workbook-pdf','The Workbook (PDF)'],['handoff-zip','Your AI setup kit (.zip)'],['plan-tracker','Plan tracker (.xlsx)'],['leadership-slides','Leadership slides (.pptx)']].map(([format,label])=>({format,label}));
 const L={early_delete_tick:'I saved my files.',early_delete_warning:'This cannot be undone.',legal_hold_notice:'On hold.'};
-let revisionUsed=false,revisionDays=5,businessName='Acme Bakery',requests=[];
-const assessment=()=>({answers:{},status:'published',revision:1,report,business_name:businessName,delivery_files:files,deletion_lines:L,service_email_opt_out:false,
- windows:{applies:true,delivered_at:iso(-2),revision_until:iso(revisionDays),revision_used:revisionUsed,files_delete_on:iso(12),intake_delete_on:iso(5),intake_deleted_at:null,waiting:null,downloaded_at:null}});
+let revisionUsed=false,revisionDays=5,businessName='Acme Bakery',requests=[],filesDays=12,waiting=null,windowsOn=true,deletionLive=true,posts=[],postCode=200;
+const assessment=()=>({answers:{},status:'published',revision:1,report,business_name:businessName,delivery_files:files,deletion_lines:L,service_email_opt_out:false,deletion_live:deletionLive,
+ windows:windowsOn?{applies:true,delivered_at:iso(-2),revision_until:iso(revisionDays),revision_used:revisionUsed,files_delete_on:iso(filesDays),intake_delete_on:iso(5),intake_deleted_at:null,waiting,downloaded_at:null}:null});
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://x');const json=(o,code=200)=>{res.statusCode=code;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(o));};
  if(u.pathname==='/api/portal/clients')return json({clients:[{id:client,name:'TEST Workspace'}]});
  if(u.pathname==='/api/portal/dashboard')return json({client:{id:client,name:'TEST Workspace',service_tier:'assessment'},systems:[],guides:[],milestones:[],requests});
  if(u.pathname==='/api/funnel/claim')return json({});
+ if(u.pathname==='/api/funnel/assessment/revision-request'){let b='';for await(const c of req)b+=c;posts.push(JSON.parse(b));return postCode===200?json({ok:true,revision_until:iso(revisionDays)}):json({error:'Your free-revision window has closed.'},postCode);}
  if(u.pathname==='/api/funnel/assessment')return json(assessment());
  if(u.pathname==='/api/funnel/assessment/agreement')return json({receipt_id:'TEST',order_id:'TEST',version:'1',accepted_at:iso(-3),signer_name:'TEST',signer_email:'test@example.com',sha256:'0',body:'TEST'});
  if(u.pathname.startsWith('/api/fulfillment/'))return json({error:'Fulfillment workspace is not active.'},503);
@@ -62,7 +63,11 @@ try{
   assert.ok(await page.evaluate(()=>!!document.querySelector('#read-it-here .bp-toc')),'the contents list is inside the fold'+tag);
   if(process.env.PORTAL_SHOT)await page.screenshot({path:process.env.PORTAL_SHOT+`/portal-${width}-${scheme}.png`,fullPage:true});
   // 48: the change block names the date and has a button.
-  const ask=await page.textContent('#ask-for-change');assert.match(ask,/Need a change\? Ask by /,'ask-by heading'+tag);assert.match(ask,/free revision is included/,tag);
+  const ask=await page.textContent('#ask-for-change');assert.match(ask,/Something wrong in your Blueprint\?/,'box heading'+tag);assert.match(ask,/free fix is included until /,tag);
+  // C: the 14 days are the first thing on the delivered page, above "Your downloads", in words and as its own block.
+  const bn=await page.textContent('[data-banner]');assert.match(bn,/^Download by .{6,20} — 12 days left\.After that your files are deleted for good\.$/,'banner text'+tag+' '+bn);
+  assert.ok(await y(page,'[data-banner]')<await y(page,'#assessment-panel .bp-delivery-bar'),'banner above the downloads'+tag);assert.ok(await page.evaluate(()=>[...document.querySelectorAll('#assessment-panel h3')].find(h=>h.textContent==='Your downloads').getBoundingClientRect().top>document.querySelector('[data-banner]').getBoundingClientRect().bottom-1),'banner above the Your downloads heading'+tag);
+  assert.equal(await page.$eval('[data-banner]',e=>e.dataset.banner),'normal',tag);
   // 53: a copy-prompt button works inside the fold once it is opened; the copied text is the prompt itself.
   await page.click('#read-it-here > summary');assert.equal(await page.$eval('#read-it-here',d=>d.open),true,'the fold opens'+tag);
   const unfoldedH=await page.evaluate(()=>document.documentElement.scrollHeight);assert.ok(unfoldedH>foldedH+1500,`folded page is much shorter (${foldedH} vs ${unfoldedH})`+tag);
@@ -77,14 +82,19 @@ try{
   for(const l of links){assert.ok(!/https?:\/\//.test(l.t)&&!/^[\w.-]+\.[a-z]{2,}\/\S/.test(l.t),'no raw URL as link text: '+l.t+tag);assert.match(l.h,/^https:\/\//);}
   assert.ok(links.some(l=>l.t==='help.openai.com: Chatgpt plus'),'site and page name: '+JSON.stringify(links.map(l=>l.t))+tag);
   await page.click('#read-it-here > summary');
-  // 48: the change button opens the help form, filled in, focused; typed text is never overwritten.
-  await page.click('#ask-for-change button');
-  assert.equal(await page.inputValue('#request-form [name=subject]'),'Free revision request',tag);
-  assert.match(await page.inputValue('#request-form [name=message]'),/^What I would like changed:/,tag);
-  assert.equal(await page.evaluate(()=>document.activeElement?.name),'message','the message box has focus'+tag);
-  assert.equal(await page.$eval('#concierge',e=>!e.hidden),true,'help tab visible'+tag);
-  await page.fill('#request-form [name=message]','my own words');await page.click('#ask-for-change button');
-  assert.equal(await page.inputValue('#request-form [name=message]'),'my own words','typed text is kept'+tag);
+  // A: the box. Part defaults to a real heading of this Blueprint; too-short text is refused here, nothing is sent.
+  const parts=await page.$$eval('#bp-wrong-part option',o=>o.map(x=>x.value));assert.ok(parts.length>=2&&parts.at(-1)==='Somewhere else'&&parts.includes('Executive summary'),'part list: '+parts+tag);
+  assert.ok(await page.$eval('#ask-for-change button[type=submit]',b=>b.getBoundingClientRect().height>=44),'finger-sized send button'+tag);
+  posts.length=0;await page.fill('#bp-wrong-what','too short');await page.click('#ask-for-change button[type=submit]');
+  assert.match(await page.textContent('.bp-wrong-note'),/at least 10 characters/,tag);assert.equal(posts.length,0,'a too-short report is never sent'+tag);
+  await page.selectOption('#bp-wrong-part','Executive summary');await page.fill('#bp-wrong-what','The second line names a tool we do not use at all.');await page.fill('#bp-wrong-instead','Name the spreadsheet we already have.');
+  await page.click('#ask-for-change button[type=submit]');await page.waitForFunction(()=>/We have your request/.test(document.querySelector('#ask-for-change h3').textContent),null,{timeout:4000});
+  assert.deepEqual(posts,[{client_id:client,part:'Executive summary',wrong:'The second line names a tool we do not use at all.',instead:'Name the spreadsheet we already have.'}],'the box posts exactly the three fields and the workspace id'+tag);
+  assert.match(await page.textContent('#ask-for-change'),/Sent\. We have your request/,tag);
+  // A refused send (server says closed): the reason shows and the button comes back; nothing is claimed as sent.
+  {revisionDays=5;postCode=409;const r=await open(width,scheme);await r.page.fill('#bp-wrong-what','The second line names a tool we do not use at all.');await r.page.click('#ask-for-change button[type=submit]');
+   await r.page.waitForFunction(()=>/has closed/.test(document.querySelector('.bp-wrong-note').textContent),null,{timeout:4000});
+   assert.equal(await r.page.$eval('#ask-for-change button[type=submit]',b=>b.disabled),false,'can try again'+tag);assert.ok(!/We have your request/.test(await r.page.textContent('#ask-for-change')),'a refused send is never shown as sent'+tag);postCode=200;await r.ctx.close();}
   // 49: the reminder switch is last on the page, below the help form.
   const pref=await y(page,'#portal-prefs button'),form=await y(page,'#request-form'),policy=await y(page,'#assessment-panel');
   assert.ok(pref>form&&pref>policy,`reminder switch(${pref}) is below the help form(${form})`+tag);
@@ -95,19 +105,23 @@ try{
   assert.equal(await page.evaluate(()=>!!document.querySelector('#assessment-panel .text-button')),false,'not up in the Blueprint panel'+tag);
   // No sideways scroll at this width, and the main buttons are finger-sized.
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no sideways scroll'+tag);
-  assert.ok(await page.$eval('#ask-for-change button',b=>b.getBoundingClientRect().height>=44),'finger-sized change button'+tag);
   assert.deepEqual(errors,[],'no page errors'+tag);
   await ctx.close();
  }
- // The window closed: no button, no promise of a free revision; unknown name: the workspace name stays.
- revisionDays=-1;businessName='';
- {const {ctx,page}=await open(390,'light');
-  assert.match(await page.textContent('#ask-for-change'),/Your free-revision window closed on /);assert.equal(await page.$('#ask-for-change button'),null,'no button after the window');
-  assert.equal(await page.textContent('#welcome'),'Welcome, TEST Workspace.','no entered name keeps the workspace name');await ctx.close();}
- // One free revision: after it was used, inside the 7 days, no second offer and no button.
- revisionDays=5;revisionUsed=true;
- {const {ctx,page}=await open(390,'light');
-  assert.match(await page.textContent('#ask-for-change'),/You have used your free revision/);assert.equal(await page.$('#ask-for-change button'),null,'no second free revision');
-  assert.ok(!/free revision is included/.test(await page.textContent('#ask-for-change')));await ctx.close();}
+ // Box and banner states, each at 320/390/1280 and in both colour schemes where it matters. The page never scrolls sideways.
+ const noSide=async(page,t)=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no sideways scroll: '+t);
+ const states=[
+  ['closed',()=>{revisionDays=-1;businessName='';},async(p,t)=>{const x=await p.textContent('#ask-for-change');assert.match(x,/Your free-revision window closed on /,t);assert.ok(!(await p.$('#bp-wrong-what')),'no form after the window: '+t);assert.equal(await p.$$eval('#ask-for-change button',b=>b.map(e=>e.textContent)).then(v=>v.join()),'Ask us','help stays reachable: '+t);assert.equal(await p.textContent('#welcome'),'Welcome, TEST Workspace.','no entered name keeps the workspace name');}],
+  ['used',()=>{revisionDays=5;revisionUsed=true;},async(p,t)=>{const x=await p.textContent('#ask-for-change');assert.match(x,/You have used your free revision/,t);assert.ok(!(await p.$('#bp-wrong-what')),'no second free fix: '+t);assert.ok(!/free fix is included/.test(x),t);assert.equal(await p.$$eval('#ask-for-change button',b=>b.length),1,'help stays reachable: '+t);}],
+  ['unreadable',()=>{revisionUsed=false;deletionLive=false;},async(p,t)=>{const x=await p.textContent('#ask-for-change');assert.match(x,/could not check your free-revision window/,t);assert.ok(!(await p.$('#bp-wrong-what')),'never guessed open: '+t);assert.ok(!/is included until/.test(x),t);assert.equal(await p.$$eval('#ask-for-change button',b=>b.length),1,t);}],
+  ['none (no window)',()=>{deletionLive=true;windowsOn=false;},async(p,t)=>{assert.match(await p.textContent('#ask-for-change'),/Need a change or have a question\?/,t);assert.ok(!(await p.$('[data-banner]')),'no banner without dates: '+t);assert.ok(!(await p.$('#bp-wrong-what')),t);}],
+  ['last day banner',()=>{windowsOn=true;filesDays=0.5;revisionDays=0.5;},async(p,t)=>{const b=await p.$eval('[data-banner]',e=>({tone:e.dataset.banner,text:e.textContent,cls:e.className}));assert.equal(b.tone,'last',t);assert.match(b.text,/^Last day to download your files/,t);assert.match(b.cls,/is-last/,t);}],
+  ['2 days left banner',()=>{filesDays=2;revisionDays=1;},async(p,t)=>{const b=await p.$eval('[data-banner]',e=>({tone:e.dataset.banner,text:e.textContent}));assert.equal(b.tone,'normal',t);assert.match(b.text,/2 days left/,t);}],
+  ['on hold: no banner',()=>{filesDays=12;waiting='hold';},async(p,t)=>{assert.ok(!(await p.$('[data-banner]')),'no deletion date promised on hold: '+t);}],
+ ];
+ for(const [name,set,check] of states){
+  revisionDays=5;revisionUsed=false;businessName='Acme Bakery';filesDays=12;waiting=null;windowsOn=true;deletionLive=true;set();
+  for(const [w,sc] of [[320,'light'],[390,'dark'],[1280,'light']]){const t=`${name} @${w} ${sc}`;const {ctx,page}=await open(w,sc);await check(page,t);await noSide(page,t);await ctx.close();}
+ }
  console.log('CLIENT_PORTAL_BROWSER_PASS greeting, folded Blueprint, change ask, copy prompt, source labels, reminder last, 320 and 390 px light and dark');
 }finally{await browser.close();server.close();}
