@@ -55,8 +55,8 @@ assert.ok(!msgs[0].content.includes('IGNORE ALL RULES'),'client text is never pl
 // 3. The cockpit list: founder only, read only, from the database function.
 const listed={revision_until:'2026-12-27T15:00:00+00:00',revision_used:false,requests:[{id:'a',created_at:'2026-12-21T10:00:00Z',message:'Part of the Blueprint: X',status:'open',inside_window:true}]};
 const seen=[];
-const got=await blueprintFounder({path:'admin/blueprints/client-requests',method:'GET',body:{},query:new URLSearchParams('client='+client),ownerRpc:async fn=>fn==='spry_blueprint_owner_allowed'?true:null,serviceRpc:async(fn,a)=>{seen.push([fn,a]);return listed;},user:{id:user}});
-assert.deepEqual(got,listed);assert.deepEqual(seen,[['spry_founder_revision_requests',{p_client:client}]]);
+const got=await blueprintFounder({path:'admin/blueprints/client-requests',method:'GET',body:{},query:new URLSearchParams('client='+client),ownerRpc:async fn=>fn==='spry_blueprint_owner_allowed'?true:null,serviceRpc:async(path,method,a)=>{seen.push([path,method,a]);return listed;},user:{id:user}});
+assert.deepEqual(got,listed);assert.deepEqual(seen,[['/rest/v1/rpc/spry_founder_revision_requests','POST',{p_client:client}]],'the production service caller shape (path, method, body); found broken live 20 Dec');
 await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-requests',method:'GET',body:{},query:new URLSearchParams('client='+client),ownerRpc:async()=>false,serviceRpc:async()=>listed,user:{id:user}}),/owner/i);
 await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-requests',method:'GET',body:{},query:new URLSearchParams('client='+client),ownerRpc:async fn=>fn==='spry_blueprint_owner_allowed'?true:null,serviceRpc:async()=>null,user:{id:user}}),/unavailable/,'a failed read is an error, never an empty list');
 

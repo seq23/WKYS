@@ -158,7 +158,8 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  assertId(client);
  // The client's own requests for a fix, newest first, with the free-revision window (her ask 20 Dec 2026). Founder only; read only.
  if(path==='admin/blueprints/client-requests'&&method==='GET'){
-  const r=await serviceRpc('spry_founder_revision_requests',{p_client:client});
+  // serviceRpc is the service REST caller (path, method, body), like every other founder route: rpc() names the function.
+  const r=await rpc(serviceRpc,'spry_founder_revision_requests',{p_client:client});
   need(r&&typeof r==='object'&&Array.isArray(r.requests),502,'Client requests unavailable.');
   return r;
  }
