@@ -73,7 +73,8 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.equal(stop('wf_a'),ROW_TEXT.stop_test);
  assert.equal(stop('wf_b'),ROW_TEXT.stop_merge('CRM reminders'));
  assert.equal(stop('wf_c'),ROW_TEXT.stop_keep);
- assert.equal(stop('wf_d'),ROW_TEXT.stop_ask('Dispatch board'),'"used" is no stop item: the check question prints');
+ assert.equal(stop('wf_d'),ROW_TEXT.stop_used,'item 19: "used" is the buyer\'s yes, so the check question never prints');
+ assert.ok(!/would anyone ask/.test(stop('wf_d')),'no "would anyone ask" where the buyer already said yes');
  assert.equal(stop(NO_INTAKE_WORKFLOW),ROW_TEXT.stop_ask('Dispatch board'));}
 // The APPROVAL POINT: the buyer's C5 picks (bank and payment changes always on), their limit, the trade's person-only
 // acts and who signs off.

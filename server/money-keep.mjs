@@ -57,6 +57,8 @@ export const ROW_TEXT=Object.freeze({
  stop_test:'Test it: stop for two weeks and see who asks.',
  stop_merge:other=>`Merge it into ${other||'the other workflow'} before automating either.`,
  stop_keep:'Keep: required.',
+ // Batch B item 19: the buyer already answered "yes, we use the result", so the check question would ask what they said.
+ stop_used:'Keep: you told us your team uses the result.',
  stop_refused:'Required: keep.',
  stop_ask:name=>`Check first: if ${name||'this workflow'} stopped for two weeks, would anyone ask for it? If not, stop it instead of automating it.`,
 });
@@ -167,6 +169,7 @@ export function cardStop(c){
  if(c?.needed==='not_sure')return ROW_TEXT.stop_test;
  if(c?.needed==='duplicates')return ROW_TEXT.stop_merge(str(c.needed_other));
  if(c?.needed==='required')return ROW_TEXT.stop_keep;
+ if(c?.needed==='used')return ROW_TEXT.stop_used;
  return null;
 }
 // Whole dollars with thousands commas; cents only when the buyer gave cents.
