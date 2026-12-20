@@ -101,7 +101,9 @@ export function growthIssue(rows,ctx,soft=null){
 // "DSO; unapplied cash"); the buyer reads "What it is worth: <fragment>" and finds no number and no sentence. Code turns the
 // pack's own fragment into "Measure it by ..., against your week-1 count." (never a model figure; a missing row falls back to the week-1 count).
 export function worthSentence(worth){
- let w=str(worth).replace(/\s+/g,' ').trim().replace(/[.;:]+$/,'');
+ let w=str(worth).replace(/`/g,'').replace(/\s+/g,' ').trim();
+ if(/^Measure it\b/.test(w))return /[.!?]$/.test(w)?w:w+'.'; // already a sentence (a stored frame run through twice)
+ w=w.replace(/[.;:]+$/,'');
  if(!w)return 'Measure it against your week-1 count, the number you write down before anything changes.';
  const parts=w.replace(/\btheir own\b/gi,'your own').split(/;\s*/).map(x=>x.replace(/\s*→\s*target\b/i,', against a target you set').replace(/\s*→\s*(.+)$/,' moving to $1')).filter(Boolean);
  w=parts.length>2?parts.slice(0,-1).join(', ')+', and '+parts.at(-1):parts.join(' and ');

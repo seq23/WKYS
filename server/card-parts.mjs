@@ -99,6 +99,11 @@ export function approvalPoint(answers,{family,approver,venture=null,approvals=nu
  return {who:one,line:`${one} ${verb(one)} before any step goes ahead that touches: ${touches.join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 
+// The stop line the buyer's own picks on this card's intake row give (null when they say nothing, so the check question stands).
+export function rowStop(card,answers={}){
+ const wfId=str(card?.intake_workflow),row=wfId&&wfId!==NO_INTAKE_WORKFLOW?arr(raw(answers).wf).find(w=>w?.id===wfId):null;
+ return row?cardStop({needed:row.needed,needed_other:row.needed_other,starts:row.starts,ends:row.ends,o_after_hours:row.o_after_hours}):null;
+}
 // One card's code parts. card: the model's Workflow card record; name: the workflow's name in Workflow inventory;
 // approver: who the plan decided signs off for this workflow; family: buyerFamily(answers).
 export function cardFrame(card,answers={},{name='',approver='',family='owner',approvals=null}={}){
@@ -107,7 +112,7 @@ export function cardFrame(card,answers={},{name='',approver='',family='owner',ap
  const role=expertRole(packId,kind,{});
  if(!role)throw new Error('No expert for kind '+kind);
  const wfId=str(card?.intake_workflow),row=wfId&&wfId!==NO_INTAKE_WORKFLOW?arr(raw(answers).wf).find(w=>w?.id===wfId):null;
- const stop=row?cardStop({needed:row.needed,needed_other:row.needed_other,starts:row.starts,ends:row.ends,o_after_hours:row.o_after_hours}):null;
+ const stop=rowStop(card,answers);
  const areas=cardAreas(packId,kind);
  return {workflow_id:str(card?.workflow_id),pack:packId,expert_kind:kind,
   lens:expertLens(role.role,role.process_only),

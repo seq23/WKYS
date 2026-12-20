@@ -17,8 +17,8 @@ import {moneyKeep} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
-import {CARD,cardFrames,numberedSteps,listItems} from './card-parts.mjs';
-import {GROWTH,SPONSOR,growthFrames,sponsorFrame} from './growth-parts.mjs';
+import {CARD,cardFrames,numberedSteps,listItems,rowStop} from './card-parts.mjs';
+import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
 import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
@@ -64,10 +64,18 @@ const hasRows=(data,h)=>h===FINANCIAL_HEADING?!!financialBlockOf(data.report):ar
 
 // The code frames for each card: the ones stored at publication when present (the intake may already be deleted, R21),
 // otherwise computed now from the answers. A frame whose card is not in the publication is refused.
+// Publications made before 13 Dec 2026 stored a lens ending "'s lens", and a "Check first:" stop on every card; they print the
+// current text (the lens without its tail, the stop the buyer's own picks give when the intake still exists).
+const cleanLens=l=>str(l).replace(/(?:'s|’s|')\s+lens\b/,'');
+const cleanStop=(frame,card,answers)=>{
+ const stop=str(frame?.stop);
+ if(!/^Check first:/.test(stop))return stop;
+ try{return rowStop(card,answers)||stop}catch{return stop}
+};
 export function framesFor(data,answers={}){
  const cards=arr(data.sections?.[CARD]);
  const stored=arr(data.card_frames);
- const frames=stored.length?stored:cardFrames(data.sections,answers,buyerFamily(answers));
+ const frames=stored.length?stored.map((f,i)=>f&&typeof f==='object'?{...f,lens:cleanLens(f.lens),stop:cleanStop(f,cards[i],answers)}:f):cardFrames(data.sections,answers,buyerFamily(answers));
  if(frames.length!==cards.length||cards.some((c,i)=>frames[i]?.workflow_id!==c.workflow_id))throw Object.assign(new Error('RENDER_FRAMES_MISMATCH the card frames do not match the cards'),{status:409});
  return frames;
 }
@@ -213,7 +221,8 @@ ${approvalBox(f)}${card.unknowns_or_assumptions?`<p class="k">Assumptions to con
 // computed from the answers while they still exist). A move's title is the library's own name, never model words.
 function growthFor(data,answers,family){
  const rows=arr(data.sections?.[GROWTH]);if(!rows.length)return null;
- const g=data.growth_frames&&Array.isArray(data.growth_frames.full)?data.growth_frames:growthFrames(data.sections,answers,family);
+ const g0=data.growth_frames&&Array.isArray(data.growth_frames.full)?data.growth_frames:growthFrames(data.sections,answers,family);
+ const g={...g0,full:arr(g0.full).map(f=>f&&typeof f==='object'?{...f,lens:cleanLens(f.lens),worth:f.worth==null?f.worth:worthSentence(f.worth)}:f)};
  if(arr(g.full).length!==rows.length||rows.some((r,i)=>str(g.full[i]?.move_id)!==str(r.move_id)))throw Object.assign(new Error('RENDER_FRAMES_MISMATCH the growth frames do not match the moves'),{status:409});
  return {rows,full:g.full,rest:arr(g.rest)};
 }
