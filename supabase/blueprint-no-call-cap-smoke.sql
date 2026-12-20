@@ -45,7 +45,7 @@ begin
  insert into public.spry_ai_reservations(model,reserved_microusd,client_id) values('synthetic-spend',200000000,w);
  perform public.spry_enqueue_blueprint_watch();
  if (select count(*) from public.spry_wl_notifications where event_key='blueprint-urgent:cost-over:'||w::text)<>1 then raise exception 'cost-over alert missing';end if;
- if exists(select 1 from public.spry_wl_notifications where event_key='blueprint-urgent:margin-low:'||w::text) then raise exception 'margin alert at 20%';end if;
+ if exists(select 1 from public.spry_wl_notifications where event_key='blueprint-urgent:margin-low:'||w::text) then raise exception 'margin alert at 20%%';end if;
  insert into public.spry_ai_reservations(model,reserved_microusd,client_id) values('synthetic-spend',800000000,w);
  perform public.spry_enqueue_blueprint_watch();perform public.spry_enqueue_blueprint_watch();
  if (select count(*) from public.spry_wl_notifications where event_key='blueprint-urgent:margin-low:'||w::text)<>1 then raise exception 'margin-low alert not once';end if;
