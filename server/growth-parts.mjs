@@ -97,6 +97,16 @@ export function growthIssue(rows,ctx,soft=null){
  return null;
 }
 
+// The worth unit as one printed sentence (batch B item 20). The pack rows hold short metric fragments ("returns per season → target",
+// "DSO; unapplied cash"); the buyer reads "What it is worth: <fragment>" and finds no number and no sentence. Code turns the
+// pack's own fragment into "Measure it by ..., against your week-1 count." (never a model figure; a missing row falls back to the week-1 count).
+export function worthSentence(worth){
+ let w=str(worth).replace(/\s+/g,' ').trim().replace(/[.;:]+$/,'');
+ if(!w)return 'Measure it against your week-1 count, the number you write down before anything changes.';
+ const parts=w.replace(/\btheir own\b/gi,'your own').split(/;\s*/).map(x=>x.replace(/\s*→\s*target\b/i,', against a target you set').replace(/\s*→\s*(.+)$/,' moving to $1')).filter(Boolean);
+ w=parts.length>2?parts.slice(0,-1).join(', ')+', and '+parts.at(-1):parts.join(' and ');
+ return `Measure it by ${w}${/week-1/i.test(w)||/against a target you set/.test(w)||/your own answers/.test(w)?'':', against your week-1 count'}.`;
+}
 // One full move's code parts: the expert lens, the worth unit from the library row (none for a move from their answers:
 // its worth is the tracked number), the approval point and the per-card line.
 export function growthFrame(move,answers={},{family='owner',approver='',approvals=null}={}){
@@ -106,7 +116,7 @@ export function growthFrame(move,answers={},{family='owner',approver='',approval
  const row=growthLibrary(packId).find(m=>m.id===id)||null,areas=cardAreas(cardPackId(answers),kind),owner=growthContext(answers).full.find(m=>m.id===id)?.for;
  const title=typeof move?.title==='string'&&move.title.trim()?move.title.trim():null;
  return {move_id:id,pack:packId,...(owner?{for:owner}:{}),expert_kind:kind,opportunity:row?.opportunity||null,...(title?{title}:{}),from_answers:id===FROM_ANSWERS,
-  lens:expertLens(role.role,role.process_only),worth:row?.worth||'your week-1 count → your target',
+  lens:expertLens(role.role,role.process_only),worth:worthSentence(row?.worth),
   approval:approvalPoint(answers,{family,approver,approvals,venture:owner?(owner==='all ventures'?growthContext(answers).owners.filter(o=>o!=='all ventures'):owner):null}),areas,per_card_line:perCardLine(areas)};
 }
 // Every growth part of a written document: the full moves (model + code) and the ranked rest (code only, one line each).

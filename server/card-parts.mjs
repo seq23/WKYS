@@ -107,7 +107,7 @@ export function cardFrame(card,answers={},{name='',approver='',family='owner',ap
  const role=expertRole(packId,kind,{});
  if(!role)throw new Error('No expert for kind '+kind);
  const wfId=str(card?.intake_workflow),row=wfId&&wfId!==NO_INTAKE_WORKFLOW?arr(raw(answers).wf).find(w=>w?.id===wfId):null;
- const stop=row?cardStop({needed:row.needed,needed_other:row.needed_other}):null;
+ const stop=row?cardStop({needed:row.needed,needed_other:row.needed_other,starts:row.starts,ends:row.ends,o_after_hours:row.o_after_hours}):null;
  const areas=cardAreas(packId,kind);
  return {workflow_id:str(card?.workflow_id),pack:packId,expert_kind:kind,
   lens:expertLens(role.role,role.process_only),

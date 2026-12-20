@@ -2,7 +2,7 @@
 // and fills every fixed part, the model writes only the judgement, and each new key is admitted by the call that owns it.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,growthLibrary,growthIssue,growthFrame,growthFrames,fullMoves,hasSponsor,sponsorContext,sponsorInput,sponsorFrame,growthFramesText,sponsorFrameText,SPONSOR_TYPES} from '../server/growth-parts.mjs';
+import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,growthLibrary,growthIssue,growthFrame,growthFrames,fullMoves,hasSponsor,sponsorContext,sponsorInput,sponsorFrame,growthFramesText,sponsorFrameText,SPONSOR_TYPES,worthSentence} from '../server/growth-parts.mjs';
 import {line} from '../server/line-sets.mjs';
 import {moduleFrames} from '../server/module-frames.mjs';
 import {LIST_SEP,CARD as CARD_H} from '../server/card-parts.mjs';
@@ -57,14 +57,22 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.ok(checkGrowth(reply(growthFixture(ind)),ic));
  assert.ok(growthPrompt().includes('GROWTH PART')&&structurePrompt().includes('growth_context.full'),'the prompt asks for the moves by their code ids');}
 
+// Item 20 (batch B): the worth prints as one full sentence, never a bare fragment; every pack row yields one.
+{const {readdirSync}=await import('node:fs');let n=0;
+ for(const file of readdirSync(new URL('../data/packs/',import.meta.url)).filter(f=>f.endsWith('.json')))for(const r of JSON.parse(readFileSync(new URL('../data/packs/'+file,import.meta.url),'utf8')).growth_library||[]){n++;
+  const w=worthSentence(r.worth);assert.match(w,/^Measure it (by|against) .+[^.]\.$/,`${file}: ${r.worth}`);assert.doesNotMatch(w,/→|;|\btheir own\b/,`${file}: ${w}`);}
+ assert.ok(n>=90,'read every pack growth row, saw '+n);
+ assert.equal(worthSentence('booked calls a week, from the week-1 missed-call count'),'Measure it by booked calls a week, from the week-1 missed-call count.');
+ assert.equal(worthSentence('returns per season → target'),'Measure it by returns per season, against a target you set.');
+ assert.equal(worthSentence(undefined),worthSentence('  '));assert.match(worthSentence(''),/^Measure it against your week-1 count/);}
 // 3. Code parts of a full move: the expert lens, the worth unit from the pack's own library row (never a model figure),
 // the approval point and the per-card line; a move from their answers carries the tracked number, no figure.
 {const a=v2({c1b:'accounting',c5:['customer_messages','spending'],c5_spend_over:'500'}),ctx=growthContext(a);
  const lib=growthLibrary('accounting'),move={...growthFixture(a)[0],expert_kind:ctx.kinds[0]};
- const f=growthFrame(move,a);assert.match(f.lens,/^EXPERT LENS: /);assert.equal(f.worth,lib[0].worth);assert.equal(f.opportunity,lib[0].opportunity);
+ const f=growthFrame(move,a);assert.match(f.lens,/^EXPERT LENS: /);assert.equal(f.worth,worthSentence(lib[0].worth));assert.equal(f.opportunity,lib[0].opportunity);
  assert.match(f.per_card_line,/tax \/ accounting/,'an accounting move carries the R4b line with its areas');
  assert.match(f.approval.line,/spending over \$500/);
- const own=growthFrame({...move,move_id:FROM_ANSWERS},a);assert.equal(own.opportunity,null);assert.equal(own.worth,'your week-1 count → your target','a move from their answers carries the tracked number, no figure');
+ const own=growthFrame({...move,move_id:FROM_ANSWERS},a);assert.equal(own.opportunity,null);assert.equal(own.worth,worthSentence(''),'a move from their answers carries the tracked number, no figure');
  assert.throws(()=>growthFrame({...move,expert_kind:'wizard'},a),/not one of this pack's kinds/);
  const g=growthFrames({[GROWTH]:growthFixture(a)},a);assert.equal(g.full.length,ctx.full.length);assert.ok(growthFrames({[GROWTH]:growthFixture(a)},a,'pe',{c5_approver:'COO or CFO'}).full.every(f=>f.approval.who==='COO or CFO'),'growth moves print the decided approver');assert.equal(g.rest.length,ctx.rest.length);
  const text=growthFramesText(g);assert.ok(text.includes(f.lens)&&text.includes(lib.at(-1).opportunity),'the frames text carries the lens and the ranked rest for the checks');

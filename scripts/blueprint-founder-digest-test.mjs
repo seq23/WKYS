@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {heldFindings,reviewFlags} from '../assets/held-findings.js';
-import {buildDigest,traceFigures,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
+import {buildDigest,traceFigures,figureRole,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue} from '../assets/blueprint-founder.js';
 
@@ -322,7 +322,7 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  assert.equal(v.at(-1).status,'sourced',JSON.stringify(v));
  const v2=tf({S:[{x:'1,140.0 against budget 1,250.0 (-8.8%)'}]},{});assert.equal(v2.at(-1).status,'sourced',JSON.stringify(v2));
  const vBad=tf({S:[{x:'1,140.0 against budget 1,250.0 (-9.9%)'}]},{});assert.equal(vBad.at(-1).status,'unsourced','a wrong variance flags');
- const whole=tf({S:[{x:'Plan 3.5 and Actual 4.4, a 5% threshold'}]},{});assert.equal(whole.at(-1).status,'unsourced','a whole percent is not derived by chance');
+ const whole=tf({S:[{x:'Plan 3.5 and Actual 4.4, a 5% rise'}]},{});assert.equal(whole.at(-1).status,'unsourced','a whole percent is not derived by chance');
  const far=tf({'Three quick wins':[{workflow_id:'W1',verification:'typing Actual 4.4 turns them into 0.9 and 25.7%.'}],'Finished work':[{workflow_id:'W1',example_input:'Scrap %; Plan 3.5; Actual 4.4; Variance 0.9; Variance % 25.7%'}]},{});
  assert.deepEqual(far.map(f=>f.status).slice(-2),['sourced','sourced'],'the same worked percent written in another section: '+JSON.stringify(far));
  const farBad=tf({'Three quick wins':[{workflow_id:'W1',verification:'typing Actual 4.4 turns them into 0.9 and 26.9%.'}],'Finished work':[{workflow_id:'W1',example_input:'Scrap %; Plan 3.5; Actual 4.4; Variance 0.9; Variance % 25.7%'}]},{});
@@ -342,5 +342,15 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  // One flag per figure: the same unsourced $777 in three sections is one flag naming the other places.
  const many=bd({client_id:'c',revision:1,intake:{},export_json:{sections:{A:[{workflow_id:'W1',x:'Pay $777 now.'}],B:[{workflow_id:'W2',y:'Pay $777 now.'}],C:[{workflow_id:'W3',z:'Pay $777.'}]}}});
  const f777=many.blocking.filter(b=>/\$777/.test(b.text));assert.equal(f777.length,1,JSON.stringify(f777));assert.match(f777[0].where,/and 2 more places/);
+ // Item 28 (WKYS batch B): a target, a pass bar or a sample value the plan sets itself is not an unsourced claim; a claim still is.
+ const st=t=>traceFigures({S:[{x:t}]},{})[0].status;
+ for(const t of ['at least 90% of the escalations are routed','KPIs at 5% or more off budget','The 5% commentary threshold is proposed.','with the threshold at 5%, enter rows','Expected: 4110 gives 122,000, 9.8%, Explain; 7015 gives -8,000, -8.3%, Explain.','Changeover hours rose 25.0% (planted error: 18 over 120 is 15.0%)','Case 1: timeline "09:10 alert, payments-api 5xx over 5%, P2 opened"'])assert.equal(st(t),'sourced','target or sample: '+t);
+ for(const t of ['Revenue grew 5% last year','Checking 40% of buyers said yes','saves up to 40% a month','Our churn is 12% and the pass bar was missed'])assert.equal(st(t),'unsourced','a claim about the world: '+t);
+ assert.equal(figureRole('Pay $500 target','Pay '.length,'$500'),'','a dollar figure is never read as a target');
+ assert.equal(traceFigures({S:[{x:'at least $5,000 in savings'}]},{})[0].status,'unsourced','a dollar figure beside a threshold word stays unsourced');
+ // A model's mark ({where, figure, role}) wins over the word read; an unknown role or another place is ignored (refused, never passed).
+ const mk=(roles)=>traceFigures({S:[{x:'We expect 7% later.'}]},{},[],'',[],roles)[0].status;
+ assert.equal(mk([{where:'S › row 1 › x',figure:'7%',role:'target'}]),'sourced');
+ assert.equal(mk([{where:'S › row 1 › x',figure:'7%',role:'fact'}]),'unsourced');assert.equal(mk([{where:'S › row 2 › x',figure:'7%',role:'target'}]),'unsourced');assert.equal(mk('garbage'),'unsourced');
 }
 console.log('BLUEPRINT_FOUNDER_DIGEST_TEST_PASS one-click refused when flagged (action, batch, schedule, outage), two-step approve, figure trace, fit checks, trade block, vendor 180 days, no content after delivery, stuck queue clocks.');
