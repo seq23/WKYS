@@ -8,7 +8,7 @@
 // The answer carries only fixed ids and reason codes: no key, no amount of any order, no Stripe text.
 import {ASSESSMENT_CREDIT_CENTS} from './prices.mjs';
 import {checkoutReady,implementationCheckoutOpen,stripeKeyReady,checkoutLiveMode} from './checkout-mode.mjs';
-import {GIFT150_CODE,GIFT150_DISCOUNT_CENTS,GIFT150_EXPIRES_AT,CHARLESTON100_CODE,CHARLESTON100_DISCOUNT_CENTS,publicPromoStripePromoId} from './referral-codes.mjs';
+import {GIFT150_CODE,GIFT150_DISCOUNT_CENTS,CHARLESTON100_CODE,CHARLESTON100_DISCOUNT_CENTS,publicPromoStripePromoId} from './referral-codes.mjs';
 
 // What is on sale. `open` is the same function the real checkout route uses, so this can never say OK while the
 // route says "Online checkout is not open".
@@ -17,10 +17,10 @@ export const PRODUCTS=Object.freeze([
  {id:'implementation',open:implementationCheckoutOpen},
 ]);
 // Promotion codes a buyer can type at the Blueprint checkout; each must resolve at Stripe to a live, active code
-// that takes exactly its stated amount off the $1,500 Blueprint. GIFT150 stops being offered on its expiry date.
+// that takes exactly its stated amount off the $1,500 Blueprint. GIFT150 runs permanently (her ask 20 Dec 2026).
 export const PROMOS=Object.freeze([
  {id:'promo-charleston100',code:CHARLESTON100_CODE,off:CHARLESTON100_DISCOUNT_CENTS,until:null},
- {id:'promo-gift150',code:GIFT150_CODE,off:GIFT150_DISCOUNT_CENTS,until:GIFT150_EXPIRES_AT},
+ {id:'promo-gift150',code:GIFT150_CODE,off:GIFT150_DISCOUNT_CENTS,until:null},
 ]);
 
 // 'ok' | 'broken' | 'unknown' for one Stripe promotion-code read (docs.stripe.com/api/promotion_codes/retrieve).
