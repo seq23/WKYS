@@ -32,8 +32,8 @@ function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
   if(path.endsWith('/spry_save_writer_step')){if(save==='throw')throw new Error('network');if(save==='refuse'||!leased||!/^[0-9a-f]{64}$/.test(b.p_sha))return false;db.steps[b.p_key]={sha:b.p_sha,doc:JSON.parse(JSON.stringify(b.p_doc))};db.savedAttempt=db.attempts;return true;}
   if(path.endsWith('/spry_pause_assessment_job')){
    db.pauses.push(b.p_reason);if(pause==='throw')throw new Error('network');if(pause==='refused')return 'refused';if(!leased)return 'lease_lost';
-   // The database's writer ceiling: 60 minutes of run time across paused attempts, or the 20-pause loop guard, holds the job.
-   if(b.p_reason==='WRITER_RESUME'&&db.savedAttempt===db.attempts&&(db.writerMs>=3600000||db.writerPauses>=20)){db.held=true;db.lease=null;return 'held';}
+   // The database holds the job (blueprint-writer-progress.sql) at the 20-pause loop guard, or when the run saved no new step; minutes of run time never hold it.
+   if(b.p_reason==='WRITER_RESUME'&&db.savedAttempt===db.attempts&&db.writerPauses>=20){db.held=true;db.lease=null;return 'held';}
    const ok=b.p_reason==='WRITER_RESUME'?db.savedAttempt===db.attempts:b.p_reason==='AI_DAILY_CAP_WAIT'?db.capWaits<30&&db.capBlocked===db.attempts:false;
    if(!ok)return 'refused';if(b.p_reason==='WRITER_RESUME')db.writerPauses++;else db.capWaits++;db.lease=null;return 'queued';}
   if(path.endsWith('/spry_save_assessment_research'))return '55555555-5555-4555-8555-555555555555';
@@ -122,18 +122,19 @@ try{
  //    cap waits) is an ordinary attempt: the cap refusal fails as before, the writer stop spends a retry.
  {const {db,call}=harness({capRefusals:1,pause:'refused'});provider();
   const r=await run(call);assert.equal(r.state,'failed');assert.equal(db.finishes.at(-1).p_code,'BUDGET_OR_LEASE_BLOCKED');}
- // 5b. At the writer ceiling (her words 11 Dec 2026: "something Astronomical like 60 min") the job is HELD: no finish,
- //     so never failed and nothing reaches the client; the run reports it held, and the owner's alert says so.
- for(const at of [{writerMs:3600000},{writerPauses:20}]){const {db,call}=harness();provider({took:{shared:500}});Object.assign(db,at);
+ // 5b. At the 20-pause loop guard the job is HELD: no finish, so never failed and nothing reaches the client; the run
+ //     reports it held, and the owner's alert says so. Minutes never hold a job that is still saving steps (progress, not time).
+ for(const at of [{writerPauses:20}]){const {db,call}=harness();provider({took:{shared:500}});Object.assign(db,at);
   const r=await run(call);assert.equal(r.state,'held');assert.equal(r.held,'WRITER_CEILING');assert.equal(db.finishes.length,0,'a held job is never finished as failed or retried');assert.equal(db.held,true);}
  {const {db,call}=harness();provider({took:{shared:500}});db.writerMs=3600000-60000;
   const r=await run(call);assert.equal(r.state,'queued');assert.equal(r.paused,'WRITER_RESUME');assert.equal(db.held,false);}
+ for(const ms of [3600000,3*3600000]){const {db,call}=harness();provider({took:{shared:500}});db.writerMs=ms;
+  const r=await run(call);assert.equal(r.state,'queued','a run that saved a step resumes at '+ms+' ms of writing');assert.equal(r.paused,'WRITER_RESUME');assert.equal(db.held,false);}
  {const mail=urgentEmail({event:'held',error_code:'WRITER_CEILING',order_id:'abcdef12-0000'});
-  assert.match(mail.subject,/held/);assert.doesNotMatch(mail.subject,/failed/);assert.match(plainReason({event:'held'}),/not failed/);}
+  assert.match(mail.subject,/held/);assert.doesNotMatch(mail.subject,/failed/);assert.match(plainReason({event:'held',error_code:'WRITER_CEILING'}),/not failed/);assert.doesNotMatch(plainReason({event:'held',error_code:'WRITER_CEILING'}),/60 minutes/);}
  {const mail=urgentEmail({event:'held',error_code:'AI_CALLS_CAP',order_id:'abcdef12-0000'});
   assert.match(mail.subject,/held/);assert.doesNotMatch(mail.subject,/failed/);
-  assert.match(plainReason({event:'held',error_code:'AI_CALLS_CAP'}),/30 AI calls/);assert.doesNotMatch(plainReason({event:'held',error_code:'AI_CALLS_CAP'}),/60 minutes/);
-  assert.match(plainReason({event:'held',error_code:'WRITER_CEILING'}),/60 minutes/);}
+  assert.match(plainReason({event:'held',error_code:'AI_CALLS_CAP'}),/30 AI calls/);assert.doesNotMatch(plainReason({event:'held',error_code:'AI_CALLS_CAP'}),/60 minutes/);}
  {const {db,call}=harness();provider({took:{shared:500}});db.savedAttempt=-1;const save=call;
   const r=await tick(env,async(p,m,b)=>p.endsWith('/spry_save_writer_step')?false:save(p,m,b),undefined,clock);
   assert.equal(db.finishes.at(-1)?.p_outcome,'retry','no step saved: the pause is refused');}
