@@ -12,4 +12,10 @@ for(const f of ['spry_concierge_summary','spry_funnel_metrics','spry_bind_bluepr
 assert.match(sql,/status in \(''paid'',''comped''\)/);
 assert.ok(additiveMigrations.some(([k,f])=>k==='blueprint_comped_fulfillment'&&f==='blueprint-comped-fulfillment.sql'));
 assert.match(schemaProbeSQL,/as blueprint_comped_fulfillment/);
+// The two service emails reach a comped buyer too (20 Dec 2026: her TEST100 Blueprint published with no email).
+{const life=readFileSync(new URL('../supabase/blueprint-comped-lifecycle.sql',import.meta.url),'utf8');
+ assert.match(life,/'intake_received''::text,','\(''blueprint_ready''::text,'/,'only intake received and Blueprint ready');
+ assert.doesNotMatch(life,/consultation|implementation_|proposal_/,'sales follow-ups keep the paid check');
+ assert.match(life,/with \(security_invoker=true\)/,'the view keeps security_invoker');assert.doesNotMatch(life,/\b(delete|drop|truncate|update)\b/i,'additive only');
+ assert.ok(additiveMigrations.some(([k,f])=>k==='blueprint_comped_lifecycle'&&f==='blueprint-comped-lifecycle.sql'));assert.match(schemaProbeSQL,/as blueprint_comped_lifecycle/);}
 console.log('blueprint-comped-fulfillment-test: PASS');
