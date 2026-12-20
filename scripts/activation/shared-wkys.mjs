@@ -11,6 +11,7 @@ import {additiveMigrations,schemaProbeSQL,generousBudgetSQL,generousBudgetReadba
 import {ACTION_FLAGS,classify,verifyLaunchAuthorization,verifyBlueprintProof,readBlueprintProof,BLUEPRINT_AUTHORIZATION,localCheckout,acceptAndDeploy,redeployAccepted,GateError} from './release-gates.mjs';
 import {encryptProviderKey} from '../../server/ai-providers.mjs';
 import {commercialContractLibrary,POLICY_VERSION} from '../../server/contract-library.mjs';
+import {test100Switches} from './test100-switch.mjs';
 import {storedCeilingFinding,ceilingUsd} from '../../server/blueprint-spend.mjs';
 const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../..'),boss=process.env.SPRY_BOSS_ROOT||`${homedir()}/GitHub/boss-os`,vault=`${boss}/scripts/vault/vault.mjs`;
 const args=process.argv.slice(2),apply=args.includes('--apply'),check=args.includes('--check');
@@ -117,15 +118,19 @@ if(args.includes('--configure-blueprint-models'))await step('Configure Blueprint
  // Her ruling 5 Dec 2026: writing is generous; the provider's monthly workspace limit ($100) is the only stop for a runaway loop.
  // Raise (never lower) the database ceilings so they never cut a Blueprint short before that limit would.
  await sql(generousBudgetSQL());
- const b=(await sql('select daily_microusd,assessment_microusd from public.spry_ai_budget where id'))?.[0];if(!generousBudgetReadback(b))throw Error('BUDGET_READBACK_FAILED');
+ const b=(await sql('select daily_microusd,assessment_microusd,research_daily_microusd from public.spry_ai_budget where id'))?.[0];if(!generousBudgetReadback(b))throw Error('BUDGET_READBACK_FAILED');
  // PD22/R16: the stored per-Blueprint ceiling against the one setting (data/engine-settings.json). The amount is her
  // money call (plan step 4), so a short ceiling is reported by name here and never raised by this script.
  {const f=storedCeilingFinding(b?.assessment_microusd);if(!f.ok)console.log(`${f.code}: stored ${b?.assessment_microusd} microusd, setting ${ceilingUsd()} USD (data/engine-settings.json)`);}
  // The red URGENT alarm goes to her private inbox only (server/blueprint-urgent.mjs).
  // private-data-routes: the runtime lets client text reach Gemini only on this billed key (server/client-text-lanes.mjs).
  const paidGemini=createHash('sha256').update(key(CHECKER.vault).trim()).digest('hex');
- await patchEnv({SPRY_URGENT_ALERT_TO:alertTo,SPRY_GEMINI_PAID_KEY_SHA256:paidGemini},['SPRY_URGENT_ALERT_TO','SPRY_GEMINI_PAID_KEY_SHA256']);
- changes++;return 'ROUTED_WRITER_'+WRITER.model+'_CHECKER_'+CHECKER.model+'_BUDGET_GENEROUS_URGENT_ALERT_SET';});
+ // Her TEST100 order (19 Dec 2026) found the three TEST100 switches missing: read from Stripe's own TEST100 promotion
+ // (never created here), so a missing or ambiguous promotion stops this step by name before anything is written.
+ if(!/^(sk|rk)_live_/.test(live))throw Error('MISSING_WKYS_LIVE_STRIPE');
+ const test100=test100Switches(await request('https://api.stripe.com/v1','/promotion_codes?code=TEST100&limit=10',live,'GET',undefined,true));
+ await patchEnv({...test100,SPRY_URGENT_ALERT_TO:alertTo,SPRY_GEMINI_PAID_KEY_SHA256:paidGemini},['SPRY_URGENT_ALERT_TO','SPRY_GEMINI_PAID_KEY_SHA256']);
+ changes++;return 'ROUTED_WRITER_'+WRITER.model+'_CHECKER_'+CHECKER.model+'_BUDGET_GENEROUS_RESEARCH_SET_TEST100_ON_URGENT_ALERT_SET';});
 // Rollback: no authorization needed. Writes only the off switches, then redeploys the commit she already accepted.
 const rollback=[['--disable-checkout','Disable live checkout',{SPRY_CHECKOUT_ENABLED:'false',SPRY_CHECKOUT_ROTATION_ENABLED:'false'},'SPRY_CHECKOUT_ENABLED'],['--disable-signing','Disable live signing',{SIGNWELL_WKYS_ENABLED:'false'},'SIGNWELL_WKYS_ENABLED']];
 for(const [flag,name,values,probe] of rollback)if(args.includes(flag))await step(name,async()=>{dep('WKYS Cloudflare identity');const vars=(await cf(path)).deployment_configs?.production?.env_vars||{};const now=vars[probe]?.value==='true'?'ON':'OFF';if(!apply)return 'WOULD_DISABLE (now '+now+')';await patchEnv(values);changes++;return 'DISABLED_IN_PAGES_ENV (was '+now+')';});

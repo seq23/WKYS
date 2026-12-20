@@ -9,6 +9,7 @@ export const URGENT_MAX_SENDS=8;
 const REASONS=[
  [/^RETRY_LIMIT_MODEL_TRANSIENT$/,'The writing service was down or overloaded on all 3 tries.'],
  [/^RETRY_LIMIT_LEASE_EXPIRED$/,'All 3 tries ran out of time before the Blueprint was finished.'],
+ [/^RESEARCH_CAP_BLOCKED$/,'The daily research budget is set to $0, so the research step could not run. Raise the research budget, then retry the Blueprint (the switch-on script sets it).'],
  [/^BUDGET_OR_LEASE_BLOCKED$/,'The AI budget refused the call: the daily AI budget, the daily research budget or the per-Blueprint cap is used up or set to $0, AI is paused, or the work ran out of time.'],
  [/^PROVIDER_CREDIT_EXHAUSTED$/,'The AI provider account is out of credit. Add credit to the Anthropic account, then retry the Blueprint.'],
  [/^MODEL_PROVIDER_REJECTED$/,'The AI provider refused the request (check the API key and the workspace spend limit).'],
