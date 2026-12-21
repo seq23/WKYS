@@ -149,10 +149,16 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  // A report review with no proposal keeps a proposal-section finding under Global, named, instead of refusing the Blueprint.
  assert.deepEqual((await reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],null,'report')).findings,[{section:'Global',issue:'(Implementation proposal) The named customer owner is a placeholder, not the sponsor.'}]);}
 // AI-leader paid run c222a69 (20 Dec 2026): a pass with two flags, one naming "Security" (the heading is "Security and permissions"), was refused
-// whole after $15.57. The flags now ride under Global with their section named; the Blueprint goes on.
+// whole after $15.57. A short name for exactly one heading is that heading (so a hold is repaired where it is); the Blueprint goes on.
 {const paid={version:1,verdict:'pass',findings:[{section:'Build specifications',issue:'Text directs the reader to another section by its exact heading, which points at nothing.',class:'flag'},{section:'Security',issue:'The mitigation text directs the reader to another section by its exact heading.',class:'flag'}]};
  const r=parseReview(JSON.stringify(paid));assert.equal(r.verdict,'pass');assert.deepEqual(r.findings,[]);
- assert.deepEqual(r.flagged.map(f=>f.section),['Build specifications','Global']);assert.match(r.flagged[1].issue,/^\(Security\) /);}
+ assert.deepEqual(r.flagged.map(f=>f.section),['Build specifications','Security and permissions']);}
+// A name for no heading, or for several ("Workflow"), stays under Global with the name in front; a hold there is repaired in
+// the section it was mapped to.
+{const r=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Workflow',issue:'The two workflows disagree on the approver.',class:'flag'},{section:'Security',issue:'Customer records are pasted into a public chat tool.',class:'hold'}]}));
+ assert.equal(r.verdict,'fail');assert.deepEqual(r.findings,[{section:'Security and permissions',issue:'Customer records are pasted into a public chat tool.'}]);
+ assert.deepEqual(repairTargets(r.findings),['Security and permissions']);
+ assert.equal(r.flagged[0].section,'Global');assert.match(r.flagged[0].issue,/^\(Workflow\) /);}
 // Paid TEST p2 (5 Dec 2026): five flagged sections still get the one rewrite (the old cap of 4 refused it unrepaired).
 {const five=['Architecture','Three quick wins','Workflow inventory','Personalized prompt library','AI workforce blueprint'];
  const review={version:1,verdict:'fail',findings:five.map(section=>({section,issue:'Names data fields the intake never gave'}))};
