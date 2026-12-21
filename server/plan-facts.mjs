@@ -75,7 +75,7 @@ export function decidedHolidays(today,decisions){
  return planHolidays(today).filter(h=>by.has(h.id)).map(h=>({...h,window:windowOf(h.day),sentence:holidaySentence(h,by.get(h.id))}));
 }
 // Busy seasons (v8 P2b, 16 Dec 2026; frozen v7 §C3 and PD78): a busy period the buyer named (c16_off) or the industry pack
-// lists (blackouts) is one decided record {name, quote, from, to, holds}. The model reads the sources and gives the
+// lists (blackouts) is one decided record {name, quote, from, to, holds, moves}. The model reads the sources and gives the
 // real dates and which workflows change what a caller hears or how jobs are dispatched (holds); code works out the plan
 // weeks, keeps every held go-live out of them, prints the one sentence and moves the day 60 and day 90 checks past them.
 // A period outside the plan's 13 weeks is left out here.
@@ -88,14 +88,7 @@ export function planBlackouts(today,decisions,names=new Map()){
   const a=Math.max(1,dayOf(f)),z=Math.min(lastDay,dayOf(t));if(a>z)return [];
   const from_week=Math.ceil(a/7),to_week=Math.ceil(z/7),held=arr(b.holds).map(str).filter(Boolean);
   const who=held.map(id=>names.get(id)||id),span=from_week===to_week?`week ${from_week}`:`weeks ${from_week}–${to_week}`;
-  // Code writes the whole sentence from the schedule itself: what is held and what still goes live inside the period.
-  // No model clause is printed in it: the model's free "moves" clause said "no new rollout" or "nothing goes live" beside
-  // workflows going live that week in 5 of 11 buyers (sim, 20 Dec 2026), because the design keeps a workflow a person
-  // approves live through busy seasons (PD78). A model that wants a go-live kept out lists it in holds.
-  const inside=arr(decisions?.workflows).filter(w=>!held.includes(str(w?.workflow_id))&&Number(w?.go_live_week)>=from_week&&Number(w?.go_live_week)<=to_week).map(w=>names.get(str(w.workflow_id))||str(w.workflow_id));
-  const live=inside.length?`${joinAnd(inside)} still ${inside.length>1?'go':'goes'} live on schedule`:'';
-  const go=who.length?`light weeks, practice only for ${joinAnd(who)}${live?`; ${live}`:''}`:live||'go-lives stay on schedule';
-  const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${go}.`;
+  const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${who.length?`light weeks, practice only for ${joinAnd(who)}`:'go-lives stay on schedule'}${clause(b.moves)?'; '+clause(b.moves):''}.`;
   return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,end_day:dayOf(t),holds:held,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
 }
 const joinAnd=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(', ')+' and '+xs.at(-1);
