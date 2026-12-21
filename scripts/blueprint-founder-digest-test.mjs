@@ -348,6 +348,11 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  for(const t of ['Revenue grew 5% last year','Checking 40% of buyers said yes','saves up to 40% a month','Our churn is 12% and the pass bar was missed'])assert.equal(st(t),'unsourced','a claim about the world: '+t);
  assert.equal(figureRole('Pay $500 target','Pay '.length,'$500'),'','a dollar figure is never read as a target');
  assert.equal(traceFigures({S:[{x:'at least $5,000 in savings'}]},{})[0].status,'unsourced','a dollar figure beside a threshold word stays unsourced');
+ // Paid run 3e81cc9 (20 Dec 2026): a made-up sample digest and a 'starting at 5%' setting were 5 of the division's 7 flags.
+ {const t=traceFigures({'Finished work':[{workflow_id:'W1',example_input:'Scrap %: Actual 4.1, Plan 3.0',expected_output:'Ohio plant: Scrap was 4.1% against 3.0%.'}],'Build specifications':[{workflow_id:'W3',steps:'Add a threshold block, starting at 5% for the absolute Variance %.'}]},{});
+  assert.ok(t.length&&t.every(f=>f.status==='sourced'),'sample-field percents and a starting-at setting are not unsourced claims: '+JSON.stringify(t));
+  assert.equal(traceFigures({S:[{workflow_id:'W1',expected_output:'Saves $4,000 a month.'}]},{})[0].status,'unsourced','a dollar figure in a sample field still needs a source');
+  assert.equal(traceFigures({S:[{x:'Churn fell 12% last year.'}]},{})[0].status,'unsourced','a plain percent claim stays unsourced');}
  // A model's mark ({where, figure, role}) wins over the word read; an unknown role or another place is ignored (refused, never passed).
  const mk=(roles)=>traceFigures({S:[{x:'We expect 7% later.'}]},{},[],'',[],roles)[0].status;
  assert.equal(mk([{where:'S › row 1 › x',figure:'7%',role:'target'}]),'sourced');

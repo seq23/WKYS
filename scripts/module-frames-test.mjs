@@ -75,6 +75,10 @@ const row=(f,id)=>f.rows_b.find(r=>r.id===id);
  const pay=row(conv,'payment_identity_changes');assert.equal(pay.never_relaxes,true);assert.match(pay.applied,/^Phone-verify/,'payment changes never relax, even at convenience-first');
  assert.match(row(conv,'approvals').applied,/Spot-check 1 in 10/);
  assert.ok(row(conv,'cloudflare_account').applied.includes(line('cloudflare_account_protect'))&&row(conv,'cloudflare_account').applied.includes(line('cloudflare_never_give')),'the Cloudflare row carries both pinned lines');
+ // Paid run 3e81cc9 (20 Dec 2026): the balanced cells set floors and defer to the plan, never a schedule of their own.
+ {const bal=securityFrame(A({c1:'division',c1b:'manufacturing',security_level:'balanced'}));
+  assert.doesNotMatch(row(bal,'customer_data').applied,/week \d/,'no week of its own for real data');assert.match(row(bal,'customer_data').applied,/data-use step/);
+  assert.doesNotMatch(row(bal,'approvals').applied,/go without/,'never drops a check the plan names');}
  const strict=securityFrame(A({c1:'owner',c1b:'home_services',security_level:'strict'}));assert.match(row(strict,'approvals').applied,/every workflow/);
  assert.equal(row(strict,'cloudflare_account'),undefined,'no dashboard page: no Cloudflare row');
  const ch=securityFrame(A({c1:'champion',c1b:'distribution',ch2_policy:'yes',security_level:'balanced'}));
