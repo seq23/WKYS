@@ -16,6 +16,7 @@ assert.equal(ackLine({accepted_at:'2026-12-20T04:38:00Z',text_version:'submit-ac
 assert.equal(ackLine(null),'Not yet ticked');
 
 const nq=deliverySentence({state:'not_queued'});assert.equal(nq.canRetry,true);assert.match(nq.text,/no delivery email was ever queued/);
+{const at=Date.parse('2026-12-21T18:30:44Z'),dv={state:'not_queued',published_at:'2026-12-21T18:30:44Z'};const w=deliverySentence(dv,at+60000);assert.equal(w.canRetry,false,'just published: no second copy is offered');assert.match(w.text,/within a few minutes/);assert.equal(deliverySentence(dv,at+11*60000).canRetry,true,'ten minutes on, a missing email is said and can be sent');}
 const np=deliverySentence({state:'not_published_or_correction_pending'});assert.equal(np.canRetry,false);
 const failed=deliverySentence({state:'failed',attempts:3});assert.match(failed.text,/after 3 tries/);
 assert.equal(deliverySentence(null).canRetry,false,'an unreadable status never offers a resend');
