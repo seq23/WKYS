@@ -114,7 +114,8 @@ export const REWRITE_LIMIT_NOTE='There is no limit on how many AI rewrites you a
 /** The revision banner: only a real customer revision (a "Client revision requested" note in the history) shows it. */
 export function revisionLine(block){
  if(!block)return '';
- return 'The buyer has already used their free revision'+(block.note?`. Their request: ${block.note.replace(/^Client revision requested:\s*/i,'')}`:'.');
+ // Requests are unlimited inside the 7-day window (20 Dec 2026), so this names the request and never says the revision is used up.
+ return 'This version answers a change the buyer asked for'+(block.note?`. Their request: ${block.note.replace(/^Client revision requested:\s*/i,'')}`:'.');
 }
 const CUSTOMER_REVISION=/^\s*Client revision requested\b/i;
 /** The real customer-revision marker: a published Blueprint reopened by the revision flow writes a "Client revision requested"
