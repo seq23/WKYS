@@ -2,7 +2,7 @@
 // must not do. Real handlers: the funnel route, the founder route, the prompt the writer gets and the alert email. No model, no real mail.
 import assert from 'node:assert/strict';
 import {blueprintFounder,clientRevisionMessages} from '../server/blueprint-founder.mjs';
-import {revisionRequestEmail,urgentTick} from '../server/blueprint-urgent.mjs';
+import {revisionRequestEmail,urgentTick,revisionAckEmail,REVISION_ACK_SUBJECT} from '../server/blueprint-urgent.mjs';
 
 const client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222';
 const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
@@ -100,5 +100,32 @@ assert.match(revisionRequestEmail({message:'m',revision_until:null}).text,/could
  const f=globalThis.fetch;globalThis.fetch=async(url,o)=>{sent.push({url:String(url),body:JSON.parse(o.body)});return Response.json({id:'re_1'});};
  try{const r=await urgentTick({SPRY_URGENT_ALERT_TO:'founder@example.com',SPRY_RESEND_KEY:'re_test',SPRY_EMAIL_FROM:'WKYS <hi@example.com>'},call);assert.equal(r.state,'done');}finally{globalThis.fetch=f;}
  assert.deepEqual(rpcs,['revision_details']);assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['founder@example.com']);assert.match(sent[0].body.subject,/^Revision request from /);assert.equal(state,'sent');
+}
+
+{ // the customer's receipt (TEST walk 21 Dec 2026): sent after the founder alarm to the person who wrote it, with the gift P.S.
+ const mk=(over={},ackFails=false)=>{const sent=[];let state=null;
+  const job={id:'job-2',lease:'lease-2',attempts:1,event_key:'blueprint-urgent:revision-request:r2',category:'blueprint_urgent'};
+  const call=async(path,method,body)=>{
+   if(path.includes('/rpc/spry_enqueue_'))return null;
+   if(path.includes('/rpc/spry_claim_blueprint_urgent'))return [job];
+   if(path.includes('/rpc/spry_revision_request_details'))return {event:'revision-request',order_id:'abcdef12-0000-4000-8000-000000000000',client_id:client,message:'We use Birdeye, not Podium.',revision_until:soon,revision_used:false,customer:{name:'Dana Ruiz',email:'owner@example.com',business:'Cypress Air'},sent_by:'dana@example.com',...over};
+   if(method==='PATCH'){state=body.state;return [{}];}
+   return [];};
+  return {sent,call,get state(){return state;},ackFails};};
+ const run=async w=>{const f=globalThis.fetch;globalThis.fetch=async(url,o)=>{const b=JSON.parse(o.body);w.sent.push({body:b,key:o.headers['Idempotency-Key']});if(w.ackFails&&b.subject===REVISION_ACK_SUBJECT)throw Error('resend down');return Response.json({id:'re_'+w.sent.length});};
+  try{return await urgentTick({SPRY_URGENT_ALERT_TO:'founder@example.com',SPRY_RESEND_KEY:'re_test',SPRY_EMAIL_FROM:'WKYS <hi@example.com>'},w.call);}finally{globalThis.fetch=f;}};
+ {const w=mk();const r=await run(w);assert.equal(r.state,'done');assert.equal(w.sent.length,2,'founder alarm, then the customer receipt');
+  assert.deepEqual(w.sent[0].body.to,['founder@example.com']);assert.deepEqual(w.sent[1].body.to,['dana@example.com'],'the receipt goes to the person who wrote the request');
+  assert.equal(w.sent[1].body.subject,REVISION_ACK_SUBJECT);assert.equal(w.sent[1].key,'wkys-revack-job-2','one receipt per alarm, even on a retry');
+  assert.match(w.sent[1].body.text,/^Hi Dana,/);assert.match(w.sent[1].body.text,/> We use Birdeye, not Podium\./);assert.match(w.sent[1].body.text,/within 7 days/);
+  assert.match(w.sent[1].body.html,/<html|<table|<div/i,'branded layout');assert.doesNotMatch(w.sent[1].body.text.replaceAll('SPRY AI Blueprint',''),/\bAI\b|Claude|model|automat/i,'public copy never says how a Blueprint is made');}
+ {const w=mk({sent_by:null});await run(w);assert.deepEqual(w.sent[1].body.to,['owner@example.com'],'no writer address: the order email');}
+ {const w=mk({sent_by:null,customer:{}});await run(w);assert.equal(w.sent.length,1,'no customer address: no receipt, the alarm still goes');}
+ {const w=mk({},true);const r=await run(w);assert.equal(r.state,'done','a failed receipt never holds the founder alarm');assert.equal(w.state,'sent');}
+ const out=revisionAckEmail({message:'m',revision_until:new Date(Date.now()-86400000).toISOString(),customer:{name:'Dana'}});
+ assert.doesNotMatch(out.text,/7 days|free\./i,'outside the window: no promise of free work');assert.match(out.text,/reply to you/);
+ assert.match(revisionAckEmail({message:'m',revision_until:soon,revision_used:true,customer:{}}).text,/^Hello,/);
+ const gift=revisionAckEmail({message:'m',revision_until:soon,customer:{name:'Dana'}},{text:'P.S. Share with a friend: code SPRY-ABC',html:'<div>P.S. Share with a friend: code SPRY-ABC</div>'});
+ assert.match(gift.text,/\n\nP\.S\. Share with a friend: code SPRY-ABC$/);assert.match(gift.html,/SPRY-ABC/);
 }
 console.log('CLIENT_REVISION_BOX_TEST_PASS route, founder instructions, binding prompt, requests list, alert email');

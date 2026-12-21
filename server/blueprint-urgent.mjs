@@ -4,6 +4,8 @@
 // inbox only (SPRY_URGENT_ALERT_TO), through the site's existing Resend sender. Rule 0: an alarm that
 // cannot be sent is never marked sent; a missing recipient or sender throws, so the scheduler lane goes red.
 import {rpc,rest,need,emailOK,remote} from './funnel.mjs';
+import {buyerGiftPs,renderBrandedEmailHtml} from './referral-codes.mjs';
+import {REPLY_TO} from './contact.mjs';
 
 export const URGENT_MAX_SENDS=8;
 const REASONS=[
@@ -116,6 +118,38 @@ export function revisionRequestEmail(details){
  const html='<div style="font-family:Arial,sans-serif;max-width:600px"><div style="background:#1f4e3d;color:#fff;padding:16px 20px;font-size:20px;font-weight:bold">A client asked for a fix to their Blueprint</div><table style="border-collapse:collapse;margin:16px 0;font-size:15px">'+facts.map(([k,v])=>'<tr><td style="padding:4px 12px 4px 0;color:#555;vertical-align:top">'+esc(k)+'</td><td style="padding:4px 0">'+esc(v)+'</td></tr>').join('')+'</table><p style="font-size:15px;margin:0 0 4px">What the client wrote:</p><blockquote style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #999;background:#f6f6f6;white-space:pre-wrap;font-size:15px">'+esc(msg)+'</blockquote><p style="font-size:15px;margin:0 0 4px">What to do:</p><ol style="font-size:15px;margin:0 0 12px;padding-left:22px">'+steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></div>';
  return {subject,text,html};
 }
+// The customer's receipt for a revision request (TEST walk 21 Dec 2026: the customer pressed send and heard nothing). Pure.
+// Inside the free window it promises the revised Blueprint within 7 days; outside it promises only a reply, never free work.
+// Public copy never says how a Blueprint is made.
+export const REVISION_ACK_SUBJECT='We have your Blueprint revision request';
+export function revisionAckEmail(details,gift={text:'',html:''}){
+ const until=Date.parse(details?.revision_until||'');
+ const inside=Number.isFinite(until)&&until>Date.now()&&details?.revision_used!==true;
+ const cu=details?.customer&&typeof details.customer==='object'?details.customer:{};
+ const first=String(cu.name||'').replace(/[\u0000-\u001f\u007f]+/g,' ').trim().split(/\s+/)[0]||'';
+ const msg=String(details?.message||'').replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g,' ').trim().slice(0,1500);
+ const body=[(first&&!/^test$/i.test(first)?'Hi '+first+',':'Hello,'),
+  'We have your request to change your SPRY AI Blueprint. Here is what you sent:',
+  msg.split('\n').map(l=>'> '+l).join('\n'),
+  inside?'Your revised Blueprint will be in your private workspace within 7 days, and we will email you the moment it is ready. This revision is included free.'
+   :'We will read it and reply to you by email. Your free revision window has ended, so we will tell you first if a change needs extra work.',
+  'Anything else to change? Add it in your workspace or reply to this email.'].join('\n\n');
+ const text=body+(gift.text?'\n\n'+gift.text:'');
+ const html=renderBrandedEmailHtml({subject:REVISION_ACK_SUBJECT,bodyText:body,referralHtml:gift.html||''});
+ return {subject:REVISION_ACK_SUBJECT,text,html};
+}
+// Sends the receipt to the person who wrote the request (else the order's email). Never holds the founder alarm: a failure is
+// logged and the founder email already went.
+async function sendRevisionAck(env,call,job,details){
+ const to=[details?.sent_by,details?.customer?.email].find(v=>typeof v==='string'&&emailOK(v.trim()))?.trim();
+ if(!to){console.warn('WKYS_REVISION_ACK_NO_RECIPIENT');return false;}
+ let gift={text:'',html:''};
+ const cid=typeof details?.client_id==='string'&&/^[0-9a-f-]{36}$/i.test(details.client_id)?details.client_id:null;
+ if(cid){const ct=(await rest(call,'spry_contacts',{client_id:'eq.'+cid,select:'id,email',limit:'1'}).catch(()=>null))?.[0];if(ct?.id)gift=await buyerGiftPs(env,call,ct.id,ct.email);}
+ const mail=revisionAckEmail(details,gift);
+ const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-revack-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,reply_to:REPLY_TO,to:[to],subject:mail.subject,text:mail.text,html:mail.html})});
+ return typeof result?.id==='string';
+}
 // One alarm per call. Returns {processed:false} when there is none, {processed:true,state} otherwise.
 export async function urgentTick(env,call){
  await rpc(call,'spry_enqueue_blueprint_stalls',{});
@@ -140,6 +174,7 @@ export async function urgentTick(env,call){
   const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{'X-Priority':'1','Importance':'high'}})});
   need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');
   state='sent';
+  if(revision)await sendRevisionAck(env,call,job,details).then(ok=>{if(!ok)console.warn('WKYS_REVISION_ACK_NOT_SENT');}).catch(()=>console.warn('WKYS_REVISION_ACK_FAILED'));
  }catch{state=job.attempts>=URGENT_MAX_SENDS?'failed':'queued';}
  return finish(state);
 }
