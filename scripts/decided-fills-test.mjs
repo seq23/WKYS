@@ -71,6 +71,11 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
   assert.match(w2[3].actions,/\(weeks 4–11\): go-lives stay on schedule\./,'a period that holds nothing says go-lives stay on schedule');
   assert.match(w2[4].actions,/Peak heating season continues\./,'its later weeks say it continues');
   assert.ok(!/Light week|no go-live/.test(JSON.stringify(w2)),'never called light when it holds no go-live');}
+ // Go-lives inside a period that holds nothing are named by code from the schedule, so no clause can say "no rollout"
+ // beside a workflow going live (bookkeeper sim, 20 Dec 2026).
+ {const c3=make(2);c3.decisions.blackouts=[{name:'Holiday rush',quote:'Dec',from:'2026-12-21',to:'2027-01-10',holds:[],moves:'prompt tuning waits for slower days'}];
+  const w3=applyFills(blank(2),c3)['First five weeks'];
+  assert.match(w3[1].actions,/\(weeks 2–4\): Job 1 and Job 2 still go live on schedule; prompt tuning waits for slower days\./,'code names what goes live inside the period: '+w3[1].actions);}
  const none=applyFills(blank(2),make(2));assert.ok(!JSON.stringify(none).includes('Light week'),'no busy period prints nothing');}
 // Solo free run, 16 Dec 2026: a busy period that outlasts the plan moved the gate to the week after the plan, still inside
 // the period, and the writer's own check date printed after code's. The gate moves to the Monday after the real last day,

@@ -301,7 +301,7 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  assert.match(inp.busy.pack,/^15 Jan–15 Apr/,'the accounting pack\'s busy seasons reach the writer');
  assert.equal(decidedInput({v2:{c1:'business',c1b:'law_other'}}).busy,undefined,'a pack whose busy seasons are "none" and no buyer line adds nothing');
  const T='2026-12-16',busy={intake:'two weeks at Easter',pack:inp.busy.pack},opt={roles,data:approved,busy,today:T};
- const tax={name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-15',to:'2027-04-15',holds:['W2'],moves:'new work is practice only'};
+ const tax={name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-15',to:'2027-04-15',holds:['W2'],moves:'the team works longer days'};
  const withB=bs=>({...structuredClone(ok),blackouts:bs});
  assert.match(decisionsIssue(structuredClone(ok),['W1','W2'],opt),/decisions blackouts must be a list/,'busy sources with no blackouts decision are refused');
  assert.equal(decisionsIssue(withB([]),['W1','W2'],opt),null,'no busy period inside the plan is an empty list');
@@ -319,6 +319,7 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  assert.equal(decisionsIssue(free,['W1','W2'],opt),null,'a workflow where a person approves each message is not held (PD78)');
  assert.equal(decisionsIssue(structuredClone(ok),['W1','W2'],{roles,data:approved}),null,'a buyer with no busy sources is not asked for the record');
  assert.match(decisionsIssue(withB([tax]),['W1','W2'],{roles,data:approved}),/quote must be words copied/,'with no sources, a made-up busy period is refused');
+ for(const m of ['no new rollout','nothing goes live','new work is practice only'])assert.match(decisionsIssue(withB([{...tax,moves:m}]),['W1','W2'],opt),/moves says something about go-lives or rollout/,'a moves clause about go-lives is refused: '+m);
  assert.ok(DECISIONS_SHAPE.includes('"blackouts"'),'the writer is told the record\'s shape');}
 
 // v8 D-N1 (panel 16 Dec 2026, writer rule R1): a workflow's sheet rules are decided once, all five edge rows named.

@@ -175,4 +175,13 @@ for(const set of ['auto_renewal','financing','licence_number'])for(const id of A
  assert.match(t,/^[A-Z\u00C0-\u024F]/,`${set}/${id} starts with a capital: ${t}`);assert.match(t,/[.!?]$/,`${set}/${id} ends as a sentence: ${t}`);
  assert.doesNotMatch(t,/^\[[^\]]*\]\.?$/,`${set}/${id} is a bare placeholder: ${t}`);}
 for(const id of ['auto_renewal_line','licence_number_placeholder','financing_placeholder','brokerage_licence_placeholder'])assert.ok(line(id).split(/\s+/).length>=6,`${id} is a full line: ${line(id)}`);
+// Every pinned line is read by a customer as written (HVAC owner paid run, 20 Dec 2026: "comes from the settings library",
+// "lost phone:" and design codes reached the page). No design reference (PD numbers, answer codes in backticks, design
+// section marks like §12 B, "case d") ever prints, and a line starts with a capital unless it is one of the fragments
+// below, which code always places inside a longer sentence or a table cell.
+{const FRAGMENTS=new Set(["expert_lens_template","capacity_growth_line","it_mode_needs_ok","dash_shortcut_never_share","dash_stale_value","restricted_platform_line","restricted_texting_line","restricted_age_line","cannabis_vendor_terms","trade_title_company","trade_title_division","trade_title_combined","trade_tag","pd150_it_doc_vendor_confirm","company_policy_relax_cell","individual_c7a_hint","indemnity_spry_fault_carveout","own_business_use_phrase","assessment_clause","call_window","terms_planning_deliverable","approach_planning_deliverable","g2_ai_disclosure","vendor_quote_only_total"]);
+ for(const l of LINES){
+  assert.ok(!/\bPD\d+\b|`(?:c\d+[a-z]?|[a-z]+_[a-z_]+)`|§\s?\d{1,2}(?:\s?[A-Z])?(?![\d.])|\bcase [a-d]\b|settings library|Regime obligations/.test(l.text),`${l.id} prints a design reference: ${l.text.slice(0,90)}`);
+  if(!FRAGMENTS.has(l.id))assert.ok(/^[^a-z]/.test(l.text),`${l.id} starts lowercase but is not a listed fragment: ${l.text.slice(0,60)}`);}
+ for(const id of FRAGMENTS)assert.ok(LINES.some(l=>l.id===id),'fragment list names a real line: '+id);}
 console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside it except the SHA-256-frozen archive.`);

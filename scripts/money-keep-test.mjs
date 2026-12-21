@@ -1,7 +1,8 @@
 // §8b Money you can keep (design v7 PD127 to PD141): figures only as math on the buyer's own answers and dated list
 // prices; every c21 row by name; no savings promise; lanes kept apart.
 import assert from 'node:assert/strict';
-import {moneyKeep,moneyKeepText,moneyFindings,c21Findings,moneyKeepFlags} from '../server/money-keep.mjs';
+import {moneyKeep,moneyKeepText,moneyFindings,c21Findings,moneyKeepFlags,MONEY_SOURCE_LABEL} from '../server/money-keep.mjs';
+import fs from 'node:fs';
 import {line} from '../server/line-sets.mjs';
 
 const NOW=Date.parse('2026-12-12T12:00:00Z');
@@ -73,4 +74,8 @@ assert.deepEqual(moneyFindings(text),[],'the built §8b passes its own bans');
 assert.deepEqual(moneyFindings(line('eligibility_line')+' about $276/yr less; stop spending'),[],'"You may qualify", "less", "about" and "stop spending" are allowed');
 // A §8b with no rows is flagged before release.
 assert.equal(moneyKeepFlags({row_count:0}).length,1);assert.equal(moneyKeepFlags(m).length,0);
+// Every row source money-keep can set prints in the buyer's words, never as an answer id like c8 or §8 tools.
+{const src=fs.readFileSync(new URL('../server/money-keep.mjs',import.meta.url),'utf8');const used=[...src.matchAll(/from:'([^']+)'/g)].map(m=>m[1]);
+ assert.ok(used.length>=20,'reads the row sources');for(const f of new Set(used))assert.ok(MONEY_SOURCE_LABEL[f],`row source ${f} has a plain label`);
+ for(const v of Object.values(MONEY_SOURCE_LABEL))assert.ok(!/\bc\d|§|_/.test(v),'a label is plain words: '+v);}
 console.log('money-keep-test: ok');

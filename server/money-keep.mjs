@@ -65,6 +65,15 @@ export const ROW_TEXT=Object.freeze({
  stop_ask:name=>`Check first: if ${name||'this workflow'} stopped for two weeks, would anyone ask for it? If not, stop it instead of automating it.`,
 });
 // The record a regulated pack must keep, named on every cancel or seat line (PD127).
+// Each row's source is kept as the answer's id (render records), and printed in the buyer's words (HVAC owner paid run,
+// 20 Dec 2026: the Workbook printed "From your answer: c8" and "§8 tools"). A source with no label here fails money-keep-test.
+export const MONEY_SOURCE_LABEL=Object.freeze({c21:'the tools you want to cut',c10:'your seat counts',c8:'the AI tools you use',
+ c9:'your email suite',c14:'your budget',spend:'what you can spend',domain_login:'who controls your domain',domain_cost:'what your domain costs',
+ paid_mailboxes:'your paid mailboxes','card_volume, card_rate':'your card sales and card fee rate',invoice_size:'your typical invoice size',
+ pay_methods:'how customers pay you',days_to_paid:'how fast customers pay',industry:'your industry','buyer type':'who you are buying for',
+ phone_setup:'your phone setup',insurance_renewal:'your insurance renewal month','§8 tools':'the tools this plan adds',org_status:'your organisation type',
+ otherwise:'what you would otherwise do',renewals:'your renewal months',i4:'your family plans',i_bills:'your household bills'});
+export const moneySourceLabel=from=>MONEY_SOURCE_LABEL[from]||'your answers';
 export const RECORD_DUTY=Object.freeze({wealth:'books and records',insurance:'books and records',accounting:'client files',law_pi:'client files',law_other:'client files',health_practice:'patient records'});
 // Surcharging is never recommended; its one restricted line is suppressed for these (PD130).
 export const NO_SURCHARGE_LINE=Object.freeze(['insurance','property_mgmt','law_pi','law_other','health_practice']);
