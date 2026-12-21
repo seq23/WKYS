@@ -109,7 +109,7 @@ export function callsLine(calls){
  if(!calls||calls.used===null||calls.used===undefined)return 'AI calls used on this draft: not recorded.';
  return `The writer used ${calls.used} AI call${calls.used===1?'':'s'} on this draft.`;
 }
-export const REWRITE_LIMIT_NOTE='There is no limit on how many AI rewrites you ask for. Each one is metered, and the dollar budget still stops a runaway; if it ever does, nothing changes and you can edit the card by hand.';
+export const REWRITE_LIMIT_NOTE='There is no limit on how many AI rewrites or quality checks you ask for. Each one is metered, and cost never stops one.';
 
 /** The revision banner: only a real customer revision (a "Client revision requested" note in the history) shows it. */
 export function revisionLine(block){
