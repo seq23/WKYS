@@ -68,7 +68,7 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
  // A period that holds no go-live is not called light: its first week says go-lives stay on schedule, later weeks that it continues.
  {const c2=make(2);c2.decisions.blackouts=[{name:'Peak heating season',quote:'Dec–Feb',from:'2027-01-04',to:'2027-02-26',holds:[]}];
   const w2=applyFills(blank(2),c2)['First five weeks'];
-  assert.match(w2[3].actions,/\(weeks 4–11\): go-lives stay on schedule\./,'a period that holds nothing says go-lives stay on schedule');
+  assert.match(w2[3].actions,/\(weeks 4–11\): no workflow is due to go live in it\./,'a period with no go-live inside says so, from the schedule; was: go-lives stay on schedule');
   assert.match(w2[4].actions,/Peak heating season continues\./,'its later weeks say it continues');
   assert.ok(!/Light week|no go-live/.test(JSON.stringify(w2)),'never called light when it holds no go-live');}
  // Team capacity (sim 20 Dec 2026, "no workflow goes live during the year-end close"): a workflow the team has no room

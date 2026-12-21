@@ -96,7 +96,7 @@ export function planBlackouts(today,decisions,names=new Map()){
   const who=held.map(nm),span=from_week===to_week?`week ${from_week}`:`weeks ${from_week}–${to_week}`;
   const inside=arr(decisions?.workflows).map(w=>str(w?.workflow_id)).filter(id=>id&&!held.includes(id)&&!waits.includes(id)&&wk(id)>=from_week&&wk(id)<=to_week).map(nm);
   const parts=[who.length?`practice only for ${joinAnd(who)}`:'',...waits.map(id=>`${nm(id)} starts in week ${wk(id)}, when the team has room`),inside.length?`${joinAnd(inside)} still ${inside.length>1?'go':'goes'} live on schedule`:''].filter(Boolean);
-  const go=(held.length||waits.length?'light weeks, ':'')+(parts.join('; ')||'go-lives stay on schedule'),why=clause(b.why||b.moves);
+  const go=(held.length||waits.length?'light weeks, ':'')+(parts.join('; ')||'no workflow is due to go live in it'),why=clause(b.why||b.moves);
   const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${go}${why?'; '+why:''}.`;
   return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,end_day:dayOf(t),holds:held,waits,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
 }
