@@ -8,7 +8,7 @@ const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 
 /** The checker codes we know, said in a sentence. A code we do not know is still worded (never shown bare). */
 const CODE_WORDS=Object.freeze({
- MAIN_READ_LONG:{what:'The main read is longer than the length we aim for.',fix:'Skim it for padding. It does not stop delivery: tick this flag to clear it, or ask for a shorter rewrite of the longest section.'}
+ MAIN_READ_LONG:{what:'The main read is longer than the length we aim for.',fix:'Nothing to do unless you want it shorter: then ask for a shorter rewrite of the longest section.'}
 });
 
 /** Field names the buyer-facing text uses, so a "said to come from c8" flag reads as a question, not an id. */

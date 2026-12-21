@@ -506,6 +506,7 @@ export function renderDigestCard(info,{onClear,onFix}={}){
  if(d.numbers.all.length){const det=el('details');det.append(el('summary','Full number trace'));const ul=el('ul');for(const f of d.numbers.all)ul.append(el('li',`${f.figure} · ${f.where} · ${f.sources.map(x=>x.kind+': '+x.ref).join(', ')||'no source'}`));det.append(ul);card.append(det);}
  const fired=legalLineRows(d.legal_lines,d.legal_lines?.labels||{});card.append(el('p','Legal lines printed: '+(fired.map(r=>`${r.label}${r.count>1?` (${r.count}x)`:''}`).join(' · ')||'none'),'muted'));
  sec('⭐ Legal calls',d.legal_calls,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
+ sec('Good to know (does not hold delivery)',d.notes,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
  sec('Low confidence',d.low_confidence,(li,c)=>li.textContent=`${c.where}: ${c.text}`);
  card.append(el('p',`Money you can keep rows: ${d.money_rows?`${d.money_rows.printed} printed${d.money_rows.from_buyer?`, ${d.money_rows.from_buyer} priced from the buyer's own figures`:', none priced from the buyer\'s own figures'}`:'not recorded'}. ${callsLine(d.calls)}`,'muted'));
  if(d.blocking.length&&!info.cleared&&info.stored&&!info.gate_off&&onClear){
