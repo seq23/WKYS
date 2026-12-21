@@ -30,7 +30,8 @@ export const TERMINAL_CARD_SHARE=2/3;
 export const BEGINNER_MULTIPLIER=1.5;
 export const BEGINNER_MAX_TICKS=2;
 // Inside-company types skip step 0b (the company's sign-in covers it) and have no Cloudflare or domain item (PD117).
-export const INSIDE_COMPANY_TYPES=Object.freeze(['functional','champion','division','ai_leader','technology']);
+import {INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js'; // the one inside list
+export {INSIDE_COMPANY_TYPES};
 // Two working days of work (PD116 coordinator read): past it, the plan is never trimmed; the line says so.
 export const TWO_DAYS_MINUTES=16*60;
 export const PAUSE_AFTER=Object.freeze([2,4,6]);

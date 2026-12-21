@@ -187,7 +187,7 @@ export function moneyFor(answers={},lane,now,sections={}){
  const rows=m.rows.filter(r=>r.lane===lane&&str(r.what));
  return rows.length?{opener:m.opener,rows,lane:m.lanes[lane]||null}:null;
 }
-const WHERE=Object.freeze({'setup step 1':'Setup step 1','setup step 3':'Setup step 2',check:'A check you run on your bills',waiting:'Waiting on others',renewal:'At the renewal','renewal calendar':'Your renewal calendar',plan:'Your plan'});
+const WHERE=Object.freeze({'setup step 1':'Setup step 1','setup step 3':'Setup step 2',check:'A check you run on your bills',waiting:'Waiting on others',renewal:'At the renewal','renewal calendar':'Your renewal calendar',plan:'Your plan','pass on':'An idea to pass on'});
 function moneyHtml(m,{full}){
  const row=r=>`<div class="money-row"><p><strong>${esc(r.what)}</strong></p>${r.math?`<p>${esc(r.math)}</p>`:''}${arr(r.lines).filter(Boolean).map(l=>`<p class="guard">${esc(l)}</p>`).join('')}${full?`<p class="meta">From your answer: ${esc(moneySourceLabel(r.from))} · Where it happens: ${esc(WHERE[r.where]||r.where||'a check')}</p>`:''}</div>`;
  const l=m.lane,foot=[l?.total_usd_year!=null?l.money_line:'',l&&l.A>0?l.net_line:''].filter(Boolean).map(x=>`<p class="intro">${esc(x)}</p>`).join('');

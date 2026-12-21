@@ -284,7 +284,8 @@ let startPageMeta;
  const {applyPrefill,initialIntake}=await import('../assets/intake-v2-form.js');
  const save=v2=>status(()=>buildV2Answers({answers:{intake_version:2,v2}}));
  const show=(v,id)=>{const f=F(id);return I.visibleFor(f,I.typeOf(v))&&I.shown(f,v);};
- const INSIDE=['functional','champion','division','ai_leader'];
+ // 20 Dec 2026: one inside-company list (technology included); spend stays optional for technology (below).
+ const INSIDE=I.INSIDE_COMPANY_TYPES;
  // Who sees each top-level field (types), exactly as the design names them.
  const who={inside_limits:INSIDE,spend:INSIDE,a8_users:['ai_leader'],t_cf:['technology','ai_leader'],dash_who:['ai_leader','technology'],ai_mode:TYPES,
   c11_personal:['combined'],daily_view_personal:['combined'],daily_how_personal:['combined'],reg_lead:TYPES.filter(t=>t!=='individual'),i_bills_script:['individual','combined']};

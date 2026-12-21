@@ -1,0 +1,172 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "division",
+  "c2": "Studio Post Division",
+  "c3_country": "US",
+  "c3_region": "California",
+  "c4_goals": [
+   "reporting",
+   "fewer_errors",
+   "prove_value"
+  ],
+  "c4_line": "Cut the weekly cost report on each show from a day of spreadsheet work to an hour, stop missed deliverables to streamers, and show the studio CFO what AI saved by the next quarterly review.",
+  "c5": [
+   "customer_messages",
+   "spending"
+  ],
+  "c5_spend_over": "50000",
+  "c6": "draft",
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "employee_files": "never",
+   "client_contracts": "never",
+   "customer_records": "never",
+   "company_financials": "approved",
+   "other": "never"
+  },
+  "c7a_other": "Unreleased footage, scripts and talent deal terms never go into any AI tool.",
+  "c7b": [
+   "none"
+  ],
+  "c8": [
+   "copilot"
+  ],
+  "c9": "microsoft",
+  "c10": [
+   {
+    "tool": "Microsoft 365",
+    "plan": "E5"
+   },
+   {
+    "tool": "Smartsheet"
+   },
+   {
+    "tool": "Moxion"
+   },
+   {
+    "tool": "Excel"
+   },
+   {
+    "tool": "SAP (studio finance, read-only)"
+   }
+  ],
+  "c11": "my_team",
+  "c11b": "other",
+  "c11b_role": "Post-production supervisor on each show; studio IT owns admin",
+  "c12": "3_5",
+  "c13": "h4",
+  "c14": "m2",
+  "c15": "o1",
+  "c13_exact": "72",
+  "c18": "We tried a vendor dashboard for cost reports; nobody updated it after the first show.",
+  "core_notes": "Success: every active show's weekly cost report goes out on Monday by noon, no streamer deliverable is late, and the CFO sees a one-page before-and-after at the March review.",
+  "c1b": "other",
+  "c1b_line": "film and television studio (post-production division)",
+  "d1_nick": "Studio Post",
+  "d1_units": "4_10",
+  "d1_unit_rows": [
+   {
+    "unit": "Feature films",
+    "hours": "2"
+   },
+   {
+    "unit": "Scripted series",
+    "hours": "2"
+   },
+   {
+    "unit": "Unscripted",
+    "hours": "1"
+   },
+   {
+    "unit": "Trailers and marketing cuts",
+    "hours": "1"
+   }
+  ],
+  "d2": [
+   "cfo",
+   "legal",
+   "it_security"
+  ],
+  "d3": "Scripted series",
+  "d4": "SAP studio finance (read-only); the studio's asset management system is run by corporate IT.",
+  "d6": "mixed",
+  "d7": "yes",
+  "d8_policy": "yes",
+  "d8_customer_data": "no",
+  "d8_tools": [
+   "Microsoft Copilot",
+   "Smartsheet"
+  ],
+  "d9": [
+   "cost",
+   "on_time"
+  ],
+  "d10": "Weekly show cost meeting; quarterly business review with the studio CFO",
+  "inside_owns": [
+   "none"
+  ],
+  "spend": "with_approval",
+  "lead_time": "60_90",
+  "it_modes": [
+   "browser"
+  ],
+  "device": "mac",
+  "pack_notes": "I run post-production for the studio: about 120 staff across editorial, VFX vendor management, sound and deliverables, with 6 to 10 shows active at once. Guild rules (IATSE, the Editors Guild) apply to editorial crews.",
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Weekly cost report per show (actuals against budget)",
+    "freq_n": "8",
+    "freq_per": "week",
+    "minutes": "half_day",
+    "tool": "Excel, SAP",
+    "who": "Post accountants",
+    "people": "3",
+    "starts": "spreadsheet",
+    "ends": "document",
+    "wrong": [
+     "retyping"
+    ],
+    "notes": "Each show's accountant pulls SAP actuals into an Excel template by hand every Friday."
+   },
+   {
+    "id": "w2",
+    "name": "Streamer deliverables checklist and due-date tracking",
+    "freq_n": "6",
+    "freq_per": "week",
+    "minutes": "60",
+    "tool": "Smartsheet",
+    "who": "Deliverables coordinator",
+    "people": "2",
+    "starts": "email",
+    "ends": "sheet_row",
+    "wrong": [
+     "chasing"
+    ],
+    "good": "No late deliverable",
+    "notes": "Specs arrive as long PDFs from each streamer; items get missed."
+   },
+   {
+    "id": "w3",
+    "name": "VFX vendor bid comparison for each show",
+    "freq_per": "project",
+    "freq_n": "2",
+    "minutes": "full_day",
+    "tool": "Excel",
+    "who": "VFX producer",
+    "people": "1",
+    "starts": "pdf",
+    "ends": "document",
+    "checker": "Head of post",
+    "notes": "Bids arrive in different formats; we rebuild them into one sheet."
+   }
+  ],
+  "ack": true,
+  "security_level": "not_sure",
+  "agents_pref": "not_sure",
+  "daily_view": "not_sure"
+ }
+}

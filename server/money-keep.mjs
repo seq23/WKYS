@@ -48,6 +48,11 @@ export const ROW_TEXT=Object.freeze({
  inside_company_ai:suite=>`Use what IT already licenses first (${suite}'s AI chat with company data protection, where your plan includes it: check with IT).`,
  procurement:'Ask procurement for a time-boxed pilot rather than a purchase.',
  baseline_case:'Your week-1 baseline is the business case for any spend.',
+ // 20 Dec 2026 (her words: "teams in side companies can make suggestions"): owner money ideas reach a team inside a company
+ // as ideas to pass on to whoever runs that area, never as moves they make themselves.
+ pass_on_payments:'Idea to pass on to Finance: ask when the card processing rate was last reviewed, and whether large invoices can be paid by bank transfer instead of card.',
+ pass_on_phones:'Idea to pass on to IT: ask for the paid mailboxes that only forward, and the phone lines or seats nobody uses.',
+ pass_on_slow_pay:'Idea to pass on to Finance: if your customers pay slowly, ask whether reminders before the due date can go out automatically.',
  hire_alternatives:'Before you hire: options to compare are a part-time or seasonal helper, an outsourced service for this one job (bookkeeping, answering, scheduling), or a fractional specialist.',
  sbdc:'Small Business Development Centers and SCORE mentors give free advising.',
  nonprofit:'Nonprofit programmes from Google Workspace, Microsoft 365 and the AI vendors, only if your organisation is a registered nonprofit.',
@@ -72,14 +77,14 @@ export const MONEY_SOURCE_LABEL=Object.freeze({c21:'the tools you want to cut',c
  paid_mailboxes:'your paid mailboxes','card_volume, card_rate':'your card sales and card fee rate',invoice_size:'your typical invoice size',
  pay_methods:'how customers pay you',days_to_paid:'how fast customers pay',industry:'your industry','buyer type':'who you are buying for',
  phone_setup:'your phone setup',insurance_renewal:'your insurance renewal month','§8 tools':'the tools this plan adds',org_status:'your organisation type',
- otherwise:'what you would otherwise do',renewals:'your renewal months',i4:'your family plans',i_bills:'your household bills'});
+ otherwise:'what you would otherwise do',inside_owns:'the parts you run yourself',renewals:'your renewal months',i4:'your family plans',i_bills:'your household bills'});
 export const moneySourceLabel=from=>MONEY_SOURCE_LABEL[from]||'your answers';
 export const RECORD_DUTY=Object.freeze({wealth:'books and records',insurance:'books and records',accounting:'client files',law_pi:'client files',law_other:'client files',health_practice:'patient records'});
 // Surcharging is never recommended; its one restricted line is suppressed for these (PD130).
 export const NO_SURCHARGE_LINE=Object.freeze(['insurance','property_mgmt','law_pi','law_other','health_practice']);
 const DEPOSIT_PACKS=['home_services','construction'];
 const BUSINESS_TYPES_NO_SUITE=['individual'];
-const INSIDE=['functional','champion','division','ai_leader','technology'];
+import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
 const PAID_AI=new Set(['chatgpt_plus','chatgpt_business','chatgpt_enterprise','claude_pro','claude_team','claude_max','claude_enterprise','gemini_advanced','gemini_business','copilot_pro','m365_copilot','perplexity_pro']);
 const SUITE_NAME={google:'Google Workspace',microsoft:'Microsoft 365'};
 
@@ -111,33 +116,40 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
  const ai=arr(v.c8).filter(x=>PAID_AI.has(x));
  if(ai.length>1)add({kind:'ai_plan',what:ROW_TEXT.one_ai_plan,from:'c8',where:'setup step 3',lines:[guard(pack)]});
  if(!inside)add({kind:'ai_plan_yearly',what:ROW_TEXT.pay_yearly,from:'c8',where:'setup step 1'});
+ // An inside buyer gets the owner rows below only for the areas they run (inside_owns); the rest come back as ideas to
+ // pass on, one per area, for the teams whose work touches customers or systems.
+ const owns=area=>!inside||arr(v.inside_owns).includes(area);
+ if(inside){
+  if(!owns('payments')&&['functional','champion','division'].includes(type)){add({kind:'pass_on',what:ROW_TEXT.pass_on_payments,from:'inside_owns',where:'pass on'});add({kind:'pass_on',what:ROW_TEXT.pass_on_slow_pay,from:'inside_owns',where:'pass on'});}
+  if(!owns('phones'))add({kind:'pass_on',what:ROW_TEXT.pass_on_phones,from:'inside_owns',where:'pass on'});
+ }
  if(!individual){
   // PD129: domain and email.
   if(v.domain_login&&v.domain_login!=='me')add({kind:'domain',what:ROW_TEXT.domain_login,from:'domain_login',where:'waiting'});
-  if(amount(v.domain_cost)!=null)add({kind:'domain',what:ROW_TEXT.domain_transfer_check,from:'domain_cost',where:'check'});
+  if(owns('phones')&&amount(v.domain_cost)!=null)add({kind:'domain',what:ROW_TEXT.domain_transfer_check,from:'domain_cost',where:'check'});
   const mailboxes=Number(v.paid_mailboxes);
-  if(Number.isFinite(mailboxes)&&mailboxes>=1)add({kind:'email',what:ROW_TEXT.mailboxes(SUITE_NAME[v.c9]||'your email suite'),from:'paid_mailboxes',where:'check',lines:[guard(pack)]});
+  if(owns('phones')&&Number.isFinite(mailboxes)&&mailboxes>=1)add({kind:'email',what:ROW_TEXT.mailboxes(SUITE_NAME[v.c9]||'your email suite'),from:'paid_mailboxes',where:'check',lines:[guard(pack)]});
   // PD130: getting paid. Card fees only from the buyer's own volume and rate, never an assumed rate.
-  const pays=arr(v.pay_methods),cards_=pays.includes('card');
+  const pays=owns('payments')?arr(v.pay_methods):[],cards_=pays.includes('card');
   if(cards_){const vol=amount(v.card_volume),rate=amount(v.card_rate);
    add({kind:'card_fees',what:vol!=null&&rate!=null?ROW_TEXT.card_fees(vol*(rate/100)*12):ROW_TEXT.card_fees_check,from:'card_volume, card_rate',where:'check'});
    if(['2500_10k','10k_plus'].includes(v.invoice_size)||['retainer','subscription'].includes(v.billing))add({kind:'ach',what:ROW_TEXT.ach(str(v.invoice_tool)),from:'invoice_size',where:'check',lines:[line('ach_confirmation_line')]});
    add({kind:'rate_review',what:ROW_TEXT.rate_review,from:'pay_methods',where:'check'});
    if(!NO_SURCHARGE_LINE.includes(pack))add({kind:'surcharging',what:line('surcharging_line'),from:'pay_methods',where:'check'});}
-  if(['31_60','60_plus'].includes(v.days_to_paid))add({kind:'slow_pay',what:ROW_TEXT.slow_pay({'31_60':'31 to 60 days','60_plus':'over 60 days'}[v.days_to_paid]),from:'days_to_paid',where:'check'});
+  if(owns('payments')&&['31_60','60_plus'].includes(v.days_to_paid))add({kind:'slow_pay',what:ROW_TEXT.slow_pay({'31_60':'31 to 60 days','60_plus':'over 60 days'}[v.days_to_paid]),from:'days_to_paid',where:'check'});
   if(pays.includes('check'))add({kind:'paper',what:ROW_TEXT.paper_checks,from:'pay_methods',where:'check'});
   // Deposits, late fees and the MEP are owner-business moves: a division or team inside a company sets none of them (paid run
   // 3e81cc9, 20 Dec 2026: a corporate packaging division was told to take deposits and apply to its state MEP).
   if(!inside)add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[line('deposits_line')]:[]),line('late_fee_line')]});
   if(['solo','owner','combined'].includes(type))add({kind:'separate',what:ROW_TEXT.separate_accounts,from:'buyer type',where:'check'});
   // PD135: phones and renewals.
-  if(arr(v.phone_setup).some(p=>['landline','multi_line'].includes(p)))add({kind:'phones',what:ROW_TEXT.phones,from:'phone_setup',where:'check'});
-  if(str(v.insurance_renewal)&&v.insurance_renewal!=='not_sure')add({kind:'insurance',what:line('insurance_renewal_line'),from:'insurance_renewal',where:'renewal calendar'});
+  if(owns('phones')&&arr(v.phone_setup).some(p=>['landline','multi_line'].includes(p)))add({kind:'phones',what:ROW_TEXT.phones,from:'phone_setup',where:'check'});
+  if(!inside&&str(v.insurance_renewal)&&v.insurance_renewal!=='not_sure')add({kind:'insurance',what:line('insurance_renewal_line'),from:'insurance_renewal',where:'renewal calendar'});
   // PD137: own your accounts, and an exit on every tool.
   if(!inside)add({kind:'own_accounts',what:ROW_TEXT.own_accounts,from:'buyer type',where:'check'});
   if(arr(new_tools).length)add({kind:'exit',what:ROW_TEXT.exit_check,from:'§8 tools',where:'check'});
   // PD133: eligibility checks, never a promised outcome.
-  if(['nonprofit','school'].includes(v.org_status))add({kind:'eligibility',what:ROW_TEXT.nonprofit,from:'org_status',where:'check',lines:[line('eligibility_line')]});
+  if(!inside&&['nonprofit','school'].includes(v.org_status))add({kind:'eligibility',what:ROW_TEXT.nonprofit,from:'org_status',where:'check',lines:[line('eligibility_line')]});
   if(!inside)add({kind:'eligibility',what:ROW_TEXT.sbdc,from:'buyer type',where:'check',lines:[line('eligibility_line')]});
   if(pack==='manufacturing'&&!inside)add({kind:'eligibility',what:ROW_TEXT.mep,from:'industry',where:'check',lines:[line('eligibility_line')]});
   // PD138: alternatives to hiring.
