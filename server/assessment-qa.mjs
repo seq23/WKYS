@@ -166,8 +166,11 @@ function crossSectionChecks(checked,answers,evidence,status,pageOne=pageOneFigur
  const issues=[...consistencyIssues(checked.sections,{...allowedFigures(answers,evidence,block),eligibleHours:eligible,answers}),
   ...pageOneFindings(pageOne(answers,checked.sections),renderFinancialModel(withPlanFromReport(answers,renderStructure(checked))),checked.sections)];
  if(!issues.length)return;
- const sections=[...new Set(issues.map(x=>x.section))];
- const e=new HttpError(status,`Assessment QA CROSS_SECTION_CONFLICT: ${sections.join(', ')}. Correct the indicated field and retry.`);
+ const sections=[...new Set(issues.map(x=>x.section))],message=`Assessment QA CROSS_SECTION_CONFLICT: ${sections.join(', ')}. Correct the indicated field and retry.`;
+ // A waived conflict (funnel.mjs withWaived, after its tries) is recorded and dropped like every other refusal: this throw
+ // once skipped the waiver list, so one untraced cost figure held a paid AI-leader Blueprint (paid run 3e81cc9, 20 Dec 2026).
+ if(waived(message))return;
+ const e=new HttpError(status,message);
  e.findings=issues.slice(0,40).map(x=>({section:x.section,issue:x.issue.slice(0,300)}));
  throw e;
 }
@@ -235,7 +238,7 @@ export function validateAssessmentQuality(doc,answers,evidence=[],status=502,{pa
  for(const w of checked.sections['Workflow inventory']){
   const find=h=>checked.sections[h].find(r=>r.workflow_id===w.workflow_id);
   const p=find('Prioritized opportunities'),b=find('Build specifications'),a=find('Acceptance and rollback');
-  if(canon(p.owner)!==canon(b.owner)||canon(p.owner)!==canon(a.owner))reject('CROSS_SECTION_CONFLICT',w.workflow_id+' / accountable owner',status);
+  if((canon(p.owner)!==canon(b.owner)||canon(p.owner)!==canon(a.owner))&&!waived(`Assessment QA CROSS_SECTION_CONFLICT: ${w.workflow_id} / accountable owner. Correct the indicated field and retry.`))reject('CROSS_SECTION_CONFLICT',w.workflow_id+' / accountable owner',status);
  }
  try{evidenceClaimMap(checked,evidence);}catch(e){throw new HttpError(status,e instanceof HttpError?e.message:'Assessment evidence mapping failed.');}
  if(checked.version>=3)crossSectionChecks(checked,answers,evidence,status,pageOne);
