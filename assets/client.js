@@ -58,7 +58,9 @@ $('request-form').addEventListener('submit',async e=>{e.preventDefault();const b
 // No refresh token, client data or credentials in browser storage; only the tab-scoped access token above.
 window.addEventListener('pagehide',e=>{if(hasUnsavedIntake()){void saveIntakeNow({keepalive:true});if(e.persisted)return;}clear(true);});
 
-$('email-login').addEventListener('click',async e=>{const email=getValidEmail();if(!email)return;const btn=e.currentTarget;btn.disabled=true;notice('Sending sign-in link…');try{await funnelRequest(null,'email-login',{email});notice('If you have an existing account or eligible pending or paid purchase, check your email for a sign-in link (check Spam/Promotions; links expire after 1 hour). Press its button, or type its 6-digit code below.');$('code-login').hidden=false;}catch(err){notice(err.message);}finally{btn.disabled=false;}});
+// The sign-in service sends one email per address a minute and silently drops a second ask inside it, so the button waits out that minute instead of claiming a second email was sent.
+const SEND_GAP_S=60;function cooldown(btn){const label=btn.textContent;let left=SEND_GAP_S;btn.disabled=true;const tick=()=>{if(left<=0){btn.disabled=false;btn.textContent=label;return;}btn.textContent='Send again in '+left+'s';left--;setTimeout(tick,1000);};tick();}
+$('email-login').addEventListener('click',async e=>{const email=getValidEmail();if(!email)return;const btn=e.currentTarget;btn.disabled=true;notice('Sending sign-in link…');try{await funnelRequest(null,'email-login',{email});notice('If you have an existing account or eligible pending or paid purchase, check your email for a sign-in link (check Spam/Promotions; links expire after 1 hour). Press its button, or type its 6-digit code below.');$('code-login').hidden=false;cooldown(btn);return;}catch(err){notice(err.message);}btn.disabled=false;});
 // Supabase invitation/magic-link fragment is ephemeral: remove it before further navigation.
 function offerCheckoutRecovery(){
  $('login').hidden=true;$('logout').hidden=false;
