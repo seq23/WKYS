@@ -146,9 +146,13 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
  for(const r of renewals){const tool=str(r?.tool),month=str(r?.month);if(tool&&month&&month!=='not_sure'&&!cutTools.has(tool.toLowerCase()))add({kind:'renewal',what:ROW_TEXT.renewal(tool,month),from:'renewals',tool,where:'renewal calendar'});}
  // PD136: the $0 budget path and inside-company buyers with no budget.
  if(v.c14==='zero')add({kind:'zero_budget',what:ROW_TEXT.zero_budget,from:'c14',where:'plan'});
- if(inside&&['with_approval','no_budget','not_sure'].includes(v.spend)){ // PD136: "not sure" is planned as "with approval"add({kind:'zero_budget',what:ROW_TEXT.zero_budget_pilot,from:'spend',where:'plan'});
-  if(SUITE_NAME[v.c9])add({kind:'zero_budget',what:ROW_TEXT.inside_company_ai(SUITE_NAME[v.c9]),from:'c9',where:'check'});
-  add({kind:'zero_budget',what:ROW_TEXT.procurement,from:'spend',where:'check'});add({kind:'zero_budget',what:ROW_TEXT.baseline_case,from:'spend',where:'check'});}
+ // PD136: "not sure" is planned as "with approval". The pilot line sat inside this comment until 20 Dec 2026, so it never ran.
+ // Said only when it is true: no new tool in the plan.
+ if(inside&&['with_approval','no_budget','not_sure'].includes(v.spend)&&!arr(new_tools).length)add({kind:'zero_budget',what:ROW_TEXT.zero_budget_pilot,from:'spend',where:'plan'});
+ // A team inside a company gets its own money moves whatever its budget (paid run 3e81cc9: once the owner-only deposit line
+ // left inside buyers, a technology buyer with a budget had no rows at all).
+ if(inside){if(SUITE_NAME[v.c9])add({kind:'zero_budget',what:ROW_TEXT.inside_company_ai(SUITE_NAME[v.c9]),from:'c9',where:'check'});
+  add({kind:'zero_budget',what:ROW_TEXT.procurement,from:'buyer type',where:'check'});add({kind:'zero_budget',what:ROW_TEXT.baseline_case,from:'buyer type',where:'check'});}
  // PD139: household money (individuals and the personal lane of combined buyers).
  if(individual||type==='combined'){
   if(['apple_family','google_family'].includes(v.i4))add({kind:'household',lane:'personal',what:ROW_TEXT.family_plan,from:'i4',where:'check'});
