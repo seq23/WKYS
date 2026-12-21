@@ -6,6 +6,9 @@
 -- Second cause, same email, paying buyers too: the revision arm INNER JOINed spry_marketing_preferences, a row that exists only
 -- for someone who opted in to marketing, so a buyer who never did was never told their revision was ready. It is now a LEFT
 -- JOIN like every other service email; a suppressed address (suppressed_at) and a service opt-out still stop it.
+-- One email per delivered version: with the opt-in gone, a FIRST delivery at revision 2 or later (the founder edited before
+-- sending) would be due twice, as "once" and as "revision-N". The "once" arm now steps aside exactly while the revision arm
+-- covers the published version; every reader of the key (delivery status, watch, resend) already looks up revision-N there.
 -- Each view is read from the live database and one anchor is replaced exactly once; already applied is a no-op; anything else
 -- rolls the file back. Same columns, options and grants. No row changes.
 begin;
@@ -20,6 +23,14 @@ begin
   hits:=(length(d)-length(replace(d,a,'')))/length(a);
   if hits<>1 or (length(d)-length(replace(d,'((h.revision > 1) AND ','')))/length('((h.revision > 1) AND ')<>1 then raise exception 'comped-service-emails: revision arm not found once (%)',hits;end if;
   execute 'create or replace view public.spry_lifecycle_eligible with (security_invoker=true) as '||replace(replace(d,a,b),'((h.revision > 1) AND ','((h.revision > 1) AND (preference.suppressed_at IS NULL) AND ');
+ end if;
+ d:=pg_get_viewdef('public.spry_lifecycle_eligible'::regclass,false);
+ a:='WHERE ((c.due_at >= c.started_at) AND ';
+ if position('one_email_per_version' in d)=0 then
+  hits:=(length(d)-length(replace(d,a,'')))/length(a);
+  if hits<>1 then raise exception 'comped-service-emails: candidate filter found % times, expected 1',hits;end if;
+  execute 'create or replace view public.spry_lifecycle_eligible with (security_invoker=true) as '||replace(d,a,a||
+   '(NOT (c.kind = ''blueprint_ready'' AND c.key = ''once'' AND EXISTS (SELECT 1 FROM public.spry_contacts one_email_per_version JOIN public.spry_blueprint_current cu ON cu.client_id = one_email_per_version.client_id JOIN public.spry_blueprint_revisions rv ON rv.client_id = cu.client_id AND rv.revision = cu.revision AND rv.state = ''published'' JOIN public.spry_blueprint_publication_history hi ON hi.client_id = cu.client_id AND hi.revision = cu.revision JOIN public.spry_assessment_publications pb ON pb.client_id = hi.client_id AND pb.report_sha256 = hi.report_sha256 WHERE one_email_per_version.id = c.contact_id AND cu.revision > 1))) AND ');
  end if;
  foreach v in array array['spry_lifecycle_eligible','spry_files_reminder_eligible','spry_files_deleted_eligible','spry_delivery_drip_eligible','spry_intake_autosave_eligible'] loop
   d:=pg_get_viewdef(('public.'||v)::regclass,false);
