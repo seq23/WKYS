@@ -73,6 +73,9 @@ assert.equal(expertRole('msp','not a kind'),null);
 assert.equal(PACKS.household.business_pricing,false);
 assert.deepEqual(PACKS.household.software,[],'the household pack carries no business tool or price rows');
 assert.deepEqual(PACKS.household.counterparties,[]);
+// 6b. Pack words reach the customer (growth moves print as written): no internal question or row id like "(from O3)"
+// (HVAC owner run 20 Dec 2026 printed "Fill the slow season (from O3)").
+for(const id of PACK_IDS){const s=JSON.stringify(PACKS[id]);assert.ok(!/\((?:from|see) [A-Z]{1,2}\d+[a-z]?\)/.test(s),`${id}: an internal id in pack text`);}
 // 7. Packs are frozen data.
 assert.ok(Object.isFrozen(PACKS.home_services)&&Object.isFrozen(PACKS.home_services.starter_workflows));
 console.log(`Packs: ${PACK_IDS.length} packs; safety-critical only ${SAFETY_CRITICAL_PACKS.join(' and ')}; regulated patterns stay in their industries; no authorship or years claim on any expert role.`);

@@ -88,7 +88,7 @@ export function planBlackouts(today,decisions,names=new Map()){
   const a=Math.max(1,dayOf(f)),z=Math.min(lastDay,dayOf(t));if(a>z)return [];
   const from_week=Math.ceil(a/7),to_week=Math.ceil(z/7),held=arr(b.holds).map(str).filter(Boolean);
   const who=held.map(id=>names.get(id)||id),span=from_week===to_week?`week ${from_week}`:`weeks ${from_week}–${to_week}`;
-  const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${who.length?`light weeks, practice only for ${joinAnd(who)}`:'no go-live moves'}${clause(b.moves)?'; '+clause(b.moves):''}.`;
+  const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${who.length?`light weeks, practice only for ${joinAnd(who)}`:'go-lives stay on schedule'}${clause(b.moves)?'; '+clause(b.moves):''}.`;
   return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,end_day:dayOf(t),holds:held,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
 }
 const joinAnd=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(', ')+' and '+xs.at(-1);

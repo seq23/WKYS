@@ -210,7 +210,7 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
    assert.ok(decidedFindings({'30/60/90 roadmap':[{workflow_id:'W1',window:'30',action:x+' W1 goes live in week 4.'}]},{decisions:d,today:T}).some(f=>/puts go-live in week 4/.test(f.issue)),'the writer\'s own go-live week is still checked');}}
 {const d={workflows:[{workflow_id:'W1',go_live_week:3}]},f=t=>decidedFindings({'Prioritized opportunities':[{workflow_id:'W1',outcome:t}]},{decisions:d}).filter(x=>/puts go-live/.test(x.issue));
  assert.equal(f('Aim: missed appointments since go-live at Time log, read in week 8. Go-live is week 3.').length,0,'a measure week after go-live is not a go-live week');
- assert.equal(f('Month-end (week 6): no go-live moves.').length,0,'a holiday row is not a go-live week');
+ assert.equal(f('Month-end (week 6): go-lives stay on schedule.').length,0,'a holiday row is not a go-live week');
  for(const t of ['Go-live is week 5.','Before go-live in week 5, test it.','W1 goes live in week 5.','The week 5 go-live.'])assert.equal(f(t).length,1,t);}
  assert.ok(sharedPrompt('2026-12-16').includes('Martin Luther King Jr. Day (id mlk) on Monday 18 January 2027 (week 5)'),'the shared call is told the holiday');
  assert.match(DECIDED_RULE,/PLAN RULES: .*uses that rule's own words/,'every writer call carries the plan rules');

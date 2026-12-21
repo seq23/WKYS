@@ -65,6 +65,12 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
  assert.match(gate('60'),/^Checked on Monday 1 March 2027, moved from Thursday 11 February 2027 \(day 60\) because Tax season runs through it\./,'day 60 inside the period moves past it and both dates print');
  assert.match(gate('90'),/^Checked on Saturday 13 March 2027\./,'day 90 outside the period stays');
  assert.match(gate('30'),/^Checked on Tuesday 12 January 2027\./,'day 30 never moves');
+ // A period that holds no go-live is not called light: its first week says go-lives stay on schedule, later weeks that it continues.
+ {const c2=make(2);c2.decisions.blackouts=[{name:'Peak heating season',quote:'Dec–Feb',from:'2027-01-04',to:'2027-02-26',holds:[]}];
+  const w2=applyFills(blank(2),c2)['First five weeks'];
+  assert.match(w2[3].actions,/\(weeks 4–11\): go-lives stay on schedule\./,'a period that holds nothing says go-lives stay on schedule');
+  assert.match(w2[4].actions,/Peak heating season continues\./,'its later weeks say it continues');
+  assert.ok(!/Light week|no go-live/.test(JSON.stringify(w2)),'never called light when it holds no go-live');}
  const none=applyFills(blank(2),make(2));assert.ok(!JSON.stringify(none).includes('Light week'),'no busy period prints nothing');}
 // Solo free run, 16 Dec 2026: a busy period that outlasts the plan moved the gate to the week after the plan, still inside
 // the period, and the writer's own check date printed after code's. The gate moves to the Monday after the real last day,

@@ -85,7 +85,7 @@
   "prices and credit",
   "substitutions"
  ],
- "blackouts": "month-end close · physical inventory · price-increase season · rebate year-end · peak season (from O3)",
+ "blackouts": "month-end close · physical inventory · price-increase season · rebate year-end · peak season",
  "website_ads": "M2: product data quality on the top 500 SKUs by revenue, category and application pages, B2B portal adoption metric, punchout noted; location pages only where W4 is local; \"thin pages\" warning not applied to real SKU pages",
  "security_rows": [
   "pricing approved-only, looked up by the ERP at the step and never pasted into a prompt",
