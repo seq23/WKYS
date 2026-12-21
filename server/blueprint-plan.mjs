@@ -10,7 +10,7 @@ import {planDates,longDate,PLAN_WEEKS,HOLIDAYS} from './plan-facts.mjs';
 import {buyerFamily,unfence,TRUE_NORTH} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
-import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE,techCount} from '../assets/intake-v2.js';
+import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE,techCount,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 import {MONEY_BANS,moneyKeep} from './money-keep.mjs';
 import {newToolsFromSections,quotedToolsFromSections,personalHours} from './assessment-financial.mjs';
 import {planHours} from './assessment-structure.mjs';
@@ -366,7 +366,10 @@ export const HIRE_HOURS=20;
 const TIME_BACK_DEFAULT='growing the business';
 // The time_back pick as words in a sentence ("put toward growing the business"), never the stored option id.
 const TIME_BACK_WORDS=Object.freeze({grow:'growing the business',serve:'serving customers better',plan:'thinking and planning',lead:'leading the team',build:'building something new',family:'family and life',rest:'rest',health:'your health',learning:'learning',career:'your career',side_project:'a side project'});
-const timeBackWords=answers=>{const id=arr(answers.time_back).find(x=>x&&x!==NOT_SURE);return id?TIME_BACK_WORDS[id]||String(id):TIME_BACK_DEFAULT;};
+// A team inside a company grows its area, not "the business" (the intake labels the pick "Grow my area" for them; AI-leader
+// paid run c222a69, 20 Dec 2026: a health system's AI lead read "put toward growing the business").
+const timeBackWords=answers=>{const inside=INSIDE_COMPANY_TYPES.includes(typeOf(answers)),id=arr(answers.time_back).find(x=>x&&x!==NOT_SURE);
+ if(inside&&(!id||id==='grow'))return 'your area\'s work';return id?TIME_BACK_WORDS[id]||String(id):TIME_BACK_DEFAULT;};
 export function capacity(answers={},ranked=rankCards(answers)){
  const t=typeOf(answers),packId=getPack(answers.c1b).id,trade=answers.trade&&typeof answers.trade==='object'?answers.trade:{};
  const spec=packId==='other'?{constraint:['role','physical','demand'].includes(trade.constraint)?trade.constraint:'role',roles:arr(trade.capacity_roles),unit:str(trade.unit_noun),count:null}

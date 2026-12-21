@@ -10,7 +10,7 @@
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,expertRole} from './packs.mjs';
 import {cardPackId,cardKinds,cardAreas,perCardLine,approvalPoint,listIssue,slotIssue,NO_SLOTS,CARD_LISTS} from './card-parts.mjs';
-import {typeOf,TIME_BACK_CLAUSE} from '../assets/intake-v2.js';
+import {typeOf,TIME_BACK_CLAUSE,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 
 export const GROWTH='Growth moves',SPONSOR='Sponsor memo';
 // A move the model adds from the buyer's own words (G2.2), never a library row; it carries no figure.
@@ -109,22 +109,34 @@ export function worthSentence(worth){
  w=parts.length>2?parts.slice(0,-1).join(', ')+', and '+parts.at(-1):parts.join(' and ');
  return `Measure it by ${w}${/week-1/i.test(w)||/against a target you set/.test(w)||/your own answers/.test(w)?'':', against your week-1 count'}.`;
 }
+// A library move the writer retitled for this buyer's own work ("Speed to lead" became "Work each new denial while its
+// appeal window is wide") is measured by the move's own one number, not the library row's fragment (AI-leader paid run
+// c222a69, 20 Dec 2026: a denial-appeal move printed "Measure it by leads answered within target").
+function movedWorth(move,row,title){
+ const n=str(move?.one_number).replace(/\s+/g,' ').replace(/[.;:]+$/,'');
+ if(title&&row&&title.toLowerCase()!==str(row.opportunity).toLowerCase()&&n.length>=3&&n.length<=160)
+  return `Measure it by ${n[0].toLowerCase()+n.slice(1)}${/\bagainst\b|week-1/i.test(n)?'':', against your week-1 count'}.`;
+ return worthSentence(row?.worth);
+}
 // One full move's code parts: the expert lens, the worth unit from the library row (none for a move from their answers:
 // its worth is the tracked number), the approval point and the per-card line.
 export function growthFrame(move,answers={},{family='owner',approver='',approvals=null}={}){
  const packId=growthPackId(answers),kind=str(move?.expert_kind),id=str(move?.move_id);
  if(!cardKinds(packId).includes(kind))throw new Error(`${GROWTH} ${id} names expert_kind "${kind.slice(0,60)}", not one of this pack's kinds`);
- const role=expertRole(packId,kind,{});if(!role)throw new Error('No expert for kind '+kind);
+ const role=expertRole(packId,kind,{inside:INSIDE_COMPANY_TYPES.includes(typeOf(raw(answers)))});if(!role)throw new Error('No expert for kind '+kind);
  const row=growthLibrary(packId).find(m=>m.id===id)||null,areas=cardAreas(cardPackId(answers),kind),owner=growthContext(answers).full.find(m=>m.id===id)?.for;
  const title=typeof move?.title==='string'&&move.title.trim()?move.title.trim():null;
  return {move_id:id,pack:packId,...(owner?{for:owner}:{}),expert_kind:kind,opportunity:row?.opportunity||null,...(title?{title}:{}),from_answers:id===FROM_ANSWERS,
-  lens:expertLens(role.role,role.process_only),worth:worthSentence(row?.worth),
+  lens:expertLens(role.role,role.process_only),worth:movedWorth(move,row,title),
   approval:approvalPoint(answers,{family,approver,approvals,venture:owner?(owner==='all ventures'?growthContext(answers).owners.filter(o=>o!=='all ventures'):owner):null}),areas,per_card_line:perCardLine(areas)};
 }
 // Every growth part of a written document: the full moves (model + code) and the ranked rest (code only, one line each).
 export function growthFrames(sections={},answers={},family='owner',decisions=null){
  const ctx=growthContext(answers);
- return {full:arr(sections[GROWTH]).map(m=>growthFrame(m,answers,{family,approver:decisions?.c5_approver,approvals:decisions?.c5_approvals})),rest:ctx.rest.map(m=>({move_id:m.id,opportunity:m.opportunity}))};
+ return {full:arr(sections[GROWTH]).map(m=>growthFrame(m,answers,{family,approver:decisions?.c5_approver,approvals:decisions?.c5_approvals})),
+  // The ranked rest is an owner's growth library ("Reviews and referrals", "A packaged offer"): a team inside a company gets
+  // only its full moves, each written for its own work (AI-leader paid run c222a69, 20 Dec 2026).
+  rest:INSIDE_COMPANY_TYPES.includes(typeOf(raw(answers)))?[]:ctx.rest.map(m=>({move_id:m.id,opportunity:m.opportunity}))};
 }
 
 // ---- the sponsor call ----

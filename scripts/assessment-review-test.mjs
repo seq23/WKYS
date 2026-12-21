@@ -10,7 +10,9 @@ const doc3=structureFixtureV3(answersFixture),changed3=structuredClone(doc3.sect
 // A pass with an unclassed finding reads it as a flag (her ruling 19 Dec 2026: only the red list holds); a fail stays a hold.
 {const r=parseReview(JSON.stringify({...pass,findings:fail.findings}));assert.equal(r.verdict,'pass');assert.deepEqual(r.findings,[]);assert.deepEqual(r.flagged,fail.findings,'an unclassed finding under a pass is a flag, never a refusal');
  assert.throws(()=>parseReview(JSON.stringify({...pass,findings:[{...fail.findings[0],class:'hold'}]})),/Inconsistent/,'a pass with a hold finding is still inconsistent');}
-for(const invalid of ['bad',JSON.stringify({...fail,findings:[]}),JSON.stringify({...fail,findings:[{section:'Invented',issue:'Invalid heading here'}]})])assert.throws(()=>parseReview(invalid));
+for(const invalid of ['bad',JSON.stringify({...fail,findings:[]})])assert.throws(()=>parseReview(invalid));
+// An invented heading is kept under Global with its name in front (20 Dec 2026), never a refusal of the whole Blueprint.
+assert.deepEqual(parseReview(JSON.stringify({...fail,findings:[{section:'Invented',issue:'Invalid heading here'}]})).findings,[{section:'Global',issue:'(Invented) Invalid heading here'}]);
 assert.deepEqual(parseReview(JSON.stringify(pass)),pass);
 const repaired=await repairSections(async()=>JSON.stringify(replacement),doc,fail,answersFixture);assert.deepEqual(repaired.sections.Architecture,changed);assert.deepEqual(repaired.sections['Workflow inventory'],doc.sections['Workflow inventory']);
 // A repair that returns the whole document (every section, not only Architecture) keeps only the asked section: every other
@@ -144,7 +146,13 @@ await reviewReport(async messages=>{assert.match(messages[0].content,/Who builds
  await assert.rejects(reviewReport(async()=>JSON.stringify(onBlueprint),answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'proposal'),/Invalid assessment review finding/,'proposal focus must reject non-proposal findings');
  assert.throws(()=>parseReview(JSON.stringify(onBlueprint),{proposal:true,proposalOnly:true}),/Invalid assessment review finding/);
  assert.deepEqual(await reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'report'),onProposal);
- await assert.rejects(reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],null,'report'),/Invalid assessment review finding/);}
+ // A report review with no proposal keeps a proposal-section finding under Global, named, instead of refusing the Blueprint.
+ assert.deepEqual((await reviewReport(async()=>JSON.stringify(onProposal),answersFixture,'Exact report',[],null,'report')).findings,[{section:'Global',issue:'(Implementation proposal) The named customer owner is a placeholder, not the sponsor.'}]);}
+// AI-leader paid run c222a69 (20 Dec 2026): a pass with two flags, one naming "Security" (the heading is "Security and permissions"), was refused
+// whole after $15.57. The flags now ride under Global with their section named; the Blueprint goes on.
+{const paid={version:1,verdict:'pass',findings:[{section:'Build specifications',issue:'Text directs the reader to another section by its exact heading, which points at nothing.',class:'flag'},{section:'Security',issue:'The mitigation text directs the reader to another section by its exact heading.',class:'flag'}]};
+ const r=parseReview(JSON.stringify(paid));assert.equal(r.verdict,'pass');assert.deepEqual(r.findings,[]);
+ assert.deepEqual(r.flagged.map(f=>f.section),['Build specifications','Global']);assert.match(r.flagged[1].issue,/^\(Security\) /);}
 // Paid TEST p2 (5 Dec 2026): five flagged sections still get the one rewrite (the old cap of 4 refused it unrepaired).
 {const five=['Architecture','Three quick wins','Workflow inventory','Personalized prompt library','AI workforce blueprint'];
  const review={version:1,verdict:'fail',findings:five.map(section=>({section,issue:'Names data fields the intake never gave'}))};

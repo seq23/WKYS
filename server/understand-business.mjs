@@ -2,7 +2,7 @@
 // my offers and my business model. Then show me what you can build."). The first section of a business buyer's
 // Blueprint plays back their own answers before any workflow or tool. Code writes every line from the intake: no model
 // words, nothing invented. An answer our AI suggested and the buyer kept unedited is marked as our assumption.
-import {answerText,typeOf} from '../assets/intake-v2.js';
+import {answerText,typeOf,INSIDE_COMPANY_TYPES,visibleFields} from '../assets/intake-v2.js';
 
 export const UNDERSTAND_TITLE='Your business, as we understand it';
 export const UNDERSTAND_INTRO='Before any plan: this is what you told us about your business. If any line is wrong, tell us and the plan is redone around the right answer.';
@@ -35,5 +35,11 @@ export function understandBusiness(v={}){
   rows.push({label,text,suggested:ids.some(id=>sug.has(id)&&answerText(v,id))});
  }
  const have=new Set(rows.map(r=>r.label));
- return {title:UNDERSTAND_TITLE,intro:UNDERSTAND_INTRO,rows,missing:CORE_ROWS.filter(l=>!have.has(l))};
+ // "Not answered yet" names only questions this buyer was asked: a team inside a company is not asked who its customers
+ // are as an owner is (AI-leader paid run c222a69, 20 Dec 2026: a health system's AI lead was told "your best customers
+ // and what you sell" were missing).
+ const asked=new Set(visibleFields(t).map(f=>f.id));
+ const askedRow=l=>ROWS.find(([x])=>x===l)[1].every(id=>asked.has(id));
+ const missing=INSIDE_COMPANY_TYPES.includes(t)?[]:CORE_ROWS.filter(l=>!have.has(l)&&askedRow(l));
+ return {title:UNDERSTAND_TITLE,intro:UNDERSTAND_INTRO,rows,missing};
 }

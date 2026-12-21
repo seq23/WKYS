@@ -10,7 +10,7 @@
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,SHARED_EXPERTS,SAFETY_CRITICAL_PACKS,getPack,expertRole} from './packs.mjs';
 import {ROW_TEXT,cardStop} from './money-keep.mjs';
-import {ALL_FIELDS,LOCKED_APPROVAL,approvalsOf,optionsFor,typeOf} from '../assets/intake-v2.js';
+import {ALL_FIELDS,LOCKED_APPROVAL,approvalsOf,optionsFor,typeOf,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 
 export const CARD='Workflow card';
 // A card that plans none of the buyer's listed workflows (a suggested or curveball card) names this instead of a wf id.
@@ -109,7 +109,7 @@ export function rowStop(card,answers={}){
 export function cardFrame(card,answers={},{name='',approver='',family='owner',approvals=null}={}){
  const packId=cardPackId(answers),kind=str(card?.expert_kind);
  if(!cardKinds(packId).includes(kind))throw new Error(`Workflow card ${str(card?.workflow_id)} names expert_kind "${kind.slice(0,60)}", not one of this pack's kinds`);
- const role=expertRole(packId,kind,{});
+ const role=expertRole(packId,kind,{inside:INSIDE_COMPANY_TYPES.includes(typeOf(raw(answers)))});
  if(!role)throw new Error('No expert for kind '+kind);
  const wfId=str(card?.intake_workflow),row=wfId&&wfId!==NO_INTAKE_WORKFLOW?arr(raw(answers).wf).find(w=>w?.id===wfId):null;
  const stop=rowStop(card,answers);

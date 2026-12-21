@@ -52,8 +52,11 @@ export function expertRole(packId,kind,fill={}){
  // Slot values are code-made bands ("100–500 person", "200–500"): short, plain words only; anything else is dropped.
  // {industry} always comes from the pack, so a buyer's typed line can never reach a role (PD2).
  const safe=v=>typeof v==='string'&&v.trim().length<=40&&/^[\p{L}\p{N} ,.+/&–-]+$/u.test(v.trim());
- const vals={...Object.fromEntries(Object.entries(fill&&typeof fill==='object'?fill:{}).filter(([,v])=>safe(v))),industry:industryNoun(pack.id)};
+ const vals={...Object.fromEntries(Object.entries(fill&&typeof fill==='object'?fill:{}).filter(([,v])=>safe(v))),industry:pack.id==='other'?'':industryNoun(pack.id)};
+ // An unpacked trade has no industry word: its experts read "a veteran operations controller", never "for small businesses"
+ // (AI-leader paid run c222a69, 20 Dec 2026: a regional health system's cards said "fractional CFO for small businesses").
  let role=raw.replace(/\{([^}]+)\}/g,(_,k)=>typeof vals[k]==='string'&&vals[k].trim()?vals[k].trim():'').replace(/\s*\(process only\)/i,'').replace(/\(\s*\)/g,'').replace(/\s{2,}/g,' ').replace(/\bbusiness businesses\b/g,'businesses').trim();
- role=role.replace(/^(?:an?|the)\s+/i,'').replace(/^veteran\s+/i,'');
+ role=role.replace(/\s+(?:for|in)\s*$/i,'').replace(/\bfor\s+businesses\b/,'for businesses').replace(/^(?:an?|the)\s+/i,'').replace(/^veteran\s+/i,'');
+ if(fill&&fill.inside===true)role=role.replace(/^fractional\s+/i,'').replace(/\s+for\s+businesses$/i,''); // a team inside a company has its own finance staff
  return {role,process_only:LICENSED.test(raw)};
 }

@@ -13,6 +13,9 @@ import {fixedQuestionsFor} from '../server/trade-step.mjs';
 import {tradeInputs,NORMALISER_SYSTEM} from '../server/trade-route.mjs';
 import {sponsorContext} from '../server/growth-parts.mjs';
 import {alignIntakeEvidence} from '../server/assessment-structure.mjs';
+import {understandBusiness} from '../server/understand-business.mjs';
+import {expertRole} from '../server/packs.mjs';
+import {growthFrame,growthLibrary,growthPackId} from '../server/growth-parts.mjs';
 
 const INSIDE=I.INSIDE_COMPANY_TYPES;
 assert.deepEqual([...INSIDE].sort(),['ai_leader','champion','division','functional','technology']);
@@ -103,5 +106,18 @@ assert.ok(!/one small business/i.test(readFileSync('server/trade-route.mjs','utf
 // A quote without the commas still finds the intake text that has them.
 {const sec={x:[{fact_key:'budget',fact_quote:'Monthly: US$2000 (exact figure)'}]};alignIntakeEvidence(sec,{intake_version:2,budget:'Monthly: US$2,000 (exact figure).'});
  assert.equal(sec.x[0].fact_quote,'Monthly: US$2,000 (exact figure)');}
+
+// AI-leader paid run c222a69 (20 Dec 2026), read as a regional health system's AI lead:
+// "Not answered yet" never names a question this buyer was not asked; owners still see it.
+assert.deepEqual(understandBusiness({c1:'ai_leader',c1b:'other',c1b_line:'Regional health system'}).missing,[]);
+assert.deepEqual(understandBusiness({c1:'owner',c1b:'other',c1b_line:'Bakery'}).missing,['Your best customers','What you sell']);
+// An unpacked trade's experts never say "small business"; inside a company, no "fractional".
+for(const k of ['cash and AR','reporting and KPIs','team capacity and training','content and website']){
+ assert.doesNotMatch(expertRole('other',k,{}).role,/small business|\bfor$/);
+ assert.doesNotMatch(expertRole('other',k,{inside:true}).role,/fractional|small business/);}
+// A retitled library move is measured by its own number.
+{const a={c1:'ai_leader',c1b:'other'},row=growthLibrary(growthPackId(a))[0];
+ const f=growthFrame({move_id:row.id,expert_kind:'reporting and KPIs',title:'Work each new denial while its appeal window is wide',one_number:'Denials that passed their deadline unworked, each month'},a);
+ assert.equal(f.worth,'Measure it by denials that passed their deadline unworked, each month, against your week-1 count.');}
 
 console.log('INSIDE_BUYERS_PASS: one inside list; owner questions and money moves only for areas they run; ideas to pass on; every question feeds something; the trade step knows the role');
