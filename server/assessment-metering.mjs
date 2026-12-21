@@ -21,11 +21,25 @@ export async function budgetBlockCode(call,purpose){
  if(!RESEARCH_PURPOSES.includes(purpose))return 'BUDGET_OR_LEASE_BLOCKED';
  try{const row=(await rest(call,'spry_ai_budget',{select:'research_daily_microusd',id:'eq.true'}))?.[0];const v=row?.research_daily_microusd,n=typeof v==='number'||(typeof v==='string'&&/^\d+$/.test(v))?Number(v):NaN;return Number.isFinite(n)&&n<=0?'RESEARCH_CAP_BLOCKED':'BUDGET_OR_LEASE_BLOCKED';}catch{return 'BUDGET_OR_LEASE_BLOCKED';}
 }
+// A founder check or rewrite is never refused by a count or a dollar amount (blueprint-founder-no-budget-refusal.sql, her
+// words 21 Dec 2026). The reserve function still says only "no", so the reason is read here and named, never "budget".
+export async function founderRefusalReason(call,client,revision){
+ const fallback='The AI call did not start and nothing was charged. Reload the page and try again.';
+ try{
+  if((await rest(call,'spry_ai_operations',{select:'paused',id:'eq.true'}))?.[0]?.paused===true)return 'AI work is paused in Settings. Turn it back on there, then try again. Nothing was charged.';
+  if(!uuid.test(client||''))return fallback;
+  const a=(await rest(call,'spry_assessments',{select:'revision,draft_status,ai_consent_at',client_id:'eq.'+client}))?.[0];
+  if(a?.draft_status==='running')return 'A new draft of this Blueprint is being written right now. Try again when it finishes. Nothing was charged.';
+  if(a&&a.revision!==revision)return 'This Blueprint changed since the page loaded. Reload the page and try again. Nothing was charged.';
+  if(a&&!a.ai_consent_at)return 'The customer has withdrawn permission for AI work on this Blueprint. Nothing was charged.';
+ }catch{/* unread: the general line, never a guess */}
+ return fallback;
+}
 export async function reserveProvider(call,{provider,purpose,model=provider,input=0,output=0,job=null,client=null,revision=null,actor=null}){
  need(typeof call==='function',503,'Provider database reservation required.');
  const cost=job?underCeiling(job,purpose,input,output):0;
  const id=await rpc(call,'spry_reserve_assessment_provider',{p_provider:provider,p_purpose:purpose,p_model:model,p_input:input,p_output:output,p_job:job?.id??null,p_lease:job?.lease_id??null,p_client:client,p_revision:revision,p_actor:actor});
- if(!uuid.test(id||'')){if(job){const code=await budgetBlockCode(call,purpose);throw new AssessmentJobError(code,code==='RESEARCH_CAP_BLOCKED'?'The daily research budget is $0.':'Assessment provider budget unavailable, eligibility changed or lease lost.');}throw new HttpError(503,'Approved provider budget unavailable or exhausted.');}
+ if(!uuid.test(id||'')){if(job){const code=await budgetBlockCode(call,purpose);throw new AssessmentJobError(code,code==='RESEARCH_CAP_BLOCKED'?'The daily research budget is $0.':'Assessment provider budget unavailable, eligibility changed or lease lost.');}throw new HttpError(409,await founderRefusalReason(call,client,revision),'AI_CALL_REFUSED');}
  if(job&&typeof job==='object'&&!Object.isFrozen(job)){job.reserved_microusd=Number(job.reserved_microusd)+cost;if(Number.isSafeInteger(job.ai_calls))job.ai_calls++;const renewed=Math.max(Date.parse(job.lease_until||'')||0,Date.now()+LEASE_RENEW_MS);job.lease_until=new Date(renewed).toISOString();}
  return id;
 }

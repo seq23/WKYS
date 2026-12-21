@@ -83,7 +83,7 @@ try{
  resultId=other;await assert.rejects(run(),/receipt could not be recorded/);
  resultId=null;await assert.rejects(run(),/receipt could not be recorded/);resultId=rid;
  usageOK=false;const before=recorded;await assert.rejects(run(),e=>e.code==='PROVIDER_RECEIPT_UNCERTAIN'&&e.retryable===false);assert.equal(recorded,before);usageOK=true;
- reserveId=null;const requestsBefore=providerCalls;await assert.rejects(run(),/budget/);assert.equal(providerCalls,requestsBefore);reserveId=rid;
+ reserveId=null;const requestsBefore=providerCalls;await assert.rejects(run(),e=>e.status===409&&/did not start and nothing was charged/.test(e.message)&&!/budget/i.test(e.message));assert.equal(providerCalls,requestsBefore);reserveId=rid;
  verdict=fail;assert.equal((await run()).verdict.verdict,'fail');
 }finally{globalThis.fetch=original;}
 console.log('Durable review receipt tests: exact report/proposal hashes, reviewer model selection, wrong receipt rejection, usage failure, budget denial, and recorded FAIL. Database behavior mocked.');
