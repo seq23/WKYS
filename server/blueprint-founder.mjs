@@ -64,15 +64,44 @@ export function clientRevisionMessages({answers,evidence,sections,targetSections
 }
 // One client revision, from the writer's reply to a checked, merged Blueprint. Shared by the founder's route and the AI-drafted
 // revision job, so both stop at exactly the same refusals. `generate(messages)` returns the writer's raw reply text.
-export async function generateClientRevision({d,cleanNotes,cleanOrders,targetSections=[],generate}){
+// Edit mode (the AI-drafted revision job). A change that touches most of the Blueprint, such as "we moved from Podium to
+// Birdeye" (22 of 24 sections name the tool), made the writer retype nearly every section and run into its 96,000-token
+// ceiling: "Claude reply incomplete or truncated" after ten minutes and $3 (TEST walk 21 Dec 2026). An editor marks up the
+// text instead of retyping it: the writer returns only the passages to change, and code applies them to the exact text.
+export const EDIT_RULE='Return ONLY JSON {"version":1,"edits":[{"section":"<exact section heading>","find":"<text copied character for character from that section>","replace":"<the new text>"}]}. Each find is a short passage (a phrase or one sentence) copied exactly from the current section, including punctuation; it replaces every place that exact text appears in that section. Return one edit per distinct passage to change, as many edits as the change needs, and never a whole section. Leave out every section the client notes and founder instructions do not touch.';
+const MAX_EDITS=400,MAX_FIND=4000,MAX_REPLACE=12000;
+const countIn=(v,find)=>typeof v==='string'?v.split(find).length-1:Array.isArray(v)?v.reduce((n,x)=>n+countIn(x,find),0):v&&typeof v==='object'?Object.values(v).reduce((n,x)=>n+countIn(x,find),0):0;
+const replaceIn=(v,find,rep)=>typeof v==='string'?v.split(find).join(rep):Array.isArray(v)?v.map(x=>replaceIn(x,find,rep)):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,replaceIn(x,find,rep)])):v;
+// -> {sections (only the changed ones), applied, unapplied:[{section,find,replace,why}]}. Pure; never touches a key name.
+export function applySectionEdits(sections,edits,editable){
+ need(Array.isArray(edits)&&edits.length>=1&&edits.length<=MAX_EDITS,502,'Client revision model returned no usable edits.');
+ const out={},unapplied=[];let applied=0;
+ for(const e of edits){
+  const section=typeof e?.section==='string'?e.section:'',find=typeof e?.find==='string'?e.find:'',replace=typeof e?.replace==='string'?e.replace:null;
+  need(editable.has(section),502,'Client revision model returned an invalid section heading.');
+  if(!find.trim()||find.length>MAX_FIND||replace===null||replace.length>MAX_REPLACE||find===replace){unapplied.push({section,find:find.slice(0,300),replace:String(replace??'').slice(0,300),why:'not a usable edit'});continue;}
+  const current=section in out?out[section]:sections[section];
+  if(!countIn(current,find)){unapplied.push({section,find:find.slice(0,300),replace:replace.slice(0,300),why:'text not found in the section'});continue;}
+  out[section]=replaceIn(current,find,replace);applied++;
+ }
+ return {sections:out,applied,unapplied};
+}
+export async function generateClientRevision({d,cleanNotes,cleanOrders,targetSections=[],generate,editMode=false}){
  const editableHeadings=new Set(schema.filter(s=>s.min>0).map(s=>s.heading));
  const sections=d.export_json.sections,answers=d.intake,evidence=d.export_json.evidence;
- const targetRule=targetSections.length
+ const targetRule=editMode?EDIT_RULE:targetSections.length
   ?`Update ONLY these requested sections and return ONLY JSON {"version":1,"sections":{...}} containing those exact section keys: ${JSON.stringify(targetSections)}.`
   :'Identify ONLY the sections directly mentioned or affected by the client notes and return ONLY JSON {"version":1,"sections":{...}} containing ONLY those modified section keys; untouched sections will be preserved verbatim.';
  const raw=await generate(clientRevisionMessages({answers,evidence,sections,targetSections,targetRule,cleanNotes,cleanOrders}));
  let parsedReply;
  try{parsedReply=JSON.parse(unfence(raw));}catch{need(false,502,'Client revision model returned invalid JSON.');}
+ let unapplied=[];
+ if(editMode){
+  need(parsedReply&&typeof parsedReply==='object'&&Array.isArray(parsedReply.edits),502,'Client revision model returned an invalid edits payload.');
+  const ed=applySectionEdits(sections,parsedReply.edits,editableHeadings);
+  need(ed.applied>=1,502,'None of the writer\'s edits matched the Blueprint text, so nothing changed.');
+  parsedReply={sections:ed.sections};unapplied=ed.unapplied;
+ }
  need(parsedReply&&typeof parsedReply==='object'&&!Array.isArray(parsedReply)&&parsedReply.sections&&typeof parsedReply.sections==='object'&&!Array.isArray(parsedReply.sections),502,'Client revision model returned an invalid sections payload.');
  const returnedKeys=Object.keys(parsedReply.sections);
  need(returnedKeys.length>=1,502,'Client revision model proposed no section updates.');
@@ -83,7 +112,7 @@ export async function generateClientRevision({d,cleanNotes,cleanOrders,targetSec
  const mergedSections={...sections,...parsedReply.sections};
  const generated=buildEditedBlueprint(mergedSections,answers,evidence,d.export_json);
  const consistency_warnings=consistencyIssues(generated.sections,{...allowedFigures(answers,evidence,renderFinancialModel(answers)),eligibleHours:Number(answers?.finance_eligible_hours_week),answers});
- return {generated,consistency_warnings,diff:proposedComparison(sections,generated.sections)};
+ return {generated,consistency_warnings,diff:proposedComparison(sections,generated.sections),unapplied};
 }
 // The two independent, separately metered publication reviews of a private draft (the report, then the offer the customer can
 // buy). Shared by the founder's QA route and the AI-drafted revision job. {ok:false,refusal} when either review does not pass;

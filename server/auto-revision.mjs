@@ -70,7 +70,9 @@ async function draft(env,call,job,deps){
  need(instructions.length>=10&&instructions.length<=3000,502,'The instruction writer returned no usable instructions.');
  assertNoSecrets(instructions,'AI-written instructions');
  // 2. The revision, exactly as the founder's own assistant makes it.
- const out=await generateClientRevision({d:d0,cleanNotes,cleanOrders:instructions,targetSections:[],generate});
+ // Edit mode: the writer marks up only the passages to change (blueprint-founder.mjs EDIT_RULE), so a change that touches the
+ // whole Blueprint fits in one call instead of retyping every section past the writer's output ceiling.
+ const out=await generateClientRevision({d:d0,cleanNotes,cleanOrders:instructions,targetSections:[],generate,editMode:true});
  const changes=out.diff.map(c=>({section:c.section,before:c.before,after:c.after}));
  need(changes.length>0,502,'The draft changed nothing, so there is nothing to approve.');
  need(await rpc(call,'spry_autorev_record',{p_job:id,p_instructions:instructions,p_changes:changes})===true,502,'The instructions could not be recorded.');
@@ -85,6 +87,14 @@ async function draft(env,call,job,deps){
  if(!q.ok){
   const qa={verdict:'fail',findings:q.refusal.findings||[],report_passed:q.refusal.report_passed===true};
   need(await rpc(call,'spry_autorev_finish',{p_job:id,p_state:'held',p_qa:qa,p_failure:'The quality check found something only you can decide.'})===true,502,'The hold could not be recorded.');
+  return 'held';
+ }
+ // An edit whose text was not found in the Blueprint was not applied, so part of the request may still be undone: the founder
+ // decides, it is never sent by itself.
+ if(out.unapplied?.length){
+  const findings=out.unapplied.slice(0,20).map(u=>`Not applied in ${u.section} (${u.why}): "${u.find}" -> "${u.replace}"`);
+  const qa={verdict:'pass',findings,report_passed:true,unapplied:out.unapplied.length};
+  need(await rpc(call,'spry_autorev_finish',{p_job:id,p_state:'held',p_qa:qa,p_failure:out.unapplied.length+' of the writer\'s edits did not match the Blueprint text; check them before approving.'})===true,502,'The hold could not be recorded.');
   return 'held';
  }
  // 4. The digest. One-click only when it has no flag; a digest that cannot be stored is never read as clean.
