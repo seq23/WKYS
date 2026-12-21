@@ -117,12 +117,18 @@ export async function generateClientRevision({d,cleanNotes,cleanOrders,targetSec
 // The two independent, separately metered publication reviews of a private draft (the report, then the offer the customer can
 // buy). Shared by the founder's QA route and the AI-drafted revision job. {ok:false,refusal} when either review does not pass;
 // {ok:true,...} carries both receipts and every flagged or cleanup item the reviews filed beside a pass.
-export async function independentQa({env,serviceRpc,d,client,actor,review=durableReview}){
+export async function clientCorrections(serviceRpc,client){
+ try{const r=await rpc(serviceRpc,'spry_founder_revision_requests',{p_client:client});
+  const list=(Array.isArray(r?.requests)?r.requests:[]).filter(x=>x&&x.since_delivery!==false&&typeof x.message==='string'&&x.message.trim()).slice(0,20).reverse();
+  return list.map((x,i)=>`Request ${i+1} (${String(x.created_at||'').slice(0,10)}):\n${x.message.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,' ').trim()}`).join('\n\n').slice(0,20000);
+ }catch{return '';}
+}
+export async function independentQa({env,serviceRpc,d,client,actor,review=durableReview,corrections=''}){
  const verified=publicationDetails(d.report,d.intake,d.export_json.evidence);
  need(verified.report===d.report&&await hash(d.report)===d.export_json.report_sha256,409,'Candidate failed deterministic checks.');
  const snapshot={snapshot_id:d.research_snapshot_id,export:d.export_json};
  const canonicalProposal=implementationProposal({format:'structured',report_sha256:d.export_json.report_sha256,sections:d.export_json.sections});
- const context={purpose:'publication_review',client,revision:d.assessment_revision+1,actor};
+ const context={purpose:'publication_review',client,revision:d.assessment_revision+1,actor,...(corrections?{client_corrections:corrections}:{})};
  // A revision that carries a proposal is reviewed AS the offer the customer will be able to buy; release then issues it.
  const issue=typeof d.proposal==='string'&&d.proposal.trim()!=='';
  const outcome=await review(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'report'},d.proposal,issue,snapshot);
@@ -434,7 +440,8 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
  }
  if(path==='admin/blueprints/qa'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);need(['needs_qa','held'].includes(d.state),409,'QA may run only for an edited private revision.');
-  const q=await independentQa({env,serviceRpc,d,client,actor:user.id});
+  // The client's requests since delivery travel with the review, so a fact they corrected is not held as a mistake.
+  const q=await independentQa({env,serviceRpc,d,client,actor:user.id,corrections:await clientCorrections(serviceRpc,client)});
   if(!q.ok)return q.refusal;
   return {ok:await ownerRpc('spry_blueprint_bind_review',{p_client:client,p_revision:rev,p_review:q.review_id,p_proposal_review:q.proposal_review_id}),review_id:q.review_id,proposal_review_id:q.proposal_review_id};
  }

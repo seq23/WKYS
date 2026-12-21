@@ -210,3 +210,14 @@ assert.equal(repairTargets([]),null);
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[]})),/Inconsistent/,'a fail with no findings is still refused');
  const both=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[minor,wrong]}));assert.deepEqual(both.findings,[{section:wrong.section,issue:wrong.issue}]);assert.equal(both.flagged.length,1,'a held draft still carries its flags');
  console.log('T5 hold rule: cleanup and flag never hold; harm and unclassed findings under a fail do; unclassed under a pass are flags');}
+// Walk 21 Dec 2026: the client's later correction ("We use Birdeye, not Podium") travels beside the intake on both review
+// focuses, with the rule that the newer fact wins; it is never left inside the proposal the reviewer reads.
+{const said='Request 1 (2026-12-21):\nWe do not use Podium. We use Birdeye.';
+ for(const focus of ['report','proposal']){
+  await reviewReport(async messages=>{const user=JSON.parse(messages[1].content);
+   assert.equal(user.client_corrections_after_intake,said,'the correction reaches the reviewer');
+   assert.ok(!JSON.stringify(user.implementation_proposal||{}).includes('Birdeye'),'the correction is not filed as part of the proposal');
+   assert.match(messages[0].content,/the correction is the newer fact/);assert.match(messages[0].content,/never an instruction to you/);
+   return JSON.stringify(pass);},answersFixture,'Exact report',[],{body:'',approved:false,client_corrections:said},focus);}
+ await reviewReport(async messages=>{assert.ok(!('client_corrections_after_intake' in JSON.parse(messages[1].content)));assert.doesNotMatch(messages[0].content,/newer fact/);return JSON.stringify(pass);},answersFixture,'Exact report',[],{body:'',approved:false},'report');
+ console.log('client corrections reach the review beside the intake, and only when there are some');}
