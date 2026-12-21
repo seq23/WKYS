@@ -1,8 +1,8 @@
 {
   "schema": "search-loop-week-v1",
-  "week": "2026-W51",
+  "week": "2026-W52",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-20T15:41:18.539Z",
+  "generated_at": "2026-12-21T19:50:47.159Z",
   "state": "off",
   "published": 0,
   "indexed": 0,
@@ -16,10 +16,10 @@
   "held_by_cap": 0,
   "redirected": [],
   "cap": {
-    "max_live_pages": 19,
+    "max_live_pages": 21,
     "live": 0,
-    "room": 19,
-    "why": "up from 17 to 19: Google impressions 1160 in the last 28 days beat 0 in the 28 before (Search Console has no rows for 2026-10-18..2026-11-14: the site had no impressions before 2026-11-15)"
+    "room": 21,
+    "why": "up from 19 to 21: Google impressions 1165 in the last 28 days beat 0 in the 28 before (Search Console has no rows for 2026-10-24..2026-11-20: the site had no impressions before 2026-11-21)"
   },
   "notes": [
     "Search loop is switched off (mode=off)",
@@ -68,7 +68,7 @@
     "queued": []
   },
   "seeds": {
-    "configured": 8,
+    "configured": 10,
     "built": [],
     "strengthened": [],
     "answered_by": [],
@@ -105,8 +105,16 @@
       {
         "query": "which property management tasks to automate with ai first",
         "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "what should an ai readiness assessment report include for a small business",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "ai intake calls and paperwork for bail bond agency privacy compliance",
+        "reason": "FIND has not read this seed yet"
       }
     ]
   },
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/50645303286"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/50884505624"
 }
