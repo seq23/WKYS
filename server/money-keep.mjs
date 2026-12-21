@@ -51,7 +51,7 @@ export const ROW_TEXT=Object.freeze({
  hire_alternatives:'Before you hire: options to compare are a part-time or seasonal helper, an outsourced service for this one job (bookkeeping, answering, scheduling), or a fractional specialist.',
  sbdc:'Small Business Development Centers and SCORE mentors give free advising.',
  nonprofit:'Nonprofit programmes from Google Workspace, Microsoft 365 and the AI vendors, only if your organisation is a registered nonprofit.',
- mep:'The Manufacturing Extension Partnership in your state.',
+ mep:'Your state\'s Manufacturing Extension Partnership gives low-cost help to small and mid-sized manufacturers.',
  family_plan:'Check whether a subscription you pay twice can be shared on your family plan.',
  bill_call:bill=>`Call script for ${bill}: ask for a better rate or a retention offer. Your AI drafts it; you make the call.${bill==='insurance'?' '+INSURANCE_SCRIPT_LINE:''}`,
  stop_test:'Test it: stop for two weeks and see who asks.',
@@ -126,7 +126,9 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
    if(!NO_SURCHARGE_LINE.includes(pack))add({kind:'surcharging',what:line('surcharging_line'),from:'pay_methods',where:'check'});}
   if(['31_60','60_plus'].includes(v.days_to_paid))add({kind:'slow_pay',what:ROW_TEXT.slow_pay({'31_60':'31 to 60 days','60_plus':'over 60 days'}[v.days_to_paid]),from:'days_to_paid',where:'check'});
   if(pays.includes('check'))add({kind:'paper',what:ROW_TEXT.paper_checks,from:'pay_methods',where:'check'});
-  add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[line('deposits_line')]:[]),line('late_fee_line')]});
+  // Deposits, late fees and the MEP are owner-business moves: a division or team inside a company sets none of them (paid run
+  // 3e81cc9, 20 Dec 2026: a corporate packaging division was told to take deposits and apply to its state MEP).
+  if(!inside)add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[line('deposits_line')]:[]),line('late_fee_line')]});
   if(['solo','owner','combined'].includes(type))add({kind:'separate',what:ROW_TEXT.separate_accounts,from:'buyer type',where:'check'});
   // PD135: phones and renewals.
   if(arr(v.phone_setup).some(p=>['landline','multi_line'].includes(p)))add({kind:'phones',what:ROW_TEXT.phones,from:'phone_setup',where:'check'});
@@ -137,16 +139,20 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
   // PD133: eligibility checks, never a promised outcome.
   if(['nonprofit','school'].includes(v.org_status))add({kind:'eligibility',what:ROW_TEXT.nonprofit,from:'org_status',where:'check',lines:[line('eligibility_line')]});
   if(!inside)add({kind:'eligibility',what:ROW_TEXT.sbdc,from:'buyer type',where:'check',lines:[line('eligibility_line')]});
-  if(pack==='manufacturing')add({kind:'eligibility',what:ROW_TEXT.mep,from:'industry',where:'check',lines:[line('eligibility_line')]});
+  if(pack==='manufacturing'&&!inside)add({kind:'eligibility',what:ROW_TEXT.mep,from:'industry',where:'check',lines:[line('eligibility_line')]});
   // PD138: alternatives to hiring.
   if(hire_card)add({kind:'hiring',what:ROW_TEXT.hire_alternatives,from:'otherwise',where:'check',lines:[line('worker_classification_line')]});
  }
  for(const r of renewals){const tool=str(r?.tool),month=str(r?.month);if(tool&&month&&month!=='not_sure'&&!cutTools.has(tool.toLowerCase()))add({kind:'renewal',what:ROW_TEXT.renewal(tool,month),from:'renewals',tool,where:'renewal calendar'});}
  // PD136: the $0 budget path and inside-company buyers with no budget.
  if(v.c14==='zero')add({kind:'zero_budget',what:ROW_TEXT.zero_budget,from:'c14',where:'plan'});
- if(inside&&['with_approval','no_budget','not_sure'].includes(v.spend)){ // PD136: "not sure" is planned as "with approval"add({kind:'zero_budget',what:ROW_TEXT.zero_budget_pilot,from:'spend',where:'plan'});
-  if(SUITE_NAME[v.c9])add({kind:'zero_budget',what:ROW_TEXT.inside_company_ai(SUITE_NAME[v.c9]),from:'c9',where:'check'});
-  add({kind:'zero_budget',what:ROW_TEXT.procurement,from:'spend',where:'check'});add({kind:'zero_budget',what:ROW_TEXT.baseline_case,from:'spend',where:'check'});}
+ // PD136: "not sure" is planned as "with approval". The pilot line sat inside this comment until 20 Dec 2026, so it never ran.
+ // Said only when it is true: no new tool in the plan.
+ if(inside&&['with_approval','no_budget','not_sure'].includes(v.spend)&&!arr(new_tools).length)add({kind:'zero_budget',what:ROW_TEXT.zero_budget_pilot,from:'spend',where:'plan'});
+ // A team inside a company gets its own money moves whatever its budget (paid run 3e81cc9: once the owner-only deposit line
+ // left inside buyers, a technology buyer with a budget had no rows at all).
+ if(inside){if(SUITE_NAME[v.c9])add({kind:'zero_budget',what:ROW_TEXT.inside_company_ai(SUITE_NAME[v.c9]),from:'c9',where:'check'});
+  add({kind:'zero_budget',what:ROW_TEXT.procurement,from:'buyer type',where:'check'});add({kind:'zero_budget',what:ROW_TEXT.baseline_case,from:'buyer type',where:'check'});}
  // PD139: household money (individuals and the personal lane of combined buyers).
  if(individual||type==='combined'){
   if(['apple_family','google_family'].includes(v.i4))add({kind:'household',lane:'personal',what:ROW_TEXT.family_plan,from:'i4',where:'check'});

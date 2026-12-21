@@ -108,7 +108,7 @@ export function figureRole(text,at,raw){
  const t=String(text),pre=t.slice(Math.max(0,at-90),at),post=t.slice(at+String(raw).length,at+String(raw).length+50);
  if(!String(raw).includes('%'))return '';
  const sentence=pre.slice(Math.max(pre.lastIndexOf('. '),pre.lastIndexOf('¶'),pre.lastIndexOf('\n'))+1);
- if(/\b(?:at least|at most|no more than|no less than|no fewer than|a minimum of|a maximum of|minimum|maximum|target(?:ed)?(?: of)?|goal(?: of)?|aim(?:s|ed)? (?:for|at)|(?:pass bar|threshold|limit|cap|bar|target|goal)(?: (?:is|of|at|set (?:to|at)))?)\s*(?:of\s*|at\s*|[:=]\s*)?$/i.test(sentence))return 'threshold';
+ if(/\b(?:at least|at most|no more than|no less than|no fewer than|a minimum of|a maximum of|minimum|maximum|target(?:ed)?(?: of)?|goal(?: of)?|start(?:s|ing)? at|set (?:at|to)|aim(?:s|ed)? (?:for|at)|(?:pass bar|threshold|limit|cap|bar|target|goal)(?: (?:is|of|at|set (?:to|at)))?)\s*(?:of\s*|at\s*|[:=]\s*)?$/i.test(sentence))return 'threshold';
  if(/^\s*(?:\w+\s+)?(?:threshold|target|pass bar|bar|goal|cap|limit)\b/i.test(post)||/^\s*(?:or|and)\s+(?:more|less|higher|lower|fewer|better|worse|above|below|over|under)\b/i.test(post))return 'threshold';
  if(/^\s*\(\s*planted error/i.test(post))return 'example';
  const lead=t.slice(Math.max(0,at-300),at),cut=Math.max(lead.lastIndexOf('. '),lead.lastIndexOf('¶'),lead.lastIndexOf('\n'));
@@ -163,7 +163,11 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
     if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/\b(\d{1,4})\s+(?:[A-Za-z0-9][\w.+-]*\s+){0,6}seats?\b/g)].map(m=>Number(m[1]));
      if(found.some((g,k)=>k!==j&&sourced[k]&&g.key.startsWith('usd:')&&counts.some(n=>n*Number(g.key.slice(4))===cents)))sources=[{kind:'arithmetic',ref:'seat count × unit price in the same line'}];}
     // A target, threshold or sample value the text sets itself (never a dollar figure).
-    if(!sources.length&&f.key.startsWith('pct:')){const role=marked.get(`${where}|${f.raw}`)||figureRole(value,f.start,f.raw);
+    // A percent in a card's expected output whose number is in the same card's example input is that sample's data carried
+    // through (paid run 3e81cc9, 20 Dec 2026: "Actual 4.1, Plan 3.0" in, "4.1% against 3.0%" out were 4 of the division's 7
+    // founder flags). A percent the input does not hold (a wrong worked figure) still flags.
+    const fromInput=field==='expected_output'&&typeof row?.example_input==='string'&&[...row.example_input.matchAll(/-?\d+(?:\.\d+)?/g)].some(m=>Number(m[0])===Number(String(f.raw).replace(/[%,\s]/g,'')));
+    if(!sources.length&&f.key.startsWith('pct:')){const role=marked.get(`${where}|${f.raw}`)||(fromInput?'example':'')||figureRole(value,f.start,f.raw);
      if(role)sources=[{kind:'stated',ref:`a ${role==='example'?'sample value':role} the plan sets itself, not a claim about the world`}];}
     const named=claims.get(`${where}|${f.raw}`);
     if(named&&bareHolds(named,f.key)&&!sources.some(s=>s.kind==='intake'&&s.ref===named))sources=[...sources,{kind:'intake',ref:named}];

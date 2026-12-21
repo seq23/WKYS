@@ -59,7 +59,10 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    if(level==='cleanup')warnings.add('CLEANUP_LEFT: '+codes[i]);else waivedFlags.push({section:'Global',kind:level==='red'?'RED: still open after three tries':unlabelled?'unlabelled problem, still open after three tries':'still open after three tries',text});}
   return true;};
  // Admit a draft with its refusals waived one by one (each still named in the flags); null when one cannot be waived.
- const admitWaived=(doc,e)=>{let err=e;for(let i=0;i<60;i++){if(!waive(err))return null;
+ // A check that throws a message already waived ignored its waiver (a code fault, not a draft slip): it is named
+ // (WAIVER_IGNORED) instead of looping on, so it can never pass for "held after three tries" again (paid run 3e81cc9).
+ const admitWaived=(doc,e)=>{let err=e;for(let i=0;i<60;i++){const before=waivedMsgs.length;if(!waive(err))return null;
+  if(i>0&&waivedMsgs.length===before){const c=admissionCode(err);warnings.add('WAIVER_IGNORED: '+c);console.error('WAIVER_IGNORED',c);return null;}
   try{return underWaiver(()=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),a.answers,{version:CURRENT_VERSION,soft:[]}),a.answers,evidence,502,{soft:[]}));}
   catch(next){if(next instanceof AssessmentJobError)throw next;if(!(next instanceof HttpError))return null;err=next;}}return null;};
  // (A fault inside a check that a waiver let run on is no refusal of the draft: the draft is held exactly as before.)

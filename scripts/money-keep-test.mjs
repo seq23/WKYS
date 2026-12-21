@@ -9,6 +9,13 @@ const NOW=Date.parse('2026-12-12T12:00:00Z');
 const owner={c1:'owner',c9:'google',c21:[{tool:'Squarespace',usd:'23'},{tool:'Hootsuite',usd:'99'},{tool:'Calendly',usd:''}],c8:['chatgpt_plus','claude_pro'],pay_methods:['card'],renewals:[{tool:'Hootsuite',month:'March'}]};
 const m=moneyKeep({answers:owner,pack:'home_services',new_tools:[{product:'Jobber',usd_month:69}],now:NOW});
 const text=moneyKeepText(m);
+// Paid run 3e81cc9 (20 Dec 2026): deposits, late fees and the MEP are owner-business moves, never a division's.
+{const kinds=x=>moneyKeep({answers:x,pack:'manufacturing',now:NOW}).rows?.map(r=>r.kind)||[];const t=x=>moneyKeepText(moneyKeep({answers:x,pack:'manufacturing',now:NOW}));
+ assert.doesNotMatch(t({c1:'division'}),/deposit|Manufacturing Extension|late fee/i,'a division gets no owner-business money moves');
+ assert.match(t({c1:'owner'}),/Manufacturing Extension Partnership gives low-cost help/,'an owner manufacturer still gets the MEP, as a sentence');
+ assert.match(t({c1:'technology',spend:'have_budget'}),/time-boxed pilot/,'an inside buyer with a budget still gets inside-company money moves');
+ assert.match(t({c1:'division',spend:'with_approval'}),/Card 1 runs only on tools you already have/,'the pilot line runs (it sat inside a comment)');
+ assert.doesNotMatch(moneyKeepText(moneyKeep({answers:{c1:'division',spend:'with_approval'},pack:'manufacturing',new_tools:[{product:'Jobber',usd_month:69}],now:NOW})),/Card 1 runs only on tools you already have/,'never said when the plan buys a tool');}
 // Every c21 row is named; the pinned opener leads.
 for(const t of ['Squarespace','Hootsuite','Calendly'])assert.ok(text.includes(t),`${t} is named`);
 assert.equal(text.split('\n')[0],line('money_opener_pd127'));

@@ -5,6 +5,7 @@
 // money check admits the paid TEST p3 functional draft's wording while still refusing a real savings claim.
 import assert from 'node:assert/strict';
 import {parseStructure,structurePrompt,alignIntakeEvidence,REFERENCE,REFERENCE_WORDS,elevationIssue,buyerFamily,renderStructure,SITUATION_KINDS,FINISHED,SKIP,FIRST_WEEKS,SITUATION,DRAFT_MAX,REPORT_MAX,WORKFLOW_MAX,fieldMax,V4_ONLY,schema,shapeOk} from '../server/assessment-structure.mjs';
+import {withWaived} from '../server/funnel.mjs';
 import {validateAssessmentQuality,voiceFinding,buyerLimits,limitUses} from '../server/assessment-qa.mjs';
 import {pageOneFigures,pageOneBusiness,attachFinancialModel,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
@@ -170,6 +171,11 @@ assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind L
   assert.ok(e.findings.some(f=>f.section===section&&pattern.test(f.issue)),JSON.stringify(e.findings));return true;});
  refusedAs(p=>{p.value_month_usd+=5;},'Prioritized opportunities',/^Page 1 differs from Costs and capacity: value_month_usd/);
  refusedAs(p=>{p.hours_month+=1;},'Prioritized opportunities',/hours_month/);
+ // Waived after its tries, the conflict is dropped like every other refusal (paid run 3e81cc9, 20 Dec 2026: this throw
+ // skipped the waiver list and held a paid AI-leader Blueprint on one untraced cost figure). Proven red on main.
+ {const msg='Assessment QA CROSS_SECTION_CONFLICT: Prioritized opportunities. Correct the indicated field and retry.';
+  const r=withWaived([msg],()=>validateAssessmentQuality(checked,a,[],502,{pageOne:drift(p=>{p.value_month_usd+=5;})}));
+  assert.ok(r.value&&r.hits.includes(msg),'a waived cross-section conflict admits the draft and is recorded as a hit');}
  refusedAs(p=>{p.new_cost_month_usd+=20;},'Cost assumptions',/new_cost_month_usd/);
  refusedAs(p=>{p.payback_weeks=12;},'Cost assumptions',/payback_weeks/);
  refusedAs(p=>{p.top.reverse();},'Prioritized opportunities',/top workflows/);
