@@ -198,7 +198,8 @@ function findExactSubstring(haystack,needle){
  if(core.length<3)return null;
  const lo=haystack.toLowerCase().indexOf(core.toLowerCase());
  if(lo>=0){const hit=haystack.slice(lo,lo+core.length);return hit.length>=3&&hit.length<=240?hit:null;}
- const pat=core.split(/\s+/).map(w=>escRe(w).replace(/['’‘]/g,"['’‘]").replace(/["“”]/g,'["“”]').replace(/[-–—]/g,'[-–—]')).join('\\s+');
+ // A number matches with or without thousands commas ("US$2000" finds "US$2,000"; the intake prints commas since 20 Dec 2026).
+ const pat=core.split(/\s+/).map(w=>escRe(w).replace(/\d(?:,?\d)*/g,n=>n.replace(/,/g,'').split('').join(',?')).replace(/['’‘]/g,"['’‘]").replace(/["“”]/g,'["“”]').replace(/[-–—]/g,'[-–—]')).join('\\s+');
  try{const m=new RegExp(pat,'i').exec(haystack);if(m&&m[0].length>=3&&m[0].length<=240)return m[0];}catch{}
  return null;
 }

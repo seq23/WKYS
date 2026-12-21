@@ -73,8 +73,16 @@ const GOALS=[
 export const goalOptions=t=>o(...GOALS.filter(([, ,ts])=>!ts||ts.includes(t)).map(([id,label])=>[id,label]));
 const TIME_BACK_BIZ=[['grow','Grow the business',null],['serve','Serve customers better',null],['plan','Think and plan',null],['lead','Lead the team',TYPE_IDS.filter(t=>!['solo','individual'].includes(t))],['build','Build something new',null],['family','Family and life',null],['rest','Rest',null]];
 const TIME_BACK_PERSONAL=o(['health','Health'],['family','Family'],['learning','Learning'],['career','My career'],['side_project','A side project'],['rest','Rest']);
-const INSIDE_A_COMPANY=['functional','ai_leader','technology','champion'];
-export function timeBackOptions(t){if(t==='individual')return TIME_BACK_PERSONAL;return o(...TIME_BACK_BIZ.filter(([, ,ts])=>!ts||ts.includes(t)).map(([id,label])=>[id,id==='grow'&&INSIDE_A_COMPANY.includes(t)?'Grow my area':label]));}
+// The ONE list of buyers who work inside a larger company (20 Dec 2026: five copies disagreed). Every file imports it.
+export const INSIDE_COMPANY_TYPES=Object.freeze(['functional','ai_leader','technology','champion','division']);
+export const insideCompany=v=>INSIDE_COMPANY_TYPES.includes(typeOf(v));
+// What an inside buyer runs themselves (inside_owns). Owner questions in these areas show to an inside buyer only when
+// they tick the area: a marketing lead owns the website and ads, a finance lead how customers pay, an IT lead phones,
+// domains and mailboxes. Owners and everyone outside a company always see them. Insurance and tax status are owner-only.
+export const OWN_AREAS=Object.freeze(['site_ads','payments','phones']);
+export const ownsArea=(v,area)=>!insideCompany(v)||(Array.isArray(v?.inside_owns)&&v.inside_owns.includes(area));
+const OWNER_ONLY=v=>!insideCompany(v);
+export function timeBackOptions(t){if(t==='individual')return TIME_BACK_PERSONAL;return o(...TIME_BACK_BIZ.filter(([, ,ts])=>!ts||ts.includes(t)).map(([id,label])=>[id,id==='grow'&&INSIDE_COMPANY_TYPES.includes(t)?'Grow my area':label]));}
 const SETUP=[['me','Me',null],['my_team','Someone on my team',['owner','functional','ai_leader','technology','division','pe','champion','multi_venture','combined','unknown']],['it','Our IT team',['owner','functional','ai_leader','technology','division','pe','champion','unknown']],['va','My assistant or VA',['solo','owner','multi_venture','combined']],['household','Someone in my household',['individual','combined']],['company_team','The company’s own team',['pe']],['hire','We’d hire outside help',null]];
 export const setupOptions=t=>o(...SETUP.filter(([, ,ts])=>!ts||ts.includes(t)).map(([id,label])=>[id,label]));
 const MONTHLY_SMALL=o(['zero','$0'],['m1','Up to $50'],['m2','$50-200'],['m3','$200-500'],['m4','$500-1,000'],['m5','$1,000+'],['payback_3m','Whatever pays back within 3 months']);
@@ -112,7 +120,6 @@ const hasAddress=v=>!!(v.site_url&&String(v.site_url).trim())||(Array.isArray(v.
 // ---- industry (C1b): one per buyer, or one per venture row for multi-venture; it loads the industry pack ----------
 // Design v7 dashboard homes and devices (PD118, PD125, IF90, IF114, IF123, IF128, IF153, IF161, IF162).
 const DASH_HOME_TYPES=['owner','solo','multi_venture','combined']; // owner, solo, multi-venture, combined business lane (IF123)
-export const INSIDE_COMPANY_TYPES=Object.freeze(['functional','ai_leader','technology','champion','division']);
 const REGULATED_REGIMES=['hipaa','tax_practice','legal_privilege','sec_adviser','state_adviser','broker_dealer','insurance']; // PD123
 export const regulatedBuyer=v=>Array.isArray(v?.c7b)&&v.c7b.some(x=>REGULATED_REGIMES.includes(x));
 export const healthSignal=v=>Array.isArray(v?.c7b)&&v.c7b.includes('hipaa');
@@ -283,7 +290,7 @@ const PERSONAL_PROVIDERS=['icloud','gmail','outlook_com','other'];
 // ---- P2e: the v7 design fields the live intake lacked (copy: p2e-intake-copy-2026-12-12, counsel read 12 Dec 2026) ----
 export const PE_INDUSTRY_HINT='Pick the company’s own industry. Private-equity work is covered by your role choice.';
 export const INDUSTRY_UPDATED_NOTE='We’ve updated the industry list. Please pick the company’s own industry so your plan uses the right playbook.';
-const INSIDE_LIMITS_TYPES=['functional','champion','division','ai_leader']; // IF134, IF136
+const INSIDE_LIMITS_TYPES=INSIDE_COMPANY_TYPES; // IF134, IF136 (technology added 20 Dec 2026: one inside list)
 // PD124: one setup per tick; with several ticks the strongest wins, in this order (copy expert's reading, pinned in a test).
 export const INSIDE_LIMITS_ORDER=Object.freeze(['flows','scheduled_reports','forms','shared_sheets']);
 export function insideStack(v={}){const x=v.inside_limits;if(!Array.isArray(x))return null;return INSIDE_LIMITS_ORDER.find(id=>x.includes(id))||null;}
@@ -297,7 +304,17 @@ export function numbersFrom(w={}){return ['management','report'].includes(w.numb
 export const billScripts=v=>v?.i_bills_script!=='no';
 const regimeTicked=v=>Array.isArray(v.c7b)&&v.c7b.some(x=>x!=='none');
 const billsPicked=v=>Array.isArray(v.i_bills)&&v.i_bills.length>0;
-export const CORE=Object.freeze([
+// Owner questions an inside buyer sees only for the areas they run (ownsArea); insurance and tax status never.
+const GATE_PAY=['pay_methods','invoice_size','card_volume','card_rate','days_to_paid','invoice_tool'],GATE_PHONE=['phone_setup','phone_cost','domain_cost','paid_mailboxes'],GATE_OWNER=['org_status','insurance_renewal'];
+export function gateOf(id){
+ if(/^(ads_|content_)/.test(id)||(/^site_/.test(id)&&!['site_services','site_by_venture'].includes(id)))return v=>ownsArea(v,'site_ads');
+ if(GATE_PAY.includes(id))return v=>ownsArea(v,'payments');
+ if(GATE_PHONE.includes(id))return v=>ownsArea(v,'phones');
+ if(GATE_OWNER.includes(id))return OWNER_ONLY;
+ return null;
+}
+function gated(list){return list.map(f=>{const g=gateOf(f.id);if(!g)return f;const old=f.showIf;return Object.freeze({...f,showIf:old?v=>g(v)&&!!old(v):g});});}
+export const CORE=Object.freeze(gated([
  F('c1','Which best describes you?','pick',{req:true,opts:()=>o(...BUYER_TYPES.map(b=>[b.id,b.label])),why:'It decides which questions you see and how the plan is written.'}),
  F('c1b','Your industry','pick',{req:true,types:NOT_IND_MV,labelFor:t=>t==='pe'?'The company’s industry':t==='combined'?'Your business’s industry':null,opts:()=>INDUSTRY_OPTS,why:'It loads the questions, tools and rules of your trade.',whyFor:t=>t==='pe'?PE_INDUSTRY_HINT:null}),
  F('c1b_sub','More specifically','pick',{types:NOT_IND_MV,showIf:v=>subsFor(v.c1b).length>0,opts:(t,v)=>v?subsFor(v.c1b):ALL_SUBS}),
@@ -311,8 +328,8 @@ export const CORE=Object.freeze([
  // matters". Optional; individuals get personal picks only.
  F('time_back','If AI took 10 hours a week off your plate, what would you do with them? Pick up to 2','multi',{max:2,opts:timeBackOptions,why:'The plan points the time it frees at what matters to you.'}),
  F('time_back_line','The same, in your own words','line',{max:300}),
- F('unit_value','What you keep from one more job, client or sale after direct costs (gross profit), roughly (US$)','rows',{types:TYPE_IDS.filter(t=>t!=='individual'),rowIds:true,maxRows:UNIT_ROWS_MAX,maxRowsFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_ROWS_MAX:1,startRow:true,colsFor:t=>UNIT_ROW_TYPES.includes(t)?3:2,cols:[['usd','US$','number',12,true],['kind','Gross profit or sales','pick',o(['gross_profit','Gross profit (after direct costs)'],['sales','Sales (before your costs)']),false],['label','Which business or line','line',60,false]],labelForV:v=>`What you keep from one more ${unitWord(v)} after direct costs (gross profit), roughly (US$)${industriesOf(v).length===1&&industriesOf(v)[0]==='home_services'?': average across service calls and installs, after parts and labour':''}`,why:UNIT_WHY,whyFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_WHY+' Run more than one business or service line? Add up to 4 figures, one per line; each workflow then picks its line, and figures are never added together.':null}),
- F('hit_rate','Of the bids or quotes you send, how many do you win? (1 in __)','number',{types:TYPE_IDS.filter(t=>t!=='individual'),showIf:v=>industriesOf(v).some(i=>BID_PACKS.includes(i)),minNum:1,maxNum:1000,why:'Blank or “not sure” is fine: with no win rate the plan prints no dollar figure for bids.'}),
+ F('unit_value','What you keep from one more job, client or sale after direct costs (gross profit), roughly (US$)','rows',{types:TYPE_IDS.filter(t=>!['individual','ai_leader','technology'].includes(t)),rowIds:true,maxRows:UNIT_ROWS_MAX,maxRowsFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_ROWS_MAX:1,startRow:true,colsFor:t=>UNIT_ROW_TYPES.includes(t)?3:2,cols:[['usd','US$','number',12,true],['kind','Gross profit or sales','pick',o(['gross_profit','Gross profit (after direct costs)'],['sales','Sales (before your costs)']),false],['label','Which business or line','line',60,false]],labelForV:v=>`What you keep from one more ${unitWord(v)} after direct costs (gross profit), roughly (US$)${industriesOf(v).length===1&&industriesOf(v)[0]==='home_services'?': average across service calls and installs, after parts and labour':''}`,why:UNIT_WHY,whyFor:t=>UNIT_ROW_TYPES.includes(t)?UNIT_WHY+' Run more than one business or service line? Add up to 4 figures, one per line; each workflow then picks its line, and figures are never added together.':null}),
+ F('hit_rate','Of the bids or quotes you send, how many do you win? (1 in __)','number',{types:TYPE_IDS.filter(t=>!['individual','ai_leader','technology'].includes(t)),showIf:v=>industriesOf(v).some(i=>BID_PACKS.includes(i)),minNum:1,maxNum:1000,why:'Blank or “not sure” is fine: with no win rate the plan prints no dollar figure for bids.'}),
  F('c5','Nothing happens without your OK on','multi',{req:true,labelFor:t=>t==='champion'?'What your company requires a yes on':null,opts:(t,v)=>[...(v?recipientsFor(v):t==='individual'?PERSONAL_RECIPIENTS:ALL_RECIPIENTS),...(t==='individual'?C5_REST.filter(x=>x.id!=='prices'):C5_REST)],locked:[LOCKED_APPROVAL],prefill:t=>t==='individual'?['msg_personal','spending','publishing','deleting','access','sharing',LOCKED_APPROVAL]:['customer_messages','msg_suppliers','spending','prices','publishing','deleting','access','sharing',LOCKED_APPROVAL],why:'Every step that touches these keeps a person approving it. A change to bank or payment details always needs a person: it is verified by phone to a number already on file.'}),
  F('c5_spend_over','Spending over (US$)','number',{why:'The amount above which a person must approve.'}),
  F('c6','How far should AI go?','pick',{req:true,opts:()=>o(['suggest','Suggest only'],['draft','Draft for me to send'],['act_small','Act on small, reversible things']),why:'It sets how far each workflow is automated.'}),
@@ -332,9 +349,10 @@ export const CORE=Object.freeze([
  // Design v7 IF162 (every type) and IF161 (inside-company types).
  F('device','What will you set this up on?','pick',{opts:()=>o(['mac','Mac'],['windows','Windows PC'],['chromebook','Chromebook'],['tablet','iPad or tablet'],['phone','Phone only']),why:'Your setup steps are written for it. On a tablet or phone you get a simpler path that uses your phone’s own apps.'}),
  F('it_modes','Which of these can you use on your work computer? Pick any','multi',{types:INSIDE_COMPANY_TYPES,opts:()=>o(['browser','An AI in your web browser'],['desktop_app','A desktop AI app'],['terminal','A terminal or code editor']),why:'Your setup uses only what your company lets you run. “Not sure” is fine: your IT request asks for you.'}),
+ F('inside_owns','Which of these do you run yourself? Pick any','multi',{types:INSIDE_COMPANY_TYPES,exclusive:['none'],opts:()=>o(['site_ads','The website or paid ads'],['payments','How customers pay us and invoicing'],['phones','Phones, domains and mailboxes'],['none','None of these']),why:'We only ask about the parts you run. Ideas for the rest go in your plan as ideas to pass on.'}),
  F('ai_mode','How do you use AI today?','pick',{noNotSure:true,opts:()=>o(['browser','In my web browser'],['desktop_app','A desktop app'],['terminal','In a terminal or code editor'],['not_yet','Not yet'],['you_decide','You decide']),why:'We recommend the setup style that fits you. The other styles are still in your kit.'}),
  F('inside_limits','What can you set up yourself in your company tools?','multi',{types:INSIDE_LIMITS_TYPES,exclusive:['none'],opts:()=>o(['flows','Scheduled flows (Power Automate, Apps Script)'],['forms','Forms that fill a sheet'],['shared_sheets','Shared sheets or workbooks'],['scheduled_reports','Scheduled reports from our main software'],['none','None of these']),prefill:()=>NOT_SURE,why:'Your daily page is built only from what you can already use. Not sure is fine: your IT request asks for you.'}),
- F('spend','Can you buy new tools for this?','pick',{req:t=>INSIDE_LIMITS_TYPES.includes(t),types:INSIDE_LIMITS_TYPES,opts:()=>o(['own_budget','Yes, from my own budget'],['with_approval','Yes, with approval'],['no_budget','No budget']),why:'If not, every step starts on tools you already have, and any purchase becomes a request to your sponsor.'}),
+ F('spend','Can you buy new tools for this?','pick',{req:t=>INSIDE_LIMITS_TYPES.includes(t)&&t!=='technology',/* optional for technology (added 20 Dec 2026), so a saved IT answer stays complete */types:INSIDE_LIMITS_TYPES,opts:()=>o(['own_budget','Yes, from my own budget'],['with_approval','Yes, with approval'],['no_budget','No budget']),why:'If not, every step starts on tools you already have, and any purchase becomes a request to your sponsor.'}),
  F('t_cf','Does your company already use Cloudflare?','pick',{types:['technology','ai_leader'],noNotSure:true,opts:()=>o(['yes','Yes'],['no','No'],['dont_know','Don’t know']),why:'If yes, IT can put your daily page on a company web address as a second option.'}),
  // Personal providers (design v3 E3/E6): devices, family accounts and each adult's email and calendar, for the
  // individual and the personal side of a combined buyer. Roles only, never names.
@@ -436,14 +454,14 @@ export const CORE=Object.freeze([
  // Owner, 11 Dec 2026: anything else, work or personal; each row can become a workflow card, or stay a one-line ask.
  F('extra_asks','Anything else you’d like AI to handle for you, work or personal? List as many as you like','rows',{maxRows:200,cols:[['item','What','line',200,true]],why:'One per row. Turn any into a workflow card, or leave it as a line: we read every one.'}),
  F('core_notes','Anything else about you or your goals?','text',{max:2000,note:true,why:NOTE_REMINDER})
-]);
+]));
 // PD140 (IF141 to IF151): the optional "Money and tools" screen, step 4. Every field optional with "Not sure"; money
 // numbers are numbers only, never a statement or screenshot; no upload control. Business fields for business types;
 // individuals (and combined buyers' personal side) get the household bills. Not asked, on purpose: bank names, balances,
 // account numbers, statements, revenue beyond card volume, policy details.
 export const MONEY_HELP='A number only, never a statement or screenshot.';
 const MONTH_OPTS=o(...['January','February','March','April','May','June','July','August','September','October','November','December'].map(m=>[m,m]));
-export const MONEY=Object.freeze([
+export const MONEY=Object.freeze(gated([
  F('c21','Tools you pay for now that you’d like to cut','rows',{labelFor:t=>t==='individual'?'Subscriptions and bills you’d like to cut or lower':null,cols:[['tool','Tool','line',60,true],['usd','$/month','number',12,false],['lane','Business or personal','pick',o(['business','Business'],['personal','Personal']),false]],colsFor:t=>t==='combined'?null:2,whyFor:t=>t==='combined'?'Savings the plan can count, kept per side. Blank counts as business.':null,why:'Savings the plan can count.'}),
  F('pay_methods','How customers pay you','multi',{types:BIZ,opts:()=>o(['card','Card'],['ach','Bank transfer (ACH)'],['check','Check'],['cash','Cash'],['app','A payment app'],['financing','A financing partner'])}),
  F('invoice_size','A typical invoice','pick',{types:BIZ,opts:()=>o(['u500','Under $500'],['500_2500','$500-2,500'],['2500_10k','$2,500-10,000'],['10k_plus','$10,000+'])}),
@@ -460,7 +478,7 @@ export const MONEY=Object.freeze([
  F('insurance_renewal','When your business insurance renews','pick',{types:BIZ,opts:()=>MONTH_OPTS}),
  F('i_bills','Household bills you’d like to lower','multi',{types:['individual','combined'],opts:()=>o(['internet','Internet'],['mobile','Mobile'],['insurance','Insurance'],['streaming','Streaming'],['memberships','Memberships'],['software','Software'],['utilities','Utilities'],['other','Other']),why:'Pick the kinds of bills only. No account numbers or logins.'}),
  F('i_bills_script','Want a short call script to ask for a better rate?','pick',{types:['individual','combined'],showIf:billsPicked,noNotSure:true,opts:()=>o(['yes','Yes, one for each bill I picked'],['no','No thanks']),prefill:()=>'yes',why:'You make the call; the script tells you what to ask for and what to say if they offer a deal.'}),
-]);
+]));
 // The closing box before the review screen (the panel's C22 "What else should we know?").
 export const FINAL_NOTES=F('final_notes','Anything else we should know?','text',{max:2000,note:true,why:NOTE_REMINDER});
 
@@ -548,7 +566,9 @@ export const PACKS=Object.freeze({
   F('d2','Approvers above and beside you','multi',{req:true,opts:()=>o(['cfo','Corporate CFO'],['cio','CIO'],['it_security','IT security'],['legal','Legal'],['none','None'])}),
   F('d3','Which unit goes first (“you pick” is fine)','line',{max:80}),
   F('d4','Corporate systems you can only read','line',{max:300}),
-  F('d5','Do you control a tool budget?','pick',{opts:()=>o(['yes','Yes'],['need_corporate','Need corporate'])}),
+  // d5 "Do you control a tool budget?" retired 20 Dec 2026: the shared spend question asks it once.
+  F('d9','What corporate measures your division on (pick 1-2)','multi',{max:2,opts:()=>o(['margin','Margin'],['volume','Volume or throughput'],['cost','Cost per unit'],['on_time','On-time delivery'],['quality','Quality or yield'],['safety','Safety'],['working_capital','Working capital or cash'],['satisfaction','Customer satisfaction'],['growth','Revenue growth']),why:'Every move in your plan is tied to one of these, in the words your reviews use.'}),
+  F('d10','When you report up (for example a monthly ops review or quarterly business review)','line',{max:120,why:'Your first results are timed to land before the next review.'}),
   F('d6','Team mood on AI','pick',{opts:()=>MOOD}),
   F('d7','Union or works council rules apply?','pick',{opts:()=>YESNO}),
   F('d8_policy','Does the company have an AI policy?','pick',{opts:()=>YESNO}),
@@ -675,6 +695,8 @@ export const STARTERS=Object.freeze({
 // ---- helpers -------------------------------------------------------------------------------------------------
 const isObj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const CTRL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+// Money in text the model reads always carries thousands commas (paid run 3e81cc9 printed "$25000").
+const money=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
 export function typeOf(v){return TYPE_IDS.includes(v?.c1)?v.c1:'unknown';}
 export function visibleFor(f,t){return !f.types||f.types.includes(t);}
 /** A follow-up question (e.g. ad platforms) is shown, and required, only when its trigger answer is given. */
@@ -761,6 +783,7 @@ function cleanValue(f,v,ref,t){
 }
 // Options for validation are the union across every buyer type, so a type change keeps earlier answers (decision 21).
 function allOptionIds(f){const s=new Set();for(const t of TYPE_IDS)for(const x of optionsFor(f,t))s.add(x.id);return s;}
+const D5_TO_SPEND={yes:'own_budget',need_corporate:'with_approval',not_sure:'not_sure'};
 const TOP_KEYS=new Set(['wf','star','order','ack','health_consent','trade','suggested']);
 const WF_BY_ID=new Map(WF_FIELDS.map(f=>[f.id,f]));
 /** Strict whitelist of a submitted v2 object. Throws IntakeError (status 400) on any unknown key, kind or choice. */
@@ -773,6 +796,9 @@ export function normalizeIntakeV2(raw,{checkTrade=null}={}){
  // An answer saved before money rows (PD90) was one number: it loads as one gross-profit row, checked like any row.
  if(typeof raw.unit_value==='string'&&raw.unit_value!==NOT_SURE&&raw.unit_value!=='')raw={...raw,unit_value:[{usd:raw.unit_value.trim()}]};
  raw=retireIndustries(raw).v;
+ // Retired questions (retire, never kill): d5 "Do you control a tool budget?" (20 Dec 2026) loads into the shared spend
+ // question when that is blank, then drops, so a saved division answer still opens and stays complete.
+ if(raw.d5!==undefined){const {d5,...rest}=raw;raw=rest;if((rest.spend===undefined||rest.spend==='')&&D5_TO_SPEND[d5])raw={...rest,spend:D5_TO_SPEND[d5]};}
  for(const [k,v] of Object.entries(raw)){
   if(v===undefined||v===null||v==='')continue;
   if(ALL_FIELDS.has(k)){out[k]=cleanValue(ALL_FIELDS.get(k),v,k,t);continue;}
@@ -948,7 +974,7 @@ export function intakeSummary(answers={}){
   goals:(Array.isArray(v.c4_goals)?v.c4_goals:[]).slice(0,3).map(label),goal_line:v.c4_line||'',
   time_back:v.time_back===NOT_SURE?['Not sure']:(Array.isArray(v.time_back)?v.time_back:[]).map(id=>pick('time_back',id)||id),time_back_line:v.time_back_line||'',
   figures_from:typed?'typed':'workflows',hours_week:tot.hours_week,value_week_usd:tot.value_week_usd,value_year_usd:tot.annualised?tot.value_year_usd:null,hourly:tot.rate?{usd:tot.rate.usd,source:tot.rate.source,label:tot.rate.label}:null,
-  budget:{monthly:num(v.c14_exact)?`$${num(v.c14_exact)} a month (exact)`:pick('c14',v.c14),once:num(v.c15_exact)?`$${num(v.c15_exact)} (exact)`:pick('c15',v.c15)},setup:{who:pick('c11',v.c11),hours:pick('c12',v.c12)},
+  budget:{monthly:num(v.c14_exact)?`$${money(num(v.c14_exact))} a month (exact)`:pick('c14',v.c14),once:num(v.c15_exact)?`$${money(num(v.c15_exact))} (exact)`:pick('c15',v.c15)},setup:{who:pick('c11',v.c11),hours:pick('c12',v.c12)},
   workflow_count:ranked.length,top:ranked.slice(0,FULL_PLANS).map(r=>({rank:r.rank,name:r.name,hours:r.hours,reason:r.reason,starred:r.starred,ref:workflowRef(r.id,'name')})),
   industry:t==='multi_venture'?industriesOf(v).map(i=>INDUSTRY_BY_ID.get(i).label).join(', ')||null:v.c1b?[pick('c1b',v.c1b),v.c1b_sub?pick('c1b_sub',v.c1b_sub):null,v.c1b_line||null].filter(Boolean).join(' · '):null,
   safety_critical:safetyCritical(v),after_hours:v.after_hours===undefined?null:pick('after_hours',v.after_hours),
@@ -1013,7 +1039,7 @@ export function legacyProjection(raw={}){
  const v=raw,t=typeOf(v),F_=id=>ALL_FIELDS.get(id),g=id=>g0(id)+(Array.isArray(v.suggested)&&v.suggested.includes(id)?' (suggested by our AI, not confirmed by them)':''),g0=id=>v[id]===undefined||v[id]===''?'not given':typeof v[id]==='string'&&!F_(id).opts?v[id]:F_(id).kind==='multi'?many(F_(id),t,v[id]):F_(id).kind==='rows'?(v[id]===NOT_SURE?'not sure':v[id].map(r=>Object.values(r).join(' / ')).join('; ')):F_(id).kind==='tri'?(v[id]===NOT_SURE?'not sure':Object.entries(dataRule(v)).filter(([,l])=>l.length).map(([k,l])=>`${k}: ${l.join(', ')}`).join('; ')):F_(id).kind==='tags'||F_(id).kind==='order'?(v[id]===NOT_SURE?'not sure':v[id].join(', ')):lbl(F_(id),t,v[id]);
  const pack=[...(PACKS[t]||[]),...INDUSTRY_FIELDS.filter(f=>shown(f,v)&&v[f.id]!==undefined)].map(f=>`${f.label}: ${g(f.id)}`).join('. ');
  const shownCore=ids=>ids.map(id=>F_(id)).filter(f=>visibleFor(f,t)&&shown(f,v)&&v[f.id]!==undefined).map(f=>`${fieldLabel(f,t)}: ${g(f.id)}`).join('. ');
- const basics=shownCore(['c1b','c1b_sub','c1b_line','channels','billing','biz_customers','site_services','top_offer','money_mix','o3','after_hours','export_counts','lead_time','archive','c27','device','it_modes','i2_phone','i2_computer','i4','i5','i6_ai','i_access','mv_dash_domain','site_platform','site_features','site_plan_cost','site_renewal','dash_home','site_pages','dash_dns','domain_login','domain_email','dash_people','home_page']);
+ const basics=shownCore(['c1b','c1b_sub','c1b_line','inside_owns','reg_lead','t_cf','dash_who','ref_example','phone_cost','channels','billing','biz_customers','site_services','top_offer','money_mix','o3','after_hours','export_counts','lead_time','archive','c27','device','it_modes','i2_phone','i2_computer','i4','i5','i6_ai','i_access','mv_dash_domain','site_platform','site_features','site_plan_cost','site_renewal','dash_home','site_pages','dash_dns','domain_login','domain_email','dash_people','home_page']);
  const hp=homePick(v),homeLine=(hp&&hp.decided?` Dashboard home (we picked): ${lbl(F_(hp.field),t,hp.home)}. ${hp.reason}`:'')+(hp?.home==='move_site'&&sitePages(v).source==='default'?` Site pages: ${SITE_PAGES_DEFAULT} assumed (not given).`:'');
  const tot=totals(v),ranked=rankWorkflows(v);
  const wfText=ranked.map(r=>{const w=v.wf.find(x=>x.id===r.id);return `${r.rank}. ${w.name||'Workflow'} [${r.plan==='full'?'full plan':'ranked'}]: ${w.freq_per==='seasonal'?'a few times a year':w.freq_per===NOT_SURE||w.freq_n===NOT_SURE||!w.freq_n?'frequency not sure':`${w.freq_n} ${lbl(WF_BY_ID.get('freq_per'),t,w.freq_per)}`} in total, ${w.minutes===NOT_SURE||!w.minutes?'minutes not sure':lbl(WF_BY_ID.get('minutes'),t,w.minutes)+' minutes each'}, in ${w.tool||'?'}${w.who?`, done by ${w.who}`:''}${w.people?` (${w.people} people)`:''}; starts with ${lbl(WF_BY_ID.get('starts'),t,w.starts)}, ends as ${lbl(WF_BY_ID.get('ends'),t,w.ends)}${w.per_month?`; ${w.per_month} projects or bids a month`:''}${w.venture?`; venture ${w.venture}`:''}${w.lane?`; ${w.lane==='shared'?`both sides (business share ${w.biz_share&&w.biz_share!==NOT_SURE?w.biz_share+'%':'not given: no dollars'})`:w.lane+' side'}`:''}${w.win?`; would win: ${lbl(WF_BY_ID.get('win'),t,w.win)}`:''}${w.otherwise?`; otherwise needs: ${lbl(WF_BY_ID.get('otherwise'),t,w.otherwise)}`:''}${w.other_team?`; needs another team: ${w.other_team}`:''}${w.peak_weeks||w.peak_runs?`; peaks ${w.peak_runs?w.peak_runs+' a week':''} ${w.peak_weeks||''}`.trimEnd():''}${w.good?`; good result: ${w.good}`:''}${w.example?`; example: ${w.example}`:''}${w.notes?`; notes: ${w.notes}`:''}. ${r.measure?'Hours: '+MEASURE:'About '+r.hours+' h/week'}.`;}).join('\n');
@@ -1025,8 +1051,8 @@ export function legacyProjection(raw={}){
   data:(()=>{const d=dataRule(v);return `Never into AI: ${d.never.join(', ')||'none'}. Only in approved tools under confidentiality terms: ${d.approved.join(', ')||'none'}. Fine: ${d.fine.join(', ')||'none'}.${d.open.length?' Not chosen: '+d.open.join(', ')+'.':''}${v.c7a_other?' Other: '+v.c7a_other+'.':''} Regulated by: ${g('c7b')}.`;})(),
   friction:wfText||'not given',workflows:wfText||'not given',
   skills:`Setup by ${g('c11')}; kept running by ${g('c11b')}${v.c11b_role?' ('+v.c11b_role+')':''}; ${g('c12')} hours a week for 5 weeks. Tried before: ${g('c18')}.`,
-  budget:`Monthly: ${num(v.c14_exact)?'US$'+num(v.c14_exact)+' (exact figure)':g('c14')}. One-time: ${num(v.c15_exact)?'US$'+num(v.c15_exact)+' (exact figure)':g('c15')}.${num(v.c13_exact)?' Exact hourly figure: US$'+num(v.c13_exact)+'.':''} Tools to cut: ${g('c21')}.`,
-  security:`Security level: ${securityLevel(v).level}${securityLevel(v).source==='given'?'':' ('+securityLevel(v).source+')'}${v.security_notes?' ('+v.security_notes+')':''}. Needs a yes on: ${many(F_('c5'),t,approvalsOf(v))}${v.c5_spend_over?' (spending over $'+v.c5_spend_over+')':''}. AI may: ${g('c6')}.`,
+  budget:`Monthly: ${num(v.c14_exact)?'US$'+money(num(v.c14_exact))+' (exact figure)':g('c14')}. One-time: ${num(v.c15_exact)?'US$'+money(num(v.c15_exact))+' (exact figure)':g('c15')}.${num(v.c13_exact)?' Exact hourly figure: US$'+money(num(v.c13_exact))+'.':''} Tools to cut: ${g('c21')}.`,
+  security:`Security level: ${securityLevel(v).level}${securityLevel(v).source==='given'?'':' ('+securityLevel(v).source+')'}${v.security_notes?' ('+v.security_notes+')':''}. Needs a yes on: ${many(F_('c5'),t,approvalsOf(v))}${v.c5_spend_over?' (spending over $'+(Number.isFinite(Number(v.c5_spend_over))?money(v.c5_spend_over):v.c5_spend_over)+')':''}. AI may: ${g('c6')}.`,
   success:`${many(F_('c4_goals'),t,v.c4_goals)}. ${t==='ai_leader'?'Proof: '+g('a3')+'.':''}`.trim(),
   team:isTeamType(t)?`Roles: ${pack}`:'Works alone.',
   economics:`${unitRows(v).length?`Money figures they gave, each standing alone (never add them together): ${unitRows(v).map(r=>`$${r.usd} ${r.kind==='sales'?'in sales, before their costs,':'kept after direct costs (gross profit)'} from one more ${r.unit}${r.label?` (${r.label})`:''}`).join('; ')}. `:''}${hoursLine(tot,v)}${tot.rate?`; hourly value $${tot.rate.usd} (${tot.rate.source==='given'?'given':'labelled median: '+tot.rate.label})`:'; personal time, no dollar value'}.`,
@@ -1062,6 +1088,8 @@ export function personalProjection(v={}){
  if(v.c11_personal!==undefined)p.c11=v.c11_personal;else delete p.c11;
  if(v.daily_view_personal!==undefined)p.daily_view=v.daily_view_personal;else delete p.daily_view;
  delete p.daily_view_line;
+ // The personal side's "how would you like to see it" was asked and then dropped until 20 Dec 2026 (question audit).
+ if(v.daily_how_personal!==undefined)p.daily_how=v.daily_how_personal;else delete p.daily_how;
  p.wf=(Array.isArray(v.wf)?v.wf:[]).filter(w=>w?.lane==='personal');
  const ids=new Set(p.wf.map(w=>w.id));
  if(Array.isArray(v.c21))p.c21=v.c21.filter(r=>r?.lane==='personal');

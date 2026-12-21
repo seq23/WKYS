@@ -112,11 +112,15 @@ const CONCEPT=[['software',/\b(?:software|system|systems|platform|app)\b/i],['se
 const conceptsOf=label=>CONCEPT.filter(([,rx])=>rx.test(label)).map(([c])=>c);
 const normLabel=s=>String(s||'').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N} ]+/gu,' ').replace(/\s+/g,' ').trim();
 const packQuestionLabels=pack=>{const x=INDUSTRIES.find(i=>i.id===pack);return x?x.questions.map(q=>q.label):[];};
+const OWNER_FIXED=Object.freeze(['licences','payers','where']);
 /** The fixed questions one block shows (PD36 CORE map): a known pack hides what it already asks; c10 rows hide software. */
 export function fixedQuestionsFor(v={},block){
  const packConcepts=new Set(block?.mode==='gap'&&block.pack?packQuestionLabels(block.pack).flatMap(conceptsOf):[]);
  return FIXED_QUESTIONS.filter(q=>{
   if(q.id==='volume')return !!block&&block.mode==='full'&&!block.pack; // unpacked trades only: a pack asks its own count
+  // 20 Dec 2026: a buyer inside a company is not asked the owner's questions (licences held, who pays, where the business
+  // is licensed); the company holds those. Everything that feeds a safety line (network_limits) is still asked.
+  if(INSIDE_COMPANY_TYPES.includes(typeOf(v))&&OWNER_FIXED.includes(q.id))return false;
   if(q.id==='pe_repeat')return typeOf(v)==='pe'&&(v.p4_count===undefined||v.p4_count===''||v.p4_count===null);
   if(q.id==='software'&&Array.isArray(v.c10)&&v.c10.some(r=>r&&typeof r==='object'&&typeof r.tool==='string'&&r.tool.trim()))return false;
   return !packConcepts.has(q.concept);

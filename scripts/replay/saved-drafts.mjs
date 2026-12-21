@@ -20,6 +20,9 @@ import {parseReview,confirmedFindings,moneyAnswers} from '../../server/assessmen
 import {profileAnswers,profileById} from '../activation/p0-quality-profiles.mjs';
 import {jobEnv,blueprintJob} from '../blueprint-job-harness.mjs';
 
+// Extra test buyers with a v2 fixture but no recorded replies yet (paid runs only, by --buyers): a film studio division
+// head, the "other" industry inside a company (20 Dec 2026).
+export const EXTRA_BUYERS=Object.freeze(['buyer-division-film']);
 export const BUYERS=Object.freeze(['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader','buyer-pe','buyer-champion','buyer-individual','buyer-combined','buyer-division','buyer-technology']);
 export const DEFAULT_BATCHES=Object.freeze(['on-83f09d4','on-b4cdbc9','on-ab3ffb2']);
 export const PASS_VERDICT='{"version":1,"verdict":"pass","findings":[]}';

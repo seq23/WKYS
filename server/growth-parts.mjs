@@ -23,7 +23,7 @@ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 // D1: the types whose plan ships a sponsor edition, the answer naming who says yes (the role), and the sponsor's metric.
 export const SPONSOR_TYPES=Object.freeze(['champion','functional','division','pe']);
 export const SPONSOR_ROLE=Object.freeze({champion:'ch3',functional:'f2',division:'d2',pe:'p3'});
-export const SPONSOR_METRIC=Object.freeze({champion:'ch4',functional:'f3',pe:'p7'});
+export const SPONSOR_METRIC=Object.freeze({champion:'ch4',functional:'f3',division:'d9',pe:'p7'});
 export const hasSponsor=answers=>SPONSOR_TYPES.includes(typeOf(raw(answers)));
 // G2.1: business time-back answers may print in a sponsor edition; family and rest never do.
 export const BUSINESS_TIME_BACK=Object.freeze(['grow','serve','plan','lead','build']);
@@ -135,7 +135,8 @@ export function sponsorContext(answers={}){
  const v=raw(answers),t=typeOf(v);
  if(!SPONSOR_TYPES.includes(t))return null;
  const metric=SPONSOR_METRIC[t]?v[SPONSOR_METRIC[t]]:null;
- return {type:t,role:str(v[SPONSOR_ROLE[t]]).slice(0,120)||'your sponsor',metric:(Array.isArray(metric)?metric.join(', '):str(metric)).slice(0,300)||'the plan\'s top workflow numbers'};
+ const role=v[SPONSOR_ROLE[t]]; // d2 is a multi-pick: an array was read as blank until 20 Dec 2026
+ return {type:t,role:(Array.isArray(role)?role.filter(x=>x!=='none').join(', '):str(role)).slice(0,120)||'your sponsor',metric:(Array.isArray(metric)?metric.join(', '):str(metric)).slice(0,300)||'the plan\'s top workflow numbers'};
 }
 // The sponsor call's input: personal time-back answers are removed before any text leaves for the model (G2.1). The intake
 // projector appends the time-back clause (TIME_BACK_CLAUSE, shared with assets/intake-v2.js) last in goals, so it is cut

@@ -46,7 +46,7 @@ export const MODES=Object.freeze([
  {id:'terminal',title:'Terminal',what:'Claude Code, Codex CLI or Gemini CLI, and the Cursor editor',good:'fastest: your AI agent does the setup steps from one ready-to-paste prompt file while you approve each step; repeatable',cost:'a learning curve and an install; an agent can change or delete things, so the four safety lines apply'}]);
 export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
 export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
-const INSIDE=['functional','champion','division','ai_leader','technology'];
+import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
 // PD156: code recommends the mode. "Not yet", "you decide" and no answer mean web; a technology buyer is offered terminal
 // first (PD120); an inside-company buyer gets a mode their IT allows (it_modes; "not sure" or no answer means web).

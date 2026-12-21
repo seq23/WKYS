@@ -17,13 +17,14 @@ const dir=new URL('./fixtures/intake-v2/',import.meta.url);
 const fixtures=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('-v2.json')).map(f=>[f.replace('-v2.json',''),JSON.parse(readFileSync(new URL(f,dir),'utf8'))]));
 const TYPES=I.BUYER_TYPES.map(t=>t.id);
 const BUYERS=['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader','buyer-pe','buyer-champion','buyer-individual','buyer-combined','buyer-division','buyer-technology'];
+const EXTRA_BUYERS=['buyer-division-film']; // fixture only, no recorded replies yet (scripts/replay/saved-drafts.mjs EXTRA_BUYERS)
 const status=fn=>{try{fn();return 200;}catch(e){return e.status||500;}};
 
 // 1. The 11 rewritten test buyers are complete, the right type, and keep their workflows as cards.
-assert.deepEqual(Object.keys(fixtures).sort(),[...BUYERS].sort(),'one v2 fixture per test buyer');
+assert.deepEqual(Object.keys(fixtures).sort(),[...BUYERS,...EXTRA_BUYERS].sort(),'one v2 fixture per test buyer');
 for(const [id,f] of Object.entries(fixtures)){
  assert.equal(f.intake_version,2,id);const v=I.normalizeIntakeV2(f.v2);
- assert.equal(v.c1,id.replace('buyer-','').replace('-','_'),id);
+ assert.equal(v.c1,id==='buyer-division-film'?'division':id.replace('buyer-','').replace('-','_'),id);
  assert.deepEqual(I.missingIntakeV2(v),[],id+' is complete');
  assert.ok(v.wf.length>=3,id+' keeps its workflows');
  // stable IDs round-trip: what is saved is what loads, byte for byte
