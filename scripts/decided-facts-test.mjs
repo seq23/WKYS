@@ -319,7 +319,9 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  assert.equal(decisionsIssue(free,['W1','W2'],opt),null,'a workflow where a person approves each message is not held (PD78)');
  assert.equal(decisionsIssue(structuredClone(ok),['W1','W2'],{roles,data:approved}),null,'a buyer with no busy sources is not asked for the record');
  assert.match(decisionsIssue(withB([tax]),['W1','W2'],{roles,data:approved}),/quote must be words copied/,'with no sources, a made-up busy period is refused');
- for(const m of ['no new rollout','nothing goes live','new work is practice only'])assert.match(decisionsIssue(withB([{...tax,moves:m}]),['W1','W2'],opt),/moves says something about go-lives or rollout/,'a moves clause about go-lives is refused: '+m);
+ // No clause is printed in the period sentence, so none is required or refused (a refusal here held 4 of 11 sim drafts).
+ {const {moves,...bare}=tax;assert.equal(decisionsIssue(withB([bare]),['W1','W2'],opt),null,'a period needs no moves clause');
+  assert.equal(decisionsIssue(withB([{...tax,moves:'nothing goes live'}]),['W1','W2'],opt),null,'an old moves clause is ignored, never a hold');}
  assert.ok(DECISIONS_SHAPE.includes('"blackouts"'),'the writer is told the record\'s shape');}
 
 // v8 D-N1 (panel 16 Dec 2026, writer rule R1): a workflow's sheet rules are decided once, all five edge rows named.

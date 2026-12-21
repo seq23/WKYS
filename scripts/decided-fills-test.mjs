@@ -55,7 +55,7 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
 // touches (first workflow's row only), "Light week" in its later weeks, and moves the day 60 check past it with both dates.
 {const c=make(2);c.decisions.blackouts=[{name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-04',to:'2027-02-26',holds:['W2'],moves:'new work is practice only'}];
  const s=applyFills(blank(2),c),fw=s['First five weeks'],rm=s['30/60/90 roadmap'];
- const line='Tax season, Monday 4 January 2027 to Friday 26 February 2027 (weeks 4–11): light weeks, practice only for Job 2; new work is practice only.';
+ const line='Tax season, Monday 4 January 2027 to Friday 26 February 2027 (weeks 4–11): light weeks, practice only for Job 2.';
  assert.ok(fw[3].actions.startsWith(line)||fw[3].actions.includes(line),'the first week of the period carries code\'s sentence: '+fw[3].actions);
  assert.match(fw[4].actions,/Light week: Tax season\./,'a later week says only that it is light');
  assert.ok(!/Tax season/.test(fw[2].actions||''),'a week before the period says nothing of it');
@@ -75,7 +75,8 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
  // beside a workflow going live (bookkeeper sim, 20 Dec 2026).
  {const c3=make(2);c3.decisions.blackouts=[{name:'Holiday rush',quote:'Dec',from:'2026-12-21',to:'2027-01-10',holds:[],moves:'prompt tuning waits for slower days'}];
   const w3=applyFills(blank(2),c3)['First five weeks'];
-  assert.match(w3[1].actions,/\(weeks 2–4\): Job 1 and Job 2 still go live on schedule; prompt tuning waits for slower days\./,'code names what goes live inside the period: '+w3[1].actions);}
+  assert.ok(!/prompt tuning/.test(JSON.stringify(w3)),'no model clause is printed in the period sentence');
+  assert.match(w3[1].actions,/\(weeks 2–4\): Job 1 and Job 2 still go live on schedule\./,'code names what goes live inside the period: '+w3[1].actions);}
  const none=applyFills(blank(2),make(2));assert.ok(!JSON.stringify(none).includes('Light week'),'no busy period prints nothing');}
 // Solo free run, 16 Dec 2026: a busy period that outlasts the plan moved the gate to the week after the plan, still inside
 // the period, and the writer's own check date printed after code's. The gate moves to the Monday after the real last day,
