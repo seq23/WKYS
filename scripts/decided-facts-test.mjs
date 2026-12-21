@@ -319,6 +319,18 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  assert.equal(decisionsIssue(free,['W1','W2'],opt),null,'a workflow where a person approves each message is not held (PD78)');
  assert.equal(decisionsIssue(structuredClone(ok),['W1','W2'],{roles,data:approved}),null,'a buyer with no busy sources is not asked for the record');
  assert.match(decisionsIssue(withB([tax]),['W1','W2'],{roles,data:approved}),/quote must be words copied/,'with no sources, a made-up busy period is refused');
+ // Waits (team has no room): same first-clear-week rule as holds; a period that leaves no clear week asks the writer to
+ // take it out of waits, never an order it cannot meet.
+ {const close={name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-15',to:'2027-04-15',holds:[],waits:['W2'],why:'the team is in tax season'};
+  const inside=withB([close]);inside.workflows[1].go_live_week=6;
+  assert.match(decisionsIssue(inside,['W1','W2'],opt),/W2 go_live_week 6 falls inside Tax season \(weeks 4–13\), which waits for it: go live before week 4/,'a waiting go-live inside the period is refused with a week the writer can use');
+  inside.workflows[1].go_live_week=3;assert.equal(decisionsIssue(inside,['W1','W2'],opt),null,'a wait that starts before the period is admitted');
+  assert.match(decisionsIssue(withB([{...close,waits:['W9']}]),['W1','W2'],opt),/waits W9: only the plan's workflow ids/,'a waiting id must be a plan workflow');
+  const all=withB([{...close,from:'2026-12-16',to:'2027-04-15'}]);all.workflows[1].go_live_week=3;
+  assert.match(decisionsIssue(all,['W1','W2'],opt),/no clear week is left in the plan, so take W2 out of waits/,'a period over the whole plan asks for the wait to be removed');
+  const {moves,...noWhy}=tax;assert.match(decisionsIssue(withB([noWhy]),['W1','W2'],opt),/needs a name and why/,'a period says what it does to the team');
+  assert.equal(decisionsIssue(withB([{...noWhy,why:'the team works longer days'}]),['W1','W2'],opt),null,'why is the clause');}
+ assert.ok(DECISIONS_SHAPE.includes('"waits"')&&DECISIONS_SHAPE.includes('"why"')&&!DECISIONS_SHAPE.includes('"moves":"<what changes in those weeks'),'the writer is told waits and why');
  assert.ok(DECISIONS_SHAPE.includes('"blackouts"'),'the writer is told the record\'s shape');}
 
 // v8 D-N1 (panel 16 Dec 2026, writer rule R1): a workflow's sheet rules are decided once, all five edge rows named.

@@ -87,9 +87,18 @@ export function planBlackouts(today,decisions,names=new Map()){
   const f=isoDay(b.from),t=isoDay(b.to);if(f==null||t==null||t<f)return [];
   const a=Math.max(1,dayOf(f)),z=Math.min(lastDay,dayOf(t));if(a>z)return [];
   const from_week=Math.ceil(a/7),to_week=Math.ceil(z/7),held=arr(b.holds).map(str).filter(Boolean);
-  const who=held.map(id=>names.get(id)||id),span=from_week===to_week?`week ${from_week}`:`weeks ${from_week}–${to_week}`;
-  const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${who.length?`light weeks, practice only for ${joinAnd(who)}`:'go-lives stay on schedule'}${clause(b.moves)?'; '+clause(b.moves):''}.`;
-  return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,end_day:dayOf(t),holds:held,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
+  // Two reasons keep a go-live out of a busy period: holds (it changes what a customer hears or how jobs are booked) and
+  // waits (the team has no room to start it then; sim 20 Dec 2026: the writer judged "no workflow goes live during the
+  // year-end close" but had nowhere to record it, so the schedule went live anyway). Code writes every go-live statement
+  // from the schedule, and the writer's why clause says what the period does to the team.
+  const waits=arr(b.waits).map(str).filter(id=>id&&!held.includes(id)),nm=id=>names.get(id)||id;
+  const wk=id=>num(arr(decisions?.workflows).find(w=>str(w?.workflow_id)===id)?.go_live_week);
+  const who=held.map(nm),span=from_week===to_week?`week ${from_week}`:`weeks ${from_week}–${to_week}`;
+  const inside=arr(decisions?.workflows).map(w=>str(w?.workflow_id)).filter(id=>id&&!held.includes(id)&&!waits.includes(id)&&wk(id)>=from_week&&wk(id)<=to_week).map(nm);
+  const parts=[who.length?`practice only for ${joinAnd(who)}`:'',...waits.map(id=>`${nm(id)} starts in week ${wk(id)}, when the team has room`),inside.length?`${joinAnd(inside)} still ${inside.length>1?'go':'goes'} live on schedule`:''].filter(Boolean);
+  const go=(held.length||waits.length?'light weeks, ':'')+(parts.join('; ')||'no workflow is due to go live in it'),why=clause(b.why||b.moves);
+  const sentence=`${clause(b.name)}, ${longDate(f)} to ${longDate(t)} (${span}): ${go}${why?'; '+why:''}.`;
+  return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,end_day:dayOf(t),holds:held,waits,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
 }
 const joinAnd=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(', ')+' and '+xs.at(-1);
 // Day 60 and day 90 move to the first day after a busy period that holds them (§C3: "both dates print").
