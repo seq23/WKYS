@@ -139,7 +139,7 @@
   {
    "rank": 6,
    "lead": false,
-   "opportunity": "Fill the slow season (from O3)",
+   "opportunity": "Fill the slow season",
    "worth": "booked jobs in slow weeks",
    "ai_piece": "tune-up campaign drafts to existing customers",
    "diy_kit": "slow-season calendar, campaign templates"

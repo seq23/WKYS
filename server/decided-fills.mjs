@@ -182,8 +182,10 @@ export const FILLS=Object.freeze([
   const setup=k===1?`One setup, ${hrs(c.setup)}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
   // v8 calendar record (16 Dec 2026): a holiday week's row carries code's one sentence for that holiday.
   const said=arr(c.holidays).filter(h=>h.week===k).map(h=>h.sentence);
-  // A busy period's first printed week carries its sentence; its later weeks say only that they are light.
-  const busy=arr(c.blackouts).filter(b=>k>=b.from_week&&k<=b.to_week).map(b=>k===b.from_week?b.sentence:`Light week: ${b.name}.`);
+  // A busy period's first printed week carries its sentence. Its later weeks say they are light only when the period holds
+  // a go-live; a period that holds none (HVAC owner run 20 Dec 2026: "Light week: Peak heating season." printed on weeks
+  // that each went live) says only that it continues.
+  const busy=arr(c.blackouts).filter(b=>k>=b.from_week&&k<=b.to_week).map(b=>k===b.from_week?b.sentence:arr(b.holds).length?`Light week: ${b.name}.`:`${b.name} continues.`);
   return [setup,live.length?`Live this week: ${list(live)}.`:'',...said,...busy].filter(Boolean).join(' ')||null;}},
  // ...and the 30/60/90 window that covers the holiday's day carries the same sentence once, in the first workflow's row
  // (HVAC, 16 Dec 2026: "which day do we run it MLK week?" had no answer in the 30/60/90 rows).

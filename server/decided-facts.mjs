@@ -374,7 +374,7 @@ export function decidedFindings(sections={},{decisions=null,ventures=null,data=n
   for(const m of s.text.matchAll(new RegExp(`${NUMBER}(?:\\s*(?:to|-|–)\\s*${NUMBER})?\\s+(?:setup hours|hours? (?:of|for) set-?up|set-?up hours)`,'gi'))){
    if(m[2]||Math.abs(Number(m[1])-sh)>1e-9)add(s.section,`${s.id} ${s.field} says "${m[0]}", but the plan decided ${sh} setup hours for ${s.id}: use the decided figure.`);}
   // Only go-live stated as the week ("Go-live is week 3", "goes live in week 3", "week 3 go-live"): a measure week after it
-  // ("since go-live at Time log, read in week 8") or a holiday row ("(week 6): no go-live moves") is not one (18 Dec 2026).
+  // ("since go-live at Time log, read in week 8") or a holiday row ("(week 6): go-lives stay on schedule") is not one (18 Dec 2026).
   for(const m of withoutCode(s.text,hs).matchAll(/\bgo(?:es)?[- ]live(?::|(?:\s+(?:is|in|on|starts|happens))+)\s+(?:in\s+)?week (\d)\b|\bweek (\d)\s+go[- ]live\b/gi)){const k=Number(m[1]||m[2]);
    if(k!==num(w.go_live_week))add(s.section,`${s.id} ${s.field} puts go-live in week ${k}, but the plan decided week ${num(w.go_live_week)} for ${s.id}: use the decided week.`);}
   const fields=PATH_FIELDS[s.section];
