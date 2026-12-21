@@ -17,8 +17,8 @@ GitHub cron runs on UTC and ignores daylight saving time. The Central times belo
 | Job | When (Central, CST) | What it proves |
 |---|---|---|
 | backup | daily 02:30 | dump → encrypt → upload → the object is in the bucket at full size and is the newest one. Fails by name: `DB_BACKUP_EMPTY`, `DB_BACKUP_INCOMPLETE` (fewer than 90 tables, or the order tables missing), `DB_BACKUP_DUMP_FAILED`, `DB_BACKUP_NOT_ENCRYPTED`, `DB_BACKUP_TOO_SMALL`, `DB_BACKUP_UPLOAD_FAILED`, `DB_BACKUP_SECRET_MISSING` / `DB_BACKUP_KEY_MISSING`. Nothing is uploaded after a failed dump or seal. |
-| backup (start of run) | daily 02:30 | the previous backup is under 26 hours old, else `DB_BACKUP_MISSED_NIGHT` (or `DB_BACKUP_NONE_FOUND`). Tonight's backup is still taken first, then the run fails. |
-| watch | daily 08:40 | the newest backup is under 26 hours old: catches a night when the backup job never started. |
+| backup (start of run) | daily 02:30 | the previous backup is under 36 hours old, else `DB_BACKUP_MISSED_NIGHT` (or `DB_BACKUP_NONE_FOUND`). Tonight's backup is still taken first, then the run fails. |
+| watch | daily 08:40 | the newest backup is under 36 hours old: catches a night when the backup job never started. |
 | drill | 05:00 on the 1st | downloads the newest backup, decrypts it, restores it into a throwaway local Supabase on the runner, checks every table's row count against the manifest (`DB_RESTORE_MISMATCH`, `DB_RESTORE_EMPTY`), runs the restore guard (`public.spry_restore_gate`, which must answer `repurged` on a new cluster) and the deletion routine, which must leave nothing due (`DB_RESTORE_NOT_ERASED`). The drill job never receives the production connection. |
 | rehearsal | every PR that changes these files | the whole path with the real tools and no secrets: a local Supabase with every migration and TEST rows as the source, an rclone S3 server standing in for R2, a throwaway age key. |
 

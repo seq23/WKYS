@@ -8,7 +8,7 @@ const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 
 /** The checker codes we know, said in a sentence. A code we do not know is still worded (never shown bare). */
 const CODE_WORDS=Object.freeze({
- MAIN_READ_LONG:{what:'The main read is longer than the length we aim for.',fix:'Skim it for padding. It does not stop delivery: tick this flag to clear it, or ask for a shorter rewrite of the longest section.'}
+ MAIN_READ_LONG:{what:'The main read is longer than the length we aim for.',fix:'Nothing to do unless you want it shorter: then ask for a shorter rewrite of the longest section.'}
 });
 
 /** Field names the buyer-facing text uses, so a "said to come from c8" flag reads as a question, not an id. */
@@ -72,11 +72,13 @@ export function ackLine(ack){
 }
 
 /** One sentence for the Delivery status panel (item 7, 33): what happened to the email, and what you can do. */
-export function deliverySentence(dv){
+export const EMAIL_WAIT_MS=10*60*1000; // the mail job runs every 5 minutes; two passes before "never queued" is true
+export function deliverySentence(dv,now=Date.now()){
  if(!dv||typeof dv!=='object')return {text:'Delivery status could not be read. Do not resend until it loads.',canRetry:false,tone:'amber'};
  const state=str(dv.state),prov=str(dv.provider_delivery),n=Number(dv.attempts)||0;
  if(state==='not_published_or_correction_pending')return {text:'Nothing is delivered yet: this Blueprint is not published, or a correction draft is open.',canRetry:false,tone:'quiet'};
  if(dv.requires_reconciliation||['uncertain','bounced','complained'].includes(prov))return {text:`The email may not have reached the buyer (the mail provider reported "${words(prov)}"). Check the buyer\u2019s inbox situation before sending again.`,canRetry:false,tone:'red'};
+ if(state==='not_queued'&&now-Date.parse(dv.published_at||'')<EMAIL_WAIT_MS)return {text:'Published. The delivery email goes out by itself within a few minutes. Do not send it again; reload this page to see it go.',canRetry:false,tone:'quiet'};
  if(state==='not_queued'||(state===''&&prov==='not_queued'))return {text:'The Blueprint is published, but no delivery email was ever queued. Nothing has gone to the buyer.',canRetry:true,tone:'amber'};
  if(state==='queued')return {text:'The delivery email is queued and has not been sent yet.',canRetry:false,tone:'quiet'};
  if(state==='running')return {text:'The delivery email is being sent now.',canRetry:false,tone:'quiet'};

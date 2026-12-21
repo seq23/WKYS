@@ -9,7 +9,7 @@
 //
 // Commands (each ends with one census line, or a NAMED STOP with its own exit code):
 //   backup [--first-run]   dump, seal, upload, verify; fails at the end if the previous night was missed
-//   watch                  the newest backup must be under 26 hours old (catches a night the job never ran)
+//   watch                  the newest backup must be under 36 hours old (catches a night the job never ran)
 //   drill                  restore the newest backup into the disposable database named by WKYS_RESTORE_PSQL
 // Exit codes: 0 done (with a visible result) · 1 problem found · 3 a secret only the owner can supply is missing ·
 // 9 a step did not complete · 75 R2 could not be read (never treated as fresh).
@@ -22,7 +22,9 @@ import {fileURLToPath} from 'node:url';
 
 export const PREFIX = 'wkys-db/';
 export const KEY_RE = /^wkys-db\/\d{4}-\d\d-\d\dT\d{4}Z\.tar\.gz\.age$/;
-export const MAX_AGE_HOURS = 26;
+// GitHub starts scheduled runs hours late and unevenly (21 Dec 2026: 27.4 hours between two good backups went red at 26). 36
+// clears that drift; a night that never ran is 48.
+export const MAX_AGE_HOURS = 36;
 // Production had 122 base tables in public + spry_private on 12 Dec 2026; the floor leaves a ~25% margin.
 export const TABLE_FLOOR = 90;
 // Smallest sealed bundle that can hold the schema alone (the schema of 122 tables compresses to well over this).

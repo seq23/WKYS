@@ -84,6 +84,7 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.deepEqual(ids(r({money_rows:{printed:0,from_buyer:0}})),['money_rows_zero']);
  assert.deepEqual(ids(r({money_rows:undefined})),['money_rows_zero'],'Money rows unknown is flagged, never clean');
  // Listed for her eye, never a block: low-confidence items and star legal calls.
+ const long=r({flags:[{kind:'warning',section:'Blueprint',text:'MAIN_READ_LONG'}]});assert.equal(long.one_click,true,'length alone never locks approval');assert.equal(long.notes.length,1);assert.equal(r({flags:[{kind:'RED',section:'Blueprint',text:'MAIN_READ_LONG'}]}).one_click,false,'a red flag always locks');
  const eye=r({low_confidence:[{where:'card 3',text:'TEST unsure'}],legal_calls:[{where:'card 2',text:'TEST legal call'}]});
  assert.equal(eye.one_click,true);assert.equal(eye.low_confidence.length,1);assert.equal(eye.legal_calls.length,1);
  // The AI-call count is the real used count; the DB caps it, so the digest shows no invented 30 / 15 limit (20 Dec 2026).

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The founder approval screen in real Chromium (20 Dec 2026, batch A of the founder-walk list): the real cockpit module draws
 // the real server's detail and digest (recorded candidate, no AI), at 320 and 390 px. It must say each flag in plain words
-// (no MAIN_READ_LONG), fold the tools approval does not need under "More tools", say why Approve is locked beside the button,
+// (no SECTION_TOO_THIN), fold the tools approval does not need under "More tools", say why Approve is locked beside the button,
 // and show the renderer's own reason when the preview fails. Needs Chromium (npx playwright install chromium).
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -14,7 +14,7 @@ let chromium;try{({chromium}=await import('playwright'));}catch{console.error('N
 const client='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),dsha='d'.repeat(64);
 const cand={client_id:client,revision:2,assessment_revision:23,state:'ready_for_founder_review',intake:{intake_version:2,v2:JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-solo-v2.json',import.meta.url),'utf8')).v2,finance_total_hours_week:'95',finance_eligible_hours_week:'39.5',finance_hourly_value_usd:'21',ack_record:{accepted_at:'2026-12-20T04:38:00.000Z',text_version:'submit-ack-2026-12-11-ai-planning'}},
  export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST saves $9,999'}]},evidence:[],
-  render_records:{flags:[{kind:'warning',section:'Executive summary',text:'MAIN_READ_LONG'}],asks_heard:[],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money']},calls_used:23}}};
+  render_records:{flags:[{kind:'warning',section:'Executive summary',text:'SECTION_TOO_THIN'}],asks_heard:[],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money']},calls_used:23}}};
 let clearedNow=false;
 const ownerRpc=async(fn)=>{if(fn==='spry_blueprint_digest_clear'){clearedNow=true;return {cleared:true};}if(fn==='spry_blueprint_owner_allowed')return true;if(fn==='spry_blueprint_get')return cand;if(fn==='spry_blueprint_queue')return [{client_id:client,revision:2,state:cand.state}];
  if(fn==='spry_blueprint_stuck_queue')return [];if(fn==='spry_blueprint_digest_get')return null;if(fn==='spry_blueprint_policy')return {margin_bps:2500};if(fn==='spry_blueprint_cost_list'||fn==='spry_blueprint_rate_list')return [];if(fn==='spry_blueprint_delivery_status')return {state:'not_published_or_correction_pending'};if(fn==='spry_blueprint_note_get')return null;return {ok:true};};
@@ -43,7 +43,7 @@ try{
   assert.equal(await page.evaluate(()=>window.err),null,'cockpit threw at '+width);
   await page.waitForSelector('.cockpit-digest-flag',{timeout:8000});
   const shown=await page.evaluate(()=>document.getElementById('root').innerText);
-  assert.ok(!/MAIN_READ_LONG|c\d+, c\d+|\{"state"/.test(shown),'no raw code or JSON on the card at '+width+': '+shown.slice(0,300));
+  assert.ok(!/SECTION_TOO_THIN|c\d+, c\d+|\{"state"/.test(shown),'no raw code or JSON on the card at '+width+': '+shown.slice(0,300));
   assert.match(shown,/95 h\/week/);assert.ok(!/at 0 until measured|\b0 h\/week across/.test(shown),'hours are the buyer\u2019s typed total, never 0');assert.match(shown,/\$830\/week/);assert.match(shown,/Ticked 19 Dec, 10:38 PM CT \(terms of 11 Dec\)/,'the confirmation reads as a date and the terms date, not an ISO stamp');
   assert.match(shown,/Where: Executive summary/);assert.match(shown,/What to do:/);
   const more=await page.evaluate(()=>{const d=document.querySelector('details.cockpit-more-tools');return d?{open:d.open,inner:d.innerText.length}:null;});

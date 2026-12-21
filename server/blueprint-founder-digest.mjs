@@ -227,7 +227,10 @@ export function buildDigest(candidate,{now=new Date()}={}){
  // Hard-check warnings, soft warnings and repairs the engine made (PD20 Flags), plus the code consistency checks run now.
  // A red flag (the red list, still open after three tries; root fix 19 Dec 2026) is its own kind, listed first, and its
  // clearance needs a reason as long as the override button's (blueprint-founder.mjs digest/clear).
- for(const f of list(rec?.flags))block(/^RED\b/.test(str(f?.kind))?'red_flag':'flag',str(f?.section)||'Blueprint',`${str(f?.kind)||'warning'}: ${str(f?.text)}`);
+ // Length is information, never a lock (her ruling 21 Dec 2026: petty refusals are stripped at the root): it is shown as a note.
+ const notes=[],INFO_ONLY=/\bMAIN_READ_LONG\b/;
+ for(const f of list(rec?.flags))if(!/^RED\b/.test(str(f?.kind))&&INFO_ONLY.test(`${str(f?.kind)} ${str(f?.text)}`))notes.push({where:str(f?.section)||'Blueprint',text:'The main read is longer than the length we aim for. Nothing to do unless you want it shorter.'});
+  else block(/^RED\b/.test(str(f?.kind))?'red_flag':'flag',str(f?.section)||'Blueprint',`${str(f?.kind)||'warning'}: ${str(f?.text)}`);
  try{for(const i of consistencyIssues(sections,{...allowedFigures(answers,evidence,fb),eligibleHours:Number(answers?.finance_eligible_hours_week)}))block('check',i.section,i.issue);}
  catch(e){block('check','Code checks','The cross-section checks could not run on this revision: '+String(e?.message||e).slice(0,160));}
  for(const c of list(rec?.contradictions))block('contradiction',str(c?.where)||'Blueprint','Two sections disagree.',{a:str(c?.a),b:str(c?.b)});
@@ -258,7 +261,7 @@ export function buildDigest(candidate,{now=new Date()}={}){
   asks_heard:list(rec?.asks_heard).map(a=>({ask:str(a?.ask),landed:str(a?.landed)})),page_one:str(rec?.page_one)||null,
   revision_block:revision?{revision_used:true,note:revisionNote||str(rec?.revision_note)||null}:null,
   trade,
-  legal_lines:{fired,expected:list(legal.expected).map(String),labels:Object.fromEntries(Object.keys(fired).concat(list(legal.expected).map(String)).filter(k=>SET_USE[k]).map(k=>[k,SET_USE[k]]))},legal_calls:legalCalls,low_confidence:unsure,
+  legal_lines:{fired,expected:list(legal.expected).map(String),labels:Object.fromEntries(Object.keys(fired).concat(list(legal.expected).map(String)).filter(k=>SET_USE[k]).map(k=>[k,SET_USE[k]]))},legal_calls:legalCalls,low_confidence:unsure,notes,
   numbers:{total:numbers.length,flagged:numbers.filter(f=>f.status!=='sourced'),all:numbers},
   money_rows:money,calls:{used:callsUsed,limit:null,left:null},
   counts:{flags:dedup.length,figures:numbers.length,unsourced:numbers.filter(f=>f.status!=='sourced').length,legal_calls:legalCalls.length,

@@ -17,9 +17,9 @@ const obj = (key, hoursOld, size = 50_000) => ({key, size, modified: new Date(no
 // ---- freshness: a missed night or an empty bucket is a stop, never fresh ----
 assert.equal(stopOf(() => B.freshness([], now)), 'DB_BACKUP_NONE_FOUND:1');
 assert.equal(B.freshness([], now, {allowEmpty: true}).ok, true, 'first run allows an empty bucket');
-assert.equal(stopOf(() => B.freshness([obj('wkys-db/a', 27)], now)), 'DB_BACKUP_MISSED_NIGHT:1');
-assert.equal(stopOf(() => B.freshness([obj('wkys-db/a', 26)], now)), 'DB_BACKUP_MISSED_NIGHT:1', 'exactly 26 hours is late');
-assert.match(B.freshness([obj('wkys-db/a', 25.9)], now).line, /25\.9 hours/);
+assert.equal(stopOf(() => B.freshness([obj('wkys-db/a', 48)], now)), 'DB_BACKUP_MISSED_NIGHT:1');
+assert.equal(stopOf(() => B.freshness([obj('wkys-db/a', 36)], now)), 'DB_BACKUP_MISSED_NIGHT:1', 'exactly 36 hours is late');
+assert.match(B.freshness([obj('wkys-db/a', 27.4)], now).line, /27\.4 hours/, 'a late GitHub start is not a missed night');
 assert.equal(stopOf(() => B.freshness([obj('wkys-db/a', 1)], now, {maxHours: 0})), 'DB_BACKUP_MISSED_NIGHT:1');
 
 // ---- listing: only dated, full-size backups count; newest first ----
