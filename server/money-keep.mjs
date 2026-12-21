@@ -120,7 +120,13 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
  // pass on, one per area, for the teams whose work touches customers or systems.
  const owns=area=>!inside||arr(v.inside_owns).includes(area);
  if(inside){
-  if(!owns('payments')&&['functional','champion','division'].includes(type)){add({kind:'pass_on',what:ROW_TEXT.pass_on_payments,from:'inside_owns',where:'pass on'});add({kind:'pass_on',what:ROW_TEXT.pass_on_slow_pay,from:'inside_owns',where:'pass on'});}
+  // Payment ideas only for a team whose own work bills customers (it answered how it charges or where its money comes
+  // from), and the card idea only when card payments are named (film-studio division paid run 395f0e8, 20 Dec 2026: a
+  // post-production division was told to ask Finance about card processing rates).
+  const bills=!!str(v.billing)&&v.billing!=='not_sure'||!!str(v.money_mix)&&v.money_mix!=='not_sure';
+  if(!owns('payments')&&bills&&['functional','champion','division'].includes(type)){
+   if(arr(v.pay_methods).includes('card')||/card/i.test(str(v.billing)))add({kind:'pass_on',what:ROW_TEXT.pass_on_payments,from:'inside_owns',where:'pass on'});
+   add({kind:'pass_on',what:ROW_TEXT.pass_on_slow_pay,from:'inside_owns',where:'pass on'});}
   if(!owns('phones'))add({kind:'pass_on',what:ROW_TEXT.pass_on_phones,from:'inside_owns',where:'pass on'});
  }
  if(!individual){
