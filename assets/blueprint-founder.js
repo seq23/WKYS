@@ -193,10 +193,12 @@ const input=(value,type='text')=>{const x=el('input');x.type=type;x.value=value?
 // AI-drafted revisions (her ask 20 Dec 2026). The top card says where the latest job stands; the switch is Option B.
 const PRE_DELIVERY_STATES=['needs_qa','ready_for_founder_review','held'];
 const afterWindow='outside the free window — your call';
-export function autorevCardModel(info){
+export function autorevCardModel(info,revision=null){
  const job=info&&info.available!==false?info.job:null;
  if(!job||typeof job!=='object')return null;
  if(job.state==='ready'&&!PRE_DELIVERY_STATES.includes(job.draft_state))return null;
+ // Once she has saved a newer version, the card about the AI's own draft is history (21 Dec 2026: "held for you" sat over a passed one).
+ if(Number.isInteger(job.draft_revision)&&Number.isInteger(revision)&&revision>job.draft_revision)return null;
  const window=job.window_label==='inside'?'Inside the free window':afterWindow;
  const changed=(Array.isArray(job.changes)?job.changes:[]).map(c=>String(c?.section||'')).filter(Boolean);
  const find=(Array.isArray(job.qa?.findings)?job.qa.findings:[]).map(f=>typeof f==='string'?f:String(f?.issue||f?.message||'')).filter(Boolean);
@@ -208,8 +210,8 @@ export function autorevCardModel(info){
  if(!m)return null;
  return {...m,state:job.state,window,changed,findings:job.state==='held'?find:[],failure:job.state==='failed'?String(job.failure||'No reason was recorded.'):null,requests:Number(job.request_count)||0};
 }
-function autorevCard(info,{onAssistant}){
- const m=autorevCardModel(info);if(!m)return null;
+function autorevCard(info,{onAssistant,revision}){
+ const m=autorevCardModel(info,revision);if(!m)return null;
  const card=el('section',null,'cockpit-card cockpit-autorev tone-'+m.tone);card.dataset.autorev=m.state;
  card.setAttribute('role','status');
  card.append(el('h4',m.title),el('p',m.body),el('p',`${m.window}${m.requests?` · ${m.requests} request${m.requests===1?'':'s'} covered`:''}`,'muted'));
@@ -773,7 +775,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   // the digest, with a button straight to the Client Revision Assistant (inside More tools, filled in further down).
   const openAsk=clientRequestRows(requestsInfo);const openRows=openAsk.rows.filter(r=>r.since);
   let openAssistant=null;
-  {const top=autorevCard(autorevInfo,{onAssistant:()=>openAssistant?.()});if(top)mainPane.append(top);}
+  {const top=autorevCard(autorevInfo,{revision:c.revision,onAssistant:()=>openAssistant?.()});if(top)mainPane.append(top);}
   if(openRows.length){
    const ask=el('section',null,'cockpit-card cockpit-open-request');ask.dataset.openRequest=String(openRows.length);
    ask.append(el('h4',openRows.length===1?'The customer asked for a change':`The customer sent ${openRows.length} change requests`),

@@ -33,7 +33,10 @@ export function buildEditedBlueprint(sections,answers,evidence,previous){
  need(canonical.report===report,409,'Edited Blueprint did not preserve canonical financial or research evidence.');
  return {report,sections:canonical.structured.sections};
 }
-function proposedComparison(oldSections,nextSections){return schema.filter(s=>s.min).filter(s=>JSON.stringify(oldSections[s.heading])!==JSON.stringify(nextSections[s.heading])).map(s=>({section:s.heading,before:oldSections[s.heading],after:nextSections[s.heading]}));}
+// The database hands a section back with its fields in another order, so a one-section change was listed as 24 (21 Dec 2026).
+// Fields are compared by name; the order of rows still counts.
+const sameText=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(n=>[n,x[n]])):x);
+export function proposedComparison(oldSections,nextSections){return schema.filter(s=>s.min).filter(s=>sameText(oldSections[s.heading])!==sameText(nextSections[s.heading])).map(s=>({section:s.heading,before:oldSections[s.heading],after:nextSections[s.heading]}));}
 // P5 cockpit digest (PD20, PD85). The server builds the digest from the revision's own records and stores it with the
 // service role; the database derives the flags from it and refuses an approval until each flag is cleared in an earlier
 // request. A digest that cannot be stored is never treated as clean: nothing is approved. Rollout: the gate switches on

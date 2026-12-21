@@ -18,6 +18,14 @@ export function heartbeat(run,{every=HEARTBEAT_MS,log=console.error}={}){
  })();
  return new Response(readable,{status:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 }
+// The founder's long calls (two quality reviews, or a rewrite, 85 s and up each) pass the same proxy and met the same cut on
+// 21 Dec 2026: the page read the cut as "Assessment service unavailable." while the review ran on or died with the request.
+// Same cure, but the page has to see a refusal as a refusal: the status line is already sent, so a refusal carries its status
+// in the body as stream_status, and funnelRequest (assets/funnel-client.js) throws it like any other refused call.
+export const FOUNDER_LONG_CALLS=Object.freeze(['admin/blueprints/qa','admin/blueprints/regenerate','admin/blueprints/client-revision']);
+export function longReply(run,{every=HEARTBEAT_MS,refusal}={}){
+ return heartbeat(async()=>{try{return Response.json(await run());}catch(e){const r=refusal(e);return Response.json({error:r.error,stream_status:r.status});}},{every});
+}
 // A $0 proof that a long tick survives the proxy: hold N seconds (at most 300) with no model call and no data touched.
 // plain=1 holds without the heartbeat, to show the cut it prevents. Token-gated like the tick itself.
 export const probeHold=(seconds)=>new Promise(r=>setTimeout(r,Math.min(300,Math.max(1,Number(seconds)||1))*1000));
