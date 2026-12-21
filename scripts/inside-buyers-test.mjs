@@ -55,7 +55,7 @@ assert.ok(shownIds({c1:'division'}).includes('unit_value'));
 
 // 2. Money moves.
 const OWNER_KINDS=['deposits','own_accounts','ai_plan_yearly','separate','insurance'];
-const ownerAnswers={c9:'google',pay_methods:['card','check'],card_volume:'40000',card_rate:'3',invoice_size:'10k_plus',days_to_paid:'60_plus',
+const ownerAnswers={c9:'google',billing:'per_job',money_mix:'contracts',pay_methods:['card','check'],card_volume:'40000',card_rate:'3',invoice_size:'10k_plus',days_to_paid:'60_plus',
  phone_setup:['landline'],domain_cost:'20',paid_mailboxes:'3',org_status:'nonprofit',insurance_renewal:'mar',spend:'with_approval'};
 for(const t of INSIDE){
  const m=moneyKeep({answers:{...ownerAnswers,c1:t},pack:'manufacturing'});
@@ -119,5 +119,11 @@ for(const k of ['cash and AR','reporting and KPIs','team capacity and training',
 {const a={c1:'ai_leader',c1b:'other'},row=growthLibrary(growthPackId(a))[0];
  const f=growthFrame({move_id:row.id,expert_kind:'reporting and KPIs',title:'Work each new denial while its appeal window is wide',one_number:'Denials that passed their deadline unworked, each month'},a);
  assert.equal(f.worth,'Measure it by denials that passed their deadline unworked, each month, against your week-1 count.');}
+
+// A team that bills no customers gets no payment ideas; card ideas only when cards are named.
+{const film=moneyKeep({answers:{c1:'division',c9:'microsoft'},pack:'other'}).rows.map(r=>r.what).join(' ');
+ assert.doesNotMatch(film,/card processing|pay slowly/);assert.match(film,/Idea to pass on to IT/);
+ const b2b=moneyKeep({answers:{c1:'division',money_mix:'contracts'},pack:'manufacturing'}).rows.map(r=>r.what).join(' ');
+ assert.doesNotMatch(b2b,/card processing/);assert.match(b2b,/pay slowly/);}
 
 console.log('INSIDE_BUYERS_PASS: one inside list; owner questions and money moves only for areas they run; ideas to pass on; every question feeds something; the trade step knows the role');

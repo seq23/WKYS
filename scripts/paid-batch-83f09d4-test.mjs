@@ -66,8 +66,10 @@ assert.deepEqual([...buyerLimits(functional).keys()].sort(),['10000','5000'],'th
   assert.match(sent.sys,/MONEY USE CHECK/);assert.deepEqual(sent.user.money_uses,uses);}
  {const {v}=await judge(all(u=>u.id===saving?'other':'limit'));assert.equal(v.verdict,'fail');assert.equal(v.findings.length,1);assert.equal(v.findings[0].section,'Prioritized opportunities');
   assert.match(v.findings[0].issue,/outcome uses USD 10,000, which the buyer gave only as a limit \(\w+: ".*10,000.*"\); here it is used for something else/);assert.doesNotMatch(v.findings[0].issue,/dependency/,'the limit used as a limit is not a finding');}
- // Outage: no answers, one missing, an unknown word, a repeated id: never a pass, each held by name.
- for(const a of [{},{money_uses:[]},{money_uses:all(()=>'limit').money_uses.slice(1)},all(()=>'unsure'),all(()=>'yes'),{money_uses:[...all(()=>'limit').money_uses,{id:'M1',use:'limit'}]}]){const {v}=await judge(a);assert.equal(v.verdict,'fail',JSON.stringify(a));assert.match(v.findings[0].issue,/Money source check: .*could not confirm/);}
+ // Outage: no answers, one missing, an unknown word, a repeated id. Her ruling (19 Dec 2026, blueprint-never-held): only
+ // money actually wrong holds, so an unconfirmed use is never silent and never a hold: each rides to the founder as a flag
+ // by name (film-studio division paid run 395f0e8, 20 Dec 2026: two passing reviews that omitted money_uses held a finished Blueprint).
+ for(const a of [{},{money_uses:[]},{money_uses:all(()=>'limit').money_uses.slice(1)},all(()=>'unsure'),all(()=>'yes'),{money_uses:[...all(()=>'limit').money_uses,{id:'M1',use:'limit'}]}]){const {v}=await judge(a);assert.equal(v.verdict,'pass',JSON.stringify(a));assert.ok(v.flagged?.length>=1,JSON.stringify(a));assert.ok(v.flagged.every(f=>/^Money source check: .*did not confirm/.test(f.issue)));}
  await assert.rejects(judge({},null),/needs the Blueprint sections to check the buyer limit amounts/,'no sections to read: refused, never skipped');
  // No limit in the intake: nothing is asked, and the prompt is as it was.
  {let sys='';await reviewReport(async m=>{sys=m[0].content;return pass;},answersFixture,'x'.repeat(200),[],pub);assert.equal(buyerLimits(answersFixture).size,0);assert.doesNotMatch(sys,/MONEY USE CHECK/);}
