@@ -14,7 +14,7 @@ export const FOUNDER_URL='https://wekeepyouspry.com/founder';
 
 export function autorevWindow(job){
  if(job?.window_label==='inside'){const until=day(job?.revision_until);return 'Inside the 7-day free window'+(until?' (until '+until+')':'')+'.';}
- return 'outside the free window — your call';
+ return 'the free revision is used or its 7 days are over — your call';
 }
 export function autorevEmail(job){
  const kind=job?.state==='sent'?'sent':job?.state==='failed'?'failed':job?.state==='held'?'held':'ready';
@@ -24,7 +24,7 @@ export function autorevEmail(job){
  const link=FOUNDER_URL+(cid?'?client='+cid:'');
  const win=autorevWindow(job);
  const lead={ready:'Revision ready to approve',held:'Revision HELD for you',sent:'Revision sent automatically',failed:'Revision draft failed'}[kind];
- const subject=lead+': '+who+(email?' ('+email+')':'')+' · '+(job?.window_label==='inside'?'inside the free window':'outside the free window — your call');
+ const subject=lead+': '+who+(email?' ('+email+')':'')+' · '+(job?.window_label==='inside'?'inside the free window':'the free revision is used or its 7 days are over — your call');
  const intro={
   ready:'A client asked for a fix. The AI wrote a draft and it passed the quality check. Nothing has gone to the client: it waits for your approval.',
   held:'A client asked for a fix. The AI wrote a draft, but the quality check found something only you can decide. Nothing has gone to the client.',

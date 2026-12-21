@@ -99,7 +99,7 @@ export function revisionRequestEmail(details){
  const one=v=>typeof v==='string'&&v.trim()?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,120):'';
  const cu=details?.customer&&typeof details.customer==='object'?details.customer:{};
  const who=one(cu.business)||one(cu.prepared_for)||one(cu.name),email=one(cu.email),sentBy=one(details?.sent_by);
- const window=details?.revision_used===true?'The free revision was already used. This one is outside the free window; fixing it is your call.'
+ const window=details?.revision_used===true?'The free revision was already used. Fixing this one is your call.'
   :!Number.isFinite(until)?'The free-revision window could not be read. Check the client in the console before you decide.'
   :inside?'Inside the 7-day free-revision window (until '+new Date(until).toISOString().slice(0,10)+'). You can fix this one free.'
   :'Outside the 7-day free-revision window (it ended '+new Date(until).toISOString().slice(0,10)+'). Fixing it is your call.';

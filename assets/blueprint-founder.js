@@ -192,7 +192,7 @@ const textArea=(value,rows=4)=>{const x=el('textarea');x.rows=rows;x.value=value
 const input=(value,type='text')=>{const x=el('input');x.type=type;x.value=value??'';return x;};
 // AI-drafted revisions (her ask 20 Dec 2026). The top card says where the latest job stands; the switch is Option B.
 const PRE_DELIVERY_STATES=['needs_qa','ready_for_founder_review','held'];
-const afterWindow='outside the free window — your call';
+const afterWindow='the free revision is used or its 7 days are over — your call';
 export function autorevCardModel(info,revision=null){
  const job=info&&info.available!==false?info.job:null;
  if(!job||typeof job!=='object')return null;
