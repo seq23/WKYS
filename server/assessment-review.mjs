@@ -83,9 +83,12 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
   // (free replay of 11 Dec 2026: two drafts lost whole on 'Invalid assessment review finding'). Other control characters
   // are still refused.
   if(f&&typeof f.issue==='string')f.issue=f.issue.replace(/[\r\n\t]+/g,' ');
-  const allowedSection=proposalOnly
-   ?f.section===PROPOSAL_SECTION
-   :(editable.has(f.section)||isFinancialHeading(f.section)||f.section==='Global'||(proposal&&f.section===PROPOSAL_SECTION));
+  const okSection=s=>editable.has(s)||isFinancialHeading(s)||s==='Global'||(proposal&&s===PROPOSAL_SECTION);
+  // A finding that names a section by another title ("Security" for "Security and permissions", or a section the editor
+  // cannot change) is kept under Global with its own section name in front, never a refusal of the whole Blueprint
+  // (AI-leader paid run c222a69, 20 Dec 2026: a pass carrying two flags was refused whole after $15.57).
+  if(!proposalOnly&&f&&typeof f.section==='string'&&f.section.trim()&&!okSection(f.section)&&typeof f.issue==='string'){f.issue=`(${f.section.trim().slice(0,80)}) ${f.issue}`;f.section='Global';}
+  const allowedSection=proposalOnly?f.section===PROPOSAL_SECTION:okSection(f.section);
   need((exact(f,['section','issue'])||(!proposalOnly&&exact(f,['section','issue','class'])&&['hold',...LIGHT].includes(f.class)))&&allowedSection&&typeof f.issue==='string'&&!/[\u0000-\u001f\u007f]/.test(f.issue),502,'Invalid assessment review finding.');assertNoSecrets(f.issue,'independent review',502);
   f.issue=f.issue.trim().slice(0,8000);
   need(f.issue.length>=10,502,'Invalid assessment review finding.');

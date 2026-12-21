@@ -12,6 +12,7 @@
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
 import {laneData,laneAnswers} from './blueprint-lanes.mjs';
+import {INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 import {understandBusiness,SUGGESTED_MARK} from './understand-business.mjs';
 import {moneyKeep,moneySourceLabel} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
@@ -237,7 +238,8 @@ function growthFor(data,answers,family){
  return {rows,full:g.full,rest:arr(g.rest)};
 }
 // M14 for business buyers; an individual gets the personal version with no business labels (design v7 G2.4, line 2937).
-const GROWTH_TITLE=household=>household?{blueprint:'Use your time back',workbook:'Your time-back moves in full'}:{blueprint:'Grow the business',workbook:'Growth moves in full'};
+// A team inside a company grows its area, not the business (AI-leader paid run c222a69, 20 Dec 2026).
+const GROWTH_TITLE=(household,inside=false)=>household?{blueprint:'Use your time back',workbook:'Your time-back moves in full'}:inside?{blueprint:'Grow your area',workbook:'Growth moves for your area in full'}:{blueprint:'Grow the business',workbook:'Growth moves in full'};
 const moveTitle=(f,i)=>`Move ${i+1}. ${f.title||f.opportunity||'A move from your answers'}`;
 function growthSummary(g){
  const boxes=g.rows.map((m,i)=>{const f=g.full[i];return `<article class="summary"><h2>${esc(moveTitle(f,i))}</h2><p class="what">${para(m.why)}</p>${lensBox(f)}<p><span class="k">What it is worth</span> ${esc(f.worth)}</p><p><span class="k">Approval point</span> ${esc(f.approval.line)}</p>${r4bBox(f)}<p class="xref">Full plan: Workbook, growth move ${i+1}</p></article>`;}).join('');
@@ -379,7 +381,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const boxes=cards.map((c,i)=>{bOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('blueprint','card',c.workflow_id)});return summaryBox(c,frames[i],i,nm);}).join('');
   bBody.push(`<section class="section" id="blueprint-plan-at-a-glance"><h1>Plan at a glance</h1><p>Your ${cards.length} plans, each summed up in one box. The full plan for each is in the Workbook.</p>${boxes}</section>`);}
  const growth=growthFor(data,answers,family);
- if(growth){bOut.push({kind:'section',title:GROWTH_TITLE(household).blueprint,id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>${GROWTH_TITLE(household).blueprint}</h1>${growthSummary(growth)}</section>`);}
+ if(growth){bOut.push({kind:'section',title:GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).blueprint,id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>${GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).blueprint}</h1>${growthSummary(growth)}</section>`);}
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
  const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections);
  if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
@@ -408,7 +410,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
   wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}
- if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household?'How to put it to your household':soloBuyer(answers)?'How to explain it':'How to put it to your team')).join('')}</section>`);}
+ if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household?'How to put it to your household':soloBuyer(answers)?'How to explain it':'How to put it to your team')).join('')}</section>`);}
  const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  addW('Finished work','plan');
  for(const h of MODULE_SECTIONS)addW(h,'modules');
