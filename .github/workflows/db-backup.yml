@@ -9,7 +9,7 @@ name: Database backup
 on:
   schedule:
     - cron: "30 8 * * *"   # backup: 02:30 Central (CST), 03:30 CDT
-    - cron: "40 14 * * *"  # watch: 08:40 Central (CST): the newest backup is under 26 hours old (catches a night that never ran)
+    - cron: "40 14 * * *"  # watch: 08:40 Central (CST): the newest backup is under 36 hours old (catches a night that never ran)
     - cron: "0 11 1 * *"   # drill: 05:00 Central (CST) on the 1st: restore the newest backup into a throwaway database
   workflow_dispatch:
     inputs:
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: The newest backup is under 26 hours old
+      - name: The newest backup is under 36 hours old
         run: node scripts/ops/db-backup.mjs watch | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
 
   drill:
