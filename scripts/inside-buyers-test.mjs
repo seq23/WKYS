@@ -12,6 +12,7 @@ import {moneyKeep} from '../server/money-keep.mjs';
 import {fixedQuestionsFor} from '../server/trade-step.mjs';
 import {tradeInputs,NORMALISER_SYSTEM} from '../server/trade-route.mjs';
 import {sponsorContext} from '../server/growth-parts.mjs';
+import {alignIntakeEvidence} from '../server/assessment-structure.mjs';
 
 const INSIDE=I.INSIDE_COMPANY_TYPES;
 assert.deepEqual([...INSIDE].sort(),['ai_leader','champion','division','functional','technology']);
@@ -98,5 +99,9 @@ assert.ok(!/one small business/i.test(readFileSync('server/trade-route.mjs','utf
 // 6. Money in model text carries commas (paid run 3e81cc9 printed "$25000").
 {const p=I.legacyProjection({c1:'division',c5:['spending'],c5_spend_over:'25000',c14_exact:'12500'});
  assert.ok(!/\$25000|US\$12500/.test(JSON.stringify(p)),'money without commas');}
+
+// A quote without the commas still finds the intake text that has them.
+{const sec={x:[{fact_key:'budget',fact_quote:'Monthly: US$2000 (exact figure)'}]};alignIntakeEvidence(sec,{intake_version:2,budget:'Monthly: US$2,000 (exact figure).'});
+ assert.equal(sec.x[0].fact_quote,'Monthly: US$2,000 (exact figure)');}
 
 console.log('INSIDE_BUYERS_PASS: one inside list; owner questions and money moves only for areas they run; ideas to pass on; every question feeds something; the trade step knows the role');
