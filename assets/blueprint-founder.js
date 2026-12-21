@@ -301,7 +301,16 @@ function computeClocks(item,now=Date.now()){
  }
 
  let sla=null;
- if(!isPublished&&Number.isFinite(subMs)){
+ // A client revision (revision 2 and up) runs on its own clock: from when that draft was opened (the client's request) to
+ // the 7 days the founder has to send it. The 72-hour clock from the first intake belongs to the first Blueprint only
+ // (walk 21 Dec 2026: a revision sent minutes earlier read "Submitted 34h ago · 38h left").
+ const revAsk=Number(item.revision)>1&&item.created_at?Date.parse(item.created_at):NaN;
+ if(!isPublished&&Number.isFinite(revAsk)){
+  const elapsed=now-revAsk,left=7*DAY-elapsed,agoH=Math.max(0,Math.floor(elapsed/HOUR)),deadline=revAsk+7*DAY;
+  sla=left<=0?{overdue:true,tone:'danger',deadline,text:`Revision asked ${agoH}h ago · Overdue by ${fmtHM(-left)}`}
+   :{overdue:false,tone:left<=DAY?'danger':left<=2*DAY?'warn':'neutral',deadline,text:`Revision asked ${agoH}h ago · ${fmtDH(left)} left`};
+ }
+ else if(!isPublished&&Number.isFinite(subMs)){
   const elapsed=now-subMs,left=72*HOUR-elapsed,agoH=Math.max(0,Math.floor(elapsed/HOUR));
   const deadline=subMs+72*HOUR;
   if(left<=0)sla={overdue:true,tone:'danger',deadline,text:`Submitted ${agoH}h ago · Overdue by ${fmtHM(-left)}`};
@@ -719,7 +728,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
  function drawDetail(){
   revokePdf();
   const d=details,c=d.candidate,pol=d.policy;
-  const clocks=computeClocks(c);
+  // The detail call has no revision start time; the queue row for the same revision does.
+  const qrow=queue.find(q=>q.client_id===c.client_id&&q.revision===c.revision);
+  const clocks=computeClocks(c.created_at||!qrow?.created_at?c:{...c,created_at:qrow.created_at});
   const pill=statusPill(c,clocks);
   mainPane.replaceChildren();
 
@@ -766,7 +777,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
   if(openRows.length){
    const ask=el('section',null,'cockpit-card cockpit-open-request');ask.dataset.openRequest=String(openRows.length);
    ask.append(el('h4',openRows.length===1?'The customer asked for a change':`The customer sent ${openRows.length} change requests`),
-    el('p',`${openRows[0].when} · ${openRows[0].windowText}`,'muted'),el('pre',openRows[0].message.length>600?openRows[0].message.slice(0,600)+'…':openRows[0].message,'cockpit-client-request-text'));
+    // Walk 21 Dec 2026: the heading counted every open request but only the first one's words were shown, so "4 change
+    // requests" sat over 2 lines. Every open request is shown, each with its own date and window.
+    ...openRows.flatMap(r=>[el('p',`${r.when} · ${r.windowText}`,'muted'),el('pre',r.message.length>600?r.message.slice(0,600)+'…':r.message,'cockpit-client-request-text')]));
    const go=el('button','Open the Client Revision Assistant','btn-primary');go.type='button';go.addEventListener('click',()=>openAssistant?.());
    ask.append(go);mainPane.append(ask);
   }

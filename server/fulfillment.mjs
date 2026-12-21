@@ -3,6 +3,7 @@ import {leadLabel,LEAD_LOOKUP} from './lead-label.mjs';
 import {escalationEnabled} from './conversion-closeout.mjs';
 import {contractLibrary} from './contract-library.mjs';
 import {db,rest,rpc,need,reply,HttpError,boundedText,uuid,emailOK,remote} from './funnel.mjs';
+export const REVISION_SUBJECT='Free revision request'; // the subject every Blueprint revision request is saved under (auto-revision.sql reads the same one)
 const bucket='spry-fulfillment', max=20*1024*1024;
 const eq=id=>'eq.'+id;
 // The private-workspace update notice (no client detail in the email; the update itself stays in the workspace).
@@ -79,6 +80,9 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
  if(job.category==='assessment_exception'&&job.attempts>1){const age=Date.now()-Date.parse(job.created_at);if(!Number.isFinite(age)||age<0||age>=23*3600000)return finish('failed');}
  if(job.category==='assessment_exception'&&String(job.event_key||'').startsWith('assessment-replacement-')&&env.SPRY_NOTICE_REPLACEMENT_ENABLED!=='true')return finish('failed');
  let state='sent',receipt=null;
+ // A Blueprint revision request already sends its own founder email that names the customer and quotes what they wrote
+ // (blueprint-urgent.mjs, revisionRequestEmail); the bare "support request" alert for the same row was a second, emptier email.
+ if(job.category==='support_request'&&uuid.test(job.target||'')){const req=(await rest(call,'spry_portal_requests',{id:eq(job.target),select:'subject',limit:'1'}).catch(()=>null))?.[0];if(req?.subject===REVISION_SUBJECT)return finish('suppressed');}
  if(job.category==='service_delivery_exception'){const source=String(job.event_key||'').startsWith('service-invitation:')?'invitation':'lifecycle';const current=(await rest(call,'spry_service_delivery_overview',{source:eq(source),record_id:eq(job.target),select:'needs_review',limit:'1'}))?.[0];if(!current?.needs_review)return finish('suppressed');}
  try{
   const cfg=(await rest(call,'spry_wl_notify_settings',{id:'eq.true'}))?.[0];

@@ -10,7 +10,7 @@ import {renderStructure} from '../server/assessment-structure.mjs';
 import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
-import {buildEditedBlueprint,blueprintFounder} from '../server/blueprint-founder.mjs';
+import {buildEditedBlueprint,blueprintFounder,applySectionEdits,EDIT_RULE} from '../server/blueprint-founder.mjs';
 import {autorevTick,instructionMessages,requestsText,sendFounderMail} from '../server/auto-revision.mjs';
 import {autorevEmail} from '../server/auto-revision-email.mjs';
 
@@ -55,7 +55,7 @@ function deps(w,{instructions='Name Make where the Blueprint names Zapier. Do no
  d.model=async(env,call,messages,ctx)=>{
   d.models.push({system:messages[0].content,user:messages[1].content,ctx});
   if(/founder's editor/.test(messages[0].content)){if(instructions instanceof Error)throw instructions;return {value:JSON.stringify({instructions})};}
-  return {value:reply??JSON.stringify({version:1,sections:{'Executive summary':edited['Executive summary']}})};
+  return {value:reply??JSON.stringify({version:1,edits:[{section:'Executive summary',find:blueprint.sections['Executive summary'][0].strategy,replace:edited['Executive summary'][0].strategy}]})};
  };
  d.review=async(env,call,answers,rep,evidence,context)=>{
   if(reviewThrows)throw Error('review provider down');
@@ -123,7 +123,8 @@ for(const [label,opts,reason] of [
  ['instruction model down',{instructions:new Error('model unavailable')},/model unavailable/],
  ['instruction writer returns nothing usable',{instructions:'ok'},/no usable instructions/],
  ['revision is not JSON',{reply:'not json'},/invalid JSON/],
- ['revision changes nothing',{reply:JSON.stringify({version:1,sections:{'Executive summary':blueprint.sections['Executive summary']}})},/changed nothing/],
+ ['revision changes nothing',{reply:JSON.stringify({version:1,edits:[{section:'Executive summary',find:'text that is not in the Blueprint',replace:'x'}]})},/None of the writer's edits matched/],
+ ['writer retypes whole sections instead of edits',{reply:JSON.stringify({version:1,sections:{'Executive summary':edited['Executive summary']}})},/invalid edits payload/],
  ['review provider down',{reviewThrows:true},/review provider down/]
 ]){
  const w=world({switchOn:true}),d=deps(w,opts);
@@ -210,4 +211,21 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
  overview=async()=>{throw new Error('Supabase rpc failed (500)');};await assert.rejects(hit('admin/blueprints/auto-revision','GET'),/500/,'any other failure is loud, never "off"');
 }
 
+// Edit mode (TEST walk 21 Dec 2026: a tool swap named in 22 of 24 sections made the writer retype everything past its ceiling).
+{const editable=new Set(['A','B']);
+ const secs={A:[{x:'We text with Podium. Podium sends reviews.',n:3}],B:['Podium Core is the plan.'],C:['Podium stays here']};
+ const r=applySectionEdits(secs,[{section:'A',find:'Podium',replace:'Birdeye'},{section:'B',find:'Podium Core is the plan.',replace:'Birdeye is the plan (price to confirm).'},{section:'A',find:'not here',replace:'y'}],editable);
+ assert.equal(r.applied,2);assert.deepEqual(r.sections.A,[{x:'We text with Birdeye. Birdeye sends reviews.',n:3}],'every occurrence in the section, numbers and keys untouched');
+ assert.deepEqual(r.sections.B,['Birdeye is the plan (price to confirm).']);assert.ok(!('C' in r.sections),'an untouched section is not returned');
+ assert.equal(r.unapplied.length,1);assert.match(r.unapplied[0].why,/not found/);
+ assert.deepEqual(secs.A,[{x:'We text with Podium. Podium sends reviews.',n:3}],'the input is never changed in place');
+ assert.throws(()=>applySectionEdits(secs,[{section:'C',find:'Podium',replace:'x'}],editable),/invalid section heading/,'only editable sections');
+ assert.throws(()=>applySectionEdits(secs,[],editable),/no usable edits/);
+ assert.match(EDIT_RULE,/never a whole section/);}
+// The writer is told to mark up, and an edit that did not match holds the draft for the founder instead of sending it.
+{const w=world({switchOn:true}),d=deps(w,{reply:JSON.stringify({version:1,edits:[{section:'Executive summary',find:blueprint.sections['Executive summary'][0].strategy,replace:edited['Executive summary'][0].strategy},{section:'Executive summary',find:'a passage the writer misquoted',replace:'new words'}]})});
+ const out=await autorevTick(env,w.call,d);
+ assert.match(d.models[1].system,/never a whole section/,'the revision call asks for edits');
+ assert.equal(out.drafted,'held');assert.equal(w.job.state,'held');assert.match(w.job.failure,/1 of the writer's edits did not match/);
+ assert.match(JSON.stringify(w.job.qa.findings),/a passage the writer misquoted/);assert.equal(w.released||0,0,'never sent by itself');}
 console.log('AUTO_REVISION_TEST_PASS switch off/on, red list held either way, hold, failures plain, untrusted text, window label, mail receipts, rollout');
