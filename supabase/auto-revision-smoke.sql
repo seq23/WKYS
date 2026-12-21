@@ -37,7 +37,7 @@ declare
  review_json text:='{"version":1,"verdict":"fail","findings":[{"section":"Executive summary","issue":"Minor phrasing preference"}],"repairs":1,"writer_calls":3,"writer_rewrites":0}';
  exp jsonb;snap uuid;rev_id uuid;
  jb jsonb;job1 uuid;job2 uuid;job3 uuid;g jsonb;n integer;rr uuid[];rep2 text;ex2 jsonb;ex1 jsonb;ann jsonb;seen uuid[]:='{}';
- r1 uuid;r2 uuid;r3 uuid;r4 uuid;
+ r1 uuid;r2 uuid;r3 uuid;r4 uuid;r5 uuid;job4 uuid;
 begin
  if not coalesce((select paused from public.spry_automation_settings where id for update),false) or exists(select 1 from public.spry_automation_jobs where state='running') then
   raise exception 'pause and drain automation before auto-revision smoke';
@@ -219,19 +219,35 @@ begin
  if public.spry_autorev_claim() is not null then raise exception 'an expired job was claimed again';end if;
  if (select state from public.spry_autorev_jobs where id=job2)<>'failed' or coalesce((select failure from public.spry_autorev_jobs where id=job2),'')='' then raise exception 'expired job not failed with a reason';end if;
 
+ -- 3a. A job that fails after its private copy is made (the writer stopped: TEST walk 21 Dec 2026) leaves that copy on top.
+ -- Without a new request nothing is claimed; a new request restarts from the published revision 3, never from the dead copy.
+ insert into public.spry_portal_requests(client_id,user_id,subject,message,created_at) values(w,founder_u,'Free revision request','Swap every tool name',now()+interval '4 minutes 30 seconds') returning id into r5;
+ jb:=public.spry_autorev_claim();
+ job4:=(jb->>'job_id')::uuid;
+ if job4 is null or (jb->>'base_revision')::integer<>3 then raise exception 'dead-draft job not claimed from 3: %',jb;end if;
+ n:=public.spry_autorev_start(job4);
+ if n<>4 then raise exception 'dead-draft copy should be revision 4, got %',n;end if;
+ if not public.spry_autorev_finish(job4,'failed',null,'Claude reply incomplete or truncated.') then raise exception 'finish failed refused';end if;
+ if (select revision from public.spry_blueprint_current where client_id=w)<>4 then raise exception 'dead copy is not on top';end if;
+ if public.spry_autorev_claim() is not null then raise exception 'a failed job was retried without a new request';end if;
+
  -- 3b. A red-list review: the draft stays private and waiting, switch on or off.
  insert into public.spry_portal_requests(client_id,user_id,subject,message,created_at) values(w,founder_u,'Free revision request','Claim a result we cannot prove',now()+interval '5 minutes') returning id into r4;
  jb:=public.spry_autorev_claim();
  job3:=(jb->>'job_id')::uuid;
  if jsonb_array_length(jb->'requests')<>1 or jb->'requests'->0->>'id'<>r4::text then raise exception 'third job did not hold only the newest request';end if;
+ if (jb->>'base_revision')::integer<>3 then raise exception 'third job did not restart from the published revision 3: %',jb;end if;
  g:=public.spry_autorev_get(job3);
+ if (g->>'revision')::integer<>3 then raise exception 'get did not read the published revision under the dead copy';end if;
  ex1:=g->'export_json';
  rep2:=rep2||' Third draft.';
  ex2:=jsonb_set(jsonb_set(ex1,'{report_sha256}',to_jsonb(encode(sha256(convert_to(rep2,'UTF8')),'hex'))),'{sections}','{"Architecture":"Third"}'::jsonb);
  n:=public.spry_autorev_start(job3);
- if n<>4 then raise exception 'third correction start should be revision 4';end if;
+ if n<>5 then raise exception 'third correction start should be revision 5 (over the dead copy 4)';end if;
+ if (select report from public.spry_blueprint_revisions where client_id=w and revision=5)<>(select report from public.spry_blueprint_revisions where client_id=w and revision=3) then raise exception 'fresh copy is not the published revision';end if;
+ if (select state from public.spry_blueprint_revisions where client_id=w and revision=4)<>'needs_qa' then raise exception 'the dead copy was changed';end if;
  n:=public.spry_autorev_save(job3,rep2,ex2,'','Client revision requested: third change');
- if n<>5 then raise exception 'third draft should be revision 5';end if;
+ if n<>6 then raise exception 'third draft should be revision 6';end if;
  rr:=pg_temp.autorev_reviews(w,founder_u,'fail');
  begin
   perform public.spry_autorev_bind(job3,rr[1],rr[2],'{}'::jsonb,true);
@@ -239,7 +255,7 @@ begin
  exception when raise_exception then if sqlerrm like '%bound' then raise;end if;end;
  if not public.spry_autorev_finish(job3,'held','{"verdict":"fail"}'::jsonb,'QA found a claim that needs the founder') then raise exception 'finish held refused';end if;
  if public.spry_autorev_release(job3) then raise exception 'a held draft was released';end if;
- if (select state from public.spry_blueprint_revisions where client_id=w and revision=5)<>'needs_qa' then raise exception 'held draft left needs_qa';end if;
+ if (select state from public.spry_blueprint_revisions where client_id=w and revision=6)<>'needs_qa' then raise exception 'held draft left needs_qa';end if;
  if (select report from public.spry_assessment_publications where client_id=w)<>(select report from public.spry_blueprint_revisions where client_id=w and revision=3) then raise exception 'a held draft changed the customer version';end if;
  if public.spry_autorev_finish(job3,'failed',null,'again') then raise exception 'a finished job was finished again';end if;
  -- While a draft waits for the founder, a newer request is not drafted over it.
@@ -247,7 +263,7 @@ begin
  if public.spry_autorev_claim() is not null then raise exception 'drafted over an unresolved draft';end if;
 
  -- 7. Each finished job is announced exactly once: sent, failed, held (never the same twice).
- for n in 1..3 loop
+ for n in 1..4 loop
   ann:=public.spry_autorev_next_announce();
   if ann is null then raise exception 'announcement % missing',n;end if;
   if (ann->>'job_id')::uuid=any(seen) then raise exception 'job announced twice';end if;
@@ -257,6 +273,6 @@ begin
   if public.spry_autorev_mark_announced((ann->>'job_id')::uuid) then raise exception 'announced twice';end if;
  end loop;
  if public.spry_autorev_next_announce() is not null then raise exception 'announcement left over';end if;
- if not (job1=any(seen) and job2=any(seen) and job3=any(seen)) then raise exception 'not every job announced';end if;
+ if not (job1=any(seen) and job2=any(seen) and job3=any(seen) and job4=any(seen)) then raise exception 'not every job announced';end if;
 end $$;
 rollback;
