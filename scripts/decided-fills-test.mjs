@@ -71,6 +71,15 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
   assert.match(w2[3].actions,/\(weeks 4–11\): go-lives stay on schedule\./,'a period that holds nothing says go-lives stay on schedule');
   assert.match(w2[4].actions,/Peak heating season continues\./,'its later weeks say it continues');
   assert.ok(!/Light week|no go-live/.test(JSON.stringify(w2)),'never called light when it holds no go-live');}
+ // Team capacity (sim 20 Dec 2026, "no workflow goes live during the year-end close"): a workflow the team has no room
+ // to start waits, and code writes the whole go-live statement from the schedule, with the writer's why clause.
+ {const c3=make(2);c3.decisions.workflows[1].go_live_week=5;c3.decisions.blackouts=[{name:'Year-end close',quote:'Dec',from:'2026-12-21',to:'2027-01-10',holds:[],waits:['W2'],why:'the office is closing the year in QuickBooks'}];
+  const w3=applyFills(blank(2),c3)['First five weeks'];
+  assert.match(w3[1].actions,/\(weeks 2–4\): light weeks, Job 2 starts in week 5, when the team has room; Job 1 still goes live on schedule; the office is closing the year in QuickBooks\./,'waits and go-lives inside are both written by code: '+w3[1].actions);
+  assert.match(w3[2].actions,/Light week: Year-end close\./,'a period with a wait is light in its later weeks');}
+ {const c4=make(2);c4.decisions.blackouts=[{name:'Holiday rush',quote:'Dec',from:'2026-12-21',to:'2027-01-10',holds:[],why:'call volume doubles'}];
+  const w4=applyFills(blank(2),c4)['First five weeks'];
+  assert.match(w4[1].actions,/\(weeks 2–4\): Job 1 and Job 2 still go live on schedule; call volume doubles\./,'nothing kept out: code names what goes live inside');}
  const none=applyFills(blank(2),make(2));assert.ok(!JSON.stringify(none).includes('Light week'),'no busy period prints nothing');}
 // Solo free run, 16 Dec 2026: a busy period that outlasts the plan moved the gate to the week after the plan, still inside
 // the period, and the writer's own check date printed after code's. The gate moves to the Monday after the real last day,
