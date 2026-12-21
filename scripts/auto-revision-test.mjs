@@ -155,7 +155,7 @@ assert.match(requestsText([{created_at:'2026-12-20T01:00:00Z',message:'a\u0000b 
 
 // 6. Window label: after the 7 days the email says it is her call.
 {const out=autorevEmail({job_id:jobId,client_id:client,state:'ready',window_label:'outside',customer,requests:[{created_at:'2026-12-20',message:'fix'}]});
- assert.match(out.subject,/outside the free window — your call/);assert.match(out.text,/outside the free window — your call/);
+ assert.match(out.subject,/the free revision is used or its 7 days are over — your call/);assert.match(out.text,/the free revision is used or its 7 days are over — your call/);
  const inside=autorevEmail({job_id:jobId,client_id:client,state:'ready',window_label:'inside',revision_until:'2026-12-27T00:00:00Z',customer,requests:[]});
  assert.match(inside.text,/Inside the 7-day free window \(until 2026-12-27\)/);
  const html=autorevEmail({state:'ready',client_id:client,customer:{business:'<script>alert(1)</script>'},requests:[{message:'<img src=x onerror=1>'}]}).html;

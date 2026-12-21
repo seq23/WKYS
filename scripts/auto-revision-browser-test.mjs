@@ -77,7 +77,7 @@ try{
   // 2. No job yet: no card at all. A "ready" job whose draft is already delivered is not shown as waiting. Overview failing: the page still opens, the switch says not set up.
   job=null;await open(page);assert.equal(await top(page),null,'no job, no card');
   job=mk('ready',{draft_state:'published'});await open(page);assert.equal(await top(page),null,'a ready job whose draft is already out is not shown as waiting');
-  job=mk('ready',{window_label:'after'});await open(page);assert.match((await top(page)).text,/outside the free window — your call/,'outside the window is said plainly');
+  job=mk('ready',{window_label:'after'});await open(page);assert.match((await top(page)).text,/the free revision is used or its 7 days are over — your call/,'outside the window is said plainly');
   overviewDown=true;job=null;await open(page);
   let sw=await page.evaluate(()=>{const d=document.querySelector('[data-autorev-switch]');return {state:d.dataset.autorevSwitch,text:d.innerText,toggle:!!d.querySelector('[data-autorev-toggle]')};});
   assert.equal(sw.state,'off');assert.match(sw.text,/not set up yet/);assert.equal(sw.toggle,false,'no toggle when the database update is missing');
