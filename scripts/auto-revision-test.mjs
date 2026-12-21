@@ -59,7 +59,7 @@ function deps(w,{instructions='Name Make where the Blueprint names Zapier. Do no
  };
  d.review=async(env,call,answers,rep,evidence,context)=>{
   if(reviewThrows)throw Error('review provider down');
-  d.reviews.push(context.focus);
+  d.reviews.push(context.focus);d.corrections=(d.corrections||[]).concat(context.client_corrections||'');
   const fail=verdict&&verdict(context.focus);
   return {verdict:fail||{version:1,verdict:'pass',findings:[]},receipt:context.focus==='proposal'?R2:R1,flagged:context.focus==='report'?flagged:[],cleanup:[]};
  };
@@ -73,6 +73,7 @@ const env={};
 {const w=world(),d=deps(w);
  const out=await autorevTick(env,w.call,d);
  assert.equal(out.state,'done');assert.equal(out.drafted,'ready');
+ assert.ok(d.corrections.length===2&&d.corrections.every(c=>/^Request 1 /.test(c)),'both reviews read the client requests beside the intake');
  assert.equal(w.job.state,'ready','switch off: the job waits for the founder');
  assert.ok(w.log.indexOf('spry_autorev_start')<w.log.indexOf('spry_autorev_save'),'the private copy exists before the revision is saved');
  const firstModel=w.log.indexOf('spry_autorev_start');assert.ok(firstModel>=0&&firstModel<w.log.indexOf('spry_autorev_record'),'the private copy exists before any metered model call');
