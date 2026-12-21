@@ -17,6 +17,12 @@ try{globalThis.fetch=async(url,o)=>{const u=new URL(url);if(u.pathname==='/auth/
 assert.equal((await fulfillment(req(),env,'action')).status,200);assert.equal((await fulfillment(req(undefined,undefined,'untrusted'),env,'action')).status,400);
 const call=async(path,method,body)=>{if(path.includes('spry_wl_digest'))return null;if(path.includes('spry_wl_claim'))return [{id:job,lease:user,category:'daily_pipeline',attempts:1}];if(path.includes('spry_wl_summary'))return {contacts:12};if(path.includes('spry_wl_notify_settings'))return [{enabled:true,categories:['*'],recipients:['test@example.invalid']}];if(path.includes('spry_wl_notifications')){last=body;return [{id:job}];}throw Error(path);};
 assert.equal((await notificationTick(env,call)).state,'done');assert.equal(sent,1);assert.equal(last.state,'sent');assert.equal(last.receipt,'receipt');
+// A Blueprint revision request already gets its own founder email naming the customer; the bare support alert for the same row is skipped.
+{const rid='11111111-2222-4333-8444-555555555555';
+ for(const [subject,want] of [['Free revision request','suppressed'],['Billing question','sent']]){
+  sent=0;globalThis.fetch=async(url,o)=>{if(new URL(url).hostname==='api.resend.com'){sent++;return Response.json({id:'receipt'});}throw Error('Unexpected '+url);};
+  const c2=async(path,method,body)=>{if(path.includes('spry_wl_claim'))return [{id:job,lease:user,category:'support_request',target:rid,attempts:1}];if(path.includes('spry_portal_requests'))return [{subject}];if(path.includes('spry_wl_notify_settings'))return [{enabled:true,categories:['*'],recipients:['test@example.invalid']}];if(path.includes('spry_wl_notifications')){last=body;return [{id:job}];}if(path.includes('spry_wl_digest'))return null;throw Error(path);};
+  await notificationTick(env,c2);assert.equal(last.state,want,subject);assert.equal(sent,want==='sent'?1:0,subject);}}
 }finally{globalThis.fetch=original;}
 const sql=readFileSync('supabase/white-label-fulfillment.sql','utf8');for(const marker of ['enable row level security','spry_wl_storage_deny','spry_private.wl_agreements','spry_private.wl_contract_customer','for update skip locked','on conflict(event_key) do nothing','revoke all on function public.spry_wl_action'])assert(sql.includes(marker),marker);
 console.log('Fulfillment file validation, API gates, token forwarding, digest delivery and contract inventory tests passed. SQL markers are structural only; live RLS not tested.');

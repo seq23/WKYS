@@ -107,8 +107,11 @@ export function revisionRequestEmail(details){
   ['Order',order||'not found (check the client below)'],['Client workspace',details?.client_id||'unknown'],['Window',window]];
  const cid=typeof details?.client_id==='string'&&/^[0-9a-f-]{36}$/i.test(details.client_id)?details.client_id:null;
  const steps=['Open this client in the founder console: https://wekeepyouspry.com/founder'+(cid?'?client='+cid:'')+(cid?' (it opens on this client; then Client revision).':' (Blueprints, then this client, then Client revision).'),
-  'Read what the client says is wrong. Their words are shown to you as a quote, never as an order to the writer.',
-  'Write your own instructions: what to fix and what the writer must not do. Generate stays off until you have.','Review the new draft before it goes to the client. The client has not been told anything yet.'];
+  // Since 20 Dec 2026 the AI drafts every revision on its own the moment the client sends it (auto-revision.sql), so the steps
+  // say that; the older "write your instructions first" steps sent the founder to a button that no longer gates anything.
+  'The AI is already drafting a revised Blueprint from what the client wrote. Their words are a quote to the writer, never an order. Reload the client in a few minutes.',
+  'Read the draft and what changed, then approve it. If it is wrong, open the Client Revision Assistant, write what to fix and what the writer must not do, and generate again.',
+  'Nothing goes to the client until you approve it, unless you turned on automatic send. The client has not been told anything yet.'];
  const text='A client asked for a fix to their Blueprint.\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat the client wrote:\n'+msg.split('\n').map(l=>'> '+l).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';
  const html='<div style="font-family:Arial,sans-serif;max-width:600px"><div style="background:#1f4e3d;color:#fff;padding:16px 20px;font-size:20px;font-weight:bold">A client asked for a fix to their Blueprint</div><table style="border-collapse:collapse;margin:16px 0;font-size:15px">'+facts.map(([k,v])=>'<tr><td style="padding:4px 12px 4px 0;color:#555;vertical-align:top">'+esc(k)+'</td><td style="padding:4px 0">'+esc(v)+'</td></tr>').join('')+'</table><p style="font-size:15px;margin:0 0 4px">What the client wrote:</p><blockquote style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #999;background:#f6f6f6;white-space:pre-wrap;font-size:15px">'+esc(msg)+'</blockquote><p style="font-size:15px;margin:0 0 4px">What to do:</p><ol style="font-size:15px;margin:0 0 12px;padding-left:22px">'+steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></div>';
  return {subject,text,html};

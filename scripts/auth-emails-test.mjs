@@ -62,6 +62,8 @@ for(const [name,h] of [['magic link',c.mailer_templates_magic_link_content],['in
  assert.ok(between.length<200,name+': only a short sentence sits between the heading and the button, never a wall that folds it');
  assert.doesNotMatch(c.mailer_subjects_magic_link+c.mailer_subjects_invite,/\{\{/,'no template variable (never the code) in a subject');}
 {const h=c.mailer_templates_magic_link_content;
- assert.match(h,/Button not working\? Go to the <a href="https:\/\/wekeepyouspry\.com\/client">sign-in page<\/a> and enter this code/,'the code line is plain words with a link to the sign-in page');
+ assert.match(h,/Button not working\? Go to the <a href="[^"]+">sign-in page<\/a> and enter this code/,'the code line is plain words with a link to the sign-in page');
+ // The code line links back to the page the person asked from (founder or client), never always the client page.
+ assert.match(h,/Go to the <a href="\{\{ \.RedirectTo \}\}">sign-in page<\/a>/,'the code line links to the page the sign-in was asked from');
  assert.doesNotMatch(h,/different device/i,'no "different device" wording');}
 {const r=renderAuthEmail('magic_link',{email:'a@b.test',url:'https://x.test/l'}).html;assert.doesNotMatch(r,/\{\{/,'a TEST copy has every variable filled in');}
