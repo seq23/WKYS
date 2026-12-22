@@ -24,7 +24,7 @@ export const CHARLESTON100_STRIPE_PROMO_TEST='promo_1UkhY1KA44z1DaYEAxoUgKKJ';
 export const CHARLESTON100_STRIPE_PROMO_LIVE='promo_1UkhY2K78yHPHllJ3d7WzY9Q';
 export const isPublicPromoCode=code=>code===GIFT150_CODE||code===CHARLESTON100_CODE;
 export const publicPromoStripePromoId=(code,live)=>code===CHARLESTON100_CODE?(live?CHARLESTON100_STRIPE_PROMO_LIVE:CHARLESTON100_STRIPE_PROMO_TEST):gift150StripePromoId(live);
-export const DEFAULT_PHYSICAL_ADDRESS='Redwood Reserve Holdings LLC d/b/a Spry Labs · 2055 Lombard St #471024, San Francisco, CA 94147';
+export const DEFAULT_PHYSICAL_ADDRESS='Redwood Reserve Holdings LLC d/b/a Spry Labs · 3055 Lombard St #471024, San Francisco, CA 94147';
 export const POST_PURCHASE_DRIP_KINDS=new Set([
   'assessment_welcome',
   'intake_reminder',

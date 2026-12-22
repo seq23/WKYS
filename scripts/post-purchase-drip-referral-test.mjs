@@ -234,8 +234,8 @@ try{
   assert.equal((await lifecycleTick(tickEnv,tickCall)).state,'done');
   assert.ok(sentPayload.text.includes(created.code),'paid blueprint_ready text carries referral code');
   assert.ok(sentPayload.html.includes(created.code),'paid blueprint_ready html carries referral code');
-  assert.ok(sentPayload.text.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'text carries physical address');
-  assert.ok(sentPayload.html.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'html carries physical address');
+  assert.ok(sentPayload.text.includes('3055 Lombard St #471024, San Francisco, CA 94147'),'text carries physical address');
+  assert.ok(sentPayload.html.includes('3055 Lombard St #471024, San Francisco, CA 94147'),'html carries physical address');
   assert.equal(sentPayload.attachments,undefined,'no PDF attachment on email');
   assert.ok(!sentPayload.text.includes('{{REFERRAL_BLOCK}}'),'placeholder replaced');
 
@@ -245,13 +245,13 @@ try{
   assert.ok(!sentPayload.text.includes('{{REFERRAL_BLOCK}}'),'placeholder stripped for TEST100');
   assert.ok(!sentPayload.text.includes('SPRY-'),'no referral code for TEST100');
   assert.ok(!sentPayload.html.includes('SPRY-'),'no referral code in html for TEST100');
-  assert.ok(sentPayload.html.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'html still carries physical address');
+  assert.ok(sentPayload.html.includes('3055 Lombard St #471024, San Francisco, CA 94147'),'html still carries physical address');
 
   // Her ask 20 Dec 2026: the gift code is in the P.S. of every email to a paying buyer, not only two of them.
   activeOrder=paidOrder;tickJob.kind='blueprint_in_review';
   assert.equal((await lifecycleTick(tickEnv,tickCall)).state,'done');
   assert.ok(sentPayload.text.includes(created.code)&&sentPayload.html.includes(created.code),'an in-review email carries the gift code too');
-  assert.ok(sentPayload.text.includes('2055 Lombard St #471024, San Francisco, CA 94147'),'an email with the gift code carries the mailing address');
+  assert.ok(sentPayload.text.includes('3055 Lombard St #471024, San Francisco, CA 94147'),'an email with the gift code carries the mailing address');
   for(const k of ['files_deleted','intake_autosave_deleted'])assert.ok(NO_REFERRAL_KINDS.has(k),k+' stays a plain notice');
   tickJob.kind='blueprint_ready';
 
