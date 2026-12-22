@@ -105,7 +105,7 @@ export const PAGES = [
   { file: 'refund-policy-2026-12-01-v2.html', path: '/refund-policy-2026-12-01-v2', title: 'Refund & Cancellation Policy, version 2026-12-01-v2 (replaced) | We Keep You Spry', description: 'The earlier published version of the We Keep You Spry refund and cancellation policy, kept unchanged.', updated: '2026-12-06', noindex: true },
   { file: 'privacy.html', path: '/privacy', title: 'Privacy Notice | We Keep You Spry', description: 'How We Keep You Spry handles inquiries and Blueprint orders, what we keep and for how long, which analytics the site uses, and how to ask for deletion.', updated: '2026-12-12' },
   { file: 'portal.html', path: '/portal', title: 'Illustrative Client Portal Demo | We Keep You Spry', description: 'An illustrative demo of the We Keep You Spry client portal: installed systems, guides and next steps. No login, client data or live features.', updated: '2026-11-28', noindex: true },
-  { file: 'thanks.html', path: '/thanks', title: 'Thank You | We Keep You Spry', description: 'Your inquiry to We Keep You Spry has been received. We will reply by email about whether the Assessment is the right first step for you.', updated: '2026-11-28', noindex: true },
+  { file: 'thanks.html', path: '/thanks', title: 'Thank You | We Keep You Spry', description: 'Your inquiry to We Keep You Spry has been received. We will reply by email about whether the Blueprint is the right first step for you.', updated: '2026-11-28', noindex: true },
   { file: '404.html', path: null, title: 'Page Not Found | We Keep You Spry', description: 'This page does not exist on the We Keep You Spry site. Go back to the home page to see the offers and send an inquiry.', updated: '2026-11-28', noindex: true },
 ];
 

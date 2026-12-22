@@ -102,6 +102,6 @@ for(const [q,t] of [['Is a discovery call required?','access'],['Do you accept A
 
 assert.equal(presalesQuestion('Can I speak to someone?'),presalesAnswer('presales'));
 assert.equal(presalesQuestion('Is this right for me?'),presalesAnswer('fit'));
-assert.match(presalesAnswer('consultation'),/optional 45-minute human consultation.*after publication.*Cal.com/);
+assert.match(presalesAnswer('consultation'),/optional 45-minute human consultation.*after publication.*hello@wekeepyouspry\.com/);
 assert.doesNotMatch(presalesAnswer('presales'),/included strategy consultation/);
 assert(sales.includes('Request an optional presales conversation'));

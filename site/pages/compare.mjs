@@ -53,7 +53,7 @@ export default [
       wkys([
         { text: 'Says it sets up AI tools in accounts the agency owns, connected to the software it already uses, then trains staff and hands everything over in a 30-day install at {install}.', source: US + '/30-day-ai-implementation' },
         { text: 'Says it is not bail software: it sets up answering, reminders, paperwork and follow-up around the bail software the agency chooses.', source: US + '/ai-for-bail-bond-agencies' },
-        { text: 'Publishes its prices; the Assessment is {assessment}, eligible for credit toward Transformation under the agreement.', source: US + '/pricing' },
+        { text: 'Publishes its prices; the Blueprint is {assessment}, eligible for credit toward Transformation under the agreement.', source: US + '/pricing' },
       ]),
     ],
     faq: [
@@ -112,7 +112,7 @@ export default [
       wkys([
         { text: 'Describes assessing existing property-management tools and their integration limits before proposing a separately scoped installation.', source: US + '/ai-for-property-management' },
         { text: 'Says screening, approvals and pricing stay with the firm\'s staff in anything it builds.', source: US + '/ai-for-property-management' },
-        { text: 'Publishes its prices: the 30-day install is {install}, and the Assessment is {assessment}, eligible for credit toward Transformation under the agreement.', source: US + '/pricing' },
+        { text: 'Publishes its prices: the 30-day install is {install}, and the Blueprint is {assessment}, eligible for credit toward Transformation under the agreement.', source: US + '/pricing' },
       ]),
     ],
     faq: [
