@@ -122,7 +122,7 @@ for (const p of ['index', 'blueprint', 'ai-assessment', 'pricing', 'faq']) {
 }
 for (const p of ['blueprint', 'faq', 'ai-assessment', 'pricing']) {
   has(p, /an email you control/i, "What you'll need starts with an email you control");
-  has(p, /per person per month[^.]*as of \w+ \d+, \d{4}|prices on the vendor's site/i, "What you'll need dates the AI plan price or points to the vendor");
+  has(p, /your own ChatGPT, Claude or Gemini plan, usually \$20 to \$30 per person a month for a business plan\. You pay that company directly, not us\./i, "What you'll need says the AI plan is the buyer's own, paid to that company");
   has(p, /tablet or phone works for the email-only path/i, "What you'll need names the email-only path");
   has(p, /money check/i, 'the money check line');
 }
