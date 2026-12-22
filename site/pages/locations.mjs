@@ -14,10 +14,10 @@ function metroPage({
     published: D,
     updated: D,
     title: `AI Implementation in ${city} | We Keep You Spry`,
-    description: `National, remote-first AI implementation serving ${city}, ${state} businesses: fixed-price $1,500 AI Blueprint in 72 hours or eligible $10,000 30-day build.`,
+    description: `National, remote-first AI implementation serving ${city}, ${state} businesses: fixed-price $1,500 AI Blueprint (aim: 72 hours) or eligible $10,000 30-day build.`,
     eyebrow: `CITIES WE SERVE / ${city.toUpperCase()}, ${state}`,
     h1: `Fixed-price AI implementation for ${city} businesses`,
-    answer: `We Keep You Spry is a national, remote-first AI implementation firm serving ${city}, ${state} operators across ${industriesSummary}. Instead of open-ended local retainers, start with a standalone SPRY AI Blueprint delivered in up to 72 hours, or inquire directly about an eligible 30-day Transformation—built in your accounts and handed over with keys included.`,
+    answer: `We Keep You Spry is a national, remote-first AI implementation firm serving ${city}, ${state} operators across ${industriesSummary}. Instead of open-ended local retainers, start with a standalone SPRY AI Blueprint, which we aim to deliver within 72 hours of your intake answers, or inquire directly about an eligible 30-day Transformation—built in your accounts and handed over with keys included.`,
     sections: [
       {
         h2: `How ${city} businesses actually use AI implementation`,
@@ -35,7 +35,7 @@ function metroPage({
           rows: [
             ['Starting point', 'Multi-week discovery calls before seeing a price', 'Buy the standalone {assessment} Blueprint online, or inquire directly on scope'],
             ['Pricing model', 'Open hourly billing or $10,000–$25,000 monthly retainers', 'Published fixed tiers: {assessment} Blueprint, eligible {install} Transformation, Partnership {engagement}'],
-            ['Delivery pace', 'Quarterly advisory decks and phased workshops', 'Blueprint in up to 72 hours; Transformation targets 30 days for qualifying scopes'],
+            ['Delivery pace', 'Quarterly advisory decks and phased workshops', 'Blueprint: we aim for 72 hours after your intake answers; Transformation targets 30 days for qualifying scopes'],
             ['Who owns the system', 'Often tied to ongoing agency support or managed seats', 'Configured in your company\'s accounts with manuals, training and clean handover'],
           ],
         },
@@ -73,7 +73,7 @@ export default [
     description: 'We Keep You Spry serves US businesses nationwide with remote $1,500 AI Blueprints and eligible $10,000 30-day Transformations across major hubs.',
     eyebrow: 'NATIONAL REMOTE COVERAGE',
     h1: 'National AI implementation, built for major US business hubs',
-    answer: 'We Keep You Spry is a national, remote-first AI implementation firm serving business owners, operating leaders and portfolio teams across all 50 US states. Because your software already runs in the cloud, we deliver fixed-price standalone AI Blueprints in up to 72 hours and eligible 30-day builds—plus custom Partnerships—without local agency retainer overhead.',
+    answer: 'We Keep You Spry is a national, remote-first AI implementation firm serving business owners, operating leaders and portfolio teams across all 50 US states. Because your software already runs in the cloud, we deliver fixed-price standalone AI Blueprints (aim: within 72 hours of your intake answers) and eligible 30-day builds—plus custom Partnerships—without local agency retainer overhead.',
     sections: [
       {
         h2: 'Why remote fixed-price delivery beats paying for a local office',
@@ -167,7 +167,7 @@ export default [
     localCompareNote: 'Midwest operators value clear costs and clean ownership over consulting theater. Here is how our fixed-price structure contrasts with traditional Chicago consulting retainers:',
     faqs: [
       { q: 'Can you integrate around existing ERP, WMS or TMS software used by Chicago distributors?', a: 'Before touching any integration, the {assessment} Blueprint evaluates whether to configure AI inside software you already pay for, connect via approved APIs, or keep a human-in-the-loop workflow—so you never buy redundant tools.' },
-      { q: 'How fast can a Chicago manufacturer get an actionable AI plan?', a: 'The standalone {assessment} SPRY AI Blueprint is delivered within 72 hours of completing your private intake—no multi-week discovery retainer required.' },
+      { q: 'How fast can a Chicago manufacturer get an actionable AI plan?', a: 'The standalone {assessment} SPRY AI Blueprint is one we aim to deliver within 72 hours of your intake answers—no multi-week discovery retainer required.' },
       { q: 'Do you support post-close rollouts for Chicago search funds?', a: 'Yes. Many search-fund operators start with one {assessment} Blueprint for their newly acquired company before deciding whether to implement in-house or request an eligible {install} Transformation.' },
     ],
     related: ['ai-for-manufacturing', 'ai-for-wholesale-distribution', 'ai-for-search-funds'],
@@ -221,7 +221,7 @@ export default [
     localCompareNote: 'Instead of paying an Atlanta consultancy $15,000 a month to map slides before touching your workflows, compare published fixed-price tiers:',
     faqs: [
       { q: 'Can Atlanta insurance agencies automate renewal prep without violating carrier or privacy rules?', a: 'Yes—by keeping customer PII inside approved business accounts, excluding prohibited uses, and keeping licensed producers in control of every binding quote or coverage recommendation.' },
-      { q: 'How quickly can an Atlanta logistics or service team see a concrete plan?', a: 'Within 72 hours of submitting your private intake for the standalone {assessment} SPRY AI Blueprint.' },
+      { q: 'How quickly can an Atlanta logistics or service team see a concrete plan?', a: 'We aim to deliver the standalone {assessment} SPRY AI Blueprint within 72 hours of your intake answers; that is a target, not a guarantee.' },
       { q: 'Do we have to buy the Blueprint before asking about a $10,000 build?', a: 'No. You can inquire directly about an eligible {install} Transformation or custom Partnership starting {engagement} without purchasing a Blueprint first.' },
     ],
     related: ['ai-for-insurance-agencies', 'ai-for-freight-brokerage', 'ai-for-operations-directors'],
@@ -276,7 +276,7 @@ export default [
     faqs: [
       { q: 'Can one Blueprint help a Miami founder running two or three separate businesses?', a: 'Yes. Our multi-venture scope identifies what can be built once and reused across entities while keeping each company\'s data, accounting and permissions cleanly separated.' },
       { q: 'Do you build bilingual customer-facing workflows for South Florida teams?', a: 'We can design bounded English/Spanish drafting and triage workflows with mandatory human review before sensitive leasing, legal or financial messages are sent.' },
-      { q: 'How soon can I get started?', a: 'You can purchase the standalone {assessment} SPRY AI Blueprint online today with no sales call and receive your custom plan in up to 72 hours.' },
+      { q: 'How soon can I get started?', a: 'You can purchase the standalone {assessment} SPRY AI Blueprint online today with no sales call. We aim to deliver your custom plan within 72 hours of your intake answers.' },
     ],
     related: ['ai-for-holding-companies', 'ai-for-property-management', 'ai-for-wealth-management'],
   }),
@@ -328,7 +328,7 @@ export default [
     ],
     localCompareNote: 'Growing Valley service businesses need systems live before the next seasonal surge—not six months of retainer meetings. Compare your options:',
     faqs: [
-      { q: 'Can a Phoenix HVAC or home-service company use this before summer peak?', a: 'Yes. The standalone {assessment} Blueprint arrives in up to 72 hours, and an eligible bounded {install} Transformation targets 30 days from signed scope to trained team handover.' },
+      { q: 'Can a Phoenix HVAC or home-service company use this before summer peak?', a: 'Yes. The standalone {assessment} Blueprint is one we aim to deliver within 72 hours of your intake answers, and an eligible bounded {install} Transformation targets 30 days from signed scope to trained team handover.' },
       { q: 'Will AI automatically text or call our Phoenix customers without oversight?', a: 'Only where you explicitly authorize it. We design clear human approval gates and escalation rules so sensitive pricing, complaints or emergency dispatches always reach your team.' },
       { q: 'Do we keep our own accounts if we stop working with you?', a: 'Yes. Everything in an eligible build is configured in customer-owned accounts with written manuals and zero retainer lock-in.' },
     ],
@@ -357,7 +357,7 @@ export default [
     faqs: [
       { q: 'How do you handle data privacy for Charlotte insurance and financial teams?', a: 'We never ask for raw customer records in public forms, map exact data-retention and vendor-training rules in the {assessment} Blueprint, and keep sensitive approvals strictly human-gated.' },
       { q: 'Can we start with one department before rolling AI out company-wide?', a: 'Yes. Starting with one bounded department or workflow set is the safest way to prove value before expanding under a broader scope or custom Partnership starting {engagement}.' },
-      { q: 'Is a discovery call required to buy the Blueprint?', a: 'No. Purchase online, complete your private 5-step intake on your schedule, and receive your Blueprint in up to 72 hours.' },
+      { q: 'Is a discovery call required to buy the Blueprint?', a: 'No. Purchase online, complete your written intake on your schedule, and receive your Blueprint in your private workspace. We aim to deliver it within 72 hours of your answers.' },
     ],
     related: ['ai-for-insurance-agencies', 'ai-for-finance-directors', 'ai-for-independent-sponsors'],
   }),
@@ -384,7 +384,7 @@ export default [
     faqs: [
       { q: 'Why hire a national remote firm instead of a local Memphis IT shop for AI?', a: 'Generalist IT shops keep networks and workstations running; We Keep You Spry focuses specifically on operational AI architecture, fixed-price Blueprints ({assessment}), and bounded 30-day builds ({install}) with full team handover and zero retainer lock-in.' },
       { q: 'Can Memphis logistics and distribution firms use this without replacing their TMS or ERP?', a: 'Yes. We evaluate what your current software can already handle, connect bounded workflows around it where supported, and never force an unnecessary platform rip-and-replace.' },
-      { q: 'How quickly can a Memphis owner get started?', a: 'Purchase the standalone {assessment} SPRY AI Blueprint online today—no sales call required—and receive your custom implementation plan within 72 hours of intake, or inquire directly about an eligible {install} Transformation or Partnership starting {engagement}.' },
+      { q: 'How quickly can a Memphis owner get started?', a: 'Purchase the standalone {assessment} SPRY AI Blueprint online today, no sales call required. We aim to deliver your custom implementation plan within 72 hours of your intake answers. Or inquire directly about an eligible {install} Transformation or Partnership starting {engagement}.' },
     ],
     related: ['ai-for-freight-brokerage', 'ai-for-wholesale-distribution', 'ai-for-home-service-companies'],
   }),

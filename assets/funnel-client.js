@@ -66,7 +66,7 @@ if(hasReceipt&&(tier==='assessment'||tier==='implementation')){const receipt=el(
   const stepItems=[
    {num:'1',label:'Intake received ✓',state:'is-done'},
    {num:'2',label:'Team approval',state:'is-active'},
-   {num:'3',label:'Delivered here & by email within 72 hours',state:'is-upcoming'}
+   {num:'3',label:'Delivered here & by email. Aim: within 72 hours',state:'is-upcoming'}
   ];
   for(const st of stepItems){
    const li=el('li',undefined,'waiting-step '+st.state);

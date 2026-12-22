@@ -52,7 +52,6 @@ if(microCard){
   const backBtn=microCard.querySelector('#micro-back');
   const summaryEl=microCard.querySelector('#micro-summary');
   const proceedLink=microCard.querySelector('#micro-proceed');
-  const directFillLink=microCard.querySelector('#micro-direct-fill');
   const pill1=microCard.querySelector('[data-micro-pill="1"]');
   const pill2=microCard.querySelector('[data-micro-pill="2"]');
 
@@ -72,8 +71,6 @@ if(microCard){
     if(!email||!emailInput?.checkValidity()){errorEl.textContent='Please enter a valid email address.';emailInput?.focus();return;}
     errorEl.textContent='';
     summaryEl.textContent=`${name} · ${email}`;
-    const qs=new URLSearchParams({name,email});
-    proceedLink.href=`/assessment-start?${qs.toString()}`;
     setStep(2);
     proceedLink.focus();
   };
@@ -84,7 +81,7 @@ if(microCard){
     inp?.addEventListener('input',()=>{if(errorEl.textContent)errorEl.textContent='';});
   }
   backBtn?.addEventListener('click',()=>{setStep(1);nameInput?.focus();});
-  directFillLink?.addEventListener('click',()=>{
+  proceedLink?.addEventListener('click',()=>{
     const dn=form?.querySelector('input[name="name"]');
     const de=form?.querySelector('input[name="email"]');
     if(dn&&nameInput?.value.trim())dn.value=nameInput.value.trim();

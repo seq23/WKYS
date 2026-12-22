@@ -40,7 +40,7 @@
     },
     {
       "path": "/",
-      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026). No-Phone Offer above-the-fold signal added in hero outside protected sections 02–03 (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print."
+      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026). No-Phone Offer above-the-fold signal added in hero outside protected sections 02–03 (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print. No-call buyers (owner's yes, 22 Dec 2026): the step is the written intake, about 45 minutes, saved as you go; 72 hours is an aim; the no-call line sits under the main button; Continue to secure checkout reaches the checkout form."
     },
     {
       "path": "/assets/purchase.css",
@@ -92,7 +92,7 @@
     },
     {
       "path": "/assets/direct-checkout.js",
-      "why": "Assessment page polish (6 Dec 2026): always render the Blueprint agreement body when returned even while online checkout is not yet enabled, instead of leaving #purchase-terms stuck on \"Loading agreement…\". Added progressive-enhancement 2-step micro-commitment checkout card controller (#micro-checkout) forwarding details to /assessment-start or #direct-purchase (7 Dec 2026)."
+      "why": "Assessment page polish (6 Dec 2026): always render the Blueprint agreement body when returned even while online checkout is not yet enabled, instead of leaving #purchase-terms stuck on \"Loading agreement…\". Added progressive-enhancement 2-step micro-commitment checkout card controller (#micro-checkout) forwarding details to /assessment-start or #direct-purchase (7 Dec 2026). No-call buyers (owner's yes, 22 Dec 2026): the step is the written intake, about 45 minutes, saved as you go; 72 hours is an aim; the no-call line sits under the main button; Continue to secure checkout reaches the checkout form."
     },
     {
       "path": "/assets/assessment-start.js",
@@ -397,6 +397,10 @@
     {
       "path": "/assets/funnel-founder.js",
       "why": "Founder-only: a draft held for a call or writer limit shows \"on hold, not failed\" with a Resume button and a status message beside it, instead of a retry that never released it (founder walk 20 Dec 2026, item 27). No buyer-visible page changes."
+    },
+    {
+      "path": "/assets/alex-widget.css",
+      "why": "On phones the closed Ask Alex bubble is the small round picture, so it never covers the no-call line under the main button (owner's yes, 22 Dec 2026)."
     }
   ],
   "allowNew": [
@@ -598,7 +602,7 @@
     },
     {
       "path": "/intake-questions",
-      "why": "Assessment page polish (6 Dec 2026): public preview of every question in the private 5-step executive discovery interview for the $1,500 SPRY AI Blueprint, linked from /ai-opportunity-assessment. Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block)."
+      "why": "Assessment page polish (6 Dec 2026): public preview of every question in the private 5-step executive discovery interview for the $1,500 SPRY AI Blueprint, linked from /ai-opportunity-assessment. Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). No-call buyers (owner's yes, 22 Dec 2026): the step is the written intake, about 45 minutes, saved as you go; 72 hours is an aim; the no-call line sits under the main button; Continue to secure checkout reaches the checkout form."
     },
     {
       "path": "/industries",
@@ -810,7 +814,7 @@
     },
     {
       "path": "/blueprint",
-      "why": "Owner's ask (15 Dec 2026): renamed the Blueprint landing/checkout page from /ai-opportunity-assessment to /blueprint; old URL permanently redirects 301 -> /blueprint."
+      "why": "Owner's ask (15 Dec 2026): renamed the Blueprint landing/checkout page from /ai-opportunity-assessment to /blueprint; old URL permanently redirects 301 -> /blueprint. No-call buyers (owner's yes, 22 Dec 2026): the step is the written intake, about 45 minutes, saved as you go; 72 hours is an aim; the no-call line sits under the main button; Continue to secure checkout reaches the checkout form."
     },
     {
       "path": "/directory/accounting-ai-stack/",
