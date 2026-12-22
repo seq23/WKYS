@@ -246,8 +246,8 @@ console.log('DIRECTORY_FOLLOWUP_PASS');
       if (name === 'spry_confirmation_claim') { const p = t.pref; if (!p || p.confirmed_at || p.unsubscribed_at || p.suppressed_at || !(Date.parse(p.consent_at) > Date.now() - 7 * DAY)) return [];
         t.job ||= { contact_id: cid, state: 'queued', attempts: 0 }; if (t.job.state !== 'queued') return []; Object.assign(t.job, { state: 'running', attempts: t.job.attempts + 1, lease_id: 'l' }); return [{ ...t.job }]; }
       if (name === 'spry_confirmation_jobs') { if (q.get('state') === 'neq.running' && t.job?.state === 'running') return []; if (!t.job) return []; Object.assign(t.job, body); return [t.job]; }
-      if (name === 'spry_marketing_confirm') { if (!t.pref || t.pref.confirmation_hash !== body.p_hash || t.pref.unsubscribed_at) return false; Object.assign(t.pref, { confirmed_at: ago(0), confirmation_hash: null, unsubscribe_token: body.p_unsubscribe }); t.series = 'queued'; return true; }
-      if (name === 'spry_marketing_jobs') { if (t.series === 'queued') t.series = body.state; return []; }
+      if (name === 'spry_marketing_confirm') { if (!t.pref || t.pref.confirmation_hash !== body.p_hash || t.pref.unsubscribed_at) return false; Object.assign(t.pref, { confirmed_at: ago(0), confirmation_hash: null, unsubscribe_token: body.p_unsubscribe }); t.series ||= Array(6).fill('queued'); /* on conflict do nothing */ return true; }
+      if (name === 'spry_marketing_jobs') { const from = q.get('state').slice(3), step = q.get('step')?.slice(3); t.series = t.series?.map((s, i) => s === from && (step === undefined || +step === i) ? body.state : s) || null; return []; }
       if (name === 'spry_contacts') return [{ id: cid, email: 'owner@example.com', service_email_opt_out: false }];
       if (name === 'spry_commercial_settings') return [{ marketing_enabled: true }];
       if (name === 'spry_automation_settings') return [{ paused: false, email_enabled: true }];
@@ -261,20 +261,22 @@ console.log('DIRECTORY_FOLLOWUP_PASS');
     let t = store(); assert.equal((await form(t, true)).status, 200); assert.ok(t.pref.consent_at && !t.pref.confirmed_at, 'consent saved, not yet subscribed'); assert.equal(mails.length, 0);
     assert.equal((await confirmationTick(full, t.call)).state, 'done'); assert.equal(mails.length, 1); assert.deepEqual(mails[0].to, ['owner@example.com']); assert.match(mails[0].subject, /Please confirm/);
     const token = mails[0].text.match(/confirm=([0-9a-f]+)/)[1]; assert.equal(await hash(token), t.pref.confirmation_hash);
-    assert.deepEqual(await prefs(t, 'confirm', token), { ok: true }); assert.ok(t.pref.confirmed_at && t.series === 'queued', 'confirming joins the newsletter');
+    assert.deepEqual(await prefs(t, 'confirm', token), { ok: true }); assert.ok(t.pref.confirmed_at && t.series.every(s => s === 'queued'), 'confirming joins the newsletter');
     assert.equal(await F.guideOptin(full, t.call, { id: cid }), false, 'already subscribed: no second confirmation');
     // Not ticked: nothing recorded, nothing sent.
     t = store(); await form(t, false); assert.equal(t.pref, null); assert.equal((await confirmationTick(full, t.call)).processed, false);
     // Never re-opened by a tick: opted out, bounced, or a confirmation that is still good. And at most 50 a day.
     for (const p of [{ unsubscribed_at: ago(DAY) }, { suppressed_at: ago(DAY) }, { consent_at: ago(DAY) }]) { t = store({ ...p }); assert.equal(await F.guideOptin(full, t.call, { id: cid }), false); assert.deepEqual(t.pref, p); }
+    { const sql = await readFile('supabase/commercial-operations.sql', 'utf8'); assert.ok(sql.includes('values' + F.EDUCATION_DAYS.map((d, i) => `(${i},${d})`).join(',') + ') v(n,d)'), 'same days as the database'); }
     assert.equal(await F.guideOptin(full, store(null, null, 50).call, { id: cid }), false, 'daily limit');
     // A confirmation that ran out: ticking again sends a new one.
     t = store({ consent_at: ago(9 * DAY), confirmed_at: null, unsubscribed_at: null, suppressed_at: null }, { state: 'done', attempts: 1 }); assert.equal(await F.guideOptin(full, t.call, { id: cid }), true); assert.equal((await confirmationTick(full, t.call)).state, 'done'); assert.equal(mails.length, 2);
     // Opt-out taken back: neither opted out nor subscribed, and a new tick works again.
-    const own = await F.guideUnsubToken(full, cid); t = store({ consent_at: ago(DAY), confirmed_at: ago(DAY), suppressed_at: null }, { state: 'done', attempts: 1 }); t.series = 'queued';
-    await prefs(t, 'unsubscribe', own); assert.ok(t.pref.unsubscribed_at); assert.equal(t.series, 'skipped');
-    await prefs(t, 'undo', own); assert.ok(!t.pref.unsubscribed_at && !t.pref.confirmed_at && !t.pref.consent_at); assert.equal((await confirmationTick(full, t.call)).processed, false, 'taking it back sends nothing');
+    const own = await F.guideUnsubToken(full, cid); t = store({ consent_at: ago(DAY), confirmed_at: ago(DAY), suppressed_at: null }, { state: 'done', attempts: 1 }); t.series = ['done', 'queued', 'queued', 'queued', 'queued', 'queued'];
+    await prefs(t, 'unsubscribe', own); assert.ok(t.pref.unsubscribed_at); assert.deepEqual(t.series, ['done', ...Array(5).fill('skipped')]);
+    await prefs(t, 'undo', own); assert.deepEqual(t.series, ['done', ...Array(5).fill('skipped')], 'taking it back restarts nothing'); assert.ok(!t.pref.unsubscribed_at && !t.pref.confirmed_at && !t.pref.consent_at); assert.equal((await confirmationTick(full, t.call)).processed, false, 'taking it back sends nothing');
     assert.equal(await F.guideOptin(full, t.call, { id: cid }), true); assert.equal((await confirmationTick(full, t.call)).state, 'done');
+    await prefs(t, 'confirm', mails.at(-1).text.match(/confirm=([0-9a-f]+)/)[1]); assert.ok(t.pref.confirmed_at); assert.deepEqual(t.series, ['done', ...Array(5).fill('queued')], 'a renewed subscriber gets the emails they had not had');
     await assert.rejects(() => prefs(t, 'undo', cid), /Invalid token/); await assert.rejects(() => prefs(t, 'undo', own.slice(0, 37) + '0'.repeat(32)), /Invalid token/, 'only the signed link works');
     t = store({ suppressed_at: ago(DAY), unsubscribed_at: ago(DAY) }); await prefs(t, 'undo', own); assert.ok(t.pref.suppressed_at && t.pref.unsubscribed_at, 'a bounce or complaint stays');
   } finally { globalThis.fetch = realFetch; }
