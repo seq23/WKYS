@@ -229,3 +229,55 @@ console.log('DIRECTORY_PLAIN_WORDS_PASS');
   const later = []; out = await directoryEmail(req({ ...good, marketing: true }), full, { ...deps, sendGuideSignup: () => new Promise(() => {}) }, p => later.push(p)); assert.equal(out.status, 200); assert.equal(later.length, 1, 'a PumpGTM that never answers does not hold up the form');
 }
 console.log('DIRECTORY_FOLLOWUP_PASS');
+
+// 8. The newsletter box (her yes, 22 Dec 2026): a ticked reader gets the promised confirmation. The real tick runs here
+// against an in-memory stand-in, with the database's own claim rule (spry_confirmation_claim) written out.
+{ const F = await import('../server/directory-followup.mjs'), { publicCommercial, confirmationTick, hash } = await import('../server/commercial.mjs');
+  const site = 'https://wekeepyouspry.com', cid = 'c0ffee00-0000-4000-8000-000000000000', ago = ms => new Date(Date.now() - ms).toISOString(), DAY = 86400000;
+  const full = { ...env, SPRY_AUTOMATION_TOKEN: 'a'.repeat(40), SPRY_RESEND_WEBHOOK_SECRET: 'whsec_x', SPRY_SUPABASE_URL: 'https://lbjpyzdeialdzookrcyy.supabase.co', SPRY_FUNNEL_SERVICE_KEY: 'k' };
+  const store = (pref = null, job = null, today = 0) => { const t = { pref, job, series: null };
+    const hit = q => t.pref && ['confirmed_at', 'unsubscribed_at', 'suppressed_at'].every(k => q.get(k) !== 'is.null' || !t.pref[k]) && (!q.get('consent_at')?.startsWith('eq.') || q.get('consent_at') === 'eq.' + t.pref.consent_at);
+    t.call = async (path, method = 'GET', body, prefer = '') => { const u = new URL('https://x' + path), name = u.pathname.split('/').pop(), q = u.searchParams;
+      if (name === 'spry_marketing_preferences') {
+        if (method === 'POST') { assert.match(prefer, /ignore-duplicates/); if (t.pref) return []; t.pref = { ...body }; return [t.pref]; }
+        if (method === 'PATCH') { if (!hit(q)) return []; Object.assign(t.pref, body); return [t.pref]; }
+        if (q.get('consent_at')) return Array.from({ length: today }, () => ({}));
+        return t.pref ? [t.pref] : []; }
+      if (name === 'spry_confirmation_claim') { const p = t.pref; if (!p || p.confirmed_at || p.unsubscribed_at || p.suppressed_at || !(Date.parse(p.consent_at) > Date.now() - 7 * DAY)) return [];
+        t.job ||= { contact_id: cid, state: 'queued', attempts: 0 }; if (t.job.state !== 'queued') return []; Object.assign(t.job, { state: 'running', attempts: t.job.attempts + 1, lease_id: 'l' }); return [{ ...t.job }]; }
+      if (name === 'spry_confirmation_jobs') { if (q.get('state') === 'neq.running' && t.job?.state === 'running') return []; if (!t.job) return []; Object.assign(t.job, body); return [t.job]; }
+      if (name === 'spry_marketing_confirm') { if (!t.pref || t.pref.confirmation_hash !== body.p_hash || t.pref.unsubscribed_at) return false; Object.assign(t.pref, { confirmed_at: ago(0), confirmation_hash: null, unsubscribe_token: body.p_unsubscribe }); t.series = 'queued'; return true; }
+      if (name === 'spry_marketing_jobs') { if (t.series === 'queued') t.series = body.state; return []; }
+      if (name === 'spry_contacts') return [{ id: cid, email: 'owner@example.com', service_email_opt_out: false }];
+      if (name === 'spry_commercial_settings') return [{ marketing_enabled: true }];
+      if (name === 'spry_automation_settings') return [{ paused: false, email_enabled: true }];
+      throw new Error('unexpected ' + path); };
+    return t; };
+  const mails = [], realFetch = globalThis.fetch; globalThis.fetch = async (u, o) => { assert.equal(String(u), 'https://api.resend.com/emails'); mails.push(JSON.parse(o.body)); return Response.json({ id: 'm' + mails.length }); };
+  const prefs = (t, action, token) => publicCommercial(full, t.call, new Request(site + '/api/funnel/marketing/preferences', { method: 'POST', headers: { Origin: site }, body: JSON.stringify({ action, token }) }), 'marketing/preferences').then(r => r.json());
+  const form = (t, marketing) => directoryEmail(req({ ...good, marketing }), full, { db: () => t.call, publicRate: async () => {}, capture: async () => cid, mail: async () => 'mid', sendGuideSignup: async () => {}, optin: F.guideOptin });
+  try {
+    // Tick, get the email, confirm: subscribed, series queued.
+    let t = store(); assert.equal((await form(t, true)).status, 200); assert.ok(t.pref.consent_at && !t.pref.confirmed_at, 'consent saved, not yet subscribed'); assert.equal(mails.length, 0);
+    assert.equal((await confirmationTick(full, t.call)).state, 'done'); assert.equal(mails.length, 1); assert.deepEqual(mails[0].to, ['owner@example.com']); assert.match(mails[0].subject, /Please confirm/);
+    const token = mails[0].text.match(/confirm=([0-9a-f]+)/)[1]; assert.equal(await hash(token), t.pref.confirmation_hash);
+    assert.deepEqual(await prefs(t, 'confirm', token), { ok: true }); assert.ok(t.pref.confirmed_at && t.series === 'queued', 'confirming joins the newsletter');
+    assert.equal(await F.guideOptin(full, t.call, { id: cid }), false, 'already subscribed: no second confirmation');
+    // Not ticked: nothing recorded, nothing sent.
+    t = store(); await form(t, false); assert.equal(t.pref, null); assert.equal((await confirmationTick(full, t.call)).processed, false);
+    // Never re-opened by a tick: opted out, bounced, or a confirmation that is still good. And at most 50 a day.
+    for (const p of [{ unsubscribed_at: ago(DAY) }, { suppressed_at: ago(DAY) }, { consent_at: ago(DAY) }]) { t = store({ ...p }); assert.equal(await F.guideOptin(full, t.call, { id: cid }), false); assert.deepEqual(t.pref, p); }
+    assert.equal(await F.guideOptin(full, store(null, null, 50).call, { id: cid }), false, 'daily limit');
+    // A confirmation that ran out: ticking again sends a new one.
+    t = store({ consent_at: ago(9 * DAY), confirmed_at: null, unsubscribed_at: null, suppressed_at: null }, { state: 'done', attempts: 1 }); assert.equal(await F.guideOptin(full, t.call, { id: cid }), true); assert.equal((await confirmationTick(full, t.call)).state, 'done'); assert.equal(mails.length, 2);
+    // Opt-out taken back: neither opted out nor subscribed, and a new tick works again.
+    const own = await F.guideUnsubToken(full, cid); t = store({ consent_at: ago(DAY), confirmed_at: ago(DAY), suppressed_at: null }, { state: 'done', attempts: 1 }); t.series = 'queued';
+    await prefs(t, 'unsubscribe', own); assert.ok(t.pref.unsubscribed_at); assert.equal(t.series, 'skipped');
+    await prefs(t, 'undo', own); assert.ok(!t.pref.unsubscribed_at && !t.pref.confirmed_at && !t.pref.consent_at); assert.equal((await confirmationTick(full, t.call)).processed, false, 'taking it back sends nothing');
+    assert.equal(await F.guideOptin(full, t.call, { id: cid }), true); assert.equal((await confirmationTick(full, t.call)).state, 'done');
+    await assert.rejects(() => prefs(t, 'undo', cid), /Invalid token/); await assert.rejects(() => prefs(t, 'undo', own.slice(0, 37) + '0'.repeat(32)), /Invalid token/, 'only the signed link works');
+    t = store({ suppressed_at: ago(DAY), unsubscribed_at: ago(DAY) }); await prefs(t, 'undo', own); assert.ok(t.pref.suppressed_at && t.pref.unsubscribed_at, 'a bounce or complaint stays');
+  } finally { globalThis.fetch = realFetch; }
+  const privacy = await readFile('privacy.html', 'utf8'); assert.match(privacy, /when this connection is enabled PumpGTM, the outreach service we use, receives your email address and a reference number/, 'the privacy notice names PumpGTM and what it gets');
+}
+console.log('DIRECTORY_NEWSLETTER_PASS');

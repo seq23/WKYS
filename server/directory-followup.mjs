@@ -2,6 +2,7 @@
 // 1. a working unsubscribe link in that email, kept in the site's existing opt-out record (spry_marketing_preferences);
 // 2. readers who ticked the email box are also saved in PumpGTM for review. No sequence is attached there, so PumpGTM
 //    sends them nothing.
+// 3. the newsletter confirmation those readers are promised (her yes 22 Dec 2026).
 import {rest,remote,uuid,HttpError} from './funnel.mjs';
 
 const enc=new TextEncoder();
@@ -22,17 +23,52 @@ export async function guideUnsubToken(env,contact){
   const id=contact.toLowerCase(),mark=await sign(env,id);
   return mark?id+'.'+mark:null;
 }
-// Records the opt-out the same way spry_marketing_unsubscribe does: the first date is kept and queued emails are skipped.
-export async function guideUnsubscribe(env,call,token){
+async function tokenContact(env,token){
   const id=isGuideToken(token)?token.slice(0,36):null,good=id&&await guideUnsubToken(env,id);
   let diff=good?0:1;if(good)for(let i=0;i<good.length;i++)diff|=good.charCodeAt(i)^token.charCodeAt(i);
   if(diff)throw new HttpError(400,'Invalid token.');
+  return id;
+}
+// Records the opt-out the same way spry_marketing_unsubscribe does: the first date is kept and queued emails are skipped.
+export async function guideUnsubscribe(env,call,token){
+  const id=await tokenContact(env,token);
   // A contact whose record was deleted gets no email from us, so there is nothing left to opt out.
   if(!(await rest(call,'spry_contacts',{id:eq(id),select:'id',limit:'1'}))?.length)return true;
   const now=new Date().toISOString();
   await rest(call,'spry_marketing_preferences',{},'POST',{contact_id:id,unsubscribed_at:now},'resolution=ignore-duplicates,return=representation');
   await rest(call,'spry_marketing_preferences',{contact_id:eq(id),unsubscribed_at:'is.null'},'PATCH',{unsubscribed_at:now});
   await rest(call,'spry_marketing_jobs',{contact_id:eq(id),state:'eq.queued'},'PATCH',{state:'skipped',updated_at:now});
+  return true;
+}
+// Takes the opt-out back (link /marketing-preferences?undo=<the same signed token>, not shown on any page). It leaves the
+// address neither opted out nor subscribed: nothing is sent again until its owner ticks a box and confirms. A bounce or
+// spam complaint (suppressed_at) stays.
+export async function guideUndo(env,call,token){
+  const id=await tokenContact(env,token),now=new Date().toISOString();
+  await rest(call,'spry_marketing_preferences',{contact_id:eq(id),suppressed_at:'is.null'},'PATCH',{unsubscribed_at:null,consent_at:null,confirmed_at:null,confirmation_hash:null,unsubscribe_hash:null,unsubscribe_token:null});
+  await rest(call,'spry_marketing_jobs',{contact_id:eq(id),state:'eq.queued'},'PATCH',{state:'skipped',updated_at:now});
+  return true;
+}
+
+// Starts the site's existing double opt-in for a directory reader. The database function spry_marketing_optin takes only
+// profile and inquiry contacts, so these readers were promised a confirmation email that never went out. This records the
+// consent; spry_confirmation_claim and confirmationTick then send the usual email, and nothing else is sent until the
+// reader confirms. It keeps that function's rules: at most 50 new opt-ins a day, and never anyone who opted out, bounced,
+// already confirmed, or has a confirmation email that is still good (7 days).
+export const CONSENT_MS=7*86400000;
+export async function guideOptin(env,call,contact){
+  const now=new Date(),id=contact.id;
+  const row=(await rest(call,'spry_marketing_preferences',{contact_id:eq(id),select:'consent_at,confirmed_at,unsubscribed_at,suppressed_at',limit:'1'}))?.[0];
+  if(row&&(row.confirmed_at||row.unsubscribed_at||row.suppressed_at||(row.consent_at&&now-Date.parse(row.consent_at)<CONSENT_MS)))return false;
+  const today=await rest(call,'spry_marketing_preferences',{consent_at:'gt.'+new Date(now-86400000).toISOString(),select:'contact_id',limit:'50'});
+  if(!Array.isArray(today)||today.length>=50)return false;
+  const consent={consent_at:now.toISOString(),confirmation_hash:null};
+  if(!row)return (await rest(call,'spry_marketing_preferences',{},'POST',{contact_id:id,...consent},'resolution=ignore-duplicates,return=representation'))?.length===1;
+  // A row without a live consent: an earlier confirmation that ran out, or an opt-out that was taken back. Its old
+  // confirmation job is finished, and the claim adds a job only where there is none, so that one is queued again.
+  const saved=await rest(call,'spry_marketing_preferences',{contact_id:eq(id),confirmed_at:'is.null',unsubscribed_at:'is.null',suppressed_at:'is.null'},'PATCH',consent);
+  if(saved?.length!==1)return false;
+  await rest(call,'spry_confirmation_jobs',{contact_id:eq(id),state:'neq.running'},'PATCH',{state:'queued',attempts:0,first_attempt_at:null,next_at:now.toISOString(),updated_at:now.toISOString()});
   return true;
 }
 async function optedOut(call,contact){
