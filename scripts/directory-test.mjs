@@ -159,3 +159,73 @@ console.log('DIRECTORY_READER_PASS');
  assert.match(f,/foot-dir-tag">Free</,'it is marked free');
  const css=await readFile(new URL('../assets/style.css',import.meta.url),'utf8');assert.match(css,/a\.foot-dir\{[^}]*border:1px solid var\(--lime\)/,'it is styled apart from the article links');}
 console.log('DIRECTORY_PLAIN_WORDS_PASS');
+
+// 7. Unsubscribe link in the guide email, and ticked readers saved in PumpGTM for review (her yes, 22 Dec 2026).
+{ const F = await import('../server/directory-followup.mjs'), { publicCommercial } = await import('../server/commercial.mjs');
+  const site = 'https://wekeepyouspry.com', cid = 'c0ffee00-0000-4000-8000-000000000000';
+  const full = { ...env, SPRY_AUTOMATION_TOKEN: 'a'.repeat(40), SPRY_SUPABASE_URL: 'https://lbjpyzdeialdzookrcyy.supabase.co', SPRY_FUNNEL_SERVICE_KEY: 'k' };
+  const token = await F.guideUnsubToken(full, cid);
+  assert.ok(F.isGuideToken(token) && token.length <= 80, 'the preferences page accepts tokens up to 80 characters');
+  assert.equal(token, await F.guideUnsubToken(full, cid), 'same link on a retry, so the email body matches its idempotency key');
+
+  // The real email: link in the text and the HTML, one-click header, address; the guide itself is unchanged.
+  const sent = []; const capture = async () => cid; const mail = async (_e, to, _s, text, _k, headers, html) => { sent.push({ to, text, headers, html }); return 'mid'; };
+  const deps = { ...fake().deps, capture, mail, sendGuideSignup: async () => { throw new Error('not expected'); } };
+  let out = await directoryEmail(req(good), full, deps); assert.equal(out.status, 200);
+  const link = `${site}/marketing-preferences?unsubscribe=${token}`;
+  assert.ok(sent[0].text.includes(`\n\nUnsubscribe: ${link}\n`) && sent[0].text.endsWith('3055 Lombard St #471024, San Francisco, CA 94147'), sent[0].text.slice(-250));
+  assert.ok(sent[0].html.includes(`href="${link}"`) && /Unsubscribe from optional updates/.test(sent[0].html), 'link in the HTML footer');
+  assert.deepEqual(sent[0].headers, { 'List-Unsubscribe': `<${site}/api/funnel/marketing/unsubscribe?token=${token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
+
+  // A small in-memory stand-in for the three tables the opt-out touches.
+  const table = (over = {}) => { const t = { contact: { id: cid, service_email_opt_out: false }, pref: null, jobs: 'queued', ...over };
+    t.call = async (path, method = 'GET', body, prefer = '') => { const [name] = path.replace('/rest/v1/', '').split('?');
+      if (name === 'spry_contacts') return t.contact ? [t.contact] : [];
+      if (name === 'spry_marketing_preferences') {
+        if (method === 'POST') { assert.match(prefer, /ignore-duplicates/); if (t.pref) return []; t.pref = { ...body }; return [t.pref]; }
+        if (method === 'PATCH') { assert.match(path, /unsubscribed_at=is\.null/); if (t.pref && !t.pref.unsubscribed_at) { Object.assign(t.pref, body); return [t.pref]; } return []; }
+        return t.pref ? [t.pref] : []; }
+      if (name === 'spry_marketing_jobs') { assert.equal(method, 'PATCH'); assert.match(path, /state=eq\.queued/); t.jobs = body.state; return []; }
+      throw new Error('unexpected ' + path); };
+    return t; };
+  const press = (t, tok = token, origin = site) => publicCommercial(full, t.call, new Request(site + '/api/funnel/marketing/preferences', { method: 'POST', headers: { Origin: origin }, body: JSON.stringify({ action: 'unsubscribe', token: tok }) }), 'marketing/preferences');
+  const oneClick = (t, tok = token) => publicCommercial(full, t.call, new Request(`${site}/api/funnel/marketing/unsubscribe?token=${tok}`, { method: 'POST' }), 'marketing/unsubscribe');
+  for (const go of [press, oneClick]) {
+    let t = table(); assert.equal((await go(t)).status, 200); assert.ok(t.pref.unsubscribed_at && t.pref.contact_id === cid, 'no record yet: the opt-out is saved'); assert.equal(t.jobs, 'skipped', 'queued emails stop');
+    const first = t.pref.unsubscribed_at; await go(t); assert.equal(t.pref.unsubscribed_at, first, 'pressing again keeps the first date');
+    t = table({ pref: { contact_id: cid, confirmed_at: 'x', unsubscribed_at: null } }); await go(t); assert.ok(t.pref.unsubscribed_at && t.pref.confirmed_at === 'x', 'a confirmed subscriber is opted out too');
+    t = table({ contact: null }); assert.equal((await go(t)).status, 200); assert.equal(t.pref, null, 'a deleted contact: nothing to record');
+    t = table(); const forged = token.slice(0, -1) + (token.endsWith('0') ? '1' : '0');
+    await assert.rejects(() => go(t, forged), /Invalid token/); await assert.rejects(() => go(t, 'c0ffee00-0000-4000-8000-000000000001' + token.slice(36)), /Invalid token/, 'one reader cannot opt out another'); assert.equal(t.pref, null);
+  }
+  await assert.rejects(() => press(table(), token, 'https://evil.test'), /Invalid origin/);
+
+  // An opted-out reader still gets the guide they ask for.
+  const before = sent.length; out = await directoryEmail(req(good), full, { ...deps, db: () => table({ pref: { unsubscribed_at: 'x' } }).call }); assert.equal(out.status, 200); assert.equal(sent.length, before + 1);
+
+  // PumpGTM: only ticked readers, only the listed fields, only once the guide is sent.
+  const who = { id, contact: cid, email: 'owner@example.com' }, keyed = { ...full, SPRY_PUMPGTM_KEY: 'test-key' };
+  const realFetch = globalThis.fetch, realError = console.error; let posts = [], logs = [], answer = async () => Response.json({ ok: true });
+  globalThis.fetch = async (u, o) => { posts.push([String(u), o]); return answer(u, o); }; console.error = (...a) => logs.push(a.join(' '));
+  try {
+    assert.equal(await F.sendGuideSignup(full, table().call, who), 'off'); assert.equal(posts.length, 0, 'no key: does nothing');
+    assert.equal(await F.sendGuideSignup(keyed, table().call, who), 'sent'); assert.equal(posts.length, 1);
+    assert.equal(posts[0][0], 'https://app.pumpgtm.com/api/v1/plays/1dc9a8ce-b374-4e8e-ae2b-c417bffd373d/webhook'); assert.equal(posts[0][1].headers.Authorization, 'Bearer test-key');
+    assert.deepEqual(JSON.parse(posts[0][1].body), { eventId: 'wkys-directory-' + id, expectedRevision: 1, email: 'owner@example.com', dryRun: false });
+    await F.sendGuideSignup({ ...keyed, SPRY_PUMPGTM_DRY_RUN: 'true' }, table().call, who); assert.equal(JSON.parse(posts[1][1].body).dryRun, true);
+    posts = [];
+    for (const t of [table({ pref: { unsubscribed_at: 'x' } }), table({ pref: { suppressed_at: 'x' } }), table({ contact: { service_email_opt_out: true } }), table({ contact: null })]) assert.equal(await F.sendGuideSignup(keyed, t.call, who), 'opted_out');
+    assert.equal(await F.sendGuideSignup(keyed, async () => { throw new Error('db down'); }, who), 'failed', 'opt-out unknown: not sent'); assert.equal(posts.length, 0);
+    logs = [];
+    for (const a of [async () => new Response('owner@example.com test-key', { status: 409 }), async () => { throw new TypeError('network owner@example.com'); }]) { answer = a; assert.equal(await F.sendGuideSignup(keyed, table().call, who), 'failed'); }
+    assert.equal(logs.length, 2); assert.match(logs[0], /PUMPGTM_SIGNUP_FAILED .*409/); assert.ok(logs.every(l => !/owner@|test-key/.test(l)), 'no address or key in the log');
+  } finally { globalThis.fetch = realFetch; console.error = realError; }
+
+  let seen = []; const signup = async (_e, _c, w) => { seen.push(w); };
+  await directoryEmail(req(good), full, { ...deps, sendGuideSignup: signup }); assert.equal(seen.length, 0, 'box not ticked: nothing goes to PumpGTM');
+  await directoryEmail(req({ ...good, marketing: true }), full, { ...deps, sendGuideSignup: signup }); assert.deepEqual(seen, [who]);
+  seen = []; out = await directoryEmail(req({ ...good, marketing: true }), full, { ...deps, sendGuideSignup: signup, mail: async () => { throw new HttpError(502, 'down'); } }); assert.equal(out.status, 502); assert.equal(seen.length, 0, 'guide not sent: no signup');
+  out = await directoryEmail(req({ ...good, marketing: true }), full, { ...deps, sendGuideSignup: async () => { throw new Error('boom'); } }); assert.equal(out.status, 200); assert.equal((await out.json()).message, SENT_CONFIRM, 'PumpGTM trouble never reaches the reader');
+  const later = []; out = await directoryEmail(req({ ...good, marketing: true }), full, { ...deps, sendGuideSignup: () => new Promise(() => {}) }, p => later.push(p)); assert.equal(out.status, 200); assert.equal(later.length, 1, 'a PumpGTM that never answers does not hold up the form');
+}
+console.log('DIRECTORY_FOLLOWUP_PASS');

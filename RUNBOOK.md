@@ -39,6 +39,7 @@ Scripts a job may run on the model's request, as `npm run <name> -- <args>` in t
 Names only. The duty looks each up in the vault (exact name, then vendor prefix) before any job asks her; a missing one is named in the next email to her with the `SECRET NAME=value` line that sends it.
 
 - (none read from the environment by the source)
+- `SPRY_PUMPGTM_KEY` (Cloudflare Pages project `wkys`, production, type Secret; takes effect on the next deploy): the PumpGTM workspace API key. With it, directory readers who tick the email box are saved for review in the PumpGTM Play "Directory guide signups (Email it to me)". Without it that step does nothing. `SPRY_PUMPGTM_DRY_RUN=true` has PumpGTM check a signup without saving it. After any edit to that Play, update `revision` in `server/directory-followup.mjs`, or PumpGTM refuses the signups (log line `PUMPGTM_SIGNUP_FAILED`).
 
 ## Guards, and what each pins
 
