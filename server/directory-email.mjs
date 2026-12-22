@@ -6,11 +6,11 @@
 // (optin -> confirm email -> /marketing-preferences unsubscribe). Nothing else is ever sent from this form.
 // The email carries its own unsubscribe link, and a ticked box also saves the reader in PumpGTM for review
 // (both in server/directory-followup.mjs). An opted-out reader who asks for another guide still gets that guide.
-import {optin,mail} from './commercial.mjs';
+import {mail} from './commercial.mjs';
 import {capture,db,enabled,boundedText,uuid,emailOK,HttpError,publicRate} from './funnel.mjs';
 import {findEntry,entryText} from '../site/directory.mjs';
 import {renderBrandedEmailHtml,resolveMailingAddress} from './referral-codes.mjs';
-import {guideUnsubToken,sendGuideSignup} from './directory-followup.mjs';
+import {guideUnsubToken,guideOptin,sendGuideSignup} from './directory-followup.mjs';
 
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const reply=(status,message)=>new Response(JSON.stringify({ok:status===200,message}),{status,headers});
@@ -18,7 +18,7 @@ export const SENT='Sent. Check your inbox in a minute (and your spam folder, jus
 export const SENT_CONFIRM=SENT+' You will also get a separate email asking you to confirm the newsletter.';
 export const UNAVAILABLE='Email is not available right now. Everything in the one-pager is on this page, so you can bookmark or print it.';
 
-export async function directoryEmail(request,env,deps={capture,optin,mail,publicRate,db,sendGuideSignup},waitUntil){
+export async function directoryEmail(request,env,deps={capture,optin:guideOptin,mail,publicRate,db,sendGuideSignup},waitUntil){
   if(request.method!=='POST')return reply(405,'Method not allowed.');
   if(request.headers.get('Origin')!==new URL(request.url).origin)return reply(403,'Invalid request origin.');
   if(!request.headers.get('content-type')?.includes('application/json'))return reply(415,'Invalid request format.');
