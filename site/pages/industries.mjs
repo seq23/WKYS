@@ -168,7 +168,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, compares buy, configure, build and hybrid options, documents assumptions and delivers your prioritized roadmap within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), and a free revision within one week of delivery if anything is unclear or does not fit your business.',
+          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, compares buy, configure, build and hybrid options, documents assumptions, and gives you a prioritized roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), and a free revision within one week of delivery if anything is unclear or does not fit your business.',
           'Optional done-for-you implementation is separately scoped: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader multi-plant or custom work is scoped as a SPRY AI Partnership {engagement}.'
         ]
       }
@@ -258,7 +258,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates existing software before proposing new tools, and delivers your prioritized roadmap within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your firm.',
+          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates existing software before proposing new tools, and gives you a prioritized roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your firm.',
           'Optional implementation is separately scoped and approved: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader firmwide or multi-system work is scoped as a SPRY AI Partnership {engagement}.'
         ]
       }
@@ -348,7 +348,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'The standalone {assessment} SPRY AI Blueprint covers one agreed function, evaluates your current software first, and delivers your prioritized implementation roadmap within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your business.',
+          'The standalone {assessment} SPRY AI Blueprint covers one agreed function, evaluates your current software first, and gives you a prioritized implementation roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your business.',
           'Optional done-for-you implementation is separately scoped: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader multi-project or custom ERP/PM work is scoped as a SPRY AI Partnership {engagement}.'
         ]
       }
@@ -438,7 +438,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates existing CRM and portfolio-tool capabilities first, and delivers your prioritized roadmap within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your firm.',
+          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates existing CRM and portfolio-tool capabilities first, and gives you a prioritized roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your firm.',
           'Optional implementation is separately scoped and approved: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader firmwide or multi-system work is scoped as a SPRY AI Partnership {engagement}.'
         ]
       }
@@ -528,7 +528,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing case-management software first, and delivers your prioritized roadmap within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your firm.',
+          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing case-management software first, and gives you a prioritized roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your firm.',
           'Optional implementation is separately scoped and approved: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader firmwide or custom work is scoped as a SPRY AI Partnership {engagement}.'
         ]
       }
@@ -618,7 +618,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing TMS first, and delivers your prioritized implementation roadmap within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your brokerage.',
+          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing TMS first, and gives you a prioritized implementation roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your brokerage.',
           'Optional implementation is separately scoped: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader multi-office or custom TMS work is scoped as a SPRY AI Partnership {engagement}.'
         ]
       }
@@ -708,7 +708,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing ATS first, and delivers your prioritized implementation roadmap within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your agency.',
+          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing ATS first, and gives you a prioritized implementation roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your agency.',
           'Optional implementation is separately scoped: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader multi-desk or custom ATS work is scoped as a SPRY AI Partnership {engagement}.'
         ]
       }
@@ -798,7 +798,7 @@ const INDUSTRIES = [
       {
         h2: 'How the SPRY AI Blueprint and implementation work',
         p: [
-          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing PSA and RMM capabilities first, and delivers your prioritized implementation roadmap within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your MSP.',
+          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing PSA and RMM capabilities first, and gives you a prioritized implementation roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your MSP.',
           'Optional implementation is separately scoped: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader multi-tenant or custom partner work is scoped as a SPRY AI Partnership {engagement}.'
         ]
       }
