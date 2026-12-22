@@ -91,6 +91,8 @@ export function watchEmail(details){
 }
 // A client's free-revision request (her words 20 Dec 2026: "a box or something for issues w their blueprint that goes to me").
 // The text is the client's, so it is escaped in the html and never read as an instruction; it is printed as a quote.
+// The address the customer's receipt goes to: the person who wrote the request, else the order's email. Pure.
+export function revisionAckTo(details){return [details?.sent_by,details?.customer?.email].find(v=>typeof v==='string'&&emailOK(v.trim()))?.trim()||null;}
 export function revisionRequestEmail(details){
  const order=details?.order_id||null,until=Date.parse(details?.revision_until||'');
  const inside=Number.isFinite(until)&&until>Date.now()&&details?.revision_used!==true;
@@ -113,7 +115,9 @@ export function revisionRequestEmail(details){
   // say that; the older "write your instructions first" steps sent the founder to a button that no longer gates anything.
   'The AI is already drafting a revised Blueprint from what the client wrote. Their words are a quote to the writer, never an order. Reload the client in a few minutes.',
   'Read the draft and what changed, then approve it. If it is wrong, open the Client Revision Assistant, write what to fix and what the writer must not do, and generate again.',
-  'Nothing goes to the client until you approve it, unless you turned on automatic send. The client has not been told anything yet.'];
+  'Nothing goes to the client until you approve it, unless you turned on automatic send. '+(revisionAckTo(details)
+   ?'The client got an email receipt that we have their request'+(inside?' and that the revised Blueprint comes within 7 days.':' and that you will reply.')
+   :'We have no email for this client, so they got no receipt: reply to them yourself.')];
  const text='A client asked for a fix to their Blueprint.\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat the client wrote:\n'+msg.split('\n').map(l=>'> '+l).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';
  const html='<div style="font-family:Arial,sans-serif;max-width:600px"><div style="background:#1f4e3d;color:#fff;padding:16px 20px;font-size:20px;font-weight:bold">A client asked for a fix to their Blueprint</div><table style="border-collapse:collapse;margin:16px 0;font-size:15px">'+facts.map(([k,v])=>'<tr><td style="padding:4px 12px 4px 0;color:#555;vertical-align:top">'+esc(k)+'</td><td style="padding:4px 0">'+esc(v)+'</td></tr>').join('')+'</table><p style="font-size:15px;margin:0 0 4px">What the client wrote:</p><blockquote style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #999;background:#f6f6f6;white-space:pre-wrap;font-size:15px">'+esc(msg)+'</blockquote><p style="font-size:15px;margin:0 0 4px">What to do:</p><ol style="font-size:15px;margin:0 0 12px;padding-left:22px">'+steps.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></div>';
  return {subject,text,html};
@@ -138,11 +142,12 @@ export function revisionAckEmail(details,gift={text:'',html:''}){
  const html=renderBrandedEmailHtml({subject:REVISION_ACK_SUBJECT,bodyText:body,referralHtml:gift.html||''});
  return {subject:REVISION_ACK_SUBJECT,text,html};
 }
-// Sends the receipt to the person who wrote the request (else the order's email). Never holds the founder alarm: a failure is
-// logged and the founder email already went.
+// Sends the receipt to revisionAckTo(details). No address: nothing to retry, and the founder email already says so (true).
+// A failed send returns false and the caller keeps the alarm queued, so the receipt is retried; the founder email is not sent
+// twice because both sends carry a fixed Idempotency-Key (engineering check on #292: a lost receipt was silent).
 async function sendRevisionAck(env,call,job,details){
- const to=[details?.sent_by,details?.customer?.email].find(v=>typeof v==='string'&&emailOK(v.trim()))?.trim();
- if(!to){console.warn('WKYS_REVISION_ACK_NO_RECIPIENT');return false;}
+ const to=revisionAckTo(details);
+ if(!to)return true;
  let gift={text:'',html:''};
  const cid=typeof details?.client_id==='string'&&/^[0-9a-f-]{36}$/i.test(details.client_id)?details.client_id:null;
  if(cid){const ct=(await rest(call,'spry_contacts',{client_id:'eq.'+cid,select:'id,email',limit:'1'}).catch(()=>null))?.[0];if(ct?.id)gift=await buyerGiftPs(env,call,ct.id,ct.email);}
@@ -173,8 +178,9 @@ export async function urgentTick(env,call){
   const mail=revision?revisionRequestEmail(details):watch?watchEmail(details):urgentEmail(details);
   const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{'X-Priority':'1','Importance':'high'}})});
   need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');
+  // The customer's receipt must arrive too: a failure throws, so the alarm is retried (and after URGENT_MAX_SENDS tries the lane goes red).
+  if(revision)need(await sendRevisionAck(env,call,job,details),502,'Revision receipt not sent.');
   state='sent';
-  if(revision)await sendRevisionAck(env,call,job,details).then(ok=>{if(!ok)console.warn('WKYS_REVISION_ACK_NOT_SENT');}).catch(()=>console.warn('WKYS_REVISION_ACK_FAILED'));
  }catch{state=job.attempts>=URGENT_MAX_SENDS?'failed':'queued';}
  return finish(state);
 }
