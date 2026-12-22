@@ -121,7 +121,13 @@ assert.match(revisionRequestEmail({message:'m',revision_until:null}).text,/could
   assert.match(w.sent[1].body.html,/<html|<table|<div/i,'branded layout');assert.doesNotMatch(w.sent[1].body.text.replaceAll('SPRY AI Blueprint',''),/\bAI\b|Claude|model|automat/i,'public copy never says how a Blueprint is made');}
  {const w=mk({sent_by:null});await run(w);assert.deepEqual(w.sent[1].body.to,['owner@example.com'],'no writer address: the order email');}
  {const w=mk({sent_by:null,customer:{}});await run(w);assert.equal(w.sent.length,1,'no customer address: no receipt, the alarm still goes');}
- {const w=mk({},true);const r=await run(w);assert.equal(r.state,'done','a failed receipt never holds the founder alarm');assert.equal(w.state,'sent');}
+ // A failed receipt is never silent (engineering check on #292): the alarm stays queued and is retried; both sends keep fixed keys,
+ // so the retry cannot email the founder twice.
+ {const w=mk({},true);const r=await run(w);assert.equal(r.state,'queued','a failed receipt keeps the alarm queued for a retry');assert.equal(w.state,'queued');
+  assert.equal(w.sent[0].key,'wkys-urgent-job-2','the founder alarm carries a fixed key, so its retry is not a second email');}
+ {const w=mk({sent_by:null,customer:{}});await run(w);assert.match(w.sent[0].body.text,/no email for this client, so they got no receipt/,'no address: the founder is told to reply');}
+ {const w=mk();await run(w);assert.match(w.sent[0].body.text,/client got an email receipt/,'the founder email says the client was told');
+  assert.doesNotMatch(w.sent[0].body.text,/client has not been told/,'never says the client heard nothing when a receipt went');}
  const out=revisionAckEmail({message:'m',revision_until:new Date(Date.now()-86400000).toISOString(),customer:{name:'Dana'}});
  assert.doesNotMatch(out.text,/7 days|free\./i,'outside the window: no promise of free work');assert.match(out.text,/reply to you/);
  assert.match(revisionAckEmail({message:'m',revision_until:soon,revision_used:true,customer:{}}).text,/^Hello,/);
