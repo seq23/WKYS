@@ -137,7 +137,7 @@ assert.deepEqual(B.buyingForMetadata(B.cleanBuyingFor({buying_for:'portfolio',le
 assert.equal(B.PE_LINE,'Bill to: the portfolio company. I’m authorised to approve this purchase for it.');
 const page=readFileSync(new URL('../blueprint.html',import.meta.url),'utf8');
 assert.match(page,/name="buying_for" value="myself" checked/);assert.ok(page.includes(B.PE_LINE),'PE line on the checkout page');
-for(const row of [/An email you control/,/paid AI plan for each person/,/A domain, about \$10 a year/,/tablet or phone works for the email-only path/,/One to two working days/,/Possibly paid tools you choose/])assert.match(page,row,'What you’ll need: '+row);
+for(const row of [/An email you control/,/Your own ChatGPT, Claude or Gemini plan for each person/,/You pay that company directly, not us/,/A domain, about \$10 a year/,/tablet or phone works for the email-only path/,/One to two working days/,/Possibly paid tools you choose/])assert.match(page,row,'What you’ll need: '+row);
 
 // 5b. "Buying for" reaches Stripe through the real routes (the checkout page's /direct-checkout and the assessment start
 // page's /checkout), with only the network faked: the Stripe stub records the session form it is sent, returns a session,

@@ -15,16 +15,12 @@ import { line } from '../server/line-sets.mjs';
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// PD157: the AI plan price comes from the dated vendor rows, never typed here. Business plans only.
-function businessPlanLine() {
-  const rows = VENDOR_PRICES.filter(r => r.product === 'ChatGPT Business' || r.product === 'Claude Team');
-  const usd = rows.flatMap(r => r.price_lines.map(l => Number(l.match(/USD (\d+(?:\.\d+)?) per (?:user|seat) per month/)?.[1]))).filter(Number.isFinite);
-  const dates = rows.map(r => r.checked_at).filter(Boolean).sort();
-  if (!usd.length || !dates.length) return 'a paid AI plan for each person who will use it: a paid plan for most businesses; prices on the vendor’s site. If you already pay for one, we’ll use it.';
-  const day = new Date(dates[0]).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const low = Math.min(...usd), high = Math.max(...usd);
-  const range = low === high ? `$${low}` : `$${low}–$${high}`;
-  return `a paid AI plan for each person who will use it, usually about ${range} per person per month for business plans (list prices as of ${day}). If you already pay for one, we’ll use it.`;
+// PD157, reworded on the owner's yes (22 Dec 2026): the plan is the buyer's own, bought from the AI company, never
+// something we sell. The build stops if a dated vendor row (server/vendor-prices.mjs) leaves the $20 to $30 range.
+export const AI_PLAN_LINE = 'your own ChatGPT, Claude or Gemini plan, usually $20 to $30 per person a month for a business plan. You pay that company directly, not us. Already have one? Use it.';
+for (const r of VENDOR_PRICES.filter(r => r.product === 'ChatGPT Business' || r.product === 'Claude Team')) for (const l of r.price_lines) {
+  const usd = Number(l.match(/USD (\d+(?:\.\d+)?) per (?:user|seat) per month/)?.[1]);
+  if (usd && (usd < 20 || usd > 30)) throw Error(`AI_PLAN_LINE says $20 to $30 a month, but the checked price is: ${l}`);
 }
 
 export const SETUP = {
@@ -71,7 +67,7 @@ export const REMEDY = line('revision_14_day_remedy');
 
 export const needsItems = () => [
   'an email you control',
-  businessPlanLine(),
+  AI_PLAN_LINE,
   'a domain, if you want a dashboard page and don’t have one; its price shows before you buy it, and the email-only path needs none',
   'a computer makes setup easiest; a tablet or phone works for the email-only path',
   'one to two working days of your time',
@@ -115,7 +111,7 @@ export function trustBlock(id) {
 export function trustFaq() {
   const qa = [
     ['How long does setup take?', `${SETUP.headline} ${SETUP.support} ${SETUP.qualifier}`],
-    ['What will I need?', `${needsItems().map(s => s[0].toUpperCase() + s.slice(1)).join('. ')}.`],
+    ['What will I need?', `${needsItems().map(s => s[0].toUpperCase() + s.slice(1).replace(/\.$/, '')).join('. ')}.`],
     ['Does the Blueprint look at what I already pay for?', MONEY_LINE],
     ['Can I set it up through my company’s IT?', `${COMPANY.block} ${SETUP.company} ${COMPANY.rules} Your IT and security team can read what we ask and keep on our page for them.`],
     ['Can my company pay?', COMPANY.pay],
