@@ -1199,6 +1199,10 @@
     {
       "path": "/assets/blueprint-contents.js",
       "why": "Alex prompt input: the public Blueprint sections, imported by functions/api/concierge.js (WKYS #308 review fix, 22 Dec 2026); no page loads it."
+    },
+    {
+      "path": "/assets/alex-links.js",
+      "why": "Alex answer links: turns /refund-policy, /privacy and /sample-blueprint in his replies into real links, built from DOM nodes only (WKYS #310, 22 Dec 2026); loaded by the Alex widgets."
     }
   ],
   "allowRedirected": [
