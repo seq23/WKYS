@@ -16,7 +16,8 @@ on:
       - '.github/workflows/directory-monthly-check.yml'
 
 permissions:
-  contents: read
+  contents: write       # pushes the work/ branch of the monthly refresh pull request, never main
+  pull-requests: write
   issues: write
 
 jobs:
@@ -32,7 +33,32 @@ jobs:
         run: node scripts/directory-monthly-check-test.mjs
       - name: Check every link, price and search gap (live web)
         if: github.event_name != 'push'
-        run: node scripts/directory-monthly-check.mjs --out directory-report.md
+        run: node scripts/directory-monthly-check.mjs --out directory-report.md --refresh-md directory-refresh.md
+      - name: Open the monthly refresh pull request (its own work/ branch, never main, a person merges)
+        if: ${{ !cancelled() && github.event_name != 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -s directory-refresh.md ]; then
+            echo "NAMED STOP [REFRESH_NOT_WRITTEN]: the check stopped before it read the directory and the web, so no refresh page was written and no pull request is opened"
+            exit 1
+          fi
+          branch=work/wkys-directory-refresh
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -B "$branch"
+          mkdir -p docs/directory-refresh
+          cp directory-refresh.md docs/directory-refresh/latest.md
+          git add docs/directory-refresh/latest.md
+          if git diff --cached --quiet; then echo "Refresh page unchanged; nothing to open"; exit 0; fi
+          git commit -m "Directory refresh $(date -u +%Y-%m-%d): links, prices, proposed one-pagers"
+          git push --force origin "$branch"
+          existing="$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -z "$existing" ]; then
+            gh pr create --head "$branch" --base main --title "Directory refresh $(date -u +%Y-%m): links, prices, proposed one-pagers" \
+              --body "Monthly record of the free AI workflow directory check (docs only, nothing live changes). Tick the proposed one-pagers worth writing; fix dead links and prices in separate pull requests. A pull request opened with the workflow token does not start CI on its own." \
+              || { echo "NAMED STOP [REFRESH_PR_NOT_OPENED]: GitHub refused to open the pull request (the repo setting that lets Actions create pull requests may be off). The page is on branch $branch."; exit 1; }
+          fi
       - name: Open an issue when the check found problems or could not verify
         if: failure() && github.event_name != 'push'
         env:

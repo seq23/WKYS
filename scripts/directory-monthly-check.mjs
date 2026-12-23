@@ -81,7 +81,7 @@ export function priceReport(entries,{now=Date.now(),rows=VENDOR_LIBRARY,confirme
 const STOP=new Set('a an the and or of for to in on with my your is are do does what how best vs near me it i we you ai small business'.split(' '));
 const words=s=>String(s).toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w&&!STOP.has(w));
 export function proposals({targets,gsc,entries,now=Date.now(),max=10}){
- const covered=entries.map(e=>new Set(words([e.title,e.summary,...(e.tools||[]).map(t=>t[0])].join(' '))));
+ const covered=entries.map(e=>({slug:e.slug||'',set:new Set(words([e.title,e.summary,...(e.tools||[]).map(t=>t[0])].join(' ')))}));
  const pool=new Map();
  for(const t of targets?.targets||[])if(t?.query)pool.set(t.query,{query:t.query,demand:Number(t.score)||0,from:'search-loop target'});
  for(const q of gsc?.queries||[]){const k=q?.keys?.[0];if(k)pool.set(k,{query:k,demand:Number(q.impressions)||0,from:'Search Console'});}
@@ -91,12 +91,12 @@ export function proposals({targets,gsc,entries,now=Date.now(),max=10}){
   if(!Number.isFinite(t))notes.push(`${name}: no readable date, proposals may be old`);
   else if(now-t>DEMAND_MAX_AGE_DAYS*DAY_MS)notes.push(`${name}: ${Math.floor((now-t)/DAY_MS)} days old, proposals may be old`);
  }
- const list=[...pool.values()].map(p=>{const w=new Set(words(p.query));let best=0;for(const c of covered){let n=0;for(const x of w)if(c.has(x))n++;best=Math.max(best,w.size?n/w.size:0);}return {...p,overlap:best};})
+ const list=[...pool.values()].map(p=>{const w=new Set(words(p.query));let best=0,nearest='';for(const c of covered){let n=0;for(const x of w)if(c.set.has(x))n++;const o=w.size?n/w.size:0;if(o>best){best=o;nearest=c.slug;}}return {...p,overlap:best,nearest};})
   .filter(p=>p.overlap<0.5).sort((a,b)=>b.demand-a.demand).slice(0,max);
  return {list,examined:pool.size,notes};
 }
 
-export function summarize({entries,links,prices,props,confirmedCount=0}){
+export function summarize({entries,links,prices,props,confirmedCount=0,drift=[]}){
  const count=s=>links.filter(l=>l.status===s).length;
  const dead=links.filter(l=>l.status==='dead'),moved=links.filter(l=>l.status==='moved'),unknown=links.filter(l=>l.status==='unknown');
  const needRead=prices.tracked.filter(p=>!p.trusted);
@@ -116,6 +116,7 @@ export function summarize({entries,links,prices,props,confirmedCount=0}){
  for(const l of unknown)lines.push(`UNKNOWN (not counted as ok): ${l.url} (${l.detail})`);
  lines.push(`PRICES: ${prices.tracked.length-needRead.length} trusted (read by hand within ${PRICE_READ_MAX_AGE_DAYS} days or confirmed by today's page: ${confirmedCount}), ${needRead.length} need a hand read`);
  for(const p of needRead)lines.push(`PRICE NEEDS A HAND READ: ${p.product} (${p.age} days since read; today's page did not confirm it) ${p.source_url}; shown on ${p.pages.join(', ')}`);
+ for(const d of drift)lines.push(`PRICE DRIFT: ${d.product} (today's vendor page no longer shows: ${(d.missing||[]).join(' | ')||'a quoted price'}) ${d.source_url}`);
  if(dead.length||needRead.length){lines.push(`NAMED STOP [DIRECTORY_PROBLEMS]: ${dead.length} dead link(s), ${needRead.length} price(s) to read by hand: fix the one-pagers or re-date the rows from the vendor page`);code=1;}
  if(props){
   lines.push(`PROPOSALS (for a person to read, nothing is published): ${props.list.length} of ${props.examined} searches have no one-pager that looks like an answer`);
@@ -124,6 +125,21 @@ export function summarize({entries,links,prices,props,confirmedCount=0}){
  }
  if(!code)lines.push(`DIRECTORY_CHECK_OK: ${entries.length} one-pagers, ${links.length} links, ${prices.tracked.length} tracked prices`);
  return {code,lines,count};
+}
+
+// The page a monthly pull request carries: the whole report plus each proposed search as a box a person ticks.
+// It proposes only. No one-pager is written or published by the job, and no price is changed by it.
+export function refreshDoc({lines,props,date}){
+ const day=new Date(date).toISOString().slice(0,10);
+ const out=[`# Directory refresh ${day}`,'',
+  'Written by `scripts/directory-monthly-check.mjs` (monthly, GitHub Actions). Merging this page changes nothing live: it is the monthly record. Fix dead links and prices in `site/directory-data.mjs` and `server/vendor-prices.mjs`, and write any proposed one-pager, in separate pull requests.','',
+  '## Proposed new one-pagers (searches no one-pager answers)',''];
+ const list=props?.list||[];
+ if(!list.length)out.push('None this month.');
+ for(const p of list)out.push(`- [ ] "${p.query}" (${p.from}, demand ${p.demand}); nearest existing one-pager: ${p.nearest||'none'} (${Math.round((p.overlap||0)*100)}% of its words covered)`);
+ for(const n of props?.notes||[])out.push('',`Note: ${n}`);
+ out.push('','## The check, line by line','','```',...lines,'```','');
+ return out.join('\n');
 }
 
 const readJson=f=>{try{return JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));}catch{return null;}};
@@ -137,10 +153,14 @@ export async function main(argv,{fetchImpl=fetch,now=Date.now()}={}){
  const confirmed=new Set(reread.filter(r=>r.status==='confirmed').map(r=>r.product));
  const prices=priceReport(ENTRIES,{now,confirmed});
  const props=proposals({targets:readJson('data/search-loop/targets.json'),gsc:readJson('data/search-loop/gsc_truth.json'),entries:ENTRIES,now});
- const r=summarize({entries:ENTRIES,links:checked,prices,props,confirmedCount:confirmed.size});
+ const drift=reread.filter(x=>x.status==='drifted');
+ const r=summarize({entries:ENTRIES,links:checked,prices,props,confirmedCount:confirmed.size,drift});
  const out=r.lines.join('\n');
  console.log(out);
  const i=argv.indexOf('--out');if(i>=0&&argv[i+1])fs.writeFileSync(argv[i+1],'# Directory monthly check\n\n```\n'+out+'\n```\n');
+ // The refresh page exists only when the check really read the directory and the web (exit 0 or 1): a stop (2, 75) writes none.
+ const j=argv.indexOf('--refresh-md');
+ if(j>=0&&argv[j+1]&&(r.code===0||r.code===1))fs.writeFileSync(argv[j+1],refreshDoc({lines:r.lines,props,date:now}));
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'## Directory monthly check\n\n```\n'+out+'\n```\n');
  return r.code;
 }

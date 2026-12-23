@@ -13,3 +13,7 @@ Exit codes (rule zero: it cannot pass while reading nothing):
 A moved link (other site, or a deep page sent to a front page) is listed as a warning, not a failure. The "searches with no one-pager" list is for a person to read; it never changes the exit code and nothing in it is published.
 
 A red run opens (or comments on) one issue per month, "Directory monthly check: problems found YYYY-MM", with the report. Fixing a price means re-reading the vendor's own pricing page and changing the row in `server/vendor-prices.mjs` with its quote, source URL and date (see `scripts/vendor-library.mjs`).
+
+## The monthly pull request
+
+Every run that really read the directory and the web (green or red) also pushes `docs/directory-refresh/latest.md` to its own branch `work/wkys-directory-refresh` and opens one pull request to main (never a push to main, never auto-merged). The page lists each search no one-pager answers as a box to tick, with the nearest existing one-pager, and the whole check below it. Merging it changes nothing live. It writes no one-pager and changes no price: those are separate pull requests. A run that stopped (nothing read, or the web unreachable) writes no page and fails loudly (`REFRESH_NOT_WRITTEN`); if GitHub refuses the pull request (the repo setting that lets Actions create pull requests is off) the run fails with `REFRESH_PR_NOT_OPENED` and the page is on the branch. A pull request opened with the workflow token does not start CI on its own.
