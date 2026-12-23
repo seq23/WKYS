@@ -150,7 +150,7 @@ img,video,iframe{max-width:100%;height:auto}
  input:not([type=checkbox]):not([type=radio]),select,textarea{max-width:100%;min-width:0}
  footer{padding:28px 18px}
  .foot-links{gap:22px 16px}
- .foot-top .logo{font-size:clamp(26px,7.3vw,36px);letter-spacing:-.06em}
+ .foot-top .logo{font-size:clamp(26px,7.3vw,36px);letter-spacing:-.06em;display:inline-flex;align-items:center;min-height:44px}
  .foot-base{gap:4px 18px}
 }
 @media(max-width:460px){
