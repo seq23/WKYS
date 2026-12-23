@@ -4,6 +4,7 @@ import {renderPrivacyControls} from './privacy-controls-founder.js';
 import {mountOrderFinancials} from './order-financials-founder.js';
 import {intakeSummaryCard} from './intake-summary-founder.js';
 import {heldFindings,reviewFlags} from './held-findings.js';
+import {flagKey} from './not-a-flag.js';
 import {plainFlag,legalLineRows,callsLine,revisionLine,clientRequestRows,CLIENT_NOTES_MAX,pushReadiness,deliverySentence,economicsSentence,proposalRouteWords,REWRITE_LIMIT_NOTE,recordFieldLabel,recordPreview,previewFailure} from './founder-plain-words.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
@@ -474,7 +475,31 @@ const COUNT_WORDS={flags:'flags',figures:'figures',unsourced:'figures with no so
 export function digestCountsLine(counts){
  return Object.entries(counts||{}).filter(([k])=>k!=='revision_used').map(([k,v])=>`${COUNT_WORDS[k]||k.replaceAll('_',' ')}: ${v===null||v===undefined?'not recorded':v}`).join(' · ');
 }
-export function renderDigestCard(info,{onClear,onFix}={}){
+// "Not a real flag" (c1qnmy): records only, on any flag in any order state; it never clears, approves or holds anything.
+// onMark(flag) sends it; marks is the set of keys already marked on this order revision, so a reload still reads "Marked".
+export function notAFlagControl(flag,{onMark,marks}={}){
+ if(typeof onMark!=='function')return null;
+ const key=flagKey(flag),wrap=el('span',null,'cockpit-notflag'),err=makeErr();
+ const done=()=>{wrap.replaceChildren(el('span','Marked: not a real flag','muted cockpit-notflag-done'));};
+ if(marks&&marks.has(key)){done();return wrap;}
+ const b=button('Not a real flag',async()=>{await onMark(flag);done();},'btn-quiet-sm cockpit-notflag-btn',{busyLabel:'Saving…',errNode:err});
+ b.title='Records that this flag was wrong. It does not clear the flag, approve or hold the order.';
+ wrap.append(b,err);return wrap;
+}
+// The weekly read of "Not a real flag" marks (c1qnmy): a flag marked on 2+ orders, with a written proposed fix. Text only.
+export function flagFindingsNode(info){
+ const box=el('section',null,'cockpit-flag-findings');
+ box.append(el('h4','Flags you marked "not real" on 2 or more orders'));
+ if(!info||info.available===false){box.append(el('p','The weekly read is not set up yet: supabase/not-a-flag.sql has not been applied.','muted'));return box;}
+ const run=info.last_run;
+ box.append(el('p',run?`Last weekly read: ${run.week}, ${run.marks_read} mark${run.marks_read===1?'':'s'} read, ${run.findings} repeated.`:'The weekly read has not run yet.','muted'));
+ const rows=Array.isArray(info.findings)?info.findings:[];
+ if(run&&!rows.length)box.append(el('p','No flag has been marked not real on 2 or more orders.','muted'));
+ for(const f of rows){const c=el('div',null,'cockpit-flag-card');
+  c.append(el('div',`${f.flag_label} · ${f.orders} orders · ${f.times} marks`,'cockpit-flag-section'),el('p',f.proposed_fix,'cockpit-flag-issue'));box.append(c);}
+ return box;
+}
+export function renderDigestCard(info,{onClear,onFix,onNotFlag,marks}={}){
  const card=el('section',null,'cockpit-card cockpit-digest');card.dataset.helpTarget='digest';card.setAttribute('aria-labelledby','digest-h');
  const h=el('h3','Review digest');h.id='digest-h';card.append(h);
  const head=digestHeadline(info),line=el('p',head.text,'cockpit-digest-status tone-'+head.tone);line.setAttribute('role','status');card.append(line);
@@ -500,7 +525,9 @@ export function renderDigestCard(info,{onClear,onFix}={}){
    if(pf.places)body.append(el('span',`Shown ${pf.places} time${pf.places===1?'':'s'} in the Blueprint.`,'muted'));
    lab.append(cb,body);if(b.a||b.b)lab.append(el('span',`“${b.a}” vs “${b.b}”`,'muted'));box.append(lab);
    // Founder walk 2/58 (20 Dec 2026): every flag has a fix button next to it (outside the label, so it never ticks the box).
-   if(onFix&&!info.cleared){const fix=el('button','Fix this','btn-quiet-sm cockpit-flag-fixbtn');fix.type='button';fix.addEventListener('click',()=>onFix(String(b.where||""),pf.what));box.append(fix);}}
+   if(onFix&&!info.cleared){const fix=el('button','Fix this','btn-quiet-sm cockpit-flag-fixbtn');fix.type='button';fix.addEventListener('click',()=>onFix(String(b.where||""),pf.what));box.append(fix);}
+   // c1qnmy: on every flag, also after it was cleared (and in any state, the same button sits on the Reviewer Flags panel).
+   const nf=notAFlagControl({kind:b.kind,where:b.where,text:b.text},{onMark:onNotFlag,marks});if(nf)box.append(nf);}
   card.append(box);}
  const fl=d.numbers.flagged;sec(`Numbers with no matching source (${fl.length} of ${d.numbers.total})`,fl,(li,f)=>li.textContent=`${f.figure} · ${f.where}`);
  if(d.numbers.all.length){const det=el('details');det.append(el('summary','Full number trace'));const ul=el('ul');for(const f of d.numbers.all)ul.append(el('li',`${f.figure} · ${f.where} · ${f.sources.map(x=>x.kind+': '+x.ref).join(', ')||'no source'}`));det.append(ul);card.append(det);}
@@ -585,7 +612,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
  helpDrawer.append(helpHead,helpInput,helpResults);
  root.append(topBar,helpDrawer);
 
- let autorevInfo=null,requestsInfo=null,digestInfo=null,stuckItems=[],queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null;
+ let autorevInfo=null,requestsInfo=null,digestInfo=null,stuckItems=[],queue=[],policy=null,selected=null,details=null,proposed=null,working=false,rootFixRows=null,notFlagMarks=new Set();
  let reviewed=new Map(),observedClock=null,activePdfUrl=null,activeTab='pdf',queueFilter='all',queueSearch='';
 
  const revokePdf=()=>{if(activePdfUrl){URL.revokeObjectURL(activePdfUrl);activePdfUrl=null;}};
@@ -720,6 +747,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
   const d=await api('/detail?'+new URLSearchParams({client,revision:'0'}));
   if(!isCurrent()||selected!==client)return;
   try{digestInfo=await api('/digest?'+new URLSearchParams({client}));}catch(e){digestInfo={error:e.message};}
+  notFlagMarks=new Set();try{const m=await api('/not-a-flag?'+new URLSearchParams({client}));if(m?.available&&Array.isArray(m.keys))notFlagMarks=new Set(m.keys);}catch{}
   try{requestsInfo=await api('/client-requests?'+new URLSearchParams({client}));}catch(e){requestsInfo={error:e.message};}
   try{autorevInfo=await api('/auto-revision?'+new URLSearchParams({client}));}catch(e){autorevInfo={available:false,error:e.message};}
   if(!isCurrent()||selected!==client)return;
@@ -786,7 +814,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    const go=el('button','Open the Client Revision Assistant','btn-primary');go.type='button';go.addEventListener('click',()=>openAssistant?.());
    ask.append(go);mainPane.append(ask);
   }
-  mainPane.append(renderDigestCard(digestInfo,{onFix:(where,what)=>goFix(where,what),onClear:async(flag_ids,note,digest_sha256)=>{await api('/digest/clear',{client_id:c.client_id,revision:c.revision,digest_sha256,flag_ids,note});await open(c.client_id);}}));
+  mainPane.append(renderDigestCard(digestInfo,{marks:notFlagMarks,onNotFlag:f=>api('/not-a-flag',{client_id:c.client_id,revision:c.revision,...f}),onFix:(where,what)=>goFix(where,what),onClear:async(flag_ids,note,digest_sha256)=>{await api('/digest/clear',{client_id:c.client_id,revision:c.revision,digest_sha256,flag_ids,note});await open(c.client_id);}}));
   // Intake summary card (intake v2): read-only, built by the server from the stored intake.
   mainPane.append(intakeSummaryCard(d.intake_summary));
 
@@ -981,6 +1009,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
        regenDrawerRef?.scrollIntoView({behavior:'smooth',block:'center'});
       },'btn-quiet-sm')
      );
+     // c1qnmy: held findings and checker flags are the same two kinds the digest lists, so one mark reads the same either place.
+     const nf=notAFlagControl({kind:f.flagOnly?'review_flag':'held_finding',where:secName,text:f.issue||''},{marks:notFlagMarks,onMark:x=>api('/not-a-flag',{client_id:c.client_id,revision:c.revision,...x})});
+     if(nf&&f.issue)fBtns.append(nf);
      fCard.append(fBtns);
      flagPanel.append(fCard);
     }
@@ -1540,6 +1571,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
     if(!isCurrent())return;
     rootFixRows=r.entries||[];
     body.replaceChildren();
+    try{body.append(flagFindingsNode(await api('/flag-findings')));}catch(e){body.append(el('p','Unable to load the weekly flag read: '+e.message,'cockpit-alert alert-warn'));}
     if(!rootFixRows.length){body.append(el('p','No petty flags logged yet.','muted'));return;}
     const copyAll=button('Copy root-fix brief',async()=>{
      const brief=['# WKYS Recurring Petty QA Flags — Root-Fix Brief','', ...rootFixRows.map((x,i)=>`${i+1}. [${fmtCT(x.created_at)}] ${x.buyer_family||'unknown buyer'} (rev ${x.revision})\n   - Findings: ${(x.findings||[]).map(f=>`${f.section}: ${f.issue}`).join('; ')||'none'}\n   - Founder reason: ${x.reason}`)].join('\n');

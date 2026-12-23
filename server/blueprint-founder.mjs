@@ -11,6 +11,7 @@ import {scopePolicy} from './assessment-scope.mjs';
 import {durableReview,repairSections,unfence,TOOL_CHECK} from './assessment-review.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
 import {hash} from './commercial.mjs';
+import {findFlag,markArgs} from './not-a-flag.mjs';
 import {COST_CATEGORIES,validCents,validateCostEvidence} from './implementation-costs.mjs';
 import {screenFixedPrice,customerRouteProjection,implementationProposal,solutionConcepts,customerProposalText,defaultProposalRoute} from './implementation-proposal.mjs';
 import {decisionDocuments,documentText} from './assessment-decision.mjs';
@@ -177,6 +178,24 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   return {stuck,stuck_count:stuck?stuck.length:null,policy:await ownerRpc('spry_blueprint_policy',{}),queue,observed_time_enabled:env.SPRY_COMMERCIAL_ENABLED==='true'&&env.SPRY_P3_CONVERSION_ENABLED==='true'&&env.SPRY_P3_MEASUREMENT_ENABLED==='true'&&env.SPRY_P3_OBSERVED_TIME_ENABLED==='true'};
  }
  if(path==='admin/blueprints/root-fix-log'&&method==='GET')return {entries:await ownerRpc('spry_blueprint_root_fix_log',{})};
+ // "Not a real flag": record only (never changes the order's state, approval or delivery), any order state. The flag must be
+ // one this order really has right now: the server rebuilds the list and the client only points at one of them.
+ if(path==='admin/blueprints/not-a-flag'&&method==='POST'){
+  const d=await checked(ownerRpc,body.client_id,body.revision);
+  const f=findFlag({...d,client_id:body.client_id},body);
+  need(f,404,'That flag is not on this order any more; reload.');
+  try{return await ownerRpc('spry_blueprint_not_a_flag',markArgs(body.client_id,d.revision,f,d.state));}
+  catch(e){need(!/\(404\)/.test(String(e?.message)),503,'Marking flags starts once supabase/not-a-flag.sql is applied. Nothing was recorded.');throw e;}
+ }
+ if(path==='admin/blueprints/not-a-flag'&&method==='GET'){
+  const client=query.get('client');const d=await current(ownerRpc,client);
+  try{return {available:true,revision:d.revision,keys:await ownerRpc('spry_flag_not_real_keys',{p_client:client,p_revision:d.revision})};}
+  catch(e){if(/\(404\)/.test(String(e?.message)))return {available:false,revision:d.revision,keys:[]};throw e;}
+ }
+ if(path==='admin/blueprints/flag-findings'&&method==='GET'){
+  try{return {available:true,...await ownerRpc('spry_flag_findings_list',{})};}
+  catch(e){if(/\(404\)/.test(String(e?.message)))return {available:false,last_run:null,findings:[]};throw e;}
+ }
  if(path==='admin/blueprints/team'&&method==='GET')return {team:await ownerRpc('spry_founder_team_list',{})};
  if(path==='admin/blueprints/team/grant'&&method==='POST'){
   const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
