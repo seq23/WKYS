@@ -4,7 +4,7 @@ on:
   schedule:
     # 11:00 Central (CST; 12:00 CDT) on the 15th of every month = 17:00 UTC. A GitHub cron runs in UTC only.
     # Reads every tool and source link of the free AI workflow directory, re-reads the prices behind its tools, and lists
-    # searches with no one-pager. Dead links or unread prices turn the run red and open an issue.
+    # searches with no one-pager. Dead links or unread prices turn the run red. Every run that read the web posts one issue.
     - cron: '0 17 15 * *'
   workflow_dispatch:
   # A change to the check or its test runs the offline test only (never the live web), so a vendor's bad day cannot redden main.
@@ -15,9 +15,9 @@ on:
       - 'scripts/directory-monthly-check-test.mjs'
       - '.github/workflows/directory-monthly-check.yml'
 
+# Read the repo and write issues, nothing else: this job fetches outside web pages, so it cannot push or open a pull request.
 permissions:
-  contents: write       # pushes the work/ branch of the monthly refresh pull request, never main
-  pull-requests: write
+  contents: read
   issues: write
 
 jobs:
@@ -34,38 +34,34 @@ jobs:
       - name: Check every link, price and search gap (live web)
         if: github.event_name != 'push'
         run: node scripts/directory-monthly-check.mjs --out directory-report.md --refresh-md directory-refresh.md
-      - name: Open the monthly refresh pull request (its own work/ branch, never main, a person merges)
+      - name: Keep the report and the refresh page with the run
+        if: ${{ !cancelled() && github.event_name != 'push' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: directory-monthly-check
+          path: |
+            directory-report.md
+            directory-refresh.md
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Post the monthly issue (a run that wrote no refresh page ends red)
         if: ${{ !cancelled() && github.event_name != 'push' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          JOB_STATUS: ${{ job.status }}
         run: |
+          month="$(date -u +%Y-%m)"
+          if [ "$JOB_STATUS" = "failure" ]; then title="Directory monthly check: problems found $month"; else title="Directory monthly refresh $month"; fi
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -s directory-refresh.md ]; then cp directory-refresh.md issue-source.md
+          elif [ -s directory-report.md ]; then cp directory-report.md issue-source.md
+          else : > issue-source.md; fi
+          head -c 60000 issue-source.md > issue-body.md
+          if [ "$(wc -c < issue-source.md)" -gt 60000 ]; then printf '\n\n(cut here: the whole page is in the run artifact)\n' >> issue-body.md; fi
+          printf '\n\nSee the run: %s\n' "$run_url" >> issue-body.md
+          existing="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body-file issue-body.md; else gh issue create --title "$title" --body-file issue-body.md; fi
           if [ ! -s directory-refresh.md ]; then
-            echo "NAMED STOP [REFRESH_NOT_WRITTEN]: the check stopped before it read the directory and the web, so no refresh page was written and no pull request is opened"
+            echo "NAMED STOP [REFRESH_NOT_WRITTEN]: the check stopped before it read the directory and the web, so no refresh page was written; the issue carries the report and the run link"
             exit 1
           fi
-          branch=work/wkys-directory-refresh
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git checkout -B "$branch"
-          mkdir -p docs/directory-refresh
-          cp directory-refresh.md docs/directory-refresh/latest.md
-          git add docs/directory-refresh/latest.md
-          if git diff --cached --quiet; then echo "Refresh page unchanged; nothing to open"; exit 0; fi
-          git commit -m "Directory refresh $(date -u +%Y-%m-%d): links, prices, proposed one-pagers"
-          git push --force origin "$branch"
-          existing="$(gh pr list --head "$branch" --base main --state open --json number --jq '.[0].number // empty')"
-          if [ -z "$existing" ]; then
-            gh pr create --head "$branch" --base main --title "Directory refresh $(date -u +%Y-%m): links, prices, proposed one-pagers" \
-              --body "Monthly record of the free AI workflow directory check (docs only, nothing live changes). Tick the proposed one-pagers worth writing; fix dead links and prices in separate pull requests. A pull request opened with the workflow token does not start CI on its own." \
-              || { echo "NAMED STOP [REFRESH_PR_NOT_OPENED]: GitHub refused to open the pull request (the repo setting that lets Actions create pull requests may be off). The page is on branch $branch."; exit 1; }
-          fi
-      - name: Open an issue when the check found problems or could not verify
-        if: failure() && github.event_name != 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          title="Directory monthly check: problems found $(date -u +%Y-%m)"
-          body="See the run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          if [ -f directory-report.md ]; then body="$(cat directory-report.md)"$'\n\n'"$body"; fi
-          existing="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
-          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

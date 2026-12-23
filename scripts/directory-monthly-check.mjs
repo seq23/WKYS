@@ -127,12 +127,12 @@ export function summarize({entries,links,prices,props,confirmedCount=0,drift=[]}
  return {code,lines,count};
 }
 
-// The page a monthly pull request carries: the whole report plus each proposed search as a box a person ticks.
+// The page the monthly issue carries: the whole report plus each proposed search as a box a person ticks.
 // It proposes only. No one-pager is written or published by the job, and no price is changed by it.
 export function refreshDoc({lines,props,date}){
  const day=new Date(date).toISOString().slice(0,10);
  const out=[`# Directory refresh ${day}`,'',
-  'Written by `scripts/directory-monthly-check.mjs` (monthly, GitHub Actions). Merging this page changes nothing live: it is the monthly record. Fix dead links and prices in `site/directory-data.mjs` and `server/vendor-prices.mjs`, and write any proposed one-pager, in separate pull requests.','',
+  'Written by `scripts/directory-monthly-check.mjs` (monthly, GitHub Actions). This page changes nothing live: it is the monthly record. Fix dead links and prices in `site/directory-data.mjs` and `server/vendor-prices.mjs`, and write any proposed one-pager, in separate pull requests.','',
   '## Proposed new one-pagers (searches no one-pager answers)',''];
  const list=props?.list||[];
  if(!list.length)out.push('None this month.');

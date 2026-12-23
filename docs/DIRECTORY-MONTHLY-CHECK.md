@@ -14,6 +14,10 @@ A moved link (other site, or a deep page sent to a front page) is listed as a wa
 
 A red run opens (or comments on) one issue per month, "Directory monthly check: problems found YYYY-MM", with the report. Fixing a price means re-reading the vendor's own pricing page and changing the row in `server/vendor-prices.mjs` with its quote, source URL and date (see `scripts/vendor-library.mjs`).
 
-## The monthly pull request
+## The monthly refresh page
 
-Every run that really read the directory and the web (green or red) also pushes `docs/directory-refresh/latest.md` to its own branch `work/wkys-directory-refresh` and opens one pull request to main (never a push to main, never auto-merged). The page lists each search no one-pager answers as a box to tick, with the nearest existing one-pager, and the whole check below it. Merging it changes nothing live. It writes no one-pager and changes no price: those are separate pull requests. A run that stopped (nothing read, or the web unreachable) writes no page and fails loudly (`REFRESH_NOT_WRITTEN`); if GitHub refuses the pull request (the repo setting that lets Actions create pull requests is off) the run fails with `REFRESH_PR_NOT_OPENED` and the page is on the branch. A pull request opened with the workflow token does not start CI on its own.
+Every run that really read the directory and the web writes `directory-refresh.md` and posts it as the body of the month's issue ("Directory monthly check: problems found YYYY-MM" when the run is red, "Directory monthly refresh YYYY-MM" when it is green; a second run in the same month comments on the open issue). The same file and the report are kept as the run artifact `directory-monthly-check` for 90 days. The page lists each search no one-pager answers as a box to tick, with the nearest existing one-pager, a line for each price that no longer shows on the vendor's page, and the whole check below it. It changes nothing live, writes no one-pager and changes no price: those are separate pull requests by a person or a builder.
+
+A run that stopped (nothing read, or the web unreachable) writes no page: it still posts the issue with the report and the run link, then fails loudly (`REFRESH_NOT_WRITTEN`).
+
+The job holds `contents: read` and `issues: write` only. It fetches outside web pages, so it never pushes a branch, opens a pull request or merges anything (the repo setting that lets Actions create pull requests stays off).
