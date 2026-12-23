@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fakeD1} from './lib/fake-d1.mjs';
-import {takeCall,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
-import {alertAlexDown,alertAllowanceUsed,resetAlertMemory} from '../server/concierge-alert.mjs';
+import {takeCall,recordSpend,neuronsUsed,paidDollars,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT,IP_BURST_LIMIT,MONTHLY_PAID_STOP_DOLLARS,DOLLARS_PER_NEURON,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
+import {alertAlexDown,alertAllowanceUsed,alertSpendStop,resetAlertMemory} from '../server/concierge-alert.mjs';
 import {healthRoute} from '../server/health.mjs';
 import {onRequest,hasUnknownAmount} from '../functions/api/concierge.js';
 import {createAdvisorConversation,alexDownText,alexContact} from '../assets/concierge-sales.js';
 const day1=new Date('2026-12-22T10:00:00Z'), day2=new Date('2026-12-23T00:00:01Z');
-// 1. Cap: default 60 (Alex's reserve), clamped to 60, junk falls back to the default, 0 is off.
-assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,60);assert.equal(MAX_DAILY_CAP,60);assert.equal(MAX_INPUT_BYTES,6000);assert.equal(WORST_CALL_NEURONS,16);
-// the cap is sized to the reserve search-loop leaves (account allowance minus its ceiling), at the worst call cost: it can never promise more than the reserve
-assert.equal(ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS-SEARCH_LOOP_CEILING_NEURONS);assert.ok(MAX_DAILY_CAP*WORST_CALL_NEURONS<=ALEX_RESERVE_NEURONS,'cap x worst call fits the reserve');assert.ok(MAX_DAILY_CAP>=Math.floor(ALEX_RESERVE_NEURONS/WORST_CALL_NEURONS)-2,'and it is not left far smaller than the reserve allows');
+// 1. Her numbers (22 Dec 2026): 500 replies a day, a $5 monthly stop on paid use at the published price, a per-visitor throttle; junk falls back to the default, 0 is off.
+assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,500);assert.equal(MAX_DAILY_CAP,500);assert.equal(MAX_INPUT_BYTES,6000);assert.equal(WORST_CALL_NEURONS,16);
+assert.equal(MONTHLY_PAID_STOP_DOLLARS,5);assert.equal(DOLLARS_PER_NEURON,0.011/1000,'$0.011 per 1,000 neurons (developers.cloudflare.com/workers-ai/platform/pricing)');
+assert.equal(IP_BURST_LIMIT,8);assert.equal(IP_DAILY_LIMIT,60);assert.ok(IP_DAILY_LIMIT<DEFAULT_DAILY_CAP/5,'one visitor can never use a fifth of the day');
+assert.equal(ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS-SEARCH_LOOP_CEILING_NEURONS);assert.equal(ALEX_RESERVE_NEURONS,1000);
 assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'30'}),30);
 assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'999999'}),MAX_DAILY_CAP);
 for(const junk of ['abc','-5','1.5','NaN',' '])assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:junk}),DEFAULT_DAILY_CAP,junk);
@@ -24,10 +25,34 @@ assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'0'}),0);
  assert.equal((await takeCall(env,'198.51.100.1',day2)).ok,true);
  assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE day<'2026-12-23'").get().c,0);}
 // 4. One IP cannot spend the whole day, and the raw IP is never stored.
-{const env={CONCIERGE_DB:fakeD1()};const reasons=[];for(let i=0;i<IP_DAILY_LIMIT+3;i++)reasons.push((await takeCall(env,'203.0.113.9',day1)).reason??'ok');
+{const env={CONCIERGE_DB:fakeD1()};const reasons=[];for(let i=0;i<IP_DAILY_LIMIT+3;i++)reasons.push((await takeCall(env,'203.0.113.9',new Date(day1.getTime()+i*60000))).reason??'ok');
  assert.equal(reasons.filter(x=>x==='ok').length,IP_DAILY_LIMIT);assert.ok(reasons.slice(IP_DAILY_LIMIT).every(x=>x==='ip'));
- assert.equal((await takeCall(env,'203.0.113.10',day1)).ok,true);
+ assert.equal((await takeCall(env,'203.0.113.10',new Date(day1.getTime()+70*60000))).ok,true);
  assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE k LIKE '%203.0.113%'").get().c,0);}
+// 4b. Burst: 8 a minute per IP, then refused with no daily count used; the next minute and another IP are fine.
+{const env={CONCIERGE_DB:fakeD1()};const r=[];for(let i=0;i<IP_BURST_LIMIT+2;i++)r.push((await takeCall(env,'203.0.113.20',day1)).reason??'ok');
+ assert.equal(r.filter(x=>x==='ok').length,IP_BURST_LIMIT);assert.ok(r.slice(IP_BURST_LIMIT).every(x=>x==='burst'));
+ assert.equal((await takeCall(env,'203.0.113.21',day1)).ok,true);assert.equal((await takeCall(env,'203.0.113.20',new Date(day1.getTime()+60000))).ok,true);
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT n FROM concierge_usage WHERE k='all:2026-12-22'").get().n,IP_BURST_LIMIT+2,'8 + other IP + next minute; refused bursts counted nothing');}
+// 4c. The $5 monthly stop on PAID use: each UTC day's neurons past the 1,000 the free allowance leaves Alex, times $0.011 per 1,000.
+assert.equal(paidDollars([{n:1000},{n:500}]),0,'inside the free 1,000 a day costs nothing');
+assert.ok(Math.abs(paidDollars([{n:11000}])-0.11)<1e-9,'10,000 paid neurons = $0.11');
+assert.throws(()=>paidDollars([{n:-1}]));assert.throws(()=>paidDollars([{n:'x'}]));
+assert.equal(neuronsUsed({prompt_tokens:1500,completion_tokens:150},9999,9999),Math.ceil(1500*4119/1e6+150*34868/1e6));assert.equal(neuronsUsed(undefined,4500,600),Math.ceil(1500*4119/1e6+200*34868/1e6));assert.equal(neuronsUsed({prompt_tokens:0,completion_tokens:0},0,0),1);
+{const env={CONCIERGE_DB:fakeD1()};
+ assert.equal(await recordSpend(env,454000,day1),true);
+ assert.equal((await takeCall(env,'198.51.100.5',day1)).ok,true,'just under $5 still answers');
+ await recordSpend(env,2000,day1);
+ const stop=await takeCall(env,'198.51.100.6',day1);assert.equal(stop.ok,false);assert.equal(stop.reason,'spend');assert.ok(stop.dollars>=5);
+ assert.equal((await takeCall(env,'198.51.100.6',new Date('2026-12-30T10:00:00Z'))).reason,'spend','the whole calendar month stays stopped');
+ assert.equal((await takeCall(env,'198.51.100.6',new Date('2027-01-01T00:00:01Z'))).ok,true,'the 1st starts a new month');
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE k='neu:2026-12-22'").get().c,0,'the old month rows are cleaned after the month ends');}
+{const env={CONCIERGE_DB:fakeD1()};await recordSpend(env,300000,new Date('2026-12-02T10:00:00Z'));await recordSpend(env,300000,new Date('2026-12-20T10:00:00Z'));
+ assert.equal((await takeCall(env,'198.51.100.7',day1)).reason,'spend','two days of paid use add up across the month');
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE k LIKE 'neu:%'").get().c,2,'spend rows survive the daily cleanup within the month');}
+{const env={CONCIERGE_DB:fakeD1()};env.CONCIERGE_DB.raw.exec('CREATE TABLE concierge_usage(k TEXT PRIMARY KEY,n INTEGER NOT NULL,day TEXT NOT NULL)');env.CONCIERGE_DB.raw.prepare("INSERT INTO concierge_usage(k,n,day) VALUES('neu:2026-12-21',-5,'2026-12-21')").run();
+ assert.equal((await takeCall(env,'198.51.100.8',day1)).reason,'unavailable','an unreadable spend count is unknown, never allowed');}
+assert.equal(await recordSpend({},5),false);assert.equal(await recordSpend({CONCIERGE_DB:fakeD1({failWith:'down'})},5),false);
 // 5. Outage: no database, a database that errors, no IP, cap 0: every one is refused as unavailable.
 for(const env of [{},{CONCIERGE_DB:fakeD1({failWith:'D1 down'})},{CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'0'}]){
  assert.deepEqual(await takeCall(env,'192.0.2.1',day1),{ok:false,reason:'unavailable'})}
@@ -55,6 +80,32 @@ for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_
  resetAlertMemory();sent.length=0;mode=m;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env);assert.equal(r.status,status,m);assert.deepEqual(await body(r),{ok:false,error},m);await settle();assert.equal(sent.length,1,m+' alerts');}
 {resetAlertMemory();sent.length=0;mode='price';const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env,['What do I get for $1,500?']);
  assert.equal(r.status,200);assert.match((await body(r)).answer,/\$1,500/);mode='ok';}
+// 6a. The 500 replies, the $5 stop and the per-visitor throttle on the REAL route (her ruling 22 Dec 2026).
+{resetAlertMemory();sent.length=0;mode='ok';const env=on();delete env.SPRY_CONCIERGE_DAILY_CAP;const c0=calls;
+ // every model call is added to today's neurons (the $5 stop reads them)
+ assert.equal((await ask(env)).status,200);const neu=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'neu:%'").get().s;
+ assert.ok(neu()>=1,'a paid call is counted in neurons');const n1=neu();assert.equal((await ask(env)).status,200);assert.ok(neu()>n1);assert.equal(sent.length,0);
+ // a model that reports its own tokens is counted by them
+ const u0=neu();const real=AI.run;AI.run=async(m,o)=>({...await real(m,o),usage:{prompt_tokens:2000,completion_tokens:200}});await ask(env);AI.run=real;assert.equal(neu()-u0,Math.ceil(2000*4119/1e6+200*34868/1e6));
+ assert.equal(calls-c0,3);}
+{resetAlertMemory();sent.length=0;mode='ok';const env=on();delete env.SPRY_CONCIERGE_DAILY_CAP;const c0=calls;
+ await recordSpend(env,1000+Math.ceil(5/DOLLARS_PER_NEURON));
+ const r=await ask(env);assert.equal(r.status,429);const j=await body(r);assert.deepEqual(j,{ok:false,error:'spend_stop'});assert.equal('answer' in j||'fallback' in j,false);assert.equal(calls,c0,'the stopped Alex makes no model call');await settle();
+ assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['dev1@example.test','dev2@example.test']);assert.match(sent[0].body.subject,/\$5\.\d\d/,'the amount is in the subject');assert.match(sent[0].body.text,/1st of next month/);
+ await ask(env);await ask(env);await settle();assert.equal(sent.length,1,'one email a day while the stop holds');}
+{resetAlertMemory();sent.length=0;mode='ok';const env=on();delete env.SPRY_CONCIERGE_DAILY_CAP;const c0=calls;const out=[];
+ for(let i=0;i<IP_BURST_LIMIT+3;i++)out.push((await ask(env)).status);await settle();
+ assert.deepEqual(out,[...Array(IP_BURST_LIMIT).fill(200),429,429,429]);assert.equal(calls-c0,IP_BURST_LIMIT,'a throttled visitor makes no model call');
+ const r=await ask(env);assert.deepEqual(await body(r),{ok:false,error:'too_many_questions'});assert.equal(sent.length,0,'a throttled abuser sends no alarm mail');}
+{resetAlertMemory();sent.length=0;mode='ok';const env=on();delete env.SPRY_CONCIERGE_DAILY_CAP;const real=env.CONCIERGE_DB;
+ env.CONCIERGE_DB={prepare:sql=>/VALUES\(\?1,\?2,\?3\)/.test(sql)?{bind:()=>({run:async()=>{throw new Error('write failed');}})}:real.prepare(sql),raw:real.raw};
+ const r=await ask(env);assert.equal(r.status,200,'the buyer still gets the answer already paid for');await settle();assert.equal(sent.length,1);assert.match(sent[0].body.subject,/spend_unreadable/);}
+// 6a2. The stop mail is once a UTC DAY (not an hour), a new day mails again, and its subject carries the amount.
+{resetAlertMemory();const out=[];const send=async(u,o)=>{out.push(JSON.parse(o.body));return new Response('{}',{status:200});};const env=on();
+ assert.equal(await alertSpendStop(env,5.004,5,{now:new Date('2026-12-22T10:00:00Z'),send}),'sent');
+ assert.equal(await alertSpendStop(env,5.004,5,{now:new Date('2026-12-22T11:30:00Z'),send}),'skipped','a second hour of the same day sends nothing');
+ assert.equal(await alertSpendStop(env,5.01,5,{now:new Date('2026-12-23T10:00:00Z'),send}),'sent','the next day mails again');
+ assert.equal(out.length,2);assert.match(out[0].subject,/\$5\.00 this month/);}
 // 6b. The input limit (6,000 bytes) is what the cap is sized for: a real prompt fits it, a too-long visitor question is a plain 400 that is never counted, sent to the model or mailed.
 {mode='ok';resetAlertMemory();sent.length=0;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';
  const sizeOf=o=>o.messages.reduce((n,m)=>n+new TextEncoder().encode(m.content).length,0)+1;

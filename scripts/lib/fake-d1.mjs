@@ -7,7 +7,8 @@ export function fakeD1({failWith}={}){
   const make=args=>({
    bind:(...a)=>make(a),
    async run(){const s=run();s.run(...args);return {success:true};},
-   async first(){const s=run();return s.get(...args)??null;}
+   async first(){const s=run();return s.get(...args)??null;},
+   async all(){const s=run();return {results:s.all(...args)};}
   });
   return make([]);
  };

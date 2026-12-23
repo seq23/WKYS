@@ -4,9 +4,9 @@ import {relevantKnowledge} from '../../assets/concierge-knowledge.js';
 import {offerFacts} from '../../assets/offer-facts.js';
 import {blueprintContentsText} from '../../assets/blueprint-contents.js';
 import {createAlexDiscovery} from '../../assets/alex-intelligence.js';
-import {takeCall,alexConfigured,MAX_INPUT_BYTES,MAX_OUTPUT_TOKENS} from '../../server/concierge-budget.mjs';
+import {takeCall,recordSpend,neuronsUsed,alexConfigured,MAX_INPUT_BYTES,MAX_OUTPUT_TOKENS,MONTHLY_PAID_STOP_DOLLARS} from '../../server/concierge-budget.mjs';
 import {alexFactsText,APPROVAL_LINE,FACT_AMOUNTS} from '../../server/alex-facts.mjs';
-import {alertAlexDown,alertAllowanceUsed} from '../../server/concierge-alert.mjs';
+import {alertAlexDown,alertAllowanceUsed,alertSpendStop} from '../../server/concierge-alert.mjs';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers});
 const model='@cf/meta/llama-3.1-8b-instruct-fp8-fast';
@@ -42,7 +42,7 @@ export async function onRequestPost({request,env,waitUntil}){
  if(!request.headers.get('content-type')?.includes('application/json'))return reply(415,{ok:false,error:'unsupported'});
  const down=(status,error)=>{const p=alertAlexDown(env,error);if(typeof waitUntil==='function')waitUntil(p);return fail(status,error);};
  const allowanceUsed=()=>{const p=alertAllowanceUsed(env);if(typeof waitUntil==='function')waitUntil(p);return fail(429,'ai_allowance_used');};
- // An owner attestation is NOT a billing cap. Enable only on a verified Workers AI Free account.
+ // The owner flags are legacy names (they predate the paid plan); the real limits are the D1 cap, the $5 monthly stop and the per-visitor throttle in concierge-budget.mjs.
  if(!alexConfigured(env))return down(503,'not_configured');
  try{
   let b;try{b=JSON.parse(await boundedText(request,6000));}catch{return fail(400,'bad_request');}
@@ -57,16 +57,22 @@ export async function onRequestPost({request,env,waitUntil}){
   if(inBytes(system)+inBytes(q)+1+roomForRetry>MAX_INPUT_BYTES)return fail(400,'bad_request');
   const ip=request.headers.get('CF-Connecting-IP');
   if(!ip)return fail(400,'bad_request');
+  // A visitor who asks too fast or too much gets the honest line and NO mail (one abuser must not be able to fill the developer's inbox);
+  // the day's 500 and the month's $5 stop are Alex's own limits and are mailed (hourly, and once a day).
+  const refuse=r=>{
+   if(r.reason==='ip'||r.reason==='burst')return fail(429,'too_many_questions');
+   if(r.reason==='spend'){const p=alertSpendStop(env,r.dollars,MONTHLY_PAID_STOP_DOLLARS);if(typeof waitUntil==='function')waitUntil(p);return fail(429,'spend_stop');}
+   return r.reason==='cap'?down(429,'daily_cap'):down(503,'budget_unreadable');
+  };
   const taken=await takeCall(env,ip);
-  if(!taken.ok){
-   if(taken.reason==='ip')return fail(429,'too_many_questions');
-   return down(taken.reason==='cap'?429:503,taken.reason==='cap'?'daily_cap':'budget_unreadable');
-  }
+  if(!taken.ok)return refuse(taken);
   // One model call; if the answer breaks a rule, ONE more call (counted against the same budget) with the broken rule named. Never a canned answer.
   let answer='',extra='';
   for(let attempt=0;attempt<2;attempt++){
-   if(attempt){const again=await takeCall(env,ip);if(!again.ok)return again.reason==='ip'?fail(429,'too_many_questions'):down(again.reason==='cap'?429:503,again.reason==='cap'?'daily_cap':'budget_unreadable');}
+   if(attempt){const again=await takeCall(env,ip);if(!again.ok)return refuse(again);}
    let result;try{result=await env.AI.run(model,{messages:[{role:'system',content:system+extra},{role:'user',content:q}],max_tokens:MAX_OUTPUT_TOKENS,temperature:0.2});}catch(e){return isAllowanceUsed(e)?allowanceUsed():down(502,'model_failed');}
+   // The call is paid for once it ran: add it to today's neurons (the month's $5 stop reads these). If that cannot be written the buyer still gets this answer, and the developer is told.
+   if(!await recordSpend(env,neuronsUsed(result?.usage,inBytes(system+extra)+inBytes(q),String(result?.response??'').length))){const p=alertAlexDown(env,'spend_unreadable');if(typeof waitUntil==='function')waitUntil(p);}
    const raw=typeof result?.response==='string'?result.response.trim():'';
    if(!raw)return down(502,'model_failed');
    answer=trimAnswer(raw);

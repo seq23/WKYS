@@ -16,7 +16,7 @@ async function claim(env,key){
 async function tell(env,{kind,win,subject,text,send}){
  try{
   if(sentThisHour.get(kind)===win)return 'skipped';
-  const claimed=await claim(env,'alert:'+win+(kind==='allowance'?':allowance':''));
+  const claimed=await claim(env,'alert:'+win+(kind==='hour'?'':':'+kind));
   if(claimed===false){sentThisHour.set(kind,win);return 'skipped';}
   const to=recipients(env);
   if(!to.length||!env?.SPRY_RESEND_KEY||!env?.SPRY_EMAIL_FROM){console.error('ALEX_ALERT_UNCONFIGURED',kind);return 'failed';}
@@ -35,5 +35,11 @@ export async function alertAlexDown(env,code,{now=new Date(),send=fetch}={}){
 export async function alertAllowanceUsed(env,{now=new Date(),send=fetch}={}){
  const text=`Alex cannot answer until 00:00 UTC: the free AI allowance on the Cloudflare account is used up for today.\n\nTime (UTC): ${now.toISOString()}\n\nNothing is broken and no money is spent. Buyers see "Alex isn't answering right now" with the contact email until the allowance resets at 00:00 UTC (6 PM Central). The nightly question pages (the nightly question-page job) share this allowance. You get this email once a day.`;
  return tell(env,{kind:'allowance',win:now.toISOString().slice(0,10),subject:'Alex: free AI allowance used up until 00:00 UTC',text,send});
+}
+// Alex's paid use for the calendar month reached the stop she set ($5): he stops answering until the 1st (UTC). One mail a day while it holds.
+export async function alertSpendStop(env,dollars,limit,{now=new Date(),send=fetch}={}){
+ const amount='$'+Number(dollars).toFixed(2);
+ const text=`Alex has stopped answering: his paid AI use this month reached ${amount} (the stop is ${'$'+limit}, her ruling 22 Dec 2026).\n\nTime (UTC): ${now.toISOString()}\n\nBuyers see "Alex isn't answering right now" with the contact email. There is no fallback answer. He answers again on the 1st of next month (UTC); to raise the stop, change MONTHLY_PAID_STOP_DOLLARS in server/concierge-budget.mjs. The amount counts Alex's own neurons past the 1,000 a day the free allowance always leaves him, at the published Workers AI price, so it is an upper bound. You get this email once a day while the stop holds.`;
+ return tell(env,{kind:'spend',win:now.toISOString().slice(0,10),subject:'Alex stopped: paid AI use reached '+amount+' this month',text,send});
 }
 export function resetAlertMemory(){sentThisHour.clear();}
