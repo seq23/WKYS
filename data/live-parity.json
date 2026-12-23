@@ -1195,6 +1195,10 @@
     {
       "path": "/assets/founder-plain-words.css",
       "why": "Founder approval screen styles for the plain-words panels and the More tools fold (walk batch A, 20 Dec 2026); founder-only, not linked from any public page"
+    },
+    {
+      "path": "/assets/blueprint-contents.js",
+      "why": "Alex prompt input: the public Blueprint sections, imported by functions/api/concierge.js (WKYS #308 review fix, 22 Dec 2026); no page loads it."
     }
   ],
   "allowRedirected": [
