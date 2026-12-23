@@ -111,7 +111,7 @@ for (const scenario of SCENARIOS) {
 { const pub = flagOn('directoryPublic'), css = '/assets/directory.css';
   const page = (meta, body) => `<!doctype html><html lang="en"><head>${head({ ...meta, clarity: false, css, noindex: !pub })}</head><body class="dir-dark">${header({ hasForm: false })}${body}${foot}<script src="/assets/directory.js" defer></script></body></html>`;
   await writeFile('public/directory.html', page({ title: 'Free AI Workflow Directory for Business Owners, in Plain English | We Keep You Spry', description: `Free one-page guides to everyday AI for business owners who are not technical: the steps, the tools and what to watch out for.`, path: '/directory', image: '/assets/directory/directory.png', imageAlt: 'Free AI workflow directory by We Keep You Spry', jsonld: hubJsonld(abs) }, hubBody()));
-  if (pub) sitemap.push({ loc: abs('/directory'), lastmod: '2026-12-18' });
+  if (pub) sitemap.push({ loc: abs('/directory'), lastmod: '2026-12-23' });
   await mkdir('public/directory/start-here', { recursive: true });
   await writeFile('public/directory/start-here/index.html', page({ title: "Where to Start With AI When You're Not Technical | We Keep You Spry", description: 'Five plain steps for business owners who have never set up an AI tool, three easy first jobs, and answers to the questions first-timers ask.', path: START_PATH, type: 'article', image: '/assets/directory/directory.png', imageAlt: 'Where to start with AI: free guide by We Keep You Spry', jsonld: startJsonld(abs) }, startBody()));
   if (pub) sitemap.push({ loc: abs(START_PATH), lastmod: '2026-12-18' });
@@ -119,7 +119,7 @@ for (const scenario of SCENARIOS) {
     if (!existsSync(entryImage(e).slice(1))) throw Error(`directory: missing share image ${entryImage(e)} (run node scripts/directory-images.mjs)`);
     await mkdir(`public/directory/${e.slug}`, { recursive: true });
     await writeFile(`public/directory/${e.slug}/index.html`, page({ title: entryTitle(e), description: entryDescription(e), path: entryPath(e), type: 'article', image: entryImage(e), imageAlt: e.title, jsonld: entryJsonld(e, abs) }, entryBody(e)));
-    if (pub) sitemap.push({ loc: abs(entryPath(e)), lastmod: '2026-12-18' });
+    if (pub) sitemap.push({ loc: abs(entryPath(e)), lastmod: '2026-12-23' });
   } }
 
 // Copied as they are. client.html and founder.html are the signed-in apps: never re-rendered.

@@ -282,4 +282,14 @@ console.log('DIRECTORY_FOLLOWUP_PASS');
   } finally { globalThis.fetch = realFetch; }
   const privacy = await readFile('privacy.html', 'utf8'); assert.match(privacy, /when this connection is enabled PumpGTM, the outreach service we use, receives your email address and a reference number/, 'the privacy notice names PumpGTM and what it gets');
 }
+
+// 7. First refresh (23 Dec 2026): the one-pagers added from vendor launches and search demand stay, and the
+// links the monthly check found moved (11 on 23 Dec 2026) stay on the real pages the vendors now serve.
+{ const added = ['quickbooks-in-claude', 'gmail-ai-inbox', 'meta-business-agent-messages', 'ai-readiness-one-page-check', 'choose-ai-help-consultant'];
+  for (const s of added) { const e = findEntry(s); assert.ok(e, `${s} is in the directory`); assert.ok(e.sources.length >= 2, `${s} names at least two sources`); }
+  assert.match(findEntry('quickbooks-in-claude').steps.join(' '), /approve/i, 'the QuickBooks page tells the owner to approve each change');
+  assert.ok(!/save[sd]?\b.*\b(hours?|\$)/i.test(entryText(findEntry('choose-ai-help-consultant'))) , 'the consultant page makes no savings promise');
+  const links = JSON.stringify(ENTRIES.map((e) => [e.tools, e.sources]));
+  for (const old of ['help.calendly.com', 'fathom.video', 'docs.anthropic.com', 'fishbowlinventory.com', 'canopytax.com', 'dealcloud.com/', 'openai.com/chatgpt/', 'anthropic.com/claude', 'support.google.com/a/answer/14130944', '//business.google.com/"']) assert.ok(!links.includes(old), `the moved link ${old} is gone`);
+}
 console.log('DIRECTORY_NEWSLETTER_PASS');
