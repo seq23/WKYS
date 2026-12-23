@@ -454,3 +454,5 @@ details.bp-read-here>.bp,details.bp-read-here>.bp-delivery-bar{margin-left:16px;
 .cockpit-autorev.tone-ok{border-left-color:#2f7d4f}.cockpit-autorev.tone-info{border-left-color:#3a6ea5}.cockpit-autorev.tone-warn{border-left-color:#c9971c;background:#fcf3da;color:#5c3d06}.cockpit-autorev.tone-bad{border-left-color:#a32020;background:#fbe9e7;color:#5a1010}
 .cockpit-autorev .muted{color:inherit;opacity:.85}.cockpit-autorev-list{margin:6px 0 6px 18px;padding:0}.cockpit-autorev-why{font-weight:600}
 .cockpit-autorev-switch{margin:10px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fffefa;color:#14251e}.cockpit-autorev-switch summary{cursor:pointer;font-weight:600}.cockpit-autorev-switch input[type=text]{width:100%;max-width:100%;margin:8px 0;min-height:44px}.cockpit-autorev-switch label{display:flex;gap:8px;align-items:flex-start;margin:8px 0}.cockpit-autorev-switch .muted{color:#56665a}
+
+.optin-hint{display:block;font-size:.85em;opacity:.8;margin-top:2px}

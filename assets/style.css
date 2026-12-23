@@ -358,3 +358,7 @@ img,video,iframe{max-width:100%;height:auto}
 .foot-dir-tag{grid-row:span 2;align-self:start;background:var(--lime);color:var(--forest);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
 .foot-dir-name{font-weight:700;color:var(--lime)}
 .foot-dir-sub{grid-column:2;font-size:12px;opacity:.8}
+
+.optin-hint{display:block;font-size:.85em;opacity:.8;margin-top:2px}
+/* the Ask Alex button is fixed to the bottom-right corner: leave room under the footer so it never sits on the last lines (the legal entity line) */
+footer{padding-bottom:5.5rem}
