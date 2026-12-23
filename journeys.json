@@ -1,0 +1,128 @@
+{
+  "_read_me": "The must-have list of wekeepyouspry.com, walked in a real browser (Chromium and WebKit, with the scroll check) by .github/workflows/journeys.yml. It reads the live site and never presses pay or send: the checkout journey ends at stop_before. One journey per page type (home, question page, directory, workflow page, industry page, sample, scenario, pricing, legal) so the scroll check sees each one.",
+  "sites": { "wkys": "https://wekeepyouspry.com" },
+  "buy_paths": ["/blueprint", "/pricing"],
+  "journeys": [
+    {
+      "id": "plumber-from-google-to-checkout",
+      "site": "wkys",
+      "who": "A plumbing-company owner on an iPhone at 9 PM who found a directory page on Google, reads it, and opens the Blueprint checkout",
+      "must": true,
+      "steps": [
+        { "go": "/directory/home-services-ai-stack/" },
+        { "see": "AI starter stack for HVAC and home services" },
+        { "see": "What to set up" },
+        { "tap": "See the SPRY AI Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "fill": { "Your full name": "TEST Walker" } },
+        { "fill": { "you@company.com": "test-walk@example.com" } },
+        { "tap": "Continue to Step 2" },
+        { "see": "Ready for" },
+        { "tap": "Continue to secure checkout" },
+        { "see": "Purchase your standalone SPRY AI Blueprint" },
+        { "tap": "radio=United States" },
+        { "tap": "checkbox=I have read and accept the displayed Blueprint agreement" },
+        { "stop_before": "Continue to secure payment" }
+      ]
+    },
+    {
+      "id": "home-page-to-blueprint",
+      "site": "wkys",
+      "who": "A first-time visitor who types the name from a card and reads the home page, then opens the Blueprint",
+      "must": true,
+      "steps": [
+        { "go": "/" },
+        { "see": "We hand you the keys" },
+        { "tap": "Start your Blueprint" },
+        { "see": "Your implementation Blueprint" },
+        { "see": "Everything included for $1,500" }
+      ]
+    },
+    {
+      "id": "industry-page-to-pricing",
+      "site": "wkys",
+      "who": "A home-service roll-up operator reading the industry page, then comparing the three packages",
+      "must": true,
+      "steps": [
+        { "go": "/ai-for-home-service-companies" },
+        { "see": "AI for home-service companies and roll-ups" },
+        { "go": "/pricing" },
+        { "see": "Three ways to make AI useful" },
+        { "go": "/industries" },
+        { "see": "Practical AI workflows" }
+      ]
+    },
+    {
+      "id": "question-page-reader",
+      "site": "wkys",
+      "who": "An owner searching what AI tools cost a month, landing on a question page",
+      "must": true,
+      "steps": [
+        { "go": "/how-much-do-ai-tools-cost-per-month" },
+        { "see": "How much do AI tools cost per month for a small business?" },
+        { "go": "/faq" },
+        { "see": "Clear answers" },
+        { "go": "/resources" },
+        { "see": "Find a useful answer" }
+      ]
+    },
+    {
+      "id": "directory-browser",
+      "site": "wkys",
+      "who": "An owner who wants a free AI workflow for follow-ups and reads the directory",
+      "must": true,
+      "steps": [
+        { "go": "/directory" },
+        { "see": "AI for busy owners, in plain English" },
+        { "go": "/directory/start-here/" },
+        { "see": "Where to start with AI when you're not technical" },
+        { "go": "/directory/estimate-follow-up/" },
+        { "see": "Follow up on every unsold estimate" }
+      ]
+    },
+    {
+      "id": "sample-and-scenario",
+      "site": "wkys",
+      "who": "A cautious buyer who wants to see what a Blueprint looks like before paying",
+      "must": true,
+      "steps": [
+        { "go": "/sample-blueprint" },
+        { "see": "Know what you get before you buy" },
+        { "go": "/scenarios" },
+        { "see": "Illustrative Blueprint scenarios" },
+        { "go": "/scenarios/cypress-air-comfort/" },
+        { "see": "Cypress Air Comfort" }
+      ]
+    },
+    {
+      "id": "about-and-tools",
+      "site": "wkys",
+      "who": "A visitor who checks who is behind the company, the free tools and how the method works",
+      "must": true,
+      "steps": [
+        { "go": "/about" },
+        { "see": "About We Keep You Spry" },
+        { "go": "/approach" },
+        { "see": "Owned by you" },
+        { "go": "/free-ai-tools" },
+        { "see": "Make AI work for you" },
+        { "go": "/ai-roi-calculator" },
+        { "see": "AI ROI Calculator" }
+      ]
+    },
+    {
+      "id": "legal-pages",
+      "site": "wkys",
+      "who": "A buyer or their lawyer reading the terms, the privacy notice and the refund policy before paying",
+      "must": true,
+      "steps": [
+        { "go": "/terms" },
+        { "see": "Website Terms of Use" },
+        { "go": "/privacy" },
+        { "see": "Privacy notice" },
+        { "go": "/refund-policy" },
+        { "see": "Refund" }
+      ]
+    }
+  ]
+}

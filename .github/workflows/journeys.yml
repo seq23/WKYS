@@ -1,0 +1,28 @@
+name: journeys
+
+# The customer walk of wekeepyouspry.com in a real browser (Chromium and WebKit), with the shared scroll check and the
+# dead-end crawl. It reads the LIVE site, never presses pay or send (the checkout journey ends at stop_before), holds no
+# secrets and writes nothing. journeys.json is the list of journeys.
+#
+# The tool is pinned to seq-bin PR #429's commit (the scroll check, SCROLL_JUMP and WALK_ERROR) because it has not landed
+# yet. After it lands, change BOTH the `uses:` ref and `tool_ref` below to the seq-bin tag or sha that carries it.
+on:
+  pull_request:
+    paths:
+      - journeys.json
+      - .github/workflows/journeys.yml
+  schedule:
+    - cron: "17 9 * * 1" # Monday 03:17 Central: a weekly walk of the live site
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  journeys:
+    uses: seq23/seq-bin/.github/workflows/journeys.yml@8073e120afd56da81bad81ce6798574ecfde11e1
+    with:
+      config: journeys.json
+      tool_ref: 8073e120afd56da81bad81ce6798574ecfde11e1
+      dead_ends: true
+      strict: false
