@@ -10,7 +10,7 @@ import {releaseProfiles} from './p0-quality-profiles.mjs';
 import {additiveMigrations,schemaProbeSQL,generousBudgetSQL,generousBudgetReadback} from './acceptance-inventory.mjs';
 import {ACTION_FLAGS,classify,verifyLaunchAuthorization,verifyBlueprintProof,readBlueprintProof,BLUEPRINT_AUTHORIZATION,localCheckout,acceptAndDeploy,redeployAccepted,GateError} from './release-gates.mjs';
 import {encryptProviderKey} from '../../server/ai-providers.mjs';
-import {commercialContractLibrary,POLICY_VERSION} from '../../server/contract-library.mjs';
+import {commercialContractLibrary,POLICY_VERSION,PRIOR_POLICY_VERSION} from '../../server/contract-library.mjs';
 import {test100Switches} from './test100-switch.mjs';
 import {storedCeilingFinding,ceilingUsd} from '../../server/blueprint-spend.mjs';
 const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../..'),boss=process.env.SPRY_BOSS_ROOT||`${homedir()}/GitHub/boss-os`,vault=`${boss}/scripts/vault/vault.mjs`;
@@ -89,6 +89,8 @@ if(args.includes('--publish-agreements'))await step('Publish client agreements v
 // revision in up to one week") and differs from the library text. Older acceptances keep pointing at their own row, and
 // the checkout offers only the latest (spry_accept_agreement refuses an older template). The implementation agreement is
 // unchanged. Counsel review of every version stays due 2027-01-04.
+// Version 3 (the 7 Dec 2026 policy text) is the live assessment version, read back 23 Dec 2026 and pinned by hash. The next version may follow it only while it holds exactly this text.
+const PUBLISHED_BY_THIS_STEP=Object.freeze({3:'3992c2e7ec9b132b6b2043381356cf9b05fed12e5983cf20c542c370efafc0b4'});
 const AGREEMENT_POLICY_APPROVAL='Counsel panel 2026-12-12 (frozen v7 design, personal counsel last), owner\'s words: "launch a builder for these". Counsel review pending, due 2027-01-04.';
 if(args.includes('--publish-blueprint-agreement'))await step('Publish next Blueprint agreement version (POLICY '+POLICY_VERSION+')',async()=>{dep('WKYS Supabase identity');const p=(await schemaProbe())?.[0];if(!p?.lean_contract_library||!p?.commercial)throw Error('MIGRATIONS_REQUIRED');
  const d=agreementsV1()[0],hash=createHash('sha256').update(d.body,'utf8').digest('hex');
@@ -96,8 +98,9 @@ if(args.includes('--publish-blueprint-agreement'))await step('Publish next Bluep
  const latest=(await sql("select version,body_hash as latest_hash from public.spry_agreement_templates where kind='assessment' order by version desc limit 1"))?.[0];
  if(!latest)throw Error('AGREEMENT_V1_MISSING');
  if(latest.latest_hash===hash)return 'ALREADY_PUBLISHED_V'+latest.version;
- const prior=Number(latest.version);if(prior!==1&&prior!==2)throw Error('AGREEMENT_VERSION_CHANGED_REVIEW_REQUIRED');const next=prior+1;
- const founders=await sql('select user_id from public.spry_founders');if(founders?.length!==1||!/^[0-9a-f-]{36}$/.test(founders[0].user_id||''))throw Error('FOUNDER_IDENTITY_AMBIGUOUS');
+ const prior=Number(latest.version),priorHash=createHash('sha256').update(d.body.split(POLICY_VERSION).join(PRIOR_POLICY_VERSION),'utf8').digest('hex');if(prior!==1&&prior!==2&&latest.latest_hash!==priorHash&&PUBLISHED_BY_THIS_STEP[prior]!==latest.latest_hash)throw Error('AGREEMENT_VERSION_CHANGED_REVIEW_REQUIRED');const next=prior+1;
+ // With team access there can be several founders: the next version is published by the founder who published the version it follows.
+ const founders=await sql("select user_id from public.spry_founders where user_id=(select published_by from public.spry_agreement_templates where kind='assessment' and version="+prior+")");if(founders?.length!==1||!/^[0-9a-f-]{36}$/.test(founders[0].user_id||''))throw Error('FOUNDER_IDENTITY_AMBIGUOUS');
  if(!apply)return 'WOULD_PUBLISH_V'+next+' SPRY AI Blueprint Agreement (POLICY '+POLICY_VERSION+'; counsel review due 2027-01-04)';
  const q=v=>{const tag='$wkys'+randomBytes(6).toString('hex')+'$';if(v.includes(tag))throw Error('QUOTE_COLLISION');return tag+v+tag;};
  await sql(`insert into public.spry_agreement_templates(kind,version,body,body_hash,published_by,counsel_reference) values ('assessment',${next},${q(d.body)},encode(sha256(convert_to(${q(d.body)},'UTF8')),'hex'),'${founders[0].user_id}',${q(AGREEMENT_POLICY_APPROVAL)})`);
