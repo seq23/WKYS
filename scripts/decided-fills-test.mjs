@@ -151,7 +151,7 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  assert.deepEqual(tokenPrices([{...ev[0],provenance:{source_type:'observed'}}]),[],'a scraped row gives no typed price');
  const d={...make(4,{w:i=>i===2?{}:bed,seats:[]}),token_prices:prices},s={...blank(4),[SITUATION]:[{kind:'cost_per_run',body:'The invocation log shows the real counts.'},{kind:'eval',body:'Case 1.'}]};applyFills(s,d);
  const body=s[SITUATION][0].body;
- assert.match(body,/^Price read on the AWS Bedrock pricing page on Monday 14 December 2026: Claude Sonnet 5\.5, .*US East \(Ohio\), USD 2\.20 per million input tokens and USD 11 per million output tokens\./);
+ assert.match(body,/^Price read on the AWS Bedrock pricing page on Tuesday 22 December 2026: Claude Sonnet 5\.5, .*US East \(Ohio\), USD 2\.20 per million input tokens and USD 11 per million output tokens\./);
  assert.match(body,/W1, Job 1: 12,000 input and 3,000 output tokens a run = USD 0\.0594; W3, Job 3: /,'12,000 x 2.20 / 1M + 3,000 x 11 / 1M');
  assert.ok(!/W2, /.test(body)&&body.endsWith('The invocation log shows the real counts.'),'a workflow on another tool is left out; the writer\'s words stay');
  assert.equal(s[SITUATION][1].body,'Case 1.','only the cost per run record');
@@ -183,7 +183,7 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  const reply=sizes=>async m=>{const raw=writerReply(doc,m),d=JSON.parse(raw);if(!d.decisions)return raw;asked.push(m[0].content);d.decisions.workflows.forEach(w=>Object.assign(w,{other_ai_tools:['AWS Bedrock'],tool_data:[{tool:'AWS Bedrock',classes:[]}],...(sizes?{run_tokens:{input:6000,output:1500}}:{})}));return JSON.stringify(d);};
  const input=JSON.stringify({answers:a,decided_facts:{workflow_ranking:{planned,not_planned:[]}},public_vendor_evidence:ev});
  const out=await writeBlueprint(reply(true),'',input,{left:1},{today:'2026-12-14'}),sections=JSON.parse(out.raw).sections,body=sections[SITUATION].find(r=>r.kind==='cost_per_run').body;
- assert.match(asked[0],/TOKEN COST RULE/);assert.match(body,/^Price read on the AWS Bedrock pricing page on Monday 14 December 2026.*W1, Workflow 1: Weekly invoice preparation: 6,000 input and 1,500 output tokens a run = USD 0\.0297; W2, .*; W3, .*invocation log/);assert.doesNotMatch(body,/W4/);
+ assert.match(asked[0],/TOKEN COST RULE/);assert.match(body,/^Price read on the AWS Bedrock pricing page on Tuesday 22 December 2026.*W1, Workflow 1: Weekly invoice preparation: 6,000 input and 1,500 output tokens a run = USD 0\.0297; W2, .*; W3, .*invocation log/);assert.doesNotMatch(body,/W4/);
  const checked=validateAssessmentQuality(parseStructure(out.raw,a),a,ev);
  assert.ok(checked);assert.deepEqual(writerFindings({[SITUATION]:sections[SITUATION]},{evidence:ev,today:'2026-12-14',decided:out.decided}),[],'no code check objects to the code sentence');
  const fixed=await repairSections(async()=>JSON.stringify({version:1,sections:{[SITUATION]:doc.sections[SITUATION]}}),JSON.parse(out.raw),{version:1,verdict:'fail',findings:[{section:SITUATION,issue:'The body is thin here.'}]},a,ev,'2026-12-14',out.decided);
