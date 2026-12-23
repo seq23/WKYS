@@ -4,8 +4,9 @@ name: journeys
 # dead-end crawl. It reads the LIVE site, never presses pay or send (the checkout journey ends at stop_before), holds no
 # secrets and writes nothing. journeys.json is the list of journeys.
 #
-# The tool is pinned to seq-bin PR #429's commit (the scroll check, SCROLL_JUMP and WALK_ERROR) because it has not landed
-# yet. After it lands, change BOTH the `uses:` ref and `tool_ref` below to the seq-bin tag or sha that carries it.
+# The tool is pinned to a seq-bin commit on main (the scroll check, and the timeout_minutes input). Change BOTH the
+# `uses:` ref and `tool_ref` below together when the pin moves. The scroll check alone is about 19 minutes (22 pages x 4
+# widths x 2 browsers), so the walk gets 40 minutes instead of the shared default 20.
 on:
   pull_request:
     paths:
@@ -20,9 +21,10 @@ permissions:
 
 jobs:
   journeys:
-    uses: seq23/seq-bin/.github/workflows/journeys.yml@134bdc9ad7eed2b7b7b2ccf094a30fbf55275c78
+    uses: seq23/seq-bin/.github/workflows/journeys.yml@fdcf19c8e2ec35a0b7d6c9744b4319d85422a71e
     with:
       config: journeys.json
-      tool_ref: 134bdc9ad7eed2b7b7b2ccf094a30fbf55275c78
+      tool_ref: fdcf19c8e2ec35a0b7d6c9744b4319d85422a71e
+      timeout_minutes: 40
       dead_ends: true
       strict: false
