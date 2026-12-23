@@ -1,0 +1,20 @@
+{
+  "job": "wkys-directory-refresh",
+  "what": "Monthly Claude run that fixes the directory from the month's issue and opens one pull request",
+  "why_a_mac_job": "It is a Claude run on the owner's plan (no paid API, no free model), and it needs a working copy, git and gh; a GitHub-hosted job holds neither the plan seat nor the right to push.",
+  "after": {"workflow": ".github/workflows/directory-monthly-check.yml", "note": "the refresh reads the issue the 15th's check posts, so it runs the day after"},
+  "day_of_month": 16,
+  "start_central": "23:00",
+  "window_class": "HEAVY",
+  "window": {"from": "22:00", "to": "06:30", "zone": "America/Chicago", "wrapper": "mac-window run HEAVY"},
+  "model_kind": "directory_refresh",
+  "model_kind_rule": "A kind in the OS model order file (chains.json), never a model id here. Plan-seat lanes only: no paid API, no free model. Every lane spent is NAMED STOP [NO_PLAN_SEAT], never a clean exit.",
+  "prompt": "data/directory-refresh/PROMPT.md",
+  "verifier": "scripts/directory-refresh-verify.mjs",
+  "branch": "work/directory-refresh-YYYY-MM",
+  "output": {"metric": "directory changes", "census_line": "OUTPUT <n> directory changes", "floor": 0, "floor_why": "A month whose issue lists nothing to fix and no proposed search is a quiet month (QUIET_MONTH); zero is only allowed then."},
+  "named_stops": ["REFRESH_NO_ISSUE", "REFRESH_NO_BASE", "REFRESH_CHANGED_NOTHING", "REFRESH_LINK_STILL_THERE", "REFRESH_HOME_PAGE_LINK", "REFRESH_PRICE_NOT_REREAD", "REFRESH_PRICE_UNDATED", "REFRESH_PAGE_NOT_READY", "REFRESH_TOO_MANY_PAGES", "REFRESH_REMOVED_PAGE", "REFRESH_UNASKED_CHANGES", "REFRESH_CHECK_NOT_CLEAN", "NO_PLAN_SEAT"],
+  "failure_path": "Any named stop is comment on the month's issue and an alarm row the systems agent reads; a stop is never a green exit.",
+  "first_run_open_loops_row": "Check wkys-directory-refresh produced directory changes by <created + 2 days>",
+  "never": ["merge", "push to main", "deploy", "change a repository setting", "paid API", "free model"]
+}

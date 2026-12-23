@@ -3,9 +3,11 @@
 // not reach the web, and run for real over today's 43 one-pagers (with a fake network, never the live one).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {ENTRIES} from '../site/directory-data.mjs';
 import {VENDOR_LIBRARY} from '../server/vendor-prices.mjs';
-import {collectLinks,classify,checkLinks,priceReport,proposals,summarize,main,MIN_ENTRIES,MIN_LINKS,PRICE_READ_MAX_AGE_DAYS} from './directory-monthly-check.mjs';
+import {collectLinks,classify,checkLinks,priceReport,proposals,summarize,refreshDoc,main,MIN_ENTRIES,MIN_LINKS,PRICE_READ_MAX_AGE_DAYS} from './directory-monthly-check.mjs';
 
 const DAY=86400000,NOW=Date.parse('2026-12-23T12:00:00Z');
 const quiet=async fn=>{const log=console.log;console.log=()=>{};try{return await fn();}finally{console.log=log;}};
@@ -89,8 +91,43 @@ assert.match(wf,/workflow_dispatch/);assert.match(wf,/node scripts\/directory-mo
 const steps=wf.split(/\n      - /);
 const live=steps.find(x=>/node scripts\/directory-monthly-check\.mjs/.test(x)),issue=steps.find(x=>/gh issue create/.test(x));
 assert.ok(live&&/if: github\.event_name != 'push'/.test(live),'the live web check never runs on a push (a push runs the offline test only)');
-assert.ok(issue&&/gh issue comment/.test(issue),'a red run opens or comments on an issue a person sees');
-assert.match(issue,/if: failure\(\) && github\.event_name != 'push'/,'the issue opens only when the run failed');
+assert.ok(issue&&/gh issue comment/.test(issue),'a run opens or comments on an issue a person sees');
+assert.match(issue,/if: \$\{\{ !cancelled\(\) && github\.event_name != 'push' \}\}/,'the issue is posted after a red check too, never on a push');
+assert.match(issue,/problems found/,'a red month keeps its "problems found" issue title');
 assert.match(fs.readFileSync(new URL('../package.json',import.meta.url),'utf8'),/directory-monthly-check-test\.mjs/,'the test is in npm test');
+
+// 9. The monthly refresh page (her ask: nothing goes live; a person reads it. Coordinator 23 Dec: it rides the monthly issue, not a pull request).
+//    proposals name the nearest one-pager; a drifted price is its own line; the page is written only when the check really read.
+const ents2=[{slug:'missed-calls',title:'Text back every missed call',summary:'missed call text',tools:[['Zapier','x']]},{slug:'other',title:'Invoice chasing',summary:'late invoices',tools:[]}];
+pr=proposals({targets:{generated_at:new Date(NOW-DAY).toISOString(),targets:[{query:'missed fleet gps tracker',score:9}]},gsc:null,entries:ents2,now:NOW});
+assert.equal(pr.list[0].nearest,'missed-calls','a proposal names the one-pager it overlaps most');
+s=summarize({entries:ENTRIES,links:okLinks,prices:goodPrices,drift:[{product:'Drift Tool',missing:['$29 per month'],source_url:'https://d.com/pricing'}]});
+assert.ok(s.lines.some(l=>l.startsWith('PRICE DRIFT: Drift Tool')&&l.includes('$29 per month')),'a vendor page that no longer shows a quoted price is named');
+const doc=refreshDoc({lines:['OUTPUT x'],props:{list:[{query:'fleet gps pricing',from:'Search Console',demand:12,nearest:'missed-calls',overlap:0.25}],notes:['gsc_truth.json: 90 days old, proposals may be old']},date:NOW});
+assert.match(doc,/- \[ \] "fleet gps pricing" \(Search Console, demand 12\); nearest existing one-pager: missed-calls \(25%/);
+assert.match(doc,/Directory refresh 2026-12-23/);assert.match(doc,/This page changes nothing live/);assert.match(doc,/Note: gsc_truth\.json/);
+assert.match(refreshDoc({lines:[],props:{list:[],notes:[]},date:NOW}),/None this month\./,'an empty list says so');
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'dir-refresh-'));
+const f1=path.join(tmp,'ok.md');
+assert.equal(await quiet(()=>main(['--refresh-md',f1],{fetchImpl:page(200),now:NOW})),0);
+assert.ok(fs.existsSync(f1)&&/Directory refresh 2026-12-23/.test(fs.readFileSync(f1,'utf8')),'a clean run writes the page');
+const f2=path.join(tmp,'dead.md');
+assert.equal(await quiet(()=>main(['--refresh-md',f2],{fetchImpl:dead,now:NOW})),1);
+assert.ok(/DEAD LINK/.test(fs.readFileSync(f2,'utf8')),'a run with a dead link still writes the page, with the dead link on it');
+const f3=path.join(tmp,'down.md');
+assert.equal(await quiet(()=>main(['--refresh-md',f3],{fetchImpl:page(503),now:NOW})),75);
+assert.ok(!fs.existsSync(f3),'a run that could not reach the web writes no page, so no issue carries a check that proved nothing');
+fs.rmSync(tmp,{recursive:true,force:true});
+//    the workflow can only read the repo and write issues: no push, no pull request, no merge. The page rides the issue and the run.
+const perms=wf.match(/\npermissions:\n((?:  .*\n)+)/);
+assert.ok(perms&&perms[1].split('\n').map(x=>x.replace(/#.*/,'').trim()).filter(Boolean).sort().join('|')==='contents: read|issues: write','permissions are contents: read and issues: write, nothing more');
+assert.ok(!/git push|gh pr |pull-requests|contents: write|--draft/.test(wf),'no push, no pull request, no write to the repo');
+const art=steps.find(x=>/actions\/upload-artifact@v4/.test(x));
+assert.ok(art&&/directory-report\.md/.test(art)&&/directory-refresh\.md/.test(art)&&/!cancelled\(\)/.test(art),'the report and the refresh page are kept with the run, red or green');
+assert.match(issue,/cp directory-refresh\.md issue-source\.md/,'the issue body is the refresh page');
+assert.match(issue,/--body-file issue-body\.md/);
+assert.match(issue,/REFRESH_NOT_WRITTEN[^\n]*\n\s*exit 1/,'no page written is a loud stop');
+assert.ok(issue.indexOf('gh issue create')<issue.indexOf('REFRESH_NOT_WRITTEN'),'the issue is posted before the loud stop, so the report is never lost');
+assert.match(live,/--refresh-md directory-refresh\.md/);
 
 console.log('Directory monthly check: dead links fail, unread prices fail, an empty read or a dead network is a named stop, proposals never fail the run.');
