@@ -1,6 +1,6 @@
-// Alex answers are plain text. The three pages he may point to (the only ones his facts name) are turned into real links here,
+// Alex answers are plain text. The pages he may point to (the only ones his facts name) are turned into real links here,
 // built as DOM nodes (never as markup), so a model answer can never inject markup or a link to anywhere else.
-export const ALEX_LINK_PATHS=Object.freeze(['/refund-policy','/privacy','/sample-blueprint']);
+export const ALEX_LINK_PATHS=Object.freeze(['/refund-policy','/privacy','/sample-blueprint','/solutions']);
 const pattern=new RegExp('(?<![\\w/.-])('+ALEX_LINK_PATHS.map(p=>p.replace(/[/-]/g,'\\$&')).join('|')+')(?![\\w/-])','g');
 export function linkAlexPaths(el){
  const text=el.textContent,parts=[];let last=0;
