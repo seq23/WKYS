@@ -105,7 +105,7 @@ globalThis.fetch=realFetch;
  for(const file of ['assets/alex-widget.js','assets/presales-concierge.js']){const js=readFileSync(new URL('../'+file,import.meta.url),'utf8');
   assert.match(js,/alexDownText/,file);assert.doesNotMatch(js,/alex-status|alexAiOn|setAiMode/,file);
   assert.doesNotMatch(js,/AI response unavailable|Get guidance/,file);assert.match(js,/r\.ok/,file);
-  if(file.includes('widget'))assert.match(js,/r\.ok\)\w+\.textContent=r\.answer;else if\(r\.error!=='stale'\)\{\w+\.textContent=alexDownText/,file+': a failed turn shows the plain text and nothing else');
+  if(file.includes('widget'))assert.match(js,/r\.ok\)\{\w+\.textContent=r\.answer;linkAlexPaths\(\w+\);\}else if\(r\.error!=='stale'\)\{\w+\.textContent=alexDownText/,file+': a failed turn shows the plain text and nothing else');
   else assert.match(js,/answer\.textContent=r\.ok\?r\.answer:alexDownText;\}catch\{answer\.textContent=alexDownText;\}/,file+': in the page box every failed, stale or thrown turn replaces "Alex is thinking" with the plain text');}
  const route=readFileSync(new URL('../functions/api/concierge.js',import.meta.url),'utf8');assert.doesNotMatch(route,/fallback:|onRequestGet|callsLeft/);}
 console.log('concierge budget, alert and no-fallback checks passed');
