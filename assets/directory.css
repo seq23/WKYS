@@ -104,7 +104,7 @@ body.dir-dark em{font-style:normal;color:var(--d-lime)}
 .dir-share .primary{background:var(--d-lime);border-color:var(--d-lime);color:#0a0a0a;font-weight:700}
 
 @media(max-width:860px){.dir-types{grid-template-columns:1fr 1fr}.dir-type{min-height:124px;padding:18px 16px}.dir-start{grid-template-columns:1fr}}
-/* Small phones (320 px): the type buttons start higher, so the round Ask Alex bubble at the bottom corner of the first screen never sits on one. */
-@media(max-width:380px){.dir-hero{padding:24px 0 20px}.dir-hero h1{font-size:34px;margin:0 0 12px}.dir-lead{font-size:16px;line-height:1.5}.dir-type{min-height:0;padding:14px}.dir-type strong{font-size:19px}}
+/* Small phones (380 px and under): the type buttons stack in one column and keep the right 56 px clear, where the round Ask Alex bubble sits at the bottom corner of the first screen, so the bubble never covers a button wherever the screen cuts. */
+@media(max-width:380px){.dir-types{grid-template-columns:1fr;margin-right:38px}.dir-type{min-height:0;padding:16px}}
 @media(max-width:520px){.dir-grid{grid-template-columns:1fr}.dir-steps li{font-size:16px;padding-left:52px}.dir-ind{width:100%}.dir-ind select{flex:1}}
 @media(prefers-reduced-motion:reduce){.dir-card a,.dir-type{transition:none}.dir-card a:hover{transform:none}}
