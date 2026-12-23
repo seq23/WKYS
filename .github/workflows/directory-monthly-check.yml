@@ -1,0 +1,45 @@
+name: Directory Monthly Check
+
+on:
+  schedule:
+    # 11:00 Central (CST; 12:00 CDT) on the 15th of every month = 17:00 UTC. A GitHub cron runs in UTC only.
+    # Reads every tool and source link of the free AI workflow directory, re-reads the prices behind its tools, and lists
+    # searches with no one-pager. Dead links or unread prices turn the run red and open an issue.
+    - cron: '0 17 15 * *'
+  workflow_dispatch:
+  # A change to the check or its test runs the offline test only (never the live web), so a vendor's bad day cannot redden main.
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/directory-monthly-check.mjs'
+      - 'scripts/directory-monthly-check-test.mjs'
+      - '.github/workflows/directory-monthly-check.yml'
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test the monthly check itself (offline)
+        run: node scripts/directory-monthly-check-test.mjs
+      - name: Check every link, price and search gap (live web)
+        if: github.event_name != 'push'
+        run: node scripts/directory-monthly-check.mjs --out directory-report.md
+      - name: Open an issue when the check found problems or could not verify
+        if: failure() && github.event_name != 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Directory monthly check: problems found $(date -u +%Y-%m)"
+          body="See the run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -f directory-report.md ]; then body="$(cat directory-report.md)"$'\n\n'"$body"; fi
+          existing="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
