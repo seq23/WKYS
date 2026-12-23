@@ -89,7 +89,7 @@ if(args.includes('--publish-agreements'))await step('Publish client agreements v
 // revision in up to one week") and differs from the library text. Older acceptances keep pointing at their own row, and
 // the checkout offers only the latest (spry_accept_agreement refuses an older template). The implementation agreement is
 // unchanged. Counsel review of every version stays due 2027-01-04.
-// Version 3 (POLICY 2026-12-07-v5) was published by this step; read back live 23 Dec 2026. The next version may follow it only while it holds exactly this text.
+// Version 3 (the 7 Dec 2026 policy text) is the live assessment version, read back 23 Dec 2026 and pinned by hash. The next version may follow it only while it holds exactly this text.
 const PUBLISHED_BY_THIS_STEP=Object.freeze({3:'3992c2e7ec9b132b6b2043381356cf9b05fed12e5983cf20c542c370efafc0b4'});
 const AGREEMENT_POLICY_APPROVAL='Counsel panel 2026-12-12 (frozen v7 design, personal counsel last), owner\'s words: "launch a builder for these". Counsel review pending, due 2027-01-04.';
 if(args.includes('--publish-blueprint-agreement'))await step('Publish next Blueprint agreement version (POLICY '+POLICY_VERSION+')',async()=>{dep('WKYS Supabase identity');const p=(await schemaProbe())?.[0];if(!p?.lean_contract_library||!p?.commercial)throw Error('MIGRATIONS_REQUIRED');
