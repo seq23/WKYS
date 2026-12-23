@@ -192,5 +192,15 @@ check(!/\$\d/.test(js), 'assets/site.js: a hard-coded price (the quiz must read 
 check(!/\bSPRY\b/.test(js), 'assets/site.js: "SPRY" used alone');
 for (const slug of ['discover','ai-readiness-assessment','ai-roi-calculator','build-your-ai-team','ai-ecosystem-builder','ai-time-savings-audit','industry-ai-opportunity-audit']) { const page=await read(slug+'.html'); check(page.includes('growth-ui.js') && page.includes('diagnostic-form'), `${slug}: diagnostic engine/form missing`); check(page.includes('href="/blueprint"'),`${slug}: paid assessment CTA missing`); }
 
+// The site CSP says style-src 'self': a style="..." attribute or a <style> block is refused by the browser (a console error on every such page, and the style is lost). Style belongs in /assets/*.css.
+for (const f of (await readdir(dir, { recursive: true })).filter(f => f.endsWith('.html'))) {
+  const html = await read(f);
+  const inline = html.match(/<[a-z][^>]*\sstyle=["'][^"']*["']/i)?.[0] || (html.match(/<style[\s>]/i) ? '<style> block' : '');
+  check(!inline, `${f}: inline style blocked by the CSP style-src 'self': ${inline.slice(0, 120)}`);
+}
+
+// The Ask Alex button is fixed bottom-right on every page: the footer keeps room under its last line so the button never covers the legal entity line or the Contact link (journeys scroll check, 23 Dec 2026).
+const css = await read('assets/style.css');
+check(/footer\{padding-bottom:(?:[5-9]|\d{2,})(?:\.\d+)?rem\}/.test(css), "assets/style.css: no footer padding-bottom of 5rem or more under the last footer line (the fixed Ask Alex button would sit on it)");
 if (fail.length) { console.error(`check-pages: ${fail.length} problem(s)\n- ` + fail.join('\n- ')); process.exit(1); }
 console.log(`check-pages: ${all.length} pages, ${locs.length} sitemap URLs, ${formPages.length} identical forms, protected sections 02–03 unchanged: pass`);

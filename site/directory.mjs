@@ -112,7 +112,7 @@ ${words.length ? `<section class="dir-words"><h2>Words on this page</h2><dl>${wo
 <form data-dir-email data-slug="${esc(e.slug)}" novalidate>
 <p hidden><label>Leave blank <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
 <label>Your email<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
-<label class="check"><input type="checkbox" name="marketing"> Also send me occasional We Keep You Spry emails about practical AI. I can unsubscribe any time.<span class="optin-hint" style="display:block;font-size:.85em;opacity:.8;margin-top:2px">If you tick this, look for an email from us to confirm (check spam too). Click its link within 7 days or you will not get these emails.</span></label>
+<label class="check"><input type="checkbox" name="marketing"> Also send me occasional We Keep You Spry emails about practical AI. I can unsubscribe any time.<span class="optin-hint">If you tick this, look for an email from us to confirm (check spam too). Click its link within 7 days or you will not get these emails.</span></label>
 <button class="dir-btn lime" type="submit">Email it to me</button>
 <p class="dir-note" data-dir-status role="status">We email you this one-pager once. Nothing else unless you tick the box (you'll get a confirm email first).</p>
 </form></aside>
