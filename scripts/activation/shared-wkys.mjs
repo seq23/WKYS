@@ -10,7 +10,7 @@ import {releaseProfiles} from './p0-quality-profiles.mjs';
 import {additiveMigrations,schemaProbeSQL,generousBudgetSQL,generousBudgetReadback} from './acceptance-inventory.mjs';
 import {ACTION_FLAGS,classify,verifyLaunchAuthorization,verifyBlueprintProof,readBlueprintProof,BLUEPRINT_AUTHORIZATION,localCheckout,acceptAndDeploy,redeployAccepted,GateError} from './release-gates.mjs';
 import {encryptProviderKey} from '../../server/ai-providers.mjs';
-import {commercialContractLibrary,POLICY_VERSION} from '../../server/contract-library.mjs';
+import {commercialContractLibrary,POLICY_VERSION,PRIOR_POLICY_VERSION} from '../../server/contract-library.mjs';
 import {test100Switches} from './test100-switch.mjs';
 import {storedCeilingFinding,ceilingUsd} from '../../server/blueprint-spend.mjs';
 const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../..'),boss=process.env.SPRY_BOSS_ROOT||`${homedir()}/GitHub/boss-os`,vault=`${boss}/scripts/vault/vault.mjs`;
@@ -96,7 +96,7 @@ if(args.includes('--publish-blueprint-agreement'))await step('Publish next Bluep
  const latest=(await sql("select version,body_hash as latest_hash from public.spry_agreement_templates where kind='assessment' order by version desc limit 1"))?.[0];
  if(!latest)throw Error('AGREEMENT_V1_MISSING');
  if(latest.latest_hash===hash)return 'ALREADY_PUBLISHED_V'+latest.version;
- const prior=Number(latest.version);if(prior!==1&&prior!==2)throw Error('AGREEMENT_VERSION_CHANGED_REVIEW_REQUIRED');const next=prior+1;
+ const prior=Number(latest.version),priorHash=createHash('sha256').update(d.body.split(POLICY_VERSION).join(PRIOR_POLICY_VERSION),'utf8').digest('hex');if(prior!==1&&prior!==2&&latest.latest_hash!==priorHash)throw Error('AGREEMENT_VERSION_CHANGED_REVIEW_REQUIRED');const next=prior+1;
  const founders=await sql('select user_id from public.spry_founders');if(founders?.length!==1||!/^[0-9a-f-]{36}$/.test(founders[0].user_id||''))throw Error('FOUNDER_IDENTITY_AMBIGUOUS');
  if(!apply)return 'WOULD_PUBLISH_V'+next+' SPRY AI Blueprint Agreement (POLICY '+POLICY_VERSION+'; counsel review due 2027-01-04)';
  const q=v=>{const tag='$wkys'+randomBytes(6).toString('hex')+'$';if(v.includes(tag))throw Error('QUOTE_COLLISION');return tag+v+tag;};

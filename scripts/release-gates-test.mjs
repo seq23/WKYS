@@ -129,6 +129,9 @@ globalThis.fetch=async(url,o={})=>{const u=new URL(url),p=u.pathname,m=o.method|
   r=go(['--check',F],{...auth,TEST_LATEST:'[]'});assert.equal(r.status,1);assert.match(r.stdout,/BLOCKED AGREEMENT_V1_MISSING/);
   r=go(['--check',F],{...auth,TEST_LATEST:JSON.stringify([{version:3,latest_hash:nexthash}])});assert.equal(r.status,0,r.out);assert.match(r.stdout,/ALREADY_PUBLISHED_V3/);
   r=go(['--check',F],{...auth,TEST_LATEST:'[{"version":3,"latest_hash":"someoneelse"}]'});assert.equal(r.status,1);assert.match(r.stdout,/BLOCKED AGREEMENT_VERSION_CHANGED_REVIEW_REQUIRED/);
+  // Policy v9 (her yes 23 Dec 2026, "Authorize v9"): a later version holding exactly the prior policy's text gets the next number; any other text still waits for review.
+  {const {PRIOR_POLICY_VERSION}=await import('../server/contract-library.mjs'),priorhash=(await import('node:crypto')).createHash('sha256').update((lib.title+'\n\n'+lib.body).split(POLICY_VERSION).join(PRIOR_POLICY_VERSION),'utf8').digest('hex');
+   r=go(['--check',F],{...auth,TEST_LATEST:JSON.stringify([{version:3,latest_hash:priorhash}])});assert.equal(r.status,0,r.out);assert.match(r.stdout,/WOULD_PUBLISH_V4 /,'from the prior policy at v3 the next is v4');}
   // Each readback field on its own: a wrong version, a wrong hash, or a failed hash/counsel check is a failure.
   const v2={TEST_LATEST:'[{"version":2,"latest_hash":"v2hash"}]'};
   for(const bad of [{version:2,readback_hash:nexthash,readback_ok:true},{version:3,readback_hash:'v2hash',readback_ok:true},{version:3,readback_hash:nexthash,readback_ok:false}]){
