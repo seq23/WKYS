@@ -42,7 +42,9 @@ const h=s=>createHash('sha256').update(s).digest('hex').slice(0,16);
 // Re-pinned 12 Dec 2026: POLICY 2026-12-12-v7 (PD31 US-only billing clause, PD91 health-information clause); prices unchanged.
 // Re-pinned 12 Dec 2026: POLICY 2026-12-12-v8 (advisory clause names time, cost and capacity figures from the customer's own
 // answers instead of financial scenarios; frozen v7 design V4/R4, notice 2); prices unchanged.
-assert.equal(h(JSON.stringify(contractLibrary)),'bf79edd040e71637','contract library text unchanged');
+// Re-pinned 22 Dec 2026: POLICY 2026-12-22-v9 (her "yes privacy": the version string is the only change in the library text,
+// checked by swapping it back to v8, which gives the v8 pin bf79edd040e71637); prices unchanged.
+assert.equal(h(JSON.stringify(contractLibrary)),'a76fde095786ffac','contract library text unchanged');
 assert.equal(h(JSON.stringify(implementationPrice({kind:'implementation',amount:1000000}))),'e2dab666fabbc652','direct price unchanged');
 let system='';try{await reviewReport(async m=>{system=m[0].content;throw Error('captured');},{},{},[],null,'report','2026-12-10');}catch{}
 // 10 Dec 2026 (buyer read of five paid TEST Blueprints, none worth $1,500): REVIEW_BAR names seven buyer-harming defects (AI that

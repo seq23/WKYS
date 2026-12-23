@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 // Policy version 2026-12-12-v6 (frozen v7 design PD65-PD72, PD145, PD148, IF45; counsel panel, personal counsel last),
-// v7 (US-only billing, health clause) and v8 (figures wording in the advisory clause, proven backup row on the privacy page).
+// v7 (US-only billing, health clause), v8 (figures wording in the advisory clause, proven backup row on the privacy page)
+// and v9 (22 Dec 2026, her "yes privacy": privacy notice says Alex does not answer when the AI service is down).
 // One policy version, cited the same everywhere, and every legal surface says what the deletion code does
 // (supabase/retention-v7.sql: answers 7 days; supabase/file-deletion-v7.sql: files 14 days after the latest delivery,
 // holds, disputes and revisions wait, early delete on request). Safety and legal lines are pinned word for word; the
@@ -32,7 +33,7 @@ for(const [name,body] of [['agreement',agreement]])for(const line of [REVISION_S
 for(const [name,body] of [['privacy page',privacy],['IT page',it],['agreement',agreement],['privacy record',privacyRecord],['AI consent',consent]])assert.ok(body.includes(PROVIDER_SENTENCE),name+': PD145 provider sentence');
 
 // ---- 2. One policy version: the refund page, the agreement, the PDF notice and the activation step move together ----
-assert.match(POLICY_VERSION,/^2026-12-12-v8$/);
+assert.match(POLICY_VERSION,/^2026-12-22-v9$/);
 assert.ok(refund.includes('Policy version: '+POLICY_VERSION),'refund page cites the current version');
 assert.ok(agreement.includes('POLICY '+POLICY_VERSION),'agreement cites the current version');
 assert.ok(!agreement.includes(PRIOR_POLICY_VERSION),'agreement no longer cites the old version');

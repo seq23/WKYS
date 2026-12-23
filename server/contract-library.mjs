@@ -13,8 +13,8 @@ import {refundFacts,offerFacts} from '../assets/offer-facts.js';
 const principal='Redwood Reserve Holdings LLC d/b/a Spry Labs';
 // The one policy version (refund policy, Blueprint agreement, PDF notice 5, activation). Every citer imports it, so a
 // bump moves them together; published agreement versions and the archived refund pages stay as they were accepted.
-export const POLICY_VERSION='2026-12-12-v8';
-export const PRIOR_POLICY_VERSION='2026-12-12-v7';
+export const POLICY_VERSION='2026-12-22-v9';
+export const PRIOR_POLICY_VERSION='2026-12-12-v8';
 // Pinned word for word (frozen v7 design V25): PD67's revision sentence and its 14-day remedy sentence, PD145's
 // provider sentence. Pages, the agreement and the PDF notices print these constants; tests pin them.
 export const REVISION_SENTENCE=line('revision_sentence_pd67');
