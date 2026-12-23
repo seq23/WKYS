@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {onRequestPost,answerProblem,trimAnswer} from '../functions/api/concierge.js';
 import {fakeD1} from './lib/fake-d1.mjs';
+import {line} from '../server/line-sets.mjs';
 import {blueprintContents} from '../assets/blueprint-contents.js';
 import {previewSections} from '../site/sample-preview.mjs';
 const ask=(env,q,ip='192.0.2.5')=>onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':ip},body:JSON.stringify({consent:true,questions:[q]})}),env,waitUntil:()=>{}});
@@ -54,7 +55,7 @@ assert.notEqual(answerProblem('You are eligible for a $1,500 credit.',[]),'');as
   build:['We build custom tools for your team.','Our team will develop software for you.','The Transformation is where we code the system for you.','We offer custom software development.','The Blueprint includes custom tools we build for you.','The Transformation is $10,000 and we build custom tools. Partnership is from $25,000.'],
   midSentence:['The Blueprint gives you a plan, and then you can proceed with the Blueprint']};
  for(const [k,list] of Object.entries(bad))for(const a of list)assert.notEqual(answerProblem(a,[]),'',k+': '+a);
- const good=['Our team approves every Blueprint before it is released to you.','The Blueprint is a plan you set up yourself for $1,500.',"For done-for-you work, Transformation is $10,000: we set up and configure existing AI tools, test them, train your team and hand over the keys. See /solutions.",'We never build custom tools; Transformation sets up and configures existing AI tools for you.','Partnership is from $25,000, quoted by a person, for several companies or ongoing work. See /solutions.','Yes, a Partnership can include building custom tools, scoped and quoted by a person. See /solutions.','We can build custom tools through the Partnership, from $25,000, scoped and quoted by a person.','Your Blueprint includes a plan, finished emails and checklists, and setup steps you follow yourself.'];
+ const good=[line('email_assessment_welcome'),'The Blueprint is a plan you set up yourself for $1,500.',"For done-for-you work, Transformation is $10,000: we set up and configure existing AI tools, test them, train your team and hand over the keys. See /solutions.",'We never build custom tools; Transformation sets up and configures existing AI tools for you.','Partnership is from $25,000, quoted by a person, for several companies or ongoing work. See /solutions.','Yes, a Partnership can include building custom tools, scoped and quoted by a person. See /solutions.','We can build custom tools through the Partnership, from $25,000, scoped and quoted by a person.','Your Blueprint includes a plan, finished emails and checklists, and setup steps you follow yourself.'];
  for(const a of good)assert.equal(answerProblem(a,[]),'',a);}
 // 10. Truncation: the 220-token cap can stop the model mid-sentence; the route cuts back to the last full sentence, and an answer with no full sentence at all is retried with the rule named.
 assert.equal(trimAnswer('Start with one workflow. Then measure it. You can proceed with the Blueprint'),'Start with one workflow. Then measure it.');
