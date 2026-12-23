@@ -30,4 +30,4 @@ jobs:
       - name: Test the quarterly check itself
         run: node scripts/vendor-prices-freshness-test.mjs
       - name: Flag vendor rows for re-check (past 180 days) and price list freshness
-        run: node scripts/vendor-prices-freshness.mjs && node scripts/vendor-prices-test.mjs
+        run: node scripts/vendor-prices-freshness.mjs && node scripts/vendor-prices-test.mjs && node scripts/vendor-price-recheck-test.mjs

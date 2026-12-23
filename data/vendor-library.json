@@ -493,17 +493,14 @@
    "category": "po_capture",
    "pack": "distribution",
    "source_url": "https://rossum.ai/pricing/",
-   "checked_at": "2026-12-12T12:00:00.000Z",
-   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "checked_at": "2026-12-22T12:00:00.000Z",
+   "checked_by": "read on the vendor pricing page",
    "paid_relationship": false,
    "page_words": [
-    "Starter Starting at $18,000 per year",
     "Rossum Aurora Document AI"
    ],
-   "price_lines": [
-    "Rossum Starter: from USD 18,000 per year, one-year minimum"
-   ],
-   "quote_only": false,
+   "price_lines": [],
+   "quote_only": true,
    "sells_through_partners": false,
    "evidence": [],
    "facts": {
@@ -511,29 +508,14 @@
      "value": "yes, all plans (Aurora Document AI)",
      "source_url": "https://rossum.ai/pricing/",
      "page_words": [
-      "Starter Starting at $18,000 per year",
       "Rossum Aurora Document AI"
      ]
     },
-    "api_on_plan": {
-     "value": "yes (Starter and up; API and SFTP)",
-     "source_url": "https://rossum.ai/pricing/",
-     "page_words": [
-      "Starter Starting at $18,000 per year",
-      "Rossum Aurora Document AI"
-     ]
-    },
-    "automation_allowed": {
-     "value": "api",
-     "source_url": "https://rossum.ai/pricing/",
-     "page_words": [
-      "Starter Starting at $18,000 per year",
-      "Rossum Aurora Document AI"
-     ]
-    }
+    "api_on_plan": null,
+    "automation_allowed": null
    },
    "research_evidence": false,
-   "research_note": "PO-capture class vendor (V17)."
+   "research_note": "22 Dec 2026: rossum.ai/pricing now redirects to coupa.com/products/intelligent-document-processing/, which shows no price. The earlier USD 18,000 per year Starter figure is no longer on a vendor page, so the row is quote-only. The API and automation facts were sourced from that old price page and are not re-read: left unsourced."
   },
   {
    "product": "Conexiom",
@@ -1844,8 +1826,8 @@
    "category": "automation",
    "pack": "free_runs_month",
    "source_url": "https://n8n.io/pricing/",
-   "checked_at": "2026-12-12T12:00:00.000Z",
-   "checked_by": "scripts/vendor-library-import.mjs (each quote re-read on its page)",
+   "checked_at": "2026-12-22T12:00:00.000Z",
+   "checked_by": "read on the vendor pricing page",
    "paid_relationship": false,
    "page_words": [
     "Trial limits: 1,000 executions, 5 concurrent executions",
@@ -1884,7 +1866,7 @@
     }
    },
    "research_evidence": false,
-   "research_note": "A US read of the pricing page shows USD $20 and $50 (pass 3, 12 Dec 2026)."
+   "research_note": "A US read of the pricing page shows USD $20 and $50 (pass 3, 12 Dec 2026). Read again in a US browser on 22 Dec 2026: USD 20 and USD 50 per month, billed annually, same figures."
   },
   {
    "product": "Microsoft Power Automate",
@@ -3216,6 +3198,16 @@
    "product": "Successware",
    "field": "api_on_plan",
    "why": "no vendor page read states it"
+  },
+  {
+   "product": "Rossum",
+   "field": "api_on_plan",
+   "why": "the pricing page that stated it now redirects to Coupa, which does not"
+  },
+  {
+   "product": "Rossum",
+   "field": "automation_allowed",
+   "why": "the pricing page that stated it now redirects to Coupa, which does not"
   }
  ]
 }
