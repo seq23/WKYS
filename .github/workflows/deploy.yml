@@ -91,6 +91,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Did this deploy change Alex?
+        id: alex
+        # A real question to Alex uses the buyers' free daily allowance, and main deploys 7 to 56 times a day: ask him only when the change touches his
+        # answer path (his route, prompt, widget, budget). Anything unknown (a manual run, no earlier commit, a failed diff) asks.
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          mode=ask
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] && git diff --name-only "$BEFORE" "$GITHUB_SHA" > "$RUNNER_TEMP/changed.txt"; then
+            mode=$(node scripts/alex-changed.mjs < "$RUNNER_TEMP/changed.txt") || mode=ask
+          fi
+          [ "$mode" = setup ] || mode=ask
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "Alex check this deploy: $mode" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -137,10 +152,11 @@ jobs:
         # (a deploy that lost the Stripe key or a switch), [CHECKOUT_UNKNOWN] when it could not be proven.
         run: node scripts/checkout-live-check.mjs https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}
       - name: Production endpoints answer for real (Alex, scheduling, terms, availability reads)
-        # NAMED STOP [ALEX_NOT_ANSWERING] when POST /api/concierge is a 503, a 429 (its own daily_cap), fallback:true or an empty answer; [ENDPOINT_FAILING] when a public
-        # read answers an error or fallback; [ENDPOINT_UNKNOWN] when it cannot be reached. Her ruling 22 Dec 2026: "it either works or not".
+        # NAMED STOP [ALEX_NOT_ANSWERING] when Alex is down: a real question (POST /api/concierge) when this deploy changed his answer path
+        # (scripts/alex-changed.mjs), else only his setup (GET /api/health/alex, --no-model: no model call, nothing counted against the buyers' daily cap).
+        # [ENDPOINT_FAILING] when a public read answers an error or fallback; [ENDPOINT_UNKNOWN] when it cannot be reached.
+        # Her ruling 22 Dec 2026: "it either works or not". Exit 3 = NAMED STOP [ALEX_NOT_TESTED] (the free AI allowance is used up until 00:00 UTC): a warning, never a pass.
+        env:
+          ALEX_MODE: ${{ steps.alex.outputs.mode }}
         run: |
-          node scripts/live-endpoints-check.mjs https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY"; rc=${PIPESTATUS[0]}
-          # exit 3 = NAMED STOP [ALEX_NOT_TESTED]: the free AI allowance is used up until 00:00 UTC. Not a pass (the summary says so), not a red deploy for a quota.
-          if [ "$rc" = 3 ]; then echo "::warning::ALEX_NOT_TESTED free AI allowance used up until 00:00 UTC"; exit 0; fi
-          exit "$rc"
+          if [ "$ALEX_MODE" = setup ]; then scripts/alex-live-run.sh --no-model; else scripts/alex-live-run.sh; fi

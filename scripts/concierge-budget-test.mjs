@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fakeD1} from './lib/fake-d1.mjs';
-import {takeCall,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS} from '../server/concierge-budget.mjs';
+import {takeCall,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
 import {alertAlexDown,alertAllowanceUsed,resetAlertMemory} from '../server/concierge-alert.mjs';
+import {healthRoute} from '../server/health.mjs';
 import {onRequest,hasUnknownAmount} from '../functions/api/concierge.js';
 import {createAdvisorConversation,alexDownText,alexContact} from '../assets/concierge-sales.js';
 const day1=new Date('2026-12-22T10:00:00Z'), day2=new Date('2026-12-23T00:00:01Z');
-// 1. Cap: default 40 (Alex's reserve), clamped to 40, junk falls back to the default, 0 is off.
-assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,40);assert.equal(MAX_DAILY_CAP,40);
+// 1. Cap: default 60 (Alex's reserve), clamped to 60, junk falls back to the default, 0 is off.
+assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,60);assert.equal(MAX_DAILY_CAP,60);assert.equal(MAX_INPUT_BYTES,6000);assert.equal(WORST_CALL_NEURONS,16);
 // the cap is sized to the reserve search-loop leaves (account allowance minus its ceiling), at the worst call cost: it can never promise more than the reserve
-assert.equal(ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS-SEARCH_LOOP_CEILING_NEURONS);assert.ok(MAX_DAILY_CAP*WORST_CALL_NEURONS<=ALEX_RESERVE_NEURONS,'cap x worst call fits the reserve');assert.ok(MAX_DAILY_CAP>=Math.floor(ALEX_RESERVE_NEURONS/WORST_CALL_NEURONS)-1,'and it is not left far smaller than the reserve allows');
+assert.equal(ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS-SEARCH_LOOP_CEILING_NEURONS);assert.ok(MAX_DAILY_CAP*WORST_CALL_NEURONS<=ALEX_RESERVE_NEURONS,'cap x worst call fits the reserve');assert.ok(MAX_DAILY_CAP>=Math.floor(ALEX_RESERVE_NEURONS/WORST_CALL_NEURONS)-2,'and it is not left far smaller than the reserve allows');
 assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'30'}),30);
 assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'999999'}),MAX_DAILY_CAP);
 for(const junk of ['abc','-5','1.5','NaN',' '])assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:junk}),DEFAULT_DAILY_CAP,junk);
@@ -35,7 +36,7 @@ assert.deepEqual(await takeCall({CONCIERGE_DB:fakeD1()},'',day1),{ok:false,reaso
 
 // 6. The real route: no fallback of any kind. Every failure is a real status with a named error, and tells the developer.
 const base='https://example.com/api/concierge';
-let calls=0,mode='ok';const AI={run:async()=>{calls++;if(mode==='throw')throw new Error('model down');if(mode==='quota')throw new Error('4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare\'s Workers Paid plan.');if(mode==='rate')throw new Error('3040: capacity temporarily exceeded, 429');if(mode==='empty')return {response:'  '};if(mode==='money')return {response:'It costs $99 a month.'};if(mode==='price')return {response:'The SPRY AI Blueprint is $1,500 and covers your first plan.'};return {response:'Start with document classification and human review.'};}};
+let calls=0,mode='ok',lastIn=null;const AI={run:async(_m,o)=>{calls++;lastIn=o;if(mode==='throw')throw new Error('model down');if(mode==='quota')throw new Error('4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare\'s Workers Paid plan.');if(mode==='rate')throw new Error('3040: capacity temporarily exceeded, 429');if(mode==='empty')return {response:'  '};if(mode==='money')return {response:'It costs $99 a month.'};if(mode==='price')return {response:'The SPRY AI Blueprint is $1,500 and covers your first plan.'};return {response:'Start with document classification and human review.'};}};
 const sent=[];const realFetch=globalThis.fetch;globalThis.fetch=async(u,o)=>{sent.push({u:String(u),body:JSON.parse(o.body)});return new Response('{"id":"m1"}',{status:200});};
 const on=()=>({SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',AI,CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'2',SPRY_URGENT_ALERT_TO:'dev1@example.test, dev2@example.test',SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@example.test'});
 const pending=[];
@@ -54,6 +55,22 @@ for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_
  resetAlertMemory();sent.length=0;mode=m;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env);assert.equal(r.status,status,m);assert.deepEqual(await body(r),{ok:false,error},m);await settle();assert.equal(sent.length,1,m+' alerts');}
 {resetAlertMemory();sent.length=0;mode='price';const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env,['What do I get for $1,500?']);
  assert.equal(r.status,200);assert.match((await body(r)).answer,/\$1,500/);mode='ok';}
+// 6b. The input limit (6,000 bytes) is what the cap is sized for: a real prompt fits it, a too-long visitor question is a plain 400 that is never counted, sent to the model or mailed.
+{mode='ok';resetAlertMemory();sent.length=0;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';
+ const sizeOf=o=>o.messages.reduce((n,m)=>n+new TextEncoder().encode(m.content).length,0)+1;
+ assert.equal((await ask(env,['What do I get for $1,500?'])).status,200);assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES-300,'a real prompt leaves room for the retry line: '+sizeOf(lastIn));
+ const c0=calls,used=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'all:%'").get().s;const u0=used();
+ const words='price cost Blueprint partnership transformation refund delivery contents timeline team staff workflow intake billing accounting law firm construction clinic school nonprofit automation tools Zapier ChatGPT Claude Copilot audit report'.split(' ');
+ const long=o=>{let s='',i=o;while(s.length<490){s+=words[i%words.length]+' ';i+=7;}return s.trim();};
+ const big=await ask(env,[long(1),long(4),long(6)]);assert.equal(big.status,400,'a too-long question is the visitor\'s fault');assert.deepEqual(await body(big),{ok:false,error:'bad_request'});
+ await settle();assert.equal(calls,c0,'no model call');assert.equal(used(),u0,'not counted against the day');assert.equal(sent.length,0,'no mail to the developer');}
+// 6c. The deploy-time setup read (GET /api/health/alex): configured and readable is 200; anything else is a real 503. It never asks the model and never counts a call.
+{mode='ok';const env=on();const c0=calls;const get=(e,method='GET')=>healthRoute(new Request('https://example.com/api/health/alex',{method}),e,'alex');
+ const good=await get(env);assert.equal(good.status,200);assert.deepEqual(await good.json(),{ok:true});assert.equal(calls,c0,'the setup read asks no model');
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE k LIKE 'all:%' OR k LIKE 'ip:%'").get().c,0,'and counts no call');
+ for(const [name,e,error] of [['no binding',{},'not_configured'],['flag off',{...on(),SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'false'},'not_configured'],['no AI',{...on(),AI:undefined},'not_configured'],['cap 0',{...on(),SPRY_CONCIERGE_DAILY_CAP:'0'},'not_configured'],['db down',{...on(),CONCIERGE_DB:fakeD1({failWith:'D1 down'})},'budget_unreadable']]){
+  const r=await get(e);assert.equal(r.status,503,name);assert.deepEqual(await r.json(),{ok:false,error},name);}
+ assert.equal((await get(env,'POST')).status,405);assert.equal(calls,c0,'still no model call');}
 assert.equal(hasUnknownAmount('The Blueprint is $1,500; Partnership is from $25,000.'),false);assert.equal(hasUnknownAmount('It is $99.'),true);assert.equal(hasUnknownAmount('about €5'),true);
 {mode='ok';resetAlertMemory();sent.length=0;const env={...on(),CONCIERGE_DB:fakeD1({failWith:'down'})};const r=await ask(env);assert.equal(r.status,503);assert.deepEqual(await body(r),{ok:false,error:'budget_unreadable'});await settle();assert.equal(sent.length,1);
  const c=calls;const e2=on();e2.CONCIERGE_DB=undefined;assert.equal((await ask(e2)).status,503);assert.equal(calls,c,'no model call without a count');}
@@ -88,6 +105,7 @@ globalThis.fetch=realFetch;
  for(const file of ['assets/alex-widget.js','assets/presales-concierge.js']){const js=readFileSync(new URL('../'+file,import.meta.url),'utf8');
   assert.match(js,/alexDownText/,file);assert.doesNotMatch(js,/alex-status|alexAiOn|setAiMode/,file);
   assert.doesNotMatch(js,/AI response unavailable|Get guidance/,file);assert.match(js,/r\.ok/,file);
-  assert.match(js,/r\.ok\)\w+\.textContent=r\.answer;else if\(r\.error!=='stale'\)\{?\w+\.textContent=alexDownText/,file+': a failed turn shows the plain "Alex isn\'t answering" text and nothing else');}
+  if(file.includes('widget'))assert.match(js,/r\.ok\)\w+\.textContent=r\.answer;else if\(r\.error!=='stale'\)\{\w+\.textContent=alexDownText/,file+': a failed turn shows the plain text and nothing else');
+  else assert.match(js,/answer\.textContent=r\.ok\?r\.answer:alexDownText;\}catch\{answer\.textContent=alexDownText;\}/,file+': in the page box every failed, stale or thrown turn replaces "Alex is thinking" with the plain text');}
  const route=readFileSync(new URL('../functions/api/concierge.js',import.meta.url),'utf8');assert.doesNotMatch(route,/fallback:|onRequestGet|callsLeft/);}
 console.log('concierge budget, alert and no-fallback checks passed');

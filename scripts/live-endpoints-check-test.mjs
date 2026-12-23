@@ -24,8 +24,14 @@ for(const [name,res,stop] of [['500',()=>J(500,{error:'x'}),'ENDPOINT_FAILING'],
 {let n=0;const r=await run(alex(()=>{n++;return J(429,{ok:false,error:'ai_allowance_used'});}));assert.equal(r.code,3);assert.match(r.out,/NAMED STOP \[ALEX_NOT_TESTED\] AI_ALLOWANCE_USED_UNTIL_00:00_UTC/);assert.doesNotMatch(r.out,/ALEX_LIVE OK|ALEX_NOT_ANSWERING/);assert.equal(n,1,'a spent allowance is not retried');
  const bad=await run((u,o)=>u.endsWith('/api/concierge')?J(429,{ok:false,error:'ai_allowance_used'}):u.endsWith('scheduling')?J(500,{error:'x'}):okReads(u));assert.equal(bad.code,2,'a failing read is still red');assert.match(bad.out,/ENDPOINT_FAILING/);
  const own=await run(alex(()=>J(429,{ok:false,error:'daily_cap'})));assert.equal(own.code,2,'Alex\'s own cap is still red');assert.match(own.out,/ALEX_NOT_ANSWERING/);}
-// both workflows turn exit 3 into a warning (not red), and every other code stays red
-for(const f of ['deploy.yml','alex-live-check.yml']){const w=readFileSync(new URL('../.github/workflows/'+f,import.meta.url),'utf8');assert.match(w,/live-endpoints-check\.mjs https:\/\/wekeepyouspry\.com \| tee -a "\$GITHUB_STEP_SUMMARY"; rc=\$\{PIPESTATUS\[0\]\}/,f);assert.match(w,/if \[ "\$rc" = 3 \]; then echo "::warning::ALEX_NOT_TESTED[^\n]*exit 0; fi\n\s+exit "\$rc"/,f);}
-const wf=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');
-assert.match(wf,/node scripts\/live-endpoints-check\.mjs https:\/\/wekeepyouspry\.com \| tee -a "\$GITHUB_STEP_SUMMARY"; rc=/);assert.doesNotMatch(wf,/live-endpoints-check[^\n]*\n[^\n]*continue-on-error/);
+// both workflows run the one script (scripts/alex-live-run.sh, run for real in alex-changed-test.mjs): exit 3 is a warning, every other code stays red; no continue-on-error
+{const w=readFileSync(new URL('../scripts/alex-live-run.sh',import.meta.url),'utf8');assert.match(w,/live-endpoints-check\.mjs https:\/\/wekeepyouspry\.com "\$@" \| tee -a [^\n]*\|\| rc=\$\{PIPESTATUS\[0\]\}/);assert.match(w,/if \[ "\$rc" = 3 \]; then echo "::warning::ALEX_NOT_TESTED[^\n]*exit 0; fi\nexit "\$rc"/);
+ for(const f of ['deploy.yml','alex-live-check.yml']){const y=readFileSync(new URL('../.github/workflows/'+f,import.meta.url),'utf8');assert.match(y,/scripts\/alex-live-run\.sh/,f);assert.doesNotMatch(y,/continue-on-error/,f);}}
+// --no-model (a deploy that did not change Alex): his setup is read, no model is asked: no POST, no /api/concierge, never ALEX_LIVE OK.
+{const seen=[];const h=(u,o)=>{seen.push((o?.method||'GET')+' '+u);return u.endsWith('/api/health/alex')?J(200,{ok:true}):okReads(u);};
+ const r=await run(h,[O,'--no-model']);assert.equal(r.code,0);assert.match(r.out,/ALEX_SETUP OK \(no model call\)/);assert.doesNotMatch(r.out,/ALEX_LIVE OK/);
+ assert.ok(!seen.some(s=>s.startsWith('POST')||s.includes('/api/concierge')),'zero model calls: '+seen.join(','));assert.ok(seen.includes('GET '+O+'/api/health/alex'));
+ for(const [name,res] of [['503 not configured',()=>J(503,{ok:false,error:'not_configured'})],['503 unreadable',()=>J(503,{ok:false,error:'budget_unreadable'})],['404',()=>J(404,'nope')],['html',()=>J(200,'<html>')],['ok false',()=>J(200,{ok:false})],['unreachable',()=>{throw new Error('net');}]]){
+  const r2=await run((u,o)=>u.endsWith('/api/health/alex')?res():okReads(u),[O,'--no-model']);assert.equal(r2.code,2,name);assert.match(r2.out,/NAMED STOP \[ALEX_NOT_ANSWERING\] ALEX_/,name);assert.doesNotMatch(r2.out,/ALEX_SETUP OK|ALEX_LIVE OK/,name);}}
+{const argsFirst=await run((u,o)=>u.endsWith('/api/health/alex')?J(404,'nope'):okReads(u),['--no-model',O]);assert.equal(argsFirst.code,2,'the origin is the first non-flag, and a setup check against a site with no health route is red, never a pass');}
 console.log('live endpoints check passed');

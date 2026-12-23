@@ -15,12 +15,22 @@ const wait0=ms=>new Promise(r=>setTimeout(r,ms));
 async function json(res){try{return await res.json();}catch{return undefined;}}
 export const badBody=b=>b===undefined||b===null||typeof b!=='object'||Array.isArray(b)||b.fallback===true||('error' in b&&b.error)||b.ok===false;
 export async function main(argv=process.argv.slice(2),{fetcher=fetch,log=console.log,wait=wait0}={}){
- const origin=(argv[0]||'https://wekeepyouspry.com').replace(/\/$/,'');
+ const noModel=argv.includes('--no-model');
+ const origin=(argv.find(a=>!a.startsWith('--'))||'https://wekeepyouspry.com').replace(/\/$/,'');
  if(!ORIGIN.test(origin)){log('NAMED STOP [ENDPOINT_UNKNOWN] LIVE_ENDPOINTS_BAD_ORIGIN');return 2;}
  const stops=[];
  // Alex: three tries (a fresh deploy can answer 404/5xx for seconds); a real answer on any try passes.
  let alexWhy='ALEX_UNREACHABLE',notTested=false;
- for(let i=1;i<=3;i++){
+ // --no-model (a deploy that did not touch Alex's answer path): only his SETUP is read, GET /api/health/alex, which asks no model and counts no call.
+ // It never prints ALEX_LIVE OK: that line means a real question got a real answer.
+ for(let i=1;i<=3&&noModel;i++){
+  if(i>1)await wait(10000);
+  let res;try{res=await fetcher(origin+'/api/health/alex',{headers:{Accept:'application/json'},signal:AbortSignal.timeout(30000)});}catch{alexWhy='ALEX_UNREACHABLE';continue;}
+  const b=await json(res);
+  if(res.status===200&&b?.ok===true){log('ALEX_SETUP OK (no model call)');alexWhy=null;break;}
+  alexWhy='ALEX_SETUP_HTTP_'+res.status+(typeof b?.error==='string'&&/^[a-z_]{3,30}$/.test(b.error)?' '+b.error:'');
+ }
+ for(let i=1;i<=3&&!noModel;i++){
   if(i>1)await wait(10000);
   let res;try{res=await fetcher(origin+'/api/concierge',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({consent:true,questions:[ALEX_QUESTION]}),signal:AbortSignal.timeout(40000)});}catch{alexWhy='ALEX_UNREACHABLE';continue;}
   const b=await json(res);
@@ -29,7 +39,7 @@ export async function main(argv=process.argv.slice(2),{fetcher=fetch,log=console
   if(res.status===200&&b?.ok===true&&b.fallback!==true&&typeof b.answer==='string'&&b.answer.trim().length>=20){log(`ALEX_LIVE OK answered ${b.answer.trim().length} characters`);alexWhy=null;break;}
   alexWhy='ALEX_HTTP_'+res.status+(typeof b?.error==='string'&&/^[a-z_]{3,30}$/.test(b.error)?' '+b.error:'')+(b?.fallback===true?' FALLBACK':'')+(res.status===200&&b?.ok===true?' EMPTY_ANSWER':'');
  }
- if(alexWhy)stops.push(['ALEX_NOT_ANSWERING',alexWhy+' ('+origin+'/api/concierge)']);
+ if(alexWhy)stops.push(['ALEX_NOT_ANSWERING',alexWhy+' ('+origin+(noModel?'/api/health/alex)':'/api/concierge)')]);
  for(const path of READS){
   let why='UNREACHABLE',unreachable=true;
   for(let i=1;i<=3;i++){

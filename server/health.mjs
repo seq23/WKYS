@@ -5,6 +5,7 @@ import {db,rest} from './funnel.mjs';
 import {blueprintWriterGate,resolveModelRoute} from './ai-providers.mjs';
 import {checkoutHealth} from './checkout-health.mjs';
 import {printRouteCheck} from './print-health.mjs';
+import {alexSetup} from './concierge-budget.mjs';
 import {checkoutReady,implementationCheckoutOpen,stripeKeyReady} from './checkout-mode.mjs';
 
 // Real-sale proof (contract in seq-bin real-sale-proof.json: GET -> {"ok": true|false, "checked_at": "<ISO>"}).
@@ -101,7 +102,8 @@ async function printRoute(request,env,{cache,print}){
 }
 export async function healthRoute(request,env,name,{call,cache=globalThis.caches?.default,writer=writerRouteCheck,sale=realSaleProof,checkout=checkoutHealth,print=printRouteCheck}={}){
  if(request.method!=='GET'&&request.method!=='HEAD')return new Response('Method not allowed',{status:405,headers:{allow:'GET, HEAD'}});
- if(!['real-sale','writer','checkout','print'].includes(name))return new Response('Not found',{status:404});
+ if(!['real-sale','writer','checkout','print','alex'].includes(name))return new Response('Not found',{status:404});
+ if(name==='alex'){const r=await alexSetup(env);return json(r);}
  if(name==='print')return printRoute(request,env,{cache,print});
  if(name==='checkout')return checkoutRoute(request,env,{cache,checkout,call});
  const key=new Request(new URL('/api/health/'+name,request.url).toString());

@@ -22,7 +22,7 @@ if(typeof document!=='undefined'){
    offerLink.hidden=!offer;delete offerLink.dataset.alexOffer;if(offer){offerLink.dataset.alexOffer=offer;offerLink.href=advisorOfferLink(offer,'inline');offerLink.textContent=salesLinks[offer].label;}
    answer.textContent='Alex is thinking…';
    busy=true;buttons.forEach(b=>b.disabled=true);
-   try{const r=await turn.remote(true);if(r.ok)answer.textContent=r.answer;else if(r.error!=='stale')answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+   try{const r=await turn.remote(true);answer.textContent=r.ok?r.answer:alexDownText;}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
 
   });
  }
