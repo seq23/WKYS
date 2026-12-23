@@ -7,7 +7,7 @@ import {importRow,applyPass} from './vendor-library-import.mjs';
 import {moneyKeep} from '../server/money-keep.mjs';
 import LIB from '../data/vendor-library.json' with {type:'json'};
 
-const DAY=86400000,NOW=Date.parse('2026-12-12T12:00:00Z');
+const DAY=86400000,NOW=Date.parse('2026-12-23T12:00:00Z');
 const row=(x={})=>({product:'Acme FSM',category:'fsm',source_url:'https://acme.example/pricing',checked_at:'2026-12-01T12:00:00.000Z',checked_by:'read on the vendor pricing page',paid_relationship:false,page_words:['Pro $49/user/month'],price_lines:['Acme FSM Pro seat: USD 49 per user per month'],...x});
 const fact=(r,now=NOW)=>vendorFact('Acme FSM',{now,feature:'AI dispatch',rows:[r]});
 const hasPrice=t=>/\$\s?\d|\bUSD\s?\d/.test(t);
@@ -140,7 +140,7 @@ for(const e of VENDOR_LIBRARY){
  for(const e of VENDOR_LIBRARY.filter(e=>e.research_note))assert.doesNotMatch(priceListEvidence(e),/SUSPECTED|unsourced|12\.50/,e.product+': a research note reached the evidence text');
  assert.ok(LIB.rows.every(e=>e.note===undefined),'imported rows carry research_note, never a printed note');
  const failed=new Set(LIB.failed_quotes.map(f=>f.words));
- for(const e of LIB.rows){assert.equal(e.checked_at,'2026-12-12T12:00:00.000Z');assert.equal(e.paid_relationship,false,e.product);
+ for(const e of LIB.rows){assert.ok(['2026-12-12T12:00:00.000Z','2026-12-22T12:00:00.000Z'].includes(e.checked_at),e.product+': imported on 12 Dec, or re-read by hand on 22 Dec 2026 (price recheck)');assert.equal(e.paid_relationship,false,e.product);
   for(const q of rowQuotes(e))for(const w of q.words)assert.ok(!failed.has(w),`${e.product}: a failed quote was imported as sourced: ${w}`);
   for(const [k,f] of Object.entries(e.facts))if(f){assert.ok(/^https:\/\//.test(f.source_url)&&f.page_words.length,`${e.product}.${k}`);
    assert.doesNotMatch(JSON.stringify(f.value),/unsourced|to confirm/i,`${e.product}.${k}`);}}}
