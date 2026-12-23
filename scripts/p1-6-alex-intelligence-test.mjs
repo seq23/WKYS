@@ -55,7 +55,7 @@ assert.equal(session.start('patient records').offer,null);
 session.reset();assert.equal(session.start('Just a question').insight.summary,'Scope and delivery preference not established');
 const declined=createSalesPolicy();const declinedSession=createAdvisorConversation(declined);
 declinedSession.start('No sales pitches');assert.equal(declinedSession.start('I want a custom Partnership').offer,null);
-assert.doesNotMatch(declinedSession.start('For our department').text,/Partnership|Blueprint|Transformation/i);
+const afterDecline=declinedSession.start('For our department');assert.equal(afterDecline.offer,null);assert.equal(afterDecline.text,undefined);
 assert.equal(declinedSession.start('email me at a@example.com').blocked,true);
 const req=(questions,rejected=[])=>new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({consent:true,questions,rejected})});
 let system='';const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(_m,{messages})=>{system=messages[0].content;return {response:'Review workflow scope and human approvals before implementation.'};}}};
@@ -65,7 +65,7 @@ assert.match(system,/not approval/);
 assert.match(system,/Blueprint is optional/);
 assert.equal((await onRequestPost({request:req(['password: secret']),env})).status,400);
 assert.equal((await onRequestPost({request:req(['Build this for us'],['partnership']),env})).status,200);
-assert.equal((await onRequestPost({request:req(['Please give me a quote']),env:{...env,AI:{run:async()=>({response:'Your custom quote is $45000 and you are eligible.'})}}})).status,503);
+assert.equal((await onRequestPost({request:req(['Please give me a quote']),env:{...env,AI:{run:async()=>({response:'Your custom quote is $45000 and you are eligible.'})}}})).status,502);
 const metricReq=new Request('https://example.com/api/concierge-metrics',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({consent:true,event:'partnership_click',surface:'widget'})});
 const points=[];assert.equal((await metricsRequest({request:metricReq,env:{SPRY_CONCIERGE_METRICS_ENABLED:'true',CONCIERGE_METRICS:{writeDataPoint:x=>points.push(x)},CONCIERGE_RATE:{limit:async()=>({success:true})}}})).status,204);assert.equal(points.length,1);
 const widget=await readFile('public/index.html','utf8');assert.match(widget,/>Discuss Partnership<\/a>/);
@@ -74,5 +74,5 @@ const scripts=await Promise.all(['assets/alex-widget.js','assets/presales-concie
 for(const js of scripts)assert.match(js,/showAlexInsight/);
 assert.ok(widget.includes('/assets/alex-widget.js'));
 for(const html of [widget,inline]){assert.doesNotMatch(html,/Enable AI processing of my questions|Enable AI conversation:/);assert.match(html,/data-alex-ai-send/);assert.doesNotMatch(html,/data-alex-local-send|Ask without AI/);assert.match(html,/AI processing by Cloudflare Workers AI/);}
-for(const js of scripts){assert.doesNotMatch(js,/metricsConsent|createAdvisorMetrics/);assert.match(js,/submitter\?\.hasAttribute\('data-alex-ai-send'\)/);assert.match(js,/turn\.remote\(true\)/);}
+for(const js of scripts){assert.doesNotMatch(js,/metricsConsent|createAdvisorMetrics/);assert.doesNotMatch(js,/submitter/);assert.match(js,/turn\.remote\(true\)/);}
 console.log('P1.6 Alex discovery, offers, safety, consent, provider prompt, markup and routing tests passed');
