@@ -33,7 +33,7 @@ export async function alertAlexDown(env,code,{now=new Date(),send=fetch}={}){
 // Workers AI itself said the account's free daily allowance is used up. Nothing is broken and nobody can fix it before 00:00 UTC,
 // so this is one calm mail a day, never the hourly "ALEX IS DOWN".
 export async function alertAllowanceUsed(env,{now=new Date(),send=fetch}={}){
- const text=`Alex cannot answer until 00:00 UTC: the free AI allowance on the Cloudflare account is used up for today.\n\nTime (UTC): ${now.toISOString()}\n\nNothing is broken and no money is spent. Buyers see "Alex isn't answering right now" with the contact email until the allowance resets at 00:00 UTC (6 PM Central). The nightly question pages (search-loop) share this allowance. You get this email once a day.`;
+ const text=`Alex cannot answer until 00:00 UTC: the free AI allowance on the Cloudflare account is used up for today.\n\nTime (UTC): ${now.toISOString()}\n\nNothing is broken and no money is spent. Buyers see "Alex isn't answering right now" with the contact email until the allowance resets at 00:00 UTC (6 PM Central). The nightly question pages (the nightly question-page job) share this allowance. You get this email once a day.`;
  return tell(env,{kind:'allowance',win:now.toISOString().slice(0,10),subject:'Alex: free AI allowance used up until 00:00 UTC',text,send});
 }
 export function resetAlertMemory(){sentThisHour.clear();}

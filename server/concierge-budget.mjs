@@ -6,10 +6,10 @@
 // allowance is 10,000 neurons a day (UTC); llama-3.1-8b-instruct-fp8-fast costs 4,119 per million input
 // tokens and 34,868 per million output tokens. A call is capped at 12,000 bytes in (about 4,000 tokens)
 // and 220 tokens out: about 24 neurons worst case (about 14 typical).
-// Alex shares the Workers AI allowance of the account with search-loop's main-account lane (kind 3), which reads the account's
-// whole day's usage live and stops at its tier ceiling (own tier: 9,000 neurons, seq23/search-loop src/tier.mjs). That leaves
+// Alex shares the Workers AI allowance of the account with the nightly question-page job's main-account lane (kind 3), which reads the account's
+// whole day's usage live and stops at its tier ceiling (own tier: 9,000 neurons, the shared question-page engine, src/tier.mjs). That leaves
 // 10,000 - 9,000 = 1,000 neurons Alex is always owed, so Alex's cap is that reserve over the worst call: 1,000 / 24 = 41, held at 40
-// (a retried answer is a second counted call). Lower the search-loop ceiling and this reserve grows; raise the numbers below with it.
+// (a retried answer is a second counted call). Lower that ceiling and this reserve grows; raise the numbers below with it.
 // Reaching the cap alerts the developer; it never turns into a canned answer.
 export const ACCOUNT_FREE_NEURONS=10000;
 export const SEARCH_LOOP_CEILING_NEURONS=9000;
