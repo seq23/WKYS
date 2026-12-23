@@ -12,7 +12,7 @@ import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness} from './blueprint-lanes.mjs';
 import {dashboardPage} from './module-frames.mjs';
 import {listItems} from './card-parts.mjs';
-import {kitUpgrades} from './kit-upgrades.mjs';
+import {kitUpgrades,kitMethods} from './kit-upgrades.mjs';
 
 // Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
 // name; a step no official page confirmed is written generically and listed in the PR's ## Not built).
@@ -299,10 +299,11 @@ function signUp(p,approved,rec,{dashboard}){
   ['| What and why | Required? | Price | Who pays | Card asked? | Cheapest that works |','|---|---|---|---|---|---|',...rows.map(r=>`| ${r.map(cell).join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
 }
 // One send-ready IT request for inside-company buyers (PD150, PD124), naming the setup mode.
-function itRequest(p,approved,rec){
+function itRequest(p,approved,rec,night=false){
  const sec=approved.sections?.['Security and permissions']||[],tools=[...new Set((approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'').trim()).filter(Boolean))];
  return [`# IT and security request${p.company?` — ${p.company}`:''}`,'Ready to send from your work account. Read it once, change anything that is not right, then send it to your IT or security team.',
   '## What I am asking for',`Permission to set up the workflows below with our company's approved AI, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode (${MODES.find(m=>m.id===rec.mode).what}). ${MODES.filter(m=>m.id!==rec.mode).map(m=>m.title).join(' and ')} mode${MODES.length>2?'s':''} would also need your OK if we use them.`,
+  ...(night?['## Scheduled runs (optional)','Please also tell me whether scheduled runs are allowed: once I switch it on, my AI would work a short list of drafting and checking steps overnight, only inside one folder, never anything that sends, spends, deletes or changes access, and a person reads the results before anything is used.']:[]),
   '## Tools named in the plan',tools.length?tools.map(t=>`- ${t}`).join('\n'):'- Only our company\'s approved AI.',
   '## Data, permissions and human review, per workflow',sec.length?sec.map(r=>`### ${r.workflow_id} — ${p.names[r.workflow_id]||''}\n\n- Data: ${r.data_classification}\n- Permission: ${r.permission}\n- Retention: ${r.retention}\n- Human review: ${r.human_review||r.escalation}`).join('\n\n'):'No workflow in the plan needs new access.',
   '## What will never happen','- No personal account or personal card is used for company data.\n- No password, key or code is pasted into an AI chat.\n- Every agent step is approved by a person before it runs.'].join('\n\n')+'\n';
@@ -327,7 +328,7 @@ const leanGuide=({personal,builds})=>{const out=['# Run your AI lean',
  '## 2. Fit the model to the job',
  '- Sorting, tagging, pulling out details, short summaries: the fast, light model.\n- Messages to customers and reports people act on: the standard model.\n- Hard decisions and anything with money or legal weight: the strongest model, and a person decides.',
  '## 3. Work in small batches',
- 'Give the AI 3 to 5 items at a time and save each result. Thirty items in one go is slower, harder to check, and can end with nothing saved. If a batch comes back wrong, fix the instruction before you run the next one.',
+ 'Give the AI 3 to 5 items at a time and save each result. Thirty items in one go is slower, harder to check, and can end with nothing saved. If a batch comes back wrong, fix the instruction before you run the next one. After any test run that costs money, read every result and error first and fix them all in one go before you pay for the next run.',
  '## 4. Check the part that matters',
  'Read every message before it goes out. On a second pass, look only at what changed, and at names, amounts, dates and promises. You do not need to review the whole thing again.',
  '## 5. Stop at limits and clear out what nobody uses',
@@ -390,11 +391,11 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
    '## Steps, settings and prompts',paras(p.plannedById[id])].join('\n\n')+'\n';
  }
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
- if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec);
+ if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'));
  Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
  // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
- const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard});Object.assign(files,upgrades.files);
+ const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside}});Object.assign(files,upgrades.files);
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI once your AI system is set up (step A of SETUP-GUIDE-PROMPT.md). It asks you a few questions, then starts ${p.start} — ${startName}.`,
   '```\nInterview me before we start. Ask one question at a time: what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Then tell me the first step of my first workflow and wait for my yes.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
@@ -414,7 +415,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   [`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
-   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(moves.length?['- grow/ — your growth moves.']:[]),
+   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
    '- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — the steps only you can do.',
    '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 0.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),

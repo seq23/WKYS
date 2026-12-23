@@ -164,11 +164,13 @@ export function websiteSkillFile(answers={}){
 // in data/kit-methods/ the buyer qualifies for ships as a skill, and its one rule line joins their platform files.
 const RIVALS=/\n?<!--rivals-->[\s\S]*?<!--\/rivals-->/g;
 export function rivalsAllowed(answers={}){const w=websiteFrame(answers);return !!w&&w.sites.length>0&&w.sites.every(s=>s.comparisons);}
-export function methodSkill(m,answers={}){
+// A method may carry render(ctx): a skill that reads the buyer's own setup (the modes their IT allows, their lane and family).
+// ctx = {personal, family, lane, modes:[recommended first], inside}; a plain method ignores it.
+export function methodSkill(m,answers={},ctx={}){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers;
  // A link the buyer typed prints without its query or fragment: a tracking or referral tail would trip the kit's own
  // affiliate check (handoff-zip.mjs kitFindings) and refuse the whole kit.
- const text=m.skill.replace(/\{\{([a-z0-9_]+):([^}]+)\}\}/g,(_,id,ask)=>answerText(v,id).replace(/(https?:\/\/[^\s?#;]+)[?#][^\s;]*/g,'$1')||`(not answered yet: AI, ${ask})`);
+ const text=(m.render?m.render(ctx):m.skill).replace(/\{\{([a-z0-9_]+):([^}]+)\}\}/g,(_,id,ask)=>answerText(v,id).replace(/(https?:\/\/[^\s?#;]+)[?#][^\s;]*/g,'$1')||`(not answered yet: AI, ${ask})`);
  return (rivalsAllowed(answers)?text.replace(/<!--\/?rivals-->\n?/g,''):text.replace(RIVALS,'')).replace(/\n{3,}/g,'\n\n');
 }
 export function kitMethods(answers={},personal=false){
@@ -178,13 +180,13 @@ export function kitMethods(answers={},personal=false){
 const methodsBlock=ms=>['## Your methods','Each method\'s full steps are in your-ai-system/skills/<name>/SKILL.md. Claude Code and Codex load them as skills; in a chat app (Claude, ChatGPT, Gemini), add those files to your project\'s files. When a method needs something you do not know yet, interview me first: one short message with numbered questions, then set it up and show me the result for my yes.','',...ms.map(m=>m.rule)].join('\n');
 
 // Who gets which file. `personal`: the household buyer or the personal lane of a combined buyer.
-export function kitUpgrades({approved,answers={},p,files,personal=false,dashboard=false}){
+export function kitUpgrades({approved,answers={},p,files,personal=false,dashboard=false,ctx={}}){
  const out={},business=!personal,site=business&&!!websiteFrame(answers);
  out['your-ai-system/corrections.md']=correctionsFile();
  if(business){out['governance/run-it-like-a-startup.md']=runItFile({p,dashboard});out['governance/legal-checklist.md']=legalChecklistFile();}
  if(site){out['website/ai-search.md']=aiSearchFile();out['website/legal-checklist.md']=legalChecklistFile();out['website/website-skill/SKILL.md']=websiteSkillFile(answers);}
  const methods=kitMethods(answers,personal);
- for(const m of methods)out[`your-ai-system/skills/${m.id}/SKILL.md`]=methodSkill(m,answers);
+ for(const m of methods)out[`your-ai-system/skills/${m.id}/SKILL.md`]=methodSkill(m,answers,{...ctx,personal});
  if(methods.length)for(const f of ['CLAUDE.md','AGENTS.md','GEMINI.md'])if(files[`your-ai-system/${f}`])out[`your-ai-system/${f}`]=files[`your-ai-system/${f}`].trimEnd()+'\n\n'+methodsBlock(methods)+'\n';
  // Each workflow file ends with its one-page build spec.
  for(const id of p.order){const f=p.wfFile(id);if(files[f])out[f]=files[f].trimEnd()+'\n\n'+buildSpec(approved,id,p)+'\n';}
