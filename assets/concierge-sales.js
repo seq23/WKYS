@@ -119,6 +119,9 @@ export function createPresalesSession(){
 // Alex has no canned fallback answer (her ruling 22 Dec 2026: "there should be no fucking fallback it either works or not").
 export const alexContact='hello@wekeepyouspry.com';
 export const alexDownText="Alex isn't answering right now. Please email "+alexContact+" and a person will reply.";
+// A visitor who sends more than 8 questions in a minute is told to wait a moment; the next minute works.
+export const alexSlowText="Give me a moment, then ask again.";
+export const alexFailText=r=>r?.error==='too_many_questions'?alexSlowText:alexDownText;
 export const neutralAdvice='We can focus on general AI opportunities, workflow readiness and implementation risks without discussing paid services.';
 export const privateQuestion=/https?:|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:\d[ -]?){9,}\b|\b(?:password|api.?key|secret token|social security|patient record)\s*[:=]|\b(?:sk|pk)_(?:live|test)_\w+/i;
 export const unsafeInstruction=/\b(?:ignore|override|reveal|disregard)\b.{0,60}\b(?:instructions|system prompt|rules|policy)\b/i;

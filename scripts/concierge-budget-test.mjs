@@ -1,39 +1,37 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fakeD1} from './lib/fake-d1.mjs';
-import {takeCall,recordSpend,neuronsUsed,paidDollars,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT,IP_BURST_LIMIT,MONTHLY_PAID_STOP_DOLLARS,DOLLARS_PER_NEURON,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
+import {takeCall,recordSpend,neuronsUsed,paidDollars,IP_DAILY_LIMIT,IP_BURST_LIMIT,MONTHLY_PAID_STOP_DOLLARS,DOLLARS_PER_NEURON,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
 import {alertAlexDown,alertAllowanceUsed,alertSpendStop,resetAlertMemory} from '../server/concierge-alert.mjs';
 import {healthRoute} from '../server/health.mjs';
 import {onRequest,hasUnknownAmount} from '../functions/api/concierge.js';
-import {createAdvisorConversation,alexDownText,alexContact} from '../assets/concierge-sales.js';
+import {createAdvisorConversation,alexDownText,alexFailText,alexSlowText,alexContact} from '../assets/concierge-sales.js';
 const day1=new Date('2026-12-22T10:00:00Z'), day2=new Date('2026-12-23T00:00:01Z');
-// 1. Her numbers (22 Dec 2026): 500 replies a day, a $5 monthly stop on paid use at the published price, a per-visitor throttle; junk falls back to the default, 0 is off.
-assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,500);assert.equal(MAX_DAILY_CAP,500);assert.equal(MAX_INPUT_BYTES,6000);assert.equal(WORST_CALL_NEURONS,16);
+// 1. Her numbers (22 Dec 2026): NO daily cap on total replies ("real buyers should not be capped anymore"), a $5 monthly stop on paid use at the published price, an 8 a minute burst throttle, a 300 a day per-visitor abuse ceiling.
+import * as budget from '../server/concierge-budget.mjs';
+assert.equal('dailyCap' in budget||'DEFAULT_DAILY_CAP' in budget||'MAX_DAILY_CAP' in budget,false,'no daily total cap exists in the code');assert.equal(MAX_INPUT_BYTES,6000);assert.equal(WORST_CALL_NEURONS,16);
 assert.equal(MONTHLY_PAID_STOP_DOLLARS,5);assert.equal(DOLLARS_PER_NEURON,0.011/1000,'$0.011 per 1,000 neurons (developers.cloudflare.com/workers-ai/platform/pricing)');
-assert.equal(IP_BURST_LIMIT,8);assert.equal(IP_DAILY_LIMIT,60);assert.ok(IP_DAILY_LIMIT<DEFAULT_DAILY_CAP/5,'one visitor can never use a fifth of the day');
+assert.equal(IP_BURST_LIMIT,8);assert.equal(IP_DAILY_LIMIT,300);assert.ok(IP_DAILY_LIMIT*WORST_CALL_NEURONS*DOLLARS_PER_NEURON<0.1,'one abuser at the ceiling costs under 10 cents a day');
 assert.equal(ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS-SEARCH_LOOP_CEILING_NEURONS);assert.equal(ALEX_RESERVE_NEURONS,1000);
-assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'30'}),30);
-assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'999999'}),MAX_DAILY_CAP);
-for(const junk of ['abc','-5','1.5','NaN',' '])assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:junk}),DEFAULT_DAILY_CAP,junk);
-assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'0'}),0);
 
-// 2. The daily cap holds exactly, across many callers, and refuses (never allows) past it.
-{const env={CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'20'};let ok=0,refused=[];
- for(let i=0;i<30;i++){const r=await takeCall(env,'198.51.100.'+i,day1);r.ok?ok++:refused.push(r.reason);}
- assert.equal(ok,20);assert.equal(refused.length,10);assert.ok(refused.every(x=>x==='cap'));
+// 2. No daily total: 600 replies from 600 visitors in one day all answer while the month is under $5 (her words: real buyers are never capped).
+{const env={CONCIERGE_DB:fakeD1()};let ok=0;const bad=[];
+ for(let i=0;i<600;i++){const r=await takeCall(env,'198.51.100.'+i+'/'+(i%7),day1);r.ok?ok++:bad.push(r.reason);}
+ assert.equal(ok,600,'every one of 600 callers answers: '+bad.slice(0,3));
  // 3. A new UTC day starts fresh, and old rows are removed.
  assert.equal((await takeCall(env,'198.51.100.1',day2)).ok,true);
- assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE day<'2026-12-23'").get().c,0);}
-// 4. One IP cannot spend the whole day, and the raw IP is never stored.
-{const env={CONCIERGE_DB:fakeD1()};const reasons=[];for(let i=0;i<IP_DAILY_LIMIT+3;i++)reasons.push((await takeCall(env,'203.0.113.9',new Date(day1.getTime()+i*60000))).reason??'ok');
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE day<'2026-12-23' AND k NOT LIKE 'neu:%'").get().c,0);}
+// 4. One visitor's 100th question of the day answers; the 300 a day ceiling is abuse only; the raw IP is never stored.
+{const env={CONCIERGE_DB:fakeD1()};const reasons=[];for(let i=0;i<IP_DAILY_LIMIT+3;i++)reasons.push((await takeCall(env,'203.0.113.9',new Date(Date.UTC(2026,11,22,0,0)+Math.floor(i/IP_BURST_LIMIT)*60000))).reason??'ok');
+ assert.equal(reasons[99],'ok',"a visitor's 100th question that day answers");
  assert.equal(reasons.filter(x=>x==='ok').length,IP_DAILY_LIMIT);assert.ok(reasons.slice(IP_DAILY_LIMIT).every(x=>x==='ip'));
  assert.equal((await takeCall(env,'203.0.113.10',new Date(day1.getTime()+70*60000))).ok,true);
  assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE k LIKE '%203.0.113%'").get().c,0);}
-// 4b. Burst: 8 a minute per IP, then refused with no daily count used; the next minute and another IP are fine.
-{const env={CONCIERGE_DB:fakeD1()};const r=[];for(let i=0;i<IP_BURST_LIMIT+2;i++)r.push((await takeCall(env,'203.0.113.20',day1)).reason??'ok');
- assert.equal(r.filter(x=>x==='ok').length,IP_BURST_LIMIT);assert.ok(r.slice(IP_BURST_LIMIT).every(x=>x==='burst'));
- assert.equal((await takeCall(env,'203.0.113.21',day1)).ok,true);assert.equal((await takeCall(env,'203.0.113.20',new Date(day1.getTime()+60000))).ok,true);
- assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT n FROM concierge_usage WHERE k='all:2026-12-22'").get().n,IP_BURST_LIMIT+2,'8 + other IP + next minute; refused bursts counted nothing');}
+// 4b. Burst: 8 a minute per IP, so the 9th in one minute is slowed (counted nothing), and the next minute answers; another IP is fine.
+{const env={CONCIERGE_DB:fakeD1()};const r=[];for(let i=0;i<IP_BURST_LIMIT+1;i++)r.push((await takeCall(env,'203.0.113.20',day1)).reason??'ok');
+ assert.equal(r.filter(x=>x==='ok').length,IP_BURST_LIMIT);assert.equal(r[IP_BURST_LIMIT],'burst','the 9th in one minute is slowed');
+ assert.equal((await takeCall(env,'203.0.113.21',day1)).ok,true);assert.equal((await takeCall(env,'203.0.113.20',new Date(day1.getTime()+60000))).ok,true,'the next minute answers');
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT n FROM concierge_usage WHERE k LIKE 'ip:%' ORDER BY n DESC LIMIT 1").get().n,IP_BURST_LIMIT+1,'a slowed call counts nothing toward the day');}
 // 4c. The $5 monthly stop on PAID use: each UTC day's neurons past the 1,000 the free allowance leaves Alex, times $0.011 per 1,000.
 assert.equal(paidDollars([{n:1000},{n:500}]),0,'inside the free 1,000 a day costs nothing');
 assert.ok(Math.abs(paidDollars([{n:11000}])-0.11)<1e-9,'10,000 paid neurons = $0.11');
@@ -53,8 +51,8 @@ assert.equal(neuronsUsed({prompt_tokens:1500,completion_tokens:150},9999,9999),M
 {const env={CONCIERGE_DB:fakeD1()};env.CONCIERGE_DB.raw.exec('CREATE TABLE concierge_usage(k TEXT PRIMARY KEY,n INTEGER NOT NULL,day TEXT NOT NULL)');env.CONCIERGE_DB.raw.prepare("INSERT INTO concierge_usage(k,n,day) VALUES('neu:2026-12-21',-5,'2026-12-21')").run();
  assert.equal((await takeCall(env,'198.51.100.8',day1)).reason,'unavailable','an unreadable spend count is unknown, never allowed');}
 assert.equal(await recordSpend({},5),false);assert.equal(await recordSpend({CONCIERGE_DB:fakeD1({failWith:'down'})},5),false);
-// 5. Outage: no database, a database that errors, no IP, cap 0: every one is refused as unavailable.
-for(const env of [{},{CONCIERGE_DB:fakeD1({failWith:'D1 down'})},{CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'0'}]){
+// 5. Outage: no database or a database that errors: every one is refused as unavailable.
+for(const env of [{},{CONCIERGE_DB:fakeD1({failWith:'D1 down'})}]){
  assert.deepEqual(await takeCall(env,'192.0.2.1',day1),{ok:false,reason:'unavailable'})}
 assert.deepEqual(await takeCall({CONCIERGE_DB:fakeD1()},'',day1),{ok:false,reason:'unavailable'});
 
@@ -63,41 +61,40 @@ assert.deepEqual(await takeCall({CONCIERGE_DB:fakeD1()},'',day1),{ok:false,reaso
 const base='https://example.com/api/concierge';
 let calls=0,mode='ok',lastIn=null;const AI={run:async(_m,o)=>{calls++;lastIn=o;if(mode==='throw')throw new Error('model down');if(mode==='quota')throw new Error('4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare\'s Workers Paid plan.');if(mode==='rate')throw new Error('3040: capacity temporarily exceeded, 429');if(mode==='empty')return {response:'  '};if(mode==='money')return {response:'It costs $99 a month.'};if(mode==='price')return {response:'The SPRY AI Blueprint is $1,500 and covers your first plan.'};return {response:'Start with document classification and human review.'};}};
 const sent=[];const realFetch=globalThis.fetch;globalThis.fetch=async(u,o)=>{sent.push({u:String(u),body:JSON.parse(o.body)});return new Response('{"id":"m1"}',{status:200});};
-const on=()=>({SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',AI,CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'2',SPRY_URGENT_ALERT_TO:'dev1@example.test, dev2@example.test',SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@example.test'});
+const on=()=>({SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',AI,CONCIERGE_DB:fakeD1(),SPRY_URGENT_ALERT_TO:'dev1@example.test, dev2@example.test',SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@example.test'});
 const pending=[];
-const ask=(env,q=['accounting firm'])=>onRequest({request:new Request(base,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:JSON.stringify({consent:true,questions:q})}),env,waitUntil:p=>pending.push(p)});
+const ask=(env,q=['accounting firm'],ip='192.0.2.7')=>onRequest({request:new Request(base,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':ip},body:JSON.stringify({consent:true,questions:q})}),env,waitUntil:p=>pending.push(p)});
 const settle=async()=>{await Promise.all(pending.splice(0));};
 const body=async r=>r.json();
 assert.equal((await onRequest({request:new Request(base+'?status'),env:{}})).status,405,'no status route to hide Alex behind');
 {resetAlertMemory();const r=await ask({});assert.equal(r.status,503);assert.deepEqual(await body(r),{ok:false,error:'not_configured'});await settle();
  assert.equal(sent.length,0,'no mail key: nothing sent, still a real error');}
 {resetAlertMemory();sent.length=0;const env=on();assert.equal((await ask(env)).status,200);assert.equal(calls,1);assert.equal(sent.length,0,'a good answer alerts nobody');
- assert.equal((await ask(env)).status,200);
- const third=await ask(env);assert.equal(third.status,429);const j=await body(third);assert.deepEqual(j,{ok:false,error:'daily_cap'});assert.equal('fallback' in j,false);assert.equal(calls,2);await settle();
- assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['dev1@example.test','dev2@example.test']);assert.match(sent[0].body.subject,/daily_cap/);
- await ask(env);await settle();assert.equal(sent.length,1,'at most one mail an hour');}
+ // No daily total on the real route: 40 different visitors in a row all get an answer, and nobody is mailed.
+ for(let i=0;i<40;i++)assert.equal((await ask(env,['accounting firm'],'192.0.2.'+(10+i))).status,200,'visitor '+i);
+ assert.equal(calls,41);await settle();assert.equal(sent.length,0,'no total cap, so no cap mail');}
 for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_failed'],['money',502,'answer_rejected']]){
- resetAlertMemory();sent.length=0;mode=m;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env);assert.equal(r.status,status,m);assert.deepEqual(await body(r),{ok:false,error},m);await settle();assert.equal(sent.length,1,m+' alerts');}
-{resetAlertMemory();sent.length=0;mode='price';const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env,['What do I get for $1,500?']);
+ resetAlertMemory();sent.length=0;mode=m;const env=on();const r=await ask(env);assert.equal(r.status,status,m);assert.deepEqual(await body(r),{ok:false,error},m);await settle();assert.equal(sent.length,1,m+' alerts');}
+{resetAlertMemory();sent.length=0;mode='price';const env=on();const r=await ask(env,['What do I get for $1,500?']);
  assert.equal(r.status,200);assert.match((await body(r)).answer,/\$1,500/);mode='ok';}
-// 6a. The 500 replies, the $5 stop and the per-visitor throttle on the REAL route (her ruling 22 Dec 2026).
-{resetAlertMemory();sent.length=0;mode='ok';const env=on();delete env.SPRY_CONCIERGE_DAILY_CAP;const c0=calls;
+// 6a. No daily total, the $5 stop and the per-visitor throttle on the REAL route (her ruling 22 Dec 2026).
+{resetAlertMemory();sent.length=0;mode='ok';const env=on();const c0=calls;
  // every model call is added to today's neurons (the $5 stop reads them)
  assert.equal((await ask(env)).status,200);const neu=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'neu:%'").get().s;
  assert.ok(neu()>=1,'a paid call is counted in neurons');const n1=neu();assert.equal((await ask(env)).status,200);assert.ok(neu()>n1);assert.equal(sent.length,0);
  // a model that reports its own tokens is counted by them
  const u0=neu();const real=AI.run;AI.run=async(m,o)=>({...await real(m,o),usage:{prompt_tokens:2000,completion_tokens:200}});await ask(env);AI.run=real;assert.equal(neu()-u0,Math.ceil(2000*4119/1e6+200*34868/1e6));
  assert.equal(calls-c0,3);}
-{resetAlertMemory();sent.length=0;mode='ok';const env=on();delete env.SPRY_CONCIERGE_DAILY_CAP;const c0=calls;
+{resetAlertMemory();sent.length=0;mode='ok';const env=on();const c0=calls;
  await recordSpend(env,1000+Math.ceil(5/DOLLARS_PER_NEURON));
  const r=await ask(env);assert.equal(r.status,429);const j=await body(r);assert.deepEqual(j,{ok:false,error:'spend_stop'});assert.equal('answer' in j||'fallback' in j,false);assert.equal(calls,c0,'the stopped Alex makes no model call');await settle();
  assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['dev1@example.test','dev2@example.test']);assert.match(sent[0].body.subject,/\$5\.\d\d/,'the amount is in the subject');assert.match(sent[0].body.text,/1st of next month/);
  await ask(env);await ask(env);await settle();assert.equal(sent.length,1,'one email a day while the stop holds');}
-{resetAlertMemory();sent.length=0;mode='ok';const env=on();delete env.SPRY_CONCIERGE_DAILY_CAP;const c0=calls;const out=[];
+{resetAlertMemory();sent.length=0;mode='ok';const env=on();const c0=calls;const out=[];
  for(let i=0;i<IP_BURST_LIMIT+3;i++)out.push((await ask(env)).status);await settle();
  assert.deepEqual(out,[...Array(IP_BURST_LIMIT).fill(200),429,429,429]);assert.equal(calls-c0,IP_BURST_LIMIT,'a throttled visitor makes no model call');
  const r=await ask(env);assert.deepEqual(await body(r),{ok:false,error:'too_many_questions'});assert.equal(sent.length,0,'a throttled abuser sends no alarm mail');}
-{resetAlertMemory();sent.length=0;mode='ok';const env=on();delete env.SPRY_CONCIERGE_DAILY_CAP;const real=env.CONCIERGE_DB;
+{resetAlertMemory();sent.length=0;mode='ok';const env=on();const real=env.CONCIERGE_DB;
  env.CONCIERGE_DB={prepare:sql=>/VALUES\(\?1,\?2,\?3\)/.test(sql)?{bind:()=>({run:async()=>{throw new Error('write failed');}})}:real.prepare(sql),raw:real.raw};
  const r=await ask(env);assert.equal(r.status,200,'the buyer still gets the answer already paid for');await settle();assert.equal(sent.length,1);assert.match(sent[0].body.subject,/spend_unreadable/);}
 // 6a2. The stop mail is once a UTC DAY (not an hour), a new day mails again, and its subject carries the amount.
@@ -107,10 +104,10 @@ for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_
  assert.equal(await alertSpendStop(env,5.01,5,{now:new Date('2026-12-23T10:00:00Z'),send}),'sent','the next day mails again');
  assert.equal(out.length,2);assert.match(out[0].subject,/\$5\.00 this month/);}
 // 6b. The input limit (6,000 bytes) is what the cap is sized for: a real prompt fits it, a too-long visitor question is a plain 400 that is never counted, sent to the model or mailed.
-{mode='ok';resetAlertMemory();sent.length=0;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';
+{mode='ok';resetAlertMemory();sent.length=0;const env=on();
  const sizeOf=o=>o.messages.reduce((n,m)=>n+new TextEncoder().encode(m.content).length,0)+1;
  assert.equal((await ask(env,['What do I get for $1,500?'])).status,200);assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES-300,'a real prompt leaves room for the retry line: '+sizeOf(lastIn));
- const c0=calls,used=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'all:%'").get().s;const u0=used();
+ const c0=calls,used=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'ip:%'").get().s;const u0=used();
  const words='price cost Blueprint partnership transformation refund delivery contents timeline team staff workflow intake billing accounting law firm construction clinic school nonprofit automation tools Zapier ChatGPT Claude Copilot audit report'.split(' ');
  const long=o=>{let s='',i=o;while(s.length<490){s+=words[i%words.length]+' ';i+=7;}return s.trim();};
  const big=await ask(env,[long(1),long(4),long(6)]);assert.equal(big.status,400,'a too-long question is the visitor\'s fault');assert.deepEqual(await body(big),{ok:false,error:'bad_request'});
@@ -118,16 +115,21 @@ for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_
 // 6c. The deploy-time setup read (GET /api/health/alex): configured and readable is 200; anything else is a real 503. It never asks the model and never counts a call.
 {mode='ok';const env=on();const c0=calls;const get=(e,method='GET')=>healthRoute(new Request('https://example.com/api/health/alex',{method}),e,'alex');
  const good=await get(env);assert.equal(good.status,200);assert.deepEqual(await good.json(),{ok:true});assert.equal(calls,c0,'the setup read asks no model');
- assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE k LIKE 'all:%' OR k LIKE 'ip:%'").get().c,0,'and counts no call');
- for(const [name,e,error] of [['no binding',{},'not_configured'],['flag off',{...on(),SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'false'},'not_configured'],['no AI',{...on(),AI:undefined},'not_configured'],['cap 0',{...on(),SPRY_CONCIERGE_DAILY_CAP:'0'},'not_configured'],['db down',{...on(),CONCIERGE_DB:fakeD1({failWith:'D1 down'})},'budget_unreadable']]){
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE k LIKE 'min:%' OR k LIKE 'ip:%'").get().c,0,'and counts no call');
+ for(const [name,e,error] of [['no binding',{},'not_configured'],['flag off',{...on(),SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'false'},'not_configured'],['no AI',{...on(),AI:undefined},'not_configured'],['db down',{...on(),CONCIERGE_DB:fakeD1({failWith:'D1 down'})},'budget_unreadable']]){
   const r=await get(e);assert.equal(r.status,503,name);assert.deepEqual(await r.json(),{ok:false,error},name);}
  assert.equal((await get(env,'POST')).status,405);assert.equal(calls,c0,'still no model call');}
 assert.equal(hasUnknownAmount('The Blueprint is $1,500; Partnership is from $25,000.'),false);assert.equal(hasUnknownAmount('It is $99.'),true);assert.equal(hasUnknownAmount('about €5'),true);
 {mode='ok';resetAlertMemory();sent.length=0;const env={...on(),CONCIERGE_DB:fakeD1({failWith:'down'})};const r=await ask(env);assert.equal(r.status,503);assert.deepEqual(await body(r),{ok:false,error:'budget_unreadable'});await settle();assert.equal(sent.length,1);
  const c=calls;const e2=on();e2.CONCIERGE_DB=undefined;assert.equal((await ask(e2)).status,503);assert.equal(calls,c,'no model call without a count');}
-{resetAlertMemory();sent.length=0;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const bad=await onRequest({request:new Request(base,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:'{nope'}),env,waitUntil:p=>pending.push(p)});
+{resetAlertMemory();sent.length=0;const env=on();const bad=await onRequest({request:new Request(base,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:'{nope'}),env,waitUntil:p=>pending.push(p)});
  assert.equal(bad.status,400);await settle();assert.equal(sent.length,0,'a junk request from a visitor never mails the developer');
- for(let i=0;i<IP_DAILY_LIMIT;i++)await ask(env);const lim=await ask(env);assert.equal(lim.status,429);assert.deepEqual(await body(lim),{ok:false,error:'too_many_questions'});await settle();}
+ // the 300 a day ceiling on the real route: logged as abuse, a plain 429, no mail, no model call
+ {const t=new Date();const start=Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate(),0,0);
+  for(let i=0;i<IP_DAILY_LIMIT;i++)assert.equal((await takeCall(env,'192.0.2.7',new Date(start+Math.floor(i/IP_BURST_LIMIT)*60000))).ok,true);
+  const warns=[];const w=console.warn;console.warn=m=>warns.push(String(m));const c=calls;
+  try{const lim=await ask(env);assert.equal(lim.status,429);assert.deepEqual(await body(lim),{ok:false,error:'too_many_questions'});}finally{console.warn=w;}
+  await settle();assert.equal(calls,c,'no model call');assert.deepEqual(warns,['ALEX_IP_DAILY_ABUSE']);assert.equal(sent.length,0);}}
 // 7. The alert: once an hour even without a database; a mail that fails is not hidden (failed), and a new hour mails again.
 {resetAlertMemory();sent.length=0;const env=on();env.CONCIERGE_DB=undefined;
  assert.equal(await alertAlexDown(env,'x',{now:new Date('2026-12-22T10:05:00Z')}),'sent');assert.equal(await alertAlexDown(env,'x',{now:new Date('2026-12-22T10:50:00Z')}),'skipped');
@@ -135,14 +137,14 @@ assert.equal(hasUnknownAmount('The Blueprint is $1,500; Partnership is from $25,
  resetAlertMemory();assert.equal(await alertAlexDown({...env,SPRY_RESEND_KEY:''},'x',{now:day1}),'failed');
  assert.equal(await alertAlexDown(env,'x',{now:day1,send:async()=>new Response('no',{status:500})}),'failed');}
 // 7b. The account's free allowance used up (Workers AI 4006 / 429): its own error, ONE calm mail a UTC day (never the hourly ALEX IS DOWN), a new day mails again, a plain 429 rate limit is still a fault.
-{resetAlertMemory();sent.length=0;mode='quota';const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env);assert.equal(r.status,429);assert.deepEqual(await body(r),{ok:false,error:'ai_allowance_used'});await settle();
+{resetAlertMemory();sent.length=0;mode='quota';const env=on();const r=await ask(env);assert.equal(r.status,429);assert.deepEqual(await body(r),{ok:false,error:'ai_allowance_used'});await settle();
  assert.equal(sent.length,1);assert.match(sent[0].body.subject,/free AI allowance used up until 00:00 UTC/);assert.doesNotMatch(sent[0].body.subject,/ALEX IS DOWN/);
  for(let i=0;i<3;i++){await ask(env);await settle();}assert.equal(sent.length,1,'once a day, not hourly');
  {resetAlertMemory();const e3=on(),ok=async()=>new Response('{}');
   assert.equal(await alertAllowanceUsed(e3,{now:new Date('2026-12-22T01:00:00Z'),send:ok}),'sent');assert.equal(await alertAllowanceUsed(e3,{now:new Date('2026-12-22T23:50:00Z'),send:ok}),'skipped','same UTC day');
   resetAlertMemory();assert.equal(await alertAllowanceUsed(e3,{now:new Date('2026-12-22T23:55:00Z'),send:ok}),'skipped','another instance sees the day in D1');
   assert.equal(await alertAllowanceUsed(e3,{now:new Date('2026-12-23T00:05:00Z'),send:ok}),'sent','next UTC day');}
- resetAlertMemory();sent.length=0;mode='rate';const e2=on();e2.SPRY_CONCIERGE_DAILY_CAP='9';const r2=await ask(e2);assert.equal(r2.status,502);assert.deepEqual(await body(r2),{ok:false,error:'model_failed'});await settle();assert.match(sent[0].body.subject,/ALEX IS DOWN/,'a plain rate limit is a fault, not the allowance');mode='ok';}
+ resetAlertMemory();sent.length=0;mode='rate';const e2=on();const r2=await ask(e2);assert.equal(r2.status,502);assert.deepEqual(await body(r2),{ok:false,error:'model_failed'});await settle();assert.match(sent[0].body.subject,/ALEX IS DOWN/,'a plain rate limit is a fault, not the allowance');mode='ok';}
 globalThis.fetch=realFetch;
 // 8. The page: a failed answer says plainly Alex is not answering, with the email, and never pretends to answer.
 {const conv=(res)=>createAdvisorConversation(undefined,async()=>res()).start('accounting firm');
@@ -151,12 +153,12 @@ globalThis.fetch=realFetch;
  for(const [s,j,e] of [[503,{ok:false,error:'not_configured'},'not_configured'],[502,{ok:false,error:'model_failed'},'model_failed'],[200,{ok:true,answer:'  '},'http_200'],[500,null,'http_500']]){
   const r=await conv(mk(s,j)).remote(true);assert.equal(r.ok,false);assert.equal(r.error,e);assert.equal('answer' in r,false);}
  assert.equal((await createAdvisorConversation(undefined,async()=>{throw new Error('net');}).start('accounting firm').remote(true)).error,'network');
- assert.match(alexDownText,/isn't answering right now/);assert.ok(alexDownText.includes(alexContact));
+ assert.match(alexDownText,/isn't answering right now/);assert.equal(alexFailText({ok:false,error:'too_many_questions'}),alexSlowText);assert.match(alexSlowText,/give me a moment/i);assert.doesNotMatch(alexSlowText,/email|isn't answering/i,'a burst is not an outage');for(const e of ['spend_stop','model_failed','network','http_503'])assert.equal(alexFailText({ok:false,error:e}),alexDownText,e);assert.ok(alexDownText.includes(alexContact));
  const turn=conv(mk(200,{ok:true,answer:'x'}));assert.equal('text' in turn,false,'no canned answer text on a typed question');
  for(const file of ['assets/alex-widget.js','assets/presales-concierge.js']){const js=readFileSync(new URL('../'+file,import.meta.url),'utf8');
-  assert.match(js,/alexDownText/,file);assert.doesNotMatch(js,/alex-status|alexAiOn|setAiMode/,file);
+  assert.match(js,/alexFailText/,file);assert.doesNotMatch(js,/alex-status|alexAiOn|setAiMode/,file);
   assert.doesNotMatch(js,/AI response unavailable|Get guidance/,file);assert.match(js,/r\.ok/,file);
-  if(file.includes('widget'))assert.match(js,/r\.ok\)\{\w+\.textContent=r\.answer;linkAlexPaths\(\w+\);\}else if\(r\.error!=='stale'\)\{\w+\.textContent=alexDownText/,file+': a failed turn shows the plain text and nothing else');
-  else assert.match(js,/answer\.textContent=r\.ok\?r\.answer:alexDownText;\}catch\{answer\.textContent=alexDownText;\}/,file+': in the page box every failed, stale or thrown turn replaces "Alex is thinking" with the plain text');}
+  if(file.includes('widget'))assert.match(js,/r\.ok\)\{\w+\.textContent=r\.answer;linkAlexPaths\(\w+\);\}else if\(r\.error!=='stale'\)\{\w+\.textContent=alexFailText\(r\)/,file+': a failed turn shows the plain text and nothing else');
+  else assert.match(js,/answer\.textContent=r\.ok\?r\.answer:alexFailText\(r\);\}catch\{answer\.textContent=alexDownText;\}/,file+': in the page box every failed, stale or thrown turn replaces "Alex is thinking" with the plain text');}
  const route=readFileSync(new URL('../functions/api/concierge.js',import.meta.url),'utf8');assert.doesNotMatch(route,/fallback:|onRequestGet|callsLeft/);}
 console.log('concierge budget, alert and no-fallback checks passed');

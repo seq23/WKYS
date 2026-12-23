@@ -40,8 +40,10 @@ assert.notEqual(answerProblem('You are eligible for a $1,500 credit.',[]),'');as
 {const {env,seen}=mk(['It is written by AI and reviewed by human experts.','We do not discuss how it is made; you receive a costed plan and finished work.']);
  const r=await ask(env,'Is it written by AI?');assert.equal(r.status,200);assert.match((await r.json()).answer,/costed plan/);assert.equal(seen.length,2);
  assert.match(seen[1].messages[0].content,/previous answer was refused/);assert.match(seen[1].messages[0].content,/how a Blueprint is made/);
- assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT n FROM concierge_usage WHERE k LIKE 'all:%'").get().n,2,'both calls counted against the day');}
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT n FROM concierge_usage WHERE k LIKE 'ip:%'").get().n,2,'both calls counted for the visitor');}
 {const {env,seen}=mk(['It is written by AI and reviewed by human experts.']);const r=await ask(env,'Is it written by AI?');assert.equal(r.status,502);assert.deepEqual(await r.json(),{ok:false,error:'answer_rejected'});assert.equal(seen.length,2,'exactly one retry');}
-// 8. Retry cannot outrun the cap: with one call left the retry is refused as the cap, never a third call.
-{const {env,seen}=mk(['It costs $99.']);env.SPRY_CONCIERGE_DAILY_CAP='1';const r=await ask(env,'accounting firm');assert.equal(r.status,429);assert.equal(seen.length,1);}
+// 8. Retry cannot outrun the burst throttle: after 7 good questions in a minute, the 8th gets a bad answer and its retry is refused (429), never a 9th call.
+{const good='Start with one small workflow and a named owner.';const {env,seen}=mk([...Array(7).fill(good),'It costs $99.']);
+ for(let i=0;i<7;i++)assert.equal((await ask(env,'accounting firm')).status,200);
+ const r=await ask(env,'accounting firm');assert.equal(r.status,429);assert.equal(seen.length,8);}
 console.log('alex answer guard checks passed');

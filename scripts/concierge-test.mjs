@@ -15,8 +15,9 @@ assert.equal((await onRequestPost({request:req(['email me at person@example.com'
 assert.equal(calls,0);
 assert.equal((await onRequestPost({request:req(['accounting firm']),env})).status,200);
 assert.equal(calls,1);
-assert.equal((await onRequestPost({request:req(['accounting firm']),env:{...env,SPRY_CONCIERGE_DAILY_CAP:'1'}})).status,429);
-assert.equal(calls,1);
+for(let i=1;i<8;i++)assert.equal((await onRequestPost({request:req(['accounting firm']),env})).status,200,'8 a minute answer');
+assert.equal((await onRequestPost({request:req(['accounting firm']),env})).status,429,'the 9th in a minute is slowed');
+assert.equal(calls,8);
 console.log('concierge mock checks passed');
 
 import {createSalesPolicy,opening,salesLinks} from '../assets/concierge-sales.js';

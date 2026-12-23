@@ -65,11 +65,12 @@ export async function onRequestPost({request,env,waitUntil}){
   const ip=request.headers.get('CF-Connecting-IP');
   if(!ip)return fail(400,'bad_request');
   // A visitor who asks too fast or too much gets the honest line and NO mail (one abuser must not be able to fill the developer's inbox);
-  // the day's 500 and the month's $5 stop are Alex's own limits and are mailed (hourly, and once a day).
+  // a burst (8 a minute) is told to wait a moment; the month's $5 stop is Alex's own limit and is mailed once a day. There is no daily cap on total replies.
   const refuse=r=>{
+   if(r.reason==='ip')console.warn('ALEX_IP_DAILY_ABUSE');
    if(r.reason==='ip'||r.reason==='burst')return fail(429,'too_many_questions');
    if(r.reason==='spend'){const p=alertSpendStop(env,r.dollars,MONTHLY_PAID_STOP_DOLLARS);if(typeof waitUntil==='function')waitUntil(p);return fail(429,'spend_stop');}
-   return r.reason==='cap'?down(429,'daily_cap'):down(503,'budget_unreadable');
+   return down(503,'budget_unreadable');
   };
   const taken=await takeCall(env,ip);
   if(!taken.ok)return refuse(taken);
