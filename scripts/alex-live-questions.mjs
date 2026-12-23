@@ -1,5 +1,5 @@
 // Asks the real route 13 ordinary buyer questions on the Workers AI FREE tier through the REST API (no paid lane exists; a 429 means the day's 10,000 free neurons are gone, and the run stops).
-// Each question runs the route code with its own fresh counter and its own address, so the per-visitor limit never stops this script. The DEPLOYED site limits one address to 60 questions a day (15 before the raise), so a re-ask against the live site must spread over addresses (IPv4 and IPv6) or wait a day: docs/ALEX-TURN-ON.md.
+// Each question runs the route code with its own fresh counter and its own address, so the per-visitor limit never stops this script. The DEPLOYED site limits one address to 8 questions a minute (and 300 a day as an abuse ceiling), so a re-ask against the live site must pace itself to 8 a minute: docs/ALEX-TURN-ON.md.
 // Run: AI_ACCOUNT_ID=... AI_TOKEN=... node scripts/alex-live-questions.mjs [out.json]   (the token is never printed)
 import {onRequestPost} from '../functions/api/concierge.js';
 import {fakeD1} from './lib/fake-d1.mjs';
