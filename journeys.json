@@ -1,6 +1,7 @@
 {
   "_read_me": "The must-have list of wekeepyouspry.com, walked in a real browser (Chromium and WebKit, with the scroll check) by .github/workflows/journeys.yml. It reads the live site and never presses pay or send: the checkout journey ends at stop_before. One journey per page type (home, question page, directory, workflow page, industry page, sample, scenario, pricing, legal) so the scroll check sees each one.",
   "sites": { "wkys": "https://wekeepyouspry.com" },
+  "allow_errors": [{ "name": "Refused to apply a stylesheet because its hash", "reason": "WebKit phone scroll run only: the scroll check tool's own screenshot/style is refused by this site's style-src self; no such error in Chromium or in the walked journeys (seq-bin #429 comment 8004488623); remove once the tool stops injecting it" }],
   "buy_paths": ["/blueprint", "/pricing"],
   "journeys": [
     {
