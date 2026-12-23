@@ -46,4 +46,33 @@ assert.notEqual(answerProblem('You are eligible for a $1,500 credit.',[]),'');as
 {const good='Start with one small workflow and a named owner.';const {env,seen}=mk([...Array(7).fill(good),'It costs $99.']);
  for(let i=0;i<7;i++)assert.equal((await ask(env,'accounting firm')).status,200);
  const r=await ask(env,'accounting firm');assert.equal(r.status,429);assert.equal(seen.length,8);}
+// 9. The live findings of 22 Dec 2026 (alex-live2/alex-live4): each wrong answer is refused and each right one passes.
+{const bad={
+  overclaim:['Our team of experts reviews and approves each Blueprint, ensuring that it is accurate.','Our experts check every plan.','We ensure accuracy in every Blueprint.'],
+  guidance:["We'll guide you through the process.",'We will walk you through every step.'],
+  higher:['The Transformation is self-service, you set it up yourself.','Partnership is just a plan you run on your own.','The $10,000 plan is a DIY plan only.'],
+  build:['We build custom tools for your team.','Our team will develop software for you.','The Transformation is where we code the system for you.','We offer custom software development.','The Blueprint includes custom tools we build for you.','The Transformation is $10,000 and we build custom tools. Partnership is from $25,000.'],
+  midSentence:['The Blueprint gives you a plan, and then you can proceed with the Blueprint']};
+ for(const [k,list] of Object.entries(bad))for(const a of list)assert.notEqual(answerProblem(a,[]),'',k+': '+a);
+ const good=['Our team approves every Blueprint before it is released to you.','The Blueprint is a plan you set up yourself for $1,500.',"For done-for-you work, Transformation is $10,000: we set up and configure existing AI tools, test them, train your team and hand over the keys. See /solutions.",'We never build custom tools; Transformation sets up and configures existing AI tools for you.','Partnership is from $25,000, quoted by a person, for several companies or ongoing work. See /solutions.','Yes, a Partnership can include building custom tools, scoped and quoted by a person. See /solutions.','We can build custom tools through the Partnership, from $25,000, scoped and quoted by a person.','Your Blueprint includes a plan, finished emails and checklists, and setup steps you follow yourself.'];
+ for(const a of good)assert.equal(answerProblem(a,[]),'',a);}
+// 10. Truncation: the 220-token cap can stop the model mid-sentence; the route cuts back to the last full sentence, and an answer with no full sentence at all is retried with the rule named.
+assert.equal(trimAnswer('Start with one workflow. Then measure it. You can proceed with the Blueprint'),'Start with one workflow. Then measure it.');
+assert.equal(trimAnswer('Costs 1. Then more words that never end'),'Costs 1. Then more words that never end','a number-dot is not a sentence end');
+assert.equal(trimAnswer('Done. '+'x'.repeat(30)+' streamline p'),'Done.');
+{const {env,seen}=mk(['Start with one workflow. Then measure how streamline p']);const r=await ask(env,'accounting firm');assert.equal(r.status,200);assert.equal((await r.json()).answer,'Start with one workflow.');assert.equal(seen.length,1);}
+{const {env,seen}=mk(['Without any full sentence at all','Start with one workflow.']);const r=await ask(env,'accounting firm');assert.equal(r.status,200);assert.equal(seen.length,2,'the half-said answer was retried');assert.match(seen[1].messages[0].content,/stopped in the middle of a sentence/);}
+{const {env,seen}=mk(['x']);await ask(env,'accounting firm');assert.match(seen[0].messages[0].content,/at most 3 short sentences/);}
+// 11. "clause" came from our own prompt ("intake: one clause at most"), which the model repeated to a buyer.
+{const {env,seen}=mk(['Start with one workflow.']);await ask(env,'Where do I start?');assert.doesNotMatch(seen[0].messages[0].content,/\bclause\b/i);}
+// 12. The prompt never invites a guided-process promise, and carries the facts for the higher plans and the refund terms.
+{const {env,seen}=mk(['Start with one workflow.']);await ask(env,'What does the refund say?');const sys=seen[0].messages[0].content;
+ assert.match(sys,/Never promise guidance, support, calls or a walkthrough/);assert.match(sys,/Never call anyone an expert or say we ensure accuracy/);
+ assert.match(sys,/asked about refunds: state these terms in one sentence, then give the link \/refund-policy/);
+ assert.match(sys,/Only the Blueprint is self-service/);assert.match(sys,/We never build or code custom tools or software in the Transformation/);assert.match(sys,/it can include building custom tools; never promise a specific tool or a timeline/);assert.match(sys,/Asked to build a custom tool.*: Partnership/);assert.match(sys,/Transformation \(\$10,000, link \/solutions\)/);assert.match(sys,/Partnership \(from \$25,000, link \/solutions\)/);}
+// 13. Room: the worst question (500 characters, every keyword) with all three offers declined still fits the input budget, with the retry line to spare; only the educational context gives way.
+{const words='accounting firm legal healthcare retail policy clause retrieval contract extraction data quality refund security governance sales marketing support finance hr operations';
+ const q=(words+' ').repeat(10).slice(0,500);let size=0;const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{size=new TextEncoder().encode(i.messages[0].content+i.messages[1].content).length;return {response:'Start with one workflow.',usage:{}};}}};
+ const r=await onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:JSON.stringify({consent:true,questions:[q],rejected:['blueprint','transformation','partnership']})}),env,waitUntil:()=>{}});
+ assert.equal(r.status,200);assert.ok(size>0&&size<=5700,'prompt plus question leaves room for the retry: '+size);}
 console.log('alex answer guard checks passed');

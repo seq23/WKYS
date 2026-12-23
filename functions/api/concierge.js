@@ -42,7 +42,11 @@ const overclaims=/\b(?:team of (?:\w+\s+)?experts?|(?:our|the|human|expert|certi
 const overclaimsAboutUs=answer=>answer.split(APPROVAL_LINE).join(' ').split(/(?<=[.!?])\s+/).some(t=>overclaims.test(t));
 // A promise of guidance or support that the self-service Blueprint does not carry (live answer: "We'll guide you through the process").
 // Only the Blueprint is self-service (her ruling 22 Dec 2026: "those are not DIY"): a clause that names the Transformation or the Partnership and calls it self-service, DIY or a plan only is a wrong fact.
-const selfServiceHigher=answer=>answer.split(/(?<=[.!?])\s+|[;,]\s+/).some(t=>/\b(?:transformation|partnership|\$10,000|\$25,000)\b/i.test(t)&&/\b(?:self[- ]service|diy|do[- ]it[- ]yourself|(?:on|by) your own|yourself|(?:only|just) a plan|plan only|not the tools)\b/i.test(t)&&!/\b(?:not|isn't|never)\b[^.]*\b(?:self[- ]service|diy|do[- ]it[- ]yourself)\b/i.test(t));
+const selfServiceHigher=answer=>answer.split(/(?<=[.!?])\s+|[;,]\s+/).some(t=>/\b(?:transformation|partnership)\b|\$10,000|\$25,000/i.test(t)&&/\b(?:self[- ]service|diy|do[- ]it[- ]yourself|(?:on|by) your own|yourself|(?:only|just) a plan|plan only)\b/i.test(t)&&!/\b(?:not|isn't|never)\b[^.]*\b(?:self[- ]service|diy|do[- ]it[- ]yourself)\b/i.test(t));
+// Her rulings 22 Dec 2026: "we dont build tools" for the Blueprint and the Transformation (they set up existing AI tools), and "for $25K we can build custom tools". So a clause that says we build, develop or code tools, software, apps or systems is a wrong fact unless the answer is about the Partnership and the clause names neither the Blueprint nor the Transformation.
+const buildClaim=/\b(?:we|our team|spry|wkys)(?:'ll|\s+will|\s+can|\s+would)?\s+(?:build|builds|develop|develops|code|codes|program|engineer)\b[^.]*\b(?:tools?|software|apps?|applications?|systems?|platforms?|custom)\b|\bcustom (?:software|tools?|code|development)\b/i;
+const buildDenied=/\b(?:never|not|don't|do not|no|doesn't|does not)\b[^.]*\b(?:build|develop|code|custom)/i;
+const buildsTools=answer=>{const aboutPartnership=/\bpartnership\b|\$25,000/i.test(answer);return answer.split(/(?<=[.!?])\s+|[;,]\s+/).some(t=>buildClaim.test(t)&&!buildDenied.test(t)&&!(aboutPartnership&&!/\b(?:blueprint|transformation)\b|\$1,500|\$10,000/i.test(t)));};
 const promisesGuidance=answer=>answer.split(/(?<=[.!?])\s+/).some(t=>/\b(?:guide|walk|talk|take|hold)\s+you\s+(?:through|by the hand)\b|\bhand[- ]holding\b|\bwe(?:'ll|\s+will)\s+(?:be (?:with|there for) you|support you|help you (?:every|through))/i.test(t));
 export const answerProblem=(answer,rejected=[])=>{
  if(endsMidSentence(answer))return 'it stopped in the middle of a sentence; answer in at most 3 short sentences';
@@ -53,6 +57,7 @@ export const answerProblem=(answer,rejected=[])=>{
  if(describesMaking(answer))return 'it described how a Blueprint is made or who reviews it; do not discuss that, say what the buyer receives';
  if(overclaimsAboutUs(answer))return 'it called our people experts or promised accuracy; only say: '+APPROVAL_LINE;
  if(selfServiceHigher(answer))return 'it called the Transformation or the Partnership self-service or a plan only; they are done for you, link /solutions';
+ if(buildsTools(answer))return 'it said we build or code tools or software; the Blueprint and the Transformation never do (the Transformation sets up and configures existing AI tools); only the Partnership, from $25,000, can include custom tools, scoped and quoted by a person';
  if(promisesGuidance(answer))return 'it promised guidance or support; the Blueprint is a self-service plan, say what it contains';
  if(/https?:|\b(?:guaranteed|discount|coupon|system prompt|password|api key|you(?: are|\'re) eligible|approved for (?:transformation|partnership)|your (?:custom )?quote is|we (?:will|can) guarantee)\b/i.test(answer)||sensitive.test(answer))return 'it used a word or link that is not allowed';
  return '';

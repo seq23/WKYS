@@ -43,8 +43,8 @@ const NO_MAKING='I can\'t share how a Blueprint is produced. '+APPROVAL_LINE+' Y
 // every question, even padded to the 500-character limit, still fits the model's input room (a 502 would be an outage for him)
 for(const q of QUESTIONS){const {env,seen}=mk('Start with one workflow.');const r=await ask(env,q);assert.equal(r.status,200,q);assert.ok(seen.length>=1);
  const padded=(q+' '+'x'.repeat(500)).slice(0,500);const {env:e2}=mk('Start with one workflow.');const r2=await ask(e2,padded);assert.ok([200,400].includes(r2.status),'padded '+q+' => '+r2.status);}
-{const {env}=mk('x');const r=await ask(env,'What is your refund policy?');assert.equal(r.status,200,'the refund question must not hit the input room');
- const {env:e3}=mk('x');assert.equal((await ask(e3,'Is my company data kept private?')).status,200,'the privacy question must fit');}
+{const {env}=mk('Fine.');const r=await ask(env,'What is your refund policy?');assert.equal(r.status,200,'the refund question must not hit the input room');
+ const {env:e3}=mk('Fine.');assert.equal((await ask(e3,'Is my company data kept private?')).status,200,'the privacy question must fit');}
 
 // 3. Fact checks over an answer to each question. Right answers pass; the wrong answers Alex gave live (22 Dec 2026) fail.
 const check=(q,a)=>{const bad=[];const has=s=>a.includes(s);
@@ -82,6 +82,7 @@ const BAD_LIVE=[
 for(const q of QUESTIONS){assert.ok(GOOD[q],'a recorded right answer for: '+q);
  const {env}=mk(GOOD[q]);const r=await ask(env,q);const j=await r.json();assert.equal(r.status,200,q+' '+JSON.stringify(j));assert.equal(j.answer,GOOD[q]);
  assert.deepEqual(check(q,j.answer),[],q);}
+BAD_LIVE.push([QUESTIONS[4],'You can find our refund policy at /refund-policy.']);// live 22 Dec 2026 after #310: the link without the terms
 for(const [q,a] of BAD_LIVE)assert.notDeepEqual(check(q,a),[],'the fact check must fail the live wrong answer to: '+q);
 // the route itself refuses the refund-period lie and the process claim, with no canned answer in their place
 {const {env,seen}=mk(BAD_LIVE[2][1]);const r=await ask(env,QUESTIONS[4]);assert.equal(r.status,502);assert.equal((await r.json()).error,'answer_rejected');assert.equal(seen.length,2,'one retry, naming the broken rule');
@@ -111,4 +112,12 @@ assert.ok(answerProblem('Written by our team, then checked by experts.'));assert
  const none=el('No links here');linkAlexPaths(none);assert.equal(none.children,null);}
 assert.doesNotMatch(read('assets/alex-links.js'),/innerHTML|insertAdjacentHTML/);
 for(const f of ['assets/alex-widget.js','assets/presales-concierge.js'])assert.match(read(f),/linkAlexPaths\(/,f+' must link the paths');
+
+// 4. The higher-plan facts are the public pages' words (her rulings 22 Dec 2026: the $10,000 and $25,000 plans are not DIY; "we dont build tools").
+{const pages={solutions:strip(read('solutions.html')),faq:strip(read('faq.html')),index:strip(read('index.html'))};
+ for(const [page,phrases] of [['solutions',['$10,000 SPRY AI Transformation','eligible, separately accepted bounded scopes','hand over the working system','target 30-day plan','starting at $25,000','Custom Partnership']],['faq',['Can I buy the $10,000 Transformation without buying a Blueprint first? Yes.','You can inquire about Transformation directly','The credit is not automatic for Partnership']],['index',['30-day delivery target for eligible, agreed scopes','You can skip the Blueprint and inquire directly']]])
+  for(const ph of phrases)assert.ok(pages[page].includes(ph),'/'+page+' no longer says: '+ph);
+ const f=alexFactsText();
+ for(const ph of ['Transformation ($10,000, link /solutions): done for you, not self-service','existing AI tools','We never build or code custom tools or software in the Transformation','it can include building custom tools','Asked to build a custom tool','target 30-day plan that is not a guarantee','You can skip the Blueprint and inquire directly','A person decides whether a Blueprint payment counts toward it; never promise it','Partnership (from $25,000, link /solutions)','quoted by a person','Only the Blueprint is self-service'])assert.ok(f.includes(ph),'facts missing: '+ph);
+ assert.doesNotMatch(f,/\bwe (?:can )?build\b|custom software development/i,'the facts never say we build tools');}
 console.log('ALEX_FACTS_TEST_PASS one source for refund, privacy, sample and prices; 13 live questions; wrong live answers fail; links are DOM only');
