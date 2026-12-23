@@ -132,7 +132,7 @@ export function summarize({entries,links,prices,props,confirmedCount=0,drift=[]}
 export function refreshDoc({lines,props,date}){
  const day=new Date(date).toISOString().slice(0,10);
  const out=[`# Directory refresh ${day}`,'',
-  'Written by `scripts/directory-monthly-check.mjs` (monthly, GitHub Actions). This page changes nothing live: it is the monthly record. Fix dead links and prices in `site/directory-data.mjs` and `server/vendor-prices.mjs`, and write any proposed one-pager, in separate pull requests.','',
+  'Written by `scripts/directory-monthly-check.mjs` (monthly, GitHub Actions). This page changes nothing live: it is the monthly record. Dead links, prices and proposed one-pagers are fixed in ONE pull request (by the monthly Claude refresh run once it is scheduled, `data/directory-refresh/schedule.json`, or by a builder); a person lands it.','',
   '## Proposed new one-pagers (searches no one-pager answers)',''];
  const list=props?.list||[];
  if(!list.length)out.push('None this month.');

@@ -13,6 +13,9 @@ on:
     paths:
       - 'scripts/directory-monthly-check.mjs'
       - 'scripts/directory-monthly-check-test.mjs'
+      - 'scripts/directory-refresh-verify.mjs'
+      - 'scripts/directory-refresh-verify-test.mjs'
+      - 'data/directory-refresh/**'
       - '.github/workflows/directory-monthly-check.yml'
 
 # Read the repo and write issues, nothing else: this job fetches outside web pages, so it cannot push or open a pull request.
@@ -30,7 +33,7 @@ jobs:
         with:
           node-version: '22'
       - name: Test the monthly check itself (offline)
-        run: node scripts/directory-monthly-check-test.mjs
+        run: node scripts/directory-monthly-check-test.mjs && node scripts/directory-refresh-verify-test.mjs
       - name: Check every link, price and search gap (live web)
         if: github.event_name != 'push'
         run: node scripts/directory-monthly-check.mjs --out directory-report.md --refresh-md directory-refresh.md
