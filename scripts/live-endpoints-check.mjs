@@ -19,11 +19,13 @@ export async function main(argv=process.argv.slice(2),{fetcher=fetch,log=console
  if(!ORIGIN.test(origin)){log('NAMED STOP [ENDPOINT_UNKNOWN] LIVE_ENDPOINTS_BAD_ORIGIN');return 2;}
  const stops=[];
  // Alex: three tries (a fresh deploy can answer 404/5xx for seconds); a real answer on any try passes.
- let alexWhy='ALEX_UNREACHABLE';
+ let alexWhy='ALEX_UNREACHABLE',notTested=false;
  for(let i=1;i<=3;i++){
   if(i>1)await wait(10000);
   let res;try{res=await fetcher(origin+'/api/concierge',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({consent:true,questions:[ALEX_QUESTION]}),signal:AbortSignal.timeout(40000)});}catch{alexWhy='ALEX_UNREACHABLE';continue;}
   const b=await json(res);
+  // The ACCOUNT's free AI allowance is used up (Workers AI 429): nothing is broken and nothing can be proven until 00:00 UTC. Never a pass, never retried.
+  if(res.status===429&&b?.error==='ai_allowance_used'){alexWhy=null;notTested=true;break;}
   if(res.status===200&&b?.ok===true&&b.fallback!==true&&typeof b.answer==='string'&&b.answer.trim().length>=20){log(`ALEX_LIVE OK answered ${b.answer.trim().length} characters`);alexWhy=null;break;}
   alexWhy='ALEX_HTTP_'+res.status+(typeof b?.error==='string'&&/^[a-z_]{3,30}$/.test(b.error)?' '+b.error:'')+(b?.fallback===true?' FALLBACK':'')+(res.status===200&&b?.ok===true?' EMPTY_ANSWER':'');
  }
@@ -40,6 +42,7 @@ export async function main(argv=process.argv.slice(2),{fetcher=fetch,log=console
   if(why)stops.push([unreachable?'ENDPOINT_UNKNOWN':'ENDPOINT_FAILING',path+' '+why]);else log('ENDPOINT_LIVE OK '+path);
  }
  for(const [name,why] of stops)log(`NAMED STOP [${name}] ${why}`);
- return stops.length?2:0;
+ if(notTested)log('NAMED STOP [ALEX_NOT_TESTED] AI_ALLOWANCE_USED_UNTIL_00:00_UTC (Alex was NOT tested; run again after the reset)');
+ return stops.length?2:notTested?3:0;
 }
 if(import.meta.url===pathToFileURL(process.argv[1]||'').href)process.exit(await main());

@@ -5,7 +5,7 @@ import {offerFacts} from '../../assets/offer-facts.js';
 import {blueprintContentsText} from '../../assets/blueprint-contents.js';
 import {createAlexDiscovery} from '../../assets/alex-intelligence.js';
 import {takeCall,dailyCap} from '../../server/concierge-budget.mjs';
-import {alertAlexDown} from '../../server/concierge-alert.mjs';
+import {alertAlexDown,alertAllowanceUsed} from '../../server/concierge-alert.mjs';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers});
 const model='@cf/meta/llama-3.1-8b-instruct-fp8-fast';
@@ -13,6 +13,8 @@ const sensitive=privateQuestion;
 const injection=unsafeInstruction;
 // No fallback answer exists: Alex answers with the model or fails with a real status and a named error.
 const fail=(status,error)=>reply(status,{ok:false,error});
+// Workers AI says the ACCOUNT's free daily allowance is gone (HTTP 429, code 4006: "you have used up your daily free allocation of 10,000 neurons"). Not Alex's own cap, not a fault.
+export const isAllowanceUsed=e=>/\b4006\b|daily free allocation|used up your daily/i.test(String(e?.message??e??''));
 export const alexConfigured=env=>env.SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED==='true'&&env.SPRY_CONCIERGE_BILLING_MODE==='free_only'&&!!env.AI?.run&&!!env.CONCIERGE_DB?.prepare&&dailyCap(env)>0;
 // The only amounts an answer may quote are the published offer prices; any other amount is refused.
 const knownAmounts=()=>[offerFacts.engagement.display,offerFacts.assessment.display,offerFacts.install.display,'$25,000','$1,500'];
@@ -35,6 +37,7 @@ export async function onRequestPost({request,env,waitUntil}){
  if(request.headers.get('Origin')!==new URL(request.url).origin)return reply(403,{ok:false,error:'forbidden'});
  if(!request.headers.get('content-type')?.includes('application/json'))return reply(415,{ok:false,error:'unsupported'});
  const down=(status,error)=>{const p=alertAlexDown(env,error);if(typeof waitUntil==='function')waitUntil(p);return fail(status,error);};
+ const allowanceUsed=()=>{const p=alertAllowanceUsed(env);if(typeof waitUntil==='function')waitUntil(p);return fail(429,'ai_allowance_used');};
  // An owner attestation is NOT a billing cap. Enable only on a verified Workers AI Free account.
  if(!alexConfigured(env))return down(503,'not_configured');
  try{
@@ -56,7 +59,7 @@ export async function onRequestPost({request,env,waitUntil}){
   let answer='',extra='';
   for(let attempt=0;attempt<2;attempt++){
    if(attempt){const again=await takeCall(env,ip);if(!again.ok)return again.reason==='ip'?fail(429,'too_many_questions'):down(again.reason==='cap'?429:503,again.reason==='cap'?'daily_cap':'budget_unreadable');}
-   let result;try{result=await env.AI.run(model,{messages:[{role:'system',content:system+extra},{role:'user',content:q}],max_tokens:220,temperature:0.2});}catch{return down(502,'model_failed');}
+   let result;try{result=await env.AI.run(model,{messages:[{role:'system',content:system+extra},{role:'user',content:q}],max_tokens:220,temperature:0.2});}catch(e){return isAllowanceUsed(e)?allowanceUsed():down(502,'model_failed');}
    const raw=typeof result?.response==='string'?result.response.trim():'';
    if(!raw)return down(502,'model_failed');
    answer=trimAnswer(raw);

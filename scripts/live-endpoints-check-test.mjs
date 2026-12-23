@@ -20,6 +20,12 @@ for(const [name,res,stop] of [['500',()=>J(500,{error:'x'}),'ENDPOINT_FAILING'],
 // a bad origin is refused, never probed
 {const r=await run(()=>{throw new Error('must not fetch');},['https://evil.example']);assert.equal(r.code,2);assert.match(r.out,/ENDPOINT_UNKNOWN/);}
 // the deploy workflow runs it after production upload, and a red turns the job red (no continue-on-error)
+// the account's free AI allowance used up: a NAMED NOT_TESTED stop (exit 3), never a pass, never red, never retried; a real failure elsewhere still wins
+{let n=0;const r=await run(alex(()=>{n++;return J(429,{ok:false,error:'ai_allowance_used'});}));assert.equal(r.code,3);assert.match(r.out,/NAMED STOP \[ALEX_NOT_TESTED\] AI_ALLOWANCE_USED_UNTIL_00:00_UTC/);assert.doesNotMatch(r.out,/ALEX_LIVE OK|ALEX_NOT_ANSWERING/);assert.equal(n,1,'a spent allowance is not retried');
+ const bad=await run((u,o)=>u.endsWith('/api/concierge')?J(429,{ok:false,error:'ai_allowance_used'}):u.endsWith('scheduling')?J(500,{error:'x'}):okReads(u));assert.equal(bad.code,2,'a failing read is still red');assert.match(bad.out,/ENDPOINT_FAILING/);
+ const own=await run(alex(()=>J(429,{ok:false,error:'daily_cap'})));assert.equal(own.code,2,'Alex\'s own cap is still red');assert.match(own.out,/ALEX_NOT_ANSWERING/);}
+// both workflows turn exit 3 into a warning (not red), and every other code stays red
+for(const f of ['deploy.yml','alex-live-check.yml']){const w=readFileSync(new URL('../.github/workflows/'+f,import.meta.url),'utf8');assert.match(w,/live-endpoints-check\.mjs https:\/\/wekeepyouspry\.com \| tee -a "\$GITHUB_STEP_SUMMARY"; rc=\$\{PIPESTATUS\[0\]\}/,f);assert.match(w,/if \[ "\$rc" = 3 \]; then echo "::warning::ALEX_NOT_TESTED[^\n]*exit 0; fi\n\s+exit "\$rc"/,f);}
 const wf=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');
-assert.match(wf,/node scripts\/live-endpoints-check\.mjs https:\/\/wekeepyouspry\.com \| tee -a "\$GITHUB_STEP_SUMMARY"; exit \$\{PIPESTATUS\[0\]\}/);assert.doesNotMatch(wf,/live-endpoints-check[^\n]*\n[^\n]*continue-on-error/);
+assert.match(wf,/node scripts\/live-endpoints-check\.mjs https:\/\/wekeepyouspry\.com \| tee -a "\$GITHUB_STEP_SUMMARY"; rc=/);assert.doesNotMatch(wf,/live-endpoints-check[^\n]*\n[^\n]*continue-on-error/);
 console.log('live endpoints check passed');

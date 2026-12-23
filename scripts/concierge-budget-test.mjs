@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fakeD1} from './lib/fake-d1.mjs';
-import {takeCall,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT} from '../server/concierge-budget.mjs';
-import {alertAlexDown,resetAlertMemory} from '../server/concierge-alert.mjs';
+import {takeCall,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS} from '../server/concierge-budget.mjs';
+import {alertAlexDown,alertAllowanceUsed,resetAlertMemory} from '../server/concierge-alert.mjs';
 import {onRequest,hasUnknownAmount} from '../functions/api/concierge.js';
 import {createAdvisorConversation,alexDownText,alexContact} from '../assets/concierge-sales.js';
 const day1=new Date('2026-12-22T10:00:00Z'), day2=new Date('2026-12-23T00:00:01Z');
-// 1. Cap: default 400, clamped to 400, junk falls back to the default, 0 is off.
-assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,400);
-assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'50'}),50);
+// 1. Cap: default 40 (Alex's reserve), clamped to 40, junk falls back to the default, 0 is off.
+assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,40);assert.equal(MAX_DAILY_CAP,40);
+// the cap is sized to the reserve search-loop leaves (account allowance minus its ceiling), at the worst call cost: it can never promise more than the reserve
+assert.equal(ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS-SEARCH_LOOP_CEILING_NEURONS);assert.ok(MAX_DAILY_CAP*WORST_CALL_NEURONS<=ALEX_RESERVE_NEURONS,'cap x worst call fits the reserve');assert.ok(MAX_DAILY_CAP>=Math.floor(ALEX_RESERVE_NEURONS/WORST_CALL_NEURONS)-1,'and it is not left far smaller than the reserve allows');
+assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'30'}),30);
 assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'999999'}),MAX_DAILY_CAP);
 for(const junk of ['abc','-5','1.5','NaN',' '])assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:junk}),DEFAULT_DAILY_CAP,junk);
 assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'0'}),0);
@@ -33,7 +35,7 @@ assert.deepEqual(await takeCall({CONCIERGE_DB:fakeD1()},'',day1),{ok:false,reaso
 
 // 6. The real route: no fallback of any kind. Every failure is a real status with a named error, and tells the developer.
 const base='https://example.com/api/concierge';
-let calls=0,mode='ok';const AI={run:async()=>{calls++;if(mode==='throw')throw new Error('model down');if(mode==='empty')return {response:'  '};if(mode==='money')return {response:'It costs $99 a month.'};if(mode==='price')return {response:'The SPRY AI Blueprint is $1,500 and covers your first plan.'};return {response:'Start with document classification and human review.'};}};
+let calls=0,mode='ok';const AI={run:async()=>{calls++;if(mode==='throw')throw new Error('model down');if(mode==='quota')throw new Error('4006: you have used up your daily free allocation of 10,000 neurons, please upgrade to Cloudflare\'s Workers Paid plan.');if(mode==='rate')throw new Error('3040: capacity temporarily exceeded, 429');if(mode==='empty')return {response:'  '};if(mode==='money')return {response:'It costs $99 a month.'};if(mode==='price')return {response:'The SPRY AI Blueprint is $1,500 and covers your first plan.'};return {response:'Start with document classification and human review.'};}};
 const sent=[];const realFetch=globalThis.fetch;globalThis.fetch=async(u,o)=>{sent.push({u:String(u),body:JSON.parse(o.body)});return new Response('{"id":"m1"}',{status:200});};
 const on=()=>({SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',AI,CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'2',SPRY_URGENT_ALERT_TO:'dev1@example.test, dev2@example.test',SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@example.test'});
 const pending=[];
@@ -64,6 +66,15 @@ assert.equal(hasUnknownAmount('The Blueprint is $1,500; Partnership is from $25,
  assert.equal(await alertAlexDown(env,'x',{now:new Date('2026-12-22T11:00:00Z')}),'sent');
  resetAlertMemory();assert.equal(await alertAlexDown({...env,SPRY_RESEND_KEY:''},'x',{now:day1}),'failed');
  assert.equal(await alertAlexDown(env,'x',{now:day1,send:async()=>new Response('no',{status:500})}),'failed');}
+// 7b. The account's free allowance used up (Workers AI 4006 / 429): its own error, ONE calm mail a UTC day (never the hourly ALEX IS DOWN), a new day mails again, a plain 429 rate limit is still a fault.
+{resetAlertMemory();sent.length=0;mode='quota';const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env);assert.equal(r.status,429);assert.deepEqual(await body(r),{ok:false,error:'ai_allowance_used'});await settle();
+ assert.equal(sent.length,1);assert.match(sent[0].body.subject,/free AI allowance used up until 00:00 UTC/);assert.doesNotMatch(sent[0].body.subject,/ALEX IS DOWN/);
+ for(let i=0;i<3;i++){await ask(env);await settle();}assert.equal(sent.length,1,'once a day, not hourly');
+ {resetAlertMemory();const e3=on(),ok=async()=>new Response('{}');
+  assert.equal(await alertAllowanceUsed(e3,{now:new Date('2026-12-22T01:00:00Z'),send:ok}),'sent');assert.equal(await alertAllowanceUsed(e3,{now:new Date('2026-12-22T23:50:00Z'),send:ok}),'skipped','same UTC day');
+  resetAlertMemory();assert.equal(await alertAllowanceUsed(e3,{now:new Date('2026-12-22T23:55:00Z'),send:ok}),'skipped','another instance sees the day in D1');
+  assert.equal(await alertAllowanceUsed(e3,{now:new Date('2026-12-23T00:05:00Z'),send:ok}),'sent','next UTC day');}
+ resetAlertMemory();sent.length=0;mode='rate';const e2=on();e2.SPRY_CONCIERGE_DAILY_CAP='9';const r2=await ask(e2);assert.equal(r2.status,502);assert.deepEqual(await body(r2),{ok:false,error:'model_failed'});await settle();assert.match(sent[0].body.subject,/ALEX IS DOWN/,'a plain rate limit is a fault, not the allowance');mode='ok';}
 globalThis.fetch=realFetch;
 // 8. The page: a failed answer says plainly Alex is not answering, with the email, and never pretends to answer.
 {const conv=(res)=>createAdvisorConversation(undefined,async()=>res()).start('accounting firm');
