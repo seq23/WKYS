@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import {refundFacts} from '../assets/offer-facts.js';
 import {acceptedQuestions} from './p2-publication.mjs';
 import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
-import { head, header, footer, homeOffers, homeCompareTable, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, abs } from '../site/render.mjs';
+import { head, header, footer, homeOffers, homeCompareTable, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, withBase, abs } from '../site/render.mjs';
 import { LANDING } from '../site/pages/index.mjs';
 import { industryCards } from '../site/pages/industries.mjs';
 import { scopeCards, buyerCards, experienceBuyerCards } from '../site/paths.mjs';
@@ -15,7 +15,7 @@ import {sampleCases,sampleHomeSpotlight,sampleIndexBody,sampleDetailBody,sampleP
 import { SCENARIOS, scenarioHubBody, scenarioDetailBody } from '../site/scenarios.mjs';
 import { trustBlock, trustFaq } from '../site/trust-blocks.mjs';
 import { ENTRIES as DIRECTORY } from '../site/directory-data.mjs';
-import { industryBlock, hubBody, entryBody, startBody, startJsonld, START_PATH, entryPath, entryImage, entryTitle, entryDescription, entryJsonld, hubJsonld } from '../site/directory.mjs';
+import { industryBlock, hubBody, entryBody, startBody, startJsonld, START_PATH, entryPath, entryImage, entryTitle, entryDescription, entryJsonld, hubJsonld, fitTitle, fitDescription } from '../site/directory.mjs';
 import { flagOn } from '../site/flags.mjs';
 import { fillLineMarkers } from '../server/line-sets.mjs';
 
@@ -90,7 +90,7 @@ for(const page of samplePages){
 // Dedicated illustrative scenario landing pages (/scenarios/<slug>/).
 for (const scenario of SCENARIOS) {
   const path = `/scenarios/${scenario.slug}/`;
-  const ld = jsonld({
+  const ld = withBase(jsonld({
     path,
     title: scenario.metaTitle,
     description: scenario.metaDescription,
@@ -99,7 +99,7 @@ for (const scenario of SCENARIOS) {
     updated: scenario.updated,
     crumb: scenario.title,
     parentCrumb: { name: 'Illustrative Scenarios', path: '/scenarios' },
-  });
+  }), { path, title: scenario.metaTitle, description: scenario.metaDescription });
   const html = `<!doctype html><html lang="en"><head>${head({ title: scenario.metaTitle, description: scenario.metaDescription, path, clarity: false, jsonld: ld, type: 'article' })}</head><body>${header({ hasForm: false })}${scenarioDetailBody(scenario, SCENARIOS)}${foot}</body></html>`;
   await mkdir(`public/scenarios/${scenario.slug}`, { recursive: true });
   await writeFile(`public/scenarios/${scenario.slug}/index.html`, html);
@@ -109,11 +109,11 @@ for (const scenario of SCENARIOS) {
 // The AI workflow directory (/directory, /directory/<slug>/). While directoryPublic is off it is a preview:
 // built, noindex, and kept out of sitemap.xml and llms.txt.
 { const pub = flagOn('directoryPublic'), css = '/assets/directory.css';
-  const page = (meta, body) => `<!doctype html><html lang="en"><head>${head({ ...meta, clarity: false, css, noindex: !pub })}</head><body class="dir-dark">${header({ hasForm: false })}${body}${foot}<script src="/assets/directory.js" defer></script></body></html>`;
-  await writeFile('public/directory.html', page({ title: 'Free AI Workflow Directory for Business Owners, in Plain English | We Keep You Spry', description: `Free one-page guides to everyday AI for business owners who are not technical: the steps, the tools and what to watch out for.`, path: '/directory', image: '/assets/directory/directory.png', imageAlt: 'Free AI workflow directory by We Keep You Spry', jsonld: hubJsonld(abs) }, hubBody()));
+  const page = (meta, body) => `<!doctype html><html lang="en"><head>${head({ ...meta, jsonld: withBase(meta.jsonld, meta), clarity: false, css, noindex: !pub })}</head><body class="dir-dark">${header({ hasForm: false })}${body}${foot}<script src="/assets/directory.js" defer></script></body></html>`;
+  await writeFile('public/directory.html', page({ title: fitTitle('Free AI Workflow Directory for Business Owners, in Plain English'), description: fitDescription('Free one-page guides to everyday AI for business owners who are not technical: the steps, the tools and what to watch out for.'), path: '/directory', image: '/assets/directory/directory.png', imageAlt: 'Free AI workflow directory by We Keep You Spry', jsonld: hubJsonld(abs) }, hubBody()));
   if (pub) sitemap.push({ loc: abs('/directory'), lastmod: '2026-12-18' });
   await mkdir('public/directory/start-here', { recursive: true });
-  await writeFile('public/directory/start-here/index.html', page({ title: "Where to Start With AI When You're Not Technical | We Keep You Spry", description: 'Five plain steps for business owners who have never set up an AI tool, three easy first jobs, and answers to the questions first-timers ask.', path: START_PATH, type: 'article', image: '/assets/directory/directory.png', imageAlt: 'Where to start with AI: free guide by We Keep You Spry', jsonld: startJsonld(abs) }, startBody()));
+  await writeFile('public/directory/start-here/index.html', page({ title: fitTitle("Where to Start With AI When You're Not Technical"), description: fitDescription('Five plain steps for business owners who have never set up an AI tool, three easy first jobs, and answers to the questions first-timers ask.'), path: START_PATH, type: 'article', image: '/assets/directory/directory.png', imageAlt: 'Where to start with AI: free guide by We Keep You Spry', jsonld: startJsonld(abs) }, startBody()));
   if (pub) sitemap.push({ loc: abs(START_PATH), lastmod: '2026-12-18' });
   for (const e of DIRECTORY) {
     if (!existsSync(entryImage(e).slice(1))) throw Error(`directory: missing share image ${entryImage(e)} (run node scripts/directory-images.mjs)`);

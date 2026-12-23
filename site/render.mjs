@@ -161,6 +161,14 @@ export const service = () => ({
   offers: OFFERS.map(o => ({ '@type': 'Offer', name: o.name, url: abs(o.page), priceCurrency: 'USD', ...(o.from ? { priceSpecification: { '@type': 'PriceSpecification', minPrice: o.price, priceCurrency: 'USD' } } : { price: o.price }), description: `${o.note} ${o.summary}` })),
 });
 
+// A page whose own structured data (HowTo, FAQ, list) was built elsewhere: add the site's Organization and a
+// WebPage node for this page, once, so every such page carries both (directory pages, her ask 23 Dec 2026).
+export function withBase(ld, { path, title, description }) {
+  const own = ld && ld['@graph'] ? ld['@graph'] : ld ? [Object.fromEntries(Object.entries(ld).filter(([k]) => k !== '@context'))] : [];
+  const url = abs(path);
+  return { '@context': 'https://schema.org', '@graph': [ORG, { '@type': 'WebPage', '@id': url + '#page', url, name: title, description, isPartOf: { '@id': SITE.url + '/#website' }, publisher: { '@id': ORG['@id'] } }, ...own.filter(n => n['@type'] !== 'Organization' && n['@type'] !== 'WebPage')] };
+}
+
 export function jsonld({ path, title, description, faq, home, offers, article, published, updated, crumb, parentCrumb, speakable }) {
   const url = abs(path);
   const graph = [ORG];

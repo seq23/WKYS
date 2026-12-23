@@ -18,8 +18,28 @@ export const level = e => LEVELS[e.level] || e.level;
 
 export const entryPath = e => `/directory/${e.slug}/`;
 export const entryImage = e => `/assets/directory/${e.slug}.png`;
-export const entryTitle = e => `${e.title} | Free AI Workflow | We Keep You Spry`;
-export const entryDescription = e => e.summary.length <= 158 ? e.summary : e.summary.slice(0, 155).replace(/\s+\S*$/, '') + '…';
+// Search results cut a title near 60 characters and a description between about 140 and 160, so the page title and
+// the meta description are fitted to those limits here, once, for every directory page (her ask 23 Dec 2026).
+export const TITLE_MAX = 60, DESC_MIN = 140, DESC_MAX = 160;
+export function fitTitle(base, suffixes = [' | We Keep You Spry', ' | WKYS', '']) {
+  for (const s of suffixes) if ((base + s).length <= TITLE_MAX) return base + s;
+  const cut = base.slice(0, TITLE_MAX + 1).replace(/\s+\S*$/, '');
+  return cut.length <= TITLE_MAX ? cut : base.slice(0, TITLE_MAX);
+}
+const DESC_FILL = [' Free and plain English.', ' Steps, tools and what to watch out for.', ' A one-page guide from We Keep You Spry.', ' No jargon.'];
+export function fitDescription(text) {
+  const t = String(text).trim();
+  if (t.length > DESC_MAX) return t.slice(0, DESC_MAX - 4).replace(/\s+\S*$/, '') + '…';
+  if (t.length >= DESC_MIN) return t;
+  let best = null;
+  for (let m = 1; m < 1 << DESC_FILL.length; m++) {
+    const add = DESC_FILL.filter((_, i) => m & 1 << i).join(''), total = t.length + add.length;
+    if (total >= DESC_MIN && total <= DESC_MAX && (!best || Math.abs(total - 150) < Math.abs(best.length - 150))) best = t + add;
+  }
+  return best || t;
+}
+export const entryTitle = e => fitTitle(e.seoTitle || e.title);
+export const entryDescription = e => fitDescription(e.summary);
 export const START_PATH = '/directory/start-here/';
 
 const tags = (e, max = 99) => `<p class="dir-tags"><span class="dir-kind">${esc(kindShort[e.kind])}</span>${e.ind.slice(0, max).map(i => `<span>${esc(indName[i])}</span>`).join('')}</p>`;
