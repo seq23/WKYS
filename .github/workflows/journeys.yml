@@ -21,10 +21,10 @@ permissions:
 
 jobs:
   journeys:
-    uses: seq23/seq-bin/.github/workflows/journeys.yml@fdcf19c8e2ec35a0b7d6c9744b4319d85422a71e
+    uses: seq23/seq-bin/.github/workflows/journeys.yml@c456e07cce2722e27b532127c6ce4a4d611a4350
     with:
       config: journeys.json
-      tool_ref: fdcf19c8e2ec35a0b7d6c9744b4319d85422a71e
+      tool_ref: c456e07cce2722e27b532127c6ce4a4d611a4350
       timeout_minutes: 40
       dead_ends: true
       strict: false
