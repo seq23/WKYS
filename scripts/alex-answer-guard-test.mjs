@@ -75,5 +75,19 @@ assert.equal(trimAnswer('Done. '+'x'.repeat(30)+' streamline p'),'Done.');
 {const words='accounting firm legal healthcare retail policy clause retrieval contract extraction data quality refund security governance sales marketing support finance hr operations';
  const q=(words+' ').repeat(10).slice(0,500);let size=0;const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{size=new TextEncoder().encode(i.messages[0].content+i.messages[1].content).length;return {response:'Start with one workflow.',usage:{}};}}};
  const r=await onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:JSON.stringify({consent:true,questions:[q],rejected:['blueprint','transformation','partnership']})}),env,waitUntil:()=>{}});
- assert.equal(r.status,200);assert.ok(size>0&&size<=5700,'prompt plus question leaves room for the retry: '+size);}
+ assert.equal(r.status,200);assert.ok(size>0&&size<=5670,'prompt plus question leaves room for the retry: '+size);}
+// 14. Reviewer notes, 23 Dec 2026.
+// (a) A sentence that ends in a price is a cut point ("$1,500."), but a plain number-dot still is not.
+assert.equal(trimAnswer('The Blueprint is $1,500. It is a plan you set up yourself and then you can proceed with the'),'The Blueprint is $1,500.');
+assert.equal(trimAnswer('It costs $10,000. Then more words that never end'),'It costs $10,000.');
+assert.equal(trimAnswer('Costs 1. Then more words that never end'),'Costs 1. Then more words that never end');
+// (b) "don't ... yourself" about a higher plan is the right answer, not a self-service claim; the wrong claim is still refused.
+for(const a of ["You don't have to set up the Transformation yourself; we do it for you.","With the Partnership you don\u2019t run anything yourself."])assert.equal(answerProblem(a,[]),'',a);
+for(const a of ['With the Transformation you set it up yourself.','The Partnership is something you do yourself.'])assert.notEqual(answerProblem(a,[]),'',a);
+// (c) The retry line has 330 bytes of room: the worst question, answered badly once, still sends a second call that fits the input budget.
+{const words='accounting firm legal healthcare retail policy clause retrieval contract extraction data quality refund security governance sales marketing support finance hr operations';
+ const q=(words+' ').repeat(10).slice(0,500);const sizes=[];const bad='It is written by AI and reviewed by human experts, and that is entirely how every single Blueprint is made here.';
+ const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{sizes.push(new TextEncoder().encode(i.messages.map(x=>x.content).join('')).length);return {response:sizes.length===1?bad:'Start with one workflow.',usage:{prompt_tokens:1,completion_tokens:1}};}}};
+ const r=await onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.9'},body:JSON.stringify({consent:true,questions:[q],rejected:['blueprint','transformation','partnership']})}),env,waitUntil:()=>{}});
+ assert.equal(r.status,200);assert.equal(sizes.length,2);assert.ok(sizes[0]<=6000-330,'first call leaves 330 bytes: '+sizes[0]);assert.ok(sizes[1]<=6000,'the retry fits: '+sizes[1]);}
 console.log('alex answer guard checks passed');
