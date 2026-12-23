@@ -13,8 +13,10 @@ export const REFUND_DOLLARS=refundFacts.amountDollars;
 export const FACT_AMOUNTS=()=>[usd(REFUND_DOLLARS),usd(REFUND_FEE_DOLLARS)];
 export const APPROVAL_LINE=line('email_assessment_welcome');
 export const alexFactsText=()=>[
- `Refunds (link /refund-policy, never say 30 days): cancel within ${REFUND_CANCEL_HOURS} hours of purchase, before delivery, for ${usd(REFUND_DOLLARS)} (${offerFacts.assessment.display} less a flat ${usd(REFUND_FEE_DOLLARS)} fee); after that or after delivery, generally no change-of-mind refund.`,
+ `Refunds (asked about refunds: state these terms in one sentence, then give the link /refund-policy; never say 30 days): cancel within ${REFUND_CANCEL_HOURS} hours of purchase, before delivery, for ${usd(REFUND_DOLLARS)} (${offerFacts.assessment.display} less a flat ${usd(REFUND_FEE_DOLLARS)} fee); after that or after delivery, generally no change-of-mind refund.`,
  `Privacy (link /privacy): paid intake goes only to commercial AI providers that do not train on customer inputs, with consent; we never sell information; Stripe takes payment, we never see card numbers; Cloudflare Workers AI, which runs this chat, says it keeps no inputs or outputs once the reply is delivered; type no confidential details.`,
+ `Transformation (${offerFacts.install.display}, link /solutions): done for you, not a plan only and not self-service. For an eligible, separately agreed, bounded scope we build, test, document and train, then hand over the working system, under a target 30-day plan that is not a guarantee. You can skip the Blueprint and inquire directly. A person decides whether a Blueprint payment counts toward it; never promise it.`,
+ `Partnership (${offerFacts.engagement.display}, link /solutions): custom, for complex or larger work, owner-reviewed, scoped and quoted by a person. Only the Blueprint is self-service. Several companies or departments, or ongoing work: Partnership. Asked to build it for them: Transformation. A plan only: Blueprint.`,
  `Sample: /sample-blueprint. Timing: we aim to have your Blueprint ready within 72 hours of your intake answers; that is a target, not a guarantee.`,
  `HOW IT IS MADE: if asked whether AI writes it, who writes it or how, say exactly: "I can't share how a Blueprint is produced. ${APPROVAL_LINE} You can see what you receive at /sample-blueprint." Add nothing else.`
 ].join('\n');
