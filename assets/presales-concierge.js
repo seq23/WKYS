@@ -1,6 +1,6 @@
 import {showAlexInsight} from './alex-insight-ui.js';
 import {linkAlexPaths} from './alex-links.js';
-import {sharedSalesPolicy,advisorOfferLink,salesLinks,allowsAdvice,createAdvisorConversation,neutralAdvice,syncOfferVisibility,alexDownText} from './concierge-sales.js';
+import {sharedSalesPolicy,advisorOfferLink,salesLinks,allowsAdvice,createAdvisorConversation,neutralAdvice,syncOfferVisibility,alexDownText,alexFailText} from './concierge-sales.js';
 export {presalesAnswer,presalesQuestion,createPresalesSession} from './concierge-sales.js';
 if(typeof document!=='undefined'){
  const session=createAdvisorConversation();
@@ -23,7 +23,7 @@ if(typeof document!=='undefined'){
    offerLink.hidden=!offer;delete offerLink.dataset.alexOffer;if(offer){offerLink.dataset.alexOffer=offer;offerLink.href=advisorOfferLink(offer,'inline');offerLink.textContent=salesLinks[offer].label;}
    answer.textContent='Alex is thinking…';
    busy=true;buttons.forEach(b=>b.disabled=true);
-   try{const r=await turn.remote(true);answer.textContent=r.ok?r.answer:alexDownText;}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);linkAlexPaths(answer);}
+   try{const r=await turn.remote(true);answer.textContent=r.ok?r.answer:alexFailText(r);}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);linkAlexPaths(answer);}
 
   });
  }

@@ -2,6 +2,7 @@
 // Covers Blueprint ($1,500), Transformation Credited ($8,500 + $1,500 credit locked),
 // Transformation Direct ($10,000), Partnership ($25,000+), and linked Agency Fulfillment.
 import {funnelRequest} from './funnel-client.js';
+import {refundFacts} from './offer-facts.js';
 
 const el=(name,text,cls)=>{const x=document.createElement(name);if(text!==undefined&&text!==null)x.textContent=String(text);if(cls)x.className=cls;return x;};
 const field=(label,node)=>{const x=el('label',label);x.append(node);return x;};
@@ -254,7 +255,7 @@ function renderOrderCard(ord,contact,token,reload){
    isBlueprint
     ?[
       ['goodwill_courtesy','Goodwill Courtesy (preserves workspace & $1,500 credit · max $150)'],
-      ['cancellation_24h','24h Pre-Delivery Cancel ($1,450 — less $50 flat admin fee)'+(ord.policy_clocks?.cancel_24h_open?'':' (window closed)')],
+      ['cancellation_24h',`${refundFacts.cancelHours}h Pre-Delivery Cancel (${refundFacts.amount} — less ${refundFacts.fee} flat admin fee)`+(ord.policy_clocks?.cancel_24h_open?'':' (window closed)')],
       ['reconciliation_settlement','Uncured Defect / Net Settlement Refund'],
       ['duplicate_correction','Duplicate Charge Correction']
      ]
@@ -266,16 +267,16 @@ function renderOrderCard(ord,contact,token,reload){
    isBlueprint?'goodwill_courtesy':'reconciliation_settlement'
   );
 
-  // Blueprint quick presets ($100 / $150 goodwill, or 24h pre-delivery cancel less $50 flat admin fee)
+  // Blueprint quick presets ($100 / $150 goodwill, or 24h pre-delivery cancel less the flat admin fee from refundFacts)
   if(isBlueprint){
    const presetRow=el('div',null,'cockpit-inline of-preset-row');
    const btn100=el('button','Goodwill $100','btn-quiet-sm');btn100.type='button';
    btn100.addEventListener('click',()=>{refundKindSel.value='goodwill_courtesy';amountDollarsIn.value='100.00';bumpKey();syncSettlementGate();});
    const btn150=el('button','Goodwill $150','btn-quiet-sm');btn150.type='button';
    btn150.addEventListener('click',()=>{refundKindSel.value='goodwill_courtesy';amountDollarsIn.value='150.00';bumpKey();syncSettlementGate();});
-   const btnCancel24=el('button','24h Cancel ($1,450 · −$50 admin fee)','btn-danger-outline');btnCancel24.type='button';
+   const btnCancel24=el('button',`${refundFacts.cancelHours}h Cancel (${refundFacts.amount} · −${refundFacts.fee} admin fee)`,'btn-danger-outline');btnCancel24.type='button';
    btnCancel24.disabled=!ord.policy_clocks?.cancel_24h_open;
-   btnCancel24.addEventListener('click',()=>{refundKindSel.value='cancellation_24h';amountDollarsIn.value=(Math.max(0,ord.refundable_remaining_cents-5000)/100).toFixed(2);bumpKey();syncSettlementGate();});
+   btnCancel24.addEventListener('click',()=>{refundKindSel.value='cancellation_24h';amountDollarsIn.value=(Math.max(0,ord.refundable_remaining_cents-refundFacts.feeDollars*100)/100).toFixed(2);bumpKey();syncSettlementGate();});
    presetRow.append(btn100,btn150,btnCancel24);
    strip3.append(presetRow);
    amountDollarsIn.value='100.00';

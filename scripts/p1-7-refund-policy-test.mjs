@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {contractLibrary,POLICY_VERSION} from '../server/contract-library.mjs';
 import {PAGES} from '../site/data.mjs';
+import {readdir} from 'node:fs/promises';
+import {refundFacts} from '../assets/offer-facts.js';
+import {refundFigureProblems} from './lib/refund-figures.mjs';
 const read=path=>readFile(path,'utf8');
 const policy=await read('public/refund-policy.html');
 assert(PAGES.some(p=>p.path==='/refund-policy'));
@@ -19,4 +22,8 @@ for(const kind of ['website-terms','customer-msa','implementation-sow','private-
 const refundFooter=await read('public/index.html');assert(refundFooter.includes('href="/refund-policy"'),'No global policy footer link');
 assert(refundFooter.includes('Spry Labs. All rights reserved.'),'Global footer must include a rights-reserved notice');
 const js=await read('assets/assessment-start.js');assert(js.includes("#readiness-result [name=\"discount_code\"]"),'Discount must read from the displayed result step');
+// ONE refund constant: every built page states the refund exactly as assets/offer-facts.js refundFacts does (the pages that cannot
+// use a build token are checked here, so none can drift). It must find the figures on several pages, never pass on none.
+{let found=0;const bad=[];for(const f of (await readdir('public')).filter(n=>n.endsWith('.html'))){const r=refundFigureProblems(await read('public/'+f),refundFacts);found+=r.found;for(const b of r.bad)bad.push(f+': '+b);}
+ assert.deepEqual(bad,[],'a page states a refund figure that is not the refund constant');assert(found>=20,'the refund figures were not found on the built pages ('+found+')');}
 console.log('P1.7 refund policy, checkout notice, versioned draft and navigation: PASS');

@@ -1,4 +1,5 @@
 import {renderBlueprint,plainDate,filesDeletedNotice,downloadWindowCopy,downloadBanner,revisionBoxState,REVISION_WRONG_MIN,REVISION_TEXT_MAX,portalGreeting,SUBMITTED_DELETION_LINE} from './blueprint-view.js';
+import {refundFacts,offerFacts} from './offer-facts.js';
 import {createIntakeCoach} from './intake-coach.js';
 import {renderIntakeV2} from './intake-v2-form.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined)n.textContent=v;if(c)n.className=c;return n;};
@@ -89,7 +90,7 @@ if(hasReceipt&&(tier==='assessment'||tier==='implementation')){const receipt=el(
   if(a.deletion_live===true)waitCard.append(el('p',SUBMITTED_DELETION_LINE,'waiting-deletion'));
   const refundFoot=el('p',undefined,'waiting-refund muted');
   const refundLink=el('a','Refund Policy');refundLink.href='/refund-policy';
-  refundFoot.append(document.createTextNode('Cancel within 24 hours of purchase before your Blueprint is delivered for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee) — see our '),refundLink,document.createTextNode('.'));
+  refundFoot.append(document.createTextNode(`Cancel within ${refundFacts.cancelHours} hours of purchase before your Blueprint is delivered for a ${refundFacts.amount} refund (${offerFacts.assessment.display} less a flat ${refundFacts.fee} administrative and workspace-provisioning fee) — see our `),refundLink,document.createTextNode('.'));
   waitCard.append(refundFoot);
   root.append(waitCard);
  }if(a.report){
