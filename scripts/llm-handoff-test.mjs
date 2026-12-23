@@ -8,7 +8,7 @@ import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
 import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
-import {renderLLMHandoff,COMPACT_MAX,HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
+import {renderLLMHandoff,COMPACT_MAX,HANDOFF_FILE,SAFETY_FLOOR} from '../server/assessment-llm-handoff.mjs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {volumeText} from './volume-text.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
@@ -162,7 +162,7 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
  const out={};for(const [f,{an,d}] of Object.entries(fam))out[f]=renderLLMHandoff(d,an,{setupFiles:true});
  const block=t=>t.split('\nHOW YOUR AI WORKS WITH YOU\n\n')[1].split('\nHOW TO WORK WITH ')[0];
  const part=(t,name)=>{const m=new RegExp(`(?:^|\\n\\n)\\d+\\. ${name}[^\\n]*\\n([\\s\\S]*?)(?=\\n\\n\\d+\\. [A-Z][A-Z ,'-]+[A-Z](?: \\(|\\n)|$)`).exec(block(t));assert.ok(m,'part missing: '+name);return m[1];};
- const PARTS=['OPENING INTERVIEW','YOUR RULES','WHEN YOU ASK','MEANING, NOT EXACT PHRASING','END OF EVERY ANSWER','TASK SHEETS','WHERE WE LEFT OFF','DECISIONS LOG AND MONTHLY REVIEW','HOW WORK GETS DONE','HOUSE HABITS'];
+ const PARTS=['OPENING INTERVIEW','YOUR RULES','WHEN YOU ASK','MEANING, NOT EXACT PHRASING','END OF EVERY ANSWER','TASK SHEETS','WHERE WE LEFT OFF','DECISIONS LOG','HOW WORK GETS DONE','HOUSE HABITS'];
  for(const [f,t] of Object.entries(out)){const {an,d}=fam[f],b=block(t),ids=d.sections['Workflow inventory'].map(w=>w.workflow_id);
   // H17 every part present and filled from the intake and the Blueprint, in the order the file is read.
   for(const p of PARTS)part(t,p);
@@ -170,7 +170,7 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
   assert.ok(!/Not specified|undefined|null|NaN|<date>\n|STATUS: not started — <date>/.test(b),f+': unfilled line in the block');
   assert.ok(part(t,'YOUR RULES').includes(`"${an.security}"`),f+': security rule not from the intake');
   if(an.approval_boundary)assert.ok(part(t,'YOUR RULES').includes(`"${an.approval_boundary}"`),f+': approval rule not from the intake');
-  for(const id of ids)assert.match(part(t,'TASK SHEETS'),new RegExp(`(?:^|\\n)${id} — [^\\n]+\\nSTATUS: not started — 6 Dec 2026\\nNext step: [^\\n]+\\nOwner: [^\\n]+\\nLast result: none yet\\nOpen question: [^\\n]+`),f+': task sheet '+id);
+  for(const id of ids)assert.match(part(t,'TASK SHEETS'),new RegExp(`(?:^|\\n)${id} — [^\\n]+\\nSTATUS: not started — 6 Dec 2026\\nNext step: [^\\n]+\\nOwner: [^\\n]+\\nLast result: none yet\\nOpen question: [^\\n]+\\nWaits: you`),f+': task sheet '+id);
   // K1 a workflow with a roadmap row points at its roadmap days, never only "starts after <other> is signed off".
   {const rm=d.sections['30/60/90 roadmap']||[],st=rm[0]?.workflow_id;for(const id of ids){if(id===st)continue;const row=rm.find(x=>x.workflow_id===id);if(!row?.window)continue;
    const sh=part(t,'TASK SHEETS').split(`${id} — `)[1].split('\n')[2];assert.match(sh,/^Next step: days [^\n]+ on the 30\/60\/90 roadmap: /,f+': task sheet '+id+' ignores its roadmap days: '+sh);}}
@@ -195,7 +195,7 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
    for(const id of ids){const row=part(t,'HOW WORK GETS DONE').split('\n').find(l=>l.startsWith(id+' — '));for(const step of ['Brief','Check','Release','Prove'])assert.match(row,new RegExp(`${step}: [^.]*(${roles[id].join('|')})`),'functional '+id+' '+step+' without a role');}}
   if(f==='ai_leader')for(const id of ids){assert.match(rules.find(r=>new RegExp(`^\\d+\\. ${id} [^\\n]*a person reviews`).test(r)),/Pass bar: 9 of 10 cases right on facts and decision\./,'ai_leader review rule '+id+' without its pass bar');
    assert.match(part(t,'HOW WORK GETS DONE').split('\n').find(l=>l.startsWith(id+' — ')),/Check: [^\n]*Pass bar: 9 of 10 cases right on facts and decision\. Release/,'ai_leader Check '+id+' without its pass bar');}
-  if(f==='owner'){assert.match(b,/^[^\n]+\n\n1\. DECISIONS LOG AND MONTHLY REVIEW \(part F\)\nDecisions only you can make, each with our recommendation:\n- Decision 1: [^\n]+\n- Decision 2: [^\n]+\n- Decision 3: /,'owner: decisions not first');
+  if(f==='owner'){assert.match(b,/^[^\n]+\n\n1\. DECISIONS LOG \(part F\)\nDecisions only you can make, each with our recommendation:\n- Decision 1: [^\n]+\n- Decision 2: [^\n]+\n- Decision 3: /,'owner: decisions not first');
    assert.ok(!/FOR YOUR SITUATION[\s\S]*Decision 1/.test(head(t)),'owner decisions printed twice');assert.match(part(t,'HOW WORK GETS DONE'),/\nWho does each step:\n/);}
   if(f==='multi_venture')assert.match(part(t,'YOUR RULES'),/Venture switches \(one shared setup\)[^\n]+\n   - Venture 1: Loop Labs: [^\n]*the COO approves/,'multi_venture: per-venture switches and owners');
   // H24 never says how a Blueprint is made.
@@ -214,12 +214,23 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
   assert.match(h,/margin of about 25%\. Inside the margin it ships the work with a one-line note[^\n]*only broken or wrong work fails\. Legal, money and safety items have no margin/,f+': margin');
   assert.match(h,/Every miss becomes a rule: when you correct it, it adds or tightens a rule in YOUR RULES on the spot, shows it, and names the moment/,f+': miss becomes a rule');
   assert.match(h,/Nothing cut is hidden: [^\n]*"Not done:", word for word, [^\n]*just above the status line/,f+': nothing cut hidden');
-  assert.match(h,/Read everything before trying again: [^\n]*reads every output and error first, then fixes every problem in one go/,f+': read everything');
+  assert.match(h,/Read everything before trying again or paying again: [^\n]*reads every output and error first, then fixes every problem in one go/,f+': read everything');
   assert.match(part(t,'HOW WORK GETS DONE'),/Until you confirm it, your AI says "drafted, not yet checked live", never "done"\./,f+': done means seen working');
   assert.match(part(t,'HOW WORK GETS DONE'),/as the person who receives it [^\n]*asks "would they be glad to get this\?"/,f+': judge as the receiver');
   assert.match(part(t,'END OF EVERY ANSWER'),/\n🔴 YOU NEED TO: [^\n]+\n🟡 YOUR YES: [^\n]+\n✅ [^\n]+\nEach choice your AI took on your behalf goes on its own line just above it: ⭐ /,f+': status line');
   assert.match(part(t,'WHERE WE LEFT OFF'),/in 6 lines or fewer[^\n]*\nWHERE WE LEFT OFF \(<date>\) — Done: [^\n]+\nIn progress: [^\n]+\nNext: [^\n]+\nDecisions made: [^\n]+\nRules added: [^\n]+\nSetup and open questions: On: <the parts you chose in the opening interview>/,f+': handoff note');
-  assert.match(part(t,'DECISIONS LOG AND MONTHLY REVIEW'),/On the 1st of each month[^\n]*keep, tighten or cut for each rule in YOUR RULES/,f+': monthly review');
+  assert.match(part(t,'HOUSE HABITS'),/Monthly rule check: on the 1st[^\n]*each rule in YOUR RULES[^\n]*keep, tighten, merge or cut/,f+': monthly rule check');
+  assert.equal((t.match(/Monthly rule check/g)||[]).length,1,f+': the monthly check is said once');
+  // Kit panel items (owner's yes 22 Dec 2026): the safety floor, the free-and-undoable rule, the sheet's Waits line, the
+  // decisions log, and the habits. Meaning is checked; only the safety floor is pinned word for word.
+  assert.ok(part(t,'YOUR RULES').includes(SAFETY_FLOOR),f+': safety floor in YOUR RULES');
+  assert.match(part(t,'YOUR RULES'),/free and can be undone, it decides and does, and tells you on a ⭐ line/,f+': decides the free and undoable');
+  assert.match(part(t,'TASK SHEETS'),/Waits[^\n]*none[^\n]*you[^\n]*outside/,f+': the sheet explains Waits');
+  assert.match(part(t,'DECISIONS LOG'),/logs every ⭐ choice it makes and every yes you give, dated/,f+': decisions log');
+  assert.match(h,/Fixed:/,f+': the Fixed line');assert.ok(h.indexOf('Fixed:')<h.indexOf('Not done:'),f+': Fixed above Not done');
+  assert.match(h,/Failed means tried and broke/,f+': failed means tried and broke');
+  assert.match(h,/Retire, never delete/,f+': retire never delete');
+  assert.ok(!/night[- ]shift/i.test(t.split('HOW TO WORK WITH ')[0].split('HOW YOUR AI WORKS WITH YOU')[1]||''),f+': the handoff block never switches night shift on');
   // the ready-made setup blocks point the assistant at the interview and this block.
   for(const n of ['CLAUDE.md','ChatGPT Project or custom GPT instructions'])assert.match(/===== BEGIN NAME =====\n([\s\S]*?)\n===== END /.exec(t.replace('BEGIN '+n,'BEGIN NAME'))[1],/OPENING INTERVIEW[^\n]*HOW YOUR AI WORKS WITH YOU/,f+': '+n+' does not point at the interview');}
 }

@@ -73,7 +73,7 @@ for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',
  const skill=(k,id)=>k[`your-ai-system/skills/${id}/SKILL.md`];
  for(const id of ['builder-reviewer','expert-panel','legal-floor-growth-copy','rival-facts'])assert.ok(skill(f,id),'business kit ships '+id);
  assert.ok(!skill(f,'ads'),'no ads skill for a buyer who runs no ads');
- for(const n of ['CLAUDE.md','AGENTS.md','GEMINI.md']){const t=f['your-ai-system/'+n];assert.match(t,/## Your methods/,n);for(const m of KIT_METHODS.filter(m=>m.id!=='ads'))assert.ok(t.includes(m.rule),n+' carries the '+m.id+' rule');}
+ for(const n of ['CLAUDE.md','AGENTS.md','GEMINI.md']){const t=f['your-ai-system/'+n];assert.match(t,/## Your methods/,n);for(const m of KIT_METHODS.filter(m=>m.id!=='ads'&&m.id!=='site-proof'))assert.ok(t.includes(m.rule),n+' carries the '+m.id+' rule');}
  const lf=skill(f,'legal-floor-growth-copy');
  assert.ok(lf.includes(answers.v2.biz_customers),'the switch reason starts from their own answer');
  assert.match(lf,/not answered yet: AI, ask me which 1 to 3 competitors/,'a blank answer becomes an interview line');
@@ -96,8 +96,9 @@ for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',
  assert.match(skill(reg,'legal-floor-growth-copy'),/## 2\. The legal floor/,'the legal floor still ships');
  assert.doesNotMatch(reg['website/website-skill/SKILL.md']||'',/promo code/,'nor a rival-page step in the website skill');
  for(const [label,a,opts] of [['household',{...answers,buyer_family:'individual',automation_scope:'personal'},{}],['personal lane',answers,{lane:'personal'}]]){
-  const k=handoffZipFiles(data,a,opts).files;assert.ok(!Object.keys(k).some(n=>n.includes('/skills/')&&KIT_METHODS.some(m=>n.includes(m.id))),label+': no methods');
-  assert.doesNotMatch(k['your-ai-system/CLAUDE.md'],/## Your methods/,label);}}
+  const k=handoffZipFiles(data,a,opts).files;assert.ok(!Object.keys(k).some(n=>n.includes('/skills/')&&KIT_METHODS.some(m=>m.for!=='all'&&n.includes(m.id))),label+': no business-only methods');
+  assert.ok(skill(k,'night-shift'),label+': night shift is for everyone');
+  assert.ok(!k['your-ai-system/CLAUDE.md'].includes(KIT_METHODS.find(m=>m.id==='builder-reviewer').rule),label);}}
 
 // No affiliate links, nothing from the owner's own accounts, in any new file.
 for(const t of [aiSearchFile(),legalChecklistFile(),f['your-ai-system/corrections.md'],f['governance/run-it-like-a-startup.md']])

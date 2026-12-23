@@ -10,4 +10,6 @@ import expertPanel from './expert-panel.mjs';
 import legalFloor from './legal-floor-growth-copy.mjs';
 import ads from './ads.mjs';
 import rivalFacts from './rival-facts.mjs';
-export const KIT_METHODS=Object.freeze([builderReviewer,expertPanel,legalFloor,rivalFacts,ads]);
+import nightShift from './night-shift.mjs';
+import siteProof from './site-proof.mjs';
+export const KIT_METHODS=Object.freeze([builderReviewer,expertPanel,legalFloor,rivalFacts,ads,nightShift,siteProof]);
