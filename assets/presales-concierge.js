@@ -1,5 +1,5 @@
 import {showAlexInsight} from './alex-insight-ui.js';
-import {sharedSalesPolicy,advisorOfferLink,salesLinks,allowsAdvice,createAdvisorConversation,neutralAdvice,syncOfferVisibility} from './concierge-sales.js';
+import {sharedSalesPolicy,advisorOfferLink,salesLinks,allowsAdvice,createAdvisorConversation,neutralAdvice,syncOfferVisibility,alexDownText} from './concierge-sales.js';
 export {presalesAnswer,presalesQuestion,createPresalesSession} from './concierge-sales.js';
 if(typeof document!=='undefined'){
  const session=createAdvisorConversation();
@@ -20,10 +20,9 @@ if(typeof document!=='undefined'){
    if(turn.blocked){answer.textContent=turn.text;latestInsight=null;insightPanel.hidden=true;insightPanel.replaceChildren();offerLink.hidden=true;delete offerLink.dataset.alexOffer;return;}
    latestInsight=turn.insight;insightPanel.hidden=false;showAlexInsight(insightPanel,turn.insight,sharedSalesPolicy.preferences(),'inline');const offer=turn.offer;
    offerLink.hidden=!offer;delete offerLink.dataset.alexOffer;if(offer){offerLink.dataset.alexOffer=offer;offerLink.href=advisorOfferLink(offer,'inline');offerLink.textContent=salesLinks[offer].label;}
-   answer.textContent=turn.text;
-   if(!event.submitter?.hasAttribute('data-alex-ai-send')){session.clearRemote();return;}
+   answer.textContent='Alex is thinking…';
    busy=true;buttons.forEach(b=>b.disabled=true);
-   try{const remote=await turn.remote(true);if(answer.textContent===turn.text)answer.textContent=remote||"AI response unavailable; showing general guidance.\n\n"+turn.text;}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+   try{const r=await turn.remote(true);answer.textContent=r.ok?r.answer:alexDownText;}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
 
   });
  }

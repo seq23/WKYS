@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { softMax, softMin } from './lib/soft-limit.mjs';
 import {onRequestPost} from '../functions/api/concierge.js';
+import {fakeD1} from './lib/fake-d1.mjs';
 import {industries,departments,relevantKnowledge,localOpportunity} from '../assets/concierge-knowledge.js';
 // Knowledge-base sizes are our own lists, so they only warn (no-petty-tests); an empty list still fails.
 assert.ok(industries.length>0&&departments.length>0);softMin(industries.length,29,'concierge industries');softMin(departments.length,13,'concierge departments');
@@ -8,13 +9,13 @@ assert.match(relevantKnowledge('manufacturing operations'),/maintenance/);
 assert.match(localOpportunity('accounting firm'),/Blueprint/);
 const req=questions=>new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({consent:true,questions})});
 let calls=0;
-const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_RATE:{limit:async()=>({success:true})},AI:{run:async()=>{calls++;return {response:'Start with document classification and human review.'}}}};
+const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async()=>{calls++;return {response:'Start with document classification and human review.'}}}};
 assert.equal((await onRequestPost({request:req(['accounting firm']),env:{}})).status,503);
 assert.equal((await onRequestPost({request:req(['email me at person@example.com']),env})).status,400);
 assert.equal(calls,0);
 assert.equal((await onRequestPost({request:req(['accounting firm']),env})).status,200);
 assert.equal(calls,1);
-assert.equal((await onRequestPost({request:req(['accounting firm']),env:{...env,CONCIERGE_RATE:{limit:async()=>({success:false})}}})).status,429);
+assert.equal((await onRequestPost({request:req(['accounting firm']),env:{...env,SPRY_CONCIERGE_DAILY_CAP:'1'}})).status,429);
 assert.equal(calls,1);
 console.log('concierge mock checks passed');
 
@@ -86,16 +87,16 @@ assert.deepEqual(points,[{indexes:['alex'],blobs:['inline','question'],doubles:[
 const optout=createSalesPolicy();optout.recommend('no paid services');optout.resetConversation();assert.equal(optout.recommend('need automation'),null);assert.equal(allowsAdvice('We will implement this for you',{rejected:['transformation']}),false);
 assert.equal((await onRequestPost({request:req(['accounting firm']),env:{...env,SPRY_CONCIERGE_BILLING_MODE:'paid'}})).status,503);
 
-// Both UI adapters use the same privacy, fallback and consent-epoch contract.
+// Both UI adapters use the same privacy, no-fallback and consent-epoch contract.
 import {createAdvisorConversation} from '../assets/concierge-sales.js';
 const commonPolicy=createSalesPolicy();commonPolicy.reset();let remoteCalls=0;
 const common=createAdvisorConversation(commonPolicy,async()=>{remoteCalls++;return new Response(JSON.stringify({ok:true,answer:'Start with a workflow inventory.'}));});
 assert.equal(common.start('email me at person@example.com').blocked,true);
 assert.equal(remoteCalls,0);
-const turn=common.start('I run an accounting firm');assert.ok(turn.text);assert.equal(remoteCalls,0);
-assert.equal(await turn.remote(),null);assert.equal(await turn.remote(false),null);assert.equal(remoteCalls,0);
-assert.equal(await turn.remote(true),'Start with a workflow inventory.');assert.equal(remoteCalls,1);
-common.clearRemote();assert.equal(await turn.remote(true),null);assert.equal(remoteCalls,1);
+const turn=common.start('I run an accounting firm');assert.equal('text' in turn,false);assert.equal(remoteCalls,0);
+assert.equal((await turn.remote()).ok,false);assert.equal((await turn.remote(false)).ok,false);assert.equal(remoteCalls,0);
+assert.deepEqual(await turn.remote(true),{ok:true,answer:'Start with a workflow inventory.'});assert.equal(remoteCalls,1);
+common.clearRemote();assert.equal((await turn.remote(true)).ok,false);assert.equal(remoteCalls,1);
 common.start('no sales pitches');assert.equal(common.start('automation roadmap').offer,null);
-assert.doesNotMatch(common.start('accounting firm').text,/Blueprint/i);
+assert.equal(common.start('accounting firm').offer,null);
 commonPolicy.reset();

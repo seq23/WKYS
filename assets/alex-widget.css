@@ -13,3 +13,5 @@
 .alex-widget form .alex-local-send,#presales-question-form .alex-local-send{background:transparent;color:#165c3a;border:0;padding:.35rem .5rem;text-decoration:underline;font:inherit;cursor:pointer}.alex-widget form .alex-local-send:disabled,#presales-question-form .alex-local-send:disabled{opacity:.6;cursor:default}#presales-question-form .alex-note{font-size:.85rem;margin:.25rem 0}
 /* 22 Dec 2026 (owner's yes): on phones the closed bubble is the small round picture, so it never covers the no-call line under the main button. The words stay in the button for screen readers. */
 @media(max-width:600px){.alex-widget .alex-toggle{font-size:0;gap:0;padding:.3rem;border-radius:50%}.alex-widget .alex-toggle .alex-portrait{margin:0;width:44px;height:44px}}
+/* Phones: while the page scrolls the closed bubble steps aside, so it never sits on a headline being read. */
+@media(max-width:600px){.alex-widget .alex-toggle{width:40px;height:40px;transition:opacity .2s}.alex-widget .alex-toggle .alex-portrait{width:40px;height:40px}.alex-widget.alex-quiet .alex-toggle[aria-expanded=false]{opacity:0;pointer-events:none}}

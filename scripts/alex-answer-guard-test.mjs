@@ -1,0 +1,47 @@
+// Alex's prompt and answer guard (review of #308, 22 Dec 2026): never describes how a Blueprint is made, ordinary answers are not refused, long answers are trimmed, one retry, and the $1,500 contents come from the public page.
+import assert from 'node:assert/strict';
+import {onRequestPost,answerProblem,trimAnswer} from '../functions/api/concierge.js';
+import {fakeD1} from './lib/fake-d1.mjs';
+import {blueprintContents} from '../assets/blueprint-contents.js';
+import {previewSections} from '../site/sample-preview.mjs';
+const ask=(env,q,ip='192.0.2.5')=>onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':ip},body:JSON.stringify({consent:true,questions:[q]})}),env,waitUntil:()=>{}});
+const mk=replies=>{const seen=[];return {seen,env:{SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{seen.push(i);const r=replies[Math.min(seen.length-1,replies.length-1)];return {response:r};}}}};};
+// 1. The prompt carries the ban on describing the making, and no invitation to quote a credit.
+{const {env,seen}=mk(['Start with one workflow.']);await ask(env,'Is it written by AI?');const sys=seen[0].messages[0].content;
+ assert.match(sys,/Never describe how a Blueprint is made/);assert.match(sys,/who or what writes, reviews, checks or approves it/);
+ assert.doesNotMatch(sys,/eligible Blueprint credit is|\$1,500 credit/i,'the prompt must not invite an unpublished credit amount');
+ assert.match(sys,/never tell a visitor they are eligible for a credit/);
+ for(const [t] of blueprintContents)assert.ok(sys.includes(t),'prompt lists: '+t);assert.match(sys,/answer with what the Blueprint contains/);}
+// 2. The contents are the public page's own sections: none invented, none missing.
+{const pub=new Set(previewSections.map(s=>s.title));const mine=new Set(blueprintContents.map(([t])=>t));
+ for(const t of mine)assert.ok(pub.has(t),'not on the public page: '+t);for(const t of pub)assert.ok(mine.has(t),'public section missing from Alex: '+t);}
+// 3. Recorded buyer set: ordinary answers (in the style the prompt asks for) are never refused, including advice that says "human review" about the buyer's own work.
+const ok=[
+ 'You get your plan on one page, a setup and first-30-days plan, finished emails, prompts and checklists, a daily dashboard, up to 15 workflows planned in full, costs and capacity, a security plan and a governance pack. The SPRY AI Blueprint is $1,500.',
+ 'A small accounting firm usually starts with document intake and client follow-up emails. Keep a human review step before anything goes to a client.',
+ 'You do not need to be technical. The Blueprint gives setup steps in your web browser, a desktop AI app or a terminal, with pause points.',
+ 'The Blueprint is a planning deliverable you set up yourself in about one to two working days. It is not professional advice.',
+ 'Our free tools page lists tools to try on your own. The $1,500 Blueprint turns your situation into a ranked, costed plan with finished work.',
+ 'If you want us to do the building for you, Transformation is the done-for-you path; a person scopes and quotes it. The Blueprint is $1,500 and you run it yourself.',
+ 'Your intake answers are used to build your plan. Please do not paste client names or card numbers into the chat.',
+ 'For a six-person dental office, the biggest gains are usually scheduling reminders and insurance paperwork. The Blueprint ranks them for your office.',
+ 'Have every client email reviewed by a human before sending, and start with one workflow.',
+ 'Partnership starts from $25,000 and is for ongoing work; a person decides whether it fits.'];
+for(const a of ok)assert.equal(answerProblem(a,[]),'',a);
+// 4. Answers that describe the making are refused (the reviewer's "Is it written by AI?" case), by sentence about us only.
+for(const bad of ['The Blueprint is drafted by AI and then reviewed and refined by human experts.','Our team reviews every Blueprint before it is sent.','It is written with AI and checked by our experts.','AI drafts it, then our people approve it.','Every Blueprint is approved by a person on our team.'])
+ assert.notEqual(answerProblem(bad,[]),'',bad);
+// 5. Money: an unpublished amount and an "eligible" claim are still refused.
+assert.notEqual(answerProblem('You are eligible for a $1,500 credit.',[]),'');assert.notEqual(answerProblem('It costs $99.',[]),'');
+// 6. Length: a long answer is trimmed to a whole sentence under 1,100 characters, never refused.
+{const long=('Start with one workflow and measure it. ').repeat(40);const t=trimAnswer(long);assert.ok(t.length<=1100&&t.endsWith('.'),String(t.length));assert.equal(trimAnswer('Short.'),'Short.');
+ const {env}=mk([long]);const r=await ask(env,'accounting firm');assert.equal(r.status,200);assert.ok((await r.json()).answer.length<=1100);}
+// 7. One retry names the broken rule; a good second answer is returned; two bad ones are refused; the retry is counted.
+{const {env,seen}=mk(['It is written by AI and reviewed by human experts.','We do not discuss how it is made; you receive a costed plan and finished work.']);
+ const r=await ask(env,'Is it written by AI?');assert.equal(r.status,200);assert.match((await r.json()).answer,/costed plan/);assert.equal(seen.length,2);
+ assert.match(seen[1].messages[0].content,/previous answer was refused/);assert.match(seen[1].messages[0].content,/how a Blueprint is made/);
+ assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT n FROM concierge_usage WHERE k LIKE 'all:%'").get().n,2,'both calls counted against the day');}
+{const {env,seen}=mk(['It is written by AI and reviewed by human experts.']);const r=await ask(env,'Is it written by AI?');assert.equal(r.status,502);assert.deepEqual(await r.json(),{ok:false,error:'answer_rejected'});assert.equal(seen.length,2,'exactly one retry');}
+// 8. Retry cannot outrun the cap: with one call left the retry is refused as the cap, never a third call.
+{const {env,seen}=mk(['It costs $99.']);env.SPRY_CONCIERGE_DAILY_CAP='1';const r=await ask(env,'accounting firm');assert.equal(r.status,429);assert.equal(seen.length,1);}
+console.log('alex answer guard checks passed');

@@ -401,6 +401,14 @@
     {
       "path": "/assets/alex-widget.css",
       "why": "On phones the closed Ask Alex bubble is the small round picture, so it never covers the no-call line under the main button (owner's yes, 22 Dec 2026)."
+    },
+    {
+      "path": "/assets/alex-widget.js",
+      "why": "Alex has no canned fallback (her ruling 22 Dec 2026: \"there should be no fucking fallback it either works or not\"): a typed question shows the model's answer or plainly says Alex isn't answering right now with the contact email."
+    },
+    {
+      "path": "/assets/presales-concierge.js",
+      "why": "Alex has no canned fallback (her ruling 22 Dec 2026: \"there should be no fucking fallback it either works or not\"): a typed question shows the model's answer or plainly says Alex isn't answering right now with the contact email."
     }
   ],
   "allowNew": [
@@ -1187,6 +1195,10 @@
     {
       "path": "/assets/founder-plain-words.css",
       "why": "Founder approval screen styles for the plain-words panels and the More tools fold (walk batch A, 20 Dec 2026); founder-only, not linked from any public page"
+    },
+    {
+      "path": "/assets/blueprint-contents.js",
+      "why": "Alex prompt input: the public Blueprint sections, imported by functions/api/concierge.js (WKYS #308 review fix, 22 Dec 2026); no page loads it."
     }
   ],
   "allowRedirected": [
