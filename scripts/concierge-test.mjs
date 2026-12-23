@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { softMax, softMin } from './lib/soft-limit.mjs';
 import {onRequestPost} from '../functions/api/concierge.js';
+import {fakeD1} from './lib/fake-d1.mjs';
 import {industries,departments,relevantKnowledge,localOpportunity} from '../assets/concierge-knowledge.js';
 // Knowledge-base sizes are our own lists, so they only warn (no-petty-tests); an empty list still fails.
 assert.ok(industries.length>0&&departments.length>0);softMin(industries.length,29,'concierge industries');softMin(departments.length,13,'concierge departments');
@@ -8,13 +9,13 @@ assert.match(relevantKnowledge('manufacturing operations'),/maintenance/);
 assert.match(localOpportunity('accounting firm'),/Blueprint/);
 const req=questions=>new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({consent:true,questions})});
 let calls=0;
-const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_RATE:{limit:async()=>({success:true})},AI:{run:async()=>{calls++;return {response:'Start with document classification and human review.'}}}};
+const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async()=>{calls++;return {response:'Start with document classification and human review.'}}}};
 assert.equal((await onRequestPost({request:req(['accounting firm']),env:{}})).status,503);
 assert.equal((await onRequestPost({request:req(['email me at person@example.com']),env})).status,400);
 assert.equal(calls,0);
 assert.equal((await onRequestPost({request:req(['accounting firm']),env})).status,200);
 assert.equal(calls,1);
-assert.equal((await onRequestPost({request:req(['accounting firm']),env:{...env,CONCIERGE_RATE:{limit:async()=>({success:false})}}})).status,429);
+assert.equal((await onRequestPost({request:req(['accounting firm']),env:{...env,SPRY_CONCIERGE_DAILY_CAP:'1'}})).status,429);
 assert.equal(calls,1);
 console.log('concierge mock checks passed');
 

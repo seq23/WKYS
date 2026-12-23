@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {fakeD1} from './lib/fake-d1.mjs';
 import {ALEX_SCOPES,ALEX_ROLES,identifyAlexSignals,createAlexDiscovery} from '../assets/alex-intelligence.js';
 import {taxonomy} from '../server/targeting-taxonomy.mjs';
 import {createSalesPolicy,advisorOfferLink,allowsAdvice,createAdvisorConversation,salesLinks} from '../assets/concierge-sales.js';
@@ -57,7 +58,7 @@ declinedSession.start('No sales pitches');assert.equal(declinedSession.start('I 
 assert.doesNotMatch(declinedSession.start('For our department').text,/Partnership|Blueprint|Transformation/i);
 assert.equal(declinedSession.start('email me at a@example.com').blocked,true);
 const req=(questions,rejected=[])=>new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({consent:true,questions,rejected})});
-let system='';const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_RATE:{limit:async()=>({success:true})},AI:{run:async(_m,{messages})=>{system=messages[0].content;return {response:'Review workflow scope and human approvals before implementation.'};}}};
+let system='';const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(_m,{messages})=>{system=messages[0].content;return {response:'Review workflow scope and human approvals before implementation.'};}}};
 assert.equal((await onRequestPost({request:req(['Build this for us','Multiple departments']),env})).status,200);
 assert.match(system,/route=partnership_review/);
 assert.match(system,/not approval/);
