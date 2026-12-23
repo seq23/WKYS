@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {fakeD1} from './lib/fake-d1.mjs';
-import {takeCall,callsLeft,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT} from '../server/concierge-budget.mjs';
-import {onRequest} from '../functions/api/concierge.js';
-import {alexAiOn,setAiMode} from '../assets/alex-status.js';
+import {takeCall,dailyCap,DEFAULT_DAILY_CAP,MAX_DAILY_CAP,IP_DAILY_LIMIT} from '../server/concierge-budget.mjs';
+import {alertAlexDown,resetAlertMemory} from '../server/concierge-alert.mjs';
+import {onRequest,hasUnknownAmount} from '../functions/api/concierge.js';
+import {createAdvisorConversation,alexDownText,alexContact} from '../assets/concierge-sales.js';
 const day1=new Date('2026-12-22T10:00:00Z'), day2=new Date('2026-12-23T00:00:01Z');
-
-// 1. Cap: default 300, clamped to 400, junk falls back to the default, 0 is off.
-assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,300);
+// 1. Cap: default 400, clamped to 400, junk falls back to the default, 0 is off.
+assert.equal(dailyCap({}),DEFAULT_DAILY_CAP);assert.equal(DEFAULT_DAILY_CAP,400);
 assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'50'}),50);
 assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'999999'}),MAX_DAILY_CAP);
 for(const junk of ['abc','-5','1.5','NaN',' '])assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:junk}),DEFAULT_DAILY_CAP,junk);
@@ -16,10 +17,8 @@ assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'0'}),0);
 {const env={CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'20'};let ok=0,refused=[];
  for(let i=0;i<30;i++){const r=await takeCall(env,'198.51.100.'+i,day1);r.ok?ok++:refused.push(r.reason);}
  assert.equal(ok,20);assert.equal(refused.length,10);assert.ok(refused.every(x=>x==='cap'));
- assert.equal(await callsLeft(env,day1),false);
  // 3. A new UTC day starts fresh, and old rows are removed.
  assert.equal((await takeCall(env,'198.51.100.1',day2)).ok,true);
- assert.equal(await callsLeft(env,day2),true);
  assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE day<'2026-12-23'").get().c,0);}
 // 4. One IP cannot spend the whole day, and the raw IP is never stored.
 {const env={CONCIERGE_DB:fakeD1()};const reasons=[];for(let i=0;i<IP_DAILY_LIMIT+3;i++)reasons.push((await takeCall(env,'203.0.113.9',day1)).reason??'ok');
@@ -28,45 +27,56 @@ assert.equal(dailyCap({SPRY_CONCIERGE_DAILY_CAP:'0'}),0);
  assert.equal(env.CONCIERGE_DB.raw.prepare("SELECT count(*) c FROM concierge_usage WHERE k LIKE '%203.0.113%'").get().c,0);}
 // 5. Outage: no database, a database that errors, no IP, cap 0: every one is refused as unavailable.
 for(const env of [{},{CONCIERGE_DB:fakeD1({failWith:'D1 down'})},{CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'0'}]){
- assert.deepEqual(await takeCall(env,'192.0.2.1',day1),{ok:false,reason:'unavailable'});assert.equal(await callsLeft(env,day1),false);}
+ assert.deepEqual(await takeCall(env,'192.0.2.1',day1),{ok:false,reason:'unavailable'})}
 assert.deepEqual(await takeCall({CONCIERGE_DB:fakeD1()},'',day1),{ok:false,reason:'unavailable'});
 
-// 6. The real route. Off by default; the status read says so; no model call; never a Pages-impossible binding.
-const base='https://example.com/api/concierge';
-let calls=0;const AI={run:async()=>{calls++;return {response:'Start with document classification and human review.'};}};
-const on=()=>({SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',AI,CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'2'});
-const status=async env=>(await (await onRequest({request:new Request(base+'?status'),env})).json());
-const ask=env=>onRequest({request:new Request(base,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:JSON.stringify({consent:true,questions:['accounting firm']})}),env});
-assert.deepEqual(await status({}),{ok:true,enabled:false});
-assert.deepEqual(await status({...on(),SPRY_CONCIERGE_BILLING_MODE:'paid'}),{ok:true,enabled:false});
-assert.deepEqual(await status({...on(),CONCIERGE_DB:undefined}),{ok:true,enabled:false});
-assert.deepEqual(await status({...on(),CONCIERGE_DB:fakeD1({failWith:'down'})}),{ok:true,enabled:false});
-assert.equal((await onRequest({request:new Request(base),env:{}})).status,405);
-{const env=on();assert.deepEqual(await status(env),{ok:true,enabled:true});
- assert.equal((await ask(env)).status,200);assert.equal(calls,1);
- assert.equal((await ask(env)).status,200);assert.equal(calls,2);
- const third=await ask(env);assert.equal(third.status,429);assert.equal((await third.json()).fallback,true);assert.equal(calls,2);
- assert.deepEqual(await status(env),{ok:true,enabled:false});}
-{const env={...on(),CONCIERGE_DB:fakeD1({failWith:'down'})};const r=await ask(env);assert.equal(r.status,503);assert.equal(calls,2);}
-{const env=on();env.CONCIERGE_DB=undefined;assert.equal((await ask(env)).status,503);assert.equal(calls,2);}
 
-// 7. The page asks once, and anything but enabled:true is OFF.
-const reply=(body,ok=true)=>async()=>({ok,json:async()=>body});
-const fresh=async load=>{const m=await import('../assets/alex-status.js?'+Math.random());return m.alexAiOn(load);};
-assert.equal(await fresh(reply({ok:true,enabled:true})),true);
-for(const [name,load] of Object.entries({off:reply({ok:true,enabled:false}),http503:reply({ok:false},false),junk:reply({enabled:'true'}),missing:reply({ok:true}),throws:async()=>{throw new Error('net');},badjson:async()=>({ok:true,json:async()=>{throw new Error('x');}})}))assert.equal(await fresh(load),false,name);
-{let n=0;const m=await import('../assets/alex-status.js?once');const l=async()=>{n++;return {ok:true,json:async()=>({ok:true,enabled:true})};};await m.alexAiOn(l);await m.alexAiOn(l);assert.equal(n,1);}
-// 8. Mode switch: off shows plain "Get guidance", hides the AI consent; on restores both.
-{const mk=()=>{const attrs={'aria-describedby':'n1'};return {textContent:'Ask Alex',dataset:{},setAttribute:(k,v)=>attrs[k]=v,removeAttribute:k=>delete attrs[k],attrs};};
- const button=mk(),notice={id:'n1',hidden:false};const form={querySelector:s=>s==='[data-alex-ai-send]'?button:notice};
- setAiMode(form,false);assert.equal(button.textContent,'Get guidance');assert.equal(notice.hidden,true);assert.equal(button.attrs['aria-describedby'],undefined);
- setAiMode(form,true);assert.equal(button.textContent,'Ask Alex');assert.equal(notice.hidden,false);assert.equal(button.attrs['aria-describedby'],'n1');}
-// 9. The two widgets: typed AI only when the server said on; a failed answer shows plain guidance, never a failure line.
-import {readFileSync} from 'node:fs';
-for(const f of ['assets/alex-widget.js','assets/presales-concierge.js']){const js=readFileSync(new URL('../'+f,import.meta.url),'utf8');
- assert.match(js,/alexAiOn\(\)\.then/,f);assert.match(js,/!aiOn\|\|!(?:e|event)\.submitter\?\.hasAttribute\('data-alex-ai-send'\)/,f);
- assert.doesNotMatch(js,/AI response unavailable/,f);assert.match(js,/else\{aiOn=false;setAiMode\(form,false\);\}/,f);assert.match(js,/setAiMode\(form,false\)/,f);}
-{const js=readFileSync(new URL('../assets/alex-widget.js',import.meta.url),'utf8'),css=readFileSync(new URL('../assets/alex-widget.css',import.meta.url),'utf8');
- assert.match(js,/addEventListener\('scroll',\(\)=>\{root\.classList\.add\('alex-quiet'\)/);
- assert.match(css.slice(css.lastIndexOf('@media(max-width:600px)')),/\.alex-widget\.alex-quiet \.alex-toggle\[aria-expanded=false\]\{opacity:0;pointer-events:none\}/);}
-console.log('concierge budget and status checks passed');
+// 6. The real route: no fallback of any kind. Every failure is a real status with a named error, and tells the developer.
+const base='https://example.com/api/concierge';
+let calls=0,mode='ok';const AI={run:async()=>{calls++;if(mode==='throw')throw new Error('model down');if(mode==='empty')return {response:'  '};if(mode==='money')return {response:'It costs $99 a month.'};if(mode==='price')return {response:'The SPRY AI Blueprint is $1,500 and covers your first plan.'};return {response:'Start with document classification and human review.'};}};
+const sent=[];const realFetch=globalThis.fetch;globalThis.fetch=async(u,o)=>{sent.push({u:String(u),body:JSON.parse(o.body)});return new Response('{"id":"m1"}',{status:200});};
+const on=()=>({SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',AI,CONCIERGE_DB:fakeD1(),SPRY_CONCIERGE_DAILY_CAP:'2',SPRY_URGENT_ALERT_TO:'dev1@example.test, dev2@example.test',SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@example.test'});
+const pending=[];
+const ask=(env,q=['accounting firm'])=>onRequest({request:new Request(base,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:JSON.stringify({consent:true,questions:q})}),env,waitUntil:p=>pending.push(p)});
+const settle=async()=>{await Promise.all(pending.splice(0));};
+const body=async r=>r.json();
+assert.equal((await onRequest({request:new Request(base+'?status'),env:{}})).status,405,'no status route to hide Alex behind');
+{resetAlertMemory();const r=await ask({});assert.equal(r.status,503);assert.deepEqual(await body(r),{ok:false,error:'not_configured'});await settle();
+ assert.equal(sent.length,0,'no mail key: nothing sent, still a real error');}
+{resetAlertMemory();sent.length=0;const env=on();assert.equal((await ask(env)).status,200);assert.equal(calls,1);assert.equal(sent.length,0,'a good answer alerts nobody');
+ assert.equal((await ask(env)).status,200);
+ const third=await ask(env);assert.equal(third.status,429);const j=await body(third);assert.deepEqual(j,{ok:false,error:'daily_cap'});assert.equal('fallback' in j,false);assert.equal(calls,2);await settle();
+ assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['dev1@example.test','dev2@example.test']);assert.match(sent[0].body.subject,/daily_cap/);
+ await ask(env);await settle();assert.equal(sent.length,1,'at most one mail an hour');}
+for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_failed'],['money',502,'answer_rejected']]){
+ resetAlertMemory();sent.length=0;mode=m;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env);assert.equal(r.status,status,m);assert.deepEqual(await body(r),{ok:false,error},m);await settle();assert.equal(sent.length,1,m+' alerts');}
+{resetAlertMemory();sent.length=0;mode='price';const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const r=await ask(env,['What do I get for $1,500?']);
+ assert.equal(r.status,200);assert.match((await body(r)).answer,/\$1,500/);mode='ok';}
+assert.equal(hasUnknownAmount('The Blueprint is $1,500; Partnership is from $25,000.'),false);assert.equal(hasUnknownAmount('It is $99.'),true);assert.equal(hasUnknownAmount('about €5'),true);
+{mode='ok';resetAlertMemory();sent.length=0;const env={...on(),CONCIERGE_DB:fakeD1({failWith:'down'})};const r=await ask(env);assert.equal(r.status,503);assert.deepEqual(await body(r),{ok:false,error:'budget_unreadable'});await settle();assert.equal(sent.length,1);
+ const c=calls;const e2=on();e2.CONCIERGE_DB=undefined;assert.equal((await ask(e2)).status,503);assert.equal(calls,c,'no model call without a count');}
+{resetAlertMemory();sent.length=0;const env=on();env.SPRY_CONCIERGE_DAILY_CAP='9';const bad=await onRequest({request:new Request(base,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:'{nope'}),env,waitUntil:p=>pending.push(p)});
+ assert.equal(bad.status,400);await settle();assert.equal(sent.length,0,'a junk request from a visitor never mails the developer');
+ for(let i=0;i<IP_DAILY_LIMIT;i++)await ask(env);const lim=await ask(env);assert.equal(lim.status,429);assert.deepEqual(await body(lim),{ok:false,error:'too_many_questions'});await settle();}
+// 7. The alert: once an hour even without a database; a mail that fails is not hidden (failed), and a new hour mails again.
+{resetAlertMemory();sent.length=0;const env=on();env.CONCIERGE_DB=undefined;
+ assert.equal(await alertAlexDown(env,'x',{now:new Date('2026-12-22T10:05:00Z')}),'sent');assert.equal(await alertAlexDown(env,'x',{now:new Date('2026-12-22T10:50:00Z')}),'skipped');
+ assert.equal(await alertAlexDown(env,'x',{now:new Date('2026-12-22T11:00:00Z')}),'sent');
+ resetAlertMemory();assert.equal(await alertAlexDown({...env,SPRY_RESEND_KEY:''},'x',{now:day1}),'failed');
+ assert.equal(await alertAlexDown(env,'x',{now:day1,send:async()=>new Response('no',{status:500})}),'failed');}
+globalThis.fetch=realFetch;
+// 8. The page: a failed answer says plainly Alex is not answering, with the email, and never pretends to answer.
+{const conv=(res)=>createAdvisorConversation(undefined,async()=>res()).start('accounting firm');
+ const mk=(status,json)=>()=>new Response(JSON.stringify(json),{status});
+ assert.deepEqual(await conv(mk(200,{ok:true,answer:'Start with intake.'})).remote(true),{ok:true,answer:'Start with intake.'});
+ for(const [s,j,e] of [[503,{ok:false,error:'not_configured'},'not_configured'],[502,{ok:false,error:'model_failed'},'model_failed'],[200,{ok:true,answer:'  '},'http_200'],[500,null,'http_500']]){
+  const r=await conv(mk(s,j)).remote(true);assert.equal(r.ok,false);assert.equal(r.error,e);assert.equal('answer' in r,false);}
+ assert.equal((await createAdvisorConversation(undefined,async()=>{throw new Error('net');}).start('accounting firm').remote(true)).error,'network');
+ assert.match(alexDownText,/isn't answering right now/);assert.ok(alexDownText.includes(alexContact));
+ const turn=conv(mk(200,{ok:true,answer:'x'}));assert.equal('text' in turn,false,'no canned answer text on a typed question');
+ for(const file of ['assets/alex-widget.js','assets/presales-concierge.js']){const js=readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  assert.match(js,/alexDownText/,file);assert.doesNotMatch(js,/alex-status|alexAiOn|setAiMode/,file);
+  assert.doesNotMatch(js,/AI response unavailable|Get guidance/,file);assert.match(js,/r\.ok/,file);
+  assert.match(js,/r\.ok\)\w+\.textContent=r\.answer;else if\(r\.error!=='stale'\)\{?\w+\.textContent=alexDownText/,file+': a failed turn shows the plain "Alex isn\'t answering" text and nothing else');}
+ const route=readFileSync(new URL('../functions/api/concierge.js',import.meta.url),'utf8');assert.doesNotMatch(route,/fallback:|onRequestGet|callsLeft/);}
+console.log('concierge budget, alert and no-fallback checks passed');

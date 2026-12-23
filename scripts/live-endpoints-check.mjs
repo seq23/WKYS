@@ -1,0 +1,45 @@
+#!/usr/bin/env node
+// Post-deploy check of the public site's interactive endpoints (her order 22 Dec 2026, after Alex sat dead behind a 503 with a
+// quiet fallback: "it either works or not"). Exit 0 only when EVERY endpoint below answers for real. Anything else prints a NAMED STOP, exit 2:
+//   [ALEX_NOT_ANSWERING]  POST /api/concierge did not return ok:true with a real answer (503, 429, fallback:true, empty answer, not JSON)
+//   [ENDPOINT_FAILING]    a public read answered an error, a fallback, or not JSON
+//   [ENDPOINT_UNKNOWN]    an endpoint could not be reached at all: not proven, so not OK
+// Checkout and the PDF printer have their own checks (checkout-live-check.mjs, print-live-check.mjs). The forms (inquiry, newsletter box)
+// write real rows and send mail, so their marked TEST submission is made by post-land-check, never on every deploy.
+// "enabled:false" on an availability route is the owner's pause, a real answer; "error", "fallback" and non-2xx are failures.
+import {pathToFileURL} from 'node:url';
+const ORIGIN=/^https:\/\/(wekeepyouspry\.com|[a-z0-9-]+\.wkys-ejt\.pages\.dev)$/;
+export const ALEX_QUESTION='What do I get for $1,500?';
+export const READS=Object.freeze(['/api/scheduling','/api/funnel/terms?kind=assessment','/api/funnel/sample-followup/availability','/api/funnel/diagnostic-reuse-availability','/api/funnel/corporate-request/availability']);
+const wait0=ms=>new Promise(r=>setTimeout(r,ms));
+async function json(res){try{return await res.json();}catch{return undefined;}}
+export const badBody=b=>b===undefined||b===null||typeof b!=='object'||Array.isArray(b)||b.fallback===true||('error' in b&&b.error)||b.ok===false;
+export async function main(argv=process.argv.slice(2),{fetcher=fetch,log=console.log,wait=wait0}={}){
+ const origin=(argv[0]||'https://wekeepyouspry.com').replace(/\/$/,'');
+ if(!ORIGIN.test(origin)){log('NAMED STOP [ENDPOINT_UNKNOWN] LIVE_ENDPOINTS_BAD_ORIGIN');return 2;}
+ const stops=[];
+ // Alex: three tries (a fresh deploy can answer 404/5xx for seconds); a real answer on any try passes.
+ let alexWhy='ALEX_UNREACHABLE';
+ for(let i=1;i<=3;i++){
+  if(i>1)await wait(10000);
+  let res;try{res=await fetcher(origin+'/api/concierge',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({consent:true,questions:[ALEX_QUESTION]}),signal:AbortSignal.timeout(40000)});}catch{alexWhy='ALEX_UNREACHABLE';continue;}
+  const b=await json(res);
+  if(res.status===200&&b?.ok===true&&b.fallback!==true&&typeof b.answer==='string'&&b.answer.trim().length>=20){log(`ALEX_LIVE OK answered ${b.answer.trim().length} characters`);alexWhy=null;break;}
+  alexWhy='ALEX_HTTP_'+res.status+(typeof b?.error==='string'&&/^[a-z_]{3,30}$/.test(b.error)?' '+b.error:'')+(b?.fallback===true?' FALLBACK':'')+(res.status===200&&b?.ok===true?' EMPTY_ANSWER':'');
+ }
+ if(alexWhy)stops.push(['ALEX_NOT_ANSWERING',alexWhy+' ('+origin+'/api/concierge)']);
+ for(const path of READS){
+  let why='UNREACHABLE',unreachable=true;
+  for(let i=1;i<=3;i++){
+   if(i>1)await wait(10000);
+   let res;try{res=await fetcher(origin+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(30000)});}catch{continue;}
+   unreachable=false;const b=await json(res);
+   if(res.status===200&&!badBody(b)){why=null;break;}
+   why='HTTP_'+res.status+(b===undefined?' NOT_JSON':b?.fallback===true?' FALLBACK':'');
+  }
+  if(why)stops.push([unreachable?'ENDPOINT_UNKNOWN':'ENDPOINT_FAILING',path+' '+why]);else log('ENDPOINT_LIVE OK '+path);
+ }
+ for(const [name,why] of stops)log(`NAMED STOP [${name}] ${why}`);
+ return stops.length?2:0;
+}
+if(import.meta.url===pathToFileURL(process.argv[1]||'').href)process.exit(await main());

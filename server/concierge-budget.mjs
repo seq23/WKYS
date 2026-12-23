@@ -5,8 +5,8 @@
 // Sizing (https://developers.cloudflare.com/workers-ai/platform/pricing/, read 22 Dec 2026): the free
 // allowance is 10,000 neurons a day (UTC); llama-3.1-8b-instruct-fp8-fast costs 4,119 per million input
 // tokens and 34,868 per million output tokens. A call is capped at 12,000 bytes in (about 4,000 tokens)
-// and 220 tokens out: about 24 neurons worst case, so 400 calls is under 9,700 neurons.
-export const DEFAULT_DAILY_CAP=300;
+// and 220 tokens out: about 24 neurons worst case, so 400 calls is under 9,700 neurons. Real calls cost less (about 14), so 400 a day is far above what buyers ask. Reaching the cap alerts the developer; it never turns into a canned answer.
+export const DEFAULT_DAILY_CAP=400;
 export const MAX_DAILY_CAP=400;
 export const IP_DAILY_LIMIT=15;
 export function dailyCap(env){
@@ -38,15 +38,4 @@ export async function takeCall(env,ip,now=new Date()){
   await db.prepare('DELETE FROM concierge_usage WHERE day<?1').bind(day).run().catch(()=>{});
   return {ok:true};
  }catch{return {ok:false,reason:'unavailable'};}
-}
-// True only when a call could still be taken today. Unknown (no database, read failed) is false.
-export async function callsLeft(env,now=new Date()){
- try{
-  const db=env?.CONCIERGE_DB;const cap=dailyCap(env);
-  if(!db?.prepare||cap<1)return false;
-  await ensure(db);
-  const row=await db.prepare('SELECT n FROM concierge_usage WHERE k=?1').bind('all:'+dayOf(now)).first();
-  const used=row?.n===undefined||row?.n===null?0:row.n;
-  return Number.isInteger(used)&&used<cap;
- }catch{return false;}
 }

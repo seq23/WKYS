@@ -50,7 +50,7 @@ assert.match(presalesQuestion('What does Transformation cost?'),/10,000/);
 const policy=createSalesPolicy();const session=createAdvisorConversation(policy,async()=>{throw Error('provider should not be required to recommend');});
 const turn=session.start('I run one business and want SPRY to build it for us');
 assert.equal(turn.insight.route,'transformation_review');assert.equal(turn.offer,'transformation');
-assert.match(turn.text,/eligibility|scope|feasibility/i);
+assert.match(turn.insight.explanation,/eligibility|scope|feasibility/i);
 assert.equal(session.start('patient records').offer,null);
 session.reset();assert.equal(session.start('Just a question').insight.summary,'Scope and delivery preference not established');
 const declined=createSalesPolicy();const declinedSession=createAdvisorConversation(declined);

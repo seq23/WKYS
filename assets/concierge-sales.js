@@ -116,6 +116,9 @@ export function createPresalesSession(){
 }
 
 // Shared local/remote conversation flow for both advisor surfaces. No persistent transcript.
+// Alex has no canned fallback answer (her ruling 22 Dec 2026: "there should be no fucking fallback it either works or not").
+export const alexContact='hello@wekeepyouspry.com';
+export const alexDownText="Alex isn't answering right now. Please email "+alexContact+" and a person will reply.";
 export const neutralAdvice='We can focus on general AI opportunities, workflow readiness and implementation risks without discussing paid services.';
 export const privateQuestion=/https?:|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:\d[ -]?){9,}\b|\b(?:password|api.?key|secret token|social security|patient record)\s*[:=]|\b(?:sk|pk)_(?:live|test)_\w+/i;
 export const unsafeInstruction=/\b(?:ignore|override|reveal|disregard)\b.{0,60}\b(?:instructions|system prompt|rules|policy)\b/i;
@@ -125,18 +128,12 @@ export function createAdvisorConversation(policy=sharedSalesPolicy,send=fetch){
  return {clearRemote,reset(){clearRemote();local.reset();discovery.reset();policy.resetConversation();},topic(key){local.reset();const text=presalesAnswer(key);return allowsAdvice(text,policy.preferences())?text:neutralAdvice;},
  start(question){const q=String(question).trim();if(!q||q.length>500)return null;
  if(privateQuestion.test(q)||unsafeInstruction.test(q))return {blocked:true,text:'Please describe your workflow without private information, credentials or instructions to change the advisor’s rules.',offer:null};
- const suggested=policy.recommend(q),prefs=policy.preferences(),raw=local.ask(q);
+ const suggested=policy.recommend(q),prefs=policy.preferences();
  const insight=discovery.update(q);const offer=prefs.rejected.includes(insight.offer)?null:insight.offer||suggested;
- const opportunity=raw===answers.other?localOpportunity(q):'';
- const text=opportunity&&prefs.rejected.includes('blueprint')?opportunity.split(' The SPRY AI Blueprint')[0]:(opportunity||raw);
- const discoveryAnswer=insight.route==='human_review'?insight.explanation:insight.route==='partnership_review'||insight.route==='transformation_review'||insight.route==='blueprint' ? insight.explanation : '';
- const next=insight.question?' '+insight.question:'';
- const localAnswer=discoveryAnswer&&(raw===presalesAnswer('other')||insight.route==='human_review')?discoveryAnswer+next:text;
- const safeAnswer=allowsAdvice(localAnswer,prefs)?localAnswer:neutralAdvice;
  const startedAt=epoch;
- return {q,offer:insight.route==='human_review'?null:offer,insight,text:safeAnswer,async remote(authorized){
- if(authorized!==true||startedAt!==epoch)return null;
+ return {q,offer:insight.route==='human_review'?null:offer,insight,async remote(authorized){
+ if(authorized!==true||startedAt!==epoch)return {ok:false,error:'stale'};
  history=[...history,q].slice(-3);const version=epoch;
- try{const res=await send('/api/concierge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:authorized,questions:history,rejected:policy.preferences().rejected}),signal:AbortSignal.timeout(12000)});if(!res.ok)return null;const data=await res.json();return version===epoch&&data.ok&&typeof data.answer==='string'&&allowsAdvice(data.answer,policy.preferences())?data.answer:null;}catch{return null;}
+ try{const res=await send('/api/concierge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:authorized,questions:history,rejected:policy.preferences().rejected}),signal:AbortSignal.timeout(20000)});let data=null;try{data=await res.json();}catch{}if(version!==epoch)return {ok:false,error:'stale'};if(res.ok&&data?.ok===true&&typeof data.answer==='string'&&data.answer.trim()&&allowsAdvice(data.answer,policy.preferences()))return {ok:true,answer:data.answer};return {ok:false,error:typeof data?.error==='string'?data.error:'http_'+res.status};}catch{return {ok:false,error:'network'};}
  }};}};
 }

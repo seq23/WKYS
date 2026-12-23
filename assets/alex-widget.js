@@ -1,13 +1,12 @@
 import {showAlexInsight} from './alex-insight-ui.js';
-import {alexAiOn,setAiMode} from './alex-status.js';
-import {sharedSalesPolicy,salesLinks,opening,advisorOfferLink,allowsAdvice,syncOfferVisibility,createAdvisorConversation} from './concierge-sales.js';
+import {sharedSalesPolicy,salesLinks,opening,advisorOfferLink,allowsAdvice,syncOfferVisibility,createAdvisorConversation,alexDownText} from './concierge-sales.js';
 const root=document.querySelector('[data-alex-widget]');
 if(root&&/^(?:\/privacy|\/portal|\/thanks|\/404)(?:\.html)?\/?$/.test(location.pathname))root.remove();
 else if(root){
  const toggle=root.querySelector('[data-alex-toggle]'), panel=root.querySelector('[data-alex-panel]'), close=root.querySelector('[data-alex-close]'), form=root.querySelector('form'), input=form.querySelector('textarea'), log=root.querySelector('[data-alex-log]'), buttons=[...form.querySelectorAll('button[type=submit]')], reset=root.querySelector('[data-alex-reset]');
  fetch('/api/scheduling',{cache:'no-store'}).then(x=>x.ok?x.json():null).then(x=>{if(!x?.presales_url)return;const u=new URL(x.presales_url);if(u.origin!=='https://cal.com')return;const link=document.createElement('a');link.href=u.href;link.textContent='Prefer a conversation? Schedule an optional call';link.rel='noopener noreferrer';panel.append(link);}).catch(()=>{});
  {let t;addEventListener('scroll',()=>{root.classList.add('alex-quiet');clearTimeout(t);t=setTimeout(()=>root.classList.remove('alex-quiet'),900);},{passive:true});}
- const policy=sharedSalesPolicy, session=createAdvisorConversation(policy);let busy=false,aiOn=false;setAiMode(form,false);alexAiOn().then(on=>{aiOn=on;setAiMode(form,on);});
+ const policy=sharedSalesPolicy, session=createAdvisorConversation(policy);let busy=false;
  const insightPanel=document.createElement('section');insightPanel.className='alex-insight';insightPanel.setAttribute('aria-label','Preliminary implementation recommendation');insightPanel.setAttribute('aria-live','polite');insightPanel.hidden=true;log.after(insightPanel);
  function message(role,text,offer){const item=document.createElement('div');item.className='alex-message alex-'+role;const p=document.createElement('p');p.textContent=text;item.append(p);if(offer){const a=document.createElement('a');a.href=advisorOfferLink(offer);a.dataset.alexOffer=offer;a.textContent=salesLinks[offer].label;item.append(a);}log.append(item);while(log.children.length>25)log.firstElementChild.remove();log.scrollTop=log.scrollHeight;return p;}
  function show(open){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));(open?input:toggle).focus();}
@@ -19,10 +18,8 @@ else if(root){
   e.preventDefault();const q=input.value.trim();if(busy||!q||q.length>500)return;
   const turn=session.start(q);if(!turn)return;
   input.value='';if(turn.blocked){message('advisor',turn.text);return;}
-  message('visitor',q);latestInsight=turn.insight;insightPanel.hidden=false;showAlexInsight(insightPanel,turn.insight,policy.preferences(),'widget');const p=message('advisor',turn.text,turn.offer);
-  if(!aiOn||!e.submitter?.hasAttribute('data-alex-ai-send')){session.clearRemote();return;}
+  message('visitor',q);latestInsight=turn.insight;insightPanel.hidden=false;showAlexInsight(insightPanel,turn.insight,policy.preferences(),'widget');const p=message('advisor','Alex is thinking…',turn.offer);
   busy=true;buttons.forEach(b=>b.disabled=true);
-  try{const remote=await turn.remote(true);if(remote)p.textContent=remote;else{aiOn=false;setAiMode(form,false);}}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
-
+  try{const r=await turn.remote(true);if(r.ok)p.textContent=r.answer;else if(r.error!=='stale'){p.textContent=alexDownText;p.parentElement.classList.add('alex-error');}else p.parentElement.remove();}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
  });
 }
