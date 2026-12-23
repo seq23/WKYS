@@ -421,6 +421,10 @@
   ],
   "allowNew": [
     {
+      "path": "/assets/not-a-flag.js",
+      "why": "Founder review 'Not a real flag' button (23 Dec 2026): the one key for a flag, shared by the founder cockpit and the weekly root-fix read so both name the same flag."
+    },
+    {
       "path": "/assets/held-findings.js",
       "why": "Founder flags (class H, 15 Dec 2026): the one list of findings that held a Blueprint draft, read by the founder review queue and the founder digest alike."
     },

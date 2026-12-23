@@ -72,8 +72,10 @@ const hrs=n=>`${hours(n)} hour${n===100?'':'s'}`;
 //   None: <why>                                   nothing new is bought for this part (counts as $0)
 //   USD <amount>[ a month]: <what>, source E<n>   a priced cost, counted in every total
 //   Quote needed: <what>                          not priced; named beside the figures and kept out of every total
-const COST_SHAPE=/^(?:None: (.+)|USD (\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{2}))?( a month)?: (.+), source (E[1-9]\d?)|Quote needed: (.+))$/;
-const COST_SHAPES='exactly one of: "None: <why nothing new is bought, e.g. uses tools you already pay for>", "USD <amount>: <what>, source E<n>" (setup_cost, one-time) or "USD <amount> a month: <what>, source E<n>" (recurring_cost, the monthly total for the seats the plan needs), or "Quote needed: <what has to be quoted, with the seats or units the plan needs> (priced on request)" for a tool that publishes no price, with no figure, band or range. Price on the monthly-billed price line when the vendor offers one; when the only price the plan can use is billed yearly and paid up front, recurring_cost is still the monthly equivalent and that record\'s verification says so in words with the year\'s charge (seats times price times 12) and the week it is paid, so no upfront payment is hidden';
+//   Billed by use: <what>                         a tool billed by usage (tokens, calls, minutes, e.g. AWS Bedrock): no monthly
+//                                                 price to add up and nothing to quote; named beside the figures, kept out of every total
+const COST_SHAPE=/^(?:None: (.+)|USD (\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{2}))?( a month)?: (.+), source (E[1-9]\d?)|Quote needed: (.+)|Billed by use: (.+))$/;
+const COST_SHAPES='exactly one of: "None: <why nothing new is bought, e.g. uses tools you already pay for>", "USD <amount>: <what>, source E<n>" (setup_cost, one-time) or "USD <amount> a month: <what>, source E<n>" (recurring_cost, the monthly total for the seats the plan needs), or "Quote needed: <what has to be quoted, with the seats or units the plan needs> (priced on request)" for a tool that publishes no price, with no figure, band or range, or "Billed by use: <the tool and the workflow it serves, with the cost of one run worked out in For your situation>" for a tool billed by usage (tokens, calls or minutes, such as AWS Bedrock) that has no monthly price to add up and nothing to quote, with no figure, band or range here. Price on the monthly-billed price line when the vendor offers one; when the only price the plan can use is billed yearly and paid up front, recurring_cost is still the monthly equivalent and that record\'s verification says so in words with the year\'s charge (seats times price times 12) and the week it is paid, so no upfront payment is hidden';
 // A figure on a Quote needed item: a currency amount, a planning band or a price range (design v7: quote-only tools
 // print no invented figure). Seat and unit counts ("for 4 technicians") are not figures.
 export const QUOTE_FIGURE=/(?:\$|\bUSD\b)\s?\d|\bplanning (?:band|estimate)\b|\bper (?:user|seat|tech|month)\b.*\d|\d\s?(?:–|-|to)\s?\$?\d[\d,]*\s?(?:\/|a |per )(?:month|user|seat|year)/i;
@@ -100,12 +102,14 @@ export function parseCostField(value){
  const more={...(also.length?{also}:{}),...(plus.length?{plus}:{})};
  if(m[1]!==undefined)return m[1].trim().length>=8?{kind:'none',cents:0,why:m[1].trim(),...more}:null;
  if(m[7]!==undefined)return m[7].trim().length>=8?{kind:'quote',what:m[7].trim(),...more}:null;
+ if(m[8]!==undefined)return m[8].trim().length>=8?{kind:'use',what:m[8].trim(),...more}:null;
  const cents=Number(m[2].replaceAll(',',''))*100+Number(m[3]||0);
  return cents>0&&Number.isSafeInteger(cents)&&m[5].trim()?{kind:'usd',cents,monthly:!!m[4],what:m[5].trim(),source:m[6],...more}:null;
 }
 // The problem with one cost field, in words the writer can fix, or null when it has the one shape.
 export function costFieldIssue(value,key){
  const c=parseCostField(value);if(!c)return `Cost assumptions ${key} must be ${COST_SHAPES}`;
+ if(c.kind==='use'&&QUOTE_FIGURE.test(c.what))return `Cost assumptions ${key} is Billed by use, and a tool billed by usage carries no price, band or range here: write "Billed by use: <the tool and the workflow it serves, with the cost of one run worked out in For your situation>" with no figure`;
  if([...(c.kind==='quote'?[c.what]:[]),...(c.also||[])].some(q=>QUOTE_FIGURE.test(q)))return `Cost assumptions ${key} is Quote needed, and a tool that publishes no price is priced on request: write "Quote needed: <what, with the seats or units> (priced on request)" with no price, band or range`;
  if((c.plus||[]).some(p=>p.monthly!==(key==='recurring_cost')))return key==='recurring_cost'?'Cost assumptions recurring_cost is a monthly cost: write each extra priced tool as "; Plus USD <amount> a month: <what>, source E<n>"':'Cost assumptions setup_cost is one-time: write each extra priced item as "; Plus USD <amount>: <what>, source E<n>" with no "a month"';
  if(c.kind==='usd'&&c.monthly!==(key==='recurring_cost'))return key==='recurring_cost'?'Cost assumptions recurring_cost is a monthly cost: write "USD <amount> a month: <what>, source E<n>"':'Cost assumptions setup_cost is one-time: write "USD <amount>: <what>, source E<n>" with no "a month"';
@@ -120,6 +124,7 @@ export function planCostFromRows(rows){
   if(costFieldIssue(r?.[key],key))return null;const c=parseCostField(r[key]);
   const tag=`${r.workflow_id} ${key==='setup_cost'?'setup':'monthly'}: `;
   if(c.kind==='quote')quotes.push(tag+c.what);
+  else if(c.kind==='use')quotes.push(tag+c.what+BILLED_BY_USE); // the downstream lists keep the one by-use mark
   else if(key==='setup_cost')setup+=c.cents;else recurring+=c.cents;
   for(const q of c.also||[])quotes.push(tag+q);
   for(const p of c.plus||[])if(key==='setup_cost')setup+=p.cents;else recurring+=p.cents;
@@ -466,7 +471,7 @@ export function quotedToolsFromSections(sections,keep=()=>true){
  const out=[],seen=new Set();
  for(const r of Array.isArray(sections?.['Cost assumptions'])?sections['Cost assumptions']:[]){if(!keep(String(r?.workflow_id)))continue;
   for(const key of ['setup_cost','recurring_cost']){if(costFieldIssue(r?.[key],key))continue;const c=parseCostField(r[key]);if(!c)continue;
-   for(const q of [...(c.kind==='quote'?[c.what]:[]),...(c.also||[])]){const byUse=q.endsWith(BILLED_BY_USE),what=(byUse?q.slice(0,-BILLED_BY_USE.length):q).replace(/\s*\(priced on request\)$/i,'').trim(),k=what.toLowerCase();
+   for(const q of [...(c.kind==='quote'?[c.what]:c.kind==='use'?[c.what+BILLED_BY_USE]:[]),...(c.also||[])]){const byUse=q.endsWith(BILLED_BY_USE),what=(byUse?q.slice(0,-BILLED_BY_USE.length):q).replace(/\s*\(priced on request\)$/i,'').trim(),k=what.toLowerCase();
     if(!what||seen.has(k))continue;seen.add(k);out.push({what,byUse});}}}
  return out;
 }

@@ -8,7 +8,7 @@ import {referenceFinding,voiceFinding} from '../server/assessment-qa.mjs';
 import {growthContext} from '../server/growth-parts.mjs';
 import {SITUATION,parseStructure} from '../server/assessment-structure.mjs';
 import {consistencyIssues,allowedFigures} from '../server/blueprint-consistency.mjs';
-import {costFieldIssue,renderFinancialModel} from '../server/assessment-financial.mjs';
+import {costFieldIssue,renderFinancialModel,planCostFromRows} from '../server/assessment-financial.mjs';
 import {tokenPrices} from '../server/vendor-prices.mjs';
 import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
 import {sharedPrompt,writeBlueprint,writerFindings} from '../server/blueprint-writer.mjs';
@@ -155,13 +155,13 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  assert.match(body,/W1, Job 1: 12,000 input and 3,000 output tokens a run = USD 0\.0594; W3, Job 3: /,'12,000 x 2.20 / 1M + 3,000 x 11 / 1M');
  assert.ok(!/W2, /.test(body)&&body.endsWith('The invocation log shows the real counts.'),'a workflow on another tool is left out; the writer\'s words stay');
  assert.equal(s[SITUATION][1].body,'Case 1.','only the cost per run record');
- assert.equal(s[C][0].recurring_cost,'Quote needed: AWS Bedrock use for Job 1, with the cost of one run worked out in For your situation (billed by use)');
+ assert.equal(s[C][0].recurring_cost,'Billed by use: AWS Bedrock use for Job 1, with the cost of one run worked out in For your situation');
  assert.equal(costFieldIssue(s[C][0].recurring_cost,'recurring_cost'),null);assert.equal(s[C][1].recurring_cost,'Wrong 99.');
  // Free run 19 Dec 2026: the writer gave Bedrock a seat row, already paid, and W1 read "None: uses 1 AWS Bedrock seat …,
  // which you already pay for" (a paid item shown as free). A tool billed per token has no seats: the row is dropped.
  {const bs={tool:'AWS Bedrock',count:1,for:'Platform Engineering',already_paid:true,workflows:['W1','W3'],evidence_id:'E1',unit_usd_month:null};
   const d2={...make(4,{w:i=>i===2?{}:bed,seats:[bs]}),token_prices:prices},s2={...blank(4),[SITUATION]:[{kind:'cost_per_run',body:'x'}]};applyFills(s2,d2);
-  assert.equal(s2[C][0].recurring_cost,'Quote needed: AWS Bedrock use for Job 1, with the cost of one run worked out in For your situation (billed by use)');
+  assert.equal(s2[C][0].recurring_cost,'Billed by use: AWS Bedrock use for Job 1, with the cost of one run worked out in For your situation');
   assert.ok(!/already pay for|seat/.test(s2[C].map(r=>r.recurring_cost).join(' ')),'no Bedrock seat line anywhere');}
  const once=JSON.stringify(s);assert.equal(JSON.stringify(applyFills(s,d)),once);assert.ok(stripFills(s,d)[SITUATION][0].body==='The invocation log shows the real counts.');
  const cost=b=>consistencyIssues({[SITUATION]:[{kind:'cost_per_run',body:b}]},allowedFigures({},ev)).map(x=>x.issue).join();
@@ -173,7 +173,7 @@ assert.equal(referenceFinding(cleanText('Prices come from E7.',{section:'Three q
  const plain={...blank(1),[SITUATION]:[{kind:'cost_per_run',body:'As written.'}]};applyFills(plain,{...make(1),token_prices:[]});assert.equal(plain[SITUATION][0].body,'As written.','no supplied price: code writes no figure');
  assert.match(sharedPrompt('2026-12-14','',prices),/TOKEN COST RULE: .*AWS Bedrock/);assert.doesNotMatch(sharedPrompt('2026-12-14'),/TOKEN COST RULE/);
  // Page 1's total names it as billed by use, never as priced on request.
- const money=renderFinancialModel({finance_total_hours_week:'100',finance_eligible_hours_week:'8',finance_hourly_value_usd:'95',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'25000',finance_recurring_usd:'3000',plan_setup_usd:'0.00',plan_recurring_usd:'0.00',plan_quote_needed:'W1 monthly: '+s[C][0].recurring_cost.replace('Quote needed: ','')});
+ const money=renderFinancialModel({finance_total_hours_week:'100',finance_eligible_hours_week:'8',finance_hourly_value_usd:'95',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'25000',finance_recurring_usd:'3000',plan_setup_usd:'0.00',plan_recurring_usd:'0.00',plan_quote_needed:planCostFromRows([{workflow_id:'W1',setup_cost:'None: nothing one-time is bought here.',recurring_cost:s[C][0].recurring_cost}]).quotes.join('; ')});
  assert.match(money,/not counting AWS Bedrock use for Job 1, .*, billed by use/);assert.doesNotMatch(money,/priced on request/);}
 // The whole writer for a technology buyer (model calls mocked): the shared call is asked for run sizes, the printed cost of
 // one run is code's, the draft is admitted with it, no code check objects to it, and a repair writes it again.
