@@ -409,6 +409,10 @@
     {
       "path": "/assets/presales-concierge.js",
       "why": "Alex has no canned fallback (her ruling 22 Dec 2026: \"there should be no fucking fallback it either works or not\"): a typed question shows the model's answer or plainly says Alex isn't answering right now with the contact email."
+    },
+    {
+      "path": "/assets/order-financials-founder.js",
+      "why": "Refund figures come from the one refund constant in assets/offer-facts.js, the same one /refund-policy and Alex use; the text shown is identical (WKYS #309, 22 Dec 2026)."
     }
   ],
   "allowNew": [

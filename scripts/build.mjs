@@ -4,6 +4,7 @@
 // llms.txt are rendered here from site/data.mjs, so every page states the same name and prices.
 import { mkdir, cp, rm, readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import {refundFacts} from '../assets/offer-facts.js';
 import {acceptedQuestions} from './p2-publication.mjs';
 import { SITE, OFFERS, PAGES, FOOTER_GROUPS } from '../site/data.mjs';
 import { head, header, footer, homeOffers, homeCompareTable, inquiry, landing, resourcesLibrary, esc, visibleFaq, jsonld, abs } from '../site/render.mjs';
@@ -38,6 +39,7 @@ const fill = (html, hasForm) => fillLineMarkers(html)
   .replace('<!--@resources-library-->', resourcesLibrary(LANDING)+acceptedLibrary)
   .replace('<!--@trust:faq-->', trustFaq())
   .replace(/<!--@trust:([a-z]+)-->/g, (_, id) => trustBlock(id))
+  .replace(/<!--@refund:(hours|amount|fee)-->/g, (_, id) => id==='hours' ? String(refundFacts.cancelHours) : refundFacts[id])
   .replace(/<!--@price:(assessment|install|engagement)-->/g, (_, id) => OFFERS.find(o => o.id === id).display);
 
 const sitemap = [];

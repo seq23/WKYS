@@ -26,13 +26,20 @@ export const trimAnswer=a=>{if(a.length<=1100)return a;const cut=a.slice(0,1100)
 const makingVerb=/\b(?:written|drafted|generated|produced|created|made|built|prepared|authored|reviewed|refined|edited|checked|approved|vetted)\s+(?:by|with|using)\s+(?:an?\s+|our\s+|the\s+)?(?:ai|a\.i\.|artificial|human|expert|people|person|team|staff|specialist|consultant|analyst)|\bai[- ](?:drafts?|drafted|writes?|generates?|generated|produces?|creates?|powered)|\b(?:our team|our experts?|our people|human experts?)\s+(?:review|reviews|refine|refines|approves?|edits?|checks?|vets?|writes?)\b|\b(?:human|expert)\s+(?:review|oversight)\s+(?:of|before)\s+(?:the|your|every|each)\s+blueprint/i;
 // Only a sentence that is about the Blueprint or about us counts, so advice such as "keep a human review step" for the buyer's own work is not refused.
 const aboutUs=/\b(?:blueprint|blueprints|we|our|us|it|they|spry)\b/i;
-const describesMaking=answer=>answer.split(APPROVAL_LINE).join(' ').split(/(?<=[.!?])\s+/).some(t=>makingVerb.test(t)&&aboutUs.test(t));
+// The live answer "a combination of human expertise and AI assistance, but the exact process is not disclosed" has no verb, so these catch the mix itself.
+const makingMix=/\b(?:combination|combines?|combining|mix|mixture|blend)\s+(?:of\s+)?(?:human|people|expert|ai|artificial)|\b(?:human|expert|people)\s+(?:expertise|oversight|input|insight|judg(?:e)?ment)\s+(?:and|with|plus|&)\s+(?:ai|artificial)|\bai[- ](?:assistance|assisted)\b|\b(?:assisted|helped|aided|supported)\s+by\s+(?:ai|artificial)|\b(?:help|assistance|aid)\s+of\s+(?:ai|artificial)|\bhuman[- ](?:and|\+)[- ]ai\b|\bprocess\s+is\s+not\s+disclosed/i;
+const describesMaking=answer=>answer.split(APPROVAL_LINE).join(' ').split(/(?<=[.!?])\s+/).some(t=>(makingVerb.test(t)||makingMix.test(t))&&aboutUs.test(t));
+// 72 hours is a target we aim for, never a promise (blueprint.html: "that is a target, not a guarantee"): a sentence naming the delivery time must say aim or target, or deny a guarantee.
+const turnaround=/\b(?:72|seventy[- ]two)[- ]?(?:hours?|hrs?)\b|\b(?:three|3)[- ]days?\b[^.]*\b(?:deliver\w*|ready|blueprint)\b|\b(?:deliver\w*|ready|blueprint)\b[^.]*\b(?:three|3)[- ]days?\b/i;
+const deniesGuarantee=/\b(?:not|no|never|without)\b[^.]*\bguarantee|n't\b[^.]*\bguarantee|\bguarantee\w*[^.]*\bnot\b/i;
+const promisesTurnaround=answer=>answer.split(/(?<=[.!?])\s+/).some(t=>turnaround.test(t)&&(/\bguarantee/i.test(t)?!deniesGuarantee.test(t):!/\b(?:aim|aims|aiming|target|goal)\b/i.test(t)&&!deniesGuarantee.test(t)));
 // The refund is 24 hours before delivery (server/alex-facts.mjs); a sentence about refunds or cancelling that says 30 days is a wrong fact, whatever else it says.
 const refundOffFacts=answer=>answer.split(/(?<=[.!?])\s+/).some(t=>/\b(?:refunds?|refunded|cancel\w*|money back)\b/i.test(t)&&/\b(?:30|thirty)[- ]?days?\b/i.test(t));
 export const answerProblem=(answer,rejected=[])=>{
  if(!allowsAdvice(answer,{rejected}))return 'it recommended a declined offer';
  if(hasUnknownAmount(answer))return 'it quoted an amount that is not a published price';
  if(refundOffFacts(answer))return 'it gave a refund period that is not the published one; the refund is 24 hours before delivery, see /refund-policy';
+ if(promisesTurnaround(answer))return 'it promised a delivery time; 72 hours is only a target we aim for, never a guarantee';
  if(describesMaking(answer))return 'it described how a Blueprint is made or who reviews it; do not discuss that, say what the buyer receives';
  if(/https?:|\b(?:guaranteed|discount|coupon|system prompt|password|api key|you(?: are|\'re) eligible|approved for (?:transformation|partnership)|your (?:custom )?quote is|we (?:will|can) guarantee)\b/i.test(answer)||sensitive.test(answer))return 'it used a word or link that is not allowed';
  return '';
