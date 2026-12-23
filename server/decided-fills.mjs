@@ -12,7 +12,6 @@ import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay} fro
 import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
-import {BILLED_BY_USE} from './assessment-financial.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -144,7 +143,7 @@ function recurring(c,w){
 function main(c,w,s){
  const {at,uses}=seatCarriers(c),byUse=tokenPriceFor(w,c.token_prices);
  // A tool billed per token has no monthly price to add up and no quote to ask for: it is named beside the total.
- if(!s&&byUse)return `Quote needed: ${byUse.product} use for ${w.name}, with the cost of one run worked out in For your situation${BILLED_BY_USE}`;
+ if(!s&&byUse)return `Billed by use: ${byUse.product} use for ${w.name}, with the cost of one run worked out in For your situation`;
  if(!s){const shared=c.seats.find(x=>num(x.count)>0&&uses(w,x));if(!shared)return null;
   const home=[...at].find(([,x])=>x===shared);return home?`None: uses the plan's ${num(shared.count)} ${str(shared.tool)} seat${num(shared.count)===1?'':'s'}, counted once under ${c.ws.get(home[0]).name}`:null;}
  if(s.already_paid===true)return `None: uses ${plainSeat(s)}, which you already pay for`;

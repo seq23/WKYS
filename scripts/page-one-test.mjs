@@ -184,7 +184,7 @@ console.log('page-one-test: ok');
 {const {quotedToolsFromSections}=await import('../server/assessment-financial.mjs');
  const sec={'Cost assumptions':[{workflow_id:'W1',setup_cost:'None: nothing one-time is bought; setup is 3 hours inside the week 1 setup.',recurring_cost:'Quote needed: 1 Coupler.io seat for You (priced on request)'},
   {workflow_id:'W2',setup_cost:'None: nothing one-time is bought; setup is 1.5 hours inside the week 1 setup.',recurring_cost:'None: uses 1 Google Workspace (Loop Labs) seat for You, which you already pay for'},
-  {workflow_id:'W3',setup_cost:'None: nothing one-time is bought here.',recurring_cost:'Quote needed: AWS Bedrock use for the access ticket reader, with the cost of one run worked out in For your situation (billed by use)'}]};
+  {workflow_id:'W3',setup_cost:'None: nothing one-time is bought here.',recurring_cost:'Billed by use: AWS Bedrock use for the access ticket reader, with the cost of one run worked out in For your situation'}]};
  const q=quotedToolsFromSections(sec);assert.deepEqual(q.map(x=>[x.what.slice(0,25),x.byUse]),[['1 Coupler.io seat for You',false],['AWS Bedrock use for the a',true]]);
  const p=pageOneFacts({answers:fixtureAnswers?.v2||{},quoted:q,money:{page1:{new_spend_line:'New monthly spend in this plan: $0'}}});
  assert.equal(p.options_line,'No new tools with a monthly price; priced on request: 1 Coupler.io seat for You; billed by use: AWS Bedrock, the cost of one run is in For your situation; everything else uses what you already pay for.');
