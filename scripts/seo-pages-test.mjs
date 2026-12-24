@@ -15,6 +15,10 @@ for (let n = 20; n <= 140; n++) {
   need(t.length <= TITLE_MAX, `fitTitle(${n}) gave ${t.length} characters`);
 }
 need(fitTitle('Short title').endsWith('| We Keep You Spry'), 'a short title keeps the brand');
+for (let n = 20; n <= 140; n++) need(/ \| (We Keep You Spry|WKYS)$/.test(fitTitle('word '.repeat(Math.ceil(n / 5)).slice(0, n).trim())), `fitTitle(${n}) dropped the site name`);
+// The daily evidence run reads AI-referral visits and AI-bot reads with the key that has Zone Analytics Read
+// (the one search-loop.yml uses), not the deploy key, which Cloudflare refuses for analytics.
+need((await readFile('.github/workflows/search-console-evidence.yml', 'utf8')).includes('CLOUDFLARE_API_TOKEN: ${{ secrets.SEARCH_LOOP_CF_USAGE_TOKEN }}'), 'search evidence reads analytics with the analytics key');
 for (let n = 83; n <= 400; n++) {
   const d = fitDescription('word '.repeat(Math.ceil(n / 5)).slice(0, n).trim());
   need(d.length >= DESC_MIN && d.length <= DESC_MAX, `fitDescription(${n}) gave ${d.length} characters`);
