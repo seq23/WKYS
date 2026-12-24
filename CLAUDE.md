@@ -1,6 +1,12 @@
 # WKYS agent instructions
 Read README and the Boss OS `wkys` brain before changes. Preserve brand and $10K flagship. Never add sales pipeline services, growth guarantees or private markets intelligence. Do not imply sample results are real. Maintain dependency-light public site; internal docs must never enter public build. Run npm run build and npm test after changes. Never commit secrets. Do not deploy, provision paid services, modify DNS, send outreach or alter production data without explicit authorization. For future authenticated portal implement tenant isolation, RLS tests, backups, deletion, rate limits and human review. Do not claim integration is live until tested against actual environment. Prefer small scoped tickets with functional acceptance criteria. Report exact changes, tests and remaining blockers.
 
+## Ship ready: finish it, or write it down
+- A job is done when everything asked for is built and walked start to finish as the real customer, on a phone and a computer, and what breaks is fixed. A made-up example is not done.
+- "Remaining blockers" and "Not built" hold only what only the owner can do, what waits on an outside party or a real date, and what she said no to. Anything an agent can build is built before "done". A job with phases stays open until every phase is done; "next version" or "later" is not a reason.
+- Anything unfinished goes on the job's one list the same turn (its task sheet, quoted in the PR's `## Not built`), with why, who has it and what it waits for. Never a second list in this public repo.
+- This never skips a yes: deploys, spend, sends and live data still need one, as above.
+
 Commercial plan, backlog and security notes live in the Boss OS `wkys` brain (private), not in this public repo.
 
 ## Cost and identity rules
