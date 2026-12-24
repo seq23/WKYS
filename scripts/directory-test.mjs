@@ -145,7 +145,7 @@ console.log('DIRECTORY_READER_PASS');
       assert.doesNotMatch(h.replace(/<script[\s\S]*?<\/script>/g, ''), />\s*(Beginner|Intermediate)\s*</, `${n}: skill shown in plain words, not Beginner/Intermediate`);
     }
     assert.match(hub, /New to AI\? Start here/); assert.match(hub, /href="\/directory\/start-here\/"/); assert.match(hub, /data-filter-text/, 'search box');
-    assert.match(one, /Words on this page/); assert.match(one, /Skill needed<\/dt><dd>No tech skills needed/);
+    assert.match(one, /What do the words on this page mean\?/); assert.match(one, /Skill needed<\/dt><dd>No tech skills needed/);
     assert.match(start, /"@type":"FAQPage"/); assert.doesNotMatch(start, /noindex/);
     assert.match(sitemap, /\/directory\/start-here\//); assert.match(llms, /directory\/start-here\//);
     for (const [, href] of QUESTIONS) { assert.ok(hub.includes(`href="${href}"`), `hub links ${href}`); assert.ok(existsSync(`public${href}.html`) || existsSync(`public${href}/index.html`), `question page ${href} is built`); }
