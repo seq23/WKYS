@@ -21,10 +21,13 @@ export const entryImage = e => `/assets/directory/${e.slug}.png`;
 // Search results cut a title near 60 characters and a description between about 140 and 160, so the page title and
 // the meta description are fitted to those limits here, once, for every directory page (her ask 23 Dec 2026).
 export const TITLE_MAX = 60, DESC_MIN = 140, DESC_MAX = 160;
-export function fitTitle(base, suffixes = [' | We Keep You Spry', ' | WKYS', '']) {
+// Every title names the site (Search Readiness b10): a base too long for either name is cut to make room, never
+// left unnamed. directory-test.mjs fails an entry that would be cut, so give it a shorter seoTitle instead.
+export const SHORT_BRAND = ' | WKYS';
+export function fitTitle(base, suffixes = [' | We Keep You Spry', SHORT_BRAND]) {
   for (const s of suffixes) if ((base + s).length <= TITLE_MAX) return base + s;
-  const cut = base.slice(0, TITLE_MAX + 1).replace(/\s+\S*$/, '');
-  return cut.length <= TITLE_MAX ? cut : base.slice(0, TITLE_MAX);
+  const room = TITLE_MAX - SHORT_BRAND.length;
+  return (base.slice(0, room + 1).replace(/\s+\S*$/, '').slice(0, room)) + SHORT_BRAND;
 }
 const DESC_FILL = [' Free and plain English.', ' Steps, tools and what to watch out for.', ' A one-page guide from We Keep You Spry.', ' No jargon.'];
 export function fitDescription(text) {

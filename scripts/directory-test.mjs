@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { ENTRIES, INDUSTRIES, KINDS } from '../site/directory-data.mjs';
-import { entryText, related, findEntry, INDUSTRY_PAGES } from '../site/directory.mjs';
+import { entryText, entryTitle, related, findEntry, INDUSTRY_PAGES } from '../site/directory.mjs';
 import { directoryEmail, SENT, SENT_CONFIRM, UNAVAILABLE } from '../server/directory-email.mjs';
 import { HttpError } from '../server/funnel.mjs';
 import { FLAGS } from '../site/flags.mjs';
@@ -30,6 +30,8 @@ for (const [id, name] of INDUSTRIES.filter(([k]) => k !== 'any')) {
   assert.ok(n.some(e => e.kind === 'stack'), `${name}: has a starter stack`);
 }
 for (const e of ENTRIES) assert.ok(related(e).length >= 1, `${e.slug}: has a related entry`);
+// Every search title carries the site name, whole: a long one needs a shorter seoTitle, not a cut.
+for (const e of ENTRIES) assert.ok(entryTitle(e).startsWith(`${e.seoTitle || e.title} | `), `${e.slug}: search title is cut or unnamed ("${entryTitle(e)}"); give it a shorter seoTitle`);
 const sample = entryText(findEntry('missed-call-text-back'), 'https://x.test');
 assert.match(sample, /How to set it up:\n1\. /); assert.match(sample, /https:\/\/x\.test\/directory\/missed-call-text-back\//);
 
