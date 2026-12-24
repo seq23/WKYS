@@ -47,6 +47,14 @@ for(const [type,family,extra] of TYPES){
   for(const id of doc.sections['Workflow inventory'].map(w=>w.workflow_id))if(Object.keys(files).some(f=>f.startsWith(`workflows/${id}-`)))
    assert.ok(files[OPEN_WORK].includes(`- Set up ${id} `),`${at}: ${id} is on the open list`);
   for(const f of SHIP_READY_FILES)assert.ok(files[f]?.includes('SHIP READY'),`${at}: ${f} carries the rule`);
+  // One answer per workflow (hostile read 24 Dec 2026): the open list and the task sheet agree on what it waits for.
+  const sheets=files[`your-ai-system/${ONE_FILE}`];
+  for(const m of files[OPEN_WORK].matchAll(/^- Set up (\S+) [^\n]*\| waits: ([^\n]+)$/gm)){
+   const sheet=new RegExp(`(?:^|\\n)${m[1]} — [^\\n]+\\nSTATUS:[^]*?\\nWaits: ([^\\n]+)`).exec(sheets);
+   if(sheet)assert.equal(m[2],sheet[1],`${at}: ${m[1]} waits the same on the list and its task sheet`);}
+  // A chat-only buyer attaches the list on day 1, and the coach hands back the updated list at every pause.
+  assert.ok(files['START-HERE.md'].includes(`SETUP-GUIDE-PROMPT.md and ${OPEN_WORK}`),`${at}: day 1 attaches the list`);
+  assert.ok(files['SETUP-GUIDE-PROMPT.md'].includes(`print the whole updated ${OPEN_WORK} list`),`${at}: the coach hands back the list`);
   // The whole rule, not only its name, where the AI reads its instructions.
   for(const f of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])
    for(const part of [`## ${SHIP_READY}`,'OPEN-WORK (<date>)','Left out by your choice','nothing is sent, bought, deleted or made live'])

@@ -109,6 +109,8 @@ export function parseCostField(value){
 // The problem with one cost field, in words the writer can fix, or null when it has the one shape.
 export function costFieldIssue(value,key){
  const c=parseCostField(value);if(!c)return `Cost assumptions ${key} must be ${COST_SHAPES}`;
+ // A None that says the tool is billed by use is a usage cost read as $0.00/month (all-11 sim, 24 Dec 2026: AWS Bedrock).
+ if(c.kind==='none'&&/\bbilled by (?:use|usage)\b|\bpay[- ]as[- ]you[- ]go\b|\bper (?:token|call|request|minute)\b/i.test(c.why))return `Cost assumptions ${key} says None but names a tool billed by usage: write "Billed by use: <the tool and the workflow it serves, with the cost of one run worked out in For your situation>" with no figure`;
  if(c.kind==='use'&&QUOTE_FIGURE.test(c.what))return `Cost assumptions ${key} is Billed by use, and a tool billed by usage carries no price, band or range here: write "Billed by use: <the tool and the workflow it serves, with the cost of one run worked out in For your situation>" with no figure`;
  if([...(c.kind==='quote'?[c.what]:[]),...(c.also||[])].some(q=>QUOTE_FIGURE.test(q)))return `Cost assumptions ${key} is Quote needed, and a tool that publishes no price is priced on request: write "Quote needed: <what, with the seats or units> (priced on request)" with no price, band or range`;
  if((c.plus||[]).some(p=>p.monthly!==(key==='recurring_cost')))return key==='recurring_cost'?'Cost assumptions recurring_cost is a monthly cost: write each extra priced tool as "; Plus USD <amount> a month: <what>, source E<n>"':'Cost assumptions setup_cost is one-time: write each extra priced item as "; Plus USD <amount>: <what>, source E<n>" with no "a month"';

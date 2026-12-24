@@ -4,7 +4,7 @@
 // Built only from the verified publication and the buyer's intake, through renderLLMHandoff's own parts: no model call,
 // no second wording of the plan. Customer-private: served only by the signed-in export route.
 import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
-import {renderLLMHandoff,AI_WORKS,OPEN_WORK} from './assessment-llm-handoff.mjs';
+import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
@@ -234,7 +234,7 @@ function dayOne(p,answers,rec){
  return ['## Day 1: start here',steps([unzip,
   `Turn off training${p.v.solo&&buyerFamily(answers)==='personal'?'':' and memory'} in ${vendor} before you attach anything: your files describe ${buyerFamily(answers)==='personal'?'your household':'your business'}. Nothing in them is a customer record.`,
   `Open ${vendor}.`,
-  'Attach START-HERE.md (this file: the .md copy is the one your AI reads), your-answers.json and SETUP-GUIDE-PROMPT.md. At each step the coach tells you which other file to attach.',
+  `Attach START-HERE.md (this file: the .md copy is the one your AI reads), your-answers.json, SETUP-GUIDE-PROMPT.md and ${OPEN_WORK}. At each step the coach tells you which other file to attach.`,
   'Paste the Day 1 prompt below.','Answer its questions.']),
   '```\nYou are my setup guide. Use the three files I attached. Follow SETUP-GUIDE-PROMPT.md exactly: ask your questions first, then take me through one step at a time.\n```'].join('\n\n');
 }
@@ -263,14 +263,14 @@ function coachSteps(p,answers,rec,files){
 export const COACH_FILE=/`([A-Za-z0-9_./-]+)`/g;
 function coachPrompt(p,answers,rec,files){
  const inside=rec.inside;
- return ['# Your setup coach','Attach this file to your AI with START-HERE.md and your-answers.json, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.',
+ return ['# Your setup coach',`Attach this file to your AI with START-HERE.md, your-answers.json and ${OPEN_WORK}, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.`,
   '## Instructions for the AI',
   'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. Before step 0, ask, one question per message:',
   ['- How much time do you have today?','- Which computer are you on?',
    // Asked only where the kit needs them (hostile read 14 Dec 2026): a household or a buyer with no page has no domain, and a solo buyer has no one else to sign off.
    ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),...(inside?['- Do you sign in with your work account and your company\'s two-step?']:[])].join('\n'),
   `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: keep them on those dates and never move a step earlier. ${(p.week1||[]).some(w=>w.pause)?'Pause where a step ends with "(pause)", and after step A.':'Pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says.`,
-  '## Rules',['- One action per message.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.','- At each pause point, write a "where we stopped" note for them to paste back next time.','- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
+  '## Rules',['- One action per message.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.',`- At each pause point, write a "where we stopped" note and print the whole updated ${OPEN_WORK} list, for them to save or paste back next time.`,'- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
   '## The steps, and the files each needs',coachSteps(p,answers,rec,files).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
 }
 
@@ -412,7 +412,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   dayOne(p,answers,rec),
   `## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
   '## Your first workflow',
-  `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${startRow.action}`:''} Done when: ${p.done(p.start)}`,
+  `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${startRow.action}`:''} Done when ${p.done(p.start)}`,
   '## Nothing gets left behind',
   `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without your yes.`,
   '## What is in this folder',
@@ -430,8 +430,8 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
 // OPEN-WORK.md as it leaves us: every workflow not built yet with its real date, and the steps only the buyer can do.
 function openWorkList(p,family){
  const cell=v=>String(v||'').replace(/\s+/g,' ').replace(/\|/g,'/').trim();
- const owner=id=>cell(p.owner(id))||(family==='personal'?'you':'the owner');
- const waits=id=>{const w=p.roadmapRows.find(r=>r.workflow_id===id)?.window;return id===p.start||!w?'none':`outside: days ${w} of your plan`;};
+ const owner=id=>p.v.solo?'you':cell(p.owner(id))||'the owner';
+ const waits=id=>workflowWaits({id,start:p.start,order:p.order,roadmapRows:p.roadmapRows});
  return [`# Open work${p.company?` — ${p.company}`:''}`,
   `The one list of what is not finished. Your AI reads it first, says what is still open, adds anything it skips the same turn, and takes a line off only when the work is really done. "waits: none" means your AI can work on it now, on a test copy; the ask-first list in your rules still applies.`,
   `No files in your chat? Copy this list and paste it at the start of your next chat.`,
