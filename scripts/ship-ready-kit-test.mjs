@@ -9,7 +9,7 @@ import {attachFinancialModel,financialInputSnapshot} from '../server/assessment-
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
 import {exportResponse} from '../server/assessment-exports.mjs';
-import {OPEN_WORK,SHIP_READY,COMPACT_MAX,HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
+import {OPEN_WORK,SHIP_READY,SHIP_EXTRA,COMPACT_MAX,HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
 import {kitFindings,REQUIRED_FILES,SHIP_READY_FILES,ONE_FILE} from '../server/handoff-zip.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
@@ -23,7 +23,7 @@ const TYPES=[['solo','solo',{team:'Just me'}],['individual','personal',{automati
 assert.equal(TYPES.length,11);
 
 const long='Brightline Studio and its two sister ventures, a 14-person brand design studio in Memphis working across retail, food and hospitality clients';
-let kits=0,longest=0;
+let kits=0,longest=0;const extrasSeen=new Set();
 for(const [type,family,extra] of TYPES){
  const answers={...multiAnswersFixture,automation_scope:'business',buyer_family:type,business_scope:long,
   approval_boundary:'Every invoice, refund, contract, client email and published post needs a written yes from the owner before anything happens',...extra};
@@ -51,6 +51,10 @@ for(const [type,family,extra] of TYPES){
   for(const f of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])
    for(const part of [`## ${SHIP_READY}`,'OPEN-WORK (<date>)','Left out by your choice','nothing is sent, bought, deleted or made live'])
     assert.ok(files[f].includes(part),`${at}: ${f} has "${part}"`);
+  // A buyer type with its own line has it in the files the AI reads, not only in the long handoff.
+  // The combined buyer's personal kit is built as an individual's, so it has no business-and-personal line.
+  if(format!=='kit-personal'&&SHIP_EXTRA[family]){for(const f of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md','your-ai-system/skills/cursor/.cursor/rules/spry-blueprint.mdc'])
+    assert.ok(files[f].includes(SHIP_EXTRA[family]),`${at}: ${f} has the ${family} line`);extrasSeen.add(family);}
   // The paste-in rules are short: the line shape, "what's left?" and "leave that out" must still survive the cut.
   for(const f of ['your-ai-system/chatgpt-instructions.txt','your-ai-system/gemini-gem.txt']){
    for(const part of ['OPEN-WORK','what | why | who | waits',"what's left?",'Left out by your choice','spending money'])
@@ -69,4 +73,5 @@ for(const [type,family,extra] of TYPES){
  }
 }
 assert.equal(kits,12,'eleven buyer types, two kits for the combined one');
+assert.deepEqual([...extrasSeen].sort(),['champion','combined','division','functional','multi_venture','pe'],'six buyer types have their own line, each one checked');
 console.log(`ship-ready kit test: ${kits} kits, ${TYPES.length} buyer types, rule and ${OPEN_WORK} present, longest paste-in ${longest} of ${COMPACT_MAX}`);
