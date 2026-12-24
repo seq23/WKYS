@@ -1,8 +1,8 @@
 {
   "property": "sc-domain:wekeepyouspry.com",
-  "collected_at": "2026-12-23T17:17:06.193Z",
-  "startDate": "2026-11-23",
-  "endDate": "2026-12-20",
+  "collected_at": "2026-12-24T17:16:10.736Z",
+  "startDate": "2026-11-24",
+  "endDate": "2026-12-21",
   "queries": [
     {
       "keys": [
@@ -389,9 +389,9 @@
         "https://wekeepyouspry.com/free-ai-tools"
       ],
       "clicks": 0,
-      "impressions": 16,
+      "impressions": 17,
       "ctr": 0,
-      "position": 6.625
+      "position": 6.294117647058823
     },
     {
       "keys": [
@@ -826,25 +826,34 @@
       "impressions": 2,
       "ctr": 0,
       "position": 4
+    },
+    {
+      "keys": [
+        "2026-12-21"
+      ],
+      "clicks": 0,
+      "impressions": 1,
+      "ctr": 0,
+      "position": 1
     }
   ],
   "sitemap_status": {
     "url": "https://wekeepyouspry.com/sitemap.xml",
     "status": "submitted",
-    "lastDownloaded": "2026-12-22T11:51:32.733Z",
+    "lastDownloaded": "2026-12-24T09:38:33.520Z",
     "errors": "0",
     "warnings": "0"
   },
   "query_history": [
     {
       "query": "ai implementation consultant",
-      "last_observed_window_end": "2026-12-20",
+      "last_observed_window_end": "2026-12-21",
       "clicks": 0,
       "impressions": 292
     },
     {
       "query": "ai readiness assessment",
-      "last_observed_window_end": "2026-12-20",
+      "last_observed_window_end": "2026-12-21",
       "clicks": 0,
       "impressions": 80
     }
