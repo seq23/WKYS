@@ -60,6 +60,7 @@ export function renderNightShift(ctx={}){
   personal?'Wake up to your household\'s drafts written and your checks done, so your morning starts with decisions instead of chores.'
    :'Wake up to your drafts written and your checks done, so your morning starts with decisions instead of chores.',
   'It never does anything on your ask-first list, and it stops at your step limit, after 2 failures in a row, or at your morning time.',
+  'Its steps come from your one list, OPEN-WORK.md: it works only lines marked waits: none, notes progress on that line\'s task sheet, and puts anything it leaves unfinished back on OPEN-WORK.md the same night. A task sheet records progress; it is not a second to-do list.',
   '## 1. It is off until you say so',
   ['- Say "turn on night shift". Your AI then asks three things: your morning time, the most steps it may take in one night (5 is a good start), and which sheets it may work. It writes your answers, with today\'s date, in your decisions log if you keep one, and otherwise under "Decisions made" in your handoff note.',
    `- You are responsible for what runs under your accounts. Before you switch it on, read your AI plan's current terms for scheduled runs: how many you may have, how often they run, and what counts against your plan's limits.`,
@@ -95,7 +96,7 @@ export function renderNightShift(ctx={}){
 export default {
  id:'night-shift',for:'all',
  title:'Night shift (off until you switch it on)',
- rule:'- **Night shift (off until you switch it on).** Overnight, your AI works only the steps on your task sheets marked `waits: none`, drafting and checking inside its own folder; it never does anything on the ask-first list, stops after its run cap, after 2 failures in a row or at your morning time, and leaves a one-screen morning report: done, waiting for your yes, failed with why. Use the night-shift skill.',
+ rule:'- **Night shift (off until you switch it on).** Overnight, your AI works only the steps on your task sheets marked `waits: none`, drafting and checking inside its own folder; it never does anything on the ask-first list, stops after its run cap, after 2 failures in a row or at your morning time, and leaves a one-screen morning report: done, waiting for your yes, failed with why. Its steps come from OPEN-WORK.md, and whatever it leaves unfinished goes back there. Use the night-shift skill.',
  skill:renderNightShift({}),
  render:renderNightShift
 };

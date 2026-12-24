@@ -4,7 +4,7 @@
 // Built only from the verified publication and the buyer's intake, through renderLLMHandoff's own parts: no model call,
 // no second wording of the plan. Customer-private: served only by the signed-in export route.
 import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
-import {renderLLMHandoff,AI_WORKS} from './assessment-llm-handoff.mjs';
+import {renderLLMHandoff,AI_WORKS,OPEN_WORK} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
@@ -404,6 +404,8 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  files['SIGN-UP-AND-BUY.md']=signUp(p,approved,rec,{dashboard});
  files['RUN-LEAN.md']=leanGuide(lean);
  files['your-answers.json']=JSON.stringify(answers,null,2)+'\n';
+ // SHIP READY: the one running list, seeded with what the kit leaves for later so the first chat already knows.
+ files[OPEN_WORK]=openWorkList(p,family);
  const label=lane==='personal'?'Your personal kit':lane==='business'?'Your business kit':'Your AI kit';
  files['START-HERE.md']=[`# ${label}${p.company&&lane!=='personal'?` — ${p.company}`:''}`,
   `This folder sets up the AI you use so it knows ${family==='personal'||lane==='personal'?'your household':'your business'}, works through your Blueprint on its own 30/60/90 schedule, and asks before it does anything that matters. It is private${family==='personal'||lane==='personal'?'':` to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}`}.${lane?` Set it up in your ${lane==='personal'?'personal AI account, never the one you use for work':'work AI account, never your personal one'}; the ${lane==='personal'?'business':'personal'} kit goes in the other.`:''}`,
@@ -411,8 +413,11 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   `## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
   '## Your first workflow',
   `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${startRow.action}`:''} Done when: ${p.done(p.start)}`,
+  '## Nothing gets left behind',
+  `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without your yes.`,
   '## What is in this folder',
   [`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
+   `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
    '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
@@ -422,8 +427,23 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
  return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology'};
 }
-// The PD88 tree. A kit missing any of these, a workflow's file, a setup mode or a safety line is never served (500).
-export const REQUIRED_FILES=['START-HERE.md','SETUP-GUIDE-PROMPT.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md','RUN-LEAN.md','INTERVIEW-ME.md','your-answers.json',
+// OPEN-WORK.md as it leaves us: every workflow not built yet with its real date, and the steps only the buyer can do.
+function openWorkList(p,family){
+ const cell=v=>String(v||'').replace(/\s+/g,' ').replace(/\|/g,'/').trim();
+ const owner=id=>cell(p.owner(id))||(family==='personal'?'you':'the owner');
+ const waits=id=>{const w=p.roadmapRows.find(r=>r.workflow_id===id)?.window;return id===p.start||!w?'none':`outside: days ${w} of your plan`;};
+ return [`# Open work${p.company?` — ${p.company}`:''}`,
+  `The one list of what is not finished. Your AI reads it first, says what is still open, adds anything it skips the same turn, and takes a line off only when the work is really done. "waits: none" means your AI can work on it now, on a test copy; the ask-first list in your rules still applies.`,
+  `No files in your chat? Copy this list and paste it at the start of your next chat.`,
+  ['## Open',...p.order.map(id=>`- Set up ${id} ${cell(p.names[id])} | why: not built yet | who: ${owner(id)} | waits: ${waits(id)}`),
+   '- The steps in ONLY-YOU-CAN-DO.md | why: only you can do them | who: you | waits: you'].join('\n'),
+  '## Left out by your choice\n(nothing yet)'].join('\n\n')+'\n';
+}
+// The files that must carry the SHIP READY rule.
+export const SHIP_READY_FILES=['START-HERE.md',`${AI}/CLAUDE.md`,`${AI}/AGENTS.md`,`${AI}/GEMINI.md`,`${AI}/chatgpt-instructions.txt`,`${AI}/gemini-gem.txt`,
+ `${AI}/skills/gemini-skill/SKILL.md`,`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`];
+// The PD88 tree. A kit missing any of these, a workflow's file, a setup mode, a safety line or the SHIP READY rule is never served (500).
+export const REQUIRED_FILES=['START-HERE.md',OPEN_WORK,'SETUP-GUIDE-PROMPT.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md','RUN-LEAN.md','INTERVIEW-ME.md','your-answers.json',
  ...SETUP_PATHS.map(([f])=>`${AI}/${f}.md`),`${AI}/SETUP.md`,`${AI}/terminal-mode/SETUP-PROMPT.md`,`${AI}/CLAUDE.md`,`${AI}/AGENTS.md`,`${AI}/GEMINI.md`,
  `${AI}/chatgpt-instructions.txt`,`${AI}/gemini-gem.txt`,`${AI}/skills/gemini-skill/SKILL.md`,`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`,
  `${AI}/your-business.md`,`${AI}/prompts.md`,`${AI}/rollout.md`,`${AI}/${ONE_FILE}`,'governance/rules.md'];
@@ -432,6 +452,7 @@ const AFFILIATE=/[?&](ref|aff[a-z_]*|via)=|utm_source=partner/i;
 export function kitFindings(files,workflowIds,{rec={mode:'web'},technical=false}={}){
  const out=[],has=f=>String(files[f]||'').trim().length>0;
  for(const f of REQUIRED_FILES)if(!has(f))out.push(`missing ${f}`);
+ for(const f of SHIP_READY_FILES)if(!String(files[f]||'').includes('SHIP READY'))out.push(`ship ready rule missing: ${f}`);
  for(const id of workflowIds)if(!Object.keys(files).some(f=>f.startsWith(`workflows/${id}-`)&&has(f)))out.push(`missing workflows/${id}-*.md`);
  // PD156 TEST: every setup guide carries all three modes; every terminal guide carries the four safety lines.
  for(const f of Object.keys(files).filter(f=>/(^|\/)SETUP\.md$/.test(f)))for(const m of MODES)if(!String(files[f]).includes(MODE_HEADING[m.id]))out.push(`setup mode missing: ${f} lacks ${m.title} mode`);
