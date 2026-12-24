@@ -56,7 +56,7 @@ assert.match(claude.where,/CLAUDE\.md in your project folder/);assert.match(agen
 for(const b of [gpt,gem])assert.ok(b.text.length<=COMPACT_MAX,'compact block over '+COMPACT_MAX+': '+b.text.length);
 for(const b of [claude,agents,gpt,gem,cursor]){assert.ok(b.text.includes(HANDOFF_FILE),'points at the handoff file');assert.ok(b.text.includes('Brightline Studio'),'names the company');assert.ok(b.text.includes(start),'names the start');}
 assert.match(agents.text,/## Code/);assert.ok(!/## Code/.test(claude.text));
-for(const id of ids){const t=doc.sections['Acceptance and rollback'].find(r=>r.workflow_id===id).test.replace(/\s+/g,' ').trim();assert.ok(new RegExp(`^\\d+\\. ${id} [^\\n]+Owner: [^\\n]+Done when: `,'m').test(claude.text)&&claude.text.includes('Done when: '+t),'CLAUDE.md lists '+id+' with owner and its acceptance test');}
+for(const id of ids){const t=doc.sections['Acceptance and rollback'].find(r=>r.workflow_id===id).test.replace(/\s+/g,' ').trim();assert.ok(new RegExp(`^\\d+\\. ${id} [^\\n]+Owner: [^\\n]+Done when this check passes`,'m').test(claude.text)&&claude.text.includes('Done when this check passes. Test: '+t),'CLAUDE.md lists '+id+' with owner and its acceptance test');}
 // H5 long answers still fit the compact box (clipped, never refused).
 {const long={...answers,approval_boundary:'Never '.repeat(400)},big=structuredClone(data);for(const w of big.sections['Workflow inventory'])w.name='Long workflow name '.repeat(20);for(const r of big.sections['Build specifications'])r.owner='Owner role '.repeat(20);const t=renderLLMHandoff(big,long,{preparedFor:'X'.repeat(300),setupFiles:true});
  const g=/===== BEGIN ChatGPT[^\n]*=====\n([\s\S]*?)\n===== END /.exec(t)[1];assert.ok(g.length<=COMPACT_MAX,'long answers overflow: '+g.length);}
@@ -170,7 +170,7 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
   assert.ok(!/Not specified|undefined|null|NaN|<date>\n|STATUS: not started — <date>/.test(b),f+': unfilled line in the block');
   assert.ok(part(t,'YOUR RULES').includes(`"${an.security}"`),f+': security rule not from the intake');
   if(an.approval_boundary)assert.ok(part(t,'YOUR RULES').includes(`"${an.approval_boundary}"`),f+': approval rule not from the intake');
-  for(const id of ids)assert.match(part(t,'TASK SHEETS'),new RegExp(`(?:^|\\n)${id} — [^\\n]+\\nSTATUS: not started — 6 Dec 2026\\nNext step: [^\\n]+\\nOwner: [^\\n]+\\nLast result: none yet\\nOpen question: [^\\n]+\\nWaits: you`),f+': task sheet '+id);
+  for(const id of ids)assert.match(part(t,'TASK SHEETS'),new RegExp(`(?:^|\\n)${id} — [^\\n]+\\nSTATUS: not started — 6 Dec 2026\\nNext step: [^\\n]+\\nOwner: [^\\n]+\\nLast result: none yet\\nOpen question: [^\\n]+\\nWaits: (?:none|you: [^\\n]+|outside: day \\d+ of your plan)`),f+': task sheet '+id);
   // K1 a workflow with a roadmap row points at its roadmap days, never only "starts after <other> is signed off".
   {const rm=d.sections['30/60/90 roadmap']||[],st=rm[0]?.workflow_id;for(const id of ids){if(id===st)continue;const row=rm.find(x=>x.workflow_id===id);if(!row?.window)continue;
    const sh=part(t,'TASK SHEETS').split(`${id} — `)[1].split('\n')[2];assert.match(sh,/^Next step: days [^\n]+ on the 30\/60\/90 roadmap: /,f+': task sheet '+id+' ignores its roadmap days: '+sh);}}

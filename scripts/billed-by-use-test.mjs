@@ -39,6 +39,11 @@ const OLD='Quote needed: AWS Bedrock use for Job 1, with the cost of one run wor
 assert.equal(costFieldIssue(OLD,'recurring_cost'),null);
 assert.deepEqual(planCostFromRows([{workflow_id:'W1',setup_cost:NONE,recurring_cost:OLD}]).quotes,cost.quotes);
 
+// 5b. A None that names a usage-billed tool is sent back to be written as Billed by use, never read as $0.00/month
+// (all-11 sim, 24 Dec 2026); a None that only shares a seat counted elsewhere stays fine.
+assert.match(costFieldIssue('None: uses 1 AWS Bedrock seat for Platform Engineering (the existing AWS account, billed by use), which you already pay for','recurring_cost')||'',/Billed by use: /);
+assert.equal(costFieldIssue("None: uses the plan's 1 AWS Bedrock seat, counted once under W1",'recurring_cost'),null);
+
 // 6. Page 1 and the money text name it as billed by use, never as priced on request, from either spelling.
 for(const field of [USE,OLD]){
  const q=quotedToolsFromSections({'Cost assumptions':[{workflow_id:'W1',setup_cost:NONE,recurring_cost:field}]});
