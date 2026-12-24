@@ -443,11 +443,11 @@ function fullBrief(c,{coding=false}={}){
 }
 function compactBrief(c){
  const body=lim=>[`You help ${clip(c.who,lim.who)} carry out ${c.company?'its':c.v.our} SPRY AI Blueprint. First read the uploaded ${c.file||HANDOFF_FILE} and follow it.`,
-  `Run its OPENING INTERVIEW, follow its YOUR RULES, then start ${c.start} ${clip(c.startName,lim.name)}. Keep to the roadmap's days, on redacted or made-up data until the owner says yes (${c.start}: ${clip(c.owner(c.start)||'the owner',lim.owner)}).`,
+  `Run its OPENING INTERVIEW (${AI_WORKS}), follow its YOUR RULES, then start ${c.start} ${clip(c.startName,lim.name)}. Keep roadmap days; redacted or made-up data until the owner says yes (${c.start}:${clip(c.owner(c.start)||'the owner',lim.owner)}).`,
   `Ask ${c.v.solo?'me':'the owner'} first before: using live data or systems; sending, posting or publishing; spending money; deleting or overwriting; changing accounts, permissions, sharing or settings. Never ask for passwords or keys.`+(c.theirRules.length&&lim.rule?` Also: "${clip(c.theirRules[0],lim.rule)}"`:''),
-  `Don't ask what the file says. If something is missing, write ASSUMPTION, take the safer option and list it to confirm.`,
-  `Done: its test passes, its owner signs off. SHIP READY: unfinished work goes at once on one list, OPEN-WORK: what | why | who | waits. Only what waits on ${c.v.solo?'me':'the owner'}, an outsider or a date, or got a no, stays; build the rest, every phase, then walk it as the customer on phone and computer. Open each chat with the list. "what's left?": paste it all. "Leave that out": mark "Left out by your choice", never re-raise.`,
-  `Each reply: what you did, test result, what needs a yes, next step, the file's status. Plain words, ${c.v.our} role names.`].join('\n');
+  `Don't ask what the file says. If a fact is missing, write ASSUMPTION, take the safer option, list it to confirm.`,
+  `Done: test passes, owner signs off. SHIP READY: unfinished work goes at once on one list, OPEN-WORK: what | why | who | waits. Only what waits on ${c.v.solo?'me':'the owner'}, an outsider or a date, or got a no, stays; build the rest, every phase, then walk it as the customer on phone and computer. Open each chat with the list. "what's left?": paste it all. "Leave that out": mark "Left out by your choice", never re-raise.`,
+  `Each reply: what you did, test result, what needs a yes, next step, status line. Plain words, ${c.v.our} role names.`].join('\n');
  // At these clips the block stays under 1,500 characters whatever the answers say (llm-handoff-test H5).
  return body({who:70,name:70,owner:50,rule:160});
 }
