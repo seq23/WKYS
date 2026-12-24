@@ -147,7 +147,7 @@ console.log('DIRECTORY_READER_PASS');
       assert.doesNotMatch(h.replace(/<script[\s\S]*?<\/script>/g, ''), />\s*(Beginner|Intermediate)\s*</, `${n}: skill shown in plain words, not Beginner/Intermediate`);
     }
     assert.match(hub, /New to AI\? Start here/); assert.match(hub, /href="\/directory\/start-here\/"/); assert.match(hub, /data-filter-text/, 'search box');
-    assert.match(one, /Words on this page/); assert.match(one, /Skill needed<\/dt><dd>No tech skills needed/);
+    assert.match(one, /What do the words on this page mean\?/); assert.match(one, /Skill needed<\/dt><dd>No tech skills needed/);
     assert.match(start, /"@type":"FAQPage"/); assert.doesNotMatch(start, /noindex/);
     assert.match(sitemap, /\/directory\/start-here\//); assert.match(llms, /directory\/start-here\//);
     for (const [, href] of QUESTIONS) { assert.ok(hub.includes(`href="${href}"`), `hub links ${href}`); assert.ok(existsSync(`public${href}.html`) || existsSync(`public${href}/index.html`), `question page ${href} is built`); }
@@ -285,3 +285,19 @@ console.log('DIRECTORY_FOLLOWUP_PASS');
   const privacy = await readFile('privacy.html', 'utf8'); assert.match(privacy, /when this connection is enabled PumpGTM, the outreach service we use, receives your email address and a reference number/, 'the privacy notice names PumpGTM and what it gets');
 }
 console.log('DIRECTORY_NEWSLETTER_PASS');
+
+// 9. Page shape (Search Readiness q1): every one-pager has a byline, question headings and a visible FAQ that is
+// marked up once, from the same words.
+{ const { entryBody, entryJsonld, faqFor } = await import('../site/directory.mjs');
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  for (const e of ENTRIES) {
+    const html = entryBody(e), article = html.slice(html.indexOf('<article>'), html.indexOf('</article>'));
+    assert.match(article, /class="dir-byline">By <a href="\/about">/, `${e.slug}: named author`);
+    for (const [, h] of article.replace(/<section class="dir-faq">[\s\S]*/, '').matchAll(/<h2>(.*?)<\/h2>/g)) assert.ok(h.endsWith('?'), `${e.slug}: heading "${h}" is not a question`);
+    const pages = entryJsonld(e, p => 'https://x.test' + p)['@graph'].filter(n => n['@type'] === 'FAQPage');
+    assert.equal(pages.length, 1, `${e.slug}: one FAQPage`);
+    assert.deepEqual(pages[0].mainEntity.map(q => q.name), faqFor(e).map(([q]) => q));
+    for (const [q, a] of faqFor(e)) assert.ok(article.includes(`<summary>${esc(q)}</summary><p>${esc(a)}</p>`), `${e.slug}: "${q}" is visible`);
+  }
+}
+console.log('DIRECTORY_PAGE_SHAPE_PASS');

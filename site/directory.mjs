@@ -62,6 +62,22 @@ export function wordsFor(e) {
     .map(([terms, line]) => [terms.filter(t => has(text, t)).slice(0, 3).join(', '), line]);
 }
 
+// The visible byline: the publisher is the author, with the About page behind the name.
+const byline = '<p class="dir-byline">By <a href="/about">We Keep You Spry</a></p>';
+
+// The questions on each one-pager, answered from that entry's own facts, and marked up as FAQPage from the same list.
+export function faqFor(e) {
+  const fields = e.ind.filter(i => i !== 'any').map(i => indName[i].toLowerCase());
+  const who = !fields.length ? 'Owners of any kind of business: it does not depend on your industry.'
+    : `${e.ind.includes('any') ? 'Any business, and especially' : 'It is written for'} ${new Intl.ListFormat('en-US').format(fields)}.`;
+  return [
+    ['Do I need tech skills for this?', `${level(e)}. There are ${e.steps.length} steps, and the first one is: ${e.steps[0]}`],
+    ['What does it cost?', `${e.cost}. The tools named here are ${new Intl.ListFormat('en-US').format(e.tools.map(([n]) => n))}. Check each one's own pricing before you sign up.`],
+    ['Who is this for?', who],
+  ];
+}
+const faqSection = faq => `<section class="dir-faq"><h2>Questions about this one-pager</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>`;
+
 const search = e => [e.title, e.summary, kindShort[e.kind], ...e.ind.map(i => indName[i]), ...e.tools.map(([n]) => n)].join(' ').toLowerCase();
 const card = e => `<article class="dir-card" data-kind="${e.kind}" data-ind="${e.ind.join(' ')}" data-text="${esc(search(e))}"><a href="${entryPath(e)}">${tags(e, 2)}<h3>${esc(e.title)}</h3><p>${esc(e.summary)}</p><p class="dir-meta"><span class="dir-level dir-level-${e.level === 'Beginner' ? 'easy' : 'some'}">${esc(level(e))}</span><span>${esc(e.cost)}</span></p></a></article>`;
 const questions = () => `<section class="dir-questions" aria-labelledby="dir-q-h"><p class="dir-label" id="dir-q-h">Questions owners ask</p><ul>${QUESTIONS.map(([q, href]) => `<li><a href="${href}">${esc(q)}</a></li>`).join('')}</ul></section>`;
@@ -102,13 +118,15 @@ export function entryBody(e) {
 <nav class="dir-crumb" aria-label="Breadcrumb"><a href="/directory">AI workflow directory</a> / <span>${esc(kindName[e.kind])}</span></nav>
 <article>
 <header class="dir-entry-head">${tags(e)}<h1>${esc(e.title)}</h1><p class="dir-lead">${esc(e.summary)}</p>
+${byline}
 <dl class="dir-facts"><div><dt>Skill needed</dt><dd>${esc(level(e))}</dd></div><div><dt>Cost</dt><dd>${esc(e.cost)}</dd></div></dl>
 ${shareRow(e)}</header>
-<section class="dir-steps"><h2>${e.kind === 'stack' ? 'What to set up' : 'How to set it up'}</h2><ol>${e.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></section>
-${words.length ? `<section class="dir-words"><h2>Words on this page</h2><dl>${words.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl></section>` : ''}
-<section class="dir-watch"><h2>Watch out for</h2><p>${esc(e.watch)}</p></section>
-<section class="dir-links"><h2>Tools you can use</h2><p class="dir-note">Examples, not endorsements. We are not paid by any of them.</p><ul>${e.tools.map(([n, u]) => `<li><a href="${esc(u)}" rel="nofollow noopener" target="_blank">${esc(n)}</a></li>`).join('')}</ul></section>
-<section class="dir-links"><h2>Sources</h2><ul>${e.sources.map(([n, u]) => `<li><a href="${esc(u)}" rel="noopener" target="_blank">${esc(n)}</a></li>`).join('')}</ul></section>
+<section class="dir-steps"><h2>${e.kind === 'stack' ? 'What should you set up?' : 'How do you set it up?'}</h2><ol>${e.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol></section>
+${words.length ? `<section class="dir-words"><h2>What do the words on this page mean?</h2><dl>${words.map(([t, d]) => `<div><dt>${esc(t)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl></section>` : ''}
+<section class="dir-watch"><h2>What should you watch out for?</h2><p>${esc(e.watch)}</p></section>
+<section class="dir-links"><h2>Which tools can you use?</h2><p class="dir-note">Examples, not endorsements. We are not paid by any of them.</p><ul>${e.tools.map(([n, u]) => `<li><a href="${esc(u)}" rel="nofollow noopener" target="_blank">${esc(n)}</a></li>`).join('')}</ul></section>
+<section class="dir-links"><h2>Where can you check this?</h2><ul>${e.sources.map(([n, u]) => `<li><a href="${esc(u)}" rel="noopener" target="_blank">${esc(n)}</a></li>`).join('')}</ul></section>
+${faqSection(faqFor(e))}
 <p class="dir-stuck">Stuck on a step? Read the <a href="${START_PATH}">start-here guide</a>, or paste the step into any AI chat assistant and ask it to explain it in simpler words.</p>
 </article>
 <aside class="dir-email" aria-labelledby="dir-email-h"><h2 id="dir-email-h">Email me this one-pager</h2><p>Work through it later, or forward it to whoever will set it up.</p>
@@ -131,9 +149,10 @@ export function startBody() {
 <nav class="dir-crumb" aria-label="Breadcrumb"><a href="/directory">AI workflow directory</a> / <span>Start here</span></nav>
 <article>
 <header class="dir-entry-head"><p class="dir-label">Start here · no tech skills needed</p><h1>Where to start with AI when you're not technical</h1>
-<p class="dir-lead">You don't need to learn to code or hire anyone to get real help from AI this week. Five plain steps, then three easy first jobs to try.</p></header>
-<section class="dir-steps"><h2>Five steps</h2><ol>${START_STEPS.map(([h, p]) => `<li><strong>${esc(h)}.</strong> ${esc(p)}</li>`).join('')}</ol></section>
-<section class="dir-related"><h2>Three easy first jobs</h2><div class="dir-grid">${starts.map(card).join('')}</div></section>
+<p class="dir-lead">You don't need to learn to code or hire anyone to get real help from AI this week. Five plain steps, then three easy first jobs to try.</p>
+${byline}</header>
+<section class="dir-steps"><h2>What are the five steps?</h2><ol>${START_STEPS.map(([h, p]) => `<li><strong>${esc(h)}.</strong> ${esc(p)}</li>`).join('')}</ol></section>
+<section class="dir-related"><h2>Which jobs should you try first?</h2><div class="dir-grid">${starts.map(card).join('')}</div></section>
 <section class="dir-faq"><h2>Questions first-timers ask</h2>${START_FAQ.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>
 </article>
 ${questions()}
@@ -166,7 +185,9 @@ export const findEntry = slug => bySlug.get(slug) || null;
 
 export function entryJsonld(e, abs) {
   return { '@context': 'https://schema.org', '@graph': [
+    { '@type': 'FAQPage', mainEntity: faqFor(e).map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
     { '@type': 'HowTo', name: e.title, description: e.summary, url: abs(entryPath(e)), image: abs(entryImage(e)),
+      author: { '@type': 'Organization', name: 'We Keep You Spry', url: abs('/about') },
       step: e.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, text: s })),
       tool: e.tools.map(([n]) => ({ '@type': 'HowToTool', name: n })) },
     { '@type': 'BreadcrumbList', itemListElement: [

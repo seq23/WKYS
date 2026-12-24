@@ -78,6 +78,7 @@ body.dir-dark em{font-style:normal;color:var(--d-lime)}
 .dir-crumb{font-family:var(--d-mono);font-size:12px;color:var(--d-muted);padding:28px 0 18px}.dir-crumb a{color:var(--d-text)}
 .dir-entry h1{font-size:clamp(32px,5vw,56px);line-height:1.06;margin:12px 0 14px}
 .dir-entry h2{font-size:clamp(22px,2.6vw,30px);margin:40px 0 14px}
+.dir-byline{font-family:var(--d-mono);font-size:12px;color:var(--d-muted);margin:12px 0 0}.dir-byline a{color:var(--d-text)}
 .dir-facts{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 0}
 .dir-facts div{background:var(--d-card);border:1px solid var(--d-line);border-radius:10px;padding:10px 14px}
 .dir-facts dt{font-family:var(--d-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--d-muted)}
