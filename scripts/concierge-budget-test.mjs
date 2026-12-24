@@ -125,7 +125,8 @@ assert.equal(hasUnknownAmount('The Blueprint is $1,500; Partnership is from $25,
 {resetAlertMemory();sent.length=0;const env=on();const bad=await onRequest({request:new Request(base,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:'{nope'}),env,waitUntil:p=>pending.push(p)});
  assert.equal(bad.status,400);await settle();assert.equal(sent.length,0,'a junk request from a visitor never mails the developer');
  // the 300 a day ceiling on the real route: logged as abuse, a plain 429, no mail, no model call
- {const t=new Date();const start=Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate(),0,0);
+ // The 300 calls fill ~38 one-minute burst buckets from `start`. The real route runs at the real time, so the fill must not cover the current minute: before noon UTC it starts at 12:00, after noon at 00:00 (the old fixed 00:00 start made this test fail every day from 00:00 to 00:38 UTC).
+ {const t=new Date();const start=Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),t.getUTCDate(),t.getUTCHours()<12?12:0,0);
   for(let i=0;i<IP_DAILY_LIMIT;i++)assert.equal((await takeCall(env,'192.0.2.7',new Date(start+Math.floor(i/IP_BURST_LIMIT)*60000))).ok,true);
   const warns=[];const w=console.warn;console.warn=m=>warns.push(String(m));const c=calls;
   try{const lim=await ask(env);assert.equal(lim.status,429);assert.deepEqual(await body(lim),{ok:false,error:'too_many_questions'});}finally{console.warn=w;}
