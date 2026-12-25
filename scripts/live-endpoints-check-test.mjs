@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {main,READS,ALEX_QUESTION} from './live-endpoints-check.mjs';
 const O='https://wekeepyouspry.com';
 const good='Start with the intake step; your first plan covers the biggest time sinks.';
@@ -34,4 +37,18 @@ for(const [name,res,stop] of [['500',()=>J(500,{error:'x'}),'ENDPOINT_FAILING'],
  for(const [name,res] of [['503 not configured',()=>J(503,{ok:false,error:'not_configured'})],['503 unreadable',()=>J(503,{ok:false,error:'budget_unreadable'})],['404',()=>J(404,'nope')],['html',()=>J(200,'<html>')],['ok false',()=>J(200,{ok:false})],['unreachable',()=>{throw new Error('net');}]]){
   const r2=await run((u,o)=>u.endsWith('/api/health/alex')?res():okReads(u),[O,'--no-model']);assert.equal(r2.code,2,name);assert.match(r2.out,/NAMED STOP \[ALEX_NOT_ANSWERING\] ALEX_/,name);assert.doesNotMatch(r2.out,/ALEX_SETUP OK|ALEX_LIVE OK/,name);}}
 {const argsFirst=await run((u,o)=>u.endsWith('/api/health/alex')?J(404,'nope'):okReads(u),['--no-model',O]);assert.equal(argsFirst.code,2,'the origin is the first non-flag, and a setup check against a site with no health route is red, never a pass');}
+// The preview read-back step itself, run with fake curl, sleep and check-live: one bad read right after an upload is read
+// again; a preview that stays broken is red after the third read, never a pass.
+{const y=readFileSync(new URL('../.github/workflows/deploy.yml',import.meta.url),'utf8');assert.match(y,/shell: bash\b/);
+ const block=y.split('- name: Read the preview back')[1].split('        run: |\n')[1].split('\n\n')[0];
+ const dir=mkdtempSync(join(tmpdir(),'readback-'));
+ writeFileSync(join(dir,'curl'),'#!/bin/sh\nprintf 405\n',{mode:0o755});
+ writeFileSync(join(dir,'sleep'),'#!/bin/sh\nexit 0\n',{mode:0o755});
+ writeFileSync(join(dir,'node'),'#!/bin/sh\necho x >> "$READS"\n[ "$(wc -l < "$READS")" -gt "$BAD" ]\n',{mode:0o755});
+ const readBack=bad=>{const reads=join(dir,'reads-'+bad);writeFileSync(reads,'');
+  const r=spawnSync('bash',['-eo','pipefail','-c',block],{encoding:'utf8',env:{PATH:dir+':/usr/bin:/bin',READS:reads,BAD:String(bad),PREVIEW_URL:'https://preview.invalid',GITHUB_STEP_SUMMARY:join(dir,'summary')}});
+  return {code:r.status,reads:readFileSync(reads,'utf8').split('\n').filter(Boolean).length};};
+ assert.deepEqual(readBack(0),{code:0,reads:1});
+ assert.deepEqual(readBack(1),{code:0,reads:2},'one bad read after an upload is read again');
+ assert.deepEqual(readBack(9),{code:1,reads:3},'a preview that stays broken is red');}
 console.log('live endpoints check passed');
