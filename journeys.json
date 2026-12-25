@@ -12,7 +12,7 @@
       "steps": [
         { "go": "/directory/home-services-ai-stack/" },
         { "see": "AI starter stack for HVAC and home services" },
-        { "see": "What to set up" },
+        { "see": "What should you set up?" },
         { "tap": "See the SPRY AI Blueprint" },
         { "see": "Everything included for $1,500" },
         { "fill": { "Your full name": "TEST Walker" } },
