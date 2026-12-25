@@ -12,7 +12,7 @@
       "steps": [
         { "go": "/directory/home-services-ai-stack/" },
         { "see": "AI starter stack for HVAC and home services" },
-        { "see": "What to set up" },
+        { "see": "What should you set up?" },
         { "tap": "See the SPRY AI Blueprint" },
         { "see": "Everything included for $1,500" },
         { "fill": { "Your full name": "TEST Walker" } },
@@ -79,6 +79,19 @@
         { "see": "Where to start with AI when you're not technical" },
         { "go": "/directory/estimate-follow-up/" },
         { "see": "Follow up on every unsold estimate" }
+      ]
+    },
+    {
+      "id": "directory-suggest-a-workflow",
+      "site": "wkys",
+      "who": "An office manager on a phone at lunch who does not find her task in the directory and writes it into Suggest a workflow",
+      "must": true,
+      "steps": [
+        { "go": "/directory" },
+        { "see": "Suggest a workflow" },
+        { "fill": { "The task": "TEST walk, not sent: chasing unpaid invoices every Friday" } },
+        { "fill": { "Your email (optional)": "test-walk@example.com" } },
+        { "stop_before": "Send suggestion" }
       ]
     },
     {
