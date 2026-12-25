@@ -15,4 +15,11 @@ assert.match(html,/id="code-login"[^>]*>[\s\S]*?name="code"[\s\S]*?id="code-veri
 assert.match(js,/funnelRequest\(null,'email-code',\{email,code\}\)[\s\S]{0,80}openWithToken\(r\.access_token,r\.expires_in\)/,'a good code opens the workspace the same way the link does');
 assert.doesNotMatch(html,/type="password"|password-login/,'clients sign in by email only: no password box');
 assert.doesNotMatch(js,/api\('login'/,'the client page never posts a password');
+// #260: Enter in the email or code box signs in like the button. The page's own handler runs against a stand-in form.
+const line=js.split('\n').find(l=>l.startsWith("$('login-form').addEventListener('keydown'"));assert.ok(line,'Enter is handled on the sign-in form');
+let onKey,sent=0;const loginForm={addEventListener:(type,f)=>{assert.equal(type,'keydown');onKey=f;},requestSubmit:()=>{sent++;}};
+new Function('$',line)(()=>loginForm);
+const press=(key,tag,isComposing=false)=>{let stopped=false;onKey({key,isComposing,currentTarget:loginForm,target:{matches:s=>s===tag},preventDefault:()=>{stopped=true;}});return stopped;};
+assert.equal(press('Enter','input'),true);assert.equal(sent,1,'Enter in a box submits once');
+press('a','input');press('Enter','button');press('Enter','input',true);assert.equal(sent,1,'typing, a focused button and an unfinished character never submit twice');
 console.log('client-email-code-test: PASS');

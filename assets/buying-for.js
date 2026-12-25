@@ -65,7 +65,9 @@ export function wireBuyingFor(root){
   q('#buying-for-authority-text').textContent=pe?'I’m authorised to approve this purchase for the portfolio company.':COMPANY_AUTHORITY;
  }
  const country=()=>root.querySelector('input[name="bill_country"]:checked')?.value||'',stop=q('#bill-country-stop'),pay=root.closest('form')?.querySelector('[data-pay]')||document.querySelector('[data-pay]');
- function syncCountry(){const out=country()==='other';if(stop){stop.hidden=!out;stop.textContent=out?NON_US_STOP:'';}if(pay)pay.disabled=out;}
+ // Only undoes its own block: a button the page turned off (checkout paused, a payment being prepared) stays off (#145).
+ let blockedHere=false;
+ function syncCountry(){const out=country()==='other';if(stop){stop.hidden=!out;stop.textContent=out?NON_US_STOP:'';}if(!pay)return;if(out){if(!pay.disabled)pay.disabled=blockedHere=true;}else if(blockedHere)pay.disabled=blockedHere=false;}
  root.addEventListener('change',e=>{if(e.target?.name==='buying_for')sync();if(e.target?.name==='bill_country')syncCountry();});
  sync();syncCountry();
  return {sync,body(){const v=choice(),c={bill_country:country()};return v==='myself'?{buying_for:'myself',...c}:{buying_for:v,legal_name:(name?.value||'').trim(),authority:!!auth?.checked,po:(po?.value||'').trim(),...c};}};
