@@ -114,4 +114,4 @@ async function run2(first,second,replies){
 // 3. No customer-facing text mentions the gate: the public pages and browser assets here; the delivered report in part 2.
 const pub=[...readdirSync('.').filter(f=>f.endsWith('.html')),...readdirSync('assets').filter(f=>f.endsWith('.js')).map(f=>'assets/'+f)];
 for(const f of pub)assert.doesNotMatch(readFileSync(f,'utf8'),/BUYER READ|blueprint-buyer-read|structureFindings|internal gate|value gate/,f+' never mentions the internal gate');
-console.log(`BLUEPRINT_BUYER_READ_PASS: ${releaseProfiles.length} buyer types (${families.size} families) read by three readers on quality only; structural gaps rewritten then held; never judged on price; ${pub.length} customer-facing files free of the gate`);
+console.log(`BLUEPRINT_BUYER_READ_PASS: ${releaseProfiles.length} buyer types (${families.size} families) read by the readers on quality only; structural gaps rewritten then held; never judged on price; ${pub.length} customer-facing files free of the gate`);

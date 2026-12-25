@@ -10,7 +10,8 @@
   "pricing realisation": "a pricing-operations analyst",
   "team capacity and training": "a {industry} operations manager",
   "governance": "a chief AI officer for mid-market firms",
-  "personal (individual)": "a time-management coach"
+  "personal (individual)": "a time-management coach",
+  "sales copy and offers": "a conversion copywriter for {industry} businesses"
  },
  "expert_table_shared_design": {
   "cash and AR": "\"a fractional CFO for {size band} {industry} businesses\"",
@@ -22,6 +23,7 @@
   "pricing realisation": "\"a pricing-operations analyst\" (who checks invoices against prices; never sets them)",
   "team capacity and training": "\"a {industry} operations manager\"",
   "governance": "\"a chief AI officer for mid-market firms\"",
-  "personal (individual)": "\"a time-management coach\", \"a learning designer\" or \"a family-logistics planner\""
+  "personal (individual)": "\"a time-management coach\", \"a learning designer\" or \"a family-logistics planner\"",
+  "sales copy and offers": "\"a conversion copywriter for {industry} businesses\" (wins inside the legal floor; never invents a result or a testimonial)"
  }
 }
