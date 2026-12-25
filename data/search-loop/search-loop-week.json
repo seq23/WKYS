@@ -2,13 +2,13 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W52",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-24T17:16:10.736Z",
+  "generated_at": "2026-12-25T17:14:07.065Z",
   "state": "off",
   "published": 0,
   "indexed": 0,
   "pace": 0,
-  "ai_visitors": "not read: Cloudflare analytics refused the referral query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba; Cloudflare analytics refused the bot query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba",
-  "ai_bot_hits": "not read: Cloudflare analytics refused the referral query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba; Cloudflare analytics refused the bot query: Actor 'com.cloudflare.api.token' does not have permission 'com.cloudflare.api.account.zone.analytics.read' for zone 49ca61874ce0034f0e423c38a294e0ba",
+  "ai_visitors": 0,
+  "ai_bot_hits": 32,
   "conversions": "not read: no conversion source configured for this site (form fills / checkouts)",
   "wins": 0,
   "undone": 0,
@@ -116,5 +116,5 @@
       }
     ]
   },
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/51632427308"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/51820166676"
 }
