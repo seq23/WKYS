@@ -145,4 +145,10 @@ assert.ok(smokeFixtures.includes('directory-suggestions-smoke.sql'));
 assert.ok(schemaProbeSQL.includes("migration='directory-suggestions') as directory_suggest"));
 assert.match(await readFile('supabase/directory-suggestions.sql','utf8'),/values\('directory-suggestions'\)/);
 
+// The privacy notice covers this form: who reads it, what for, how to have it deleted. No timer deletes rows, so no period is claimed.
+{const para=(await readFile('privacy.html','utf8')).split('<h2>Suggest a workflow</h2>')[1]?.split('<h2')[0]||'';
+assert.match(para,/your email address/,'privacy: says the email is collected');assert.match(para,/only our team reads it/i,'privacy: who reads it');
+assert.match(para,/only to review your idea and to reply/i,'privacy: what for');assert.match(para,/never publish/i,'privacy: never published');
+assert.match(para,/deleted, email <a href="mailto:hello@wekeepyouspry\.com"/,'privacy: how to delete');assert.doesNotMatch(para,/\d+ (hours|days|months|years)/i,'privacy: no period that no code keeps');}
+
 console.log('directory suggest: ok');

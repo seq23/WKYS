@@ -72,6 +72,11 @@ try {
     assert.match(await panel.innerText(), /TEST: <img src=x/, `${at}: the words are not shown as typed`);
     assert.ok(await wide(page) <= 0, `${at}: founder suggestions scroll sideways`);
     await shot(page, `founder-${at}`);
+    await page.goto(`${base}/privacy`);
+    const notice = page.locator('h2:has-text("Suggest a workflow") + p');
+    assert.match(await notice.innerText(), /hello@wekeepyouspry\.com/, `${at}: the privacy paragraph is on the built page`);
+    assert.ok(await wide(page) <= 0, `${at}: /privacy scrolls sideways`);
+    await shot(notice, `privacy-${at}`);
     await page.close();
   }
 } finally { await browser.close(); srv.close(); }
