@@ -83,6 +83,20 @@ const card = e => `<article class="dir-card" data-kind="${e.kind}" data-ind="${e
 const questions = () => `<section class="dir-questions" aria-labelledby="dir-q-h"><p class="dir-label" id="dir-q-h">Questions owners ask</p><ul>${QUESTIONS.map(([q, href]) => `<li><a href="${href}">${esc(q)}</a></li>`).join('')}</ul></section>`;
 const cta = h => `<section class="dir-cta"><p class="dir-label">Want it mapped to your business?</p><h2>${h}</h2><p>The SPRY AI Blueprint looks at how your business actually runs and lays out which AI to set up first, step by step, in plain words.</p><a class="dir-btn lime" href="/blueprint">See the SPRY AI Blueprint</a></section>`;
 
+// "Suggest a workflow" (her ask, 25 Dec 2026): sent to the founder's review queue by /api/directory-suggest; nothing a
+// visitor writes is published from it. The button works only once the script runs; without it, the email address does.
+const suggestBox = () => `<section class="dir-email dir-suggest" id="suggest" aria-labelledby="suggest-h"><h2 id="suggest-h">Suggest a workflow</h2>
+<p>Which job eats your week? Tell us in a line or two.</p>
+<form data-dir-suggest novalidate>
+<p hidden><label>Leave blank <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+<label>The task<textarea name="suggestion" rows="3" maxlength="600" required placeholder="Example: chasing unpaid invoices every Friday"></textarea></label>
+<label>Your email (optional)<input type="email" name="email" autocomplete="email" maxlength="254"></label>
+<p class="dir-privacy">We read suggestions before anything is added to the directory. Email is optional: we use it only to reply about your suggestion. Please leave out client names and private details. <a href="/privacy">Privacy</a></p>
+<button class="dir-btn lime" type="submit" disabled>Send suggestion</button>
+<p class="dir-status" data-suggest-status role="status"></p>
+<noscript><p>This form needs JavaScript. Email your suggestion to <a href="mailto:hello@wekeepyouspry.com">hello@wekeepyouspry.com</a>.</p></noscript>
+</form></section>`;
+
 export function hubBody() {
   const kindButtons = [['all'], ...KINDS].map(([k], i) => `<button type="button" class="dir-type" data-filter-kind="${k}" aria-pressed="${i === 0}"><strong>${esc(kindLabel[k])}</strong><span>${esc(kindBlurb[k])}</span></button>`).join('');
   const indOptions = [['all', 'All industries'], ...INDUSTRIES].map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
@@ -95,11 +109,13 @@ export function hubBody() {
 <div class="dir-types" role="group" aria-label="Choose a type">${kindButtons}</div>
 <div class="dir-tools-row"><label class="dir-search"><span class="sr">Search</span><input type="search" data-filter-text placeholder="Search: missed calls, invoices, reviews…" autocomplete="off"></label>
 <label class="dir-ind">Your industry <select data-filter-ind>${indOptions}</select></label></div>
+<p class="dir-suggest-link">Can't find your task? <a href="#suggest">Suggest a workflow</a></p>
 <section class="dir-start" aria-labelledby="dir-start-h"><div><p class="dir-label" id="dir-start-h">New to AI? Start here</p><p>Never set up an AI tool before? Read the <a href="${START_PATH}">five-step start-here guide</a>, then try one of these. Each takes an afternoon or less.</p></div>
 <ol>${starts.map(e => `<li><a href="${entryPath(e)}">${esc(e.title)}</a></li>`).join('')}</ol></section>
 <div class="dir-grid">${ENTRIES.map(card).join('')}</div>
-<p class="dir-empty" data-dir-empty role="status" hidden>Nothing matches yet. Try another word, "All industries" or "Everything".</p>
+<p class="dir-empty" data-dir-empty role="status" hidden>Nothing matches yet. Try another word, "All industries" or "Everything". Or <a href="#suggest">suggest it</a>.</p>
 </section>
+${suggestBox()}
 ${questions()}
 <nav class="dir-guides" aria-label="AI guides by industry"><p class="dir-label">AI guides by industry</p>${guides}</nav>
 ${cta('A plan for <em>your</em> business, not a list.')}

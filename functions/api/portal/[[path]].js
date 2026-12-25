@@ -89,6 +89,16 @@ export async function onRequest({request,env,params}) {
       if(!roles.length)return json({error:'Founder access required.'},403);
       if(env.SPRY_COMMERCIAL_ENABLED==='true'){const gate=await upstream('/rest/v1/rpc/spry_founder_session_allowed',{method:'POST',body:'{}'});if(!gate.res.ok||gate.data!==true)return json({error:'Founder MFA required.'},403);}
       if(path==='admin/clients'&&method==='GET')return json({clients:await rows('spry_clients',{select:'*',order:'name.asc'})});
+      // "Suggest a workflow" review queue (/directory). New ones first. Delete also erases the visitor's email.
+      if(path==='admin/directory-suggestions'&&method==='GET')return json({suggestions:await rows('spry_directory_suggestions',{select:'id,suggestion,email,is_test,status,created_at',order:'status.desc,created_at.desc',limit:'200'})});
+      if(path==='admin/directory-suggestions'&&method==='POST'){
+        const b=await body();
+        if(typeof b?.id!=='string'||!uuid.test(b.id)||!['done','delete'].includes(b.action))return json({error:'Unknown suggestion action.'},400);
+        const result=await upstream('/rest/v1/spry_directory_suggestions?id=eq.'+b.id,{method:b.action==='done'?'PATCH':'DELETE',headers:{Prefer:'return=representation'},...(b.action==='done'?{body:JSON.stringify({status:'done'})}:{})});
+        if(!result.res.ok||!Array.isArray(result.data))return json({error:'Not changed.'},502);
+        if(result.data.length!==1)return json({error:'That suggestion is no longer there.'},404);
+        return json({ok:true});
+      }
       if(path==='admin/workspace'&&method==='GET'){
         const id=new URL(request.url).searchParams.get('client');if(!uuid.test(id||''))return json({error:'Invalid workspace.'},400);
         const clients=await rows('spry_clients',{select:'*',id:'eq.'+id});if(!clients.length)return json({error:'Workspace not found.'},404);

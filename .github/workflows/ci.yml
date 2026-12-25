@@ -71,6 +71,14 @@ jobs:
         run: npm run build
       - name: Sales pages never scroll sideways in Chromium (320 and 390 px)
         run: node scripts/phone-width-browser-test.mjs
+      - name: Suggest a workflow form and founder queue in Chromium (320 and 390 px, light and dark)
+        run: SUGGEST_SHOTS=suggest-shots node scripts/directory-suggest-browser-test.mjs
+      - name: Keep the suggestion form screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suggest-shots
+          path: suggest-shots/
       - name: Blueprint summary boxes print whole in Chromium (no clipped legal notice)
         run: node scripts/summary-fit-browser-test.mjs
 
@@ -110,6 +118,10 @@ jobs:
           echo "$out" | grep -q E2E_OVERRIDE_REFUSED || { echo "$out" | head -5; exit 1; }
           n=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -At -c "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and (strpos(p.prosrc,\$q\$s.provider_snapshot->'test_mode'='false'::jsonb\$q\$)>0 or strpos(p.prosrc,\$q\$s.provider_snapshot->'test_mode' is distinct from 'false'::jsonb\$q\$)>0)")
           [ "$n" -ge 3 ] && echo "refused; $n live test_mode=false checks intact" || { echo "live checks: $n"; exit 1; }
+      - name: A suggestion from the directory form reaches the founder queue through the real handler and database
+        run: |
+          eval "$(cd "$RUNNER_TEMP/sb" && supabase status -o env | node "$GITHUB_WORKSPACE/scripts/e2e/supabase-env.mjs")"
+          node scripts/directory-suggest-real-path.mjs
       - name: Every migration reads true on its production probe (none would be re-applied)
         run: node scripts/db-probe-gate.mjs
       - name: Unapplied P5 digest migration and its rollback fixture (this disposable database only, never production)
