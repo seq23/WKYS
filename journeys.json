@@ -82,6 +82,19 @@
       ]
     },
     {
+      "id": "directory-suggest-a-workflow",
+      "site": "wkys",
+      "who": "An office manager on a phone at lunch who does not find her task in the directory and writes it into Suggest a workflow",
+      "must": true,
+      "steps": [
+        { "go": "/directory" },
+        { "see": "Suggest a workflow" },
+        { "fill": { "The task": "TEST walk, not sent: chasing unpaid invoices every Friday" } },
+        { "fill": { "Your email (optional)": "test-walk@example.com" } },
+        { "stop_before": "Send suggestion" }
+      ]
+    },
+    {
       "id": "sample-and-scenario",
       "site": "wkys",
       "who": "A cautious buyer who wants to see what a Blueprint looks like before paying",
