@@ -31,7 +31,7 @@ export async function directorySuggest(request,env,deps={db}){
   try{
     const saved=await rpc(deps.db(env),'spry_directory_suggest',{p_id:d.id,p_key:await rateKey(env,request),p_text:text,p_email:email,
       // Anything sent from a preview or a local copy is a test, never a real visitor's suggestion.
-      p_test:!LIVE_HOSTS.has(new URL(request.url).hostname)});
+      p_is_test:!LIVE_HOSTS.has(new URL(request.url).hostname)});
     if(saved==='saved')return reply(200,THANKS);
     if(saved==='limited')return reply(429,LIMITED);
     return reply(502,NOT_SAVED);
