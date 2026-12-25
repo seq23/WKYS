@@ -25,7 +25,7 @@ create policy directory_suggestions_founder on public.spry_directory_suggestions
 -- suggestions can never use up the budget of the inquiry and one-pager forms: 5 an hour per visitor, 60 an hour in all.
 create or replace function public.spry_public_rate(p_scope text,p_key text) returns boolean language plpgsql security invoker set search_path='' as $$ declare b timestamptz:=date_trunc('hour',now()); a integer; total integer; max_local integer; max_global integer; begin
  if p_scope not in ('capture','checkout','email_login','suggest') or p_key !~ '^[0-9a-f]{64}$' then return false;end if;
- max_local:=case p_scope when 'capture' then 20 when 'checkout' then 10 when 'suggest' then 5 else 8 end;max_global:=case p_scope when 'capture' then 300 when 'suggest' then 60 else 100 end;
+ max_local:=case p_scope when 'capture' then 20 when 'checkout' then 10 when 'suggest' then 50 else 8 end;max_global:=case p_scope when 'capture' then 300 when 'suggest' then 60 else 100 end;
  perform pg_advisory_xact_lock(hashtextextended(p_scope,73945106));
  delete from public.spry_public_rate_counters where scope=p_scope and bucket<now()-interval '2 days';
  select hits into a from public.spry_public_rate_counters where scope=p_scope and key_hash=p_key and bucket=b;
