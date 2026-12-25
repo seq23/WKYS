@@ -43,7 +43,7 @@ body.dir-dark em{font-style:normal;color:var(--d-lime)}
 
 .dir-tools-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 22px}
 .dir-search{flex:1 1 320px}
-.dir-search input,.dir-ind select,.dir-email input[type=email]{width:100%;background:var(--d-card);color:var(--d-text);border:1px solid var(--d-line2);border-radius:10px;padding:12px 14px;font-size:16px}
+.dir-search input,.dir-ind select,.dir-email input[type=email],.dir-email textarea{width:100%;background:var(--d-card);color:var(--d-text);border:1px solid var(--d-line2);border-radius:10px;padding:12px 14px;font-size:16px}
 .dir-search input::placeholder{color:#777}
 .dir-ind{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--d-muted)}
 .dir-ind select{width:auto;padding:10px 12px;font-size:14px}
@@ -98,6 +98,12 @@ body.dir-dark em{font-style:normal;color:var(--d-lime)}
 .dir-email h2{margin:0 0 6px}.dir-email p{color:#cfcfcf}
 .dir-email form{display:grid;gap:12px}.dir-email label{display:grid;gap:6px;font-size:14px}
 .dir-email .check{display:flex;gap:10px;align-items:flex-start;color:#cfcfcf}.dir-email .check input{margin-top:4px;accent-color:var(--d-lime)}
+/* "Suggest a workflow": the button stays on the left, clear of the Ask Alex bubble in the bottom right corner. */
+.dir-suggest-link{margin:-8px 0 22px;font-size:14px;color:var(--d-muted)}.dir-suggest-link a,.dir-empty a,.dir-privacy a{color:var(--d-lime)}
+.dir-suggest{max-width:720px;margin-bottom:44px;scroll-margin-top:90px}
+.dir-suggest textarea{font-family:inherit;line-height:1.4;resize:vertical;min-height:96px}
+.dir-suggest .dir-btn{justify-self:start}.dir-suggest .dir-btn:disabled{opacity:.55;cursor:default}
+.dir-email .dir-privacy{font-size:13px;color:var(--d-muted);margin:0}.dir-suggest .dir-status{margin:0;overflow-wrap:anywhere}
 .dir-related{margin:44px 0 0}
 .dir-share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 0}
 .dir-share a,.dir-share button{border:1px solid var(--d-line2);border-radius:8px;background:transparent;color:var(--d-text);padding:8px 14px;font-size:14px;text-decoration:none;min-height:40px}
