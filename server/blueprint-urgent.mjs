@@ -6,6 +6,7 @@
 import {rpc,rest,need,emailOK,remote} from './funnel.mjs';
 import {buyerGiftPs,renderBrandedEmailHtml} from './referral-codes.mjs';
 import {REPLY_TO} from './contact.mjs';
+import {founderVerdict,leadWith,needsOrder} from './founder-mail.mjs';
 
 export const URGENT_MAX_SENDS=8;
 const REASONS=[
@@ -83,11 +84,11 @@ export function watchEmail(details){
  else if(ev==='calls-over'){title='passed 30 AI calls';what='The Blueprint draft has used '+(Number.isSafeInteger(details?.ai_calls)?details.ai_calls:'more than 30')+' AI calls. It keeps going; there is no cap on calls. Only the $1,000 database budget can stop it.';
   steps=['Open the founder console and look at whether it is looping.','Nothing needs doing if it finishes.'];}
  else{title='needs a look';what='Unknown watch event.';steps=['Open the founder console: https://wekeepyouspry.com/founder.'];}
- const subject='Heads up: Blueprint for order '+short(order)+' '+title;
  const facts=[['Order',order||'not found (check the client below)'],['Client workspace',details?.client_id||'unknown'],['What happened',what]];
- const text='HEADS UP (nothing is blocked, the client has not been affected):\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';
+ const banner=ev==='not-queued'?'NOT SENT BY EMAIL (the client can still sign in and read it)':'HEADS UP (nothing is blocked, the client has not been affected)';
+ const text=banner+':\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';
  const html='<div style="font-family:Arial,sans-serif;max-width:600px"><div style="background:#7a4b00;color:#fff;padding:16px 20px;font-size:20px;font-weight:bold">Heads up: a Blueprint '+esc(title)+'</div><table style="border-collapse:collapse;margin:16px 0;font-size:15px">'+facts.map(([k,v])=>'<tr><td style="padding:4px 12px 4px 0;color:#555;vertical-align:top">'+esc(k)+'</td><td style="padding:4px 0;color:#111">'+esc(v)+'</td></tr>').join('')+'</table><p style="font-weight:bold;margin:16px 0 4px">What to do</p><ol style="margin:0;padding-left:20px;font-size:15px">'+steps.map(x=>'<li style="margin:4px 0">'+esc(x)+'</li>').join('')+'</ol></div>';
- return {subject,text,html};
+ return {title,text,html};
 }
 // A client's free-revision request (her words 20 Dec 2026: "a box or something for issues w their blueprint that goes to me").
 // The text is the client's, so it is escaped in the html and never read as an instruction; it is printed as a quote.
@@ -175,8 +176,16 @@ export async function urgentTick(env,call){
   const key=String(job.event_key||''),watch=WATCH_EVENT.test(key),revision=REVISION_EVENT.test(key);
   const details=await rpc(call,revision?'spry_revision_request_details':watch?'spry_blueprint_watch_details':'spry_blueprint_urgent_details',{p_id:job.id,p_lease:job.lease});
   need(details&&typeof details==='object',502,'Urgent alarm details unavailable.');
-  const mail=revision?revisionRequestEmail(details):watch?watchEmail(details):urgentEmail(details);
-  const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{'X-Priority':'1','Importance':'high'}})});
+  const alert=revision?revisionRequestEmail(details):watch?watchEmail(details):urgentEmail(details);
+  // The stored order and review flags say what this is; a review of a sale joins that sale's thread.
+  const category=revision?'revision':needsOrder(String(details.event))?String(details.event):'automation_failure';
+  const verdict=await founderVerdict(env,call,{category,orderId:details.order_id,clientId:details.client_id,attempts:job.attempts});
+  // Her ask 20 Dec 2026: who it is stays in the subject of a revision request.
+  if(revision&&verdict)verdict.subject+=' — '+alert.subject.replace(/^Revision request /,'');
+  // The order code stays in an alarm's subject; a note in the sale thread keeps the sale's subject.
+  else if(verdict&&details.order_id&&!verdict.subject.startsWith('Re: '))verdict.subject+=' · order '+short(details.order_id);
+  const mail=leadWith(verdict,alert);
+  const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{...mail.headers,'X-Priority':'1','Importance':'high'}})});
   need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');
   // The customer's receipt must arrive too: a failure throws, so the alarm is retried (and after URGENT_MAX_SENDS tries the lane goes red).
   if(revision)need(await sendRevisionAck(env,call,job,details),502,'Revision receipt not sent.');

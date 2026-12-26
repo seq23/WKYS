@@ -95,11 +95,13 @@ assert.match(revisionRequestEmail({message:'m',revision_until:null}).text,/could
   if(path.includes('/rpc/spry_claim_blueprint_urgent'))return [job];
   if(path.includes('/rpc/spry_revision_request_details')){rpcs.push('revision_details');return {event:'revision-request',order_id:'abcdef12-0000-4000-8000-000000000000',client_id:client,message:'Part of the Blueprint: X\nWhat is wrong: '+hostile,revision_until:soon,revision_used:false};}
   if(path.includes('/rpc/'))throw Error('wrong details function '+path);
+   if(path.startsWith('/rest/v1/spry_orders?'))return [{id:'abcdef12-0000-4000-8000-000000000000',contact_id:'k1',kind:'assessment',amount:150000,status:'paid',stripe_session:'cs_live_revbox'}];
+   if(path.startsWith('/rest/v1/spry_contacts?'))return [{id:'k1',email:'dana@example.com',client_id:client}];
   if(method==='PATCH'){state=body.state;return [{}];}
   return [];};
  const f=globalThis.fetch;globalThis.fetch=async(url,o)=>{sent.push({url:String(url),body:JSON.parse(o.body)});return Response.json({id:'re_1'});};
  try{const r=await urgentTick({SPRY_URGENT_ALERT_TO:'founder@example.com',SPRY_RESEND_KEY:'re_test',SPRY_EMAIL_FROM:'WKYS <hi@example.com>'},call);assert.equal(r.state,'done');}finally{globalThis.fetch=f;}
- assert.deepEqual(rpcs,['revision_details']);assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['founder@example.com']);assert.match(sent[0].body.subject,/^Revision request from /);assert.equal(state,'sent');
+ assert.deepEqual(rpcs,['revision_details']);assert.equal(sent.length,1);assert.deepEqual(sent[0].body.to,['founder@example.com']);assert.match(sent[0].body.subject,/^⚠️ REAL CUSTOMER — they asked for changes — from a client \(inside the free window\) · order abcdef12$/);assert.match(sent[0].body.text,/Money taken: yes, \$1,500\./);assert.equal(state,'sent');
 }
 
 { // the customer's receipt (TEST walk 21 Dec 2026): sent after the founder alarm to the person who wrote it, with the gift P.S.
@@ -109,6 +111,8 @@ assert.match(revisionRequestEmail({message:'m',revision_until:null}).text,/could
    if(path.includes('/rpc/spry_enqueue_'))return null;
    if(path.includes('/rpc/spry_claim_blueprint_urgent'))return [job];
    if(path.includes('/rpc/spry_revision_request_details'))return {event:'revision-request',order_id:'abcdef12-0000-4000-8000-000000000000',client_id:client,message:'We use Birdeye, not Podium.',revision_until:soon,revision_used:false,customer:{name:'Dana Ruiz',email:'owner@example.com',business:'Cypress Air'},sent_by:'dana@example.com',...over};
+   if(path.startsWith('/rest/v1/spry_orders?'))return [{id:'abcdef12-0000-4000-8000-000000000000',contact_id:'k1',kind:'assessment',amount:150000,status:'paid',stripe_session:'cs_live_revbox'}];
+   if(path.startsWith('/rest/v1/spry_contacts?'))return [{id:'k1',email:'dana@example.com',client_id:client}];
    if(method==='PATCH'){state=body.state;return [{}];}
    return [];};
   return {sent,call,get state(){return state;},ackFails};};

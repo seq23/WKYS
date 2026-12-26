@@ -19,6 +19,7 @@ export const INDUSTRIES = [
   ['insurance', 'Independent insurance agencies'],
   ['property', 'Property management'],
   ['pe-ops', 'PE portfolio operations'],
+  ['health', 'Medical & health practices'],
   ['any', 'Any small business'],
 ];
 
@@ -326,6 +327,28 @@ export const ENTRIES = [
     steps: ['Pick three workflows that fit most portfolio companies (email drafting, meeting notes, a document reader).', 'Write one short playbook and data rule per workflow.', 'Roll out to one company, measure what changed, then the next.', 'Keep deal notes in the firm\'s CRM (DealCloud or Affinity), not in AI chats.'],
     tools: [T.dealcloud, T.affinity, T.copilot, T.gworkspace], watch: 'Each portfolio company\'s data stays separate; never mix company data in one AI workspace.',
     sources: [S.nist, ['DealCloud', 'https://www.intapp.com/dealcloud/'], ['Affinity', 'https://www.affinity.co/']] },
+  { slug: 'health-front-desk-ai-stack', title: 'AI starter stack for a medical front desk', kind: 'stack', ind: ['health'], level: 'Beginner', cost: 'Practice software is the main cost',
+    summary: 'The tools a small practice already pays for, plus one assistant, set up so routine front-desk work runs without patient details going anywhere new.',
+    steps: [
+      'Check what your practice software already does for reminders, online booking and intake forms, and switch that on first.',
+      'Sign a business associate agreement for every tool that will see patient information, and confirm it covers your plan.',
+      'Use an assistant for drafts that hold no patient details: office policies, directions, preparation instructions your clinicians approved.',
+      'Name one person to check the exceptions each day.'
+    ],
+    tools: [T.gworkspace, T.twilio, T.copilot],
+    watch: 'A BAA-capable tool is not compliant by itself: sign the agreement, set access per person, and send the minimum necessary.',
+    sources: [['45 CFR 164.502 (minimum necessary)', 'https://www.law.cornell.edu/cfr/text/45/164.502'], ['Google Workspace: HIPAA compliance', 'https://support.google.com/a/answer/3407054']] },
+  { slug: 'health-missed-call-reminders', title: 'Text back missed patient calls and confirm appointments', seoTitle: 'Missed-call texts and appointment reminders', kind: 'workflow', ind: ['health'], level: 'Intermediate', cost: 'Often included in practice software; texting services charge per message',
+    summary: 'A missed call gets a short text back with a way to book or ask for a call, and booked patients get a reminder they can confirm.',
+    steps: [
+      'Ask your practice or phone software vendor whether it already sends missed-call texts and reminders under a signed BAA.',
+      'Write the two messages with no diagnosis, procedure or other health details, and include how to opt out.',
+      'Record who agreed to texts, and stop on the first STOP.',
+      'Test with a staff phone, then check replies and failures daily for the first weeks.'
+    ],
+    tools: [T.twilio],
+    watch: 'Text only patients who agreed to it, honor every opt-out and keep health details out of the message.',
+    sources: [['Twilio and HIPAA', 'https://www.twilio.com/en-us/hipaa'], ['45 CFR 164.502 (minimum necessary)', 'https://www.law.cornell.edu/cfr/text/45/164.502']] },
   { slug: 'board-pack-first-draft', title: 'Draft the monthly board pack commentary', kind: 'workflow', ind: ['pe-ops', 'any'], level: 'Intermediate', cost: 'Works best with your own paid ChatGPT, Claude or Gemini plan',
     summary: 'From the month\'s numbers and the CEO\'s notes, AI writes first-draft commentary the CFO edits.',
     steps: ['Export the month\'s KPI table and last month\'s commentary.', 'Add the CEO\'s bullet notes on what happened.', 'Ask the AI for commentary per section, flagging anything that moved more than 10%.', 'CFO checks every number against the source before it goes to the board.'],
