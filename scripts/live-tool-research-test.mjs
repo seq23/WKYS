@@ -37,7 +37,7 @@ for(const alias of [
 }
 for(const n of [...QUOTE_ONLY_TOOLS,...USAGE_BILLED_TOOLS])assert.equal(isIndexedTool(n),true,'quote-only or usage-billed name indexed: '+n);
 assert.equal(isIndexedTool('ClickUp'),false);
-assert.equal(isIndexedTool('Dubsado'),false);
+assert.equal(isIndexedTool('Practice Better'),false);
 assert.equal(isIndexedTool('Clio'),false);
 assert.equal(isIndexedTool('HoneyBook'),true);
 
@@ -262,7 +262,7 @@ try{
  // 5f. Through durableAssessmentResearch: the stored buyer name is masked, E1-E3 evidence is untouched.
  {
   const job={id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'};
-  const assessment={client_id:'66666666-6666-4666-8666-666666666666',answers:{tools:'Google Workspace, Dubsado',workflows:'Dana Rivera drafts client proposals and follow-ups'}};
+  const assessment={client_id:'66666666-6666-4666-8666-666666666666',answers:{tools:'Google Workspace, Practice Better',workflows:'Dana Rivera drafts client proposals and follow-ups'}};
   let saved=null,unreadable=false,asked=[];
   const call=async(path,method,body)=>{
    asked.push(path);
@@ -270,13 +270,13 @@ try{
    if(path.includes('spry_contacts')){if(unreadable)throw new Error('database down');return [{name:'Dana Rivera'}];}
    return [];
   };
-  mock({planner:planOf([{job:'Proposals',category:'client management',need:'proposals',candidates:['Dubsado']}]),lookup:()=>reply(jobReply('Proposals',{pick:'Dubsado',source_url:'https://www.dubsado.com/pricing'}))});
+  mock({planner:planOf([{job:'Proposals',category:'client management',need:'proposals',candidates:['Practice Better']}]),lookup:()=>reply(jobReply('Proposals',{pick:'Practice Better',source_url:'https://practicebetter.io/pricing'}))});
   const out=await durableAssessmentResearch({...PAID},call,assessment,job,NOW);
   validateEvidenceIndex(out.evidence);
   assert.ok(out.evidence.length>=1&&out.evidence.length<=3,'E1-E3 evidence intact');
-  assert.ok(!saved.some(r=>r.product==='Dubsado'),'Live tool notes do not pollute E1-E3 snapshot records');
+  assert.ok(!saved.some(r=>r.product==='Practice Better'),'Live tool notes do not pollute E1-E3 snapshot records');
   assert.equal(out.live_tool_notes.length,1);
-  assert.ok(out.live_tool_notes[0].includes('Dubsado (live-checked 2026-12-06'));
+  assert.ok(out.live_tool_notes[0].includes('Practice Better (live-checked 2026-12-06'));
   assert.ok(asked.some(p=>p.includes('spry_contacts')&&p.includes(assessment.client_id)),'the buyer\'s own stored name is read');
   assert.ok(sent.length&&sent.every(s=>!/Dana|Rivera/.test(s.raw)),'stored name never sent');
 

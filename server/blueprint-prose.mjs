@@ -75,7 +75,7 @@ export function numberFindings(sections,ctx={}){
 // ---- products ----
 // Catalog names that are also ordinary words ("make the first call", "slack in the week") name the product only when
 // written as a name mid-sentence ("a Make scenario", "post it in Slack"), never at a sentence start or in lower case.
-const ORDINARY=new Set(['make','circle','linear','slack','cursor','intercom']);
+const ORDINARY=new Set(['make','circle','linear','slack','cursor','intercom','square','stripe','later','buffer','kit','podia','skool']);
 const esc=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const asName=(p,t)=>!ORDINARY.has(norm(p))||new RegExp('(?<=[A-Za-z0-9,;)]\\s+)'+esc(p)+'\\b').test(t);
 export function productFindings(sections,ctx={}){
