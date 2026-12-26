@@ -174,7 +174,7 @@ function rows(f,{dashboard}){
  if(f.inside)changed('Your dashboard','Inside your company\'s tools','no outside account');
  else if(f.phone)changed('Your dashboard','One email each morning','you read it on your phone');
  else if(f.lane==='personal'||!dashboard)changed('Your dashboard','A daily summary from your AI','these are household records');
- else kept('Your dashboard',`A private page only you can open${f.a.dash_home==='new_domain'&&!f.zero?', on a new web address (about $10 a year)':''}. It turns amber if a job has not run in 7 days`,'one place to look each morning');
+ else kept('Your dashboard',`A private page only you can open${f.a.dash_home==='new_domain'&&!f.zero?', on a new web address (about $10 a year)':''}. It turns amber if no new numbers arrive for 7 days`,'one place to look each morning');
  if(f.site&&!f.inside&&!f.personal){
   if(f.a.site_works==='brings_work')changed('Your website','Keep your current site builder','you told us your site already brings in work');
   else kept('Your website','Cloudflare Pages. Free plan','fast, free to host, and your AI can update it');
@@ -230,7 +230,7 @@ export function runWherePage(f){
  if(f.runnerSwap)head.push('## Only if no computer stays on',
   '**About $5 to 12 a month**, from a $20 credit you load once. Jobs run 4 times a day on GitHub\'s runners.',
   '1. Make an account at https://platform.claude.com and add $20 of credit. Leave auto-reload off, so it can never spend more.\n2. Make an API key named "agents". Paste it yourself into your private GitHub repository: Settings, Secrets and variables, Actions, New repository secret, named ANTHROPIC_API_KEY. Never paste it into a chat.\n3. Tell your AI: "Set up my agents from RUN-WHERE.md."',
-  'Check the spend once a month; it shows amber on your dashboard when a job stops running.',
+  'Check the spend once a month.',
   '### For your AI: how to build it','Use the anthropics/claude-code-action GitHub Action on a schedule, with the key read from the ANTHROPIC_API_KEY secret. Read https://code.claude.com/docs/en/github-actions before writing the workflow. GitHub\'s free plan includes about 2,000 private minutes a month.');
  else if(f.locked&&f.runner==='computer')head.push('Your records stay on your own computer. They never go to a hosted runner.');
  head.push('Want it done for you? https://wekeepyouspry.com/30-day-ai-implementation or https://wekeepyouspry.com/90-day-ai-engagement',
